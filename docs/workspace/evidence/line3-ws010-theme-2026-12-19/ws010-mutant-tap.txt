@@ -1,0 +1,544 @@
+exit=1
+TAP version 13
+# Subtest: desktop chrome owns exactly one persisted window tab strip and dispatches close
+ok 1 - desktop chrome owns exactly one persisted window tab strip and dispatches close
+  ---
+  duration_ms: 116.1651
+  type: 'test'
+  ...
+# Subtest: project tabs render above the window tabs and dispatch open and close
+ok 2 - project tabs render above the window tabs and dispatch open and close
+  ---
+  duration_ms: 21.3098
+  type: 'test'
+  ...
+# Subtest: File > Recent Projects lists the recents and opens one through the canonical tab switch
+ok 3 - File > Recent Projects lists the recents and opens one through the canonical tab switch
+  ---
+  duration_ms: 21.0433
+  type: 'test'
+  ...
+# Subtest: an empty Recent Projects list states why instead of rendering a dead flyout
+ok 4 - an empty Recent Projects list states why instead of rendering a dead flyout
+  ---
+  duration_ms: 4.437
+  type: 'test'
+  ...
+# Subtest: a single project tab has no close control
+ok 5 - a single project tab has no close control
+  ---
+  duration_ms: 48.0588
+  type: 'test'
+  ...
+# Subtest: layout commands from the global menu open their owning desktop dialog
+ok 6 - layout commands from the global menu open their owning desktop dialog
+  ---
+  duration_ms: 23.9007
+  type: 'test'
+  ...
+# Subtest: Ctrl+Numpad plus and minus dispatch the documented expand and collapse commands
+ok 7 - Ctrl+Numpad plus and minus dispatch the documented expand and collapse commands
+  ---
+  duration_ms: 22.0652
+  type: 'test'
+  ...
+# Subtest: Ctrl+Numpad expand and collapse stay inert without a WBS grouping
+ok 8 - Ctrl+Numpad expand and collapse stay inert without a WBS grouping
+  ---
+  duration_ms: 16.9307
+  type: 'test'
+  ...
+# Subtest: File > Page Setup opens the dialog that writes the printed page
+ok 9 - File > Page Setup opens the dialog that writes the printed page
+  ---
+  duration_ms: 36.0808
+  type: 'test'
+  ...
+# Subtest: View > Chart Box Template answers Help's letter and opens the sized box dialog
+ok 10 - View > Chart Box Template answers Help's letter and opens the sized box dialog
+  ---
+  duration_ms: 34.8973
+  type: 'test'
+  ...
+# Subtest: File > Print Setup takes Help's letter and opens the printer sheet
+ok 11 - File > Print Setup takes Help's letter and opens the printer sheet
+  ---
+  duration_ms: 1.1703
+  type: 'test'
+  ...
+# Subtest: the canonical workspace exposes no alternate visual-demo menu entry
+ok 12 - the canonical workspace exposes no alternate visual-demo menu entry
+  ---
+  duration_ms: 2.8868
+  type: 'test'
+  ...
+# Subtest: the Engineering workspace keeps organizational data in a project-scoped menu
+ok 13 - the Engineering workspace keeps organizational data in a project-scoped menu
+  ---
+  duration_ms: 10.9318
+  type: 'test'
+  ...
+# Subtest: the menu bar mirrors the eight professional workspace menus in order
+ok 14 - the menu bar mirrors the eight professional workspace menus in order
+  ---
+  duration_ms: 6.9984
+  type: 'test'
+  ...
+# Subtest: the View menu lists the toolbar families as real toggles and exposes a Windows flyout
+ok 15 - the View menu lists the toolbar families as real toggles and exposes a Windows flyout
+  ---
+  duration_ms: 1.7843
+  type: 'test'
+  ...
+# Subtest: the Project menu opens the Activities window before any other project command
+ok 16 - the Project menu opens the Activities window before any other project command
+  ---
+  duration_ms: 1.0283
+  type: 'test'
+  ...
+# Subtest: Project > Set Default Project runs the browser-local default and marks itself
+ok 17 - Project > Set Default Project runs the browser-local default and marks itself
+  ---
+  duration_ms: 2.6016
+  type: 'test'
+  ...
+# Subtest: Project menu Baselines and Update progress open the pages that ship the behaviour
+ok 18 - Project menu Baselines and Update progress open the pages that ship the behaviour
+  ---
+  duration_ms: 1.1898
+  type: 'test'
+  ...
+# Subtest: window shortcuts only advertise the Alt+1…9 keys the keydown handler claims
+ok 19 - window shortcuts only advertise the Alt+1…9 keys the keydown handler claims
+  ---
+  duration_ms: 1.5772
+  type: 'test'
+  ...
+# Subtest: the consolidated menus keep every scheduling, resource and report command
+ok 20 - the consolidated menus keep every scheduling, resource and report command
+  ---
+  duration_ms: 1.0843
+  type: 'test'
+  ...
+# Subtest: every menu entry opens a window, runs a command, or states why it is unavailable
+ok 21 - every menu entry opens a window, runs a command, or states why it is unavailable
+  ---
+  duration_ms: 5.636
+  type: 'test'
+  ...
+# Subtest: the canonical menu bar reaches the reports, administration, exchange and backup windows
+ok 22 - the canonical menu bar reaches the reports, administration, exchange and backup windows
+  ---
+  duration_ms: 7.4653
+  type: 'test'
+  ...
+# Subtest: window titles cover every navigation surface and avoid third-party product names
+ok 23 - window titles cover every navigation surface and avoid third-party product names
+  ---
+  duration_ms: 5.8126
+  type: 'test'
+  ...
+# Subtest: File > Close All, Ctrl+W and the Standard close button run one close-all command
+ok 24 - File > Close All, Ctrl+W and the Standard close button run one close-all command
+  ---
+  duration_ms: 2.7043
+  type: 'test'
+  ...
+# Subtest: disabled commands explain the missing precondition instead of failing silently
+ok 25 - disabled commands explain the missing precondition instead of failing silently
+  ---
+  duration_ms: 2.1952
+  type: 'test'
+  ...
+# Subtest: toolbar commands are real and track layout history and selection
+ok 26 - toolbar commands are real and track layout history and selection
+  ---
+  duration_ms: 3.0559
+  type: 'test'
+  ...
+# Subtest: Persian labels are provided for menus, items and window titles
+ok 27 - Persian labels are provided for menus, items and window titles
+  ---
+  duration_ms: 1.144
+  type: 'test'
+  ...
+# Subtest: the desktop shell renders one tab strip and dispatches close for the selected window
+ok 28 - the desktop shell renders one tab strip and dispatches close for the selected window
+  ---
+  duration_ms: 16.0897
+  type: 'test'
+  ...
+# Subtest: every shortcut in the catalog is documented, unique and executable or explicitly unavailable
+ok 29 - every shortcut in the catalog is documented, unique and executable or explicitly unavailable
+  ---
+  duration_ms: 1.225
+  type: 'test'
+  ...
+# Subtest: the shortcut catalogue is conflict-free and conflicts are reported
+ok 30 - the shortcut catalogue is conflict-free and conflicts are reported
+  ---
+  duration_ms: 5.0923
+  type: 'test'
+  ...
+# Subtest: the shortcuts dialog is searchable and explains conflicts
+ok 31 - the shortcuts dialog is searchable and explains conflicts
+  ---
+  duration_ms: 17.5557
+  type: 'test'
+  ...
+# Subtest: a repaint restores the typed shortcut search rather than an empty box over a filtered table
+ok 32 - a repaint restores the typed shortcut search rather than an empty box over a filtered table
+  ---
+  duration_ms: 83.254
+  type: 'test'
+  ...
+# Subtest: closing the catalogue without a render retires the search on the node too
+ok 33 - closing the catalogue without a render retires the search on the node too
+  ---
+  duration_ms: 48.3203
+  type: 'test'
+  ...
+# Subtest: the shortcut search finds a row in either language and by id or chord
+ok 34 - the shortcut search finds a row in either language and by id or chord
+  ---
+  duration_ms: 0.977
+  type: 'test'
+  ...
+# Subtest: the shortcut matcher honours every modifier and the availability gate
+ok 35 - the shortcut matcher honours every modifier and the availability gate
+  ---
+  duration_ms: 1.1051
+  type: 'test'
+  ...
+# Subtest: Help's Shift+F9 opens the Level Resources dialog instead of Schedule options
+ok 36 - Help's Shift+F9 opens the Level Resources dialog instead of Schedule options
+  ---
+  duration_ms: 2.2638
+  type: 'test'
+  ...
+# Subtest: pressing Shift+F9 opens the Level Resources dialog and asks the host for its catalogue
+ok 37 - pressing Shift+F9 opens the Level Resources dialog and asks the host for its catalogue
+  ---
+  duration_ms: 13.116
+  type: 'test'
+  ...
+# Subtest: documented but unserviced shortcuts never dispatch a command
+ok 38 - documented but unserviced shortcuts never dispatch a command
+  ---
+  duration_ms: 12.5541
+  type: 'test'
+  ...
+# Subtest: a viewer's clipboard chords stay silent and explain the role
+ok 39 - a viewer's clipboard chords stay silent and explain the role
+  ---
+  duration_ms: 0.7229
+  type: 'test'
+  ...
+# Subtest: typing in a field swallows letter and command shortcuts
+ok 40 - typing in a field swallows letter and command shortcuts
+  ---
+  duration_ms: 10.9026
+  type: 'test'
+  ...
+# Subtest: Help p.85: F1 answers for the active window while its search field has focus
+ok 41 - Help p.85: F1 answers for the active window while its search field has focus
+  ---
+  duration_ms: 9.4462
+  type: 'test'
+  ...
+# Subtest: Help p.85: F1 in a modal dialog stays with the dialog
+ok 42 - Help p.85: F1 in a modal dialog stays with the dialog
+  ---
+  duration_ms: 12.1324
+  type: 'test'
+  ...
+# Subtest: toolbar families follow the closed family list and hidden families leave only the bar
+ok 43 - toolbar families follow the closed family list and hidden families leave only the bar
+  ---
+  duration_ms: 1.2874
+  type: 'test'
+  ...
+# Subtest: toolbar commands are filtered to the window that can run them
+ok 44 - toolbar commands are filtered to the window that can run them
+  ---
+  duration_ms: 0.5519
+  type: 'test'
+  ...
+# Subtest: every toolbar icon resolves in the closed registry
+ok 45 - every toolbar icon resolves in the closed registry
+  ---
+  duration_ms: 0.9285
+  type: 'test'
+  ...
+# Subtest: dirty windows mark their tab without touching the other tabs
+ok 46 - dirty windows mark their tab without touching the other tabs
+  ---
+  duration_ms: 31.2754
+  type: 'test'
+  ...
+# Subtest: menu triggers expose their Alt access key and separators render as separators
+ok 47 - menu triggers expose their Alt access key and separators render as separators
+  ---
+  duration_ms: 11.4743
+  type: 'test'
+  ...
+# Subtest: the View → Windows flyout renders collapsed with the active window checked
+ok 48 - the View → Windows flyout renders collapsed with the active window checked
+  ---
+  duration_ms: 44.1704
+  type: 'test'
+  ...
+# Subtest: View menu exposes the Activities Show on Top and Show on Bottom layouts
+ok 49 - View menu exposes the Activities Show on Top and Show on Bottom layouts
+  ---
+  duration_ms: 1.1854
+  type: 'test'
+  ...
+# Subtest: logic layouts explain why they are unavailable instead of pretending to work
+ok 50 - logic layouts explain why they are unavailable instead of pretending to work
+  ---
+  duration_ms: 5.7583
+  type: 'test'
+  ...
+# Subtest: every application menu item resolves to one recognizable command icon
+ok 51 - every application menu item resolves to one recognizable command icon
+  ---
+  duration_ms: 2.6014
+  type: 'test'
+  ...
+# Subtest: the toolbar follows the Version 26 family order and owns each command once
+ok 52 - the toolbar follows the Version 26 family order and owns each command once
+  ---
+  duration_ms: 0.9155
+  type: 'test'
+  ...
+# Subtest: the activity grid strip uses four distinct reset and split icons
+ok 53 - the activity grid strip uses four distinct reset and split icons
+  ---
+  duration_ms: 1.4958
+  type: 'test'
+  ...
+# Subtest: Edit menu exposes Select All, Link/Unlink and honest long-tail entries
+ok 54 - Edit menu exposes Select All, Link/Unlink and honest long-tail entries
+  ---
+  duration_ms: 3.0015
+  type: 'test'
+  ...
+# Subtest: Help's Edit flyouts and Tools/Project rows carry their documented letters and real targets
+ok 55 - Help's Edit flyouts and Tools/Project rows carry their documented letters and real targets
+  ---
+  duration_ms: 6.7898
+  type: 'test'
+  ...
+# Subtest: Find Next is a real Edit row and a working F3, not a parked shortcut
+ok 56 - Find Next is a real Edit row and a working F3, not a parked shortcut
+  ---
+  duration_ms: 4.2352
+  type: 'test'
+  ...
+# Subtest: File's Print Preview and Help's Local Help answer the letters Help documents
+ok 57 - File's Print Preview and Help's Local Help answer the letters Help documents
+  ---
+  duration_ms: 6.5403
+  type: 'test'
+  ...
+# Subtest: Help p.85: F1 resolves the topic of the active window, with a list fallback
+ok 58 - Help p.85: F1 resolves the topic of the active window, with a list fallback
+  ---
+  duration_ms: 0.8711
+  type: 'test'
+  ...
+# Subtest: Project's window rows open the windows Help's Project menu names
+ok 59 - Project's window rows open the windows Help's Project menu names
+  ---
+  duration_ms: 1.9209
+  type: 'test'
+  ...
+# Subtest: Cut, Copy, Paste and Delete are real commands with exact preconditions
+ok 60 - Cut, Copy, Paste and Delete are real commands with exact preconditions
+  ---
+  duration_ms: 3.7504
+  type: 'test'
+  ...
+# Subtest: Link and Unlink state their real preconditions
+ok 61 - Link and Unlink state their real preconditions
+  ---
+  duration_ms: 2.8544
+  type: 'test'
+  ...
+# Subtest: the edit and display families own Select All, Link/Unlink and Collapse To once
+ok 62 - the edit and display families own Select All, Link/Unlink and Collapse To once
+  ---
+  duration_ms: 1.6565
+  type: 'test'
+  ...
+# Subtest: Ctrl+A selects all visible activities through the shortcut catalogue
+ok 63 - Ctrl+A selects all visible activities through the shortcut catalogue
+  ---
+  duration_ms: 0.5326
+  type: 'test'
+  ...
+# Subtest: the shortcuts dialog offers rebinding controls and explains the browser-reserved chord
+ok 64 - the shortcuts dialog offers rebinding controls and explains the browser-reserved chord
+  ---
+  duration_ms: 18.4357
+  type: 'test'
+  ...
+# Subtest: capturing a shortcut rejects typing chords and conflicts, then reports the accepted binding
+ok 65 - capturing a shortcut rejects typing chords and conflicts, then reports the accepted binding
+  ---
+  duration_ms: 21.3264
+  type: 'test'
+  ...
+# Subtest: Reset and Reset all hand the workspace an override map with the entry removed
+ok 66 - Reset and Reset all hand the workspace an override map with the entry removed
+  ---
+  duration_ms: 12.3531
+  type: 'test'
+  ...
+# Subtest: a re-render cancels an in-flight capture so a refresh cannot rebind silently
+ok 67 - a re-render cancels an in-flight capture so a refresh cannot rebind silently
+  ---
+  duration_ms: 22.8453
+  type: 'test'
+  ...
+# Subtest: each mapped shortcut also links to its official P6 Help topic
+ok 68 - each mapped shortcut also links to its official P6 Help topic
+  ---
+  duration_ms: 12.4164
+  type: 'test'
+  ...
+# Subtest: Tools > Check Schedule runs Help's dialog and is enabled on the Activities window
+ok 69 - Tools > Check Schedule runs Help's dialog and is enabled on the Activities window
+  ---
+  duration_ms: 1.4646
+  type: 'test'
+  ...
+# Subtest: the rendered shell carries the Check Schedule sheet and the stored Page Setup
+ok 70 - the rendered shell carries the Check Schedule sheet and the stored Page Setup
+  ---
+  duration_ms: 17.5472
+  type: 'test'
+  ...
+# Subtest: Tools > Reports is Help's flyout and Report Wizard runs the dialog
+ok 71 - Tools > Reports is Help's flyout and Report Wizard runs the dialog
+  ---
+  duration_ms: 1.5353
+  type: 'test'
+  ...
+# Subtest: the rendered shell carries the Report Wizard dialog and routes its command
+ok 72 - the rendered shell carries the Report Wizard dialog and routes its command
+  ---
+  duration_ms: 15.0572
+  type: 'test'
+  ...
+# Subtest: the rendered shell carries the report group, batch and publish dialogs
+ok 73 - the rendered shell carries the report group, batch and publish dialogs
+  ---
+  duration_ms: 13.0737
+  type: 'test'
+  ...
+# Subtest: re-showing the wizard dialog puts it on screen without reporting another open
+ok 74 - re-showing the wizard dialog puts it on screen without reporting another open
+  ---
+  duration_ms: 32.4285
+  type: 'test'
+  ...
+# Subtest: an open whose handler re-renders shows the dialog that render produced
+ok 75 - an open whose handler re-renders shows the dialog that render produced
+  ---
+  duration_ms: 28.2374
+  type: 'test'
+  ...
+# Subtest: the Tools menu lists the dictionary in the served order under the shipped rows
+ok 76 - the Tools menu lists the dictionary in the served order under the shipped rows
+  ---
+  duration_ms: 2.1882
+  type: 'test'
+  ...
+# Subtest: pressing a dictionary row hands the host the entry identity and nothing else
+ok 77 - pressing a dictionary row hands the host the entry identity and nothing else
+  ---
+  duration_ms: 50.4689
+  type: 'test'
+  ...
+# Subtest: a render nobody caused keeps the open Tools menu open
+ok 78 - a render nobody caused keeps the open Tools menu open
+  ---
+  duration_ms: 21.0924
+  type: 'test'
+  ...
+# Subtest: a render with no menu open does not invent one
+ok 79 - a render with no menu open does not invent one
+  ---
+  duration_ms: 20.6801
+  type: 'test'
+  ...
+# Subtest: the View menu offers exactly the registry's six skins and checks exactly one
+not ok 80 - the View menu offers exactly the registry's six skins and checks exactly one
+  ---
+  duration_ms: 7.0176
+  type: 'test'
+  location: 'C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-line3-tools003\\apps\\web\\src\\workspace-desktop-shell.test.ts:2505:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    modern: exactly one theme row may read as the active skin
+    + actual - expected
+    
+      [
+    +   'view.theme-classic',
+        'view.theme-modern'
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'view.theme-modern'
+  actual:
+    0: 'view.theme-classic'
+    1: 'view.theme-modern'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\apps\web\src\workspace-desktop-shell.test.ts:2513:12)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: the rendered View popup marks the active skin and leaves the other five unmarked
+not ok 81 - the rendered View popup marks the active skin and leaves the other five unmarked
+  ---
+  duration_ms: 26.737
+  type: 'test'
+  location: 'C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-line3-tools003\\apps\\web\\src\\workspace-desktop-shell.test.ts:2529:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    modern: exactly one rendered row may carry aria-checked
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\apps\web\src\workspace-desktop-shell.test.ts:2548:12)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..81
+# tests 81
+# suites 0
+# pass 79
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3917.8404

@@ -1,0 +1,26 @@
+=== MERGED TREE GATE head=80a8c914f 2026-12-19T00:41:23Z
+--- harness selector test
+✔ no witness harness hands page.waitFor an arrow it never calls (131.529ms)
+✔ the un-invoked scan is not vacuous: it reads the bug it was written for (1.8389ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4821.8035
+selector_exit=0
+--- four client suites
+✔ every launch locale has a label for all six themes (1.0913ms)
+ℹ tests 110
+ℹ suites 0
+ℹ pass 110
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5528.6205
+tests_exit=0
+--- tsc
+tsc_exit=0
