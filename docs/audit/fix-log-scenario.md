@@ -2752,7 +2752,7 @@ account means one thing across gates and limits.
 
 **CI witness.** Local memory is below the floor this line's browser leg needs, so the page verdict is taken on GitHub
 Actions through `.github/workflows/line5-browser-witness.yml`, dispatched from main with `sha` pinned to this branch's
-head and judged by `ci-witness-verdict.mjs --expect=<sha>`. Three runs, and the first two are kept rather than
+head and judged by `ci-witness-verdict.mjs --expect=<sha>`. Five runs, and the first two are kept rather than
 forgotten. Run 50427903836 (`f06c496e1`): S1-S8 green, S8b red on `PAGE_EVALUATION_FAILED: SyntaxError` - the step
 built `fetch("/api/projects/${JSON.stringify(source)}/…")` inside a Node template literal, so the browser received the
 id between two sets of quotes; repaired in `ba8f72faa` by concatenating with `encodeURIComponent` the way lines 1081,
@@ -2770,7 +2770,25 @@ with `apiFailures=0 consoleErrors=0 exceptions=0 skipped=0`. Run 50431670523 re-
 which carries the other line's product paths, and reads `verdict=GREEN status=passed scenarios=20 pass=20 fail=0
 gitHead=51c077e4e testedCodeSha=51c077e4e` with `VERDICT ok artifacts=1 red=0 fixtures_skipped=0` and
 `WITNESS_ACCEPTABLE`, so the accepted page witness names the tree that lands rather than the one that predates the
-carry. The four run records, the artifacts' own evidence JSON and
+carry. Main moved again with product paths - #2567 rewrote part of `apps/web/src/main.ts`, the one file that unit and
+this branch both touch, and #2563 landed `apps/web/e2e/witness-boot.mjs` - so the carry `f437d2b02` brought 96 paths,
+84 of them under `apps/`, `src/` or `tests/`, and run 50467805626 re-took the verdict on that head:
+`verdict=GREEN status=passed scenarios=20 pass=20 fail=0 gitHead=f437d2b02 testedCodeSha=f437d2b02` with
+`VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=f437d2b02` and `WITNESS_ACCEPTABLE`, `apiFailures` and
+`consoleErrors` and `exceptions` empty in the artifact itself. The five run records, the artifacts' own evidence JSON and
 the harness logs are in `docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19/`; screenshots stay in the
-Actions artifacts rather than in the repository.
+Actions artifacts rather than in the repository. The three green artifacts are three different blobs
+(`df7610464`, `3baa1fec7`, `6e4897581`), each naming its own `gitHead`, so no two runs are one measurement quoted twice.
+
+**Instruments.** This unit's landing instruments were checked before they were trusted with a merge, and two defects
+found their way out of that. `scripts/land-sc36.py` had been carried forward from SC-35's lander and still spoke in
+that unit's words: it posted a squash body beginning `SC-35:`, wrote its landing record into SC-35's folder, and called
+the tree-equality prover without naming which unit was being certified. Rather than copy the prover a second time, it
+was generalised - it now takes `--unit`, defaults to the folder it was written for, and derives its verdict tag from
+that folder, so SC-35's recorded invocation and verdict string are unchanged while SC-36's landing is certified by the
+same three measurements instead of by a duplicate free to drift. The same read found a lying measurement line in that
+prover: it printed "all N are the unit's own" precisely when paths had landed outside the unit folder, and now prints
+the partition it counted (`35 under …, 10 outside it` on SC-35's own landing). SC-35's two parked logs still quote the
+old sentence, which is what that run printed; the ledger rows for that unit are untouched, and the repair belongs here
+because it is this branch that changes the instrument.
 

@@ -27,8 +27,12 @@ import sys
 import time
 
 REPO = pathlib.Path(".").resolve()
-BUNDLE = REPO / "docs" / "workspace" / "evidence" / "sc35-flyout-retry-2026-12-18"
-PROVER = BUNDLE / "scripts" / "prove-sc35-squash-landing.py"
+UNIT = "docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19"
+BUNDLE = REPO / "docs" / "workspace" / "evidence" / "sc36-copy-baselines-dialog-2026-12-19"
+# The tree-equality prover is SC-35's instrument, which gained --unit on 2026-12-19 so a second landing is certified
+# by the same three measurements rather than by a copy of the file free to drift. Its own landing record stayed
+# where it was written; this unit's record is written into this unit's bundle.
+PROVER = REPO / "docs" / "workspace" / "evidence" / "sc35-flyout-retry-2026-12-18" / "scripts" / "prove-sc35-squash-landing.py"
 BRANCH = "line2/sc36-copy-baselines-dialog-2026-12-19"
 SLUG = "consttruction-pm/consttruction-pm-platform"
 NL = chr(10)
@@ -130,7 +134,8 @@ def main():
 
     print(NL + "merging PR 2565 by squash")
     out = sh("gh", "pr", "merge", "2565", "--repo", SLUG, "--squash", "--body",
-             "SC-35: bounded, outcome-driven flyout open as an exported CI-tested driver." + NL + NL
+             "SC-36: the p.20 fork gets its Copy Baselines dialog, with the nested-hidden-`<dialog>` refusal fixed and "
+             "a CI browser witness on the merged tree." + NL + NL
              + "Squash-merged: the gated head is %s; pre-merge main is %s." % (head[:9], live_main[:9]),
              allow_fail=True)
     print("  gh said: %s" % (out or "(no output)")[:240])
@@ -154,12 +159,12 @@ def main():
 
     print(NL + "running the landing prover with its three controls")
     prov = sh(sys.executable, "-X", "utf-8", "-B", str(PROVER), "--root", ".", "--squash", new_main,
-              "--parent", live_main, "--branch", head, "--control-mismatch", "--control-rewritten",
+              "--parent", live_main, "--branch", head, "--unit", UNIT, "--control-mismatch", "--control-rewritten",
               "--control-dropped", allow_fail=True)
     print(prov)
-    ok = ("VERDICT: SC35 LANDING PROOF PASS (real)" in prov and "VERDICT: CONTROLS HOLD" in prov
+    ok = ("VERDICT: SC36 LANDING PROOF PASS (real)" in prov and "VERDICT: CONTROLS HOLD" in prov
           and "0 tracked modification(s)" in prov)
-    print(NL + "VERDICT: %s" % ("SC-35 LANDED AND PROVED" if ok else "SC-35 MERGED BUT THE PROOF DOES NOT CLOSE"))
+    print(NL + "VERDICT: %s" % ("SC-36 LANDED AND PROVED" if ok else "SC-36 MERGED BUT THE PROOF DOES NOT CLOSE"))
     if ok:
         rec = BUNDLE / "logs" / ("landing-squash-%s.txt" % new_main[:9])
         print("record this output into %s with a provenance line naming squash %s and gated head %s"
