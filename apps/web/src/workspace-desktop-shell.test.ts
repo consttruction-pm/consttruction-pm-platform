@@ -22,6 +22,13 @@ import {
   type DesktopShellState,
 } from "./workspace-desktop-shell.js";
 import { DEFAULT_PRESENTATION, type WorkspacePresentation } from "./workspace-presentation.js";
+// WS-011: the shell's Tab Groups rows and its strip both read the arrangement, so the test builds real ones.
+import type { WorkspaceMenuKey } from "./workspace-model.js";
+import {
+  createTabGroupArrangement,
+  tileHorizontally,
+  type TabGroupArrangement,
+} from "./workspace-tab-groups.js";
 // WS-010: the View menu is the shipped theme picker, so it is tested against the registry it must mirror.
 import { WORKSPACE_THEME_IDS, type WorkspaceTheme } from "./workspace-theme.js";
 import { workspaceIcon } from "./workspace-icons.js";
@@ -2551,4 +2558,81 @@ test("the rendered View popup marks the active skin and leaves the other five un
     // main.ts's setTheme loop and the stylesheet both key off this class.
     assert.ok(marked[0].includes(" is-checked"), `${skin}: the active row must also carry the class`);
   }
+});
+
+/* ------------------------------------------------- WS-011: View, Tab Groups and the strip */
+
+const TAB_GROUP_WINDOWS: WorkspaceMenuKey[] = ["schedule", "wbs", "project"];
+
+function shellTabGroups(): TabGroupArrangement {
+  const result = tileHorizontally(
+    createTabGroupArrangement(TAB_GROUP_WINDOWS, "schedule"),
+    "schedule",
+    TAB_GROUP_WINDOWS,
+  );
+  assert.ok(result.ok, "the fixture must tile");
+  return result.arrangement;
+}
+
+function viewRows(state: DesktopShellState): readonly DesktopMenuItem[] {
+  const view = getDesktopMenus(state).find((menu) => menu.id === "view")!;
+  const group = view.items.find((item) => item.id === "view.tab-groups")!;
+  return group.submenu ?? [];
+}
+
+test("View, Tab Groups carries the three rows, their commands and the shortcuts Help prints", () => {
+  const rows = viewRows(shellState({ hasMultipleWindows: true }));
+  assert.deepEqual(
+    rows.map((row) => [row.id, row.command]),
+    [
+      ["view.tab-groups.horizontal", "view.tab-group-horizontal"],
+      ["view.tab-groups.vertical", "view.tab-group-vertical"],
+      ["view.tab-groups.merge", "view.tab-group-merge"],
+    ],
+  );
+  // Nothing tiled yet: merge has no tiling to undo, while the two commands that create one can run (:1738, :1753).
+  assert.match(rows[2].disabledReason?.en ?? "", /not tiled/i);
+  assert.equal(rows[0].disabledReason, undefined);
+  assert.equal(rows[1].disabledReason, undefined);
+
+  const tiled = viewRows({ ...shellState({ hasMultipleWindows: true }), tabGroups: shellTabGroups() });
+  assert.equal(tiled[0].disabledReason, undefined, "a second tiling stacks onto the first (:1744-1745)");
+  assert.equal(tiled[2].disabledReason, undefined, "Merge all Tab Groups is available while the area is tiled (:1762-1763)");
+});
+
+test("the tiling rows wait for a second window, which is the condition the shell already reports", () => {
+  const rows = viewRows(shellState({ hasMultipleWindows: false }));
+  assert.match(rows[0].disabledReason?.en ?? "", /another window/i);
+  assert.match(rows[1].disabledReason?.en ?? "", /another window/i);
+  assert.equal(rows[0].disabledReason?.fa, "پیش از کاشی‌کردن گروه زبانه، پنجرهٔ دیگری را باز کنید");
+});
+
+test("a tiled workspace hands its window strip to the tab groups instead of painting two", () => {
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    contains: () => true,
+  };
+  renderDesktopShell(host as unknown as HTMLElement, shellState({ hasMultipleWindows: true }), {
+    onWindowOpen: () => {},
+    onWindowClose: () => {},
+    onCommand: () => {},
+  });
+  assert.equal((host.innerHTML.match(/class="cp-window-tabs"/g) ?? []).length, 1, "untiled: the strip is the only one");
+
+  const tiledHost = { ...host, innerHTML: "" };
+  renderDesktopShell(tiledHost as unknown as HTMLElement, {
+    ...shellState({ hasMultipleWindows: true }),
+    tabGroups: shellTabGroups(),
+  }, {
+    onWindowOpen: () => {},
+    onWindowClose: () => {},
+    onCommand: () => {},
+  });
+  // Each group paints its own tabs (or its title bar) around the content host, so a second strip would
+  // contradict :1723-1724 rather than add to them.
+  assert.doesNotMatch(tiledHost.innerHTML, /class="cp-window-tabs"/);
+  assert.doesNotMatch(tiledHost.innerHTML, /data-window-tab=/);
 });

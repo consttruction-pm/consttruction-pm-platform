@@ -1,4 +1,4 @@
-import type { WorkspaceActivityGroupLevel, WorkspaceActivityRow, WorkspaceCalendarMode, WorkspaceCellValue, WorkspaceColumn, WorkspaceColumnDataType, WorkspaceGanttScale, WorkspaceProjectCalendar, WorkspaceRelationshipRow, WorkspaceRelationshipType, WorkspaceState, WorkspaceWbsMilestone } from "./workspace-model.js";
+import type { WorkspaceActivityGroupLevel, WorkspaceActivityRow, WorkspaceCalendarMode, WorkspaceCellValue, WorkspaceMenuKey, WorkspaceColumn, WorkspaceColumnDataType, WorkspaceGanttScale, WorkspaceProjectCalendar, WorkspaceRelationshipRow, WorkspaceRelationshipType, WorkspaceState, WorkspaceWbsMilestone } from "./workspace-model.js";
 import { computeNextActivityId } from "./activity-id.js";
 import { selectedActivityIdList, toWorkspaceColumnDataType } from "./workspace-model.js";
 import { dissolveRefusal } from "./activity-dissolve.js";
@@ -69,7 +69,29 @@ import { cubiPlatformLogoUrl } from "./cubi-brand-assets.js";
 import { workspaceIcon, type WorkspaceIconName } from "./workspace-icons.js";
 import { WORKSPACE_WINDOW_ICONS } from "./workspace-command-icons.js";
 import { contextAddCommands, type ContextAddItem } from "./workspace-context-add.js";
-import type { DesktopCommand } from "./workspace-desktop-shell.js";
+// WS-011: the tab-group title bar has to read exactly like the chrome tab it names (Help v26
+// pages.txt:1732 — the title bar carries the active tab's name), so the pane headers take the shell's own
+// window→title table rather than a second list that can drift from it.
+import { WINDOW_TITLES, type DesktopCommand } from "./workspace-desktop-shell.js";
+import {
+  DEFAULT_TAB_GROUP_SPLIT,
+  MAX_TAB_GROUP_SPLIT,
+  MIN_TAB_GROUP_SPLIT,
+  dropTargetForTab,
+  evenSplit,
+  isTabGroupTiled,
+  pairSplitPercent,
+  stepTabGroupSplit,
+  tabGroupShowsStrip,
+  tabGroupSplitPercent,
+  tabGroupTiling,
+  type TabGroupArrangement,
+  type TabGroupDropTarget,
+  type TabGroupRect,
+  type TabGroupSplitRef,
+  type WorkspaceTabBand,
+  type WorkspaceTabGroup,
+} from "./workspace-tab-groups.js";
 import { defaultToolbarConfig, type ToolbarWorkspaceConfig } from "./workspace-toolbar-config.js";
 import { renderToolbarRails, closeToolbarSurfaces, type ToolbarRailSession } from "./workspace-toolbar-view.js";
 import { buildWbsHierarchy, wbsActivityCounts, wbsMoveAvailability } from "./workspace-wbs-hierarchy.js";
@@ -886,7 +908,171 @@ function fitNetworkZoom(section: HTMLElement): number {
   return clampNetworkZoom(Math.min(availableWidth / baseWidth, availableHeight / baseHeight, 1));
 }
 
+/** The press must travel this far before a tab press becomes a drag, so a click still activates a tab. */
+const TAB_GROUP_DRAG_THRESHOLD = 6;
+
+function tabGroupBasisPercent(node: HTMLElement): number {
+  return Number.parseFloat(node.style?.flexBasis ?? "") || 0;
+}
+
+function tabGroupRectOf(node: HTMLElement): TabGroupRect {
+  const box = node.getBoundingClientRect();
+  return { x: box.left, y: box.top, width: box.width, height: box.height };
+}
+
+/**
+ * WS-011 — the bar between two groups (:1766-1768). A bar moves only the pair it divides: the two sides keep
+ * their own combined total while every other band or column stays put, which is the same pair-relative
+ * contract resizeTabGroupSplit applies in the model. The drag paints the pair live and the released value goes
+ * to the host, which stores it and repaints from the arrangement.
+ */
+function startTabGroupResize(container: HTMLElement, splitter: HTMLElement, event: PointerEvent): void {
+  const host = splitter.closest<HTMLElement>(".cp-tabgroup-host");
+  const record = workspaceRenderRecords.get(container);
+  if (!host || !record) return;
+  const gap = Number.parseInt(splitter.dataset.tabgroupGap ?? "", 10);
+  if (!Number.isFinite(gap)) return;
+  const vertical = splitter.dataset.tabgroupSplit !== "column";
+  const bandId = splitter.dataset.tabgroupBand ?? "";
+  const siblings = Array.from(splitter.parentElement?.children ?? []) as HTMLElement[];
+  const at = siblings.indexOf(splitter);
+  const first = at > 0 ? siblings[at - 1] : null;
+  const second = at > 0 ? siblings[at + 1] ?? null : null;
+  if (!first || !second) return;
+  const pair = tabGroupBasisPercent(first) + tabGroupBasisPercent(second);
+  const firstRect = first.getBoundingClientRect();
+  const secondRect = second.getBoundingClientRect();
+  const rtl = isRtlElement(splitter);
+  // The pair's box, in the axis the bar divides. In a right-to-left workspace the leading side sits on the
+  // right, so the column span is measured from the trailing side's left edge to the leading side's right one.
+  const pairRect: TabGroupRect = vertical
+    ? {
+        x: Math.min(firstRect.left, secondRect.left),
+        y: firstRect.top,
+        width: Math.max(firstRect.width, secondRect.width),
+        height: secondRect.bottom - firstRect.top,
+      }
+    : {
+        x: rtl ? secondRect.left : firstRect.left,
+        y: Math.min(firstRect.top, secondRect.top),
+        width: rtl ? firstRect.right - secondRect.left : secondRect.right - firstRect.left,
+        height: Math.max(firstRect.height, secondRect.height),
+      };
+  const extent = vertical ? pairRect.height : pairRect.width;
+  if (!(pair > 0) || !(extent > 0)) return;
+  const read = (event2: PointerEvent): number => Math.min(
+    MAX_TAB_GROUP_SPLIT,
+    Math.max(MIN_TAB_GROUP_SPLIT, tabGroupSplitPercent({
+      orientation: vertical ? "row" : "column",
+      rect: pairRect,
+      point: { x: event2.clientX, y: event2.clientY },
+      rtl,
+    })),
+  );
+  let percent = read(event);
+  const paint = (): void => {
+    const share = (percent / 100) * pair;
+    first.style.flex = `0 1 ${share.toFixed(2)}%`;
+    second.style.flex = `0 1 ${(pair - share).toFixed(2)}%`;
+    splitter.setAttribute("aria-valuenow", percent.toFixed(0));
+  };
+  const move = (event2: PointerEvent): void => {
+    percent = read(event2);
+    paint();
+  };
+  const stop = (): void => {
+    splitter.removeEventListener("pointermove", move);
+    splitter.removeEventListener("pointerup", stop);
+    splitter.removeEventListener("pointercancel", stop);
+    record.options.onTabGroupResize?.(vertical ? { kind: "row", gap } : { kind: "column", bandId, gap }, percent);
+  };
+  event.preventDefault();
+  try {
+    splitter.setPointerCapture?.(event.pointerId);
+  } catch {
+    /* optional pointer capture */
+  }
+  paint();
+  splitter.addEventListener("pointermove", move);
+  splitter.addEventListener("pointerup", stop);
+  splitter.addEventListener("pointercancel", stop);
+}
+
+/**
+ * WS-011 — dragging a tab draws the rectangular outline Help describes (:1741-1761): near the bottom edge the
+ * outline is a new band, near the outer-most side a new column, and over another group a tab landing under
+ * that group's title bar. A press that never travels stays a click and only activates the tab (:1732).
+ */
+function beginTabGroupDrag(
+  container: HTMLElement,
+  tab: HTMLElement,
+  event: PointerEvent,
+  onDropped: () => void,
+): void {
+  const host = tab.closest<HTMLElement>(".cp-tabgroup-host");
+  const record = workspaceRenderRecords.get(container);
+  const key = tab.dataset.tabgroupTab as WorkspaceMenuKey | undefined;
+  if (!host || !record || !key) return;
+  const startX = event.clientX;
+  const startY = event.clientY;
+  // The tab is a few dozen pixels wide and the outline Help wants appears at the far edge of the area
+  // (:1741-1761), so the element must keep receiving the pointer after the cursor leaves it. Without the
+  // capture the drag dies the moment it travels, and only a click survives.
+  try { tab.setPointerCapture?.(event.pointerId); } catch { /* optional pointer capture */ }
+  let moved = false;
+  let target: TabGroupDropTarget = { kind: "none" };
+  const stamp = (next: TabGroupDropTarget): void => {
+    host.removeAttribute("data-tabgroup-drop");
+    host.querySelectorAll<HTMLElement>("[data-tabgroup-drop]").forEach((node) => node.removeAttribute("data-tabgroup-drop"));
+    if (next.kind === "none") return;
+    host.setAttribute("data-tabgroup-drop", next.kind);
+    if (next.kind === "merge-into") {
+      host.querySelector<HTMLElement>(`[data-tabgroup-pane="${escapeAttribute(next.groupId)}"]`)?.setAttribute("data-tabgroup-drop", "target");
+    }
+  };
+  const resolve = (point: PointerEvent): TabGroupDropTarget => dropTargetForTab({
+    point: { x: point.clientX, y: point.clientY },
+    area: tabGroupRectOf(host),
+    groups: Array.from(host.querySelectorAll<HTMLElement>("[data-tabgroup-pane]")).map((pane) => ({
+      bandId: pane.dataset.tabgroupBand ?? "",
+      groupId: pane.dataset.tabgroupPane ?? "",
+      rect: tabGroupRectOf(pane),
+    })),
+    rtl: isRtlElement(host),
+  });
+  const move = (event2: PointerEvent): void => {
+    if (
+      !moved &&
+      Math.abs(event2.clientX - startX) < TAB_GROUP_DRAG_THRESHOLD &&
+      Math.abs(event2.clientY - startY) < TAB_GROUP_DRAG_THRESHOLD
+    ) return;
+    moved = true;
+    event2.preventDefault();
+    target = resolve(event2);
+    stamp(target);
+  };
+  const finish = (): void => {
+    tab.removeEventListener("pointermove", move);
+    tab.removeEventListener("pointerup", finish);
+    tab.removeEventListener("pointercancel", finish);
+    try { tab.releasePointerCapture?.(event.pointerId); } catch { /* optional pointer capture */ }
+    stamp({ kind: "none" });
+    if (!moved || target.kind === "none") return;
+    onDropped();
+    if (target.kind === "merge-into") {
+      record.options.onTabGroupDrop?.(key, target.kind, target.bandId, target.groupId);
+      return;
+    }
+    record.options.onTabGroupDrop?.(key, target.kind, "", "");
+  };
+  tab.addEventListener("pointermove", move);
+  tab.addEventListener("pointerup", finish);
+  tab.addEventListener("pointercancel", finish);
+}
 function bindWorkspaceEvents(container: HTMLElement): void {
+  // WS-011: a tab press that travelled far enough to tile is a drop, not a click; the flag lets the
+  // release apply the arrangement and swallows the click event the browser still fires afterwards.
+  let tabGroupDragLanded = false;
   if (typeof container.addEventListener !== "function" || workspaceEventDelegation.has(container)) return;
   workspaceEventDelegation.add(container);
   // The activity table and the chart are one vertical surface: scrolling
@@ -932,6 +1118,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     summary?.toggleAttribute("data-open", menu.open);
   }, true);
   container.addEventListener("pointerdown", (event) => {
+    tabGroupDragLanded = false;
     const target = event.target as HTMLElement | null;
     const columnHandle = target?.closest?.<HTMLElement>("[data-column-resize]");
     if (columnHandle) {
@@ -946,6 +1133,18 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     const detailsSplitter = target?.closest?.<HTMLElement>("[data-details-splitter]");
     if (detailsSplitter) {
       startDetailsResize(detailsSplitter, event);
+      return;
+    }
+    // WS-011 — the bars between tab groups resize their pair, and a tab pressed on a group strip can be
+    // dragged into a new band, a new column, or another group (:1741-1761).
+    const tabGroupSplitter = target?.closest?.<HTMLElement>("[data-tabgroup-split]");
+    if (tabGroupSplitter) {
+      startTabGroupResize(container, tabGroupSplitter, event);
+      return;
+    }
+    const tabGroupTab = target?.closest?.<HTMLElement>("[data-tabgroup-tab]");
+    if (tabGroupTab) {
+      if (event.button === 0) beginTabGroupDrag(container, tabGroupTab, event, () => { tabGroupDragLanded = true; });
       return;
     }
     // Drawing a relationship starts on an authoritative bar edge, and only
@@ -1208,11 +1407,18 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     }
   });
   container.addEventListener("click", (event) => {
-    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-desktop-window],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-move],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
+    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-desktop-window],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-tabgroup-tab],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-move],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
     if (!target) return;
     const record = workspaceRenderRecords.get(container);
     if (!record) return;
     const { state, options } = record;
+    if (target.dataset.tabgroupTab) {
+      // WS-011 :1726-1732 — clicking a tab inside a group makes it that group's active tab, which is the
+      // same activation the chrome strip performs. A dragged tab is handled by the drop, not here.
+      if (tabGroupDragLanded) return;
+      options.onTabGroupSelect?.(target.dataset.tabgroupTab as WorkspaceState["activeMenu"]);
+      return;
+    }
     if (target.dataset.activitySelectAll !== undefined) {
       // The scope contract lives in the main shell so the menu command and the
       // toolbar button take exactly the same state transition.
@@ -1915,6 +2121,46 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       split.style.setProperty("--cp-split-table", `${next}%`);
       tableSplitter.setAttribute("aria-valuenow", next.toFixed(0));
       if (split.dataset.splitKey) storeSplit(split.dataset.splitKey, next);
+      return;
+    }
+    const tabGroupBar = keyTarget?.closest?.<HTMLElement>("[data-tabgroup-split]");
+    if (tabGroupBar) {
+      // WS-011 :1766-1768 — arrows step the pair the focused bar divides, Home restores it, End opens it to
+      // the same maximum the pointer drag clamps to. Only the two sides around the bar ever move.
+      const stepKeys = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"];
+      if (!stepKeys.includes(event.key)) return;
+      const groupRecord = workspaceRenderRecords.get(container);
+      if (!groupRecord) return;
+      const gap = Number.parseInt(tabGroupBar.dataset.tabgroupGap ?? "", 10);
+      if (!Number.isFinite(gap)) return;
+      const barSiblings = Array.from(tabGroupBar.parentElement?.children ?? []) as HTMLElement[];
+      const barAt = barSiblings.indexOf(tabGroupBar);
+      const firstSide = barAt > 0 ? barSiblings[barAt - 1] : null;
+      const secondSide = barAt > 0 ? barSiblings[barAt + 1] ?? null : null;
+      if (!firstSide || !secondSide) return;
+      const pair = tabGroupBasisPercent(firstSide) + tabGroupBasisPercent(secondSide);
+      if (!(pair > 0)) return;
+      const verticalBar = tabGroupBar.dataset.tabgroupSplit !== "column";
+      const widens = verticalBar
+        ? event.key === "ArrowDown"
+        : (event.key === "ArrowRight") !== isRtlElement(tabGroupBar);
+      const current = (tabGroupBasisPercent(firstSide) / pair) * 100;
+      const next = event.key === "Home"
+        ? DEFAULT_TAB_GROUP_SPLIT
+        : event.key === "End"
+          ? MAX_TAB_GROUP_SPLIT
+          : stepTabGroupSplit(current, widens ? 2 : -2);
+      const share = (next / 100) * pair;
+      firstSide.style.flex = `0 1 ${share.toFixed(2)}%`;
+      secondSide.style.flex = `0 1 ${(pair - share).toFixed(2)}%`;
+      tabGroupBar.setAttribute("aria-valuenow", next.toFixed(0));
+      event.preventDefault();
+      groupRecord.options.onTabGroupResize?.(
+        verticalBar
+          ? { kind: "row", gap }
+          : { kind: "column", bandId: tabGroupBar.dataset.tabgroupBand ?? "", gap },
+        next,
+      );
       return;
     }
     const detailsSplitter = keyTarget?.closest?.<HTMLElement>("[data-details-splitter]");
@@ -3171,6 +3417,17 @@ function activitySelectionRequest(
 export type WorkspaceRendererOptions = {
   onMenuSelect?: (menu: WorkspaceState["activeMenu"]) => void;
   openWindows?: readonly WorkspaceState["activeMenu"][];
+  /**
+   * WS-011 — the tab-group arrangement the host holds for this project (Help v26 user-guide
+   * pages.txt:1718-1769). Absent or untiled means the window area shows the one active window, as before.
+   */
+  tabGroups?: TabGroupArrangement | null;
+  /** Clicking a tab inside a group, or dragging one into another group, activates it. */
+  onTabGroupSelect?: (menu: WorkspaceState["activeMenu"]) => void;
+  /** A splitter bar finished its drag (or took a keyboard step) at `percent` of its pair. */
+  onTabGroupResize?: (split: TabGroupSplitRef, percent: number) => void;
+  /** The outline a dragged tab was released over: a new band, a new column, or another group. */
+  onTabGroupDrop?: (menu: WorkspaceState["activeMenu"], target: "new-band" | "new-column" | "merge-into", bandId: string, groupId: string) => void;
   onWindowClose?: (menu: WorkspaceState["activeMenu"]) => void;
   /**
    * Tools > Disable Auto-Reorganization state for the main windows (Help v26 Ch.11 printed page 26 of
@@ -3371,7 +3628,14 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
     // Presentation changes repaint table classes and bar layers, which the
     // incremental selection path does not touch.
     workspaceRenderRecords.delete(container);
-  } else if (previous && applyIncrementalWorkspaceUpdate(container, previous.state, state, options)) {
+  } else if (
+    previous
+    // WS-011 — while either side of this render is tiled, the arrangement owns the whole window area, so
+    // the single-node swaps below (one root stage, one details rail) cannot describe it. Tiled repaints.
+    && !isTiledRender(options.tabGroups)
+    && !isTiledRender(previous.options.tabGroups)
+    && applyIncrementalWorkspaceUpdate(container, previous.state, state, options)
+  ) {
     workspaceRenderRecords.set(container, { state, options });
     return;
   }
@@ -3684,24 +3948,17 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
     else workspaceRoot.removeAttribute?.("data-cubi-print-break-groups");
   }
 
-  container.innerHTML = `
-    <section class="cp-workspace cp-p6-workspace" dir="${state.direction}" data-project="${escapeAttribute(state.context.project_id)}" data-active-menu="${state.activeMenu}" data-table-row-mode="${tablePresentation.rowHeightMode}" data-show-icons="${tablePresentation.showIcons}" data-line-numbers="${lineNumbers}" style="${escapeAttribute(presentationVars)}">
-      <header class="cp-header">
-        <div class="cp-brand"><img class="cp-brand-logo" src="${escapeAttribute(cubiPlatformLogoUrl())}" width="1536" height="664" alt="CUBI Platform" /></div>
-        <div class="cp-project" data-project-id="${escapeAttribute(state.context.project_id)}" title="${escapeAttribute(state.context.project_id)}">${escapeHtml(headerProjectLabel)}</div>
-        <div class="cp-revision">${escapeHtml(t.revision)} R${state.context.revision}</div>
-        <button type="button" id="cp-project-settings-open" class="cp-project-settings-open" data-project-settings aria-label="${escapeAttribute(t.projectSettings)}">${escapeHtml(t.projectSettings)}</button>
-      </header>
-      <div class="cp-p6-shell" data-left-tools="${toolbarRails.leftWide ? "wide" : "icon"}" data-right-tools="${toolbarRails.rightWide ? "wide" : "icon"}">
-        <nav class="cp-menu cp-p6-rail cp-navigation-tree cp-tool-rail" data-tool-rail="left" aria-label="${escapeAttribute(uiText(state.locale, "Left tool rail", "ریل ابزار چپ"))}">
-          ${toolbarRails.left}
-        </nav>
-        <div class="cp-p6-body">
-          ${state.activeMenu === "schedule" ? renderLayoutOptionsDialog(state, t, options) : ""}
-          <main class="cp-main" data-details-split data-bottom-layout="${bottomLayout}" data-details-collapsed="${detailsVisible ? "false" : "true"}" style="--cp-split-primary:${detailsSplit.toFixed(2)}%;--cp-split-details:${detailsSplit.toFixed(2)}%">
-            <div class="cp-p6-primary">
-              ${toolbarRails.floating}
-              <div class="cp-layout-selector-host" data-layout-selector-host data-workspace-menu="schedule" role="region" aria-label="${escapeAttribute(uiText(state.locale, "Activities layout", "چیدمان فعالیت‌ها"))}"></div>
+  // WS-011 — the tiling plane reads the arrangement the host holds. `null`, or an arrangement that is
+  // one band with one group, is the untiled workspace this render has always produced.
+  const tabGroups = options.tabGroups ?? null;
+  const tiledGroups = tabGroups && isTabGroupTiled(tabGroups) ? tabGroups : null;
+
+  /**
+   * WS-011 — the Activities window's body, lifted out of the primary area so a tab-group pane can host
+   * exactly what the untiled workspace paints. The untiled render calls it once, in the same spot, so its
+   * output is unchanged; a tiled render calls it only for the group whose active tab is Activities.
+   */
+  const scheduleRegionMarkup = (): string => `<div class="cp-layout-selector-host" data-layout-selector-host data-workspace-menu="schedule" role="region" aria-label="${escapeAttribute(uiText(state.locale, "Activities layout", "چیدمان فعالیت‌ها"))}"></div>
               <section class="cp-p6-split" data-panel-split data-top-layout="${topLayout}" data-split-key="${escapeAttribute(tableSplitKey)}" data-workspace-menu="schedule" style="--cp-split-table:${tableSplit.toFixed(2)}%">
                 <section id="cp-activity-grid" class="cp-panel cp-grid" ${!state.visiblePanels.activity_grid ? "hidden" : ""}${printMarks.activityTable ? "" : " data-print-include=\"off\""} data-workspace-menu="schedule" tabindex="-1">
                   <div class="cp-p6-grid-head">
@@ -3740,8 +3997,29 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
                   </div>
                   ${renderGantt(displayRows, state.relationships, state.ganttScale, state.calendarMode, scale, t, state.selectedActivityId, state.showGanttRelationships, presentation, state.locale, options.dataDate ?? null, state.projectCalendar, selectedActivityIdList(state), printGroupBreak, timescaleWindow)}
                 </section>`}`}
-              </section>
-              ${renderP6ModuleStage(container, state, t, options)}
+              </section>`;
+
+  container.innerHTML = `
+    <section class="cp-workspace cp-p6-workspace" dir="${state.direction}" data-project="${escapeAttribute(state.context.project_id)}" data-active-menu="${state.activeMenu}"${tiledGroups ? ' data-tabgroups="tiled"' : ""} data-table-row-mode="${tablePresentation.rowHeightMode}" data-show-icons="${tablePresentation.showIcons}" data-line-numbers="${lineNumbers}" style="${escapeAttribute(presentationVars)}">
+      <header class="cp-header">
+        <div class="cp-brand"><img class="cp-brand-logo" src="${escapeAttribute(cubiPlatformLogoUrl())}" width="1536" height="664" alt="CUBI Platform" /></div>
+        <div class="cp-project" data-project-id="${escapeAttribute(state.context.project_id)}" title="${escapeAttribute(state.context.project_id)}">${escapeHtml(headerProjectLabel)}</div>
+        <div class="cp-revision">${escapeHtml(t.revision)} R${state.context.revision}</div>
+        <button type="button" id="cp-project-settings-open" class="cp-project-settings-open" data-project-settings aria-label="${escapeAttribute(t.projectSettings)}">${escapeHtml(t.projectSettings)}</button>
+      </header>
+      <div class="cp-p6-shell" data-left-tools="${toolbarRails.leftWide ? "wide" : "icon"}" data-right-tools="${toolbarRails.rightWide ? "wide" : "icon"}">
+        <nav class="cp-menu cp-p6-rail cp-navigation-tree cp-tool-rail" data-tool-rail="left" aria-label="${escapeAttribute(uiText(state.locale, "Left tool rail", "ریل ابزار چپ"))}">
+          ${toolbarRails.left}
+        </nav>
+        <div class="cp-p6-body">
+          ${state.activeMenu === "schedule" ? renderLayoutOptionsDialog(state, t, options) : ""}
+          <main class="cp-main" data-details-split data-bottom-layout="${bottomLayout}" data-details-collapsed="${detailsVisible ? "false" : "true"}" style="--cp-split-primary:${detailsSplit.toFixed(2)}%;--cp-split-details:${detailsSplit.toFixed(2)}%">
+            <div class="cp-p6-primary">
+              ${toolbarRails.floating}
+              ${tiledGroups
+                ? renderTabGroupHost(container, state, t, options, tiledGroups, scheduleRegionMarkup)
+                : `${scheduleRegionMarkup()}
+              ${renderP6ModuleStage(container, state, t, options)}`}
             </div>
             <div class="cp-details-splitter" data-details-splitter data-split-key="${escapeAttribute(detailsSplitKey)}" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="${escapeAttribute(uiText(state.locale, "Resize activity area and details", "تغییر اندازهٔ ناحیهٔ فعالیت و جزئیات"))}" aria-valuemin="${MIN_DETAILS_SPLIT}" aria-valuemax="${MAX_DETAILS_SPLIT}" aria-valuenow="${detailsSplit.toFixed(0)}" data-resize-handle="details"><span></span></div>
             <aside id="cp-details" class="cp-panel cp-details" ${detailsVisible ? "" : "hidden"}${bottomPrintKey && !printMarks[bottomPrintKey] ? " data-print-include=\"off\"" : ""}${topLayout === "activity-network" && bottomLayout === "trace-logic" ? " data-print-break-before=\"page\"" : ""} data-bottom-surface="${bottomLayout}" data-workspace-menu="project schedule progress resources cost documents reports control settings" aria-labelledby="${bottomLayoutHeading(bottomLayout)}">${renderBottomPaneContent(state, t, container, options)}</aside>
@@ -4215,8 +4493,106 @@ export function refreshProjectRegister(container: HTMLElement): void {
   }
 }
 
-function renderP6ModuleStage(container: HTMLElement, state: WorkspaceState, t: WorkspaceLabels, options: WorkspaceRendererOptions): string {
-  if (state.activeMenu === "schedule") return `<section id="cp-p6-module-stage" class="cp-p6-module-stage" data-workspace-menu="schedule" hidden></section>`;
+/**
+ * WS-011 — `true` when an arrangement actually divides the window area. A null arrangement, or one band
+ * holding every open tab, is the untiled workspace: nothing to repaint around and no splitter to draw.
+ */
+function isTiledRender(arrangement: TabGroupArrangement | null | undefined): boolean {
+  return Boolean(arrangement && isTabGroupTiled(arrangement));
+}
+
+/**
+ * WS-011 — the tiling plane. Help v26 "Tile windows horizontally or vertically" (user-guide
+ * pages.txt:1718-1769) divides the window area into tab groups: `New Horizontal Tab Group` puts the active
+ * tab in a band below the last one (:1738-1740), `New Vertical Tab Group` puts it in a group at the band's
+ * outer-most edge (:1753-1755), a group holding a single tab paints only that tab's title bar rather than a
+ * tab (:1730-1732), and the bars between the groups resize the pair they divide (:1766-1768).
+ *
+ * Every pane hosts the real window body, so a tiled workspace is the same surface rearranged rather than a
+ * picture of it. The pane's body drops the `data-workspace-menu` scoping the single-window switch hides on:
+ * inside a group the pane IS the window, and the root's active menu belongs to a different group.
+ */
+function renderTabGroupHost(
+  container: HTMLElement,
+  state: WorkspaceState,
+  t: WorkspaceLabels,
+  options: WorkspaceRendererOptions,
+  arrangement: TabGroupArrangement,
+  scheduleRegion: () => string,
+): string {
+  const locale = state.locale;
+  const windowTitle = (key: WorkspaceMenuKey): string => uiText(locale, WINDOW_TITLES[key].en, WINDOW_TITLES[key].fa);
+  const paneBody = (group: WorkspaceTabGroup, key: WorkspaceMenuKey): string => {
+    // The pane showing the window the shell believes is active keeps the root stage's id, so the code that
+    // refreshes it (workspace-view itself, main.ts's reveal paths) keeps finding exactly one element. Every
+    // other pane needs its own id: two nodes may not share one, and a second #cp-p6-module-stage would make
+    // that lookup answer whichever pane the browser reached first rather than the window on screen.
+    const stageId = key === state.activeMenu ? "cp-p6-module-stage" : `cp-tabgroup-stage-${group.id}`;
+    const raw = key === "schedule"
+      ? scheduleRegion()
+      : renderP6ModuleStage(container, { ...state, activeMenu: key }, t, options, stageId);
+    // Each pane is the window it shows, so it carries the menu token the per-window rules read. Without
+    // it a tiled schedule pane inherits the root's active menu and `.cp-p6-split` stays hidden (5969).
+    const body = raw.replace(/ data-workspace-menu=/g, " data-tabgroup-menu=");
+    return `<div class="cp-tabgroup-surface cp-p6-workspace" data-active-menu="${escapeAttribute(key)}" data-tabgroup-surface="${escapeAttribute(group.id)}">${body}</div>`;
+  };
+  const tab = (band: WorkspaceTabBand, group: WorkspaceTabGroup, key: WorkspaceMenuKey): string => {
+    const active = key === (group.active ?? group.windows[0]);
+    const title = windowTitle(key);
+    const close = uiText(locale, "Close", "بستن");
+    // The shell's own strip is gone while the area is tiled, so its controls move here: the label activates
+    // through the group (data-tabgroup-tab) and the × through data-window-close, the same attribute the
+    // untiled workspace already listens for (:1726-1731).
+    return `<span class="cp-tabgroup-tab${active ? " is-active" : ""}" role="tab" aria-selected="${active}" data-tabgroup-tab="${escapeAttribute(key)}" data-tabgroup-band="${escapeAttribute(band.id)}" data-tabgroup-group="${escapeAttribute(group.id)}" tabindex="${active ? 0 : -1}"><button type="button" class="cp-tabgroup-tab-label" title="${escapeAttribute(title)}">${workspaceIcon(WORKSPACE_WINDOW_ICONS[key])}<span>${escapeHtml(title)}</span></button><button type="button" class="cp-tabgroup-tab-close" data-window-close="${escapeAttribute(key)}" aria-label="${escapeAttribute(close + " " + title)}" title="${escapeAttribute(close + " " + title)}">×</button></span>`;
+  };
+  const pane = (band: WorkspaceTabBand, group: WorkspaceTabGroup, width: number): string => {
+    const key = group.active ?? group.windows[0] ?? null;
+    const head = tabGroupShowsStrip(group)
+      ? `<div class="cp-tabgroup-tabs" role="tablist" aria-label="${escapeAttribute(uiText(locale, "Tabs in this tab group", "زبانه‌های این گروه زبانه"))}">${group.windows.map((win) => tab(band, group, win)).join("")}</div>`
+      : `<div class="cp-tabgroup-title" data-tabgroup-title="${escapeAttribute(group.id)}"${key ? ` data-tabgroup-tab="${escapeAttribute(key)}" data-tabgroup-band="${escapeAttribute(band.id)}" data-tabgroup-group="${escapeAttribute(group.id)}"` : ""} title="${escapeAttribute(key ? windowTitle(key) : "")}">${key ? workspaceIcon(WORKSPACE_WINDOW_ICONS[key]) : ""}<span>${escapeHtml(key ? windowTitle(key) : uiText(locale, "Tab group", "گروه زبانه"))}</span><button type="button" class="cp-tabgroup-tab-close" data-window-close="${key ? escapeAttribute(key) : ""}"${key ? "" : " disabled"} aria-label="${escapeAttribute(uiText(locale, "Close", "بستن") + (key ? " " + windowTitle(key) : ""))}">×</button></div>`;
+    const body = key
+      ? paneBody(group, key)
+      : `<p class="cp-empty">${escapeHtml(uiText(locale, "This group has no open window", "این گروه پنجرهٔ باز ندارد"))}</p>`;
+    return `<section class="cp-tabgroup-pane" data-tabgroup-pane="${escapeAttribute(group.id)}" data-tabgroup-band="${escapeAttribute(band.id)}" data-tabgroup-window="${key ? escapeAttribute(key) : ""}" style="flex:0 1 ${width.toFixed(2)}%">${head}<div class="cp-tabgroup-body">${body}</div></section>`;
+  };
+  const splitter = (kind: "row" | "column", band: WorkspaceTabBand | null, gap: number, percent: number): string =>
+    `<div class="cp-tabgroup-splitter cp-tabgroup-splitter-${kind}" data-tabgroup-split="${kind}"${band ? ` data-tabgroup-band="${escapeAttribute(band.id)}"` : ""} data-tabgroup-gap="${gap}" role="separator" aria-orientation="${kind === "row" ? "horizontal" : "vertical"}" tabindex="0" aria-label="${escapeAttribute(kind === "row" ? uiText(locale, "Resize the tab group heights", "تغییر ارتفاع گروه‌های زبانه") : uiText(locale, "Resize the tab group widths", "تغییر عرض گروه‌های زبانه"))}" aria-valuemin="${MIN_TAB_GROUP_SPLIT}" aria-valuemax="${MAX_TAB_GROUP_SPLIT}" aria-valuenow="${Math.round(percent)}" data-resize-handle="tab-group"><span></span></div>`;
+  const bands = arrangement.bands.map((band, bandIndex) => {
+    const widths = arrangement.widths[band.id] ?? evenSplit(band.groups.length);
+    const cells: string[] = [];
+    band.groups.forEach((group, groupIndex) => {
+      if (groupIndex > 0) cells.push(splitter("column", band, groupIndex - 1, pairSplitPercent(widths, groupIndex - 1)));
+      cells.push(pane(band, group, widths[groupIndex] ?? 100 / band.groups.length));
+    });
+    const bar = bandIndex > 0
+      ? splitter("row", null, bandIndex - 1, pairSplitPercent(arrangement.heights, bandIndex - 1))
+      : "";
+    return `${bar}<div class="cp-tabgroup-band" data-tabgroup-band="${escapeAttribute(band.id)}" style="flex:0 1 ${(arrangement.heights[bandIndex] ?? 100).toFixed(2)}%">${cells.join("")}</div>`;
+  });
+  // The host names the shape it is showing rather than the last command pressed (:1723 stacked bands,
+  // :1724 side-by-side groups, both after step 2 then step 3 of the procedure), which is what the CSS and the
+  // witness read to tell a horizontal tiling from a vertical one.
+  const groupCount = arrangement.bands.reduce((sum, band) => sum + band.groups.length, 0);
+  const windowCount = arrangement.bands.reduce(
+    (sum, band) => sum + band.groups.reduce((inner, group) => inner + group.windows.length, 0),
+    0,
+  );
+  return `<div class="cp-tabgroup-host" role="group" aria-label="${escapeAttribute(uiText(locale, "Tab groups", "گروه‌های زبانه"))}" data-tabgroup-tiling="${tabGroupTiling(arrangement)}" data-tabgroup-band-count="${arrangement.bands.length}" data-tabgroup-group-count="${groupCount}" data-tabgroup-window-count="${windowCount}">${bands.join("")}</div>`;
+}
+
+/**
+ * The body of the active window. `stageId` exists for WS-011: a tab-group pane hosts a second window, and
+ * two elements may not share the root stage's id, so a pane passes its own. The untiled workspace keeps the
+ * id the rest of the app and the audit probe query.
+ */
+function renderP6ModuleStage(
+  container: HTMLElement,
+  state: WorkspaceState,
+  t: WorkspaceLabels,
+  options: WorkspaceRendererOptions,
+  stageId = "cp-p6-module-stage",
+): string {
+  if (state.activeMenu === "schedule") return `<section id="${stageId}" class="cp-p6-module-stage" data-workspace-menu="schedule" hidden></section>`;
   const navigation = getWorkspaceNavigation(state.activeMenu);
   const title = getWorkspaceNavigationLabel(navigation, state.locale);
   const status = getWorkspaceNavigationStatusLabel(navigation, state.locale);
@@ -4373,7 +4749,7 @@ function renderP6ModuleStage(container: HTMLElement, state: WorkspaceState, t: W
     default:
       body = "";
   }
-  return `<section id="cp-p6-module-stage" class="cp-p6-module-stage" data-p6-module="${escapeAttribute(state.activeMenu)}" data-workspace-menu="${escapeAttribute(state.activeMenu)}">
+  return `<section id="${stageId}" class="cp-p6-module-stage" data-p6-module="${escapeAttribute(state.activeMenu)}" data-workspace-menu="${escapeAttribute(state.activeMenu)}">
     <header class="cp-p6-module-head"><div><h2>${escapeHtml(title)}</h2><span>${escapeHtml(status)}</span></div><span class="cp-p6-module-surface">${escapeHtml(uiText(state.locale, "Workspace page", "صفحهٔ محیط کار"))}</span></header>
     <div class="cp-p6-module-body">${body}</div>
   </section>`;

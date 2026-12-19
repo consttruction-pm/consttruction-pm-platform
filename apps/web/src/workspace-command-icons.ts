@@ -135,6 +135,12 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "view.calendar": "calendar",
   "view.close-window": "close",
   "view.windows": "workspace",
+  // WS-011: the flyout groups the open windows, and its two tiling rows are the split-panel and
+  // side-by-side glyphs the shell already draws for those shapes; merging collapses them back.
+  "view.tab-groups": "group",
+  "view.tab-groups.horizontal": "panels",
+  "view.tab-groups.vertical": "columns",
+  "view.tab-groups.merge": "collapse",
   // Project
   "project.activities": "gantt",
   "project.settings": "project",
