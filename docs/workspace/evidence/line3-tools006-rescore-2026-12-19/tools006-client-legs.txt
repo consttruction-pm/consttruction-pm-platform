@@ -1,0 +1,67 @@
+start 2026-12-19T05:13:14Z head=0051a8f6437b278cad066a7ed515dacfbecc0688
+=== TYPECHECK tsconfig.test.json 2026-12-19T05:13:15Z
+=== EXIT typecheck exit=0
+=== LEG src/top-down-estimation-api.test.ts 2026-12-19T05:14:32Z
+✔ the row read answers the dialog's own fields and query (12.9188ms)
+✔ an unfiltered read sends no query and a blank filter is no filter (0.9681ms)
+✔ a row that is not the contract stops in the client (0.8177ms)
+✔ the catalogue carries the vocabularies the dialog is built from (2.0786ms)
+✔ the stored weights answer with both labels and the precondition sentence (1.8895ms)
+✔ weights go out as one PUT holding only the rows the dialog holds (1.085ms)
+✔ a transport without PUT or DELETE refuses instead of guessing a verb (0.6279ms)
+✔ a deleted weight names the row it removed (0.7127ms)
+✔ function points come back as the server's three blocks (2.4857ms)
+✔ Calculate answers before Ch.11 step 11 types the productivity (4.7158ms)
+✔ an incomplete characteristic set stays the server's refusal (0.723ms)
+✔ the estimate body carries only what the method reads (0.7965ms)
+✔ a plan parses the distribution and the exclusions it is answered with (1.9491ms)
+✔ an assignment with no cost still parses, and a cost of a wrong type still does not (0.9363ms)
+✔ a plan document the router did not send is refused before it is painted (0.7198ms)
+✔ Apply sends the estimate plus the button's own fields and parses the receipt (1.4337ms)
+✔ Save As keeps the estimate and the plan it was saved with (1.0761ms)
+✔ History clamps its limit and lists the stored estimates without their plans (1.1621ms)
+✔ one opened estimate and its replay come back as the router's documents (1.4598ms)
+✔ an empty estimation id never reaches the router (0.4313ms)
+✔ the preview is stale the moment a control it was computed from moves (0.6999ms)
+✔ the dialog says which number is still missing, in the order it asks (0.4251ms)
+✔ the vocabularies and the path follow the server (0.4265ms)
+✔ a server refusal keeps its code and its own message key (0.4002ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1712.3379
+=== EXIT src/top-down-estimation-api.test.ts exit=0
+=== LEG src/workspace-top-down-estimation.test.ts 2026-12-19T05:14:40Z
+✔ a reader sees the estimate and is offered no way to write it (61.7377ms)
+✔ opening reads the row and the catalogue, and plans nothing while a number is missing (9.5824ms)
+✔ typing Estimated Units posts the body the controls describe and paints the plan (7.9374ms)
+✔ the adjustment is sent trimmed, so the pane answers its own preview (6.7982ms)
+✔ moving a control retires the preview it answered before the next read finishes (7.6016ms)
+✔ the first Apply click only names what will be written (35.5112ms)
+✔ the second click posts confirm=yes, paints the receipt, and tells the workspace once (23.426ms)
+✔ the Weights tab seeds from the register and never sends a blank box as zero (13.9622ms)
+✔ a weight refusal names the scopes it refused instead of only its code (5.4591ms)
+✔ Remove deletes exactly the weight it was clicked on and re-reads the register (5.9491ms)
+✔ choosing a resource follows its class and re-reads the row scoped to it (32.6901ms)
+✔ History opens from the window and lists the stored estimates, newest selected (5.6734ms)
+✔ selecting an estimate in History re-reads that estimate and answers its own tabs (17.1645ms)
+✔ History Apply asks once, then replays the stored estimate and tells the workspace (10.9061ms)
+✔ a reader opens History but is offered no Apply (4.3028ms)
+✔ Function Points mounts each dialog with the attributes the witness reads (11.5256ms)
+✔ the window's repaint leaves an open sub-dialog mounted with its own receipt (36.7532ms)
+✔ typing the average productivity answers Estimated Units from the server (19.6762ms)
+✔ the dialog states no Estimated Units before Ch.11 has figures to derive them from (7.8709ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1478.7809
+=== EXIT src/workspace-top-down-estimation.test.ts exit=0
+done 2026-12-19T05:14:45Z
