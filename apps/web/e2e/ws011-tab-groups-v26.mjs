@@ -688,11 +688,17 @@ async function main() {
       // The window on screen before the reload is whichever one the last gesture activated, and the activity
       // grid paints only when that is Activities, so the reload wait belongs to the tiling plane itself: the
       // host back with one surface per stored group and each surface holding its window's stage node.
+      // Written as one template literal rather than four concatenated fragments: the harness gate
+      // `e2e/harness-selectors.test.mjs:415-429` reads the FIRST literal handed to `waitFor` to prove the arrow
+      // is called rather than passed, and a fragment ends mid-expression, so the concatenation read as a bug.
       await page.waitFor(
-        `(() => { const host = document.querySelector(".cp-tabgroup-host"); if (!host) return false;` +
-        ` const surfaces = [...host.querySelectorAll(".cp-tabgroup-surface[data-active-menu]")];` +
-        ` return surfaces.length === ${groupsBefore}` +
-        ` && surfaces.every((surface) => surface.querySelector("[data-tabgroup-menu]")); })()`,
+        `(() => {
+          const host = document.querySelector(".cp-tabgroup-host");
+          if (!host) return false;
+          const surfaces = [...host.querySelectorAll(".cp-tabgroup-surface[data-active-menu]")];
+          return surfaces.length === ${groupsBefore}
+            && surfaces.every((surface) => surface.querySelector("[data-tabgroup-menu]"));
+        })()`,
         "the tiled area came back with a body in every group",
       );
       await sleep(1500);
