@@ -1,0 +1,63 @@
+Help gates, the line-ending census, the citation re-dump, and the green-run digests, taken after the seventh
+witness run was recorded and the ledger row was spliced for it. Every number here came off a command run in this
+checkout at head `3794e0253` on 2026-12-19, with this round's files uncommitted. No product path and no test path
+moved since `3794e0253` was pushed: the carry's own diff over its first parent is 10 paths, and the only tracked
+changes in the working tree are the ledger row, this bundle's index, and the three records being parked here.
+
+  PYTHONPATH=<checkout>/src py -3 -X utf8 -B -m pytest tests/test_help_quote_pairing.py tests/test_help_booklet_register.py -q
+    .................................                                        [100%]
+    33 passed in 37.92s
+
+The count is the same 33 the earlier records hold - 26 in `tests/test_help_booklet_register.py` and 7 in
+`tests/test_help_quote_pairing.py` - with nothing skipped or xfailed. The splice script's own counter read 0 added
+lines carrying a printed-page address, and `git diff --numstat` over `docs/audit/fix-log-scenario.md` reads 19 added
+/ 5 removed, so the append is a paragraph edit rather than a rewrite and had no cite to pair.
+
+Line endings of `docs/audit/fix-log-scenario.md` after the splice, counted over the bytes:
+    bytes 275735 -> 277029   CRLF 2816   bare LF 0   lone CR 0
+
+The splice is anchored on three unique strings and refuses before writing if any count is not exactly 1; `--check`
+was run first and read "anchors: 3, every one unique". It also aborts if the ledger holds a bare LF, because a CRLF
+round trip over mixed endings would rewrite lines this unit did not touch.
+
+Citation census, re-dumped over this tree with `scripts/dump-cites.py`:
+    files scanned 42 | rows 563 | markdown code-span mentions skipped 83
+    docs/audit/fix-log-scenario.md: 155 cite rows, 84 blind
+
+That dump is not parked in the repository, because it turned out to be a duplicate rather than a new measurement:
+parsed row by row against the parked `logs/ledger-cites-after-splice.txt`, all 155 rows agree in verdict, cited band,
+kind and line number, and the highest row line is 2717 in both. Every cite this file holds sits above the paragraph
+this round edited, which is the strongest available statement that the splice touched none of them. The duplicate is
+kept outside the tree as `cubi-gates/sc36-plan/ledger-cites-after-run7-splice-duplicate.txt`.
+
+The ledger's 155 rows and 84 blind are the numbers the parked run-5 record holds, so this round moved neither. The
+one difference is the whole-tree skipped-mention total: that older header reads 81 while this run reads 83. Measured
+with the checker's own `CITE` and `CODE` regexes over the ledger blob at each head, the file holds 81 at the merge
+base `7b979b725` and 83 at every blob from `e08dc5643` (this unit's first ledger row) through `ca9a482ae`,
+`ab9fdcc44` and `3794e0253`. The 81 therefore belongs to the age of that record's snapshot, not to this round's
+edit; the older file is left exactly as it was measured rather than restated.
+
+Green-run distinctness, by sha256 over the bundle's own copies:
+    witness-evidence-a052a4506-green.json  df76104642aae6c6  20582 B
+    witness-evidence-51c077e4e-green.json  3baa1fec7bb48f7c  20582 B
+    witness-evidence-f437d2b02-green.json  6e489758121a8d26  20582 B
+    witness-evidence-ca9a482ae-green.json  fbf98cb18b7b24ec  20582 B
+    witness-evidence-3794e0253-green.json  1703be78d4a1e251  20582 B
+    logs/harness-50429795348.log           a914769279d61866   5721 B
+    logs/harness-50431670523.log           e527060c03cf06ee   5721 B
+    logs/harness-50467805626.log           33906dfddcce17b6   5721 B
+    logs/harness-50471859703.log           059ae36a458bca64   5721 B
+    logs/harness-50475285425.log           fd2b687039c50798   5721 B
+Five evidence records of identical size are five different blobs, and the five green harness logs are 5721 B each
+with five different digests. Sizes are therefore never quoted as evidence of separateness here, only digests.
+
+One environment fact belongs in this record because it changes what a local command can see. This checkout is a cone
+sparse-checkout worktree (`git sparse-checkout list` reads `.github`, `apps/web`, `docs/audit`, `docs/qa`,
+`docs/reference`, `docs/workspace/architecture`, `docs/workspace/evidence/sc22-*`, `sc33-*`, `sc35-*`, `sc36-*`,
+`docs/workspace/reference`, `scripts`, `src`, `tests`, `tools`), which is how a 3.5 GB disk hosts three line
+worktrees. So Line 3's carried evidence folders - `pct001-status-updates-2026-12-19`, `sec-line3-module-gate-unlisted-2026-12-19`,
+`tools007-visualizer-refusal-2026-12-19` - are in the index and in the tree but not on disk, and `git status`
+correctly reports no deletion for them. What that does and does not affect here: the carry proof reads blobs
+through `git show`, so its 10-path arithmetic is unaffected; the Help gates read `src/`, `tests/`, `apps/web` and
+`docs/audit`, all of which are materialized, so their 33 passed is not a pass over an emptied surface; and the
+browser verdict was taken on Actions against a full checkout of `3794e0253`, not over this worktree's file set.

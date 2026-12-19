@@ -1,0 +1,51 @@
+Help gates, the line-ending census, and the prover re-checks, taken after the CI-witness append and the two landing
+instruments changed. Every number below was read off a command run in this checkout, not carried over from the row it
+describes.
+
+Ran 2026-12-19 from the SC-36 checkout at head f437d2b02, with this commit's four documentation edits and four new
+bundle files in the working tree. No product path and no test path moved since f437d2b02 was pushed, which is why the
+code state the Actions legs measured is the code state these gates read.
+
+  PYTHONPATH=<checkout>/src py -3 -X utf8 -B -m pytest tests/test_help_quote_pairing.py tests/test_help_booklet_register.py -q
+    .................................                                        [100%]
+    33 passed in 41.46s          (before the append)
+    33 passed in 39.74s          (after the append: the fifth-run sentences, the Instruments paragraph, the record rows)
+
+The count is the same 33 that logs/register-gate-after-census-amend.txt recorded: 26 in
+tests/test_help_booklet_register.py and 7 in tests/test_help_quote_pairing.py. Nothing was skipped or xfailed, and the
+cross-document census the register gate pins still reads its five named rows across three files, so this append created
+no citation - `git diff -U0 docs/audit/fix-log-scenario.md` has no added line matching a p.NN address (counted: 0).
+
+Line endings of docs/audit/fix-log-scenario.md after the append, counted over the decoded text rather than inferred from
+the diffstat:
+    bytes 273740   CRLF 2794   bare LF 0   lone CR 0
+    git diff --numstat:  21 added, 3 removed       (a paragraph rewrite plus an append, not a whole-file rewrite)
+
+Prover re-checks after the generalisation, both against SC-35's recorded landing (squash 76ccabfd0, parent a834956c6,
+gated head e71949eac) so the change is measured against a landing whose true answer is already known:
+
+  without --unit                          landed 45 path(s): 35 under docs/workspace/evidence/sc35-flyout-retry-2026-12-18,
+                                          10 outside it
+                                          VERDICT: SC35 LANDING PROOF PASS (real)
+  --unit …/sc36-copy-baselines-dialog-2026-12-19
+                                          landed 45 path(s): 0 under that folder, 45 outside it
+                                          VERDICT: SC36 LANDING PROOF PASS (real)
+
+The first line is the string SC-35's own landing record quotes, reproduced byte for byte, which is what makes the
+default safe. The second shows the verdict tag following the unit, so one instrument cannot be quoted as having
+certified a different landing than the one it was pointed at.
+
+With all three controls on the same commit: `VERDICT: CONTROLS HOLD (each planted state was convicted by the check that
+should catch it)`, `HEAD before f437d2b02 == after f437d2b02: True (the proof moves no refs and checks nothing out)`,
+and `git status --porcelain` identical before and after the run (8 lines: 4 modified, 4 untracked - this round's own
+files). The run also printed `CONTROL FAILED: the proof changed tracked files, so it is not read-only`, quoting "4
+tracked modification(s), 4 untracked line(s)"; that is the guard reading this working tree, which held uncommitted
+documentation edits at the time, and the identical before/after status is what separates that from the proof having
+touched anything. At landing time the tree is committed and the same guard must print 0 tracked modification(s), which
+is the string scripts/land-sc36.py requires before it calls the merge proved.
+
+Files this commit adds: ci-witness-run-50467805626-green.txt, witness-evidence-f437d2b02-green.json (20582 B, sha256
+starting 6e4897581), logs/harness-50467805626.log (5721 B, sha256 starting 33906dfdd), and this record.
+Files it modifies: summary.md, docs/audit/fix-log-scenario.md,
+docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19/scripts/land-sc36.py,
+docs/workspace/evidence/sc35-flyout-retry-2026-12-18/scripts/prove-sc35-squash-landing.py.

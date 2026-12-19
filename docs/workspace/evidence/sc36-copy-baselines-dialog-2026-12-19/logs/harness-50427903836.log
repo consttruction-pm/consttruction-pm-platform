@@ -1,0 +1,59 @@
+Starting an isolated preview runtime (temporary SQLite, random port)
+Preview runtime: http://127.0.0.1:45837
+
+[S1] a normal project row's context menu offers Create Reflection
+  captured projects-scenario-e2e/s1-source-row-menu.png
+  PASS S1. a normal project row's context menu offers Create Reflection
+
+[S2] Create Reflection copies the source and the register shows the What-If row
+  captured projects-scenario-e2e/s2-reflection-in-register.png
+  PASS S2. Create Reflection copies the source and the register shows the What-If row
+
+[S2b] the reflection's activity is edited over the real PATCH route so it differs from the source
+  PASS S2b. the reflection's activity is edited over the real PATCH route so it differs from the source
+
+[S3] the What-If row's context menu offers Preview Changes to Project
+  captured projects-scenario-e2e/s3-reflection-row-menu.png
+  PASS S3. the What-If row's context menu offers Preview Changes to Project
+
+[S4] Preview Changes opens the merge dialog over the server grid
+  captured projects-scenario-e2e/s4-merge-dialog.png
+  PASS S4. Preview Changes opens the merge dialog over the server grid
+
+[S4b] the dialog's controls behave in the browser: Select/Clear All, the per-activity mark, the group-by switch
+  captured projects-scenario-e2e/s4b-dialog-controls.png
+  PASS S4b. the dialog's controls behave in the browser: Select/Clear All, the per-activity mark, the group-by switch
+
+[S5] Merge Changes applies the marked changes to the source project
+  captured projects-scenario-e2e/s5-merge-outcome.png
+  PASS S5. Merge Changes applies the marked changes to the source project
+
+[S5b] the applied merge paints the post-merge instruction on the register, in English
+  captured projects-scenario-e2e/s5b-post-merge-notice-en.png
+  PASS S5b. the applied merge paints the post-merge instruction on the register, in English
+
+[S8] the Prior-to-merging baseline box leaves a real baseline in the source project
+  captured projects-scenario-e2e/s8-baseline-box-ticked.png
+  PASS S8. the Prior-to-merging baseline box leaves a real baseline in the source project
+
+[S8b] the Copy Baselines dialog lists the source's baselines and OK copies the marked one
+  FAIL S8b. the Copy Baselines dialog lists the source's baselines and OK copies the marked one
+
+Evidence: /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/scenario-register-mount-2026-12-08
+status failed pass 9 nonpass 1 skipped 0 exceptions 0 consoleErrors 0 apiFailures 0 expected 0 dirty 0
+
+E2E FAILED: PAGE_EVALUATION_FAILED: SyntaxError: missing ) after argument list
+(async () => {
+        const response = await fetch("/api/projects/"preview-rps-01"/scenario/copy-baselines");
+        const body = await response.json().catch(() => ({}));
+        const listed = await fetch("/api/projects/"preview-rps-01"/p6/baselines")
+          .then((r) => r.json()).catch(() => ({}));
+        return {
+          status: response.status,
+          body,
+          baselineNames: (listed.baselines ?? []).map((entry) => entry.baseline?.name ?? null),
+        };
+      })()
+exceptions: []
+apiFailures: []
+consoleErrors: []

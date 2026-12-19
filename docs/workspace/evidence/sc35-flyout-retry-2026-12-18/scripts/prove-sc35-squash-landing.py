@@ -23,10 +23,13 @@ checkout cannot be disturbed by the act of proving.
 
 Usage:
   py -3 -X utf8 -B prove-sc35-squash-landing.py --root <checkout> --squash <sha> --parent <sha> --branch <sha>
-                                               [--control-mismatch] [--control-rewritten] [--control-dropped]
+                                               [--unit <evidence folder>] [--control-mismatch] [--control-rewritten]
+                                               [--control-dropped]
 
 Exit 0 only when the real triple passes (and, if requested, every control was convicted by its own named reason).
-The unit folder is the only path prefix this instrument assumes; every count it prints comes from git.
+The unit folder is the only path prefix this instrument assumes, and --unit now names it: SC-36 certifies its own
+landing through this same instrument rather than by a copy of it, which would be a second file free to drift.
+Every count it prints comes from git.
 """
 import argparse
 import os
@@ -36,6 +39,13 @@ import tempfile
 
 UNIT = "docs/workspace/evidence/sc35-flyout-retry-2026-12-18"
 PY = sys.executable
+
+
+def unit_tag():
+    """`sc36-copy-baselines-dialog-2026-12-19` -> `SC36`, so the verdict line names the unit being certified
+    rather than the unit that first wrote the instrument. With the default --unit this prints SC35, which is the
+    string SC-35's own landing record quotes."""
+    return UNIT.rsplit("/", 1)[-1].split("-")[0].upper()
 
 
 def git(root, *args, **kw):
@@ -133,14 +143,16 @@ def prove(root, squash, parent, branch, tag):
                        "file this branch does not have" % len(misplaced))
 
     outside = sorted(p for p in landed if not p.startswith(UNIT))
-    print("  landed paths outside the unit folder: %d%s"
-          % (len(outside), "" if not outside else " (all %d are the unit's own)" % len(landed)))
+    # The first version of this line printed "all N are the unit's own" whenever a path was outside the unit
+    # folder, which is the opposite of what it had just counted. It states the partition instead.
+    print("  landed %d path(s): %d under %s, %d outside it"
+          % (len(landed), len(landed) - len(outside), UNIT, len(outside)))
     for p in outside[:8]:
         print("     outside %s" % p)
     if not reasons:
-        print("VERDICT: SC35 LANDING PROOF PASS (%s)" % tag)
+        print("VERDICT: %s LANDING PROOF PASS (%s)" % (unit_tag(), tag))
     else:
-        print("VERDICT: SC35 LANDING PROOF REFUSES (%s)" % tag)
+        print("VERDICT: %s LANDING PROOF REFUSES (%s)" % (unit_tag(), tag))
         for w in reasons:
             print("  because %s" % w)
     return (1 if reasons else 0), reasons
@@ -217,20 +229,25 @@ def run_controls(root, a, landed):
 
 
 def main():
+    global UNIT
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
     ap.add_argument("--squash", required=True)
     ap.add_argument("--parent", required=True)
     ap.add_argument("--branch", required=True)
+    ap.add_argument("--unit", default=UNIT, help="the evidence folder that owns this landing; anything landed outside "
+                                                "it is reported. The instrument is unit-agnostic in its measurements, "
+                                                "so a second unit proves its landing here instead of copying this file.")
     ap.add_argument("--control-mismatch", action="store_true")
     ap.add_argument("--control-rewritten", action="store_true")
     ap.add_argument("--control-dropped", action="store_true")
     a = ap.parse_args()
+    UNIT = a.unit.strip("/")
     root = os.path.abspath(a.root)
     flags = "".join(" --control-%s" % n for n in ("mismatch", "rewritten", "dropped") if getattr(a, "control_" + n))
-    print("SC-35 squash-landing proof, read from the repository at %s" % root)
-    print("Ran: %s -X utf8 -B %s --root %s --squash %s --parent %s --branch %s%s"
-          % (PY, os.path.abspath(__file__), root, a.squash, a.parent, a.branch, flags))
+    print("%s squash-landing proof, read from the repository at %s" % (UNIT.rsplit("/", 1)[-1], root))
+    print("Ran: %s -X utf8 -B %s --root %s --squash %s --parent %s --branch %s --unit %s%s"
+          % (PY, os.path.abspath(__file__), root, a.squash, a.parent, a.branch, UNIT, flags))
     before = git(root, "rev-parse", "HEAD")
     rc, _ = prove(root, a.squash, a.parent, a.branch, "real")
     landed_tree = git(root, "rev-parse", "%s^{tree}" % a.squash)

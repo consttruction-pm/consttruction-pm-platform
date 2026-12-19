@@ -2361,6 +2361,11 @@ def open_preview_runtime(
         baselines=repositories.baselines,
         baseline_activities=repositories.baseline_activities,
         baseline_role_assignments=repositories.baseline_assignments,
+        # The Copy Baselines dialog's Copy column is bounded by the Admin Preferences tab
+        # (G57535-02 corpus 30103-30107), and this is the one place in the product where a
+        # documented project copy happens -- so the same policy object every other
+        # ceiling-consuming surface above is wired to is wired here too.
+        data_limits=data_limits_policy,
         clock=PreviewClock().now,
         audit=central_audit_recorder,
     )
