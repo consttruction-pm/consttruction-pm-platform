@@ -29,6 +29,16 @@ The merge also brought line 5's CB-52 change to `apps/web/e2e/witness-boot.mjs`,
 `tests/test_witness_report_gate_contract.py` was re-run against the combined tree: 4 passed
 (`logs/gate-contract-test-on-combined-tree.txt`).
 
+The transcripts in the previous paragraph describe the head `b5c1f2992e1f88615ec4603f415b71cbf2f77426`,
+and the seven workflow checks are green on that head too
+(`logs/ci-watch-2600-head-b5c1f2992.log`, `ALL_COMPLETED poll=21` at 22:19:20Z), Vercel's rate-limit
+status again the only red. This record commit rides on top of it and touches documentation only, so its
+own CI state is carried by blob equality rather than re-argument: all five inputs the witnesses read are
+the same blobs on both revs (`logs/ci-note-head-b5c1f2992.md`), and the checks on the landing head are
+quoted in the landing comment. `logs/blob-carry-control-vs-6cab0ab2b.txt` pushes the same instrument
+against main before the CB-52 merge, where `witness-boot.mjs` does differ and the instrument exits 3,
+which is what makes the all-identical reading above a measurement rather than a tautology.
+
 `6cab0ab2b1c2a5f31575d663f48171a547026363` is main after PR #2597, the root-cause repair of
 the refusal: the harness stamps through the shared `stampWitnessReport`
 (`apps/web/e2e/witness-boot.mjs`) with one predicate driving both the artifact status and the
@@ -61,6 +71,9 @@ in the bundle rather than in memory.
   no quoted value is recalled from memory.
 - `scripts/extract-verdict.cjs` - pulls the harness's own verdict lines out of a downloaded
   Actions log zip (the `/logs` endpoint streams the zip body; `gh run view --log` returned 0 bytes).
+- `scripts/mk-ci-note.cjs` - builds the CI block and the witness-input carry table from the raw
+  `check-runs` / `status` API payloads plus `git rev-parse <rev>:<path>`, and exits 3 when any input
+  blob moved, so a stale certification cannot be printed as a current one.
 - `logs/gate-roundtrip-pre-vs-post-fix.txt` - one fixture pushed through the committed
   `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs` before and after the repair:
   exit 1 (refused) and exit 0 (certified), proving the gate distinguishes, not the prose.
