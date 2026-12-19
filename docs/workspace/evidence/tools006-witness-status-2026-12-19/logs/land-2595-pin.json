@@ -1,0 +1,48 @@
+{
+  "at": "2026-12-19T20:58:56.296Z",
+  "pr_head": "459c4877539753db25f97ef1e9e45dd2136331cd",
+  "head": "459c4877539753db25f97ef1e9e45dd2136331cd",
+  "base": "1803d20422d6a2de7a1d2c354734c211bdeb5a03",
+  "merge_base": "257b56d27093e0f1b45ffe5e8d369ba61453879f",
+  "state": {
+    "state": "OPEN",
+    "isDraft": false,
+    "mergeable": "MERGEABLE"
+  },
+  "predicted_tree": "c2846cd41a384a05f862c4070768334dd35edaae",
+  "head_blobs": {
+    "docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv": "4ea57edb28c0a6a3ebef780b8e942e2b99e865a7",
+    "docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv": "ae0cdaab5b65cc8b9802bfb6e0ba8a07432f66d4",
+    "docs/qa/tools/v26-help-parity-audit/register-coordinate-drift.mjs": "0f4386789aeb1c65e46428b6014d39d83cf93c00",
+    "docs/qa/tools/v26-help-parity-audit/topic-coordinate-open.tsv": "7b623e6033dd1093cde4f24dc24b053c9993e7b9",
+    "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md": "3a445d781384789e9ce3ba8af4999065b79dc153"
+  },
+  "base_blobs": {
+    "docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv": "e3d04c2c168da705aea3e17bb96696e0b5704b21",
+    "docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv": "cb3eee408e8b240684174af09d029b096e6ec0a1",
+    "docs/qa/tools/v26-help-parity-audit/register-coordinate-drift.mjs": "181c73de34631c5f41690f0645edb682ed2dfb4c",
+    "docs/qa/tools/v26-help-parity-audit/topic-coordinate-open.tsv": "e01bf59b83f61157353fb718a47bb0fed28a0f3a",
+    "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md": "2b1d7eea09b5f543aad72858dbe5e6ed39502985"
+  },
+  "landing_blobs": {
+    "docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv": "4ea57edb28c0a6a3ebef780b8e942e2b99e865a7",
+    "docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv": "ae0cdaab5b65cc8b9802bfb6e0ba8a07432f66d4",
+    "docs/qa/tools/v26-help-parity-audit/register-coordinate-drift.mjs": "0f4386789aeb1c65e46428b6014d39d83cf93c00",
+    "docs/qa/tools/v26-help-parity-audit/topic-coordinate-open.tsv": "7b623e6033dd1093cde4f24dc24b053c9993e7b9",
+    "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md": "3a445d781384789e9ce3ba8af4999065b79dc153"
+  },
+  "paths": [
+    "docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv",
+    "docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv",
+    "docs/qa/tools/v26-help-parity-audit/register-coordinate-drift.mjs",
+    "docs/qa/tools/v26-help-parity-audit/topic-coordinate-open.tsv",
+    "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md"
+  ],
+  "landing_paths": [
+    "docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv",
+    "docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv",
+    "docs/qa/tools/v26-help-parity-audit/register-coordinate-drift.mjs",
+    "docs/qa/tools/v26-help-parity-audit/topic-coordinate-open.tsv",
+    "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md"
+  ]
+}
