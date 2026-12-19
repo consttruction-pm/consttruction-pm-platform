@@ -25,9 +25,13 @@
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, startManagedRuntime } from "./preview-e2e.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4193";
+// CB-53: with no CUBI_PREVIEW_URL the run boots its own isolated managed runtime instead of attaching to a
+// magic port. line5-browser-witness.yml exports neither a URL nor a server, so a harness pinned to 4193 could
+// never reach a preview in CI: every scenario would fail on `preview health`, which is a precondition red and
+// not a witness of anything. This is the same attach-or-boot idiom the CI-witnessed harnesses already use.
+let baseUrl = process.env.CUBI_PREVIEW_URL ? process.env.CUBI_PREVIEW_URL.replace(/\/$/, "") : "";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
 const outDir = join(artifactsDir, "gantt-scroll-sync-v26");
@@ -155,24 +159,8 @@ async function scroll(page, pane, axis, value) {
 }
 
 async function main() {
-  const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
-  if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
-
-  const chrome = await launchChrome();
-  const page = new Page(chrome.cdp);
-  await page.initialize();
-  page.cdp.on("Runtime.exceptionThrown", (params) => {
-    exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "unknown exception");
-  });
-  page.cdp.on("Runtime.consoleAPICalled", (params) => {
-    if (params.type !== "error") return;
-    consoleErrors.push((params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
-  });
-  page.cdp.on("Network.responseReceived", (params) => {
-    const url = params.response?.url ?? "";
-    if (url.includes("/api/") && params.response.status >= 500) apiFailures.push({ status: params.response.status, url });
-  });
-
+  // Declared before anything that can throw, so a boot, health or Chrome-launch failure publishes the same
+  // readable artifact as a product red — the unreadable-artifact shape this unit closes.
   const report = {
     contract: "cubi-gantt-scroll-sync-v26.v1",
     baseUrl,
@@ -207,7 +195,33 @@ async function main() {
     return cellFacts.get(label);
   };
 
+  let runtime = null;
+  let chrome = null;
+  let page = null;
   try {
+    if (!baseUrl) {
+      runtime = await startManagedRuntime();
+      baseUrl = runtime.baseUrl;
+      report.baseUrl = baseUrl;
+    }
+    const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
+    if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
+
+    chrome = await launchChrome();
+    page = new Page(chrome.cdp);
+    await page.initialize();
+    page.cdp.on("Runtime.exceptionThrown", (params) => {
+      exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "unknown exception");
+    });
+    page.cdp.on("Runtime.consoleAPICalled", (params) => {
+      if (params.type !== "error") return;
+      consoleErrors.push((params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
+    });
+    page.cdp.on("Network.responseReceived", (params) => {
+      const url = params.response?.url ?? "";
+      if (url.includes("/api/") && params.response.status >= 500) apiFailures.push({ status: params.response.status, url });
+    });
+
     await scenario("session-to-gantt", "the seeded planner session reaches a table and Gantt with shared activity rows", async () => {
       await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
       await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, "login");
@@ -367,9 +381,10 @@ async function main() {
     writeFileSync(join(durableDir, "gantt-scroll-sync-v26.json"), json);
     throw error;
   } finally {
-    page.cdp.close();
-    chrome.cdp.close();
-    await chrome.stop();
+    page?.cdp?.close();
+    chrome?.cdp?.close();
+    await chrome?.stop?.();
+    if (runtime) await runtime.stop();
   }
 }
 

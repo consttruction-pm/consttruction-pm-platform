@@ -22,9 +22,11 @@
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage } from "./preview-e2e.mjs";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage, startManagedRuntime } from "./preview-e2e.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4193";
+// CB-53: with no CUBI_PREVIEW_URL the run boots its own isolated managed runtime instead of attaching to a
+// magic port nobody listens on in CI (the attach-or-boot idiom the CI-witnessed harnesses already use).
+let baseUrl = process.env.CUBI_PREVIEW_URL ? process.env.CUBI_PREVIEW_URL.replace(/\/$/, "") : "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-13";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 // The managed Vercel preview serves requests from an ephemeral database
@@ -161,24 +163,6 @@ function publishPreTryFailure(error) {
 }
 
 async function main() {
-  await waitForHttp(`${baseUrl}/preview/health`, 20000);
-  const chrome = await launchChrome();
-  const page = new Page(chrome.cdp);
-  await page.initialize();
-  page.cdp.on("Runtime.exceptionThrown", (params) => {
-    report.exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "unknown exception");
-  });
-  page.cdp.on("Runtime.consoleAPICalled", (params) => {
-    if (params.type !== "error") return;
-    report.consoleErrors.push((params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
-  });
-  page.cdp.on("Network.responseReceived", (params) => {
-    const url = params.response?.url ?? "";
-    if (url.includes("/api/") && params.response.status >= 500) {
-      report.apiFailures.push({ url, status: params.response.status });
-    }
-  });
-
   const finish = (outcome) => {
     report.scenarios = scenarios;
     report.passed = scenarios.filter((s) => s.status === "pass").length;
@@ -190,9 +174,39 @@ async function main() {
     writeFileSync(join(evidenceDir, "activity-details-tabs-v26.json"), json);
   };
 
-  await page.initialize();
+  let runtime = null;
+  let chrome = null;
+  let page = null;
 
   try {
+    // Boot-or-attach, inside the recorded region: with no CUBI_PREVIEW_URL the run starts its own isolated
+    // managed runtime, because line5-browser-witness.yml exports neither a URL nor a server and a harness
+    // pinned to a magic port fails every scenario on `preview health` there — a precondition red, not a
+    // witness. The same idiom the CI-witnessed harnesses already use.
+    if (!baseUrl) {
+      runtime = await startManagedRuntime();
+      baseUrl = runtime.baseUrl;
+      report.url = baseUrl;
+      report.managed_runtime = true;
+    }
+    await waitForHttp(`${baseUrl}/preview/health`, 20000);
+    chrome = await launchChrome();
+    page = new Page(chrome.cdp);
+    await page.initialize();
+    page.cdp.on("Runtime.exceptionThrown", (params) => {
+      report.exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "unknown exception");
+    });
+    page.cdp.on("Runtime.consoleAPICalled", (params) => {
+      if (params.type !== "error") return;
+      report.consoleErrors.push((params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
+    });
+    page.cdp.on("Network.responseReceived", (params) => {
+      const url = params.response?.url ?? "";
+      if (url.includes("/api/") && params.response.status >= 500) {
+        report.apiFailures.push({ url, status: params.response.status });
+      }
+    });
+
     await scenario("session-to-details", "the seeded admin session opens an activity and paints the details tabs", async () => {
       // Moved out of the pre-try block: a CDP refusal there threw straight out of main() and published an
       // artifact with zero scenarios, the unreadable shape this unit closes. Same override, now a named step.
@@ -477,11 +491,16 @@ async function main() {
     throw error;
   } finally {
     try {
-      page.cdp.close();
-      chrome.cdp.close();
-      await chrome.stop();
+      page?.cdp?.close();
+      chrome?.cdp?.close();
+      await chrome?.stop?.();
     } catch {
       // Cleanup must not hide the real error.
+    }
+    try {
+      if (runtime) await runtime.stop();
+    } catch {
+      // A cleanup failure must not replace the recorded verdict.
     }
   }
 }

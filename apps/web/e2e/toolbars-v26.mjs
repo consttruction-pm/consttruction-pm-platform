@@ -33,9 +33,13 @@
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, startManagedRuntime } from "./preview-e2e.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4193";
+// CB-53: with no CUBI_PREVIEW_URL the run boots its own isolated managed runtime instead of attaching to a
+// magic port. line5-browser-witness.yml exports neither a URL nor a server, so a harness pinned to 4193 could
+// never reach a preview in CI: every scenario would fail on `preview health`, which is a precondition red and
+// not a witness of anything. This is the same attach-or-boot idiom the CI-witnessed harnesses already use.
+let baseUrl = process.env.CUBI_PREVIEW_URL ? process.env.CUBI_PREVIEW_URL.replace(/\/$/, "") : "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-12";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const outDir = join(artifactsDir, "toolbars-v26");
@@ -327,27 +331,10 @@ function verifyCell(cell, locale) {
 }
 
 async function main() {
-  const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
-  if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
-
-  const chrome = await launchChrome();
-  const page = new Page(chrome.cdp);
-  await page.initialize();
-  page.cdp.on("Runtime.exceptionThrown", (params) => {
-    exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "unknown exception");
-  });
-  page.cdp.on("Runtime.consoleAPICalled", (params) => {
-    if (params.type !== "error") return;
-    consoleErrors.push((params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
-  });
-  page.cdp.on("Network.responseReceived", (params) => {
-    const url = params.response?.url ?? "";
-    if (url.includes("/api/") && params.response.status >= 500) apiFailures.push({ status: params.response.status, url });
-  });
-
   // Declared before the walk so the failure path publishes the same shape the
   // verdict gate reads. It used to live inside the success block, which is why a
-  // red run left no report.json behind at all.
+  // red run left no report.json behind at all. Being above the boot and the health
+  // check is what makes a precondition failure publishable too.
   const report = {
     contract: "cubi-toolbars-v26.v1",
     baseUrl,
@@ -392,7 +379,33 @@ async function main() {
     writeFileSync(join(evidenceDir, "report.json"), json);
   };
 
+  let runtime = null;
+  let chrome = null;
+  let page = null;
   try {
+    if (!baseUrl) {
+      runtime = await startManagedRuntime();
+      baseUrl = runtime.baseUrl;
+      report.baseUrl = baseUrl;
+    }
+    const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
+    if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
+
+    chrome = await launchChrome();
+    page = new Page(chrome.cdp);
+    await page.initialize();
+    page.cdp.on("Runtime.exceptionThrown", (params) => {
+      exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "unknown exception");
+    });
+    page.cdp.on("Runtime.consoleAPICalled", (params) => {
+      if (params.type !== "error") return;
+      consoleErrors.push((params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
+    });
+    page.cdp.on("Network.responseReceived", (params) => {
+      const url = params.response?.url ?? "";
+      if (url.includes("/api/") && params.response.status >= 500) apiFailures.push({ status: params.response.status, url });
+    });
+
     await scenario("session-classic-layout", "the seeded admin session opens Activities on the Classic Schedule Layout", async () => {
       await setViewport(page, 1366, 768);
       await login(page);
@@ -655,9 +668,10 @@ async function main() {
     // Harness fix (the run was recorded BLOCKED although the report said PASS): the CDP
     // socket kept the event loop alive after chrome.stop(), so the process never exited
     // and the runner's timeout decided the verdict. Same teardown the passing specs use.
-    try { page.cdp.close(); } catch {}
-    await chrome.stop();
-    try { chrome.child?.kill("SIGKILL"); } catch {}
+    try { page?.cdp?.close(); } catch {}
+    await chrome?.stop?.();
+    try { chrome?.child?.kill("SIGKILL"); } catch {}
+    if (runtime) await runtime.stop();
   }
 }
 

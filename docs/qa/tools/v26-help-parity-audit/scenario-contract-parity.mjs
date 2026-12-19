@@ -47,6 +47,17 @@ function readTree(ref, name) {
   return r.status === 0 ? r.stdout : null;
 }
 
+// Vacuity guard, learned the hard way: pointing CUBI_OLD_REPO at a directory that is not a git checkout makes
+// every readTree fail, and a gate that only prints ABORT and continues then reports GREEN on an empty comparison
+// - and, worse, "CONTROL PASS" on mutants that were never planted. Refuse to measure nothing.
+{
+  const r = spawnSync("git", ["-C", oldRepo, "rev-parse", "--verify", "--quiet", OLD_REF + "^{commit}"], { encoding: "utf8" });
+  if (r.status !== 0) {
+    console.log("PARITY ABORT: " + OLD_REF + " is not a commit in " + oldRepo + " (" + (String(r.stderr || r.stdout).trim() || "unusable").slice(0, 120) + "). Set CUBI_OLD_REPO to a real clone of the repository.");
+    process.exit(2);
+  }
+}
+
 function readWorktree(name) {
   const p = path.join(repo, "apps", "web", "e2e", name + ".mjs");
   return existsSync(p) ? readFileSync(p, "utf8") : null;
@@ -222,12 +233,14 @@ function checkPair(oldSrc, newSrc) {
 const scratch = mkdtempSync(path.join(tmpdir(), "cubi-scenario-parity-"));
 const reds = [];
 const lines = [];
+let compared = 0;
 try {
   for (const name of HARNESS) {
     const oldSrc = readTree(OLD_REF, name);
     const newSrc = readWorktree(name);
-    if (!oldSrc) { console.log("ABORT " + name + ": " + OLD_REF + ":" + name + " is unreadable in " + oldRepo); continue; }
-    if (!newSrc) { console.log("ABORT " + name + ": the working copy is missing"); continue; }
+    if (!oldSrc) { console.log("ABORT " + name + ": " + OLD_REF + ":" + name + " is unreadable in " + oldRepo); reds.push(name + ": the " + OLD_REF + " blob could not be read, so nothing was compared"); continue; }
+    if (!newSrc) { console.log("ABORT " + name + ": the working copy is missing"); reds.push(name + ": the working copy is missing, so nothing was compared"); continue; }
+    compared++;
 
     if (CONTROL) {
       // Two planted defects, each aimed at one claim of the real run. Mutant A deletes one assert() call whose
@@ -282,7 +295,10 @@ try {
 
   for (const l of lines) console.log(l);
   for (const r of reds) console.log("RED " + r);
-  console.log("old_ref=" + OLD_REF + " old_repo=" + oldRepo + " new_tree=" + repo + (CONTROL ? " MODE=planted-mutant-control" : ""));
+  if (compared !== HARNESS.length) {
+    reds.push("coverage: " + compared + " of " + HARNESS.length + " harnesses were compared, so this run certifies less than its name claims");
+  }
+  console.log("old_ref=" + OLD_REF + " old_repo=" + oldRepo + " new_tree=" + repo + " compared=" + compared + "/" + HARNESS.length + (CONTROL ? " MODE=planted-mutant-control" : ""));
   if (CONTROL) {
     // Control mode answers a different question, so it must not print the shipping gate's verdict line: here a
     // green run means "every defect I planted was caught", never "the harnesses are fine".
