@@ -2505,8 +2505,6 @@ function renderApp(
     activeWorkspaceTheme = theme;
     rememberWorkspaceTheme(theme);
     applyWorkspaceTheme(theme);
-    const select = status?.querySelector<HTMLSelectElement>("[data-workspace-theme]");
-    if (select) select.value = theme;
     container.querySelectorAll<HTMLElement>("[data-desktop-item^='view.theme-']").forEach((item) => {
       item.setAttribute("aria-checked", String(item.dataset.desktopItem === `view.theme-${theme}`));
     });
