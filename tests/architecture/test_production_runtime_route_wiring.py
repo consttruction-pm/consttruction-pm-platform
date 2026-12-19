@@ -756,3 +756,15 @@ def test_the_drift_settlement_family_is_mounted_additively() -> None:
     }
     assert {"owns", "handle", "_read", "_write"} <= methods, sorted(methods)
     assert not {"commit", "rollback", "connect"} & methods, sorted(methods)
+    # Row 70 added its door to this family rather than beside it: the catalog read lives here, and the file a
+    # sibling module would have needed does not exist. Both halves matter - a `_catalog` method with a second
+    # mounted family would reintroduce the duplicate gate the row was written to avoid.
+    assert "_catalog" in methods, sorted(methods)
+    assert not (
+        ROOT / "src" / "construction_pm" / "http" / "schema_catalog_routes.py"
+    ).exists(), "the schema catalog must ride the settlement family, not a module of its own"
+    family_text = family.read_text(encoding="utf-8")
+    assert '"/api/deployment/catalog"' in family_text, "the catalog path is not a constant of this family"
+    assert family_text.count("is_platform_owner(") == 1, (
+        "one owner gate must serve both doors: %d calls" % family_text.count("is_platform_owner(")
+    )

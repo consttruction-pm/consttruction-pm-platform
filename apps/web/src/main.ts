@@ -28,15 +28,9 @@ import {
 } from "./scenario-copy-baselines-dialog.js";
 import { FetchSessionApi, type CostAccountOption, type OBSNode, type ProjectDefaultsApplicationEvent, type ProjectScheduleSettings, type ProjectStatus, type ProjectStatusEvent, type ProjectSummary } from "./session-api.js";
 import {
-  clearAccountPasswordEntries,
-  fetchAccountPasswordPolicy,
   findAccountPasswordPanel,
-  formatAccountPasswordRule,
-  accountPasswordMessageText,
-  accountPasswordText,
-  postAccountPasswordChange,
-  setAccountPasswordMessage,
-  setAccountPasswordRule,
+  loadAccountPasswordRule,
+  submitAccountPasswordPanel,
   type AccountPasswordEntry,
 } from "./account-password.js";
 import { WebSyncRuntime } from "./sync-runtime.js";
@@ -2369,46 +2363,12 @@ function accountPasswordPanelOf(host: HTMLElement) {
 }
 
 /**
- * Help ch.2 printed page 84: the length and character mix of a self-service
- * password comes from Admin Preferences > Password Policy, so the panel reads it
- * from the server instead of asserting one. A refused read says so rather than
- * leaving the previous sentence on screen.
+ * The two Password-tab flows - Help ch.2 printed page 84 (read the rule the server
+ * will enforce) and printed page 83 steps 4-7 (post the pair, answer on the live
+ * panel) - live in account-password.ts, because the Personal Workbench offers the
+ * same panel and has to answer with the same sentence. This host contributes only
+ * the locator above: which dialog on screen holds the panel right now.
  */
-async function loadAccountPasswordRule(host: HTMLElement): Promise<void> {
-  if (!accountPasswordPanelOf(host)) return;
-  const policy = await fetchAccountPasswordPolicy();
-  // The panel to write is found again after the read, not before it: a shell render
-  // during the request replaces the dialog, and a sentence applied to the node that
-  // render threw away is a 200 the user never sees.
-  const panel = accountPasswordPanelOf(host);
-  if (!panel) return;
-  setAccountPasswordRule(
-    panel,
-    policy ? formatAccountPasswordRule(policy) : accountPasswordText(panel, "rule_unavailable"),
-  );
-}
-
-/**
- * Help ch.2 printed page 83 steps 4-7. The server verifies the current password,
- * stores the new one under the same rule it just reported, and revokes every
- * other session; on refusal the entries stay typed so the user can meet the
- * sentence in the result line.
- */
-async function rotateAccountPasswordCredential(host: HTMLElement, entry: AccountPasswordEntry): Promise<void> {
-  if (!accountPasswordPanelOf(host)) return;
-  const result = await postAccountPasswordChange(entry);
-  // Resolved after the answer for the same reason as the policy read: the dialog on
-  // screen may be a newer node than the one OK was clicked on, and a result line
-  // written to the old one is lost. The entries the user typed ride the render.
-  const panel = accountPasswordPanelOf(host);
-  if (!panel) return;
-  if (result.ok) {
-    clearAccountPasswordEntries(panel);
-    setAccountPasswordMessage(panel, "ok", accountPasswordText(panel, "changed"));
-    return;
-  }
-  setAccountPasswordMessage(panel, "error", accountPasswordMessageText(panel, result.code));
-}
 
 function renderApp(
   container: HTMLElement,
@@ -5750,8 +5710,8 @@ function renderApp(
       // The reveal reads the rule the server will apply; OK posts the credential
       // change. Neither goes through the layout patch, and no re-render follows,
       // because the answer has to stay on the open dialog the user is looking at.
-      onAccountPasswordReveal: () => { void loadAccountPasswordRule(desktopHost); },
-      onAccountPassword: (entry) => { void rotateAccountPasswordCredential(desktopHost, entry); },
+      onAccountPasswordReveal: () => { void loadAccountPasswordRule(() => accountPasswordPanelOf(desktopHost)); },
+      onAccountPassword: (entry) => { void submitAccountPasswordPanel(() => accountPasswordPanelOf(desktopHost), entry); },
       // Page Setup is browser-local too: store the paper contract, write the @page
       // rules the print pass reads, then re-render so the dialog reopens with the
       // values the user just applied. Help p.111 "Apply: Click to see your selections

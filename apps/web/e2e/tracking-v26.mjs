@@ -14,15 +14,22 @@
  * 1280x720 Persian right-to-left layouts.
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4193 node e2e/tracking-v26.mjs
+ *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/tracking-v26.mjs
+ *
+ *   Boots its own full-stack preview through e2e/witness-boot.mjs (construction_pm.preview on a free
+ *   port, its own temp database) and stops it in the teardown, because the CI witness job builds and
+ *   serves nothing itself by design. Set CUBI_PREVIEW_URL to attach to a preview you already serve;
+ *   then nothing is booted and nothing is stopped.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4193";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-12";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
@@ -230,6 +237,10 @@ async function viewport(page, width, height) {
 
 async function main() {
   log(`CUBI tracking V26 E2E — ${baseUrl}`);
+  // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
+  // witnesses nothing at all. When the variable is set, this stays the attach path it always was.
+  witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   await waitForHttp(`${baseUrl}/preview/health`, 30000);
   const chrome = await launchChrome();
   const page = new Page(chrome.cdp);
@@ -251,6 +262,9 @@ async function main() {
   const report = {
     contract: "cubi-tracking-v26.v1",
     baseUrl,
+    // Clause 4: the gate attributes an artifact only to a code state it names itself, and it refuses when
+    // gitHead and testedCodeSha disagree.
+    gitHead: gitHead(),
     testedCodeSha,
     evidenceCommitSha,
     evidenceDate,
@@ -442,7 +456,11 @@ async function main() {
     assert(consoleErrors.length === 0, `console errors: ${JSON.stringify(consoleErrors.slice(0, 3))}`);
     assert(apiFailures.length === 0, `API 5xx responses: ${JSON.stringify(apiFailures.slice(0, 3))}`);
   } finally {
+    // The preview is this harness's own process and temp database, and CI will not clean them up.
+    // Released before the stamp and the write, so a hung server cannot hold the job open.
+    if (witness) await witness.stop();
     report.finishedAt = new Date().toISOString();
+    stampWitnessReport(report, scenarios);
     writeFileSync(join(outDir, "tracking-v26.json"), JSON.stringify(report, null, 2));
     writeFileSync(join(evidenceDir, "tracking-v26.json"), JSON.stringify(report, null, 2));
     page.cdp.close();
@@ -457,5 +475,5 @@ async function main() {
 
 main().catch((error) => {
   process.stderr.write(`${error && error.stack ? error.stack : error}\n`);
-  process.exit(1);
+  process.exitCode = 1;
 });

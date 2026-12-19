@@ -17,16 +17,21 @@
  * shared preview database ends where it started.
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4199 \
  *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/edit-replace-v26.mjs
+ *
+ *   Boots its own full-stack preview through e2e/witness-boot.mjs (construction_pm.preview on a free
+ *   port, its own temp database) and stops it as the first thing the finally does, because the CI
+ *   witness job builds and serves nothing itself by design. Set CUBI_PREVIEW_URL to attach to a
+ *   preview you already serve; then nothing is booted and nothing is stopped.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4199";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-10";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const PROJECT = "preview-rps-01";
@@ -289,6 +294,9 @@ function writeReport() {
     registerKey: "K037",
     baseUrl,
     project: PROJECT,
+    // Clause 4: the gate attributes an artifact only to a code state it names itself, and it refuses when
+    // gitHead and testedCodeSha disagree.
+    gitHead: gitHead(),
     testedCodeSha,
     generatedAt: new Date().toISOString(),
     scenarios,
@@ -298,6 +306,9 @@ function writeReport() {
     apiFailures,
     writes,
   };
+  // The verdict is stamped here rather than in main's teardown because `report` is a local of
+  // this function: a stamp outside it is a ReferenceError, and the artifact never reaches the gate.
+  stampWitnessReport(report, scenarios);
   writeFileSync(join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   writeFileSync(join(evidenceDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   const failed = scenarios.filter((entry) => entry.status !== "pass").length;
@@ -305,6 +316,10 @@ function writeReport() {
 }
 
 async function main() {
+  // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
+  // witnesses nothing at all. When the variable is set, this stays the attach path it always was.
+  const witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
 
@@ -461,8 +476,14 @@ async function main() {
     log(`\nAll ${scenarios.length} edit-replace scenarios passed`);
   } catch (error) {
     exceptions.push(String(error && error.stack ? error.stack : error));
+    // The crash has to reach the list the verdict is computed from, or an aborted run writes a
+    // passing artifact: this catch sits in main while the stamp lives in writeReport, which is why
+    // the same-shape rule from batch 8 could not see it.
+    scenarios.push({ id: "edit-replace-aborted", name: "the run reaches its teardown without throwing",
+      status: "fail", at: new Date().toISOString(), error: String(error && error.message ? error.message : error) });
     process.exitCode = 1;
   } finally {
+    if (witness) await witness.stop();
     writeReport();
     await chrome.stop();
   }

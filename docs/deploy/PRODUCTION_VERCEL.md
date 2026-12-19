@@ -32,8 +32,11 @@ preview personas and demo data are never used by the production composition.
 | `/api/projects/{id}/ai-workbench/…` | `api/index.py` | AI Workbench context and command |
 | `/api/health/live`, `/api/health/ready` | `api/index.py` | liveness vs. database readiness, plus migration ledger version/table count/drift/boot outcomes |
 
-Everything else returns 404. Unsafe methods require both a same-origin
-`Origin`/`Referer` and `X-CSRF-Token` derived from the caller's own session.
+Everything else returns 404 for an authenticated caller. Unsafe methods require a same-origin
+`Origin`, or a same-origin `Referer` only when `Origin` is absent, and `X-CSRF-Token` derived
+from the caller's session, compared only when the request carries a `cp_session` value at all.
+An unauthenticated caller therefore sees 401 or 405 from a mounted namespace, 401 or 404 from
+the fallback router, and a bare 403 from the Origin arm (row 73).
 
 ## Required environment variables
 
@@ -112,7 +115,7 @@ manifest). On the first request
 `initialize_production_schema` applies every pending step and the caller commits
 (`production_runtime.py:623-625` acquires the pooled connection with
 `autocommit=False`; `_initialize` commits after the report returns). Each step is
-fail-isolated in its own scope (`_step_scope`, migrations.py:2848-2886): a savepoint inside the
+fail-isolated in its own scope (`_step_scope`, migrations.py:2960-2998): a savepoint inside the
 caller's transaction on a transaction-owning connection, a per-step transaction on
 an autocommit one. A step whose body raises is rolled back, logged and reported in
 `MigrationReport.failed` with a `Type:SQLSTATE` signature, and the remaining steps
@@ -124,7 +127,7 @@ applied step committed with its ledger row by that step's own scope. `_initializ
 runs from `_request()` (`production_runtime.py:2551`) *and* from `_readiness()` (:2483),
 so a probe of `/api/health/ready` migrates too.
 
-- Sixty-three steps (`PRODUCTION_STEPS`, migrations.py:1892): the twelve original domains
+- Sixty-three steps (`PRODUCTION_STEPS`, migrations.py:1897): the twelve original domains
   (identity, global administration, enterprise tasks, organization access, project
   lifecycle, engineering masters, presentation, scheduling state, risk register,
   forms library, knowledge/assistant, the AI action runtime) plus fifty-one later
@@ -147,54 +150,54 @@ so a probe of `/api/health/ready` migrates too.
   statement-by-statement by the 2026-12-11 03:21Z row, @`mig-ddl-reach2-0339.json`).
   Rule 3 of the module still reads "Never add destructive statements." (migrations.py:39).
 - Re-running applies zero steps: only a version the ledger does not already hold
-  executes (:2984-2985). A recorded step whose deployed body no longer matches its
+  executes (:3096-3097). A recorded step whose deployed body no longer matches its
   recorded `body_hash` is reported as body drift and still not executed
-  (:2971-2978); a row written before body tracking exists is stamped with the
-  current hash as a baseline, which writes one column and runs no DDL (:2961-2969).
+  (:3083-3090); a row written before body tracking exists is stamped with the
+  current hash as a baseline, which writes one column and runs no DDL (:3073-3081).
   Unknown future ledger versions fail closed with `MIGRATION_HISTORY_UNKNOWN`.
 - Checksum, revision, body or structural drift is reported; readiness exposes
   `schema.version`, `schema.tables`, `schema.drift`, whose `body` list is the
-  body-hash category (:2971-2978), and `schema.migration` - the boot's own outcome summary.
+  body-hash category (:3083-3090), and `schema.migration` - the boot's own outcome summary.
   A structural divergence also carries
-  `structural_diff` (:3108) with the `added`, `removed` and `changed` table names computed by
-  `_structure_difference` (:2194) against the per-table digests recorded in the ledger's
+  `structural_diff` (:3220) with the `added`, `removed` and `changed` table names computed by
+  `_structure_difference` (:2199) against the per-table digests recorded in the ledger's
   `structure_manifest` column, or `status: manifest_unrecorded` when that row has no readable map, with
-  `manifest_first` and `manifest_last` beside it (:2513-2526) naming the oldest and newest ledger row that
+  `manifest_first` and `manifest_last` beside it (:2518-2531) naming the oldest and newest ledger row that
   carries a map at all, so a low `manifest_rows` reads as reach rather than as a shortfall.
   The whole-schema hash remains the sole authority for whether there is drift: a map can explain a
   divergence, never manufacture one. The default policy is `report`; `fail` stops
   readiness once a mismatch is confirmed, naming the first category in the order
-  checksum, revision, body, structure (:3125-3137).
+  checksum, revision, body, structure (:3237-3249).
 - A benign revision entry can now be signed off without touching the ledger. Step 64 creates
-  `cubi_drift_settlement` (migrations.py:1848-1889), keyed by `(version, kind)` and locked by the same
+  `cubi_drift_settlement` (migrations.py:1853-1894), keyed by `(version, kind)` and locked by the same
   `_harden_tables` revoke every other register gets, and a boot answers each `revision` finding with
   `settled`, `settled_at` and `settled_by` when that register holds a matching row
-  (`_annotate_drift_settlements`, :2723-2766), counts the findings it does not hold in `revision_open`
-  (:3077, :3102) and says `settlements_unreadable` when the absence came from the read rather than from an
-  empty register (:3085-3089, :3103). `record_drift_settlement` (:2769-2823) is the only writer and refuses
-  before it inserts: a kind outside `SETTLEABLE_KINDS` (:70), an actor that fails `_SETTLED_BY` (:2646), a
+  (`_annotate_drift_settlements`, :2835-2878), counts the findings it does not hold in `revision_open`
+  (:3189, :3214) and says `settlements_unreadable` when the absence came from the read rather than from an
+  empty register (:3197-3201, :3215). `record_drift_settlement` (:2881-2935) is the only writer and refuses
+  before it inserts: a kind outside `SETTLEABLE_KINDS` (:70), an actor that fails `_SETTLED_BY` (:2651), a
   version the registry does not hold, a row the ledger does not hold, a renamed step, a registry revision
-  that is not older, or a checksum that does not match the revision it claims (:2790-2807). Nothing moves
+  that is not older, or a checksum that does not match the revision it claims (:2902-2919). Nothing moves
   between buckets, so both drift policies still see the finding list they saw before this register existed.
 - `schema.migration` is what a boot did, and it exists because the invariant above hid it:
-  `MigrationReport.outcomes()` (:175-213) reports `applied`/`failed`/`baseline` counts, the applied
+  `MigrationReport.outcomes()` (:180-218) reports `applied`/`failed`/`baseline` counts, the applied
   versions, each failed step's `version`/`name`/`Type:SQLSTATE` `signature` and the objects that step
-  named, the registry head the build carries (`runtime_version`, stamped at :3123) and whether the
-  recorded head reaches it (`head_reached` at :204). Lists are capped at `OUTCOME_STEP_CAP` (:76) and
-  counts never are, and a failed entry leaves this module only through `_failed_step_view` (:235-252),
+  named, the registry head the build carries (`runtime_version`, stamped at :3235) and whether the
+  recorded head reaches it (`head_reached` at :209). Lists are capped at `OUTCOME_STEP_CAP` (:76) and
+  counts never are, and a failed entry leaves this module only through `_failed_step_view` (:240-257),
   so no exception text can ride out on an unauthenticated route. The object facts come from
-  `_failure_facts()` (:2452-2510): names from psycopg's structured diagnostic fields (:2281-2286) or
-  from the same four phrases in the message when the server sent no fields (:2291-2294), each with
+  `_failure_facts()` (:2457-2515): names from psycopg's structured diagnostic fields (:2286-2291) or
+  from the same four phrases in the message when the server sent no fields (:2296-2299), each with
   whether the object is in the schema now - one `information_schema.columns` read bound to the
-  relations actually named (:2256-2260, :2396-2408) - and the lowest ledger version whose recorded
-  per-table map holds its relation (:2411-2428). A column whose table the server also named is
-  followed by that table as its own finding (:2361-2393), a name that is not a plain folded identifier
-  is dropped rather than reported (:255-267), and `objects_status` says whether the verdict is
+  relations actually named (:2261-2265, :2401-2413) - and the lowest ledger version whose recorded
+  per-table map holds its relation (:2416-2433). A column whose table the server also named is
+  followed by that table as its own finding (:2366-2398), a name that is not a plain folded identifier
+  is dropped rather than reported (:260-272), and `objects_status` says whether the verdict is
   measured (`named`), unavailable (`unreadable`) or that the error named nothing (`unqualified`), while
-  an entry that never went through `apply_migrations` answers `not_recorded` (:227-232).
+  an entry that never went through `apply_migrations` answers `not_recorded` (:232-237).
   `_schema_facts()` (`production_runtime.py:2452-2481`) answers that mapping on every readiness path -
   :2499, :2519, :2538, :2546 - so the key shape no longer depends on which path failed. The status rule
-  is untouched: a step failure still does not take readiness down (migrations.py:2902), it is now
+  is untouched: a step failure still does not take readiness down (migrations.py:3014), it is now
   simply legible while it does so.
 - On a fresh empty schema the 52-step registry measured 52 steps and 154 tables, with the ledger
   holding one row per step and a body hash on every row, and a second boot applying
@@ -211,7 +214,7 @@ so a probe of `/api/health/ready` migrates too.
   does not reach, is in the row cited below; that boot applied one step (`applied: 1`,
   `applied_versions: [62]`, `head_reached: true`), and the two tables it carries over the
   07:20:15Z read below are exactly the pair step 62's body creates through
-  `PostgresBackendP0Repository.initialize()` (migrations.py:1773-1795, whose SQL is
+  `PostgresBackendP0Repository.initialize()` (migrations.py:1778-1800, whose SQL is
   `backend_p0/persistence.py:16` and :20). Row 66's landing `12a655c89` is what the alias served at its own
   landing: the 2026-12-18 16:20:30Z read on `dpl_AhT54hapCkzYggYWRsYy5hgAPzK7` answers the same
   `{"version": 62, "tables": 167}` on an idle boot (`applied: 0`, `ledger_version` and `runtime_version` 62,
@@ -232,21 +235,21 @@ so a probe of `/api/health/ready` migrates too.
   All three payloads report one entry under
   `schema.drift.revision` - step 5 `project-lifecycle`, `recorded_revision` 1 against
   `registry_revision` 2, checksums `fd930754ba53` and `31e9fec9fa71` - and that entry is
-  permanent: a version the ledger holds never re-runs (migrations.py:2984-2985), and :2936-2951 sorts
+  permanent: a version the ledger holds never re-runs (migrations.py:3096-3097), and :3048-3063 sorts
   exactly this shape into `revision` rather than `checksum`. It does not mean the bump's
   additive object is missing. `1fbc81625` added steps 14 and 15 beside the bump, and step
-  14's body creates `cubi_reference_project` (migrations.py:1296-1301, then
+  14's body creates `cubi_reference_project` (migrations.py:1301-1306, then
   `reference_postgres.py:277-280` and `postgres_project_lifecycle.py:121`), so a database
   recorded through step 13 receives the table on its next boot while the entry stays open
   (@`revdrift-witness-1797260751.json`, scenario B). The genuinely-missing shape is
   distinguishable from outside by the `structural` bucket, which is empty on every read above and
   gains `structure` exactly when a fingerprint moved on a boot that applied nothing
-  (migrations.py:3046-3056; same artifact, scenario C). See the 2026-12-14 14:21Z -> 15:10Z row. The
+  (migrations.py:3158-3168; same artifact, scenario C). See the 2026-12-14 14:21Z -> 15:10Z row. The
   `recorded_hash`/`current_hash` pair sitting beside the buckets is not a step claim and must not be read
   as one: it was equal on the two no-op boots (`e509da68c4f0dd7a` on both sides at 07:20:15Z) and differs on
   the boot that applied step 62 (`recorded_hash e509da68c4f0dd7a` against
   `current_hash d3eeeadf5585ed5d`), because a boot that applies DDL stamps its own new fingerprint instead
-  of reporting the change (:3046-3054). The recorded side moves on its own schedule too - it was
+  of reporting the change (:3158-3166). The recorded side moves on its own schedule too - it was
   `421eb7f3d904642b` at the 2026-12-14 read - so an unequal pair says the schema grew at some point, not
   that an object disappeared. What none of the three reads names is which relations the drifted step is
   unhappy about; the 2026-12-18 row below is that unit.
@@ -260,7 +263,7 @@ so a probe of `/api/health/ready` migrates too.
   5 entry keeps row 66's two keys and reports `manifest_rows: 3`, one manifest-bearing ledger row more than
   the 16:20:30Z read, which is that same boot's own row. The applying boot also answers the fingerprint pair
   unequal - `recorded_hash` `d3eeeadf5585ed5d` against `current_hash` `c3879a6ceaa0a4fc` - while `checksum`,
-  `body` and `structural` stay empty, which is the :3046-3054 stamping rule seen on production instead of
+  `body` and `structural` stay empty, which is the :3158-3166 stamping rule seen on production instead of
   inferred from it. The next read, 89 seconds later on an idle boot (`applied: 0`, `applied_versions: []`),
   answers the same pair equal at `c3879a6ceaa0a4fc` with `manifest_rows` unchanged
   (@`ready-probe-row67-1797620612.json`): the unequal pair was the applying boot's own stamp, not a lost
@@ -7393,3 +7396,511 @@ tree is what the paragraph above documents. A second sharer turned up the hard w
 touches no `migrations.py`, no settlement module and no line of this document, so the composition citations
 above stay true until it lands; a merge that moves that file means running the re-pin again the way row 67's
 step became 64 instead of 63.
+
+## 2026-12-19 — the settlement door's live witness stays blocked, and the blocker is now a measurement
+
+**What had to be witnessed.** Row 68's second open clause said production had not seen the surface: the
+build the alias served was `f576b5f5a`'s, which predates the mount, so `/api/deployment/drift/settlements`
+answered `ROUTE_NOT_FOUND` live. This section turns that sentence into readings, records which of its
+controls held, and says what still has to be read.
+
+**The discriminator, chosen from the pre-state.** The first reading
+(@`door-probe-row69-pre-1797641040.json`, 00:44:00Z) is why the probe asks these questions and not others.
+A caller with no cookie gets 401 `SESSION_REQUIRED` on every verb - including the one the family itself
+rejects with 405 - because the request wrapper authenticates before it routes, so a cookie-less probe
+cannot see a mount at all. A caller whose cookie is present but unknown gets an answer that *does* depend
+on ownership: `/api/audit` returns 401 `SESSION_NOT_FOUND` with `error.session.invalid`
+(@`door-probe-row69-post-1797647235.json`, :145-161 of that artifact) while the unowned sibling
+`/api/deployment/drift/nope` returns 404 `ROUTE_NOT_FOUND` (:162-178). So exactly one axis is meaningful:
+a garbage-cookie GET moving from 404 `ROUTE_NOT_FOUND` / 105 B to the family's own 401 `SESSION_REQUIRED`
+/ `error.session.required` / 107 B, which is `drift_settlement_routes.py:163-173` answering and not the
+wrapper.
+
+**What the two readings say.** @`door-probe-row69-pre2-1797641197.json` (00:46:37Z) and
+@`door-probe-row69-post-1797647235.json` (02:27:15Z) answer identically on all ten probes: garbage-cookie
+GET on the path 404 `ROUTE_NOT_FOUND` 105 B; POST, PUT, DELETE and PATCH all 403 `CSRF_TOKEN_INVALID` 29
+B; cookie-less GET and POST 401 `SESSION_REQUIRED` 107 B; POST without an `Origin` 403
+`CSRF_ORIGIN_MISMATCH` 31 B; `/api/audit` with the same garbage cookie 401 `SESSION_NOT_FOUND` 107 B; the
+unowned sibling 404 105 B. Verdict: `mounted: false`, `family_answered: false`, `nothing_written: true`,
+`VERDICT PARTIAL`. Nothing flipped, because nothing new was served - which is the honest reading rather
+than a red one. Two sub-findings belong to the record. First, writes never reach this family's verb gate:
+`verb_gate_first: false` in the pre2 verdict, since the CSRF and Origin gates answer before routing, so
+row 68's "405 before any identity is looked at" stays an offline claim that this line cannot confirm from
+outside. Second, `mounted: false` says something about the served *build*, not about the engine decision -
+see below.
+
+**Why no fresh build arrived.** @`wait-build-row68.log` armed at 01:41:32Z against the landing `aec5d4233`
+(committer 2026-12-19T05:08:19+03:30 = 1797644299 = 01:38:19Z) with the previously served
+`dpl_3EkkBbrHXi4RWjqdxuDBZwbU6NPC`, and its first poll at 01:41:53Z already reported that deployment
+`ready=READY after_landing=False`. Its own census line, printed in that log at 02:27:08Z, reads "8
+landings newer than the served build, 0 of 26 polls failed" over 45 watched minutes - `7bb239fda`,
+`b02531e38`, `c5ba6f55b`, `be0c76290`, `9b0298a7f`, `65453a198`, `aec5d4233`, `31cd841b8` - with verdict
+`DEADLINE WITHOUT A FRESH PRODUCTION BUILD`, watcher_exit=2. That first census is not in
+@`build-row67-aec5d4233-STALL.json` any more: the instrument writes one fixed path and the second watcher
+rewrote it at 03:27:01Z, so the file now carries the second reading - `polls: 31`, `read_failures: 1`,
+`minutes_watched: 55`, `watched_utc: 2026-12-19T03:26:42Z`, `origin_main_tip: 31cd841b8`,
+`landing_is_ancestor_of_main_tip: true`, verdict `NO FRESH PRODUCTION BUILD BY THE DEADLINE` - and the
+26-poll run is carried by its log line instead. The stale build is not itself unhealthy:
+`target=production`, `readyState=READY`, `timeToReady=68,584 ms`, its aliases list carrying the
+`-git-main-` host, created 00:02:08Z. The second watcher (@`wait-build-row68b.log`) ran the same pair from
+02:31:06Z: poll 13 at 02:53:09Z took one unreachable reading - `vercel inspect` printing only its
+"Fetching deployment" line at rc 0 - and every poll through 03:26:42Z still said `after_landing=False`,
+which is the pattern the alias has shown since #2473: the ceiling is per-target, previews keep building,
+the production alias does not.
+
+**The previews cannot stand in, and that is the product's rule rather than an access problem.**
+@`row69-previews-1797648472.json` (02:47:52Z) reads the alias beside three Preview deployments lifted from
+that stall artifact while they were its newest; the second watcher rewrote that file at 03:27:01Z, so
+those same three hosts now sit 4th-6th in its `ls_newest` behind three previews that arrived since. The
+alias answers `/api/health/ready` with 854 B, `components: ["database"]`, `schema.version` 64, `tables`
+170; each preview answers 110 B with `status: "ready"`, `runtime: "preview"`, `demo_data: true`,
+`components: ["demo-database"]` and no `schema` object at all - `previews_reached: 3`,
+`previews_where_the_family_answered: []`, `mount_witnessable_from_a_preview: false`. Both namespace paths
+answer 404 `ROUTE_NOT_FOUND` on all four hosts. The reason is in the composition, not in the network:
+`_build_drift_settlement_routes` returns `None` unless `_register_backend` answers Postgres
+(`production_composition.py:862-864`), so a demo slice mounts nothing however fresh it is. Row 69's
+witness is therefore the alias, and only the alias.
+
+**What the stale build does prove.** Its ready body carries `settlements_unreadable: false` beside
+`revision_open: 1` and a single `drift.revision` entry whose only key is `settled: false` (log lines 7 and
+18 of @`wait-build-row68.log`, 200 / 854 B before and after the ten probes) - production can read row 67's
+register today and holds no acknowledgement, so the gap row 68 closed was real and what remains is a
+build, not a table. `/login` on the alias is 22,054 B and byte-identical to `origin/main`'s
+`apps/web/login.html` (`login status=200 bytes=22054 matches_origin_main_bytes=True`), so the static half
+of the served deployment tracks main while its Python runtime does not. And the probes wrote nothing:
+`ready_before.bytes` and `ready_bytes_after` are both 854 with the same facts, and no probe carried a
+valid session.
+
+**Left open, with the exact read to look for.** (1) `py -3 probe-row69-door.py post` against a build
+created after 01:38:19Z; pass is the garbage-cookie GET answering 401 `SESSION_REQUIRED` /
+`error.session.required` with 107 B in place of today's 404 / 105 B. (2) The same flip witnesses row 70's
+catalog door, and `probe-row69-door.py`'s pre-state run already reads both paths. (3) A 200 POST answering
+`settlement.settled_by` equal to the caller's own session id stays the platform owner's action, not this
+line's; nothing here signs a finding.
+
+## 2026-12-19 — the catalog names what a digest cannot: the per-relation answer rides the settlement door
+
+**The residual this closes.** Since 2026-12-14 this line has carried a cold-boot-versus-production
+fingerprint difference - `recorded_hash 0bf5edcddbf59896` against `current_hash 421eb7f3d904642b` under
+`policy: report` - and the register can say nothing relation-level about it. Row 65 named the objects a
+*drifting* step is unhappy about, row 66 the objects a *failing* step died on; neither speaks for a boot
+that applied every one of the registry's 65 steps and still mismatches. Row 63 had already stored the
+missing half - `structure_manifest`, the per-table digest map, on the ledger row - and nothing joined it
+against the live catalog. This row is that join, and it is arithmetic over two reads the module already
+knows how to make.
+
+**The reader.** `read_schema_catalog` (`migrations.py:2699-2803`) issues exactly the two reads
+`schema_structure` (:2726) and `_ledger_manifests` (:2727) already perform, adds no SQL, no migration step
+and no DDL, and leaves the whole-schema hash as the sole answer to *whether* there is drift: it reports
+the same `schema_hash` the ledger stamps (:2789) rather than a second opinion. Per relation it answers
+`present` (:2770), `first_version` and `last_version` (:2771-2772) and `digest_moved` (:2773-2776); the
+last compares against the newest recorded map that named the relation and returns `None` where nothing can
+be compared, so "survived" and "not there to compare" stay different facts. Four lists fall out of the
+same join: `relations` for the pair-wise answer, `unmanifested` for a relation the live catalog holds and
+no manifest names, `absent_now` for one the ledger remembers and the schema dropped, and
+`relations_withheld` counting names the plain-identifier gate refuses rather than listing them (:2761,
+:2794). `CATALOG_RELATION_CAP = 24` (:93) bounds the naming only - every count beside the lists is
+uncapped and each list carries its own `*_more` flag (:2781-2786) - and a read that fails answers
+`catalog_readable: false` with empty lists and a `None` hash (:2728-2746) instead of an empty schema, the
+same distinction row 67 made for its register.
+
+**The door.** The catalog rides `drift_settlement_routes.py` as a GET-only namespace: `CATALOG_PATH =
+"/api/deployment/catalog"` (:72), `CATALOG_CONTRACT_VERSION = "cubi-schema-catalog.v1"` (:73), both paths
+in `OWNED_PATHS` (:76) so one `owns` (:142-143) decides both. There is no sibling module and no duplicated
+gate: one boolean inside the existing `handle` (:159) selects the verb set (:161-162), the contract
+version an answer carries (:160) and the audit action a refusal leaves behind (:178), and the session and
+owner gates (:163-173, :174-184) are row 68's lines untouched - which is why `is_platform_owner(` still
+appears exactly once in the module. A write on the catalog is 405 `METHOD_NOT_ALLOWED` /
+`error.route.method_not_allowed` (:357-363) before any cookie is looked at, and the read is refused 403
+`AUTHORIZATION_DENIED` for anybody but the platform owner, audited as `schema.catalog.denied` against
+`security` (:175-181). `_catalog` (:204-224) answers 200 rather than the write path's 503 because the
+reader never raises: "this build cannot say" is the payload field `catalog_readable`, distinct from "this
+schema holds nothing", and a successful read is not audited, exactly as the settlement read is not.
+
+**The mount is one decision, proved three ways.**
+`tests/architecture/test_production_runtime_route_wiring.py` goes red if a
+`src/construction_pm/http/schema_catalog_routes.py` ever appears (:763-766), if the path stops being a
+constant of this family (:767), if a second owner gate enters the module (:768-770) or if `_catalog`
+leaves the class (:762). In `test_drift_settlement_routes_composition.py`, :152 makes the catalog answer
+through the same built application and take exactly two `SELECT`s with zero writes (:179), the
+`_extra_routes` walk at :281-288 requires the one mounted owner to serve both paths, and :194 refuses a
+non-owner through the transport before any statement reaches the database. The mount condition is
+unchanged, so the Postgres gate at `production_composition.py:862-864` governs both doors.
+
+**A citation defect found after the gate - and the half that pointed the other way.** Row 70 first wrote
+its two live legs into `tests/test_migrations_schema_catalog.py` and the draft said they "run in CI's
+postgres job". That job never collected them: it selects the glob `tests/integration/test_postgres_*.py`
+plus an explicit list, its full 1,918-character command is in @`postgres-job-row70-da1d551c0.log`,
+`schema_catalog` appears in that log zero times, and the step's own tally reads `276 passed, 5 warnings in
+56.70s`. The conclusion the row drew from that - "never collected remotely" - was itself wrong, and the
+matrix legs say so. @`testleg-row70-311-da1d551c0.log` is the `test (3.11)` job on that head: :50 starts a
+service container whose image :51 pulls as `postgres:16`, :289 checks out the merge of da1d551c0 into
+31cd841b8, :401 runs an unscoped `python -m pytest -q` over `testpaths = ["tests"]` (`pyproject.toml:29`),
+and :580 prints `10459 passed, 25 skipped, 5 warnings, 17 subtests passed in 957.94s`. The baseline is
+main's own push run on the same base it merged into: @`testleg-main-31cd841b8-311.log`:564 prints `10426
+passed, 25 skipped` for `31cd841b8` at 02:17:16Z. So the delta is +33 passes with skips flat, and the
+items this row's files add to that unscoped selection are exactly 33 - the 17 of
+`tests/test_migrations_schema_catalog.py` as it then stood (15 offline plus these 2 live legs), 13 in the
+door file, and 3 more in `test_drift_settlement_routes_composition.py`, which went 5 to 8 while the wiring
+file stayed at 17. Two skips would have made the skip count 27. So the legs ran and passed in CI all
+along; the defect was a sentence naming a job that cannot read the file. The fix keeps both readings true:
+the legs now live in @`tests/integration/test_postgres_schema_catalog_live.py`, the same home
+`test_postgres_top_down_estimation_register_live.py` chose, `pytest.mark.skipif` on the DSN declared at
+:44 and reporting its skip at the leg lines :64 and :88, with the offline half untouched in
+`tests/test_migrations_schema_catalog.py` and its now-unused imports dropped. That makes the job the
+register names collect them too, which the tally shows: `276` before the move, `278 passed, 5 warnings in
+91.14s` after it at @`postgres-job-row70-64ef35b63.log`, whose :278 checks out the merge of 64ef35b63 into
+31cd841b8 - the same base as the pre-move run, and the two heads differ only in where these two items
+live, so the +2 is theirs. Neither line carries a skip clause, which is what makes them passes rather than
+collected skips.
+
+**Measured on this tree.** @`gate-row70b-out.txt`: 41 files - the 40 above plus the new integration path -
+406 passed, 10 skipped in 92.34 s, the same totals as the pre-move sweep at @`gate-row70-out-2.txt` (406 /
+10 in 76.95 s), because the split relocates two items rather than changing any answer. All ten skips are
+still the `CONSTRUCTION_PM_POSTGRES_DSN` guard: this row's two in the integration file, row 67's two at
+`test_migrations_drift_settlement.py:448` and `:500`, six pre-existing. Touched files alone: offline
+reader 15 passed, door `tests/test_schema_catalog_routes.py` 13 passed, composition 8 passed, wiring 17
+passed, integration legs 2 skipped here. `compile()` over 1,543 Python files under `src`, `tests` and
+`apps` (one more than before the move): 0 failures. The registry, read by import rather than by counting
+source, still prints `steps 65 head 65 contiguous True` with the tail `(63, project-checker-register),
+(64, drift-settlement-register), (65, top-down-estimation-register)`: this row added no step.
+
+**The control is as load-bearing as the passes.** @`row70-control-out.txt` mutates the shipped source six
+times - the catalog dropped from `OWNED_PATHS`, the catalog accepting POST, the dispatch returning `None`,
+one audit action for both doors, `present` echoed from the manifest instead of the live read,
+`digest_moved` hard-coded `False` - and each is REJECTED by named reds: failed tests 11, 1, 3, 2, 3 and 1,
+with the collection unchanged at 13/13 for the door file and 15/15 for the reader file, each mutation run
+only after its own green baseline. Both files return byte-identically (sha256 prefixes `1bf1ed385bb8` and
+`151afc0423d4`, "both files back at their pre-control bytes: True"). The two mutations that matter most
+are the reader's: echoing `present` from the ledger turns the planted-removal case red, which is the only
+way to show the answer is computed rather than recalled. @`row70-control-out2.txt` runs the same six after
+the move: the same verdicts, the same counts (11, 1, 3, 2, 3, 1), collections unchanged at 13/13 and
+15/15, and the same two digests restored byte-identically.
+
+**The pre-state on production, read today.** @`catalog-pre-row70-out3.txt`
+(@`catalog-pre-row70-1797643510.json`, 01:25:10Z, so before the 01:38:19Z landing): the served build
+answers 404 `ROUTE_NOT_FOUND` for both `/api/deployment/catalog` and `/api/deployment/drift/settlements`,
+its ready body carries 45 key paths, and the `drift.revision` bucket counts 1 with `manifest_rows`,
+`manifest_first` and `manifest_last` among its keys - so the body publishes how many relations a map
+covered and never which. One carelessness belongs in the record: that artifact prints `structure_manifest
+anywhere in the payload: True`, and the instrument's test is a substring over key paths, so those three
+`manifest_*` counts satisfy it while no field literally named `structure_manifest` is in the body. Re-read
+at 03:27:09Z asking for the exact name (@`catalog-probe-row70-pre-1797650829.json`:
+`has_structure_manifest` false, beside 854 bytes, `version 64`, `tables 170`, both doors 404
+`ROUTE_NOT_FOUND`, `cubi_names: []`) - which is the gap, stated once and measured twice.
+
+**What this does not prove.** The per-relation answer has not been read from production: the door needs
+the same fresh build row 69 documents as blocked, so today `GET /api/deployment/catalog` live is still 404
+and the claim is offline-only. What has been witnessed is the real-server half: the two legs report
+`manifest_rows == 1` - a boot stamps the map on the last step it applied, `migrations.py:3158-3176` -
+`manifest_last` equal to the registry's head, more relations live than the cap of 24, and after a planted
+`CREATE TABLE` and `ALTER TABLE ADD COLUMN` the pair `unmanifested: ["cubi_row70_unrecorded"]` beside
+exactly one `digest_moved` relation with the ledger row count unchanged, and both jobs that can run them
+came back green: the matrix legs on the head where they sat in `tests/` (:580 of
+@`testleg-row70-311-da1d551c0.log`, +33 passes over main's run on that base with skips flat at 25) and,
+after the move, the PostgreSQL job (`278 passed`, @`postgres-job-row70-64ef35b63.log`). What those lines
+prove is execution and outcome, not the content of each assertion: a job log prints a tally, so the
+arithmetic above is what ties the +2 to these two bodies, and the bodies themselves stay readable at
+@`tests/integration/test_postgres_schema_catalog_live.py:64-123`. Finally, the reader answers *which*
+relation moved, not *why*: `0bf5edcddbf59896` against `421eb7f3d904642b` remains the platform owner's
+call, and this row takes no position on it.
+
+## 2026-12-19 — both doors answer on production, and the promotion stall has a duration
+
+**What arrived, and how fast.** Row 70 squash-landed as `0cb00bc44` at 04:27:48Z. The gated merge printed
+`gate_open True` on 31 preconditions and 17 controls with `steps 76/76` executed before it sent the PUT,
+the matrix legs having taken 691, 987 and 1,038 seconds and the postgres job 106
+(@`merge-2566-1797654332.json`). The census that gate read was 8 rows, all completed and all success, and
+because main had moved the dispatch it measured came from the re-run against the new base: all three
+matrix legs print `10459 passed, 25 skipped` with `17 subtests passed`, over 641.84s, 943.73s and 956.80s
+of pytest duration (@`ci-testlegs-row70d.txt`) - the same figures row 70 recorded for the pre-move run, so
+the relocation survived the base change unchanged. The watcher armed with that sha needed one poll:
+`dpl_E37EPume51qg8bsygRfNQrmyY28D`, created 04:27:52Z, READY, **four seconds after the landing**, zero
+landings newer than it, no failed reads (@`build-row70-0cb00bc44-READY.json`). The landing proof
+(@`land-proof-row70-0cb00bc44-out.txt`) keeps row 70's contract rather than inventing a lighter one: the
+landing tree equals the predicted merge-tree `d0434a419cadf787f19af33a18817d6d763305d8`, all eight owned
+blobs read `SAME`, main had moved 19 files since the merge-base with zero overlap with this unit, the
+registry is 65 contiguous steps with `drift-settlement-register` still at 64, and the planted mismatch was
+REJECTED as `['docs/deploy/PRODUCTION_VERCEL.md']`.
+
+**Row 69's blocked half is now a witnessed one.** That row's blocker was a served build predating the
+settlement family: its path answered 404 `ROUTE_NOT_FOUND`, and row 70 read the same 404 behind its
+catalog door at 03:27:09Z. On this build they answer their own gates. `GET
+/api/deployment/drift/settlements` returns 401 `SESSION_REQUIRED` in 153 bytes with `contract_version:
+cubi-drift-settlement.v1` and `message_key: error.session.required`, the same answer with a garbage cookie
+and without one; `POST`, `PUT`, `DELETE` and `PATCH` sent with a cookie return 403 `CSRF_TOKEN_INVALID` in
+29 bytes while the same `POST` with no cookie returns the 401 just quoted, so the CSRF gate stands before
+the session gate for writes on production (@`door-probe-row69-post-0cb00bc44-1797654580.json`, whose
+verdict names `mounted`, `family_answered`, `csrf_gate_holds`, `origin_gate_holds` and `nothing_written`
+all true). Two controls keep that reading narrow instead of universal: `/api/deployment/drift/nope`, a
+path under the same prefix that nothing owns, is still 404 `ROUTE_NOT_FOUND` in 105 bytes, and
+`/api/audit` returns a *different* 401 - `SESSION_NOT_FOUND`, 107 bytes - so a `SESSION_REQUIRED` here is
+this family's wrapper answering rather than the platform's default response.
+
+**Row 70's door is mounted, and it is not the settlement door.** `GET /api/deployment/catalog` answers 401
+`SESSION_REQUIRED` in 151 bytes carrying `contract_version: cubi-schema-catalog.v1`, beside the settlement
+path's `cubi-drift-settlement.v1` in 153: from outside, and with no credential, the two doors are told
+apart by the contract their refusal names (@`catalog-probe-row70-post-0cb00bc44-1797654602.json`). A
+`POST` with a foreign Origin is 403 `CSRF_ORIGIN_MISMATCH` in 31 bytes and with the right Origin 403
+`CSRF_TOKEN_INVALID`, so the ordering row 69 recorded still governs production, and the probe says
+`verb_gate_observable_from_outside: false` rather than crediting itself with the catalog's 405. The ready
+body measured 856 bytes before the sequence and 856 bytes after it, so nothing was written.
+
+**The gap now has an interval, not an adjective.** Row 69 wrote that "the ceiling is per-target, previews
+keep building, the production alias does not" and attached no duration to that sentence.
+@`promotion-delay-row70-20261219T00-1797654620.json` joins `git log --since` against `origin/main` with
+`vercel ls --prod --json`, giving each landing the first production build created at or after it: eleven
+landings since 00:00:00Z, all promoted, at +14,643, +13,696, +13,666, +13,434, +11,241, +10,981, +10,173,
++8,797 and +1,292 seconds, plus two at +4 (`7b979b725`, and this row's `0cb00bc44`), median 10,981
+seconds. Ten of the eleven rows name the same build, `dpl_E37EPume51qg8bsygRfNQrmyY28D`: nine of them were
+already waiting when it was created. That is a promotion queue, not a stopped pipeline, and
+@`preview-vs-prod-row71-1797654924.json` shows the asymmetry directly: in the same 300-minute window 13
+Preview deployments were created against 2 production ones, preview gaps running 874 to 2,396 seconds with
+a median of 1,150 while the production series contains a 15,944-second gap and a 20,734-second one. The
+reader was self-tested before it printed a single delay, because its first version dropped the minutes of
+`+03:30` and put every landing half an hour early; the five planted offset cases in that artifact each
+read true, and the instrument refuses to write a delay if one does not.
+
+**What production carries now, and what it still withholds.** The served ready body is 856 bytes over 35
+keys with `version 65` and `tables 172` - two tables above the 170 and two bytes above the 854 that row 70
+read at 03:27:09Z, because main's own arrivals landed in between - and it answers `revision_open: 1`,
+`revision_entries: 1`, `settlements_unreadable: false` with `settled` among step 5's keys, which is row
+67's mapping answering on production rather than only in its offline tests. It still publishes no field
+literally named `structure_manifest` (`has_structure_manifest: false`, `cubi_names: []`): the whole-schema
+hash remains the only relation-blind answer, which is exactly the gap row 70's door exists to close.
+
+**What this does not prove.** The catalog's per-relation answer has not been read from production. The
+door is mounted and gated, and everything behind the 401 requires a platform-owner session, which is the
+owner's credential and was never obtained from this line; no write verb has been witnessed on either door
+either. The canonical-origin choice row 43's alias map opened, and whose price row 59 measured, is
+untouched - this row watched the `-git-main-` alias follow main and says nothing about the naked hostname
+or the short domain. And no capability code changed: `git diff --name-only 0cb00bc44..HEAD` prints one
+path, `docs/deploy/PRODUCTION_VERCEL.md`, so row 70's gates carry unchanged and this row is measurement
+only, with its numbers readable from the eight artifacts above rather than restated from memory.
+
+## 2026-12-19 — the alias follows again in four seconds, and the ready body's two bytes have a name
+
+**Row 71 arrived, was gated, and is served.** The gate read a census of 8 check rows, 7 of them GitHub
+Actions, all completed and successful with 66 of 66 steps executed at 05:32:26Z, and printed `gate_open
+True` on 35 preconditions and 19 controls (@`merge-2569-1797658340.json`); each matrix leg on that head
+reports `10459 passed, 25 skipped` and `17 subtests passed`, at 854.37, 576.92 and 1,170.90 seconds
+(@`ci-testlegs-row71b.txt`). The squash landed at 05:34:01Z as `13a9bc876` and
+@`land-proof-row71-13a9bc876-out.txt` keeps the contract: landing tree equals the predicted merge-tree
+`791271fb34a63e0015216da741ed93ba6ada7824`, the one owned blob reads `SAME`, main moved by 1 file with
+zero overlap, the registry is 65 contiguous steps with `drift-settlement-register` still at 64, and the
+planted mismatch was REJECTED. The watcher needed 2 polls and no failed read:
+`dpl_3rNkDWfCSrHtQkzxT7fb2FRjRtm8`, created 05:34:05Z, **four seconds after the landing**, READY,
+`timeToReady 55,724 ms`, aliased to the `-git-main-` host (@`build-row70-13a9bc876-READY.json`).
+
+**The four seconds are a queue tail, not a pipeline speed.**
+@`promotion-delay-row70-20261219T00-1797658599.json` now joins 13 landings since 00:00:00Z against 18
+production builds: all 13 promoted, none open, median 10,173 seconds, longest 14,643. The build that
+carried this row carried the landing before it as well - `0051a8f64` at +1,607 seconds and `13a9bc876` at
++4 - which is what a +4 figure means: the wait ended when Vercel chose to build, and everything already
+merged behind that moment rides the same build for free. Row 71's median therefore moves only when a
+landing is promoted into a build of its own.
+
+**Both doors answer on this build, with the same byte-for-byte refusal.** `GET
+/api/deployment/drift/settlements` is 401 `SESSION_REQUIRED` in 153 bytes carrying `contract_version:
+cubi-drift-settlement.v1`, identically with and without a cookie, and its cookieless `POST` reaches the
+same 401 rather than a CSRF answer; `PUT`, `DELETE` and `PATCH` with a cookie are 403 `CSRF_TOKEN_INVALID`
+in 29 bytes and a foreign Origin is 403 `CSRF_ORIGIN_MISMATCH` in 31
+(@`door-probe-row69-post-13a9bc876-1797658592.json`). `GET /api/deployment/catalog` is 401 in 151 bytes
+carrying `cubi-schema-catalog.v1`, its `POST`/`DELETE` are 403 in 29, and the probe's
+`doors_distinguishable_by_contract` is true while `verb_gate_observable_from_outside` stays false
+(@`catalog-probe-row70-post-13a9bc876-1797658612.json`). The two narrowness controls repeat:
+`/api/deployment/drift/nope` is 404 `ROUTE_NOT_FOUND` in 105 bytes and `/api/audit` a different 401
+(`SESSION_NOT_FOUND`, 107 bytes). Both artifacts read the ready body before and after their sequences at
+854 bytes, so nothing was written, and `/login` is 22,054 bytes matching `origin/main`.
+
+**Row 71 attributed two bytes to the wrong cause, and the cause has a name.** That row wrote that the
+served body was "856 bytes over 35 keys with `version 65` and `tables 172` - two tables above the 170 and
+two bytes above the 854 that row 70 read at 03:27:09Z, because main's own arrivals landed in between". Two
+instruments contradict the clause. The build row 71 probed still exists at its own immutable hostname, and
+reading it beside its successor gives the same answer on both sides: 854 bytes over 34 leaves, with no
+path present on one and absent on the other and no value differing (@`ready-body-pair-1797658920.json`) -
+a frozen deployment cannot have gained or lost a field, so the 856 over 35 it answered 72 minutes earlier
+did so for reasons outside its code. And eight samples of the alias 10 seconds apart are all 854 bytes
+over 34 leaves, with `pool` and `components` identical in every one (@`ready-body-sample-1797659061.json`,
+verdict STABLE). The difference is then reconstructible, because row 67's probe stored whole payloads
+rather than facts: flattening its 856-byte body and today's against each other leaves exactly one path on
+the older side, `/schema/migration/applied_versions/0`, with `applied` moving 1 to 0 and every other
+difference a value of the same width (@`ready-shape-diff-1797659253.json`, which refuses to compare unless
+its own walk reproduces the 856/35 the register quotes). `[64]` beside `[]` is two characters, so the
+arithmetic closes to the byte.
+
+**The same two fields have been telling this story since row 65, in every stored body.**
+@`ready-history-table-1797659539.json` tabulates the 13 readings whose apply-state is known from artifacts
+that kept their payload, and the co-occurrence is exact: in all 4 readings where `applied` is positive the
+hash pair differs and the extra leaf is present, in all 9 where `applied` is zero the pair is equal and
+the leaf is absent - the mechanism the living section states as a code reading rather than an inference:
+"a boot that applies DDL stamps its own new fingerprint instead". The two-byte, one-leaf oscillation
+recurs at three schema generations, 693/695, 750/752 and 854/856, so it is a property of the endpoint, not
+of one build. The table also bounds the opposite error: at `version 62` two readings 52 minutes apart,
+both with nothing applied and both hash-equal, measure 693 and 750 bytes because the drift entry carries
+two more leaves by the later one. So a byte figure in this register is only meaningful with its read time,
+its leaf count and its `applied` value attached, which is the form this row uses and the form row 71's
+sentence should have taken.
+
+**What production publishes today, field by field.** `status: ready`, one component (`database`, healthy),
+`pool` idle 1 / live 1 / max 2 / pooled 1, `schema.version` 65, `tables` 172, and under `schema.drift` a
+policy of `report` with `current_hash` and `recorded_hash` both `a975e01e70e01876` - equal because the
+serving boot applied nothing today, where the same endpoint at 00:04:47Z carried `bdb1427c156a18ac`
+against `c3879a6ceaa0a4fc` and an applied version of 64 (@`ready-body-pair-1797658920.json`,
+@`ready-probe-row67-1797638687.json`). The single revision entry names `recorded_name` and `registry_name`
+both `project-lifecycle` at `recorded_revision` 1 against `registry_revision` 2, `recorded_checksum`
+`fd930754ba53` against `registry_checksum` `31e9fec9fa71`, `version` 5 with `settled` false,
+`objects_status: manifest_unrecorded`, and `manifest_first` 61 / `manifest_last` 65 / `manifest_rows` 5 -
+one row and one step above the 61/64/4 row 67 read at the same endpoint. `revision_open` is 1,
+`settlements_unreadable` false, and `schema.migration` reports `head_reached` true with `ledger_version`
+and `runtime_version` both 65, `applied` 0, `failed` 0, `applied_more` false, `failed_more` false.
+`has_structure_manifest` is false and `cubi_names` is empty: the relation-level answer the catalog door
+exists to serve remains nothing the unauthenticated body publishes.
+
+**What this does not prove.** No per-relation catalog answer has been read from production and no write
+verb has been witnessed on either door, because both need a platform-owner session that this line has
+never held; the canonical-origin choice row 43's alias map opened and row 59 priced is untouched. Row 71's
+sentence is corrected here rather than edited in place, since the register is append-only and a reader of
+row 71 should see what row 71 claimed beside what replaced it. The co-occurrence in the table above is 13
+stored readings, not a controlled experiment: no boot was forced to apply a step to test it. And no
+capability code changed: `git diff --name-only 13a9bc876..HEAD` prints one path,
+`docs/deploy/PRODUCTION_VERCEL.md`, so this row is measurement and correction only, with every figure
+readable from the twelve artifacts it names.
+
+## 2026-12-19 — the verb gate answers with no credential, and a door's refusal names its contract
+
+**Row 72 arrived, was gated, and is served, and it is the host this row probed.** Its gate read 43
+preconditions and 28 controls as `gate_open True` on `66b4775` against a census of 7 check rows with 66 of
+66 steps executed (@`merge-2571-1797662071.json`); the squash landed
+`92fac6b7354a9e23ba292733a04feec65c137f4a` with the landing tree equal to the predicted merge-tree and the
+one owned blob reading `SAME` (@`land-proof-row72-92fac6b73-out.txt`). The watcher needed one poll and no
+failed read, and the alias moved to `dpl_DhqYapFyPRXexw6Uzo96qdXatMTU`, created 5 seconds after the
+landing (@`build-row70-92fac6b73-READY.json`, whose door probe on that build reads the ready body at 854
+bytes). @`promotion-delay-row70-20261219T00-1797662475.json` joins 15 landings since 00:00:00Z against 19
+production builds: all 15 promoted, none open, median 8,797 seconds, longest 14,643 - and the +5 figure is
+a queue tail, because the same build carried `1a18a26e1` at +1,662.
+
+**What four rows repeated without measuring it.** @`catalog-probe-row70-post-92fac6b73-1797662346.json`
+(06:39:06Z, the re-probe on the build that serves now) prints `"verb_gate_observable_from_outside": false`
+inside its verdict, and rows 71 and 72 carry that sentence forward; row 69 generalises it to a cookie-less
+probe being unable to see a mount at all. The value is not a measurement: `probe-row70-catalog.py:227`
+writes it as a literal, and every write that probe sent carried a cookie, so it asked the CSRF wrapper a
+question about the door.
+
+**The wrapper's condition, read from the network rather than from the code.**
+`src/construction_pm/deployment/production_web.py:817-841` gates an unsafe method on two things, and the
+second is conditional: the Origin arm at :826-827, then at :829-833 `token =
+cookies.get(SESSION_COOKIE_NAME, "")` followed by `if token and not self.identity.verify_csrf(...)`. A
+truthy `cp_session` value is therefore what buys the token obligation. A same-host write that carries no
+session value falls through to `self.api_app(...)` at :841 and reaches
+`drift_settlement_routes.py:161-162`, which answers `405 METHOD_NOT_ALLOWED` naming the namespace's own
+contract. 162 grid cells (3 paths x 6 methods x 3 Origin states x 3 cookie states) plus 11 extra single
+calls measure exactly that: 14 grid cells answer `METHOD_NOT_ALLOWED` - the catalog door's `POST`, `PUT`,
+`DELETE` and `PATCH` in 161 bytes carrying `cubi-schema-catalog.v1`, and the settlement door's `PUT`,
+`DELETE` and `PATCH` in 163 bytes carrying `cubi-drift-settlement.v1`
+(@`gate-order-row73-1797665682.json`, 07:34:42Z, 18 self-tests, none failing). The claim is recomputed
+from the stored cells by a `derive` helper, and a planted code or a planted missing contract flips it, so
+the reading is not decorative.
+
+**The two ways a request reaches that answer are both conditional on the cookie.** `cp_session=` with an
+empty value behaves like no cookie at all: every write cell in that state equals its cookieless cell, and
+the catalog's `PUT` is 405 161 bytes carrying `cubi-schema-catalog.v1`. A cookie under the *wrong name*
+does the same: `cubi_session=not-a-real-session-value` at the settlement door is 405 163 bytes carrying
+`cubi-drift-settlement.v1`, because :829 reads the value under `cp_session` only
+(`drift_settlement_routes.py:67`). Only a truthy `cp_session` value turns the 405 into the register's 403
+`CSRF_TOKEN_INVALID` in 29 bytes, which is the figure rows 69 to 72 quoted correctly for the state they
+sent.
+
+**The Origin arm still stands in front, and it is stricter than the register says.** 72 of the 108 write
+cells answer 403 in 31 bytes, and the body is exactly `{"code":"CSRF_ORIGIN_MISMATCH"}` - no
+`message_key`, no `retryable`, no contract - for a path nothing owns as readily as for a door.
+`_origin_allowed` (`production_web.py:1083-1094`) compares `Origin` after `rstrip("/")` and falls back to
+a `Referer`'s `scheme://netloc` only when `Origin` is absent. Three extra cells confirm the arm from
+outside: an `Origin` of the alias plus a trailing slash is 405 161 like the exact host, a same-host
+`Referer` with no `Origin` and no session value is 405 161, and a same-host `Referer` *with* a session
+value is the 403 29 token refusal - while a foreign `Referer` is the bare 403 31. The accepted string is
+therefore production's `public_origin`, which is what row 71's session-gate read had to infer from a
+400/403 pair.
+
+**Reads never meet the wrapper, and two verbs no row tested do.** 0 of the 54 `GET`/`HEAD` cells carry a
+`CSRF_*` code, and each door's `GET` is the register's figure in all six Origin/cookie combinations: 401
+153 `cubi-drift-settlement.v1` and 401 151 `cubi-schema-catalog.v1`. `HEAD` is exempt at :825 and is in
+neither verb set, so all 18 door `HEAD` cells are 405 with the empty body the method requires, while the
+unowned path's `HEAD` is 401 without a session value and 404 with one. `OPTIONS` is exempt too and answers
+405 161 bytes carrying `cubi-schema-catalog.v1` with **no** `Origin` header at all. An unauthenticated
+caller with nothing but a method name learns which verbs a door implements and which contract version it
+speaks; no data, no session and no write path is disclosed by that answer, and the contract strings are
+public in this document.
+
+**The control rows 69 to 72 quote is a property of the path *and* the cookie.** This row's first probe
+found 401 107 where the register says 404 105 (@`preview-vs-prod-ready-1797663279.json`, 06:53:58Z, kept
+as the discovery record with its one failing self-test), and the cause was the cookie name, not
+production; the second probe turned that into a matrix (@`gate-matrix-row73-1797663809.json`, 07:03:29Z, 7
+self-tests, none failing) and the third into the grid above. Measured on the served build: unowned-path
+`GET` is 401 107 `SESSION_REQUIRED` with no session value, 401 107 with `cp_session=`, and 404 105
+`ROUTE_NOT_FOUND` only with a truthy value. The producing layer is not the family -
+`drift_settlement_routes.py:142-143` owns exact paths only - it is
+`project_lifecycle_routes.py:1799-1809`, which reads the cookie and refuses before any route resolution.
+Byte length identifies nothing: the same 107 bytes carry `SESSION_REQUIRED` there and `SESSION_NOT_FOUND`
+at `/api/audit`, and 105 versus 107 is exactly the two characters by which
+`ROUTE_NOT_FOUND`/`error.route.not_found` is shorter than `SESSION_REQUIRED`/`error.session.required`.
+Both bodies are stored.
+
+**The useful rule, which the grid states as a census.** Across the 162 grid cells the byte length by code
+is `CSRF_ORIGIN_MISMATCH` [31], `CSRF_TOKEN_INVALID` [29], `ROUTE_NOT_FOUND` [105], `METHOD_NOT_ALLOWED`
+[161, 163] and `SESSION_REQUIRED` [107, 151, 153], and exactly two codes ever carry a `contract_version`:
+`METHOD_NOT_ALLOWED` and `SESSION_REQUIRED`. So the discriminator between "this family answered" and "the
+fallback router answered" is the presence of that field, not the status and not the length; and the two
+doors stay distinguishable from each other, without a credential, by *which* contract they name - 163
+against 161 for a refused write, 153 against 151 for a refused read.
+
+**Same commit, two environments, and 16 of 18 cells differ.** @`gate-matrix-row73-1797663809.json` reads
+one ordered cell list on the production alias and on `dpl_3PnGUktAqToZTFdDhknooREkCAcg`, the preview
+deployment of `line4/production-witness-row72`, whose identity is parsed from the stored census
+@`vercel-ls-row73.json` rather than asserted. The alias ready body is 854 bytes over 34 leaves; that
+preview's is 110 bytes over 5 leaves with top keys `components`, `demo_data`, `runtime`, `status` and no
+`schema` key at all - 31 leaf paths alias-only, 2 preview-only. `/api/audit` answers 401 there only in the
+authentication shapes the alias uses; on the preview it is 403 115 `AUTHORIZATION_DENIED` in all three
+cookie states, and the catalog door answers 404 105 `ROUTE_NOT_FOUND` without a contract instead of 401
+151 with one. `/login` is 22,054 bytes on both sides, and the two cells that do agree are the two unowned
+paths carrying a session value, 404 105 `ROUTE_NOT_FOUND` on both hosts - the fallback router's answer,
+which the preview shares and the doors' refusals do not. `/login` being byte-identical on the two hosts
+makes the rest a runtime choice rather than a build: `apps/web/api/index.py:36-46` returns False from
+`_preview_selected()` when `VERCEL_ENV` or `VERCEL_TARGET_ENV` is `production`, and :49-64 shows a preview
+opting into the canonical PostgreSQL runtime only under `CUBI_PREVIEW_USE_CANONICAL_DATABASE`, which this
+line neither enabled nor assumed. Row 69 documented the preview's 110-byte body and the door not mounting;
+what this row adds is that the 405-carries-a-contract signal above is a property of the production
+environment, not of the module.
+
+**One instrument in this row refuses, and the refusal is the record.** @`verb-gates-row73-1797664392.json`
+(07:13:12Z) is the 90-cell grid that came first; it printed REFUSED on
+`cookie_put_without_origin_is_the_register_figure` because its fixture attributed the register's 403 29
+`CSRF_TOKEN_INVALID` to an *Origin-absent* request, and the cell it recorded for that state is 403 31
+`CSRF_ORIGIN_MISMATCH`. The comparator was right and the fixture was wrong, so the attribution is what
+moved: the 29-byte refusal needs a same-host `Origin` and a truthy session value, and the grid above
+reproduces both states under their own names.
+
+**What this changes in the living section.** The two sentences at the end of the routing table read
+"Everything else returns 404. Unsafe methods require both a same-origin `Origin`/`Referer` and
+`X-CSRF-Token` derived from the caller's own session." Measured on the served build, an unauthenticated
+caller does not see 404 at an API path (401 or 405 do), the `Referer` arm is only consulted when `Origin`
+is absent, and the token is only compared when a session value is present. The section now says so in five
+lines instead of two, which is the only edit above the status log: every line number below shifts by
+three, so the `## Deployment status` living limit that rows 71 and 72 put at 383 sits at 386 here and this
+row's own text at 7770. @`fix-row73-living.py` refuses unless the old pair occurs exactly once, the
+replacement adds exactly three lines, no line passes 106 columns, the file stays LF-only and ASCII, and a
+second application of the same edit finds nothing to replace. That leaves 73 `## ` headings in 7,906 lines
+and `git diff --name-only origin/main..HEAD` printing one path: this row is measurement and correction
+only, and every figure in it is readable inside the eleven artifacts it names.
+
+**What this does not prove.** No write verb was sent to the preview host, so its verb-gate answer is
+unmeasured rather than assumed equal; no platform-owner session has ever been held by this line, so no
+relation-level catalog read and no witnessed write exists here, and `AUTHORIZATION_DENIED` at :174-184
+stays a code path with no production witness; the grid's writes carry no resolvable session, and the two
+states that reach the router are refused by a verb or session gate before any repository is touched, which
+is an argument from the measured gate order plus a byte-stable ready body, not a database inventory. The
+canonical-origin decision row 43's alias map opened and row 59 priced stays with the owner, as does the
+`0bf5edcddbf59896`/`421eb7f3d904642b` fingerprint pair, and enabling `CUBI_PREVIEW_USE_CANONICAL_DATABASE`
+is an owner decision rather than this line's action. No capability code changed: `git diff --name-only
+92fac6b73..HEAD` prints one path, `docs/deploy/PRODUCTION_VERCEL.md`, so this row is measurement and
+correction only, with every figure readable from the eleven artifacts it names.

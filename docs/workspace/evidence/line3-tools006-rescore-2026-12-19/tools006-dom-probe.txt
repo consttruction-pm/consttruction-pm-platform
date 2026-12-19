@@ -1,0 +1,211 @@
+preview http://127.0.0.1:51291
+login button clicked true
+{
+ "menuTriggers": [
+  [
+   "workspace",
+   "فایل"
+  ],
+  [
+   "edit",
+   "ویرایش"
+  ],
+  [
+   "view",
+   "نما"
+  ],
+  [
+   "project",
+   "پروژه"
+  ],
+  [
+   "organization",
+   "سازمان"
+  ],
+  [
+   "tools",
+   "ابزارها"
+  ],
+  [
+   "administration",
+   "مدیریت"
+  ],
+  [
+   "help",
+   "راهنما"
+  ]
+ ],
+ "opened": "popup open",
+ "dump": {
+  "popupExists": true,
+  "popupChildren": [
+   [
+    "BUTTON",
+    "cp-menubar-item",
+    "زمان‌بندی…\n    F9"
+   ],
+   [
+    "BUTTON",
+    "cp-menubar-item",
+    "بررسی زمان‌بندی…"
+   ],
+   [
+    "BUTTON",
+    "cp-menubar-item",
+    "بررسی پروژه…"
+   ],
+   [
+    "BUTTON",
+    "cp-menubar-item",
+    "ترازبندی منابع…\n    Shift+F9"
+   ],
+   [
+    "BUTTON",
+    "cp-menubar-item",
+    "ثبت عملکرد…"
+   ],
+   [
+    "BUTTON",
+    "cp-menubar-item",
+    "به‌روزرسانی پیشرفت…"
+   ],
+   [
+    "BUTTON",
+    "cp-menubar-item",
+    "ذخیرهٔ عملکرد دوره…"
+   ],
+   [
+    "DIV",
+    "cp-menubar-submenu",
+    "خلاصه‌سازی…\n      ›\n    \n    \n"
+   ],
+   [
+    "BUTTON",
+    "cp-menubar-item",
+    "تغییر سراسری…"
+   ],
+   [
+    "BUTTON",
+    "cp-menubar-item",
+    "پایش آستانه‌ها…"
+   ],
+   [
+    "BUTTON",
+    "cp-menubar-item",
+    "پیمایش مسائل…"
+   ],
+   [
+    "DIV",
+    "cp-menubar-separator",
+    ""
+   ],
+   [
+    "BUTTON",
+    "cp-menubar-item",
+    "فرم‌ها و گردش‌کار…"
+   ],
+   [
+    "BUTTON",
+    "cp-menubar-item",
+    "یافتن…\n    Ctrl+F"
+   ],
+   [
+    "BUTTON",
+    "cp-menubar-item",
+    "ترجیحات کاربر…"
+   ],
+   [
+    "DIV",
+    "cp-menubar-submenu",
+    "گزارش‌ها\n      ›\n    \n    \n   "
+   ],
+   [
+    "BUTTON",
+    "cp-menubar-item",
+    "ورود / خروجی CSV پروژه…"
+   ],
+   [
+    "BUTTON",
+    "cp-menubar-item",
+    "پشتیبان‌گیری / بازیابی پروژه…"
+   ],
+   [
+    "BUTTON",
+    "cp-menubar-item",
+    "جادوگر گزارش…"
+   ],
+   [
+    "DIV",
+    "cp-menubar-submenu",
+    "انتشار\n      ›\n    \n    \n     "
+   ],
+   [
+    "BUTTON",
+    "cp-menubar-item",
+    "تغییر زبان"
+   ],
+   [
+    "BUTTON",
+    "cp-menubar-item",
+    "کلیدهای میانبر"
+   ]
+  ],
+  "commandsInsidePopup": [
+   "tools.run-schedule",
+   "dialog.check-schedule",
+   "tools.project-checker",
+   "dialog.level-resources",
+   "tools.apply-actuals",
+   "tools.update-progress",
+   "tools.period-performance",
+   "dialog.summarize",
+   "dialog.summarize.open_projects",
+   "dialog.summarize.all_projects",
+   "tools.global-change",
+   "dialog.monitor-thresholds",
+   "tools.issue-navigation",
+   "forms.open",
+   "edit.find",
+   "dialog.user-preferences",
+   "dialog.report-groups",
+   "dialog.report-batches",
+   "dialog.report-wizard",
+   "dialog.publish-announcement",
+   "dialog.publish-activity-layouts",
+   "dialog.publish-tracking-layouts",
+   "admin.language",
+   "help.shortcuts"
+  ],
+  "commandCountAnywhere": 342,
+  "toolsCommandsAnywhere": [
+   "tools.run-schedule",
+   "tools.formula",
+   "tools.reference",
+   "tools.run-schedule",
+   "tools.project-checker",
+   "tools.apply-actuals",
+   "tools.update-progress",
+   "tools.period-performance",
+   "tools.global-change",
+   "tools.issue-navigation",
+   "tools.run-schedule",
+   "tools.run-schedule",
+   "tools.run-schedule",
+   "tools.activity-codes",
+   "tools.run-schedule",
+   "tools.project-checker",
+   "tools.formula",
+   "tools.reference",
+   "tools.global-change",
+   "tools.apply-actuals",
+   "tools.run-schedule",
+   "tools.run-schedule",
+   "tools.formula",
+   "tools.reference",
+   "tools.global-change",
+   "tools.apply-actuals"
+  ],
+  "nodesByText": [],
+  "popupHtmlHead": "\n        <button type=\"button\" role=\"menuitem\" class=\"cp-menubar-item\" data-desktop-item=\"tools.schedule\" data-desktop-command=\"tools.run-schedule\" data-desktop-item-access=\"s\">\n    <span class=\"cp-menubar-item-check\" aria-hidden=\"true\"></span>\n    <span class=\"cp-menubar-item-icon\" aria-hidden=\"true\"><svg class=\"cp-icon\" data-cp-icon=\"clock\" viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2z M8 4.5V8l2.5 1.5\"></path></svg></span>\n    <span class=\"cp-menubar-item-label\">زمان‌بندی…</span>\n    <span class=\"cp-menubar-item-"
+ }
+}

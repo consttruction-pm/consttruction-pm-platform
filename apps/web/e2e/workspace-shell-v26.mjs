@@ -8,17 +8,22 @@
  * shell and never expose the workspace without a session.
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4198 \
- *   CUBI_TESTED_CODE_SHA=<code commit> \
- *   CUBI_CHROME_NO_SANDBOX=1 node e2e/workspace-shell-v26.mjs
+ *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/workspace-shell-v26.mjs
+ *
+ *   Boots its own full-stack preview through e2e/witness-boot.mjs (construction_pm.preview on a free
+ *   port, its own temp database) and stops it in the teardown, because the CI witness job builds and
+ *   serves nothing itself by design. Set CUBI_PREVIEW_URL to attach to a preview you already serve;
+ *   then nothing is booted and nothing is stopped.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4198";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-13";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
@@ -94,6 +99,10 @@ async function login(page, role) {
 }
 
 async function main() {
+  // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
+  // witnesses nothing at all. When the variable is set, this stays the attach path it always was.
+  witness = await ensurePreview(baseUrl);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
 
@@ -241,6 +250,18 @@ async function main() {
     report.passed = scenarios.filter((item) => item.status === "pass").length;
     report.failed = scenarios.filter((item) => item.status === "fail").length;
     report.finishedAt = new Date().toISOString();
+    // The gate reads apps/web/e2e/artifacts/<harness>; this harness serialised only into
+    // docs/workspace/evidence, so its verdict was invisible to CI. Both copies come from here:
+    // the evidence pack keeps the path the register cites, the witness artifact gains the one the
+    // gate can find. Same object, same bytes, one extra write.
+    stampWitnessReport(report, scenarios);
+    writeFileSync(join(outDir, "workspace-shell-v26.json"), `${JSON.stringify(report, null, 2)}\n`);
+    // The gate reads apps/web/e2e/artifacts/<harness>; this harness serialised only into
+    // docs/workspace/evidence, so its verdict was invisible to CI. Both copies come from here:
+    // the evidence pack keeps the path the register cites, the witness artifact gains the one the
+    // gate can find. Same object, same bytes, one extra write.
+    stampWitnessReport(report, scenarios);
+    writeFileSync(join(outDir, "workspace-shell-v26.json"), `${JSON.stringify(report, null, 2)}\n`);
     writeFileSync(join(evidenceDir, "workspace-shell-v26.json"), `${JSON.stringify(report, null, 2)}\n`);
     process.stdout.write(`\nScenarios: ${report.passed} passed, ${report.failed} failed\n`);
     process.stdout.write(`Evidence: ${join(evidenceDir, "workspace-shell-v26.json")}\n`);
@@ -253,6 +274,9 @@ async function main() {
     process.stdout.write(`\nFAILED: ${error}\n`);
     process.exitCode = 1;
   } finally {
+    // The preview is this harness's own process and temp database, and CI will not clean them up.
+    // Released before the stamp and the write, so a hung server cannot hold the job open.
+    if (witness) await witness.stop();
     try {
       chrome.child.kill("SIGKILL");
     } catch {
