@@ -229,7 +229,7 @@ async function closeShortcuts(page) {
     if (close) close.click();
     return true;
   })()`);
-  await page.waitFor(`(() => !document.querySelector('[data-desktop-dialog="shortcuts"][open]'))`, "shortcuts closed", 6000);
+  await page.waitFor(`!document.querySelector('[data-desktop-dialog="shortcuts"][open]')`, "shortcuts closed", 6000);
   await sleep(300);
 }
 
