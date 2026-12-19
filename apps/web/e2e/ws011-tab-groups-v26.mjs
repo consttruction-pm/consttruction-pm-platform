@@ -725,9 +725,11 @@ async function main() {
         "the bands no longer divide the same area");
       assert(JSON.stringify(state.bars.filter((bar) => bar.kind === "column").map((bar) => `${bar.band}:${bar.gap}:${bar.now}`))
         === JSON.stringify(columnsBefore), "a column bar changed with a row drag");
-      // The band under the bar is the one that grew, by the same amount the one below it lost.
-      assert(Math.abs((state.bands[gap].share - before.bands[gap].share) + (before.bands[gap + 1].share - state.bands[gap + 1].share)) < 0.5,
-        "the two sides of the pair did not trade space");
+      // The band under the bar is the one that grew, by the same amount the one below it lost. The difference
+      // carries the sign, not the sum: a trade of 50 -> 59.4 / 50 -> 40.6 is +9.4 against -9.4, so summing
+      // the two terms measures twice the growth and only ever passes on a reading of nothing.
+      assert(Math.abs((state.bands[gap].share - before.bands[gap].share) - (before.bands[gap + 1].share - state.bands[gap + 1].share)) < 0.5,
+        `the two sides of the pair did not trade space (${JSON.stringify(bandRead(before))} -> ${JSON.stringify(bandRead(state))})`);
       // The same three claims measured on painted boxes, so a green states what the page looks like and not
       // only what its style attribute says: the area is undivided and unborrowed elsewhere.
       assert(Math.abs(totalPx(state) - totalPx(before)) <= 2,
@@ -736,8 +738,9 @@ async function main() {
       const outsidePxAfter = state.bands.filter((_, index) => index < gap || index > gap + 1).map((band) => band.rect.h);
       assert(JSON.stringify(outsidePxBefore) === JSON.stringify(outsidePxAfter),
         `a band outside the pair moved in pixels: ${JSON.stringify(outsidePxBefore)} -> ${JSON.stringify(outsidePxAfter)}`);
-      assert(Math.abs((bandPx(state, gap) - bandPx(before, gap)) + (bandPx(before, gap + 1) - bandPx(state, gap + 1))) <= 2,
-        `the pair traded boxes unevenly: ${bandPx(before, gap)}+${bandPx(before, gap + 1)} -> ${bandPx(state, gap)}+${bandPx(state, gap + 1)}`);
+      assert(Math.abs((bandPx(state, gap) - bandPx(before, gap)) - (bandPx(before, gap + 1) - bandPx(state, gap + 1))) <= 2,
+        `the pair traded boxes unevenly: ${bandPx(before, gap)}+${bandPx(before, gap + 1)} -> ${bandPx(state, gap)}+${bandPx(state, gap + 1)}`
+        + ` (${JSON.stringify(bandRead(state))})`);
       await capture(page, "09-splitter-resized");
       return {
         before: row.now,
