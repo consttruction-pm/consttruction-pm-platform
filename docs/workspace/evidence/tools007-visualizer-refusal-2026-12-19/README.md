@@ -147,3 +147,20 @@ Nothing was built, launched or witnessed for Visualizer, and `NOT_APPLICABLE` is
 covers the surface — it records the owner's exclusion of a different product. `visualizer-help-v26`
 remains the governing document for the target surface, and `VIZ-001` remains `INVENTORY_REQUIRED` for
 whatever CUBI visualization capability is scheduled in its own unit.
+
+## Landing (PR #2577, squash-merged as `36b760e1d`)
+
+CI on head `23f02c7d9`: `test (3.11)`, `test (3.12)`, `test (3.13)` and all four `typecheck` legs
+(`apps/web`, `apps/client-sync`, `apps/desktop`, `apps/mobile`) reported SUCCESS. The three Vercel legs
+are the deployment rate limit on the account, not a verdict on this head (`…?upgradeToPro=build-rate-limit`),
+which is the same external condition every recent line-3 PR has carried.
+
+Landing proof: `git merge-tree --write-tree --name-only origin/main 23f02c7d9` exited 0 with tree
+`f5b7a0a09ee7d5a1dc9c5d1691b05cdbb075c394` before the merge; after the squash merge,
+`git rev-parse origin/main^{tree}` on `36b760e1d` is the same OID, so the tree that landed is the tree that
+was predicted. The branch's second merge of main (`d0c224691`, PR #2573) and its conflicts are recorded in
+the merging section above.
+
+The finding this row handed over — the `legacy-module-bridge` grant for an unlisted key — was decided by the
+owner in the meantime and closed in code on `sec/line3-module-gate-unlisted-key` (PR #2579, reason
+`module-unknown`); see `docs/workspace/evidence/sec-line3-module-gate-unlisted-2026-12-19/README.md`.
