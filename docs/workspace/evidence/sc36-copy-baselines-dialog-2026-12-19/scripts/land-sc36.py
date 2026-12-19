@@ -76,7 +76,7 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="judge every gate, merge nothing")
     a = ap.parse_args()
 
-    print("SC-35 landing instrument, repository %s" % REPO)
+    print("SC-36 landing instrument, repository %s" % REPO)
     print("Ran: %s -X utf8 -B %s --expect-main %s%s%s"
           % (sys.executable, os.path.abspath(__file__), a.expect_main[:9],
              " --waiver-vercel" if a.waiver_vercel else "", " --dry-run" if a.dry_run else ""))
