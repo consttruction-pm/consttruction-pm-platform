@@ -12,15 +12,22 @@
  * No fixture is injected into the page and no area is mocked.
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4211 node e2e/gantt-calendar-exceptions-v26.mjs
+ *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/gantt-calendar-exceptions-v26.mjs
+ *
+ *   Boots its own full-stack preview through e2e/witness-boot.mjs (construction_pm.preview on a free
+ *   port, its own temp database) and stops it in the teardown, because the CI witness job builds and
+ *   serves nothing itself by design. Set CUBI_PREVIEW_URL to attach to a preview you already serve;
+ *   then nothing is booted and nothing is stopped.
  */
 
 import { mkdirSync, copyFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4211";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-25";
 const outDir = join(artifactsDir, "gantt-calendar-exceptions-v26");
@@ -32,7 +39,9 @@ const PROJECT = "preview-rps-01";
 const TENANT = "cubi-preview-tenant";
 const CAL_ID = "CUBI-RPS-CAL";
 const CAL_VERSION = "1";
-const APP_URL = `${baseUrl}/app?project=${PROJECT}&view=live`;
+// baseUrl is still empty when module scope runs, so an URL formatted here would be the path alone and
+// CI would fail every navigate with "Cannot navigate to invalid URL". Built after the boot instead.
+const appUrl = () => `${baseUrl}/app?project=${PROJECT}&view=live`;
 // 2026-11-05 is a Thursday inside the plotted range and not adjacent to the
 // seeded 2026-10-28 holiday (adjacent dates merge into one band).
 // 2026-10-31 is a Saturday.
@@ -119,7 +128,7 @@ async function saveException(page, payload) {
 }
 
 async function reloadApp(page) {
-  await page.navigate(APP_URL, "#cp-activity-grid tbody tr[data-activity-id]", "activities window");
+  await page.navigate(appUrl(), "#cp-activity-grid tbody tr[data-activity-id]", "activities window");
   await page.waitFor(`Boolean(document.querySelector("[data-gantt-nonworking]"))`, "gantt non-working layer");
   await sleep(500);
 }
@@ -138,6 +147,10 @@ function findBand(list, from) {
 }
 
 async function main() {
+  // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
+  // witnesses nothing at all. When the variable is set, this stays the attach path it always was.
+  witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   assert(health.status === "ok" || health.status === 200, `preview health ${health.status}`);
 
@@ -273,6 +286,10 @@ async function main() {
       return { exceptions: exceptions.length, consoleErrors: consoleErrors.length, apiFailures: apiFailures.length };
     });
   } finally {
+    // The preview is this harness's own process and temp database, and CI will not clean them up.
+    // Released before the stamp and the write, so a hung server cannot hold the job open.
+    if (witness) await witness.stop();
+    stampWitnessReport(report, scenarios);
     writeFileSync(join(outDir, "report.json"), JSON.stringify(report, null, 2));
     writeFileSync(join(evidenceDir, "report.json"), JSON.stringify(report, null, 2));
     writeFileSync(join(outDir, "summary.md"), [

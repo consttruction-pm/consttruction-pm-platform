@@ -15,16 +15,23 @@
  * router: Alt+T opens Tools, Z runs the row, and while the modal dialog owns
  * the keyboard the third letter selects the scope.
  *
- * Usage (against an already-running preview):
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4216 node e2e/summarize-v26.mjs
+ * Usage:
+ *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/summarize-v26.mjs
+ *
+ *   Boots its own full-stack preview through e2e/witness-boot.mjs (construction_pm.preview on a free
+ *   port, its own temp database) and stops it in the teardown, because the CI witness job builds and
+ *   serves nothing itself by design. Set CUBI_PREVIEW_URL to attach to a preview you already serve;
+ *   then nothing is booted and nothing is stopped.
  */
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4216";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const outDir = join(artifactsDir, "summarize-v26");
 mkdirSync(outDir, { recursive: true });
@@ -313,6 +320,10 @@ async function openDialogByChord(page, letters) {
 }
 
 async function main() {
+  // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
+  // witnesses nothing at all. When the variable is set, this stays the attach path it always was.
+  witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
   const chrome = await launchChrome();
@@ -358,6 +369,7 @@ async function main() {
     report.scenarios = scenarios;
     report.passed = scenarios.filter((entry) => entry.status === "pass").length;
     report.failed = scenarios.filter((entry) => entry.status === "fail").length;
+    stampWitnessReport(report, scenarios);
     writeFileSync(join(outDir, "summarize-v26.json"), JSON.stringify(report, null, 2));
   }
 
@@ -594,7 +606,13 @@ async function main() {
   await chrome.stop();
 }
 
-main().catch((error) => {
-  log(String(error && error.stack ? error.stack : error));
-  process.exitCode = 1;
-});
+try {
+  await main().catch((error) => {
+    log(String(error && error.stack ? error.stack : error));
+    process.exitCode = 1;
+  });
+} finally {
+  // The harness calls main() from module scope, so this is the only teardown it has. Nothing else
+  // will stop the preview it booted, and a report written inside main() is already on disk here.
+  if (witness) await witness.stop();
+}
