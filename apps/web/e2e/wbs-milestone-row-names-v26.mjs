@@ -16,8 +16,13 @@
  * and scores what the live rows hold against what the server holds. Persistence claims are read back over
  * HTTP from the route the client wrote.
  *
- * Usage (against a preview built from this checkout):
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4216 node e2e/wbs-milestone-row-names-v26.mjs
+ * Usage:
+ *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/wbs-milestone-row-names-v26.mjs
+ *
+ *   Boots its own full-stack preview through e2e/witness-boot.mjs (construction_pm.preview on a free
+ *   port, its own temp database) and stops it in the teardown, because the CI witness job builds and
+ *   serves nothing itself by design. Set CUBI_PREVIEW_URL to attach to a preview you already serve;
+ *   then nothing is booted and nothing is stopped.
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -25,8 +30,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4216";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-13";
 const outPrefix = "wbs-milestone-row-names-v26";
@@ -391,6 +398,10 @@ const sameRows = (left, right) =>
   });
 
 async function main() {
+  // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
+  // witnesses nothing at all. When the variable is set, this stays the attach path it always was.
+  witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${JSON.stringify(health).slice(0, 120)}`);
   const chrome = await launchChrome();
@@ -458,6 +469,7 @@ async function main() {
     report.failed = checks.filter((entry) => !entry.ok).length;
     report.scenarioPass = scenarios.filter((entry) => entry.status === "pass").length;
     report.scenarioFail = scenarios.filter((entry) => entry.status === "fail").length;
+    stampWitnessReport(report, scenarios);
     writeFileSync(join(outDir, "wbs-milestone-row-names-v26.json"), JSON.stringify(report, null, 2));
     // Same shape as the WBS-002 evidence: the committed contract is what the renderer turns into
     // summary.md, so the run has to leave it beside the screenshots it captured.
@@ -741,6 +753,9 @@ async function main() {
     report.error = String(error?.message ?? error);
     log(`\nFAILED: ${report.error}`);
   } finally {
+    // The preview is this harness's own process and temp database, and CI will not clean them up.
+    // Released before the stamp and the write, so a hung server cannot hold the job open.
+    if (witness) await witness.stop();
     currentScenario = "cleanup";
     try {
       const original = report.startState?.stored ?? [];

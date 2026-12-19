@@ -90,7 +90,7 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
   // A lower count means a converted harness lost its import or a batch was dropped on the way to the branch;
   // the per-file checks below would then simply have less to say, which is not how a guard should behave.
   // Raised with each batch on purpose: the number is the thing being protected.
-  assert.ok(names.length >= 57, `expected the six converted batches, found ${names.length} harnesses importing witness-boot`);
+  assert.ok(names.length >= 64, `expected the seven converted batches, found ${names.length} harnesses importing witness-boot`);
   for (const name of names) {
     const src = read(`${name}.mjs`);
     assert.match(src, /import \{ ensurePreview, stampWitnessReport \} from "\.\/witness-boot\.mjs";/, `${name}: import`);
