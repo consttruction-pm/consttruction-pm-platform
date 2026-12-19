@@ -83,6 +83,7 @@ the SC-36 pre-landing merge f437d2b02. `apps/web/e2e/witness-boot.mjs` (82 lines
 
 
 
+
 ## Evidence index (generated)
 
 <!-- sc37-evidence-index begin (scripts/mk-sc37-index.py) -->
@@ -109,7 +110,7 @@ run is about to write, so this table's own controls row is demanded by the shipp
 | `logs/ledger-row-32ea3ce42.txt` | the ledger row re-measured in the tree that carries it: census, pairing gate, numstat, blob ids | `32ea3ce42` |
 | `logs/ledger-record-selftest-56f1729e7.txt` | the planted rows that keep that re-measurement honest, including a mutant that must actually edit the text | `56f1729e7` |
 | `logs/carry-main-a08526431.txt` | current main carried into the branch: the merge-tree prediction, the introduced paths, and the seven files this bundle's instruments read proved byte-identical across the merge | `a08526431` |
-| `logs/index-controls-56f1729e7.txt` | three mutants of this index driven against copies: a marker test that stops anchoring at a line start, a head column rendered empty, and duplicate records resolved alphabetically | `56f1729e7` |
+| `logs/index-controls-11dc8a22c.txt` | three mutants of this index driven against copies: a marker test that stops anchoring at a line start, a head column rendered empty, and duplicate records resolved alphabetically | `11dc8a22c` |
 | `logs/pr-body-selftest-56f1729e7.txt` | the PR body regenerated from measurements, with a planted census figure proving the number is read rather than restated | `56f1729e7` |
 | `logs/run-50518435077-gates.txt` | the runner's own gate lines for the shipped witness | `(Actions run 50518435077)` |
 | `logs/harness-50518435077.log` | the harness output inside that run: five scenarios, the report status line | `(Actions run 50518435077)` |
