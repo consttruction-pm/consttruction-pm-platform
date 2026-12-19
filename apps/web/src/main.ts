@@ -2336,6 +2336,37 @@ function renderAppPreservingDrafts(
   restoreWorkspaceDrafts(container, drafts);
 }
 
+/**
+ * The repaint a background read is allowed to perform.
+ *
+ * Each loadActive* helper below answers on its own schedule, after the open that queued it, and its guard
+ * compares the state object it captured - which is still the project's. That guard is not enough for
+ * File > Close All. Its handler (main.ts:3282) clears the remembered project (:3299), drops the project from
+ * the url (:3302) and paints the project register from the bootstrap list (:3310-:3312) while the reads that
+ * project open queued are still in flight. Every one of those answers later, still finds its project in
+ * `currentWorkspaceState`, and repaints the workspace over the register - so the command the product
+ * documents as returning to the register ("Close All clears the browser-local project tabs and returns to the
+ * project register", workspace-command-help.ts:225) leaves no register on screen. Round 50476568398 measured
+ * exactly that: on the heavy reference build CUBI-REF-001 the click landed, the url dropped the project, and
+ * 90s of polling saw 0 cards, while the light build preview-rps-01 - whose reads had all finished before the
+ * click - answered with 5 cards in 33ms.
+ *
+ * So a repaint that the user did not ask for is allowed only while a workspace is actually mounted. renderApp
+ * builds its shell under `.cp-app-shell` (:2456) and renderBootstrapState empties the container before
+ * painting any bootstrap screen (:8103), which makes the absence of that root the test for "the screen the
+ * user is looking at is not the workspace". Renders a user gesture triggered keep calling
+ * renderAppPreservingDrafts directly; nothing about a repaint this page was asked to do changes here.
+ */
+function repaintWorkspaceAfterBackgroundRead(
+  container: HTMLElement,
+  state: WorkspaceState,
+  persistence?: ReturnType<typeof createP6LayoutPersistence>,
+  preserveLayoutNotice = false,
+): void {
+  if (!container.querySelector<HTMLElement>(".cp-app-shell")) return;
+  renderAppPreservingDrafts(container, state, persistence, preserveLayoutNotice);
+}
+
 // The repaint a layout revision refetch queues. It is tracked outside renderApp
 // because that render is re-entrant: a layout write has to wait for a repaint its
 // own nested render queued, and both live in different invocations.
@@ -7227,12 +7258,12 @@ function renderApp(
     // to keep a preference apply's repaint sequence open across it.
     pendingLayoutRevisionRepaint = requestLayoutRevisions(state.p6Layout)
       .then(() => {
-        renderAppPreservingDrafts(container, currentWorkspaceState ?? state, persistence, true);
+        repaintWorkspaceAfterBackgroundRead(container, currentWorkspaceState ?? state, persistence, true);
       })
       .catch((error) => {
         console.error("P6 layout history read failed", error);
         layoutHistory.revisionLoadFailed = true;
-        renderAppPreservingDrafts(container, currentWorkspaceState ?? state, persistence, true);
+        repaintWorkspaceAfterBackgroundRead(container, currentWorkspaceState ?? state, persistence, true);
       });
   }
   if (layoutHistory && !preserveLayoutNotice && !layoutHistory.revisionRequest) {
@@ -7252,7 +7283,7 @@ function renderApp(
         latest.context.revision !== state.context.revision
       ) return;
       const next = applyAuthoritativeScheduleFacts(latest, facts);
-      if (next !== latest) renderAppPreservingDrafts(container, next, persistence);
+      if (next !== latest) repaintWorkspaceAfterBackgroundRead(container, next, persistence);
     } catch (error) {
       console.error("Authoritative schedule result projection failed", error);
     }
@@ -7693,7 +7724,7 @@ async function loadActiveProjectSummary(
   const listedName = currentBootstrap?.openableProjects()
     .find((project) => project.project_id === projectId)?.name;
   if (current.activeMenu === "project" || (result.data.project.name && result.data.project.name !== listedName)) {
-    renderAppPreservingDrafts(container, current);
+    repaintWorkspaceAfterBackgroundRead(container, current);
   }
 }
 
@@ -7719,7 +7750,7 @@ async function loadActiveCostAccounts(
           .filter((entry) => entry && typeof entry.account_id === "string" && entry.account_id.trim())
       : [];
     activeCostAccountsProjectId = projectId;
-    renderAppPreservingDrafts(container, current);
+    repaintWorkspaceAfterBackgroundRead(container, current);
   } finally {
     activeCostAccountsInflight.delete(projectId);
   }
@@ -7745,7 +7776,7 @@ async function loadActiveResourceDictionary(
     activeResourceDictionary = result.ok ? result.data : [];
     activeResourceDictionaryError = result.ok ? null : result.error.code;
     activeResourceDictionaryProjectId = projectId;
-    renderAppPreservingDrafts(container, current);
+    repaintWorkspaceAfterBackgroundRead(container, current);
   } finally {
     activeResourceDictionaryInflight.delete(projectId);
   }
@@ -7792,7 +7823,7 @@ async function loadActiveExternalApplications(
       activeExternalApplicationsError = result.error.code;
     }
     activeExternalApplicationsKey = key;
-    renderAppPreservingDrafts(container, current);
+    repaintWorkspaceAfterBackgroundRead(container, current);
   } finally {
     activeExternalApplicationsInflight.delete(key);
   }
@@ -7815,7 +7846,7 @@ async function loadActiveProjectDataDate(container: HTMLElement, context: Projec
     if (activeProjectDataDateProjectId === projectId && activeProjectDataDate === result.data) return;
     activeProjectDataDate = result.data;
     activeProjectDataDateProjectId = projectId;
-    renderAppPreservingDrafts(container, current);
+    repaintWorkspaceAfterBackgroundRead(container, current);
     void loadActiveEarnedValuePeriodSeries(container, context);
   } finally {
     activeProjectDataDateInflight.delete(projectId);
@@ -7856,7 +7887,7 @@ async function loadActiveActivityDurationDefault(
     }
     activeActivityDurationDefault = result.data.defaultActivityDuration;
     activeActivityDurationDefaultProjectId = projectId;
-    renderAppPreservingDrafts(container, current);
+    repaintWorkspaceAfterBackgroundRead(container, current);
   } finally {
     activeActivityDurationDefaultInflight.delete(projectId);
   }
@@ -7938,7 +7969,7 @@ async function loadActiveProjectBaseline(container: HTMLElement, context: Projec
     const next: ActiveBaselineFacts = { scopeKey, baselineId: selected.baselineId, name: selected.name, activities };
     if (activeBaselineFacts && sameBaselineFacts(activeBaselineFacts, next)) return;
     activeBaselineFacts = next;
-    renderAppPreservingDrafts(container, current);
+    repaintWorkspaceAfterBackgroundRead(container, current);
   } finally {
     activeBaselineInflight.delete(scopeKey);
     void loadActiveEarnedValuePeriodSeries(container, context);
@@ -7977,7 +8008,7 @@ async function loadActiveAssignmentPeriods(
   activeAssignmentPeriodsError = null;
   if (previousProject !== projectId) activeAssignmentPeriods = [];
   const current = currentWorkspaceState;
-  if (current && current.context.project_id === projectId) renderAppPreservingDrafts(container, current);
+  if (current && current.context.project_id === projectId) repaintWorkspaceAfterBackgroundRead(container, current);
   try {
     const result = await loadAssignmentPeriods(new FetchApiTransport(window.location.origin), context);
     if (!currentWorkspaceState || currentWorkspaceState.context.project_id !== projectId) return;
@@ -7988,7 +8019,7 @@ async function loadActiveAssignmentPeriods(
       activeAssignmentPeriodsStatus = "error";
       activeAssignmentPeriodsError = result.error.code;
     }
-    renderAppPreservingDrafts(container, currentWorkspaceState);
+    repaintWorkspaceAfterBackgroundRead(container, currentWorkspaceState);
   } finally {
     activeAssignmentPeriodsInflight.delete(projectId);
   }
@@ -8041,13 +8072,13 @@ async function loadActiveEarnedValuePeriodSeries(
     activeEarnedValuePeriodSeriesKey = key;
     activeEarnedValuePeriodSeriesProjectId = projectId;
     activeEarnedValuePeriodSeriesInflight.delete(key);
-    if (current && current.context.project_id === projectId) renderAppPreservingDrafts(container, current);
+    if (current && current.context.project_id === projectId) repaintWorkspaceAfterBackgroundRead(container, current);
     return;
   }
   activeEarnedValuePeriodSeries = { status: "loading", errorCode: null, series: null };
   activeEarnedValuePeriodSeriesKey = key;
   activeEarnedValuePeriodSeriesProjectId = projectId;
-  if (current && current.context.project_id === projectId) renderAppPreservingDrafts(container, current);
+  if (current && current.context.project_id === projectId) repaintWorkspaceAfterBackgroundRead(container, current);
   try {
     const result = await loadEarnedValuePeriodSeries(
       new FetchApiTransport(window.location.origin),
@@ -8059,7 +8090,7 @@ async function loadActiveEarnedValuePeriodSeries(
     activeEarnedValuePeriodSeries = result.ok
       ? { status: "loaded", errorCode: null, series: result.data }
       : { status: "error", errorCode: result.error.code, series: null };
-    renderAppPreservingDrafts(container, latest);
+    repaintWorkspaceAfterBackgroundRead(container, latest);
   } finally {
     activeEarnedValuePeriodSeriesInflight.delete(key);
   }
