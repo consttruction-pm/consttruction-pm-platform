@@ -44,8 +44,10 @@ const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 // no_evidence_json because it wrote beside where the verdict looks.
 const outDir = join(artifactsDir, "projects-scenario-menu-state-e2e");
 const evidenceDir = join(artifactsDir, "..", "..", "..", "..", "docs", "workspace", "evidence", "scenario-register-menu-state-2026-12-10");
-mkdirSync(outDir, { recursive: true });
-mkdirSync(evidenceDir, { recursive: true });
+// Both folders are created where they are written, in capture and in the report writer below.
+// Created at module load they existed for a run that never wrote anything, and an empty
+// artifact directory is exactly the shape the CI gate refuses as no_evidence_json - the
+// verdict that hid this unit's real failure.
 
 const SOURCE = "preview-rps-01";
 const SHARED_PROJECT = "CUBI-DAM-001";
@@ -61,6 +63,10 @@ const ALREADY_MERGED_SENTENCE =
 const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
+// Responses the browser saw on the route the menu cache is filled from. The refresh round below
+// waits on this instead of on a sleep, because a menu that is briefly stale is a timing question
+// and a menu that never refreshes is a product one, and only a count separates them.
+let menuStateAnswers = 0;
 const scenarios = [];
 const screenshots = [];
 
@@ -137,7 +143,11 @@ const projectMenu = `(() => {
 
 async function capture(page, name) {
   const file = `projects-scenario-menu-state-e2e/${name}.png`;
+  // page.screenshot writes straight into join(artifactsDir, name) with no mkdir of its own
+  // (preview-e2e.mjs:2412), so the folder has to exist by the time the first one is taken.
+  mkdirSync(outDir, { recursive: true });
   await page.screenshot(file);
+  mkdirSync(evidenceDir, { recursive: true });
   copyFileSync(join(artifactsDir, file), join(evidenceDir, `${name}.png`));
   screenshots.push(`${name}.png`);
   return file;
@@ -197,14 +207,30 @@ async function readMenuState(page, projectId) {
 }
 
 /**
- * The menu item as the screen renders it. The register refreshes the cached answer when a
- * row is opened and when the register re-renders, so a state change that arrived outside
- * the page needs one close/open pair to land: the cache is the only thing the menu reads,
- * and DEC-014 lets it be briefly stale but never wrong in the widening direction.
+ * The menu item as the screen renders it after a change the page did not make.
+ *
+ * The register paints from a cache (workspace-view.ts:2471) and the right-click itself is
+ * what asks the service for a fresh answer (workspace-view.ts:2583 -> main.ts:6374), so the
+ * menu open at the moment of a change shows the answer the page already had and the next open
+ * shows the answer the service just gave. That is the product's own stated contract, and
+ * DEC-014 allows the cache to be briefly stale but never to invent an entry the service
+ * refuses. So this takes one full probe round - open to fire the request, wait for its answer
+ * to reach the browser, close, open - and the assertions in the scenario then read the menu
+ * the refresh produced. Skipping the round would assert against a cache the harness knows is
+ * old; asserting on the first open would demand the page discover an out-of-band write, which
+ * no pp.24-25 clause asks of it and the synchronous menu was designed not to do.
  */
 async function menuAfterChange(page, projectId) {
   await closeMenu(page);
-  await sleep(900);
+  const asked = menuStateAnswers;
+  await openRowMenu(page, projectId);
+  await closeMenu(page);
+  const deadline = Date.now() + 8000;
+  while (menuStateAnswers === asked && Date.now() < deadline) await sleep(120);
+  assert(menuStateAnswers > asked,
+    `right-clicking ${projectId} never asked the service for a menu answer, so nothing was refreshed`);
+  // The client stores the payload once the body parses; give that microtask its turn.
+  await sleep(150);
   return openRowMenu(page, projectId);
 }
 
@@ -291,6 +317,7 @@ async function main() {
     });
     page.cdp.on("Network.responseReceived", (params) => {
       const target = params.response?.url ?? "";
+      if (target.includes("/scenario/menu-state")) menuStateAnswers += 1;
       if (target.includes("/api/") && params.response.status >= 400) {
         apiFailures.push({ status: params.response.status, url: target });
       }
@@ -664,7 +691,9 @@ async function main() {
       const unexpected = apiFailures.filter((entry) => !entry.expected);
       report.expectedApiFailures = expected;
       report.apiFailures = unexpected;
+      mkdirSync(outDir, { recursive: true });
       writeFileSync(join(outDir, "projects-scenario-menu-state-evidence.json"), JSON.stringify(report, null, 2));
+      mkdirSync(evidenceDir, { recursive: true });
       copyFileSync(join(outDir, "projects-scenario-menu-state-evidence.json"), join(evidenceDir, "projects-scenario-menu-state-evidence.json"));
       log(`\nEvidence: ${evidenceDir}`);
       log(`status ${report.status} pass ${report.passed} nonpass ${report.failed} `

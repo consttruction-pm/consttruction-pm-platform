@@ -245,6 +245,110 @@ EDITS = [
         + "  }",
         1,
     ),
+    # Run 50480460361 read P3 RED on the screen assertion while every service assertion above it passed:
+    # the entry was clickable because the register paints from a cache and the right-click that fires the
+    # refresh only makes the *next* menu current (workspace-view.ts:2583 -> main.ts:6374). The close/open
+    # pair below was one open short of its own docstring, and its sleep could not know that.
+    (
+        "a counter for the menu answers the browser actually saw",
+        "const apiFailures = [];" + NL + "const scenarios = [];",
+        "const apiFailures = [];" + NL
+        + "// Responses the browser saw on the route the menu cache is filled from. The refresh round below" + NL
+        + "// waits on this instead of on a sleep, because a menu that is briefly stale is a timing question" + NL
+        + "// and a menu that never refreshes is a product one, and only a count separates them." + NL
+        + "let menuStateAnswers = 0;" + NL
+        + "const scenarios = [];",
+        1,
+    ),
+    (
+        "the response listener counting menu-state answers",
+        '    page.cdp.on("Network.responseReceived", (params) => {' + NL
+        + '      const target = params.response?.url ?? "";' + NL
+        + '      if (target.includes("/api/") && params.response.status >= 400) {',
+        '    page.cdp.on("Network.responseReceived", (params) => {' + NL
+        + '      const target = params.response?.url ?? "";' + NL
+        + '      if (target.includes("/scenario/menu-state")) menuStateAnswers += 1;' + NL
+        + '      if (target.includes("/api/") && params.response.status >= 400) {',
+        1,
+    ),
+    (
+        "menuAfterChange taking a real probe round",
+        "/**" + NL
+        + " * The menu item as the screen renders it. The register refreshes the cached answer when a" + NL
+        + " * row is opened and when the register re-renders, so a state change that arrived outside" + NL
+        + " * the page needs one close/open pair to land: the cache is the only thing the menu reads," + NL
+        + " * and DEC-014 lets it be briefly stale but never wrong in the widening direction." + NL
+        + " */" + NL
+        + "async function menuAfterChange(page, projectId) {" + NL
+        + "  await closeMenu(page);" + NL
+        + "  await sleep(900);" + NL
+        + "  return openRowMenu(page, projectId);" + NL
+        + "}",
+        "/**" + NL
+        + " * The menu item as the screen renders it after a change the page did not make." + NL
+        + " *" + NL
+        + " * The register paints from a cache (workspace-view.ts:2471) and the right-click itself is" + NL
+        + " * what asks the service for a fresh answer (workspace-view.ts:2583 -> main.ts:6374), so the" + NL
+        + " * menu open at the moment of a change shows the answer the page already had and the next open" + NL
+        + " * shows the answer the service just gave. That is the product's own stated contract, and" + NL
+        + " * DEC-014 allows the cache to be briefly stale but never to invent an entry the service" + NL
+        + " * refuses. So this takes one full probe round - open to fire the request, wait for its answer" + NL
+        + " * to reach the browser, close, open - and the assertions in the scenario then read the menu" + NL
+        + " * the refresh produced. Skipping the round would assert against a cache the harness knows is" + NL
+        + " * old; asserting on the first open would demand the page discover an out-of-band write, which" + NL
+        + " * no pp.24-25 clause asks of it and the synchronous menu was designed not to do." + NL
+        + " */" + NL
+        + "async function menuAfterChange(page, projectId) {" + NL
+        + "  await closeMenu(page);" + NL
+        + "  const asked = menuStateAnswers;" + NL
+        + "  await openRowMenu(page, projectId);" + NL
+        + "  await closeMenu(page);" + NL
+        + "  const deadline = Date.now() + 8000;" + NL
+        + "  while (menuStateAnswers === asked && Date.now() < deadline) await sleep(120);" + NL
+        + "  assert(menuStateAnswers > asked," + NL
+        + "    `right-clicking ${projectId} never asked the service for a menu answer, so nothing was refreshed`);" + NL
+        + "  // The client stores the payload once the body parses; give that microtask its turn." + NL
+        + "  await sleep(150);" + NL
+        + "  return openRowMenu(page, projectId);" + NL
+        + "}",
+        1,
+    ),
+    # Scope defect 6: the two artifact folders were created at module load, so a run that died before
+    # Chrome booted still left two directories behind - and an empty artifact directory is the shape the
+    # CI gate refuses as no_evidence_json, the misleading verdict this unit exists to remove.
+    (
+        "the artifact folders leaving module load",
+        "mkdirSync(outDir, { recursive: true });" + NL + "mkdirSync(evidenceDir, { recursive: true });",
+        "// Both folders are created where they are written, in capture and in the report writer below." + NL
+        + "// Created at module load they existed for a run that never wrote anything, and an empty" + NL
+        + "// artifact directory is exactly the shape the CI gate refuses as no_evidence_json - the" + NL
+        + "// verdict that hid this unit's real failure.",
+        1,
+    ),
+    (
+        "capture creating its folders at the point of use",
+        "  const file = `projects-scenario-menu-state-e2e/${name}.png`;" + NL
+        + "  await page.screenshot(file);" + NL
+        + "  copyFileSync(join(artifactsDir, file), join(evidenceDir, `${name}.png`));",
+        "  const file = `projects-scenario-menu-state-e2e/${name}.png`;" + NL
+        + "  // page.screenshot writes straight into join(artifactsDir, name) with no mkdir of its own" + NL
+        + "  // (preview-e2e.mjs:2412), so the folder has to exist by the time the first one is taken." + NL
+        + "  mkdirSync(outDir, { recursive: true });" + NL
+        + "  await page.screenshot(file);" + NL
+        + "  mkdirSync(evidenceDir, { recursive: true });" + NL
+        + "  copyFileSync(join(artifactsDir, file), join(evidenceDir, `${name}.png`));",
+        1,
+    ),
+    (
+        "the report writer creating its folders at the point of use",
+        '      writeFileSync(join(outDir, "projects-scenario-menu-state-evidence.json"), JSON.stringify(report, null, 2));' + NL
+        + '      copyFileSync(join(outDir, "projects-scenario-menu-state-evidence.json"), join(evidenceDir, "projects-scenario-menu-state-evidence.json"));',
+        "      mkdirSync(outDir, { recursive: true });" + NL
+        + '      writeFileSync(join(outDir, "projects-scenario-menu-state-evidence.json"), JSON.stringify(report, null, 2));' + NL
+        + "      mkdirSync(evidenceDir, { recursive: true });" + NL
+        + '      copyFileSync(join(outDir, "projects-scenario-menu-state-evidence.json"), join(evidenceDir, "projects-scenario-menu-state-evidence.json"));',
+        1,
+    ),
 ]
 
 # Shapes that must not survive the patch, each with the reason it is checked.
@@ -256,6 +360,7 @@ FORBIDDEN = [
     (r"expected_revision: \$\{(?!JSON\.stringify)", "an expected_revision interpolated raw into a request body"),
     (r'join\(artifactsDir, "projects-scenario-menu-state"\)', "an artifact folder the CI gate never reads"),
     (r"managed", "a leftover reference to the retired `managed` handle"),
+    (r"(?m)^mkdirSync\(", "an artifact folder created at module load, before anything is written into it"),
 ]
 
 REQUIRED = [
@@ -266,6 +371,13 @@ REQUIRED = [
     ("if (witness) await witness.stop();", "the teardown that releases the booted preview"),
     ("report.expectedApiFailures = expected;", "the tagged refusals moved to their own key at write time"),
     ("harnessError:", "the report written on a death before the report object"),
+    ("const asked = menuStateAnswers;", "the probe round being taken before the menu is asserted on"),
+    ('if (target.includes("/scenario/menu-state")) menuStateAnswers += 1;',
+     "the answer the refresh round waits on actually being counted"),
+    ("assert(menuStateAnswers > asked,",
+     "the refresh round failing loudly when the right-click asked the service nothing"),
+    ("  mkdirSync(outDir, { recursive: true });" + NL + "  await page.screenshot(file);",
+     "the artifact folder being created at the point the first screenshot is written"),
 ]
 
 # Text this unit has no business changing: the contract name, the pp.24-25 refusal assertions, the
@@ -279,6 +391,7 @@ UNTOUCHABLE = (
     "const ALREADY_MERGED_SENTENCE =",
     'assert(merge.blockers[0]?.code === "SCENARIO_SOURCE_CHECKED_OUT"',
     'assert(preview.reason === ALREADY_MERGED_SENTENCE',
+    "assert(preview.disabled === true,",
     "assert(!widened,",
 )
 
@@ -299,81 +412,187 @@ def judge(work):
     return problems
 
 
-BODY_START = re.compile(r"(?:page\.evaluate\(\s*|(?:const|let)\s+\w+\s*=\s*)`")
+# --- template extraction by scanner, not by pattern -----------------------------------------------------
+#
+# Two earlier drafts found the page-evaluation bodies with a regular expression over the whole file. The
+# first stopped at the first inner backtick and truncated the nested ones; the second balanced the read by
+# hand but still let a pattern choose where a body starts, so a comment containing "const x = ` plus a
+# backtick invents a body and steals the real one's text. The scanner below walks the text the way the
+# language does instead: line and block comments, single- and double-quoted strings, regex literals, and
+# template literals whose ${...} regions are themselves code. Every template comes back with its exact span,
+# and a construction that cannot close is reported as an error rather than silently read short.
+#
+# The src it emits is the template's own text with each ${...} region replaced by HOSTVAL and each escape
+# pair replaced by one space, which is what lets a body be handed to `node --check` on its own.
+
+TEMPLATE = "template"
+INTERP = "interp"
 
 
-def read_template(s, i):
-    """Read the template literal beginning at s[i] == '`'; return (source, index past the closing backtick).
+def scan_templates(s):
+    """Return (templates, errors) for JavaScript text s.
 
-    Each ${...} region is replaced by the identifier HOSTVAL, and a nested template inside such a region is
-    skipped whole, because the point is to hand node a syntactically complete body rather than to reproduce
-    the interpolation. An escape pair is dropped to one space so an escaped backtick or quote cannot unbalance
-    the emitted code. A runaway scan raises - an extraction that cannot close is a splicer failure, never a
-    reason to convict the harness.
+    templates is a list of dicts with start, end and src, in the order their closing backticks are reached.
+    errors is empty for balanced text; a non-empty list means the extraction is not sound on this text, and
+    no count taken from it may be quoted.
     """
-    if s[i] != "`":
-        raise ValueError("splicer asked to read a template at a non-backtick")
-    out = []
-    i += 1
-    while i < len(s):
+    templates = []
+    errors = []
+    stack = [{"kind": "code", "braces": 0, "open": 0}]
+    mode = None              # None | "line" | "block" | "'" | '"' | "regex" inside a code frame
+    mode_open = 0            # where the carried-over mode opened, so its error can name a line
+    in_class = False         # inside [...] of the current regex literal, where / is ordinary
+    prev_sig = ""            # last significant code character, for the regex-vs-division question
+    i = 0
+    n = len(s)
+    while i < n:
+        top = stack[-1]
         c = s[i]
-        if c == "\\":
-            out.append(" ")
+        if top["kind"] == TEMPLATE:
+            if c == "\\":
+                top["buf"].append(" ")
+                i += 2
+                continue
+            if c == "`":
+                templates.append({"start": top["start"], "end": i + 1, "src": "".join(top["buf"])})
+                stack.pop()
+                i += 1
+                continue
+            if c == "$" and i + 1 < n and s[i + 1] == "{":
+                top["buf"].append("HOSTVAL")
+                stack.append({"kind": INTERP, "braces": 0, "open": i})
+                mode = None
+                prev_sig = ""
+                i += 2
+                continue
+            top["buf"].append(c)
+            i += 1
+            continue
+        # A code frame: the carried-over modes first, then the characters that can open one.
+        if mode == "line":
+            while i < n and s[i] != NL:
+                i += 1
+            mode = None
+            continue
+        if mode == "block":
+            j = s.find("*/", i)
+            if j < 0:
+                errors.append("unclosed block comment opened at line %d" % (s[:i].count(NL) + 1))
+                return templates, errors
+            i = j + 2
+            mode = None
+            continue
+        if mode in ("'", '"'):
+            if c == "\\":
+                i += 2
+                continue
+            if c == mode:
+                mode = None
+                prev_sig = c
+                i += 1
+                continue
+            if c == NL:
+                errors.append("string opened at line %d is closed only by a newline"
+                              % (s[:mode_open].count(NL) + 1))
+                return templates, errors
+            i += 1
+            continue
+        if mode == "regex":
+            if c == "\\":
+                i += 2
+                continue
+            if c == "[":
+                in_class = True
+            elif c == "]":
+                in_class = False
+            elif c == "/" and not in_class:
+                mode = None
+                i += 1
+                while i < n and s[i].isalpha():
+                    i += 1
+                prev_sig = "/"
+                continue
+            elif c == NL:
+                # A regex cannot span a newline. Reading it as division keeps a stray slash from
+                # swallowing the rest of the file, which is the failure mode worth defending against.
+                mode = None
+                in_class = False
+                continue
+            i += 1
+            continue
+        if c == "/" and i + 1 < n and s[i + 1] == "/":
+            mode, mode_open = "line", i
             i += 2
             continue
-        if c == "`":
-            return "".join(out), i + 1
-        if c == "$" and i + 1 < len(s) and s[i + 1] == "{":
-            depth = 1
-            j = i + 2
-            closed = False
-            while j < len(s):
-                d = s[j]
-                if d == "\\":
-                    j += 2
-                    continue
-                if d == "`":
-                    _, j = read_template(s, j)
-                    continue
-                if d == "{":
-                    depth += 1
-                elif d == "}":
-                    depth -= 1
-                    if depth == 0:
-                        closed = True
-                        break
-                j += 1
-            if not closed:
-                raise ValueError("splicer hit an unclosed ${ at line %d" % (s[:i].count(NL) + 1))
-            out.append("HOSTVAL")
-            i = j + 1
+        if c == "/" and i + 1 < n and s[i + 1] == "*":
+            mode, mode_open = "block", i
+            i += 2
             continue
-        out.append(c)
+        if c == "/" and (prev_sig == "" or prev_sig in "(,=:[!&|?{};+-*%<>~^"):
+            mode, mode_open = "regex", i
+            in_class = False
+            i += 1
+            continue
+        if c in ("'", '"'):
+            mode, mode_open = c, i
+            i += 1
+            continue
+        if c == "`":
+            stack.append({"kind": TEMPLATE, "start": i, "buf": [], "braces": 0, "open": i})
+            i += 1
+            continue
+        if c == "{":
+            top["braces"] += 1
+            prev_sig = c
+            i += 1
+            continue
+        if c == "}":
+            if top["kind"] == INTERP and top["braces"] == 0:
+                stack.pop()
+                prev_sig = c
+                i += 1
+                continue
+            if top["braces"] > 0:
+                top["braces"] -= 1
+            prev_sig = c
+            i += 1
+            continue
+        if not c.isspace():
+            prev_sig = c
         i += 1
-    raise ValueError("splicer hit an unclosed template at line %d" % (s[:i].count(NL) + 1))
+    for frame in stack:
+        if frame["kind"] == TEMPLATE:
+            errors.append("unclosed template literal opened at line %d"
+                          % (s[:frame["start"]].count(NL) + 1))
+        elif frame["kind"] == INTERP:
+            errors.append("unclosed ${ opened at line %d" % (s[:frame["open"]].count(NL) + 1))
+    return templates, errors
+
+
+ASSIGN_BEFORE = re.compile(r"(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*$")
 
 
 def eval_bodies(work):
-    """Every page-evaluation body in the harness, plus any splicer failure, as (bodies, splicer_errors).
+    """The harness's page-evaluation bodies, plus any scanner failure, as (bodies, scanner_errors).
 
-    A first draft found these with page\\.evaluate\\(`([^\\s\\S]*?)` and a non-greedy stop at the first inner
-    backtick. Two of the pristine file's ten bodies contain nested templates, so the draft truncated them and
-    reported a syntax error the file never had; the scan here is balanced instead.
+    A template is a body when the code before it ends at `page.evaluate(` or `page.waitFor(` - the calls
+    that hand the string to the browser - or when it is the value of a const/let and its text is an arrow
+    function, which is the shape `registerState` and `projectMenu` above the boot have: assigned once,
+    passed to page.evaluate by name later. Both shapes are read from the scanner's spans, so a backtick in
+    a comment or a string cannot open one.
     """
+    templates, errors = scan_templates(work)
     bodies = []
-    splicer = []
-    for m in BODY_START.finditer(work):
-        i = m.end() - 1
-        line = work[:i].count(NL) + 1
-        try:
-            src, _ = read_template(work, i)
-        except ValueError as exc:
-            splicer.append("%s (line %d)" % (exc, line))
+    for t in templates:
+        stripped = work[:t["start"]].rstrip()
+        line = work[:t["start"]].count(NL) + 1
+        if stripped.endswith("page.evaluate(") or stripped.endswith("page.waitFor("):
+            bodies.append((t["src"], line))
             continue
-        if "=>" not in src:
-            continue
-        bodies.append((src, line))
-    return bodies, splicer
+        m = ASSIGN_BEFORE.search(stripped)
+        if m and "=>" in t["src"]:
+            bodies.append((t["src"], line))
+    return bodies, errors
 
 
 def parse_bodies(bodies, tag):
@@ -443,8 +662,66 @@ def selftest(base):
         print("SELFTEST RED the splicer mishandled a brace inside an interpolation: %s"
               % (tsplicer[:1] or ["%d bodies judged" % len(tricky)]))
         return 1
+    # The scanner judges planted text before it is allowed to count the harness's. Each control names the trap
+    # it exists for, and the last column is what the pattern the scanner replaced would have counted on the
+    # same text, so the record can say which controls the old discovery failed rather than assert that a
+    # scanner is generally better than a regex.
+    controls = [
+        (
+            "a comment that spells a template assignment",
+            "// const bogus = ` this backtick is only prose" + NL
+            + "page.evaluate(`(() => { return 1 })()`);" + NL,
+            1, ["(() => { return 1 })()"], None,
+        ),
+        (
+            "an apostrophe in a comment above a real body",
+            "// don't stop the scan here" + NL + "const q = `(() => { return 6 })()`;" + NL,
+            1, ["(() => { return 6 })()"], None,
+        ),
+        (
+            "a backtick inside a double-quoted string",
+            'const trap = "a = ` not a template, only a string";' + NL
+            + "page.evaluate(`(() => { return 3 })()`);" + NL,
+            1, ["(() => { return 3 })()"], None,
+        ),
+        (
+            "a template nested inside an interpolation",
+            "page.evaluate(`(() => { const t = ${ `inner ${1 + 2}` }; return t })()`);" + NL,
+            2, ["(() => { const t = HOSTVAL; return t })()"], None,
+        ),
+        (
+            "a regex literal beside a division inside one body",
+            "page.evaluate(`(() => { const w = a.width / 2; const r = /[0-9]+$/; return w + String(r) })()`);" + NL,
+            1, ["(() => { const w = a.width / 2; const r = /[0-9]+$/; return w + String(r) })()"], None,
+        ),
+        (
+            "a template that never closes",
+            "page.evaluate(`(() => { return 9 })()" + NL,
+            0, [], "unclosed template literal",
+        ),
+    ]
+    scanner_bad = 0
+    for label, text, want_tpl, want_srcs, want_err in controls:
+        tpl, errs = scan_templates(text)
+        bodies, berrs = eval_bodies(text)
+        pattern_starts = len(re.findall(r"(?:page\.evaluate\(\s*|(?:const|let)\s+\w+\s*=\s*)`", text))
+        if want_err:
+            ok = bool(errs) and any(want_err in e for e in errs) and not bodies
+            verdict = "reported" if ok else "MISSED"
+        else:
+            ok = not errs and len(tpl) == want_tpl and [b[0] for b in bodies] == want_srcs
+            verdict = "released" if ok else "WRONG"
+        if not ok:
+            scanner_bad += 1
+        print("scanner [%s]: %s (%d templates, %d bodies, the replaced pattern saw %d starts)%s"
+              % (label, verdict, len(tpl), len(bodies), pattern_starts,
+                 "" if ok else " -> " + ((errs or ["shape mismatch"])[:1][0])[:70]))
+    if scanner_bad:
+        print("SELFTEST RED %d of %d scanner controls did not come out as intended" % (scanner_bad, len(controls)))
+        return 1
     print("parse gate: %d bodies judged identically before and after the edits, all released; a planted stray "
-          "parenthesis convicted, a brace inside an interpolation handled" % len(good_bodies))
+          "parenthesis convicted, a brace inside an interpolation handled, %d scanner controls judged correctly "
+          "and the never-closed template reported rather than read short" % (len(good_bodies), len(controls)))
     mutants = [
         (
             "P3 projects read restored to await-then-.then",
@@ -531,6 +808,49 @@ def selftest(base):
             "assert(!widened,",
             "assert(true,",
             "must NOT touch is gone: assert(!widened,",
+            1,
+        ),
+        (
+            "the probe round collapsed back to a fixed sleep",
+            "  const asked = menuStateAnswers;",
+            "  await sleep(900);",
+            "required text missing: const asked = menuStateAnswers;",
+            1,
+        ),
+        (
+            "the refresh wait removed so a silent probe reads green",
+            "  assert(menuStateAnswers > asked," + NL
+            + "    `right-clicking ${projectId} never asked the service for a menu answer, so nothing was refreshed`);",
+            "  void menuStateAnswers;",
+            "required text missing: assert(menuStateAnswers > asked,",
+            1,
+        ),
+        (
+            "the menu-state response no longer counted",
+            'if (target.includes("/scenario/menu-state")) menuStateAnswers += 1;',
+            "if (false) menuStateAnswers += 1;",
+            'required text missing: if (target.includes("/scenario/menu-state"))',
+            1,
+        ),
+        (
+            "the pp.25 screen assertion softened",
+            "assert(preview.disabled === true,",
+            "assert(preview.disabled !== false || true,",
+            "must NOT touch is gone: assert(preview.disabled === true,",
+            2,
+        ),
+        (
+            "artifact folders moved back to module load",
+            "// Both folders are created where they are written, in capture and in the report writer below.",
+            "mkdirSync(outDir, { recursive: true });",
+            "forbidden shape survived: (?m)^mkdirSync",
+            1,
+        ),
+        (
+            "the first screenshot taken into a folder that does not exist",
+            "  mkdirSync(outDir, { recursive: true });" + NL + "  await page.screenshot(file);",
+            "  await page.screenshot(file);",
+            "required text missing:   mkdirSync(outDir, { recursive: true });",
             1,
         ),
     ]

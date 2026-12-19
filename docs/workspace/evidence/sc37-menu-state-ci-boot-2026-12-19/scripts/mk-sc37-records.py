@@ -102,6 +102,21 @@ def main():
             problems.append("selftest rc=%d, verdict line absent" % rc)
         else:
             mutants = len(re.findall(r"^mutant \[", out, re.M))
+            scanned = re.findall(r"^scanner \[(.*?)\]: (\w+)", out, re.M)
+            gate = re.search(r"parse gate: (\d+) bodies judged", out)
+            released = [s for s in scanned if s[1] != "released" and s[1] != "reported"]
+            if scanned and released:
+                problems.append("scanner control %s came out %s" % (released[0][0], released[0][1]))
+            scanner_lines = [
+                "The bodies are found by a lexical scanner now, not by a pattern over the whole file, and the",
+                "%d scanner controls in the transcript are the reason that is worth saying: the first one plants"
+                % len(scanned),
+                "a comment that spells a template assignment, and the pattern the scanner replaced counts two",
+                "body starts on that text where the scanner counts one. The harness text itself is judged",
+                "%d page-evaluation bodies, and every control line names what the replaced pattern saw."
+                % (int(gate.group(1)) if gate else 0),
+                "",
+            ] if scanned and gate else []
             lines = header(
                 "the patch instrument's guard selftest, driven against the pristine harness",
                 root,
@@ -115,8 +130,7 @@ def main():
                  "splicer extracts, before and after the edits, so an edit that truncated a template would move",
                  "that number rather than pass silently.",
                  "",
-                 "transcript:", "",
-                 ] + out.rstrip().splitlines() + [""])
+                 ] + scanner_lines + ["transcript:", ""] + out.rstrip().splitlines() + [""])
             text = NL.join(lines)
             (logs / ("patch-selftest-%s.txt" % head(root)[:9])).write_text(text, encoding="utf-8", newline="")
             print("wrote patch-selftest-%s.txt (%d B, %d mutants)" % (head(root)[:9], len(text.encode('utf-8')), mutants))
