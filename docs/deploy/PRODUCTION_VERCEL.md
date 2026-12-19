@@ -7439,24 +7439,24 @@ rewrote it at 03:27:01Z, so the file now carries the second reading - `polls: 31
 `landing_is_ancestor_of_main_tip: true`, verdict `NO FRESH PRODUCTION BUILD BY THE DEADLINE` - and the
 26-poll run is carried by its log line instead. The stale build is not itself unhealthy:
 `target=production`, `readyState=READY`, `timeToReady=68,584 ms`, its aliases list carrying the
-`-git-main-` host, created 00:02:08Z. The second watcher (@`wait-build-row68b.log`) ran the same pair
-from 02:31:06Z: poll 13 at 02:53:09Z took one unreachable reading - `vercel inspect` printing only its
+`-git-main-` host, created 00:02:08Z. The second watcher (@`wait-build-row68b.log`) ran the same pair from
+02:31:06Z: poll 13 at 02:53:09Z took one unreachable reading - `vercel inspect` printing only its
 "Fetching deployment" line at rc 0 - and every poll through 03:26:42Z still said `after_landing=False`,
 which is the pattern the alias has shown since #2473: the ceiling is per-target, previews keep building,
 the production alias does not.
 
 **The previews cannot stand in, and that is the product's rule rather than an access problem.**
 @`row69-previews-1797648472.json` (02:47:52Z) reads the alias beside three Preview deployments lifted from
-that stall artifact while they were its newest; the second watcher rewrote that file at 03:27:01Z, so those
-same three hosts now sit 4th-6th in its `ls_newest` behind three previews that arrived since. The alias
-answers `/api/health/ready` with 854 B, `components: ["database"]`,
-`schema.version` 64, `tables` 170; each preview answers 110 B with `status: "ready"`, `runtime:
-"preview"`, `demo_data: true`, `components: ["demo-database"]` and no `schema` object at all -
-`previews_reached: 3`, `previews_where_the_family_answered: []`, `mount_witnessable_from_a_preview:
-false`. Both namespace paths answer 404 `ROUTE_NOT_FOUND` on all four hosts. The reason is in the
-composition, not in the network: `_build_drift_settlement_routes` returns `None` unless
-`_register_backend` answers Postgres (`production_composition.py:862-864`), so a demo slice mounts nothing
-however fresh it is. Row 69's witness is therefore the alias, and only the alias.
+that stall artifact while they were its newest; the second watcher rewrote that file at 03:27:01Z, so
+those same three hosts now sit 4th-6th in its `ls_newest` behind three previews that arrived since. The
+alias answers `/api/health/ready` with 854 B, `components: ["database"]`, `schema.version` 64, `tables`
+170; each preview answers 110 B with `status: "ready"`, `runtime: "preview"`, `demo_data: true`,
+`components: ["demo-database"]` and no `schema` object at all - `previews_reached: 3`,
+`previews_where_the_family_answered: []`, `mount_witnessable_from_a_preview: false`. Both namespace paths
+answer 404 `ROUTE_NOT_FOUND` on all four hosts. The reason is in the composition, not in the network:
+`_build_drift_settlement_routes` returns `None` unless `_register_backend` answers Postgres
+(`production_composition.py:862-864`), so a demo slice mounts nothing however fresh it is. Row 69's
+witness is therefore the alias, and only the alias.
 
 **What the stale build does prove.** Its ready body carries `settlements_unreadable: false` beside
 `revision_open: 1` and a single `drift.revision` entry whose only key is `settled: false` (log lines 7 and
@@ -7524,16 +7524,28 @@ through the same built application and take exactly two `SELECT`s with zero writ
 non-owner through the transport before any statement reaches the database. The mount condition is
 unchanged, so the Postgres gate at `production_composition.py:862-864` governs both doors.
 
-**Measured on this tree.** @`gate-row70-out-2.txt`: the 40-file sweep over every unit whose prose or
-assertions name the catalog, the settlement family or `schema_structure` reports 406 passed, 10 skipped in
-76.95 s, and all ten skips are the `CONSTRUCTION_PM_POSTGRES_DSN` guard - this row's two live legs at
-`tests/test_migrations_schema_catalog.py:337` and `:362`, row 67's two at
-`test_migrations_drift_settlement.py:448` and `:500`, and six pre-existing. The touched files alone:
-reader 15 passed / 2 skipped, door `tests/test_schema_catalog_routes.py` 13 passed, composition 8 passed,
-wiring 17 passed. `compile()` over 1,542 Python files under `src`, `tests` and `apps`: 0 failures. The
-registry, read by import rather than by counting source, still prints `steps 65 head 65 contiguous True`
-with the tail `(63, project-checker-register), (64, drift-settlement-register), (65,
-top-down-estimation-register)`: this row added no step.
+**A placement defect found after the gate, and what it cost.** Row 70 first wrote its two live legs into
+`tests/test_migrations_schema_catalog.py` and the draft said they "run in CI's postgres job". They did
+not, and could not: that job selects the glob `tests/integration/test_postgres_*.py` plus an explicit
+list, and its full 1,918-character command is in @`postgres-job-row70-da1d551c0.log` - a file outside that
+selection is collected by nothing, and `schema_catalog` appears in that log zero times while the step's
+own tally reads `276 passed, 5 warnings in 56.70s`. Two legs that skip locally and are never collected
+remotely are not a live half, they are a sentence. The fix is a move, not a workflow edit: they now live
+in @`tests/integration/test_postgres_schema_catalog_live.py`, the same home
+`test_postgres_top_down_estimation_register_live.py` chose, marked `pytest.mark.skipif` on the DSN at :64
+and :88, with the offline half untouched in `tests/test_migrations_schema_catalog.py` and its now-unused
+imports dropped.
+
+**Measured on this tree.** @`gate-row70b-out.txt`: 41 files - the 40 above plus the new integration path -
+406 passed, 10 skipped in 92.34 s, the same totals as the pre-move sweep at @`gate-row70-out-2.txt` (406 /
+10 in 76.95 s), because the split relocates two items rather than changing any answer. All ten skips are
+still the `CONSTRUCTION_PM_POSTGRES_DSN` guard: this row's two in the integration file, row 67's two at
+`test_migrations_drift_settlement.py:448` and `:500`, six pre-existing. Touched files alone: offline
+reader 15 passed, door `tests/test_schema_catalog_routes.py` 13 passed, composition 8 passed, wiring 17
+passed, integration legs 2 skipped here. `compile()` over 1,543 Python files under `src`, `tests` and
+`apps` (one more than before the move): 0 failures. The registry, read by import rather than by counting
+source, still prints `steps 65 head 65 contiguous True` with the tail `(63, project-checker-register),
+(64, drift-settlement-register), (65, top-down-estimation-register)`: this row added no step.
 
 **The control is as load-bearing as the passes.** @`row70-control-out.txt` mutates the shipped source six
 times - the catalog dropped from `OWNED_PATHS`, the catalog accepting POST, the dispatch returning `None`,
@@ -7543,27 +7555,31 @@ with the collection unchanged at 13/13 for the door file and 15/15 for the reade
 only after its own green baseline. Both files return byte-identically (sha256 prefixes `1bf1ed385bb8` and
 `151afc0423d4`, "both files back at their pre-control bytes: True"). The two mutations that matter most
 are the reader's: echoing `present` from the ledger turns the planted-removal case red, which is the only
-way to show the answer is computed rather than recalled.
+way to show the answer is computed rather than recalled. @`row70-control-out2.txt` runs the same six after
+the move: the same verdicts, the same counts (11, 1, 3, 2, 3, 1), collections unchanged at 13/13 and
+15/15, and the same two digests restored byte-identically.
 
 **The pre-state on production, read today.** @`catalog-pre-row70-out3.txt`
 (@`catalog-pre-row70-1797643510.json`, 01:25:10Z, so before the 01:38:19Z landing): the served build
 answers 404 `ROUTE_NOT_FOUND` for both `/api/deployment/catalog` and `/api/deployment/drift/settlements`,
 its ready body carries 45 key paths, and the `drift.revision` bucket counts 1 with `manifest_rows`,
 `manifest_first` and `manifest_last` among its keys - so the body publishes how many relations a map
-covered and never which. One carelessness belongs in the record: that artifact prints
-`structure_manifest anywhere in the payload: True`, and the instrument's test is a substring over key
-paths, so those three `manifest_*` counts satisfy it while no field literally named `structure_manifest`
-is in the body. Re-read at 03:27:09Z asking for the exact name
-(@`catalog-probe-row70-pre-1797650829.json`: `has_structure_manifest` false, beside 854 bytes,
-`version 64`, `tables 170`, both doors 404 `ROUTE_NOT_FOUND`, `cubi_names: []`) - which is the gap,
-stated once and measured twice.
+covered and never which. One carelessness belongs in the record: that artifact prints `structure_manifest
+anywhere in the payload: True`, and the instrument's test is a substring over key paths, so those three
+`manifest_*` counts satisfy it while no field literally named `structure_manifest` is in the body. Re-read
+at 03:27:09Z asking for the exact name (@`catalog-probe-row70-pre-1797650829.json`:
+`has_structure_manifest` false, beside 854 bytes, `version 64`, `tables 170`, both doors 404
+`ROUTE_NOT_FOUND`, `cubi_names: []`) - which is the gap, stated once and measured twice.
 
 **What this does not prove.** The per-relation answer has not been read from production: the door needs
 the same fresh build row 69 documents as blocked, so today `GET /api/deployment/catalog` live is still 404
-and the claim is offline-only. The two live legs belong to CI's postgres job, where a real boot must
-report `manifest_rows == 1` - a boot stamps the map on the last step it applied, `migrations.py:3158-3176`
-- `manifest_last` equal to the registry's head, more relations live than the cap of 24, and after a
-planted `CREATE TABLE` and `ALTER TABLE ADD COLUMN` the pair `unmanifested: ["cubi_row70_unrecorded"]`
-beside exactly one `digest_moved` relation with the ledger row count unchanged. Finally, the reader
-answers *which* relation moved, not *why*: `0bf5edcddbf59896` against `421eb7f3d904642b` remains the
-platform owner's call, and this row takes no position on it.
+and the claim is offline-only. The two live legs are now inside the selection the PostgreSQL job runs, and
+a real boot there must report `manifest_rows == 1` - a boot stamps the map on the last step it applied,
+`migrations.py:3158-3176` - `manifest_last` equal to the registry's head, more relations live than the cap
+of 24, and after a planted `CREATE TABLE` and `ALTER TABLE ADD COLUMN` the pair `unmanifested:
+["cubi_row70_unrecorded"]` beside exactly one `digest_moved` relation with the ledger row count unchanged.
+None of that is a pass until the job's own log says so; the instrument for deciding is the tally line,
+which read `276 passed, 5 warnings in 56.70s` with `schema_catalog` named zero times at
+@`postgres-job-row70-da1d551c0.log`, and must grow by exactly the legs this move added on the head that
+carries it. Finally, the reader answers *which* relation moved, not *why*: `0bf5edcddbf59896` against
+`421eb7f3d904642b` remains the platform owner's call, and this row takes no position on it.
