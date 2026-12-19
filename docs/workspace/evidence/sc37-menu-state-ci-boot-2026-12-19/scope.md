@@ -86,16 +86,19 @@ the SC-36 pre-landing merge f437d2b02. `apps/web/e2e/witness-boot.mjs` (82 lines
 
 ## Evidence index (generated)
 
+## Evidence index (generated)
+
 <!-- sc37-evidence-index begin (scripts/mk-sc37-index.py) -->
 
 This table is written by `scripts/mk-sc37-index.py`, which reads each record's head out of the
 record itself, asks git whether that sha is a commit, and requires the verdict line the writing
 instrument printed to be present - so a record that moved, vanished or never finished is a refusal
 here rather than a stale line in the index. Re-running the script replaces this block; its
-`--selftest` judges seven planted bundles - a record gone, a verdict line gone, a verdict buried in
-prose, a head git does not know, a record pinned to another head, a report no longer passing - and
-only the untouched one may release, plus a placement control that a second write replaces the block
-instead of stacking it.
+`--selftest` judges planted bundles - a record gone, a verdict line gone, a verdict buried in
+prose, a head git does not know, a record pinned to another head, a report no longer passing, two
+records for one prefix - and only the untouched ones may release, plus a placement control that a
+second write replaces the block instead of stacking it. The fixture cannot require the record the
+run is about to write, so this table's own controls row is demanded by the shipped build only.
 
 | record | what it certifies | head it measured |
 | --- | --- | --- |
@@ -105,9 +108,12 @@ instead of stacking it.
 | `logs/boot-guard-attribution-733047111.txt` | five boot-guard convictions separated into four of this unit's and one of the sibling harness plus this host's CRLF checkout, each answer re-read off the shipped file | `733047111` |
 | `logs/patch-selftest-32ea3ce42.txt` | the patch instrument's planted mutants, the scanner's controls, and the page-evaluation bodies judged identically before and after the edits | `32ea3ce42` |
 | `logs/cite-census-32ea3ce42.txt` | the citation census on this head: the harness rows against the pinned ceiling, and the ledger count as the tree holds it | `32ea3ce42` |
-| `logs/records-selftest-controls-32ea3ce42.txt` | the planted mutants that prove the records instrument's two-state selftest discriminates, driven against copies so the shipped file is never the mutant | `32ea3ce42` |
+| `logs/records-selftest-controls-8e12d3523.txt` | the planted mutants that prove the records instrument's two-state selftest discriminates, driven against copies so the shipped file is never the mutant | `8e12d3523` |
 | `logs/ledger-row-32ea3ce42.txt` | the ledger row re-measured in the tree that carries it: census, pairing gate, numstat, blob ids | `32ea3ce42` |
-| `logs/ledger-record-selftest-32ea3ce42.txt` | the planted rows that keep that re-measurement honest, including a mutant that must actually edit the text | `32ea3ce42` |
+| `logs/ledger-record-selftest-56f1729e7.txt` | the planted rows that keep that re-measurement honest, including a mutant that must actually edit the text | `56f1729e7` |
+| `logs/carry-main-a08526431.txt` | current main carried into the branch: the merge-tree prediction, the introduced paths, and the seven files this bundle's instruments read proved byte-identical across the merge | `a08526431` |
+| `logs/index-controls-56f1729e7.txt` | three mutants of this index driven against copies: a marker test that stops anchoring at a line start, a head column rendered empty, and duplicate records resolved alphabetically | `56f1729e7` |
+| `logs/pr-body-selftest-56f1729e7.txt` | the PR body regenerated from measurements, with a planted census figure proving the number is read rather than restated | `56f1729e7` |
 | `logs/run-50518435077-gates.txt` | the runner's own gate lines for the shipped witness | `(Actions run 50518435077)` |
 | `logs/harness-50518435077.log` | the harness output inside that run: five scenarios, the report status line | `(Actions run 50518435077)` |
 | `logs/preview-server-50518435077.log` | the preview server output inside that run, including the health calls the harness made | `(Actions run 50518435077)` |
