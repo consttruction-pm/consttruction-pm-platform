@@ -84,6 +84,13 @@ ROLES = {
     "body-check-8f0655c22.txt": "the body instrument's --check output at one head, cited by the body selftest",
     "watch-2584.sh": "the shell poller for #2584's checks; the committed copy is `scripts/watch-2584.sh`",
     "watch-sc37-run.py": "the Actions run poller; `scripts/watch-sc37-run.py` is the committed copy",
+    "plant-attribution-block.txt": "the replacement attribution plant, spliced into the index by "
+                                   "`splice-plant.py`; kept because the splice's anchor assertions are the record "
+                                   "of which lines it replaced",
+    "plant-attribution-block.py": "the same block under its earlier name, before it was fed to the splicer as text",
+    "splice-plant.py": "the anchor-asserted splicer that replaced the plant, and compiled the result",
+    "selftest-after-plant.txt": "the index selftest transcript after the plant rewrite, superseded by the stamped "
+                                "controls record",
 }
 
 

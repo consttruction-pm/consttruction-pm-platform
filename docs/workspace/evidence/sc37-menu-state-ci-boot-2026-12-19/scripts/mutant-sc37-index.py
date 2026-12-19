@@ -1,9 +1,10 @@
 """Prove the evidence index's selftest actually discriminates.
 
-The index ships with nine planted states, which is only worth reading if changing the instrument changes the
-verdict. Each mutant below weakens one rule - the line-anchored marker test, the head column, the ancestry rule
-that settles two records for one prefix - and each has to come back red, with the untouched copy green and
-byte-identical in the same run.
+The selftest ships with planted states, which is only worth reading if changing the instrument changes the verdict.
+Each mutant below weakens one rule - the line-anchored marker test, the head column, the ancestry rule that settles
+two records for one prefix, and the four halves of the move-attribution rule that separates this unit's edits from
+another line's merge - and each has to come back red, with the untouched copy green and byte-identical in the same
+run. How many states the selftest actually judged is in the transcript, not in this sentence.
 """
 import pathlib
 import subprocess

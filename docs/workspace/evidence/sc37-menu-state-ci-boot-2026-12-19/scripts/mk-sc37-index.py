@@ -62,8 +62,9 @@ ENTRIES = [
     ("logs/CARRY_RECORD", "current main carried into the branch: the merge-tree prediction, the introduced paths, "
      "and the seven files this bundle's instruments read proved byte-identical across the merge",
      r"at head (\w{9}), which is a merge", "VERDICT: SC37 CARRY RECORD WRITTEN, MEASUREMENT INPUTS INERT"),
-    ("logs/INDEX_CONTROLS", "three mutants of this index driven against copies: a marker test that stops anchoring "
-     "at a line start, a head column rendered empty, and duplicate records resolved alphabetically",
+    ("logs/INDEX_CONTROLS", "this index's mutants driven against copies: a marker test that stops anchoring at a "
+     "line start, a head column rendered empty, duplicate records resolved alphabetically, and the halves of the "
+     "rule that separates this unit's moved inputs from another line's merge",
      r"head this record was written at \.+ (\w{40})", "VERDICT: SC37 INDEX CONTROLS PASS"),
     ("logs/PR_BODY_SELFTEST", "the PR body regenerated from measurements, with a planted census figure proving "
      "the number is read rather than restated", r"head this record was written at \.+ (\w{40})",
