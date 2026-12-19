@@ -508,7 +508,17 @@ async function main() {
     });
 
     await scenario("07", "dragging a tab to the bottom edge outlines a band and lands the window there", async () => {
-      const before = await page.evaluate(planeProbe);
+      let before = await page.evaluate(planeProbe);
+      // Scenarios 05 and 06 can leave every window alone in its group, and a single-tab group paints a title
+      // bar instead of a strip (:1730-1732), so there may be nothing with two tabs to pull one from. Help's
+      // procedure drags a tab, so the fixture opens one more window first: a window opened while the area is
+      // tiled joins the group on screen rather than adding a band, which restores a strip and leaves the
+      // arrangement the drag is measured against.
+      if (!before.panes.some((pane) => pane.tabs.length >= 2)) {
+        const button = '[data-toolbar-command="toolbar.documents-window"]';
+        await openWindow(page, button, button, "documents");
+        before = await page.evaluate(planeProbe);
+      }
       // Take a tab from a group that has more than one, so the group it leaves survives and the counts below
       // measure exactly the band the drop adds.
       const donor = before.panes.find((pane) => pane.tabs.length >= 2);
@@ -803,9 +813,16 @@ async function main() {
     report.screenshotDigests = screenshotDigests;
     report.duplicateFrames = screenshots.length - new Set(Object.values(screenshotDigests)).size;
     report.appsWebStatusAtCapture = appsWebStatusAtCapture;
+    const json = JSON.stringify(report, null, 2);
+    // Two homes for one report, the way the other CI-certified witnesses do it (apply-actuals-v26.mjs:71-72):
+    // docs/workspace/evidence keeps the dated bundle the matrix row points at, and apps/web/e2e/artifacts is
+    // where .github/workflows/line5-browser-witness.yml's verdict step looks. Writing only the first made a
+    // green run unjudgeable in Actions ("VERDICT refused reason=no_evidence_json").
+    const artifactFile = join(outDir, "ws011-tab-groups-v26.json");
     const reportFile = join(evidenceDir, "ws011-tab-groups-v26.json");
-    writeFileSync(reportFile, JSON.stringify(report, null, 2));
-    log(`\nEvidence: ${reportFile}`);
+    writeFileSync(artifactFile, json);
+    writeFileSync(reportFile, json);
+    log(`\nEvidence: ${reportFile} (also ${artifactFile})`);
     log(
       `status ${report.status} passed ${report.passed} failed ${report.failed} scenarios ${scenarios.length} ` +
         `writes ${writes.length} exceptions ${exceptions.length} consoleErrors ${consoleErrors.length} ` +
