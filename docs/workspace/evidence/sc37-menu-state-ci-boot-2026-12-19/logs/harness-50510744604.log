@@ -1,0 +1,28 @@
+witness: no CUBI_PREVIEW_URL, booting a managed preview on a free port with its own temp database
+witness: preview ready at http://127.0.0.1:35491 (log /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/preview-server.log)
+Preview runtime: http://127.0.0.1:35491
+
+[P1] the menu-state route answers on the live runtime and the source row agrees with it
+  captured projects-scenario-menu-state-e2e/p1-source-row-menu.png
+  PASS P1. the menu-state route answers on the live runtime and the source row agrees with it
+
+[P2] a reflection created in the menu is offered the merge entry because the service says it is unblocked
+  captured projects-scenario-menu-state-e2e/p2-reflection-menu-enabled.png
+  PASS P2. a reflection created in the menu is offered the merge entry because the service says it is unblocked
+
+[P3] checking the source out greys the entry with the service's sentence, and the merge route refuses for the same reason
+  captured projects-scenario-menu-state-e2e/p3-checked-out-menu-disabled.png
+  PASS P3. checking the source out greys the entry with the service's sentence, and the merge route refuses for the same reason
+
+[P4] a merged reflection's entry goes disabled with the once-only sentence, and reading the menu writes nothing
+  captured projects-scenario-menu-state-e2e/p4-merged-menu-disabled.png
+  PASS P4. a merged reflection's entry goes disabled with the once-only sentence, and reading the menu writes nothing
+
+[P5] a shared reference row's menu answer can only take entries away
+  captured projects-scenario-menu-state-e2e/p5-shared-row-menu.png
+  PASS P5. a shared reference row's menu answer can only take entries away
+
+Evidence: /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/scenario-register-menu-state-2026-12-10
+status passed pass 5 nonpass 0 skipped 0 exceptions 0 consoleErrors 0 apiFailures 0 expected 1
+
+ALL SCENARIOS PASSED

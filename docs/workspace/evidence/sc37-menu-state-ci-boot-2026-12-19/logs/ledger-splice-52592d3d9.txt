@@ -1,0 +1,18 @@
+SC-37 - the ledger splice transcript, taken 2026-12-19 at head 52592d3d9.
+Command, verbatim:
+  py -3 -X utf8 -B scripts/splice-sc37-ledger.py --root .
+The splicer quotes three Help sentences through the committed checker before writing, and its
+six-state --selftest (VERDICT: LEDGER SPLICER SELFTEST PASS, parked in selftest-ledger.txt next to this
+file) is what makes the release above a gate rather than a formality. This is the unit append; a re-run
+refuses, because the heading it adds is then already present.
+
+quote AGREE p.25 corpus line 15682: Q. Why is the Merge Reflection into Source Project disab
+quote AGREE p.25 corpus line 15684: The source project has been checked out
+quote AGREE p.25 corpus line 15694: The system responds with a message that the merge proces
+quote control: a fabricated sentence resolves to no occurrence, as it must
+census (before the row): ledger 155 rows / 84 blind | harness 6 rows / 4 blind | rc=0
+census (after the row): ledger 157 rows / 85 blind | harness 6 rows / 4 blind | rc=0
+pairing gate: rc=0 7 passed in 4.96s
+numstat docs/audit/fix-log-scenario.md: 72	0	docs/audit/fix-log-scenario.md
+ledger cites: 155 rows / 84 blind before -> 157 rows / 85 blind after, and the new row quotes 3 sentences that each AGREE on p.25
+VERDICT: LEDGER ROW SPLICED AND MEASURED
