@@ -32,8 +32,8 @@ removed.
 
 Local memory sits below the `FLOOR_GB = 2.66` gate this unit's browser leg needs, so the page verdict was taken on
 `.github/workflows/line5-browser-witness.yml`, dispatched from `main` with the `sha` input pinned to the tested commit
-and judged by `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs --expect=<sha>`. Five runs; the two red ones
-are kept because each found something real, and the last two re-take the verdict each time main's product paths arrived
+and judged by `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs --expect=<sha>`. Six runs; the two red ones
+are kept because each found something real, and the last three re-take the verdict each time main's product paths arrived
 under the branch.
 
 | file | run | tested sha | verdict |
@@ -43,9 +43,14 @@ under the branch.
 | `ci-witness-run-50429795348-green.txt` + `witness-evidence-a052a4506-green.json` + `logs/harness-50429795348.log` | 50429795348 | `a052a4506` | **GREEN** — `verdict=GREEN status=passed scenarios=20 pass=20 fail=0 gitHead=a052a4506 testedCodeSha=a052a4506`, `VERDICT ok artifacts=1 red=0 fixtures_skipped=0`, `WITNESS_ACCEPTABLE`, `apiFailures=0 consoleErrors=0 exceptions=0 skipped=0` |
 | `ci-witness-run-50431670523-green.txt` + `witness-evidence-51c077e4e-green.json` + `logs/harness-50431670523.log` | 50431670523 | `51c077e4e` | **GREEN** — the same 20/20 verdict re-taken on the merged tree (which carries Line 3's #2564 product paths), so the accepted page witness names the commit that lands; `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=51c077e4e`, `WITNESS_ACCEPTABLE` |
 | `ci-witness-run-50467805626-green.txt` + `witness-evidence-f437d2b02-green.json` + `logs/harness-50467805626.log` | 50467805626 | `f437d2b02` | **GREEN** — re-taken again after main's #2567 (which rewrote part of the shared `apps/web/src/main.ts`) and #2563 (`apps/web/e2e/witness-boot.mjs`) were carried in: 96 paths from main, 84 of them product paths; `verdict=GREEN status=passed scenarios=20 pass=20 fail=0 gitHead=f437d2b02 testedCodeSha=f437d2b02`, `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=f437d2b02`, `WITNESS_ACCEPTABLE` |
+| `ci-witness-run-50471859703-green.txt` + `witness-evidence-ca9a482ae-green.json` + `logs/harness-50471859703.log` + `logs/carry-proof-ca9a482ae.txt` | 50471859703 | `ca9a482ae` | **GREEN** — re-taken after Line 3's #2574 (PCT-001 status updates, 42 product paths) and #2573 arrived under the branch: 99 paths carried, one edited on both sides, and the carry proved in `logs/carry-proof-ca9a482ae.txt`; `verdict=GREEN status=passed scenarios=20 pass=20 fail=0 gitHead=ca9a482ae testedCodeSha=ca9a482ae`, `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=ca9a482ae`, `WITNESS_ACCEPTABLE` |
 
 The `.json` files are the artifacts' own evidence records, copied unmodified. Screenshots stay in the Actions artifacts
-(`projects-scenario-e2e.mjs-witness-ci-<run id>`) rather than in the repository.
+(`projects-scenario-e2e.mjs-witness-ci-<run id>`) rather than in the repository. The four green records are four
+different blobs - `df76104642` for `a052a4506`, `3baa1fec7b` for `51c077e4e`, `6e48975812` for `f437d2b02`,
+`fbf98cb18b` for `ca9a482ae` - each naming its own `gitHead`, which is what stops four runs being one measurement
+quoted four times. The fifth and sixth harness logs are both exactly 5721 B, because the two runs differ only in
+the port the preview was given; their distinctness is the digests `33906dfdd` and `059ae36a4`, not the sizes.
 
 ## Scripts
 

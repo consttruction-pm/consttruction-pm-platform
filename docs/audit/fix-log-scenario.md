@@ -2752,7 +2752,7 @@ account means one thing across gates and limits.
 
 **CI witness.** Local memory is below the floor this line's browser leg needs, so the page verdict is taken on GitHub
 Actions through `.github/workflows/line5-browser-witness.yml`, dispatched from main with `sha` pinned to this branch's
-head and judged by `ci-witness-verdict.mjs --expect=<sha>`. Five runs, and the first two are kept rather than
+head and judged by `ci-witness-verdict.mjs --expect=<sha>`. Six runs, and the first two are kept rather than
 forgotten. Run 50427903836 (`f06c496e1`): S1-S8 green, S8b red on `PAGE_EVALUATION_FAILED: SyntaxError` - the step
 built `fetch("/api/projects/${JSON.stringify(source)}/…")` inside a Node template literal, so the browser received the
 id between two sets of quotes; repaired in `ba8f72faa` by concatenating with `encodeURIComponent` the way lines 1081,
@@ -2775,10 +2775,12 @@ this branch both touch, and #2563 landed `apps/web/e2e/witness-boot.mjs` - so th
 84 of them under `apps/`, `src/` or `tests/`, and run 50467805626 re-took the verdict on that head:
 `verdict=GREEN status=passed scenarios=20 pass=20 fail=0 gitHead=f437d2b02 testedCodeSha=f437d2b02` with
 `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=f437d2b02` and `WITNESS_ACCEPTABLE`, `apiFailures` and
-`consoleErrors` and `exceptions` empty in the artifact itself. The five run records, the artifacts' own evidence JSON and
+`consoleErrors` and `exceptions` empty in the artifact itself. Main moved twice more with product paths: #2574 (PCT-001 Tools to Approvals to Status Updates, 42 of its 60 paths under `apps/`, `src/` or `tests/`) and #2573 (39 documentation paths), so the carry `ca9a482ae` brought 99 paths over its first parent and run 50471859703 re-took the verdict there: `verdict=GREEN status=passed scenarios=20 pass=20 fail=0 gitHead=ca9a482ae testedCodeSha=ca9a482ae` with `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=ca9a482ae` and `WITNESS_ACCEPTABLE`, the artifact naming no `apiFailures`, `consoleErrors` or `exceptions` and the harness tally reading `expected 2` for the S7 403 and the S9 409 the harness tags itself. `apps/web/src/main.ts` was the only path either side edited twice over, and the carry proof in `logs/carry-proof-ca9a482ae.txt` records the merged file at 8767 lines out of an 8665-line base with 89 added by this branch and 12 by main, losing nothing from either. The next lag, #2577, is 3 documentation
+paths with 0 product paths, which is why no seventh run is owed for it. The six run records, the artifacts' own evidence JSON and
 the harness logs are in `docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19/`; screenshots stay in the
-Actions artifacts rather than in the repository. The three green artifacts are three different blobs
-(`df7610464`, `3baa1fec7`, `6e4897581`), each naming its own `gitHead`, so no two runs are one measurement quoted twice.
+Actions artifacts rather than in the repository. The four green artifacts are four different blobs
+(`df7610464`, `3baa1fec7`, `6e4897581`, `fbf98cb18b`), each naming its own `gitHead`, so no two runs are one measurement quoted twice. The fifth and sixth harness logs are both exactly 5721 B, because those two runs
+differ only in the port the preview was given, so that separation rests on their digests (`33906dfdd`, `059ae36a4`) and not on their sizes.
 
 **Instruments.** This unit's landing instruments were checked before they were trusted with a merge, and two defects
 found their way out of that. `scripts/land-sc36.py` had been carried forward from SC-35's lander and still spoke in
@@ -2790,5 +2792,11 @@ same three measurements instead of by a duplicate free to drift. The same read f
 prover: it printed "all N are the unit's own" precisely when paths had landed outside the unit folder, and now prints
 the partition it counted (`35 under …, 10 outside it` on SC-35's own landing). SC-35's two parked logs still quote the
 old sentence, which is what that run printed; the ledger rows for that unit are untouched, and the repair belongs here
-because it is this branch that changes the instrument.
+because it is this branch that changes the instrument. The carry prover earned two fixes before its output was
+parked. Its overlap census rebuilt the base file's line set once per added line, so a first attempt was still
+inside that loop when its 600-second cap ended it - archived as no-verdict rather than as a red - and reading
+each side once made the same proof finish in 3 seconds with byte-identical output, re-run twice to confirm.
+Its check 3 also judged the live `origin/main`, which convicted a correct carry for nothing but main having
+moved afterwards; it now judges the parent that was merged in, which is the claim, and prints main's later
+move as a lag census with its product-path count. That is the difference between a broken merge and a busy repository.
 
