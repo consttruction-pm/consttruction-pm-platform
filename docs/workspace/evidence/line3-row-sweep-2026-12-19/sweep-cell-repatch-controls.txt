@@ -1,0 +1,11 @@
+ok  control refused: a body with an unescaped pipe          (WS-011 row shape became 9 cells - an unescaped pipe in the body)
+ok  control refused: a body with unbalanced parentheses     (WS-011 body unbalanced parentheses: +1)
+ok  control refused: a body that is not a status word       (WS-011 body leads with 'DONE', not a status word)
+ok  control refused: a duplicate of the cell already shipped (WS-011 body is identical to what the row already carries)
+ok  control accepted: the repair body lands on line 127 only, cell 6 -> True, other lines moved: none
+ok  row control refused: a dated row with five cells         (WS-011 replacement row has 5 cells, not 6)
+ok  row control refused: a dated row with yesterday's date   (WS-011 replacement row is not a 2026-12-19 row for WS-011: '| 2026-12-18 | WS-011 (x) | MISSING unchanged | (ok) |')
+ok  row control refused: a dated row with an unbalanced evidence cell (WS-011 replacement evidence cell unbalanced: +1)
+ok  row control refused: a dated row identical to the shipped one (WS-011 dated row is identical to what the matrix already carries)
+ok  row control accepted: the replacement lands on line 145 only (924 -> 1235 bytes), others: none
+REPATCH CONTROLS red=0
