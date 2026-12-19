@@ -35,15 +35,18 @@ ENTRIES = [
     ("logs/boot-guard-attribution-733047111.txt", "five boot-guard convictions separated into four of this unit's "
      "and one of the sibling harness plus this host's CRLF checkout, each answer re-read off the shipped file",
      r"head this record was written at \.+ (\w{40})", "normalise in main's guard"),
-    ("logs/patch-selftest-733047111.txt", "the patch instrument's planted mutants, the scanner's controls, and the "
+    ("logs/PATCH_SELFTEST", "the patch instrument's planted mutants, the scanner's controls, and the "
      "page-evaluation bodies judged identically before and after the edits", r"at head (\w{9})",
      "VERDICT: SC37 PATCH GUARDS SELFTEST PASS"),
-    ("logs/cite-census-733047111.txt", "the citation census before the ledger row: the harness rows against the "
-     "pinned ceiling, and the ledger at 155 cite rows / 84 blind", r"at head (\w{9})",
-     "before this unit's ledger row"),
+    ("logs/CENSUS", "the citation census on this head: the harness rows against the pinned ceiling, and the "
+     "ledger count as the tree holds it", r"at head (\w{9})",
+     "holds a ceiling of 4 blind cite rows"),
+    ("logs/RECORDS_CONTROLS", "the planted mutants that prove the records instrument's two-state selftest "
+     "discriminates, driven against copies so the shipped file is never the mutant", None,
+     "RECORDS SELFTEST CONTROLS PASS"),
     ("logs/LEDGER_ROW_RECORD", "the ledger row re-measured in the tree that carries it: census, pairing gate, "
      "numstat, blob ids", r"head this record was written at \.+ (\w{40})",
-     "SC37 LEDGER RECORD WRITTEN FROM MEASUREMENTS"),
+     "Citation census on this tree, verbatim from"),
     ("logs/LEDGER_SELFTEST", "the planted rows that keep that re-measurement honest, including a mutant that must "
      "actually edit the text", None, "VERDICT: LEDGER RECORD SELFTEST PASS"),
     ("logs/RUN_GATES", "the runner's own gate lines for the shipped witness", None, "WITNESS_ACCEPTABLE"),
@@ -58,7 +61,21 @@ RUN_SHIPPED = "50518435077"
 RUN_LOGS = {"logs/RUN_GATES": "logs/run-%s-gates.txt", "logs/HARNESS_LOG": "logs/harness-%s.log",
             "logs/PREVIEW_LOG": "logs/preview-server-%s.log"}
 # Two records are named after the head they measured, which only exists once the row is committed.
-PREFIXED = {"logs/LEDGER_ROW_RECORD": "ledger-row-", "logs/LEDGER_SELFTEST": "ledger-record-selftest-"}
+PREFIXED = {"logs/LEDGER_ROW_RECORD": "ledger-row-", "logs/LEDGER_SELFTEST": "ledger-record-selftest-",
+            "logs/PATCH_SELFTEST": "patch-selftest-", "logs/CENSUS": "cite-census-",
+            "logs/RECORDS_CONTROLS": "records-selftest-controls-"}
+
+
+def holds(text, marker):
+    """Whether a record really prints its marker.
+
+    A line that starts with the verdict is the instrument's own output; a verdict inside a sentence is somebody
+    talking about one. The first selftest run proved the difference: the transcript of a red run quotes the PASS
+    string it refused, and a plain substring test read that as the record certifying itself.
+    """
+    if marker.startswith("VERDICT"):
+        return any(l.strip().startswith(marker) for l in text.splitlines())
+    return marker.lower() in text.lower()
 
 
 def sh(*args, cwd=None):
@@ -98,7 +115,7 @@ def build(root, problems, gitroot=None):
             problems.append("no record at %s, so the index would point at a file the bundle does not hold" % rel)
             continue
         text = p.read_text(encoding="utf-8", errors="replace")
-        if marker.lower() not in text.lower():
+        if not holds(text, marker):
             problems.append("%s does not print %r, so the index would certify a verdict it never saw"
                             % (p.name, marker[:44]))
             continue
@@ -111,9 +128,15 @@ def build(root, problems, gitroot=None):
             if not head_is_a_commit(gitroot, m.group(1)):
                 problems.append("%s claims head %s, which git does not know as a commit" % (p.name, m.group(1)[:9]))
                 continue
+            if rel in PREFIXED and m.group(1)[:9] != head9:
+                problems.append("%s names head %s, which is not the head this index describes (%s)"
+                                % (p.name, m.group(1)[:9], head9))
+                continue
             head = m.group(1)[:9]
+        elif rel in PREFIXED:
+            head = head9
         if not head:
-            head = "(the run's own artifact)"
+            head = "(Actions run %s)" % RUN_SHIPPED if rel in RUN_LOGS else "(unread)"
         rows.append((str(p.relative_to(pathlib.Path(root) / BUNDLE)).replace("\\", "/"), what, head))
     for rel, what, _pat, _mk in ENTRIES:
         for tool in re.findall(r"`(scripts/[A-Za-z0-9_.-]+\.py)`", what):
@@ -134,8 +157,10 @@ def build(root, problems, gitroot=None):
              "record itself, asks git whether that sha is a commit, and requires the verdict line the writing",
              "instrument printed to be present - so a record that moved, vanished or never finished is a refusal",
              "here rather than a stale line in the index. Re-running the script replaces this block; its",
-             "`--selftest` judges five planted bundles - only the untouched one may release - plus a placement",
-             "control that a second write replaces the block instead of stacking a copy of it.", ""]
+             "`--selftest` judges seven planted bundles - a record gone, a verdict line gone, a verdict buried in",
+             "prose, a head git does not know, a record pinned to another head, a report no longer passing - and",
+             "only the untouched one may release, plus a placement control that a second write replaces the block",
+             "instead of stacking it.", ""]
     lines += ["| record | what it certifies | head it measured |", "| --- | --- | --- |"]
     lines += ["| `%s` | %s | `%s` |" % (a, b, c) for a, b, c in rows]
     lines += ["", "Screenshots are not committed, following SC-36's row: the five PNGs stay in each run's artifact,",
@@ -159,8 +184,10 @@ def run_selftest(root, gitroot):
     scratch = pathlib.Path(tempfile.mkdtemp(prefix="sc37-index-selftest-"))
     bad = []
     states = [("the bundle as it stands", True), ("a record deleted", False),
-              ("a verdict line removed from a record", False), ("a head that is not a commit", False),
+              ("a verdict line removed from a record", False), ("a verdict mentioned rather than printed", False), ("a head that is not a commit", False),
+              ("a record pinned to another head", False),
               ("a restored report no longer passing", False)]
+    head9 = sh("git", "rev-parse", "HEAD", cwd=str(gitroot))[1].strip()[:9]
     for name, want in states:
         if scratch.exists():
             shutil.rmtree(str(scratch))
@@ -169,7 +196,7 @@ def run_selftest(root, gitroot):
             shutil.rmtree(str(dst))
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(str(pathlib.Path(root) / BUNDLE), str(dst))
-        plant = plant_state(dst, name)
+        plant = plant_state(dst, name, head9)
         if plant:
             bad.append("%s -> %s" % (name, plant))
             print("BAD %s -> %s" % (name, plant))
@@ -207,16 +234,32 @@ def run_selftest(root, gitroot):
     return 0
 
 
-def plant_state(bundle, name):
+def plant_state(bundle, name, head9):
     """Edit one copied record. Returns a reason when the state could not be planted, because a control that was
-    never planted proves nothing when it releases."""
+    never planted proves nothing when it releases. The head-pinned files are chosen by their exact name: picking
+    "the last one in the folder" once planted a superseded transcript and reported a conviction that had nothing to
+    do with the record the index reads."""
     if name == "the bundle as it stands":
         return ""
     if name == "a record deleted":
-        f = bundle / "logs" / "cite-census-733047111.txt"
+        f = bundle / "logs" / ("run-%s-gates.txt" % RUN_SHIPPED)
         if not f.is_file():
             return "the control file is not in the copy"
         f.unlink()
+        return ""
+    if name == "a verdict mentioned rather than printed":
+        f = bundle / "logs" / ("patch-selftest-%s.txt" % head9)
+        if not f.is_file():
+            return "the copy holds no patch selftest transcript for head %s" % head9
+        t = f.read_text(encoding="utf-8", errors="replace")
+        lines = t.split(NL)
+        hits = [n for n, l in enumerate(lines) if l.strip().startswith("VERDICT: SC37 PATCH GUARDS SELFTEST PASS")]
+        if not hits:
+            return "the control transcript has no verdict line to bury in prose"
+        for n in hits:
+            lines[n] = ("the parker noted that VERDICT: SC37 PATCH GUARDS SELFTEST PASS would have been the line, "
+                        "had it printed")
+        f.write_text(NL.join(lines), encoding="utf-8", newline="")
         return ""
     f = bundle / "logs" / "boot-guard-attribution-733047111.txt"
     t = f.read_text(encoding="utf-8", errors="replace")
@@ -234,6 +277,21 @@ def plant_state(bundle, name):
         if new == t:
             return "the planted sha did not change the record"
         f.write_text(new, encoding="utf-8", newline="")
+        return ""
+    if name == "a record pinned to another head":
+        f = bundle / "logs" / ("ledger-row-%s.txt" % head9)
+        if not f.is_file():
+            return "the copy holds no ledger record for head %s" % head9
+        other = re.search(r"head this record was written at \.+ (\w{40})",
+                          (bundle / "logs" / "boot-guard-attribution-733047111.txt")
+                          .read_text(encoding="utf-8", errors="replace"))
+        if not other:
+            return "the boot-guard record states no head to plant the other one with"
+        t = f.read_text(encoding="utf-8", errors="replace")
+        m = re.search(r"(head this record was written at \.+ )(\w{40})", t)
+        if not m or m.group(2) == other.group(1):
+            return "the planted head is already the one in the record"
+        f.write_text(t[:m.start(2)] + other.group(1) + t[m.end(2):], encoding="utf-8", newline="")
         return ""
     if name == "a restored report no longer passing":
         j = bundle / "artifacts" / "superseded-run-50510744604" / "projects-scenario-menu-state-evidence.json"

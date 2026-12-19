@@ -1,0 +1,6 @@
+OK  the row-present branch is unreachable -> convicted (rc=1) VERDICT: SC37 RECORDS SELFTEST RED (2 misjudged)
+OK  the clause is written unconditionally -> convicted (rc=1) VERDICT: SC37 RECORDS SELFTEST RED (2 misjudged)
+OK  one of the two numbers is dropped -> convicted (rc=1) Traceback (most recent call last):
+  File "C:\Users\SAAM FF\AppData\Lo
+OK  the restored copy is green again, byte-identical to the source (True)
+VERDICT: RECORDS SELFTEST CONTROLS PASS

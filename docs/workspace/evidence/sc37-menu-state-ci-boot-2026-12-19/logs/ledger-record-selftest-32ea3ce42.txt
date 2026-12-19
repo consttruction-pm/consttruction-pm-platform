@@ -1,0 +1,6 @@
+OK  the landed row holds every verified sentence -> 0
+OK  a sentence broken across a line break is still the sentence -> 0
+OK  a sentence whose tail is replaced -> 1
+OK  a row that quotes nothing -> 3
+selftest: 4 states judged, 0 misjudged
+VERDICT: LEDGER RECORD SELFTEST PASS

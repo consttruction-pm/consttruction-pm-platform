@@ -63,16 +63,74 @@ def header(title, root, commands, extra=()):
     return lines
 
 
+def ledger_paragraph(has_row, rows, blind):
+    """The census dumps the ledger as the tree holds it, so the sentence has to know whether this unit's row is
+    already in that tree. Written unconditionally it lied on the second run of the same unit: after the row landed,
+    the record still said "before this unit's ledger row" while printing the after numbers."""
+    if has_row:
+        return [
+            "The same dump covers the ledger as this head holds it, with this unit's row already in it: %s cite"
+            % rows,
+            "rows, %s blind. The row's own record re-measures those numbers, the pairing gate, the numstat and the"
+            % blind,
+            "blob ids in the tree that carries the append, because an append to that file is the one edit in this",
+            "unit that can move a cite count.",
+        ]
+    return [
+        "The same dump covers the ledger as the tree holds it now, before this unit's ledger row: %s cite rows,"
+        % rows,
+        "%s blind. The ledger row is measured again by its own record once it is written, because an append to that"
+        % blind,
+        "file is the one edit in this unit that can move a cite count.",
+    ]
+
+
+def ledger_has_row(root):
+    text = (pathlib.Path(root) / "docs" / "audit" / "fix-log-scenario.md").read_text("utf-8", errors="replace")
+    return "### SC-37 " in text
+
+
+def selftest():
+    """Both shapes must be said by the tree they describe and never by the other. The control is the opposite
+    clause: a paragraph that can produce both wordings is not describing anything."""
+    bad = []
+    cases = [(False, "before this unit's ledger row", "with this unit's row already in it"),
+             (True, "with this unit's row already in it", "before this unit's ledger row")]
+    for has_row, want, forbid in cases:
+        lines = ledger_paragraph(has_row, "155", "84")
+        text = NL.join(lines)
+        if want.replace(" this unit's", "") not in text.replace(" this unit's", ""):
+            bad.append("has_row=%s does not say %r" % (has_row, want))
+        if forbid in text:
+            bad.append("has_row=%s also says %r" % (has_row, forbid))
+        if "155" not in text or "84" not in text:
+            bad.append("has_row=%s loses one of the two numbers it must print" % has_row)
+        print("%s has_row=%-5s -> %s" % ("OK " if not [b for b in bad if "has_row=%s" % has_row in b] else "BAD",
+                                          has_row, want))
+    print("selftest: %d states judged, %d misjudged" % (len(cases), len(bad)))
+    if bad:
+        for b in bad:
+            print("   %s" % b)
+        print("VERDICT: SC37 RECORDS SELFTEST RED (%d misjudged)" % len(bad))
+        return 1
+    print("VERDICT: SC37 RECORDS SELFTEST PASS")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
     ap.add_argument("--scratch", required=True)
     ap.add_argument("--check-only", action="store_true")
+    ap.add_argument("--selftest", action="store_true",
+                    help="judge the two ledger sentences the census can write, without measuring")
     ap.add_argument("--pristine-ref", default="HEAD~1",
                     help="the commit whose harness blob is the unpatched text the instrument anchors on")
     ap.add_argument("--dumper", default=DUMPER,
                     help="path to SC-36's dump-cites.py, inside this checkout or in the SC-36 worktree")
     a = ap.parse_args()
+    if a.selftest:
+        return selftest()
     dumper = str(pathlib.Path(a.dumper) if pathlib.Path(a.dumper).is_absolute()
                  else pathlib.Path(a.root) / a.dumper)
     if not pathlib.Path(dumper).is_file():
@@ -176,13 +234,10 @@ def main():
         % (len(added), len(new_cites)),
         "number: the sentences it writes are about the harness's own plumbing, not about the Help booklet.",
         "",
-        "The same dump covers the ledger as the tree holds it now, before this unit's ledger row: %s cite rows,"
-        % lm.group(1) if lm else "The ledger summary line is absent from the dump",
     ]
+    lines += (ledger_paragraph(ledger_has_row(root), lm.group(1), lm.group(2)) if lm
+              else ["The dump prints no ledger summary line, so this record has no ledger number to state."])
     lines += [
-        "%s blind. The ledger row is measured again by its own record once it is written, because an append to that"
-        % (lm.group(2) if lm else "?"),
-        "file is the one edit in this unit that can move a cite count.",
         "",
         "harness rows, verbatim from the dump:",
         "",

@@ -1,0 +1,10 @@
+OK  the bundle as it stands -> released=True
+OK  a record deleted -> released=False (no record at logs/RUN_GATES, so the index would point at a file the bundle)
+OK  a verdict line removed from a record -> released=False (boot-guard-attribution-733047111.txt does not print "normalise in main's g)
+OK  a verdict mentioned rather than printed -> released=False (patch-selftest-32ea3ce42.txt does not print 'VERDICT: SC37 PATCH GUARDS SE)
+OK  a head that is not a commit -> released=False (boot-guard-attribution-733047111.txt claims head 000000000, which git does)
+OK  a record pinned to another head -> released=False (ledger-row-32ea3ce42.txt names head 733047111, which is not the head this )
+OK  a restored report no longer passing -> released=False (projects-scenario-menu-state-evidence.json does not print '"status": "pass)
+OK  a second placement replaces the block rather than stacking it
+selftest: 8 states judged, 0 misjudged
+VERDICT: SC37 INDEX SELFTEST PASS
