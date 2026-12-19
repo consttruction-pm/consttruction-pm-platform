@@ -73,6 +73,11 @@ ENTRIES = [
      "rewritten, dropped) were each convicted - written by `scripts/record-sc37-landing.py`, which shells out to "
      "the shared SC-35 prover rather than restating it", r"\n  squash \.{5,} (\w{40})",
      "VERDICT: SC-37 LANDING RECORD WRITTEN FROM THE PROVER"),
+    ("logs/SCRATCH_INVENTORY", "what is still local-only: the unit's scratch folder walked entry by entry, each "
+     "file sized, compared with `git show HEAD:` for the committed instrument of the same name, and matched to the "
+     "committed records that cite it - written by `scripts/mk-sc37-scratch-list.py`, which measures the folder "
+     "rather than recalling it", r"head this record was written at \.+ (\w{40})",
+     "VERDICT: SC37 SCRATCH INVENTORY MEASURED"),
     ("logs/RUN_GATES", "the runner's own gate lines for the shipped witness", None, "WITNESS_ACCEPTABLE"),
     ("logs/HARNESS_LOG", "the harness output inside that run: five scenarios, the report status line", None,
      "ALL SCENARIOS PASSED"),
@@ -89,7 +94,7 @@ PREFIXED = {"logs/LEDGER_ROW_RECORD": "ledger-row-", "logs/LEDGER_SELFTEST": "le
             "logs/PATCH_SELFTEST": "patch-selftest-", "logs/CENSUS": "cite-census-",
             "logs/RECORDS_CONTROLS": "records-selftest-controls-", "logs/CARRY_RECORD": "carry-main-",
             "logs/INDEX_CONTROLS": "index-controls-", "logs/PR_BODY_SELFTEST": "pr-body-selftest-",
-            "logs/LANDING_RECORD": "landing-squash-"}
+            "logs/LANDING_RECORD": "landing-squash-", "logs/SCRATCH_INVENTORY": "scratch-inventory-"}
 # Two records exist to say they are stale: the superseded run and the report it left behind. Their text carries the
 # word SUPERSEDED, and their heads are deliberately not the shipped tree, so the ancestor rule below would convict
 # the very thing they record. Everything else in this table has to still describe what ships.
@@ -115,11 +120,15 @@ MEASURED = {"harness": ["apps/web/e2e/projects-scenario-menu-state-e2e.mjs", "ap
                        "docs/audit/fix-log-scenario.md", "docs/reference/help/engineering-v26/pages.txt"],
             # The landing record reads the shared prover, and nothing else that could have moved since. Its own
             # recorder is deliberately absent from this list: the recorder was written after the squash it
-            # certifies, so it has no blob at 1803d2042 and any diff from that head would report it as an added
+            # certifies, so it has no blob at that head and any diff from there would report it as an added
             # file - the instrument would convict the record for being newer than the event it describes, which is
             # the definition of a landing record. The prover is the measurement; the recorder only refuses bad
-            # transcripts of it, and that refusal is judged by `--selftest` below.
+            # transcripts of it, and that refusal is judged by the recorder's own `--selftest`.
             "landing": ["docs/workspace/evidence/sc35-flyout-retry-2026-12-18/scripts/prove-sc35-squash-landing.py"],
+            # The scratch inventory's claims are all about this bundle's instruments: it compares each local draft
+            # with `git show HEAD:` for the committed file of the same name, and greps the bundle's records for the
+            # path. So the folder of scripts is its input, and a later edit there really does stale the record.
+            "scratch": ["%s/scripts" % BUNDLE],
             "all": None}
 # Which measurement input set each record's instrument actually read. The first version of this rule applied the
 # union to every entry, and it convicted the CI witness for a file it never opened: the ledger row landed above
@@ -131,6 +140,7 @@ ENTRY_INPUTS = {"ci-witness-run-50518435077-green.txt": "harness",
                 "logs/RECORDS_CONTROLS": "records", "logs/CARRY_RECORD": "all",
                 "logs/INDEX_CONTROLS": "index", "logs/PR_BODY_SELFTEST": "body",
                 "logs/LANDING_RECORD": "landing",
+                "logs/SCRATCH_INVENTORY": "scratch",
                 "logs/RUN_GATES": "harness", "logs/HARNESS_LOG": "harness", "logs/PREVIEW_LOG": "harness"}
 
 
@@ -192,18 +202,62 @@ def name_carries_head(p, rel):
     return m.group(1) if m else ""
 
 
-def inputs_moved(root, head, rel):
-    """The files this bundle's instruments read, changed between a record's head and the tree being indexed.
+def input_moves(root, head, rel):
+    """Each measured input that differs between a record's head and the tree being indexed, with what moved it.
 
     This is the question a reader actually asks of a pinned record: not "is this today's commit" (it can never be,
     because the commit that carries a record is above the tree it measured) but "has anything the record read moved
     since". A docs commit above a record answers no; a commit that edited the harness, the ledger, the ceiling
-    table or the corpus answers yes, and then the record is a claim about a tree that no longer ships.
+    table or the corpus answers yes.
+
+    The path alone cannot be the verdict, because two different events produce the same path. This unit editing a
+    file under its own transcript makes that transcript a claim about a tree that no longer ships, and the row has
+    to go. Another line landing a change to a shared file after this unit's squash makes the transcript history,
+    which is what a transcript is: the same refusal would delete a bundle's whole evidence table every time anyone
+    else merged, and would say the unit's proof had expired rather than whose file moved. So each move carries its
+    commits, and `classify_moves` below decides with git's own reachability, not with a name list.
     """
     rc, out = sh("git", "diff", "--name-only", "%s..HEAD" % head, "--", *measured_paths(rel), cwd=str(root))
     if rc != 0:
-        return ["(git diff failed for %s)" % head[:9]]
-    return [l.strip() for l in out.splitlines() if l.strip()]
+        return [("(git diff failed for %s)" % head[:9], [])]
+    moves = []
+    for path in [l.strip() for l in out.splitlines() if l.strip()]:
+        rc2, log = sh("git", "log", "--format=%H %s", "%s..HEAD" % head, "--", path, cwd=str(root))
+        if rc2 != 0:
+            moves.append((path, []))
+            continue
+        seen = []
+        for line in log.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            sha, _sep, subject = line.partition(" ")
+            if len(sha) == 40:
+                seen.append((sha, subject))
+        moves.append((path, seen))
+    return moves
+
+
+def classify_moves(moves, gates, main_sha, gitroot):
+    """Split the moves into this unit's own work and changes that arrived from main.
+
+    A mover belongs to this unit when it is one of the squashes the landing records certify, when it is an ancestor
+    of a gated branch those records prove landed byte-for-byte, or when git cannot reach it from `origin/main` at
+    all - a commit that exists only on this branch is this branch's work whoever wrote it. Everything else is
+    main's. With no resolvable `origin/main` nothing can be attributed, so everything counts as the unit's own and
+    the row is refused: the rule fails closed rather than releasing a record because a lookup broke.
+    """
+    squashes = {sq for sq, _g in gates}
+    owned = []
+    foreign = []
+    for path, coms in moves:
+        mine = [(c, s) for c, s in coms if c in squashes or any(is_ancestor(gitroot, c, g) for _s, g in gates)
+                or (main_sha and not is_ancestor(gitroot, c, main_sha))]
+        if mine or not main_sha or not coms:
+            owned.append((path, mine or coms))
+        else:
+            foreign.append((path, coms))
+    return owned, foreign
 
 
 LANDING_VERDICTS = ("VERDICT: SC-37 LANDING RECORD WRITTEN FROM THE PROVER",
@@ -221,13 +275,16 @@ def landing_proof(root, gitroot):
     with different bytes than the branch carried. A record head sitting on that gated branch therefore measures
     content that is in main, and the moved-input test below still has to agree.
 
-    Returns (gated tip sha, "") when a record proves that, else ("", why it cannot be relied on). Absent,
-    unsigned, or with a rewritten blob, the exemption does not exist and the ancestry rule stands.
+    Returns ([(squash9, gated tip sha), ...], "") for each record that proves its gated branch landed intact, or
+    ([], why none do). Several records are the normal shape once a unit's proofs themselves land: the product
+    branch is vouched for by one squash, the docs branch by the next, and each record covers only the commits on
+    the branch it measured. Absent, unsigned, or with a rewritten blob, the exemption does not exist and the
+    ancestry rule stands.
     """
     base = pathlib.Path(root) / BUNDLE / "logs"
     found = sorted(base.glob("landing-squash-*.txt"))
     if not found:
-        return "", "the bundle holds no landing-squash-*.txt record"
+        return [], "the bundle holds no landing-squash-*.txt record"
     usable = []
     reasons = []
     for p in found:
@@ -251,17 +308,17 @@ def landing_proof(root, gitroot):
             else:
                 usable.append((p, sq.group(1), gt.group(1)))
     if not usable:
-        return "", "; ".join(reasons) or "no landing record qualifies"
-    # Two landing records for two squashes is the shape after a follow-up landing; the newest squash's branch is the
-    # one whose bytes ship, so ancestry settles it the same way the duplicate-record rule does.
-    best = [c for c in usable if not any(o is not c and is_ancestor(gitroot, c[1], o[1]) for o in usable)]
-    if len(best) != 1:
-        return "", "%d landing records qualify and neither squash descends from the other" % len(best)
-    p, _squash, gated9 = best[0]
-    full = sh("git", "rev-parse", gated9, cwd=str(gitroot))[1].strip()
-    if not head_is_a_commit(gitroot, full):
-        return "", "%s names gated tip %s, which git does not know as a commit" % (p.name, gated9)
-    return full, ""
+        return [], "; ".join(reasons) or "no landing record qualifies"
+    out = []
+    for p, sq, gated9 in usable:
+        full = sh("git", "rev-parse", gated9, cwd=str(gitroot))[1].strip()
+        if not head_is_a_commit(gitroot, full):
+            reasons.append("%s names gated tip %s, which git does not know as a commit" % (p.name, gated9))
+            continue
+        out.append((sq, full))
+    if not out:
+        return [], "; ".join(reasons) or "no landing record resolves its gated tip"
+    return out, ""
 
 
 def build(root, problems, gitroot=None, entries=None):
@@ -279,8 +336,10 @@ def build(root, problems, gitroot=None, entries=None):
         problems.append("git rev-parse HEAD returned nothing, so the head-keyed records cannot be named")
         return None
     rows = []
-    gated, gated_reason = landing_proof(root, gitroot)
+    gates, gated_reason = landing_proof(root, gitroot)
     carried = []
+    attributed = []
+    main_sha = sh("git", "rev-parse", "origin/main", cwd=str(gitroot))[1].strip()
     for rel, what, pattern, marker in entries:
         picks = []
         rejects = []
@@ -310,21 +369,28 @@ def build(root, problems, gitroot=None, entries=None):
                 if not head_is_a_commit(gitroot, head):
                     rejects.append("%s claims head %s, which git does not know as a commit" % (p.name, head[:9]))
                     continue
-                moved = inputs_moved(gitroot, head, rel)
-                if moved:
-                    rejects.append("%s pins %s, and %s it read changed after that: %s"
-                                   % (p.name, head[:9],
-                                      "a file" if len(moved) == 1 else "%d files" % len(moved),
-                                      ", ".join(x.split("/")[-1] for x in moved[:3])))
-                    continue
+                moves = input_moves(gitroot, head, rel)
+                if moves:
+                    owned, foreign = classify_moves(moves, gates, main_sha, gitroot)
+                    if owned:
+                        path, coms = owned[0]
+                        who = (" by %s" % coms[0][0][:9]) if coms else ""
+                        rejects.append("%s pins %s, and %s it read changed after that%s: %s"
+                                       % (p.name, head[:9],
+                                          "a file" if len(owned) == 1 else "%d files" % len(owned),
+                                          who, ", ".join(x[0].split("/")[-1] for x in owned[:3])))
+                        continue
+                    for path, coms in foreign:
+                        attributed.append((p.name, path, coms[0][0][:9], coms[0][1]))
                 if not is_ancestor(gitroot, head, "HEAD"):
                     # A head off the shipped chain is only indexable when this bundle proves its bytes landed
-                    # intact, and even then only if it sits on the gated branch that proof covers.
-                    if not gated or not is_ancestor(gitroot, head, gated):
+                    # intact, and even then only if it sits on a gated branch that proof covers.
+                    if not any(is_ancestor(gitroot, head, g) for _sq, g in gates):
+                        why = (", and the landing record cannot vouch for it (%s)" % gated_reason if not gates
+                               else "; the landing records vouch for %s"
+                               % ", ".join("gated %s landed as %s" % (g[:9], sq[:9]) for sq, g in gates))
                         rejects.append("%s pins %s, which is not an ancestor of the tree being indexed%s"
-                                       % (p.name, head[:9],
-                                          ", and the landing record cannot vouch for it (%s)" % gated_reason
-                                          if gated_reason else ""))
+                                       % (p.name, head[:9], why))
                         continue
                     carried.append(p.name)
             picks.append((p, head[:9]))
@@ -381,20 +447,35 @@ def build(root, problems, gitroot=None, entries=None):
              "`--selftest` judges planted bundles - a record gone, a verdict line gone, a verdict buried in",
              "prose, a head git does not know, a record pinned to another head, a report no longer passing, two",
              "records for one prefix, a landing record deleted, a landing record whose prover reports a rewritten",
-             "blob - and only the untouched ones may release, plus a placement control that a",
+             "blob, a shared input moved under a record by another line's merge from main, and the same input moved",
+             "by this unit's own squash - and only the untouched ones may release, plus a placement control that a",
              "second write replaces the block instead of stacking it. The fixture cannot require the record the",
              "run is about to write, so this table's own controls row is demanded by the shipped build only.", ""]
     lines += ["| record | what it certifies | head it measured |", "| --- | --- | --- |"]
     lines += ["| `%s` | %s | `%s` |" % (a, b, c) for a, b, c in rows]
     if carried:
-        lines += ["", "Heads off main's chain: %s record%s are pinned to commits on the gated branch %s, which"
-                  % (len(carried), "s" if len(carried) > 1 else "", gated[:9]),
-                  "this bundle's landing record proves arrived in main byte-for-byte (the squash tree equals the",
-                  "merge-tree prediction, the landed set equals the branch delta, 0 blobs differ). Squash-merging",
-                  "leaves those commits unreachable from HEAD, so ancestry alone would convict them for the shape",
-                  "of the merge; each still had to pass the moved-input test against the tree being indexed.",
-                  "Without that landing record this table refuses those rows instead - the exemption is earned by",
-                  "the proof, and `--selftest` plants its removal."]
+        lines += ["", "Heads off main's chain: %d record%s are pinned to commits on the gated branch%s %s, which"
+                  % (len(carried), "s" if len(carried) > 1 else "", "es" if len(gates) > 1 else "",
+                     ", ".join("`%s` (landed as `%s`)" % (g[:9], sq[:9]) for sq, g in gates)),
+                  "this bundle's landing record%s prove%s arrived in main byte-for-byte (the squash tree equals"
+                  % ("" if len(gates) == 1 else "s", "s" if len(gates) > 1 else ""),
+                  "the merge-tree prediction, the landed set equals the branch delta, 0 blobs differ). Squash-",
+                  "merging leaves those commits unreachable from HEAD, so ancestry alone would convict them for",
+                  "the shape of the merge; each still had to pass the moved-input test against the tree being",
+                  "indexed. Without a landing record covering its branch this table refuses the row instead - the",
+                  "exemption is earned by the proof, and `--selftest` plants its removal and its rewrite."]
+    if attributed:
+        lines += ["", "Moved by someone else's merge, and said so: %d record%s in this table read a file that"
+                  % (len(attributed), "s" if len(attributed) > 1 else ""),
+                  "changed after the head they are pinned to, and git answers that the commit which moved it came",
+                  "from main rather than from this unit's branch or its landing squash:"]
+        for name, path, c9, subj in attributed:
+            lines.append("  - `%s` read `%s`, moved by `%s` (%s)." % (name, path.split("/")[-1], c9, subj[:74]))
+        lines += ["The transcripts still describe the trees they measured, which is the claim a record makes; the",
+                  "shared file moved under them afterwards, through another line's work, and re-witnessing that",
+                  "combination is that line's obligation, not evidence that this unit's proof expired. A move this",
+                  "unit made under its own transcript is the other case, and `--selftest` plants both: the",
+                  "unit-side move refuses the row, the main-side move releases it with the commit named here."]
     block = NL.join(lines)
     # Assert on the rendered output, not on the tuples that produced it. The first version of this guard checked
     # the rows list, so a mutant that emptied the table's third column while leaving the data intact sailed
@@ -409,6 +490,11 @@ def build(root, problems, gitroot=None, entries=None):
         if len(cells) != 3 or cells[2] != "`%s`" % hv:
             problems.append("the rendered head cell for %s reads %r, not the measured %r"
                             % (path, cells[2:3] or ["(no cell)"], hv))
+            return None
+    for name, path, c9, _subj in attributed:
+        if c9 not in block:
+            problems.append("%s is released on a move attributed to %s, which the written block never names, so the "
+                            "table would carry a row whose staleness is hidden" % (name, c9))
             return None
     lines += ["", "Screenshots are not committed, following SC-36's row: the five PNGs stay in each run's artifact,",
               "and both witness records digest them. They came back byte-identical between the two runs, which is",
@@ -436,6 +522,10 @@ def place(text, block):
 # find it, so the fixture states judge the other rows and `--check` / the shipped write demand all of them. A row
 # added to ENTRIES and forgotten in the bundle is therefore still a refusal outside the selftest.
 SELFTEST_ENTRIES = [e for e in ENTRIES if e[0] != "logs/INDEX_CONTROLS"]
+# The two attribution states, named once so the plant, the state list, and the assertion after the build cannot
+# drift into three different spellings of one control.
+MAIN_MOVE = "a shared input moved under the record, but through main's merge"
+OWN_MOVE = "the same input moved under the record by this unit's own landing"
 # What the duplicate-record plant actually planted, so the assertion after the build judges the same pair rather
 # than guessing at file names from today's HEAD.
 PLANTED = {}
@@ -457,7 +547,8 @@ def run_selftest(root, gitroot):
               ("a restored report no longer passing", False),
               ("two records qualify for one prefix, and the descendant has to win", True),
               ("the landing record is gone, so off-chain heads have no voucher", False),
-              ("the landing record reports a blob that landed rewritten", False)]
+              ("the landing record reports a blob that landed rewritten", False),
+              (MAIN_MOVE, True), (OWN_MOVE, False)]
     # Two of these refusals have to come from the rule they test, not from the row the plant also breaks. The
     # deleted landing record is itself a missing row, so the state is only a control if an off-chain record is
     # convicted for the absence of the voucher too.
@@ -473,7 +564,7 @@ def run_selftest(root, gitroot):
             shutil.rmtree(str(dst))
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(str(pathlib.Path(root) / BUNDLE), str(dst))
-        PLANTED.pop("pair", None)
+        PLANTED.clear()
         plant = plant_state(dst, name, head9, str(gitroot), prior9,
                               sh("git", "rev-parse", "HEAD^1", cwd=str(gitroot))[1].strip())
         if plant:
@@ -504,6 +595,19 @@ def run_selftest(root, gitroot):
                                     "qualifying candidate and the comparison proved nothing")
                 else:
                     print("    the planted ancestor does qualify on its own, so the choice above was a choice")
+        if released and name in (MAIN_MOVE, OWN_MOVE):
+            # A release that does not say who moved the file hides the staleness, and a refusal that does not name
+            # the unit's own commit could have come from any other rule. Either way the state has to be judged by
+            # the thing it tests, which is why both branches check the text rather than only the verdict.
+            cite = PLANTED.get("cite", "")
+            hay = block if name == MAIN_MOVE else " | ".join(problems)
+            if not cite:
+                released, _ = False, problems.append("the state planted no commit to look for")
+            elif cite not in hay:
+                released, _ = False, problems.append("the %s case never named %r"
+                                                     % ("attribution" if name == MAIN_MOVE else "conviction", cite))
+            else:
+                print("    it named %s" % cite[-34:])
         if released != want:
             bad.append(name)
             print("BAD %s -> released=%s (want %s) %s" % (name, released, want, (problems or [""])[:1][0][:80]))
@@ -618,6 +722,78 @@ def plant_state(bundle, name, head9, gitroot=None, prior9="", prior_full=""):
             return "the planted head is already the one in the record"
         f.write_text(t[:m.start(2)] + other.group(1) + t[m.end(2):], encoding="utf-8", newline="")
         return ""
+    if name in (OWN_MOVE, MAIN_MOVE):
+        # Both states reuse the same real history: main's later merge moved `apps/web/e2e/witness-boot.mjs`, which
+        # this unit's boot records read, and this unit's own squash moved its harness. The heads are read out of
+        # the landing record rather than hardcoded, so the pair keeps existing after the next squash, and the
+        # commit each state expects is taken from git's own answer, not from a number in this file.
+        if not gitroot:
+            return "the attribution states need the real checkout to ask git who moved each file"
+        lrs = sorted((bundle / "logs").glob("landing-squash-*.txt"))
+        if not lrs:
+            return "the copy holds no landing record to read a gated tip from"
+        d0 = lrs[-1].read_text(encoding="utf-8", errors="replace")
+        gt = re.search(r"the gated branch tip \.{5,} (\w{9})", d0)
+        sq = re.search(r"\n  squash \.{5,} (\w{40})", d0)
+        pm = re.search(r"its single parent \(pre-merge main\) \.{3,} (\w{40})", d0)
+        if not (gt and sq and pm):
+            return "the landing record states no gated tip, squash, or pre-merge main"
+        gated = sh("git", "rev-parse", gt.group(1), cwd=str(gitroot))[1].strip()
+        main_sha = sh("git", "rev-parse", "origin/main", cwd=str(gitroot))[1].strip()
+        if len(gated) != 40 or len(main_sha) != 40:
+            return "git resolved neither the gated tip nor origin/main to a sha"
+        foreign = []
+        for path in MEASURED["harness"]:
+            if not sh("git", "diff", "--name-only", "%s..HEAD" % gated, "--", path, cwd=str(gitroot))[1].strip():
+                continue
+            coms = [l.split(" ", 1)[0] for l in sh("git", "log", "--format=%H %s", "%s..HEAD" % gated, "--", path,
+                                                   cwd=str(gitroot))[1].splitlines() if l.strip()]
+            out = [c for c in coms if c != sq.group(1) and not is_ancestor(gitroot, c, gated)
+                   and is_ancestor(gitroot, c, main_sha)]
+            if coms and len(out) == len(coms):
+                foreign.append((path, out[0]))
+        if not foreign:
+            return ("no harness input moved between the gated tip and HEAD through a commit that is neither this "
+                    "unit's squash nor on its branch, so the attribution case does not exist in this tree")
+        own = []
+        for path in MEASURED["harness"]:
+            coms = [l.split(" ", 1)[0] for l in sh("git", "log", "--format=%H %s", "%s..HEAD" % pm.group(1), "--",
+                                                   path, cwd=str(gitroot))[1].splitlines() if l.strip()]
+            if sq.group(1) in coms:
+                own.append((path, sq.group(1)))
+        if not own:
+            return "this unit's squash moved no harness input, so the conviction case does not exist in this tree"
+        # Planted on the patch-selftest family rather than on the boot record: that entry is keyed to a literal
+        # file name, so repinning its text would trip the rule that a record's name and its head agree, and the
+        # state would be convicted by the wrong check. A head-keyed prefix can carry a planted head honestly.
+        picks = []
+        for q in sorted((bundle / "logs").glob("patch-selftest-*.txt")):
+            mm = re.search(r"head this record was written at \.+ (\w{40})",
+                           q.read_text(encoding="utf-8", errors="replace"))
+            if mm and head_is_a_commit(gitroot, mm.group(1)):
+                picks.append((q, mm.group(1)))
+        live = [c for c in picks if not any(o is not c and is_ancestor(gitroot, c[1], o[1]) for o in picks)]
+        if len(live) != 1:
+            return "the copy holds %d qualifying patch-selftest records, so there is no live one to replant" % len(live)
+        src, _lh = live[0]
+        d = src.read_text(encoding="utf-8", errors="replace")
+        m = re.search(r"(head this record was written at \.+ )(\w{40})", d)
+        if not m:
+            return "the live patch selftest transcript states no head"
+        if name == MAIN_MOVE:
+            path, c, want = foreign[0][0], foreign[0][1], gated
+        else:
+            path, c, want = own[0][0], own[0][1], pm.group(1)
+        if want[:9] == src.stem.rsplit("-", 1)[-1]:
+            return "the live record is already pinned at the planted head, so the state was not planted"
+        nname = "patch-selftest-%s.txt" % want[:9]
+        (bundle / "logs" / nname).write_text(d[:m.start(2)] + want + d[m.end(2):], encoding="utf-8", newline="")
+        if name == MAIN_MOVE:
+            PLANTED["cite"] = "`%s` read `%s`, moved by `%s`" % (nname, path.split("/")[-1], c[:9])
+        else:
+            PLANTED["cite"] = "changed after that by %s" % c[:9]
+        PLANTED["head"] = want[:9]
+        return ""
     if name.startswith("two records qualify"):
         if not gitroot:
             return "the duplicate-record state needs the real checkout to ask git about ancestry"
@@ -625,13 +801,14 @@ def plant_state(bundle, name, head9, gitroot=None, prior9="", prior_full=""):
         # A stamped record qualifies the way the index qualifies it, which after a squash-merge includes the heads
         # the landing record vouches for. Requiring HEAD-ancestry here made the state unplantable on the first run
         # above the merge: 0 candidates, so nothing was compared.
-        gated, _gr = landing_proof(str(pathlib.Path(bundle).parents[len(BUNDLE.split("/")) - 1]), gitroot)
+        gates, _gr = landing_proof(str(pathlib.Path(bundle).parents[len(BUNDLE.split("/")) - 1]), gitroot)
         for q in sorted((bundle / "logs").glob("ledger-record-selftest-*.txt")):
             m = re.search(r"head this record was written at \.+ (\w{40})",
                           q.read_text(encoding="utf-8", errors="replace"))
             h = m.group(1) if m else ""
             if len(h) == 40 and head_is_a_commit(gitroot, h) and (
-                    is_ancestor(gitroot, h, "HEAD") or (gated and is_ancestor(gitroot, h, gated))):
+                    is_ancestor(gitroot, h, "HEAD")
+                    or any(is_ancestor(gitroot, h, g) for _s, g in gates)):
                 picks.append((q, h))
         # The descendant is the stamped record this index already picks for the prefix, whatever head it pins.
         # Requiring it to be named after today's HEAD made the state rot on the next commit, because a record is

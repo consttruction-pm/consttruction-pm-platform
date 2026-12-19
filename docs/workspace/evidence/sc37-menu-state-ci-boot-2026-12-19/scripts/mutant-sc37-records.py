@@ -44,7 +44,12 @@ if p.returncode != 0:
     print("BAD the restored copy is red too, so the controls prove nothing about the mutants")
     fails += 1
 else:
-    print("OK  the restored copy is green again, byte-identical to the source (%s)"
-          % (DST.read_bytes() == SRC.read_bytes()))
+    # A CRLF checkout makes a raw byte compare lie about the same text, and the old line printed that lie next to
+    # an "OK". Normalise, and make an unrestored copy a failure.
+    same = DST.read_bytes().replace(b"\r\n", b"\n") == SRC.read_bytes().replace(b"\r\n", b"\n")
+    print("%s the restored copy is green again and holds the source's text once line endings are normalised (%s)"
+          % ("OK " if same else "BAD", same))
+    if not same:
+        fails += 1
 print("VERDICT: %s" % ("RECORDS SELFTEST CONTROLS PASS" if not fails else "RECORDS SELFTEST CONTROLS RED (%d)" % fails))
 sys.exit(1 if fails else 0)

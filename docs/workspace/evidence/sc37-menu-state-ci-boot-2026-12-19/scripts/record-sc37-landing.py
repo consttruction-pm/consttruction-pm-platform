@@ -75,7 +75,7 @@ def first_parent_contains(commit, ref):
     return commit in out.split()
 
 
-def judge(parents, parent, on_main, live_main, squash, tracked_n, pr_rows, prov, gated):
+def judge(parents, parent, on_main, live_main, squash, tracked_n, pr_rows, prov, gated, pr=PR):
     """Pure so --selftest can plant it. Every argument is a measurement the caller took from git or gh."""
     problems = []
     if parents != [parent]:
@@ -88,7 +88,7 @@ def judge(parents, parent, on_main, live_main, squash, tracked_n, pr_rows, prov,
         problems.append("%d tracked modification(s) in the worktree, so the record would not be about a "
                         "committed tree" % tracked_n)
     if not pr_rows or pr_rows[0] != "MERGED":
-        problems.append("PR %s reads %s, not MERGED" % (PR, pr_rows[0] if pr_rows else "(no answer)"))
+        problems.append("PR %s reads %s, not MERGED" % (pr, pr_rows[0] if pr_rows else "(no answer)"))
     elif len(pr_rows) > 2 and pr_rows[2] and pr_rows[2] != squash[:9]:
         problems.append("the PR's mergeCommit.oid %s is not the squash %s being certified"
                         % (pr_rows[2], squash[:9]))
@@ -213,6 +213,8 @@ def main():
     ap.add_argument("--branch", help="the gated tip; origin/<branch> when omitted, or that ref's name when the "
                                      "remote branch was deleted after the merge and the sha is all that is left")
     ap.add_argument("--selftest", action="store_true", help="judge planted landing states, touch nothing")
+    ap.add_argument("--pr", default=PR, help="the PR whose squash is certified; %s is this unit's own, and the "
+                                             "follow-up docs PR is recorded through the same instrument" % PR)
     ap.add_argument("--dry", action="store_true", help="print the record instead of writing it")
     a = ap.parse_args()
     if a.selftest:
@@ -235,13 +237,13 @@ def main():
               "--control-dropped", cwd=root, allow_fail=True)
     state = sh("git", "status", "--porcelain", cwd=root)
     tracked_n = len([l for l in state.splitlines() if l.strip() and not l.startswith("??")])
-    pr_ans, pr_tries = sh_retry("gh", "pr", "view", PR, "--repo", REPO, "--json", "state,mergedAt,mergeCommit",
+    pr_ans, pr_tries = sh_retry("gh", "pr", "view", a.pr, "--repo", REPO, "--json", "state,mergedAt,mergeCommit",
                                 "--jq", '[(.state),(.mergedAt // ""),((.mergeCommit.oid // "")[0:9])] | @tsv',
                                 cwd=root)
     if pr_tries > 1:
         print("gh pr view answered after %d tries" % pr_tries)
     pr_rows = pr_ans.split(chr(9)) if pr_ans else []
-    problems = judge(parents, parent, on_main, live_main, squash, tracked_n, pr_rows, prov, gated)
+    problems = judge(parents, parent, on_main, live_main, squash, tracked_n, pr_rows, prov, gated, pr=a.pr)
     if problems:
         print(prov[-1200:])
         for x in problems:
@@ -251,11 +253,11 @@ def main():
     landed = re.search(r"landed (\d+) path\(s\)", prov)
     outside = re.search(r"(\d+) outside it", prov)
     pred = re.search(r"merge-tree prediction (\w{12,40})", prov)
-    checks, checks_tries = sh_retry("gh", "pr", "checks", PR, "--repo", REPO, "--json", "name,bucket",
+    checks, checks_tries = sh_retry("gh", "pr", "checks", a.pr, "--repo", REPO, "--json", "name,bucket",
                                     "--jq", r'[.[] | "\(.name)=\(.bucket)"] | join(", ")', cwd=root)
     out_dir = pathlib.Path(root) / UNIT / "logs"
     lines = [
-        "SC-37 - the landing record for PR %s, squash %s on main." % (PR, squash[:9]),
+        "SC-37 - the landing record for PR %s, squash %s on main." % (a.pr, squash[:9]),
         "Written %s by scripts/record-sc37-landing.py, which runs the shared prover"
         % datetime.date(2026, 12, 19).isoformat(),
         "(docs/workspace/evidence/sc35-flyout-retry-2026-12-18/scripts/prove-sc35-squash-landing.py) with --unit",
