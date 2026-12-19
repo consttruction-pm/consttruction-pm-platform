@@ -326,6 +326,19 @@ def test_metadata_is_served_at_the_issuer_root(world) -> None:
     assert headers["x-content-type-options"] == ["nosniff"]
 
 
+def _deployed_rewrite_query() -> str:
+    """The query string ``apps/web/vercel.json`` really sends to the function."""
+    config = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "apps" / "web" / "vercel.json"
+        ).read_text(encoding="utf-8")
+    )
+    for entry in config["rewrites"]:
+        if entry["source"] == OAUTH_METADATA_PATH:
+            return entry["destination"].split("?", 1)[1]
+    raise AssertionError("apps/web/vercel.json names no issuer-root document")
+
+
 def test_metadata_arrives_through_the_hosted_rewrite_form(world) -> None:
     # vercel.json maps the well-known path onto the API function as
     # ``/api?__path=.well-known/oauth-authorization-server``. The decode in
@@ -340,6 +353,21 @@ def test_metadata_arrives_through_the_hosted_rewrite_form(world) -> None:
 
     assert status == 200, text
     assert body["issuer"] == ORIGIN
+
+
+def test_the_deployed_mapping_reaches_the_issuer_root(world) -> None:
+    # The rewrite above restates what vercel.json is expected to do. This one reads
+    # the file and follows the mapping with the query it actually carries, so
+    # deleting the rewrite fails in CI instead of answering a connector with the
+    # platform 404.
+    status, headers, text, body = _call(
+        world["app"], "GET", "/api", query=_deployed_rewrite_query(), origin=None
+    )
+
+    assert status == 200, text
+    assert body["issuer"] == ORIGIN
+    assert body["authorization_endpoint"] == ORIGIN + AUTHORIZATION_ENDPOINT
+    assert set(headers["cache-control"]) == {"no-store"}
 
 
 # -- the login bounce -----------------------------------------------------
