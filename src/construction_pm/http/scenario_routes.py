@@ -181,7 +181,12 @@ class ScenarioHttpMiddleware:
         # Resolving the cookie through the lifecycle service is what puts these routes
         # on the same identity path as the rest of the product: an expired or unknown
         # session never reaches a scenario service call.
-        self._lifecycle.get_session(session_id, now=self._clock.now())  # type: ignore[attr-defined]
+        session = self._lifecycle.get_session(session_id, now=self._clock.now())  # type: ignore[attr-defined]
+        # The same session object that puts these routes on the product's identity path also
+        # carries the roles the Admin Preferences ceilings are read against: the platform-owner
+        # account is exempt from a ceiling (p6_data_limits.for_actor), and an exemption cannot
+        # be applied to a request whose actor was never asked.
+        actor_roles = frozenset(getattr(session, "roles", ()) or ())
         parts = [unquote(part) for part in path.split("?")[0].strip("/").split("/") if part]
         if parts[1] == "scenario":
             # GET /api/scenario/source-links?projects=a,b,c — the register's Source
@@ -227,10 +232,29 @@ class ScenarioHttpMiddleware:
                         session_id,
                         project_id,
                         now=self._clock.now(),
+                        actor_roles=actor_roles,
                         **self._create_arguments(environ),
                     ),
                 )
             return _error(405, "METHOD_NOT_ALLOWED")
+
+        if tail == ["copy-baselines"]:
+            # The Copy Baselines dialog's content (G57535-02 p.20 of 61, corpus 15420-15424, and
+            # the dialog's own definition at 30097-30107): which baselines the source has, which
+            # one the read-only Project Baseline column marks, and the Admin Preferences number
+            # the Copy column is bounded by. A pure read like menu-state and source-links —
+            # nothing is audited, and every value is read from the store that owns it (DEC-014).
+            if method != "GET":
+                return _error(405, "METHOD_NOT_ALLOWED")
+            return _json(
+                200,
+                self._scenarios.copy_baselines(  # type: ignore[attr-defined]
+                    session_id,
+                    project_id,
+                    now=self._clock.now(),
+                    actor_roles=actor_roles,
+                ),
+            )
 
         if tail == ["merge", "preview"]:
             if method != "POST":

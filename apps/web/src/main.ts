@@ -20,6 +20,12 @@ import {
   refusalNotice,
   statusWriteDeniedReason,
 } from "./scenario-merge-dialog.js";
+import {
+  ceilingNotice,
+  dismissCopyBaselinesDialog,
+  mountCopyBaselinesDialog,
+  staleSelectionNotice,
+} from "./scenario-copy-baselines-dialog.js";
 import { FetchSessionApi, type CostAccountOption, type OBSNode, type ProjectDefaultsApplicationEvent, type ProjectScheduleSettings, type ProjectStatus, type ProjectStatusEvent, type ProjectSummary } from "./session-api.js";
 import {
   findAccountPasswordPanel,
@@ -2713,47 +2719,122 @@ function renderApp(
       return;
     }
     if (command === "scenario.create-reflection") {
-      const created = await client.createReflection(scenarioContext, projectId);
-      if (!created.ok) {
-        if (created.error.code === "SCENARIO_SHARED_REFERENCE_READ_ONLY") {
-          // The register already disables this row's menu item; a caller that reaches
-          // the service directly gets the sentence the menu shows, because the
-          // refusal is about the data's nature and not a missing grant (DEC-013).
+      /**
+       * The create, carrying whatever the Copy Baselines dialog collected.
+       *
+       * `selection === null` is the documented no-dialog case: the source holds no baselines,
+       * so the command's answer is the reflection itself and no `options` field is sent.
+       */
+      const performCreate = async (selection: readonly string[] | null): Promise<void> => {
+        const created = await client.createReflection(
+          scenarioContext,
+          projectId,
+          selection === null ? {} : { options: { copy_baselines: selection } },
+        );
+        if (!created.ok) {
+          if (created.error.code === "SCENARIO_SHARED_REFERENCE_READ_ONLY") {
+            // The register already disables this row's menu item; a caller that reaches
+            // the service directly gets the sentence the menu shows, because the
+            // refusal is about the data's nature and not a missing grant (DEC-013).
+            scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+              "Shared reference projects are read-only and cannot be reflected.",
+              "پروژه‌های مرجع مشترک فقط‌خواندنی‌اند و بازتاب نمی‌پذیرند."), "error");
+            return;
+          }
+          if (created.error.code === "BASELINE_COPY_COUNT_LIMIT_REACHED") {
+            // The Admin Preferences ceiling (corpus 30103-30107) refused the marked set. The
+            // dialog bounds the same markings locally, so reaching here means the tab changed
+            // between the read and the OK: the number in the refusal's own detail is printed,
+            // never the number the screen was holding.
+            const limit = (created.error.details as { limit?: unknown } | undefined)?.limit;
+            scenarioOperationNotice(
+              typeof limit === "number"
+                ? ceilingNotice(state.locale, limit)
+                : translateWorkspaceUiText(state.locale,
+                  `Create Reflection failed (${created.error.code}); the source project is unchanged.`,
+                  `ساختن بازتاب ناموفق بود (${created.error.code})؛ پروژهٔ مبدأ تغییری نکرده است.`),
+              "error",
+            );
+            return;
+          }
+          if (created.error.code === "SCENARIO_BASELINE_NOT_FOUND") {
+            // A baseline the source no longer has: another session deleted or renamed it after
+            // this dialog was painted. Say which list went stale rather than blame the operator.
+            scenarioOperationNotice(staleSelectionNotice(state.locale), "error");
+            return;
+          }
+          if (created.error.code === "SCENARIO_STATUS_WRITE_DENIED") {
+            // p.88's Note (G57535-02 printed p.88 of 93, corpus 6541-6542) refused the what-if
+            // mark, so this is a grant problem and not a broken write. The generic line
+            // below can only name the code, and it stays silent about the reflection
+            // project that *was* created and left unlinked; the refusal's own sentence
+            // says both, in the interface language, from the same table the dialog uses.
+            scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+              `Create Reflection failed: ${statusWriteDeniedReason("en")}`,
+              `ساختن بازتاب ناموفق بود: ${statusWriteDeniedReason("fa")}`), "error");
+            return;
+          }
           scenarioOperationNotice(translateWorkspaceUiText(state.locale,
-            "Shared reference projects are read-only and cannot be reflected.",
-            "پروژه‌های مرجع مشترک فقط‌خواندنی‌اند و بازتاب نمی‌پذیرند."), "error");
+            `Create Reflection failed (${created.error.code}); the source project is unchanged.`,
+            `ساختن بازتاب ناموفق بود (${created.error.code})؛ پروژهٔ مبدأ تغییری نکرده است.`), "error");
           return;
         }
-        if (created.error.code === "SCENARIO_STATUS_WRITE_DENIED") {
-          // p.88's Note (G57535-02 printed p.88 of 93, corpus 6541-6542) refused the what-if
-          // mark, so this is a grant problem and not a broken write. The generic line
-          // below can only name the code, and it stays silent about the reflection
-          // project that *was* created and left unlinked; the refusal's own sentence
-          // says both, in the interface language, from the same table the dialog uses.
-          scenarioOperationNotice(translateWorkspaceUiText(state.locale,
-            `Create Reflection failed: ${statusWriteDeniedReason("en")}`,
-            `ساختن بازتاب ناموفق بود: ${statusWriteDeniedReason("fa")}`), "error");
-          return;
-        }
+        // The register renders the session's own list: re-read it so the new
+        // what-if row is visible, then repaint without disturbing open dialogs.
+        await currentBootstrap?.refreshProjects();
+        // The new row has no menu answer yet, and its source's link did not change; ask for
+        // both so the first right-click on either row is the service's own answer (pp.24-25).
+        void prefetchScenarioMenuStates();
+        // The new row is a reflection the moment it exists, so its Source Project cell has to
+        // be re-read with the list rather than waiting for a page reload (p.24).
+        void prefetchScenarioSourceLinks(container);
+        const current = currentWorkspaceState;
+        if (current) renderAppPreservingDrafts(container, current, persistence);
         scenarioOperationNotice(translateWorkspaceUiText(state.locale,
-          `Create Reflection failed (${created.error.code}); the source project is unchanged.`,
-          `ساختن بازتاب ناموفق بود (${created.error.code})؛ پروژهٔ مبدأ تغییری نکرده است.`), "error");
+          `Reflection created: ${created.data.reflection.name} (${created.data.reflection.project_id}).`,
+          `بازتاب ساخته شد: ${created.data.reflection.name} (${created.data.reflection.project_id}).`), "ok");
+        return;
+      };
+      // p.20 of 61 (corpus 15420-15424) makes the source's baselines the fork in this command:
+      // "If the project does not contain any baselines, the system responds by creating a
+      // reflection. Otherwise, the system responds by displaying the Copy Baselines dialog
+      // box." The read is what tells the two apart, and it is the same read the server validates
+      // an answer against, so the rows offered and the ids accepted cannot drift apart.
+      const offered = await client.copyBaselines(scenarioContext, projectId);
+      if (!offered.ok) {
+        if (offered.error.code === "ROUTE_NOT_FOUND") {
+          // A deployment without this read has no answer about the source's baselines. The
+          // command still has a documented behaviour to fall back to — create the reflection —
+          // and the ceiling and id checks are enforced by the create itself, so the fallback
+          // loses the dialog's choice, never a rule.
+          await performCreate(null);
+          return;
+        }
+        // Anything else (an expired session, a project this session may no longer read) is a
+        // refusal this command cannot answer with a copy. Nothing was created, and saying less
+        // would leave the operator guessing which project now exists.
+        scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+          `Create Reflection stopped: the source's baselines could not be read (${offered.error.code}). No reflection was created.`,
+          `ساختن بازتاب متوقف شد: مبناهای پروژهٔ مبدأ خوانده نشد (${offered.error.code}). هیچ بازتابی ساخته نشد.`), "error");
         return;
       }
-      // The register renders the session's own list: re-read it so the new
-      // what-if row is visible, then repaint without disturbing open dialogs.
-      await currentBootstrap?.refreshProjects();
-      // The new row has no menu answer yet, and its source's link did not change; ask for
-      // both so the first right-click on either row is the service's own answer (pp.24-25).
-      void prefetchScenarioMenuStates();
-      // The new row is a reflection the moment it exists, so its Source Project cell has to
-      // be re-read with the list rather than waiting for a page reload (p.24).
-      void prefetchScenarioSourceLinks(container);
-      const current = currentWorkspaceState;
-      if (current) renderAppPreservingDrafts(container, current, persistence);
-      scenarioOperationNotice(translateWorkspaceUiText(state.locale,
-        `Reflection created: ${created.data.reflection.name} (${created.data.reflection.project_id}).`,
-        `بازتاب ساخته شد: ${created.data.reflection.name} (${created.data.reflection.project_id}).`), "ok");
+      if (offered.data.baselines.length === 0) {
+        await performCreate(null);
+        return;
+      }
+      mountCopyBaselinesDialog({
+        answer: offered.data,
+        locale: state.locale,
+        onCreate: (selection) => {
+          dismissCopyBaselinesDialog();
+          void performCreate(selection);
+        },
+        onCancel: () => {
+          // Cancel is Help's other half of the dialog: the reflection is created by OK, so
+          // closing here writes nothing and the register keeps the rows it already had.
+          dismissCopyBaselinesDialog();
+        },
+      });
       return;
     }
     const previewed = await client.previewMerge(scenarioContext, projectId, {});

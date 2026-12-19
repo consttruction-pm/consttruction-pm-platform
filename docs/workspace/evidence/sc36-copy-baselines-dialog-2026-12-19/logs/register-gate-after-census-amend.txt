@@ -1,0 +1,44 @@
+SC-36 register-census amendment - commands and output, 2026-12-19, worktree cubi-line2-sc36 at head 51c077e4e + the amendment
+
+$ git rev-parse --short HEAD  (before commit)
+51c077e4e
+
+$ py -3 -X utf8 -B -m pytest tests/test_help_booklet_register.py tests/test_help_quote_pairing.py -q
+.................................                                        [100%]
+33 passed in 65.23s (0:01:05)
+
+$ py -3 -X utf8 -B find-cross-cites.py .   (cross-document census after the ledger append)
+cross-document citations: 5
+  page=68 doc_ids=['G57530-01'] sheet=administration-v26 file=src/construction_pm/scenario_api.py:374
+      text=# (G57530-01 p.68) governs it: the lifecycle service's refusal is
+  page=39 doc_ids=['G57530-01'] sheet=administration-v26 file=src/construction_pm/scenario_api.py:846
+      text=(G57530-01 §4 p.39), and ``p6_data_limits`` records that the field had no
+  page=61 doc_ids=[] sheet=administration-v26 file=tests/e2e_baseline_inactivation_witness.py:12
+      text=Delete). It never names an Inactivate button; §8 p.61 gives the privilege that
+  page=61 doc_ids=[] sheet=administration-v26 file=tests/e2e_baseline_inactivation_witness.py:189
+      text=Help §8 p.61 names Add/Edit/Delete Categories as the privilege. The
+  page=68 doc_ids=['G57530-01'] sheet=administration-v26 file=tests/test_scenario_service.py:1075
+      text=G57530-01 p.68 (v26 p.488) makes "Add Projects" the box that decides project
+pages = [39, 61, 68]
+
+$ line endings + diff shape
+ledger bytes 271306 CRLF 2772 bare-LF 0 lone-CR 0
+14	0	docs/audit/fix-log-scenario.md
+26	1	tests/test_help_booklet_register.py
+
+-- re-taken after the fourth witness record and the CI-witness paragraph joined the row --
+$ py -3 -X utf8 -B -m pytest tests/test_help_booklet_register.py tests/test_help_quote_pairing.py -q
+33 passed in 64.18s
+$ cross-document census
+cross-document citations: 5 / pages = [39, 61, 68]
+$ ledger endings
+ledger bytes 271703 CRLF 2776 bare-LF 0 lone-CR 0
+
+witness run 50431670523 (sha input 51c077e4e0eacc0b2d9e42a8fa216407193c53d9), status completed conclusion success:
+  WITNESS_QUEUED count=1
+  harness_exit=0
+  FILE projects-scenario-e2e/projects-scenario-evidence.json verdict=GREEN status=passed scenarios=20 pass=20 fail=0 gitHead=51c077e4e testedCodeSha=51c077e4e capturedAt=2026-12-19T02:58:39.414Z
+  VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=51c077e4e
+  WITNESS_ACCEPTABLE
+  harness summary: status passed pass 20 nonpass 0 skipped 0 exceptions 0 consoleErrors 0 apiFailures 0 expected 2 dirty 0
+  evidence json copied unmodified -> witness-evidence-51c077e4e-green.json (20582 B), harness log -> logs/harness-50431670523.log (5721 B)

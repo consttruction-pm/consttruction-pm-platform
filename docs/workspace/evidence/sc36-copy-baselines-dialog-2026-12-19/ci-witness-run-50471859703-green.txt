@@ -1,0 +1,59 @@
+SC-36 browser witness — run 50471859703 (GREEN, the accepted page witness on the second carried head)
+https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50471859703
+dispatched from main (the workflow is dispatch-only by GitHub's rule); the sha input pinned the tested commit to
+ca9a482ae46389c33c85394e173931985e4e3235, PR #2565's head after the second carry. Jobs: plan 155734552862 success
+with 6 steps, witness (projects-scenario-e2e.mjs) 155734759064 success with 17 steps. The runner built the bundle,
+booted the full-stack preview, and drove a real Chromium with the unchanged apps/web/e2e/projects-scenario-e2e.mjs.
+
+why a sixth run when 50467805626 was already green: the fifth run's own record closed with the sentence "if the
+branch carries them before landing, the page verdict is re-taken on the carried head", and that is what happened.
+Main brought 75092c80a (#2574, PCT-001 Tools > Approvals > Status Updates - 60 paths, 42 of them under apps/, src/
+or tests/) and d0c224691 (#2573, the matrix re-score - 39 paths, 0 product). The carry merge ca9a482ae introduces
+99 paths over its first parent, and logs/carry-proof-ca9a482ae.txt records the three measurements: the merged tree
+5e06607b13a0 equals the pre-merge merge-tree prediction, the introduced set and main's own delta agree in both
+directions with 0 on each side, and one path was edited on both sides - apps/web/src/main.ts, where the merged file
+is 8767 lines out of a base of 8665 with 89 lines added by this branch and 12 by main, losing nothing from either
+side. A register whose dialog is mounted by a main.ts both lines changed is driven in a browser again rather than
+argued from that arithmetic.
+
+gate lines, verbatim from the run log:
+  WITNESS_QUEUED count=1
+  CUBI_TESTED_CODE_SHA=ca9a482ae46389c33c85394e173931985e4e3235
+  harness_exit=0
+  FILE projects-scenario-e2e/projects-scenario-evidence.json verdict=GREEN status=passed scenarios=20 pass=20 fail=0 gitHead=ca9a482ae testedCodeSha=ca9a482ae capturedAt=2026-12-19T09:41:20.076Z
+  VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=ca9a482ae
+  WITNESS_ACCEPTABLE
+
+scenario verdicts in the artifact (20):
+  S1 pass, S2 pass, S2b pass, S3 pass, S4 pass, S4b pass, S5 pass, S5b pass, S8 pass, S8b pass, S9 pass, S10 pass, S11 pass, S12 pass, S13 pass, S14 pass, S15 pass, S6 pass, S7 pass, S16 pass
+
+the artifact's own counters, from witness-evidence-ca9a482ae-green.json (capturedAt 2026-12-19T09:41:20.076Z,
+contract cubi-scenario-register-mount.v7, status passed, passed 20, failed 0): apiFailures [], consoleErrors [],
+exceptions [], skipped 0. The harness summary line in logs/harness-50471859703.log reads
+`status passed pass 20 nonpass 0 skipped 0 exceptions 0 consoleErrors 0 apiFailures 0 expected 2 dirty 0`, the two
+expected entries being S7's 403 on the shared reference row and S9's 409 on the second merge, each tagged by the
+harness with the scenario that asserts it (apps/web/e2e/projects-scenario-e2e.mjs:2941 and :1778 name those two
+tags, and the two statuses appear under those ids in the artifact). The gate's verdict arrived 09:42:19Z, 59 s after the capture.
+
+the dialog leg, in the browser
+  [S8b] the Copy Baselines dialog lists the source's baselines and OK copies the marked one - PASS on this carried
+  tree as it passed on the previous one, which is the point: Line 3's status-updates work moved 42 product paths
+  under the dialog's mount path and the read-first comparison, the single dialog hook, the marker agreeing with the
+  PROJECT slot, the counter bound to the same read's max_copy, Cancel leaving the register untouched, and OK with
+  one mark producing a reflection whose baseline list holds exactly that baseline all still hold.
+
+kept here: witness-evidence-ca9a482ae-green.json and logs/harness-50471859703.log, both copied unmodified from
+artifact projects-scenario-e2e.mjs-witness-ci-50471859703 (6568796 B, 31 entries; the screenshots stay there rather
+than in the repository). The slice is byte-different from the fifth run's harness log although both are exactly
+5721 B - the two runs differ in the port the preview got, which is why distinctness here is proved by digest
+(059ae36a4 against 33906dfdd) and not by size. The four green evidence records in this bundle are four different
+blobs: df76104642 for a052a4506, 3baa1fec7b for 51c077e4e, 6e48975812 for f437d2b02, fbf98cb18b for ca9a482ae, each
+naming its own gitHead, which is what makes the runs separate measurements rather than one measurement quoted
+four times.
+
+what this run does not cover: main advanced once more after this head was pushed - 36b760e1d (#2577, line 3's
+landing notes) - and that commit is 3 documentation paths with 0 product paths, measured in the same carry proof's
+LAG block, so no seventh run is owed for it. This branch's own commits above ca9a482ae are documentation only (the
+record you are reading, its index rows, and the ledger row), which is the shape the landing note's head
+cross-check tolerates: a documentation commit above a witnessed head is legitimate, a product commit between them
+would make one sentence claim that a tree was both gated and witnessed.
