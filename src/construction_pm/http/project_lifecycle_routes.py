@@ -10782,6 +10782,11 @@ class ProjectLifecycleHttpRoutes:
                     "contract_version": "ai-assistant-turn.v1",
                     "kind": turn.kind,
                     "message": turn.message,
+                    # Additive to v1: the reason a request stayed a clarification, and
+                    # the language the sentence was answered in. A client can neither
+                    # recover the former from prose nor direction from its own setting.
+                    "code": turn.code,
+                    "language": turn.language,
                     "proposal": proposal_payload,
                 })
             if path.startswith("/api/projects/") and "/ai/actions/" in path:
