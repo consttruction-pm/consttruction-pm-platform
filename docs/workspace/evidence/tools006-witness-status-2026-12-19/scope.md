@@ -51,6 +51,14 @@ planted mutants.
   predicted tree `c2846cd41a384a05f862c4070768334dd35edaae` (`logs/land-2595-post.log`).
 - PR #2597 -> `6cab0ab2b1c2a5f31575d663f48171a547026363`, `LEDGER GREEN pr=2597 checks=16 red=0`,
   predicted tree `4a9649d9e5c7dd7832ef366c3db8c7a0cbbe55d5` (`logs/land-2597-post.log`).
+- PR #2600 (this bundle) -> `0d38616371342322ff495fbbd4e36b4b0d90a22c`, `LEDGER GREEN pr=2600
+  checks=88 red=0`, predicted tree `eba7f9cbcd157f2480aa9dd295ff09919991a4d0`
+  (`logs/land-2600-post.log`, `logs/land-2600-pin.json`). Its landing parent `42e7b929d` was already an
+  ancestor of the gated head `49ca772d64fe36cbe9965fb02a1b62057219cf5b`, so the prediction is that head's
+  own tree and the proof collapses to `tree(main) == tree(49ca772d6)`. Checks on that head: 8 run, 8
+  success, and Vercel returned `Deployment has completed` (`logs/ci-note-head-49ca772d6.md`) - the
+  rate-limit status that reddened `1794f36cc` and `b5c1f2992` had cleared. The proof is also posted on the
+  PR: `pull/2600#issuecomment-7876138948`.
 
 Both proofs are tree equality: `tree(origin/main) == git merge-tree --write-tree` prediction,
 per-path blob carry, landing-delta path-set equality, single-parent squash shape, the gated
@@ -73,7 +81,19 @@ in the bundle rather than in memory.
   Actions log zip (the `/logs` endpoint streams the zip body; `gh run view --log` returned 0 bytes).
 - `scripts/mk-ci-note.cjs` - builds the CI block and the witness-input carry table from the raw
   `check-runs` / `status` API payloads plus `git rev-parse <rev>:<path>`, and exits 3 when any input
-  blob moved, so a stale certification cannot be printed as a current one.
+  blob moved, so a stale certification cannot be printed as a current one. The copy here is the one that
+  produced `logs/ci-note-head-49ca772d6.md`: the check count and the status sentence are read from the
+  payload instead of being written as fixed prose, which is why `logs/ci-note-head-b5c1f2992.md` says
+  "Seven workflow checks" while this head has eight.
+- `scripts/mk-comment-final.cjs` and `scripts/verify-comment.cjs` - assemble the landing comment from the
+  instrument transcripts and then check the assembled text (byte length, balanced fences, no U+FFFD, the
+  SHAs and the `LEDGER GREEN` line present) before it is posted. The posted body was read back from the
+  API and matched the local file byte for byte.
+- `logs/ci-watch-2600-head-49ca772d6.log` - kept with a post-run annotation because its `red=` field
+  mis-counts: the poller subtracts a pattern with a trailing pipe that its own joined lines do not have,
+  so a fully green head prints `RED_ON_HEAD red=8`. The check states quoted anywhere in this bundle come
+  from the API payloads, not from that counter. The earlier `logs/ci-watch-2600-head-b5c1f2992.log`
+  counts correctly because it never used the subtraction.
 - `logs/gate-roundtrip-pre-vs-post-fix.txt` - one fixture pushed through the committed
   `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs` before and after the repair:
   exit 1 (refused) and exit 0 (certified), proving the gate distinguishes, not the prose.
