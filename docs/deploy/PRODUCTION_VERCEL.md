@@ -8324,3 +8324,92 @@ the two committed files only. And `AGENTS.md` has named one official preview add
 2026-12-01 while row 59 measured three documented hostnames serving three different applications, so
 which hostname is canonical remains open (@`row59-host-census-probe-1797516883.json`). Every served
 read here is anonymous; no platform-owner session was held.
+
+## 2026-12-19 — the configuration shape the section claims is pinned in the suite
+
+Row 76 pinned which fields the two committed project configurations may differ in, and left the other
+half of the section unenforced: the claims that hold for *both* files and describe their shape rather
+than their content. Four of them sit in the "Vercel project configuration" section above the living
+limit and nothing in the suite read them. The section says "`includeFiles` is a single glob
+(`vercel-runtime/**`): the Vercel schema types it as a string, and an array makes the whole
+configuration invalid" (line 100), that "Per-function `memory`/`maxDuration` are intentionally not
+set; plan defaults apply" (line 104), and that the rewrites carry the `/api/:path*` catch-all plus the
+three shell sources while "`/login` is the static sign-in document" (lines 107-110). Neither file sets
+`cleanUrls`, `trailingSlash`, `redirects`, or a non-null `framework`. The line numbers
+quoted here are diffed between main and the row-76 docs head, so they survive that
+landing (@`row77-cite-lines-1797703136.json`).
+
+`dump-row77-shape.py` measured that shape statically off `origin/main` `f4ad8734f` at 17:45:30Z,
+parsing the committed JSON rather than the prose, and recorded the key sets, every functions entry with
+the JSON type of each of its values, and the three rewrite destinations
+(@`row77-shape-1797702330.json`). All eleven claims came back true in both files: two function entries
+named `api/index.py` and `api/shell.py`, each holding exactly one field whose `includeFiles` value is
+the string `vercel-runtime/**`, no `memory` and no `maxDuration` anywhere in either functions map, no
+top-level `cleanUrls`, `trailingSlash` or `redirects`, `framework` null, one `/api/:path*` entry, and
+three `/app`, `/app/`, `/app.html` entries all pointing at `/api/shell?__path=app`. The two files also
+share the same top-level key set, which is why row 76's divergence guard had to look inside `functions`
+rather than at its keys.
+
+The guard is 50 lines in `tests/test_vercel_entrypoints.py`, 374 split lines to 424, blob
+`a72021c08155fa049045b9ff610d520307ac1472` (LOCAL_RUNTIME, `git hash-object`). It adds six module
+constants that carry the values the section describes, a `_configured_functions` helper that fails on
+the shape of a single entry, and a test that runs the helper against both files and then pins the
+catch-all and the three shell destinations:
+
+    test_the_configurations_keep_the_function_shape_the_document_describes
+
+An inserted `maxDuration`, an `includeFiles` turned into a list, a third function entry, or a rewritten
+shell destination each break it.
+
+CI ran exactly this head: 8 check rows, 7 of them GitHub Actions, every one completed, none red, 66 of
+66 declared steps executed and each row reporting its own count - four `typecheck` jobs at 9 of 9 and
+`test (3.11)`, `test (3.12)`, `test (3.13)` at 10 of 10
+(@`census-2481-61fe042e9-1797704770.json`, `gate-2591-1797704658.json`). A `pytest -q` summary never
+names a file, so this test's presence in CI is proved by the suite total read out of each job's own log:
+10598 passed with 25 skipped on `f4ad8734f` against 10599 passed with 25 skipped on `61fe042e9`, on all
+three pythons, a delta of exactly one test on each (@`row77-ci-collection-1797704391.json`).
+
+The gate ran twice, and the first run refused: `mergeable` read `UNKNOWN` because main had just moved to
+row 76's register and GitHub was still recomputing (@`gate-2591-1797704340.json`). Nothing was forced.
+Polling brought `MERGEABLE` with `mergeStateStatus` `UNSTABLE`, the ordinary rollup while a merge ref
+carries no checks of its own, and the gate was re-run against the fresh main tip: 19 preconditions and 6
+controls, all true (@`gate-2591-1797704658.json`). `PUT repos/.../pulls/2591/merge` with the head sha
+pinned answered `merged: true`, and the squash landed `694d1c3e0` at 18:26:21Z. Against the pre-merge tip
+`922affdc1`, the tree `git merge-tree` had predicted, `be54abf7ff23593e9185012557ae0e59d730fe60`, is the
+tree main carries after it; the diff names exactly `tests/test_vercel_entrypoints.py`; and that path on
+main is the object the control run hashed, `a72021c08155fa049045b9ff610d520307ac1472`.
+
+The platform promoted this landing and named it. `vercel ls` at 18:30:00Z returns five production builds,
+each carrying a `meta.githubCommitSha` on `main`, and the newest, created 18:26:26Z, is attributed to
+`694d1c3e0` with this row's commit message - and it is the build the canonical alias resolves to
+(@`row77-build-attribution-1797705000.json`). That is 5.4 s between the squash commit and the build being
+created and 52,183 ms to READY (@`alias-promotion-row77-code-1797704903.json`), the first time in this
+register that served provenance rests on the platform's own attribution rather than on a timestamp
+inference. Row 76's register landing `922affdc1` has no build of its own, and needs none: the served tree
+is `694d1c3e0`, whose register blob is byte-identical to that append,
+`1a58e503155a1c8db97712a5fb02daa1b09cc38c`. Anonymous GET of `/login` at 18:28:28Z answered 200 with
+22,054 bytes, sha256 `d9c226465e6e` (@`row77-served-row77-code-1797704910.json`).
+
+The control is five legs against one module with no collection drift (LOCAL_RUNTIME,
+@`row77-tests-1797702755.json`, 17:51:06Z): green 14 passed, the new guard alone 1 passed, then three
+mutations of `apps/web/vercel.json`. The array mutation fails 3 tests, adding `maxDuration: 60` fails 1,
+rewriting the deployed `/app.html` destination fails 2, and the guard named above is among the failures
+of every red leg. The array leg is the one worth reading: turning the glob into a list breaks
+`test_project_configuration_targets_the_authenticated_runtime` and row 76's divergence guard as well,
+so the schema claim row 77 pins is not decorative - an editor who switches to a list is stopped by
+three independent tests. Each mutant was restored byte-identically (`072417258eba` before the run and
+after it, `restore_byte_identical` true on all three) and every module leg collected exactly 14 tests,
+so the reds are assertions rather than an import error.
+
+The living section moves nowhere: the limit that row 74 left at 396 stays at 396, row 75's heading
+stays at 8116, row 76's heading stays at 8226, the living routing table keeps its 19 path rows, and
+this row's heading sits at 8328 in 77 `## ` headings and 8,416 lines.
+
+What this row does not settle. Whether the two committed configurations should be generated from one
+source rather than pinned apart remains the owner's call, and this guard narrows the space in which
+they may differ without choosing it. The section also abbreviates the shell destination to its path
+part: it says the three sources are "rewritten to `/api/shell`", while both files literally carry
+`/api/shell?__path=app` and the guard pins that literal. The prose is not wrong - that query is exactly
+what forces `PATH_INFO=/app` - so no living clause was edited here, and a reader who wants the
+byte-exact string should read the test. Every served read remains anonymous; no platform-owner session
+was held.
