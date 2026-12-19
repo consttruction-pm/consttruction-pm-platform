@@ -1,0 +1,24 @@
+starting a disposable full-stack preview for this witness
+preview up at http://127.0.0.1:50757 over C:\Users\SAAMFF~1\AppData\Local\Temp\cubi-preview-e2e-xKtQkX\preview-e2e.sqlite3
+
+[S0] Help's precondition — assignments inside the estimated element — arrives through the product's own write routes
+  PASS S0. Help's precondition — assignments inside the estimated element — arrives through the product's own write routes
+
+[S1] Tools > Top Down Estimation opens the window Ch. 11 step 1 names, with Ch. 14's fields
+  FAIL S1. Tools > Top Down Estimation opens the window Ch. 11 step 1 names, with Ch. 14's fields
+  captured top-down-estimation-v26\failure.png
+
+FAILED: Error: ASSERTION_FAILED: Tools > Top Down Estimation row: no node matched
+    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/top-down-estimation-v26.mjs:122:25)
+    at assertPainted (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/top-down-estimation-v26.mjs:163:3)
+    at openTopDownWindow (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/top-down-estimation-v26.mjs:449:16)
+    at async file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/top-down-estimation-v26.mjs:768:31
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/top-down-estimation-v26.mjs:133:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/top-down-estimation-v26.mjs:767:5)
+
+wrote C:\Users\SAAM FF\AppData\Roaming\com.qoder.app.stable\remote-control\sessions\ab035c3893eaa42ed689ffd7eed8f502\10aea2de1b73362993a64764\tools006-witness\witness-report.json
+result=fail database=C:\Users\SAAM FF\AppData\Local\Temp\cubi-preview-e2e-xKtQkX\preview-e2e.sqlite3 production=false
+md5 5b1f4ab0ba509bb1188ad4b2ba317363 251795 top-down-estimation-v26/failure.png
+scenarios=2 pass=1 exceptions=0 consoleErrors=0 apiFailures=0
+witness_exit=1
+witness exit 1
