@@ -207,6 +207,11 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   // Help's Project Checker is a check, and the glyph already means that here.
   "tools.project-checker": "check",
   "tools.update-progress": "progress",
+  // Help's Top Down Estimation starts from a WBS element — "In the WBS field, click the Browse
+  // button to select the WBS element whose activities you want to estimate." (pages.txt:24378) —
+  // and spreads the units down that element's activities, so the row carries the WBS glyph the
+  // Tools rails already use rather than inventing a near-duplicate path.
+  "tools.top-down-estimation": "wbs",
   // Help's Store Period Performance runs on the Progress window's period section,
   // so it carries that window's glyph rather than inventing a new one.
   "tools.period-performance": "progress",

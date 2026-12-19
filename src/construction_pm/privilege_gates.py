@@ -599,6 +599,20 @@ GATE_RULES: tuple[_Rule, ...] = (
         "POST|PUT|PATCH|DELETE /api/projects/<id>/external-applications[/…] "
         "(/project/… falls to project.administer_project_external_applications)",
     ),
+    # TOOLS-006: Tools > Top Down Estimation names its own box in the reference product's
+    # procedure -- "To apply top-down estimations to a project, you must have the "Add/Edit
+    # Activities Except Relationships" privilege, which is set in the Security Profiles dialog
+    # box." (G57535-02 Ch.11, printed "Page 29 of 31"). Applying an estimate writes remaining
+    # units onto activity resource assignments, which is the same writing that box governs for
+    # the activity rows (the two "activities" rules above), so weights, Save As and Apply all
+    # answer to it. The window's reads stay on the ordinary project read: Ch.11 gates the apply,
+    # not the browsing.
+    _rule(
+        "top-down-estimation",
+        WRITE_METHODS,
+        "project.add_edit_activities_except_relationships",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/top-down-estimation[/…]",
+    ),
 )
 
 
