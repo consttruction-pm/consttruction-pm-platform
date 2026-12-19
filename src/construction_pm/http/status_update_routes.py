@@ -254,7 +254,9 @@ class StatusUpdateHttpRoutes:
         if not self._authorization_policy.is_allowed(auth, Permission.PROJECT_READ):
             return self._error(403, "AUTHORIZATION_DENIED", "error.authorization.denied")
         try:
-            return self._read(tail=tail, query=split.query, scope=scope, auth=auth)
+            return self._read(
+                tail=tail, query=split.query, scope=scope, auth=auth, session=session
+            )
         except StatusUpdateError as exc:
             return self._service_error(exc)
 
@@ -266,6 +268,7 @@ class StatusUpdateHttpRoutes:
         query: str,
         scope: BackendScope,
         auth: Any,
+        session: Any,
     ) -> tuple[int, dict[str, str], bytes]:
         try:
             if not tail:
@@ -298,7 +301,12 @@ class StatusUpdateHttpRoutes:
                     self._service.discussions(
                         scope,
                         update_id,
-                        viewer=_query_value(query, "viewer") or "",
+                        # Ch.11's thread splits into "only those you sent" and "only those received",
+                        # and the "you" is the signed-in reviewer: the browser is never told a user id,
+                        # so the session is the only honest source for it. An explicit ?viewer= still
+                        # wins, because the choice only relabels which half of the same authorized
+                        # thread is printed — it cannot read a card the caller may not already read.
+                        viewer=_query_value(query, "viewer") or str(session.user_id or ""),
                         show=_query_value(query, "show") or "all",
                         order=_query_value(query, "order") or "oldest",
                     )

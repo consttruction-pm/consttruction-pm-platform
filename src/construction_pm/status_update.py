@@ -1734,6 +1734,27 @@ def _udf_rows(activity: ActivityMaster | None) -> list[dict[str, Any]]:
     return [{"field": key, "value": str(value)} for key, value in sorted(raw.items())]
 
 
+#: The five buttons Ch.14's "Status Updates dialog box" prints, in both shell languages. Help's RTL
+#: pages name the same controls, so a Persian window must not read English captions among Persian
+#: ones; the ``id`` is what the client posts and never moves.
+_ACTION_LABELS: dict[str, dict[str, str]] = {
+    "en": {
+        "approve": "Approve",
+        "reject": "Reject",
+        "hold": "Hold",
+        "remove_hold": "Remove Hold",
+        "override": "Override",
+    },
+    "fa": {
+        "approve": "تأیید",
+        "reject": "رد",
+        "hold": "نگه‌داشت",
+        "remove_hold": "برداشتن نگه‌داشت",
+        "override": "بازنویسی",
+    },
+}
+
+
 def catalogue(locale: str = "en") -> dict[str, Any]:
     """The dialog's static text, so the client and the witness read one vocabulary."""
 
@@ -1768,13 +1789,7 @@ def catalogue(locale: str = "en") -> dict[str, Any]:
         "actions": [
             {
                 "id": action,
-                "label": {
-                    "approve": "Approve",
-                    "reject": "Reject",
-                    "hold": "Hold",
-                    "remove_hold": "Remove Hold",
-                    "override": "Override",
-                }[action],
+                "label": _ACTION_LABELS["fa" if locale.startswith("fa") else "en"][action],
             }
             for action in STATUS_UPDATE_ACTIONS
         ],

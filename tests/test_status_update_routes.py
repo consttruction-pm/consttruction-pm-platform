@@ -693,6 +693,14 @@ def test_the_catalogue_route_answers_both_locales(harness: Harness) -> None:
     assert [row["label"] for row in fa["states"]] != [
         row["label"] for row in payload["states"]
     ]
+    # Ch.14 prints the five buttons themselves, so a Persian window cannot be left reading English
+    # captions between Persian ones. The ids the client posts back stay exactly as shipped.
+    assert [row["label"] for row in fa["actions"]] == [
+        "تأیید", "رد", "نگه‌داشت", "برداشتن نگه‌داشت", "بازنویسی",
+    ]
+    assert [row["label"] for row in payload["actions"]] == [
+        "Approve", "Reject", "Hold", "Remove Hold", "Override",
+    ]
 
 
 def test_the_cards_route_honours_the_toolbar(harness: Harness) -> None:
@@ -872,6 +880,16 @@ def test_the_discussion_dialog_honours_its_two_option_rows(harness: Harness) -> 
         "GET", "/TDSU-A-1/discussion", query="show=received&viewer=rev-1"
     )
     assert [row["author"] for row in received["entries"]] == ["rev-2"]
+    # Ch.11's two option rows speak of "you", and the browser is never told a user id, so the session
+    # is the honest source for the split: rev-1's read without ?viewer= still calls its own entry sent.
+    _, _, blind = harness.call("GET", "/TDSU-A-1/discussion", query="show=sent")
+    assert blind["viewer"] == "rev-1"
+    assert [row["author"] for row in blind["entries"]] == ["rev-1"]
+    # The same thread, read by the other author, has the halves swapped — which is what makes the
+    # label mean something to whoever is looking at it rather than to whoever wrote the query.
+    _, _, theirs = other.call("GET", "/TDSU-A-1/discussion", query="show=received")
+    assert theirs["viewer"] == "rev-2"
+    assert [row["author"] for row in theirs["entries"]] == ["rev-1"]
     status, _, payload = harness.call("GET", "/TDSU-A-1/discussion", query="show=mine")
     assert (status, payload["code"]) == (400, "INVALID_DISCUSSION_FILTER")
 
