@@ -1669,7 +1669,16 @@ async function main() {
       await press(page, "[data-page-setup-apply]");
       const clearedNodes = await bandNodes(page);
       assert(clearedNodes.bands.length === 0, `clearing every section left ${JSON.stringify(clearedNodes.bodyChildren)}`);
-      const control = await printSheets(page, "cb30-bands-cleared", [bandDateToken]);
+      //
+      // The control is measured on whatever sheets the cleared document makes, one included. Absence is
+      // absence on one sheet or on ten, so a sheet minimum here tests nothing about the band; what it
+      // tested was that the board alone overflows the paper, which is a property of the runner's viewport
+      // rather than of the rule under witness: CI's 1440x757 printed this demo board one row short of a
+      // second sheet, where a local window fits that row, so the control reported red with the shipped
+      // behaviour intact. The ≥2 requirement - the one that gives this scenario its power - sits on the
+      // repeated print below, which is the same split S17 makes between cb31-break-clear (1 sheet allowed)
+      // and cb31-break-groups (2 required).
+      const control = await printSheets(page, "cb30-bands-cleared", [bandDateToken], 1);
       note("control print", { sheets: control.sheetCount, holding: control.counts, strict: control.strictCounts, matcher: control.paperMatchers[bandDateToken] });
       assert(control.counts[bandDateToken] === 0, `the band text is on ${control.counts[bandDateToken]} sheet(s) with no band at all, so the token is not band-borne`);
 
