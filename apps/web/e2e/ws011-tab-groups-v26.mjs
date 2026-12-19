@@ -118,6 +118,21 @@ const planeProbe = `(() => {
     const r = node.getBoundingClientRect();
     return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
   };
+  /**
+   * The band's or pane's share, read from whichever flex spelling the engine hands back. The product writes
+   * the shorthand (style.flex = "0 1 59.40%") and reads the longhand back (style.flexBasis,
+   * workspace-view.ts:915), and a serialised shorthand is not guaranteed on a node whose style came from an
+   * HTML attribute, so a single-instrument reading can report nothing while the box is plainly sized. Asking
+   * both and naming the one that answered keeps the share claims in scenario 09 meaningful either way.
+   */
+  const sizeRead = (node) => {
+    const percent = (text) => Number.parseFloat(String(text).match(/([\d.]+)%/)?.[1] ?? "NaN");
+    const shorthand = node.style?.flex ?? "";
+    const fromShorthand = percent(shorthand);
+    if (Number.isFinite(fromShorthand)) return { flex: shorthand, share: fromShorthand, flexSource: "shorthand" };
+    const basis = node.style?.flexBasis ?? "";
+    return { flex: basis, share: percent(basis), flexSource: Number.isFinite(percent(basis)) ? "longhand" : "none" };
+  };
   const workspace = document.querySelector(".cp-workspace");
   const host = document.querySelector(".cp-tabgroup-host");
   const strip = (root) => [...root.querySelectorAll(".cp-tabgroup-tabs [data-tabgroup-tab]")].map((tab) => ({
@@ -129,8 +144,7 @@ const planeProbe = `(() => {
     id: pane.dataset.tabgroupPane,
     band: pane.dataset.tabgroupBand,
     window: pane.dataset.tabgroupWindow,
-    flex: pane.style.flex,
-    share: Number.parseFloat(pane.style.flex.match(/([\d.]+)%/)?.[1] ?? "0"),
+    ...sizeRead(pane),
     drop: pane.dataset.tabgroupDrop ?? null,
     hasStrip: Boolean(pane.querySelector(".cp-tabgroup-tabs")),
     hasTitle: Boolean(pane.querySelector(".cp-tabgroup-title")),
@@ -160,8 +174,7 @@ const planeProbe = `(() => {
     hostRect: host ? rect(host) : null,
     bands: [...document.querySelectorAll(".cp-tabgroup-band")].map((band) => ({
       id: band.dataset.tabgroupBand,
-      flex: band.style.flex,
-      share: Number.parseFloat(band.style.flex.match(/([\d.]+)%/)?.[1] ?? "0"),
+      ...sizeRead(band),
       groups: band.querySelectorAll(".cp-tabgroup-pane").length,
       rect: rect(band),
     })),
@@ -194,15 +207,16 @@ const planeProbe = `(() => {
 /**
  * The painted box of one band, in CSS pixels. This is the size a bar is supposed to move.
  *
- * `band.share` above is a CSSOM reading: it parses the inline `flex` string the page was written with, and
- * an empty string — which is what a declaration the page never accepted reads back as — parses to 0. A walk
- * that only ever reads that string cannot tell "the bar never repainted" from "the string read nothing", so
- * every size claim in the resize scenarios is made on the rectangle and carries the raw string beside it.
+ * `band.share` is a CSSOM reading: it parses the inline `flex` declaration the page was written with, first
+ * as the shorthand then as the longhand, and a node whose style carries no percentage reads back NaN. A walk
+ * that only ever read that string could not tell "the bar never repainted" from "the string read nothing", so
+ * every size claim in the resize scenarios is made on the rectangle and carries the string beside it.
  */
 const bandPx = (state, index) => state?.bands?.[index]?.rect?.h ?? Number.NaN;
 const bandRead = (state) => (state?.bands ?? [])
-  .map((band) => `${band.id}=${band.flex || "unset"}/${band.rect.h}px`);
+  .map((band) => `${band.id}=${band.flex || "unset"}@${band.flexSource}/${band.rect.h}px`);
 const totalPx = (state) => (state?.bands ?? []).reduce((sum, band) => sum + band.rect.h, 0);
+const totalShare = (state) => (state?.bands ?? []).reduce((sum, band) => sum + band.share, 0);
 
 async function capture(page, name) {
   const file = `ws011-tab-groups-v26/${name}.png`;
@@ -715,6 +729,14 @@ async function main() {
       const state = await page.evaluate(planeProbe);
       const movedBar = state.bars.find((bar) => bar.kind === "row" && bar.gap === gap);
       assert(movedBar, "the bar vanished after the drag");
+      // The share claims below only mean something when the page actually reported an inline size. An
+      // unparsable string used to default to 0, which made a pair difference look conserved precisely
+      // because nothing was being measured; scenario 09 now records which spelling answered (flexSource) and
+      // refuses a dead instrument instead of passing on it.
+      assert(Number.isFinite(totalShare(before)) && totalShare(before) > 0,
+        `the bands reported no inline size to divide (${JSON.stringify(bandRead(before))})`);
+      assert(Number.isFinite(totalShare(state)) && totalShare(state) > 0,
+        `the bands reported no inline size after the drag (${JSON.stringify(bandRead(state))})`);
       assert(movedBar.now > row.now, `the dragged bar still reports ${movedBar.now} (was ${row.now})`);
       assert(Math.abs(movedBar.now - row.now) >= 10, "the drag did not travel far enough to prove a resize");
       assert(Math.abs(pairOf(state) - beforePair) < 0.5,
@@ -769,14 +791,32 @@ async function main() {
       const storedBefore = JSON.parse(before.stored ?? "null");
       assert(row && storedBefore, "no bar or stored arrangement to step");
       // A real key event on the focused separator: the shell's keydown delegation does the stepping.
+      // Focus is asked for and measured apart from the keystroke. The step writes the arrangement, the app
+      // re-renders the tiling plane, and a re-render can hand back a different bar node - which is a thing
+      // worth recording (`barSurvived`) but is not the bar's promise. The promise is that a keyboard user can
+      // put the caret on the separator and that the arrow moves the pair, so those two are what is asserted.
       const press = (k) => page.evaluate(`(() => {
         const bar = document.querySelector('.cp-tabgroup-splitter[data-tabgroup-split="row"]');
-        if (!bar) return false;
+        if (!bar) return { found: false };
+        const beforeNow = Number(bar.getAttribute("aria-valuenow"));
         bar.focus();
+        const tookFocus = document.activeElement === bar;
         bar.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(k)}, bubbles: true, cancelable: true }));
-        return document.activeElement === bar;
+        const live = document.querySelector('.cp-tabgroup-splitter[data-tabgroup-split="row"]');
+        return {
+          found: true,
+          tookFocus,
+          barSurvived: bar === live && bar.isConnected,
+          beforeNow,
+          afterNow: Number(live?.getAttribute("aria-valuenow") ?? Number.NaN),
+          activeAfterKey: String((document.activeElement && (document.activeElement.className || document.activeElement.tagName)) || "none"),
+        };
       })()`);
-      assert(await press("ArrowDown"), "the separator bar cannot take focus");
+      const stepped = await press("ArrowDown");
+      assert(stepped.found, "no row separator exists to step");
+      assert(stepped.tookFocus, `the separator bar cannot take focus (${JSON.stringify(stepped)})`);
+      assert(stepped.afterNow > stepped.beforeNow,
+        `ArrowDown on the focused bar left it at ${stepped.afterNow} (was ${stepped.beforeNow}, ${JSON.stringify(stepped)})`);
       await press("ArrowDown");
       await sleep(500);
       const after = await page.evaluate(planeProbe);
@@ -798,6 +838,10 @@ async function main() {
         steppedTo: bar.now,
         homeTo: home.bars.find((entry) => entry.kind === "row").now,
         steppedPx: [bandPx(before, 0), bandPx(after, 0)],
+        // Recorded, not asserted: whether the app keeps the same bar node across the render a step causes.
+        focusKept: stepped.barSurvived,
+        activeAfterKey: stepped.activeAfterKey,
+        bandReads: bandRead(after),
         stored,
       };
     });
