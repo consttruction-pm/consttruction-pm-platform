@@ -1462,9 +1462,15 @@ async function main() {
       const opened = await surface(page);
       assert(opened.panel?.kind === "discussion", `the Discussion panel did not open: ${JSON.stringify(opened.panel)}`);
       await waitPanel(page, "[data-su-thread]", "discussion thread read");
+      await waitIdle(page, "discussion read settled");
+      // Post's enabled state is read off the settled window, not off the snapshot that proved the panel
+      // opened: while the thread read is in flight the window's single-write guard disables every button
+      // in the panel, so the pre-idle snapshot reports "busy" and would say something about Ch. 14's
+      // reviewer rule that it has no business saying.
+      const withThread = await surface(page);
       assert(
-        opened.panel.post_button && opened.panel.post_button.disabled === false,
-        `Ch. 14's Post button is not live for a reviewer: ${JSON.stringify(opened.panel.post_button)}`,
+        withThread.panel?.post_button && withThread.panel.post_button.disabled === false,
+        `Ch. 14's Post button is not live for a reviewer: ${JSON.stringify(withThread.panel?.post_button)}`,
       );
       const filterLabels = await page.evaluate(`(() => {
         const panel = document.querySelector(${JSON.stringify(`${root} [data-su-panel="discussion"]`)});
