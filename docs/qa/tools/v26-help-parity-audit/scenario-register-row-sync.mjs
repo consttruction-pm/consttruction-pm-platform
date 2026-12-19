@@ -1,13 +1,21 @@
-// CB-53 register sync: re-score the six harness rows from the CI witness artifacts, never from memory.
+// CB-53 register sync: re-score the witnessed harness rows from their CI witness artifacts, never from memory.
 //
 // The register (docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv) carries a row per harness with
-// passed / failed / scenarios / evidence_source / batch / isolated. For these six the recorded numbers were
-// "0+0-0" or "1" - the artifacts the old shape published carried no scenarios, so the numbers described an exit
-// code rather than a run the CI verdict gate could read. Once line5-browser-witness has witnessed the converted
-// harness on the exact head, the row must be rewritten from THAT artifact, and a hand-typed row is exactly how a
-// register drifts away from its evidence.
+// passed / failed / scenarios / evidence_source / batch / isolated. For the six CB-53 harnesses the recorded
+// numbers were "0+0-0" or "1" - the artifacts the old shape published carried no scenarios, so the numbers
+// described an exit code rather than a run the CI verdict gate could read. Once line5-browser-witness has
+// witnessed the converted harness on the exact head, the row must be rewritten from THAT artifact, and a
+// hand-typed row is exactly how a register drifts away from its evidence.
 //
 //   node scenario-register-row-sync.mjs --artifacts=<dir> --register=<tsv> --head=<sha> --run=<id> [--apply]
+//                                       [--only=<spec,spec>]
+//
+// --only restricts the run to named specs (CB-52). It exists because each witness run downloads exactly the
+// harnesses it walked, while --head and --run are single values: three specs witnessed on three different
+// heads are three invocations, and a sync that had no way to say "this directory holds one harness" would
+// either refuse every other row it knows about or, worse, write a row from a stale artifact left in the tree.
+// Every name in --only must be a harness this sync knows (exit 2 otherwise), and a named harness whose artifact
+// is missing still counts as a refusal (exit 1) - filtering never turns "no evidence" into "nothing to say".
 //
 // Refusals (exit 1, nothing written):
 //   * an artifact whose gitHead or testedCodeSha is not the witnessed head - a row must not claim a run it did
@@ -23,7 +31,8 @@
 // Self-test (never let this instrument be always-green):
 //   CB53_SYNC_CONTROL=1 node scenario-register-row-sync.mjs --artifacts=<dir> --register=<tsv> --head=<sha> --run=<id>
 //     # plants four falsifications in a scratch copy of the inputs (foreign gitHead, a hidden failed scenario,
-//     # a truncated row, a zero-scenario artifact) and requires each to be refused.
+//     # a truncated row, a zero-scenario artifact) and requires each to be refused. With --only the control
+//     # falsifies a named harness's artifact, so the flag cannot be used to dodge it.
 //
 // Exit: 0 = rows written (or proposed, without --apply) and consistent; 1 = a refusal; 2 = unusable input.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -47,8 +56,22 @@ const HARNESS = [
   "gantt-options-v26",
   "activity-baseline-v26",
   "activity-details-v26",
+  // CB-52: witnessed by line5-browser-witness after the noise-attribution change landed. Each of these three
+  // carries its own artifact, from its own head, so --only is how their rows are re-scored.
+  "wbs-cut-copy-paste-v26",
+  "wbs-hierarchy-v26",
+  "wbs-status-milestones-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
+
+// --only is a narrowing, never a relaxation: an unknown name aborts (a typo would silently write nothing and
+// still exit 0), and a named harness with no artifact in the directory is counted as a refusal below.
+const ONLY = (argv.find((a) => a.startsWith("--only=")) || "").slice("--only=".length).split(",").map((s) => s.trim()).filter(Boolean);
+if (ONLY.length) {
+  const unknown = ONLY.filter((n) => !HARNESS.includes(n));
+  if (unknown.length) die(2, "--only names harnesses this sync does not know: " + unknown.join(", ") + " - known: " + HARNESS.join(", "));
+}
+const TARGETS = ONLY.length ? ONLY : HARNESS;
 
 function die(code, ...lines) {
   for (const l of lines) console.log(code === 2 ? "ABORT " + l : "REFUSE " + l);
@@ -152,7 +175,7 @@ const reg = readRegister(REGISTER);
 const picked = pickReports(ARTIFACTS);
 const rows = [];
 const refusals = [];
-for (const name of HARNESS) {
+for (const name of TARGETS) {
   const file = picked.get(name);
   if (!file) { refusals.push(name + ": no scenario-bearing report found under " + ARTIFACTS + " - this sync will not write a row from memory"); continue; }
   const report = JSON.parse(readFileSync(file, "utf8"));
@@ -179,11 +202,12 @@ if (CONTROL) {
     ["clean_runtime_broken", (r) => { r.exceptions = ["planted exception"]; }],
   ];
   for (const [tag, mutate] of mutants) {
-    // Mutate whichever artifact is actually present: the control asks "would this sync accept a falsified
-    // report", which is the same question for toolbars-v26 as for any other harness, and a control that
-    // silently skipped a missing harness would report a pass it never measured.
-    const name = picked.has(HARNESS[0]) ? HARNESS[0] : [...picked.keys()][0];
-    if (!name) die(2, "control mode needs at least one scenario-bearing artifact to falsify");
+    // Mutate whichever targeted artifact is actually present: the control asks "would this sync accept a
+    // falsified report", which is the same question for any harness, and a control that silently skipped a
+    // missing harness would report a pass it never measured. Under --only the fallback is restricted to the
+    // targeted names, so naming a harness cannot also dodge its own falsification.
+    const name = TARGETS.find((n) => picked.has(n));
+    if (!name) die(2, "control mode needs at least one scenario-bearing artifact for a targeted harness");
     const report = JSON.parse(readFileSync(picked.get(name), "utf8"));
     mutate(report);
     const v = verdictOf(name, report, HEAD);
@@ -192,7 +216,7 @@ if (CONTROL) {
     console.log("CONTROL " + tag + " caught=" + hit + " problems=" + v.problems.length + " first=" + (v.problems[0] || "none").slice(0, 70));
   }
   const badRegister = path.join(scratch, "short.tsv");
-  writeFileSync(badRegister, COLUMNS.join("\t") + "\n" + HARNESS.map((h) => [h, "VERIFIED", "1"].join("\t")).join("\n") + "\n");
+  writeFileSync(badRegister, COLUMNS.join("\t") + "\n" + TARGETS.map((h) => [h, "VERIFIED", "1"].join("\t")).join("\n") + "\n");
   const truncated = readRegister(badRegister);
   const short = truncated.lines.slice(1).some((l) => l && l.split("\t").length !== COLUMNS.length);
   console.log("CONTROL truncated_row caught=" + short);
@@ -207,7 +231,7 @@ for (const r of rows) {
   console.log("    " + r.row.join("\t"));
 }
 for (const r of refusals) console.log("REFUSE " + r);
-console.log("harnesses=" + HARNESS.length + " rows_ready=" + rows.length + " refusals=" + refusals.length + " register=" + REGISTER + " head=" + HEAD.slice(0, 9) + " run=" + RUN + (ALLOW_RED ? " allow_red=" + ALLOW_RED : ""));
+console.log("harnesses=" + TARGETS.length + (ONLY.length ? " (only)" : " (all known)") + " rows_ready=" + rows.length + " refusals=" + refusals.length + " register=" + REGISTER + " head=" + HEAD.slice(0, 9) + " run=" + RUN + (ALLOW_RED ? " allow_red=" + ALLOW_RED : ""));
 if (refusals.length) {
   console.log("SYNC FAIL refusing to write " + rows.length + " row(s) while " + refusals.length + " harness(es) are not certifiable");
   process.exit(1);
