@@ -1,13 +1,27 @@
 /**
  * Witness for the launcher defect found while building the CB-20 portfolio witness (2026-12-10).
  *
- * The launcher the shell falls back to (main.ts renderBootstrapState, cards built at
- * main.ts:7066-7090) offers every project the session can read. Clicking a reference project card -
- * the CUBI-REF-* rows - sends POST /api/projects/<id>/open, gets a 200, and then renders nothing: no
- * desktop shell, no project tab, no activity grid, the url stays /app?view=live, and every card is
- * left disabled because the handler disabled them before awaiting bootstrap.selectProject. A normal
- * project in the same register (preview-rps-01) mounts a couple of seconds after the same click, so
- * the difference is the card, not the machine.
+ * The launcher the shell falls back to (apps/web/src/main.ts renderBootstrapState, cards built at
+ * main.ts:8377-8411 on the merged head) offers every project the session can read. The 2026-12-10 claim
+ * above this line used to say that clicking a CUBI-REF-* card gets a 200 from POST /api/projects/<id>/open
+ * and then renders nothing, leaving every card disabled. That measurement is superseded, in the code and in
+ * the artifacts:
+ *
+ *   - main.ts:8403-8409 now re-enables every card in a finally, with the comment "An open that is refused,
+ *     times out, or is superseded must leave the register clickable ... which is how one unreadable project
+ *     became a dead end". The card cannot be left disabled by this path.
+ *   - round 50468476314 mounted CUBI-REF-001 in 1000ms and round 50470201704 in 1500ms, both with
+ *     POST /api/projects/CUBI-REF-001/open -> 200, tabs:["CUBI-REF-001"], gridRows:180, cardsDisabled:0.
+ *   - round 50472234996 mounted it in 1000ms on the same path and is the first round whose re-entry is
+ *     readable: transport {retries:0, last:null}, and auth.perRound carrying the navigation, the url,
+ *     whether personas were on screen and the logout status for every sign-out round.
+ *
+ * What that round did show is a different thing, and it is the one this file still witnesses: a sign-out
+ * returns to the remembered project rather than to the register, because the choice is browser-local per
+ * user (apps/web/src/workspace-preferences.ts:150-163) and the logout revokes only the session
+ * (src/construction_pm/preview/server.py:613-630). Help's way back is File > Close All
+ * (apps/web/src/workspace-command-help.ts:225), so the register scenario clicks that shipped control and
+ * judges the register on the screen where the register lives.
  *
  * This script is evidence, not a gate: it records what each card does and never asserts that the
  * product is wrong, because the fix belongs to its own unit. It exists so the claim can be re-read
@@ -63,7 +77,7 @@ mkdirSync(outDir, { recursive: true });
 // CDP rejections that mean the document is moving rather than that CUBI failed. Same set as
 // launcher-open-recovery-v26.mjs:43, which is the harness that proved this shape in CI.
 // A CDP round trip the page never answers is the same shape seen from the other side:
-// preview-e2e.mjs:2046 rejects `Runtime.evaluate: timeout after 30000ms` while a navigation, or a
+// preview-e2e.mjs:2050 rejects `${method}: timeout after ${timeoutMs}ms` while a navigation, or a
 // 30-second startup call, holds the document. Round 50456301902 died on exactly that message.
 const TRANSIENT = /navigated or closed|Cannot find context|not attached|target closed|Execution context was destroyed|timeout after \d+ms/i;
 const transport = { retries: 0, last: null };
@@ -121,12 +135,17 @@ async function clickLive(page, selector, budgetMs = 90000) {
  * sibling harnesses use this shape (launcher-open-recovery-v26.mjs:142-144), and its status is recorded.
  */
 async function signOut(page) {
-  const status = await read(
+  const answered = await read(
     page,
     'fetch("/preview/logout", { method: "POST", redirect: "manual" }).then((response) => response.status).catch(() => "failed")',
     { awaitPromise: true },
     45000,
   ).catch(() => "unreadable");
+  // src/construction_pm/preview/server.py:613-630 answers a logout that worked with 303, and redirect:"manual"
+  // surfaces that as an opaque-redirect filtered response whose status reads 0. Name it, or the next reader
+  // mistakes the server's correct answer for a failed request: round 50472234996's auth.lastLogout is 0
+  // because the logout was revoked, which is the fact the reopen scenario below depends on.
+  const status = answered === 0 ? "opaque-redirect (303)" : answered;
   auth.lastLogout = status;
   return status;
 }
@@ -215,6 +234,94 @@ async function surface(page) {
   })()`);
 }
 
+/**
+ * Take the persona the login page offers, through the form the product renders.
+ */
+async function chooseAdministrator(page) {
+  return read(page, `(() => {
+    const button = [...document.querySelectorAll("form button")].find((item) => (item.textContent || "").trim().startsWith("Project administrator"));
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`);
+}
+
+/**
+ * Sign out and let the next boot answer for itself.
+ *
+ * This is an observation, not a return to the register. The app remembers the last project it opened per user
+ * in the browser (apps/web/src/workspace-preferences.ts:150-163, key at :12), writes that on a confirmed open
+ * (apps/web/src/main.ts:1119-1129, which also rewrites the url) and hands it to the next boot
+ * (apps/web/src/main.ts:8641 `preferredProjectIdForUser`). A logout revokes the server session and none of that
+ * (src/construction_pm/preview/server.py:613-630), so the boot that follows comes back to the project, not to
+ * the launcher - the shape rounds 50468476314 and 50470201704 read as a poisoned boot.
+ */
+async function reopenAfterSignOut(page, budgetMs = 90000) {
+  const logout = await signOut(page);
+  const nav = await navigateSettled(
+    page,
+    `${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`,
+    "login (after sign-out)",
+  );
+  auth.rounds += 1;
+  const personas = await waitPersona(page);
+  if (!personas) {
+    return { logout, nav, personas: false, url: await read(page, 'location.pathname + location.search').catch(() => null), cards: null, tabs: [], gridRows: null };
+  }
+  if (!(await chooseAdministrator(page))) throw new Error("the login page offered no Project administrator persona");
+  // Wall-clock bounded for the same reason navigateSettled is: one wedged read costs a full CDP round trip,
+  // and a tick-counted loop here could quietly spend the job's budget waiting for a screen that never paints.
+  // The budget is enterLauncher's own 90s: a cold boot of /app?view=live answers its first API call 30s later
+  // on this host, and a shorter one would read that product slowness as this scenario failing.
+  const deadline = Date.now() + budgetMs;
+  let seen = null;
+  do {
+    // The persona click submits a form, so a read can land on the navigation. Keep the last frame that
+    // answered instead of letting one transient abort the pass: round 50456301902 lost its tail that way.
+    seen = await surface(page).catch(() => seen);
+    if (seen && (seen.cards.length || seen.tabs.length || seen.shellTrigger)) break;
+    await sleep(500);
+  } while (Date.now() < deadline);
+  if (!seen) return { logout, nav, personas: true, url: null, cards: null, tabs: [], gridRows: null, unreadable: true };
+  return { logout, nav, personas: true, url: seen.url, cards: seen.cards.length, tabs: seen.tabs, gridRows: seen.gridRows };
+}
+
+/**
+ * Return to the project register the way the product says to: Help v26 File > Close All.
+ *
+ * One command, "project.close-all", is rendered three times - File menu (apps/web/src/workspace-desktop-shell.ts:1276),
+ * Standard toolbar (:1919) and the Ctrl+W chord (:2208) - and every rendering carries
+ * data-desktop-command="project.close-all" (:2061/:2082/:2118), which the shell dispatches at :3228. Its handler
+ * (apps/web/src/main.ts:3251) is the only path that clears the remembered project (:3268) and drops the project
+ * from the url (:3271), and the product's own help text states the promise being measured:
+ * "Close All clears the browser-local project tabs and returns to the project register"
+ * (apps/web/src/workspace-command-help.ts:225).
+ */
+async function closeAllProjects(page, budgetMs = 90000) {
+  const click = await read(page, `(() => {
+    const buttons = [...document.querySelectorAll('[data-desktop-command="project.close-all"]')];
+    const button = buttons.find((item) => !item.disabled && item.offsetParent !== null) ?? buttons[0];
+    if (!button) return { clicked: false, matches: 0 };
+    button.click();
+    return { clicked: true, matches: buttons.length, visible: button.offsetParent !== null };
+  })()`).catch(() => null);
+  if (!click || !click.clicked) return { clicked: false, matches: click ? click.matches : 0, visible: false, cards: [], waitedMs: null };
+  const started = Date.now();
+  const deadline = started + budgetMs;
+  let seen = null;
+  do {
+    seen = await surface(page).catch(() => seen);
+    if (seen && seen.cards.length) {
+      return { clicked: true, matches: click.matches, visible: click.visible, waitedMs: Date.now() - started, cards: seen.cards, url: seen.url };
+    }
+    await sleep(500);
+  } while (Date.now() < deadline);
+  return {
+    clicked: true, matches: click.matches, visible: click.visible, waitedMs: null,
+    cards: seen ? seen.cards : [], url: seen ? seen.url : null, tabs: seen ? seen.tabs : [], gridRows: seen ? seen.gridRows : null,
+  };
+}
+
 /** Sign in and land on the launcher. Reused per target so each attempt starts from a clean boot. */
 async function enterLauncher(page) {
   // Sign out before every target - and prove it. The step-3 form fired the logout and navigated without
@@ -222,13 +329,7 @@ async function enterLauncher(page) {
   if (!(await ensureSignedOut(page))) {
     throw new Error(`the login page never showed persona cards after ${auth.rounds} sign-out rounds (last answer: ${auth.lastUrl})`);
   }
-  const adminClicked = await read(page, `(() => {
-    const button = [...document.querySelectorAll("form button")].find((item) => (item.textContent || "").trim().startsWith("Project administrator"));
-    if (!button) return false;
-    button.click();
-    return true;
-  })()`);
-  if (!adminClicked) throw new Error("the login page offered no Project administrator persona");
+  if (!(await chooseAdministrator(page))) throw new Error("the login page offered no Project administrator persona");
   // A cold boot of /app?view=live answers its first API call 30s later on this host (measured
   // 2026-12-10, twice), and that is the app's own WORKSPACE_STARTUP_SLOW path, not a hung server.
   for (let waited = 0; waited <= 90000; waited += 1000) {
@@ -262,6 +363,10 @@ await page.initialize();
 // route that really responded instead of asserting the one this file expected.
 const openCalls = [];
 const apiCalls = [];
+// Close All confirms when a project still holds unsaved edits (apps/web/src/main.ts:3256-3262). Nothing here
+// edits a project, so an entry in report.confirmPrompts means that assumption went wrong - and an unhandled
+// modal would otherwise hang the reads that follow it, which is how round 50456301902 lost its tail.
+const confirmPrompts = [];
 const requestMethod = new Map();
 page.cdp.on("Network.requestWillBeSent", (params) => {
   requestMethod.set(params.requestId, params.request?.method ?? "?");
@@ -276,6 +381,10 @@ page.cdp.on("Network.responseReceived", (params) => {
 page.cdp.on("Network.loadingFailed", (params) => {
   apiCalls.push({ method: requestMethod.get(params.requestId) ?? "?", status: "FAILED", url: `id ${params.requestId}` });
 });
+page.cdp.on("Page.javascriptDialogOpening", (params) => {
+  confirmPrompts.push({ at: new Date().toISOString(), type: params.type, message: String(params.message ?? "").slice(0, 240) });
+  page.cdp.send("Page.handleJavaScriptDialog", { accept: true }).catch(() => undefined);
+});
 
 const scenarios = [];
 /** A scenario is what this harness can honestly judge: its own path through the launcher, not the product's. */
@@ -286,12 +395,13 @@ function scenario(id, name, ok, details) {
     : { id, name, status: "fail", at, details, error: `not observed: ${JSON.stringify(details)}` });
 }
 
-const report = { contract: "cubi-launcher-open-attempt.v1", baseUrl, transport, auth, gitHead: gitHead(), testedCodeSha, capturedAt: new Date().toISOString(), mountBudgetMs, attempts: [] };
+const report = { contract: "cubi-launcher-open-attempt.v1", baseUrl, transport, auth, confirmPrompts, gitHead: gitHead(), testedCodeSha, capturedAt: new Date().toISOString(), mountBudgetMs, attempts: [] };
 
 /**
- * One target's pass: reach the launcher, judge the card, click it, watch the mount, then sign out and read
- * the register again. Anything that throws inside it is recorded against this target and rethrown, so the
- * caller keeps the other target's measurement instead of losing the whole run.
+ * One target's pass: reach the launcher, judge the card, click it, watch the mount, sign out to record what
+ * that answers, then close the projects the way the product does and read the register again. Anything that
+ * throws inside it is recorded against this target and rethrown, so the caller keeps the other target's
+ * measurement instead of losing the whole run.
  */
 async function attemptTarget(page, target) {
   const attempt = { target };
@@ -353,14 +463,26 @@ async function attemptTarget(page, target) {
     // mounted screen no card is on display, so a disabled count of zero there counts no cards rather than
     // no disabled cards. Round 50456301902 passed this scenario for that reason alone, which is the kind of
     // green this file refuses to keep.
-    const reentry = await enterLauncher(page);
-    const again = reentry.cards.find((item) => item.id === target);
+    //
+    // Rounds 4 and 5 then left by signing out, which does not leave: the browser still remembers the project,
+    // so the next boot answered /app?view=live&project=<target> with no cards and the scenario measured that
+    // instead of the register. Both halves are now separate observations - what a sign-out does, and what the
+    // product's own Close All does - and neither one is allowed to pass by finding no cards.
+    const reopened = await reopenAfterSignOut(page);
+    attempt.afterSignout = reopened;
+    scenario(`${target}-signout-reopens-remembered-project`, `${target}: a sign-out alone answers the next boot with the project the browser remembers, not the register`,
+      reopened.personas && Boolean(reopened.url) && reopened.url.includes(`project=${target}`) && reopened.cards === 0, reopened);
+    const closed = await closeAllProjects(page);
+    const again = closed.cards.find((item) => item.id === target);
     attempt.reentry = {
-      stalled: reentry.stalled, offered: reentry.cards.length, present: Boolean(again),
-      disabled: again?.disabled ?? null, ids: reentry.cards.map((item) => item.id),
+      clicked: closed.clicked, matches: closed.matches, visible: closed.visible, waitedMs: closed.waitedMs,
+      url: closed.url, offered: closed.cards.length, present: Boolean(again),
+      disabled: again?.disabled ?? null, ids: closed.cards.map((item) => item.id),
     };
-    scenario(`${target}-register-answers-again`, `${target}: a fresh launcher still offers this card, enabled`,
-      !reentry.stalled && Boolean(again) && again.disabled === false, attempt.reentry);
+    // closed.clicked alone is not enough: the control can exist and the register still fail to come back,
+    // which is the defect this file was written about. The card has to be on screen and enabled.
+    scenario(`${target}-register-answers-again`, `${target}: Help's Close All returns to the register, and it still offers this card, enabled`,
+      closed.clicked && closed.cards.length > 0 && Boolean(again) && again.disabled === false, attempt.reentry);
     report.attempts.push(attempt);
     console.log(`${target}: ${attempt.result}${mountedMs === null ? ` (register still: ${JSON.stringify(attempt.after)})` : ` in ${mountedMs}ms`}`);
   } catch (error) {
