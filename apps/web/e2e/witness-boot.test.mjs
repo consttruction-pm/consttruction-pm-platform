@@ -231,5 +231,34 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
         );
       }
     }
+    // A stamped verdict reads the scenario list and nothing else (witness-boot.mjs:74-82). So a harness whose
+    // catch records a crash only as `report.error` writes an artifact reading "passed" over a run that never
+    // finished - the same trust problem as a missing stamp, and round 3 showed its outline from the other
+    // side, when activity-grid-keyboard's uploaded report read 8/8 green while the job was cancelled. Where
+    // the catch that owns the teardown assigns the stamped object's error field, it has to record a failing
+    // scenario in the same breath. The walk is the census walk: the nearest owning catch at or above the
+    // stamp's indentation, its body down to the finally, code lines only.
+    for (const [i, line] of lines.entries()) {
+      const m = line.match(/^(\s*)stampWitnessReport\((\w+), scenarios\);\s*$/);
+      if (!m || /^\s*(?:\/\/|\*)/.test(line)) continue;
+      const id = m[2];
+      let catchAt = -1;
+      for (let j = i - 1; j >= 0; j -= 1) {
+        const c = lines[j].match(/^(\s*)\} catch \((\w+)\) \{$/);
+        if (c && c[1].length <= m[1].length) { catchAt = j; break; }
+        if (/^(?:export )?(?:async )?function \w+/.test(lines[j])) break;
+      }
+      if (catchAt < 0) continue;
+      let end = lines.length;
+      for (let j = catchAt + 1; j < lines.length; j += 1) {
+        if (new RegExp(`^\\s{0,${m[1].length}}\\}(?: finally \\{|$)`).test(lines[j])) { end = j; break; }
+      }
+      const body = lines.slice(catchAt + 1, end).filter((l) => !/^\s*\/\//.test(l));
+      if (!body.some((l) => new RegExp(`^\\s*${id}\\.error\\s*=`).test(l))) continue;
+      assert.ok(
+        body.some((l) => /scenarios\.push\(|\brecord\(|\bscenario\(/.test(l)),
+        `${name}:${catchAt + 1} records ${id}.error but no failing scenario, so an aborted run still stamps passed`,
+      );
+    }
   }
 });

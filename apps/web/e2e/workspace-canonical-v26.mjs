@@ -777,6 +777,10 @@ async function main() {
   } catch (error) {
     report.status = "fail";
     report.error = String(error && error.stack ? error.stack : error);
+    // An abort is a scenario of its own. Without it the stamp below sees only the checks that did
+    // run and reports a green artifact for a run that never finished.
+    scenarios.push({ id: "workspace-canonical-aborted", name: "the run reaches its teardown without throwing",
+      status: "fail", at: new Date().toISOString(), error: report.error });
     throw error;
   } finally {
     if (witness) await witness.stop();

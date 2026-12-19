@@ -709,6 +709,10 @@ async function main() {
   } catch (error) {
     summary.status = "error";
     summary.error = String(error?.stack ?? error);
+    // An abort is a scenario of its own. Without it the stamp below sees only the checks that did
+    // run and reports a green artifact for a run that never finished.
+    scenarios.push({ id: "register-context-menus-aborted", name: "the run reaches its teardown without throwing",
+      status: "fail", at: new Date().toISOString(), error: summary.error });
     stampWitnessReport(summary, scenarios);
     writeFileSync(join(outDir, "register-context-menus-v26.json"), JSON.stringify(summary, null, 2));
     writeFileSync(join(evidenceDir, "contract.json"), JSON.stringify(summary, null, 2));
