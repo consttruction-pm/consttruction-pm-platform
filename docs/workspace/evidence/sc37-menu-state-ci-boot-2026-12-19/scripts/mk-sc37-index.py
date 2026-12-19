@@ -191,15 +191,22 @@ def inputs_moved(root, head, rel):
     return [l.strip() for l in out.splitlines() if l.strip()]
 
 
-def build(root, problems, gitroot=None):
-    """The section text, or None plus the reasons it could not be written."""
+def build(root, problems, gitroot=None, entries=None):
+    """The section text, or None plus the reasons it could not be written.
+
+    `entries` exists for one reason: the selftest cannot require the record that the run being tested is about to
+    write. The planted states are judged against every other row, and the shipped build - the one that writes
+    scope.md and the one `--check` runs afterwards - demands all of them, including its own controls. Nothing else
+    may pass a shortened table.
+    """
+    entries = ENTRIES if entries is None else entries
     gitroot = gitroot or root
     head9 = sh("git", "rev-parse", "HEAD", cwd=str(gitroot))[1].strip()[:9]
     if len(head9) != 9:
         problems.append("git rev-parse HEAD returned nothing, so the head-keyed records cannot be named")
         return None
     rows = []
-    for rel, what, pattern, marker in ENTRIES:
+    for rel, what, pattern, marker in entries:
         picks = []
         rejects = []
         for p in candidates(root, rel):
@@ -282,18 +289,19 @@ def build(root, problems, gitroot=None):
                             % (path, hv))
     if problems:
         return None
-    if len(rows) != len(ENTRIES):
-        problems.append("only %d of %d records resolved" % (len(rows), len(ENTRIES)))
+    if len(rows) != len(entries):
+        problems.append("only %d of %d records resolved" % (len(rows), len(entries)))
         return None
     lines = ["", "## Evidence index (generated)", "", MARK_A, "",
              "This table is written by `scripts/mk-sc37-index.py`, which reads each record's head out of the",
              "record itself, asks git whether that sha is a commit, and requires the verdict line the writing",
              "instrument printed to be present - so a record that moved, vanished or never finished is a refusal",
              "here rather than a stale line in the index. Re-running the script replaces this block; its",
-             "`--selftest` judges seven planted bundles - a record gone, a verdict line gone, a verdict buried in",
-             "prose, a head git does not know, a record pinned to another head, a report no longer passing - and",
-             "only the untouched one may release, plus a placement control that a second write replaces the block",
-             "instead of stacking it.", ""]
+             "`--selftest` judges planted bundles - a record gone, a verdict line gone, a verdict buried in",
+             "prose, a head git does not know, a record pinned to another head, a report no longer passing, two",
+             "records for one prefix - and only the untouched ones may release, plus a placement control that a",
+             "second write replaces the block instead of stacking it. The fixture cannot require the record the",
+             "run is about to write, so this table's own controls row is demanded by the shipped build only.", ""]
     lines += ["| record | what it certifies | head it measured |", "| --- | --- | --- |"]
     lines += ["| `%s` | %s | `%s` |" % (a, b, c) for a, b, c in rows]
     block = NL.join(lines)
@@ -324,11 +332,20 @@ def place(text, block):
     return text.rstrip(NL) + NL + block, "appended"
 
 
+# Bootstrap for the self-reference: the controls row of this very table is written by the run that would have to
+# find it, so the fixture states judge the other rows and `--check` / the shipped write demand all of them. A row
+# added to ENTRIES and forgotten in the bundle is therefore still a refusal outside the selftest.
+SELFTEST_ENTRIES = [e for e in ENTRIES if e[0] != "logs/INDEX_CONTROLS"]
+
+
 def run_selftest(root, gitroot):
     """Each state is a copied bundle with one thing broken. The copy lives outside the repository so the shipped
     bundle's bytes are never the mutant, and the git questions still go to the real checkout."""
     import shutil
     import tempfile
+    print("note: the fixture judges %d of %d rows; the controls row this run writes is required by the shipped "
+          "build, the one that writes or checks scope.md."
+          % (len(SELFTEST_ENTRIES), len(ENTRIES)))
     scratch = pathlib.Path(tempfile.mkdtemp(prefix="sc37-index-selftest-"))
     bad = []
     states = [("the bundle as it stands", True), ("a record deleted", False),
@@ -353,7 +370,7 @@ def run_selftest(root, gitroot):
             print("BAD %s -> %s" % (name, plant))
             continue
         problems = []
-        block = build(str(scratch), problems, gitroot=gitroot)
+        block = build(str(scratch), problems, gitroot=gitroot, entries=SELFTEST_ENTRIES)
         released = block is not None
         if released and name.startswith("two records qualify"):
             # A release is not enough here: the state exists to show *which* of the two twins the index chose, and
@@ -368,7 +385,7 @@ def run_selftest(root, gitroot):
             else:
                 twin = scratch / BUNDLE / "logs" / desc
                 twin.unlink()
-                again = build(str(scratch), [], gitroot=gitroot)
+                again = build(str(scratch), [], gitroot=gitroot, entries=SELFTEST_ENTRIES)
                 if again is None or anc not in again:
                     released = False
                     problems.append("with the descendant removed the ancestor is still absent, so it was never a "
@@ -384,7 +401,7 @@ def run_selftest(root, gitroot):
         shutil.rmtree(str(scratch))
     # Placement must be idempotent: writing the block twice leaves one block.
     problems = []
-    block = build(str(root), problems, gitroot=gitroot)
+    block = build(str(root), problems, gitroot=gitroot, entries=SELFTEST_ENTRIES)
     if block is None:
         bad.append("idempotence control could not build a block: %s" % (problems[:1] or [""]))
         print("BAD the idempotence control cannot build a block from the real bundle")
