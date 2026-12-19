@@ -1,0 +1,29 @@
+SC-36 browser witness — run 50428624846 (RED, the run that reached the dialog and found the mount bug)
+https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50428624846
+tested commit (sha input): ba8f72faa4dadd339a5051f23db4d04c5b8c21b3 — PR #2565 head after the fetch-interpolation repair
+artifact: gitHead=ba8f72faa testedCodeSha=ba8f72faa status=failed pass=9 fail=1 skipped=0 apiFailures=0 consoleErrors=0
+
+gate lines from the run log:
+  WITNESS_QUEUED count=1
+  FILE projects-scenario-e2e/projects-scenario-evidence.json verdict=RED status=failed scenarios=10 pass=9 fail=1
+  VERDICT refused red=1 of 1 reports (fixtures_skipped=0)
+
+S8b's error, verbatim:
+  Error: ASSERTION_FAILED: the read-only note does not say where the marker is edited:
+  at assert (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/projects-scenario-e2e.mjs:106:25)
+  at file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/projects-scenario-e2e.mjs:1596:7
+
+what it proved and what it cost
+  With the expression fixed the step ran its own reads: the route answered 200 with the contract
+  version, the served ids agreed with /p6/baselines, the three headings rendered, every row's marker
+  was disabled and agreed with the PROJECT slot, and no Copy box arrived marked. It stopped on the
+  read-only sentence, which came back empty. That empty string was the only visible symptom of a real
+  product defect: mountCopyBaselinesDialog created its own <dialog> and assigned the renderer's output
+  to its innerHTML, and that output is itself a <dialog> — never shown, therefore display:none. The
+  operator would have met an empty box while every string assertion stayed green. Fixed in a052a4506
+  (host div + showModal on the renderer's single dialog + delegated listeners + the data hook), with the
+  probe now reading hooks, innerDialogs, computed display and the row's bounding box so the class of bug
+  cannot return quietly.
+
+kept here: witness-evidence-ba8f72faa-red.json and logs/harness-50428624846.log. Screenshots stay in the
+Actions artifact projects-scenario-e2e.mjs-witness-ci-50428624846.

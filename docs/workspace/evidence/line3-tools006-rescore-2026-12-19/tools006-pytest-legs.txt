@@ -1,0 +1,30 @@
+start 2026-12-19T05:11:52Z head=0051a8f6437b278cad066a7ed515dacfbecc0688 main=0051a8f6437b278cad066a7ed515dacfbecc0688
+=== LEG tests/test_top_down_estimation.py 2026-12-19T05:11:52Z
+............................................................             [100%]
+60 passed in 1.73s
+=== EXIT tests/test_top_down_estimation.py exit=0
+=== LEG tests/test_top_down_estimation_routes.py 2026-12-19T05:11:56Z
+........................................................................ [100%]
+72 passed in 6.21s
+=== EXIT tests/test_top_down_estimation_routes.py exit=0
+=== LEG tests/test_top_down_estimation_persistence.py 2026-12-19T05:12:05Z
+....................                                                     [100%]
+20 passed in 1.80s
+=== EXIT tests/test_top_down_estimation_persistence.py exit=0
+=== LEG tests/test_top_down_estimation_production_composition.py 2026-12-19T05:12:09Z
+...............                                                          [100%]
+15 passed in 10.14s
+=== EXIT tests/test_top_down_estimation_production_composition.py exit=0
+=== LEG tests/integration/test_postgres_top_down_estimation_register_live.py 2026-12-19T05:12:22Z
+sssssss                                                                  [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\integration\test_postgres_top_down_estimation_register_live.py:126: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_top_down_estimation_register_live.py:141: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_top_down_estimation_register_live.py:170: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_top_down_estimation_register_live.py:184: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_top_down_estimation_register_live.py:205: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_top_down_estimation_register_live.py:224: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_top_down_estimation_register_live.py:240: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+7 skipped in 2.27s
+=== EXIT tests/integration/test_postgres_top_down_estimation_register_live.py exit=0
+done 2026-12-19T05:12:26Z

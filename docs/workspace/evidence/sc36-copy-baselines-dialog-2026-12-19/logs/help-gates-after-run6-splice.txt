@@ -1,0 +1,43 @@
+Help gates, the line-ending census, and the prover re-checks, taken after the sixth witness run was recorded and the
+carry prover was repaired. Every number here came off a command run in this checkout at head ca9a482ae on 2026-12-19,
+with this round's files uncommitted; no product path and no test path moved since ca9a482ae was pushed, so the code
+state the Actions legs measured is the code state these gates read.
+
+  PYTHONPATH=<checkout>/src py -3 -X utf8 -B -m pytest tests/test_help_quote_pairing.py tests/test_help_booklet_register.py -q
+    .................................                                        [100%]
+    33 passed in 45.33s
+
+The count is the same 33 the earlier records hold - 26 in tests/test_help_booklet_register.py and 7 in
+tests/test_help_quote_pairing.py - with nothing skipped or xfailed, so this round's ledger append created no citation
+to pair: the splice script itself counts added lines carrying a printed-page address and read 0, and `git diff -U0`
+over docs/audit/fix-log-scenario.md agrees (`git diff --numstat`: 13 added, 5 removed - a paragraph continuation plus
+an Instruments sentence pair, not a whole-file rewrite).
+
+Line endings of docs/audit/fix-log-scenario.md after the splice, counted over the decoded text:
+    bytes 273740 -> 275735   CRLF 2802   bare LF 0   lone CR 0
+
+The splice is anchored on four unique strings and refuses before writing if any count is not exactly 1, so a partial
+paragraph cannot ship; `--check` was run first and read "anchors: 4, every one unique". The script also aborts if the
+ledger holds a bare LF, because a CRLF round trip over mixed endings would rewrite lines this unit did not touch.
+
+Carry proof, re-run after the two prover fixes:
+  py -3 -X utf8 -B prove-carry-sc36.py --merge ca9a482ae
+    check 1  tree 5e06607b13a0 vs merge-tree prediction 5e06607b13a0 -> equal True
+    check 2  main introduced 99 paths; the merge changed 99 over its first parent; 0 and 0 in each direction
+    check 3  the merged-in parent: 0 commits missing; origin/main 36b760e1d is 1 commit above across 3 paths, 0 product
+    overlap  apps/web/src/main.ts only: base 8665 lines, branch +89, main +12, merged 8767, lost from branch 0, lost from main 0
+    VERDICT: CARRY PROVEN
+That command was timed at 3 seconds and run twice with byte-identical output, which is what makes the "no-verdict at
+600 s, PASS at 3 s" claim about the first draft a measurement rather than an excuse. Parked as
+logs/carry-proof-ca9a482ae.txt with its provenance header.
+
+Green-run distinctness, by sha256 over the bundle's own copies:
+    witness-evidence-a052a4506-green.json  df76104642aae6c6  20582 B
+    witness-evidence-51c077e4e-green.json  3baa1fec7bb48f7c  20582 B
+    witness-evidence-f437d2b02-green.json  6e489758121a8d26  20582 B
+    witness-evidence-ca9a482ae-green.json  fbf98cb18b7b24ec  20582 B
+    logs/harness-50467805626.log           33906dfddcce17b6   5721 B
+    logs/harness-50471859703.log           059ae36a458bca64   5721 B
+Four evidence records of identical size are four different blobs, and four harness logs (runs 50429795348 through
+50471859703) are 5721 B each with four different digests - the green runs differ only in the port the preview got and
+the sha they name. Sizes are therefore never quoted as evidence of separateness here, only digests.

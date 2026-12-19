@@ -126,6 +126,11 @@ def test_project_configuration_targets_the_authenticated_runtime():
     assert rewrites["/enterprise"] == "/api/shell?__path=enterprise"
     assert rewrites["/enterprise/"] == "/api/shell?__path=enterprise"
     assert rewrites["/api/:path*"] == "/api?__path=:path*"
+    # RFC 8414 fixes the metadata document at the issuer root, and this is the
+    # configuration the deployed project builds from, so the mapping has to live
+    # here rather than only in the repository-root copy.
+    discovery = "/.well-known/oauth-authorization-server"
+    assert rewrites[discovery] == "/api?__path=" + discovery.lstrip("/")
     redirects = {entry["source"]: entry["destination"] for entry in config.get("redirects", [])}
     # The Enterprise document links back to ``/workbench/``; the deployment must
     # serve the Personal Workbench document there instead of the platform 404.
@@ -145,6 +150,37 @@ def test_project_configuration_targets_the_authenticated_runtime():
     assert headers["/login"]["Cache-Control"] == "no-store"
     assert headers["/login"]["X-Frame-Options"] == "DENY"
     assert headers["/login.html"]["X-Content-Type-Options"] == "nosniff"
+    assert headers[discovery]["Cache-Control"] == "no-store"
+    assert headers[discovery]["X-Content-Type-Options"] == "nosniff"
+
+
+def test_the_discovery_document_is_mapped_by_every_project_configuration():
+    """Two configurations exist; the deployed project reads only one of them.
+
+    A connector is required to probe the issuer root, so a mapping that lives
+    solely in the repository-root copy leaves the deployed app answering the
+    platform's own 404 there - which is what row 74 measured. The mapping also
+    stays narrow on purpose: nothing else under ``/.well-known/`` may be
+    diverted into an authenticated function.
+    """
+    discovery = "/.well-known/oauth-authorization-server"
+    repo_root = WEB_ROOT.parents[1]
+    for name in (repo_root / "vercel.json", WEB_ROOT / "vercel.json"):
+        config = json.loads(name.read_text(encoding="utf-8"))
+        sources = [entry["source"] for entry in config["rewrites"]]
+        assert sources.count(discovery) == 1, (name, sources)
+        assert [s for s in sources if s.startswith("/.well-known/")] == [discovery], name
+        assert any(
+            entry["source"] == discovery
+            and entry["destination"] == "/api?__path=" + discovery.lstrip("/")
+            for entry in config["rewrites"]
+        ), name
+        headers = {
+            entry["source"]: {item["key"]: item["value"] for item in entry["headers"]}
+            for entry in config["headers"]
+        }
+        assert headers[discovery]["Cache-Control"] == "no-store", name
+        assert headers[discovery]["X-Content-Type-Options"] == "nosniff", name
 
 
 def test_shell_resolves_each_workspace_route_without_a_second_shell():

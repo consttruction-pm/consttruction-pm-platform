@@ -1,0 +1,5 @@
+node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs apps/web/e2e/artifacts/status-updates-v26 --expect=bed8352026a2344ef54009eae927bbcda5d38a77
+instrument ci-witness-verdict.mjs root=C:\Users\SAAM FF\Documents\GitHub\cubi-util002c files=1
+FILE status-updates-v26/witness-report.json verdict=GREEN status=pass scenarios=17 pass=17 fail=0 gitHead=bed835202 testedCodeSha=bed835202 capturedAt=2026-12-19T07:57:09.233Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=bed835202
+judge_exit=0

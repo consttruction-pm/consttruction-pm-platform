@@ -1,0 +1,24 @@
+SC-36 browser witness — run 50427903836 (RED, kept as the run that found the harness bug)
+https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50427903836
+dispatched ref: main (run head aec5d4233 — the workflow file lives on main by design)
+tested commit, pinned by the sha input: f06c496e15985f9b2152a500e8e111875b5826d2 (PR #2565 head at the time)
+harness: projects-scenario-e2e.mjs  |  plan: success  |  witness: failure (harness_exit=1, then the gate refused)
+
+verdict lines, from the run log:
+  harness_exit=1
+  FILE projects-scenario-e2e/projects-scenario-evidence.json verdict=RED status=failed scenarios=10 pass=9 fail=1 gitHead=f06c496e1 testedCodeSha=f06c496e1 capturedAt=2026-12-19T01:52:58.148Z problems=[status=failed; scenarios_not_passing fail=1]
+  VERDICT refused red=1 of 1 reports (fixtures_skipped=0)
+
+what it measured
+  S1, S2, S2b, S3, S4, S4b, S5, S5b and S8 passed in a real Chromium against the served full-stack
+  preview on the merged tree — which is the witness that the seven converted create sites and the
+  read-first fork did not disturb any existing step. S8b failed, and its error was in the witness, not
+  in the product: PAGE_EVALUATION_FAILED / SyntaxError: missing ) after argument list, because the step
+  wrote fetch("/api/projects/${JSON.stringify(source)}/...") inside a Node template literal, so the
+  browser received fetch("/api/projects/"preview-rps-01"/scenario/copy-baselines"). Fixed in ba8f72faa
+  by concatenating with encodeURIComponent, the form this file already uses at its lines 1081, 1293,
+  1686 and 1734. No assertion was relaxed and no scenario was removed to get the green.
+
+kept here: projects-scenario-evidence.json (the artifact's own evidence record, 8356 bytes) and the
+harness log. The screenshots stay in the Actions artifact
+projects-scenario-e2e.mjs-witness-ci-50427903836 rather than in the repository.

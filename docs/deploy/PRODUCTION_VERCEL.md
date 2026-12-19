@@ -31,9 +31,22 @@ preview personas and demo data are never used by the production composition.
 | `/api/knowledge/…`, `/api/projects/{id}/knowledge` | `api/index.py` | knowledge locales, coverage, search, cards, project knowledge |
 | `/api/projects/{id}/ai-workbench/…` | `api/index.py` | AI Workbench context and command |
 | `/api/health/live`, `/api/health/ready` | `api/index.py` | liveness vs. database readiness, plus migration ledger version/table count/drift/boot outcomes |
+| `/workbench`, `/admin`, `/ai-workbench`, `/app.html` | `api/shell.py` | anonymous `GET` redirects to `/login?next=...` (row 74) |
+| `/cubi`, `/cubi/login`, `/enterprise` | `api/shell.py` | `/cubi` and `/cubi/login` answer the 776-byte public shell, `/cubi/dashboard` redirects; `/enterprise` is a `308` to `/cubi/` |
+| `/api/admin/...`, `/api/enterprise/tasks`, `/api/deployment/...`, `/api/v1/schedule/...` | `api/index.py` | an anonymous read refuses in 27, 69, 107, 124, 151 or 153 bytes |
+| `/api/signup`, `/api/account/password`, `/api/oauth/...`, `/api/mcp`, `/preview` | `api/index.py` | anonymous reads and writes answer 400, 401, 403 or 405, never a 404 |
+| `/.well-known/oauth-authorization-server` | no rewrite source | the issuer metadata answers only under `/api`: 200, 1,266 bytes, naming the configured origin |
 
-Everything else returns 404. Unsafe methods require both a same-origin
-`Origin`/`Referer` and `X-CSRF-Token` derived from the caller's own session.
+Everything else returns 404 for an authenticated caller, and a path the rewrite map does not name is
+answered by the platform instead: an unknown static path is a 79-byte `text/plain` "The page could
+not be found", and a `POST` to `/` or `/login` is a 405 with an empty body. Unsafe methods on an
+`api/shell.py` mount answer `405 {"code":"METHOD_NOT_ALLOWED"}` in 29 bytes without consulting the
+Origin arm, so the same-origin rule below is a property of the API surface only: there an unsafe
+method requires a same-origin `Origin`, or a same-origin `Referer` only when `Origin` is absent, and
+`X-CSRF-Token` derived from the caller's session, compared only when the request carries a
+`cp_session` value at all. An unauthenticated caller therefore sees 401 or 405 from a mounted
+namespace, 401 or 404 from the fallback router, a bare 403 from the Origin arm (row 73), and a
+platform 404 or 0-byte 405 outside the map (row 74).
 
 ## Required environment variables
 
@@ -7763,3 +7776,339 @@ stored readings, not a controlled experiment: no boot was forced to apply a step
 capability code changed: `git diff --name-only 13a9bc876..HEAD` prints one path,
 `docs/deploy/PRODUCTION_VERCEL.md`, so this row is measurement and correction only, with every figure
 readable from the twelve artifacts it names.
+
+## 2026-12-19 — the verb gate answers with no credential, and a door's refusal names its contract
+
+**Row 72 arrived, was gated, and is served, and it is the host this row probed.** Its gate read 43
+preconditions and 28 controls as `gate_open True` on `66b4775` against a census of 7 check rows with 66 of
+66 steps executed (@`merge-2571-1797662071.json`); the squash landed
+`92fac6b7354a9e23ba292733a04feec65c137f4a` with the landing tree equal to the predicted merge-tree and the
+one owned blob reading `SAME` (@`land-proof-row72-92fac6b73-out.txt`). The watcher needed one poll and no
+failed read, and the alias moved to `dpl_DhqYapFyPRXexw6Uzo96qdXatMTU`, created 5 seconds after the
+landing (@`build-row70-92fac6b73-READY.json`, whose door probe on that build reads the ready body at 854
+bytes). @`promotion-delay-row70-20261219T00-1797662475.json` joins 15 landings since 00:00:00Z against 19
+production builds: all 15 promoted, none open, median 8,797 seconds, longest 14,643 - and the +5 figure is
+a queue tail, because the same build carried `1a18a26e1` at +1,662.
+
+**What four rows repeated without measuring it.** @`catalog-probe-row70-post-92fac6b73-1797662346.json`
+(06:39:06Z, the re-probe on the build that serves now) prints `"verb_gate_observable_from_outside": false`
+inside its verdict, and rows 71 and 72 carry that sentence forward; row 69 generalises it to a cookie-less
+probe being unable to see a mount at all. The value is not a measurement: `probe-row70-catalog.py:227`
+writes it as a literal, and every write that probe sent carried a cookie, so it asked the CSRF wrapper a
+question about the door.
+
+**The wrapper's condition, read from the network rather than from the code.**
+`src/construction_pm/deployment/production_web.py:817-841` gates an unsafe method on two things, and the
+second is conditional: the Origin arm at :826-827, then at :829-833 `token =
+cookies.get(SESSION_COOKIE_NAME, "")` followed by `if token and not self.identity.verify_csrf(...)`. A
+truthy `cp_session` value is therefore what buys the token obligation. A same-host write that carries no
+session value falls through to `self.api_app(...)` at :841 and reaches
+`drift_settlement_routes.py:161-162`, which answers `405 METHOD_NOT_ALLOWED` naming the namespace's own
+contract. 162 grid cells (3 paths x 6 methods x 3 Origin states x 3 cookie states) plus 11 extra single
+calls measure exactly that: 14 grid cells answer `METHOD_NOT_ALLOWED` - the catalog door's `POST`, `PUT`,
+`DELETE` and `PATCH` in 161 bytes carrying `cubi-schema-catalog.v1`, and the settlement door's `PUT`,
+`DELETE` and `PATCH` in 163 bytes carrying `cubi-drift-settlement.v1`
+(@`gate-order-row73-1797665682.json`, 07:34:42Z, 18 self-tests, none failing). The claim is recomputed
+from the stored cells by a `derive` helper, and a planted code or a planted missing contract flips it, so
+the reading is not decorative.
+
+**The two ways a request reaches that answer are both conditional on the cookie.** `cp_session=` with an
+empty value behaves like no cookie at all: every write cell in that state equals its cookieless cell, and
+the catalog's `PUT` is 405 161 bytes carrying `cubi-schema-catalog.v1`. A cookie under the *wrong name*
+does the same: `cubi_session=not-a-real-session-value` at the settlement door is 405 163 bytes carrying
+`cubi-drift-settlement.v1`, because :829 reads the value under `cp_session` only
+(`drift_settlement_routes.py:67`). Only a truthy `cp_session` value turns the 405 into the register's 403
+`CSRF_TOKEN_INVALID` in 29 bytes, which is the figure rows 69 to 72 quoted correctly for the state they
+sent.
+
+**The Origin arm still stands in front, and it is stricter than the register says.** 72 of the 108 write
+cells answer 403 in 31 bytes, and the body is exactly `{"code":"CSRF_ORIGIN_MISMATCH"}` - no
+`message_key`, no `retryable`, no contract - for a path nothing owns as readily as for a door.
+`_origin_allowed` (`production_web.py:1083-1094`) compares `Origin` after `rstrip("/")` and falls back to
+a `Referer`'s `scheme://netloc` only when `Origin` is absent. Three extra cells confirm the arm from
+outside: an `Origin` of the alias plus a trailing slash is 405 161 like the exact host, a same-host
+`Referer` with no `Origin` and no session value is 405 161, and a same-host `Referer` *with* a session
+value is the 403 29 token refusal - while a foreign `Referer` is the bare 403 31. The accepted string is
+therefore production's `public_origin`, which is what row 71's session-gate read had to infer from a
+400/403 pair.
+
+**Reads never meet the wrapper, and two verbs no row tested do.** 0 of the 54 `GET`/`HEAD` cells carry a
+`CSRF_*` code, and each door's `GET` is the register's figure in all six Origin/cookie combinations: 401
+153 `cubi-drift-settlement.v1` and 401 151 `cubi-schema-catalog.v1`. `HEAD` is exempt at :825 and is in
+neither verb set, so all 18 door `HEAD` cells are 405 with the empty body the method requires, while the
+unowned path's `HEAD` is 401 without a session value and 404 with one. `OPTIONS` is exempt too and answers
+405 161 bytes carrying `cubi-schema-catalog.v1` with **no** `Origin` header at all. An unauthenticated
+caller with nothing but a method name learns which verbs a door implements and which contract version it
+speaks; no data, no session and no write path is disclosed by that answer, and the contract strings are
+public in this document.
+
+**The control rows 69 to 72 quote is a property of the path *and* the cookie.** This row's first probe
+found 401 107 where the register says 404 105 (@`preview-vs-prod-ready-1797663279.json`, 06:53:58Z, kept
+as the discovery record with its one failing self-test), and the cause was the cookie name, not
+production; the second probe turned that into a matrix (@`gate-matrix-row73-1797663809.json`, 07:03:29Z, 7
+self-tests, none failing) and the third into the grid above. Measured on the served build: unowned-path
+`GET` is 401 107 `SESSION_REQUIRED` with no session value, 401 107 with `cp_session=`, and 404 105
+`ROUTE_NOT_FOUND` only with a truthy value. The producing layer is not the family -
+`drift_settlement_routes.py:142-143` owns exact paths only - it is
+`project_lifecycle_routes.py:1799-1809`, which reads the cookie and refuses before any route resolution.
+Byte length identifies nothing: the same 107 bytes carry `SESSION_REQUIRED` there and `SESSION_NOT_FOUND`
+at `/api/audit`, and 105 versus 107 is exactly the two characters by which
+`ROUTE_NOT_FOUND`/`error.route.not_found` is shorter than `SESSION_REQUIRED`/`error.session.required`.
+Both bodies are stored.
+
+**The useful rule, which the grid states as a census.** Across the 162 grid cells the byte length by code
+is `CSRF_ORIGIN_MISMATCH` [31], `CSRF_TOKEN_INVALID` [29], `ROUTE_NOT_FOUND` [105], `METHOD_NOT_ALLOWED`
+[161, 163] and `SESSION_REQUIRED` [107, 151, 153], and exactly two codes ever carry a `contract_version`:
+`METHOD_NOT_ALLOWED` and `SESSION_REQUIRED`. So the discriminator between "this family answered" and "the
+fallback router answered" is the presence of that field, not the status and not the length; and the two
+doors stay distinguishable from each other, without a credential, by *which* contract they name - 163
+against 161 for a refused write, 153 against 151 for a refused read.
+
+**Same commit, two environments, and 16 of 18 cells differ.** @`gate-matrix-row73-1797663809.json` reads
+one ordered cell list on the production alias and on `dpl_3PnGUktAqToZTFdDhknooREkCAcg`, the preview
+deployment of `line4/production-witness-row72`, whose identity is parsed from the stored census
+@`vercel-ls-row73.json` rather than asserted. The alias ready body is 854 bytes over 34 leaves; that
+preview's is 110 bytes over 5 leaves with top keys `components`, `demo_data`, `runtime`, `status` and no
+`schema` key at all - 31 leaf paths alias-only, 2 preview-only. `/api/audit` answers 401 there only in the
+authentication shapes the alias uses; on the preview it is 403 115 `AUTHORIZATION_DENIED` in all three
+cookie states, and the catalog door answers 404 105 `ROUTE_NOT_FOUND` without a contract instead of 401
+151 with one. `/login` is 22,054 bytes on both sides, and the two cells that do agree are the two unowned
+paths carrying a session value, 404 105 `ROUTE_NOT_FOUND` on both hosts - the fallback router's answer,
+which the preview shares and the doors' refusals do not. `/login` being byte-identical on the two hosts
+makes the rest a runtime choice rather than a build: `apps/web/api/index.py:36-46` returns False from
+`_preview_selected()` when `VERCEL_ENV` or `VERCEL_TARGET_ENV` is `production`, and :49-64 shows a preview
+opting into the canonical PostgreSQL runtime only under `CUBI_PREVIEW_USE_CANONICAL_DATABASE`, which this
+line neither enabled nor assumed. Row 69 documented the preview's 110-byte body and the door not mounting;
+what this row adds is that the 405-carries-a-contract signal above is a property of the production
+environment, not of the module.
+
+**One instrument in this row refuses, and the refusal is the record.** @`verb-gates-row73-1797664392.json`
+(07:13:12Z) is the 90-cell grid that came first; it printed REFUSED on
+`cookie_put_without_origin_is_the_register_figure` because its fixture attributed the register's 403 29
+`CSRF_TOKEN_INVALID` to an *Origin-absent* request, and the cell it recorded for that state is 403 31
+`CSRF_ORIGIN_MISMATCH`. The comparator was right and the fixture was wrong, so the attribution is what
+moved: the 29-byte refusal needs a same-host `Origin` and a truthy session value, and the grid above
+reproduces both states under their own names.
+
+**What this changes in the living section.** The two sentences at the end of the routing table read
+"Everything else returns 404. Unsafe methods require both a same-origin `Origin`/`Referer` and
+`X-CSRF-Token` derived from the caller's own session." Measured on the served build, an unauthenticated
+caller does not see 404 at an API path (401 or 405 do), the `Referer` arm is only consulted when `Origin`
+is absent, and the token is only compared when a session value is present. The section now says so in five
+lines instead of two, which is the only edit above the status log: every line number below shifts by
+three, so the `## Deployment status` living limit that rows 71 and 72 put at 383 sits at 386 here and this
+row's own text at 7770. @`fix-row73-living.py` refuses unless the old pair occurs exactly once, the
+replacement adds exactly three lines, no line passes 106 columns, the file stays LF-only and ASCII, and a
+second application of the same edit finds nothing to replace. That leaves 73 `## ` headings in 7,906 lines
+and `git diff --name-only origin/main..HEAD` printing one path: this row is measurement and correction
+only, and every figure in it is readable inside the eleven artifacts it names.
+
+**What this does not prove.** No write verb was sent to the preview host, so its verb-gate answer is
+unmeasured rather than assumed equal; no platform-owner session has ever been held by this line, so no
+relation-level catalog read and no witnessed write exists here, and `AUTHORIZATION_DENIED` at :174-184
+stays a code path with no production witness; the grid's writes carry no resolvable session, and the two
+states that reach the router are refused by a verb or session gate before any repository is touched, which
+is an argument from the measured gate order plus a byte-stable ready body, not a database inventory. The
+canonical-origin decision row 43's alias map opened and row 59 priced stays with the owner, as does the
+`0bf5edcddbf59896`/`421eb7f3d904642b` fingerprint pair, and enabling `CUBI_PREVIEW_USE_CANONICAL_DATABASE`
+is an owner decision rather than this line's action. No capability code changed: `git diff --name-only
+92fac6b73..HEAD` prints one path, `docs/deploy/PRODUCTION_VERCEL.md`, so this row is measurement and
+correction only, with every figure readable from the eleven artifacts it names.
+
+## 2026-12-19 — the platform answers half the anonymous paths, and each API family signs its own refusal
+
+**Row 73 arrived, was gated, and is served, and it is the build this row probed.** Its gate read 52
+preconditions and 28 controls as `gate_open True` on `fd8e60623` against a census of 7 check rows with 66
+of 66 steps executed (@`merge-2575-1797669023.json`); the squash landed
+`fa19c2b846beaa4a56fa472f901206a07d5a407c` with the landing tree equal to the predicted merge-tree
+`388261020d9fbc10d254a7aeab17b5db4d28f3b8` and the one owned blob reading `SAME`
+(@`land-proof-row73-fa19c2b84-out.txt`). The three suite legs read 10,459 passed, 25 skipped and 17
+subtests each (@`ci-testlegs-row73.txt`). The alias moved to `dpl_FZXS8DMSxfGCoQ6dq1BkiG5UDg1Y`, created
+08:38:13Z and `Ready`, 324 seconds after the landing's committer time
+(@`build-row70-fa19c2b84-READY.json`), and both earlier door probes were re-run on that build: the row-69
+gate probe answers `MOUNTED + FAMILY ANSWERS + CSRF AND ORIGIN GATES HOLD + NOTHING WRITTEN` and the
+row-70 catalog probe `BOTH DOORS MOUNTED AND DISTINGUISHABLE, NOTHING WRITTEN`, each printing that
+sentence over a payload whose verdict booleans are all true
+(@`door-probe-row69-post-fa19c2b84-1797669592.json`,
+@`catalog-probe-row70-post-fa19c2b84-1797669614.json`, @`wait-build-row73-out.txt`).
+@`promotion-delay-row70-20261218T18-1797669657.json` joins 26 landings against 20 production builds: none
+left open, median 1,449.5 seconds, longest 14,643.
+
+**The question rows 69 to 73 left open.** Those rows recorded what an anonymous request *received*. None
+of them recorded *who sent it*. On this host four responders can answer a request that carries no
+credential, and a status code names none of them: the Vercel edge and its static site, the
+`api/shell.py` function, the `api/index.py` function, and inside the latter the module whose routes own
+the path. 67 cells - 33 page mounts, 34 API and well-known reads and writes, none of them carrying a
+session value this line does not hold - grade every one of those possibilities against a prediction
+derived from the code rather than typed from an earlier artifact: 0 failing cells, 50 of 50 code anchors
+read back from `git show origin/main:<path>`, and all 21 controls true
+(@`namespaces-row74-20261219T091113Z-1797671473.json`, 09:12:21Z, verdict
+`SURFACE MAPPED + NOTHING WRITTEN`).
+
+**The census of who answered.** Statuses split 401 x 20, 302 x 17, 200 x 8, 405 x 8, 404 x 5, 400 x 4,
+403 x 3, 308 x 2. `Content-Type` splits 37 `application/json`, 6 `text/html`, 3 `text/plain`, and 21
+cells with no `Content-Type` header at all - the 19 empty-body redirects plus the two empty-body 405s.
+The JSON bodies are not one shape: 16 distinct lengths - 15, 27, 29, 31, 32, 33, 58, 69, 98, 105, 107,
+120, 124, 151, 153 and 1,266 bytes - and one of them, 29, carries two different bodies,
+`ORIGIN_NOT_ALLOWED` and `METHOD_NOT_ALLOWED`, so a length separates shapes but never names one.
+
+**The platform answers the paths the rewrite map does not name.** `GET /definitely-not-a-file` is 404 in
+79 bytes of `text/plain` ending in the edge request id, and `POST /` and `POST /login` are 405 with an
+empty body - the second because `/login` rewrites to `/login.html` (`apps/web/vercel.json:101-102`)
+and a static file never reaches a function. Row 68 already said the 404 sentence is the edge's, not the
+runtime's; this row extends it to the verb. Inside the code the consequence is that the static handler at
+`production_web.py:1065-1080` never gets to answer its own `{"code":"NOT_FOUND"}` at :1070 for an
+anonymous unknown path, and that the dispatcher's fallthrough 405 at :558 - written for an unsafe method
+on a page path no named branch claims - is reachable only on a path the map sends to a function. Neither
+was observed on production here, and every measured 405 came from a named arm instead: `_app` at
+:867-868, `_cubi` at :1004-1005, `http/mcp_http_routes.py:149-150`, `http/oauth_routes.py:251`.
+
+**A length that matches a runtime code proves nothing, and a platform body has no stable hash.** The
+same build answers a request whose `Host` header names a deployment that does not exist with 404 in 107
+bytes of `text/plain` - exactly the length of the lifecycle family's `{"code":"SESSION_REQUIRED",...}`
+JSON (@`row74-forged-host-1797671792.json`, whose body ends `fra1::7rbqn-1797671795929-...`). Two reads of
+that shape, 15 seconds apart, hash differently (`b2cb32bd` and `bf6c2102`) because the request id is part
+of the body (@`row74-issuer-derivation-1797671777.json`), so no fixture in this register can pin a
+platform body by digest. Row 73's rule that byte length identifies nothing now reaches the layer below
+the application as well.
+
+**The sanitizer's `Location` forms, measured rather than inferred.** All 17 `302` responses have an empty
+body and carry `/login?next=` plus `quote(target)`, nine distinct values in all; the quoting leaves `/`
+literal and escapes `?`, `=` and `&`, so
+`/app/activities` appears unescaped inside `next=/app/activities` while `/app?view=live` appears as
+`next=/app%3Fview%3Dlive`. `production_web.py:280-353` then decides the target: an unknown module falls
+back to the literal `f"{WORKBENCH_PATH}/"` at :284, which is why `/app/9bad` redirects to
+`/login?next=/workbench/` (:323-328, the segment must start with a letter); a project id containing `/`
+is dropped and replaced by `?view=live` (:342-347); an extra query key drops the project entirely
+(:336-337); a repeated `project` does the same (:339-340); `/ai-workbench` keeps only `lang`, `studio` and
+a single clean `project`, in the sanitizer's own insertion order rather than the request's, so
+`?project=<uuid>&lang=fa` becomes `next=/ai-workbench%3Flang%3Dfa%26project%3D<uuid>` and
+`?project=<uuid>&evil=1` becomes bare `/ai-workbench` (:301-317). Two forms are not the sanitizer's work:
+the trailing slash on `/app/activities/` is consumed by the rewrite source `/app/:path*/`
+(`apps/web/vercel.json:49`) before the function sees it, and `/app.html` reaches the function as
+`__path=app` (:97-98), which is why it answers the same `Location` as `/app`, not a static miss.
+`HEAD /app` carries the identical header, so the redirect belongs to the dispatch, not to the body.
+
+**`/enterprise` is a 308, and 308 appears nowhere in the app's reason map.** `production_web.py:530-536`
+returns `308, [("Location", CUBI_PATH + "/" ...)]` with the query preserved: `/enterprise?tab=risks`
+redirects to `/cubi/?tab=risks`. The map at :480-494, which turns a status into a reason phrase, has no
+308 key, so
+the tuple is returned with no reason at all - a status the register's routing table did not list until
+this row. The target is the document, not the shell: `/cubi` and `/cubi/login` answer 200 with the
+776-byte public home (:995-1039, `CUBI_PUBLIC_PATHS`), while `/cubi/dashboard` and `/cubi/enterprise` are
+302, because :1008-1009 tests the path against the public set before the session gate.
+
+**Two layers refuse the same class of request, each with its own 403 body.** The wrapper's arm is
+`production_web.py:825-827`: an unsafe method on an `api/index.py` route meets `_origin_allowed` before
+any session
+lookup, so `PUT /api/admin/dashboard` and `PUT /api/deployment/catalog` sent with no `Origin` header
+at all answer 403 in 31 bytes `{"code":"CSRF_ORIGIN_MISMATCH"}`. Four routes in the same module test
+the origin themselves and answer 29 bytes `{"code":"ORIGIN_NOT_ALLOWED"}` - :565 in `_login`, :627 in
+`_signup`, :666 in `_logout`, :750 in `_change_password`, the body of the `POST` dispatch at :515 -
+and only the first of those is a measured cell in this grid, `POST /api/session` from a foreign
+origin. The two lengths differ by exactly the two extra characters of the code literal, so a byte
+count separates the layers while the shorter body is what says a route answered before the wrapper
+could. An empty
+JSON body is refused by the route, not the gate: `/api/session` POST `{}` is 400 32 bytes
+`LOGIN_REQUEST_INVALID` even with a same-host `Referer` standing in for `Origin`, and `/api/signup` POST
+`{}` is 400 33 bytes `SIGNUP_REQUEST_INVALID` (:509, :623-638).
+
+**The OAuth family runs without the browser gate, and its metadata names the configured origin.**
+:517-527 dispatches the whole `OAUTH_API_PREFIX` surface with `browser_gate=False`, so
+`PUT /api/oauth/device` - an unsafe method with no `Origin` header and no session - reaches the module
+and answers 401 in 107 bytes rather than the wrapper's bare 31-byte origin refusal. `GET /api/oauth/token`
+is 405 in 58 bytes with `Allow: POST` and OAuth-style keys `error`, `error_description`
+(`http/oauth_routes.py:251`), and a `POST` from a foreign origin is 400 in 98 bytes
+`unsupported_grant_type` (:527) - the family speaks RFC 6749, not the platform's `code` shape. The RFC
+8414 document is 200 in 1,266 bytes with 14 keys, and its `issuer` is
+`https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` on both the alias and the
+deployment-specific URL of the same build, byte-identical (`39be9104`), so the value comes from
+`CONSTRUCTION_PM_PUBLIC_ORIGIN` and not from the `Host` header this row tried to forge
+(@`row74-issuer-read-1797671758.json`, @`row74-issuer-derivation-1797671777.json`). Row 71 resolved that
+variable by hashing candidates against a stored digest; this row reads it back out of a public document.
+
+**The issuer root is where that document belongs and the rewrite map never sends a request there.**
+`production_web.py:445-454` is written for exactly that path: a rewrite naming a `.well-known/` target
+"restores that path instead of nesting it under /api". Nothing reaches it at the root, because
+`apps/web/vercel.json` has no source for `/.well-known/...` - only the `/api/:path*` catch-all at :129 -
+so the root is the platform's 79-byte 404 and the metadata is reachable only as
+`/api/.well-known/oauth-authorization-server`. A discovery, recorded rather than fixed here: the
+one-line change is a rewrite source, not a code change, and it moves a public OAuth surface, so it
+belongs in a unit that can gate it. No capability code is touched by this row.
+
+**Machine routes are answered ahead of the session gate.** `GET /api/v1/schedule/worker/status` is 404 in
+124 bytes carrying `SCHEDULING_WORKER_DISABLED` (`scheduling_job_api.py:339`) with no cookie at all, while
+`GET /api/v1/schedule/query` on the same prefix is 401 in 107 bytes: the worker branch at
+`http/project_lifecycle_routes.py:1801-1807` runs before `if not session_id:` at :1808. A deployment can
+therefore be asked whether its scheduling worker is enabled without a credential, which row 69's mount
+inventory did not cover because it looked at the API door, not at the ordering inside it.
+
+**Each family signs its own refusal, so the body identifies the module.** The knowledge family answers 401
+in 69 bytes with *spaced* separators and `message_key` = `error.session_required`
+(`knowledge/http_routes.py:86, 528, 541`) - underscores where the lifecycle family uses dots
+(`http/project_lifecycle_routes.py:1809`), and default separators where :13205 passes
+`separators=(",", ":")`. Four modules share one minimal body: `/api/admin/dashboard`,
+`/api/enterprise/tasks`, `/api/projects/{id}/workbench/context` and `/api/account/password` all answer
+401 in 27 bytes `{"code":"SESSION_REQUIRED"}` (`global_administration_http.py:28, 53`,
+`enterprise_task_http.py:52`, `ai_workbench/http.py:105, 141`). The two deployment doors carry
+`contract_version` in 151 and 153 bytes (`http/drift_settlement_routes.py:69-73`), which is row 73's
+discriminator, and `/api/mcp` is a fourth shape: 405 in 120 bytes with keys `error` and `message` plus
+`Allow: POST, DELETE` (`http/mcp_http_routes.py:149-150`). An unauthenticated caller can therefore tell
+which module answered without owning a path in it - and can tell that `/api/zzz-no-such-family` was
+answered by the fallback router instead: 401 in 107 bytes with no session value (:1808-1809), 404 in 105
+bytes `ROUTE_NOT_FOUND` with a value (:11205).
+
+**The register's own table did not know any of this.** The routing table above the `## Deployment status`
+limit had 14 path rows carrying 21 distinct literals, and 18 of the 19 families this row probed were
+absent from them; the only family the table named was the knowledge one, and only through the literal
+`/api/knowledge/` plus an ellipsis. That is why the table now has 19 rows and why the sentence under it
+says which layer answers rather than promising a 404. The comparison is not decorative in either
+direction: the same helper that reports 18 absent families reports `/login`, `/app`, `/api/session`,
+`/api/health/live` and `/api/health/ready` as present, and a `covered()` that matched nothing would fail
+that half of the control.
+
+**One instrument refused, and the refusal is the record.**
+@`namespaces-row74-20261219T0905Z-1797671242.json` (09:08:21Z) already printed 0 failing cells and
+50 of 50 anchors while refusing with `grid_is_beyond_the_register_table=False`. The cause was two
+definitions of `covered()` in the same file: the later one won, and it dropped the guard that skips the
+empty stem, so the landing row's literal `/` was a prefix of every path in the grid and nothing could
+read as undocumented. A control that can only pass by being wrong passes nowhere; the surviving
+definition keeps the guard and the run above pairs it with the positive half named in the paragraph
+before this one.
+
+**What this changes in the living section.** Five rows join the routing table and the five-line sentence
+block under it becomes ten lines: the table now names the shell mounts, the API families and the
+well-known document, and the prose says that an unknown path and a write to a static mount are answered
+by the platform, that a shell mount's unsafe method never meets the Origin arm, and that the same-origin
+rule is therefore a property of the API surface only. Those ten lines plus five table rows are the whole
+edit above the status log, so the `## Deployment status` living limit that row 73 put at 386 sits at 396
+here, row 73's own heading moves from 7770 to 7780, and this row's heading sits at 7918 in 74 `## `
+headings and 8,115 lines. @`fix-row74-living.py` refuses unless the base file is exactly origin/main's
+blob, the old pair occurs exactly once in the living region, the replacement is not already there, the
+table anchor is unique and above the limit, no added prose line passes 106 columns, and no added row is
+wider than the living table's current widest row; it then prints the new limit, the moved heading, the
+delta and `VERDICT LIVING AMENDED`. @`append-row74.py` re-splices the appended block idempotently and
+refuses on a second em dash, on any non-ASCII body character, on the wrap budget, on an unresolved
+citation, or unless every heading line, ordinal and total the prose names measures right. The row's own
+figures re-derive from the artifacts in @`check-row74-figures.py`: 63 artifact fields, 14 text markers,
+55 computed facts, 49 code ranges, three silences and 17 register figures, plus four planted errors that
+each have to be caught or the instrument prints a red and exits non-zero.
+
+**What this does not prove.** No authenticated view of any of these paths exists here: this line has
+never held a platform-owner session or a product credential, so every cell is an anonymous answer, and
+the register's claim that an authenticated caller sees 404 for everything else stays inherited rather
+than re-measured. No write verb was sent to another line's preview deployment, and the two empty-body 405s
+are the platform's, so the fallthrough at :558 stays unobserved on production.
+The edge's status and body set is Vercel's contract, not this repository's, and the two 107-byte readings
+that hash differently are evidence of that rather than a defect to pin. Main had moved four times since
+`fa19c2b84` by the time this row read the alias at 09:53:29Z - `febf5d6b1`, `75092c80a`, `d0c224691` and
+`36b760e1d` - and the alias still served `dpl_FZXS8DMSxfGCoQ6dq1BkiG5UDg1Y` at 75 minutes old, with
+`75092c80a`, `d0c224691` and `36b760e1d` having no production build at all; the instrument pairs each
+landing with the newest build created at or after it, so the +5 seconds it prints for `febf5d6b1`
+describes the row-73 build rather than a second one
+(@`promotion-delay-row70-20261219T08-1797674009.json`, @`promo-row74-later-out.txt`). The grid therefore
+measures the row-73 build, and it measures main's document text because the register blob is identical
+across all of them (`d16a4d29658eb957259643bdbcc842e29084fe56`). The canonical-origin decision that
+row 43's alias map opened and row 59 priced stays with the owner, as does the
+`0bf5edcddbf59896`/`421eb7f3d904642b` fingerprint pair, and the `.well-known` rewrite source named above
+is a proposal this row did not implement.

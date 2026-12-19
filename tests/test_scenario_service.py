@@ -21,6 +21,7 @@ from construction_pm.activity_master_repository import (
     SQLiteActivityMasterRepository,
 )
 from construction_pm.application.authorization import (
+    PLATFORM_OWNER_ROLE,
     AuthorizationError,
     default_project_policy,
 )
@@ -33,6 +34,7 @@ from construction_pm.importing.reference_journal import SQLiteReferenceJournal
 from construction_pm.p6_baseline_activity_repository import P6BaselineActivity
 from construction_pm.p6_baseline_assignment import P6BaselineRoleAssignment
 from construction_pm.p6_baseline_repository import P6Baseline
+from construction_pm.p6_data_limits import DataLimits, P6DataLimitPolicy
 from construction_pm.preview.runtime import (
     PreviewRepositories,
     PreviewProjectInitializer,
@@ -50,6 +52,7 @@ from construction_pm.relationship_master_repository import (
     SQLiteRelationshipMasterRepository,
 )
 from construction_pm.scenario_api import (
+    SCENARIO_COPY_BASELINES_VERSION,
     SCENARIO_SERVICE_VERSION,
     ScenarioError,
     ScenarioService,
@@ -116,6 +119,9 @@ class Harness:
         connection: sqlite3.Connection | None = None,
         *,
         sessions: PreviewSessionRepository | None = None,
+        # The ceiling tests hand the service an Admin Preferences policy; every other test
+        # leaves it None, which is what an unwired surface does and takes the tab's default.
+        data_limits: object | None = None,
     ) -> None:
         # The overrides exist for the concurrency suite: two service stacks over one
         # file-backed database sharing one session store, so two HTTP-shaped callers can
@@ -150,6 +156,7 @@ class Harness:
             baselines=self.repositories.baselines,
             baseline_activities=self.repositories.baseline_activities,
             baseline_role_assignments=self.repositories.baseline_assignments,
+            data_limits=data_limits,  # type: ignore[arg-type]
             clock=self.clock,
             audit=self.audit,
         )
@@ -663,6 +670,234 @@ def test_a_malformed_copy_baselines_answer_is_refused(harness: Harness) -> None:
             session_id, SOURCE, options={"copy_baselines": 3}, now=harness.clock()
         )
     assert refused.value.code == "SCENARIO_OPTION_INVALID"
+
+
+def _ceiling_stack(count: int) -> Harness:
+    """A harness whose Admin Preferences tab allows ``count`` baselines to be copied.
+
+    The tab is the authority the Copy column is bounded by (G57535-02 corpus
+    30103-30107), so the ceiling is handed to the service as the same
+    ``P6DataLimitPolicy`` object the Administration screen is wired to, not as a
+    number the fixture invented.
+    """
+
+    limits = DataLimits.defaults().replaced(baselines_copied_with_project=count)
+    return Harness(
+        data_limits=P6DataLimitPolicy(lambda tenant_id, project_id: limits)
+    )
+
+
+def test_the_copy_baselines_read_answers_the_dialog(harness: Harness) -> None:
+    """Copy Baselines dialog box, corpus 30097-30107, read through the product's stores.
+
+    Three columns are documented and each is answered from the store that owns it: the
+    available baselines, the read-only Project Baseline marker (which the Assign
+    Baselines dialog writes, so it is read from the role slot and not from a copy), and
+    the Admin Preferences number the Copy column is bounded by.
+    """
+
+    session_id = harness.sign_in("author-1", ("project_admin",))
+    _seed_source(harness, session_id)
+    _capture_baseline(harness, "BL-1", "Baseline 1", {"A100": "WBS-STRUCT"})
+    _capture_baseline(harness, "BL-2", "Baseline 2", {"A110": None})
+    harness.repositories.baseline_assignments.assign(
+        P6BaselineRoleAssignment(
+            scope=harness.scope(SOURCE),
+            role="PROJECT",
+            baseline_id="BL-2",
+            assigned_at=NOW.isoformat(),
+            assigned_by="author-1",
+        ),
+        replace=False,
+    )
+
+    answer = harness.service.copy_baselines(
+        session_id, SOURCE, now=harness.clock(), actor_roles=frozenset({"project_admin"})
+    )
+
+    assert answer["contract_version"] == SCENARIO_COPY_BASELINES_VERSION, answer
+    assert answer["kind"] == "scenario_copy_baselines", answer
+    assert answer["source"]["project_id"] == SOURCE, answer
+    assert [row["baseline_id"] for row in answer["baselines"]] == ["BL-1", "BL-2"], answer
+    # "Project Name/Baseline Name: The Project baselines that are available."
+    assert {row["name"] for row in answer["baselines"]} == {"Baseline 1", "Baseline 2"}
+    assert {row["project_name"] for row in answer["baselines"]} == {"Tower Block A"}
+    # "Project Baseline: A read-only checkbox column that is marked if the baseline is
+    # selected as the project baseline." Only BL-2 holds the slot.
+    assert [row["is_project_baseline"] for row in answer["baselines"]] == [False, True], answer
+    # The tab's default, because this harness is deliberately unwired: an unwired surface
+    # answers the tab's widest value, never a narrower one.
+    assert answer["max_copy"] == 50, answer
+    # The read writes nothing: no reflection, no audit row.
+    assert harness.scenarios.list_for_source(PREVIEW_TENANT_ID, SOURCE) == ()
+    assert harness.audit.events == []
+
+
+def test_the_project_baseline_marker_follows_the_slot_not_the_type(harness: Harness) -> None:
+    """Help's slot is the marker's only source, including when it holds the live project.
+
+    A baseline whose ``baseline_type`` is PRIMARY is not therefore the project baseline --
+    the Assign Baselines dialog decides (corpus 30101-30102) -- and when that dialog was
+    answered with "the current project", no row is marked, because there is no snapshot
+    behind the slot.
+    """
+
+    session_id = harness.sign_in("author-1", ("project_admin",))
+    _seed_source(harness, session_id)
+    _capture_baseline(harness, "BL-1", "Baseline 1", {"A100": "WBS-STRUCT"})
+
+    unassigned = harness.service.copy_baselines(session_id, SOURCE, now=harness.clock())
+    assert [row["is_project_baseline"] for row in unassigned["baselines"]] == [False]
+
+    harness.repositories.baseline_assignments.assign(
+        P6BaselineRoleAssignment(
+            scope=harness.scope(SOURCE),
+            role="PROJECT",
+            baseline_id=None,
+            assigned_at=NOW.isoformat(),
+            assigned_by="author-1",
+            source_kind="CURRENT_PROJECT",
+        ),
+        replace=False,
+    )
+    current = harness.service.copy_baselines(session_id, SOURCE, now=harness.clock())
+    assert [row["is_project_baseline"] for row in current["baselines"]] == [False], current
+
+    harness.repositories.baseline_assignments.assign(
+        P6BaselineRoleAssignment(
+            scope=harness.scope(SOURCE),
+            role="PRIMARY",
+            baseline_id="BL-1",
+            assigned_at=NOW.isoformat(),
+            assigned_by="author-1",
+        ),
+        replace=True,
+    )
+    other_slot = harness.service.copy_baselines(session_id, SOURCE, now=harness.clock())
+    assert [row["is_project_baseline"] for row in other_slot["baselines"]] == [False], (
+        "the PRIMARY slot is not the Project Baseline column"
+    )
+
+
+def test_a_source_without_baselines_answers_the_dialog_as_empty(harness: Harness) -> None:
+    """p.20 of 61, corpus 15420-15421: with no baselines there is no dialog to paint.
+
+    The list itself is the visibility answer, so the read returns an empty set rather
+    than inventing a flag, and the client creates the reflection directly.
+    """
+
+    session_id = harness.sign_in("author-1", ("project_admin",))
+    _seed_source(harness, session_id)
+
+    answer = harness.service.copy_baselines(session_id, SOURCE, now=harness.clock())
+    assert answer["baselines"] == (), answer
+    assert answer["source"]["project_id"] == SOURCE, answer
+
+
+def test_selection_beyond_the_admin_ceiling_is_refused_and_writes_nothing() -> None:
+    """Corpus 30103-30107 turns the tab's number into a bound on the create, too.
+
+    Three shapes of the same overflow are refused, and each refusal is checked to have
+    written nothing: a reflection that quietly held fewer baselines than the operator
+    marked would misreport itself in the difference dialog that follows.
+    """
+
+    stack = _ceiling_stack(1)
+    try:
+        session_id = stack.sign_in("author-1", ("project_admin",))
+        _seed_source(stack, session_id)
+        _capture_baseline(stack, "BL-1", "Baseline 1", {"A100": "WBS-STRUCT"})
+        _capture_baseline(stack, "BL-2", "Baseline 2", {"A110": None})
+
+        with pytest.raises(ScenarioError) as every:
+            stack.service.create_reflection(
+                session_id, SOURCE, options={"copy_baselines": True}, now=stack.clock()
+            )
+        assert every.value.code == "BASELINE_COPY_COUNT_LIMIT_REACHED", every.value.code
+        assert every.value.detail["limit"] == 1, every.value.detail
+        assert every.value.detail["value"] == 2, every.value.detail
+        assert every.value.detail["kind"] == "baselines_copied_with_project", every.value.detail
+
+        with pytest.raises(ScenarioError) as marked:
+            stack.service.create_reflection(
+                session_id,
+                SOURCE,
+                options={"copy_baselines": ["BL-1", "BL-2"]},
+                now=stack.clock(),
+            )
+        assert marked.value.code == "BASELINE_COPY_COUNT_LIMIT_REACHED", marked.value.code
+
+        # Inside the ceiling the same request goes through, and the dialog read agrees with
+        # the create about what the bound is.
+        assert (
+            stack.service.copy_baselines(session_id, SOURCE, now=stack.clock())["max_copy"] == 1
+        )
+        one = stack.service.create_reflection(
+            session_id, SOURCE, options={"copy_baselines": ["BL-1"]}, now=stack.clock()
+        )
+        assert one["copy"]["baselines"] == 1, one
+        assert stack.scenarios.list_for_source(PREVIEW_TENANT_ID, SOURCE).__len__() == 1
+    finally:
+        stack.close()
+
+
+def test_the_ceiling_counts_baselines_not_clicks() -> None:
+    """A baseline marked twice is one baseline, so it cannot cross the bound twice."""
+
+    stack = _ceiling_stack(1)
+    try:
+        session_id = stack.sign_in("author-1", ("project_admin",))
+        _seed_source(stack, session_id)
+        _capture_baseline(stack, "BL-1", "Baseline 1", {"A100": "WBS-STRUCT"})
+
+        twice = stack.service.create_reflection(
+            session_id,
+            SOURCE,
+            options={"copy_baselines": ["BL-1", "BL-1"]},
+            now=stack.clock(),
+        )
+        assert twice["copy"]["baselines"] == 1, twice
+    finally:
+        stack.close()
+
+
+def test_the_platform_owner_is_not_bound_by_the_copy_ceiling() -> None:
+    """The owner exemption is documented once and has to hold on this surface too.
+
+    ``p6_data_limits.for_actor`` carries the 2026-12-06 instruction that the platform-owner
+    account is the single exception to a ceiling. The scenario route is the surface that
+    knows the session's roles, so a create that arrives with them must not be refused by the
+    number that binds everyone else -- and the same session without roles still is.
+    """
+
+    stack = _ceiling_stack(1)
+    try:
+        session_id = stack.sign_in("author-1", ("project_admin",))
+        _seed_source(stack, session_id)
+        _capture_baseline(stack, "BL-1", "Baseline 1", {"A100": "WBS-STRUCT"})
+        _capture_baseline(stack, "BL-2", "Baseline 2", {"A110": None})
+
+        bound = stack.service.copy_baselines(
+            session_id, SOURCE, now=stack.clock(), actor_roles=frozenset({"project_admin"})
+        )
+        exempt = stack.service.copy_baselines(
+            session_id, SOURCE, now=stack.clock(), actor_roles=frozenset({PLATFORM_OWNER_ROLE})
+        )
+        assert bound["max_copy"] == 1, bound
+        # The dialog answers "not bounded" rather than the stored number, because a column that
+        # refuses markings the create then accepts would be lying about what may be marked.
+        assert exempt["max_copy"] is None, exempt
+
+        copied = stack.service.create_reflection(
+            session_id,
+            SOURCE,
+            options={"copy_baselines": True},
+            now=stack.clock(),
+            actor_roles=frozenset({PLATFORM_OWNER_ROLE}),
+        )
+        assert copied["copy"]["baselines"] == 2, copied
+    finally:
+        stack.close()
 
 
 def test_a_failed_copy_leaves_an_unlinked_reflection_and_is_audited(

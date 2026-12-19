@@ -41,6 +41,7 @@ from construction_pm.privilege_gates import (
     GATE_RULES,
     MODULE_DENIED,
     MODULE_HELP_PAGE,
+    MODULE_UNLISTED,
     MODULE_V26_PAGE,
     PRIVILEGE_DENIED,
     PROJECT_ACCESS_HELP_PAGE,
@@ -60,6 +61,7 @@ from construction_pm.privilege_gates import (
 )
 from construction_pm.security_privileges import (
     GLOBAL_SCOPE,
+    MODULE_KEYS,
     MODULES,
     PRIVILEGE_BY_KEY,
     PROJECT_SCOPE,
@@ -598,6 +600,97 @@ def test_the_module_denial_names_the_module_and_where_to_change_it() -> None:
 def test_the_module_catalogue_and_the_gate_agree_on_keys() -> None:
     assert ENGINEERING_MODULE in {module.key for module in MODULES}
     assert {module.key for module in MODULES} == {"engineering", "enterprise"}
+
+
+def test_a_key_the_module_tab_cannot_tick_refuses_instead_of_bridging() -> None:
+    """The TOOLS-007 finding, generalised: an unlisted key has no checkbox.
+
+    p. 60 / p. 480 make entry a checkbox on a closed list, and the store refuses
+    to write a row for anything outside it
+    (:meth:`SecurityProfileService.set_module_access`,
+    ``security_profiles.py:1590``; Admin > Users answers ``MODULE_UNKNOWN`` at
+    ``user_directory.py:868`` and ``:1078``). So ``module_key not in stored`` is
+    true by construction for such a key — which is the very shape the legacy
+    bridge reads as "the tab never spoke about this account". The bridge is about
+    accounts, not about keys: D-50 keeps Visualizer out of ``MODULES`` on purpose,
+    and a gate that granted it entry would undo that ruling silently.
+    """
+
+    decision = evaluate_module_gate(
+        module_key="visualizer", target=_target(), service=_FakeModules({})
+    )
+    assert (decision.allowed, decision.reason) == (False, MODULE_UNLISTED)
+    # Every other account's rows being ticked changes nothing for a key the tab
+    # does not list: the refusal is about the key, not about the account.
+    for stored in ({"engineering": True}, {"engineering": True, "enterprise": True}):
+        other = evaluate_module_gate(
+            module_key="visualizer", target=_target(), service=_FakeModules(stored)
+        )
+        assert other.allowed is False
+
+
+def test_the_legacy_bridge_still_answers_for_a_listed_module_with_no_rows() -> None:
+    """The refusal above must not reach accounts, only keys.
+
+    An ``engineering`` row that Admin > Users never wrote stays a grant (see
+    :func:`test_an_account_the_module_tab_never_touched_keeps_entering`), so every
+    key in the catalogue has to bypass the unlisted branch.
+    """
+
+    for module_key in sorted(key for key in MODULE_KEYS):
+        decision = evaluate_module_gate(
+            module_key=module_key, target=_target(), service=_FakeModules({})
+        )
+        assert (decision.allowed, decision.reason) == (True, "legacy-module-bridge")
+
+
+def test_an_unlisted_key_refuses_even_without_a_profile_store() -> None:
+    """No store means no checkboxes at all, which cannot imply a grant."""
+
+    decision = evaluate_module_gate(
+        module_key="visualizer", target=_target(), service=None
+    )
+    assert (decision.allowed, decision.reason) == (False, MODULE_UNLISTED)
+
+
+def test_the_owner_still_enters_an_unlisted_module_key() -> None:
+    """Invariant 1 is unconditional, so it stays checked before the key is."""
+
+    decision = evaluate_module_gate(
+        module_key="visualizer", target=_target(owner=True), service=_FakeModules({})
+    )
+    assert (decision.allowed, decision.reason) == (True, "platform-owner")
+
+
+def test_the_unlisted_denial_detail_names_the_key_and_invents_no_route() -> None:
+    """``module_denial_detail`` has no ModuleDefinition to look up for this key."""
+
+    decision = evaluate_module_gate(
+        module_key="visualizer", target=_target(), service=_FakeModules({})
+    )
+    detail = module_denial_detail("visualizer", decision)
+    assert detail["module"] == "visualizer"
+    assert detail["module_label"] == "visualizer"
+    assert detail["route"] == ""
+    assert detail["reason"] == MODULE_UNLISTED
+    assert detail["help_document"] == "G57530-01"
+    assert detail["v26_page"] == MODULE_V26_PAGE
+
+
+def test_the_unlisted_branch_is_reachable_only_through_the_catalogue() -> None:
+    """Guard against a future key being refused while the tab still lists it.
+
+    The gate and the store must read the same list, or a module that becomes
+    real would be locked out by :data:`MODULE_KEYS` on one side and accepted on
+    the other.
+    """
+
+    for module in MODULES:
+        assert module.key in MODULE_KEYS
+        decision = evaluate_module_gate(
+            module_key=module.key, target=_target(), service=_FakeModules({module.key: True})
+        )
+        assert (decision.allowed, decision.reason) == (True, "module-granted"), module.key
 
 
 @pytest.mark.parametrize(

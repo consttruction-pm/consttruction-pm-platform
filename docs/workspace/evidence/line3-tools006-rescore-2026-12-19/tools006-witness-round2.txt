@@ -1,0 +1,110 @@
+start 2026-12-19T05:22:28Z head=0051a8f6437b278cad066a7ed515dacfbecc0688
+bundle before: 2026-12-18 08:46:22.121253400 +0330 5727325 hits=0
+
+> @construction-pm/web@0.1.0 build
+> tsc -p tsconfig.build.json && npx --yes esbuild@0.28.2 src/main.ts src/landing-entry.ts src/global-assistant-launcher.ts src/enterprise-entry.ts src/ai-workbench-entry.ts --bundle --format=esm --target=es2022 --outdir=dist/web/src --entry-names=[name].bundle
+
+
+  dist\web\src\main.bundle.js                         5.7mb
+  dist\web\src\global-assistant-launcher.bundle.js  580.8kb
+  dist\web\src\ai-workbench-entry.bundle.js         548.2kb
+  dist\web\src\landing-entry.bundle.js              502.9kb
+  dist\web\src\enterprise-entry.bundle.js           488.7kb
+
+Done in 27843ms
+build exit=0 2026-12-19T05:24:53Z
+bundle after: 2026-12-19 08:54:52.526944900 +0330 5943466 hits=3
+starting a disposable full-stack preview for this witness
+preview up at http://127.0.0.1:52089 over C:\Users\SAAMFF~1\AppData\Local\Temp\cubi-preview-e2e-oYNZRx\preview-e2e.sqlite3
+
+[S0] Help's precondition — assignments inside the estimated element — arrives through the product's own write routes
+  PASS S0. Help's precondition — assignments inside the estimated element — arrives through the product's own write routes
+
+[S1] Tools > Top Down Estimation opens the window Ch. 11 step 1 names, with Ch. 14's fields
+  captured top-down-estimation-v26\S1-tools-menu-opens-the-window.png
+  PASS S1. Tools > Top Down Estimation opens the window Ch. 11 step 1 names, with Ch. 14's fields
+
+[S2] steps 2-4: estimate labor, browse the WBS, select it — the read-outs are the server's
+  captured top-down-estimation-v26\S2-selected-wbs-read-outs.png
+  PASS S2. steps 2-4: estimate labor, browse the WBS, select it — the read-outs are the server's
+
+[S3] steps 5-7: Prior Experience, 400 units, 50% adjustment answers 600.00
+  captured top-down-estimation-v26\S3-distribution-for-400-units.png
+  captured top-down-estimation-v26\S3-adjustment-50-answers-600.png
+  PASS S3. steps 5-7: Prior Experience, 400 units, 50% adjustment answers 600.00
+
+[S4] the weights precondition stores, reads back, and moves into the distribution
+  captured top-down-estimation-v26\S4-weights-stored.png
+  captured top-down-estimation-v26\S4-weights-carried-into-the-distribution.png
+  PASS S4. the weights precondition stores, reads back, and moves into the distribution
+
+[S5] step 8: Save As stores the estimate without touching a single activity
+  captured top-down-estimation-v26\S5-saved-without-applying.png
+  PASS S5. step 8: Save As stores the estimate without touching a single activity
+
+[S6] step 9: Apply asks first and writes nothing, then writes remaining units only
+  captured top-down-estimation-v26\S6-apply-asks-first.png
+  captured top-down-estimation-v26\S6-applied-receipt.png
+  PASS S6. step 9: Apply asks first and writes nothing, then writes remaining units only
+
+[S7] the function-point procedure answers UFP, TDI and Estimated Units from the server
+  captured top-down-estimation-v26\S7-function-point-estimation-dialog.png
+  captured top-down-estimation-v26\S7-data-and-transactions-counts.png
+  captured top-down-estimation-v26\S7-ufp-calculated-from-counts.png
+  captured top-down-estimation-v26\S7-system-characteristics-picked.png
+  captured top-down-estimation-v26\S7-function-point-totals.png
+  captured top-down-estimation-v26\S7-function-point-units-answered-by-server.png
+  PASS S7. the function-point procedure answers UFP, TDI and Estimated Units from the server
+
+[S8] the fourth procedure: History, select the estimate, Apply replays its stored numbers
+  captured top-down-estimation-v26\S8-history-lists-the-register.png
+  captured top-down-estimation-v26\S8-general-tab.png
+  captured top-down-estimation-v26\S8-assumptions-and-notes.png
+  captured top-down-estimation-v26\S8-history-asks-first.png
+  captured top-down-estimation-v26\S8-history-applied.png
+  PASS S8. the fourth procedure: History, select the estimate, Apply replays its stored numbers
+
+[S9] Ch. 11's material rule: the Resource field reaches a material resource individually and its units follow the route
+  captured top-down-estimation-v26\S9-material-resource-selected-individually.png
+  PASS S9. Ch. 11's material rule: the Resource field reaches a material resource individually and its units follow the route
+
+[S10] the same window and History in the page's Persian captions
+  captured top-down-estimation-v26\S10-persian-window.png
+  captured top-down-estimation-v26\S10-persian-history.png
+  PASS S10. the same window and History in the page's Persian captions
+
+[S11] the privilege Ch. 11 prints decides the write, not the client
+  captured top-down-estimation-v26\S11-read-only-offers-no-apply.png
+  captured top-down-estimation-v26\S11-read-only-history-offers-no-apply.png
+  PASS S11. the privilege Ch. 11 prints decides the write, not the client
+
+wrote C:\Users\SAAM FF\AppData\Roaming\com.qoder.app.stable\remote-control\sessions\ab035c3893eaa42ed689ffd7eed8f502\10aea2de1b73362993a64764\tools006-witness2\witness-report.json
+result=pass database=C:\Users\SAAM FF\AppData\Local\Temp\cubi-preview-e2e-oYNZRx\preview-e2e.sqlite3 production=false
+md5 853adca61439bc08a9aa9a771e1d1611 244898 top-down-estimation-v26/S1-tools-menu-opens-the-window.png
+md5 51681dab4c2e773758fb3343fe8913be 217412 top-down-estimation-v26/S10-persian-history.png
+md5 ea496c3c3f3eb9d11d1e13ad8676e4fc 225321 top-down-estimation-v26/S10-persian-window.png
+md5 80d5cba861a3d045124b8ec020df343c 238681 top-down-estimation-v26/S11-read-only-history-offers-no-apply.png
+md5 5a5672dccc0710c368c08b95215e172b 244438 top-down-estimation-v26/S11-read-only-offers-no-apply.png
+md5 8604067d59c415ef427c6cfc1a2f242f 244114 top-down-estimation-v26/S2-selected-wbs-read-outs.png
+md5 0964eb0fc5c8306cbafc9a0ee8e75e51 261792 top-down-estimation-v26/S3-adjustment-50-answers-600.png
+md5 6b39d5a12df73256e52a53558656b905 263013 top-down-estimation-v26/S3-distribution-for-400-units.png
+md5 618893ecf08ab82b05ebd689dc0f6d16 264048 top-down-estimation-v26/S4-weights-carried-into-the-distribution.png
+md5 1a936f746957b703178a045d121d646a 245517 top-down-estimation-v26/S4-weights-stored.png
+md5 272cd5541ba23d35416554de1de1473a 262408 top-down-estimation-v26/S5-saved-without-applying.png
+md5 385a2352f653633a1c68b1d47ddf04c8 244492 top-down-estimation-v26/S6-applied-receipt.png
+md5 84e01018d9242c7e393bc158c54e885d 272857 top-down-estimation-v26/S6-apply-asks-first.png
+md5 44ff6db9a5866a810f5d9cb4f63aea3a 243194 top-down-estimation-v26/S7-data-and-transactions-counts.png
+md5 15e373df4c3b6eacc7ed631a1315d97f 261045 top-down-estimation-v26/S7-function-point-estimation-dialog.png
+md5 7bd6f2bf240ddca654a0c476291cf7db 266010 top-down-estimation-v26/S7-function-point-totals.png
+md5 aa556625f515484a94838a9272712c59 266573 top-down-estimation-v26/S7-function-point-units-answered-by-server.png
+md5 096556740785f4be09d9cf50afb93edf 259721 top-down-estimation-v26/S7-system-characteristics-picked.png
+md5 b3218ea4812edf03db997260ee279151 264195 top-down-estimation-v26/S7-ufp-calculated-from-counts.png
+md5 2254f73207f8ed303cd2345f69253d63 243855 top-down-estimation-v26/S8-assumptions-and-notes.png
+md5 236bbae9c08205a6b0257c801ae54118 234091 top-down-estimation-v26/S8-general-tab.png
+md5 0e98fe150f58b095cf5a4e9b5335cb00 241547 top-down-estimation-v26/S8-history-applied.png
+md5 d055d2602ce187d44028bf66492c14a3 251138 top-down-estimation-v26/S8-history-asks-first.png
+md5 af653f3e57fb1f7dd7007cfb9eeec209 241259 top-down-estimation-v26/S8-history-lists-the-register.png
+md5 1e6c7faba911d1b0298cacb8889013f5 251838 top-down-estimation-v26/S9-material-resource-selected-individually.png
+scenarios=12 pass=12 exceptions=0 consoleErrors=0 apiFailures=0
+witness_exit=0
+witness exit=0 2026-12-19T05:27:16Z

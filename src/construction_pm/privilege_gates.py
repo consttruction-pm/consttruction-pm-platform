@@ -69,6 +69,7 @@ from .application.authorization import Permission
 from .security_privileges import (
     GLOBAL_SCOPE,
     MODULES,
+    MODULE_KEYS,
     PRIVILEGE_BY_KEY,
     PROJECT_SCOPE,
 )
@@ -79,6 +80,7 @@ __all__ = [
     "ENGINEERING_PATH_PREFIXES",
     "GATE_RULES",
     "MODULE_DENIED",
+    "MODULE_UNLISTED",
     "PRIVILEGE_DENIED",
     "GateDecision",
     "RoutePrivilege",
@@ -110,6 +112,18 @@ PRIVILEGE_DENIED = "PRIVILEGE_DENIED"
 MODULE_DENIED = "MODULE_ACCESS_DENIED"
 
 ENGINEERING_MODULE = "engineering"
+
+# The reason the module gate answers for a key the Module Access tab does not
+# list. The tab is a closed set of checkboxes (G57530-01 p. 60; G57535-02 p. 480
+# "mark the checkbox for P6 Professional. This enables the user to access the
+# application"), so a key outside it has no checkbox that could ever enable it —
+# and the store already says so on the write side:
+# :meth:`SecurityProfileService.set_module_access` raises ``MODULE_UNKNOWN``
+# (security_profiles.py:1590) and Admin > Users answers the same code
+# (user_directory.py:868, :1078). Refusing here is the read half of that rule,
+# not a new policy: the legacy bridge below exists for accounts with no rows for
+# the modules the tab *does* write.
+MODULE_UNLISTED = "module-unknown"
 
 # Citation for the tab itself: the Administration Guide describes Module Access
 # on p. 60, and the same instruction is committed inside the help at p. 480.
@@ -613,6 +627,24 @@ GATE_RULES: tuple[_Rule, ...] = (
         "project.add_edit_activities_except_relationships",
         "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/top-down-estimation[/…]",
     ),
+    # PCT-001: Tools > Approvals > Status Updates names no box of its own. Ch.11 says only "If
+    # they have the appropriate OBS privileges, reviewers can process those updates in P6
+    # Professional" (G57535-02 Ch.11), and the one action that writes project data is Approve --
+    # "Applies the data from the selected status updates to the associated activities" (Status
+    # Updates dialog, printed "Page 168 of 187"). That is the same writing "Add/Edit Activities
+    # Except Relationships" governs for activity rows, and it is the box TOOLS-006 read for the
+    # estimation apply (G57535-02 Ch.11, printed "Page 29 of 31"), so the window answers to it
+    # whole: Hold, Remove Hold, Reject and Override are taken from the same selected cards in the
+    # same dialog, and a reviewer who could approve but not hold would be unable to use the
+    # dialog as documented. Discussion posts and Send Email are the same card's review trail. The
+    # window's reads (cards, project list, details) stay on the ordinary project read, as Ch.11
+    # gates the processing rather than the browsing.
+    _rule(
+        "status-update",
+        WRITE_METHODS,
+        "project.add_edit_activities_except_relationships",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/status-update[/…]",
+    ),
 )
 
 
@@ -983,13 +1015,19 @@ def evaluate_module_gate(
 
     1. the platform owner always enters — the owner's own environment cannot be
        restricted by a row this surface writes (Invariant 1);
-    2. without a profile store there is no Module Access tab, so nothing is
+    2. the key has to be a module this product has. The Module Access tab is a
+       closed list (``MODULE_KEYS``), nothing outside it can be ticked, and the
+       store refuses to write a row for it, so there is no grant to discover and
+       the answer is a refusal. Without this clause the bridge in (4) — which is
+       meant for accounts the tab never spoke about — silently grants entry to
+       any key a caller invents;
+    3. without a profile store there is no Module Access tab, so nothing is
        enforced;
-    3. an account the tab has never touched keeps the behaviour it had before
+    4. an account the tab has never touched keeps the behaviour it had before
        the tab existed. Seated identities and every account that signed up
        belong here; only Admin > Users writes explicit rows, so this cannot
        turn an existing login into a refusal by accident;
-    4. after that the checkbox is the answer: ticked enters, cleared does not.
+    5. after that the checkbox is the answer: ticked enters, cleared does not.
 
     Unlike :func:`evaluate_gate` this says nothing about individual commands — a
     granted module still has to pass the privilege matrix.
@@ -997,6 +1035,8 @@ def evaluate_module_gate(
 
     if target.is_platform_owner:
         return GateDecision(True, "platform-owner", None)
+    if module_key not in MODULE_KEYS:
+        return GateDecision(False, MODULE_UNLISTED, None)
     if service is None:
         return GateDecision(True, "no-profile-store", None)
     stored = service.stored_module_access(target)

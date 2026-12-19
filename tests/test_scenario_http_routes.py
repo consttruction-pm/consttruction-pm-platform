@@ -453,6 +453,62 @@ def test_the_create_route_copies_the_source_and_the_list_route_names_it(runtime)
     ], listed
 
 
+def test_the_copy_baselines_route_answers_the_dialog_and_writes_nothing(runtime) -> None:
+    """The Copy Baselines dialog's content, served by the deployed composition.
+
+    Help puts this dialog on the Create Reflection command (p.20 of 61, corpus 15420-15424),
+    and its definition (corpus 30097-30107) is what the rows carry: the available baselines
+    with the project they belong to, and the read-only Project Baseline marker. The rows are
+    checked against the store the dialog reads from, so the
+    route cannot answer from a second copy of the data, and the call is checked to leave
+    the register alone -- a read, like menu-state and source-links.
+    """
+
+    owner = _session(runtime, OWNER)
+    before = _request(runtime.app, "GET", _scenario_path(SOURCE, "reflections"), cookie=owner)
+
+    status, body = _request(
+        runtime.app, "GET", _scenario_path(SOURCE, "copy-baselines"), cookie=owner
+    )
+    assert status == 200, body
+    assert body["contract_version"] == "cubi-scenario-copy-baselines.v1", body
+    assert body["kind"] == "scenario_copy_baselines", body
+    assert body["source"]["project_id"] == SOURCE, body
+    assert {row["name"] for row in body["baselines"]} == set(
+        _baseline_names(runtime, SOURCE)
+    ), body
+    assert all(row["project_name"] == body["source"]["name"] for row in body["baselines"]), body
+    assert all("is_project_baseline" in row and "baseline_id" in row for row in body["baselines"])
+    # The platform owner is exempt from the tab's ceiling (p6_data_limits.for_actor), so the
+    # dialog the owner is shown does not bound what the owner may mark.
+    assert body["max_copy"] is None, body
+
+    after = _request(runtime.app, "GET", _scenario_path(SOURCE, "reflections"), cookie=owner)
+    assert after[1]["reflections"] == before[1]["reflections"], (before, after)
+
+    # A non-owner reads the same rows under the number the tab holds.
+    planner = _session(runtime, PLANNER)
+    status, planner_body = _request(
+        runtime.app, "GET", _scenario_path(SOURCE, "copy-baselines"), cookie=planner
+    )
+    if status == 200:
+        assert isinstance(planner_body["max_copy"], int) and planner_body["max_copy"] >= 1, (
+            planner_body
+        )
+    else:
+        assert status in (403, 404), status
+
+    # The tail is a read: it is not created by POST, and it never answers without a session.
+    status, refused = _request(
+        runtime.app, "POST", _scenario_path(SOURCE, "copy-baselines"), body={}, cookie=owner
+    )
+    assert status == 405, refused
+    assert refused["code"] == "METHOD_NOT_ALLOWED", refused
+    status, anon = _request(runtime.app, "GET", _scenario_path(SOURCE, "copy-baselines"))
+    assert status == 401, anon
+    assert anon["code"] == "SESSION_REQUIRED", anon
+
+
 def test_the_create_route_refuses_a_taken_id_a_bad_field_and_a_missing_project(runtime) -> None:
     """The create dialog's failure paths: a taken id, a malformed field, a foreign project."""
 

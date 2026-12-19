@@ -20,6 +20,12 @@ import {
   refusalNotice,
   statusWriteDeniedReason,
 } from "./scenario-merge-dialog.js";
+import {
+  ceilingNotice,
+  dismissCopyBaselinesDialog,
+  mountCopyBaselinesDialog,
+  staleSelectionNotice,
+} from "./scenario-copy-baselines-dialog.js";
 import { FetchSessionApi, type CostAccountOption, type OBSNode, type ProjectDefaultsApplicationEvent, type ProjectScheduleSettings, type ProjectStatus, type ProjectStatusEvent, type ProjectSummary } from "./session-api.js";
 import {
   findAccountPasswordPanel,
@@ -304,6 +310,7 @@ import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
 import { mountWorkspaceProjectCheckerDialog } from "./workspace-project-checker.js";
 import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.js";
 import { mountWorkspaceTopDownEstimationDialog } from "./workspace-top-down-estimation.js";
+import { mountWorkspaceStatusUpdateDialog } from "./workspace-status-update.js";
 import { mountWorkspaceIssueNavigatorDialog } from "./workspace-issue-navigator.js";
 // TOOLS-003: Tools > Launching External Applications (Help v26 Ch.11, matrix row 113). The menu rows
 // are the administrator's dictionary read from /menu, and the window is the /resolve payload.
@@ -2329,6 +2336,37 @@ function renderAppPreservingDrafts(
   restoreWorkspaceDrafts(container, drafts);
 }
 
+/**
+ * The repaint a background read is allowed to perform.
+ *
+ * Each loadActive* helper below answers on its own schedule, after the open that queued it, and its guard
+ * compares the state object it captured - which is still the project's. That guard is not enough for
+ * File > Close All. Its handler (main.ts:3282) clears the remembered project (:3299), drops the project from
+ * the url (:3302) and paints the project register from the bootstrap list (:3310-:3312) while the reads that
+ * project open queued are still in flight. Every one of those answers later, still finds its project in
+ * `currentWorkspaceState`, and repaints the workspace over the register - so the command the product
+ * documents as returning to the register ("Close All clears the browser-local project tabs and returns to the
+ * project register", workspace-command-help.ts:225) leaves no register on screen. Round 50476568398 measured
+ * exactly that: on the heavy reference build CUBI-REF-001 the click landed, the url dropped the project, and
+ * 90s of polling saw 0 cards, while the light build preview-rps-01 - whose reads had all finished before the
+ * click - answered with 5 cards in 33ms.
+ *
+ * So a repaint that the user did not ask for is allowed only while a workspace is actually mounted. renderApp
+ * builds its shell under `.cp-app-shell` (:2456) and renderBootstrapState empties the container before
+ * painting any bootstrap screen (:8103), which makes the absence of that root the test for "the screen the
+ * user is looking at is not the workspace". Renders a user gesture triggered keep calling
+ * renderAppPreservingDrafts directly; nothing about a repaint this page was asked to do changes here.
+ */
+function repaintWorkspaceAfterBackgroundRead(
+  container: HTMLElement,
+  state: WorkspaceState,
+  persistence?: ReturnType<typeof createP6LayoutPersistence>,
+  preserveLayoutNotice = false,
+): void {
+  if (!container.querySelector<HTMLElement>(".cp-app-shell")) return;
+  renderAppPreservingDrafts(container, state, persistence, preserveLayoutNotice);
+}
+
 // The repaint a layout revision refetch queues. It is tracked outside renderApp
 // because that render is re-entrant: a layout write has to wait for a repaint its
 // own nested render queued, and both live in different invocations.
@@ -2663,47 +2701,122 @@ function renderApp(
       return;
     }
     if (command === "scenario.create-reflection") {
-      const created = await client.createReflection(scenarioContext, projectId);
-      if (!created.ok) {
-        if (created.error.code === "SCENARIO_SHARED_REFERENCE_READ_ONLY") {
-          // The register already disables this row's menu item; a caller that reaches
-          // the service directly gets the sentence the menu shows, because the
-          // refusal is about the data's nature and not a missing grant (DEC-013).
+      /**
+       * The create, carrying whatever the Copy Baselines dialog collected.
+       *
+       * `selection === null` is the documented no-dialog case: the source holds no baselines,
+       * so the command's answer is the reflection itself and no `options` field is sent.
+       */
+      const performCreate = async (selection: readonly string[] | null): Promise<void> => {
+        const created = await client.createReflection(
+          scenarioContext,
+          projectId,
+          selection === null ? {} : { options: { copy_baselines: selection } },
+        );
+        if (!created.ok) {
+          if (created.error.code === "SCENARIO_SHARED_REFERENCE_READ_ONLY") {
+            // The register already disables this row's menu item; a caller that reaches
+            // the service directly gets the sentence the menu shows, because the
+            // refusal is about the data's nature and not a missing grant (DEC-013).
+            scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+              "Shared reference projects are read-only and cannot be reflected.",
+              "پروژه‌های مرجع مشترک فقط‌خواندنی‌اند و بازتاب نمی‌پذیرند."), "error");
+            return;
+          }
+          if (created.error.code === "BASELINE_COPY_COUNT_LIMIT_REACHED") {
+            // The Admin Preferences ceiling (corpus 30103-30107) refused the marked set. The
+            // dialog bounds the same markings locally, so reaching here means the tab changed
+            // between the read and the OK: the number in the refusal's own detail is printed,
+            // never the number the screen was holding.
+            const limit = (created.error.details as { limit?: unknown } | undefined)?.limit;
+            scenarioOperationNotice(
+              typeof limit === "number"
+                ? ceilingNotice(state.locale, limit)
+                : translateWorkspaceUiText(state.locale,
+                  `Create Reflection failed (${created.error.code}); the source project is unchanged.`,
+                  `ساختن بازتاب ناموفق بود (${created.error.code})؛ پروژهٔ مبدأ تغییری نکرده است.`),
+              "error",
+            );
+            return;
+          }
+          if (created.error.code === "SCENARIO_BASELINE_NOT_FOUND") {
+            // A baseline the source no longer has: another session deleted or renamed it after
+            // this dialog was painted. Say which list went stale rather than blame the operator.
+            scenarioOperationNotice(staleSelectionNotice(state.locale), "error");
+            return;
+          }
+          if (created.error.code === "SCENARIO_STATUS_WRITE_DENIED") {
+            // p.88's Note (G57535-02 printed p.88 of 93, corpus 6541-6542) refused the what-if
+            // mark, so this is a grant problem and not a broken write. The generic line
+            // below can only name the code, and it stays silent about the reflection
+            // project that *was* created and left unlinked; the refusal's own sentence
+            // says both, in the interface language, from the same table the dialog uses.
+            scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+              `Create Reflection failed: ${statusWriteDeniedReason("en")}`,
+              `ساختن بازتاب ناموفق بود: ${statusWriteDeniedReason("fa")}`), "error");
+            return;
+          }
           scenarioOperationNotice(translateWorkspaceUiText(state.locale,
-            "Shared reference projects are read-only and cannot be reflected.",
-            "پروژه‌های مرجع مشترک فقط‌خواندنی‌اند و بازتاب نمی‌پذیرند."), "error");
+            `Create Reflection failed (${created.error.code}); the source project is unchanged.`,
+            `ساختن بازتاب ناموفق بود (${created.error.code})؛ پروژهٔ مبدأ تغییری نکرده است.`), "error");
           return;
         }
-        if (created.error.code === "SCENARIO_STATUS_WRITE_DENIED") {
-          // p.88's Note (G57535-02 printed p.88 of 93, corpus 6541-6542) refused the what-if
-          // mark, so this is a grant problem and not a broken write. The generic line
-          // below can only name the code, and it stays silent about the reflection
-          // project that *was* created and left unlinked; the refusal's own sentence
-          // says both, in the interface language, from the same table the dialog uses.
-          scenarioOperationNotice(translateWorkspaceUiText(state.locale,
-            `Create Reflection failed: ${statusWriteDeniedReason("en")}`,
-            `ساختن بازتاب ناموفق بود: ${statusWriteDeniedReason("fa")}`), "error");
-          return;
-        }
+        // The register renders the session's own list: re-read it so the new
+        // what-if row is visible, then repaint without disturbing open dialogs.
+        await currentBootstrap?.refreshProjects();
+        // The new row has no menu answer yet, and its source's link did not change; ask for
+        // both so the first right-click on either row is the service's own answer (pp.24-25).
+        void prefetchScenarioMenuStates();
+        // The new row is a reflection the moment it exists, so its Source Project cell has to
+        // be re-read with the list rather than waiting for a page reload (p.24).
+        void prefetchScenarioSourceLinks(container);
+        const current = currentWorkspaceState;
+        if (current) renderAppPreservingDrafts(container, current, persistence);
         scenarioOperationNotice(translateWorkspaceUiText(state.locale,
-          `Create Reflection failed (${created.error.code}); the source project is unchanged.`,
-          `ساختن بازتاب ناموفق بود (${created.error.code})؛ پروژهٔ مبدأ تغییری نکرده است.`), "error");
+          `Reflection created: ${created.data.reflection.name} (${created.data.reflection.project_id}).`,
+          `بازتاب ساخته شد: ${created.data.reflection.name} (${created.data.reflection.project_id}).`), "ok");
+        return;
+      };
+      // p.20 of 61 (corpus 15420-15424) makes the source's baselines the fork in this command:
+      // "If the project does not contain any baselines, the system responds by creating a
+      // reflection. Otherwise, the system responds by displaying the Copy Baselines dialog
+      // box." The read is what tells the two apart, and it is the same read the server validates
+      // an answer against, so the rows offered and the ids accepted cannot drift apart.
+      const offered = await client.copyBaselines(scenarioContext, projectId);
+      if (!offered.ok) {
+        if (offered.error.code === "ROUTE_NOT_FOUND") {
+          // A deployment without this read has no answer about the source's baselines. The
+          // command still has a documented behaviour to fall back to — create the reflection —
+          // and the ceiling and id checks are enforced by the create itself, so the fallback
+          // loses the dialog's choice, never a rule.
+          await performCreate(null);
+          return;
+        }
+        // Anything else (an expired session, a project this session may no longer read) is a
+        // refusal this command cannot answer with a copy. Nothing was created, and saying less
+        // would leave the operator guessing which project now exists.
+        scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+          `Create Reflection stopped: the source's baselines could not be read (${offered.error.code}). No reflection was created.`,
+          `ساختن بازتاب متوقف شد: مبناهای پروژهٔ مبدأ خوانده نشد (${offered.error.code}). هیچ بازتابی ساخته نشد.`), "error");
         return;
       }
-      // The register renders the session's own list: re-read it so the new
-      // what-if row is visible, then repaint without disturbing open dialogs.
-      await currentBootstrap?.refreshProjects();
-      // The new row has no menu answer yet, and its source's link did not change; ask for
-      // both so the first right-click on either row is the service's own answer (pp.24-25).
-      void prefetchScenarioMenuStates();
-      // The new row is a reflection the moment it exists, so its Source Project cell has to
-      // be re-read with the list rather than waiting for a page reload (p.24).
-      void prefetchScenarioSourceLinks(container);
-      const current = currentWorkspaceState;
-      if (current) renderAppPreservingDrafts(container, current, persistence);
-      scenarioOperationNotice(translateWorkspaceUiText(state.locale,
-        `Reflection created: ${created.data.reflection.name} (${created.data.reflection.project_id}).`,
-        `بازتاب ساخته شد: ${created.data.reflection.name} (${created.data.reflection.project_id}).`), "ok");
+      if (offered.data.baselines.length === 0) {
+        await performCreate(null);
+        return;
+      }
+      mountCopyBaselinesDialog({
+        answer: offered.data,
+        locale: state.locale,
+        onCreate: (selection) => {
+          dismissCopyBaselinesDialog();
+          void performCreate(selection);
+        },
+        onCancel: () => {
+          // Cancel is Help's other half of the dialog: the reflection is created by OK, so
+          // closing here writes nothing and the register keeps the rows it already had.
+          dismissCopyBaselinesDialog();
+        },
+      });
       return;
     }
     const previewed = await client.previewMerge(scenarioContext, projectId, {});
@@ -4142,6 +4255,26 @@ function renderApp(
           context: state.context,
           locale: state.locale,
           canRecord: canWriteProject(activeWorkspaceRoles),
+          projectName: activeProjectLabel(state.context.project_id),
+          onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+          onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+        });
+        return;
+      }
+      case "tools.status-updates": {
+        // Help v26 Ch.11 step 1, printed under all four approval procedures: "Choose Tools, Approvals,
+        // Status Updates." (pages.txt:23299 approve or reject, :23317 override, :23343 hold, :23361
+        // discussion). Ch.14 prints that window's controls (printed "Page 169 of 187") and CUBI mounts
+        // them over p6-status-update.v1 (workspace-status-update.ts). The window is a reader and a
+        // messenger: the Pending/Held/Rejected counts, the Old and New columns, the Out-of-Date mark
+        // and the reviewer split all come from the server, and Ch.11's workflow — including which
+        // reviewer may act and whether the project is checked out — stays behind the route, which
+        // re-checks it on every write. An approve applies progress to activities, so the workspace is
+        // re-read after a batch that applied anything and again when the dialog closes.
+        mountWorkspaceStatusUpdateDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
           projectName: activeProjectLabel(state.context.project_id),
           onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
           onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
@@ -7125,12 +7258,12 @@ function renderApp(
     // to keep a preference apply's repaint sequence open across it.
     pendingLayoutRevisionRepaint = requestLayoutRevisions(state.p6Layout)
       .then(() => {
-        renderAppPreservingDrafts(container, currentWorkspaceState ?? state, persistence, true);
+        repaintWorkspaceAfterBackgroundRead(container, currentWorkspaceState ?? state, persistence, true);
       })
       .catch((error) => {
         console.error("P6 layout history read failed", error);
         layoutHistory.revisionLoadFailed = true;
-        renderAppPreservingDrafts(container, currentWorkspaceState ?? state, persistence, true);
+        repaintWorkspaceAfterBackgroundRead(container, currentWorkspaceState ?? state, persistence, true);
       });
   }
   if (layoutHistory && !preserveLayoutNotice && !layoutHistory.revisionRequest) {
@@ -7150,7 +7283,7 @@ function renderApp(
         latest.context.revision !== state.context.revision
       ) return;
       const next = applyAuthoritativeScheduleFacts(latest, facts);
-      if (next !== latest) renderAppPreservingDrafts(container, next, persistence);
+      if (next !== latest) repaintWorkspaceAfterBackgroundRead(container, next, persistence);
     } catch (error) {
       console.error("Authoritative schedule result projection failed", error);
     }
@@ -7591,7 +7724,7 @@ async function loadActiveProjectSummary(
   const listedName = currentBootstrap?.openableProjects()
     .find((project) => project.project_id === projectId)?.name;
   if (current.activeMenu === "project" || (result.data.project.name && result.data.project.name !== listedName)) {
-    renderAppPreservingDrafts(container, current);
+    repaintWorkspaceAfterBackgroundRead(container, current);
   }
 }
 
@@ -7617,7 +7750,7 @@ async function loadActiveCostAccounts(
           .filter((entry) => entry && typeof entry.account_id === "string" && entry.account_id.trim())
       : [];
     activeCostAccountsProjectId = projectId;
-    renderAppPreservingDrafts(container, current);
+    repaintWorkspaceAfterBackgroundRead(container, current);
   } finally {
     activeCostAccountsInflight.delete(projectId);
   }
@@ -7643,7 +7776,7 @@ async function loadActiveResourceDictionary(
     activeResourceDictionary = result.ok ? result.data : [];
     activeResourceDictionaryError = result.ok ? null : result.error.code;
     activeResourceDictionaryProjectId = projectId;
-    renderAppPreservingDrafts(container, current);
+    repaintWorkspaceAfterBackgroundRead(container, current);
   } finally {
     activeResourceDictionaryInflight.delete(projectId);
   }
@@ -7690,7 +7823,7 @@ async function loadActiveExternalApplications(
       activeExternalApplicationsError = result.error.code;
     }
     activeExternalApplicationsKey = key;
-    renderAppPreservingDrafts(container, current);
+    repaintWorkspaceAfterBackgroundRead(container, current);
   } finally {
     activeExternalApplicationsInflight.delete(key);
   }
@@ -7713,7 +7846,7 @@ async function loadActiveProjectDataDate(container: HTMLElement, context: Projec
     if (activeProjectDataDateProjectId === projectId && activeProjectDataDate === result.data) return;
     activeProjectDataDate = result.data;
     activeProjectDataDateProjectId = projectId;
-    renderAppPreservingDrafts(container, current);
+    repaintWorkspaceAfterBackgroundRead(container, current);
     void loadActiveEarnedValuePeriodSeries(container, context);
   } finally {
     activeProjectDataDateInflight.delete(projectId);
@@ -7754,7 +7887,7 @@ async function loadActiveActivityDurationDefault(
     }
     activeActivityDurationDefault = result.data.defaultActivityDuration;
     activeActivityDurationDefaultProjectId = projectId;
-    renderAppPreservingDrafts(container, current);
+    repaintWorkspaceAfterBackgroundRead(container, current);
   } finally {
     activeActivityDurationDefaultInflight.delete(projectId);
   }
@@ -7836,7 +7969,7 @@ async function loadActiveProjectBaseline(container: HTMLElement, context: Projec
     const next: ActiveBaselineFacts = { scopeKey, baselineId: selected.baselineId, name: selected.name, activities };
     if (activeBaselineFacts && sameBaselineFacts(activeBaselineFacts, next)) return;
     activeBaselineFacts = next;
-    renderAppPreservingDrafts(container, current);
+    repaintWorkspaceAfterBackgroundRead(container, current);
   } finally {
     activeBaselineInflight.delete(scopeKey);
     void loadActiveEarnedValuePeriodSeries(container, context);
@@ -7875,7 +8008,7 @@ async function loadActiveAssignmentPeriods(
   activeAssignmentPeriodsError = null;
   if (previousProject !== projectId) activeAssignmentPeriods = [];
   const current = currentWorkspaceState;
-  if (current && current.context.project_id === projectId) renderAppPreservingDrafts(container, current);
+  if (current && current.context.project_id === projectId) repaintWorkspaceAfterBackgroundRead(container, current);
   try {
     const result = await loadAssignmentPeriods(new FetchApiTransport(window.location.origin), context);
     if (!currentWorkspaceState || currentWorkspaceState.context.project_id !== projectId) return;
@@ -7886,7 +8019,7 @@ async function loadActiveAssignmentPeriods(
       activeAssignmentPeriodsStatus = "error";
       activeAssignmentPeriodsError = result.error.code;
     }
-    renderAppPreservingDrafts(container, currentWorkspaceState);
+    repaintWorkspaceAfterBackgroundRead(container, currentWorkspaceState);
   } finally {
     activeAssignmentPeriodsInflight.delete(projectId);
   }
@@ -7939,13 +8072,13 @@ async function loadActiveEarnedValuePeriodSeries(
     activeEarnedValuePeriodSeriesKey = key;
     activeEarnedValuePeriodSeriesProjectId = projectId;
     activeEarnedValuePeriodSeriesInflight.delete(key);
-    if (current && current.context.project_id === projectId) renderAppPreservingDrafts(container, current);
+    if (current && current.context.project_id === projectId) repaintWorkspaceAfterBackgroundRead(container, current);
     return;
   }
   activeEarnedValuePeriodSeries = { status: "loading", errorCode: null, series: null };
   activeEarnedValuePeriodSeriesKey = key;
   activeEarnedValuePeriodSeriesProjectId = projectId;
-  if (current && current.context.project_id === projectId) renderAppPreservingDrafts(container, current);
+  if (current && current.context.project_id === projectId) repaintWorkspaceAfterBackgroundRead(container, current);
   try {
     const result = await loadEarnedValuePeriodSeries(
       new FetchApiTransport(window.location.origin),
@@ -7957,7 +8090,7 @@ async function loadActiveEarnedValuePeriodSeries(
     activeEarnedValuePeriodSeries = result.ok
       ? { status: "loaded", errorCode: null, series: result.data }
       : { status: "error", errorCode: result.error.code, series: null };
-    renderAppPreservingDrafts(container, latest);
+    repaintWorkspaceAfterBackgroundRead(container, latest);
   } finally {
     activeEarnedValuePeriodSeriesInflight.delete(key);
   }

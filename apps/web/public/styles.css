@@ -11312,3 +11312,92 @@ dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
   /* The windowed board's printed twin never shows on screen. */
   .cp-gantt-print-layer { display: none; }
 }
+
+/* === Status Updates window (Help v26 Ch.11 "Approvals (P6 EPPM Only)", printed "Page 6 of 31"
+   to "Page 8 of 31", and Ch.14 "Status Updates dialog box (P6 EPPM only)", printed "Page 169 of
+   187"). Scoped to `.cp-status-update-dialog` so the register family keeps its own look, and
+   written with logical properties because this window is one of the RTL surfaces WS-009 measures.
+   Only what the shared classes do not already give is here: the dialog's width, the two-column
+   split (Project List beside Status Cards), the card itself, and the panel/receipt areas. === */
+.cp-modal-register.cp-status-update-dialog { width: min(1180px, calc(100vw - 24px)); max-height: min(90vh, 940px); overflow: auto; }
+.cp-status-update-dialog .cp-su-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.cp-status-update-dialog .cp-su-head h2 { margin: 0 0 4px; font-size: 13px; color: #173d68; }
+.cp-status-update-dialog .cp-su-project,
+.cp-status-update-dialog .cp-su-card small,
+.cp-status-update-dialog .cp-su-wbs,
+.cp-status-update-dialog .cp-su-user,
+.cp-status-update-dialog .cp-su-reviewers { color: #748399; font-size: 9px; }
+.cp-status-update-dialog .cp-su-busy { color: #8a4b13; font-size: 9px; }
+.cp-status-update-dialog .cp-su-hint { margin: 0 0 6px; padding: 5px 8px; border: 1px solid #dbe3ec; background: #f6f9fd; color: #748399; font-size: 9px; line-height: 1.55; }
+.cp-status-update-dialog .cp-su-notice.is-ok { border-color: #cfe6d8; background: #f2fbf5; color: #1c6b45; }
+.cp-status-update-dialog .cp-su-error { margin: 0 0 6px; padding: 7px 9px; border: 1px solid #e4c1c1; background: #fdf3f3; color: #8c2b2b; font-size: 9px; line-height: 1.55; }
+/* Toolbar: the two Search boxes, Group By, the Pending/Held/Rejected views with their counts,
+   the newest-first order and Refresh (Ch.14). `.cp-register-toolbar` paints the band itself. */
+.cp-status-update-dialog .cp-su-toolbar { align-items: end; }
+.cp-status-update-dialog .cp-su-toolbar label,
+.cp-status-update-dialog .cp-su-toolbar fieldset { display: flex; align-items: center; gap: 5px; margin: 0; }
+.cp-status-update-dialog .cp-su-toolbar fieldset { border: 1px solid #cbd5e1; border-radius: 4px; padding: 1px 6px 2px; }
+.cp-status-update-dialog .cp-su-toolbar legend,
+.cp-status-update-dialog .cp-su-toolbar label > span { color: #5f7188; font-size: 9px; }
+.cp-status-update-dialog .cp-su-toolbar input[type="search"] { width: 130px; }
+.cp-status-update-dialog .cp-su-toolbar button,
+.cp-status-update-dialog .cp-su-actions button,
+.cp-status-update-dialog .cp-su-panel button,
+.cp-status-update-dialog .cp-su-card-actions button { font: inherit; padding: 2px 8px; border: 1px solid #cbd5e1; border-radius: 3px; background: #fff; color: #173d68; cursor: pointer; }
+.cp-status-update-dialog .cp-su-toolbar button:hover,
+.cp-status-update-dialog .cp-su-actions button:hover:not(:disabled),
+.cp-status-update-dialog .cp-su-panel button:hover,
+.cp-status-update-dialog .cp-su-card-actions button:hover { border-color: #1769aa; }
+.cp-status-update-dialog .cp-su-actions button:disabled { color: #98a6b8; background: #f4f7fb; cursor: not-allowed; }
+.cp-status-update-dialog b[data-su-view-count] { min-width: 14px; padding: 0 4px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #173d68; font-size: 9px; text-align: center; }
+/* Project List (Ch.14: "shows the number of pending, held, and rejected updates for each project")
+   beside the Status Cards, then the action bar under both. */
+.cp-status-update-dialog .cp-su-columns { display: grid; grid-template-columns: minmax(210px, 264px) minmax(0, 1fr); gap: 10px; align-items: start; }
+.cp-status-update-dialog .cp-su-projects { padding: 6px; }
+.cp-status-update-dialog .cp-su-projects h3 { margin: 0 0 4px; font-size: 10px; color: #173d68; }
+.cp-status-update-dialog .cp-su-projects th small { display: block; color: #748399; font-weight: 400; font-size: 9px; }
+.cp-status-update-dialog .cp-su-cards { display: grid; gap: 8px; max-height: 54vh; overflow: auto; align-content: start; padding-inline-end: 2px; }
+.cp-status-update-dialog .cp-su-group h4 { margin: 0; font-size: 10px; color: #5f7188; }
+.cp-status-update-dialog .cp-su-group h4 b { color: #173d68; }
+/* One status update card: Activity ID and Name, the state, WBS, Submitted User, the Old/New table,
+   the reviewers line and the card's four buttons (Ch.14's Status Cards list). */
+.cp-status-update-dialog .cp-su-card { display: grid; gap: 4px; padding: 6px 8px; border: 1px solid #dbe3ec; border-radius: 4px; background: #fff; }
+.cp-status-update-dialog .cp-su-card.is-outdated { border-color: #e1d4b8; background: #fffdf7; }
+.cp-status-update-dialog .cp-su-card header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cp-status-update-dialog .cp-su-card h4 { margin: 0; font-size: 11px; color: #173d68; }
+.cp-status-update-dialog .cp-su-card table { margin-bottom: 2px; }
+.cp-status-update-dialog .cp-su-card td small { display: block; color: #8a4b13; font-size: 9px; }
+.cp-status-update-dialog [data-su-state-chip] { padding: 1px 6px; border: 1px solid #cbd5e1; border-radius: 9px; background: #f4f7fb; color: #173d68; font-size: 9px; }
+.cp-status-update-dialog [data-su-state-chip="held"] { border-color: #e2c98a; background: #fdf6e3; color: #785a2b; }
+.cp-status-update-dialog [data-su-state-chip="rejected"] { border-color: #dda3a3; background: #fdecec; color: #8d2020; }
+.cp-status-update-dialog [data-su-state-chip="approved"] { border-color: #9fcfae; background: #eefaf0; color: #1c6b45; }
+.cp-status-update-dialog .cp-su-outdated,
+.cp-status-update-dialog [data-su-outdated] { color: #8a4b13; font-size: 9px; font-weight: 600; }
+.cp-status-update-dialog .cp-su-card-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.cp-status-update-dialog .cp-su-actions { justify-content: end; }
+.cp-status-update-dialog .cp-su-selected { min-width: 16px; padding: 0 5px; border: 1px solid #cbd5e1; border-radius: 9px; background: #fff; color: #173d68; font-size: 9px; text-align: center; }
+/* More…, Reviewers, Discussion, the Reject and Override dialog boxes, and the batch receipts. */
+.cp-status-update-dialog .cp-su-panel { padding: 6px 8px; margin-top: 10px; }
+.cp-status-update-dialog .cp-su-panel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cp-status-update-dialog .cp-su-panel h3,
+.cp-status-update-dialog .cp-su-panel h4 { margin: 0 0 4px; font-size: 10px; color: #173d68; }
+.cp-status-update-dialog .cp-su-panel p,
+.cp-status-update-dialog .cp-su-panel label { color: #5f7188; font-size: 9px; line-height: 1.55; }
+.cp-status-update-dialog .cp-su-panel dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 14px; margin: 0 0 6px; }
+.cp-status-update-dialog .cp-su-panel dt { color: #748399; font-size: 9px; }
+.cp-status-update-dialog .cp-su-panel dd { margin: 0 0 3px; color: #173d68; font-size: 10px; }
+.cp-status-update-dialog .cp-su-panel input[type="text"],
+.cp-status-update-dialog .cp-su-panel input[type="number"],
+.cp-status-update-dialog .cp-su-panel select,
+.cp-status-update-dialog .cp-su-panel textarea { font: inherit; width: 100%; box-sizing: border-box; padding: 2px 5px; border: 1px solid #cbd5e1; border-radius: 3px; background: #fff; color: #173d68; }
+.cp-status-update-dialog .cp-su-panel [data-su-override-card] { border-top: 1px dashed #dbe3ec; padding-top: 4px; margin-top: 4px; }
+.cp-status-update-dialog .cp-su-panel [data-su-reject-reason] input { width: 180px; }
+.cp-status-update-dialog ol[data-su-thread] { margin: 0 0 6px; padding-inline-start: 16px; color: #173d68; font-size: 10px; }
+.cp-status-update-dialog ol[data-su-thread] time { margin-inline-start: 6px; color: #748399; font-size: 9px; }
+.cp-status-update-dialog .cp-su-receipt ul { margin: 0; padding-inline-start: 16px; color: #173d68; font-size: 10px; }
+.cp-status-update-dialog .cp-su-receipt [data-su-batch-counts] { margin: 0 0 4px; color: #5f7188; font-size: 9px; }
+.cp-status-update-dialog .cp-su-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 880px) {
+  .cp-status-update-dialog .cp-su-columns { grid-template-columns: minmax(0, 1fr); }
+  .cp-status-update-dialog .cp-su-cards { max-height: none; }
+}

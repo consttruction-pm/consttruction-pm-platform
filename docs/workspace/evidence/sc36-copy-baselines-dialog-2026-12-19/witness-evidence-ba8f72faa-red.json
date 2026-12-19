@@ -1,0 +1,245 @@
+{
+  "contract": "cubi-scenario-register-mount.v7",
+  "baseUrl": "http://127.0.0.1:40195",
+  "gitHead": "ba8f72faa4dadd339a5051f23db4d04c5b8c21b3",
+  "testedCodeSha": "ba8f72faa4dadd339a5051f23db4d04c5b8c21b3",
+  "appsWebStatusAtCapture": [],
+  "appsWebLockfileChurn": [],
+  "capturedAt": "2026-12-19T02:00:10.525Z",
+  "fixtures": {
+    "sharedReference": {
+      "script": "apps/web/e2e/stage-shared-reference.py",
+      "projectId": "CUBI-DAM-001"
+    }
+  },
+  "scenarios": [
+    {
+      "id": "S1",
+      "name": "a normal project row's context menu offers Create Reflection",
+      "status": "pass",
+      "at": "2026-12-19T02:00:15.464Z",
+      "items": [
+        {
+          "command": "scenario.create-reflection",
+          "text": "Create Reflection",
+          "disabled": false,
+          "reason": null
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "name": "Create Reflection copies the source and the register shows the What-If row",
+      "status": "pass",
+      "at": "2026-12-19T02:00:16.876Z",
+      "notice": {
+        "state": "ok",
+        "text": "Reflection created: Riverside Pump Station Upgrade - Reflection 1 (preview-rps-01-R1)."
+      },
+      "reflectionId": "preview-rps-01-R1",
+      "statusCell": "What-If"
+    },
+    {
+      "id": "S2b",
+      "name": "the reflection's activity is edited over the real PATCH route so it differs from the source",
+      "status": "pass",
+      "at": "2026-12-19T02:00:16.885Z",
+      "activityId": "A100",
+      "durationBefore": "1",
+      "durationAfter": 8
+    },
+    {
+      "id": "S3",
+      "name": "the What-If row's context menu offers Preview Changes to Project",
+      "status": "pass",
+      "at": "2026-12-19T02:00:17.195Z",
+      "items": [
+        {
+          "command": "scenario.compare-with-source",
+          "text": "Compare with Source",
+          "disabled": false,
+          "reason": null
+        },
+        {
+          "command": "scenario.preview-changes",
+          "text": "Preview Changes to Project",
+          "disabled": false,
+          "reason": null
+        }
+      ]
+    },
+    {
+      "id": "S4",
+      "name": "Preview Changes opens the merge dialog over the server grid",
+      "status": "pass",
+      "at": "2026-12-19T02:00:18.071Z",
+      "merge": {
+        "disabled": false,
+        "text": "Merge Changes"
+      },
+      "gridRowCount": 0,
+      "xer": {
+        "disabled": true,
+        "reason": "This repository has no Primavera .xer export surface, so the dialog cannot create a backup file. The baseline copy above is available."
+      }
+    },
+    {
+      "id": "S4b",
+      "name": "the dialog's controls behave in the browser: Select/Clear All, the per-activity mark, the group-by switch",
+      "status": "pass",
+      "at": "2026-12-19T02:00:20.572Z",
+      "marks": [
+        {
+          "activityId": "A100",
+          "checked": true,
+          "disabled": false
+        }
+      ],
+      "afterClearAll": [
+        false
+      ],
+      "afterToggle": [
+        false
+      ],
+      "mergeDisabledWhenEmpty": true,
+      "gridKeys": {
+        "activity": [
+          "A100"
+        ],
+        "subjectArea": [
+          "Activities"
+        ]
+      },
+      "display": {
+        "label": "Display:",
+        "aria": "Display",
+        "value": "Reflection Differences",
+        "options": [
+          "Reflection Differences"
+        ]
+      }
+    },
+    {
+      "id": "S5",
+      "name": "Merge Changes applies the marked changes to the source project",
+      "status": "pass",
+      "at": "2026-12-19T02:00:21.097Z",
+      "dialogApplied": true,
+      "sourceDuration": "8",
+      "appliedMerges": 1,
+      "painted": {
+        "nodes": 1,
+        "tag": "p",
+        "state": "ok",
+        "role": "status",
+        "insideRegister": true,
+        "text": "Merge applied: 1 record operations written to preview-rps-01. We suggest opening and scheduling the source project after merging changes into it.",
+        "length": 145
+      },
+      "applyStatus": 200,
+      "applyVia": "both",
+      "captureState": {
+        "array": true,
+        "length": 1,
+        "patched": true
+      },
+      "cdpRows": [
+        {
+          "url": "http://127.0.0.1:40195/api/projects/preview-rps-01-R1/scenario/merge",
+          "status": 200,
+          "hasBody": true,
+          "bodyError": null
+        }
+      ]
+    },
+    {
+      "id": "S5b",
+      "name": "the applied merge paints the post-merge instruction on the register, in English",
+      "status": "pass",
+      "at": "2026-12-19T02:00:23.661Z",
+      "keys": [
+        "open_and_schedule_source"
+      ],
+      "operations": 1,
+      "painted": {
+        "nodes": 1,
+        "tag": "p",
+        "state": "ok",
+        "role": "status",
+        "insideRegister": true,
+        "text": "Merge applied: 1 record operations written to preview-rps-01. We suggest opening and scheduling the source project after merging changes into it.",
+        "length": 145
+      },
+      "durable": {
+        "nodes": 1,
+        "connected": true,
+        "insideRegister": true,
+        "state": "ok",
+        "text": "Merge applied: 1 record operations written to preview-rps-01. We suggest opening and scheduling the source project after merging changes into it."
+      },
+      "applyVia": "both",
+      "captureState": {
+        "array": true,
+        "length": 1,
+        "patched": true
+      },
+      "expected": "Merge applied: 1 record operations written to preview-rps-01. We suggest opening and scheduling the source project after merging changes into it.",
+      "equal": true,
+      "durableEqual": true
+    },
+    {
+      "id": "S8",
+      "name": "the Prior-to-merging baseline box leaves a real baseline in the source project",
+      "status": "pass",
+      "at": "2026-12-19T02:00:27.045Z",
+      "secondId": "preview-rps-01-R2",
+      "staged": {
+        "project_id": "preview-rps-01",
+        "assignment_id": "E2E-SCENARIO-COST",
+        "activity_id": "A100",
+        "planned_cost": "1200.00",
+        "detected_currencies": [
+          "USD"
+        ]
+      },
+      "baseline": {
+        "baseline_id": "B1",
+        "name": "Riverside Pump Station Upgrade - B1",
+        "baseline_type": "USER_SELECTED",
+        "source_revision": 7,
+        "created_at": "2026-12-19T02:00:26.802260+00:00",
+        "notes": "Prior to merging reflection preview-rps-01-R2 into preview-rps-01 (G57535-02 p.22)"
+      },
+      "editedActivityId": "A100",
+      "namesBefore": [],
+      "namesAfter": [
+        "Riverside Pump Station Upgrade - B1"
+      ]
+    },
+    {
+      "id": "S8b",
+      "name": "the Copy Baselines dialog lists the source's baselines and OK copies the marked one",
+      "status": "fail",
+      "at": "2026-12-19T02:00:27.748Z",
+      "error": "Error: ASSERTION_FAILED: the read-only note does not say where the marker is edited: \n    at assert (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/projects-scenario-e2e.mjs:106:25)\n    at file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/projects-scenario-e2e.mjs:1596:7\n    at async scenario (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/projects-scenario-e2e.mjs:117:22)\n    at async main (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/projects-scenario-e2e.mjs:1531:17)"
+    }
+  ],
+  "screenshots": [
+    "s1-source-row-menu.png",
+    "s2-reflection-in-register.png",
+    "s3-reflection-row-menu.png",
+    "s4-merge-dialog.png",
+    "s4b-dialog-controls.png",
+    "s5-merge-outcome.png",
+    "s5b-post-merge-notice-en.png",
+    "s8-baseline-box-ticked.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "passed": 9,
+  "failed": 1,
+  "skipped": 0,
+  "expectedApiFailures": [],
+  "status": "failed"
+}

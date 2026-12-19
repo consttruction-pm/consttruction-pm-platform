@@ -240,7 +240,54 @@ export type ScenarioSourceLinks = Readonly<{
 
 export type ScenarioCreateReflectionRequest = Readonly<{  name?: string;
   reflection_project_id?: string;
-  options?: Readonly<{ copy_baselines?: boolean }>;
+  /**
+   * The Copy Baselines dialog's answer (G57535-02 p.20 of 61, corpus 15422-15424, and the
+   * dialog's own definition at 30097-30107).
+   *
+   * Help marks a set of baselines — “mark checkbox(s) in the Copy column” — so the list is the
+   * documented shape, and the server validates every id against the source's real baselines
+   * before it writes anything (`tests/test_scenario_service.py`). `true` is the "all" answer the
+   * service suite has always sent; no dialog produces it, because no dialog can show a baseline
+   * the read did not return.
+   */
+  options?: Readonly<{ copy_baselines?: boolean | readonly string[] }>;
+}>;
+
+export const SCENARIO_COPY_BASELINES_CONTRACT_VERSION =
+  "cubi-scenario-copy-baselines.v1" as const;
+
+/**
+ * One row of the Copy Baselines dialog.
+ *
+ * “Project Name/Baseline Name: The Project baselines that are available.” and “Project Baseline:
+ * A read-only checkbox column that is marked if the baseline is selected as the project baseline.
+ * You can select which baseline is the project baseline in the Assign Baselines dialog box.”
+ * (corpus 30099-30102). The marker travels as a flag the dialog renders but never writes: the
+ * slot belongs to the Assign Baselines dialog, and a Copy dialog that could clear it would be a
+ * second writer of one field (DEC-014).
+ */
+export type ScenarioCopyBaselineRow = Readonly<{
+  baseline_id: string;
+  name: string;
+  baseline_type: string;
+  project_name: string;
+  is_project_baseline: boolean;
+}>;
+
+/**
+ * The Copy Baselines dialog's content, read before the operator marks anything.
+ *
+ * `baselines` doubles as the dialog's visibility answer: corpus 15420-15421 says a source with
+ * no baselines is reflected without the dialog, so an empty list is the direct-create case and no
+ * separate flag exists to disagree with it. `max_copy` is the Admin Preferences number the Copy
+ * column is bounded by, `null` when the asking account is not bound (corpus 30103-30107).
+ */
+export type ScenarioCopyBaselinesAnswer = Readonly<{
+  contract_version: typeof SCENARIO_COPY_BASELINES_CONTRACT_VERSION;
+  kind: "scenario_copy_baselines";
+  source: ScenarioProjectSummary;
+  baselines: readonly ScenarioCopyBaselineRow[];
+  max_copy: number | null;
 }>;
 
 /**
@@ -677,6 +724,59 @@ function parseSourceLinks(value: unknown): ScenarioSourceLinks | null {
   });
 }
 
+function parseCopyBaselineRow(value: unknown): ScenarioCopyBaselineRow | null {
+  if (!isRecord(value)) return null;
+  const baselineId = requireText(value.baseline_id);
+  const name = requireText(value.name);
+  const projectName = requireText(value.project_name);
+  const baselineType = requireText(value.baseline_type);
+  const marked = parseBoolean(value.is_project_baseline);
+  if (baselineId === null || name === null || projectName === null) return null;
+  if (baselineType === null || marked === null) return null;
+  return Object.freeze({
+    baseline_id: baselineId,
+    name,
+    project_name: projectName,
+    baseline_type: baselineType,
+    is_project_baseline: marked,
+  });
+}
+
+function parseCopyBaselinesAnswer(value: unknown): ScenarioCopyBaselinesAnswer | null {
+  if (!isRecord(value)) return null;
+  if (value.contract_version !== SCENARIO_COPY_BASELINES_CONTRACT_VERSION) return null;
+  if (value.kind !== "scenario_copy_baselines") return null;
+  const source = parseProjectSummary(value.source);
+  if (!source) return null;
+  if (!Array.isArray(value.baselines)) return null;
+  const rows: ScenarioCopyBaselineRow[] = [];
+  const seen = new Set<string>();
+  for (const entry of value.baselines) {
+    const row = parseCopyBaselineRow(entry);
+    // Two rows for one baseline id would let the operator mark the same baseline twice and send
+    // a list the server collapses to one, so the count on screen would not be the count copied.
+    if (!row || seen.has(row.baseline_id)) return null;
+    seen.add(row.baseline_id);
+    rows.push(row);
+  }
+  // The field must be there and be either the tab's number or an explicit null: guessed bounds
+  // are how a dialog starts refusing markings the create would have accepted.
+  if (!("max_copy" in value)) return null;
+  let maxCopy: number | null = null;
+  if (value.max_copy !== null) {
+    const bound = parseNumber(value.max_copy);
+    if (bound === null) return null;
+    maxCopy = bound;
+  }
+  return Object.freeze({
+    contract_version: SCENARIO_COPY_BASELINES_CONTRACT_VERSION,
+    kind: "scenario_copy_baselines",
+    source,
+    baselines: Object.freeze(rows),
+    max_copy: maxCopy,
+  });
+}
+
 function projectScenarioPath(projectId: string, tail = ""): string {
   const base = `/api/projects/${encodeURIComponent(projectId)}/scenario`;
   return tail ? `${base}/${tail}` : base;
@@ -696,7 +796,28 @@ export class ScenarioClient {
     return parsed ? { ok: true, data: parsed } : invalidResponse<ScenarioReflectionList>();
   }
 
-  /** p.19-20: the Create Reflection command, including its Copy Baselines answer. */
+  /**
+   * p.20 of 61 (corpus 15420-15424): what the Copy Baselines dialog shows. A read, like menu-state and the
+   * Source Project column — nothing is written and nothing is audited, and an empty
+   * `baselines` list is Help's own instruction to skip the dialog and create the
+   * reflection directly (corpus 15420-15421).
+   */
+  async copyBaselines(
+    context: ProjectContext,
+    sourceProjectId: string,
+  ): Promise<ApiResult<ScenarioCopyBaselinesAnswer>> {
+    const result = await this.transport.get<unknown>(
+      projectScenarioPath(sourceProjectId, "copy-baselines"),
+      context,
+    );
+    if (!result.ok) return result;
+    const parsed = parseCopyBaselinesAnswer(result.data);
+    return parsed ? { ok: true, data: parsed } : invalidResponse<ScenarioCopyBaselinesAnswer>();
+  }
+
+  /**
+   * p.19-20: the Create Reflection command, including its Copy Baselines answer.
+   */
   async createReflection(
     context: ProjectContext,
     sourceProjectId: string,
