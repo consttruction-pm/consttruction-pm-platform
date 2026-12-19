@@ -27,16 +27,23 @@
  * recorded from /preview/health so these writes cannot be confused with the shared preview or
  * with production.
  *
- * Usage (against an already-running preview):
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4291 node e2e/tools005-summary-periods-v26.mjs
+ * Usage:
+ *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/tools005-summary-periods-v26.mjs
+ *
+ *   Boots its own full-stack preview through e2e/witness-boot.mjs (construction_pm.preview on a free
+ *   port, its own temp database) and stops it in the teardown, because the CI witness job builds and
+ *   serves nothing itself by design. Set CUBI_PREVIEW_URL to attach to a preview you already serve;
+ *   then nothing is booted and nothing is stopped.
  */
 
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4291";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-16";
 const outDir = join(artifactsDir, "tools005-summary-periods-v26");
 const evidenceDir = join(
@@ -530,6 +537,10 @@ async function loginAs(page, label) {
 }
 
 async function main() {
+  // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
+  // witnesses nothing at all. When the variable is set, this stays the attach path it always was.
+  witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
 
   const chrome = await launchChrome();
@@ -1046,6 +1057,7 @@ async function main() {
   }
 
   report.finishedAt = new Date().toISOString();
+  stampWitnessReport(report, scenarios);
   writeFileSync(join(outDir, "witness-report.json"), JSON.stringify(report, null, 2));
   log(`\nwrote ${join(outDir, "witness-report.json")}`);
   await page.cdp.send("Browser.close").catch(() => {});
@@ -1060,11 +1072,17 @@ async function main() {
       `exceptions=${exceptions.length} consoleErrors=${consoleErrors.length} apiFailures=${apiFailures.length}`,
   );
   log(`witness_exit=${failed ? 1 : 0}`);
-  process.exit(failed ? 1 : 0);
+  process.exitCode = failed ? 1 : 0;
 }
 
-main().catch((error) => {
-  log(`FATAL ${String(error && error.stack ? error.stack : error)}`);
-  log("witness_exit=1");
-  process.exit(1);
-});
+try {
+  await main().catch((error) => {
+    log(`FATAL ${String(error && error.stack ? error.stack : error)}`);
+    log("witness_exit=1");
+    process.exitCode = 1;
+  });
+} finally {
+  // The harness calls main() from module scope, so this is the only teardown it has. Nothing else
+  // will stop the preview it booted, and a report written inside main() is already on disk here.
+  if (witness) await witness.stop();
+}

@@ -37,19 +37,23 @@
  * or DELETE anywhere. Each read scenario checks the DOM the operator sees against the same route's own
  * JSON, so a claim about the layout is a claim about stored facts rather than about a template.
  *
- * Usage (against an already-running preview started from this tree):
- *   npm run build
- *   node preview-full.mjs --port 4299 &
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4299 CUBI_TESTED_CODE_SHA=$(git rev-parse HEAD) \
- *     node e2e/resource-explorer-v26.mjs
+ * Usage:
+ *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/resource-explorer-v26.mjs
+ *
+ *   Boots its own full-stack preview through e2e/witness-boot.mjs (construction_pm.preview on a free
+ *   port, its own temp database) and stops it in the teardown, because the CI witness job builds and
+ *   serves nothing itself by design. Set CUBI_PREVIEW_URL to attach to a preview you already serve;
+ *   then nothing is booted and nothing is stopped.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4299";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
 // The witness runs in preview-rps-01, the project every other V26 browser harness uses, and seeds its
 // own facts there (scenario S0). The projects that already store assignments are the reference
 // workspaces, and no reference workspace can be opened in a browser on this host: the v2 control-room
@@ -670,12 +674,17 @@ const report = {
 };
 
 function writeReport() {
+  stampWitnessReport(report, scenarios);
   writeFileSync(join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`, "utf8");
   writeFileSync(join(evidenceDir, "witness-report.json"), `${JSON.stringify(report, null, 2)}\n`, "utf8");
 }
 
 async function main() {
   log(`CUBI Resource Explorer V26 E2E - ${baseUrl} (project ${projectId})`);
+  // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
+  // witnesses nothing at all. When the variable is set, this stays the attach path it always was.
+  witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${JSON.stringify(health)}`);
   const chrome = await launchChrome();
@@ -1381,7 +1390,7 @@ async function main() {
     log(`Bundle sha256 ${servedBundle?.sha256 ?? "unrecorded"}`);
     log(`Artifacts: ${outDir}`);
     await chrome.stop().catch(() => {});
-    process.exit(0);
+    process.exitCode = 0;
   } catch (error) {
     writeReport();
     log(`\nFAILED ${String(error && error.stack ? error.stack : error)}`);
@@ -1392,11 +1401,17 @@ async function main() {
       /* the failure screenshot is best-effort */
     }
     await chrome.stop().catch(() => {});
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
-main().catch((error) => {
-  log(`FATAL ${String(error && error.stack ? error.stack : error)}`);
-  process.exit(1);
-});
+try {
+  await main().catch((error) => {
+    log(`FATAL ${String(error && error.stack ? error.stack : error)}`);
+    process.exitCode = 1;
+  });
+} finally {
+  // The harness calls main() from module scope, so this is the only teardown it has. Nothing else
+  // will stop the preview it booted, and a report written inside main() is already on disk here.
+  if (witness) await witness.stop();
+}
