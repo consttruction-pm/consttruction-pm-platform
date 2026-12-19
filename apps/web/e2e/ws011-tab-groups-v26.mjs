@@ -829,10 +829,10 @@ async function main() {
       const storedBefore = JSON.parse(before.stored ?? "null");
       assert(row && storedBefore, "no bar or stored arrangement to step");
       // A real key event on the focused separator: the shell's keydown delegation does the stepping.
-      // Focus is asked for and measured apart from the keystroke. The step writes the arrangement, the app
-      // re-renders the tiling plane, and a re-render can hand back a different bar node - which is a thing
-      // worth recording (`barSurvived`) but is not the bar's promise. The promise is that a keyboard user can
-      // put the caret on the separator and that the arrow moves the pair, so those two are what is asserted.
+      // Focus is asked for and measured apart from the keystroke, because the step writes the arrangement, the
+      // app re-renders the tiling plane, and that render can hand back a different bar node. Both halves are
+      // the bar's promise: a keyboard user can put the caret on the separator and move the pair, and the caret
+      // is still there for the next arrow. The second reading below is what pins the second half.
       const press = (k) => page.evaluate(`(() => {
         const bar = document.querySelector('.cp-tabgroup-splitter[data-tabgroup-split="row"]');
         if (!bar) return { found: false };
@@ -855,7 +855,32 @@ async function main() {
       assert(stepped.tookFocus, `the separator bar cannot take focus (${JSON.stringify(stepped)})`);
       assert(stepped.afterNow > stepped.beforeNow,
         `ArrowDown on the focused bar left it at ${stepped.afterNow} (was ${stepped.beforeNow}, ${JSON.stringify(stepped)})`);
-      await press("ArrowDown");
+      // The claim a keyboard user really makes is the second one: focus the bar once, then press the arrow
+      // again without anyone touching focus. Run 50522185773 measured the opposite - the first step's
+      // re-render handed `document.activeElement` to BODY, so a second arrow from the page's own focus went
+      // nowhere. This reading dispatches on whatever holds focus and refuses a step that needed a fresh focus.
+      const pressActive = (k) => page.evaluate(`(() => {
+        const held = document.activeElement;
+        const holder = String((held && (held.className || held.tagName)) || "none");
+        const onBar = Boolean(held && held.matches && held.matches("[data-tabgroup-split]"));
+        if (!onBar) return { onBar, holder, beforeNow: Number.NaN, afterNow: Number.NaN, stillFocused: false };
+        const beforeNow = Number(held.getAttribute("aria-valuenow"));
+        held.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(k)}, bubbles: true, cancelable: true }));
+        const live = document.querySelector('.cp-tabgroup-splitter[data-tabgroup-split="row"]');
+        return {
+          onBar,
+          holder,
+          beforeNow,
+          afterNow: Number(live?.getAttribute("aria-valuenow") ?? Number.NaN),
+          stillFocused: document.activeElement === live && live.isConnected,
+        };
+      })()`);
+      const second = await pressActive("ArrowDown");
+      assert(second.onBar,
+        `the bar no longer holds focus after a step (active element is ${second.holder}); ${JSON.stringify(stepped)}`);
+      assert(second.afterNow > second.beforeNow,
+        `a second arrow from the focused bar left it at ${second.afterNow} (was ${second.beforeNow})`);
+      assert(second.stillFocused, `the second step threw focus again: ${JSON.stringify(second)}`);
       await sleep(500);
       const after = await page.evaluate(planeProbe);
       const bar = after.bars.find((entry) => entry.kind === "row" && entry.gap === row.gap);
@@ -876,9 +901,11 @@ async function main() {
         steppedTo: bar.now,
         homeTo: home.bars.find((entry) => entry.kind === "row").now,
         steppedPx: [bandPx(before, 0), bandPx(after, 0)],
-        // Recorded, not asserted: whether the app keeps the same bar node across the render a step causes.
+        // Whether the step's render kept the bar node itself, and what held focus when it was done: the second
+        // arrow above is only meaningful while the bar is the focused node, so these are asserted, not noted.
         focusKept: stepped.barSurvived,
         activeAfterKey: stepped.activeAfterKey,
+        secondStep: second,
         bandReads: bandRead(after),
         stored,
       };
@@ -990,22 +1017,54 @@ async function main() {
       const others = state.panes.filter((pane) => pane.band === moved.band && pane.id !== moved.id);
       assert(others.every((pane) => pane.rect.x > moved.rect.x),
         `the new group is not at the left-most edge ${JSON.stringify(state.panes.map((p) => [p.window, p.rect.x]))}`);
+      // Run 50522185773 pulled the tab out of the group the menu tile had just emptied, which measures a
+      // reorder and not a split: detaching a lone window from its own group and re-appending it leaves the
+      // count where it was, so the leg failed on "groups 2 -> 2" while the product had done the drag rightly.
+      // Help :1756-1761 describes pulling a tab out of a group, so the donor has to be a group with a strip.
+      let before = state;
+      if (!before.panes.some((pane) => pane.tabs.length >= 2)) {
+        const button = '[data-toolbar-command="toolbar.documents-window"]';
+        await openWindow(page, button, button, "documents");
+        before = await page.evaluate(planeProbe);
+      }
+      const donor = before.panes.find((pane) => pane.tabs.length >= 2);
+      assert(donor, `no group with a strip to drag from ${JSON.stringify(before.panes.map((p) => [p.id, p.tabs.length]))}`);
+      const dragKey = donor.tabs[0].key;
+      const source = await centre(page, `.cp-tabgroup-pane[data-tabgroup-pane="${donor.id}"] [data-tabgroup-tab="${dragKey}"]`);
+      assert(source, `no painted ${dragKey} tab to drag`);
       const outlineProbe = await drag(
         page,
-        await centre(page, `.cp-tabgroup-pane[data-tabgroup-pane="${moved.id}"] .cp-tabgroup-title`) ??
-          { x: moved.rect.x + Math.round(moved.rect.w / 2), y: moved.rect.y + 8 },
-        { x: state.hostRect.x + 6, y: Math.round(state.hostRect.y + state.hostRect.h / 2) },
+        source,
+        { x: before.hostRect.x + 6, y: Math.round(before.hostRect.y + before.hostRect.h / 2) },
         { probe: dropProbe, steps: 10 },
       );
       assert(outlineProbe?.drop === "new-column", `a right-to-left edge drag outlined ${outlineProbe?.drop}`);
+      assert(outlineProbe?.outlineRect && outlineProbe.outlineRect.w > 20,
+        `no rectangular outline was painted for the left edge ${JSON.stringify(outlineProbe)}`);
       const after = await page.evaluate(planeProbe);
-      assert(after.groupCount === state.groupCount + 1, `groups ${state.groupCount} -> ${after.groupCount} after the right-to-left drop`);
+      assert(after.groupCount === before.groupCount + 1, `groups ${before.groupCount} -> ${after.groupCount} after the right-to-left drop`);
+      assert(after.bars.filter((bar) => bar.kind === "column").length ===
+        before.bars.filter((bar) => bar.kind === "column").length + 1,
+        `the new group has no bar beside it (columns ${before.bars.filter((b) => b.kind === "column").length} -> ${after.bars.filter((b) => b.kind === "column").length})`);
+      // The group the drop made holds only the dragged window, and in a right-to-left band the group made last
+      // is the one furthest left, which is the "outer-most side of the screen" of :1756-1761.
+      const landed = after.panes.filter((pane) => pane.window === dragKey);
+      assert(landed.length === 1 && landed[0].band === donor.band,
+        `${dragKey} did not land in one group inside band ${donor.band}: ${JSON.stringify(after.panes.map((p) => [p.id, p.window, p.band]))}`);
+      const beside = after.panes.filter((pane) => pane.band === landed[0].band && pane.id !== landed[0].id);
+      assert(beside.every((pane) => pane.rect.x > landed[0].rect.x),
+        `the dropped group is not the left-most in its band ${JSON.stringify(after.panes.map((p) => [p.window, p.rect.x]))}`);
       await capture(page, "14-persian-rtl-tiling");
       return {
-        direction: state.direction,
-        barLabel: state.bars[0]?.label,
-        panes: state.panes.map((pane) => ({ window: pane.window, x: pane.rect.x })),
+        direction: before.direction,
+        barLabel: before.bars[0]?.label,
+        panes: before.panes.map((pane) => ({ window: pane.window, x: pane.rect.x })),
         drop: outlineProbe?.drop,
+        outline: outlineProbe?.outlineRect,
+        dragged: dragKey,
+        groups: `${before.groupCount} -> ${after.groupCount}`,
+        landedX: landed[0]?.rect.x,
+        columns: after.bars.filter((bar) => bar.kind === "column").length,
       };
     });
 
