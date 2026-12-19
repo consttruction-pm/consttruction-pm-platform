@@ -1,0 +1,10 @@
+SCH-005 leg: sch005-leg2-scheduler
+head: 9b0298a7faf87083ddf2618ad473c9c7361b6425
+date: 2026-12-19T01:25:24Z
+cwd:  
+cmd:  py -3 -m pytest tests/scheduling/test_resource_leveling.py tests/scheduling/test_leveling_scheduler.py -q
+---
+........................................................................ [ 62%]
+...........................................                              [100%]
+115 passed in 9.14s
+exit=0

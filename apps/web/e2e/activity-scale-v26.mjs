@@ -13,15 +13,21 @@
  *   3. the full population survives a reload and renders in a Persian RTL cell.
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4196 node e2e/activity-scale-v26.mjs
+ *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/activity-scale-v26.mjs
+ *
+ *   Boots its own full-stack preview through e2e/witness-boot.mjs (construction_pm.preview on a free
+ *   port, its own temp database) and stops it as the first thing the finally does, because the CI
+ *   witness job builds and serves nothing itself by design. Set CUBI_PREVIEW_URL to attach to a
+ *   preview you already serve; then nothing is booted and nothing is stopped.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4193";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-12";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
@@ -199,6 +205,10 @@ async function setQuickFilter(page, value) {
 }
 
 async function main() {
+  // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
+  // witnesses nothing at all. When the variable is set, this stays the attach path it always was.
+  const witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
 
@@ -456,11 +466,16 @@ async function main() {
   } catch (error) {
     log(`\nFAILED: ${error && error.stack ? error.stack : error}`);
     report.finishedAt = new Date().toISOString();
+    stampWitnessReport(report, scenarios);
+    copyFileSync(join(evidenceDir, "activity-scale-v26.json"), join(outDir, "activity-scale-v26.json"));
     writeFileSync(join(evidenceDir, "activity-scale-v26.json"), JSON.stringify(report, null, 2));
     throw error;
   } finally {
+    if (witness) await witness.stop();
     report.finishedAt = new Date().toISOString();
+    stampWitnessReport(report, scenarios);
     writeFileSync(join(evidenceDir, "activity-scale-v26.json"), JSON.stringify(report, null, 2));
+    copyFileSync(join(evidenceDir, "activity-scale-v26.json"), join(outDir, "activity-scale-v26.json"));
   }
 
   log(`\nScenarios: ${scenarios.filter((s) => s.status === "pass").length} passed, ${scenarios.filter((s) => s.status === "fail").length} failed`);

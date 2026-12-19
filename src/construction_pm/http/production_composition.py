@@ -187,6 +187,7 @@ from construction_pm.http.apply_actuals_routes import ApplyActualsHttpRoutes
 from construction_pm.project_checker_api import ProjectCheckerService
 from construction_pm.project_checker_persistence import SQLiteProjectCheckerRunStore
 from construction_pm.http.project_checker_routes import ProjectCheckerHttpRoutes
+from construction_pm.http.drift_settlement_routes import DriftSettlementHttpRoutes
 from construction_pm.http.update_progress_routes import UpdateProgressHttpRoutes
 from construction_pm.update_progress_api import UpdateProgressService, facts_from_schedule_data
 from construction_pm.update_progress_persistence import SQLiteUpdateProgressRunStore
@@ -1055,6 +1056,39 @@ def _build_project_checker_routes(
     )
 
 
+def _build_drift_settlement_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> DriftSettlementHttpRoutes | None:
+    """Mount the operator surface for the drift-settlement register, or not at all.
+
+    The register is a deployment artefact: ``cubi_drift_settlement`` arrives with migration step 64 and lives in
+    the same Postgres database the boot migrates. So the family mounts on exactly the engine decision
+    :func:`_register_backend` already makes for the register families, and the connection it writes through is the
+    request-scoped proxy -- which means the writer's ``INSERT`` commits or rolls back with the request wrapper
+    rather than opening a second connection, the same discipline that keeps a checkout lease and its mutation on
+    one transaction.
+
+    A preview slice returns ``None``: SQLite has no settlement table, and a surface that created one at request
+    time would be a DDL call on the request path, which this composition has ruled out everywhere else. The
+    namespace then answers ``ROUTE_NOT_FOUND`` from the lifecycle router, which is the truth rather than a faked
+    empty register.
+    """
+
+    backend = _register_backend(activities)
+    if backend is None or backend[0] != "postgres":
+        return None
+    return DriftSettlementHttpRoutes(
+        connection=backend[1],
+        sessions=lifecycle_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
 def build_project_lifecycle_wsgi_app(
     *,
     lifecycle_api: ProjectLifecycleAPI,
@@ -1650,6 +1684,14 @@ def build_project_lifecycle_wsgi_app(
         audit_recorder=central_audit_recorder,
         clock=clock,
     )
+    # The drift-settlement register's operator surface (row 68). Mounted beside the register families rather
+    # than inside the lifecycle router: the table is deployment-scoped, so no project is opened to reach it.
+    drift_settlement_routes = _build_drift_settlement_routes(
+        activities=activity_master_repository,
+        lifecycle_api=lifecycle_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
     # Zero-intersection mount: the CUBI authorization server (§9). Dynamic
     # registration stays closed unless the deployment opens it explicitly.
     from .oauth_routes import build_oauth_routes
@@ -1699,6 +1741,7 @@ def build_project_lifecycle_wsgi_app(
                 dissolve_routes,
                 fill_down_routes,
                 project_checker_routes,
+                drift_settlement_routes,
                 oauth_routes,
                 mcp_routes,
             )

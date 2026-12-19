@@ -417,6 +417,14 @@ async function main() {
       const before = await readLayout(page);
       const beforeWrites = apiWrites.length;
       const base = before.body.columns.length;
+      // Available is the field registry minus what the draft holds, so the population Add all can restore is
+      // the registry's field count, not the saved layout's column count. Run 50416310902 measured the gap on
+      // CI's chromium: 24 registry fields against a layout of 20 columns, and the assertion at the end of this
+      // scenario charged those 4 fields to the product as though Add all had over-added.
+      const registryRead = await readRegistry(page);
+      assert(registryRead.status === 200, `registry read ${registryRead.status}`);
+      const universe = (registryRead.body.fields ?? []).length;
+      assert(universe >= base, `registry lists ${universe} fields, fewer than the ${base} columns in the layout`);
       await openColumns(page);
       const first = await page.evaluate(dialogState);
       const fieldToAdd = first.selected[0];
@@ -461,7 +469,14 @@ async function main() {
       assert(await clickInDialog(page, '[data-columns-action="add-all"]'), "Add all is disabled after remove all");
       await sleep(250);
       state = await page.evaluate(dialogState);
-      assert(state.selected.length === first.selected.length, `Add all restored ${state.selected.length} of ${first.selected.length}`);
+      // Same strength as before, correct denominator, plus the two things the old check could not see: the
+      // panes must partition the registry (no field in both, none lost) and Selected must not gain duplicates.
+      assert(universe === first.selected.length + first.available.length,
+        `the panes do not partition the registry: ${first.selected.length} selected + ${first.available.length} available vs ${universe} fields`);
+      assert(state.selected.length === universe, `Add all restored ${state.selected.length} of ${universe} registry fields`);
+      assert(state.available.length === 0, `Add all left ${state.available.length} fields in Available`);
+      assert(new Set(state.selected).size === state.selected.length, "Add all duplicated a field");
+      assert(first.selected.every((id) => state.selected.includes(id)), "Add all lost a column the layout started with");
       await pickSelected(page, state.selected[1] ?? state.selected[0]);
       const beforeMove = (await page.evaluate(dialogState)).selected;
       assert(await clickInDialog(page, '[data-columns-action="move-up"]'), "Move up is disabled");
@@ -785,6 +800,12 @@ async function main() {
       return { writes: apiWrites, consoleErrors };
     });
 
+    // Counted the way the gate counts: anything that is not "pass" is a failure, so a scenario recorded as
+    // skipped or left mid-flight can never agree with itself. Run 50416310902 wrote a full scenario list with
+    // no status at all, which the verdict instrument prints as status_absent beside a green browser leg.
+    report.status = "passed";
+    report.passed = scenarios.filter((entry) => entry.status === "pass").length;
+    report.failed = scenarios.filter((entry) => entry.status !== "pass").length;
     writeFileSync(join(evidenceDir, "activity-columns-v26.json"), JSON.stringify(report, null, 2));
     writeFileSync(join(outDir, "report.json"), JSON.stringify(report, null, 2));
     log(`\nActivity Columns suite passed: ${scenarios.length} scenarios`);
@@ -792,6 +813,7 @@ async function main() {
   } catch (error) {
     const message = String(error && error.stack ? error.stack : error);
     report.failure = message;
+    report.status = "harness-error";
     writeFileSync(join(evidenceDir, "activity-columns-v26.json"), JSON.stringify(report, null, 2));
     writeFileSync(join(outDir, "report.json"), JSON.stringify(report, null, 2));
     throw error;

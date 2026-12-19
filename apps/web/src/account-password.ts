@@ -381,3 +381,213 @@ export function clearAccountPasswordEntries(panel: AccountPasswordPanel): void {
     input.value = "";
   });
 }
+
+/**
+ * Everything from here is shared by the two surfaces that offer Help's "Change my
+ * password" (ch.2 printed page 83 steps 1-7): the User Preferences > Password tab
+ * inside the workspace, and the account section of the signed-in Personal Workbench.
+ * The markup, the reveal gate, the policy read and the post-then-answer sequence live
+ * here once, so a second host cannot drift into promising its own rule, skipping
+ * step 6, or printing a bare error code at the user. A host supplies classes and
+ * wording; it never supplies the contract.
+ */
+
+/** Same escape the dialog builder uses, so a quoted string cannot break out of an attribute. */
+function esc(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** Class names per role. The tab dresses them as preferences, the workbench as a page section. */
+export type AccountPasswordPanelSkin = {
+  group?: string;
+  note?: string;
+  reveal?: string;
+  fields?: string;
+  row?: string;
+  readout?: string;
+  submit?: string;
+  /** Optional: the dialog leaves its readouts unclassed and styles them through the row. */
+  rule?: string;
+  message?: string;
+};
+
+/** The panel's own words. Server answers come from the copy table, not from here. */
+export type AccountPasswordPanelLabels = {
+  heading: string;
+  note: string;
+  reveal: string;
+  current: string;
+  next: string;
+  confirm: string;
+  rule: string;
+  result: string;
+  submit: string;
+  footer?: string;
+};
+
+export type AccountPasswordPanelMarkup = {
+  id: string;
+  copy: Record<string, string>;
+  labels: AccountPasswordPanelLabels;
+  skin: AccountPasswordPanelSkin;
+  /** Extra attribute on the group, e.g. `data-preference-tab="password"`. */
+  groupAttribute?: string;
+};
+
+/**
+ * The panel: a gate button (Help step 3), the three entries that stay unusable until
+ * it is clicked, the rule read from the server, one result line, and the panel's own
+ * submit (steps 4-7). The `data-account-password-*` hooks, the `accountPassword.*`
+ * names, the hidden/disabled pairing and the JSON copy blob are what the shells and
+ * the browser witness query; both hosts emit the identical set.
+ */
+export function accountPasswordPanelMarkup(options: AccountPasswordPanelMarkup): string {
+  const { id, copy, labels, skin } = options;
+  const cls = (name?: string): string => (name ? ` class="${name}"` : "");
+  const footer = labels.footer ? `\n        <p${cls(skin.note)}>${esc(labels.footer)}</p>` : "";
+  const field = (label: string, name: string, autocomplete: string): string =>
+    `        <label${cls(skin.row)}><span>${esc(label)}</span>\n` +
+    `          <input type="password" name="accountPassword.${name}" autocomplete="${autocomplete}" disabled>\n` +
+    `        </label>`;
+  return `<fieldset${cls(skin.group)}${options.groupAttribute ? ` ${options.groupAttribute}` : ""}>
+      <legend>${esc(labels.heading)}</legend>
+      <p${cls(skin.note)}>${esc(labels.note)}</p>
+      <button type="button"${cls(skin.reveal)} data-account-password-reveal aria-expanded="false" aria-controls="${esc(id)}">${esc(labels.reveal)}</button>
+      <div${skin.fields ? `\n        class="${skin.fields}"` : ""}
+        id="${esc(id)}"
+        data-account-password-fields
+        data-account-password-copy="${esc(JSON.stringify(copy))}"
+        hidden
+      >
+${field(labels.current, "current", "current-password")}
+${field(labels.next, "new", "new-password")}
+${field(labels.confirm, "confirm", "new-password")}
+        <p${cls(skin.readout)}><span>${esc(labels.rule)}</span>
+          <output${cls(skin.rule)} data-account-password-rule>${esc(copy["text.rule_loading"] ?? "")}</output>
+        </p>
+        <p${cls(skin.readout)}><span>${esc(labels.result)}</span>
+          <output${cls(skin.message)} role="status" data-account-password-message data-state=""></output>
+        </p>
+        <button type="submit"${cls(skin.submit)} name="accountPasswordAction" value="change" data-account-password-submit disabled>${esc(labels.submit)}</button>${footer}
+      </div>
+    </fieldset>`;
+}
+
+/**
+ * Resolves the panel to write to. A host passes a function rather than a panel
+ * because a shell render can replace the node under a request that is still in
+ * flight; a sentence applied to the discarded node is a 200 nobody sees.
+ */
+export type AccountPasswordPanelSource = () => AccountPasswordPanel | null;
+
+/** The typed entries, read off the live panel instead of a FormData a host may not own. */
+export function accountPasswordPanelEntries(panel: AccountPasswordPanel): AccountPasswordEntry {
+  const [current = "", next = "", confirm = ""] = panel.inputs.map((input) => input.value);
+  return { current, next, confirm };
+}
+
+/**
+ * Printed page 84: the length and character mix of a self-service password belongs to
+ * Admin Preferences > Password Policy, so a panel reads it from the server rather than
+ * asserting one. A refused read says so instead of leaving the loading sentence up.
+ */
+export async function loadAccountPasswordRule(
+  source: AccountPasswordPanelSource,
+  fetchImpl: FetchLike = fetch as unknown as FetchLike,
+): Promise<void> {
+  if (!source()) return;
+  const policy = await fetchAccountPasswordPolicy(fetchImpl);
+  const panel = source();
+  if (!panel) return;
+  setAccountPasswordRule(
+    panel,
+    policy ? formatAccountPasswordRule(policy) : accountPasswordText(panel, "rule_unavailable"),
+  );
+}
+
+/**
+ * Help steps 4-7 in one place: only the step-6 agreement is judged here, the rule is
+ * the server's; the busy line holds the submit while the request runs; a refusal keeps
+ * the typed entries so the user can meet the sentence in the result line; success
+ * clears them because a leftover credential is not needed. Both hosts post through
+ * this, so neither can send the pair without the verification entry.
+ */
+export async function submitAccountPasswordPanel(
+  source: AccountPasswordPanelSource,
+  entry: AccountPasswordEntry,
+  fetchImpl: FetchLike = fetch as unknown as FetchLike,
+): Promise<AccountPasswordOutcome | null> {
+  const typed = source();
+  if (!typed) return null;
+  if (accountPasswordConfirmMismatch(entry)) {
+    setAccountPasswordMessage(
+      typed,
+      "error",
+      accountPasswordMessageText(typed, "PASSWORD_CONFIRM_MISMATCH"),
+    );
+    return { ok: false, code: "PASSWORD_CONFIRM_MISMATCH" };
+  }
+  setAccountPasswordMessage(typed, "busy", accountPasswordText(typed, "busy"));
+  const result = await postAccountPasswordChange(entry, fetchImpl);
+  const panel = source();
+  if (!panel) return result;
+  if (result.ok) {
+    clearAccountPasswordEntries(panel);
+    setAccountPasswordMessage(panel, "ok", accountPasswordText(panel, "changed"));
+    return result;
+  }
+  setAccountPasswordMessage(panel, "error", accountPasswordMessageText(panel, result.code));
+  return result;
+}
+
+export type AccountPasswordPanelBinding = {
+  fetchImpl?: FetchLike;
+  /** Called after a change landed, for a host that wants to refresh what it shows. */
+  onChanged?: () => void;
+};
+
+/**
+ * Wires a rendered panel for a host that owns its own events - the workspace dialog
+ * routes through its shell, the Personal Workbench through this. Returns the teardown,
+ * because a host that re-renders the section must not stack a second pair of handlers.
+ */
+export function bindAccountPasswordPanel(
+  root: {
+    addEventListener: (type: string, listener: (event: Event) => void) => void;
+    removeEventListener?: (type: string, listener: (event: Event) => void) => void;
+    querySelector: (selector: string) => Element | null;
+  },
+  binding: AccountPasswordPanelBinding = {},
+): () => void {
+  const source: AccountPasswordPanelSource = () => findAccountPasswordPanel(root);
+  const fetchImpl = binding.fetchImpl ?? (fetch as unknown as FetchLike);
+  const onClick = (event: Event): void => {
+    const target = event.target as Element | null;
+    if (!target || !target.closest || !target.closest("[data-account-password-reveal]")) return;
+    event.preventDefault();
+    if (!source()) return;
+    revealAccountPasswordFields(source() as AccountPasswordPanel);
+    void loadAccountPasswordRule(source, fetchImpl);
+  };
+  const onSubmit = (event: Event): void => {
+    event.preventDefault();
+    const panel = source();
+    if (!panel) return;
+    void submitAccountPasswordPanel(source, accountPasswordPanelEntries(panel), fetchImpl).then(
+      (outcome) => {
+        if (outcome && outcome.ok) binding.onChanged?.();
+      },
+    );
+  };
+  root.addEventListener("click", onClick);
+  root.addEventListener("submit", onSubmit);
+  return () => {
+    root.removeEventListener?.("click", onClick);
+    root.removeEventListener?.("submit", onSubmit);
+  };
+}

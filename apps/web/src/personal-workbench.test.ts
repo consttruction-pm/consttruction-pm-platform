@@ -13,6 +13,7 @@ import {
   resolveWorkbenchLocale,
   workbenchDirection,
   workbenchHtmlLang,
+  workbenchAccountPanelMarkup,
 } from "./personal-workbench.js";
 
 test("the workbench ships the ten approved locales", () => {
@@ -116,4 +117,74 @@ test("dates and numbers are locale aware", () => {
   assert.equal(formatWorkbenchNumber("en", 1234567), "1,234,567");
   assert.match(formatWorkbenchNumber("fa", 1234567), /[۰-۹]/);
   assert.equal(formatWorkbenchDate("de", "not-a-date"), "not-a-date");
+});
+
+/** Mirrors the builder's escaper, so a translated sentence can be found in the markup. */
+function escapeMarkup(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** Reads the copy blob the shared builder escaped into the panel wrapper. */
+function workbenchCopyBlob(markup: string): Record<string, string> {
+  const raw = /data-account-password-copy="([^"]*)"/.exec(markup)?.[1];
+  assert.ok(raw, "the workbench panel carries the copy blob the flow reads");
+  return JSON.parse(
+    raw
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&"),
+  ) as Record<string, string>;
+}
+
+test("the workbench password section is the shared panel, not a second form", () => {
+  const markup = workbenchAccountPanelMarkup("en", WORKBENCH_COPY.en);
+  // The hooks both shells and the browser witness query, and the three entries that
+  // Help's printed page 83 step 3 keeps closed until the user asks for them.
+  for (const hook of ["reveal", "fields", "copy", "rule", "message", "submit"]) {
+    assert.ok(markup.includes(`data-account-password-${hook}`), hook);
+  }
+  assert.deepEqual([...markup.matchAll(/name="accountPassword\.(\w+)"[^>]*disabled/g)].map((m) => m[1]), ["current", "new", "confirm"]);
+  assert.match(markup, /<button type="button" class="cp-wb-account-reveal" data-account-password-reveal aria-expanded="false"/);
+  assert.match(markup, /<button type="submit" class="cp-wb-account-submit" name="accountPasswordAction" value="change" data-account-password-submit disabled>/);
+  assert.match(markup, /data-account-password-fields[\s\S]*?\bhidden\b/);
+  assert.ok(!markup.includes("withCsrfHeader"), "the panel does not grow its own transport");
+});
+
+test("the workbench keeps its own ten-language wording for the panel", () => {
+  const keys = ["account", "currentPassword", "newPassword", "confirmPassword", "changePassword",
+    "passwordChanged", "passwordMismatch", "passwordNote", "passwordReveal", "passwordRule", "passwordResult"] as const;
+  for (const locale of WORKBENCH_LOCALES) {
+    const copy = WORKBENCH_COPY[locale];
+    for (const key of keys) assert.ok(copy[key].trim().length > 1, `${locale}:${key}`);
+    const markup = workbenchAccountPanelMarkup(locale, copy);
+    for (const key of ["passwordNote", "passwordReveal", "currentPassword", "newPassword", "confirmPassword", "passwordRule", "passwordResult", "changePassword"] as const) {
+      assert.ok(markup.includes(escapeMarkup(copy[key])), `${locale} shows its own ${key}`);
+    }
+    // Negative control: the page's English must not leak into a translated panel.
+    if (locale !== "en") {
+      assert.doesNotMatch(markup, /<span>Current password<\/span>/);
+      assert.doesNotMatch(markup, /<span>Password policy<\/span>/);
+    }
+  }
+});
+
+test("the two sentences the workbench had already translated stay translated", () => {
+  for (const locale of WORKBENCH_LOCALES) {
+    const copy = WORKBENCH_COPY[locale];
+    const blob = workbenchCopyBlob(workbenchAccountPanelMarkup(locale, copy));
+    // The panel table only speaks English and Persian, so the overlay is what stops
+    // a German or Japanese user from getting an English success or mismatch line.
+    assert.equal(blob["text.changed"], copy.passwordChanged, `${locale} success line`);
+    assert.equal(blob["msg.PASSWORD_CONFIRM_MISMATCH"], copy.passwordMismatch, `${locale} mismatch line`);
+    // Everything else still comes from the shared table, so the server codes stay mapped.
+    assert.ok(blob["msg.CURRENT_PASSWORD_INVALID"]?.length, `${locale} keeps the code table`);
+    assert.ok(blob["text.rule_loading"]?.length, `${locale} keeps the loading line`);
+  }
 });

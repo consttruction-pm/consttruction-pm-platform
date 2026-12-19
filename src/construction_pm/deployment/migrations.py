@@ -86,6 +86,11 @@ DRIFT_OBJECT_CAP = 4
 # not capped - a boot that lost thirty steps to drift has to stay visible - so naming spends this budget
 # and the entries beyond it say so instead of silently carrying no names.
 DRIFT_ATTRIBUTION_CAP = 8
+# How many relations the catalog answer may name in each of its three lists. A deployment has sixty-plus
+# relations, so unlike the drift buckets this budget bounds a whole-schema inventory rather than one step's
+# complaint; every list carries its own overflow flag and the un-capped counts sit beside it, so a truncated
+# answer says so instead of reading as agreement.
+CATALOG_RELATION_CAP = 24
 # A relation, column, constraint or type as Postgres folds it: lowercase, no punctuation, at most
 # NAMEDATALEN-1 characters. Anything else (a quoted odd name, or a field carrying free text) is
 # dropped rather than reported, which is what lets these names ride an unauthenticated route.
@@ -2720,6 +2725,142 @@ def _drift_settlements(connection: Any) -> dict[tuple[int, str], dict[str, objec
             "settled_at": _settlement_stamp(row[6]),
         }
     return found
+
+
+def read_schema_catalog(connection: Any, *, cap: int = CATALOG_RELATION_CAP) -> dict[str, object]:
+    """Every relation the schema holds or the ledger remembers, and what can be said about each one.
+
+    Row 66 gave a *failing* step its object facts and row 65 gave a *drifting* step its owned, lost and changed
+    lists. Neither answers the question a healthy boot leaves open, which is the one this line has carried since
+    2026-12-14: ``recorded_hash`` and ``current_hash`` disagree and nothing outside a database session says which
+    relations moved. The answers are already stored, in two shapes this module reads anyway - the per-table digest
+    map :func:`schema_structure` takes from ``information_schema.columns``, and the ``structure_manifest`` of every
+    ledger row that :func:`_ledger_manifests` collects. So this issues exactly those two reads and computes their
+    join. No DDL, no third query, no new authority: the whole-schema hash stays the sole answer to *whether* there
+    is drift, and this is only the naming of what that hash already summarised.
+
+    Three facts per relation, and the third is deliberately three-valued. ``present`` is read off the live catalog
+    rather than echoed from a manifest, which is what lets a relation the ledger remembers and the schema no longer
+    holds appear at all (``absent_now``) beside one the schema holds and no manifest has ever named
+    (``unmanifested``) - the two shapes of "ledger and database disagree" that a hash cannot separate.
+    ``digest_moved`` is ``True`` or ``False`` only where a live digest and a recorded digest can be compared, and
+    ``None`` where they cannot, because "this shape survived" and "this relation is not there to compare" are
+    different facts to a caller deciding whether a step has to run again.
+
+    A read that fails is reported rather than inferred from silence: ``catalog_readable: false`` with empty lists,
+    in the shape :func:`read_drift_settlements` established for the same reason. Names pass the same plain-identifier
+    gate as the drift buckets and each list is capped - at :data:`CATALOG_RELATION_CAP` unless the caller asks for
+    another width - with the uncapped counts beside it, so a bounded answer never reads as a complete one.
+    """
+
+    try:
+        schema_hash, table_count, live = schema_structure(connection)
+        manifests = _ledger_manifests(connection)
+    except Exception:  # noqa: BLE001 - an unreadable catalog is a named answer, not an empty schema
+        return {
+            "catalog_readable": False,
+            "schema_hash": None,
+            "table_count": None,
+            "relations_total": 0,
+            "relations_live": 0,
+            "relations_recorded": 0,
+            "relations": [],
+            "relations_more": False,
+            "unmanifested": [],
+            "unmanifested_more": False,
+            "absent_now": [],
+            "absent_now_more": False,
+            "relations_withheld": 0,
+            "manifest_rows": 0,
+            "manifest_first": None,
+            "manifest_last": None,
+        }
+
+    # Provenance is only ever "the oldest and newest ledger row whose map names this relation". A manifest is a
+    # whole-schema snapshot rather than a step declaring what it created, so a span is the strongest statement the
+    # recorded history supports - and ``manifest_first`` rides the answer because below that row nothing can be
+    # attributed at all, which is a fact about the ledger rather than about the schema.
+    first: dict[str, int] = {}
+    last: dict[str, int] = {}
+    for version in sorted(manifests):
+        for table in manifests[version]:
+            name = str(table)
+            first.setdefault(name, version)
+            last[name] = version
+
+    names = sorted(set(live) | set(first))
+    plain = [name for name in names if _PLAIN_IDENTIFIER.match(name)]
+    kept = set(plain)
+    entries: list[dict[str, object]] = []
+    for name in plain:
+        recorded_at = last.get(name)
+        digest = live.get(name)
+        entries.append(
+            {
+                "name": name,
+                "present": name in live,
+                "first_version": first.get(name),
+                "last_version": recorded_at,
+                "digest_moved": (
+                    None
+                    if digest is None or recorded_at is None
+                    else digest != str(manifests[recorded_at].get(name, ""))
+                ),
+            }
+        )
+
+    def bounded(values: list) -> tuple[list, bool]:
+        return values[:cap], len(values) > cap
+
+    relations, relations_more = bounded(entries)
+    unmanifested, unmanifested_more = bounded([n for n in plain if n not in first])
+    absent_now, absent_more = bounded([n for n in plain if n not in live])
+    return {
+        "catalog_readable": True,
+        "schema_hash": schema_hash,
+        "table_count": table_count,
+        "relations_total": len(plain),
+        "relations_live": len(kept & set(live)),
+        "relations_recorded": len(kept & set(first)),
+        "relations_withheld": len(names) - len(plain),
+        "relations": relations,
+        "relations_more": relations_more,
+        "unmanifested": unmanifested,
+        "unmanifested_more": unmanifested_more,
+        "absent_now": absent_now,
+        "absent_now_more": absent_more,
+        "manifest_rows": len(manifests),
+        **_manifest_span(manifests),
+    }
+
+
+def read_drift_settlements(connection: Any) -> dict[str, object]:
+    """The settlement register as a caller outside the boot can be given it: rows, and whether there are any.
+
+    :func:`_drift_settlements` is the boot's own read and it deliberately raises on a database that has not run
+    step 64, because there the exception means "this build is creating the table right now". A caller that is not
+    booting cannot tell that case from a broken connection unless the distinction is made here, so this wrapper
+    reports ``register_readable: false`` with no rows instead of letting a missing relation become a 500. The
+    register's emptiness is never inferred from silence: a readable-but-empty register answers
+    ``register_readable: true`` with ``settlements: []``, which is the difference between "nobody has signed off a
+    finding" and "this build cannot say".
+
+    Only the fields the register defines come back. The actor gate is applied by the reader that serves an
+    unauthenticated body (:func:`_annotate_drift_settlements`), not here, because this read is reachable only
+    behind the authenticated operator surface.
+    """
+
+    try:
+        found = _drift_settlements(connection)
+    except Exception:  # noqa: BLE001 - a missing register is reported, not raised, to a non-boot caller
+        return {"settlements": [], "register_readable": False}
+    return {
+        "settlements": [
+            {"version": version, "kind": kind, **fact}
+            for (version, kind), fact in sorted(found.items())
+        ],
+        "register_readable": True,
+    }
 
 
 def _annotate_drift_settlements(
