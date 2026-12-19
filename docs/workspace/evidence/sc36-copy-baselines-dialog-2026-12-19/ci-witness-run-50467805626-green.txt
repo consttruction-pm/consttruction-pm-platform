@@ -1,0 +1,51 @@
+SC-36 browser witness — run 50467805626 (GREEN, the accepted page witness on the carried head)
+https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50467805626
+dispatched from main (the workflow is dispatch-only by GitHub's rule); the sha input pinned the tested commit
+to f437d2b0265ba112dc378aa130761463870afaae, PR #2565's head after main was carried into it. The runner built
+the bundle, booted the full-stack preview, and drove a real Chromium with the unchanged
+apps/web/e2e/projects-scenario-e2e.mjs.
+
+why a fifth run when 50431670523 was already green: this head is the merge commit f437d2b02, whose parents are
+e08dc5643 and febf5d6b1, and the merge introduces 96 of main's paths, 84 of them under apps/, src/ or tests/.
+The earlier run witnessed 51c077e4e, which predates that carry; 103 paths lie between that commit and this head,
+96 arriving from main and 7 being this unit's own documentation commits. Two of the arriving commits touched this
+unit's own file: #2567 rewrote parts of apps/web/src/main.ts, which is the one path both sides edited, and #2563
+landed apps/web/e2e/witness-boot.mjs. A register that renders through a main.ts both lines changed has to be
+driven in a browser again, not argued about from a diff; the auto-merge was checked additively (base 8705, this
+branch 8786, main 8665, merged 8746 lines; the copy-baselines dialog and its mount call each survive) before the
+run was dispatched.
+
+gate lines, verbatim from the run log:
+  WITNESS_QUEUED count=1
+  harness_exit=0
+  FILE projects-scenario-e2e/projects-scenario-evidence.json verdict=GREEN status=passed scenarios=20 pass=20 fail=0 gitHead=f437d2b02 testedCodeSha=f437d2b02
+  VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=f437d2b02
+  WITNESS_ACCEPTABLE
+
+scenario verdicts in the artifact (20):
+  S1 pass, S2 pass, S2b pass, S3 pass, S4 pass, S4b pass, S5 pass, S5b pass, S8 pass, S8b pass, S9 pass, S10 pass, S11 pass, S12 pass, S13 pass, S14 pass, S15 pass, S6 pass, S7 pass, S16 pass
+
+the artifact's own counters, from witness-evidence-f437d2b02-green.json (capturedAt 2026-12-19T08:57:32.248Z,
+contract cubi-scenario-register-mount.v7, status passed, passed 20, failed 0): apiFailures [], consoleErrors [],
+exceptions [], skipped 0. The harness summary line in logs/harness-50467805626.log reads
+`status passed pass 20 nonpass 0 skipped 0 exceptions 0 consoleErrors 0 apiFailures 0 expected 2 dirty 0`,
+where the two expected entries are S7's 403 on the shared reference row and S9's 409 on the second merge, each
+tagged by the harness with the scenario that asserts it.
+
+the dialog leg, in the browser
+  [S8b] the Copy Baselines dialog lists the source's baselines and OK copies the marked one - PASS on the carried
+  tree, which is what the fourth run could not say: the read-first comparison against the route's own answer, one
+  dialog hook and no nested dialog, the marker disabled and agreeing with the PROJECT slot, the counter bound to
+  the same read's max_copy, Cancel leaving the register and its notice untouched, and OK with one mark creating a
+  reflection whose baseline list holds exactly that baseline.
+
+kept here: witness-evidence-f437d2b02-green.json and logs/harness-50467805626.log, both copied unmodified from
+artifact projects-scenario-e2e.mjs-witness-ci-50467805626 (6568479 B, 31 entries; the screenshots stay there
+rather than in the repository). The three green artifacts in this bundle are three different blobs -
+df7610464 for a052a4506, 3baa1fec7 for 51c077e4e, 6e4897581 for f437d2b02 - each naming its own gitHead, which
+is what makes the fourth and fifth runs separate measurements rather than one measurement quoted twice.
+
+what this run does not cover: main advanced again after f437d2b02 was pushed (75092c80a and d0c224691, the
+status-updates unit, 42 of their 99 paths under apps/). Those paths arrive through the landing squash, not
+through this branch, and the landing note names them instead of claiming this witness drove them. If the branch
+carries them before landing, the page verdict is re-taken on the carried head.

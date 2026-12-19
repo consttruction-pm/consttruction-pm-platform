@@ -1,0 +1,22 @@
+=== npm run typecheck ===
+src/workspace-view.ts(5422,28): error TS7006: Parameter 'column' implicitly has an 'any' type.
+src/workspace-view.ts(5423,45): error TS7006: Parameter 'item' implicitly has an 'any' type.
+src/workspace-view.ts(5428,24): error TS7006: Parameter 'field' implicitly has an 'any' type.
+src/workspace-view.ts(5586,14): error TS7006: Parameter 'field' implicitly has an 'any' type.
+src/workspace-view.ts(5587,11): error TS7006: Parameter 'field' implicitly has an 'any' type.
+src/workspace-view.ts(5601,42): error TS7006: Parameter 'column' implicitly has an 'any' type.
+src/workspace-view.ts(5919,53): error TS7006: Parameter 'item' implicitly has an 'any' type.
+src/workspace-view.ts(6963,55): error TS7006: Parameter 'item' implicitly has an 'any' type.
+=== tsx --test src/scenario*.test.ts ===
+✔ the English screen shows the service's own warning sentences, in the service's order (1.0958ms)
+✔ the same four warnings arrive in Persian with their count, tense and field list intact (0.6643ms)
+✔ a warning this table cannot parse, or has not met, is shown in the English it was journalled in (0.4167ms)
+✔ the dialog shows every warning as its own line under one labelled note, and none when the merge is clean (4.6276ms)
+ℹ tests 67
+ℹ suites 0
+ℹ pass 67
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2040.5173

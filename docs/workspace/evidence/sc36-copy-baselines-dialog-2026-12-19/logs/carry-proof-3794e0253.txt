@@ -1,0 +1,36 @@
+Carry proof for the tree the seventh witness run measured. Command, run in the SC-36 checkout:
+  py -3 -X utf8 -B %LOCALAPPDATA%/cubi-gates/sc36-plan/prove-carry-sc36.py --merge 3794e0253
+Taken 2026-12-19 at head 3794e0253 with an empty `git status --porcelain`, after the push that made it PR #2565's
+head. The instrument has no status guard of its own, so its read-only claim rests on what it calls: git rev-parse,
+rev-list, merge-base, diff --name-only and show, plus merge-tree --write-tree, which writes a tree object into the
+object database without touching a ref or the checkout. Elapsed 3 seconds, re-run with byte-identical output.
+
+What was carried, three commits rather than one:
+
+  36b760e1d  #2577  docs(line3) landing notes - 3 documentation paths, 0 product
+  a8c1a095a  #2578  CB-54 - apps/web/e2e/wbs-cut-copy-paste-v26.mjs, wbs-hierarchy-v26.mjs,
+                    wbs-status-milestones-v26.mjs and apps/web/e2e/witness-boot.test.mjs
+  ee735ef14  #2579  sec(roles) - src/construction_pm/privilege_gates.py and
+                    tests/test_privilege_gates_v26.py over its own documentation paths
+
+Their union over the merge base d0c224691 is the 10 paths check 2 counts in both directions, 6 of them product, which
+is what makes a seventh run owed rather than optional. Two of those six matter to this unit specifically: #2579 adds
+`MODULE_UNLISTED` to the module gate in `src/construction_pm/privilege_gates.py`, and that module owns
+`ENGINEERING_PATH_PREFIXES`, whose first entry is `/api/projects/` - the namespace every scenario below the Copy
+Baselines dialog requests through. #2578 touches `apps/web/e2e/witness-boot.mjs`'s test file, the module this
+harness imports `ensurePreview` and `stampWitnessReport` from; the module itself is not among the 10 paths.
+
+merge 3794e0253  parents ab9fdcc44 ee735ef14  merge base d0c224691
+check 1  tree 16abf4180de5 vs merge-tree prediction 16abf4180de5 -> equal True
+check 2  main introduced 10 paths; the merge changed 10 over its first parent
+         introduced-by-the-merge-but-not-by-main: 0
+         main paths the merge did not bring: 0
+check 3  the carry claim: commits of the merged-in parent not in the merge: 0
+         staleness, not a carry defect: origin/main is now ee735ef14, 0 commit(s) above the merge; over ee735ef14 they are 0 path(s) of which 0 are product paths
+overlap  paths changed on both sides: 0
+product paths among the carried: 6 of 10
+VERDICT: CARRY PROVEN (tree equals the prediction, main arrived whole, nothing else rode in, every overlapping path kept both sides)
+
+Check 3's staleness line reads 0 here because `origin/main` at the moment of the run was the commit that was merged
+in, so there is no lag to report. The landing instrument is still handed a freshly re-read `origin/main`, because that
+line is only true until the next merge lands.

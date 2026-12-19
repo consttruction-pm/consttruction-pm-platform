@@ -35,8 +35,8 @@ recorded here. Register rows were added in `cd434b763` and cite the certified he
 | `build-help-coverage-matrix.mjs --check` | green — 974 Help topics, AUDITED_ROW 219, AREA_REVIEWED 691, OUT_OF_SCOPE 64 |
 | `build-toolbar-parity.mjs --check` | green — 139 Help rows, 139 verdicts |
 | `scan-shortcut-catalogue.mjs --check` | green — 27 shortcut rows match `DESKTOP_SHORTCUTS` |
-| full `py -3 -m pytest -q` | CI on `c95f84cc8`: **10582 passed, 25 skipped** on each of `test (3.11)` (761.68s), `test (3.12)` (676.67s) and `test (3.13)` (520.52s). The local run on the merged tree started on `ba4eb3e7f` and is still writing `%TEMP%/pct001/merged/pytest-full.log` when this lands; its number is appended after landing |
-| PR CI roll-up on `c95f84cc8` | `web` pass (3m24s), `postgres` pass (1m48s), four typechecks pass, `test (3.11/3.12/3.13)` pass, `line5-browser-witness` (dispatched) pass; Vercel preview rate-limited (see above) |
+| full `py -3 -m pytest -q` | CI on the final head `42bae8a9c`: **10582 passed, 25 skipped, 17 subtests** on each of `test (3.11)` (785.51s), `test (3.12)` (865.94s) and `test (3.13)` (515.01s) — the same counts CI produced on `c95f84cc8` (761.68s / 676.67s / 520.52s). The local merged-tree run closed at **10125 passed, 422 skipped** in 6005.43s, `pytest_exit=0`: 397 more rows skip there than in CI, which is where nearly all of the 457-test pass delta comes from (this box does not run the services the live legs need), and its checkout moved across records-only commits while it ran — started on `ba4eb3e7f`, closed on `75092c80a`. It is recorded as corroboration; the certified number is CI's, on two heads |
+| PR CI roll-up on `42bae8a9c` | `web` pass (4m14s), `postgres` pass (1m12s), four typechecks pass, `test (3.11/3.12/3.13)` pass; Vercel still rate-limited. On `c95f84cc8` the same roll-up was green, plus the dispatched `line5-browser-witness` |
 | full `npm test` (apps/web) | 2718 tests, 0 failures, `npm_test_exit=0` — the script's six blocks report 2654 (`tsx --test src/*.test.ts`), 16 (`preview-server.test.mjs`), 13 (`e2e/harness-selectors.test.mjs`), 18 (`e2e/witness-control.test.mjs`), 3 (`e2e/ram-instrument.test.mjs`), 14 (`e2e/nav-flyout.test.mjs`); the run started on `ba4eb3e7f` and closed on `cd434b763`, so the commits it spans are register rows and evidence only |
 
 Logs for the runs that are recorded here live in `gates/`; the witness transcript, the report and
@@ -152,6 +152,29 @@ printed `89fc96eeea4c4f622b9ec622b5ea35072a030b39`, which is `HEAD^{tree}` — t
 contains main, so the merged tree is the branch's own tree. The proof is re-taken on the final
 head (this records commit, which moves the tree) and the OID the squash is checked against, with
 the merge SHA, are appended below once the branch has landed.
+
+## Landing proof
+
+The branch closed on `42bae8a9c` (a records-only commit over the certified product tree
+`bed835202`), and CI is green on it — see the two rows above. Before the merge, `git fetch` moved
+`origin/main` from `92fac6b73` to `febf5d6b1`: two documentation PRs landed on main underneath this
+branch (`fa19c2b84`, `docs/deploy` row 73, and `febf5d6b1`, matrix line 117 for TOOLS-006). Neither
+touches a file this unit touches, so `89fc96eeea…` and `83407a62e6…` are both predictions against a
+main that no longer exists; the prediction that was tested is the current one.
+
+- `git merge-tree --write-tree --name-only origin/main HEAD` on `42bae8a9c` over `febf5d6b1`:
+  exit `0`, no conflicted paths, tree `3b52ad59aa77ac314c1f417af18d1e3e1d6620b0`.
+- `git diff --stat 42bae8a9c 3b52ad59aa…` is main's own two docs commits and nothing else (11 files,
+  1898 insertions) — no product file in the merged tree differs from the tree CI tested.
+- `gh pr merge 2574 --squash` landed as `75092c80a88bfe65ca30cd003c52cdae1de0aca6`.
+- `git rev-parse origin/main^{tree}` after the merge: `3b52ad59aa77ac314c1f417af18d1e3e1d6620b0` —
+  equal to the predicted tree, byte for byte.
+- Also run on the records head before merging, because two tests walk `docs/workspace/evidence/`:
+  `tests/knowledge/test_corpus_retrieval.py` and `tests/test_help_quote_pairing.py` — 20 passed.
+
+The witness artifact in this bundle still names `bed835202` as `gitHead` and `testedCodeSha`, which
+is correct: the browser ran on that product tree, and `42bae8a9c` and `75092c80a` differ from it only
+in this file and the register rows.
 
 ## What is not claimed
 

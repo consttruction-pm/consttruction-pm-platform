@@ -236,6 +236,161 @@ const SHARED_PROJECT = "CUBI-DAM-001";
 const SHARED_READ_ONLY_REASON = "Shared reference projects are read-only and cannot be reflected.";
 
 // ---------------------------------------------------------------------------
+// SC-36 — the Copy Baselines dialog, as p.20's procedure forks (corpus 15418-15424).
+//
+// corpus 15418-15424: "In the context menu, click Create Reflection. If the project does not
+// contain any baselines, the system responds by creating a reflection. Otherwise, the system
+// responds by displaying the Copy Baselines dialog box. For any baselines you want to copy, mark
+// checkbox(s) in the Copy column of the Copy Baselines dialog box and click OK. The system responds
+// by creating a reflection."
+//
+// One click therefore has two documented answers, and the register keeps its operation notice for the
+// rest of the session (S5b reads the same node 2.5 s later) while every create paints the *same kind*
+// of line — so "is a notice on screen" says nothing about this click. The probe below is therefore
+// built per call with the sentence the page was already holding, which a fresh answer can never
+// equal: the success line carries the new reflection's name and id, and the refusal lines name the
+// code this click produced. Matching on both locales is what keeps S16 runnable in Persian.
+// ---------------------------------------------------------------------------
+const CREATE_NOTICE_HEADS = ["Reflection created", "بازتاب ساخته شد"];
+// The same command's refusals, in both locales (main.ts paints each of these itself). A helper that
+// recognized only success would sit out its whole timeout on a page that had answered honestly.
+const REFUSE_NOTICE_HEADS = [
+  "Create Reflection stopped",
+  "Create Reflection failed",
+  "ساختن بازتاب متوقف شد",
+  "ساختن بازتاب ناموفق بود",
+  SHARED_READ_ONLY_REASON,
+  "پروژه‌های مرجع مشترک فقط‌خواندنی‌اند و بازتاب نمی‌پذیرند.",
+];
+
+const registerNoticeText = `(document.querySelector("[data-scenario-operation-notice]")?.textContent || "").replace(/\\s+/g, " ").trim()`;
+
+function reflectionForkAnswer(held) {
+  return `(() => {
+  if (document.querySelector("[data-copy-baselines-dialog]")) return { fork: "dialog" };
+  const nodes = [...document.querySelectorAll("[data-scenario-operation-notice]")];
+  const created = ${JSON.stringify(CREATE_NOTICE_HEADS)};
+  const refused = ${JSON.stringify(REFUSE_NOTICE_HEADS)};
+  const before = ${JSON.stringify(held)};
+  for (const node of nodes) {
+    const text = (node.textContent || "").replace(/\\s+/g, " ").trim();
+    if (!text || text === before) continue;
+    if (created.some((head) => text.startsWith(head))) {
+      return { fork: "created", state: node.dataset.state ?? null, text };
+    }
+    if (refused.some((head) => text.startsWith(head))) {
+      return { fork: "refused", state: node.dataset.state ?? null, text };
+    }
+  }
+  return null;
+})()`;
+}
+
+/**
+ * The dialog's own columns, read as rendered.
+ *
+ * corpus 30099-30102 prints "Project Name/Baseline Name", then "Project Baseline: A read-only
+ * checkbox column that is marked if the baseline is selected as the project baseline", then
+ * "Copy: Mark this checkbox to select a baseline to be copied." The probe reports each box's
+ * `disabled` next to its `checked`, because "read-only" and "unusable" are different claims and a
+ * probe that only counted checkboxes could not tell them apart.
+ */
+const copyBaselinesState = `(() => {
+  const dialog = document.querySelector("[data-copy-baselines-dialog]");
+  if (!dialog) return null;
+  const box = (tr, key) => {
+    const node = tr.querySelector("[" + key + "]");
+    return node ? { checked: node.checked, disabled: node.disabled, label: node.getAttribute("aria-label") } : null;
+  };
+  return {
+    open: dialog.open === true || dialog.hasAttribute("open"),
+    title: (dialog.querySelector("h2")?.textContent || "").trim(),
+    headers: [...(dialog.querySelectorAll("thead th") ?? [])].map((cell) => (cell.textContent || "").replace(/\\s+/g, " ").trim()),
+    rows: [...(dialog.querySelectorAll("tbody tr") ?? [])].map((tr) => ({
+      id: tr.getAttribute("data-copy-baseline-row"),
+      label: (tr.querySelector("th")?.textContent || "").replace(/\\s+/g, " ").trim(),
+      projectBaseline: box(tr, "data-project-baseline"),
+      copy: box(tr, "data-copy-baseline"),
+    })),
+    count: (dialog.querySelector("[data-copy-baselines-count]")?.textContent || "").trim(),
+    notice: (dialog.querySelector("[data-copy-baselines-notice]")?.textContent || "").trim(),
+    readonlyNote: (dialog.querySelector("[data-copy-baselines-readonly]")?.textContent || "").replace(/\\s+/g, " ").trim(),
+    // Painted, not merely present: a dialog nested in an unopened dialog is in the DOM and invisible,
+    // which every text assertion above would happily accept. One hook, a visible box, real rows.
+    hooks: document.querySelectorAll("[data-copy-baselines-dialog]").length,
+    innerDialogs: dialog.querySelectorAll("dialog").length,
+    display: getComputedStyle(dialog).display,
+    box: (() => { const r = dialog.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })(),
+    firstRowBox: (() => { const tr = dialog.querySelector("tbody tr"); if (!tr) return null; const r = tr.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })(),
+  };
+})()`;
+
+/**
+ * Clicks Create Reflection and carries p.20's procedure (corpus 15418-15424) to its end.
+ *
+ * `marks` are baseline ids, marked in order; the default marks nothing, which is the same copy set
+ * the no-baseline fork produces. So the steps that only need a reflection keep their exact meaning
+ * after S8 leaves a real baseline in the source — and if the source ever has no baselines again the
+ * dialog simply never appears and they behave as they did before.
+ */
+async function clickCreateReflection(page, marks = []) {
+  const stale = await page.evaluate(`Boolean(document.querySelector("[data-copy-baselines-dialog]"))`);
+  assert(!stale, "a Copy Baselines dialog was left open by the previous step");
+  const held = await page.evaluate(registerNoticeText);
+  await clickMenuItem(page, "scenario.create-reflection");
+  const first = await page.waitFor(reflectionForkAnswer(held),
+    "the Copy Baselines dialog or the created reflection", 20000);
+  if (first.fork !== "dialog") return { fork: first.fork, notice: first, dialog: null, marks: [] };
+  await sleep(300);
+  const opened = await page.evaluate(copyBaselinesState);
+  assert(opened, "the dialog appeared but its columns could not be read");
+
+  const marked = [];
+  for (const baselineId of marks) {
+    // Re-queried every time: marking a row repaints the table under the ceiling counter, and a node
+    // held from the first read would be detached after the second click.
+    const took = await page.evaluate(`((id) => {
+      const box = document.querySelector('[data-copy-baselines-dialog] [data-copy-baseline="' + id + '"]');
+      if (!box || box.disabled) return false;
+      if (!box.checked) box.click();
+      return box.checked === true;
+    })(${JSON.stringify(baselineId)})`);
+    assert(took === true, `the Copy checkbox for ${baselineId} did not take the mark`);
+    marked.push(baselineId);
+    await sleep(200);
+  }
+  const state = marks.length > 0 ? await page.evaluate(copyBaselinesState) : opened;
+
+  const ok = await page.evaluate(`(() => {
+    const button = document.querySelector('[data-copy-baselines-dialog] [data-copy-baselines-action="ok"]');
+    if (!button || button.disabled) return false;
+    button.click();
+    return true;
+  })()`);
+  assert(ok === true, "the dialog's OK control was missing or disabled");
+  const atOk = await page.evaluate(registerNoticeText);
+  const answer = await page.waitFor(reflectionForkAnswer(atOk), "the create's register notice after OK", 30000);
+  return { fork: "dialog", notice: answer, dialog: state, marks: marked };
+}
+
+/** Answers the open dialog with Cancel, which must leave the register exactly as it was. */
+async function cancelCreateReflection(page) {
+  const cancelled = await page.evaluate(`(() => {
+    const button = document.querySelector('[data-copy-baselines-dialog] [data-copy-baselines-action="cancel"]');
+    if (!button || button.disabled) return false;
+    button.click();
+    return true;
+  })()`);
+  assert(cancelled === true, "the dialog's Cancel control was missing or disabled");
+  await sleep(400);
+  const gone = await page.evaluate(`(() => ({
+    dialog: Boolean(document.querySelector("[data-copy-baselines-dialog]")),
+    notice: (document.querySelector("[data-scenario-operation-notice]")?.textContent || "").trim(),
+  }))()`);
+  return gone;
+}
+
+// ---------------------------------------------------------------------------
 // SC-18's post-merge notice, as the product words it.
 //
 // These four strings are copied from apps/web/src/scenario-merge-dialog.ts:
@@ -898,7 +1053,7 @@ async function main() {
     let reflectionId = null;
     await scenario("S2", "Create Reflection copies the source and the register shows the What-If row", async () => {
       await openRowMenu(page, "preview-rps-01");
-      await clickMenuItem(page, "scenario.create-reflection");
+      await clickCreateReflection(page);
       await page.waitFor(
         `Boolean(document.querySelector('[data-scenario-operation-notice][data-state="ok"]'))`,
         "register operation notice",
@@ -1248,7 +1403,7 @@ async function main() {
       // DEC-008 lets one reflection merge once, and S5 has already merged the first,
       // so the baseline journey needs its own reflection and its own difference.
       await openRowMenu(page, "preview-rps-01");
-      await clickMenuItem(page, "scenario.create-reflection");
+      await clickCreateReflection(page);
       let secondId = null;
       for (let attempt = 0; attempt < 24 && !secondId; attempt += 1) {
         await sleep(500);
@@ -1371,6 +1526,155 @@ async function main() {
       assert(String(created.notes ?? "").includes(secondId) && String(created.notes ?? "").includes("p.22"),
         `the baseline must name the reflection it was taken for: ${JSON.stringify(created.notes)}`);
       return { secondId, staged, baseline: created, editedActivityId: edited.activityId, namesBefore: before.names, namesAfter: names };
+    });
+
+    // SC-36 — Help G57535-02 p.20 of 61 (corpus 15418-15424) forks Create Reflection on one fact:
+    // "If the project does not contain any baselines, the system responds by creating a reflection.
+    // Otherwise, the system responds by displaying the Copy Baselines dialog box." Until now CUBI
+    // answered the second half of that sentence only in unit tests: the register's context menu went
+    // straight to the create, so an operator with baselines in the source never saw the dialog and
+    // never chose. S8 is what makes this witnessable in a browser at all — it is the only step that
+    // leaves a real baseline in preview-rps-01 — so the dialog scenario belongs directly after it.
+    const s8b = await scenario("S8b", "the Copy Baselines dialog lists the source's baselines and OK copies the marked one", async () => {
+      if (s8.skipped || !s8.baseline) {
+        return { __skipped: "S8 skipped its merge on this runtime, so the source holds no baseline for the dialog to list" };
+      }
+      const source = "preview-rps-01";
+      // Read the dialog's own source of truth over HTTP first. Every on-screen row is then compared
+      // with what the route answered rather than with a name this file invents, which is the only way
+      // the witness can tell "the dialog listed the project's baselines" from "the dialog listed two".
+      const served = await page.evaluate(`(async () => {
+        const response = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(source)}) + "/scenario/copy-baselines");
+        const body = await response.json().catch(() => ({}));
+        const listed = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(source)}) + "/p6/baselines")
+          .then((r) => r.json()).catch(() => ({}));
+        return {
+          status: response.status,
+          body,
+          baselineNames: (listed.baselines ?? []).map((entry) => entry.baseline?.name ?? null),
+        };
+      })()`, { awaitPromise: true });
+      assert(served.status === 200, `the copy-baselines read refused: ${JSON.stringify(served)}`);
+      assert(served.body.kind === "scenario_copy_baselines", `answer kind: ${JSON.stringify(served.body)}`);
+      assert(served.body.contract_version === "cubi-scenario-copy-baselines.v1",
+        `answer contract: ${served.body.contract_version}`);
+      const servedRows = new Map((served.body.baselines ?? []).map((row) => [row.baseline_id, row]));
+      assert(servedRows.size === served.baselineNames.length && servedRows.size >= 1,
+        `the dialog's read lists ${servedRows.size} rows against ${served.baselineNames.length} baselines: ${JSON.stringify(served.body.baselines)}`);
+      assert((served.body.baselines ?? []).every((row) => served.baselineNames.includes(row.name)),
+        `the read named a baseline the project's own list does not hold: ${JSON.stringify(served.body.baselines)}`);
+
+      const beforeCancel = await page.evaluate(registerState);
+      const seededRows = beforeCancel.rows.map((row) => row.id);
+      await openRowMenu(page, source);
+      await clickMenuItem(page, "scenario.create-reflection");
+      const appeared = await page.waitFor(
+        `Boolean(document.querySelector("[data-copy-baselines-dialog]"))`,
+        "the Copy Baselines dialog over a source that has baselines",
+        20000,
+      );
+      assert(appeared === true, "Create Reflection went straight to the create although the source has a baseline");
+      await sleep(300);
+      const opened = await page.evaluate(copyBaselinesState);
+      assert(opened?.open === true, `the dialog is on the page but not open: ${JSON.stringify(opened)}`);
+      // What the operator meets is a painted table, not a DOM node: one dialog hook, no dialog nested
+      // inside it, and a first row with a box the eye can reach.
+      assert(opened.hooks === 1 && opened.innerDialogs === 0,
+        `the Copy Baselines surface is not one dialog: ${JSON.stringify({ hooks: opened.hooks, innerDialogs: opened.innerDialogs })}`);
+      assert(opened.display !== "none" && opened.box?.h > 0 && opened.firstRowBox?.h > 0,
+        `the table is in the DOM but not on the screen: ${JSON.stringify({ display: opened.display, box: opened.box, firstRowBox: opened.firstRowBox })}`);
+      // The dialog's definition (corpus 30097-30107) names exactly these three columns and prints the first as one
+      // heading: "Project Name/Baseline Name" (corpus 30099) — and no fourth control, because a baseline edit
+      // belongs to the Assign Baselines dialog.
+      assert(JSON.stringify(opened.headers) === JSON.stringify(["Project Name / Baseline Name", "Project Baseline", "Copy"]),
+        `the dialog's columns: ${JSON.stringify(opened.headers)}`);
+      assert(opened.rows.length === servedRows.size,
+        `the table renders ${opened.rows.length} rows against ${servedRows.size} read rows`);
+      for (const row of opened.rows) {
+        const servedRow = servedRows.get(row.id);
+        assert(servedRow, `the table rendered an id the read did not answer: ${row.id}`);
+        assert(row.label === `${served.body.source.name} / ${servedRow.name}`,
+          `first column is not "Project Name / Baseline Name": ${JSON.stringify(row.label)}`);
+        // corpus 30100: "A read-only checkbox column" — read-only means it carries the state and
+        // refuses the edit, which is a different claim from being absent or merely unchecked.
+        assert(row.projectBaseline?.disabled === true,
+          `the Project Baseline marker is editable: ${JSON.stringify(row.projectBaseline)}`);
+        assert(Boolean(row.projectBaseline?.checked) === servedRow.is_project_baseline,
+          `the marker disagrees with the PROJECT slot for ${row.id}: ${JSON.stringify(row.projectBaseline)}`);
+        assert(row.copy && row.copy.checked === false,
+          `a Copy box arrived marked, so OK would copy a baseline nobody chose: ${JSON.stringify(row.copy)}`);
+      }
+      assert(opened.rows.filter((row) => row.projectBaseline?.checked).length <= 1,
+        "two rows carry the project-baseline marker, which the slot cannot mean");
+      assert(/Assign Baselines dialog box/.test(opened.readonlyNote),
+        `the read-only note does not say where the marker is edited: ${opened.readonlyNote}`);
+      // The bound is the Admin Preferences number (corpus 30103-30107), and the only honest way to
+      // witness that is to compare the counter with the same route's answer instead of a literal.
+      const expectedCount = served.body.max_copy === null ? "" : `0 of ${served.body.max_copy} baselines marked`;
+      assert(opened.count === expectedCount,
+        `counter for max_copy=${JSON.stringify(served.body.max_copy)}: ${JSON.stringify(opened.count)}`);
+      await capture(page, "s8b-copy-baselines-dialog");
+
+      // p.20's OK (corpus 15422-15424) is what creates the reflection, so Cancel must leave the register
+      // untouched — the
+      // dialog is a question, not a write.
+      const cancelled = await cancelCreateReflection(page);
+      assert(cancelled.dialog === false, "Cancel left the dialog on the page");
+      const afterCancel = await page.evaluate(registerState);
+      assert(JSON.stringify(afterCancel.rows.map((row) => row.id)) === JSON.stringify(seededRows),
+        `Cancel changed the register: ${JSON.stringify(seededRows)} -> ${JSON.stringify(afterCancel.rows.map((row) => row.id))}`);
+      // The register's notice is the operator's only answer to Cancel, and the honest one is silence:
+      // not "some sentence that isn't a create", which an earlier step's line would also satisfy.
+      assert(afterCancel.notice?.text === beforeCancel.notice?.text,
+        `Cancel rewrote the register notice: ${JSON.stringify([beforeCancel.notice, afterCancel.notice])}`);
+
+      // Now the documented answer: mark the baseline S8 created and click OK.
+      const target = opened.rows.find((row) => row.id === s8.baseline.baseline_id) ?? opened.rows[0];
+      assert(target, "the baseline S8 left in the source is not listed by the dialog");
+      await openRowMenu(page, source);
+      const create = await clickCreateReflection(page, [target.id]);
+      assert(create.fork === "dialog", `the mark-and-OK pass never met the dialog: ${JSON.stringify(create)}`);
+      const markedRows = (create.dialog?.rows ?? []).filter((row) => row.copy?.checked).map((row) => row.id);
+      assert(JSON.stringify(markedRows) === JSON.stringify([target.id]),
+        `the table held a different mark set than was clicked: ${JSON.stringify(create.dialog?.rows)}`);
+      assert(create.dialog?.count === (served.body.max_copy === null ? "" : `1 of ${served.body.max_copy} baselines marked`),
+        `counter after one mark: ${JSON.stringify(create.dialog?.count)}`);
+      assert(create.notice?.fork === "created" && create.notice.state === "ok",
+        `OK neither created a reflection nor said why not: ${JSON.stringify(create.notice)}`);
+      const afterOk = await page.evaluate(registerState);
+      const reflectionId = afterOk.rows.map((row) => row.id).find((id) => !seededRows.includes(id));
+      assert(reflectionId, `OK answered a create notice but left no row: ${JSON.stringify(afterOk.rows.map((row) => row.id))}`);
+      // "The system responds by creating a reflection" is only proven by what the reflection holds:
+      // the marked baseline, and no baseline nobody marked.
+      const copied = await page.evaluate(`(async () => {
+        const response = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(reflectionId)}) + "/p6/baselines");
+        const body = await response.json().catch(() => ({}));
+        return { status: response.status, names: (body.baselines ?? []).map((entry) => entry.baseline?.name ?? null) };
+      })()`, { awaitPromise: true });
+      assert(copied.status === 200, `the reflection's baseline read refused: ${JSON.stringify(copied)}`);
+      const targetName = servedRows.get(target.id).name;
+      assert(copied.names.length === 1 && copied.names[0] === targetName,
+        `OK copied ${JSON.stringify(copied.names)} for a single mark of ${JSON.stringify(targetName)}`);
+      const sourceAfter = await page.evaluate(`(async () => {
+        const body = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(source)}) + "/p6/baselines").then((r) => r.json()).catch(() => ({}));
+        return (body.baselines ?? []).map((entry) => entry.baseline?.name ?? null);
+      })()`, { awaitPromise: true });
+      assert(JSON.stringify(sourceAfter) === JSON.stringify(served.baselineNames),
+        `the copy took baselines out of the source: ${JSON.stringify(served.baselineNames)} -> ${JSON.stringify(sourceAfter)}`);
+      return {
+        columns: opened.headers,
+        rows: opened.rows,
+        maxCopy: served.body.max_copy,
+        counter: opened.count,
+        readonlyNote: opened.readonlyNote,
+        cancelNotice: afterCancel.notice?.text ?? null,
+        markedBaselineId: target.id,
+        markedName: targetName,
+        reflectionId,
+        copiedNames: copied.names,
+        sourceNamesAfter: sourceAfter,
+        okNotice: create.notice,
+      };
     });
 
     await scenario("S9", "a merged reflection refuses a second merge, and the page says so in words", async () => {
@@ -1497,13 +1801,14 @@ async function main() {
       // never been visible on screen. This scenario is the witness for the fix and for the
       // refusal, in that order.
       await openRowMenu(page, "preview-rps-01");
-      await clickMenuItem(page, "scenario.create-reflection");
+      await clickCreateReflection(page);
       let thirdId = null;
       for (let attempt = 0; attempt < 24 && !thirdId; attempt += 1) {
         await sleep(500);
         const ids = (await page.evaluate(registerState)).rows.map((row) => row.id);
         thirdId = ids.find(
-          (id) => !seededIds.includes(id) && id !== "preview-rps-01" && id !== reflectionId && id !== s8.secondId,
+          (id) => !seededIds.includes(id) && id !== "preview-rps-01" && id !== reflectionId
+          && id !== s8.secondId && id !== s8b.reflectionId,
         ) ?? null;
       }
       assert(thirdId, "no third reflection row appeared in the register");
@@ -1656,7 +1961,7 @@ async function main() {
       // over the same API the workspace uses.
       const before = (await page.evaluate(registerState)).rows.map((row) => row.id);
       await openRowMenu(page, "preview-rps-01");
-      await clickMenuItem(page, "scenario.create-reflection");
+      await clickCreateReflection(page);
       let fourthId = null;
       for (let attempt = 0; attempt < 24 && !fourthId; attempt += 1) {
         await sleep(500);
@@ -1804,7 +2109,7 @@ async function main() {
       // source project is read back afterwards so neither claim rests on the payload alone.
       const before = (await page.evaluate(registerState)).rows.map((row) => row.id);
       await openRowMenu(page, "preview-rps-01");
-      await clickMenuItem(page, "scenario.create-reflection");
+      await clickCreateReflection(page);
       let fifthId = null;
       for (let attempt = 0; attempt < 24 && !fifthId; attempt += 1) {
         await sleep(500);
@@ -2055,7 +2360,7 @@ async function main() {
       // the two commands that move text out of the page.
       const before = (await page.evaluate(registerState)).rows.map((row) => row.id);
       await openRowMenu(page, "preview-rps-01");
-      await clickMenuItem(page, "scenario.create-reflection");
+      await clickCreateReflection(page);
       let sixthId = null;
       for (let attempt = 0; attempt < 24 && !sixthId; attempt += 1) {
         await sleep(500);
@@ -2626,9 +2931,13 @@ async function main() {
         `the refused source lists reflections: ${JSON.stringify(refusal.reflections)}`);
       assert(!refusal.personalIds.includes(`${SHARED_PROJECT}-R1`),
         "the refusal left a half-created reflection behind in the personal list");
-      // The deliberate refusal is part of this scenario, not a regression.
+      // The deliberate refusal is part of this scenario, not a regression. SC-36 added a second door
+      // on the same command: the click now reads the source's baselines before it may create, and that
+      // read answers the very same capability refusal for the very same reason, so it is tagged here
+      // rather than left to read as an unexplained 4xx.
       for (const failure of apiFailures) {
-        if (failure.url.includes(`/${SHARED_PROJECT}/scenario/reflections`)) {
+        if (failure.url.includes(`/${SHARED_PROJECT}/scenario/reflections`)
+          || failure.url.includes(`/${SHARED_PROJECT}/scenario/copy-baselines`)) {
           failure.expected = "S7: the shared reference refusal is asserted, not a regression";
         }
       }
@@ -2655,7 +2964,7 @@ async function main() {
       const known = before.rows.map((row) => row.id);
 
       await openRowMenu(page, "preview-rps-01");
-      await clickMenuItem(page, "scenario.create-reflection");
+      await clickCreateReflection(page);
       await page.waitFor(
         `Boolean(document.querySelector('[data-scenario-operation-notice][data-state="ok"]'))`,
         "register operation notice (fa)",
