@@ -8380,15 +8380,16 @@ tree main carries after it; the diff names exactly `tests/test_vercel_entrypoint
 main is the object the control run hashed, `a72021c08155fa049045b9ff610d520307ac1472`.
 
 The platform promoted this landing and named it. `vercel ls` at 18:30:00Z returns five production builds,
-each carrying a `meta.githubCommitSha` on `main`, and the newest, created 18:26:26Z, is attributed to
-`694d1c3e0` with this row's commit message - and it is the build the canonical alias resolves to
-(@`row77-build-attribution-1797705000.json`). That is 5.4 s between the squash commit and the build being
-created and 52,183 ms to READY (@`alias-promotion-row77-code-1797704903.json`), the first time in this
-register that served provenance rests on the platform's own attribution rather than on a timestamp
-inference. Row 76's register landing `922affdc1` has no build of its own, and needs none: the served tree
-is `694d1c3e0`, whose register blob is byte-identical to that append,
-`1a58e503155a1c8db97712a5fb02daa1b09cc38c`. Anonymous GET of `/login` at 18:28:28Z answered 200 with
-22,054 bytes, sha256 `d9c226465e6e` (@`row77-served-row77-code-1797704910.json`).
+each carrying a `meta.githubCommitSha` on `main`, and the newest, `dpl_AMYTFyUkbSC6tS2qi7vU3GPe7JM2`
+created 18:26:26Z, is attributed to `694d1c3e0` with this row's commit message - and it is the build the
+canonical alias resolves to (@`row77-build-attribution-1797705000.json`). That is 5.4 s between the squash
+commit and the build being created and 52,183 ms to READY
+(@`alias-promotion-row77-code-1797704903.json`), the first time in this register that served provenance
+rests on the platform's own attribution rather than on a timestamp inference. Row 76's register landing
+`922affdc1` has no build of its own, and needs none: the served tree is `694d1c3e0`, whose register blob
+is byte-identical to that append, `1a58e503155a1c8db97712a5fb02daa1b09cc38c`. Anonymous GET of `/login` at
+18:28:28Z answered 200 with 22,054 bytes, sha256 `d9c226465e6e`
+(@`row77-served-row77-code-1797704910.json`).
 
 The control is five legs against one module with no collection drift (LOCAL_RUNTIME,
 @`row77-tests-1797702755.json`, 17:51:06Z): green 14 passed, the new guard alone 1 passed, then three
@@ -8403,7 +8404,7 @@ so the reds are assertions rather than an import error.
 
 The living section moves nowhere: the limit that row 74 left at 396 stays at 396, row 75's heading
 stays at 8116, row 76's heading stays at 8226, the living routing table keeps its 19 path rows, and
-this row's heading sits at 8328 in 77 `## ` headings and 8,416 lines.
+this row's heading sits at 8328 in 77 `## ` headings and 8,417 lines.
 
 What this row does not settle. Whether the two committed configurations should be generated from one
 source rather than pinned apart remains the owner's call, and this guard narrows the space in which
