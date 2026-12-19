@@ -66,7 +66,8 @@ def _estimate(**overrides) -> TopDownEstimate:
 
 
 def _record(estimation_id: str = "td-live-1", *, name: str = "Foundation estimate",
-            estimate: TopDownEstimate | None = None) -> EstimateRecord:
+            estimate: TopDownEstimate | None = None,
+            created_at: str = "2026-12-18T09:00:00+00:00") -> EstimateRecord:
     use = estimate or _estimate()
     return EstimateRecord(
         estimation_id=estimation_id,
@@ -75,6 +76,7 @@ def _record(estimation_id: str = "td-live-1", *, name: str = "Foundation estimat
         estimate=use,
         adjusted_units=use.adjusted_units,
         total_activities=4,
+        created_at=created_at,
         assumptions="groundwater at level B1",
         notes="reviewed with the site engineer",
         plan={"rows": [], "total_units": "600.00"},
@@ -161,6 +163,8 @@ def test_weights_and_a_saved_estimate_survive_a_second_connection(deployed) -> N
     assert str(record.adjusted_units) == "600.00"
     assert record.assumptions == "groundwater at level B1"
     assert record.apply_count == 0 and record.applied_at is None
+    # History's Date column is a stored value, not the request clock (printed "Page 73 of 187").
+    assert record.created_at == "2026-12-18T09:00:00+00:00"
 
 
 def test_the_same_scope_twice_replaces_the_weight_it_ownes(deployed) -> None:
