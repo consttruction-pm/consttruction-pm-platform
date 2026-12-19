@@ -112,7 +112,7 @@ manifest). On the first request
 `initialize_production_schema` applies every pending step and the caller commits
 (`production_runtime.py:623-625` acquires the pooled connection with
 `autocommit=False`; `_initialize` commits after the report returns). Each step is
-fail-isolated in its own scope (`_step_scope`, migrations.py:2818-2856): a savepoint inside the
+fail-isolated in its own scope (`_step_scope`, migrations.py:2848-2886): a savepoint inside the
 caller's transaction on a transaction-owning connection, a per-step transaction on
 an autocommit one. A step whose body raises is rolled back, logged and reported in
 `MigrationReport.failed` with a `Type:SQLSTATE` signature, and the remaining steps
@@ -124,7 +124,7 @@ applied step committed with its ledger row by that step's own scope. `_initializ
 runs from `_request()` (`production_runtime.py:2551`) *and* from `_readiness()` (:2483),
 so a probe of `/api/health/ready` migrates too.
 
-- Sixty-three steps (`PRODUCTION_STEPS`, migrations.py:1868): the twelve original domains
+- Sixty-three steps (`PRODUCTION_STEPS`, migrations.py:1892): the twelve original domains
   (identity, global administration, enterprise tasks, organization access, project
   lifecycle, engineering masters, presentation, scheduling state, risk register,
   forms library, knowledge/assistant, the AI action runtime) plus fifty-one later
@@ -147,54 +147,54 @@ so a probe of `/api/health/ready` migrates too.
   statement-by-statement by the 2026-12-11 03:21Z row, @`mig-ddl-reach2-0339.json`).
   Rule 3 of the module still reads "Never add destructive statements." (migrations.py:39).
 - Re-running applies zero steps: only a version the ledger does not already hold
-  executes (:2954-2955). A recorded step whose deployed body no longer matches its
+  executes (:2984-2985). A recorded step whose deployed body no longer matches its
   recorded `body_hash` is reported as body drift and still not executed
-  (:2941-2948); a row written before body tracking exists is stamped with the
-  current hash as a baseline, which writes one column and runs no DDL (:2931-2939).
+  (:2971-2978); a row written before body tracking exists is stamped with the
+  current hash as a baseline, which writes one column and runs no DDL (:2961-2969).
   Unknown future ledger versions fail closed with `MIGRATION_HISTORY_UNKNOWN`.
 - Checksum, revision, body or structural drift is reported; readiness exposes
   `schema.version`, `schema.tables`, `schema.drift`, whose `body` list is the
-  body-hash category (:2941-2948), and `schema.migration` - the boot's own outcome summary.
+  body-hash category (:2971-2978), and `schema.migration` - the boot's own outcome summary.
   A structural divergence also carries
-  `structural_diff` (:3078) with the `added`, `removed` and `changed` table names computed by
-  `_structure_difference` (:2164) against the per-table digests recorded in the ledger's
+  `structural_diff` (:3108) with the `added`, `removed` and `changed` table names computed by
+  `_structure_difference` (:2194) against the per-table digests recorded in the ledger's
   `structure_manifest` column, or `status: manifest_unrecorded` when that row has no readable map, with
-  `manifest_first` and `manifest_last` beside it (:2483-2496) naming the oldest and newest ledger row that
+  `manifest_first` and `manifest_last` beside it (:2513-2526) naming the oldest and newest ledger row that
   carries a map at all, so a low `manifest_rows` reads as reach rather than as a shortfall.
   The whole-schema hash remains the sole authority for whether there is drift: a map can explain a
   divergence, never manufacture one. The default policy is `report`; `fail` stops
   readiness once a mismatch is confirmed, naming the first category in the order
-  checksum, revision, body, structure (:3095-3107).
-- A benign revision entry can now be signed off without touching the ledger. Step 63 creates
-  `cubi_drift_settlement` (migrations.py:1824-1865), keyed by `(version, kind)` and locked by the same
+  checksum, revision, body, structure (:3125-3137).
+- A benign revision entry can now be signed off without touching the ledger. Step 64 creates
+  `cubi_drift_settlement` (migrations.py:1848-1889), keyed by `(version, kind)` and locked by the same
   `_harden_tables` revoke every other register gets, and a boot answers each `revision` finding with
   `settled`, `settled_at` and `settled_by` when that register holds a matching row
-  (`_annotate_drift_settlements`, :2693-2736), counts the findings it does not hold in `revision_open`
-  (:3047, :3072) and says `settlements_unreadable` when the absence came from the read rather than from an
-  empty register (:3055-3059, :3073). `record_drift_settlement` (:2739-2793) is the only writer and refuses
-  before it inserts: a kind outside `SETTLEABLE_KINDS` (:70), an actor that fails `_SETTLED_BY` (:2616), a
+  (`_annotate_drift_settlements`, :2723-2766), counts the findings it does not hold in `revision_open`
+  (:3077, :3102) and says `settlements_unreadable` when the absence came from the read rather than from an
+  empty register (:3085-3089, :3103). `record_drift_settlement` (:2769-2823) is the only writer and refuses
+  before it inserts: a kind outside `SETTLEABLE_KINDS` (:70), an actor that fails `_SETTLED_BY` (:2646), a
   version the registry does not hold, a row the ledger does not hold, a renamed step, a registry revision
-  that is not older, or a checksum that does not match the revision it claims (:2760-2777). Nothing moves
+  that is not older, or a checksum that does not match the revision it claims (:2790-2807). Nothing moves
   between buckets, so both drift policies still see the finding list they saw before this register existed.
 - `schema.migration` is what a boot did, and it exists because the invariant above hid it:
   `MigrationReport.outcomes()` (:175-213) reports `applied`/`failed`/`baseline` counts, the applied
   versions, each failed step's `version`/`name`/`Type:SQLSTATE` `signature` and the objects that step
-  named, the registry head the build carries (`runtime_version`, stamped at :3093) and whether the
+  named, the registry head the build carries (`runtime_version`, stamped at :3123) and whether the
   recorded head reaches it (`head_reached` at :204). Lists are capped at `OUTCOME_STEP_CAP` (:76) and
   counts never are, and a failed entry leaves this module only through `_failed_step_view` (:235-252),
   so no exception text can ride out on an unauthenticated route. The object facts come from
-  `_failure_facts()` (:2422-2480): names from psycopg's structured diagnostic fields (:2251-2256) or
-  from the same four phrases in the message when the server sent no fields (:2261-2264), each with
+  `_failure_facts()` (:2452-2510): names from psycopg's structured diagnostic fields (:2281-2286) or
+  from the same four phrases in the message when the server sent no fields (:2291-2294), each with
   whether the object is in the schema now - one `information_schema.columns` read bound to the
-  relations actually named (:2226-2230, :2366-2378) - and the lowest ledger version whose recorded
-  per-table map holds its relation (:2381-2398). A column whose table the server also named is
-  followed by that table as its own finding (:2331-2363), a name that is not a plain folded identifier
+  relations actually named (:2256-2260, :2396-2408) - and the lowest ledger version whose recorded
+  per-table map holds its relation (:2411-2428). A column whose table the server also named is
+  followed by that table as its own finding (:2361-2393), a name that is not a plain folded identifier
   is dropped rather than reported (:255-267), and `objects_status` says whether the verdict is
   measured (`named`), unavailable (`unreadable`) or that the error named nothing (`unqualified`), while
   an entry that never went through `apply_migrations` answers `not_recorded` (:227-232).
   `_schema_facts()` (`production_runtime.py:2452-2481`) answers that mapping on every readiness path -
   :2499, :2519, :2538, :2546 - so the key shape no longer depends on which path failed. The status rule
-  is untouched: a step failure still does not take readiness down (migrations.py:2872), it is now
+  is untouched: a step failure still does not take readiness down (migrations.py:2902), it is now
   simply legible while it does so.
 - On a fresh empty schema the 52-step registry measured 52 steps and 154 tables, with the ledger
   holding one row per step and a body hash on every row, and a second boot applying
@@ -232,7 +232,7 @@ so a probe of `/api/health/ready` migrates too.
   All three payloads report one entry under
   `schema.drift.revision` - step 5 `project-lifecycle`, `recorded_revision` 1 against
   `registry_revision` 2, checksums `fd930754ba53` and `31e9fec9fa71` - and that entry is
-  permanent: a version the ledger holds never re-runs (migrations.py:2954-2955), and :2906-2921 sorts
+  permanent: a version the ledger holds never re-runs (migrations.py:2984-2985), and :2936-2951 sorts
   exactly this shape into `revision` rather than `checksum`. It does not mean the bump's
   additive object is missing. `1fbc81625` added steps 14 and 15 beside the bump, and step
   14's body creates `cubi_reference_project` (migrations.py:1296-1301, then
@@ -241,12 +241,12 @@ so a probe of `/api/health/ready` migrates too.
   (@`revdrift-witness-1797260751.json`, scenario B). The genuinely-missing shape is
   distinguishable from outside by the `structural` bucket, which is empty on every read above and
   gains `structure` exactly when a fingerprint moved on a boot that applied nothing
-  (migrations.py:3016-3026; same artifact, scenario C). See the 2026-12-14 14:21Z -> 15:10Z row. The
+  (migrations.py:3046-3056; same artifact, scenario C). See the 2026-12-14 14:21Z -> 15:10Z row. The
   `recorded_hash`/`current_hash` pair sitting beside the buckets is not a step claim and must not be read
   as one: it was equal on the two no-op boots (`e509da68c4f0dd7a` on both sides at 07:20:15Z) and differs on
   the boot that applied step 62 (`recorded_hash e509da68c4f0dd7a` against
   `current_hash d3eeeadf5585ed5d`), because a boot that applies DDL stamps its own new fingerprint instead
-  of reporting the change (:3016-3024). The recorded side moves on its own schedule too - it was
+  of reporting the change (:3046-3054). The recorded side moves on its own schedule too - it was
   `421eb7f3d904642b` at the 2026-12-14 read - so an unequal pair says the schema grew at some point, not
   that an object disappeared. What none of the three reads names is which relations the drifted step is
   unhappy about; the 2026-12-18 row below is that unit.
@@ -260,7 +260,7 @@ so a probe of `/api/health/ready` migrates too.
   5 entry keeps row 66's two keys and reports `manifest_rows: 3`, one manifest-bearing ledger row more than
   the 16:20:30Z read, which is that same boot's own row. The applying boot also answers the fingerprint pair
   unequal - `recorded_hash` `d3eeeadf5585ed5d` against `current_hash` `c3879a6ceaa0a4fc` - while `checksum`,
-  `body` and `structural` stay empty, which is the :3016-3024 stamping rule seen on production instead of
+  `body` and `structural` stay empty, which is the :3046-3054 stamping rule seen on production instead of
   inferred from it. The next read, 89 seconds later on an idle boot (`applied: 0`, `applied_versions: []`),
   answers the same pair equal at `c3879a6ceaa0a4fc` with `manifest_rows` unchanged
   (@`ready-probe-row67-1797620612.json`): the unequal pair was the applying boot's own stamp, not a lost
@@ -7268,8 +7268,9 @@ is what this row reconciles.
 `SETTLEMENT_PATH = "/api/deployment/drift/settlements"` (:56) and `CONTRACT_VERSION`
 `cubi-drift-settlement.v1` (:57). Two verbs: POST signs one finding as the caller's own identity, GET
 lists the acknowledgements the deployment holds. The table is row 67's - this row adds no migration step
-and runs no DDL, so `cubi_drift_settlement` is still exactly what `migrations.py:1824-1865` defines and
-the registry head stays 64. `handle` (:125-157) is the whole gate: the `cp_session` cookie (:54) resolves
+and runs no DDL, so `cubi_drift_settlement` is still exactly what `migrations.py:1848-1889` defines, and
+the step that sits behind it on the merged tree is main's, not this row's. `handle` (:125-157) is the whole
+gate: the `cp_session` cookie (:54) resolves
 through the lifecycle service's `get_session`, a missing or expired session is 401 `SESSION_REQUIRED`
 (:139-145), an identity that is not the platform owner is 403 `AUTHORIZATION_DENIED` audited against
 `security` (:146-154), and any verb other than GET or POST is 405 before any of that is looked at
@@ -7297,7 +7298,7 @@ of parsing a sentence. Two refusals belong to the boundary itself: a version tha
 integer is 400 `SETTLEMENT_VERSION_INVALID` (:331-347) and a body that is not a JSON object is 400
 `REQUEST_BODY_INVALID` (:306-318). An unreachable database is 503 `SETTLEMENT_STORE_UNAVAILABLE`
 (:210-224) with `retryable: true`, and the read is deliberately different: `read_drift_settlements`
-(`migrations.py:2664-2692`) folds an unreadable register into `register_readable: false` beside
+(`migrations.py:2694-2722`) folds an unreadable register into `register_readable: false` beside
 `settlements: []`, because "nobody has signed anything" and "this build cannot see the register" are
 different facts and only the second is a failure. Client text is not echoed: for
 `DRIFT_KIND_NOT_SETTLEABLE` the writer's detail is the caller's own string truncated to 40 characters, so
@@ -7306,16 +7307,19 @@ audited - `drift.settlement.record`, `.denied`, `.unavailable` - through the dep
 recorder, and an audit failure cannot change the answered request (:248-271).
 
 **Mounting is additive and the transaction is not this family's.** `_build_drift_settlement_routes`
-(`production_composition.py:776-806`) asks the deployment the same question the register families already
-ask - `_register_backend` (`:205`) - and returns `None` unless the answer is Postgres, so a SQLite preview
+(`production_composition.py:840-870`) asks the deployment the same question the register families already
+ask - `_register_backend` (`:214`) - and returns `None` unless the answer is Postgres, so a SQLite preview
 slice mounts nothing and the namespace answers the lifecycle router's `ROUTE_NOT_FOUND` instead of
 offering a door onto a table that does not exist. On the Postgres side the connection handed to the family
 is the request-scoped proxy the composition gave the repository (`production_runtime.py:506`, `class
 RequestConnection`), which is what lets the request wrapper's commit (`production_runtime.py:2551-2559`)
 cover a settlement along with the rest of the request; the family never commits or rolls back, and the
 stub whose `rollback` raises is the instrument that proves the claim rather than the code's own assertion
-of it. The builder runs at `production_composition.py:1380-1385` and the family enters `extra_routes` at
-`:1433`, which the adapter consults before the lifecycle router. The mount is then checked three ways: a
+of it. The builder runs at `production_composition.py:1454-1459` and the family enters `extra_routes` at
+`:1508`, which the adapter consults before the lifecycle router. Main's step-65 family sits at `:1503` in
+that same tuple, five entries ahead of this one, so the position this row was written against is not the
+position it lands in - which is what the `_extra_routes` walk above is for: it requires one owner typed
+`DriftSettlementHttpRoutes` wherever it falls. The mount is then checked three ways: a
 two-build differential that asserts every neighbouring path - `/api/session`, `/api/audit`,
 `/api/projects`, apply-actuals, project-checker - answers byte-identically with and without the family,
 walking the built application's `_extra_routes` to require exactly one owner typed
@@ -7323,36 +7327,49 @@ walking the built application's `_extra_routes` to require exactly one owner typ
 `tests/architecture/test_production_runtime_route_wiring.py` that goes red if the name leaves the mount
 tuple, the central audit sink is swapped for another, or the Postgres gate is deleted.
 
-**What is measured on this tree.** The gate is @`gate-row68-out-1.txt`; its web-facing leg died before
-printing an exit line, so that leg and the `compile()` sweep were measured again into
-@`gate-row68-out-2.txt` rather than assumed from an absence. Seven unit files - this row's two, row 67's
-writer file, main's step-63 register and composition tests, the architecture wiring file, and the
-apply-actuals composition file whose fixtures this row reuses: 126 passed, 2 skipped in 30.66s, both skips
-the `CONSTRUCTION_PM_POSTGRES_DSN` guard. The recursive sweep over the 44 files whose prose or assertions
-name `apply_migrations`, `MigrationReport`, `initialize_production_schema`, `_readiness(`, or the
-settlement surface: 445 passed, 54 skipped in 163.55s, all 54 accounted for over 52 printed lines as the
-same missing DSN - three files more than row 67 swept, because the settlement needles reach this row's two
-files and the writer's. Pool and boundary: 23 passed. Web-facing: 77 passed in 69.99s, the same 77 row 67
-measured. `compile()` over 1,899 Python files: 0 syntax failures. The registry, read by import rather than
-by counting source, reports `steps 64 head 64 contiguous True` with the tail `(62, procurement-register),
-(63, project-checker-register), (64, drift-settlement-register)`: this row added no step, which is why the
-tail is printed. The controls are as load-bearing as the passes - `row68-wiring-control.py` plants three
-edits to the composition (family off the mount tuple, audit sink swapped, Postgres gate deleted) and each
-turns the wiring test red while the file restores byte-identically (sha256 `19448def9b54` before and
-after), and the routes file monkeypatches `record_drift_settlement` to a permissive stub to prove its
-refusals come from the real writer. On the register itself: `repin-row68-cites.py` measured 52
-living-section citations, moved 21, held 6 for files this row does not touch, and resolved 0 as unfixable;
-`check-repin-row68.py` then proves the applied change is exactly 21 numbers each shifted +29, with none
-below the insertion at 2664 and no non-digit character changed across the 382 living lines - and a planted
-single-number edit is reported as 22 shifts of sizes [1, 29], so that verdict is not vacuous. The block
-itself runs 119 lines at widest 108 columns against the 108 budget, measured region-relative by
-`gate-row68.py` with a planted long line as the control, after `reflow-row68.py` re-wrapped it - a
-content-blind pass whose token stream is asserted identical to the pre-wrap text word for word.
+**What is measured on this tree.** The gate ran on two heads, because main moved under the branch: #2555
+landed a step 65 behind this row's 64 and added 30 lines to `migrations.py` and 75 to
+`production_composition.py`, the two files this row's citations lean on hardest. @`gate-row68-out-1.txt` is
+the first head, @`gate-row68-out-2.txt` the leg its web-facing run never printed an exit line for, and
+@`gate-row68-out-3.txt` the merged tree - every figure below is that run's. Seven unit files - this row's
+two, row 67's writer file, main's step-63 register and composition tests, the architecture wiring file, and
+the apply-actuals composition file whose fixtures this row reuses: 126 passed, 2 skipped in 18.60s, both
+skips the `CONSTRUCTION_PM_POSTGRES_DSN` guard. The recursive sweep over the 45 files whose prose or
+assertions name `apply_migrations`, `MigrationReport`, `initialize_production_schema`, `_readiness(`, or the
+settlement surface: 445 passed, 61 skipped in 141.22s, all 61 accounted for over 59 printed lines as the
+same missing DSN - four files more than row 67 swept, because the settlement needles reach this row's two
+files and the writer's. Pool and boundary: 23 passed in 13.31s. Web-facing: 77 passed in 64.80s, the same
+77 row 67 measured. `compile()` over 1,910 Python files: 0 syntax failures. The registry, read by import
+rather than by counting source, reports `steps 65 head 65 contiguous True` with
+the tail `(63, project-checker-register), (64, drift-settlement-register),
+(65, top-down-estimation-register)`: this row added no step, and main's arrived behind it, which is why the
+printout is quoted rather than paraphrased. The controls are as load-bearing as the passes -
+`row68-wiring-control.py` re-ran on the merged composition (@`wiring-control-row68-merged.txt`): family off
+the mount tuple, audit sink swapped, Postgres gate deleted, each turn the wiring test red, and the file
+restores byte-identically (sha256 `11e4a2cb060b` before and after, `git status` clean). The routes file
+monkeypatches `record_drift_settlement` to a permissive stub to prove its refusals come from the real
+writer. On the register itself: `repin-row68-cites.py` measured 52 living-section citations against the
+first head, moved 21, held 6, resolved 0 as unfixable, and `check-repin-row68.py` proved that applied change
+as exactly 21 numbers each shifted +29 with none below that head's insertion at 2664 and no non-digit
+character changed across the 382 living lines - a planted single-number edit surfacing as 22 shifts of
+sizes [1, 29]. The merge then moved the same section again: run from `CUBL4_BASE=0b907ea0d`, the tool
+reported 33 moved over 27 lines and 0 unresolved, and `check-repin-row68-merge.py` derives the expected
+moves by walking the diff body rather than trusting a hunk header - main's first hunk is a pure insertion,
+so its header reads +0 on both sides - and returns all 33 as that arithmetic: +24 between the insertions,
++30 below both, every range keeping its width, 355 of 382 living lines byte-identical, and a planted +1 on
+living line 115 reported as sizes [24, 30, 31] with one non-predicted move
+(@`repin-merge-check-row68-out.txt`). The block runs 141 lines at widest 108 columns against the 108 budget,
+measured region-relative by `gate-row68.py` with a planted long line as the control, after `reflow-row68.py`
+re-wrapped it - a content-blind pass whose token stream is asserted identical to the pre-wrap text word for
+word.
 
 **What this does not yet prove.** Nothing here has touched a real Postgres: port 5432 is refused on this
-host, so `tests/test_migrations_drift_settlement.py:443` and `:495` - the register round-trip and the real
-`CREATE TABLE` - skip locally and belong to CI, where `.github/workflows/ci.yml:49` exports
-`P6_TEST_POSTGRES_DSN` and `:50` runs `python -m pytest -q`. This row adds no SQL of its own to that path
+host, so `tests/test_migrations_drift_settlement.py:448` and `:500` - the register round-trip and the real
+`CREATE TABLE`, both shifted +5 when main's step-65 tests were added to that file - skip locally and belong
+to CI, where `.github/workflows/ci.yml:49` exports `P6_TEST_POSTGRES_DSN` and `:50` runs
+`python -m pytest -q`. CI is where those two run, and the census on the pre-merge head came back with every
+leg green (@`ci-testlegs-row68.txt`: 8 check rows completed, 10,241 passed / 25 skipped per test leg - 53
+more passes than row 67's head printed). This row adds no SQL of its own to that path
 - the route calls `record_drift_settlement` unchanged - so the live question is the writer's, which row 67
 owns, and what the boundary needs live is the composed application handing it a request-scoped psycopg
 connection. Second, production has not seen this surface: the build the alias serves is `f576b5f5a`'s,
@@ -7366,8 +7383,13 @@ platform owner's call rather than this line's.
 **The shared-file condition, measured rather than assumed.** `migrations.py` is the file other lines are
 in. The 23:38Z census of open PRs (@`shared-files-vs-open-prs-out.txt`, from @`open-prs-census.txt`: 144
 open PRs at 23:34Z) shows #2555 sharing `migrations.py` across 45 files and #2241 sharing `migrations.py`
-and `production_web.py` across 46. This row adds no migration step and no DDL, so a merge moves line
-numbers only, and the numbers at risk are the living section's - which is what the re-pin above repairs,
-and it must be run again on the merged tree if main moves before the merge, exactly the way row 67's step
-became 64 instead of 63. `production_composition.py`, the new module, and this document have no other open
-PR against them.
+and `production_web.py` across 46. This row adds no migration step and no DDL, so a merge moves line numbers
+only, and the numbers at risk are the living section's. The case the re-pin exists for arrived: #2555 merged
+as `be0c76290` at 00:43:58Z with its step 65 in this file behind this row's 64, and re-pinning the merged
+tree is what the paragraph above documents. A second sharer turned up the hard way: a 145-PR census at
+00:49Z (@`open-prs-0049.txt`, @`row68-shared-census.txt`) shows #2215 touching
+`production_composition.py` - +5 at lines 42, 144 and 438 - which the files API had hidden behind a
+`per_page` truncation over its 1,876 changed files, so its list came from `refs/pull/2215/head` instead. It
+touches no `migrations.py`, no settlement module and no line of this document, so the composition citations
+above stay true until it lands; a merge that moves that file means running the re-pin again the way row 67's
+step became 64 instead of 63.
