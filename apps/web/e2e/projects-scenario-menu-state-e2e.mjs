@@ -23,8 +23,13 @@
  * *disabled* shapes, which are the half SC-12 adds.
  *
  * Usage:
- *   node e2e/projects-scenario-menu-state-e2e.mjs            # starts its own runtime
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4174 node e2e/projects-scenario-menu-state-e2e.mjs
+ *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/projects-scenario-menu-state-e2e.mjs
+ *
+ *   Boots its own full-stack preview through e2e/witness-boot.mjs, which takes a free port and its own
+ *   temp database and stops it in the teardown. The CI witness job builds and serves nothing itself by
+ *   design, so a fixed address here would only tell the next reader to do the thing the runner cannot
+ *   do. Set CUBI_PREVIEW_URL to attach to a preview you already serve; then nothing is booted and
+ *   nothing is stopped.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -291,7 +296,10 @@ const dialogState = `(() => {
 })()`;
 
 async function main() {
-  let url = baseUrl.replace(/\/$/, "");
+  // One address, held in the module variable the boot guard reads. Trimming a local copy instead meant
+  // an untrimmed CUBI_PREVIEW_URL reached the runtime, and every request the harness then sent was
+  // built from a value the boot had not agreed to.
+  baseUrl = baseUrl.replace(/\/$/, "");
   let threw = null;
   let report = null;
   let chrome = null;
@@ -299,10 +307,10 @@ async function main() {
   try {
     // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
     // witnesses nothing at all. When the variable is set, ensurePreview attaches and stops nothing.
-    witness = await ensurePreview(url, log);
-    url = witness.baseUrl;
-    log(`Preview runtime: ${url}`);
-    const health = await waitForHttp(`${url}/preview/health`, 30000);
+    witness = await ensurePreview(baseUrl, log);
+    baseUrl = witness.baseUrl;
+    log(`Preview runtime: ${baseUrl}`);
+    const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
     assert(health.status === "ok", "preview health status");
 
     chrome = await launchChrome();
@@ -325,7 +333,7 @@ async function main() {
 
     report = {
       contract: "cubi-scenario-register-menu-state.v1",
-      baseUrl: url,
+      baseUrl,
       gitHead: gitHead(),
       testedCodeSha,
       capturedAt: new Date().toISOString(),
@@ -352,7 +360,7 @@ async function main() {
 
     await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await sleep(400);
-    await page.navigate(`${url}/preview/login?next=%2Fapp%3Fview%3Dlive`, "form", "login");
+    await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, "form", "login");
     await page.evaluate(`(() => {
       const button = document.querySelector('form.persona button[value="admin"]');
       if (!button) return false;
@@ -625,7 +633,7 @@ async function main() {
         return { __skipped: "CUBI_PREVIEW_URL points at a runtime this probe does not own, so no local database could be staged" };
       }
       stageSharedReference(witness.runtime.database);
-      await page.navigate(`${url}/app?view=live`);
+      await page.navigate(`${baseUrl}/app?view=live`);
       const reloaded = await openRegister(page);
       const sharedRow = reloaded.rows.find((row) => row.id === SHARED_PROJECT);
       assert(sharedRow?.sharedBadge, `the staged shared row is missing or unbadged: ${JSON.stringify(reloaded.rows.map((row) => row.id))}`);
@@ -668,7 +676,7 @@ async function main() {
       // real failure (a page evaluation that threw in P3) behind a harness verdict about missing files.
       report = {
         contract: "cubi-scenario-register-menu-state.v1",
-        baseUrl: url,
+        baseUrl,
         gitHead: gitHead(),
         testedCodeSha,
         capturedAt: new Date().toISOString(),
@@ -677,6 +685,13 @@ async function main() {
     }
     throw error;
   } finally {
+    // The preview is this harness's own process and temp database, and CI will not clean them up, so
+    // they go first: the release precedes the stamp and the write, which is the teardown order
+    // apps/web/e2e/witness-boot.test.mjs reads on every converted harness. Everything the report
+    // carries was collected during the scenarios, so nothing here needs a live runtime.
+    if (witness) await witness.stop();
+    if (page?.cdp) page.cdp.close();
+    if (chrome?.stop) await chrome.stop();
     if (report) {
       // The counters come from the shared stamp, the same rule the CI gate applies, so the bundle and
       // the verdict cannot disagree about what passed.
@@ -701,11 +716,6 @@ async function main() {
         + `consoleErrors ${consoleErrors.length} apiFailures ${unexpected.length} `
         + `expected ${expected.length}`);
     }
-    // The preview is this harness's own process and temp database, and CI will not clean them up. It is
-    // released first so a hung page cannot keep the booted server alive.
-    if (witness) await witness.stop();
-    if (page?.cdp) page.cdp.close();
-    if (chrome?.stop) await chrome.stop();
   }
   if (threw) throw threw;
 }

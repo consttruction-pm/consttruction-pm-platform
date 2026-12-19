@@ -1,4 +1,4 @@
-"""SC-37 — apply the six recorded harness repairs to apps/web/e2e/projects-scenario-menu-state-e2e.mjs.
+"""SC-37 — apply the eight recorded harness repairs to apps/web/e2e/projects-scenario-menu-state-e2e.mjs.
 
 Every edit is an anchor with an expected hit-count. The script refuses (rc 1, file untouched) if any anchor
 is missing, duplicated beyond its count, or if the finished text still carries one of the shapes the unit is
@@ -349,6 +349,100 @@ EDITS = [
         + '      copyFileSync(join(outDir, "projects-scenario-menu-state-evidence.json"), join(evidenceDir, "projects-scenario-menu-state-evidence.json"));',
         1,
     ),
+    (
+        "header: the Usage prose stops naming a magic preview port",
+        " *   node e2e/projects-scenario-menu-state-e2e.mjs            # starts its own runtime" + NL
+        + " *   CUBI_PREVIEW_URL=http://127.0.0.1:4174 node e2e/projects-scenario-menu-state-e2e.mjs",
+        " *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/projects-scenario-menu-state-e2e.mjs" + NL
+        + " *" + NL
+        + " *   Boots its own full-stack preview through e2e/witness-boot.mjs, which takes a free port and its own" + NL
+        + " *   temp database and stops it in the teardown. The CI witness job builds and serves nothing itself by" + NL
+        + " *   design, so a fixed address here would only tell the next reader to do the thing the runner cannot" + NL
+        + " *   do. Set CUBI_PREVIEW_URL to attach to a preview you already serve; then nothing is booted and" + NL
+        + " *   nothing is stopped.",
+        1,
+    ),
+    (
+        "main(): the attach target is trimmed on baseUrl itself and the local alias goes away",
+        '  let url = baseUrl.replace(/\\/$/, "");',
+        "  // One address, held in the module variable the boot guard reads. Trimming a local copy instead meant" + NL
+        + "  // an untrimmed CUBI_PREVIEW_URL reached the runtime, and every request the harness then sent was" + NL
+        + "  // built from a value the boot had not agreed to." + NL
+        + '  baseUrl = baseUrl.replace(/\\/$/, "");',
+        1,
+    ),
+    (
+        "main(): the boot takes baseUrl and adopts the booted address into it, the shape the boot guard reads",
+        "    witness = await ensurePreview(url, log);" + NL
+        + "    url = witness.baseUrl;",
+        "    witness = await ensurePreview(baseUrl, log);" + NL
+        + "    baseUrl = witness.baseUrl;",
+        1,
+    ),
+    (
+        "the boot log line reads the module address",
+        "    log(`Preview runtime: ${url}`);",
+        "    log(`Preview runtime: ${baseUrl}`);",
+        1,
+    ),
+    (
+        "the health call is the guard's own shape: waitForHttp on ${baseUrl}",
+        "    const health = await waitForHttp(`${url}/preview/health`, 30000);",
+        "    const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);",
+        1,
+    ),
+    (
+        "the report stamps the module address, main-body shape",
+        NL + "      baseUrl: url,",
+        NL + "      baseUrl,",
+        1,
+    ),
+    (
+        "the report stamps the module address, harness-error shape",
+        NL + "        baseUrl: url,",
+        NL + "        baseUrl,",
+        1,
+    ),
+    (
+        "the login navigation is built from the module address",
+        "    await page.navigate(`${url}/preview/login?next=%2Fapp%3Fview%3Dlive`, \"form\", \"login\");",
+        "    await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, \"form\", \"login\");",
+        1,
+    ),
+    (
+        "the register navigation is built from the module address",
+        "      await page.navigate(`${url}/app?view=live`);",
+        "      await page.navigate(`${baseUrl}/app?view=live`);",
+        1,
+    ),
+    (
+        "teardown: the runtime is released before the report is stamped and written",
+        "  } finally {" + NL
+        + "    if (report) {",
+        "  } finally {" + NL
+        + "    // The preview is this harness's own process and temp database, and CI will not clean them up, so" + NL
+        + "    // they go first: the release precedes the stamp and the write, which is the teardown order" + NL
+        + "    // apps/web/e2e/witness-boot.test.mjs reads on every converted harness. Everything the report" + NL
+        + "    // carries was collected during the scenarios, so nothing here needs a live runtime." + NL
+        + "    if (witness) await witness.stop();" + NL
+        + "    if (page?.cdp) page.cdp.close();" + NL
+        + "    if (chrome?.stop) await chrome.stop();" + NL
+        + "    if (report) {",
+        1,
+    ),
+    (
+        "teardown: the old release tail, now redundant where it sat",
+        NL + "    // The preview is this harness's own process and temp database, and CI will not clean them up. It is" + NL
+        + "    // released first so a hung page cannot keep the booted server alive." + NL
+        + "    if (witness) await witness.stop();" + NL
+        + "    if (page?.cdp) page.cdp.close();" + NL
+        + "    if (chrome?.stop) await chrome.stop();" + NL
+        + "  }" + NL
+        + "  if (threw) throw threw;",
+        NL + "  }" + NL
+        + "  if (threw) throw threw;",
+        1,
+    ),
 ]
 
 # Shapes that must not survive the patch, each with the reason it is checked.
@@ -361,6 +455,13 @@ FORBIDDEN = [
     (r'join\(artifactsDir, "projects-scenario-menu-state"\)', "an artifact folder the CI gate never reads"),
     (r"managed", "a leftover reference to the retired `managed` handle"),
     (r"(?m)^mkdirSync\(", "an artifact folder created at module load, before anything is written into it"),
+    (r"127\.0\.0\.1:4\d{3}", "a magic preview port, in code or in the Usage prose: apps/web/e2e/witness-boot.test.mjs"
+     " convicts every harness that imports the boot module of this shape, because the CI witness job serves nothing"
+     " on a fixed port, so prose that names one instructs a reader to do what the runner cannot."),
+    (r"\$\{url\}", "a request or log line built from a local copy of the preview address. The boot guard reads the "
+     "health call through ${baseUrl}, and on CI a copy taken before the boot ran is the empty string, which is the "
+     "\"Cannot navigate to invalid URL\" shape the guard exists for."),
+    (r"baseUrl: url", "the report stamping the retired local copy instead of the module address"),
 ]
 
 REQUIRED = [
@@ -378,6 +479,15 @@ REQUIRED = [
      "the refresh round failing loudly when the right-click asked the service nothing"),
     ("  mkdirSync(outDir, { recursive: true });" + NL + "  await page.screenshot(file);",
      "the artifact folder being created at the point the first screenshot is written"),
+    ("Boots its own full-stack preview through e2e/witness-boot.mjs",
+     "the Usage header describing the boot the harness actually performs, rather than an attach address"),
+    ("    witness = await ensurePreview(baseUrl, log);",
+     "the boot being handed the module-scope attach target, which is the line apps/web/e2e/witness-boot.test.mjs matches"),
+    ("    baseUrl = witness.baseUrl;",
+     "the booted address adopted back into the module variable rather than into a local copy only"),
+    ("const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);",
+     "the first request that needs the runtime being made through the adopted module address, which is the line "
+     "the boot guard measures the boot against"),
 ]
 
 # Text this unit has no business changing: the contract name, the pp.24-25 refusal assertions, the
@@ -396,6 +506,15 @@ UNTOUCHABLE = (
 )
 
 
+# Ordering rules, by index of the first occurrence of each anchor. The boot guard on CI reads the teardown in
+# this order too; holding it here means a reorder is caught by the instrument that makes the edit, not only by
+# a test run hours later.
+ORDERS = [
+    ("if (witness) await witness.stop();", "stampWitnessReport(report, scenarios);",
+     "the runtime is released before the report is stamped and written"),
+]
+
+
 def judge(work):
     """Return the reasons this text is not yet the harness SC-37 intends. Empty list means it is."""
     problems = []
@@ -409,6 +528,12 @@ def judge(work):
     for keep in UNTOUCHABLE:
         if keep not in work:
             problems.append("text the unit must NOT touch is gone: %s" % keep)
+    for first, second, why in ORDERS:
+        a, b = work.find(first), work.find(second)
+        if a < 0 or b < 0:
+            problems.append("ordering rule unsatisfied because an anchor is absent: %s" % why)
+        elif a > b:
+            problems.append("ordering broken: %s" % why)
     return problems
 
 
@@ -770,7 +895,7 @@ def selftest(base):
         ),
         (
             "boot moved back out of witness-boot",
-            "    witness = await ensurePreview(url, log);",
+            "    witness = await ensurePreview(baseUrl, log);",
             "    witness = await startManagedRuntime();",
             "forbidden shape survived: startManagedRuntime",
             1,
@@ -851,6 +976,62 @@ def selftest(base):
             "  mkdirSync(outDir, { recursive: true });" + NL + "  await page.screenshot(file);",
             "  await page.screenshot(file);",
             "required text missing:   mkdirSync(outDir, { recursive: true });",
+            1,
+        ),
+        (
+            "the Usage header restored to the magic port the boot guard convicts",
+            " *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/projects-scenario-menu-state-e2e.mjs" + NL
+            + " *" + NL
+            + " *   Boots its own full-stack preview through e2e/witness-boot.mjs, which takes a free port and its own",
+            " *   node e2e/projects-scenario-menu-state-e2e.mjs            # starts its own runtime" + NL
+            + " *   CUBI_PREVIEW_URL=http://127.0.0.1:4174 node e2e/projects-scenario-menu-state-e2e.mjs",
+            "forbidden shape survived: 127\\.0\\.0\\.1:4",
+            1,
+        ),
+        (
+            "the Usage header's boot description deleted, leaving the port prose-free but silent",
+            "Boots its own full-stack preview through e2e/witness-boot.mjs",
+            "Runs against whatever the shell had running",
+            "required text missing: Boots its own full-stack preview",
+            1,
+        ),
+        (
+            "the boot handed a local copy instead of the module attach target",
+            "    witness = await ensurePreview(baseUrl, log);" + NL
+            + "    baseUrl = witness.baseUrl;",
+            "    witness = await ensurePreview(url, log);" + NL
+            + "    url = witness.baseUrl;",
+            "required text missing:     witness = await ensurePreview(baseUrl, log);",
+            1,
+        ),
+        (
+            "the booted address adopted into a local copy only, leaving baseUrl empty on a boot",
+            "    baseUrl = witness.baseUrl;",
+            "    url = witness.baseUrl;",
+            "required text missing:     baseUrl = witness.baseUrl;",
+            1,
+        ),
+        (
+            "the health call rebuilt from the retired local copy",
+            "    const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);",
+            "    const health = await waitForHttp(`${url}/preview/health`, 30000);",
+            "forbidden shape survived: \\$\\{url\\}",
+            1,
+        ),
+        (
+            "the report stamped and the runtime released in the retired order",
+            "    if (witness) await witness.stop();" + NL
+            + "    if (page?.cdp) page.cdp.close();" + NL
+            + "    if (chrome?.stop) await chrome.stop();" + NL
+            + "    if (report) {",
+            "    if (report) {" + NL
+            + "      stampWitnessReport(report, scenarios);" + NL
+            + "    }" + NL
+            + "    if (witness) await witness.stop();" + NL
+            + "    if (page?.cdp) page.cdp.close();" + NL
+            + "    if (chrome?.stop) await chrome.stop();" + NL
+            + "    if (report) {",
+            "ordering broken: the runtime is released before the report is stamped",
             1,
         ),
     ]
