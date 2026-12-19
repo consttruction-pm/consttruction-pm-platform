@@ -2,12 +2,12 @@
  * Witness for the launcher defect found while building the CB-20 portfolio witness (2026-12-10).
  *
  * The launcher the shell falls back to (apps/web/src/main.ts renderBootstrapState, cards built at
- * main.ts:8408-8442 on the merged head) offers every project the session can read. The 2026-12-10 claim
+ * main.ts:8489-8523 on the merged head) offers every project the session can read. The 2026-12-10 claim
  * above this line used to say that clicking a CUBI-REF-* card gets a 200 from POST /api/projects/<id>/open
  * and then renders nothing, leaving every card disabled. That measurement is superseded, in the code and in
  * the artifacts:
  *
- *   - main.ts:8434-8440 now re-enables every card in a finally, with the comment "An open that is refused,
+ *   - main.ts:8515-8521 now re-enables every card in a finally, with the comment "An open that is refused,
  *     times out, or is superseded must leave the register clickable ... which is how one unreadable project
  *     became a dead end". The card cannot be left disabled by this path.
  *   - round 50468476314 mounted CUBI-REF-001 in 1000ms and round 50470201704 in 1500ms, both with
@@ -32,11 +32,11 @@
  * over the register the handler had just painted. Two things follow. `closeAllProjects` below now names the
  * screen it is looking at and judges the frame that survives a settle window instead of the first frame with a
  * card in it, because a register that appears for one frame and is then replaced is exactly the failure this
- * file exists to catch. And apps/web/src/main.ts gains the guarded repaint (apps/web/src/main.ts:2333-2362),
+ * file exists to catch. And apps/web/src/main.ts gains the guarded repaint (apps/web/src/main.ts:2339-2368),
  * which lets a background read repaint only while a workspace is mounted - renderApp builds its shell under
- * `.cp-app-shell` (:2456) and renderBootstrapState empties the container before any bootstrap screen (:8103),
+ * `.cp-app-shell` (:2462) and renderBootstrapState empties the container before any bootstrap screen (:8184),
  * so the absence of that root is the test for "the user is not looking at the workspace". The fifteen
- * guarded sites are the loaders' (:7646 is the first); the eighteen renders a user gesture asked for are not
+ * guarded sites are the loaders' (:7727 is the first); the eighteen renders a user gesture asked for are not
  * touched.
  *
  * This script is evidence, not a gate: it records what each card does and never asserts that the
@@ -267,8 +267,8 @@ async function chooseAdministrator(page) {
  *
  * This is an observation, not a return to the register. The app remembers the last project it opened per user
  * in the browser (apps/web/src/workspace-preferences.ts:150-163, key at :12), writes that on a confirmed open
- * (apps/web/src/main.ts:1119-1129, which also rewrites the url) and hands it to the next boot
- * (apps/web/src/main.ts:8672 `preferredProjectIdForUser`). A logout revokes the server session and none of that
+ * (apps/web/src/main.ts:1125-1135, which also rewrites the url) and hands it to the next boot
+ * (apps/web/src/main.ts:8753 `preferredProjectIdForUser`). A logout revokes the server session and none of that
  * (src/construction_pm/preview/server.py:613-630), so the boot that follows comes back to the project, not to
  * the launcher - the shape rounds 50468476314 and 50470201704 read as a poisoned boot.
  */
@@ -308,16 +308,16 @@ async function reopenAfterSignOut(page, budgetMs = 90000) {
  * One command, "project.close-all", is rendered three times - File menu (apps/web/src/workspace-desktop-shell.ts:1276),
  * Standard toolbar (:1919) and the Ctrl+W chord (:2208) - and every rendering carries
  * data-desktop-command="project.close-all" (:2061/:2082/:2118), which the shell dispatches at :3228. Its handler
- * (apps/web/src/main.ts:3282) is the only path that clears the remembered project (:3299) and drops the project
- * from the url (:3302), and the product's own help text states the promise being measured:
+ * (apps/web/src/main.ts:3363) is the only path that clears the remembered project (:3380) and drops the project
+ * from the url (:3383), and the product's own help text states the promise being measured:
  * "Close All clears the browser-local project tabs and returns to the project register"
  * (apps/web/src/workspace-command-help.ts:225).
  */
 /**
  * What the page shows, named. `surface` counts cards, and "no cards" cannot tell a register that lists nothing
  * apart from a workspace painted back over it - the distinction round 50476568398 turned on. The tags are the
- * product's: renderApp mounts the workspace under `.cp-app-shell` (apps/web/src/main.ts:2456), and
- * renderBootstrapState clears the container (apps/web/src/main.ts:8103) before appending a `main` for each of
+ * product's: renderApp mounts the workspace under `.cp-app-shell` (apps/web/src/main.ts:2462), and
+ * renderBootstrapState clears the container (apps/web/src/main.ts:8184) before appending a `main` for each of
  * its own screens - cp-shell-loading while busy, cp-project-selection for the register, cp-shell-error for a
  * refusal. workspace-view.ts:4133 renders a `section.cp-project-selection` inside a mounted project, which is
  * why every selector here is tag-qualified.
@@ -439,7 +439,7 @@ await page.initialize();
 // route that really responded instead of asserting the one this file expected.
 const openCalls = [];
 const apiCalls = [];
-// Close All confirms when a project still holds unsaved edits (apps/web/src/main.ts:3287-3293). Nothing here
+// Close All confirms when a project still holds unsaved edits (apps/web/src/main.ts:3368-3374). Nothing here
 // edits a project, so an entry in report.confirmPrompts means that assumption went wrong - and an unhandled
 // modal would otherwise hang the reads that follow it, which is how round 50456301902 lost its tail.
 const confirmPrompts = [];
