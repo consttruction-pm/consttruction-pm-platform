@@ -1,0 +1,33 @@
+cell read: 5270 bytes at HEAD
+ok  routes contract table          src/construction_pm/http/top_down_estimation_routes.py:7 -> | GET | ``/p6/top-down-estimation`` | the dialog row: WBS browse
+ok  routes contract table end      src/construction_pm/http/top_down_estimation_routes.py:18 -> | POST | ``/p6/top-down-estimation/history/<estimation id>/apply
+ok  _action_for dispatch           src/construction_pm/http/top_down_estimation_routes.py:559 -> def _action_for(*, verb: str, tail: list[str]) -> str | None:
+ok  register migration             src/construction_pm/deployment/migrations.py:1829 -> def _initialize_top_down_estimation_register(connection: Any) ->
+ok  register table list            src/construction_pm/deployment/migrations.py:2101 -> _initialize_top_down_estimation_register,
+ok  Tools row in the shell         apps/web/src/workspace-desktop-shell.ts:1716 -> { id: "tools.top-down-estimation", label: { en: "Top Down Estima
+ok  client dispatch                apps/web/src/main.ts:4129 -> case "tools.top-down-estimation": {
+ok  client mount                   apps/web/src/main.ts:4140 -> mountWorkspaceTopDownEstimationDialog({
+ok  vaf formula                    src/construction_pm/top_down_estimation.py:437 -> def value_adjustment_factor(self) -> Decimal:
+ok  vaf formula end                src/construction_pm/top_down_estimation.py:452 -> return quantize_units(self.final_adjusted_function_points() * se
+ok  adjusted units rule            src/construction_pm/top_down_estimation.py:541 -> def adjusted_units(self) -> Decimal:
+ok  adjusted units rule end        src/construction_pm/top_down_estimation.py:549 -> return quantize_units(units * factor)
+ok  function point weights         src/construction_pm/top_down_estimation.py:153 -> FUNCTION_POINT_WEIGHTS: dict[str, dict[str, Decimal]] = {
+ok  weights basis disclosure       src/construction_pm/top_down_estimation.py:160 -> FUNCTION_POINT_WEIGHTS_BASIS = (
+ok  privilege verbs                tests/test_privilege_gates_v26.py:182 -> ("PUT", "/api/projects/p1/p6/top-down-estimation/weights", b"", 
+ok  privilege verbs end            tests/test_privilege_gates_v26.py:190 -> ("DELETE", "/api/projects/p1/p6/top-down-estimation/weights?scop
+ok route rows counted in the cited range 7-18: 12
+ok write verbs in that block: 7 -> ['DELETE', 'POST', 'PUT']
+ok pages.txt:30841 -> '(Adjusted Units = Units * Adjustment %)'
+ok pages.txt:37115 -> 'an adjustment percentage. (Adjusted Units = Units * Adjustment %'
+ok pages.txt:24383-24386 holds 3/3 quoted clauses
+ok pages.txt:24445-24449 holds 2/2 quoted clauses
+ok pages.txt:24457-24459 holds 1/1 quoted clauses
+ok pages.txt:31664-31672 holds 2/2 quoted clauses
+ok pages.txt:24383 carries the printed footer 'Page 28 of 31' within 400 lines
+ok pages.txt:24445 carries the printed footer 'Page 29 of 31' within 400 lines
+ok pages.txt:31664 carries the printed footer 'Page 70 of 187' within 400 lines
+ok pages.txt:30841 carries the printed footer 'Page 54 of 187' within 400 lines
+ok pages.txt:37115 carries the printed footer 'Page 177 of 187' within 400 lines
+control: a footer that is not near reports absent -> True
+control: planted wrong line reports RED -> True (line 3 reads 'Pure arithmetic for a top-down estimate: no reposi')
+CELL VERDICT claims_red=0
