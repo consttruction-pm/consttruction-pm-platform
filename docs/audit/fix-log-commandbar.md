@@ -2989,8 +2989,9 @@ refuses any artifact whose `consoleErrors`, `apiFailures` or `exceptions` array 
 walks a documented refusal makes the product log an error and answer 4xx *on purpose*, so those walks could
 never be witnessed green from CI however clean their scenarios were. The pre-attribution census names the
 shape precisely: Actions run 50447520244, job 155658029226, printed
-`FILE activity-suspend-resume-v26/report.json verdict=RED status=passed scenarios=10 pass=10 fail=0` —
-ten green scenarios refused by a runtime-noise rule, not by a failed assertion.
+`FILE activity-suspend-resume-v26/report.json verdict=RED status=passed scenarios=10 pass=10 fail=0
+gitHead=51bbef8d3` — ten green scenarios, on a pre-CB-52 head, refused by a runtime-noise rule and not by a
+failed assertion.
 
 **The mechanism landed as `efb10a8c8` (PR #2598, head `cac67b4aa`).** `apps/web/e2e/witness-boot.mjs` gained
 `attributeWitnessNoise(report, field, claims)`: a captured entry is consumed only when it was recorded while
