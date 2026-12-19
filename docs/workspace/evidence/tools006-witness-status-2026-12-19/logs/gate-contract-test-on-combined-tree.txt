@@ -1,0 +1,6 @@
+# tests/test_witness_report_gate_contract.py re-run on the docs branch after merging origin/main 42e7b929d (head 1794f36cc).
+# Why: PR #2598 (main) appends attributeWitnessNoise to apps/web/e2e/witness-boot.mjs, the file this contract test reads.
+# Command: python -m pytest tests/test_witness_report_gate_contract.py -q  (interpreter: Documents/cubi-ci-tools/Python313)
+# Captured at 2026-12-19T21:55:54Z
+....                                                                     [100%]
+4 passed in 1.17s

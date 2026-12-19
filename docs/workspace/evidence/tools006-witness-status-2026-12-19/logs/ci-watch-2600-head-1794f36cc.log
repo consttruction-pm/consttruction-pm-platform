@@ -1,0 +1,114 @@
+=== ci poll 1 21:35:21Z completed=0 pending=0
+API_FLAKY
+=== ci poll 2 21:36:30Z completed=4 pending=3
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.11)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/desktop)|completed|success
+test (3.13)|in_progress|-
+=== ci poll 3 21:37:33Z completed=4 pending=3
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.11)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/desktop)|completed|success
+test (3.13)|in_progress|-
+=== ci poll 4 21:38:36Z completed=4 pending=3
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.11)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/desktop)|completed|success
+test (3.13)|in_progress|-
+=== ci poll 5 21:40:07Z completed=0 pending=0
+API_FLAKY
+=== ci poll 6 21:41:18Z completed=4 pending=3
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.11)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/desktop)|completed|success
+test (3.13)|in_progress|-
+=== ci poll 7 21:42:23Z completed=4 pending=3
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.11)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/desktop)|completed|success
+test (3.13)|in_progress|-
+=== ci poll 8 21:43:25Z completed=4 pending=3
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.11)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/desktop)|completed|success
+test (3.13)|in_progress|-
+=== ci poll 9 21:44:27Z completed=4 pending=3
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.11)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/desktop)|completed|success
+test (3.13)|in_progress|-
+=== ci poll 10 21:45:33Z completed=4 pending=3
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.11)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/desktop)|completed|success
+test (3.13)|in_progress|-
+=== ci poll 11 21:46:38Z completed=4 pending=3
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.11)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/desktop)|completed|success
+test (3.13)|in_progress|-
+=== ci poll 12 21:47:41Z completed=4 pending=3
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.11)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/desktop)|completed|success
+test (3.13)|in_progress|-
+=== ci poll 13 21:48:44Z completed=5 pending=2
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.11)|completed|success
+test (3.12)|in_progress|-
+typecheck (apps/desktop)|completed|success
+test (3.13)|in_progress|-
+=== ci poll 14 21:50:06Z completed=0 pending=0
+API_FLAKY
+=== ci poll 15 21:51:11Z completed=6 pending=1
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.11)|completed|success
+test (3.12)|in_progress|-
+typecheck (apps/desktop)|completed|success
+test (3.13)|completed|success
+=== ci poll 16 21:52:33Z completed=0 pending=0
+API_FLAKY
+=== ci poll 17 21:53:35Z completed=7 pending=0
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.11)|completed|success
+test (3.12)|completed|success
+typecheck (apps/desktop)|completed|success
+test (3.13)|completed|success
+ALL_COMPLETED poll=17
+CI_WATCHER_DONE 21:53:35Z

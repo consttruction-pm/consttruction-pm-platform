@@ -1,0 +1,7 @@
+[
+  {
+    "line": 117,
+    "expect": "`VERDICT refused red=1 of 1 reports`",
+    "replace": "`VERDICT refused red=1 of 1 reports (fixtures_skipped=0)`"
+  }
+]

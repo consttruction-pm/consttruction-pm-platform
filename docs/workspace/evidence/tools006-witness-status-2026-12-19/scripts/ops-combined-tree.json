@@ -1,0 +1,17 @@
+[
+  {
+    "line": 82,
+    "expect": "in run 50529263715, so the pass is not one head's accident.",
+    "replace": "in run 50529263715, so the pass is not one head's accident. It carries onto the combined tree this record lands on: run 50542563934, dispatched against `1794f36cc` (the docs branch after main `42e7b929d` was merged in), answers `FILE level-resources-v26/level-resources-v26.json verdict=GREEN status=passed scenarios=5 pass=5 fail=0 gitHead=1794f36cc testedCodeSha=1794f36cc capturedAt=2026-12-19T21:38:32.039Z`, `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=1794f36cc`, `WITNESS_ACCEPTABLE` (`docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/witness-run-50542563934-verdict-lines.txt`)."
+  },
+  {
+    "line": 117,
+    "expect": "`WITNESS_ACCEPTABLE`; a pre-fix/post-fix round trip",
+    "replace": "`WITNESS_ACCEPTABLE`. The certification carries onto the tree that merges main `42e7b929d`: run 50542556982, dispatched against `1794f36cc`, answers `FILE top-down-estimation-v26/witness-report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=1794f36cc testedCodeSha=1794f36cc capturedAt=2026-12-19T21:36:04.573Z`, `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=1794f36cc`, `WITNESS_ACCEPTABLE` (`docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/witness-run-50542556982-verdict-lines.txt`). A pre-fix/post-fix round trip"
+  },
+  {
+    "line": 141,
+    "expect": "and no row now depends on it, since the committed harness paints on CI. |",
+    "replace": "and no row now depends on it, since the committed harness paints on CI. Both legs re-certify on the combined tree `1794f36cc`, which merges main `42e7b929d`: runs 50542556982 (`verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=1794f36cc testedCodeSha=1794f36cc`) and 50542563934 (`verdict=GREEN status=passed scenarios=5 pass=5 fail=0 gitHead=1794f36cc testedCodeSha=1794f36cc`) each answer `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=1794f36cc` and `WITNESS_ACCEPTABLE`, in `logs/witness-run-50542556982-verdict-lines.txt` and `logs/witness-run-50542563934-verdict-lines.txt`; the seven workflow checks on that head are green (`logs/ci-watch-2600-head-1794f36cc.log`) and the only red is Vercel's `Deployment rate limited - retry in 24 hours`, which is account state rather than this diff. |"
+  }
+]

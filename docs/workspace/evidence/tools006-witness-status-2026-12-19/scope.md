@@ -19,6 +19,15 @@ carries its own `pinned_to=` / `checkout_head=` line.
 | 50529272887 | `2f6d441b7` | `top-down-estimation-v26.mjs` | browser leg clean (`witness_exit=0`) but **refused**: `problems=[status_absent]` |
 | 50540200971 | `6cab0ab2b` | `top-down-estimation-v26.mjs` | GREEN, 12 pass / 0 fail, `WITNESS_ACCEPTABLE` |
 | 50540717457 | `6cab0ab2b` | `level-resources-v26.mjs` | GREEN, 5 pass / 0 fail, `WITNESS_ACCEPTABLE` |
+| 50542556982 | `1794f36cc` | `top-down-estimation-v26.mjs` | GREEN, 12 pass / 0 fail, `WITNESS_ACCEPTABLE` - re-certified on the combined tree (main `42e7b929d` merged into the docs branch) |
+| 50542563934 | `1794f36cc` | `level-resources-v26.mjs` | GREEN, 5 pass / 0 fail, `WITNESS_ACCEPTABLE` - same combined tree |
+
+`1794f36ccf35f28fc7558381407e4d7f776e7e7e` is PR #2600's head after that merge; the seven
+workflow checks on it are green (`logs/ci-watch-2600-head-1794f36cc.log`) and the only red is
+Vercel's `Deployment rate limited - retry in 24 hours` commit status, which is account state.
+The merge also brought line 5's CB-52 change to `apps/web/e2e/witness-boot.mjs`, so
+`tests/test_witness_report_gate_contract.py` was re-run against the combined tree: 4 passed
+(`logs/gate-contract-test-on-combined-tree.txt`).
 
 `6cab0ab2b1c2a5f31575d663f48171a547026363` is main after PR #2597, the root-cause repair of
 the refusal: the harness stamps through the shared `stampWitnessReport`

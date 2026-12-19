@@ -1,0 +1,10 @@
+# Actions run 50542563934 (workflow: Line 5 browser witness, full-stack preview). Harness verdict lines only.
+# Tested commit: 1794f36ccf35f28fc7558381407e4d7f776e7e7e - the docs branch after merging origin/main 42e7b929d, so this certifies the combined tree.
+# Source: the run's own job log, downloaded from /actions/runs/50542563934/logs and unzipped to C:\Users\SAAMFF~1\AppData\Local\Temp/w50542563934.
+# Extracted by scripts/extract-verdict.cjs, which drops the runner timestamp and ANSI codes, skips echoed script text, and keeps the first occurrence of each distinct line.
+pinned_to=1794f36ccf35f28fc7558381407e4d7f776e7e7e
+checkout_head=1794f36ccf35f28fc7558381407e4d7f776e7e7e
+harness_exit=0
+FILE level-resources-v26/level-resources-v26.json verdict=GREEN status=passed scenarios=5 pass=5 fail=0 gitHead=1794f36cc testedCodeSha=1794f36cc capturedAt=2026-12-19T21:38:32.039Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=1794f36cc
+WITNESS_ACCEPTABLE
