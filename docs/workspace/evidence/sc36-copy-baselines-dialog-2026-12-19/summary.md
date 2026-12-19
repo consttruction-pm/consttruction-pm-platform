@@ -1,0 +1,50 @@
+# SC-36 — Copy Baselines dialog: evidence index (2026-12-19)
+
+Unit: the p.20 fork gets its dialog. Branch `line2/sc36-copy-baselines-dialog-2026-12-19`, PR #2565,
+merge base `7b979b725`, product head `a052a4506`. The full argument is the SC-36 row of
+`docs/audit/fix-log-scenario.md`; this folder only holds what was measured.
+
+## Backend suites
+
+| file | what it records |
+| --- | --- |
+| `backend-scenario-suites-premerge.log` | `tests/test_scenario_service.py` + `tests/test_scenario_http_routes.py` on the pre-merge branch tip: 79 passed |
+| `backend-scenario-suites.log` | the same two suites on the merged tree (`f06c496e1`): 79 passed, i.e. 48 + 24 with 7 new |
+| `web-typecheck-and-suites.log` | `npm run typecheck` 0 errors and the three touched web suites, 67 passed / 0 failed |
+| `pairing-gate-sc36.txt` | `tests/test_help_quote_pairing.py` at the code state: 7 passed |
+| `pairing-gate-ledger-spliced.log` | the same gate after the ledger row was appended: 7 passed |
+
+## Citation census
+
+`cite-census-sc36.txt` is the per-file dump (verdict per cite) over the unit's touched files, produced by
+`scripts/dump-cites.py` against the checker `docs/workspace/evidence/sc22-citation-pairing-2026-12-13/enumerate-cites3.py`
+and the corpus `docs/reference/help/engineering-v26/pages.txt`. It shows the three page-20 addresses carrying their
+corpus band on the same line, and it shows the file totals the gate pins. `logs/ledger-cites-after-splice.txt` is the
+same dump for `docs/audit/fix-log-scenario.md` alone, after the append: 155 cite rows, 84 blind (blind unchanged;
+lines 2653, 2662 and 2717 are the new `ANCHOR-AGREE` rows).
+
+`eol-and-diff-census.txt` holds the line-ending census that kept this unit's documentation append from becoming a
+whole-file rewrite: CR == CRLF == LF, no lone CR, no doubled CR, and the ledger's `git diff --numstat` at 106 added / 0
+removed.
+
+## Browser witness (GitHub Actions)
+
+Local memory sits below the `FLOOR_GB = 2.66` gate this unit's browser leg needs, so the page verdict was taken on
+`.github/workflows/line5-browser-witness.yml`, dispatched from `main` with the `sha` input pinned to the tested commit
+and judged by `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs --expect=<sha>`. Three runs; the two red ones
+are kept because each found something real.
+
+| file | run | tested sha | verdict |
+| --- | --- | --- | --- |
+| `ci-witness-run-50427903836.txt` + `witness-evidence-f06c496e1-red.json` + `logs/harness-50427903836.log` | 50427903836 | `f06c496e1` | RED — 9/10, S8b died on a harness `SyntaxError` (URL interpolation); S1–S8 green proved the fork harmless to existing steps |
+| `ci-witness-run-50428624846.txt` + `witness-evidence-ba8f72faa-red.json` + `logs/harness-50428624846.log` | 50428624846 | `ba8f72faa` | RED — 9/10, S8b reached the dialog and read an empty read-only sentence, behind which was the nested-hidden-`<dialog>` product defect fixed in `a052a4506` |
+| `ci-witness-run-50429795348-green.txt` + `witness-evidence-a052a4506-green.json` + `logs/harness-50429795348.log` | 50429795348 | `a052a4506` | **GREEN** — `verdict=GREEN status=passed scenarios=20 pass=20 fail=0 gitHead=a052a4506 testedCodeSha=a052a4506`, `VERDICT ok artifacts=1 red=0 fixtures_skipped=0`, `WITNESS_ACCEPTABLE`, `apiFailures=0 consoleErrors=0 exceptions=0 skipped=0` |
+
+The `.json` files are the artifacts' own evidence records, copied unmodified. Screenshots stay in the Actions artifacts
+(`projects-scenario-e2e.mjs-witness-ci-<run id>`) rather than in the repository.
+
+## Scripts
+
+`scripts/dump-cites.py` re-runs the per-file census used above. `scripts/land-sc36.py` is the landing instrument
+(carried forward from SC-35's lander, unchanged except the ledger line span and the branch name); it refuses to merge
+unless the checks named in the run match the head being merged.

@@ -1,0 +1,26 @@
+SC-36 browser witness — run 50429795348 (GREEN, the accepted page witness for this unit)
+https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50429795348
+dispatched from main (the workflow is dispatch-only by GitHub's rule); the sha input pinned the tested commit
+to a052a45061b67cd086da6399ec8d823144087953, PR #2565's head. The runner built the bundle, booted the
+full-stack preview, and drove a real Chromium with the unchanged apps/web/e2e/projects-scenario-e2e.mjs.
+
+gate lines, verbatim from the run log:
+  WITNESS_QUEUED count=1
+  harness_exit=0
+  FILE projects-scenario-e2e/projects-scenario-evidence.json verdict=GREEN status=passed scenarios=20 pass=20 fail=0 gitHead=a052a4506 testedCodeSha=a052a4506 capturedAt=2026-12-19T02:11:13.098Z
+  VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=a052a4506
+  WITNESS_ACCEPTABLE
+
+scenario verdicts in the artifact (20):
+  S1 pass, S2 pass, S2b pass, S3 pass, S4 pass, S4b pass, S5 pass, S5b pass, S8 pass, S8b pass, S9 pass, S10 pass, S11 pass, S12 pass, S13 pass, S14 pass, S15 pass, S6 pass, S7 pass, S16 pass
+
+the dialog leg, in the browser
+  S8b read the route's own answer first, then compared the rendered surface against it: one dialog hook, no
+  dialog nested inside it, a non-none display and a first row with a real box, the three headings, the
+  marker disabled and agreeing with the PROJECT slot, no Copy box pre-marked, the counter equal to
+  `0 of <max_copy> baselines marked` from the same read, Cancel leaving both the register rows and the
+  notice text untouched, and OK with one mark creating a reflection whose /p6/baselines holds exactly that
+  baseline and nothing else. apiFailures=0, consoleErrors=0, exceptions=0, skipped=0.
+
+kept here: witness-evidence-a052a4506-green.json and logs/harness-50429795348.log. The 12 screenshots stay
+in the Actions artifact projects-scenario-e2e.mjs-witness-ci-50429795348.

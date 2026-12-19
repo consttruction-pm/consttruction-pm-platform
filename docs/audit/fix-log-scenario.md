@@ -2650,3 +2650,109 @@ paths (`nav-flyout.test.mjs`, `preview-e2e.mjs`, `package.json`); the rest are t
 The one red is `Vercel – cubi-web-preview`, whose own description reads `Deployment rate limited — retry in 24 hours.`; 3 of the 12 other open PRs I read carry that same 
 check with that same text, so it is the account's build-rate ceiling at this hour rather than this diff's result.
 
+### SC-36 — p.20's fork (corpus 15418-15424) gets its dialog: the Copy Baselines surface is rendered, answered, and bounded by the tab (backend + apps/web, 2026-12-19)
+
+**What moved.** 10 paths over the merge base `7b979b725`: `src/construction_pm/scenario_api.py`,
+`src/construction_pm/http/scenario_routes.py`, `src/construction_pm/preview/runtime.py`,
+`tests/test_scenario_service.py`, `tests/test_scenario_http_routes.py`, `apps/web/src/scenario-api.ts`,
+`apps/web/src/scenario-copy-baselines-dialog.ts` (new), `apps/web/src/scenario-copy-baselines-dialog.test.ts` (new),
+`apps/web/src/main.ts`, `apps/web/e2e/projects-scenario-e2e.mjs`.
+
+**Where the clause came from.** After SC-35 the matrix-derived queue was empty, so this unit is mined from a residual
+clause inside an already-cited page rather than from a new row. G57535-02 printed p.20 of 61 (corpus 15418-15424) makes
+Create Reflection branch on one fact: "If the project does not contain any baselines, the system responds by creating a
+reflection. Otherwise, the system responds by displaying the Copy Baselines dialog box. For any baselines you want to
+copy, mark checkbox(s) in the Copy column of the Copy Baselines dialog box and click OK." The dialog's own definition
+(corpus 30097-30107) names its three columns and bounds the third: "Project Baseline: A read-only checkbox column that is
+marked if the baseline is selected as the project baseline. You can select which baseline is the project baseline in the
+Assign Baselines dialog box", and "Copy: Mark this checkbox to select a baseline to be copied. ... you can select multiple
+baselines up to the maximum number of baselines permitted at the Admin Preferences dialog box."
+
+**What was actually missing.** Not the read: `ScenarioService.create_reflection` has accepted and validated
+`options.copy_baselines` since the copy feature landed, and `tests/test_scenario_service.py` pinned it. The missing half
+was the *surface and the number*. No product surface ever rendered the dialog or sent a marked set - the only client that
+named the option was `apps/web/src/scenario-api.test.ts:145`, a transport fixture - so the operator whose source had
+baselines got the reflection directly, which is the sentence's other branch; and the Admin Preferences ceiling had no
+enforcement site anywhere in CUBI, because CUBI implements no project-copy operation - the reflection create is the
+operation that copies baselines with a project.
+
+**The read.** `GET /api/projects/{id}/scenario/copy-baselines`, contract `cubi-scenario-copy-baselines.v1`, answers
+`{kind, source, baselines[], max_copy}`. Its rows come from the same `self._baselines.list(source_scope)` the create
+validates an answer against, so the ids offered and the ids accepted cannot drift. The marker is read from the `PROJECT`
+role slot of the baseline-assignment store - what the Assign Baselines dialog writes - and not from `baseline_type`, so a
+`PRIMARY` baseline that is not the project baseline is unmarked, and a slot aimed at current project data marks nothing.
+`max_copy` is the tab's `baselines_copied_with_project`, or `null` for an account that is not bound. The route is a read
+like menu-state and source-links: `tests/test_scenario_http_routes.py` takes the reflections list on either side of the
+call and requires it unchanged, refuses POST with 405 `METHOD_NOT_ALLOWED`, and refuses an anonymous GET with 401
+`SESSION_REQUIRED`.
+
+**The ceiling.** Enforcement reuses the code the product already had: `P6DataLimitPolicy.check_count` with
+`BASELINE_COPY_COUNT_LIMIT_REACHED` and the `{kind, limit, value}` detail the other Data Limits refusals send, converted
+to `ScenarioError` so the create's refusal shape is unchanged. It counts baselines after duplicates collapse, because the
+Help counts baselines marked, not clicks, and a set that exceeds the ceiling is refused rather than truncated to the
+first N - a reflection that quietly holds fewer baselines than the operator chose would be the worse answer. The check
+runs before any write, so a refusal leaves the register, the source and the journal untouched.
+
+**The client.** `apps/web/src/scenario-api.ts` parses the answer strictly - a foreign contract version, an absent
+`max_copy` (which `undefined` would silently read as "no limit"), a duplicated baseline id, a non-array rows field, an
+unlabellable source, or a row whose read-only marker is missing are all refused as an invalid response, and the dialog is
+never half-painted. `scenario-copy-baselines-dialog.ts` renders exactly Help's three columns, with the first printed as
+the single heading corpus 30099 gives it ("Project Name / Baseline Name"), the project-baseline marker as a disabled
+checkbox that carries state but is never actionable, and the Copy column bounded by the read's own number: at the ceiling
+the unmarked rows arrive disabled and the column's documented refusal is printed, while clearing a mark is always allowed,
+because a dialog that froze at the ceiling would trap the operator with the wrong set chosen. `main.ts` runs the fork, and
+`selection === null` (no baselines, or a deployment whose read answers `ROUTE_NOT_FOUND`) keeps the previous create call
+byte-for-byte.
+
+**Tests.** `48 passed` in `tests/test_scenario_service.py` and `24 passed` in `tests/test_scenario_http_routes.py`
+on the merged head - 65 of the 72 pre-existing and 7 new; the baseline-named subset alone answers `8 passed` and
+`1 passed`: the read answers the dialog and writes nothing, the marker follows the
+slot not the type, a baseline-free source answers an empty list, a selection beyond the ceiling is refused and writes
+nothing while an in-ceiling selection copies, the ceiling counts baselines not clicks, and the platform-owner account is
+not bound. On the web side 28 pass across `scenario-copy-baselines-dialog.test.ts` and `scenario-api.test.ts` (14 of them
+new), 67 pass across the three touched suites together with 0 failures, `npm run typecheck` is 0 errors, and
+`tests/test_help_quote_pairing.py` is 7 passed.
+
+**Harness.** `apps/web/e2e/projects-scenario-e2e.mjs` gained `clickCreateReflection(page, marks)`, which carries
+p.20's procedure (corpus 15418-15424) to its end whichever branch the source produces, and answers OK with nothing marked
+by default so the seven steps
+that only need a reflection keep their exact previous meaning now that S8 leaves a real baseline in `preview-rps-01`. The
+new S8b step is the browser witness for the surface: it compares the rendered rows against the route's own answer, reads
+the three headings, proves the project-baseline marker is disabled and agrees with the slot, checks the counter against the
+same read's `max_copy`, requires Cancel to leave the register and its notice untouched, then marks one baseline, clicks OK,
+and reads the reflection's baseline list back over its own route to prove the copy carried exactly the marked baseline and
+nothing the operator did not mark. S7's forced click on a disabled command now goes through the same read-first fork, so a
+`copy-baselines` refusal on the shared source is tagged expected by the rule that already tags its 403.
+
+**Not weakened, and what did not move.** No existing assertion was relaxed: the fixtures hold at most 2 baselines against
+a default ceiling of 50, so every pre-existing scenario test still passes unchanged; `options: true` keeps its meaning;
+the unknown-id refusal still precedes the ceiling refusal; and nothing here writes the project-baseline slot, which belongs
+to the Assign Baselines dialog (DEC-014 - one field, one writer).
+
+**DOCUMENTED DIVERGENCE.** Two, both recorded rather than hidden. (1) Help's sentence names the "Admin Preferences dialog
+box" of the desktop product; CUBI's authority for that number is the Administration Data Limits tab's
+`baselines_copied_with_project`, read through the existing policy rather than a new store (DEC-014), default 50. (2) The
+platform-owner account is returned `max_copy: null` and is never bound; that exemption is not a Help clause but the
+owner's 2026-12-06 instruction already recorded in `src/construction_pm/p6_data_limits.py:407-423`, reused here so one
+account means one thing across gates and limits.
+
+**CI witness.** Local memory is below the floor this line's browser leg needs, so the page verdict is taken on GitHub
+Actions through `.github/workflows/line5-browser-witness.yml`, dispatched from main with `sha` pinned to this branch's
+head and judged by `ci-witness-verdict.mjs --expect=<sha>`. Three runs, and the first two are kept rather than
+forgotten. Run 50427903836 (`f06c496e1`): S1-S8 green, S8b red on `PAGE_EVALUATION_FAILED: SyntaxError` - the step
+built `fetch("/api/projects/${JSON.stringify(source)}/…")` inside a Node template literal, so the browser received the
+id between two sets of quotes; repaired in `ba8f72faa` by concatenating with `encodeURIComponent` the way lines 1081,
+1293, 1686 and 1734 of that file already do. Run 50428624846 (`ba8f72faa`): the step reached the dialog, passed its
+headings, rows and marker, and stopped on an empty read-only sentence - behind which was a product defect, not a probe
+mistake: `mountCopyBaselinesDialog` created its own `<dialog>` and assigned the renderer's output to its `innerHTML`,
+and that output is itself a `<dialog>`, never shown and therefore `display: none`, so the operator would have met an
+empty box while every string assertion stayed green. Repaired in `a052a4506` (host `<div>` + `showModal()` on the
+renderer's single dialog + delegated `change`/`click` + the `data-copy-baselines-readonly` hook), and guarded so the
+class cannot return: the suite asserts exactly one `<dialog>` in the rendered markup, and S8b now reads the hook count,
+`innerDialogs`, the computed display and the bounding boxes of the dialog and its first row. Run 50429795348
+(`a052a4506`) is the accepted witness: `verdict=GREEN status=passed scenarios=20 pass=20 fail=0
+gitHead=a052a4506 testedCodeSha=a052a4506`, `VERDICT ok artifacts=1 red=0 fixtures_skipped=0`, `WITNESS_ACCEPTABLE`,
+with `apiFailures=0 consoleErrors=0 exceptions=0 skipped=0`. The three run records, the artifacts' own evidence JSON and
+the harness logs are in `docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19/`; screenshots stay in the
+Actions artifacts rather than in the repository.
+
