@@ -2,12 +2,12 @@
  * Witness for the launcher defect found while building the CB-20 portfolio witness (2026-12-10).
  *
  * The launcher the shell falls back to (apps/web/src/main.ts renderBootstrapState, cards built at
- * main.ts:8377-8411 on the merged head) offers every project the session can read. The 2026-12-10 claim
+ * main.ts:8408-8442 on the merged head) offers every project the session can read. The 2026-12-10 claim
  * above this line used to say that clicking a CUBI-REF-* card gets a 200 from POST /api/projects/<id>/open
  * and then renders nothing, leaving every card disabled. That measurement is superseded, in the code and in
  * the artifacts:
  *
- *   - main.ts:8403-8409 now re-enables every card in a finally, with the comment "An open that is refused,
+ *   - main.ts:8434-8440 now re-enables every card in a finally, with the comment "An open that is refused,
  *     times out, or is superseded must leave the register clickable ... which is how one unreadable project
  *     became a dead end". The card cannot be left disabled by this path.
  *   - round 50468476314 mounted CUBI-REF-001 in 1000ms and round 50470201704 in 1500ms, both with
@@ -22,6 +22,22 @@
  * (src/construction_pm/preview/server.py:613-630). Help's way back is File > Close All
  * (apps/web/src/workspace-command-help.ts:225), so the register scenario clicks that shipped control and
  * judges the register on the screen where the register lives.
+ *
+ * Round 50476568398 (head dc50a9139) is the first round to judge that screen, and it answers 9 of 10: the one
+ * red is CUBI-REF-001-register-answers-again with {clicked:true, matches:3, visible:true,
+ * url:"/app?view=live", offered:0, ids:[]}, while preview-rps-01 on the identical path came back with 5 cards
+ * in 33ms. The difference is what was still in flight, and it is a product defect, not a driver race:
+ * CUBI-REF-001 is the heavy reference build (gridRows 180), so the reads its open queued answer after the
+ * command does, each one still finds its project in `currentWorkspaceState`, and each repaints the workspace
+ * over the register the handler had just painted. Two things follow. `closeAllProjects` below now names the
+ * screen it is looking at and judges the frame that survives a settle window instead of the first frame with a
+ * card in it, because a register that appears for one frame and is then replaced is exactly the failure this
+ * file exists to catch. And apps/web/src/main.ts gains the guarded repaint (apps/web/src/main.ts:2333-2362),
+ * which lets a background read repaint only while a workspace is mounted - renderApp builds its shell under
+ * `.cp-app-shell` (:2456) and renderBootstrapState empties the container before any bootstrap screen (:8103),
+ * so the absence of that root is the test for "the user is not looking at the workspace". The fifteen
+ * guarded sites are the loaders' (:7646 is the first); the eighteen renders a user gesture asked for are not
+ * touched.
  *
  * This script is evidence, not a gate: it records what each card does and never asserts that the
  * product is wrong, because the fix belongs to its own unit. It exists so the claim can be re-read
@@ -252,7 +268,7 @@ async function chooseAdministrator(page) {
  * This is an observation, not a return to the register. The app remembers the last project it opened per user
  * in the browser (apps/web/src/workspace-preferences.ts:150-163, key at :12), writes that on a confirmed open
  * (apps/web/src/main.ts:1119-1129, which also rewrites the url) and hands it to the next boot
- * (apps/web/src/main.ts:8641 `preferredProjectIdForUser`). A logout revokes the server session and none of that
+ * (apps/web/src/main.ts:8672 `preferredProjectIdForUser`). A logout revokes the server session and none of that
  * (src/construction_pm/preview/server.py:613-630), so the boot that follows comes back to the project, not to
  * the launcher - the shape rounds 50468476314 and 50470201704 read as a poisoned boot.
  */
@@ -292,12 +308,42 @@ async function reopenAfterSignOut(page, budgetMs = 90000) {
  * One command, "project.close-all", is rendered three times - File menu (apps/web/src/workspace-desktop-shell.ts:1276),
  * Standard toolbar (:1919) and the Ctrl+W chord (:2208) - and every rendering carries
  * data-desktop-command="project.close-all" (:2061/:2082/:2118), which the shell dispatches at :3228. Its handler
- * (apps/web/src/main.ts:3251) is the only path that clears the remembered project (:3268) and drops the project
- * from the url (:3271), and the product's own help text states the promise being measured:
+ * (apps/web/src/main.ts:3282) is the only path that clears the remembered project (:3299) and drops the project
+ * from the url (:3302), and the product's own help text states the promise being measured:
  * "Close All clears the browser-local project tabs and returns to the project register"
  * (apps/web/src/workspace-command-help.ts:225).
  */
-async function closeAllProjects(page, budgetMs = 90000) {
+/**
+ * What the page shows, named. `surface` counts cards, and "no cards" cannot tell a register that lists nothing
+ * apart from a workspace painted back over it - the distinction round 50476568398 turned on. The tags are the
+ * product's: renderApp mounts the workspace under `.cp-app-shell` (apps/web/src/main.ts:2456), and
+ * renderBootstrapState clears the container (apps/web/src/main.ts:8103) before appending a `main` for each of
+ * its own screens - cp-shell-loading while busy, cp-project-selection for the register, cp-shell-error for a
+ * refusal. workspace-view.ts:4133 renders a `section.cp-project-selection` inside a mounted project, which is
+ * why every selector here is tag-qualified.
+ */
+async function registerFrame(page) {
+  return read(page, `(() => {
+    const selection = document.querySelector("main.cp-project-selection");
+    const heading = selection ? selection.querySelector("h1") : null;
+    return {
+      cards: [...document.querySelectorAll(".cp-project-option[data-project-id]")].map((card) => ({
+        id: card.getAttribute("data-project-id"),
+        disabled: card.hasAttribute("disabled"),
+      })),
+      screen: selection ? "register"
+        : document.querySelector("main.cp-shell-loading") ? "busy"
+        : document.querySelector("main.cp-shell-error") ? "error"
+        : document.querySelector(".cp-app-shell") ? "workspace" : "none",
+      heading: heading ? (heading.textContent || "").trim().slice(0, 48) : null,
+      tabs: [...document.querySelectorAll("[data-project-tab]")].map((tab) => tab.getAttribute("data-project-tab")),
+      gridRows: document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]").length,
+      url: location.pathname + location.search,
+    };
+  })()`);
+}
+
+async function closeAllProjects(page, budgetMs = 90000, settleMs = 4000) {
   const click = await read(page, `(() => {
     const buttons = [...document.querySelectorAll('[data-desktop-command="project.close-all"]')];
     const button = buttons.find((item) => !item.disabled && item.offsetParent !== null) ?? buttons[0];
@@ -305,20 +351,50 @@ async function closeAllProjects(page, budgetMs = 90000) {
     button.click();
     return { clicked: true, matches: buttons.length, visible: button.offsetParent !== null };
   })()`).catch(() => null);
-  if (!click || !click.clicked) return { clicked: false, matches: click ? click.matches : 0, visible: false, cards: [], waitedMs: null };
+  const empty = {
+    clicked: false, matches: click ? click.matches : 0, visible: false, appearedMs: null, judgedMs: null,
+    screen: "unreadable", heading: null, cards: [], tabs: [], gridRows: null, url: null, frames: [], framesTotal: 0,
+  };
+  if (!click || !click.clicked) return empty;
   const started = Date.now();
-  const deadline = started + budgetMs;
+  const frames = [];
   let seen = null;
-  do {
-    seen = await surface(page).catch(() => seen);
-    if (seen && seen.cards.length) {
-      return { clicked: true, matches: click.matches, visible: click.visible, waitedMs: Date.now() - started, cards: seen.cards, url: seen.url };
+  let appearedMs = null;
+  // Two budgets, because Help states two claims: the register has to come back, and it has to stay. Polling
+  // until the first card and returning there is what let round 50476568398's red look like an empty register;
+  // the settle window is what turns "appeared, then painted over" into the failure it is. Both waits are
+  // wall-clock bounded for the reason navigateSettled gives: one wedged read costs a full CDP round trip.
+  for (;;) {
+    const frame = await registerFrame(page).catch(() => null);
+    if (frame) {
+      seen = frame;
+      const ms = Date.now() - started;
+      frames.push({ ms, screen: frame.screen, cards: frame.cards.length, tabs: frame.tabs.length, gridRows: frame.gridRows, url: frame.url });
+      if (appearedMs === null && frame.cards.length) appearedMs = ms;
     }
+    const elapsed = Date.now() - started;
+    if (appearedMs === null ? elapsed >= budgetMs : elapsed >= appearedMs + settleMs) break;
     await sleep(500);
-  } while (Date.now() < deadline);
+  }
+  // The artifact is judged by a gate that reads it whole, so the timeline is bounded rather than exhaustive:
+  // the head and tail of a 90s wait say what the middle would, and the count is recorded next to it.
+  const timeline = frames.length <= 24
+    ? frames
+    : [...frames.slice(0, 12), { omitted: frames.length - 24 }, ...frames.slice(-12)];
   return {
-    clicked: true, matches: click.matches, visible: click.visible, waitedMs: null,
-    cards: seen ? seen.cards : [], url: seen ? seen.url : null, tabs: seen ? seen.tabs : [], gridRows: seen ? seen.gridRows : null,
+    clicked: true,
+    matches: click.matches,
+    visible: click.visible,
+    appearedMs,
+    judgedMs: frames.length ? frames[frames.length - 1].ms : null,
+    screen: seen ? seen.screen : "unreadable",
+    heading: seen ? seen.heading : null,
+    cards: seen ? seen.cards : [],
+    tabs: seen ? seen.tabs : [],
+    gridRows: seen ? seen.gridRows : null,
+    url: seen ? seen.url : null,
+    frames: timeline,
+    framesTotal: frames.length,
   };
 }
 
@@ -363,7 +439,7 @@ await page.initialize();
 // route that really responded instead of asserting the one this file expected.
 const openCalls = [];
 const apiCalls = [];
-// Close All confirms when a project still holds unsaved edits (apps/web/src/main.ts:3256-3262). Nothing here
+// Close All confirms when a project still holds unsaved edits (apps/web/src/main.ts:3287-3293). Nothing here
 // edits a project, so an entry in report.confirmPrompts means that assumption went wrong - and an unhandled
 // modal would otherwise hang the reads that follow it, which is how round 50456301902 lost its tail.
 const confirmPrompts = [];
@@ -472,17 +548,25 @@ async function attemptTarget(page, target) {
     attempt.afterSignout = reopened;
     scenario(`${target}-signout-reopens-remembered-project`, `${target}: a sign-out alone answers the next boot with the project the browser remembers, not the register`,
       reopened.personas && Boolean(reopened.url) && reopened.url.includes(`project=${target}`) && reopened.cards === 0, reopened);
+    // apiCalls was reset before the card click (above), so whatever is appended between here and the settle
+    // window is a read the closed project answered after Close All - the mechanism round 50476568398 died on.
+    const readsBeforeClose = apiCalls.length;
     const closed = await closeAllProjects(page);
     const again = closed.cards.find((item) => item.id === target);
     attempt.reentry = {
-      clicked: closed.clicked, matches: closed.matches, visible: closed.visible, waitedMs: closed.waitedMs,
+      clicked: closed.clicked, matches: closed.matches, visible: closed.visible,
+      appearedMs: closed.appearedMs, judgedMs: closed.judgedMs, screen: closed.screen, heading: closed.heading,
       url: closed.url, offered: closed.cards.length, present: Boolean(again),
       disabled: again?.disabled ?? null, ids: closed.cards.map((item) => item.id),
+      tabs: closed.tabs, gridRows: closed.gridRows, framesTotal: closed.framesTotal, frames: closed.frames,
+      readsAfterClose: apiCalls.length - readsBeforeClose,
+      lateReads: apiCalls.slice(readsBeforeClose).slice(-6).map((call) => `${call.method} ${call.status} ${call.url}`),
     };
-    // closed.clicked alone is not enough: the control can exist and the register still fail to come back,
-    // which is the defect this file was written about. The card has to be on screen and enabled.
-    scenario(`${target}-register-answers-again`, `${target}: Help's Close All returns to the register, and it still offers this card, enabled`,
-      closed.clicked && closed.cards.length > 0 && Boolean(again) && again.disabled === false, attempt.reentry);
+    // Three claims, none of them droppable. closed.clicked alone passes on a control that exists while the
+    // register never comes back. closed.cards.length alone passes on one frame of register before a late read
+    // repaints the workspace. And the card has to be the enabled one the user came for.
+    scenario(`${target}-register-answers-again`, `${target}: Help's Close All returns to the register, and the register is what is still on screen after a settle window, offering this card enabled`,
+      closed.clicked && closed.screen === "register" && closed.cards.length > 0 && Boolean(again) && again.disabled === false, attempt.reentry);
     report.attempts.push(attempt);
     console.log(`${target}: ${attempt.result}${mountedMs === null ? ` (register still: ${JSON.stringify(attempt.after)})` : ` in ${mountedMs}ms`}`);
   } catch (error) {
