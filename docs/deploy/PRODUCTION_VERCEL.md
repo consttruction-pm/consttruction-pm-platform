@@ -32,8 +32,11 @@ preview personas and demo data are never used by the production composition.
 | `/api/projects/{id}/ai-workbench/…` | `api/index.py` | AI Workbench context and command |
 | `/api/health/live`, `/api/health/ready` | `api/index.py` | liveness vs. database readiness, plus migration ledger version/table count/drift/boot outcomes |
 
-Everything else returns 404. Unsafe methods require both a same-origin
-`Origin`/`Referer` and `X-CSRF-Token` derived from the caller's own session.
+Everything else returns 404 for an authenticated caller. Unsafe methods require a same-origin
+`Origin`, or a same-origin `Referer` only when `Origin` is absent, and `X-CSRF-Token` derived
+from the caller's session, compared only when the request carries a `cp_session` value at all.
+An unauthenticated caller therefore sees 401 or 405 from a mounted namespace, 401 or 404 from
+the fallback router, and a bare 403 from the Origin arm (row 73).
 
 ## Required environment variables
 
@@ -7763,3 +7766,141 @@ stored readings, not a controlled experiment: no boot was forced to apply a step
 capability code changed: `git diff --name-only 13a9bc876..HEAD` prints one path,
 `docs/deploy/PRODUCTION_VERCEL.md`, so this row is measurement and correction only, with every figure
 readable from the twelve artifacts it names.
+
+## 2026-12-19 — the verb gate answers with no credential, and a door's refusal names its contract
+
+**Row 72 arrived, was gated, and is served, and it is the host this row probed.** Its gate read 43
+preconditions and 28 controls as `gate_open True` on `66b4775` against a census of 7 check rows with 66 of
+66 steps executed (@`merge-2571-1797662071.json`); the squash landed
+`92fac6b7354a9e23ba292733a04feec65c137f4a` with the landing tree equal to the predicted merge-tree and the
+one owned blob reading `SAME` (@`land-proof-row72-92fac6b73-out.txt`). The watcher needed one poll and no
+failed read, and the alias moved to `dpl_DhqYapFyPRXexw6Uzo96qdXatMTU`, created 5 seconds after the
+landing (@`build-row70-92fac6b73-READY.json`, whose door probe on that build reads the ready body at 854
+bytes). @`promotion-delay-row70-20261219T00-1797662475.json` joins 15 landings since 00:00:00Z against 19
+production builds: all 15 promoted, none open, median 8,797 seconds, longest 14,643 - and the +5 figure is
+a queue tail, because the same build carried `1a18a26e1` at +1,662.
+
+**What four rows repeated without measuring it.** @`catalog-probe-row70-post-92fac6b73-1797662346.json`
+(06:39:06Z, the re-probe on the build that serves now) prints `"verb_gate_observable_from_outside": false`
+inside its verdict, and rows 71 and 72 carry that sentence forward; row 69 generalises it to a cookie-less
+probe being unable to see a mount at all. The value is not a measurement: `probe-row70-catalog.py:227`
+writes it as a literal, and every write that probe sent carried a cookie, so it asked the CSRF wrapper a
+question about the door.
+
+**The wrapper's condition, read from the network rather than from the code.**
+`src/construction_pm/deployment/production_web.py:817-841` gates an unsafe method on two things, and the
+second is conditional: the Origin arm at :826-827, then at :829-833 `token =
+cookies.get(SESSION_COOKIE_NAME, "")` followed by `if token and not self.identity.verify_csrf(...)`. A
+truthy `cp_session` value is therefore what buys the token obligation. A same-host write that carries no
+session value falls through to `self.api_app(...)` at :841 and reaches
+`drift_settlement_routes.py:161-162`, which answers `405 METHOD_NOT_ALLOWED` naming the namespace's own
+contract. 162 grid cells (3 paths x 6 methods x 3 Origin states x 3 cookie states) plus 11 extra single
+calls measure exactly that: 14 grid cells answer `METHOD_NOT_ALLOWED` - the catalog door's `POST`, `PUT`,
+`DELETE` and `PATCH` in 161 bytes carrying `cubi-schema-catalog.v1`, and the settlement door's `PUT`,
+`DELETE` and `PATCH` in 163 bytes carrying `cubi-drift-settlement.v1`
+(@`gate-order-row73-1797665682.json`, 07:34:42Z, 18 self-tests, none failing). The claim is recomputed
+from the stored cells by a `derive` helper, and a planted code or a planted missing contract flips it, so
+the reading is not decorative.
+
+**The two ways a request reaches that answer are both conditional on the cookie.** `cp_session=` with an
+empty value behaves like no cookie at all: every write cell in that state equals its cookieless cell, and
+the catalog's `PUT` is 405 161 bytes carrying `cubi-schema-catalog.v1`. A cookie under the *wrong name*
+does the same: `cubi_session=not-a-real-session-value` at the settlement door is 405 163 bytes carrying
+`cubi-drift-settlement.v1`, because :829 reads the value under `cp_session` only
+(`drift_settlement_routes.py:67`). Only a truthy `cp_session` value turns the 405 into the register's 403
+`CSRF_TOKEN_INVALID` in 29 bytes, which is the figure rows 69 to 72 quoted correctly for the state they
+sent.
+
+**The Origin arm still stands in front, and it is stricter than the register says.** 72 of the 108 write
+cells answer 403 in 31 bytes, and the body is exactly `{"code":"CSRF_ORIGIN_MISMATCH"}` - no
+`message_key`, no `retryable`, no contract - for a path nothing owns as readily as for a door.
+`_origin_allowed` (`production_web.py:1083-1094`) compares `Origin` after `rstrip("/")` and falls back to
+a `Referer`'s `scheme://netloc` only when `Origin` is absent. Three extra cells confirm the arm from
+outside: an `Origin` of the alias plus a trailing slash is 405 161 like the exact host, a same-host
+`Referer` with no `Origin` and no session value is 405 161, and a same-host `Referer` *with* a session
+value is the 403 29 token refusal - while a foreign `Referer` is the bare 403 31. The accepted string is
+therefore production's `public_origin`, which is what row 71's session-gate read had to infer from a
+400/403 pair.
+
+**Reads never meet the wrapper, and two verbs no row tested do.** 0 of the 54 `GET`/`HEAD` cells carry a
+`CSRF_*` code, and each door's `GET` is the register's figure in all six Origin/cookie combinations: 401
+153 `cubi-drift-settlement.v1` and 401 151 `cubi-schema-catalog.v1`. `HEAD` is exempt at :825 and is in
+neither verb set, so all 18 door `HEAD` cells are 405 with the empty body the method requires, while the
+unowned path's `HEAD` is 401 without a session value and 404 with one. `OPTIONS` is exempt too and answers
+405 161 bytes carrying `cubi-schema-catalog.v1` with **no** `Origin` header at all. An unauthenticated
+caller with nothing but a method name learns which verbs a door implements and which contract version it
+speaks; no data, no session and no write path is disclosed by that answer, and the contract strings are
+public in this document.
+
+**The control rows 69 to 72 quote is a property of the path *and* the cookie.** This row's first probe
+found 401 107 where the register says 404 105 (@`preview-vs-prod-ready-1797663279.json`, 06:53:58Z, kept
+as the discovery record with its one failing self-test), and the cause was the cookie name, not
+production; the second probe turned that into a matrix (@`gate-matrix-row73-1797663809.json`, 07:03:29Z, 7
+self-tests, none failing) and the third into the grid above. Measured on the served build: unowned-path
+`GET` is 401 107 `SESSION_REQUIRED` with no session value, 401 107 with `cp_session=`, and 404 105
+`ROUTE_NOT_FOUND` only with a truthy value. The producing layer is not the family -
+`drift_settlement_routes.py:142-143` owns exact paths only - it is
+`project_lifecycle_routes.py:1799-1809`, which reads the cookie and refuses before any route resolution.
+Byte length identifies nothing: the same 107 bytes carry `SESSION_REQUIRED` there and `SESSION_NOT_FOUND`
+at `/api/audit`, and 105 versus 107 is exactly the two characters by which
+`ROUTE_NOT_FOUND`/`error.route.not_found` is shorter than `SESSION_REQUIRED`/`error.session.required`.
+Both bodies are stored.
+
+**The useful rule, which the grid states as a census.** Across the 162 grid cells the byte length by code
+is `CSRF_ORIGIN_MISMATCH` [31], `CSRF_TOKEN_INVALID` [29], `ROUTE_NOT_FOUND` [105], `METHOD_NOT_ALLOWED`
+[161, 163] and `SESSION_REQUIRED` [107, 151, 153], and exactly two codes ever carry a `contract_version`:
+`METHOD_NOT_ALLOWED` and `SESSION_REQUIRED`. So the discriminator between "this family answered" and "the
+fallback router answered" is the presence of that field, not the status and not the length; and the two
+doors stay distinguishable from each other, without a credential, by *which* contract they name - 163
+against 161 for a refused write, 153 against 151 for a refused read.
+
+**Same commit, two environments, and 16 of 18 cells differ.** @`gate-matrix-row73-1797663809.json` reads
+one ordered cell list on the production alias and on `dpl_3PnGUktAqToZTFdDhknooREkCAcg`, the preview
+deployment of `line4/production-witness-row72`, whose identity is parsed from the stored census
+@`vercel-ls-row73.json` rather than asserted. The alias ready body is 854 bytes over 34 leaves; that
+preview's is 110 bytes over 5 leaves with top keys `components`, `demo_data`, `runtime`, `status` and no
+`schema` key at all - 31 leaf paths alias-only, 2 preview-only. `/api/audit` answers 401 there only in the
+authentication shapes the alias uses; on the preview it is 403 115 `AUTHORIZATION_DENIED` in all three
+cookie states, and the catalog door answers 404 105 `ROUTE_NOT_FOUND` without a contract instead of 401
+151 with one. `/login` is 22,054 bytes on both sides, and the two cells that do agree are the two unowned
+paths carrying a session value, 404 105 `ROUTE_NOT_FOUND` on both hosts - the fallback router's answer,
+which the preview shares and the doors' refusals do not. `/login` being byte-identical on the two hosts
+makes the rest a runtime choice rather than a build: `apps/web/api/index.py:36-46` returns False from
+`_preview_selected()` when `VERCEL_ENV` or `VERCEL_TARGET_ENV` is `production`, and :49-64 shows a preview
+opting into the canonical PostgreSQL runtime only under `CUBI_PREVIEW_USE_CANONICAL_DATABASE`, which this
+line neither enabled nor assumed. Row 69 documented the preview's 110-byte body and the door not mounting;
+what this row adds is that the 405-carries-a-contract signal above is a property of the production
+environment, not of the module.
+
+**One instrument in this row refuses, and the refusal is the record.** @`verb-gates-row73-1797664392.json`
+(07:13:12Z) is the 90-cell grid that came first; it printed REFUSED on
+`cookie_put_without_origin_is_the_register_figure` because its fixture attributed the register's 403 29
+`CSRF_TOKEN_INVALID` to an *Origin-absent* request, and the cell it recorded for that state is 403 31
+`CSRF_ORIGIN_MISMATCH`. The comparator was right and the fixture was wrong, so the attribution is what
+moved: the 29-byte refusal needs a same-host `Origin` and a truthy session value, and the grid above
+reproduces both states under their own names.
+
+**What this changes in the living section.** The two sentences at the end of the routing table read
+"Everything else returns 404. Unsafe methods require both a same-origin `Origin`/`Referer` and
+`X-CSRF-Token` derived from the caller's own session." Measured on the served build, an unauthenticated
+caller does not see 404 at an API path (401 or 405 do), the `Referer` arm is only consulted when `Origin`
+is absent, and the token is only compared when a session value is present. The section now says so in five
+lines instead of two, which is the only edit above the status log: every line number below shifts by
+three, so the `## Deployment status` living limit that rows 71 and 72 put at 383 sits at 386 here and this
+row's own text at 7770. @`fix-row73-living.py` refuses unless the old pair occurs exactly once, the
+replacement adds exactly three lines, no line passes 106 columns, the file stays LF-only and ASCII, and a
+second application of the same edit finds nothing to replace. That leaves 73 `## ` headings in 7,906 lines
+and `git diff --name-only origin/main..HEAD` printing one path: this row is measurement and correction
+only, and every figure in it is readable inside the eleven artifacts it names.
+
+**What this does not prove.** No write verb was sent to the preview host, so its verb-gate answer is
+unmeasured rather than assumed equal; no platform-owner session has ever been held by this line, so no
+relation-level catalog read and no witnessed write exists here, and `AUTHORIZATION_DENIED` at :174-184
+stays a code path with no production witness; the grid's writes carry no resolvable session, and the two
+states that reach the router are refused by a verb or session gate before any repository is touched, which
+is an argument from the measured gate order plus a byte-stable ready body, not a database inventory. The
+canonical-origin decision row 43's alias map opened and row 59 priced stays with the owner, as does the
+`0bf5edcddbf59896`/`421eb7f3d904642b` fingerprint pair, and enabling `CUBI_PREVIEW_USE_CANONICAL_DATABASE`
+is an owner decision rather than this line's action. No capability code changed: `git diff --name-only
+92fac6b73..HEAD` prints one path, `docs/deploy/PRODUCTION_VERCEL.md`, so this row is measurement and
+correction only, with every figure readable from the eleven artifacts it names.
