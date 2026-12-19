@@ -273,6 +273,20 @@ def test_a_card_reports_the_drift_the_activity_acquired_since(world):
     assert card["outdated"] is True and card["drifted_fields"] == ["percent_complete"]
 
 
+def test_an_applied_card_is_measured_against_the_value_it_wrote(world):
+    """Approve applies the card to the activity, so afterwards the card's own number IS the
+    activity's. Holding an applied card to its Old column would flag every row in the Applied view
+    as stale for ever, and a reviewer reading More… would be told the write they just approved had
+    not taken. A later move away from the applied value is still worth reporting."""
+
+    submitted(world, proposed={"percent_complete": "55"})
+    world.service.approve(SCOPE, ["TDSU-A-1"], auth_context=AUTH)
+    assert world.service.details(SCOPE, "TDSU-A-1", auth_context=AUTH)["outdated"] is False
+    world.activities.rows["A-1"] = replace(world.activities.rows["A-1"], percent_complete=70)
+    opened = world.service.details(SCOPE, "TDSU-A-1", auth_context=AUTH)
+    assert opened["outdated"] is True and opened["drifted_fields"] == ["percent_complete"]
+
+
 def test_project_list_prints_the_three_counts(world):
     submitted(world)
     world.service.hold(SCOPE, ["TDSU-A-1"], reviewer="rev-1")

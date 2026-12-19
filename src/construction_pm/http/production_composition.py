@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
-from typing import Callable, Mapping
+from typing import Any, Callable, Mapping
 
 from construction_pm.application.authorization import (
     AuthorizationContext,
@@ -198,6 +198,25 @@ from construction_pm.top_down_estimation_persistence import (
     PostgresTopDownEstimationRegister,
     SQLiteTopDownEstimationRegister,
     TopDownEstimationRegister,
+)
+# PCT-001: the Status Updates window, its service and its register on both engines. The Postgres
+# relations arrive through migrations.py step 66, so only the SQLite branch creates anything here.
+from construction_pm.backend_p0.models import BackendScope
+from construction_pm.http.status_update_routes import StatusUpdateHttpRoutes
+from construction_pm.p6_udf_value_api import (
+    P6_UDF_VALUE_OBJECT_TYPE,
+    P6_UDF_VALUE_REGISTRY_VERSION,
+)
+from construction_pm.security_privileges import GLOBAL_SCOPE, PROJECT_SCOPE
+from construction_pm.security_profiles import TargetUser
+from construction_pm.status_update import (
+    LeaseReviewReadiness,
+    StatusUpdateRegister,
+    StatusUpdateService,
+)
+from construction_pm.status_update_persistence import (
+    PostgresStatusUpdateRegister,
+    SQLiteStatusUpdateRegister,
 )
 from construction_pm.project_schedule_settings_repository import (
     ProjectScheduleSettingsRepository,
@@ -725,6 +744,206 @@ def _build_top_down_estimation_routes(
         ),
         sessions=lifecycle_api,
         administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
+class _StatusUpdateCodeReader:
+    """Ch.14's More… code column, read from the registers that actually own codes.
+
+    "Activity codes and their values" (printed "Page 170 of 187") is not a field of the activity
+    master: a code is a ``P6CodeAssignmentAPI`` row whose owner is the activity, and the readable
+    type and value labels live on the ``P6CodeAPI`` definitions. Both reads run behind the request's
+    own auth context, because both APIs refuse a call that cannot answer for a tenant and project --
+    and a refusal there is this window's ``code-assignments:unavailable`` answer, not an empty column.
+    """
+
+    def __init__(self, assignments: Any, codes: Any) -> None:
+        self._assignments = assignments
+        self._codes = codes
+
+    def activity_codes(
+        self, scope: BackendScope, activity_id: str, *, auth_context: Any
+    ) -> list[dict[str, Any]]:
+        if auth_context is None:
+            raise LookupError("status-update code reads need the request's auth context")
+        definitions: dict[str, Mapping[str, Any]] = {}
+        for item in self._codes.list(scope, auth_context=auth_context):
+            code = item.get("code") or {}
+            definitions[str(code.get("code_id", ""))] = code
+        rows: list[dict[str, Any]] = []
+        for item in self._assignments.list(
+            scope, owner_type="ACTIVITY", owner_id=activity_id, auth_context=auth_context
+        ):
+            assignment = item.get("assignment") or {}
+            code_id = str(assignment.get("code_id", ""))
+            value_id = str(assignment.get("value_id", ""))
+            definition = definitions.get(code_id, {})
+            label = next(
+                (
+                    str(value.get("value") or "")
+                    for value in definition.get("values", ())
+                    if str(value.get("value_id", "")) == value_id
+                ),
+                "",
+            )
+            rows.append(
+                {
+                    # ``code_type`` and ``value`` are the keys the activity-master fallback prints, so
+                    # the client renders one shape whichever register answered.
+                    "code_type": str(definition.get("name") or code_id),
+                    "code_id": code_id,
+                    "value": label or value_id,
+                }
+            )
+        return rows
+
+
+class _StatusUpdateUdfReader:
+    """The "UDFs and their values" half of the same dialog, over ``P6UserDefinedFieldValueAPI``.
+
+    ``read_values`` answers every defined activity UDF, stored or not, and P6's dialog shows an unset
+    UDF as an empty cell, so the rows keep the definition's display name and drop the DTO envelope
+    rather than making the client unwrap it.
+    """
+
+    def __init__(self, api: Any) -> None:
+        self._api = api
+
+    def activity_udf_values(
+        self, scope: BackendScope, activity_id: str, *, auth_context: Any
+    ) -> list[dict[str, Any]]:
+        if auth_context is None:
+            raise LookupError("status-update UDF reads need the request's auth context")
+        rows: list[dict[str, Any]] = []
+        for item in self._api.read_values(
+            scope,
+            P6_UDF_VALUE_REGISTRY_VERSION,
+            P6_UDF_VALUE_OBJECT_TYPE,
+            activity_id,
+            auth_context=auth_context,
+        ):
+            value = item.get("value")
+            rows.append(
+                {
+                    "field": str(item.get("display_name") or item.get("udf_id") or ""),
+                    "value": "" if value is None else str(value),
+                }
+            )
+        return rows
+
+
+def _status_update_profiles(administration_api: AdministrationAPI | None):
+    """The profiles Ch.11's overview sentence asks about, from the platform's own assignments.
+
+    "Users assigned the Project Superuser or Admin Superuser profiles can also process status
+    updates" is a statement about :mod:`construction_pm.security_profiles`, so the answer comes from
+    ``assigned_profile_ids`` -- which already folds the per-project row and the OBS-element row
+    together (G57530-01 §8 p. 60) -- instead of a second copy of that precedence in this window. The
+    names are returned because they are what the guide prints; ``SUPERUSER_PROFILES`` also accepts
+    the builtin profile ids, for an assignment whose definition row is gone.
+    """
+
+    service = getattr(administration_api, "security_profiles", None)
+    if service is None:
+        return lambda auth_context: ()
+
+    def profiles(auth_context: Any) -> list[str]:
+        if auth_context is None:
+            return []
+        target = TargetUser(
+            user_id=str(getattr(auth_context, "user_id", "") or ""),
+            tenant_id=str(getattr(auth_context, "tenant_id", "") or ""),
+            roles=frozenset(getattr(auth_context, "roles", ()) or ()),
+        )
+        if not target.user_id or not target.tenant_id:
+            return []
+        names: list[str] = []
+        for scope, project_id in (
+            (GLOBAL_SCOPE, ""),
+            (PROJECT_SCOPE, str(getattr(auth_context, "project_id", "") or "")),
+        ):
+            for profile_id in service.assigned_profile_ids(target, scope, project_id):
+                profile = service.store.get_profile(target.tenant_id, str(profile_id))
+                names.append(str(getattr(profile, "name", "") or profile_id))
+        return names
+
+    return profiles
+
+
+def _build_status_update_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    progress_api: P6ActivityProgressAPI | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    authorization_policy: AuthorizationPolicy | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+    checkout_lease: ProjectCheckoutLease | None = None,
+    p6_code_api: P6CodeAPI | None = None,
+    p6_code_assignment_api: P6CodeAssignmentAPI | None = None,
+    p6_udf_value_api: P6UserDefinedFieldValueAPI | None = None,
+) -> StatusUpdateHttpRoutes | None:
+    """Mount Tools > Approvals > Status Updates on whichever authoritative store is wired.
+
+    Approve "applies the data from the selected status updates to the associated activities" (Ch.14,
+    printed "Page 168 of 187"), so the card and the activity are written by one runtime: the family
+    needs the connection the Activity Master already uses -- which is what :func:`_register_backend`
+    decides -- plus the platform's own progress API. The SQLite branch creates its three tables; the
+    PostgreSQL branch creates nothing, because boot has to stay DDL-free and migrations.py step 66
+    owns those relations.
+
+    ``progress_api`` is required rather than optional. A runtime that can store cards but cannot
+    write progress would print Approve and then answer PROGRESS_WRITE_UNAVAILABLE on every click,
+    which is the worse of the two honest states. The lease, the code register and the UDF register
+    are optional: each only decides whether a printed control answers with the platform's fact or
+    says that it has none.
+
+    No ``project_name`` source is wired here, on purpose. Every name in this composition is
+    session-scoped (``ProjectLifecycleAPI.get_project`` takes a session id, and the context it
+    returns carries no name), so the window prints the project id and the client fills the label it
+    already displays -- the same division Update Progress makes with ``?project_name=``.
+    """
+
+    if activities is None or progress_api is None:
+        return None
+    backend = _register_backend(activities)
+    if backend is None:
+        return None
+    engine, connection = backend
+    register: StatusUpdateRegister
+    if engine == "sqlite":
+        # The SQLite register creates its relations in its constructor, like the other
+        # preview-slice stores; only the Postgres side defers DDL to the migration step.
+        register = SQLiteStatusUpdateRegister(connection)  # type: ignore[arg-type]
+    else:
+        register = PostgresStatusUpdateRegister(connection)
+    codes = (
+        _StatusUpdateCodeReader(p6_code_assignment_api, p6_code_api)
+        if p6_code_assignment_api is not None and p6_code_api is not None
+        else None
+    )
+    udf = _StatusUpdateUdfReader(p6_udf_value_api) if p6_udf_value_api is not None else None
+    return StatusUpdateHttpRoutes(
+        service=StatusUpdateService(
+            register=register,
+            activities=activities,
+            progress=progress_api,
+            # The service's own review gate stays at its default: this boundary asks the profile
+            # matrix and ``route_privilege`` for every write before the service runs (see
+            # ``_write_denial``), so a second answer inside the service would only decide the same
+            # box twice, with a coarser question.
+            readiness=LeaseReviewReadiness(lease=checkout_lease),
+            codes=codes,
+            udf=udf,
+            clock=None if clock is None else clock.now,
+            profiles=_status_update_profiles(administration_api),
+        ),
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        authorization_policy=authorization_policy,  # type: ignore[arg-type]
         audit_recorder=audit_recorder,
         clock=clock,
     )
@@ -1301,6 +1520,22 @@ def build_project_lifecycle_wsgi_app(
         audit_recorder=central_audit_recorder,
         clock=clock,
     )
+    # PCT-001: Tools ▸ Approvals ▸ Status Updates. The lease decides Ch.11's checkout refusal and
+    # the two code registers fill the More… dialog, both optional; the progress API is not, because
+    # Approve is a progress write.
+    status_update_routes = _build_status_update_routes(
+        activities=activity_master_repository,
+        progress_api=activity_progress_api,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        authorization_policy=authorization_policy,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+        checkout_lease=checkout_lease,
+        p6_code_api=p6_code_api,
+        p6_code_assignment_api=p6_code_assignment_api,
+        p6_udf_value_api=p6_udf_value_api,
+    )
     comparisons_routes = _build_comparisons_routes(
         activities=activity_master_repository,
         wbs=wbs_master_repository,
@@ -1459,6 +1694,7 @@ def build_project_lifecycle_wsgi_app(
                 apply_actuals_routes,
                 update_progress_routes,
                 top_down_estimation_routes,
+                status_update_routes,
                 comparisons_routes,
                 dissolve_routes,
                 fill_down_routes,

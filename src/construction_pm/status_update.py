@@ -93,6 +93,10 @@ from .activity_progress_history import (
 )
 from .application.authorization import AuthorizationContext, AuthorizationError
 from .backend_p0.models import BackendScope
+from .security_profiles import (
+    SUPERUSER_GLOBAL_PROFILE_ID,
+    SUPERUSER_PROJECT_PROFILE_ID,
+)
 from .p6_field_registry import get_field
 
 # --------------------------------------------------------------------------- vocabulary
@@ -135,9 +139,19 @@ DISCUSSION_FILTERS: tuple[str, ...] = ("all", "sent", "received")
 DISCUSSION_SORTS: tuple[str, ...] = ("newest", "oldest")
 
 #: Superuser profiles named by Ch.11's overview sentence. They may process an update without
-#: appearing in the assigned reviewer list.
+#: appearing in the assigned reviewer list. Both spellings are held: the profile window stores the
+#: display name ("Project Superuser", G57530-01 §8 p. 73) while the assignment rows the platform
+#: resolves are keyed by the builtin profile ids, and a name that cannot be resolved must not turn
+#: a superuser into an unassigned reviewer.
 SUPERUSER_PROFILES: frozenset[str] = frozenset(
-    {"project_superuser", "admin_superuser", "Project Superuser", "Admin Superuser"}
+    {
+        "project_superuser",
+        "admin_superuser",
+        "Project Superuser",
+        "Admin Superuser",
+        SUPERUSER_PROJECT_PROFILE_ID,
+        SUPERUSER_GLOBAL_PROFILE_ID,
+    }
 )
 
 #: The privilege this unit gates writes on, and the honest reason: Help prints no privilege
@@ -858,10 +872,18 @@ class StatusUpdateService:
         """One Status Card: Help's columns, with the live activity read back from the master."""
 
         current = self.activities.get(update.scope, update.activity_id)
+        # A card is outdated when the activity moved away from the value the card was written
+        # against. Which value that is depends on whether the card has already been applied: before
+        # Approve the card states an Old column the reviewer is being asked to overwrite, so drift is
+        # "the activity is no longer what the card said it was"; after Approve the card's own
+        # proposed values ARE the activity, and holding the card to its Old column would print every
+        # applied card as stale forever -- the one answer Ch.11's Applied view must never give.
+        applied = bool(update.applied_at)
         drift = [
             change.field
             for change in update.changes
-            if current is not None and change.old != progress_field_value(current, change.field)
+            if current is not None
+            and not _value_matches(current, change.field, change.new if applied else change.old)
         ]
         reviews = self.register.reviews(update.tenant_id, update.project_id, update.update_id)
         approved_by = sorted(
@@ -924,6 +946,7 @@ class StatusUpdateService:
             self.udf, "activity_udf_values", update.scope, update.activity_id, auth_context,
             "udf-values", lambda: _udf_rows(current), "activity-master",
         )
+        drift = self.card(update)["drifted_fields"]
         return {
             "contract_version": STATUS_UPDATE_CONTRACT_VERSION,
             "update_id": update.update_id,
@@ -943,7 +966,10 @@ class StatusUpdateService:
             "codes_from": codes_from,
             "udf_values": udf_rows,
             "udfs_from": udfs_from,
-            "outdated": bool(self.card(update)["drifted_fields"]),
+            # Help marks the stale card; naming the fields that moved is what lets the dialog say
+            # so instead of leaving the reviewer to guess which number the activity left behind.
+            "outdated": bool(drift),
+            "drifted_fields": drift,
         }
 
     def _reader_rows(
@@ -1622,6 +1648,29 @@ def _proposed_activity(activity: ActivityMaster, changes: Sequence[StatusFieldCh
     if not updates:
         return activity
     return replace(activity, **updates)
+
+
+def _value_matches(activity: ActivityMaster, field_name: str, value: str | None) -> bool:
+    """Whether the stored record still holds the card's text for one tracked field.
+
+    The card's columns are display text and the master record is typed, so the "55" a team
+    member submits and the 55.0 the write path stored are the same number. Comparing them as
+    strings reported drift on a card that had just been applied. The card's text therefore
+    goes through the same parse the write uses (:func:`_coerce`) and is re-rendered through
+    :func:`progress_field_value`, which is the exact spelling the Old column already carries.
+    Text that will not parse cannot equal a stored value, so it counts as a difference.
+    """
+
+    stored = progress_field_value(activity, field_name)
+    if value == stored:
+        return True
+    if value is None:
+        return stored is None
+    try:
+        candidate = _coerce(field_name, value)
+    except StatusUpdateError:
+        return False
+    return progress_field_value(replace(activity, **{field_name: candidate}), field_name) == stored
 
 
 def _coerce(field_name: str, value: str) -> Any:
