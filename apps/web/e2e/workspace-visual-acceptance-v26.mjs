@@ -11,17 +11,23 @@
  * shell intact.
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4193 \
- *   CUBI_TESTED_CODE_SHA=<code commit> \
  *   node e2e/workspace-visual-acceptance-v26.mjs
+ *
+ *   Boots its own full-stack preview (construction_pm.preview on a free port, reset from the
+ *   reference seed) and stops it on the way out. Set CUBI_PREVIEW_URL to attach to a preview
+ *   you already serve instead.
+
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { Page, launchChrome, startManagedRuntime, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4193";
+// A hard-coded default here asked for a preview somebody else had launched by hand. Left as it was,
+// the harness reported PREVIEW_DID_NOT_START in CI, where nothing serves that port, so CB-47's six
+// repaired waits could not be witnessed at all. Empty means boot my own.
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
 const outDir = join(artifactsDir, "visual-acceptance-v26");
@@ -250,6 +256,11 @@ async function ensureActivitiesLayout(page) {
 }
 
 async function main() {
+  let runtime = null;
+  if (!baseUrl) {
+    runtime = await startManagedRuntime();
+    baseUrl = runtime.baseUrl;
+  }
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
 
@@ -332,7 +343,7 @@ async function main() {
           assert(box.left >= -1 && box.top >= -1 && box.right <= box.viewport.width + 1 && box.bottom <= box.viewport.height + 1, `${label}: columns dialog is clipped ${JSON.stringify(box)}`);
           await capture(page, `columns-dialog-${label}`);
           await page.evaluate(`(() => { document.querySelector("[data-columns-cancel]")?.click(); return true; })()`);
-          await page.waitFor(`(() => !document.querySelector("[data-p6-columns-dialog][open]"))`, `${label} columns dialog closed`, 5000);
+          await page.waitFor(`!document.querySelector("[data-p6-columns-dialog][open]")`, `${label} columns dialog closed`, 5000);
           await sleep(400);
           return box;
         })();
@@ -396,6 +407,9 @@ async function main() {
     writeFileSync(join(durableDir, "workspace-visual-acceptance-v26.json"), JSON.stringify(report, null, 2));
     throw error;
   } finally {
+    // The preview this harness booted goes down first: browser teardown can throw on a page that never
+    // finished loading, and a live python child holding a piped stdio keeps the run open.
+    if (runtime) await runtime.stop();
     page.cdp.close();
     chrome.cdp.close();
     await chrome.stop();

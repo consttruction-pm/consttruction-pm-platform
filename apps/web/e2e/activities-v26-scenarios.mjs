@@ -10,15 +10,22 @@
  * real P6 relationship HTTP route, so the preview database is left unchanged.
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4174 node e2e/activities-v26-scenarios.mjs
+ *   node e2e/activities-v26-scenarios.mjs
+ *
+ *   Boots its own full-stack preview (construction_pm.preview on a free port, reset from the
+ *   reference seed) and stops it on the way out. Set CUBI_PREVIEW_URL to attach to a preview
+ *   you already serve instead.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { Page, launchChrome, startManagedRuntime, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4174";
+// A hard-coded default here asked for a preview somebody else had launched by hand. Left as it was,
+// the harness reported PREVIEW_DID_NOT_START in CI, where nothing serves that port, so CB-47's six
+// repaired waits could not be witnessed at all. Empty means boot my own.
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const outDir = join(artifactsDir, "activities-v26");
 const visualDir = join(artifactsDir, "..", "..", "..", "..", "docs", "workspace", "screenshots", "visual");
 const evidenceDir = join(artifactsDir, "..", "..", "..", "..", "docs", "workspace", "evidence");
@@ -225,6 +232,11 @@ async function dispatchKey(page, key, code, keyCode, modifiers = 0) {
 }
 
 async function main() {
+  let runtime = null;
+  if (!baseUrl) {
+    runtime = await startManagedRuntime();
+    baseUrl = runtime.baseUrl;
+  }
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
 
@@ -423,7 +435,7 @@ async function main() {
       })()`);
       await sleep(500);
       await page.evaluate(`(() => { document.querySelector("[data-columns-ok]")?.click(); return true; })()`);
-      await page.waitFor(`(() => !document.querySelector("[data-p6-columns-dialog][open]"))`, "columns dialog closed", 5000);
+      await page.waitFor(`!document.querySelector("[data-p6-columns-dialog][open]")`, "columns dialog closed", 5000);
       await sleep(1200);
       const after = await page.evaluate(workspaceState);
       assert(after.header[0] === before.header[1], `column order did not change: ${before.header.slice(0, 3)} -> ${after.header.slice(0, 3)}`);
@@ -565,7 +577,7 @@ async function main() {
       await setSelect(page, '[data-desktop-dialog="group-sort"] select[name="sort.field.0"]', status.value);
       await setSelect(page, '[data-desktop-dialog="group-sort"] select[name="sort.direction.0"]', "desc");
       await page.evaluate(`(() => { document.querySelector('[data-desktop-dialog="group-sort"] [data-dialog-ok]')?.click(); return true; })()`);
-      await page.waitFor(`(() => !document.querySelector('[data-desktop-dialog="group-sort"][open]'))`, "group sort closed", 5000);
+      await page.waitFor(`!document.querySelector('[data-desktop-dialog="group-sort"][open]')`, "group sort closed", 5000);
       await sleep(1200);
       const state = await page.evaluate(workspaceState);
       const sequence = await page.evaluate(`(() => {
@@ -1033,6 +1045,9 @@ async function main() {
       return { exceptions: exceptions.length, consoleErrors: consoleErrors.length, apiFailures: apiFailures.length, final: { rows: state.rowIds.length, filter: state.filterLabel, dataDateLines: state.dataDateLines } };
     });
   } finally {
+    // The preview this harness booted goes down first: browser teardown can throw on a page that never
+    // finished loading, and a live python child holding a piped stdio keeps the run open.
+    if (runtime) await runtime.stop();
     report.finishedAt = new Date().toISOString();
     writeFileSync(join(outDir, "activities-v26-scenarios.json"), JSON.stringify(report, null, 2));
     writeFileSync(join(evidenceDir, "activities-v26-scenarios-2026-11-08.json"), JSON.stringify(report, null, 2));

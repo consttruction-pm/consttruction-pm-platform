@@ -200,7 +200,7 @@ def test_a_database_recorded_through_the_global_change_step_applies_both_registe
     # Steps 49 (the tracking-layout register), 50 (the leveling-log register),
     # 51 (the OAuth authorization server), 52 (the proposals idempotency column), 53 (the
     # external-application dictionary), 54 (the AI coaching-session register), 55 (the summarize store
-    # registers), 56 (the Admin Preferences summarization-periods cell) then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register), 60 (the field-operation register) and 61 (the change-claim register) and 62 (the procurement register) and 63 (the Project Checker register) and 64 (the drift-settlement register) all
+    # registers), 56 (the Admin Preferences summarization-periods cell) then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register), 60 (the field-operation register) and 61 (the change-claim register) and 62 (the procurement register) and 63 (the Project Checker register) and 64 (the drift-settlement register) and 65 (the top-down estimation register) all
     # follow the global change step, and the registry runs in version order.
     assert [step["version"] for step in report.applied] == [
         49,
@@ -219,6 +219,7 @@ def test_a_database_recorded_through_the_global_change_step_applies_both_registe
         62,
         63,
         64,
+        65,
     ]
     assert [step["name"] for step in report.applied] == [
         "tracking-layout-register",
@@ -227,7 +228,7 @@ def test_a_database_recorded_through_the_global_change_step_applies_both_registe
         "ai-action-idempotency-column",
         # Steps 53 (the external-application dictionary), 54 (the AI coaching-session store),
         # 55 (the summarize-store registers), 56 (the Admin Preferences summarization-periods
-        # cell) then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register), 60 (the field-operation register) and 61 (the change-claim register) and 62 (the procurement register) and 63 (the Project Checker register) and 64 (the drift-settlement register) also follow.
+        # cell) then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register), 60 (the field-operation register) and 61 (the change-claim register) and 62 (the procurement register) and 63 (the Project Checker register) and 64 (the drift-settlement register) and 65 (the top-down estimation register) also follow.
         "external-application-dictionary",
         "ai-coaching-session-store",
         "summarize-store-registers",
@@ -240,6 +241,7 @@ def test_a_database_recorded_through_the_global_change_step_applies_both_registe
         "procurement-register",
         "project-checker-register",
         "drift-settlement-register",
+        "top-down-estimation-register",
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 49))

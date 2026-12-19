@@ -1821,6 +1821,30 @@ def _initialize_project_checker_register(connection: Any) -> None:
     )
 
 
+def _initialize_top_down_estimation_register(connection: Any) -> None:
+    """Give a deployed database the register ``Tools > Top Down Estimation`` writes to.
+
+    Ch.11 requires two durable inputs the deployed schema did not have: the estimation
+    weights ("To perform top-down estimations, you must first assign estimation weights to
+    WBS elements and activities", printed "Page 27 of 31") and the saved estimate that
+    "Save As" and "History" read back (printed "Page 28 of 31" and "Page 177 of 187"). Only
+    the SQLite register creates its tables inside ``__init__``, so a deployed runtime had no
+    place to keep either and the dialog could not survive a reload; this step delegates to
+    ``PostgresTopDownEstimationRegister.initialize()`` the way step 61 delegates the
+    change-claim register.
+
+    A weight is a commercial-grade planning input and a saved estimate carries its
+    assumptions and notes, so both relations receive the step-16 direct-API lock.
+    """
+
+    from ..top_down_estimation_persistence import PostgresTopDownEstimationRegister
+
+    PostgresTopDownEstimationRegister(connection).initialize()
+    _harden_tables(
+        connection, ("top_down_estimation_weight", "top_down_estimation_record")
+    )
+
+
 def _initialize_drift_settlement_register(connection: Any) -> None:
     """Give a deployed database somewhere to record that a drift finding has been looked at.
 
@@ -2064,6 +2088,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "drift-settlement-register",
         1,
         _initialize_drift_settlement_register,
+    ),
+    MigrationStep(
+        65,
+        "top-down-estimation-register",
+        1,
+        _initialize_top_down_estimation_register,
     ),
 )
 

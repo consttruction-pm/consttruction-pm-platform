@@ -135,6 +135,7 @@ def test_the_step_holds_its_slot_in_a_contiguous_registry() -> None:
         "procurement-register",
         "project-checker-register",
         "drift-settlement-register",
+        "top-down-estimation-register",
     ]
     # Step 46 creates the registers this step widens, so the order is load-bearing: an ALTER
     # against a relation no earlier step made would fail the whole converge on a fresh database.
@@ -215,7 +216,7 @@ def test_a_database_recorded_through_the_summary_register_applies_the_widening_a
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
     # 58 is this unit's widening, 59 the summary baseline register, 60 the field-operation register and 61 the
-    # change-claim register, 62 the procurement register and 63 the Project Checker register and 64 the drift-settlement register; all seven
+    # change-claim register, 62 the procurement register and 63 the Project Checker register and 64 the drift-settlement register and 65 the top-down estimation register; all seven
     # are pending on a boot
     # recorded through step 57, and the order is the point — step 59's table needs nothing from 58,
     # but a boot that skipped either would leave the summarize command half-mounted.
@@ -227,6 +228,7 @@ def test_a_database_recorded_through_the_summary_register_applies_the_widening_a
         62,
         63,
         64,
+        65,
     ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift
@@ -258,6 +260,7 @@ def test_the_steps_after_the_summary_register_are_named() -> None:
         "procurement-register",
         "project-checker-register",
         "drift-settlement-register",
+        "top-down-estimation-register",
     ]
 
 
