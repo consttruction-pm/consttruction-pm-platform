@@ -183,6 +183,88 @@ def test_the_discovery_document_is_mapped_by_every_project_configuration():
         assert headers[discovery]["X-Content-Type-Options"] == "nosniff", name
 
 
+
+# The project's ``rootDirectory`` is ``apps/web``, so only the second file below reaches a
+# deployment. The pair is recorded here as a ledger: what the deployed copy adds, and the four
+# build fields where the two files are allowed to disagree.
+DEPLOYED_ONLY_REWRITES = {
+    "/dist/ai-workbench-entry.bundle.js": "/dist/web/src/ai-workbench-entry.bundle.js",
+    "/dist/enterprise-entry.bundle.js": "/dist/web/src/enterprise-entry.bundle.js",
+    "/dist/global-assistant-launcher.bundle.js": "/dist/web/src/global-assistant-launcher.bundle.js",
+    "/dist/main.bundle.js": "/dist/web/src/main.bundle.js",
+    "/preview": "/api?__path=preview",
+    "/preview/:path*": "/api?__path=preview/:path*",
+}
+DEPLOYED_ONLY_HEADER_SOURCES = ["/preview/(.*)"]
+DIVERGING_CONFIGURATION_FIELDS = ["buildCommand", "functions", "installCommand", "outputDirectory"]
+ROUTING_FIELDS = ("redirects", "rewrites", "headers")
+
+
+def _entries_by_source(config, kind):
+    entries = {}
+    for entry in config.get(kind) or []:
+        assert entry["source"] not in entries, ("duplicate source", kind, entry["source"])
+        entries[entry["source"]] = entry
+    return entries
+
+
+def _header_pairs(entry):
+    return {item["key"]: item["value"] for item in entry.get("headers") or []}
+
+
+def test_the_two_project_configurations_diverge_only_in_their_build_fields():
+    """Routing must stay shared; only the four build fields may differ.
+
+    Row 75 measured what a quiet divergence costs: the issuer-root discovery document was
+    mapped only in the repository-root copy, which the deployed project never reads, so the
+    live application answered the platform's own 404 at the path RFC 8414 requires. The two
+    files are separate on purpose where a build is concerned - the root copy stages functions
+    from ``src`` and the deployed one from ``vercel-runtime`` - so this test does not force
+    them together. It pins the difference, which makes any further drift an explicit edit
+    rather than a surprise a connector discovers in production.
+    """
+    repo_root = WEB_ROOT.parents[1]
+    root = json.loads((repo_root / "vercel.json").read_text(encoding="utf-8"))
+    deployed = json.loads((WEB_ROOT / "vercel.json").read_text(encoding="utf-8"))
+
+    root_rewrites = _entries_by_source(root, "rewrites")
+    deployed_rewrites = _entries_by_source(deployed, "rewrites")
+    unmapped = sorted(set(root_rewrites) - set(deployed_rewrites))
+    assert unmapped == [], (
+        "the deployed project does not map sources the root copy names: %s" % unmapped)
+    disagreed = sorted(
+        source for source in set(root_rewrites) & set(deployed_rewrites)
+        if root_rewrites[source].get("destination") != deployed_rewrites[source].get("destination"))
+    assert disagreed == [], ["shared rewrite sources with different destinations"] + disagreed
+    extra = sorted(set(deployed_rewrites) - set(root_rewrites))
+    assert extra == sorted(DEPLOYED_ONLY_REWRITES), extra
+    for source, destination in DEPLOYED_ONLY_REWRITES.items():
+        assert deployed_rewrites[source].get("destination") == destination, source
+
+    root_headers = _entries_by_source(root, "headers")
+    deployed_headers = _entries_by_source(deployed, "headers")
+    missing_headers = sorted(set(root_headers) - set(deployed_headers))
+    assert missing_headers == [], (
+        "the deployed project sets no headers for sources the root copy does: %s" % missing_headers)
+    differed_headers = sorted(
+        source for source in set(root_headers) & set(deployed_headers)
+        if _header_pairs(root_headers[source]) != _header_pairs(deployed_headers[source]))
+    assert differed_headers == [], ["shared header sources with different pairs"] + differed_headers
+    assert sorted(set(deployed_headers) - set(root_headers)) == DEPLOYED_ONLY_HEADER_SOURCES
+
+    differing = sorted(key for key in set(root) | set(deployed)
+                       if key not in ROUTING_FIELDS and root.get(key) != deployed.get(key))
+    assert differing == DIVERGING_CONFIGURATION_FIELDS, differing
+    assert root["buildCommand"] == "bash scripts/vercel_build.sh"
+    assert root["outputDirectory"] == "public"
+    assert root["installCommand"] == "npm --prefix apps/web ci --no-audit --no-fund"
+    assert all("apps/web/*.html" in entry["includeFiles"] for entry in root["functions"].values())
+    assert deployed["buildCommand"] == "node scripts/vercel-project-build.mjs"
+    assert deployed["outputDirectory"] == "vercel-site"
+    assert deployed["installCommand"] == "npm ci --no-audit --no-fund && node scripts/prepare-vercel-runtime.mjs"
+    assert all(entry["includeFiles"] == "vercel-runtime/**" for entry in deployed["functions"].values())
+
+
 def test_shell_resolves_each_workspace_route_without_a_second_shell():
     shell = _load("cubi_shell_paths", WEB_ROOT / "api" / "shell.py")
     assert shell._workspace_path({"PATH_INFO": "/api/shell", "QUERY_STRING": "__path=app"}) == "/app"
