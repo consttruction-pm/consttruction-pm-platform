@@ -1,0 +1,19 @@
+SC-37 - the ledger record's own quote test, driven against planted rows
+Taken 2026-12-19 in the Line 2 SC-37 worktree, branch line2/sc37-menu-state-ci-boot-2026-12-19; the tree was clean when it ran - no tracked
+edit and no untracked path outside docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19. Inside the bundle it held 5 untracked record(s) and 1
+modified file(s), named below, which are this unit's own evidence rather than inputs the command read:
+  untracked: docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/logs/carry-main-8e12d3523.txt, docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mk-sc37-carry-record.py, docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mk-sc37-carry.py, docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mk-sc37-headstamp.py, docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mutant-sc37-records.py
+  modified: docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mk-sc37-index.py
+  head this record was written at .... 8e12d3523172c820c6bdf2ea05e91e74f9d914c6
+  run from ........................... .
+Commands, verbatim:
+  py -3 -X utf8 -B docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mk-sc37-ledger-record.py --root . --selftest
+
+transcript:
+
+OK  the landed row holds every verified sentence -> 0
+OK  a sentence broken across a line break is still the sentence -> 0
+OK  a sentence whose tail is replaced -> 1
+OK  a row that quotes nothing -> 3
+selftest: 4 states judged, 0 misjudged
+VERDICT: LEDGER RECORD SELFTEST PASS

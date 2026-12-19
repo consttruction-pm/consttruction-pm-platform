@@ -1,0 +1,9 @@
+BAD the bundle as it stands -> released=False (want True) index-selftest-32ea3ce42.txt does not print 'VERDICT: SC37 INDEX SELFTEST PASS',
+OK  a record deleted -> released=False (index-selftest-32ea3ce42.txt does not print 'VERDICT: SC37 INDEX SELFTEST )
+OK  a verdict line removed from a record -> released=False (boot-guard-attribution-733047111.txt does not print "normalise in main's g)
+OK  a head that is not a commit -> released=False (boot-guard-attribution-733047111.txt claims head 000000000, which git does)
+OK  a record pinned to another head -> released=False (index-selftest-32ea3ce42.txt does not print 'VERDICT: SC37 INDEX SELFTEST )
+OK  a restored report no longer passing -> released=False (projects-scenario-menu-state-evidence.json does not print '"status": "pass)
+BAD the idempotence control cannot build a block from the real bundle
+selftest: 7 states judged, 2 misjudged
+VERDICT: SC37 INDEX SELFTEST RED (2 misjudged)

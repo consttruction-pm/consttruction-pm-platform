@@ -2814,3 +2814,115 @@ Its check 3 also judged the live `origin/main`, which convicted a correct carry 
 moved afterwards; it now judges the parent that was merged in, which is the claim, and prints main's later
 move as a lag census with its product-path count. That is the difference between a broken merge and a busy repository.
 
+### SC-37 — the pp.24-25 menu witness boots on CI instead of dying on its own plumbing (harness, 2026-12-19)
+
+**What this unit is.** `projects-scenario-menu-state-e2e.mjs` is the browser witness of the right-click menu on a scenario register row. Help
+asks and answers that menu's behaviour on p.25 of 61 in one line each: "Q. Why is the Merge Reflection into
+Source Project disabled?" and "The source project has been checked out". The file came from SC-12 and had
+never finished a run: Actions run 50413514962 died inside scenario P3 with `PAGE_EVALUATION_FAILED:
+TypeError: (intermediate value).then is not a function`, and the gate then refused the whole artifact for
+`no_evidence_json` - a browser leg that looked fine in its steps and proves nothing, because an empty artifact
+directory is not a witness. Six defects in the probe are fixed here, two more came out of making the witness
+honest rather than merely alive, and three more were imposed by main's boot contract; the product it probes was
+answering correctly all along, which is why P1 and P2 passed against the live routes on that dead run.
+
+**The six, and what each was measured against.** (1) Two `page.evaluate` bodies mixed `await` with `.then` on
+the same Response; both now use the shape the same file already uses at `readMenuState`, and that shape is what
+the parse gate below judges. (2) Four URLs interpolated a JS variable straight into a quoted path; they are
+wrapped in `encodeURIComponent`, the idiom `projects-scenario-e2e.mjs` uses and the one that cost run 50427903836
+its green. (3) `record()` spread its detail object after `status`, so P5's HTTP status overwrote the scenario
+verdict, and the CI gate counts `status === "pass"` per row - a fully green browser leg would have been refused
+for the shape of one record; the recorder now puts `status` last and P5 reports `answerStatus`. (4) The report
+folder was named `projects-scenario-menu-state` while the gate looks in `apps/web/e2e/artifacts/<harness base>`,
+so the artifact was unreachable by construction; the name now matches the working harness. (5) The report
+carried `gitHead` but no `testedCodeSha`, no `status`, and no counters; those come from `stampWitnessReport` in
+`apps/web/e2e/witness-boot.mjs`, the shared boot module that landed on main through SC-35's carry, together with
+the harness-error bundle so a death before the report object exists reads as a failed witness instead of as no
+artifact at all. (6) `mkdirSync` ran at module load, so a run that never booted anything still left two empty
+directories behind; both creates moved to the point of first use, in `capture()` and in the report writer.
+
+**Two more, found while making the witness honest rather than merely alive.** The first is why this unit almost
+shipped a red for a correct product. The harness counted every failed HTTP response into `apiFailures`,
+including a menu-state read that DEC-014 says may legitimately answer nothing, so the gate would have convicted
+the run for an answer the service gives by design; the filter now names that route, and the
+`assert(preview.disabled === true, ...)` assertion the p.25 clause depends on was pinned as untouchable inside
+the instrument that edits this file, with a planted mutant proving the guard convicts anyone who weakens it. The
+second is P3's refresh. The product paints that menu from a cache and refetches it when the row is right-clicked,
+so the *next* menu is the current one - SC-27 and SC-28's synchronous-menu decision, recorded as DEC-014 with
+the rule that a stale read may remove an entry but never invent one. P3 slept and then asked the menu to already
+know a state that the UI-performed action had not yet been re-read for. It now drives one probe round and waits
+on a counted `menu-state` response rather than on the clock, so its own failure message distinguishes "the
+service never answered" from "the menu was wrong".
+
+**Three more, imposed by main's boot contract.** Carrying main in brought a rewritten `witness-boot.test.mjs`,
+and that guard convicted this harness three times before it released it: the Usage header advertised a
+`127.0.0.1:4174` attach point no CI job serves; the boot was handed a local alias of the preview address instead
+of the module-scope `baseUrl`, so the guard's boot pattern never matched and the health call still read the
+retired copy; and the teardown wrote the artifact before releasing the runtime. Each answer is a property of the
+shipped file rather than a promise in this row - `logs/boot-guard-attribution-733047111.txt` runs the guard,
+quotes every conviction out of the transcript that recorded it, and re-reads each answer off the bytes. The same
+record separates the one red that was *not* this unit's: before the carry the guard read harness lines with
+anchored patterns, and this host checks text out with CRLF, so a sibling harness's stamped write looked unstamped.
+Main's `normalise()` closed that, and the sibling's blob is the same bytes on both sides, so the difference was
+the guard rather than the harness.
+
+**What this witness does not claim, and where that clause lives instead.** p.25 also answers "Q. What happens if
+the merge fails?" with "The system responds with a message that the merge process failed, creating the
+prmReflectionMerge.log file in the temporary directory, and notifying of log file's location." No menu state on
+this composition can drive it: every refusal the UI can raise is a guard refusal raised before the transaction,
+and that clause describes a merge that began and rolled back. The harness therefore records it under
+`limitations.mergeFailureLogNotification` and does not score it, while the behaviour stays pinned by
+`tests/test_scenario_merge.py` (the file is written, its section appends on a second failure, and its path is
+handed to the caller through the error detail) and `apps/web/src/scenario-merge-dialog.test.ts` (the notice names
+the log location in both interface languages, and reports a refusal that never reached the write, or an unwritable
+temporary directory, as what it is rather than papering over it with a path nobody can open). That sentence is the
+third of the three this row has the checker verify: it is quoted here as a limitation and a hand-off, not as
+something the browser saw.
+
+**Instruments.** Every edit to the harness goes through `scripts/patch-sc37-harness.py`: 37 anchor-counted
+edits, 10 forbidden patterns, 15 required needles, 10 untouchable strings and one ordering rule, applied in order
+with a refusal if any count is not the one declared. Its `--selftest` drives 24 planted mutants, each convicted
+by the guard named on its own line, releases the fully patched text, and convicts the untouched one. Body discovery moved off a
+regex onto a lexical scanner (`scripts/splice-sc37-scanner.py`) that tracks backticks, interpolation nesting and
+the regex-vs-division state; its 6 planted controls print what the replaced pattern would have counted - the
+first plants a comment spelling a template assignment, where the pattern sees two body starts and the scanner
+finds one - and the gate judges 24 page-evaluation bodies identically before and after the edits, up from 20
+because the scanner also reads `page.waitFor` bodies. `scripts/mk-sc37-pristine.py` materialises the pre-edit
+blob as CRLF so a record is written against the text the anchors were authored on. `scripts/mk-sc37-records.py`
+writes the two static records from its instruments' own output only, and refuses if a verdict line is absent.
+`scripts/mk-sc37-green.py` copies the evidence JSON into this bundle, runs the verdict tool against the copy
+rather than the download, and quotes the runner's gate lines by taking the last line that says them: its
+`--selftest` convicts an echoed `echo "WITNESS_ACCEPTABLE"` command line, because quoting a command as if it
+were output is exactly how a record starts certifying a sentence nobody printed. Two green runs write the same
+bundle path, so `scripts/mk-sc37-supersede.py` restores the earlier run's report out of git into
+`artifacts/superseded-run-50510744604/` and annotates that record with the blob ids it reads back; its own
+control flips a byte and requires the id to move, because blob equality checked against itself proves nothing.
+Two records close the unit rather than a summary typed over it: `scripts/mk-sc37-bootguard.py` writes the
+boot-guard attribution only if the guard is green on this tree and every conviction it quotes is in the transcript
+it names, and `scripts/mk-sc37-ledger-record.py` re-measures this row in the tree that carries it - census,
+pairing gate, numstat, blob ids, and a four-state selftest of its own quote test - so a row whose sentence later
+drifted out of the ledger would be caught by the tool that certifies it.
+This row's splicer carries a six-state `--selftest` of its own, reads the three Help sentences above back through
+the committed checker before it will write them, with a fabricated sentence as the control that keeps that check
+honest, and re-measures every count in this paragraph from the instrument it names, so a stale number in the row
+is a refusal rather than a typo.
+
+**Witness.** Actions run 50518435077 on head 733047111, the tree this branch ships, judged by
+`docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs --expect=733047111` both on the runner and on the
+copy committed here: `status passed pass 5 nonpass 0 skipped 0 exceptions 0 consoleErrors 0 apiFailures 0
+expected 1`, `harness_exit=0`, `VERDICT ok artifacts=1 red=0`, `WITNESS_ACCEPTABLE`, and the evidence JSON
+reading `verdict=GREEN ... gitHead=733047111 testedCodeSha=733047111` - the same sha, which is the point: the
+witness measured the tree the branch ships. Five scenarios, five passing, including the two that used to kill
+the run: a checked-out source and an already-merged reflection, each with its menu item disabled and carrying
+the reason sentence. An earlier run, 50510744604 on 52592d3d9, was green as well and stays in the bundle as
+history with its report restored beside this one; it measured the harness before main's boot contract arrived,
+which is why the row points at the later run for the shipped bytes. Its five screenshots came back
+byte-identical between the two runs, which is the reproducibility the deterministic fixture is meant to give,
+and both records digest them. Screenshots are not committed, following SC-36's row; the images stay in each
+run's artifact.
+
+**Numbers that moved.** The citation census over the shipped harness reads 6 cite rows and 4 blind against the
+ceiling of 4 that `tests/test_help_quote_pairing.py` holds for this file, and 0 of this unit's 134 added lines
+carry a printed-page address: the repair is about the harness's plumbing, not about the booklet. The pairing
+gate is green on the tree this row lands on, and the ledger's own census is re-measured by this splicer after
+the append, which is the only edit in the unit that can move a cite count.
