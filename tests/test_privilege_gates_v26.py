@@ -174,6 +174,20 @@ def _target(*, owner: bool = False) -> TargetUser:
         ("POST", "/api/projects/p1/p6/calendars", b"", "project.add_edit_delete_project_calendars"),
         ("DELETE", "/api/projects/p1/p6/calendars/c-1", b"", "project.add_edit_delete_project_calendars"),
         ("POST", "/api/projects/p1/p6/financial-periods", b"", "global.add_edit_delete_financial_period_calendars"),
+        # TOOLS-006: Ch.11's procedure names the box for this window -- "To apply top-down
+        # estimations to a project, you must have the "Add/Edit Activities Except Relationships"
+        # privilege, which is set in the Security Profiles dialog box." (printed "Page 29 of 31").
+        # Writing the estimated weights is the first step of that same procedure, so it is gated
+        # with the apply rather than left free.
+        ("PUT", "/api/projects/p1/p6/top-down-estimation/weights", b"", "project.add_edit_activities_except_relationships"),
+        # The namespace is gated as one window, so its Function Point calculator travels with the
+        # apply: a POST there is a step of the procedure the box governs, not a browsing read.
+        ("POST", "/api/projects/p1/p6/top-down-estimation/function-points", b"", "project.add_edit_activities_except_relationships"),
+        ("POST", "/api/projects/p1/p6/top-down-estimation/plan", b"", "project.add_edit_activities_except_relationships"),
+        ("POST", "/api/projects/p1/p6/top-down-estimation/save", b"", "project.add_edit_activities_except_relationships"),
+        ("POST", "/api/projects/p1/p6/top-down-estimation/apply", b"", "project.add_edit_activities_except_relationships"),
+        ("POST", "/api/projects/p1/p6/top-down-estimation/history/td-1/apply", b"", "project.add_edit_activities_except_relationships"),
+        ("DELETE", "/api/projects/p1/p6/top-down-estimation/weights?scope_kind=activity&scope_id=A-1", b"", "project.add_edit_activities_except_relationships"),
     ],
 )
 def test_each_command_route_names_its_privilege(
@@ -222,6 +236,12 @@ def test_the_journal_route_follows_the_operation_it_carries() -> None:
         ("GET", "/api/projects/p1/risks"),
         ("GET", "/api/projects/p1/documents"),
         ("GET", "/api/projects/p1/p6/financial-periods"),
+        # Ch.11 gates the apply of a top-down estimate, not the dialog: browsing the WBS, the
+        # current units and the stored estimates stays on the ordinary project read.
+        ("GET", "/api/projects/p1/p6/top-down-estimation"),
+        ("GET", "/api/projects/p1/p6/top-down-estimation/catalogue"),
+        ("GET", "/api/projects/p1/p6/top-down-estimation/weights"),
+        ("GET", "/api/projects/p1/p6/top-down-estimation/history"),
         # Ch.11 lets any user open Tools and launch what the administrator defined, so the
         # menu and the launch payload are reads; only the dictionary writes cost a box.
         ("GET", "/api/projects/p1/external-applications"),
