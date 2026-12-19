@@ -3418,8 +3418,9 @@ export type WorkspaceRendererOptions = {
   onMenuSelect?: (menu: WorkspaceState["activeMenu"]) => void;
   openWindows?: readonly WorkspaceState["activeMenu"][];
   /**
-   * WS-011 — the tab-group arrangement the host holds for this project (Help v26 user-guide
-   * pages.txt:1718-1769). Absent or untiled means the window area shows the one active window, as before.
+   * WS-011 — the tab-group arrangement the host holds for this project (Help v26 engineering-v26
+   * pages.txt:1718-1769, printed page 7 of 93). Absent or untiled means the window area shows the one active
+   * window, as before.
    */
   tabGroups?: TabGroupArrangement | null;
   /** Clicking a tab inside a group, or dragging one into another group, activates it. */
@@ -4511,8 +4512,9 @@ function scheduleStageMarkup(stageId: string): string {
 }
 
 /**
- * WS-011 — the tiling plane. Help v26 "Tile windows horizontally or vertically" (user-guide
- * pages.txt:1718-1769) divides the window area into tab groups: `New Horizontal Tab Group` puts the active
+ * WS-011 — the tiling plane. Help v26 "Tile windows horizontally or vertically" (engineering-v26
+ * pages.txt:1718-1769, printed page 7 of 93) divides the window area into tab groups: `New Horizontal Tab
+ * Group` puts the active
  * tab in a band below the last one (:1738-1740), `New Vertical Tab Group` puts it in a group at the band's
  * outer-most edge (:1753-1755), a group holding a single tab paints only that tab's title bar rather than a
  * tab (:1730-1732), and the bars between the groups resize the pair they divide (:1766-1768).
