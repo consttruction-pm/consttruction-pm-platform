@@ -1,0 +1,23 @@
+head: 9b0298a7faf87083ddf2618ad473c9c7361b6425
+date: 2026-12-19T01:28:26Z
+witness: apps/web/e2e/level-resources-v26.mjs, last touched f75886351 2026-12-09
+scope searched: apps/web/src/**/*.ts
+--- witness selectors ---
+PRESENT  data-lr-conflict-row       emitted by the client in 1 place(s)
+PRESENT  data-lr-error              emitted by the client in 1 place(s)
+PRESENT  data-lr-move-empty         emitted by the client in 1 place(s)
+PRESENT  data-lr-move-row           emitted by the client in 1 place(s)
+PRESENT  data-lr-priority-add       emitted by the client in 2 place(s)
+PRESENT  data-lr-priority-order     emitted by the client in 2 place(s)
+PRESENT  data-lr-priority-row       emitted by the client in 1 place(s)
+PRESENT  data-lr-priority-select    emitted by the client in 2 place(s)
+PRESENT  data-lr-resource           emitted by the client in 4 place(s)
+PRESENT  data-lr-result             emitted by the client in 3 place(s)
+PRESENT  data-lr-result-verdict     emitted by the client in 1 place(s)
+PRESENT  data-lr-run-error          emitted by the client in 1 place(s)
+PRESENT  data-lr-source             emitted by the client in 1 place(s)
+--- control ---
+MISSING  data-lr-definitely-not-emitted no renderer emits it
+---
+selectors checked: 13, missing: 0, control reported the planted selector: 1
+VERDICT: WITNESS_SELECTORS_ALIVE
