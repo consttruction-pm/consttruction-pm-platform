@@ -4502,6 +4502,15 @@ function isTiledRender(arrangement: TabGroupArrangement | null | undefined): boo
 }
 
 /**
+ * WS-011 — the Activities window's stage node. The untiled root and a tab-group pane paint the same element
+ * and only differ in its id, so the lookup that refreshes the window on screen keeps answering exactly one
+ * node whether or not the area is divided.
+ */
+function scheduleStageMarkup(stageId: string): string {
+  return `<section id="${stageId}" class="cp-p6-module-stage" data-workspace-menu="schedule" hidden></section>`;
+}
+
+/**
  * WS-011 — the tiling plane. Help v26 "Tile windows horizontally or vertically" (user-guide
  * pages.txt:1718-1769) divides the window area into tab groups: `New Horizontal Tab Group` puts the active
  * tab in a band below the last one (:1738-1740), `New Vertical Tab Group` puts it in a group at the band's
@@ -4528,8 +4537,11 @@ function renderTabGroupHost(
     // other pane needs its own id: two nodes may not share one, and a second #cp-p6-module-stage would make
     // that lookup answer whichever pane the browser reached first rather than the window on screen.
     const stageId = key === state.activeMenu ? "cp-p6-module-stage" : `cp-tabgroup-stage-${group.id}`;
+    // The Activities window is its region plus the stage section the untiled root paints beside it, so a
+    // pane that showed Activities without that node would leave `#cp-p6-module-stage` answering nothing on a
+    // tiled page — what the browser witness measured (run 2, scenario 04).
     const raw = key === "schedule"
-      ? scheduleRegion()
+      ? `${scheduleRegion()}${scheduleStageMarkup(stageId)}`
       : renderP6ModuleStage(container, { ...state, activeMenu: key }, t, options, stageId);
     // Each pane is the window it shows, so it carries the menu token the per-window rules read. Without
     // it a tiled schedule pane inherits the root's active menu and `.cp-p6-split` stays hidden (5969).
@@ -4592,7 +4604,7 @@ function renderP6ModuleStage(
   options: WorkspaceRendererOptions,
   stageId = "cp-p6-module-stage",
 ): string {
-  if (state.activeMenu === "schedule") return `<section id="${stageId}" class="cp-p6-module-stage" data-workspace-menu="schedule" hidden></section>`;
+  if (state.activeMenu === "schedule") return scheduleStageMarkup(stageId);
   const navigation = getWorkspaceNavigation(state.activeMenu);
   const title = getWorkspaceNavigationLabel(navigation, state.locale);
   const status = getWorkspaceNavigationStatusLabel(navigation, state.locale);

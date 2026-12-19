@@ -5,6 +5,7 @@ import { renderMainWorkspace } from "./workspace-view.js";
 import type { WorkspaceMenuKey } from "./workspace-model.js";
 import { createWorkspaceState } from "./workspace-model.js";
 import {
+  activateTabGroupWindow,
   createTabGroupArrangement,
   tileHorizontally,
   tileVertically,
@@ -123,10 +124,15 @@ test("every pane hosts its window's real body, under an id no other pane owns", 
   const markup = paint(arrangement, windows);
   // Two panes, two distinct stages: the root stage id is unique and each group gets its own (:1727-1729).
   assert.match(markup, /id="cp-tabgroup-stage-group-1"/);
-  assert.equal((markup.match(/id="cp-p6-module-stage"/g) ?? []).length, 0, "the tiling plane owns the area");
-  // The Activities pane keeps the layout selector and the grid; the other keeps its module stage.
+  assert.equal((markup.match(/id="cp-p6-module-stage"/g) ?? []).length, 1, "exactly one stage answers the lookup");
+  // The Activities pane keeps the layout selector and the grid, and with them the stage node the untiled
+  // root paints beside the region; the other pane keeps its own module stage.
   assert.match(markup, /data-tabgroup-pane="group-2"[\s\S]*cp-layout-selector-host/);
+  assert.match(markup, /data-tabgroup-pane="group-2"[\s\S]*id="cp-p6-module-stage"/);
   assert.match(markup, /data-tabgroup-pane="group-1"[\s\S]*cp-tabgroup-stage-group-1/);
+  const pane = markup.slice(markup.indexOf('data-tabgroup-pane="group-2"'));
+  assert.match(pane, /id="cp-activity-grid"/, "the Activities pane hosts the real grid");
+  assert.match(pane, /<section id="cp-p6-module-stage" class="cp-p6-module-stage"[^>]*hidden/, "and its stage node, hidden as the untiled page hides it");
 });
 
 test("the pane showing the shell's active window keeps the root stage id, and no two panes share one", () => {
@@ -150,6 +156,26 @@ test("the pane showing the shell's active window keeps the root stage id, and no
     [],
     "the tiling plane introduces no new duplicate id",
   );
+});
+
+test("the root stage id follows the shell's active window, and every pane still owns a stage", () => {
+  const windows: WorkspaceMenuKey[] = ["schedule", "wbs", "project"];
+  const tiled = tileHorizontally(createTabGroupArrangement(windows, "wbs"), "wbs", windows);
+  assert.ok(tiled.ok);
+  // group-2 was tiled off and holds wbs; group-1 stayed with the rest. Activating inside a group is what
+  // main.ts does through activateTabGroupWindow, so the two paints below are states the shell can hold.
+  const onActivities = activateTabGroupWindow(tiled.arrangement, "schedule");
+  assert.equal(onActivities.bands[0].groups[0].active, "schedule", "the group shows the window the shell picked");
+  const markup = paint(onActivities, windows, "en", "schedule");
+  assert.equal((markup.match(/id="cp-p6-module-stage"/g) ?? []).length, 1, "one node answers the lookup");
+  assert.ok(markup.indexOf('id="cp-p6-module-stage"') < markup.indexOf('data-tabgroup-pane="group-2"'),
+    "the Activities pane answers it, because Activities is the window on screen");
+  const onWbs = paint(tiled.arrangement, windows, "en", "wbs");
+  assert.equal((onWbs.match(/id="cp-p6-module-stage"/g) ?? []).length, 1);
+  assert.ok(onWbs.indexOf('id="cp-p6-module-stage"') > onWbs.indexOf('data-tabgroup-pane="group-2"'),
+    "switching the shell's window moves the id to the pane that now shows it");
+  assert.match(onWbs, /data-tabgroup-pane="group-2"[^>]*>[\s\S]*?<section id="cp-p6-module-stage"/);
+  assert.match(onWbs, /data-tabgroup-pane="group-1"[^>]*>[\s\S]*?<section id="cp-tabgroup-stage-group-1"/);
 });
 
 test("a pane's body leaves the single-window switch, so the root's active menu cannot hide it", () => {
