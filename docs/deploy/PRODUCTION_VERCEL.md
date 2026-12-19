@@ -7621,55 +7621,56 @@ registry is 65 contiguous steps with `drift-settlement-register` still at 64, an
 REJECTED as `['docs/deploy/PRODUCTION_VERCEL.md']`.
 
 **Row 69's blocked half is now a witnessed one.** That row's blocker was a served build predating the
-settlement family: both of its paths answered 404 `ROUTE_NOT_FOUND`. On this build they answer their own
-gates. `GET /api/deployment/drift/settlements` returns 401 `SESSION_REQUIRED` in 153 bytes with
-`contract_version: cubi-drift-settlement.v1` and `message_key: error.session.required`, the same answer
-with a garbage cookie and without one; `POST`, `PUT`, `DELETE` and `PATCH` sent with a cookie return 403
-`CSRF_TOKEN_INVALID` in 29 bytes while the same `POST` with no cookie returns the 401 just quoted, so the
-CSRF gate stands before the session gate for writes on production
-(@`door-probe-row69-post-0cb00bc44-1797654580.json`, whose verdict names `mounted`, `family_answered`,
-`csrf_gate_holds`, `origin_gate_holds` and `nothing_written` all true). Two controls keep that reading
-narrow instead of universal: `/api/deployment/drift/nope`, a path under the same prefix that nothing owns,
-is still 404 `ROUTE_NOT_FOUND` in 105 bytes, and `/api/audit` returns a *different* 401 -
-`SESSION_NOT_FOUND`, 107 bytes - so a `SESSION_REQUIRED` here is this family's wrapper answering rather
-than the platform's default response.
+settlement family: its path answered 404 `ROUTE_NOT_FOUND`, and row 70 read the same 404 behind its
+catalog door at 03:27:09Z. On this build they answer their own gates. `GET
+/api/deployment/drift/settlements` returns 401 `SESSION_REQUIRED` in 153 bytes with `contract_version:
+cubi-drift-settlement.v1` and `message_key: error.session.required`, the same answer with a garbage cookie
+and without one; `POST`, `PUT`, `DELETE` and `PATCH` sent with a cookie return 403 `CSRF_TOKEN_INVALID` in
+29 bytes while the same `POST` with no cookie returns the 401 just quoted, so the CSRF gate stands before
+the session gate for writes on production (@`door-probe-row69-post-0cb00bc44-1797654580.json`, whose
+verdict names `mounted`, `family_answered`, `csrf_gate_holds`, `origin_gate_holds` and `nothing_written`
+all true). Two controls keep that reading narrow instead of universal: `/api/deployment/drift/nope`, a
+path under the same prefix that nothing owns, is still 404 `ROUTE_NOT_FOUND` in 105 bytes, and
+`/api/audit` returns a *different* 401 - `SESSION_NOT_FOUND`, 107 bytes - so a `SESSION_REQUIRED` here is
+this family's wrapper answering rather than the platform's default response.
 
 **Row 70's door is mounted, and it is not the settlement door.** `GET /api/deployment/catalog` answers 401
 `SESSION_REQUIRED` in 151 bytes carrying `contract_version: cubi-schema-catalog.v1`, beside the settlement
 path's `cubi-drift-settlement.v1` in 153: from outside, and with no credential, the two doors are told
 apart by the contract their refusal names (@`catalog-probe-row70-post-0cb00bc44-1797654602.json`). A
 `POST` with a foreign Origin is 403 `CSRF_ORIGIN_MISMATCH` in 31 bytes and with the right Origin 403
-`CSRF_TOKEN_INVALID`, so the ordering row 68 recorded still governs production, and the probe says
+`CSRF_TOKEN_INVALID`, so the ordering row 69 recorded still governs production, and the probe says
 `verb_gate_observable_from_outside: false` rather than crediting itself with the catalog's 405. The ready
 body measured 856 bytes before the sequence and 856 bytes after it, so nothing was written.
 
-**The gap now has an interval, not an adjective.** Row 69 wrote that the alias "sits unbuilt" and the
-register never attached a duration to it. @`promotion-delay-row70-20261219T00-1797654620.json` joins `git
-log --since` against `origin/main` with `vercel ls --prod --json`, giving each landing the first
-production build created at or after it: eleven landings since 00:00:00Z, all promoted, at +14,643,
-+13,696, +13,666, +13,434, +11,241, +10,981, +10,173, +8,797 and +1,292 seconds, plus two at +4
-(`7b979b725`, and this row's `0cb00bc44`), median 10,981 seconds. One build therefore carried nine
-landings at once. That is a promotion queue, not a stopped pipeline, and
+**The gap now has an interval, not an adjective.** Row 69 wrote that "the ceiling is per-target, previews
+keep building, the production alias does not" and attached no duration to that sentence.
+@`promotion-delay-row70-20261219T00-1797654620.json` joins `git log --since` against `origin/main` with
+`vercel ls --prod --json`, giving each landing the first production build created at or after it: eleven
+landings since 00:00:00Z, all promoted, at +14,643, +13,696, +13,666, +13,434, +11,241, +10,981, +10,173,
++8,797 and +1,292 seconds, plus two at +4 (`7b979b725`, and this row's `0cb00bc44`), median 10,981
+seconds. Ten of the eleven rows name the same build, `dpl_E37EPume51qg8bsygRfNQrmyY28D`: nine of them were
+already waiting when it was created. That is a promotion queue, not a stopped pipeline, and
 @`preview-vs-prod-row71-1797654924.json` shows the asymmetry directly: in the same 300-minute window 13
 Preview deployments were created against 2 production ones, preview gaps running 874 to 2,396 seconds with
 a median of 1,150 while the production series contains a 15,944-second gap and a 20,734-second one. The
 reader was self-tested before it printed a single delay, because its first version dropped the minutes of
-`+03:30` and put every landing half an hour early; the five planted cases report `CLOCK_SELFTEST PASS` in
-that artifact.
+`+03:30` and put every landing half an hour early; the five planted offset cases in that artifact each
+read true, and the instrument refuses to write a delay if one does not.
 
 **What production carries now, and what it still withholds.** The served ready body is 856 bytes over 35
 keys with `version 65` and `tables 172` - two tables above the 170 and two bytes above the 854 that row 70
 read at 03:27:09Z, because main's own arrivals landed in between - and it answers `revision_open: 1`,
-`revision_entries: 1`, `settlements_unreadable: false` with `settled` among step 5's keys, so rows 66 and
-68 are being read on production rather than only asserted offline. It still publishes no field literally
-named `structure_manifest` (`has_structure_manifest: false`, `cubi_names: []`): the whole-schema hash
-remains the only relation-blind answer, which is exactly the gap row 70's door exists to close.
+`revision_entries: 1`, `settlements_unreadable: false` with `settled` among step 5's keys, which is row
+67's mapping answering on production rather than only in its offline tests. It still publishes no field
+literally named `structure_manifest` (`has_structure_manifest: false`, `cubi_names: []`): the whole-schema
+hash remains the only relation-blind answer, which is exactly the gap row 70's door exists to close.
 
 **What this does not prove.** The catalog's per-relation answer has not been read from production. The
 door is mounted and gated, and everything behind the 401 requires a platform-owner session, which is the
 owner's credential and was never obtained from this line; no write verb has been witnessed on either door
-either. The canonical-origin choice that row 67's alias map costed is untouched - this row watched the
-`-git-main-` alias follow main and says nothing about the naked hostname or the short domain. And no
-capability code changed: `git diff --name-only 0cb00bc44..HEAD` prints one path,
-`docs/deploy/PRODUCTION_VERCEL.md`, so row 70's gates carry unchanged and this row is measurement only,
-with its numbers readable from the six artifacts above rather than restated from memory.
+either. The canonical-origin choice row 43's alias map opened, and whose price row 59 measured, is
+untouched - this row watched the `-git-main-` alias follow main and says nothing about the naked hostname
+or the short domain. And no capability code changed: `git diff --name-only 0cb00bc44..HEAD` prints one
+path, `docs/deploy/PRODUCTION_VERCEL.md`, so row 70's gates carry unchanged and this row is measurement
+only, with its numbers readable from the eight artifacts above rather than restated from memory.
