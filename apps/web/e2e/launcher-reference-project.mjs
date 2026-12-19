@@ -15,6 +15,10 @@
  * what the gate reads is the stamped verdict in the artifact, not the exit code. The product claim above the
  * fold is a 2026-12-10 measurement, and the scenarios below deliberately do not re-assert it.
  *
+ * Reads and the card click go through a bounded transport retry (see `read`): run 50454933538 died on
+ * "Inspected target navigated or closed" before it could observe anything, which is the shape
+ * launcher-open-recovery-v26.mjs already tolerates. `report.transport` records how often it fired.
+ *
  * Usage:
  *   CUBI_PREVIEW_URL=http://host:port node e2e/launcher-reference-project.mjs   # attach to a running preview
  *   node e2e/launcher-reference-project.mjs CUBI-REF-002 preview-rps-01          # boot a managed preview
@@ -41,9 +45,52 @@ const mountBudgetMs = Number(process.env.CUBI_MOUNT_BUDGET_MS || 15000);
 const outDir = join(artifactsDir, "launcher-reference-project");
 mkdirSync(outDir, { recursive: true });
 
+// CDP rejections that mean the document is moving rather than that CUBI failed. Same set as
+// launcher-open-recovery-v26.mjs:43, which is the harness that proved this shape in CI.
+const TRANSIENT = /navigated or closed|Cannot find context|not attached|target closed|Execution context was destroyed/i;
+const transport = { retries: 0, last: null };
+
+/**
+ * An evaluate that survives a navigation committing underneath it. preview-e2e tolerates the rejection
+ * inside its own waitFor; a harness that polls the page once a second has to tolerate it too, or the run
+ * dies on transport instead of on an expectation. The retry is bounded, so a page that never settles still
+ * fails the scenario it is inside - which is what round 50454933538 of this unit could not do, because the
+ * throw landed outside every scenario and left `attempts` empty.
+ */
+async function read(page, expression, options = {}, budgetMs = 30000) {
+  const deadline = Date.now() + budgetMs;
+  for (;;) {
+    try {
+      return await page.evaluate(expression, options);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!TRANSIENT.test(message) || Date.now() >= deadline) throw error;
+      transport.retries += 1;
+      transport.last = message;
+      await sleep(500);
+    }
+  }
+}
+
+/** The same window for the click: the card is clickable, it is the document that is moving. */
+async function clickLive(page, selector, budgetMs = 30000) {
+  const deadline = Date.now() + budgetMs;
+  for (;;) {
+    try {
+      return await page.click(selector);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!TRANSIENT.test(message) || Date.now() >= deadline) throw error;
+      transport.retries += 1;
+      transport.last = message;
+      await sleep(500);
+    }
+  }
+}
+
 /** What the page shows right now: launcher cards, a mounted shell, or neither. */
 async function surface(page) {
-  return page.evaluate(`(() => {
+  return read(page, `(() => {
     const cards = [...document.querySelectorAll(".cp-project-option[data-project-id]")];
     return {
       cards: cards.map((card) => ({
@@ -65,12 +112,12 @@ async function surface(page) {
 /** Sign in and land on the launcher. Reused per target so each attempt starts from a clean boot. */
 async function enterLauncher(page) {
   await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, "login");
-  const personas = await page.evaluate('Boolean(document.querySelector(".persona"))');
+  const personas = await read(page, 'Boolean(document.querySelector(".persona"))');
   if (!personas) {
-    await page.evaluate('fetch("/preview/logout", { method: "POST", redirect: "manual" }).then((response) => response.status)', { awaitPromise: true });
+    await read(page, 'fetch("/preview/logout", { method: "POST", redirect: "manual" }).then((response) => response.status)', { awaitPromise: true });
     await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, ".persona", "persona cards after sign out");
   }
-  const adminClicked = await page.evaluate(`(() => {
+  const adminClicked = await read(page, `(() => {
     const button = [...document.querySelectorAll("form button")].find((item) => (item.textContent || "").trim().startsWith("Project administrator"));
     if (!button) return false;
     button.click();
@@ -120,7 +167,7 @@ function scenario(id, name, ok, details) {
     : { id, name, status: "fail", at, details, error: `not observed: ${JSON.stringify(details)}` });
 }
 
-const report = { contract: "cubi-launcher-open-attempt.v1", baseUrl, gitHead: gitHead(), testedCodeSha, capturedAt: new Date().toISOString(), mountBudgetMs, attempts: [] };
+const report = { contract: "cubi-launcher-open-attempt.v1", baseUrl, transport, gitHead: gitHead(), testedCodeSha, capturedAt: new Date().toISOString(), mountBudgetMs, attempts: [] };
 
 try {
   for (const target of targets) {
@@ -150,7 +197,7 @@ try {
     }
     scenario(`${target}-card-offered`, `${target}: the launcher offers this project card`, true,
       { shared: card.shared, disabledOnArrival: card.disabled });
-    await page.click(`.cp-project-option[data-project-id="${target}"]`);
+    await clickLive(page, `.cp-project-option[data-project-id="${target}"]`);
     let mountedMs = null;
     for (let waited = 0; waited <= mountBudgetMs; waited += 500) {
       const seen = await surface(page);
