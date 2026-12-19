@@ -30,7 +30,11 @@ import { Page, launchChrome, startManagedRuntime, waitForHttp, artifactsDir, git
 let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
-const outDir = join(artifactsDir, "visual-acceptance-v26");
+// The witness gate judges apps/web/e2e/artifacts/<harness file name>. This directory dropped the
+// "workspace-" prefix, so run 50416310902 printed "PASS 6 visual cells at bc9011ea5" with harness_exit=0 and
+// the gate still refused it: no_evidence_json path=apps/web/e2e/artifacts/workspace-visual-acceptance-v26.
+const evidenceSubdir = "workspace-visual-acceptance-v26";
+const outDir = join(artifactsDir, evidenceSubdir);
 const durableDir = join(artifactsDir, "..", "..", "..", "..", "docs", "workspace", "evidence", "visual-acceptance-v26-2026-11-12");
 mkdirSync(outDir, { recursive: true });
 mkdirSync(durableDir, { recursive: true });
@@ -50,7 +54,7 @@ function assert(condition, message) {
 }
 
 async function capture(page, name) {
-  const file = `visual-acceptance-v26/${name}.png`;
+  const file = `${evidenceSubdir}/${name}.png`;
   await page.screenshot(file);
   copyFileSync(join(artifactsDir, file), join(durableDir, `${name}.png`));
   screenshots.push(`${name}.png`);
@@ -293,6 +297,23 @@ async function main() {
     apiFailures,
   };
 
+  // A cell is pushed only after every verify() for that viewport and locale has passed, so the cell list *is*
+  // the scenario list; saying so in the shape the gate reads is what makes a green browser leg citable. Both
+  // write paths go through seal(), so a report can never be on disk without a status.
+  function seal(status) {
+    report.finishedAt = new Date().toISOString();
+    report.status = status;
+    report.scenarios = cells.map((cell, index) => ({
+      id: String(index + 1).padStart(2, "0"),
+      name: `visual cell ${cell.viewport?.width}x${cell.viewport?.height} ${cell.locale}`,
+      status: "pass",
+      at: report.finishedAt,
+    }));
+    const json = JSON.stringify(report, null, 2);
+    writeFileSync(join(outDir, "workspace-visual-acceptance-v26.json"), json);
+    writeFileSync(join(durableDir, "workspace-visual-acceptance-v26.json"), json);
+  }
+
   try {
     await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
     await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, "login");
@@ -396,15 +417,11 @@ async function main() {
 
     assert(exceptions.length === 0, `runtime exceptions: ${exceptions.join(" | ")}`);
     assert(apiFailures.length === 0, `HTTP 5xx responses: ${JSON.stringify(apiFailures)}`);
-    report.finishedAt = new Date().toISOString();
-    writeFileSync(join(outDir, "workspace-visual-acceptance-v26.json"), JSON.stringify(report, null, 2));
-    writeFileSync(join(durableDir, "workspace-visual-acceptance-v26.json"), JSON.stringify(report, null, 2));
+    seal("passed");
     log(`\nPASS ${cells.length} visual cells at ${testedCodeSha}`);
   } catch (error) {
-    report.finishedAt = new Date().toISOString();
     report.error = String(error && error.stack ? error.stack : error);
-    writeFileSync(join(outDir, "workspace-visual-acceptance-v26.json"), JSON.stringify(report, null, 2));
-    writeFileSync(join(durableDir, "workspace-visual-acceptance-v26.json"), JSON.stringify(report, null, 2));
+    seal("harness-error");
     throw error;
   } finally {
     // The preview this harness booted goes down first: browser teardown can throw on a page that never
