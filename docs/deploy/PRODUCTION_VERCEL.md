@@ -35,7 +35,7 @@ preview personas and demo data are never used by the production composition.
 | `/cubi`, `/cubi/login`, `/enterprise` | `api/shell.py` | `/cubi` and `/cubi/login` answer the 776-byte public shell, `/cubi/dashboard` redirects; `/enterprise` is a `308` to `/cubi/` |
 | `/api/admin/...`, `/api/enterprise/tasks`, `/api/deployment/...`, `/api/v1/schedule/...` | `api/index.py` | an anonymous read refuses in 27, 69, 107, 124, 151 or 153 bytes |
 | `/api/signup`, `/api/account/password`, `/api/oauth/...`, `/api/mcp`, `/preview` | `api/index.py` | anonymous reads and writes answer 400, 401, 403 or 405, never a 404 |
-| `/.well-known/oauth-authorization-server` | no rewrite source | the issuer metadata answers only under `/api`: 200, 1,266 bytes, naming the configured origin |
+| `/.well-known/oauth-authorization-server` | `api/index.py` via the deployed rewrite | issuer root answers 200 in 1,266 bytes with `no-store`, naming the configured origin (row 75) |
 
 Everything else returns 404 for an authenticated caller, and a path the rewrite map does not name is
 answered by the platform instead: an unknown static path is a 79-byte `text/plain` "The page could
@@ -8112,3 +8112,113 @@ across all of them (`d16a4d29658eb957259643bdbcc842e29084fe56`). The canonical-o
 row 43's alias map opened and row 59 priced stays with the owner, as does the
 `0bf5edcddbf59896`/`421eb7f3d904642b` fingerprint pair, and the `.well-known` rewrite source named above
 is a proposal this row did not implement.
+
+## 2026-12-19 — the deployed configuration, not the repository-root copy, was missing the discovery document
+
+Row 74 recorded what the deployed application answers and left one routing-table cell
+describing a gap as though it were the design: `/.well-known/oauth-authorization-server` was
+listed with "no rewrite source". RFC 8414 fixes the metadata document at the issuer root, so a
+connector that follows the standard is answered by the platform rather than by CUBI, while the
+runtime already knew how to serve it. This row closes the mapping in the configuration that is
+actually deployed, and makes that configuration, not a hand-written query string, the thing the
+tests read.
+
+The divergence lives between two committed files. `dump-row75-configs.py` read both off
+`origin/main` at 10:40:26Z (@`row75-config-maps-1797676826.json`): the repository-root
+`vercel.json` has 24 rewrites, 11 header entries, 5,188 bytes over 246 lines, names the document
+at rewrite index 23 with destination
+`/api?__path=.well-known/oauth-authorization-server`, and puts it first in header order.
+`apps/web/vercel.json` has 29 rewrites, 11 header entries, 5,876 bytes over 274 lines, names the
+document nowhere, and opens its header order with `/api/(.*)`. Each side holds sources the other
+lacks: only the root copy names the discovery document, only the deployed copy names four
+`/dist/*.bundle.js` rewrites plus `/preview` and `/preview/:path*`. No source that both files
+name disagrees about its destination, and the only header entries that differ are the document
+(root only) and `/preview/(.*)` (deployed only).
+
+The deployed copy is `apps/web/vercel.json` because the project's `rootDirectory` is `apps/web`
+(@`row75-project-inspect-1797677700.json`), which is also what
+`tests/test_vercel_entrypoints.py:3-4` states, so the root file's own `buildCommand` and
+`outputDirectory` fields never reach that project. The served result matched the deployed file
+rather than the root one. At 10:37:16Z four anonymous GETs against the production alias, which
+then resolved to `dpl_2h3BPQBsARBxQ5kNZY1ZZ5DvLGvt` (created 09:54:44Z, target production, READY
+in 53,347 ms, @`row75-alias-inspect-before-1797676740.json`), returned: issuer root 404 in 79
+bytes with `cache-control: public, max-age=0, must-revalidate` and `x-vercel-error: NOT_FOUND`;
+`/.well-known/openid-configuration` 404 in 79 bytes; `/.well-known/security.txt` 404 in 79
+bytes; and the nested `/api/.well-known/` form 200 in 1,266 bytes of
+`application/json; charset=utf-8` with `cache-control: no-store, no-store`, `age: 0` and
+`x-vercel-cache: MISS` (@`row75-discovery-before-landing-1797676639.json`).
+
+That pair is the whole diagnosis. The decode at `production_web.py:445-454` restores an
+issuer-root path from the `__path` query the rewrite supplies instead of nesting it under `/api`,
+and `test_metadata_arrives_through_the_hosted_rewrite_form` handed it a query written by hand:
+the handler was tested, the mapping was not, and no test could notice that the file Vercel
+builds from never produces that query.
+
+The fix is one exact source, not `/.well-known/:path*`. Two of the four probes above stay
+platform 404s on purpose, and the new parity test asserts that no other `/.well-known/*` source
+exists in either configuration, so a future catch-all cannot divert an unauthenticated path into
+the session-gated function. `patch-row75.py` spliced the change behind unique-anchor
+assertions, re-parsed the JSON, and compiled both test modules:
+`apps/web/vercel.json:132-135` adds the rewrite and `:138-150` adds the `no-store` and `nosniff`
+entry, taking the deployed configuration from 29 to 30 rewrites and from 11 to 12 header entries,
+5,876 to 6,298 bytes. `tests/test_vercel_entrypoints.py:132-133` and `:153-154` assert the new
+rewrite and headers for the deployed file and `:157-183` is the parity test over both committed
+configurations. `tests/test_oauth_production_web.py:329-339` reads the query out of
+`apps/web/vercel.json` and `:358-370` follows it end to end. Two modules that read the same
+configurations without being touched stayed green: 17 passed in
+`tests/test_vercel_preview_runtime.py` and 10 in `tests/test_workspace_shell_routing.py`
+(@`row75-siblings-1797678973.json`).
+
+`run-row75-tests.py` shows those assertions can fail. On the spliced tree 27 passed in
+31.4 s. With exactly one line mutated, the rewrite source renamed to
+`/planted-not-the-document` while the identical headers line stayed in place, 3 failed and 24
+passed against the same 27-outcome collection: the two new tests plus
+`test_project_configuration_targets_the_authenticated_runtime`. The file then restored
+byte-identically at digest `072417258eba` (@`row75-tests-1797678240.json`).
+
+CI gated the unit on its own census of the exact head, because the three files this unit owns are the
+only code it touches. `land-2582.py` fetched the refs, re-predicted `git merge-tree` against main inside
+its own invocation, and read 8 GitHub Actions rows with 84 of 84 declared steps executed, no row red, no
+zero-step job and no billing annotation (@`census-2481-ef59a158b-1797697552.json`); `ef59a158b` carried
+one commit whose diff is insertions only, 17, 28 and 36 lines. Main had moved once since row 74 landed -
+`d3daf0866`, another line's scenario work, 52 files - and none of them is a path this row owns, so the
+prediction was retaken on the fresh tip rather than reused. The REST merge pinned that sha and squashed
+to `b29ce4e3d`, the instrument finishing at 16:24:06Z (@`land-2582-1797697446.json`).
+
+**One instrument misread its own landing and the repair is recorded.** That gate proved per-path blob
+identity and tree equality, but then diffed the PR head against the new main tip, so it counted the 52
+files the unrelated landing had brought and printed `landing_all_blob_equal false`. A squash landing is
+measured against the main tip that stood before it. `prove-2582-landing.py` re-derives the claim from the
+recorded prediction and fresh reads: the landing tree is `fdbbeb03a793b6d0`, exactly the merge-tree the
+gate predicted in its own invocation; `git diff --name-only d3daf0866..b29ce4e3d` names precisely the
+three owned paths; each of their blobs is byte-identical from head to landing; `vercel.json` at the
+repository root is untouched; and the register blob is still row 74's `2d871c5877`. Three planted errors -
+an extra path in the diff set, a replaced blob, a one-character tree - are caught by the same predicates
+that pass on the real data (@`prove-2582-landing-1797697637.json`).
+
+**What arrived, and how fast.** The landing commit is stamped 16:26:04Z, and the build the production
+alias resolved to at 16:34:08Z is `dpl_9vDYXiPfPXiMYyUUhwvofASJZ2Ra`, created 16:26:08Z - 4.8 s after the
+landing - target production, READY in 52,591 ms, and the project list names `b29ce4e3d` as its
+`meta.githubCommitSha`, which is the attribution an alias inspection alone cannot give
+(@`row75-after-landing-b29ce4e3d-1797698029.json`). It is the third sub-five-second pairing this host has
+shown, after the 4 s and 5 s entries of the last promotion census
+(@`promotion-delay-row70-20261219T08-1797675839.json`). On that build the four before-reads change in
+exactly one place: the issuer root now answers 200 in 1,266 bytes of `application/json; charset=utf-8`
+with `age: 0`, `x-vercel-cache: MISS` and `cache-control: no-store, no-store` - the rewrite's header
+beside the runtime's own - naming `https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`
+as the issuer across 14 metadata members; the nested `/api/.well-known/` form still answers 200 in the
+same 1,266 bytes; and `/.well-known/openid-configuration` and `/.well-known/security.txt` are still 404
+in 79 bytes (@`row75-discovery-after-landing-1797698072.json`).
+
+The register moves in two places and keeps its shape in both. The living routing table holds the same
+number of rows because the discovery cell is rewritten in place rather than added, and nothing above
+this row shifts: the living limit that row 74 left at 396 stays at 396, row 74's own heading stays at
+7918, and this row's heading sits at 8116 in 75 `## ` headings and 8,225
+lines.
+
+What this row does not settle. Which hostname is canonical remains an owner decision: row 59
+measured three documented hostnames serving three different applications, with the naked project
+host carrying a production-targeted build that exposes no API at all
+(@`row59-host-census-probe-1797516883.json`). So does whether the two committed project
+configurations should keep diverging or one should be generated from the other, which is the
+reason this row maps the document in the deployed copy and leaves the root copy alone.
