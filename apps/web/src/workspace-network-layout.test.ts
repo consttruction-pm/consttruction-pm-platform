@@ -364,7 +364,13 @@ test("network context menus carry Help's Reorganize rows and the options dialog"
   const record = { state, options: {} };
   const empty: WorkspaceContextTarget = { kind: "network-empty", anchor: {} as HTMLElement };
   const emptyItems = workspaceMenuItems(record as never, empty);
-  assert.deepEqual(emptyItems.map((item) => item.command), ["network-reorganize", "network-reorganize-all", "network-options"]);
+  assert.deepEqual(emptyItems.map((item) => item.command), [
+    "network-reorganize",
+    "network-reorganize-all",
+    "network-options",
+    "network-save-positions",
+    "network-open-positions",
+  ]);
   assert.equal(emptyItems[0]?.label, "Reorganize");
   assert.equal(emptyItems[1]?.label, "Reorganize All");
   assert.match(emptyItems[2]?.label ?? "", /Activity Network Options/);
@@ -374,8 +380,14 @@ test("network context menus carry Help's Reorganize rows and the options dialog"
     activityId: "A",
     anchor: {} as HTMLElement,
   });
-  const tail = activityItems.slice(-3).map((item) => item.command);
-  assert.deepEqual(tail, ["network-reorganize", "network-reorganize-all", "network-options"]);
+  const tail = activityItems.slice(-5).map((item) => item.command);
+  assert.deepEqual(tail, [
+    "network-reorganize",
+    "network-reorganize-all",
+    "network-options",
+    "network-save-positions",
+    "network-open-positions",
+  ]);
 });
 
 test("View shows Help's Activity Network Options row gated to the Activities window and loaded logic", () => {
