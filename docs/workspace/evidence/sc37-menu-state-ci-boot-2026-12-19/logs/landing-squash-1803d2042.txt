@@ -1,0 +1,84 @@
+SC-37 - the landing record for PR 2584, squash 1803d2042 on main.
+Written 2026-12-19 by scripts/record-sc37-landing.py, which runs the shared prover
+(docs/workspace/evidence/sc35-flyout-retry-2026-12-18/scripts/prove-sc35-squash-landing.py) with --unit
+set to this folder and refuses unless its verdict lines land at line starts.
+
+  squash ............................... 1803d20422d6a2de7a1d2c354734c211bdeb5a03
+  its single parent (pre-merge main) ... 257b56d27093e0f1b45ffe5e8d369ba61453879f
+  the gated branch tip ................. e8241267e
+  merge-tree prediction ................ 9e23db5c212c
+  landed paths, and paths outside them . 56, 2
+  origin/main now ...................... 6cab0ab2b
+  check buckets at landing ............. test (3.13)=pass, typecheck (apps/mobile)=pass, typecheck (apps/web)=pass, typecheck (apps/desktop)=pass, typecheck (apps/client-sync)=pass, test (3.11)=pass, web=pass, test (3.12)=pass, Vercel – cubi-web-preview=fail
+
+== the prover's own transcript, verbatim (controls planted, so a release is earned) ==
+  sc37-menu-state-ci-boot-2026-12-19 squash-landing proof, read from the repository at C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc37-doc
+  Ran: C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe -X utf8 -B C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc37-doc\docs\workspace\evidence\sc35-flyout-retry-2026-12-18\scripts\prove-sc35-squash-landing.py --root C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc37-doc --squash 1803d20422d6a2de7a1d2c354734c211bdeb5a03 --parent 257b56d27093e0f1b45ffe5e8d369ba61453879f --branch e8241267ede0116421cbf52218d8988475e84ae0 --unit docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19 --control-mismatch --control-rewritten --control-dropped
+  == real: squash 1803d2042 over parent 257b56d27, branch e8241267e, merge base 2f6d441b7
+    1. merge-tree prediction 9e23db5c212c vs squash tree 9e23db5c212c -> equal True
+    2. landed 56 paths vs branch delta 56 -> landed-not-branch 0, branch-not-landed 0
+    3. paths whose blob on main differs from the branch's blob: 0
+    2b. paths present on one side only, though the name is in both deltas: 0
+    landed 56 path(s): 54 under docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19, 2 outside it
+       outside apps/web/e2e/projects-scenario-menu-state-e2e.mjs
+       outside docs/audit/fix-log-scenario.md
+  VERDICT: SC37 LANDING PROOF PASS (real)
+  
+  == control A (check 1): an earlier first-parent tip 11dc8a22cf039f115b42880e17a1109b5f4a5037 cannot predict this squash tree
+  == mismatch: squash 1803d2042 over parent 257b56d27, branch 11dc8a22c, merge base 2f6d441b7
+    1. merge-tree prediction c86d4b829b63 vs squash tree 9e23db5c212c -> equal False
+    2. landed 56 paths vs branch delta 55 -> landed-not-branch 1, branch-not-landed 0
+       EXTRA docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/logs/index-controls-11dc8a22c.txt
+    3. paths whose blob on main differs from the branch's blob: 1 -> docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scope.md
+    2b. paths present on one side only, though the name is in both deltas: 0
+    landed 56 path(s): 54 under docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19, 2 outside it
+       outside apps/web/e2e/projects-scenario-menu-state-e2e.mjs
+       outside docs/audit/fix-log-scenario.md
+  VERDICT: SC37 LANDING PROOF REFUSES (mismatch)
+    because the squash tree is not what merging 257b56d27 and 11dc8a22c predicts
+    because 1 path(s) arrived on main that this branch never touched
+    because 1 path(s) landed with different bytes than the gated branch carried
+  control A convicted by check 1: the squash tree is not what merging 257b56d27 and 11dc8a22c predicts; 1 path(s) arrived on main that this branch never touched; 1 path(s) landed with different bytes than the gated branch carried
+  
+  == control B (check 3): the gated tip with one unit file's bytes changed, unreachable commit
+    planted in docs/audit/fix-log-scenario.md -> a53b4e456 (commit 593a3338d, tree 8b2aafcde)
+  == rewritten: squash 1803d2042 over parent 257b56d27, branch 593a3338d, merge base 2f6d441b7
+    1. merge-tree prediction 85acfe43006e vs squash tree 9e23db5c212c -> equal False
+    2. landed 56 paths vs branch delta 56 -> landed-not-branch 0, branch-not-landed 0
+    3. paths whose blob on main differs from the branch's blob: 1 -> docs/audit/fix-log-scenario.md
+    2b. paths present on one side only, though the name is in both deltas: 0
+    landed 56 path(s): 54 under docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19, 2 outside it
+       outside apps/web/e2e/projects-scenario-menu-state-e2e.mjs
+       outside docs/audit/fix-log-scenario.md
+  VERDICT: SC37 LANDING PROOF REFUSES (rewritten)
+    because the squash tree is not what merging 257b56d27 and 593a3338d predicts
+    because 1 path(s) landed with different bytes than the gated branch carried
+  control B convicted by check 3: the squash tree is not what merging 257b56d27 and 593a3338d predicts; 1 path(s) landed with different bytes than the gated branch carried
+  
+  == control C (check 2): the gated tip with one landed unit path removed, unreachable commit
+    dropped apps/web/e2e/projects-scenario-menu-state-e2e.mjs from e8241267e (commit 6b366b36a, tree 138940a14)
+  == dropped: squash 1803d2042 over parent 257b56d27, branch 6b366b36a, merge base 2f6d441b7
+    1. merge-tree prediction 01c0bae7097d vs squash tree 9e23db5c212c -> equal False
+    2. landed 56 paths vs branch delta 56 -> landed-not-branch 0, branch-not-landed 0
+    3. paths whose blob on main differs from the branch's blob: 1 -> apps/web/e2e/projects-scenario-menu-state-e2e.mjs
+    2b. paths present on one side only, though the name is in both deltas: 1 -> apps/web/e2e/projects-scenario-menu-state-e2e.mjs
+    landed 56 path(s): 54 under docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19, 2 outside it
+       outside apps/web/e2e/projects-scenario-menu-state-e2e.mjs
+       outside docs/audit/fix-log-scenario.md
+  VERDICT: SC37 LANDING PROOF REFUSES (dropped)
+    because the squash tree is not what merging 257b56d27 and 6b366b36a predicts
+    because 1 path(s) landed with different bytes than the gated branch carried
+    because 1 path(s) differ in presence between main and the branch tip, so the landing kept or lost a file this branch does not have
+  control C convicted by check 2: the squash tree is not what merging 257b56d27 and 6b366b36a predicts; 1 path(s) landed with different bytes than the gated branch carried; 1 path(s) differ in presence between main and the branch tip, so the landing kept or lost a file this branch does not have
+  
+  == controls
+  VERDICT: CONTROLS HOLD (each planted state was convicted by the check that should catch it)
+  
+  HEAD before 1a3fa9144 == after 1a3fa9144: True (the proof moves no refs and checks nothing out)
+  worktree after the run: 0 tracked modification(s), 0 untracked line(s)
+
+The three controls are planted states, not descriptions: a mismatched tree, one rewritten blob, and one
+dropped landed path. Each has to be refused by the check that would catch it, and the recorder here also
+refuses a transcript in which a verdict word only appears inside a sentence.
+
+VERDICT: SC-37 LANDING RECORD WRITTEN FROM THE PROVER

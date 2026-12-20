@@ -1,0 +1,60 @@
+SC-37 - the CI shape of the merged docs-only comparators, read from GitHub
+Taken 2026-12-19 in the Line 2 SC-37 worktree, branch line2/sc37-landing-record-2026-12-19; the tree was clean when it ran - no tracked
+edit and no untracked path outside docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19. Inside the bundle it held 2 untracked record(s) and 1
+modified file(s), named below, which are this unit's own evidence rather than inputs the command read:
+  untracked: docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/logs/index-controls-f8e6b2fd8.txt, docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/logs/scratch-inventory-f8e6b2fd8.txt
+  modified: docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/logs/scratch-inventory-4c64a5f1d.txt
+  head this record was written at .... 09cbc1670dd752c96e51b29392c8aacf1f57d09d
+  run from ........................... .
+Commands, verbatim:
+  py -3 -X utf8 -B docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mk-sc37-checks.py --prs 2599 2602
+
+This record exists because the PR body used to type its Limits sentence: two named Vercel checks, two merged docs-only PRs, and the claim that every test and typecheck job passes on both. None of it was measured on the same footing as the rest of the bundle, and it was wrong in detail - the comparators carry a third deployment red, and that one is not red on both of them.
+The instrument reads each merged PR state, its changed paths, and every roll-up row, then refuses rather than tallying when a comparator is unmerged, has a changed path outside docs/, came back at the file-page limit, reports no checks at all, or has a pending or skipping bucket. The record re-counts its own summary line against the rows it printed, so a figure and its list cannot disagree.
+It is deliberately not an evidence-index table row: adding a prefix there would move the measured input of the controls record and re-cost the eight-mutant lane for a reading nobody re-measures. The body instrument finds it by prefix instead, requires exactly one live copy, and refuses when the attribution line does not match the names, comparators, and job rows printed above it.
+
+transcript:
+
+SC-37 - the CI shape of the merged docs-only comparators, read from GitHub rather than recalled from a previous run
+prs: 2599 2602
+pr 2599 merged 2026-12-19T21:32:16Z base main head 55393b138 paths 1 outside-docs 0
+  fail Vercel – consttruction-pm-platform-public workflow=no | Deployment failed.
+  fail Vercel – consttruction-pm-platform-web workflow=no | Deployment failed.
+  fail Vercel – cubi-web-preview workflow=no | Deployment rate limited — retry in 24 hours.
+  pass test (3.11) workflow=yes
+  pass test (3.12) workflow=yes
+  pass test (3.13) workflow=yes
+  pass typecheck (apps/client-sync) workflow=yes
+  pass typecheck (apps/desktop) workflow=yes
+  pass typecheck (apps/mobile) workflow=yes
+  pass typecheck (apps/web) workflow=yes
+pr 2602 merged 2026-12-19T23:18:17Z base main head 53c7212ad paths 8 outside-docs 0
+  pass Vercel Preview Comments workflow=no
+  fail Vercel – consttruction-pm-platform-public workflow=no | Deployment failed.
+  fail Vercel – consttruction-pm-platform-web workflow=no | Deployment failed.
+  pass Vercel – cubi-web-preview workflow=no | Deployment has completed
+  pass test (3.11) workflow=yes
+  pass test (3.12) workflow=yes
+  pass test (3.13) workflow=yes
+  pass typecheck (apps/client-sync) workflow=yes
+  pass typecheck (apps/desktop) workflow=yes
+  pass typecheck (apps/mobile) workflow=yes
+  pass typecheck (apps/web) workflow=yes
+red Vercel – consttruction-pm-platform-public on 2 of 2 prs | Deployment failed.
+red Vercel – consttruction-pm-platform-web on 2 of 2 prs | Deployment failed.
+red Vercel – cubi-web-preview on 1 of 2 prs (not on every comparator) | Deployment rate limited — retry in 24 hours.
+moved Vercel – cubi-web-preview: #2599=fail ("Deployment rate limited — retry in 24 hours."), #2602=pass ("Deployment has completed")
+red-on-one-pr-only: Vercel – cubi-web-preview
+present-on-some-only: Vercel Preview Comments
+actions-jobs: 7 passing on every pr, 0 red on any (none)
+job-present-on-some-only: none
+  job test (3.11) = pass
+  job test (3.12) = pass
+  job test (3.13) = pass
+  job typecheck (apps/client-sync) = pass
+  job typecheck (apps/desktop) = pass
+  job typecheck (apps/mobile) = pass
+  job typecheck (apps/web) = pass
+attribution: prs=2 shared-red=2 shared-red-not-actions=2 actions-jobs=7 actions-red=0 docs-only=2
+shared-red-names: Vercel – consttruction-pm-platform-public, Vercel – consttruction-pm-platform-web
+VERDICT: SC37 CHECKS ATTRIBUTION MEASURED

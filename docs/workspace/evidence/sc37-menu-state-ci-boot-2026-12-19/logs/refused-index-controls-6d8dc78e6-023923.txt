@@ -1,0 +1,23 @@
+SC-37 - a run that was refused its record, kept so the red is readable.
+This file is NOT an evidence record: it is named `refused-index-controls-6d8dc78e6-023923.txt`, which matches none of the prefixes the
+evidence index resolves, so the index cannot and will not cite it.
+Refused because:
+  - the command exited 1, so its transcript is a red run
+  - the transcript never prints 'VERDICT: SC37 INDEX CONTROLS PASS' at a line start, so nothing certifies it
+
+  prefix ........................... index-controls-
+  head at the time ................. 6d8dc78e63c10a34ca498f18022196f1e326ded1
+  taken ............................ 2026-12-20T02:39:23Z
+
+transcript:
+OK  the marker test falls back to a plain substring -> convicted (rc=1) VERDICT: SC37 INDEX SELFTEST RED (4 misjudged)
+OK  the head column is rendered empty -> convicted (rc=1) VERDICT: SC37 INDEX SELFTEST RED (4 misjudged)
+OK  two records for one prefix resolve to the alphabetically last -> convicted (rc=1) VERDICT: SC37 INDEX SELFTEST RED (4 misjudged)
+OK  every move counts as this unit's own, so main's churn empties the table -> convicted (rc=1) Traceback (most recent call last):
+OK  no move counts as this unit's own, so a rewrite under a transcript releases -> convicted (rc=1) VERDICT: SC37 INDEX SELFTEST RED (1 misjudged)
+OK  the attribution paragraph is dropped while the rows still release -> convicted (rc=1) VERDICT: SC37 INDEX SELFTEST RED (4 misjudged)
+OK  a landing squash is not recognised as this unit's work -> convicted (rc=1) VERDICT: SC37 INDEX SELFTEST RED (5 misjudged)
+BAD the restored copy is red too, so the controls prove nothing about the mutants
+    ['BAD the bundle as it stands -> released=False (want True) no record for logs/SCRATCH_INVENTORY: scratch-inventory-7019de4f8.txt pins 7019d', 'BAD two records qualify for one prefix, and the descendant has to win -> released=False (want True) no record for logs/SCRATCH_INVENTORY: scratch-inventory-7019de4f8.txt pins 7019d']
+controls: 7 mutants planted, 1 unconvicted
+VERDICT: SC37 INDEX CONTROLS RED (1)

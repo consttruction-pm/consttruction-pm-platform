@@ -1,0 +1,31 @@
+SC-37 - the follow-up body instrument judged against the committed evidence table
+Taken 2026-12-19 in the Line 2 SC-37 worktree, branch line2/sc37-landing-record-2026-12-19; the tree was clean when it ran - no tracked
+edit and no untracked path outside docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19. Inside the bundle it held 0 untracked record(s) and 0
+modified file(s), named below, which are this unit's own evidence rather than inputs the command read:
+  untracked: (none)
+  modified: (none)
+  head this record was written at .... 59757f4e32a673aff9ed073248d3bf2955e44f77
+  run from ........................... .
+Commands, verbatim:
+  py -3 -X utf8 -B docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mk-sc37-docs-body.py --root . --base origin/main --selftest
+
+Writes nothing in the repository. The instrument copies the bundle outside the checkout, requires the unmutated copy to reproduce the live body byte-for-byte - the export control, without which a fixture that only agrees with itself proves nothing - then plants a different entry total in the scratch inventory and requires the body to move with it, plants a mutant tally the controls transcript contradicts, strips a conviction line out of that transcript, buries its verdict line inside a sentence, deletes a record the table cites, and on the attribution record hides an Actions job red from the tally, drops a quotable red from the name list it counts, adds a comparator the counts were not taken over, renames a moved red in only one of the two lines that have to agree, and renames an Actions job row that the body then has to follow. The last one is the state that shows the job list is read rather than recited; the other four have to make the body refuse.
+Two things this run caught in itself. The deleted-record plant left the fixture without its scratch inventory, so the five attribution plants that ran after it all refused for the missing file rather than for their own arithmetic - five green-looking BAD lines that measured nothing; the plant now restores the record and re-runs the export control, and the refusal message names the pinned reason instead of a hardcoded phrase. The record is not a table row: an ENTRIES prefix here would move the measured input of the controls record and re-cost the eight-mutant lane for a transcript nobody re-measures. Nothing cites it from the table either, because the body instrument reads only the records the table names: this transcript is where a reader learns what the instrument judged about itself, and it is named in the closure report.
+
+transcript:
+
+OK  the unmutated fixture reproduces the live body (3743 B)
+OK  the mutant tally is planted against the transcript -> refused, and the reason names 'conviction lines carry a selftest verdict'
+OK  the entry total is planted -> the body moved to '4242 entries in all' with the record
+OK  a conviction line stripped from the transcript is refused: the controls record plants 8 mutants but only 7 conviction l
+OK  a verdict buried in prose is refused: index-controls-f8e6b2fd8.txt does not print 'VERDICT: SC37 INDEX CONTR
+OK  a record the table cites but the folder lacks is refused: the table cites scratch-inventory-344a91cd1.txt, which the bundle 
+OK  the record is restored and the fixture reproduces the live body again
+OK  an Actions job red on a comparator is planted out of the tally -> refused, and the reason names 'Actions job(s) red on a docs-only comparator'
+OK  a quotable red is dropped from the name list under its stated count -> refused, and the reason names 'while the name list holds'
+OK  a comparator is added to the list the counts were not taken over -> refused, and the reason names 'while the record lists'
+OK  the moved red is renamed in one line only, so the record disagrees with itself -> refused, and the reason names 'prints moved lines for'
+OK  a job row is renamed and the body has to follow it -> the body moved to '`test (3.99)`' with the record
+OK  the live body recites every figure the records state
+selftest: 12 states judged, 0 misjudged
+VERDICT: SC37 DOCS BODY SELFTEST PASS
