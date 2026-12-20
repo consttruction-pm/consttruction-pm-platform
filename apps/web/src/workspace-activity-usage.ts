@@ -12,12 +12,23 @@ import {
   renderProfileLegend,
   type ProfileOptions,
 } from "./workspace-profile-options.js";
+import {
+  activityUsageAverageDivisor,
+  activityUsageFieldDefinition,
+  activityUsageFieldLabel,
+  activityUsageMetricField,
+  normalizeActivityUsageFields,
+  type ActivityUsageAverageDivisor,
+  type ActivityUsageFieldId,
+  type ActivityUsageSpreadsheetOptions,
+} from "./workspace-usage-spreadsheet-options.js";
 
 export const ACTIVITY_USAGE_STORAGE_KEY = "cubi:workspace:activity-usage";
 
 export type ActivityUsageMetric = "units" | "cost";
 export type ActivityUsageScope = "all" | "selected";
 export type ActivityUsageView = "spreadsheet" | "profile";
+export type { ActivityUsageFieldId, ActivityUsageSpreadsheetOptions };
 
 export type ActivityUsagePrefs = {
   metric: ActivityUsageMetric;
@@ -47,8 +58,23 @@ export type ActivityUsageRow = {
   label: string;
   code: string | null;
   name: string | null;
+  /** Which Selected Options field this row's values belong to (:19781-19816). */
+  fieldId: ActivityUsageFieldId;
+  fieldLabel: string;
   values: readonly ActivityUsageCell[];
   total: string | null;
+};
+
+/** One selected field's grid: rows, per-period column totals and a grand total. */
+export type ActivityUsageFieldSeries = {
+  fieldId: ActivityUsageFieldId;
+  label: string;
+  kind: "units" | "cost";
+  rows: readonly ActivityUsageRow[];
+  periodTotals: readonly ActivityUsageCell[];
+  grandTotal: string | null;
+  /** Cells that carry a stored number, so an empty field can say so. */
+  storedCellCount: number;
 };
 
 export type ActivityUsageSpreadsheetModel = {
@@ -56,9 +82,18 @@ export type ActivityUsageSpreadsheetModel = {
   scope: ActivityUsageScope;
   /** Sorted unique stored period starts; the timescaled columns. */
   periods: readonly string[];
+  /** Selected fields in the order the Selected Options list carries them. */
+  fields: readonly ActivityUsageFieldId[];
+  series: readonly ActivityUsageFieldSeries[];
+  /** The primary series' rows, kept so single-field callers read one shape. */
   rows: readonly ActivityUsageRow[];
   periodTotals: readonly ActivityUsageCell[];
   grandTotal: string | null;
+  /** Interval totals are divided by this increment when averaging is on. */
+  divisor: number | null;
+  divisorBasis: ActivityUsageAverageDivisor["basis"];
+  /** Why averaging is marked but nothing divides, localized at render time. */
+  divisorReason: { en: string; fa: string } | null;
   /** Every stored period for the project, before the scope filter. */
   storedPeriodCount: number;
   storedActivityCount: number;
@@ -81,6 +116,10 @@ export type ActivityUsageRenderOptions = {
   profileOptions?: ProfileOptions;
   /** Financial-period Earned Value series read for this project. */
   periodSeries?: EarnedValuePeriodSeriesSource;
+  /** Selected Options of the spreadsheet field chooser; defaults to the stored pair. */
+  fields?: readonly ActivityUsageFieldId[];
+  /** Spreadsheet Options dialog result (Help p.167). */
+  spreadsheetOptions?: ActivityUsageSpreadsheetOptions;
 };
 
 export const ACTIVITY_USAGE_DEFAULT_PREFS: ActivityUsagePrefs = { metric: "units", scope: "all" };
@@ -156,10 +195,60 @@ function activityLabel(activity: ActivityUsageActivity | undefined, id: string):
 }
 
 /**
- * Projects the persisted assignment periods into the Activity Usage
- * Spreadsheet shape: one row per activity with stored periods, one column per
- * stored period start, and exact decimal sums across assignments. No value is
- * derived from activity dates or spread across days.
+ * The stored fact behind one Selected Options field (Help :19781-19794). The
+ * Financial Period Value fields are listed in the chooser but carry no
+ * per-activity, per-period fact in this build, so they read as empty.
+ */
+export function activityUsageFieldReading(
+  period: AssignmentPeriod,
+  fieldId: ActivityUsageFieldId,
+): string | null {
+  switch (fieldId) {
+    case "budgeted_units":
+      return period.units;
+    case "budgeted_cost":
+      return period.cost;
+    case "remaining_units":
+      return period.remainingUnits;
+    case "remaining_cost":
+      return period.remainingCost;
+    default:
+      return null;
+  }
+}
+
+/** Divides a decimal text by a positive increment, rounding half-up at 2 places. */
+function divideDecimalText(value: string, divisor: number): string {
+  const trimmed = value.trim();
+  const negative = trimmed.startsWith("-");
+  const unsigned = negative ? trimmed.slice(1) : trimmed;
+  const [whole = "0", fraction = ""] = unsigned.split(".");
+  const divisorText = String(divisor);
+  const [divisorWhole = "0", divisorFraction = ""] = divisorText.split(".");
+  if (divisorWhole === "" && divisorFraction === "") return value;
+  const scale = 2;
+  // numerator = value * 10^(fraction.length + divisorFraction.length + scale)
+  const numerator = BigInt(`${whole || "0"}${fraction}`) * 10n ** BigInt(divisorFraction.length + scale);
+  const denominator = BigInt(`${divisorWhole || "0"}${divisorFraction}`) * 10n ** BigInt(fraction.length);
+  if (denominator === 0n) return value;
+  const quotient = numerator / denominator;
+  const remainder = numerator % denominator;
+  const rounded = remainder * 2n >= denominator ? quotient + 1n : quotient;
+  const digits = rounded.toString().padStart(scale + 1, "0");
+  const head = digits.slice(0, digits.length - scale);
+  const tail = digits.slice(digits.length - scale).replace(/0+$/, "");
+  const sign = negative && rounded !== 0n ? "-" : "";
+  return `${sign}${head}${tail ? `.${tail}` : ""}`;
+}
+
+/**
+ * Projects the persisted assignment periods into the Activity Usage Spreadsheet
+ * shape: one row per selected field per activity with stored periods, one
+ * column per stored period start, and exact decimal sums across assignments. No
+ * value is derived from activity dates or spread across days. When Spreadsheet
+ * Options marks Calculate Average, each interval total is divided by the
+ * resolved increment for display only (Help :36592-36605); the stored period
+ * facts stay as they are.
  */
 export function buildActivityUsageSpreadsheet(input: {
   periods: readonly AssignmentPeriod[];
@@ -167,9 +256,12 @@ export function buildActivityUsageSpreadsheet(input: {
   metric: ActivityUsageMetric;
   scope: ActivityUsageScope;
   selectedIds?: readonly string[];
+  fields?: readonly ActivityUsageFieldId[];
+  spreadsheetOptions?: ActivityUsageSpreadsheetOptions;
 }): ActivityUsageSpreadsheetModel {
   const metric = input.metric === "cost" ? "cost" : "units";
   const scope = input.scope === "selected" ? "selected" : "all";
+  const fields = input.fields ? normalizeActivityUsageFields(input.fields) : [activityUsageMetricField(metric)];
   const activityById = new Map(input.activities.map((activity) => [activity.id, activity]));
   const storedActivityIds = new Set(input.periods.map((period) => period.activityId));
   const selected = new Set(input.selectedIds ?? []);
@@ -178,6 +270,10 @@ export function buildActivityUsageSpreadsheet(input: {
     : input.periods;
 
   const periods = [...new Set(scoped.map((period) => period.periodStart))].sort((a, b) => a.localeCompare(b));
+  const average = input.spreadsheetOptions
+    ? activityUsageAverageDivisor(input.spreadsheetOptions, periods)
+    : { divisor: null, basis: null, reason: null };
+  const divides = average.divisor !== null && average.divisor !== 1;
   const activityIds = [...new Set(scoped.map((period) => period.activityId))];
   const order = new Map(input.activities.map((activity, index) => [activity.id, index]));
   activityIds.sort((a, b) => {
@@ -189,41 +285,60 @@ export function buildActivityUsageSpreadsheet(input: {
     return a.localeCompare(b, "en", { numeric: true });
   });
 
-  const rows: ActivityUsageRow[] = activityIds.map((activityId) => {
-    const activityPeriods = scoped.filter((period) => period.activityId === activityId);
-    const values = periods.map((periodStart) => {
-      const value = addDecimalText(
-        activityPeriods
-          .filter((period) => period.periodStart === periodStart)
-          .map((period) => (metric === "units" ? period.units : period.cost)),
-      );
-      return { periodStart, value };
+  const series: ActivityUsageFieldSeries[] = fields.map((fieldId) => {
+    const definition = activityUsageFieldDefinition(fieldId);
+    const rows: ActivityUsageRow[] = activityIds.map((activityId) => {
+      const activityPeriods = scoped.filter((period) => period.activityId === activityId);
+      const values = periods.map((periodStart) => {
+        const stored = addDecimalText(
+          activityPeriods
+            .filter((period) => period.periodStart === periodStart)
+            .map((period) => activityUsageFieldReading(period, fieldId)),
+        );
+        return { periodStart, value: stored !== null && divides ? divideDecimalText(stored, average.divisor ?? 1) : stored };
+      });
+      const activity = activityById.get(activityId);
+      return {
+        activityId,
+        label: activityLabel(activity, activityId),
+        code: activity ? activity.code : null,
+        name: activity ? activity.name : null,
+        fieldId,
+        fieldLabel: activityUsageFieldLabel(fieldId, "en"),
+        values,
+        total: addDecimalText(values.map((cell) => cell.value)),
+      };
     });
-    const activity = activityById.get(activityId);
+    const periodTotals = periods.map((periodStart) => ({
+      periodStart,
+      value: addDecimalText(
+        rows.map((row) => row.values.find((cell) => cell.periodStart === periodStart)?.value ?? null),
+      ),
+    }));
     return {
-      activityId,
-      label: activityLabel(activity, activityId),
-      code: activity ? activity.code : null,
-      name: activity ? activity.name : null,
-      values,
-      total: addDecimalText(values.map((cell) => cell.value)),
+      fieldId,
+      label: activityUsageFieldLabel(fieldId, "en"),
+      kind: definition?.kind ?? "units",
+      rows,
+      periodTotals,
+      grandTotal: addDecimalText(rows.map((row) => row.total)),
+      storedCellCount: rows.reduce((count, row) => count + row.values.filter((cell) => cell.value !== null).length, 0),
     };
   });
 
-  const periodTotals = periods.map((periodStart) => ({
-    periodStart,
-    value: addDecimalText(
-      rows.map((row) => row.values.find((cell) => cell.periodStart === periodStart)?.value ?? null),
-    ),
-  }));
-
+  const primary = series[0];
   return {
     metric,
     scope,
     periods,
-    rows,
-    periodTotals,
-    grandTotal: addDecimalText(rows.map((row) => row.total)),
+    fields,
+    series,
+    rows: primary?.rows ?? [],
+    periodTotals: primary?.periodTotals ?? [],
+    grandTotal: primary?.grandTotal ?? null,
+    divisor: average.divisor,
+    divisorBasis: average.basis,
+    divisorReason: average.reason ?? null,
     storedPeriodCount: input.periods.length,
     storedActivityCount: storedActivityIds.size,
   };
@@ -246,8 +361,10 @@ function periodLabel(periodStart: string): string {
 
 function renderControls(
   locale: string,
+  view: ActivityUsageView,
   prefs: ActivityUsagePrefs,
   storedPeriodCount: number,
+  fieldLabels: readonly string[] = [],
 ): string {
   const metricOptions = (["units", "cost"] as const)
     .map((metric) => `<option value="${metric}"${prefs.metric === metric ? " selected" : ""}>${escapeHtml(metric === "units" ? text(locale, "Units", "واحدها") : text(locale, "Cost", "هزینه"))}</option>`)
@@ -255,8 +372,26 @@ function renderControls(
   const scopeOptions = (["all", "selected"] as const)
     .map((scope) => `<option value="${scope}"${prefs.scope === scope ? " selected" : ""}>${escapeHtml(scope === "all" ? text(locale, "All activities", "همهٔ فعالیت‌ها") : text(locale, "Selected activities", "فعالیت‌های انتخاب‌شده"))}</option>`)
     .join("");
+  // The spreadsheet has no single "usage value" to pick: Help puts the metric
+  // choice in its Selected Options list (:19781-19794), while the profile keeps
+  // the Data tab's Cost/Units radio (:19128-19129). Rendering the metric select
+  // in both would leave one of them a control that changes nothing.
+  const metricControl = view === "profile"
+    ? `<label>${escapeHtml(text(locale, "Show", "نمایش"))} <select data-usage-metric aria-label="${escapeHtml(text(locale, "Usage value", "مقدار مصرف"))}">${metricOptions}</select></label>`
+    : "";
+  const spreadsheetControls = view === "spreadsheet"
+    ? `<button type="button" data-usage-fields-open>${escapeHtml(text(locale, "Spreadsheet Fields…", "فیلدهای صفحه‌گسترده…"))}</button>
+      <button type="button" data-usage-options-open>${escapeHtml(text(locale, "Spreadsheet Options…", "گزینه‌های صفحه‌گسترده…"))}</button>`
+    : "";
+  const fieldSummary = view === "spreadsheet" && fieldLabels.length
+    ? `<span class="cp-usage-fields-summary" data-usage-fields-summary>${escapeHtml(text(
+        locale,
+        `Fields: ${fieldLabels.join(", ")}`,
+        `فیلدها: ${fieldLabels.join("، ")}`,
+      ))}</span>`
+    : "";
   return `<div class="cp-usage-controls">
-    <label>${escapeHtml(text(locale, "Show", "نمایش"))} <select data-usage-metric aria-label="${escapeHtml(text(locale, "Usage value", "مقدار مصرف"))}">${metricOptions}</select></label>
+    ${metricControl}${spreadsheetControls}
     <label>${escapeHtml(text(locale, "Activities", "فعالیت‌ها"))} <select data-usage-scope aria-label="${escapeHtml(text(locale, "Activity scope", "دامنهٔ فعالیت‌ها"))}">${scopeOptions}</select></label>
     <button type="button" data-usage-refresh>${escapeHtml(text(locale, "Refresh", "به‌روزرسانی"))}</button>
     <span class="cp-usage-count" data-usage-count>${escapeHtml(text(
@@ -264,13 +399,14 @@ function renderControls(
       `${storedPeriodCount} stored period(s)`,
       `${storedPeriodCount} دورهٔ ذخیره‌شده`,
     ))}</span>
+    ${fieldSummary}
   </div>`;
 }
 
 function renderStatus(options: ActivityUsageRenderOptions, view: ActivityUsageView): string {
   const { locale, source } = options;
   const heading = `<h3 id="cp-usage-heading">${escapeHtml(view === "spreadsheet" ? text(locale, "Activity Usage Spreadsheet", "صفحه‌گستردهٔ مصرف فعالیت") : text(locale, "Activity Usage Profile", "نیم‌رخ مصرف فعالیت"))}</h3>`;
-  const controls = renderControls(locale, options.prefs, source.periods.length);
+  const controls = renderControls(locale, view, options.prefs, source.periods.length);
   if (source.status === "loading") {
     return `<div class="cp-usage-surface" data-usage-view="${view}" data-usage-metric="${options.prefs.metric}" data-usage-scope="${options.prefs.scope}">
       ${heading}${controls}
@@ -287,52 +423,124 @@ function renderStatus(options: ActivityUsageRenderOptions, view: ActivityUsageVi
 }
 
 function renderSummary(locale: string, model: ActivityUsageSpreadsheetModel): string {
-  return `<p class="cp-usage-source" data-usage-source>${escapeHtml(text(
+  const basis = model.divisor === null
+    ? ""
+    : model.divisorBasis === "hours"
+      ? text(
+          locale,
+          ` Calculate Average divides each interval total by ${model.divisor}, the hours stored for the interval.`,
+          ` محاسبهٔ میانگین، جمع هر دوره را بر ${model.divisor} (ساعت هر دوره) تقسیم می‌کند.`,
+        )
+      : text(
+          locale,
+          ` Calculate Average divides each interval total by ${model.divisor}.`,
+          ` محاسبهٔ میانگین، جمع هر دوره را بر ${model.divisor} تقسیم می‌کند.`,
+        );
+  const stalled = model.divisorReason === null
+    ? ""
+    : ` ${escapeHtml(text(locale, model.divisorReason.en, model.divisorReason.fa))}`;
+  return `<p class="cp-usage-source" data-usage-source${model.divisor !== null ? ` data-usage-avg-divisor="${escapeHtml(String(model.divisor))}"` : ""}>${escapeHtml(text(
     locale,
     `Read-only projection of ${model.storedPeriodCount} stored assignment period(s) across ${model.storedActivityCount} activity(ies). Values are summed stored facts by period; nothing is derived from activity dates.`,
     `نمایش فقط‌خواندنی ${model.storedPeriodCount} دورهٔ ذخیره‌شدهٔ تخصیص برای ${model.storedActivityCount} فعالیت. مقادیر، حقایق ذخیره‌شده و جمع‌شده در هر دوره‌اند و هیچ مقداری از تاریخ فعالیت‌ها استخراج نمی‌شود.`,
-  ))}</p>`;
+  ))}${basis}${stalled}</p>`;
+}
+
+function cellMarkup(row: ActivityUsageRow, cell: ActivityUsageCell): string {
+  return `<td data-usage-cell data-activity-id="${escapeHtml(row.activityId)}" data-period-start="${escapeHtml(cell.periodStart)}" data-value="${escapeHtml(cell.value ?? "")}" data-usage-field="${escapeHtml(row.fieldId)}">${escapeHtml(cell.value ?? "—")}</td>`;
 }
 
 function renderSpreadsheet(options: ActivityUsageRenderOptions, model: ActivityUsageSpreadsheetModel): string {
   const { locale } = options;
   const heading = `<h3 id="cp-usage-heading">${escapeHtml(text(locale, "Activity Usage Spreadsheet", "صفحه‌گستردهٔ مصرف فعالیت"))}</h3>`;
-  const controls = renderControls(locale, options.prefs, model.storedPeriodCount);
+  const fieldLabels = model.series.map((series) => activityUsageFieldLabel(series.fieldId, locale));
+  const controls = renderControls(locale, "spreadsheet", options.prefs, model.storedPeriodCount, fieldLabels);
+  const surfaceAttrs = `data-usage-view="spreadsheet" data-usage-metric="${model.metric}" data-usage-scope="${model.scope}" data-usage-fields="${escapeHtml(model.fields.join(" "))}"${
+    model.divisor === null ? "" : ` data-usage-avg-divisor="${escapeHtml(String(model.divisor))}"`
+  }`;
   if (model.storedPeriodCount === 0) {
-    return `<div class="cp-usage-surface" data-usage-view="spreadsheet" data-usage-metric="${model.metric}" data-usage-scope="${model.scope}">
+    return `<div class="cp-usage-surface" ${surfaceAttrs}>
       ${heading}${controls}
       <div class="cp-calendar-empty" data-usage-status="empty" data-usage-empty>${escapeHtml(text(locale, "No assignment period is stored for this project, so the Activity Usage Spreadsheet has no values to show.", "برای این پروژه دورهٔ تخصیصی ذخیره نشده است؛ بنابراین صفحه‌گستردهٔ مصرف فعالیت مقداری برای نمایش ندارد."))}</div>
     </div>`;
   }
   if (!model.rows.length) {
-    return `<div class="cp-usage-surface" data-usage-view="spreadsheet" data-usage-metric="${model.metric}" data-usage-scope="${model.scope}">
+    return `<div class="cp-usage-surface" ${surfaceAttrs}>
       ${heading}${controls}${renderSummary(locale, model)}
       <div class="cp-calendar-empty" data-usage-status="scope-empty" data-usage-scope-empty>${escapeHtml(text(locale, "No stored assignment period belongs to the selected activities.", "هیچ دورهٔ تخصیص ذخیره‌شده‌ای به فعالیت‌های انتخاب‌شده تعلق ندارد."))}</div>
     </div>`;
   }
+  const multiField = model.series.length > 1;
   const header = model.periods
     .map((periodStart) => `<th scope="col" class="cp-usage-period" data-usage-period="${escapeHtml(periodStart)}"><time datetime="${escapeHtml(periodStart)}">${escapeHtml(periodStart)}</time></th>`)
     .join("");
-  const body = model.rows.map((row) => {
-    const cells = row.values.map((cell) => `<td data-usage-cell data-activity-id="${escapeHtml(row.activityId)}" data-period-start="${escapeHtml(cell.periodStart)}" data-value="${escapeHtml(cell.value ?? "")}">${escapeHtml(cell.value ?? "—")}</td>`).join("");
-    return `<tr data-usage-row data-activity-id="${escapeHtml(row.activityId)}" data-usage-row-total="${escapeHtml(row.total ?? "")}">
-      <th scope="row" class="cp-usage-activity" data-usage-activity="${escapeHtml(row.activityId)}"><span>${escapeHtml(row.label)}</span><small>${escapeHtml(row.activityId)}</small></th>
-      ${cells}
-      <td class="cp-usage-total" data-usage-row-total-cell data-value="${escapeHtml(row.total ?? "")}">${escapeHtml(row.total ?? "—")}</td>
-    </tr>`;
+  // Help orders the Selected Options list left-to-right and the grid follows it,
+  // so each activity carries one row per selected field in that order.
+  const activityIds: string[] = [];
+  const rowsByActivity = new Map<string, ActivityUsageRow[]>();
+  for (const series of model.series) {
+    for (const row of series.rows) {
+      const existing = rowsByActivity.get(row.activityId);
+      if (existing) existing.push(row);
+      else {
+        rowsByActivity.set(row.activityId, [row]);
+        activityIds.push(row.activityId);
+      }
+    }
+  }
+  const body = activityIds.map((activityId) => {
+    const rows = rowsByActivity.get(activityId) ?? [];
+    return rows.map((row, index) => {
+      const cells = row.values.map((cell) => cellMarkup(row, cell)).join("");
+      const owner = index === 0
+        ? `<th scope="row" class="cp-usage-activity" data-usage-activity="${escapeHtml(row.activityId)}"${
+            multiField && rows.length > 1 ? ` rowspan="${rows.length}"` : ""
+          }><span>${escapeHtml(row.label)}</span><small>${escapeHtml(row.activityId)}</small></th>`
+        : "";
+      const fieldCell = multiField
+        ? `<th scope="row" class="cp-usage-field" data-usage-field-label="${escapeHtml(row.fieldId)}">${escapeHtml(activityUsageFieldLabel(row.fieldId, locale))}</th>`
+        : "";
+      return `<tr data-usage-row data-activity-id="${escapeHtml(row.activityId)}" data-usage-field="${escapeHtml(row.fieldId)}" data-usage-row-total="${escapeHtml(row.total ?? "")}">
+        ${owner}${fieldCell}
+        ${cells}
+        <td class="cp-usage-total" data-usage-row-total-cell data-value="${escapeHtml(row.total ?? "")}">${escapeHtml(row.total ?? "—")}</td>
+      </tr>`;
+    }).join("");
   }).join("");
-  const footerCells = model.periodTotals
-    .map((cell) => `<td data-usage-period-total data-period-start="${escapeHtml(cell.periodStart)}" data-value="${escapeHtml(cell.value ?? "")}">${escapeHtml(cell.value ?? "—")}</td>`)
+  const footRows = model.series.map((series) => {
+    const footerCells = series.periodTotals
+      .map((cell) => `<td data-usage-period-total data-period-start="${escapeHtml(cell.periodStart)}" data-value="${escapeHtml(cell.value ?? "")}" data-usage-field="${escapeHtml(series.fieldId)}">${escapeHtml(cell.value ?? "—")}</td>`)
+      .join("");
+    const label = multiField
+      ? `${escapeHtml(text(locale, "Total", "جمع"))} · ${escapeHtml(activityUsageFieldLabel(series.fieldId, locale))}`
+      : escapeHtml(text(locale, "Total", "جمع"));
+    const empty = series.storedCellCount === 0
+      ? `<p class="cp-usage-field-empty" data-usage-field-state="empty">${escapeHtml(text(
+          locale,
+          `No stored value carries ${activityUsageFieldLabel(series.fieldId, locale)} for these activities.`,
+          `برای این فعالیت‌ها مقدار ذخیره‌شده‌ای برای ${activityUsageFieldLabel(series.fieldId, locale)} وجود ندارد.`,
+        ))}</p>`
+      : "";
+    return { footerCells, label, empty, fieldId: series.fieldId, grandTotal: series.grandTotal };
+  });
+  const footer = footRows
+    .map(
+      (entry) => `<tr data-usage-total-row data-usage-field="${escapeHtml(entry.fieldId)}"><th scope="row">${entry.label}</th>${entry.footerCells}<td class="cp-usage-total" data-usage-grand-total data-value="${escapeHtml(entry.grandTotal ?? "")}">${escapeHtml(entry.grandTotal ?? "—")}</td></tr>`,
+    )
     .join("");
-  return `<div class="cp-usage-surface" data-usage-view="spreadsheet" data-usage-metric="${model.metric}" data-usage-scope="${model.scope}">
+  const fieldNotes = footRows.filter((entry) => entry.empty).map((entry) => entry.empty).join("");
+  return `<div class="cp-usage-surface" ${surfaceAttrs}>
     ${heading}${controls}${renderSummary(locale, model)}
     <div class="cp-usage-table-wrap" data-usage-table>
-      <table class="cp-usage-table">
-        <thead><tr><th scope="col" class="cp-usage-activity">${escapeHtml(text(locale, "Activity", "فعالیت"))}</th>${header}<th scope="col" class="cp-usage-total">${escapeHtml(text(locale, "Total", "جمع"))}</th></tr></thead>
+      <table class="cp-usage-table${multiField ? " cp-usage-table-multi-field" : ""}">
+        <thead><tr><th scope="col" class="cp-usage-activity">${escapeHtml(text(locale, "Activity", "فعالیت"))}</th>${
+          multiField ? `<th scope="col" class="cp-usage-field">${escapeHtml(text(locale, "Field", "فیلد"))}</th>` : ""
+        }${header}<th scope="col" class="cp-usage-total">${escapeHtml(text(locale, "Total", "جمع"))}</th></tr></thead>
         <tbody>${body}</tbody>
-        <tfoot><tr data-usage-total-row><th scope="row">${escapeHtml(text(locale, "Total", "جمع"))}</th>${footerCells}<td class="cp-usage-total" data-usage-grand-total data-value="${escapeHtml(model.grandTotal ?? "")}">${escapeHtml(model.grandTotal ?? "—")}</td></tr></tfoot>
+        <tfoot>${footer}</tfoot>
       </table>
     </div>
+    ${fieldNotes}
   </div>`;
 }
 
@@ -509,7 +717,7 @@ function renderFinancialPeriodSection(
 function renderProfile(options: ActivityUsageRenderOptions, model: ActivityUsageSpreadsheetModel): string {
   const { locale } = options;
   const heading = `<h3 id="cp-usage-heading">${escapeHtml(text(locale, "Activity Usage Profile", "نیم‌رخ مصرف فعالیت"))}</h3>`;
-  const controls = renderControls(locale, options.prefs, model.storedPeriodCount);
+  const controls = renderControls(locale, "profile", options.prefs, model.storedPeriodCount);
   const profileOptions = options.profileOptions ?? PROFILE_OPTIONS_DEFAULTS;
   const financial = profileOptions.financialPeriods
     ? renderFinancialPeriodSection(options.periodSeries ?? DISABLED_EVM_PERIOD_SERIES, locale)
@@ -557,12 +765,17 @@ function renderProfile(options: ActivityUsageRenderOptions, model: ActivityUsage
 export function renderActivityUsage(options: ActivityUsageRenderOptions): string {
   const status = renderStatus(options, options.view);
   if (status) return status;
+  // The profile keeps the Data tab's single Cost/Units series (:19128-19129);
+  // the spreadsheet follows the Selected Options list (:19781-19794), which the
+  // caller reads from storage and which defaults to the two stored budget fields.
   const model = buildActivityUsageSpreadsheet({
     periods: options.source.periods,
     activities: options.activities,
     metric: options.prefs.metric,
     scope: options.prefs.scope,
     selectedIds: options.selectedIds,
+    fields: options.view === "spreadsheet" ? options.fields : undefined,
+    spreadsheetOptions: options.view === "spreadsheet" ? options.spreadsheetOptions : undefined,
   });
   return options.view === "spreadsheet"
     ? renderSpreadsheet(options, model)

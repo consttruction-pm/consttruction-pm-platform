@@ -8048,6 +8048,40 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 .cp-network-copy-source label{display:flex;align-items:center;gap:6px;font-size:12px}
 .cp-network-copy-no-settings{display:block;margin-left:22px;color:#6b7b8f;font-size:11px}
 .cp-network-copy-empty{color:#4a5c70;font-size:12px}
+.cp-usage-fields-dialog,.cp-usage-options-dialog{padding:0;border:1px solid #9eafc2;border-radius:4px;background:#fff;color:#20344c;box-shadow:0 18px 55px #14253b45}
+.cp-usage-fields-dialog{width:min(620px,calc(100vw - 28px));max-width:620px}
+.cp-usage-options-dialog{width:min(460px,calc(100vw - 28px));max-width:460px}
+.cp-usage-fields-dialog::backdrop,.cp-usage-options-dialog::backdrop{background:#10243b66}
+.cp-usage-fields-head,.cp-usage-options-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;border-bottom:1px solid #cbd5e1;background:#edf2f8}
+.cp-usage-fields-head strong,.cp-usage-options-head strong{color:#173d68;font-size:14px}
+.cp-usage-fields-close,.cp-usage-options-close{width:28px;height:28px;border:1px solid #b9c6d5;border-radius:3px;background:#fff;color:#31465e;font-size:19px;cursor:pointer}
+.cp-usage-fields-columns{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;padding:12px 15px}
+.cp-usage-fields-available,.cp-usage-fields-selected{display:grid;gap:8px;align-content:start;padding:8px;border:1px solid #dbe3ec;border-radius:3px;background:#fafcfe}
+.cp-usage-fields-available h3,.cp-usage-fields-selected h3{margin:0;color:#244463;font-size:11px}
+.cp-usage-fields-group h4{margin:6px 0 2px;color:#4a5c70;font-size:10px}
+.cp-usage-fields-available [role="listbox"],.cp-usage-fields-selected [role="listbox"]{display:grid;gap:2px;max-height:190px;overflow:auto}
+.cp-usage-fields-available button,.cp-usage-fields-selected button{display:block;width:100%;text-align:start;padding:3px 7px;border:1px solid transparent;border-radius:2px;background:transparent;color:#23405e;font:inherit;font-size:11px;cursor:pointer}
+.cp-usage-fields-available button[aria-selected="true"],.cp-usage-fields-selected button[aria-selected="true"]{border-color:#8fb0d6;background:#e6f0fb}
+.cp-usage-fields-available button[disabled]{color:#8f9cad;cursor:not-allowed;text-decoration:underline dotted}
+.cp-usage-fields-none{margin:2px 0;color:#718096;font-size:10px}
+.cp-usage-fields-actions{display:flex;gap:6px;flex-wrap:wrap}
+.cp-usage-fields-actions button{padding:3px 9px;border:1px solid #b9c6d5;border-radius:3px;background:#eaf0f7;color:#23405e;font:inherit;font-size:11px;cursor:pointer}
+.cp-usage-fields-actions button[disabled]{opacity:.55;cursor:not-allowed}
+.cp-usage-fields-error{margin:0 15px;color:#a32222;font-size:11px}
+.cp-usage-fields-foot,.cp-usage-options-foot{display:flex;justify-content:flex-end;gap:8px;padding:10px 15px;border-top:1px solid #cbd5e1;background:#f5f8fb}
+.cp-usage-fields-foot button,.cp-usage-options-foot button{min-width:70px;padding:4px 10px}
+.cp-usage-options-dialog fieldset{display:grid;gap:8px;margin:12px 15px;padding:10px 12px;border:1px solid #dbe3ec;border-radius:3px}
+.cp-usage-options-dialog legend{padding:0 6px;color:#244463;font-size:11px}
+.cp-usage-options-dialog label{display:flex;align-items:center;gap:8px;color:#31465e;font-size:11px}
+.cp-usage-options-dialog input[type="text"]{width:88px;padding:3px 6px;border:1px solid #b9c6d5;border-radius:2px;font:inherit}
+.cp-usage-options-dialog input[readonly]{background:#eef2f7;color:#5b6b7f}
+.cp-usage-options-dialog select{min-height:28px;padding:3px 6px;border:1px solid #b9c6d5;border-radius:2px;background:#fff;color:#24384f;font:inherit}
+.cp-usage-options-state,.cp-usage-options-note{margin:0;color:#4a5c70;font-size:10px;line-height:1.5}
+.cp-usage-fields-summary{color:#4a5c70;font-size:10px}
+.cp-usage-table-multi-field .cp-usage-field{font-weight:400;color:#4a5c70;font-size:10px;white-space:nowrap}
+.cp-usage-table-multi-field thead .cp-usage-field{color:#244463}
+.cp-usage-table tfoot tr[data-usage-field] th{white-space:nowrap}
+.cp-usage-field-empty{margin:6px 0 0;color:#718096;font-size:10px}
 .cp-layout-options-actions{display:flex;gap:8px;flex-wrap:wrap}
 .cp-layout-options-actions button{padding:4px 10px}
 .cp-layout-options-form{display:flex;flex-direction:column;max-height:inherit}
