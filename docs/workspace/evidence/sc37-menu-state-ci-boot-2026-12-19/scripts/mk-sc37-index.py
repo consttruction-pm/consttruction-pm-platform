@@ -375,8 +375,8 @@ def build(root, problems, gitroot=None, entries=None):
                 if moves:
                     owned, foreign = classify_moves(moves, gates, main_sha, gitroot)
                     if owned:
-                        path, coms = owned[0]
-                        who = (" by %s" % coms[0][0][:9]) if coms else ""
+                        movers = owned[0][1] if owned else []
+                        who = (" by %s" % movers[0][0][:9]) if movers else ""
                         rejects.append("%s pins %s, and %s it read changed after that%s: %s"
                                        % (p.name, head[:9],
                                           "a file" if len(owned) == 1 else "%d files" % len(owned),
