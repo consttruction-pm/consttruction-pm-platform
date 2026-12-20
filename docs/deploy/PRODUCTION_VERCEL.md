@@ -8883,8 +8883,8 @@ temporary SQLite `--reset`, admin persona, no mocks, no fixtures standing in for
 `apps/web/e2e/admin-time-abbreviations-v26.mjs` (726 lines, blob `5a6286d9d93`, contract
 `cubi-admin-time-abbreviations-v26.v1`) and `apps/web/e2e/help-online-preference-v26.mjs` (623 lines,
 blob `7a7f60ecef5`, contract `cubi-help-online-preference-v26.v1`), six scenarios each, 6 of 6 pass
-each, both verdict GREEN on head `dd03c38bc` (`status=passed scenarios=6 pass=6 fail=0`,
-`gitHead=testedCodeSha=dd03c38bc`).
+each, both verdict GREEN on head `8e42c1c7b` (`status=passed scenarios=6 pass=6 fail=0`,
+`gitHead=testedCodeSha=8e42c1c7b`).
 
 **The one product change.** The Administration dialog still carried the notice written before #2613:
 `In this build the pair is stored, derived and audited, but no menu reads it` (and its Persian
@@ -8953,10 +8953,29 @@ red on `assert.doesNotMatch(hint[1], /no menu reads it/)`, and the file was rest
 `workspace-desktop-shell` and `workspace-formats` answer 281 passed, `workspace-network-copy-from`
 and `workspace-view` 148 passed, `harness-selectors` / `witness-control` / `ram-instrument` /
 `nav-flyout` 48 passed - 477 passed, 0 failed, 0 skipped - and `tsc -p tsconfig.test.json`,
-`tsc -p tsconfig.build.json` and the esbuild bundles succeed; the only commits after the merge touch
-`apps/web/e2e/*.mjs`, so those numbers stand for the certified head too. `origin/main` had moved two
-commits (`aecc65f63` ACT-013 Copy From another layout, `491476007` CB-57); the merge is `744c4eef9`
-and both witnesses ran on the combined tip `dd03c38bc`, not on a pre-merge tree.
+`tsc -p tsconfig.build.json` and the esbuild bundles succeed. `origin/main` had moved `aecc65f63`
+(ACT-013 Copy From another layout) and `491476007` (CB-57) into the merge `744c4eef9`, and while this
+PR stood open it moved a third time: `1f850eb93` (ADM-004d, #2627) widens the very
+`loadActiveOnlineHelpPreference` read that scenario 04 explains, so nothing was inherited - the build,
+the unit gate above and both witnesses were re-run on `8e42c1c7b`, that second combined tip, and both
+verdicts are stamped `gitHead=testedCodeSha=8e42c1c7b`.
+
+**What production served while this row was written.** Anonymous reads only, no platform-owner session,
+no write verb. This closes the item rows 81 and 82 left open ("Production carries the two repairs only
+after this change is merged, built and promoted"). `vercel ls` at 20:04Z names the newest
+production-targeted build `dpl_FsmWkaGmJB6HmGyyVkodoirZJTLp` (`…-dfrvymt3h-…`), created
+2026-12-20T19:09:44.935Z, whose own `meta.githubCommitSha` is `491476007` on `main`; `git
+merge-base --is-ancestor` answers that `480dab57f` (the row-81 preset and live-sample repair),
+`1ce9f87df` (the row-82 .anp pair) and `aecc65f63` are all ancestors of it. The served bytes confirm the
+record rather than resting on it: `GET /dist/main.bundle.js` on that immutable host answers 200 with
+6,279,596 bytes (sha256 `08acb3c44cc4cf02e93775d040d90e53db8888ad1f0a10c54d209e969e530acd`, ETag
+`d0dee590cb2e32989e81234dac737289`, `X-Vercel-Cache: HIT`), carrying `networkBoxPreset !== void 0)`
+once - the presence test #2619 introduces, absent from `480dab57f^`, where the same file has 0
+`renderPreview` mentions against 4 after - plus 12 `renderPreview` mentions and 12 `.anp` strings. The
+older immutable production build `…-jnz7mnft8-…` (`480dab57f`, 6,246,964 bytes) carries the same
+presence test, and the alias itself is not consulted: `cubi-web-preview-foroughichamshir-7811.vercel.app`
+still resolves to `dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV` (`target=preview`, created 2026-11-22T05:19:08Z),
+exactly as lines 489, 982 and 3400 record.
 
 **What this row does not settle.** Help's own tab name is not CUBI's: the printed section says
 "Click the Time Periods tab" and "Click the Options tab", and CUBI keeps the Online Help pair on its
@@ -8969,7 +8988,8 @@ cells still print no unit, which is what the shipped `workspace-formats` spellin
 (`feb77b0d2`) and the sc41 tests (`822a80c39`) still have no served-preview browser witness here, S8
 is still not completed on this host, and ACT-013's Copy From another layout landed on main in
 `aecc65f63` rather than needing this line. Production carries these harnesses only as committed
-tests; nothing in this row was promoted or read from production, and no platform-owner session was
+tests: neither witness ran against a production host, and the production reads above are of the
+row-81 and row-82 repairs, not of this row's pair. No platform-owner session was
 held. The living section above the limit does not move: the limit stays 396, the headings of rows 75
 to 82 stay at 8116, 8226, 8328, 8418, 8558, 8632, 8737 and 8803, and this row's heading sits at
-8874 among 83 `## ` headings in 8975 lines.
+8874 among 83 `## ` headings in 8995 lines.
