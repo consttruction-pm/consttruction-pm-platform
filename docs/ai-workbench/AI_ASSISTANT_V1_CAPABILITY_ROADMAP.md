@@ -819,3 +819,40 @@ pin themselves.
   refused. tools/mutant-record-quotes.py (logs/record-quote-mutant-control.log) proves that scanner can fail:
   it plants a nonce quote into this page, requires the scan to exit 66 naming it, and restores the page
   byte-for-byte.
+
+## Delivery record — `document.search` / `document.read` / `document.version` (2026-12-20)
+
+**PR:** #2615 (`feat/ai-assistant-documents-2026-12-20`), branched from main `0b307a370`,
+code commit `2d48fb11a`.
+
+This closes the Work Products and Documents slice of #2125 §4 and gap G-10 — the first of the
+missing tool families named by the 2026-12-19 remaining-work report (`import / document / audit /
+progress`). All three ids are `action="read"` on `project.read`, composed once through
+`build_ai_action_tools(documents=...)` and reachable on the preview runtime (52 tools measured),
+the stdio connector (50 registrations measured, stderr prints 50) and the deployed Postgres
+runtime (76 by the composition arithmetic, bound to the existing `document_api`).
+
+- Canonical service: `DocumentAPI` (`src/construction_pm/document_api.py`) over
+  `DocumentApplicationService`; code path `src/construction_pm/ai_action_document_tools.py`.
+- `document.search` is the canonical library filter over document id and title (not full-text
+  content search); `document.read` returns the stored record and revision; `document.version`
+  lists the append-only content versions with their sha256 hashes, uploader and scan verdict.
+  Scope is the authenticated session and the grant is re-read through the project access
+  resolver; undeclared or write-shaped payload fields are refused before any read.
+- Ten-language routing: new `document` concept (`intelligence/concepts.py`) and three
+  `TOOL_HINTS` (`intelligence/language/lexicon.py`); "show documents" resolves to
+  `document.search` in all ten languages against the full registry.
+- Tests on the code commit: `tests/test_ai_action_document_tools.py` (14), the ten-language
+  additions in `tests/test_intelligence_language_engine.py` (183 total), architecture contracts
+  and production documents wiring (23), intelligence/registry regressions (168), MCP/footprint
+  (64), adjacent assistant/production/MCP suites (104). All green locally; CI carries the
+  combined-tree gate.
+- Status: `WIRED_READ`. Remaining gap: full-text content search and document history events
+  stay outside this slice; the deployed-runtime and browser evidence that would raise it to
+  `LIVE_VERIFIED` is unchanged from the other Table E rows (gap 2/7). Next open families from the
+  same report: `import.*`, `audit.read`, `progress.read`/`tracking.read`, `knowledge.*`,
+  `workspace.read`/`activity.read`/`project.read`, `schedule.calculate`/`schedule.compare`,
+  `cost.*`, `risk.create`/`risk.update`, `decision.*`.
+- Docs in the same slice: `docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md` Table E
+  rows and 50/52/76 counts, `QODER-CONNECTION.md` gap 5, `INSTALL-AND-VERIFY.md`; old `C:`
+  absolute paths in the plugin docs this line owns repointed to the D: clone.
