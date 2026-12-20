@@ -130,6 +130,9 @@ PATTERN_ROLES = [
     (re.compile(r"^close-sc37-\d+\.sh$"),
      "the mechanical half of the closure, in absolute paths; each part refuses at its own gate rather than "
      "continuing on a red step"),
+    (re.compile(r"^stamp-\w+-sc37\w*\.sh$"),
+     "one headstamp invocation kept as a file, because the note text a record carries holds apostrophes that a shell "
+     "command string cannot carry, and a relaunch has to repeat the same words"),
     (re.compile(r"^controls-run-\w{9}\.log$"),
      "the headstamp wrapper's own transcript for a controls run, named for the head the lane measured"),
     (re.compile(r"^NEXT-sc37-\d+\.md$"),
