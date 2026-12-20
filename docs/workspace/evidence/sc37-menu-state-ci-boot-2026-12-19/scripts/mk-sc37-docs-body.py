@@ -124,10 +124,19 @@ def parse(out):
     out["totals"] = m.groups()
     m = re.search(r"UNCLAIMED (\d+) file", out["scratch"][1])
     out["unclaimed"] = m.group(1) if m else "0"
-    m = re.search(r"landed (\d+) path\(s\): (\d+) under the unit, (\d+) outside it", out["landing"][1])
+    # The prover's own wording, read off the transcript the landing record embeds: it names the unit folder rather
+    # than saying "the unit", and the same sentence is repeated inside each planted control block, so the first
+    # occurrence is the real run and the figures are taken from it. That repetition is also why this figure has no
+    # planted state of its own in `--selftest`: the plant helper requires its anchor to be unique, and this one is
+    # not, by the design of the record.
+    m = re.search(r"landed (\d+) path\(s\): (\d+) under (\S+), (\d+) outside it", out["landing"][1])
     if not m:
         return None, "the landing record prints no parseable landed-path line"
-    out["landed"] = m.groups()
+    out["landed"] = (m.group(1), m.group(2), m.group(4))
+    out["unit_folder"] = m.group(3)
+    if out["unit_folder"].rstrip("/") != BUNDLE:
+        return None, ("the landing record's landed-path line counts paths under %s, which is not this bundle, so the "
+                      "body would describe another unit's merge" % out["unit_folder"])
     m = re.search(r"\n  squash \.{5,} (\w{40})", out["landing"][1])
     if not m:
         return None, "the landing record states no squash sha"
@@ -211,7 +220,9 @@ def selftest(gitroot, base):
         return 1
     fixture = pathlib.Path(tempfile.mkdtemp(prefix="sc37-docs-body-"))
     try:
-        shutil.copytree(str(pathlib.Path(gitroot) / BUNDLE), str(fixture))
+        # mkdtemp creates the folder, so the copy has to be allowed into it. The first draft died here on
+        # FileExistsError before judging anything, which is why a selftest is only evidence once it has run.
+        shutil.copytree(str(pathlib.Path(gitroot) / BUNDLE), str(fixture), dirs_exist_ok=True)
         same, _ = measure(gitroot, base, fixture=fixture)
         got = body(same) if same else ""
         if got != real:
