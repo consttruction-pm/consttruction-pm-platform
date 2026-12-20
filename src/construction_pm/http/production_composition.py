@@ -1522,6 +1522,7 @@ def build_project_lifecycle_wsgi_app(
     form_builder_api: FormBuilderAPI | None = None,
     knowledge_database: str | None = None,
     knowledge_plan_port: object | None = None,
+    knowledge_services: object | None = None,
     readiness_service: ReadinessService | None = None,
     readiness_probes: Mapping[str, Callable[[], object]] | None = None,
     request_logger: StructuredEventLogger | None = None,
@@ -2093,10 +2094,13 @@ def build_project_lifecycle_wsgi_app(
             if family is not None
         ),
     )
-    if knowledge_database:
+    if knowledge_database or knowledge_services is not None:
         # Mounted in front of the lifecycle application: the middleware answers
         # only /api/knowledge* and /api/projects/{id}/knowledge and delegates
-        # everything else to the unchanged application behind it.
+        # everything else to the unchanged application behind it. A caller that
+        # already composed the services (so the assistant tools read the same
+        # KnowledgeAPI) passes them through; only a caller that owns a bare
+        # database path lets the mount build its own.
         from construction_pm.knowledge.runtime import build_knowledge_runtime
 
         app = build_knowledge_runtime(
@@ -2106,6 +2110,7 @@ def build_project_lifecycle_wsgi_app(
             database=knowledge_database,
             plan_port=knowledge_plan_port,
             clock=None if clock is None else clock.now,
+            services=knowledge_services,
         ).app
     if metrics_export is None:
         export_settings = MetricsExportSettings.from_environment(

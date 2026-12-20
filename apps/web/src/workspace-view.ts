@@ -136,6 +136,20 @@ import {
   type ActivityUsageSource,
 } from "./workspace-activity-usage.js";
 import {
+  ACTIVITY_USAGE_DEFAULT_FIELDS,
+  ACTIVITY_USAGE_FIELD_PRESETS,
+  ACTIVITY_USAGE_SPREADSHEET_OPTIONS_DEFAULTS,
+  activityUsageSpreadsheetMenuItems,
+  openActivityUsageFieldsDialog,
+  openActivityUsageOptionsDialog,
+  readActivityUsageFields,
+  readActivityUsageSpreadsheetOptions,
+  storeActivityUsageFields,
+  storeActivityUsageSpreadsheetOptions,
+  type ActivityUsageFieldId,
+  type ActivityUsageSpreadsheetOptions,
+} from "./workspace-usage-spreadsheet-options.js";
+import {
   PROFILE_OPTIONS_DEFAULTS,
   openProfileOptionsDialog,
   profileOptionsMenuItems,
@@ -1703,7 +1717,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     }
   });
   container.addEventListener("click", (event) => {
-    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-desktop-window],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-tabgroup-tab],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-move],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-network-options-open],[data-network-save-positions],[data-network-open-positions],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
+    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-desktop-window],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-tabgroup-tab],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-move],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-network-options-open],[data-network-save-positions],[data-network-open-positions],[data-usage-fields-open],[data-usage-options-open],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
     if (!target) return;
     const record = workspaceRenderRecords.get(container);
     if (!record) return;
@@ -2166,6 +2180,14 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     }
     if (target.dataset.networkOpenPositions !== undefined) {
       openNetworkPositions(container);
+      return;
+    }
+    if (target.dataset.usageFieldsOpen !== undefined) {
+      openUsageFieldsDialog(container);
+      return;
+    }
+    if (target.dataset.usageOptionsOpen !== undefined) {
+      openUsageOptionsDialog(container);
       return;
     }
     if (target.dataset.ganttRelationshipsToggle !== undefined) {
@@ -2662,6 +2684,7 @@ export type WorkspaceContextKind =
   | "network-activity"
   | "network-link"
   | "network-empty"
+  | "usage-spreadsheet"
   | "project-row";
 
 export type WorkspaceContextTarget = {
@@ -2753,6 +2776,13 @@ function workspaceContextAt(target: HTMLElement): WorkspaceContextTarget | null 
   if (gantt) return { kind: "gantt-empty", anchor: gantt };
   const grid = closest<HTMLElement>("#cp-activity-grid");
   if (grid) return { kind: "table-empty", anchor: grid };
+  // Help Ch.7 opens the spreadsheet's own shortcut menu: "Right-click in the
+  // spreadsheet, then choose Spreadsheet Fields" (:19781-19782), and the
+  // Spreadsheet Options dialog is named in the same chapter's dialog reference
+  // (:36592-36594). The surface is classified after the schedule panes so a
+  // Gantt or table row keeps its own menu.
+  const usage = closest<HTMLElement>('[data-usage-view="spreadsheet"]');
+  if (usage) return { kind: "usage-spreadsheet", anchor: usage };
   // The Projects register rows sit outside the schedule surfaces, so they are
   // classified last. The scenario journey starts here (Help v26 p.19-24):
   // a normal row offers Create Reflection, a what-if row Preview Changes.
@@ -3137,6 +3167,7 @@ export function workspaceMenuItems(record: WorkspaceRenderRecord, context: Works
     }
     case "gantt-timescale": return ganttTimescaleMenuItems(state);
     case "gantt-empty": return ganttEmptyMenuItems(state);
+    case "usage-spreadsheet": return activityUsageSpreadsheetMenuItems(state.locale);
     case "project-row": return projectRowMenuItems(record, context.projectId ?? "");
   }
 }
@@ -3154,6 +3185,7 @@ const CONTEXT_MENU_LABELS: Record<WorkspaceContextKind, { en: string; fa: string
   "network-activity": { en: "Network Activity", fa: "فعالیت شبکه" },
   "network-link": { en: "Relationship", fa: "رابطه" },
   "network-empty": { en: "Activity Network", fa: "شبکهٔ فعالیت‌ها" },
+  "usage-spreadsheet": { en: "Activity Usage Spreadsheet", fa: "صفحه‌گستردهٔ مصرف فعالیت" },
   "project-row": { en: "Project", fa: "پروژه" },
 };
 
@@ -3252,6 +3284,12 @@ function runWorkspaceMenuCommand(
   const relationship = context.relationshipId
     ? state.relationships.find((entry) => entry.id === context.relationshipId)
     : undefined;
+  // The Spreadsheet Fields flyout names its preset in the command (Help
+  // :20131-20134), so the row carries the choice rather than the pointer.
+  if (command.startsWith("usage-fields-preset:")) {
+    applyUsageFieldPreset(container, command.slice("usage-fields-preset:".length));
+    return;
+  }
   switch (command) {
     case "details":
     case "add":
@@ -3368,6 +3406,12 @@ function runWorkspaceMenuCommand(
       return;
     case "network-open-positions":
       openNetworkPositions(container);
+      return;
+    case "usage-fields-customize":
+      openUsageFieldsDialog(container);
+      return;
+    case "usage-spreadsheet-options":
+      openUsageOptionsDialog(container);
       return;
     case "reset-table-split":
       resetTableSplit(container);
@@ -3552,6 +3596,86 @@ function usagePrefs(state: WorkspaceState) {
   }
 }
 
+/** Selected Options of the spreadsheet field chooser (Help :19781-19794). */
+function usageFields(state: WorkspaceState): ActivityUsageFieldId[] {
+  try {
+    return readActivityUsageFields(window.localStorage, state.context);
+  } catch {
+    return [...ACTIVITY_USAGE_DEFAULT_FIELDS];
+  }
+}
+
+/** Spreadsheet Options of the current plan (Help :36592-36605). */
+function usageSpreadsheetOptions(state: WorkspaceState): ActivityUsageSpreadsheetOptions {
+  try {
+    return readActivityUsageSpreadsheetOptions(window.localStorage, state.context);
+  } catch {
+    return { ...ACTIVITY_USAGE_SPREADSHEET_OPTIONS_DEFAULTS };
+  }
+}
+
+/** The stored period starts the spreadsheet's timescale is built from. */
+function usagePeriodStarts(record: WorkspaceRenderRecord): string[] {
+  const source = record.options.activityUsage;
+  if (!source) return [];
+  return [...new Set(source.periods.map((period) => period.periodStart))].sort((a, b) => a.localeCompare(b));
+}
+
+function applyUsageFields(container: HTMLElement, fields: readonly ActivityUsageFieldId[]): void {
+  const record = workspaceRenderRecords.get(container);
+  if (!record) return;
+  try {
+    storeActivityUsageFields(window.localStorage, record.state.context, fields);
+  } catch {
+    // Presentation-only preference; the choice still applies to this render.
+  }
+  renderBottomSurface(container, record.state, record.options);
+}
+
+function applyUsageSpreadsheetOptions(
+  container: HTMLElement,
+  options: ActivityUsageSpreadsheetOptions,
+): void {
+  const record = workspaceRenderRecords.get(container);
+  if (!record) return;
+  try {
+    storeActivityUsageSpreadsheetOptions(window.localStorage, record.state.context, options);
+  } catch {
+    // Presentation-only preference; the choice still applies to this render.
+  }
+  renderBottomSurface(container, record.state, record.options);
+}
+
+function openUsageFieldsDialog(container: HTMLElement): void {
+  const record = workspaceRenderRecords.get(container);
+  if (!record) return;
+  openActivityUsageFieldsDialog({
+    host: container,
+    locale: record.state.locale,
+    fields: usageFields(record.state),
+    onApply: (fields) => applyUsageFields(container, fields),
+  });
+}
+
+function openUsageOptionsDialog(container: HTMLElement): void {
+  const record = workspaceRenderRecords.get(container);
+  if (!record) return;
+  openActivityUsageOptionsDialog({
+    host: container,
+    locale: record.state.locale,
+    options: usageSpreadsheetOptions(record.state),
+    periodStarts: usagePeriodStarts(record),
+    onApply: (options) => applyUsageSpreadsheetOptions(container, options),
+  });
+}
+
+/** Help :20131-20134 — a predefined field set is chosen straight from the menu. */
+function applyUsageFieldPreset(container: HTMLElement, presetId: string): void {
+  const preset = ACTIVITY_USAGE_FIELD_PRESETS.find((entry) => entry.id === presetId);
+  if (!preset) return;
+  applyUsageFields(container, preset.fields);
+}
+
 function profileOptions(state: WorkspaceState): ProfileOptions {
   try {
     return readProfileOptions(window.localStorage, state.context, "activity-usage");
@@ -3590,6 +3714,8 @@ function renderBottomPaneContent(state: WorkspaceState, t: WorkspaceLabels, cont
       prefs: usagePrefs(state),
       profileOptions: profileOptions(state),
       periodSeries: options.earnedValuePeriodSeries,
+      fields: usageFields(state),
+      spreadsheetOptions: usageSpreadsheetOptions(state),
     });
   }
   return renderWindowDetailsPanel(state, t, container, options);
@@ -7867,6 +7993,14 @@ function renderLayoutOptionsDialog(state: WorkspaceState, t: WorkspaceLabels, op
           <button type="button" data-network-open-positions>${escapeHtml(uiText(state.locale, "Open Network Positions…", "بازکردن موقعیت‌های شبکه…"))}</button>
         </div>
         <p>${escapeHtml(uiText(state.locale, "Save writes an .anp layout file with the network options, box template and box positions; Open applies a saved .anp file to this project's Activity Network.", "ذخیره فایل چیدمان .anp را با گزینه‌های شبکه، الگوی کادر و موقعیت کادرها می‌نویسد؛ بازکردن فایل .anp ذخیره‌شده را روی شبکهٔ فعالیت این پروژه اعمال می‌کند."))}</p>
+      </section>` : ""}
+      ${bottomLayout === "usage-spreadsheet" ? `<section class="cp-layout-options-section">
+        <h3>${escapeHtml(uiText(state.locale, "Activity Usage Spreadsheet", "صفحه‌گستردهٔ مصرف فعالیت"))}</h3>
+        <div class="cp-layout-options-actions">
+          <button type="button" data-usage-fields-open>${escapeHtml(uiText(state.locale, "Spreadsheet Fields…", "فیلدهای صفحه‌گسترده…"))}</button>
+          <button type="button" data-usage-options-open>${escapeHtml(uiText(state.locale, "Spreadsheet Options…", "گزینه‌های صفحه‌گسترده…"))}</button>
+        </div>
+        <p>${escapeHtml(uiText(state.locale, "Spreadsheet Fields chooses which stored values the right pane timescales, and Spreadsheet Options divides each interval total by an average you specify. Both are presentation preferences for this plan; the stored periods do not change.", "فیلدهای صفحه‌گسترده مشخص می‌کند کدام مقادیر ذخیره‌شده در پنل راست زمان‌بندی شوند و گزینه‌های صفحه‌گسترده جمع هر دوره را بر میانگینی که مشخص می‌کنید تقسیم می‌کند. هر دو تنظیم نمایشی همین برنامه‌اند و دوره‌های ذخیره‌شده تغییر نمی‌کنند."))}</p>
       </section>` : ""}
       <section class="cp-layout-options-section">
         <h3>${escapeHtml(uiText(state.locale, "Timescale", "مقیاس زمانی"))}</h3>

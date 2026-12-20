@@ -27,6 +27,7 @@ from .assistant import KnowledgeAssistant
 from .http_routes import KnowledgeHttpMiddleware
 from .model import utc_now
 from .sqlite_store import SqliteKnowledgeStore
+from .store import KnowledgeStore
 from .workflow import (
     LifecycleProjectGateway,
     ProjectCreationWorkflow,
@@ -153,6 +154,89 @@ class KnowledgeRuntime:
         self.store.close()
 
 
+@dataclass(frozen=True)
+class KnowledgeServices:
+    """The composed knowledge objects before any HTTP surface is bound to them.
+
+    Every surface that reads the corpus has to answer from the same objects: the
+    ``/api/knowledge*`` middleware, the Visual Workspace window and the assistant
+    tools all delegate to one :class:`KnowledgeAPI`, so a card published on one
+    path is visible on the others without a second retrieval implementation.
+    """
+
+    store: SqliteKnowledgeStore | KnowledgeStore
+    workflows: ProjectCreationWorkflow
+    assistant: KnowledgeAssistant
+    api: KnowledgeAPI
+
+    def close(self) -> None:
+        self.store.close()
+
+
+class _UnavailableProjectGateway:
+    """Project gateway for a deployment that composes reads only.
+
+    Creating a project through the assistant is the single call that needs the
+    lifecycle application. A surface that mounts no HTTP middleware has no
+    authenticated session to resolve, so the gateway refuses the call outright
+    instead of inventing an identity for it.
+    """
+
+    def _refuse(self) -> None:
+        raise ProjectGatewayError("PROJECT_GATEWAY_UNAVAILABLE")
+
+    def list_projects(self) -> tuple[Mapping[str, object], ...]:
+        self._refuse()
+
+    def get_project(self, project_id: str) -> Mapping[str, object] | None:
+        self._refuse()
+
+    def create_project(self, **kwargs: object) -> Mapping[str, object]:
+        self._refuse()
+
+    def update_project(self, project_id: str, **kwargs: object) -> Mapping[str, object]:
+        self._refuse()
+
+
+def compose_knowledge_services(
+    *,
+    policy: object,
+    store: object,
+    lifecycle_api: object | None = None,
+    plan_port: object | None = None,
+    clock: Callable[[], datetime] | None = None,
+) -> KnowledgeServices:
+    """Bind one store, workflow, assistant and API over an existing repository.
+
+    This is the whole composition of the slice; :func:`build_knowledge_runtime`
+    merely adds the HTTP middleware in front of it. Splitting the two lets a
+    deployment that owns a store already (the production runtime's request
+    connection, the connector's SQLite file) hand the very same ``KnowledgeAPI``
+    to the assistant tools and to the routes it serves.
+    """
+
+    workflow_clock = clock or utc_now
+    gateway: object = (
+        SessionProjectGateway(lifecycle_api, clock=workflow_clock)
+        if lifecycle_api is not None
+        else _UnavailableProjectGateway()
+    )
+    workflows = ProjectCreationWorkflow(
+        store,
+        gateway,
+        policy=policy,
+        plan_port=plan_port,
+        clock=workflow_clock,
+    )
+    assistant = KnowledgeAssistant(
+        store, policy, workflows=workflows, clock=workflow_clock
+    )
+    api = KnowledgeAPI(store, policy, assistant, workflows, clock=workflow_clock)
+    return KnowledgeServices(
+        store=store, workflows=workflows, assistant=assistant, api=api
+    )
+
+
 def build_knowledge_runtime(
     app: Callable,
     *,
@@ -162,6 +246,7 @@ def build_knowledge_runtime(
     store: object | None = None,
     plan_port: object | None = None,
     clock: Callable[[], datetime] | None = None,
+    services: KnowledgeServices | None = None,
 ) -> KnowledgeRuntime:
     """Mount the deterministic knowledge services in front of ``app``.
 
@@ -172,22 +257,31 @@ def build_knowledge_runtime(
 
     ``store`` supplies an already-constructed repository instead (the
     production runtime passes the PostgreSQL store bound to its request
-    connection). Exactly one of ``database``/``store`` must be provided.
+    connection). Exactly one of ``database``/``store`` must be provided, unless
+    ``services`` carries the whole composition already, which is how a surface
+    that also builds assistant tools serves one corpus rather than two.
     """
 
-    if (database is None) == (store is None):
-        raise ValueError("KNOWLEDGE_STORE_SELECTION_INVALID")
-    active_store = SqliteKnowledgeStore(database) if store is None else store
+    if services is not None:
+        if database is not None or store is not None:
+            raise ValueError("KNOWLEDGE_STORE_SELECTION_INVALID")
+        active_store = services.store
+        workflows = services.workflows
+        api = services.api
+    else:
+        if (database is None) == (store is None):
+            raise ValueError("KNOWLEDGE_STORE_SELECTION_INVALID")
+        active_store = SqliteKnowledgeStore(database) if store is None else store
+        composed = compose_knowledge_services(
+            policy=policy,
+            store=active_store,
+            lifecycle_api=lifecycle_api,
+            plan_port=plan_port,
+            clock=clock,
+        )
+        workflows = composed.workflows
+        api = composed.api
     workflow_clock = clock or utc_now
-    workflows = ProjectCreationWorkflow(
-        active_store,
-        SessionProjectGateway(lifecycle_api, clock=workflow_clock),
-        policy=policy,
-        plan_port=plan_port,
-        clock=workflow_clock,
-    )
-    assistant = KnowledgeAssistant(active_store, policy, workflows=workflows, clock=workflow_clock)
-    api = KnowledgeAPI(active_store, policy, assistant, workflows, clock=workflow_clock)
     middleware = KnowledgeHttpMiddleware(
         app,
         api,
@@ -200,8 +294,10 @@ def build_knowledge_runtime(
 
 __all__ = [
     "KnowledgeRuntime",
+    "KnowledgeServices",
     "SessionProjectGateway",
     "bind_session",
     "build_knowledge_runtime",
+    "compose_knowledge_services",
     "current_session",
 ]

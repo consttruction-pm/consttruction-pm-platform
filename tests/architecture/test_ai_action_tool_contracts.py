@@ -44,7 +44,13 @@ from construction_pm.ai_action_audit_tools import (
     AUDIT_TOOL_NAMES,
     AuditToolDependencies,
 )
+from construction_pm.ai_action_knowledge_tools import (
+    KNOWLEDGE_TOOL_NAMES,
+    KnowledgeToolDependencies,
+)
 from construction_pm.central_audit import CentralAuditAPI, SQLiteCentralAuditStore
+from construction_pm.knowledge.runtime import compose_knowledge_services
+from construction_pm.knowledge.sqlite_store import SqliteKnowledgeStore
 from construction_pm.document_api import DocumentAPI
 from construction_pm.document_application import DocumentApplicationService
 from construction_pm.document_content_repository import SQLiteDocumentContentRepository
@@ -255,6 +261,15 @@ def _compose_connector_tools(tmp_path: Path) -> tuple[AIActionToolDefinition, ..
             authorization_policy=policy,
             project_access=project_access,
         ),
+        # The corpus reads the knowledge base on this same connection through the canonical
+        # KnowledgeAPI, exactly as ``mcp_server_cli.main`` composes it.
+        knowledge=KnowledgeToolDependencies(
+            knowledge_api=compose_knowledge_services(
+                policy=policy, store=SqliteKnowledgeStore(connection)
+            ).api,
+            authorization_policy=policy,
+            project_access=project_access,
+        ),
     )
 
 
@@ -392,6 +407,27 @@ class TestTheCompositionsExposeRealCapabilities:
             assert tool.requires_human_approval is False, name
             assert tool.resource_domain == "audit", name
             assert canonical_permission_for(name) == "project.read", name
+
+    def test_both_surfaces_expose_the_knowledge_corpus_ids(self, composed) -> None:
+        # The engineering knowledge base reaches the native assistant and the connector
+        # Qoder launches, and every id stays a read on ``knowledge.read`` - the permission
+        # the canonical KnowledgeAPI enforces itself, unlike the register reads above that
+        # ride the project grant.
+        for surface in ("app", "connector"):
+            names = {tool.tool_name for tool in composed[surface]}
+            assert set(KNOWLEDGE_TOOL_NAMES) <= names, f"{surface} composes {sorted(names)}"
+        by_name = {
+            tool.tool_name: tool
+            for tool in (*composed["app"], *composed["connector"])
+            if tool.tool_name in KNOWLEDGE_TOOL_NAMES
+        }
+        assert set(by_name) == set(KNOWLEDGE_TOOL_NAMES)
+        for name, tool in sorted(by_name.items()):
+            assert tool.action == "read", f"{name} presents {tool.action} as a read"
+            assert tool.requires_human_approval is False, name
+            assert tool.resource_domain == "knowledge", name
+            assert canonical_permission_for(name) == "knowledge.read", name
+            assert tool.input_schema["additionalProperties"] is False, name
 
     def test_the_assistant_reports_the_tools_it_composes(self, composed) -> None:
         # ``/health`` publishes these names, so a definition object leaking into

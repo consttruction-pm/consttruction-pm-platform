@@ -244,17 +244,20 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    `cubi/project_select` with `revision_id`); without it the refusal is
    `GATEWAY_REVISION_REQUIRED`, which is correct behaviour but is a usability cliff for the plugin.
 5. **What Qoder discovers is the connector's surface, not the assistant's.** The connector now
-   registers 51 capabilities: the 26 `form_*` tools, `project.comparison`, the seven `report.*`
+   registers 54 capabilities: the 26 `form_*` tools, `project.comparison`, the seven `report.*`
    ids added when the report family was composed into `mcp_server_cli.main()`, the 13
    capability-family ids of
    [ASSISTANT_TOOL_REGISTRY.md Table E](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md)
    (`compliance.*`, `risk.*`, `coaching.*`, `procurement.*`, `team.*`), the three
-   Work Products and Documents reads (`document.search`, `document.read`, `document.version`)
-   and the central audit history read (`audit.read`) added 2026-12-20. Of the 47 registered
+   Work Products and Documents reads (`document.search`, `document.read`, `document.version`),
+   the central audit history read (`audit.read`) and the three knowledge corpus reads
+   (`knowledge.search`, `knowledge.read`, `knowledge.ask`) added 2026-12-20. Of the 47 registered
    before those reads, a `write`-level member discovers 44 — `form_publish`, `form_update` and
    `form_workflow` are withheld by the grant check — and a `read`-level member discovers 40; the
-   four new reads were not re-measured through the per-account authorizer, and raise those counts
-   to 48 of 51 and 44 of 51 by arithmetic only.
+   seven new reads were not re-measured through the per-account authorizer, and raise those counts
+   to 51 of 54 and 47 of 54 by arithmetic only: all seven ride grants that both the `write` and the
+   `read` bundle already carry (`_LEVEL_PERMISSIONS`, `knowledge.read` at
+   [authorization.py:194 and :207](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/application/authorization.py#L194)).
    The schedule, calendar and global-change tools — the remainder of
    Table D — still reach the native CUBI assistant and the production composition but not the connector, so a
    Qoder prompt cannot ask for `management.report` today even though the platform can run it.

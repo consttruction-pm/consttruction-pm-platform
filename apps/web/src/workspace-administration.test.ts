@@ -135,6 +135,9 @@ import {
   type UdfDraft,
   type UserDraft,
 } from "./workspace-administration.js";
+// ADM-004b coherence: the Online Help notice names the shell that reads the pair, so the test pins
+// the constant both modules share rather than trusting the sentence on its own.
+import { ONLINE_HELP_ORACLE_URL } from "./workspace-desktop-shell.js";
 
 const context: ProjectContext = { tenant_id: "T-1", project_id: "P-1", revision: 3 };
 const BASE = "/api/projects/P-1/administration";
@@ -8204,6 +8207,7 @@ function limitsMount(
     initialTab?: string;
     canAdmin?: boolean;
     write?: ApiResult<unknown> | null;
+    locale?: "en" | "fa";
   } = {},
 ): {
   host: HTMLElement;
@@ -8311,7 +8315,7 @@ function limitsMount(
   mountWorkspaceAdministrationPage(host, {
     transport: stub.transport,
     context,
-    locale: "en",
+    locale: options.locale ?? "en",
     canAdmin: options.canAdmin ?? true,
     initialTab: (options.initialTab ?? "preferences") as Parameters<
       typeof mountWorkspaceAdministrationPage
@@ -8702,4 +8706,51 @@ test("a viewer reads the three tabs without a control that could change them", a
   }
   assert.equal(mounted.calls.some((call) => call.method === "PUT"), false);
   assert.equal(mounted.revision(), 1);
+});
+
+test("the Online Help notice says the pair is read, and never that it is ignored", async () => {
+  // Witness row 83 (e2e/help-online-preference-v26.mjs) watched the served shell launch the stored
+  // URL, so the Administration notice may no longer claim the opposite. The sentence and the shared
+  // constant are pinned together; the behaviour itself belongs to the shell's ADM-004b test.
+  assert.equal(ONLINE_HELP_DEFAULT_URL, ONLINE_HELP_ORACLE_URL);
+
+  const mounted = limitsMount();
+  await settled();
+  const hint = /data-admin-online-help-hint[^>]*>([^<]*)</.exec(mounted.host.innerHTML);
+  assert.ok(hint, "the preferences tab paints an Online Help notice");
+  assert.match(hint[1], /The stored URL is http:\/\/docs\.oracle\.com\/cd\/E63417_01_01\/client_help\//);
+  assert.match(hint[1], /The row is read, not merely stored/);
+  assert.match(hint[1], /Ctrl\+Alt\+F1 chord launch this URL/);
+  assert.match(hint[1], /the shipped Oracle default opens that manual&#39;s topic for the window in focus/);
+  assert.match(hint[1], /F1 and Ctrl\+F1 stay inside this workspace unless the switch above is on/);
+  assert.match(hint[1], /ADM-004b: workspace-desktop-shell\.ts takes the pair from onlineHelp/);
+  // The retired denial, in both of its old spellings, must not come back.
+  assert.doesNotMatch(hint[1], /no menu reads it/);
+  assert.doesNotMatch(hint[1], /rather than an obeyed preference/);
+
+  // A blank URL swaps the state sentence and keeps the read-path sentence: disabling the row is one
+  // of the two effects the sentence claims, so it travels with the blank case, not only the stored one.
+  const blank = limitsMount({ groups: { online_help_url: "" } });
+  await settled();
+  const blankHint = /data-admin-online-help-hint[^>]*>([^<]*)</.exec(blank.host.innerHTML);
+  assert.ok(blankHint);
+  assert.match(blankHint[1], /The URL is blank, which p\. 8 makes the way to/);
+  assert.match(blankHint[1], /the server returns online_help_enabled false/);
+  assert.match(blankHint[1], /The row is read, not merely stored/);
+  assert.match(blankHint[1], /a blank URL disables the item with a printed reason/);
+  assert.doesNotMatch(blankHint[1], /no menu reads it/);
+  assert.match(
+    blank.host.innerHTML,
+    /<input type="checkbox" name="admin-online-help-f1" data-admin-online-help-f1[^>]*disabled/,
+  );
+
+  // The Persian half carries the same claim, because the notice is read in that workspace too.
+  const persian = limitsMount({ locale: "fa" });
+  await settled();
+  const faHint = /data-admin-online-help-hint[^>]*>([^<]*)</.exec(persian.host.innerHTML);
+  assert.ok(faHint);
+  assert.match(faHint[1], /این ردیف خوانده می‌شود، نه فقط ذخیره/);
+  assert.match(faHint[1], /کلید Ctrl\+Alt\+F1 همین نشانی را باز می‌کنند/);
+  assert.match(faHint[1], / نشانی خالی، گزینه را با دلیلِ چاپ‌شده از کار می‌اندازد/);
+  assert.doesNotMatch(faHint[1], /هیچ منویی آن‌ها را نمی‌خواند/);
 });
