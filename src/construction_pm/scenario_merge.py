@@ -120,6 +120,7 @@ from .scenario_repository import (
     ScenarioRepository,
     payload_digest,
 )
+from .scenario_xer_backup import build_xer_backup
 from .wbs_master_repository import WBSParentKind, WBSMasterRepository
 
 
@@ -172,6 +173,7 @@ SUPPORTED_MERGE_OPTIONS = (
     "baseline_name",
     "baseline_currency",
     "after_merging",
+    "xer_backup",
 )
 
 # The capture boundary's own currency rule (``P6Baseline*`` models reject anything
@@ -206,8 +208,6 @@ _CAPTURE_PRECONDITIONS = frozenset(
 # (and the register entry) instead of quietly doing nothing, which is what would make
 # a user believe a rollback path exists when it does not.
 UNSUPPORTED_MERGE_OPTIONS: dict[str, str] = {
-    "xer_backup": "DEC-004: the interchange API exports caller-supplied rows, so no "
-    "one-call .xer backup of a stored project exists",
     "delete_reflection": PROJECT_DELETE_REASON,
     "replace_reflection": "the dialog's After merging radio carries this outcome as "
     "after_merging='replace'",
@@ -250,6 +250,14 @@ _OP_ORDER = {
     "relationship.create": 3,
     "relationship.delete": 4,
 }
+
+
+def _xer_backup_summary(backup: Mapping[str, Any] | None) -> dict[str, Any]:
+    """The journal keeps the backup's identity, never its document body."""
+
+    if not backup:
+        return {}
+    return {key: value for key, value in backup.items() if key != "content"}
 
 
 @dataclass(frozen=True)
@@ -483,6 +491,9 @@ class ScenarioMergeService:
                 options=options, source=source, source_scope=source_scope,
                 reflection=reflection,
             )
+            xer_backup = self._preview_xer_backup(
+                options=options, source=source, source_scope=source_scope, moment=moment
+            )
             warning_pairs = self._warning_pairs(plan, baseline=baseline, dry_run=True)
             return self._response(
                 record=record, source=source, reflection=reflection, plan=plan,
@@ -491,8 +502,12 @@ class ScenarioMergeService:
                 warning_keys=[key for key, _text in warning_pairs],
                 difference=difference, applied_run_id=applied_run_id,
                 marked_run_id=marked_run_id, rows=rows, dry_run=True,
+                xer_backup=xer_backup,
             )
 
+        xer_backup = self._capture_xer_backup(
+            options=options, source=source, source_scope=source_scope, moment=moment
+        )
         baseline = self._capture_baseline(
             options=options, source=source, source_scope=source_scope,
             source_auth=source_auth, reflection=reflection,
@@ -515,6 +530,7 @@ class ScenarioMergeService:
             warnings=warnings,
             warning_keys=[key for key, _text in warning_pairs],
             moment=moment,
+            xer_backup=xer_backup,
         )
         return self._response(
             record=record, source=source, reflection=reflection, plan=plan,
@@ -523,6 +539,7 @@ class ScenarioMergeService:
             marked_run_id=marked_run_id, rows=rows,
             warning_keys=[key for key, _text in warning_pairs],
             refresh=refresh,
+            xer_backup=xer_backup,
         )
 
     def merge_history(
@@ -1288,6 +1305,84 @@ class ScenarioMergeService:
                 )
         return True, ((name or "").strip() or None), currency
 
+    def _xer_backup_requested(self, options: Mapping[str, Any]) -> bool:
+        """The dialog's *Prior to merging* .xer backup check box (DEC-022)."""
+
+        value = options.get("xer_backup", False)
+        if value is None:
+            return False
+        if not isinstance(value, bool):
+            raise ScenarioError("SCENARIO_OPTION_INVALID").with_detail(
+                option="xer_backup", received=repr(value)
+            )
+        return value
+
+    def _xer_backup_missing(self) -> dict[str, Any]:
+        return {
+            "requested": False,
+            "created": False,
+            "would_create": False,
+            "reason": "the Prior to merging .xer backup check box was not marked",
+        }
+
+    def _preview_xer_backup(
+        self,
+        *,
+        options: Mapping[str, Any],
+        source: ProjectSummary,
+        source_scope: BackendScope,
+        moment: datetime,
+    ) -> dict[str, Any]:
+        """Name and count the backup an apply would build, without encoding it."""
+
+        if not self._xer_backup_requested(options):
+            return self._xer_backup_missing()
+        try:
+            return build_xer_backup(
+                source=source,
+                scope=source_scope,
+                wbs=self._wbs,
+                activities=self._activities,
+                relationships=self._relationships,
+                moment=moment,
+                include_content=False,
+            )
+        except Exception as exc:
+            raise ScenarioError(
+                "SCENARIO_XER_BACKUP_FAILED",
+                "the prior-to-merge XER backup could not be built, so the merge was "
+                "not attempted",
+            ).with_detail(reason=str(exc)) from exc
+
+    def _capture_xer_backup(
+        self,
+        *,
+        options: Mapping[str, Any],
+        source: ProjectSummary,
+        source_scope: BackendScope,
+        moment: datetime,
+    ) -> dict[str, Any]:
+        """Build the source's .xer backup before any source row is written."""
+
+        if not self._xer_backup_requested(options):
+            return self._xer_backup_missing()
+        try:
+            return build_xer_backup(
+                source=source,
+                scope=source_scope,
+                wbs=self._wbs,
+                activities=self._activities,
+                relationships=self._relationships,
+                moment=moment,
+                include_content=True,
+            )
+        except Exception as exc:
+            raise ScenarioError(
+                "SCENARIO_XER_BACKUP_FAILED",
+                "the prior-to-merge XER backup could not be built, so the merge was "
+                "not attempted",
+            ).with_detail(reason=str(exc)) from exc
+
     def _preview_baseline(
         self,
         *,
@@ -1460,6 +1555,7 @@ class ScenarioMergeService:
         warnings: list[str],
         moment: datetime,
         warning_keys: Sequence[str] = (),
+        xer_backup: Mapping[str, Any] | None = None,
     ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         """One transaction for every write, including the link status.
 
@@ -1550,6 +1646,7 @@ class ScenarioMergeService:
                 "baseline_created": bool(baseline.get("created")),
                 "after_merging": after_merging,
                 "reflection_refreshed": bool(refresh),
+                "xer_backup_created": bool((xer_backup or {}).get("created")),
             },
         )
         merge_id = self._merge_id(record, marked_run_id, results, outcome="applied")
@@ -1573,6 +1670,7 @@ class ScenarioMergeService:
                     applied_run_id=applied_run_id, marked_run_id=marked_run_id,
                     difference=difference, warnings=warnings,
                     warning_keys=warning_keys, refresh=refresh,
+                    xer_backup=_xer_backup_summary(xer_backup),
                 )
             ),
         )
@@ -1812,6 +1910,7 @@ class ScenarioMergeService:
         warnings: list[str],
         warning_keys: Sequence[str] = (),
         refresh: Mapping[str, Any] | None = None,
+        xer_backup: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         # Keep and Replace are the two outcomes this merge runs (DEC-021); Delete stays
         # refused by DEC-003 (G57535-02 p.22).
@@ -1842,6 +1941,7 @@ class ScenarioMergeService:
             "not_applied": list(plan.not_applied),
             "manual_deletion_required": list(plan.manual_deletions),
             "baseline": dict(baseline),
+            "xer_backup": dict(xer_backup or {}),
             "after_merging": {
                 "requested": after_merging,
                 "applied": after_merging,
@@ -2290,6 +2390,7 @@ class ScenarioMergeService:
         dry_run: bool = False,
         warning_keys: Sequence[str] = (),
         refresh: Mapping[str, Any] | None = None,
+        xer_backup: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         stored = self._scenarios.get(record.tenant_id, record.project_id)
         merge_id = operations[0]["merge_id"] if operations else ""
@@ -2341,6 +2442,14 @@ class ScenarioMergeService:
             "not_applied": list(plan.not_applied),
             "manual_deletion_required": list(plan.manual_deletions),
             "baseline": baseline,
+            "xer_backup": dict(
+                xer_backup
+                or {
+                    "requested": False,
+                    "created": False,
+                    "would_create": False,
+                }
+            ),
             "after_merging": {
                 "requested": after_merging,
                 "applied": "none" if dry_run else after_merging,

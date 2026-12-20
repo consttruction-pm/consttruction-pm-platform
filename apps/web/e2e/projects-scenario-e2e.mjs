@@ -6,8 +6,9 @@
  * row must offer Create Reflection, the server must copy the source through its
  * 201 route, the register must re-read the session list and show the new
  * What-If row, right-clicking that row must offer Preview Changes to Project,
- * and the merge dialog must present the server's preview grid with the honest
- * disabled controls (.xer backup, Delete/Replace). Nothing is mocked.
+ * and the merge dialog must present the server's preview grid with the Delete
+ * control still disabled while Replace and the .xer backup check box are live
+ * (DEC-003, DEC-021, DEC-022). Nothing is mocked.
  *
  * S4b drives the dialog's own controls through the real page — Select All / Clear
  * All, the per-activity Merge checkbox, the group-by switch and the Display menu —
@@ -843,10 +844,17 @@ const dialogState = `(() => {
       options: [...(dialog.querySelectorAll("[data-scenario-display] option") ?? [])].map((option) => option.textContent.trim()),
     },
     gridEmpty: Boolean(dialog.querySelector(".cp-scenario-grid-empty")),
-    xer: {
-      disabled: Boolean(form.querySelector(".cp-scenario-prior-option.is-disabled input[disabled]")),
-      reason: form.querySelector(".cp-scenario-prior-option.is-disabled")?.getAttribute("title") ?? null,
-    },
+    xer: (() => {
+      const box = form.querySelector("[data-scenario-xer-backup]");
+      const wrap = box ? box.closest("label") : null;
+      return {
+        present: Boolean(box),
+        checked: box ? box.checked : null,
+        disabled: box ? Boolean(box.disabled) : null,
+        label: ((wrap && wrap.querySelector("span") ? wrap.querySelector("span").textContent : "") || "").trim(),
+        note: ((wrap && wrap.querySelector("small") ? wrap.querySelector("small").textContent : "") || "").trim(),
+      };
+    })(),
     baseline: (() => {
       const box = form.querySelector("[data-scenario-baseline-copy]");
       const wrap = box ? box.closest("label") : null;
@@ -1146,7 +1154,7 @@ async function main() {
       const differenceRow = state.gridRows[0];
       assert(differenceRow[1]?.length > 0, `difference row field cell: ${JSON.stringify(differenceRow)}`);
       assert(differenceRow[2] !== differenceRow[3], `before/after must differ: ${JSON.stringify(differenceRow)}`);
-      assert(state.xer.disabled === true && state.xer.reason?.includes(".xer"), `xer backup disabled with reason: ${state.xer.reason}`);
+      assert(state.xer.present === true && state.xer.disabled === false && state.xer.label.includes(".xer"), `xer backup check box: ${JSON.stringify(state.xer)}`);
       const deleteRadio = state.afterMerging.find((radio) => radio.value === "delete");
       const replaceRadio = state.afterMerging.find((radio) => radio.value === "replace");
       const keepRadio = state.afterMerging.find((radio) => radio.value === "keep");

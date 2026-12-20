@@ -121,6 +121,20 @@ export type ScenarioBaselineOutcome = Readonly<{
   currency?: string;
 }>;
 
+export type ScenarioXerBackup = Readonly<{
+  requested: boolean;
+  created: boolean;
+  would_create?: boolean;
+  name?: string;
+  format?: string;
+  encoding?: string;
+  bytes?: number;
+  sha256?: string;
+  tables?: Readonly<Record<string, number>>;
+  content?: string;
+  reason?: string;
+}>;
+
 export type ScenarioMergeResponse = Readonly<{
   contract_version: typeof SCENARIO_MERGE_CONTRACT_VERSION;
   kind: "scenario_merge";
@@ -138,6 +152,7 @@ export type ScenarioMergeResponse = Readonly<{
   scheduling_fields_applied: readonly string[];
   baseline: ScenarioBaselineOutcome;
   after_merging: Readonly<{ requested: string; applied: string }>;
+  xer_backup?: ScenarioXerBackup;
   warnings: readonly string[];
   next_actions: readonly string[];
   next_action_keys: readonly string[];
@@ -308,6 +323,8 @@ export type ScenarioMergeOptions = Readonly<{
   baseline_currency?: string;
   /** "replace" refreshes the reflection from the source after the merge. */
   after_merging?: "keep" | "replace";
+  /** Build the source project's .xer backup before the merge (DEC-022). */
+  xer_backup?: boolean;
 }>;
 
 export type ScenarioMergeRequest = Readonly<{
@@ -503,6 +520,44 @@ function parseMergeResponse(value: unknown): ScenarioMergeResponse | null {
   const baselineWould = parseBoolean(value.baseline.would_create) ?? false;
   if (baselineRequested === null || baselineCreated === null) return null;
   if (!Array.isArray(value.scheduling_fields_applied) || !Array.isArray(value.warnings) || !Array.isArray(value.next_actions)) return null;
+  // `xer_backup` is additive: an older server omits it, while a present value must
+  // still be a shape this client can trust (requested/created booleans, string payload).
+  let xerBackup: ScenarioXerBackup | undefined;
+  if (value.xer_backup !== undefined) {
+    if (!isRecord(value.xer_backup)) return null;
+    const raw = value.xer_backup;
+    const requested = parseBoolean(raw.requested);
+    const created = parseBoolean(raw.created);
+    if (requested === null || created === null) return null;
+    const normalized: Record<string, unknown> = { requested, created };
+    for (const key of ["name", "format", "encoding", "sha256", "content", "reason"]) {
+      const item = raw[key];
+      if (item === undefined) continue;
+      if (typeof item !== "string") return null;
+      normalized[key] = item;
+    }
+    if (raw.would_create !== undefined) {
+      const would = parseBoolean(raw.would_create);
+      if (would === null) return null;
+      normalized.would_create = would;
+    }
+    if (raw.bytes !== undefined) {
+      const bytes = parseNumber(raw.bytes);
+      if (bytes === null) return null;
+      normalized.bytes = bytes;
+    }
+    if (raw.tables !== undefined) {
+      if (!isRecord(raw.tables)) return null;
+      const tables: Record<string, number> = {};
+      for (const [key, item] of Object.entries(raw.tables)) {
+        const count = parseNumber(item);
+        if (count === null) return null;
+        tables[key] = count;
+      }
+      normalized.tables = Object.freeze(tables);
+    }
+    xerBackup = Object.freeze(normalized as ScenarioXerBackup);
+  }
   // `next_action_keys` is additive to the v1 answer, so its absence is an older payload
   // rather than a broken one: the interface then reads the English sentence it pairs
   // with. A value that is present and not a list is still a contract failure.
@@ -542,6 +597,7 @@ function parseMergeResponse(value: unknown): ScenarioMergeResponse | null {
       requested: String(value.after_merging.requested ?? ""),
       applied: String(value.after_merging.applied ?? ""),
     }),
+    ...(xerBackup ? { xer_backup: xerBackup } : {}),
     warnings: Object.freeze([...value.warnings as string[]]),
     warning_keys: Object.freeze(
       Array.isArray(value.warning_keys) ? [...value.warning_keys as string[]] : [],

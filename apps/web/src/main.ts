@@ -4176,7 +4176,10 @@ function renderApp(
       case "view.network-options": {
         // Help Ch.7 printed p.22 of 48: View ▸ Activity Network ▸ Activity Network Options.
         if (state.activeMenu !== "schedule") return;
-        openActivityNetworkOptions(container);
+        // The render record is keyed by the workspace host (`renderMainWorkspace(workspace, ...)`),
+        // which sits inside the app container; handing over the container found no record and the
+        // menu row silently did nothing in the served app.
+        openActivityNetworkOptions(workspace);
         return;
       }
       // WS-011 — View, Tab Groups, New Horizontal / New Vertical / Merge all (engineering pages.txt:1738-

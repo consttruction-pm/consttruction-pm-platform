@@ -68,6 +68,7 @@ export type ScenarioMergeDraft = {
   /** Empty means the capture reads the currency from the source's cost rows. */
   baseline_currency: string;
   after_merging: "keep" | "replace";
+  xer_backup: boolean;
 };
 
 export type ScenarioMergeDialogOptions = {
@@ -119,6 +120,7 @@ export function createScenarioMergeDraft(response: ScenarioMergeResponse): Scena
     baseline_copy: false,
     baseline_currency: "",
     after_merging: "keep",
+    xer_backup: false,
   };
 }
 
@@ -152,6 +154,11 @@ export function clearAllActivities(draft: ScenarioMergeDraft): ScenarioMergeDraf
 
 export function setBaselineCopy(draft: ScenarioMergeDraft, value: boolean): ScenarioMergeDraft {
   return { ...draft, baseline_copy: value };
+}
+
+/** The Prior to merging .xer backup check box (DEC-022). */
+export function setXerBackup(draft: ScenarioMergeDraft, value: boolean): ScenarioMergeDraft {
+  return { ...draft, xer_backup: value };
 }
 
 /**
@@ -208,6 +215,7 @@ export function mergeRequest(
     baseline_copy: boolean;
     baseline_currency?: string;
     after_merging: "keep" | "replace";
+    xer_backup: boolean;
   };
   run_id: string;
 } {
@@ -221,18 +229,56 @@ export function mergeRequest(
         baseline_copy: draft.baseline_copy,
         baseline_currency: draft.baseline_currency,
         after_merging: draft.after_merging,
+        xer_backup: draft.xer_backup,
       }
-    : { baseline_copy: draft.baseline_copy, after_merging: draft.after_merging };
+    : {
+        baseline_copy: draft.baseline_copy,
+        after_merging: draft.after_merging,
+        xer_backup: draft.xer_backup,
+      };
   return { selection, options, run_id: response.run_id };
 }
 
-/** DEC-004: the .xer backup box is disabled with its real reason. */
-export function xerBackupReason(locale: string): string {
+/** DEC-022: the .xer backup is generated before the merge and downloaded when it completes. */
+export function xerBackupNote(locale: string): string {
   return t(
     locale,
-    "This repository has no Primavera .xer export surface, so the dialog cannot create a backup file. The baseline copy above is available.",
-    "این مخزن سطح خروجی Primavera .xer ندارد، بنابراین دیالوگ نمی‌تواند فایل پشتیبان بسازد. رونوشت مبنا در بالا در دسترس است.",
+    "The source project is saved as an .xer file before the merge and downloaded when the merge completes.",
+    "پروژهٔ مبدأ پیش از ادغام در فایل .xer ذخیره و پس از تکمیل ادغام بارگیری می‌شود.",
   );
+}
+
+/** The downloadable backup carried by an applied merge answer, or null. */
+export function xerBackupPayload(
+  response: ScenarioMergeResponse,
+): { name: string; content: string } | null {
+  const backup = response.xer_backup;
+  if (!backup || !backup.created || !backup.name || !backup.content) return null;
+  return { name: backup.name, content: backup.content };
+}
+
+function downloadXerBackupFile(name: string, content: string): void {
+  try {
+    if (
+      typeof document === "undefined" ||
+      typeof URL === "undefined" ||
+      typeof URL.createObjectURL !== "function"
+    ) {
+      return;
+    }
+    const blob = new Blob([content], { type: "application/xer;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = name;
+    anchor.style.display = "none";
+    document.body?.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  } catch {
+    // A browser that refuses the download must not turn a completed merge into a failure.
+  }
 }
 
 /** DEC-003: Delete (not Replace) needs a project-delete path this repository does not have. */
@@ -1065,10 +1111,10 @@ function renderDialogBody(
         <span>${esc(ui.baselineCopy)}</span>
         <small>${esc(response.baseline.name ? `${ui.baselineCopyNote} (${esc(response.baseline.name)})` : ui.baselineCopyNote)}</small>
       </label>
-      <label class="cp-scenario-prior-option is-disabled" title="${esc(xerBackupReason(options.locale))}">
-        <input type="checkbox" disabled>
+      <label class="cp-scenario-prior-option">
+        <input type="checkbox" data-scenario-xer-backup${draft.xer_backup ? " checked" : ""}>
         <span>${esc(ui.xerBackup)}</span>
-        <small>${esc(xerBackupReason(options.locale))}</small>
+        <small>${esc(xerBackupNote(options.locale))}</small>
       </label>
     </fieldset>
     <fieldset class="cp-scenario-after">
@@ -1306,6 +1352,8 @@ export function mountScenarioMergeDialog(options: ScenarioMergeDialogOptions): v
         notice(refusalNotice(options.locale, result.error), true);
         return;
       }
+      const backup = xerBackupPayload(result.data);
+      if (backup) downloadXerBackupFile(backup.name, backup.content);
       if (typeof dialog.close === "function" && dialog.open) dialog.close();
       else dialog.remove();
       options.onMerged?.(result.data);
@@ -1382,6 +1430,11 @@ export function mountScenarioMergeDialog(options: ScenarioMergeDialogOptions): v
     }
     if (target.matches("[data-scenario-baseline-copy]")) {
       draft = setBaselineCopy(draft, target.checked);
+      render();
+      return;
+    }
+    if (target.matches("[data-scenario-xer-backup]")) {
+      draft = setXerBackup(draft, target.checked);
       render();
       return;
     }
