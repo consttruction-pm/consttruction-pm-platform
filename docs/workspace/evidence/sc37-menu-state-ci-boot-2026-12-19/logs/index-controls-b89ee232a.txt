@@ -1,0 +1,25 @@
+SC-37 - the evidence index's seven mutants, driven against copies of the shipped file
+Taken 2026-12-19 in the Line 2 SC-37 worktree, branch line2/sc37-landing-record-2026-12-19; the tree was clean when it ran - no tracked
+edit and no untracked path outside docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19. Inside the bundle it held 6 untracked record(s) and 0
+modified file(s), named below, which are this unit's own evidence rather than inputs the command read:
+  untracked: docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/logs/index-controls-a5c41eeea.txt, docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/logs/refused-index-controls-6d8dc78e6-023923.txt, docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/logs/scratch-inventory-7019de4f8.txt, docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/logs/scratch-inventory-a5c41eeea.txt, docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/logs/scratch-inventory-b89ee232a.txt, docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/logs/scratch-inventory-c4e85d35a.txt
+  modified: (none)
+  head this record was written at .... b89ee232a186cd85ce696e47819805075ab2644b
+  run from ........................... .
+Commands, verbatim:
+  py -3 -X utf8 -B docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mutant-sc37-index.py docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mk-sc37-index.py C:/Users/SAAM FF/AppData/Local/cubi-gates/sc37-plan/index-mutant-copy.py
+
+Stamped at b89ee232a, the head carrying both repairs to this index: the attribution states have to name the planted mover and the planted record rather than merely release or refuse, and a new state hands classify_moves the certified squash itself - a mover main reaches that is not an ancestor of its own gated tip - so the clause recognising a squash-merge is judged alone instead of hiding behind the unreachable-commit clause. That clause was mutant 7, green for a whole lane until diag-mutants.py named it. The sentence that rejects a moved input is now total over an empty owned list, which is what changed at this head: mutant 4 previously ended its run on an IndexError, so the states after it went unjudged and its conviction rested on a crash rather than on the selftest's own BAD lines. Two earlier lanes stay readable rather than deleted: logs/refused-index-controls-6d8dc78e6-023923.txt, kept by the refusal path the first time it earned its place, and the records annotated SUPERSEDED at their top. One attempt before this one was cut off by its own 30-minute ceiling with seven of eight runs done, which is why this lane is capped at two hours instead.
+
+transcript:
+
+OK  the marker test falls back to a plain substring -> convicted (rc=1) VERDICT: SC37 INDEX SELFTEST RED (1 misjudged)
+OK  the head column is rendered empty -> convicted (rc=1) VERDICT: SC37 INDEX SELFTEST RED (4 misjudged)
+OK  two records for one prefix resolve to the alphabetically last -> convicted (rc=1) VERDICT: SC37 INDEX SELFTEST RED (1 misjudged)
+OK  every move counts as this unit's own, so main's churn empties the table -> convicted (rc=1) VERDICT: SC37 INDEX SELFTEST RED (4 misjudged)
+OK  no move counts as this unit's own, so a rewrite under a transcript releases -> convicted (rc=1) VERDICT: SC37 INDEX SELFTEST RED (1 misjudged)
+OK  the attribution paragraph is dropped while the rows still release -> convicted (rc=1) VERDICT: SC37 INDEX SELFTEST RED (4 misjudged)
+OK  a landing squash is not recognised as this unit's work -> convicted (rc=1) VERDICT: SC37 INDEX SELFTEST RED (1 misjudged)
+OK  the restored copy is green again and holds the source's text once line endings are normalised (True)
+controls: 7 mutants planted, 0 unconvicted
+VERDICT: SC37 INDEX CONTROLS PASS

@@ -84,6 +84,7 @@ the SC-36 pre-landing merge f437d2b02. `apps/web/e2e/witness-boot.mjs` (82 lines
 
 
 
+
 ## Evidence index (generated)
 
 <!-- sc37-evidence-index begin (scripts/mk-sc37-index.py) -->
@@ -94,7 +95,9 @@ instrument printed to be present - so a record that moved, vanished or never fin
 here rather than a stale line in the index. Re-running the script replaces this block; its
 `--selftest` judges planted bundles - a record gone, a verdict line gone, a verdict buried in
 prose, a head git does not know, a record pinned to another head, a report no longer passing, two
-records for one prefix - and only the untouched ones may release, plus a placement control that a
+records for one prefix, a landing record deleted, a landing record whose prover reports a rewritten
+blob, a shared input moved under a record by another line's merge from main, and the same input moved
+by this unit's own squash - and only the untouched ones may release, plus a placement control that a
 second write replaces the block instead of stacking it. The fixture cannot require the record the
 run is about to write, so this table's own controls row is demanded by the shipped build only.
 
@@ -110,11 +113,34 @@ run is about to write, so this table's own controls row is demanded by the shipp
 | `logs/ledger-row-32ea3ce42.txt` | the ledger row re-measured in the tree that carries it: census, pairing gate, numstat, blob ids | `32ea3ce42` |
 | `logs/ledger-record-selftest-56f1729e7.txt` | the planted rows that keep that re-measurement honest, including a mutant that must actually edit the text | `56f1729e7` |
 | `logs/carry-main-a08526431.txt` | current main carried into the branch: the merge-tree prediction, the introduced paths, and the seven files this bundle's instruments read proved byte-identical across the merge | `a08526431` |
-| `logs/index-controls-11dc8a22c.txt` | three mutants of this index driven against copies: a marker test that stops anchoring at a line start, a head column rendered empty, and duplicate records resolved alphabetically | `11dc8a22c` |
+| `logs/index-controls-b89ee232a.txt` | this index's mutants driven against copies: a marker test that stops anchoring at a line start, a head column rendered empty, duplicate records resolved alphabetically, and the halves of the rule that separates this unit's moved inputs from another line's merge | `b89ee232a` |
 | `logs/pr-body-selftest-56f1729e7.txt` | the PR body regenerated from measurements, with a planted census figure proving the number is read rather than restated | `56f1729e7` |
+| `logs/landing-squash-1803d2042.txt` | that the squash really is main's: the merge-tree prediction equals the squash tree, the landed path set equals the gated delta, 0 blobs differ, and the three planted controls (mismatch, rewritten, dropped) were each convicted - written by `scripts/record-sc37-landing.py`, which shells out to the shared SC-35 prover rather than restating it | `1803d2042` |
+| `logs/scratch-inventory-b89ee232a.txt` | what is still local-only: the unit's scratch folder walked entry by entry, each file sized, compared with `git show HEAD:` for the committed instrument of the same name, and matched to the committed records that cite it - written by `scripts/mk-sc37-scratch-list.py`, which measures the folder rather than recalling it | `b89ee232a` |
 | `logs/run-50518435077-gates.txt` | the runner's own gate lines for the shipped witness | `(Actions run 50518435077)` |
 | `logs/harness-50518435077.log` | the harness output inside that run: five scenarios, the report status line | `(Actions run 50518435077)` |
 | `logs/preview-server-50518435077.log` | the preview server output inside that run, including the health calls the harness made | `(Actions run 50518435077)` |
+
+Heads off main's chain: 12 records are pinned to commits on the gated branch `e8241267e` (landed as `1803d2042`), which
+this bundle's landing record prove arrived in main byte-for-byte (the squash tree equals
+the merge-tree prediction, the landed set equals the branch delta, 0 blobs differ). Squash-
+merging leaves those commits unreachable from HEAD, so ancestry alone would convict them for
+the shape of the merge; each still had to pass the moved-input test against the tree being
+indexed. Without a landing record covering its branch this table refuses the row instead - the
+exemption is earned by the proof, and `--selftest` plants its removal and its rewrite.
+
+Moved by someone else's merge, and said so: 4 records in this table read a file that
+changed after the head they are pinned to, and git answers that the commit which moved it came
+from main rather than from this unit's branch or its landing squash:
+  - `ci-witness-run-50518435077-green.txt` read `witness-boot.mjs`, moved by `efb10a8c8` (test(e2e): CB-52 attribute deliberate refusals so a witness walk can be ga).
+  - `boot-guard-attribution-733047111.txt` read `witness-boot.mjs`, moved by `efb10a8c8` (test(e2e): CB-52 attribute deliberate refusals so a witness walk can be ga).
+  - `patch-selftest-32ea3ce42.txt` read `witness-boot.mjs`, moved by `efb10a8c8` (test(e2e): CB-52 attribute deliberate refusals so a witness walk can be ga).
+  - `carry-main-a08526431.txt` read `witness-boot.mjs`, moved by `efb10a8c8` (test(e2e): CB-52 attribute deliberate refusals so a witness walk can be ga).
+The transcripts still describe the trees they measured, which is the claim a record makes; the
+shared file moved under them afterwards, through another line's work, and re-witnessing that
+combination is that line's obligation, not evidence that this unit's proof expired. A move this
+unit made under its own transcript is the other case, and `--selftest` plants both: the
+unit-side move refuses the row, the main-side move releases it with the commit named here.
 
 Screenshots are not committed, following SC-36's row: the five PNGs stay in each run's artifact,
 and both witness records digest them. They came back byte-identical between the two runs, which is
