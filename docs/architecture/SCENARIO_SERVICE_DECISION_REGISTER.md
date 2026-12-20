@@ -133,23 +133,24 @@ of the *After merging* group (dialog reference, printed p.113-114 of 187; the sa
 three answers — Keep / Delete / Replace — appear in the chapter's procedure, printed
 p.21-22 of 61).
 
-**Decision (BLOCKED, re-checked 2026-12-08).** There is still no project-delete path
-anywhere in `src/construction_pm`: a fresh search for `delete_project`,
-`remove_project` and a `DELETE FROM` against the project store returns nothing
-(re-verified against the current worktree). A reflection that must not be deleted can
-still be *kept*, and the merged state is recorded on the link (`SCENARIO_MERGED`,
-guarded by `expected_status`), but "Delete reflection" cannot be offered until the
-project store gains a delete. This is disclosed rather than faked by leaving the
-project row orphaned.
+**Decision (BLOCKED for Delete; Replace shipped under DEC-021, 2026-12-20).** There is still
+no project-delete path anywhere in `src/construction_pm`: a fresh search for `delete_project`,
+`remove_project` and a `DELETE FROM` against the project store returns nothing. A reflection
+that must not be deleted can still be *kept*, and the merged state is recorded on the link
+(`SCENARIO_MERGED`, guarded by `expected_status`), but "Delete reflection" cannot be offered
+until the project store gains a delete. This is disclosed rather than faked by leaving the
+project row orphaned. "Replace reflection" no longer needs a project delete: it refreshes the
+same reflection project in place from the source's post-merge data and reopens the link
+(DEC-021).
 
-Where the decision becomes visible: the merge service answers `after_merging` with
-`requested` plus `applied = keep` and names `delete`/`replace`
-"unavailable (DEC-003)" (`scenario_merge.py`, `_response`), and the web dialog renders
-the Delete/Replace radios disabled with that reason
-(`apps/web/src/scenario-merge-dialog.ts`, whose state function refuses a non-keep
-answer instead of remembering one the service would refuse). Over HTTP an explicit
-refusal exists only for the merge options; the radio itself is a dialog-side
-representation, so no extra status code is invented for it.
+Where the decision becomes visible: `after_merging = "delete"` and the
+`delete_reflection` flag are refused with `SCENARIO_OPTION_UNSUPPORTED` and the DEC-003
+reason (`scenario_merge.py`, `_after_merging` / `_reject_unsupported_options`), and the web
+dialog renders the Delete radio disabled with that reason
+(`apps/web/src/scenario-merge-dialog.ts`, whose state function refuses Delete instead of
+remembering one the service would refuse). Over HTTP an explicit refusal exists only for the
+merge options; the radio itself is a dialog-side representation, so no extra status code is
+invented for it.
 
 ---
 
@@ -1007,3 +1008,48 @@ the rename test, the marked-band refusal and the duplicate-record handling all k
 
 **Witness (measured on this branch's worktree, base `f6f71a908`).** `npx tsx --test src/scenario-merge-dialog.test.ts` returned **26 pass records, 0 failures** (49.97 s for the file's suite), including the correspondence pin (toggle under `subject_area` reads `["A-2"]` under `activity`, the remark reads `["A-1", "A-2"]` back under `subject_area`, and a clear under either grouping clears the other) and SC-10's box pin unchanged. `npx tsc --noEmit` over `apps/web` is clean, so the dialog's own types carry the mark state as one map keyed by activity id, which is the mechanism the correspondence clause describes.
 
+
+---
+
+## DEC-021 — "Replace reflection" after merging: an in-place refresh, not a project delete (CLOSED)
+
+**Question.** Help's *After merging* group offers "Replace reflection" (printed p.22-23 of 61;
+p.113-114 of 187): "Mark the Replace reflection checkbox if you would like to replace the
+reflection with an updated reflection based on the current data in the source project after the
+merge", and the Note on p.23 adds "the new reflection will be created with the same baselines
+that were in the original reflection". CUBI has no project delete (DEC-003), so a literal
+"create a new project and delete the old one" is not available. What is the conservative reading?
+
+**Help evidence.** "Replace reflection (x): Mark this radio button to replace the reflection
+with an updated reflection based on the current data in the source project after the merge."
+(printed p.114 of 187, corpus 33900-33902) and "If you choose the Replace reflection option, the
+new reflection will be created with the same baselines that were in the original reflection."
+(printed p.23 of 61, corpus 15561-15562; the same sentence is repeated in the p.25 FAQ at
+15701-15703). Help fixes what the reflection must contain afterwards — the source's current
+data, with the original reflection's baselines — and does not name the project identity the
+new reflection carries.
+
+**Decision (CLOSED).** `after_merging = "replace"` refreshes the reflection in place inside the
+same merge transaction (`ScenarioMergeService._refresh_reflection`): the reflection's WBS
+elements, milestones, activities and logic links are rebuilt from the source's post-merge
+state, its baselines are left exactly as they were, and `ScenarioRepository.reopen` returns the
+source link to `open` after the refresh so the reflection can be used again. The reflection
+keeps its project id and name because the store cannot delete a project to make way for a new
+id; that identity choice is the conservative path, recorded here rather than asked of the
+owner. A refresh failure rolls the whole merge back (`SCENARIO_MERGE_APPLY_FAILED`) and the
+journal records a failed outcome; a successful one journals `after_merging.applied = replace`
+with its `reflection_refresh` counts. `after_merging = "delete"` still needs a project delete
+(DEC-003) and is refused.
+
+**What moved.** `src/construction_pm/scenario_merge.py` (option, refresh, response/journal),
+`src/construction_pm/scenario_repository.py` (`reopen` on the protocol and both adapters),
+`src/construction_pm/activity_master_repository.py` (`delete` with the WBS assignment, SQLite
+and PostgreSQL), `apps/web/src/scenario-merge-dialog.ts` and `scenario-api.ts` (Replace radio
+reachable, `after_merging` travels in the request), and the matching tests.
+
+**Tests.** `tests/test_scenario_merge.py`: replace refreshes the reflection from the post-merge
+source while keeping its baselines and reopening the link, replaces unmarked reflection edits
+and reflection-only rows, does not act on a preview, and rolls back the whole merge when the
+refresh fails. `tests/test_scenario_http_routes.py` pins that the preview accepts
+`after_merging: "replace"` as a no-op while `delete` and the legacy flag stay refused.
+`apps/web/src/scenario-merge-dialog.test.ts` pins Replace in state and request.

@@ -267,6 +267,14 @@ class ScenarioRepository(Protocol):
         expected_status: str = SCENARIO_OPEN,
     ) -> ScenarioRecord: ...
 
+    def reopen(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        expected_status: str = SCENARIO_MERGED,
+    ) -> ScenarioRecord: ...
+
     def get_run(self, tenant_id: str, run_id: str) -> ScenarioRun | None: ...
 
     def list_runs(
@@ -492,6 +500,45 @@ class SQLiteScenarioRepository:
                     current.project_id,
                     expected_status,
                 ),
+            )
+            if cursor.rowcount != 1:
+                raise ScenarioPersistenceError("SCENARIO_STATE_CONFLICT")
+            stored = self.get(current.tenant_id, current.project_id)
+            if stored is None or stored != updated:
+                raise ScenarioPersistenceError("SCENARIO_READBACK_MISMATCH")
+            self._finish(owns, ok=True)
+            return stored
+        except BaseException:
+            self._finish(owns, ok=False)
+            raise
+
+    def reopen(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        expected_status: str = SCENARIO_MERGED,
+    ) -> ScenarioRecord:
+        """Return a merged link to ``open`` after a Replace-reflection refresh.
+
+        Help's ``Replace reflection`` outcome brings the reflection back as an updated
+        reflection of the source after the merge. CUBI has no project delete (DEC-003),
+        so the same reflection project is refreshed in place and its link reopens; the
+        merge journal keeps the applied record (DEC-021).
+        """
+        current = self.get(tenant_id, project_id)
+        if current is None:
+            raise ScenarioPersistenceError("SCENARIO_NOT_FOUND")
+        if current.status != expected_status:
+            raise ScenarioPersistenceError("SCENARIO_STATE_CONFLICT")
+        updated = replace(current, status=SCENARIO_OPEN, merged_at=None, merged_by=None)
+        updated.validate()
+        owns = self._begin()
+        try:
+            cursor = self.connection.execute(
+                "UPDATE scenario_reflection SET status='open', merged_at=NULL, merged_by=NULL"
+                " WHERE tenant_id=? AND project_id=? AND status=?",
+                (current.tenant_id, current.project_id, expected_status),
             )
             if cursor.rowcount != 1:
                 raise ScenarioPersistenceError("SCENARIO_STATE_CONFLICT")
@@ -834,6 +881,33 @@ class PostgresScenarioRepository:
                 current.project_id,
                 expected_status,
             ),
+        )
+        if cursor.rowcount != 1:
+            raise ScenarioPersistenceError("SCENARIO_STATE_CONFLICT")
+        stored = self.get(current.tenant_id, current.project_id)
+        if stored is None or stored != updated:
+            raise ScenarioPersistenceError("SCENARIO_READBACK_MISMATCH")
+        return stored
+
+    def reopen(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        expected_status: str = SCENARIO_MERGED,
+    ) -> ScenarioRecord:
+        """Return a merged link to ``open``; see the SQLite implementation (DEC-021)."""
+        current = self.get(tenant_id, project_id)
+        if current is None:
+            raise ScenarioPersistenceError("SCENARIO_NOT_FOUND")
+        if current.status != expected_status:
+            raise ScenarioPersistenceError("SCENARIO_STATE_CONFLICT")
+        updated = replace(current, status=SCENARIO_OPEN, merged_at=None, merged_by=None)
+        updated.validate()
+        cursor = self.connection.execute(
+            "UPDATE scenario_reflection SET status='open', merged_at=NULL, merged_by=NULL"
+            " WHERE tenant_id=%s AND project_id=%s AND status=%s",
+            (current.tenant_id, current.project_id, expected_status),
         )
         if cursor.rowcount != 1:
             raise ScenarioPersistenceError("SCENARIO_STATE_CONFLICT")

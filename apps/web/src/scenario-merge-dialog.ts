@@ -67,7 +67,7 @@ export type ScenarioMergeDraft = {
   baseline_copy: boolean;
   /** Empty means the capture reads the currency from the source's cost rows. */
   baseline_currency: string;
-  after_merging: "keep";
+  after_merging: "keep" | "replace";
 };
 
 export type ScenarioMergeDialogOptions = {
@@ -166,17 +166,18 @@ export function setBaselineCurrency(draft: ScenarioMergeDraft, currency: string)
 }
 
 /**
- * The After merging radio group: Keep is the only reachable answer. Delete and
- * Replace need a project-delete path this repository does not have (DEC-003),
- * so the state function refuses them instead of pretending to remember a box
- * the service would refuse.
+ * The After merging radio group: Keep and Replace are reachable. Replace refreshes
+ * the reflection from the source project's data after the merge. Delete needs a
+ * project-delete path this repository does not have
+ * (DEC-003), so the state function refuses it instead of pretending to remember a
+ * box the service would refuse.
  */
 export function setAfterMerging(
   draft: ScenarioMergeDraft,
   value: "keep" | "delete" | "replace",
 ): ScenarioMergeDraft {
-  if (value !== "keep") throw new Error("AFTER_MERGING_UNAVAILABLE");
-  return { ...draft, after_merging: "keep" };
+  if (value === "delete") throw new Error("AFTER_MERGING_UNAVAILABLE");
+  return { ...draft, after_merging: value };
 }
 
 /** The activities the marked check boxes actually select for the merge. */
@@ -203,7 +204,11 @@ export function mergeRequest(
   draft: ScenarioMergeDraft,
 ): {
   selection?: { activity_ids?: readonly string[] };
-  options: { baseline_copy: boolean; baseline_currency?: string };
+  options: {
+    baseline_copy: boolean;
+    baseline_currency?: string;
+    after_merging: "keep" | "replace";
+  };
   run_id: string;
 } {
   const selectable = selectableActivities(response);
@@ -212,8 +217,12 @@ export function mergeRequest(
     ? undefined
     : { activity_ids: marked };
   const options = draft.baseline_currency
-    ? { baseline_copy: draft.baseline_copy, baseline_currency: draft.baseline_currency }
-    : { baseline_copy: draft.baseline_copy };
+    ? {
+        baseline_copy: draft.baseline_copy,
+        baseline_currency: draft.baseline_currency,
+        after_merging: draft.after_merging,
+      }
+    : { baseline_copy: draft.baseline_copy, after_merging: draft.after_merging };
   return { selection, options, run_id: response.run_id };
 }
 
@@ -226,12 +235,12 @@ export function xerBackupReason(locale: string): string {
   );
 }
 
-/** DEC-003: Delete/Replace reflection are disabled with their real reason. */
+/** DEC-003: Delete (not Replace) needs a project-delete path this repository does not have. */
 export function afterMergingUnavailableReason(locale: string): string {
   return t(
     locale,
-    "Delete and Replace need a project-delete path this repository does not have; after merging, the reflection is always kept.",
-    "حذف و جایگزینی به مسیر حذف پروژه‌ای نیاز دارند که این مخزن ندارد؛ پس از ادغام، بازتاب همیشه نگه داشته می‌شود.",
+    "Delete needs a project-delete path this repository does not have; choose Keep or Replace.",
+    "حذف به مسیر حذف پروژه‌ای نیاز دارد که این مخزن ندارد؛ «نگه‌داشتن» یا «جایگزینی» را انتخاب کنید.",
   );
 }
 
@@ -1066,7 +1075,7 @@ function renderDialogBody(
       <legend>${esc(ui.afterMerging)}</legend>
       ${afterRadio("keep", ui.afterMergingKeep, false)}
       ${afterRadio("delete", ui.afterMergingDelete, true)}
-      ${afterRadio("replace", ui.afterMergingReplace, true)}
+      ${afterRadio("replace", ui.afterMergingReplace, false)}
       <p class="cp-dialog-note">${esc(ui.afterMergingNote)}</p>
     </fieldset>
     ${renderDisplayBlock(ui, display)}

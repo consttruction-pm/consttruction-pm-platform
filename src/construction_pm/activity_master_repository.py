@@ -222,6 +222,9 @@ class ActivityMasterRepository(Protocol):
     # answer must leave the stored side unreported rather than guessed. Callers use
     # ``persisted_activity_count`` below instead of assuming the method exists.
     def count(self, scope: BackendScope) -> int: ...
+    def delete(
+        self, scope: BackendScope, activity_id: str, *, expected_revision: int
+    ) -> bool: ...
 
 
 def _decode_actual_start(value: object) -> date | datetime | None:
@@ -648,6 +651,64 @@ class SQLiteActivityMasterRepository:
             (scope.tenant_id, scope.project_id, scope.project_revision)).fetchone()
         return int(row[0])
 
+    def delete(
+        self,
+        scope: BackendScope,
+        activity_id: str,
+        *,
+        expected_revision: int,
+    ) -> bool:
+        """Delete one stored activity under its optimistic record revision.
+
+        The scenario merge's ``Replace reflection`` refresh (DEC-021) rebuilds the
+        reflection's schedule from the source, which needs the copied rows it holds
+        today gone first. The row's WBS assignment is removed with it, and the caller's
+        transaction owns the rollback.
+        """
+        scope.validate()
+        if not isinstance(activity_id, str) or not activity_id.strip():
+            raise ActivityPersistenceError("INVALID_ACTIVITY_ID")
+        if (
+            isinstance(expected_revision, bool)
+            or not isinstance(expected_revision, int)
+            or expected_revision < 1
+        ):
+            raise ActivityPersistenceError("EXPECTED_REVISION_REQUIRED")
+        was_in_transaction = self.connection.in_transaction
+        if not was_in_transaction:
+            self.connection.execute("BEGIN IMMEDIATE")
+        try:
+            row = self.connection.execute(
+                f"SELECT {_ACTIVITY_MASTER_SELECT_COLUMNS},project_revision FROM activity_master "
+                "WHERE tenant_id=? AND project_id=? AND activity_id=?",
+                (scope.tenant_id, scope.project_id, activity_id),
+            ).fetchone()
+            if row is None:
+                raise ActivityPersistenceError("ACTIVITY_NOT_FOUND")
+            if int(row[_ACTIVITY_MASTER_PREFIX_WIDTH]) != scope.project_revision:
+                raise ActivityPersistenceError("REVISION_CONFLICT")
+            current = _from_row(scope, row[:_ACTIVITY_MASTER_PREFIX_WIDTH])
+            if current.record_revision != expected_revision:
+                raise ActivityPersistenceError("REVISION_CONFLICT")
+            self.connection.execute(
+                "DELETE FROM activity_wbs_assignment WHERE tenant_id=? AND project_id=? AND activity_id=?",
+                (scope.tenant_id, scope.project_id, activity_id),
+            )
+            cursor = self.connection.execute(
+                "DELETE FROM activity_master WHERE tenant_id=? AND project_id=? AND activity_id=? "
+                "AND record_revision=?",
+                (scope.tenant_id, scope.project_id, activity_id, expected_revision),
+            )
+            if cursor.rowcount != 1:
+                raise ActivityPersistenceError("REVISION_CONFLICT")
+            if not was_in_transaction:
+                self.connection.commit()
+            return True
+        except Exception:
+            if not was_in_transaction and self.connection.in_transaction:
+                self.connection.rollback()
+            raise
+
 
 class PostgresActivityMasterRepository:
     def __init__(self, connection: object) -> None:
@@ -829,6 +890,48 @@ class PostgresActivityMasterRepository:
             "SELECT COUNT(*) FROM activity_master WHERE tenant_id=%s AND project_id=%s AND project_revision=%s",
             (scope.tenant_id, scope.project_id, scope.project_revision)).fetchone()
         return int(row[0])
+
+    def delete(
+        self,
+        scope: BackendScope,
+        activity_id: str,
+        *,
+        expected_revision: int,
+    ) -> bool:
+        """Delete one stored activity under its optimistic record revision; see SQLite."""
+        scope.validate()
+        if not isinstance(activity_id, str) or not activity_id.strip():
+            raise ActivityPersistenceError("INVALID_ACTIVITY_ID")
+        if (
+            isinstance(expected_revision, bool)
+            or not isinstance(expected_revision, int)
+            or expected_revision < 1
+        ):
+            raise ActivityPersistenceError("EXPECTED_REVISION_REQUIRED")
+        row = self.connection.execute(
+            f"SELECT {_ACTIVITY_MASTER_SELECT_COLUMNS},project_revision FROM activity_master "
+            "WHERE tenant_id=%s AND project_id=%s AND activity_id=%s FOR UPDATE",
+            (scope.tenant_id, scope.project_id, activity_id),
+        ).fetchone()
+        if row is None:
+            raise ActivityPersistenceError("ACTIVITY_NOT_FOUND")
+        if int(row[_ACTIVITY_MASTER_PREFIX_WIDTH]) != scope.project_revision:
+            raise ActivityPersistenceError("REVISION_CONFLICT")
+        current = _from_row(scope, row[:_ACTIVITY_MASTER_PREFIX_WIDTH])
+        if current.record_revision != expected_revision:
+            raise ActivityPersistenceError("REVISION_CONFLICT")
+        self.connection.execute(
+            "DELETE FROM activity_wbs_assignment WHERE tenant_id=%s AND project_id=%s AND activity_id=%s",
+            (scope.tenant_id, scope.project_id, activity_id),
+        )
+        cursor = self.connection.execute(
+            "DELETE FROM activity_master WHERE tenant_id=%s AND project_id=%s AND activity_id=%s "
+            "AND record_revision=%s",
+            (scope.tenant_id, scope.project_id, activity_id, expected_revision),
+        )
+        if int(getattr(cursor, "rowcount", 0) or 0) != 1:
+            raise ActivityPersistenceError("REVISION_CONFLICT")
+        return True
 
 
 def persisted_activity_count(

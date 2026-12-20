@@ -1150,7 +1150,7 @@ async function main() {
       const deleteRadio = state.afterMerging.find((radio) => radio.value === "delete");
       const replaceRadio = state.afterMerging.find((radio) => radio.value === "replace");
       const keepRadio = state.afterMerging.find((radio) => radio.value === "keep");
-      assert(deleteRadio?.disabled && replaceRadio?.disabled && keepRadio?.checked === true && !keepRadio?.disabled,
+      assert(deleteRadio?.disabled && !replaceRadio?.disabled && keepRadio?.checked === true && !keepRadio?.disabled,
         `after-merging radios: ${JSON.stringify(state.afterMerging)}`);
       await capture(page, "s4-merge-dialog");
       return { merge: state.merge, gridRowCount: state.gridRows.length - 1, xer: state.xer };

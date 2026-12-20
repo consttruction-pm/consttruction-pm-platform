@@ -41,6 +41,7 @@ from construction_pm.scenario_diff import (
 )
 from construction_pm.scenario_merge import (
     AFTER_KEEP,
+    AFTER_REPLACE,
     BAND_WITHOUT_CHECKBOX_REASON,
     MANUAL_DELETION_REASON,
     MANUAL_DELETION_WARNING,
@@ -881,15 +882,15 @@ def test_a_requested_baseline_without_the_surface_refuses_the_merge(stack: Harne
 
 
 def test_the_xer_backup_and_reflection_removal_options_are_refused(stack: Harness) -> None:
-    """DEC-004 and DEC-003 stay open: the dialog offers these controls, and the honest
-    behaviour is to refuse them rather than mark them satisfied."""
+    """DEC-004 and DEC-003 stay open for the .xer box and Delete; Replace is the dialog's
+    after_merging radio, so the old replace_reflection flag names that route."""
 
     session_id, reflection_id = _edited(stack)
     service = _merge_service(stack)
     expected = {
         "xer_backup": "DEC-004",
         "delete_reflection": "DEC-003",
-        "replace_reflection": "DEC-003",
+        "replace_reflection": "after_merging='replace'",
     }
     for option, marker in expected.items():
         with pytest.raises(ScenarioError) as refused:
@@ -1115,8 +1116,6 @@ def test_a_successful_merge_keeps_the_reflection_and_journals_the_choice(
     assert result["after_merging"] == {
         "requested": AFTER_KEEP,
         "applied": AFTER_KEEP,
-        "delete": "unavailable (DEC-003)",
-        "replace": "unavailable (DEC-003)",
     }
     record = stack.scenarios.get(PREVIEW_TENANT_ID, reflection_id)
     assert record is not None
@@ -1129,6 +1128,137 @@ def test_a_successful_merge_keeps_the_reflection_and_journals_the_choice(
     assert detail["counts"]["activities_updated"] == 1
     assert detail["atomic"] is True
     assert detail["next_actions"][0].startswith("Open and schedule the source project")
+
+
+def test_replace_reflection_refreshes_the_reflection_from_the_post_merge_source(
+    stack: Harness,
+) -> None:
+    """Help's Replace reflection outcome (DEC-021) leaves an updated reflection based on
+    the current source data after the merge, keeping the original reflection's baselines."""
+
+    session_id, reflection_id = _edited(
+        stack,
+        ("A100", {"duration_value": Decimal("8")}),
+        ("A110", {"duration_value": Decimal("7")}),
+    )
+    _added_activity(stack, reflection_id, "A999")
+    reflection_scope = BackendScope(PREVIEW_TENANT_ID, reflection_id, 0)
+    stack.repositories.baselines.upsert(
+        P6Baseline(
+            scope=reflection_scope,
+            baseline_id="B-REFL",
+            name="Reflection original baseline",
+            baseline_type="PRIMARY",
+            source_revision=0,
+            created_at=NOW.isoformat(),
+        )
+    )
+    service = _merge_service(stack)
+
+    # Only A100 is marked: A110's reflection edit and the added A999 are not merged,
+    # so the refreshed reflection has to come back as the source now is, not as it was.
+    result = service.merge(
+        session_id,
+        reflection_id,
+        selection={"activity_ids": ["A100"]},
+        options={"after_merging": AFTER_REPLACE},
+        now=stack.clock(),
+    )
+
+    assert result["after_merging"]["requested"] == AFTER_REPLACE
+    assert result["after_merging"]["applied"] == AFTER_REPLACE
+    refresh = result["after_merging"]["reflection_refresh"]
+    assert refresh["activities_removed"] == 3
+    assert refresh["activities_copied"] == 2
+    assert refresh["relationships_removed"] == 1
+    assert refresh["relationships_copied"] == 1
+    assert refresh["wbs_elements_removed"] == 1
+    assert refresh["wbs_elements_copied"] == 1
+    assert refresh["milestones_copied"] == 2
+    assert refresh["baselines_preserved"] == 1
+
+    # The merge reached the source for the marked row only.
+    assert _activity(stack, SOURCE, "A100").duration_value == Decimal("8")
+    assert _activity(stack, SOURCE, "A110").duration_value == Decimal("5")
+    assert _activity(stack, SOURCE, "A999") is None
+    # The reflection now mirrors the source post-merge: the unmarked A110 edit and the
+    # reflection-only A999 are gone, and the copied logic link is back.
+    assert _activity(stack, reflection_id, "A100").duration_value == Decimal("8")
+    assert _activity(stack, reflection_id, "A110").duration_value == Decimal("5")
+    assert _activity(stack, reflection_id, "A999") is None
+    assert _relationship_ids(stack, reflection_id) == ["REL-1"]
+    reflection_wbs_ids = [item.wbs_id for item in stack.wbs.list(reflection_scope)]
+    assert len(reflection_wbs_ids) == 2
+    assert "WBS-STRUCT" in reflection_wbs_ids
+    milestones = stack.wbs.list_milestones(reflection_scope, "WBS-STRUCT")
+    assert [item.milestone_id for item in milestones] == ["MS-1", "MS-2"]
+    # Baselines stay exactly the reflection's own (the Replace reflection note).
+    assert [item.baseline_id for item in stack.repositories.baselines.list(reflection_scope)] == [
+        "B-REFL"
+    ]
+
+    record = stack.scenarios.get(PREVIEW_TENANT_ID, reflection_id)
+    assert record is not None
+    assert record.status == SCENARIO_OPEN
+    assert record.merged_at is None and record.merged_by is None
+    history = service.merge_history(session_id, reflection_id, now=stack.clock())
+    assert [item["outcome"] for item in history["merges"]] == ["applied"]
+    detail = history["merges"][0]["detail"]
+    assert detail["after_merging"]["requested"] == AFTER_REPLACE
+    assert detail["after_merging"]["applied"] == AFTER_REPLACE
+    assert detail["after_merging"]["reflection_refresh"] == refresh
+
+    # A refreshed reflection equals its source, so a fresh preview has nothing to merge.
+    with pytest.raises(ScenarioError) as nothing:
+        service.merge(session_id, reflection_id, dry_run=True, now=stack.clock())
+    assert nothing.value.code == "SCENARIO_NOTHING_TO_MERGE"
+
+
+def test_replace_reflection_is_a_preview_no_op_until_applied(stack: Harness) -> None:
+    session_id, reflection_id = _edited(stack)
+    service = _merge_service(stack)
+    before_source = _activity(stack, SOURCE, "A100")
+
+    preview = service.merge(
+        session_id,
+        reflection_id,
+        options={"after_merging": AFTER_REPLACE},
+        dry_run=True,
+        now=stack.clock(),
+    )
+
+    assert preview["dry_run"] is True
+    assert preview["after_merging"] == {"requested": AFTER_REPLACE, "applied": "none"}
+    assert _activity(stack, SOURCE, "A100") == before_source
+    assert _activity(stack, reflection_id, "A100").duration_value == Decimal("8")
+    record = stack.scenarios.get(PREVIEW_TENANT_ID, reflection_id)
+    assert record is not None and record.status == SCENARIO_OPEN
+
+
+def test_a_failed_reflection_refresh_rolls_the_merge_back(stack: Harness) -> None:
+    session_id, reflection_id = _edited(stack)
+    service = _merge_service(stack)
+
+    def _boom(**_: object) -> dict:
+        raise RuntimeError("refresh exploded")
+
+    service._refresh_reflection = _boom  # type: ignore[method-assign]
+    with pytest.raises(ScenarioError) as failed:
+        service.merge(
+            session_id,
+            reflection_id,
+            options={"after_merging": AFTER_REPLACE},
+            now=stack.clock(),
+        )
+
+    assert failed.value.code == "SCENARIO_MERGE_APPLY_FAILED"
+    assert _activity(stack, SOURCE, "A100").duration_value == Decimal("10")
+    assert _activity(stack, reflection_id, "A100").duration_value == Decimal("8")
+    record = stack.scenarios.get(PREVIEW_TENANT_ID, reflection_id)
+    assert record is not None and record.status == SCENARIO_OPEN
+    assert [item.outcome for item in stack.scenarios.list_merges(PREVIEW_TENANT_ID, reflection_id)] == [
+        "failed"
+    ]
 
 
 # ------------------------------------------------------------- atomicity and evidence

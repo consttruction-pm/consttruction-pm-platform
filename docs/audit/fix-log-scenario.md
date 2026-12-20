@@ -2926,3 +2926,49 @@ ceiling of 4 that `tests/test_help_quote_pairing.py` holds for this file, and 0 
 carry a printed-page address: the repair is about the harness's plumbing, not about the booklet. The pairing
 gate is green on the tree this row lands on, and the ledger's own census is re-measured by this splicer after
 the append, which is the only edit in the unit that can move a cite count.
+
+### SC-38 — After merging: Replace reflection refreshes the reflection from the post-merge source (p.22-23, p.113-114; 2026-12-20)
+
+**What moved.** Product code on both sides of the dialog: `src/construction_pm/scenario_merge.py`
+(`after_merging = "replace"` accepted, `_refresh_reflection` in the merge transaction,
+`after_merging.applied` and `reflection_refresh` in the response and the journal),
+`src/construction_pm/scenario_repository.py` (`reopen` on the protocol and both SQLite and
+PostgreSQL adapters), `src/construction_pm/activity_master_repository.py` (`delete` with its
+WBS assignment, SQLite and PostgreSQL), `apps/web/src/scenario-merge-dialog.ts` (Replace radio
+reachable, state accepts replace, request carries `after_merging`) and
+`apps/web/src/scenario-api.ts` (the request option type). Tests: `tests/test_scenario_merge.py`,
+`tests/test_scenario_http_routes.py`, `apps/web/src/scenario-merge-dialog.test.ts`.
+`docs/architecture/SCENARIO_SERVICE_DECISION_REGISTER.md` gains DEC-021 and DEC-003's visible
+answer is updated.
+
+**Where the clause came from.** Help G57535-02 printed p.22 of 61 (corpus 15540-15542) and the
+dialog reference p.114 of 187 (corpus 33900-33902): "Replace reflection (x): Mark this radio
+button to replace the reflection with an updated reflection based on the current data in the
+source project after the merge." The Note on p.23 of 61 (corpus 15561-15562) bounds the
+baselines: "If you choose the Replace reflection option, the new reflection will be created
+with the same baselines that were in the original reflection." SC-16 refused Replace because
+removing the reflection needed a project delete; DEC-021 takes the conservative path the
+store allows: the same reflection project is refreshed in place from the source's post-merge
+schedule (WBS, milestones, activities, logic links), its own baselines are left untouched,
+and `ScenarioRepository.reopen` returns its link to open. Delete still needs that project
+delete and stays refused (DEC-003). `.xer` backup stays refused (DEC-004).
+
+**Atomicity and result.** The refresh runs inside the merge's single transaction after the
+source writes and link stamp; a failure rolls the source back, leaves the reflection as it
+was, journals a failed merge and surfaces `SCENARIO_MERGE_APPLY_FAILED`. A successful replace
+journals `after_merging: {requested: "replace", applied: "replace", reflection_refresh: {...}}`
+and leaves the link open, so an unedited refreshed reflection previews as
+`SCENARIO_NOTHING_TO_MERGE`.
+
+**Tests measured on this tree (2026-12-20).** `PYTHONPATH=src py -3 -m pytest
+tests/test_scenario_merge.py tests/test_scenario_http_routes.py -q`: **76 passed** (includes
+the new replace refresh, preview no-op, refresh-failure rollback and HTTP preview assertions).
+The rest of the scenario family (`test_scenario_service.py`, `test_scenario_diff.py`,
+`test_scenario_source_links.py`, `test_scenario_identity_fields.py`,
+`test_scenario_manual_deletion_kinds.py`, `test_scenario_manual_deletion_records.py`,
+`test_scenario_merge_concurrency.py`): **114 passed**. Web: `tsx --test` over
+`scenario-merge-dialog.test.ts`, `scenario-api.test.ts`, `scenario-difference-report.test.ts`
+and `scenario-copy-baselines-dialog.test.ts` **91 passed / 0 failed**; scenario-scoped
+`tsc --noEmit` over the scenario sources and tests is clean (the full `apps/web` `tsc` could
+not complete on this host's memory; CI's `typecheck (apps/web)` leg is the witness and the PR
+waits on it).
