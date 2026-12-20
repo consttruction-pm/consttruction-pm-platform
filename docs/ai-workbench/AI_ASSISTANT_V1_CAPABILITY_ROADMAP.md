@@ -852,7 +852,8 @@ runtime (76 by the composition arithmetic, bound to the existing `document_api`)
   `LIVE_VERIFIED` is unchanged from the other Table E rows (gap 2/7). Next open families from the
   same report: `import.*`, `audit.read`, `progress.read`/`tracking.read`, `knowledge.*`,
   `workspace.read`/`activity.read`/`project.read`, `schedule.calculate`/`schedule.compare`,
-  `cost.*`, `risk.create`/`risk.update`, `decision.*`.
+  `cost.*`, `risk.create`/`risk.update`, `decision.*`. (`audit.read` and `knowledge.*` were closed
+  later the same day by the two records below; this list is kept as it was written then.)
 - Docs in the same slice: `docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md` Table E
   rows and 50/52/76 counts, `QODER-CONNECTION.md` gap 5, `INSTALL-AND-VERIFY.md`; old `C:`
   absolute paths in the plugin docs this line owns repointed to the D: clone.
@@ -888,3 +889,92 @@ recorder were hoisted before the tool builder so the route and the tool share on
 - Note on order: `import.*` is the first id in the §4 table still absent, but it waits on the
   whole-project import engine (#1799 / G-01 / G-02), which is its own program; this slice took
   the next bounded, unblocked §4 id (`audit.read`).
+
+## Delivery record — `knowledge.search` / `knowledge.read` / `knowledge.ask` (2026-12-20)
+
+**PR:** #2630 (`feat/ai-assistant-knowledge-read-2026-12-20`), branched from main `a27a2b1ae`,
+code commit `9112a9db5`, gated on the combined trees `90f6517a2` (main `491476007`) and
+`0d9b77fb5` (main `1f850eb93`, #2627 — it touches `production_runtime.py` and `preview/runtime.py`,
+merged without a conflict and re-gated).
+
+This takes the `knowledge.*` entry out of the open-families list this roadmap carries (line 853 of
+the `document.*` record) and closes the sentence in #2125's safety section that the assistant must
+run on "the existing CUBI-owned deterministic command/intent, domain-rule, knowledge and
+orchestration architecture": before this slice the platform served `/api/knowledge*` and held a
+published card register, while `build_ai_action_tools` had no knowledge dependency at all, so the
+local assistant abstained on exactly the questions the corpus answers. All three ids are
+`action="read"` on the `knowledge.read` grant (not `project.read`: the corpus is deployment-wide and
+a card is not project state), composed once through `build_ai_action_tools(knowledge=...)` and
+reachable on the preview runtime (**56** unique tools measured by booting the preview composition
+and reading `runtime.ai_tool_names`), the stdio connector (**54** registrations measured in-process,
+stderr printing 54) and the deployed Postgres runtime (**80** by the registry's declared arithmetic,
+77 + 3, the three ids bound to the one `knowledge_services` object that also serves the HTTP
+surface).
+
+- Canonical service: `KnowledgeAPI` (`src/construction_pm/knowledge/api.py`) over
+  `compose_knowledge_services()` (`src/construction_pm/knowledge/runtime.py`); code path
+  `src/construction_pm/ai_action_knowledge_tools.py`. Preview, connector and production each compose
+  that one services object and hand its `.api` to the tools, so a card a reviewer publishes over
+  HTTP is the card the assistant cites — proved live in
+  `tests/test_ai_action_knowledge_tools.py` (the seeded card reads back through
+  `/api/knowledge/cards/{id}` on the same runtime that answered the turn) and pinned structurally by
+  `tests/architecture/test_production_runtime_knowledge_wiring.py`, which also refuses a second
+  composition (`store=`/`database=` on the HTTP mount) and a DDL burst on the request proxy.
+- What each id does: `knowledge.search` is the canonical tiered ranking (`knowledge_card` published
+  only unless the caller may review unpublished central cards, then `project_knowledge`, then
+  `assistant_memory`), one bounded page with a full page named `truncated`; `knowledge.read` answers
+  a named `card_id` with content, provenance, `source_version` and `available_locales`, and refuses a
+  draft to a principal without the review grant while a project admin reads it — the API's own rule,
+  mirrored not loosened; `knowledge.ask` answers from published cards with per-citation
+  `source_version`, and says so with `insufficient_knowledge`, `limitations` and a `next_step` when
+  the corpus has no answer.
+- Side effects, measured rather than assumed: only the `knowledge.ask` gap path persists anything,
+  and only the assistant's own journals — 1 `assistant_memory` plus 1 `knowledge_audit` row, 0
+  project rows — which is why the contracts stay `side_effect = none` (the same distinction the
+  `coaching.*` rows draw).
+- Product repairs found by the slice, not workarounds around it:
+  `SqliteKnowledgeStore` accepted a borrowed `sqlite3.Connection` but needed its cursors to carry a
+  row factory, so it either failed or had to mutate the shared handle's `row_factory` — the exact
+  thing `form_builder_repository` and `update_progress_persistence` say never to do, and what
+  `mcp_server_cli.py` already relied on. A cursor-scoped adapter now gives the corpus named rows and
+  leaves the handle untouched, with a regression test whose negative control asserts other families
+  still receive plain tuples from the same connection. Separately,
+  `intelligence/language/detect.py` let Spanish win a Latin sentence carrying strictly more French
+  evidence (`la`/`de` belong to both), so Spanish now has to match or beat the French score.
+- Ten-language routing: new `knowledge` concept in `intelligence/concepts.py` with terminology kept
+  clear of the `document` concept's words, and three `TOOL_HINTS`. A corpus sentence in each of the
+  ten languages reaches the family (`test_a_knowledge_corpus_request_offers_the_three_registered_commands`),
+  and two guard tests prove it does not steal the document-library request or a request about a
+  specific register ("search the knowledge base for the critical path" still resolves to
+  `schedule.critical_path`).
+- Tests on the gated tree (per leg, not summed — `tests/architecture` is inside leg A and one of its
+  files is inside leg D): A `tests/test_ai_action_knowledge_tools.py` (20 new) +
+  `tests/architecture` (53, incl. 3 new) = **73 passed**; B `tests/knowledge` = **257 passed,
+  24 skipped**; C the four intelligence suites = **363 passed**; D the document/audit/MCP/route-wiring/
+  plugin-package batch = **79 passed**; E orchestration + preview assistant turn = **25 passed**;
+  F the two P6 code-tree suites #2627 changed through the files this slice also edits = **23 passed**.
+  All 24 skips in leg B carry one reason, `KNOWLEDGE_TEST_POSTGRES_DSN is not
+  configured`, and this host has no server on 5432 or 5433; CI carries the combined-tree gate.
+- Status: `WIRED_READ`. Remaining gaps, each with its own owner decision:
+  (1) a natural-language corpus sentence names the family but cannot supply a card id or a question —
+  `_slot_kind` treats free text as never-auto-filled, so the honest answer is the deliberate
+  three-way clarification, and the `/knowledge.ask {...}` command form is what resolves and executes;
+  (2) the corpus locale registry carries 9 locales while the intent engine speaks 10, so Spanish,
+  Turkish and Hindi corpus requests are refused as `KNOWLEDGE_TOOL_LOCALE_INVALID` /
+  `KNOWLEDGE_TOOL_LANGUAGE_INVALID` rather than answered in English;
+  (3) `ai_learning_memory.py` is still composed by no runtime — the `assistant_memory` tier this
+  search reads is the corpus store's own register, so the roadmap's "learning memory" half stays open;
+  (4) `tests/knowledge/test_postgres_*` is selected by no CI job, so the `PostgresKnowledgeStore`
+  corpus legs are unproven here and on CI, and adding them to `postgres-integration.yml` was left to
+  the deployment line rather than changed under a workflow other gates run on;
+  (5) the deployed-browser evidence that would raise the rows to `LIVE_VERIFIED` is unchanged
+  (Table E gaps 2/7).
+- Docs in the same slice: `ASSISTANT_TOOL_REGISTRY.md` Table E rows for the three ids, the twenty-id
+  text, the 54/56/80 counts, gap 6 (including the discovery arithmetic for both levels) and the
+  anchor-drift command now falling back to the working tree for a module that enters `main` with its
+  own slice (`checked 56 drift 0`); `QODER-CONNECTION.md` gap 5; `INSTALL-AND-VERIFY.md` 51 → 54.
+- Note on order: `import.*` is still the first §4 id absent and still waits on the whole-project
+  import engine (#1799 / G-01 / G-02); scenario work belongs to line 2. This slice took the next
+  bounded, unblocked family. The other ids the same open list names — `progress.read`/
+  `tracking.read`, `workspace.read`/`activity.read`/`project.read`, `schedule.calculate`/
+  `schedule.compare`, `cost.*`, `risk.create`/`risk.update`, `decision.*` — stay open.
