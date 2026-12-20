@@ -497,6 +497,17 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // rather than acting on the one in view — the same shape as tools.monitor-thresholds at :468.
   cmd("tools.period-performance", { en: "Store Period Performance", fa: "ذخیرهٔ عملکرد دوره" }, "progress", ["tools", "schedule"], run("tools.period-performance"), { tooltip: { en: "Store period performance for the open project's stored periods (Alt-T, O)", fa: "ذخیرهٔ عملکرد دوره برای دوره‌های ذخیره‌شدهٔ پروژهٔ باز (Alt-T, O)" } }),
 
+  // Help v26's Tools toolbar table gives Job Services its own button row, "Tools > Job Services"
+  // (engineering-v26 pages.txt:5885), and the command table says it "Opens the Job Services dialog
+  // box" where "you can create jobs and schedule them to run automatically on any number of projects
+  // or EPS" (:3740-3744). The command, the Alt-T, J chord (pages.txt:2182) and the menu row are wired
+  // in workspace-desktop-shell.ts; this is the toolbar button the Help row names. It carries no
+  // `windows` restriction because it opens a window rather than acting on the one in view - the same
+  // shape as tools.period-performance above. Help's own condition on the row is recorded in the window
+  // rather than hidden here: the button appears whether or not a Job Service Server component is
+  // installed, and the panel says plainly that jobs are stored and scheduled but not executed.
+  cmd("tools.job-services", { en: "Job Services", fa: "سرویس‌های کاری" }, "clock", ["tools", "schedule"], run("tools.job-services"), { tooltip: { en: "Set up jobs that run on a schedule (Alt-T, J)", fa: "راه‌اندازی کارهایی که در زمان‌بندی اجرا می‌شوند (Alt-T، J)" } }),
+
   // Right rail — Activity.
   cmd("activity.edit", { en: "Edit Activity", fa: "ویرایش فعالیت" }, "edit", ["activity"], run("project.edit-activity"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasSelectedActivity ? null : R.selection)) }),
   cmd("activity.predecessors", { en: "Predecessors", fa: "پیش‌نیازها" }, "link", ["activity"], run("activity.predecessors"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasSelectedActivity ? null : R.selection)) }),

@@ -287,6 +287,17 @@ export type DesktopCommand =
   // describes instead of a label with nothing behind it. No hot key is bound: the shortcut page
   // lists none under Approvals.
   | "tools.status-updates"
+  // Help v26 Ch.11 "Set up jobs in the Job Services dialog box" opens with "Choose
+  // Tools, Job Services." (engineering pages.txt:23579) on the hot key Alt-T, J
+  // (:2182), and Ch.14 prints the dialog's own surfaces: the six list columns, the
+  // 100-character name rule, the type lock, and Add/Delete as the only list buttons
+  // (:32792-32847). CUBI mounts that window over p6-job-services.v1
+  // (workspace-job-services.ts) with the Ch.12 access level
+  // global.administer_job_services (:26218) deciding the writes, so this row runs the
+  // surface Ch.11 describes. Execution stays a recorded refusal: the Job Service
+  // Server component is not part of this installation, which is exactly what
+  // :23560-23561 says the feature needs.
+  | "tools.job-services"
   // Help v26 Ch.11 ("Choose Tools, Global Change"; Alt-T, G on the hot-key page) opens the
   // specification register. CUBI's register is the server family mounted at
   // /p6/global-change-definitions, so this command opens that window rather than a one-shot
@@ -1045,7 +1056,14 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "tools.forms": "f", // CUBI
   "tools.search": "e", // CUBI: Help reserves 's' for Schedule
   "tools.preferences": "r", // CUBI: Help reserves 'u' for Update Progress
-  "tools.import-export": "j", // CUBI
+  // Help's hot-key page binds Alt-T, J to Tools > Job Services (engineering
+  // pages.txt:2182), and the row sits on Help's own letter.
+  "tools.job-services": "j", // Help: Alt-T, J
+  // 'j' belonged to this row while no Job Services surface existed. Help reserves
+  // it for Job Services above, so the CSV row moves to 'x', its only free letter
+  // that also starts one of its own words ("eXport"); a recorded re-lettering, not
+  // Help's chord.
+  "tools.import-export": "x", // CUBI: Help gives this row no letter; 'j' went to Job Services
   "tools.backup": "c", // CUBI
   // tools.print-preview moved to file.print-preview: Help puts Print Preview on
   // Alt+F, V, and one print path must not answer from two menus.
@@ -1778,6 +1796,22 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // the server's privilege box stays the authority for Apply and Save As.
         { id: "tools.top-down-estimation", label: { en: "Top Down Estimation…", fa: "تخمین بالا به پایین…" }, command: "tools.top-down-estimation", disabledReason: caps.hasActivities ? undefined : unavailable(REASONS.noActivities, locale) },
         { id: "tools.period-performance", label: { en: "Store Period Performance…", fa: "ذخیرهٔ عملکرد دوره…" }, command: "tools.period-performance" },
+        // Help v26 Ch.11 opens the register with "Choose Tools, Job Services."
+        // (engineering pages.txt:23579) and the hot-key page binds Alt-T, J to it
+        // (:2182); the Tools toolbar table adds that the row "appears only when P6
+        // Professional is connected to a P6 Professional database" and otherwise
+        // "Opens the Job Services dialog box" (:3736-3740). CUBI ships that dialog
+        // over p6-job-services.v1 (workspace-job-services.ts), whose list, Job
+        // Details tab and Job Options tab are the surfaces Ch.14 prints
+        // (:32792-32847). The window asks the session for Ch.12's
+        // global.administer_job_services access level, the "Administer Job Services
+        // option" that page describes (:26218-26222): a holder gets Add, Delete and
+        // Save, a reader gets the register alone. One divergence is recorded in the
+        // window's own text: the Job Service Server component is not installed here,
+        // so a job is stored and scheduled but never executed, which is what
+        // :23560-23561 predicts for an installation without the component (see
+        // workspace-job-services.ts).
+        { id: "tools.job-services", label: { en: "Job Services…", fa: "سرویس‌های کاری…" }, command: "tools.job-services" },
         // Help v26 (pages.txt:2179-2181 and the Tools toolbar table at
         // pages.txt:5855-5882) gives Tools > Summarize a hot key of its own,
         // Alt-T, Z, and a fly-out whose two children name the project set the
