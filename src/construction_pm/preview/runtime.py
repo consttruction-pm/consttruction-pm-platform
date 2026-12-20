@@ -155,6 +155,9 @@ from construction_pm.form_builder_repository import SQLiteFormBuilderRepository
 from construction_pm.form_builder_templates import seed_organization_library
 from construction_pm.preview.form_bindings import PreviewFormBindingProvider, PreviewFormDirectory
 from construction_pm.p6_id_lengths import policy_from_administration_store
+from construction_pm.p6_general_settings import (
+    policy_from_administration_store as general_settings_policy_from_store,
+)
 from construction_pm.p6_data_limits import (
     policy_from_administration_store as data_limits_policy_from_store,
 )
@@ -2034,6 +2037,12 @@ def open_preview_runtime(
     time_periods_policy = time_periods_policy_from_store(
         repositories.administration
     )
+    # G57530-01 §4 p. 38 with ch. 14 printed p. 72: the General tab's Code Separator,
+    # read live over the same preferences row, so a saved separator gives the next code
+    # written its hierarchy levels (ADM-004d).
+    general_settings_policy = general_settings_policy_from_store(
+        repositories.administration
+    )
     # G57530-01 §9 pp. 58/79: the Users dialog's resource grant, read live over the
     # connection the Administration window writes. p. 58, "By default, new users do
     # not have access to resources", is enforced on the dictionary here instead of
@@ -2876,7 +2885,10 @@ def open_preview_runtime(
             # services that /p6/codes and /p6/code-assignments use, so an import
             # cannot bypass the immutability or count rules of a code dictionary.
             code_api=P6CodeAPI(
-                repositories.code_service, policy, data_limits=data_limits_policy
+                repositories.code_service,
+                policy,
+                data_limits=data_limits_policy,
+                general_settings=general_settings_policy,
             ),
             code_assignment_api=P6CodeAssignmentAPI(
                 repositories.code_assignment_service, policy
@@ -2965,7 +2977,10 @@ def open_preview_runtime(
         # /p6/codes and /p6/code-assignments are served by the same canonical
         # handler production uses; the preview only supplies the stores.
         p6_code_api=P6CodeAPI(
-            repositories.code_service, policy, data_limits=data_limits_policy
+            repositories.code_service,
+            policy,
+            data_limits=data_limits_policy,
+            general_settings=general_settings_policy,
         ),
         p6_code_assignment_api=P6CodeAssignmentAPI(repositories.code_assignment_service, policy),
         p6_formula_authority_api=P6FormulaAuthorityAPI(
