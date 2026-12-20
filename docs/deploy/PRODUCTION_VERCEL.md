@@ -55,7 +55,7 @@ is used). Values are never committed.
 
 | Name | Required | Purpose |
 | --- | --- | --- |
-| `CONSTRUCTION_PM_DATABASE_URL` | yes | PostgreSQL DSN (`postgresql://…`). Use a pooled/serverless endpoint if the provider offers one; the runtime also keeps a small in-instance pool. |
+| `CONSTRUCTION_PM_DATABASE_URL` | yes | PostgreSQL DSN (`postgresql://…`). `from_environment` prefers this name, then falls back to the Supabase integration's `POSTGRES_URL_NON_POOLING` (the session pooler); it never reads `POSTGRES_URL`, whose transaction pooling is incompatible with this runtime's prepared statements. The runtime keeps a small in-instance pool. |
 | `CONSTRUCTION_PM_SESSION_SECRET` | yes | ≥ 32 characters. Used for CSRF derivation and pseudonymous IP hashing. Rotating it invalidates CSRF tokens and IP hashes, not sessions. |
 | `CONSTRUCTION_PM_PUBLIC_ORIGIN` | yes | Exact HTTPS origin, e.g. `https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` — the value production's own entry carries on 2026-12-14 (@`origin-resolve-witness-1797265511.json`). Login/logout/mutations are rejected when `Origin` does not match. |
 | `CONSTRUCTION_PM_DB_POOL_SIZE` | no | Idle connections per warm instance (1–8, default 2). |
@@ -8324,3 +8324,233 @@ the two committed files only. And `AGENTS.md` has named one official preview add
 2026-12-01 while row 59 measured three documented hostnames serving three different applications, so
 which hostname is canonical remains open (@`row59-host-census-probe-1797516883.json`). Every served
 read here is anonymous; no platform-owner session was held.
+
+## 2026-12-19 — the configuration shape the section claims is pinned in the suite
+
+Row 76 pinned which fields the two committed project configurations may differ in, and left the other
+half of the section unenforced: the claims that hold for *both* files and describe their shape rather
+than their content. Four of them sit in the "Vercel project configuration" section above the living
+limit and nothing in the suite read them. The section says "`includeFiles` is a single glob
+(`vercel-runtime/**`): the Vercel schema types it as a string, and an array makes the whole
+configuration invalid" (line 100), that "Per-function `memory`/`maxDuration` are intentionally not
+set; plan defaults apply" (line 104), and that the rewrites carry the `/api/:path*` catch-all plus the
+three shell sources while "`/login` is the static sign-in document" (lines 107-110). Neither file sets
+`cleanUrls`, `trailingSlash`, `redirects`, or a non-null `framework`. The line numbers
+quoted here are diffed between main and the row-76 docs head, so they survive that
+landing (@`row77-cite-lines-1797703136.json`).
+
+`dump-row77-shape.py` measured that shape statically off `origin/main` `f4ad8734f` at 17:45:30Z,
+parsing the committed JSON rather than the prose, and recorded the key sets, every functions entry with
+the JSON type of each of its values, and the three rewrite destinations
+(@`row77-shape-1797702330.json`). All eleven claims came back true in both files: two function entries
+named `api/index.py` and `api/shell.py`, each holding exactly one field whose `includeFiles` value is
+the string `vercel-runtime/**`, no `memory` and no `maxDuration` anywhere in either functions map, no
+top-level `cleanUrls`, `trailingSlash` or `redirects`, `framework` null, one `/api/:path*` entry, and
+three `/app`, `/app/`, `/app.html` entries all pointing at `/api/shell?__path=app`. The two files also
+share the same top-level key set, which is why row 76's divergence guard had to look inside `functions`
+rather than at its keys.
+
+The guard is 50 lines in `tests/test_vercel_entrypoints.py`, 374 split lines to 424, blob
+`a72021c08155fa049045b9ff610d520307ac1472` (LOCAL_RUNTIME, `git hash-object`). It adds six module
+constants that carry the values the section describes, a `_configured_functions` helper that fails on
+the shape of a single entry, and a test that runs the helper against both files and then pins the
+catch-all and the three shell destinations:
+
+    test_the_configurations_keep_the_function_shape_the_document_describes
+
+An inserted `maxDuration`, an `includeFiles` turned into a list, a third function entry, or a rewritten
+shell destination each break it.
+
+CI ran exactly this head: 8 check rows, 7 of them GitHub Actions, every one completed, none red, 66 of
+66 declared steps executed and each row reporting its own count - four `typecheck` jobs at 9 of 9 and
+`test (3.11)`, `test (3.12)`, `test (3.13)` at 10 of 10
+(@`census-2481-61fe042e9-1797704770.json`, `gate-2591-1797704658.json`). A `pytest -q` summary never
+names a file, so this test's presence in CI is proved by the suite total read out of each job's own log:
+10598 passed with 25 skipped on `f4ad8734f` against 10599 passed with 25 skipped on `61fe042e9`, on all
+three pythons, a delta of exactly one test on each (@`row77-ci-collection-1797704391.json`).
+
+The gate ran twice, and the first run refused: `mergeable` read `UNKNOWN` because main had just moved to
+row 76's register and GitHub was still recomputing (@`gate-2591-1797704340.json`). Nothing was forced.
+Polling brought `MERGEABLE` with `mergeStateStatus` `UNSTABLE`, the ordinary rollup while a merge ref
+carries no checks of its own, and the gate was re-run against the fresh main tip: 19 preconditions and 6
+controls, all true (@`gate-2591-1797704658.json`). `PUT repos/.../pulls/2591/merge` with the head sha
+pinned answered `merged: true`, and the squash landed `694d1c3e0` at 18:26:21Z. Against the pre-merge tip
+`922affdc1`, the tree `git merge-tree` had predicted, `be54abf7ff23593e9185012557ae0e59d730fe60`, is the
+tree main carries after it; the diff names exactly `tests/test_vercel_entrypoints.py`; and that path on
+main is the object the control run hashed, `a72021c08155fa049045b9ff610d520307ac1472`.
+
+The platform promoted this landing and named it. `vercel ls` at 18:30:00Z returns five production builds,
+each carrying a `meta.githubCommitSha` on `main`, and the newest, `dpl_AMYTFyUkbSC6tS2qi7vU3GPe7JM2`
+created 18:26:26Z, is attributed to `694d1c3e0` with this row's commit message - and it is the build the
+canonical alias resolves to (@`row77-build-attribution-1797705000.json`). That is 5.4 s between the squash
+commit and the build being created and 52,183 ms to READY
+(@`alias-promotion-row77-code-1797704903.json`), the first time in this register that served provenance
+rests on the platform's own attribution rather than on a timestamp inference. Row 76's register landing
+`922affdc1` has no build of its own, and needs none: the served tree is `694d1c3e0`, whose register blob
+is byte-identical to that append, `1a58e503155a1c8db97712a5fb02daa1b09cc38c`. Anonymous GET of `/login` at
+18:28:28Z answered 200 with 22,054 bytes, sha256 `d9c226465e6e`
+(@`row77-served-row77-code-1797704910.json`).
+
+The control is five legs against one module with no collection drift (LOCAL_RUNTIME,
+@`row77-tests-1797702755.json`, 17:51:06Z): green 14 passed, the new guard alone 1 passed, then three
+mutations of `apps/web/vercel.json`. The array mutation fails 3 tests, adding `maxDuration: 60` fails 1,
+rewriting the deployed `/app.html` destination fails 2, and the guard named above is among the failures
+of every red leg. The array leg is the one worth reading: turning the glob into a list breaks
+`test_project_configuration_targets_the_authenticated_runtime` and row 76's divergence guard as well,
+so the schema claim row 77 pins is not decorative - an editor who switches to a list is stopped by
+three independent tests. Each mutant was restored byte-identically (`072417258eba` before the run and
+after it, `restore_byte_identical` true on all three) and every module leg collected exactly 14 tests,
+so the reds are assertions rather than an import error.
+
+The living section moves nowhere: the limit that row 74 left at 396 stays at 396, row 75's heading
+stays at 8116, row 76's heading stays at 8226, the living routing table keeps its 19 path rows, and
+this row's heading sits at 8328 in 77 `## ` headings and 8,417 lines.
+
+What this row does not settle. Whether the two committed configurations should be generated from one
+source rather than pinned apart remains the owner's call, and this guard narrows the space in which
+they may differ without choosing it. The section also abbreviates the shell destination to its path
+part: it says the three sources are "rewritten to `/api/shell`", while both files literally carry
+`/api/shell?__path=app` and the guard pins that literal. The prose is not wrong - that query is exactly
+what forces `PATH_INFO=/app` - so no living clause was edited here, and a reader who wants the
+byte-exact string should read the test. Every served read remains anonymous; no platform-owner session
+was held.
+
+## 2026-12-19 — the one wrong table row is repaired in place and its numbers are pinned
+
+Row 77 pinned the shape of the two committed configurations and left the section above the living limit
+unread. The other half of that section is the "Required environment variables" table: twelve rows, of
+which seven carry a number or a behaviour a deployment depends on - the pool band, the connect-timeout
+band, the 32-character secret floor, the empty-schema default, the exact-HTTPS origin, the loopback-only
+cookie hatch, and the DSN. Nothing in the suite read any of them. `dump-row78-env-table.py` called
+`ProductionSettings.from_environment` and `load_identity_settings` directly against `origin/main`
+`694d1c3e0` at 18:26:40Z, with DSNs aimed at port 1 and at `.invalid` hosts so no leg could pass against
+a developer database, and recorded forty cases and thirty-seven claims, every one true
+(@`row78-env-table-1797704800.json`; loader digest `79fd44dc8950`). So the numbers the table prints are
+the numbers the code produces - the failure mode is not drift in the bands, it is the row marked
+`Required = yes`.
+
+The platform inventory is where the table is wrong. `witness-row78-env.py` read `vercel env ls` for both
+targets at 18:13:57Z and stored key, target, type, timestamps, value length and a truncated digest, and
+nothing else: no entry matching `SECRET|TOKEN|PASSWORD|KEY|DATABASE_URL|DSN` has a recorded value
+(@`row78-env-witness-1797704037.json`). Production carries nineteen distinct keys, preview fifty-two
+entries over twenty-four names. Two of the nineteen are this project's own
+(`CONSTRUCTION_PM_PUBLIC_ORIGIN`, `CONSTRUCTION_PM_SESSION_SECRET`); the other seventeen are written by
+the Supabase Vercel integration. Of the three rows the table marks required, two are present - and
+`CONSTRUCTION_PM_DATABASE_URL` is not, while preview does set it, three times, as a `sensitive` value.
+The deployment boots anyway because the loader's second name wins: `POSTGRES_URL_NON_POOLING` is on
+production, type `encrypted`, stored value 1,348 characters, digest prefix `d33ed3330307bad2`, created
+2026-11-21T17:09:30Z - a key the living table never mentions and the sibling integration key
+`POSTGRES_URL` (1,412 characters, `9b39ebce9405040d`) that `production_runtime.py` excludes on purpose.
+`analyze-row78-env-gap.py` put the table and the inventory side by side and closed thirteen verdicts, all
+true: exactly one required row is absent, the nine other absent rows are all marked optional, every
+undocumented production key is integration-written, and the origin literal the new test uses hashes to
+the stored production value (`481b9e0d43850fc9`, 66 characters) rather than inventing one
+(@`row78-env-gap-1797706314.json`).
+
+This gap is not new to the register, and that is the reason the repair is shaped the way it is. The
+`2026-12-13 20:58Z -> 22:20Z` row measured it - "the `Required` cell for `CONSTRUCTION_PM_DATABASE_URL`
+describes a variable the production deployment does not set" (:3908-3909) - and then declined to edit the
+section, because "it is the section another line's rows cite by line number ... a silent renumbering
+would break those citations" (:3910-3912). Both options it costed assumed an added line
+(:3913-3917). This row takes neither. It folds the correction into the row that is already there: one
+physical line replaced by one physical line, so nothing below line 58 moves and no citation needs
+re-anchoring. `witness-row78-doc-line.py` compares the base blob to the head blob and requires the split
+line count identical, exactly one differing index, that index at 57, both rows keyed
+`CONSTRUCTION_PM_DATABASE_URL`, the required column still `yes`, the new row naming
+`POSTGRES_URL_NON_POOLING` and excluding `` `POSTGRES_URL` `` while the old row stated neither, and the
+living limit still at 396 with rows 75 to 77 still at 8116, 8226 and 8328
+(@`row78-doc-line-1797708354.json`). Twenty-three positional claims then resolved every line number this
+row quotes against the repaired tree - the table heading at 51, the DSN row at 58, the deferring row's own
+heading at 3815 - and the instrument's first run, taken while the repair existed only as an intention,
+came back with exactly one of those claims false, which is its negative control
+(@`row78-cite-lines-1797706688.json` against @`row78-cite-lines-1797708403.json`).
+
+The guard module is 329 lines, blob `b2032901871d97cfbde126d931a549b78ca1437f`, twelve tests, no fixture
+and no network (LOCAL_RUNTIME, `git hash-object`). `_repo_root()` walks up from `__file__` looking for
+`src/construction_pm` and this document, so the file survives any checkout directory name, and `_env()`
+builds a complete mapping, so a missing variable is a decision rather than an accident. Six tests read the
+loader's own numbers back: the defaults, both edges of each band, a non-numeric value that must crash
+instead of defaulting, the 32-character secret floor, and the empty schema that means the connection
+default while an injected identifier is refused. Two pin the cookie rules the row-73 grid depends on: an
+HTTPS origin can never mint an insecure cookie, and the hatch is loopback-only and word-limited. One
+proves the loader reads the mapping it was handed and never the process environment. Two are the DSN pair:
+the shape the table describes is enforced, and the app key wins over the session-pooler key while the
+transaction-pooler key is never read. The last test is the tie between document and code - it parses the
+bands out of the living rows above the deployment-status limit and asserts the code produces the same
+numbers, so the table cannot drift from the loader in either direction.
+
+CI ran on the exact head. Seven rows completed for `0d974caafd51e3392aa1c1ca3b4569ffff0e90ab` by
+19:46:02Z: the four typechecks and the three matrix legs, all `success`. The collection proof is a tally
+and not a filename, because `pytest -q` never names a file: main's own push run on the merge-base
+`d5c3a4f7e` answers 10,935 passed and 25 skipped on each of 3.11, 3.12 and 3.13, and the head answers
+10,947 passed and 25 skipped on all three, so exactly twelve tests joined the official suite on every
+python (@`row78-ci-collection-1797713495.json`, OFFICIAL_CI read 20:49:55Z). The first census of that
+instrument (@`row78-ci-collection-1797709664.json`, 19:46:28Z) came back with both 3.12 jobs missing on a
+transient dial error, which is the reason every REST read there is retried before it is reported: an
+absent row is a read failure, not a green leg.
+
+The gate ran three times on this PR and only the third merged, and the two refusals belong in the record.
+The first read every Actions figure clean and still refused, because I had handed it main's tip where the
+instrument diffs base against head, so its own `owned_file_set_is_what_was_declared` clause caught my
+mistake (@`gate-2596-1797713187.json`). The second had the merge-base `d5c3a4f7e` and refused on one
+clause, `pr_is_mergeable`: GitHub answers `mergeable: UNKNOWN` while it recomputes after main moves, and
+main had moved to `7b13756f5` (@`gate-2596-1797713520.json`). Nothing was forced around either refusal.
+The third, at 20:59:57Z, found the PR MERGEABLE with 7 of them GitHub Actions rows completed, 66 of 66
+declared steps executed, no red row, no zero-step job and no payment annotation, and merged the squash as
+`85fc075d8` at 21:01:18Z (@`gate-2596-1797713997.json`).
+
+`land-proof-row78-code.py` re-derives the proof from the landing commit instead of from any gate's fetch,
+because main moves between the two. Seventeen claims, all true
+(@`row78-code-land-proof-1797714158.json`): the landing's only parent is `7b13756f5`, the file set is
+exactly the two owned paths, both blobs equal the head's - register `64633fb4edc7`, module
+`b2032901871d` - a live `git merge-tree --write-tree` against that same parent reproduces the landing tree
+`79d5ffe0bedbf38e4781517d62fb38c97739142c`, the register is LF-only at 733,525 bytes over 8,417 lines with
+the DSN row the single difference from its parent and nothing below line 58 changed, the module compiles
+and declares twelve tests, and no commit has landed since the one being proved. The first run of this
+instrument answered sixteen true and one false, `earlier_rows_did_not_move`, and the defect was its own:
+it located every `## 2026-12-19` heading and the register carries ten of them, not three. Located by row
+prefix it answers seventeen, and the incomplete artifact stays in the directory, because a proof tool that
+was wrong is evidence too.
+
+The platform built and promoted this landing, which is what row 72's survey could only give as a
+distribution - all 15 builds promoted, median 8,797 seconds, longest 14,643 (:7790). The canonical alias
+resolves to `dpl_BSyZFtBPnFUjqTB9tjCiGQvsbvWQ`, created 21:01:20Z, five point three seconds after the
+landing commit, READY in 52,216 ms, and the list attributes that build to `85fc075d8`
+on ref main (@`row78-build-attribution-1797714191.json`, OFFICIAL_PREVIEW read 21:03:11Z). The alias's own
+inspect body still reports an empty commit field while the list read fills it, so attribution comes from
+the list and served state from the inspect, never from either alone. An anonymous GET of `/login` answered
+200 with 22,054 bytes and digest `d9c226465e6e`
+(@`row78-served-code-1797714180.json`, read 21:02:59Z), and
+that digest is `apps/web/login.html` on the landing commit, hashed from the committed blob - so the served
+page and the repository answer are the same bytes, not two measurements that happen to agree. One
+promotion read once at 21:03Z is a fact and not a policy: nothing in this row shows that every landing is
+promoted, and it does not make an earlier register-only landing served.
+
+The control is eight legs against that one module with no collection drift (LOCAL_RUNTIME, 19:21:28Z,
+@`row78-tests-1797708203.json`). Green answers 12 passed and the prose-tied test alone answers 1 passed.
+Then six drifts: the upper pool clamp moved 8 to 7, the timeout band `max(2, min(30` moved to
+`max(3, min(45`, and the secret floor moved 32 to 24, each answering 2 failed 10 passed because its own
+test and the table test both notice; the fallback name replaced by the excluded key, answering 1 failed
+11 passed and failing exactly
+`test_the_documented_dsn_key_wins_and_the_transaction_pooler_key_is_never_read`; and two legs that mutate
+this document rather than the code, the printed band made `1-9, default 3` and the row's fallback key
+stripped of `_NON_POOLING`, each answering 1 failed 11 passed with the table test the only failure. That
+asymmetry is what separates a drift guard from a duplicate assertion: in those two legs the loader is
+untouched, so nothing but the table test could notice. Every module leg collected exactly twelve tests and
+both target files came back byte-identically, register digest `3f870a7af46e` and loader digest
+`79fd44dc8950` the same before and after each leg.
+
+The living section moves nowhere: the limit that row 74 left at 396 stays at 396, row 75's heading
+stays at 8116, row 76's stays at 8226, row 77's stays at 8328, the living routing table keeps its 19 path
+rows, the environment table keeps its twelve rows, and this row's heading sits at
+8418 in 78 `## ` headings and 8,557 lines.
+
+What this row does not settle. Whether the table should carry a separate row for the integration key
+rather than a clause inside the DSN row stays the owner's call: the earlier row offered exactly that
+addition and it is the change that would move the section. The inventory is a read of stored metadata, not
+of the values, so this row proves which keys exist, on which targets, with which length and digest - it
+does not prove that either DSN opens a working connection; the served runtime's own readiness witness does
+that, on its own rows. And the exclusion still has no guard on the platform side: nothing prevents an
+operator from setting `CONSTRUCTION_PM_DATABASE_URL` to a transaction-pooler DSN tomorrow, which the
+loader would accept silently because it validates only the scheme. No platform-owner session was held for
+any of these reads.

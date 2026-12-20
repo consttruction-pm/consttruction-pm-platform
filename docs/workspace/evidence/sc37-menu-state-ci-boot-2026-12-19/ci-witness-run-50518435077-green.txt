@@ -1,0 +1,100 @@
+SC-37 - the green CI browser witness for PR 2584, Actions run 50518435077.
+Parked 2026-12-19 by scripts/mk-sc37-green.py: the evidence JSON was copied into this bundle first and
+the verdict instrument was then run against the copy, so what is certified below is what the branch
+carries. The screenshots are not committed, following SC-36's row on main; they are digested instead, and
+the copies the digests were taken from are kept in the scratch download named below.
+
+  checkout the parker ran in ....... 7330471119509ac47d717fdc5bc5a69b18dca612
+  harness blob the run executed .... 68c7b1e0f8cca62be5abd988eb1a1de50100234b  (git hash-object of apps/web/e2e/projects-scenario-menu-state-e2e.mjs, so this witness is pinned to bytes rather than to a moving tip)
+  report blob committed here ....... d5c18bc9e467ff2291e7770f13698edf1ac52b99  (git hash-object of docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/artifacts/projects-scenario-menu-state-evidence.json)
+  witness job ran against head ..... 733047111 (gitHead and testedCodeSha both stamped by the run)
+  CUBI_TESTED_CODE_SHA printed ..... 7330471119509ac47d717fdc5bc5a69b18dca612
+  workflow ........................ .github/workflows/line5-browser-witness.yml, dispatch-only
+  dispatch command ................ gh workflow run line5-browser-witness.yml --repo consttruction-pm/
+      consttruction-pm-platform --ref main -f harness=projects-scenario-menu-state-e2e.mjs -f sha=733047111 -f ref_hint=<branch>
+  artifact download ............... artifact-50518435077
+  committed in bundle/artifacts .... 1 file(s), 10381 B (the evidence JSON)
+  screenshots, left in the artifact  5 file(s), 1098542 B, under screenshots-not-committed-50518435077 in the scratch folder
+
+The runner's own gate lines, verbatim (full context in logs/run-50518435077-gates.txt):
+  [harness_exit=0]
+  [status passed pass 5 nonpass 0 skipped 0 exceptions 0 consoleErrors 0 apiFailures 0 expected 1]
+  [VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=733047111]
+  [WITNESS_ACCEPTABLE]
+  [FILE projects-scenario-menu-state-e2e/projects-scenario-menu-state-evidence.json verdict=GREEN status=passed scenarios=5 pass=5 fail=0 gitHead=733047111 testedCodeSha=733047111 capturedAt=2026-12-19T17:40:15.556Z]
+
+Watch transcript of the run, verbatim (jobs, steps and the artifact list it downloaded):
+
+RUN completed success
+  JOB plan | completed | success | 6 steps
+  JOB witness (projects-scenario-menu-state-e2e.mjs) | completed | success | 17 steps
+GATE_LINES 15 of 5060 log lines, parked in run-50518435077-gates.txt
+  ng	2026-12-19T17:38:50.0555223Z   echo "NO_HARNESS_REQUESTED — the witness job will be skipped and this run produces no browser evidence"
+  plan	Say out loud when a plan witnesses nothing	2026-12-19T17:38:50.0556099Z   echo "WITNESS_QUEUED count=$COUNT"
+  plan	Say out loud when a plan witnesses nothing	2026-12-19T17:38:50.0617295Z WITNESS_QUEUED count=1
+  s-scenario-menu-state-e2e.mjs against the served preview	2026-12-19T17:40:00.0216583Z export CUBI_TESTED_CODE_SHA="$(git rev-parse HEAD)"
+  cts-scenario-menu-state-e2e.mjs against the served preview	2026-12-19T17:40:00.0216873Z echo "CUBI_TESTED_CODE_SHA=$CUBI_TESTED_CODE_SHA"
+  state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-19T17:40:00.0218401Z echo "harness_exit=$code"
+  ects-scenario-menu-state-e2e.mjs against the served preview	2026-12-19T17:40:00.0293898Z CUBI_TESTED_CODE_SHA=7330471119509ac47d717fdc5bc5a69b18dca612
+  against the served preview	2026-12-19T17:40:35.9998181Z status passed pass 5 nonpass 0 skipped 0 exceptions 0 consoleErrors 0 apiFailures 0 expected 1
+  (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-19T17:40:36.0040112Z harness_exit=0
+  ho "NO_VERDICT_INSTRUMENT: neither the dispatched ref nor the tested commit carries the gate script, so this run cannot certify its own artifact"
+  ness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-19T17:40:36.0088919Z echo "WITNESS_ACCEPTABLE"
+  tate-evidence.json verdict=GREEN status=passed scenarios=5 pass=5 fail=0 gitHead=733047111 testedCodeSha=733047111 capturedAt=2026-12-19T17:40:15.556Z
+  nu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-19T17:40:36.0398276Z VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=733047111
+  witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-19T17:40:36.0438012Z WITNESS_ACCEPTABLE
+ARTIFACTS Unknown JSON field: "artifacts"
+Available fields:
+  attempt
+  conclusion
+  createdAt
+  databaseId
+  displayTitle
+  event
+  headBranch
+  headSha
+  jobs
+  name
+  
+DOWNLOADED 8 files into artifact-50518435077
+  apps/web/e2e/artifacts/preview-server.log
+  apps/web/e2e/artifacts/projects-scenario-menu-state-e2e.mjs.log
+  apps/web/e2e/artifacts/projects-scenario-menu-state-e2e/p1-source-row-menu.png
+  apps/web/e2e/artifacts/projects-scenario-menu-state-e2e/p2-reflection-menu-enabled.png
+  apps/web/e2e/artifacts/projects-scenario-menu-state-e2e/p3-checked-out-menu-disabled.png
+  apps/web/e2e/artifacts/projects-scenario-menu-state-e2e/p4-merged-menu-disabled.png
+VERDICT_PENDING: judge the folder with docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs --expect=733047111
+
+Local re-judgement of the copied folder, verbatim:
+
+instrument ci-witness-verdict.mjs root=C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc37 files=1
+FILE artifacts/projects-scenario-menu-state-evidence.json verdict=GREEN status=passed scenarios=5 pass=5 fail=0 gitHead=733047111 testedCodeSha=733047111 capturedAt=2026-12-19T17:40:15.556Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=733047111
+
+Digests of the committed report, so a later reader can prove the bundle holds these bytes. Two are given
+because this host checks text out with CRLF: the first is the working copy as it sits on disk here, the
+second is the repository's blob, which is what any other checkout reproduces after newline normalisation.
+
+  212512082ffffd4a5eb901ac812e9fc62803ed51  projects-scenario-menu-state-evidence.json  (working copy as parked)
+
+  212512082ffffd4a5eb901ac812e9fc62803ed51  projects-scenario-menu-state-evidence.json  (blob, CRLF folded to LF)
+
+sha256 of each screenshot in the Actions artifact, which is what a reader re-downloading run 50518435077
+matches against. These are the visual half of P3 and P4: the disabled menu items with their reason line.
+They are binary and are not checked out, so one digest is enough and it is the artifact's own bytes.
+
+  f939def3df8e5096801015bf556f1e31cc5d54c2  p1-source-row-menu.png (213289 B)
+  e94cc6f960ece0748fdfa091d5ad4466d2e3ed50  p2-reflection-menu-enabled.png (220700 B)
+  ed606381c4dd5f979f658f3433bee0e6cc7b3167  p3-checked-out-menu-disabled.png (220523 B)
+  8902f0ed76da68100bf1e144b98cb8dbfcaf91d1  p4-merged-menu-disabled.png (222494 B)
+  5cb9c1d800306f80976da9d631fac1aa3214f7d7  p5-shared-row-menu.png (221536 B)
+
+Read the tally out loud: five scenarios, five passing, no exceptions, no console errors, no API
+failures, and the counters were computed by the harness rather than asserted by it. P3 and P4 are the
+two scenarios that used to kill the run: pp.24-25 checked-out and merged rows showing their menu items
+disabled with the reason line, which is the clause this witness exists for.
+
+Commands, verbatim:
+  py -3 -X utf8 -B scripts/mk-sc37-green.py --root . --scratch %LOCALAPPDATA%\cubi-gates\sc37-plan \
+      --run 50518435077 --expect 733047111
+  node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/artifacts --expect=733047111

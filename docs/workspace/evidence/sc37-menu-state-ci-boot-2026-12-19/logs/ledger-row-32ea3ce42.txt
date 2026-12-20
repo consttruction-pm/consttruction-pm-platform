@@ -1,0 +1,41 @@
+SC-37 - the ledger row, re-measured in the tree that carries it.
+Written 2026-12-19 by scripts/mk-sc37-ledger-record.py. The row was appended by scripts/splice-sc37-ledger.py, whose gates
+are anchor counting, CRLF-only writing, a round trip that takes the row away and gets the old ledger
+back, the committed Help-quote checker, and a certifier that re-reads every instrument count the row
+states. This record does not restate that run; it measures the same properties on the landed file.
+
+  head this record was written at .... 32ea3ce4265a8b9ed6707c51b2020bdfee8ef661
+  ledger blob at that head ........... 8be78fcdd0002826bbc0c81548c9b6af8ffcdab9
+  ledger blob at the branch point .... bc0bad0bf8098c968918d8afdadf7a730d3ebe80
+  ledger delta vs the branch point ... 112	0	docs/audit/fix-log-scenario.md
+
+Citation census on this tree, verbatim from docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19/scripts/dump-cites.py:
+  docs/audit/fix-log-scenario.md: 158 cite rows, 85 blind
+  apps/web/e2e/projects-scenario-menu-state-e2e.mjs: 6 cite rows, 4 blind
+
+The pre-append run, read out of logs/cite-census-733047111.txt rather than remembered here, put the
+ledger at 155 cite rows and 84 blind. The landed row carries 3 quoted Help sentences, and the ledger
+now reads 158/85, so what moved is the row's own citations and nothing else. The harness stays at
+6 rows / 4 blind across the append, which is the point: a ledger-only edit must not move a harness
+count, and the splicer ends the run with a refusal if one did.
+
+Pairing gate on this tree: 7 passed in 6.22s (tests/test_help_quote_pairing.py -q, exit 0). Its BLIND_AFTER table
+holds 4 blind rows for this harness, which is the number the census above reads.
+
+The 3 Help sentences the row quotes, each already judged AGREE on p.25 by
+docs/workspace/evidence/sc22-citation-pairing-2026-12-13/enumerate-cites3.py through the corpus at docs/reference/help/engineering-v26/pages.txt:
+  "Q. Why is the Merge Reflection into Source Project disabled?"
+  "The source project has been checked out"
+  "The system responds with a message that the merge process failed, creating the"
+
+The quote test above is not only exercised on the real file: `--selftest` on this script judges four
+planted rows - the landed row, the same row with a line break planted inside a sentence, a row whose
+sentence tail is replaced, and a row that quotes nothing - and it refuses if the replacement did not
+actually edit the text, so a conviction cannot come from a mutant nobody built.
+
+Commands, verbatim:
+  py -3 -X utf8 -B docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/splice-sc37-ledger.py --root .
+  py -3 -X utf8 -B docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/splice-sc37-ledger.py --selftest
+  py -3 -X utf8 -B docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mk-sc37-ledger-record.py --root .
+  py -3 -X utf8 -B docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mk-sc37-ledger-record.py --root . --selftest
+  node --test apps/web/e2e/witness-boot.test.mjs

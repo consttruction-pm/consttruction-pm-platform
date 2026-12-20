@@ -1,0 +1,21 @@
+SC-37 - SC-37 - three mutants of the evidence index, driven against copies of the shipped file
+Taken 2026-12-19 in the Line 2 SC-37 worktree, branch line2/sc37-menu-state-ci-boot-2026-12-19; the tree was clean when it ran - no tracked
+edit and no untracked path outside docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19. Inside the bundle it held 0 untracked record(s) and 0
+modified file(s), named below, which are this unit's own evidence rather than inputs the command read:
+  untracked: (none)
+  modified: (none)
+  head this record was written at .... 11dc8a22cf039f115b42880e17a1109b5f4a5037
+  run from ........................... .
+Commands, verbatim:
+  py -3 -X utf8 -B docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mutant-sc37-index.py docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mk-sc37-index.py C:\Users\SAAM FF\AppData\Local/cubi-gates/sc37-plan/index-mutant-copy.py
+
+The second mutant is the one that mattered. The guard that every row prints a lookup-able head was first written against the tuples that build the table, so a mutant that emptied the rendered third column while leaving the data intact released; it now reads the rendered block, which is what a reader sees. The heading rule was convicted by no mutant at all: scope.md shipped with four hand-written copies of the section heading above the block because the placement control counted markers only, so the control that follows the marker test now counts headings too.
+
+transcript:
+
+OK  the marker test falls back to a plain substring -> convicted (rc=1) VERDICT: SC37 INDEX SELFTEST RED (1 misjudged)
+OK  the head column is rendered empty -> convicted (rc=1) VERDICT: SC37 INDEX SELFTEST RED (3 misjudged)
+OK  two records for one prefix resolve to the alphabetically last -> convicted (rc=1) VERDICT: SC37 INDEX SELFTEST RED (1 misjudged)
+OK  the restored copy is green again, byte-identical to the source (True)
+controls: 3 mutants planted, 0 unconvicted
+VERDICT: SC37 INDEX CONTROLS PASS

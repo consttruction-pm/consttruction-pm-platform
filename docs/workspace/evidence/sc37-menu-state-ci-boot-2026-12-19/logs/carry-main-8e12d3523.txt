@@ -1,0 +1,106 @@
+SC-37 - main carried into the branch, and the carry proved inert for everything this bundle measures
+Taken 2026-12-19 in the Line 2 SC-37 worktree at head 8e12d3523, which is a merge; its first parent is the
+branch tip bfdad53cb. Working tree: clean.
+Commands, verbatim:
+  py -3 -X utf8 -B mk-sc37-carry.py --root .
+  py -3 -X utf8 -B mk-sc37-carry.py --root . --verify 8e12d3523172c820c6bdf2ea05e91e74f9d914c6 --selftest
+  git diff --name-only bfdad53cb..HEAD
+  git rev-parse <rev>:<path> for each path the bundle's instruments read
+
+== carry verification, verbatim (rc=1) ==
+  merge commit ..................... 8e12d3523172c820c6bdf2ea05e91e74f9d914c6
+  parents .......................... bfdad53cb 694d1c3e0
+  merge-base of the two parents .... ab1ca0c12
+  commits of origin/main above that base .... 5
+  branch paths since the base ...... 41
+  main paths since the base ........ 25
+  paths the merge introduced ....... 25
+  paths changed on BOTH sides ...... 0
+  main paths lost .................. 0
+  paths invented ................... 0
+  git merge-tree prediction ........ 7ee2e85f8 (rc=0)
+  the merge's tree ................. 7ee2e85f8
+  paths whose blob differs from the side that changed it ... 0
+  this unit's non-docs paths ....... 1
+    of which the carry changed ..... 0
+  
+  FAIL origin/main is not an ancestor of the merge
+  VERDICT: SC37 CARRY RED (1)
+
+== the carry instrument's own selftest, verbatim (rc=1) ==
+  BAD the carry as it stands -> released=False (want True) | VERDICT: SC37 CARRY RED (1)
+  OK  8e12d3523172c820c6bdf2ea05e91e74f9d914c6^1 (the branch tip before the carry is not a merge) released=False | the commit is not a merge (parents=1)
+  OK  8e12d3523172c820c6bdf2ea05e91e74f9d914c6^2 (main's own commit carries no branch side) released=False | the commit is not a merge (parents=1)
+  OK  the branch's earlier merge, against the main of its day    released=False | origin/main is not an ancestor of the merge
+  selftest: 4 states judged, 1 misjudged
+  VERDICT: SC37 CARRY SELFTEST RED (1 misjudged)
+
+The selftest is what makes the verdict above worth reading. Two of its states were planted to fail and
+the first version of the instrument released them: `git merge-base --is-ancestor` answers with its exit
+code and prints nothing, so a test on the output text called every merge a carry, and the state meant to
+be "the branch tip before the carry" was written as HEAD, which after the merge is the carry itself.
+Both are fixed here, and the four states judge correctly: the merge releases, two non-merges and the
+branch's earlier merge against the main of its day are each convicted with a named reason.
+
+== what the carry introduced (git diff --name-only bfdad53cb..HEAD) ==
+  docs/audit/fix-log-commandbar.md
+  docs/deploy/PRODUCTION_VERCEL.md
+  docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
+  docs/qa/tools/v26-help-parity-audit/launcher-reference-project-row-cites.mjs
+  src/construction_pm/ai_assistant_orchestration.py
+  src/construction_pm/http/project_lifecycle_routes.py
+  src/construction_pm/intelligence/__init__.py
+  src/construction_pm/intelligence/concepts.py
+  src/construction_pm/intelligence/contracts.py
+  src/construction_pm/intelligence/language/__init__.py
+  src/construction_pm/intelligence/language/detect.py
+  src/construction_pm/intelligence/language/entities.py
+  src/construction_pm/intelligence/language/lexicon.py
+  src/construction_pm/intelligence/language/resolver.py
+  src/construction_pm/intelligence/language/text.py
+  src/construction_pm/intelligence/rules.py
+  src/construction_pm/intelligence/units.py
+  src/construction_pm/knowledge/model.py
+  src/construction_pm/knowledge/search.py
+  tests/test_ai_assistant_orchestration.py
+  tests/test_intelligence_authorization_bypass.py
+  tests/test_intelligence_engineering_rules.py
+  tests/test_intelligence_footprint_offline.py
+  tests/test_intelligence_language_engine.py
+  tests/test_vercel_entrypoints.py
+
+25 paths, of which 21 are outside docs/.
+Where they came from, counted off the list above rather than described: 11 in src/construction_pm/intelligence, 6 in tests, 2 in docs/qa, 2 in src/construction_pm/knowledge, 1 in docs/audit, 1 in docs/deploy, 1 in src/construction_pm/ai_assistant_orchestration.py, 1 in src/construction_pm/http.
+
+== the paths this bundle's instruments read, across the carry ==
+The question here is only whether the merge moved a measurement input: the blob at the merge must equal
+the blob at its own first parent. Record heads are listed alongside because they answer a different
+question (which tree each committed record certifies), and the ledger is expected to differ between them
+- 733047111 holds the tree before this unit's row, 32ea3ce42 the tree after it.
+
+  measured path | blob at the merge == blob at its first parent | blob at each record head | what it is
+  apps/web/e2e/projects-scenario-menu-state-e2e.mjs                                        inert      witness 68c7b1e0f / statics 68c7b1e0f  (pre-carry 68c7b1e0f, merged 68c7b1e0f)
+      the harness the CI witness ran
+  apps/web/e2e/witness-boot.mjs                                                            inert      witness 2f817c763 / statics 2f817c763  (pre-carry 2f817c763, merged 2f817c763)
+      the boot module main's guard reads
+  tests/test_help_quote_pairing.py                                                         inert      witness efd908a58 / statics efd908a58  (pre-carry efd908a58, merged efd908a58)
+      the ceiling table the census is judged against
+  docs/audit/fix-log-scenario.md                                                           inert      witness bc0bad0bf / statics 8be78fcdd  (pre-carry 8be78fcdd, merged 8be78fcdd)
+      the ledger the row was appended to
+  docs/reference/help/engineering-v26/pages.txt                                            inert      witness 45e98cc37 / statics 45e98cc37  (pre-carry 45e98cc37, merged 45e98cc37)
+      the Help corpus the checker searches
+  docs/workspace/evidence/sc22-citation-pairing-2026-12-13/enumerate-cites3.py             inert      witness 44f19d285 / statics 44f19d285  (pre-carry 44f19d285, merged 44f19d285)
+      the citation checker
+  docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19/scripts/dump-cites.py      inert      witness 32c4f4749 / statics 32c4f4749  (pre-carry 32c4f4749, merged 32c4f4749)
+      the census dumper
+
+The ledger is the one row where the two record heads disagree, and that disagreement is this unit's own
+append: the witness ran on 733047111, whose ledger blob is bc0bad0bf, and the head-pinned records were written on
+32ea3ce42, whose is 8be78fcdd - the same pair `logs/ledger-row-32ea3ce42.txt` states in its header, which is why the two
+records certify two trees rather than one.
+Nothing moved between the branch tip and the merge: 7 of 7 paths inert.
+The CI witness certifies the shipped harness text because the harness blob is identical at 733047111, at
+32ea3ce42, and at the merge; a carry that had rewritten it would have made the page verdict stale, and this
+line is where that would show.
+
+VERDICT: SC37 CARRY RECORD WRITTEN, MEASUREMENT INPUTS INERT

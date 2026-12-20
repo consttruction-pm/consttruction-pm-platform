@@ -1,0 +1,14 @@
+SC-37 - the ledger splicer's own six-state selftest, taken 2026-12-19 at head 52592d3d98dda0273bfae30aaacffa56d02e2f18.
+Command, verbatim:
+  py -3 -X utf8 -B scripts/splice-sc37-ledger.py --selftest
+The splicer touches no repository file in this mode; each line names the planted state it judged, and
+the release line below is the same judge that gated the unit append in logs/ledger-splice-52592d3d9.txt.
+
+OK the real shape: one anchor, no SC-37 heading, CRLF throughout      -> release (clean)
+OK the anchor appears twice, which means the row was appended before  -> refuse (the append anchor appears 2 time(s), not exactly once)
+OK the anchor is gone, because main rewrote SC-36's closing sentence  -> refuse (the append anchor appears 0 time(s), not exactly once)
+OK an SC-37 heading already exists                                    -> refuse (1 SC-37 heading(s) already in the ledger, so this row woul)
+OK a bare LF slipped into the tail                                    -> refuse (the ledger carries a bare LF, which the next writer would )
+OK the file is LF-only                                                -> refuse (the ledger has no CRLF, so it is not the file this reposit)
+selftest: 6 states judged, 0 misjudged
+VERDICT: LEDGER SPLICER SELFTEST PASS

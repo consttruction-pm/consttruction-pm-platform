@@ -1,0 +1,116 @@
+=== poll 1 19:44:55Z completed=0 in_progress=0
+API_FLAKY
+=== poll 2 19:45:46Z completed=4 in_progress=3
+test (3.13)|in_progress|-
+test (3.11)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+=== poll 3 19:46:48Z completed=4 in_progress=3
+test (3.13)|in_progress|-
+test (3.11)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+=== poll 4 19:47:52Z completed=4 in_progress=3
+test (3.13)|in_progress|-
+test (3.11)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+=== poll 5 19:48:59Z completed=4 in_progress=3
+test (3.13)|in_progress|-
+test (3.11)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+=== poll 6 19:50:02Z completed=4 in_progress=3
+test (3.13)|in_progress|-
+test (3.11)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+=== poll 7 19:51:07Z completed=4 in_progress=3
+test (3.13)|in_progress|-
+test (3.11)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+=== poll 8 19:52:13Z completed=4 in_progress=3
+test (3.13)|in_progress|-
+test (3.11)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+=== poll 9 19:53:25Z completed=4 in_progress=3
+test (3.13)|in_progress|-
+test (3.11)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+=== poll 10 19:54:28Z completed=5 in_progress=2
+test (3.13)|in_progress|-
+test (3.11)|completed|success
+test (3.12)|in_progress|-
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+=== poll 11 19:55:30Z completed=5 in_progress=2
+test (3.13)|in_progress|-
+test (3.11)|completed|success
+test (3.12)|in_progress|-
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+=== poll 12 19:56:31Z completed=6 in_progress=1
+test (3.13)|completed|success
+test (3.11)|completed|success
+test (3.12)|in_progress|-
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+=== poll 13 19:57:32Z completed=6 in_progress=1
+test (3.13)|completed|success
+test (3.11)|completed|success
+test (3.12)|in_progress|-
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+=== poll 14 19:58:34Z completed=6 in_progress=1
+test (3.13)|completed|success
+test (3.11)|completed|success
+test (3.12)|in_progress|-
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+=== poll 15 19:59:40Z completed=7 in_progress=0
+test (3.13)|completed|success
+test (3.11)|completed|success
+test (3.12)|completed|success
+typecheck (apps/web)|completed|success
+typecheck (apps/mobile)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+ALL_COMPLETED poll=15
+WATCHER_DONE

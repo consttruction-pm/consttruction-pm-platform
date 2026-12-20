@@ -1,0 +1,18 @@
+SC-37 witness run 50518435077, gate lines selected from gh run view --log by the markers the workflow prints.
+Full transcript kept beside this file as run-50518435077-full.log (904630 B).
+
+plan	Detect the witness harnesses on the commit that will be tested	2026-12-19T17:38:50.0219902Z ^[[36;1m    echo "HARNESS_NOT_ON_TARGET: $n is not apps/web/e2e/$n on $TARGET — this run cannot witness it"^[[0m
+plan	Say out loud when a plan witnesses nothing	2026-12-19T17:38:50.0555223Z ^[[36;1m  echo "NO_HARNESS_REQUESTED — the witness job will be skipped and this run produces no browser evidence"^[[0m
+plan	Say out loud when a plan witnesses nothing	2026-12-19T17:38:50.0556099Z ^[[36;1m  echo "WITNESS_QUEUED count=$COUNT"^[[0m
+plan	Say out loud when a plan witnesses nothing	2026-12-19T17:38:50.0617295Z WITNESS_QUEUED count=1
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-19T17:40:00.0216583Z ^[[36;1mexport CUBI_TESTED_CODE_SHA="$(git rev-parse HEAD)"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-19T17:40:00.0216873Z ^[[36;1mecho "CUBI_TESTED_CODE_SHA=$CUBI_TESTED_CODE_SHA"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-19T17:40:00.0218401Z ^[[36;1mecho "harness_exit=$code"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-19T17:40:00.0293898Z CUBI_TESTED_CODE_SHA=7330471119509ac47d717fdc5bc5a69b18dca612
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-19T17:40:35.9998181Z status passed pass 5 nonpass 0 skipped 0 exceptions 0 consoleErrors 0 apiFailures 0 expected 1
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-19T17:40:36.0040112Z harness_exit=0
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-19T17:40:36.0084180Z ^[[36;1m  echo "NO_VERDICT_INSTRUMENT: neither the dispatched ref nor the tested commit carries the gate script, so this run cannot certify its own artifact"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-19T17:40:36.0088919Z ^[[36;1mecho "WITNESS_ACCEPTABLE"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-19T17:40:36.0397048Z FILE projects-scenario-menu-state-e2e/projects-scenario-menu-state-evidence.json verdict=GREEN status=passed scenarios=5 pass=5 fail=0 gitHead=733047111 testedCodeSha=733047111 capturedAt=2026-12-19T17:40:15.556Z
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-19T17:40:36.0398276Z VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=733047111
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-19T17:40:36.0438012Z WITNESS_ACCEPTABLE

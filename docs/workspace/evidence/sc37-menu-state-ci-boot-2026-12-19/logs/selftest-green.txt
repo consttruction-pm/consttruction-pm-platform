@@ -1,0 +1,10 @@
+OK [WITNESS_ACCEPTABLE] -> not quotable (echo "WITNESS_ACCEPTABLE")
+OK [WITNESS_ACCEPTABLE] -> quotable (2026-12-19T16:26:09.9636670Z WITNESS_ACCEPTABLE)
+OK [harness_exit=0] -> quotable (harness_exit=0)
+OK [harness_exit=$code] -> not quotable (echo "harness_exit=$code")
+OK bare digest line, the shape that pretends one platform is every checkout -> refuse (r.json: an unqualified digest line, which pins the claim)
+OK both spellings labelled, differing, as this host produces      -> release (clean)
+OK labels removed by a later editor while the digests still differ -> refuse (r.json: working-copy and blob digests differ and the rec)
+OK the real screenshot line, digest plus size, which must not be convicted -> release (clean)
+selftest: 4 quoting states + 1 pick case + 4 digest shapes judged, 0 misjudged
+VERDICT: SC37 GREEN PARKER SELFTEST PASS

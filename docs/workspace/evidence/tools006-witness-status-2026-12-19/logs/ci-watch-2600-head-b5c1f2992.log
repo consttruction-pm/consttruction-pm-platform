@@ -1,0 +1,158 @@
+=== poll 1 21:56:56Z completed=0 pending=7
+typecheck (apps/web)|queued|-
+typecheck (apps/desktop)|in_progress|-
+typecheck (apps/client-sync)|in_progress|-
+test (3.13)|queued|-
+test (3.12)|in_progress|-
+typecheck (apps/mobile)|in_progress|-
+test (3.11)|in_progress|-
+=== poll 2 21:58:44Z completed=4 pending=3
+typecheck (apps/web)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.13)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/mobile)|completed|success
+test (3.11)|in_progress|-
+=== poll 3 21:59:46Z completed=4 pending=3
+typecheck (apps/web)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.13)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/mobile)|completed|success
+test (3.11)|in_progress|-
+=== poll 4 22:00:49Z completed=4 pending=3
+typecheck (apps/web)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.13)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/mobile)|completed|success
+test (3.11)|in_progress|-
+=== poll 5 22:01:51Z completed=4 pending=3
+typecheck (apps/web)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.13)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/mobile)|completed|success
+test (3.11)|in_progress|-
+=== poll 6 22:02:53Z completed=4 pending=3
+typecheck (apps/web)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.13)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/mobile)|completed|success
+test (3.11)|in_progress|-
+=== poll 7 22:03:55Z completed=4 pending=3
+typecheck (apps/web)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.13)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/mobile)|completed|success
+test (3.11)|in_progress|-
+=== poll 8 22:04:58Z completed=4 pending=3
+typecheck (apps/web)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.13)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/mobile)|completed|success
+test (3.11)|in_progress|-
+=== poll 9 22:06:00Z completed=4 pending=3
+typecheck (apps/web)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.13)|in_progress|-
+test (3.12)|in_progress|-
+typecheck (apps/mobile)|completed|success
+test (3.11)|in_progress|-
+=== poll 10 22:07:02Z completed=5 pending=2
+typecheck (apps/web)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.13)|completed|success
+test (3.12)|in_progress|-
+typecheck (apps/mobile)|completed|success
+test (3.11)|in_progress|-
+=== poll 11 22:08:04Z completed=5 pending=2
+typecheck (apps/web)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.13)|completed|success
+test (3.12)|in_progress|-
+typecheck (apps/mobile)|completed|success
+test (3.11)|in_progress|-
+=== poll 12 22:09:06Z completed=5 pending=2
+typecheck (apps/web)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.13)|completed|success
+test (3.12)|in_progress|-
+typecheck (apps/mobile)|completed|success
+test (3.11)|in_progress|-
+=== poll 13 22:10:08Z completed=5 pending=2
+typecheck (apps/web)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.13)|completed|success
+test (3.12)|in_progress|-
+typecheck (apps/mobile)|completed|success
+test (3.11)|in_progress|-
+=== poll 14 22:11:30Z completed=0 pending=0
+API_FLAKY
+=== poll 15 22:12:39Z completed=5 pending=2
+typecheck (apps/web)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.13)|completed|success
+test (3.12)|in_progress|-
+typecheck (apps/mobile)|completed|success
+test (3.11)|in_progress|-
+=== poll 16 22:13:42Z completed=6 pending=1
+typecheck (apps/web)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.13)|completed|success
+test (3.12)|in_progress|-
+typecheck (apps/mobile)|completed|success
+test (3.11)|completed|success
+=== poll 17 22:14:44Z completed=6 pending=1
+typecheck (apps/web)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.13)|completed|success
+test (3.12)|in_progress|-
+typecheck (apps/mobile)|completed|success
+test (3.11)|completed|success
+=== poll 18 22:15:48Z completed=6 pending=1
+typecheck (apps/web)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.13)|completed|success
+test (3.12)|in_progress|-
+typecheck (apps/mobile)|completed|success
+test (3.11)|completed|success
+=== poll 19 22:16:49Z completed=6 pending=1
+typecheck (apps/web)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.13)|completed|success
+test (3.12)|in_progress|-
+typecheck (apps/mobile)|completed|success
+test (3.11)|completed|success
+=== poll 20 22:18:12Z completed=0 pending=0
+API_FLAKY
+=== poll 21 22:19:20Z completed=7 pending=0
+typecheck (apps/web)|completed|success
+typecheck (apps/desktop)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.13)|completed|success
+test (3.12)|completed|success
+typecheck (apps/mobile)|completed|success
+test (3.11)|completed|success
+ALL_COMPLETED poll=21
+HEAD2_WATCHER_DONE 22:19:20Z

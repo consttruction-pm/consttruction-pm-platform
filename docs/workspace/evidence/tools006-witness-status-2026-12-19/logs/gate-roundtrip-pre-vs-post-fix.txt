@@ -1,0 +1,12 @@
+### shape=unstamped dir=/tmp/tdfix/unstamped
+instrument ci-witness-verdict.mjs root=C:\Users\SAAM FF\AppData\Local\cubi-ws011-docs files=1
+FILE unstamped/witness-report.json verdict=RED status=undefined scenarios=12 pass=12 fail=0 gitHead=2f6d441b7 testedCodeSha=2f6d441b7 capturedAt=2026-12-19T19:51:17.695Z problems=[status_absent]
+VERDICT refused red=1 of 1 reports (fixtures_skipped=0)
+gate_exit=1
+
+### shape=stamped dir=/tmp/tdfix/stamped
+instrument ci-witness-verdict.mjs root=C:\Users\SAAM FF\AppData\Local\cubi-ws011-docs files=1
+FILE stamped/witness-report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=2f6d441b7 testedCodeSha=2f6d441b7 capturedAt=2026-12-19T19:51:17.695Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=2f6d441b7
+gate_exit=0
+

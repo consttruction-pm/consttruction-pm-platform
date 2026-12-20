@@ -1,0 +1,26 @@
+[tools006] poll 1 21:53:37Z completed	success	42e7b929d1601796271e2257882479b896773f5a	2026-12-19T21:36:50Z
+[tools006] RUN_COMPLETED completed	success	42e7b929d1601796271e2257882479b896773f5a	2026-12-19T21:36:50Z
+[tools006] === verdict lines (run 50542556982) ===
+FILE top-down-estimation-v26/witness-report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=1794f36cc testedCodeSha=1794f36cc capturedAt=2026-12-19T21:36:04.573Z
+HARNESS_NOT_ON_TARGET
+NO_VERDICT_INSTRUMENT
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=1794f36cc
+WITNESS_ACCEPTABLE
+checkout_head=1794f36ccf35f28fc7558381407e4d7f776e7e7e
+harness_exit=0
+pinned_to=1794f36ccf35f28fc7558381407e4d7f776e7e7e
+result=pass status=passed
+scenarios=12 pass=12
+witness_exit=0
+[sch005] poll 1 21:53:42Z completed	success	42e7b929d1601796271e2257882479b896773f5a	2026-12-19T21:38:54Z
+[sch005] RUN_COMPLETED completed	success	42e7b929d1601796271e2257882479b896773f5a	2026-12-19T21:38:54Z
+[sch005] === verdict lines (run 50542563934) ===
+FILE level-resources-v26/level-resources-v26.json verdict=GREEN status=passed scenarios=5 pass=5 fail=0 gitHead=1794f36cc testedCodeSha=1794f36cc capturedAt=2026-12-19T21:38:32.039Z
+HARNESS_NOT_ON_TARGET
+NO_VERDICT_INSTRUMENT
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=1794f36cc
+WITNESS_ACCEPTABLE
+checkout_head=1794f36ccf35f28fc7558381407e4d7f776e7e7e
+harness_exit=0
+pinned_to=1794f36ccf35f28fc7558381407e4d7f776e7e7e
+ALL_WATCHERS_DONE 21:53:45Z

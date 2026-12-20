@@ -2915,3 +2915,189 @@ report 974 Help topics.
 **Merge, carry, landing.** `origin/main` moved twice under this unit. SC-36 (#2565) touched the same file, so main was merged in as `7419fc4e8` (tree `697cd2da3`) and the whole coordinate table re-measured on the combined blob (`46b615b31`) before the witness was re-run — `apps/web/src/main.ts` in the merge is the byte-identical 3-way merge blob, and SC-36's Copy Baselines code adds no repaint call site, which is why the 15/19 census holds on both sides. Main then moved again to `b29ce4e3d` (#2582: `apps/web/vercel.json` and two `tests/` files). `cb51-carry-proof.mjs` predicted the landing content with `git merge-tree` and compared it to the witnessed tree: the three paths that differ are exactly #2582's, none under `apps/web/src/` or `apps/web/e2e/`, and the four served/harness blobs (`main.ts` `46b615b31`, harness `f7a988fd9`, `witness-boot.test.mjs` `53e0e2e76`, `preview-e2e.mjs` `bba86f7d6`) are identical — so no second browser session was paid for. **Landed**: PR #2572 squash-merged into `b29ce4e3d` as `a4c6138fe5da79a863ac7ecf7cb0d2658b0494ce`; `cb51-landing-proof.mjs` reports the landed commit's single parent as that tip, the landed file set as exactly the branch's three files, all three blobs byte-identical to the witnessed head, and the landed tree `3b3a9e7fe` equal to the merge prediction, with `guarded=15, direct=19`. Its `CB51_LAND_CONTROL=1` run separates the landed content from the pre-merge head (both decisive blobs differ; `witness-boot.test.mjs` matches because it was untouched after `3459fbee6`, and the instrument says so), and `CB51_LAND_CONTROL=2` runs the vacuous pair to confirm the comparison can fail.
 
 **Recorded, not repaired here.** The served log of the same round answers `GET /api/projects/<id>/p6/layouts/project/activity` with 404, twice per boot, while the client builds that path in `p6-api.ts:21` and `workspace-layout-selector.ts` documents it as the stored-layout contract; nothing in the ten scenarios depends on it, so it is queued as its own candidate rather than folded into this unit's verdict. The 22 × 401 in the same log arrive in four bursts — the reads already in flight when each target's sign-out revoked the session, which is the population this scenario exists to observe, not a regression.
+
+## CB-53 — six register rows claimed VERIFIED from artifacts the CI verdict gate cannot read (2026-12-19)
+
+**Unit**: line 5 (witness attestability). Register: `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`, rows
+`toolbars-v26`, `gantt-fit-v26`, `gantt-scroll-sync-v26`, `gantt-options-v26`, `activity-baseline-v26`,
+`activity-details-v26`. Code: PR #2590, head `94bb52f2c`.
+
+**Two defects, both harness-side.** Each of the six wrote an artifact that
+`docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs` refuses outright
+(`scenarios_missing_or_not_array; status_absent`): the walk recorded counters by hand, published nothing on the
+failure path, and in two cases leaked Chrome from a `catch` that called `process.exit()`. Independently, all six
+defaulted to a magic preview port, and `.github/workflows/line5-browser-witness.yml` exports neither
+`CUBI_PREVIEW_URL` nor a server - so a CI witness of these harnesses could only ever fail its first scenario on
+`preview health`, which is a precondition red rather than a witness of anything. Their rows nevertheless read
+`VERIFIED` with `scenarios = 0+0-0`.
+
+**Repairs.** Every harness now records named scenarios (`{id, name, status, at, details|error}`), derives
+`passed`/`failed`/`status` from that list, and publishes from a `finish()` hoisted above everything that can throw,
+so a boot, health or Chrome-launch failure writes the same readable artifact as a product red. Statements that ran
+before the `try` became named steps; teardown is optional-chained and releases the runtime; the two activity
+harnesses lost a duplicate `await page.initialize()`. Each harness attaches to `CUBI_PREVIEW_URL` when the caller
+supplies one and otherwise boots and releases its own managed runtime (the CB-48/CB-50 idiom). No assertion was
+removed or loosened: assert counts `70→71, 20→21, 29→29, 49→58, 32→37, 26→27`.
+
+**Witness (CI, one dispatch).** Run 50521717958 (`line5-browser-witness.yml`, dispatched from main with
+`sha=94bb52f2c`), six matrix jobs, all `completed/success`: `verdict=GREEN` for every harness -
+toolbars 15/15, gantt-fit 10/10, gantt-scroll-sync 12/12, gantt-options 18/18, activity-baseline 11/11,
+activity-details 18/18 (84 scenarios, 0 fail), each with `harness_exit=0`, `WITNESS_ACCEPTABLE`,
+`VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=94bb52f2c`, and `gitHead == testedCodeSha == 94bb52f2c` in
+the downloaded artifact. `HEAD is now at 94bb52f2c` in each job proves the pinned-commit shape. None of these six
+had an artifact the verdict gate could read before this run: the same shape probe pointed at `origin/main` refused
+all 12 of its runs. PR #2590 squash-merged into main `ba061f55a`, whose tree `17cef92d3` equals the recorded
+`merge-tree` prediction for `694d1c3e0` x `94bb52f2c` and whose nine blobs are byte-identical to that head.
+
+**Gates on the tree that landed.** `node --check` 9/9.
+`scenario-artifact-shape-probe.mjs` runs each harness twice against a DOM-less stub - once with
+`CUBI_PREVIEW_URL` set, once without it, which is the shape Actions hands a harness - and reads the boot sequence
+from the stub: 12/12 `GREEN`, `boot=0/0` in the attach shape and `boot=1/1` in the CI shape. Its negative control
+is the same instrument pointed at `origin/main`: 12/12 refused, `SHAPE FAIL red=34`, including six "booted no
+managed runtime with `CUBI_PREVIEW_URL` absent". Two planted mutants each fire exactly one new red and nothing
+else: a runtime that is never released (boot shape only) and a harness that ignores `CUBI_PREVIEW_URL` (attach
+shape only). `scenario-contract-parity.mjs` compared 6/6 against `origin/main` with 0 findings and every in-page
+body compiling; `CB53_PARITY_CONTROL=1` caught 6/6 planted mutants. `scenario-register-row-sync.mjs` wrote these
+six rows and nothing else: exactly 6 of the register's 81 records changed, 11 columns each, no `file:line` coordinate added or
+removed, no CR bytes; its controls reject a foreign `gitHead`, a hidden failed scenario, zero scenarios, a broken
+runtime, and a truncated row.
+
+**Three vacuity traps found in this unit's own proof tools.** The shape probe parsed a `--ref` and then probed the
+checkout anyway; a `CUBI_REPO` that is not a git checkout made every `git show` fail, which the probe reported as
+"absent from origin/main" while still exiting 0 - and made the parity gate print `CONTROL PASS` for mutants it had
+never planted; and a baseline whose harness was simply absent cost the control nothing. Both instruments now
+resolve their ref up front and exit 2 rather than measuring nothing, and a silently-skipped harness is a red. The
+guard was exercised: pointed at the non-repository staging tree it prints `SHAPE ABORT` / `PARITY ABORT` and exits
+2, where the same invocation printed `GREEN` before the fix.
+
+**Re-scored rows.** `scenarios` moved from `0+0-0` to the witnessed counts, `passed`/`failed` to the artifact's
+own numbers, and `evidence_source` to `github-actions run 50521717958 (line5-browser-witness)`. The rows were
+already `VERIFIED`, so the keyboard matrix, the toolbar parity table and the 974-topic coverage matrix are
+untouched by this change.
+
+**Recorded, not repaired here.** Seven rows still read `VERIFIED` with `scenarios = 0+0-0`
+(`activity-details-behavior-v26`, `context-menus-v26`, `toolbar-rails-v26`, `wbs-cut-copy-paste-v26`,
+`wbs-hierarchy-v26`, `wbs-status-milestones-v26`, `workspace-visual-acceptance-v26`); the same instrument re-scores
+them once their harnesses carry the contract. Nothing in this entry claims a product behaviour that was not walked
+in the browser on the landed head.
+
+
+## CB-52 — deliberate refusals made the witness unwitnessable, and three wbs rows were re-scored from those artifacts (2026-12-20)
+
+**The blocker was the gate, not the product.** `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs`
+refuses any artifact whose `consoleErrors`, `apiFailures` or `exceptions` array is non-empty. A harness that
+walks a documented refusal makes the product log an error and answer 4xx *on purpose*, so those walks could
+never be witnessed green from CI however clean their scenarios were. The pre-attribution census names the
+shape precisely: Actions run 50447520244, job 155658029226, printed
+`FILE activity-suspend-resume-v26/report.json verdict=RED status=passed scenarios=10 pass=10 fail=0
+gitHead=51bbef8d3` — ten green scenarios, on a pre-CB-52 head, refused by a runtime-noise rule and not by a
+failed assertion.
+
+**The mechanism landed as `efb10a8c8` (PR #2598, head `cac67b4aa`).** `apps/web/e2e/witness-boot.mjs` gained
+`attributeWitnessNoise(report, field, claims)`: a captured entry is consumed only when it was recorded while
+the claiming scenario was active, it still matches the claim's `token` / `urlPath` / `status`, and the claim
+has capacity left. The judged field keeps its name and shrinks to the *unexplained* set — which is what the
+gate reads — while `raw<Field>` / `claimed<Field>` / `unclaimed<Field>` are published beside it so a reviewer
+sees what was absorbed and by which assertion. Matching is by exact path (`noisePath()` strips origin, query
+and trailing slash), never by substring, because `/p6/activities/A13` is a substring of `/p6/activities/A130`
+and one assertion must not excuse a 4xx the walk never claimed. Clearing the array and editing the shared
+gate were both refused: either would hide a genuine failure behind the deliberate one.
+
+**Both converted harnesses were witnessed on that head in run 50539018915.**
+
+- `wbs-cut-copy-paste-v26` (job 155942562870): line 2584
+  `console noise: captured 1, attributed to an asserted refusal 1, unexplained 0`, line 2631
+  `FILE wbs-cut-copy-paste-v26/wbs-cut-copy-paste-v26.json verdict=GREEN status=passed scenarios=8 pass=8 fail=0 gitHead=cac67b4aa`,
+  line 2632 `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=cac67b4aa`.
+- `activity-suspend-resume-v26` (job 155942562851): line 2571
+  `exceptions: 0, console errors: 0, 4xx responses: 3 captured, 3 attributed to an asserted refusal, 0 unexplained (0 claims unused)`,
+  line 2616 `FILE activity-suspend-resume-v26/report.json verdict=GREEN status=passed scenarios=10 pass=10 fail=0 gitHead=cac67b4aa`,
+  line 2617 `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=cac67b4aa`.
+
+That harness's old hand-rolled rule — "any failing write is expected" — is gone; its replacement derives
+expectations only from the assertions that were made.
+
+**Landing re-derived with the squash commit named.** `merge-tree 6cab0ab2b cac67b4aa` predicts
+`80bfe11e50ca314ec0064badcd7a85255ef09ce9`, which is exactly `efb10a8c8^{tree}`; the four changed blobs are
+byte-identical between the witnessed head and current main (`witness-boot.mjs 5de3d3f57`,
+`wbs-cut-copy-paste-v26.mjs e3e6faffb`, `activity-suspend-resume-v26.mjs adfdde0ea`,
+`witness-noise-attribution.mjs 2b2c2560c`), all four differ on pre-merge main `6cab0ab2b`, and
+`apps/web/src` plus `src/construction_pm` trees are carried unchanged — so the artifacts describe the code
+main ships. One defect in the original proof file is corrected rather than repeated: its `landed` label
+carried main's tip `42e7b929d` while its `landed_tree` value was the squash commit's tree. The conclusion was
+right; the name was wrong, and an unnamed tree is how a landing proof becomes unfalsifiable.
+
+**The proof instrument and its gates.** `witness-noise-attribution.mjs` (525 lines, on main) prints
+`NOISE ok cases=15 specs=2 mutants=10 checks=40 red=0`. The 15 decision-table cases include the nested-id
+trap, the sub-resource route, the same error recurring in another scenario, a wrong status, capacity overflow
+and a capture with no scenario tag, and every case is additionally fed through the untouched
+`ci-witness-verdict.mjs` in a temp sandbox so the gate is shown to agree with the unit under test. Ten planted
+mutants across the two specs prove the static wiring rules can fail, e.g.
+`findings 0 -> 2 [claim_without_a_refusal_token (4 of 4), claim_uses_substring_url_field]`.
+
+**Three register rows re-scored from artifacts, never from memory.**
+`scenario-register-row-sync.mjs` learned a `--only=<spec,spec>` narrowing, because each witness run downloads
+only the harnesses it walked while `--head` and `--run` are single values: three specs on three heads are
+three invocations.
+
+| spec | line | scenarios | pass/fail | witnessed head | Actions run |
+| --- | --- | --- | --- | --- | --- |
+| `wbs-cut-copy-paste-v26` | 74 | 8+0-8 | 8/0 | `cac67b4aa` (squashed as `efb10a8c8`) | 50539018915 |
+| `wbs-hierarchy-v26` | 75 | 7+0-7 | 7/0 | `2f6d441b7` (an ancestor of main) | 50528123272 |
+| `wbs-status-milestones-v26` | 76 | 9+0-9 | 9/0 | `257b56d27` (an ancestor of main) | 50529631889 |
+
+Each row's `evidence_source` is now `github-actions run <id> (line5-browser-witness)` and its `note` nests the
+superseded `single-scenario spec, isolated exit code 0` claim. The three rows were then re-checked against
+their artifacts independently of the sync: 3 rows x 9 checks (passed, failed, scenario triple, run id in
+evidence, head in note, status, `gitHead`, `testedCodeSha`, empty judged arrays) — `VERIFY ok rows=3
+checks=9 each`. The untouched verdict gate accepts all four artifacts on their own heads
+(`VERDICT ok artifacts=1 red=0 fixtures_skipped=0` each).
+
+**What `--only` cannot do.** It is a narrowing, not a relaxation, and that was executed rather than asserted:
+an unknown name aborts with exit 2 (`ABORT --only names harnesses this sync does not know:
+wbs-cut-copy-paste-v26-typo`), `--only=wbs-hierarchy-v26` pointed at the cut-copy-paste artifact directory
+exits 1 (`no scenario-bearing report found … this sync will not write a row from memory`), and
+`--only=wbs-hierarchy-v26` under the cut-copy-paste head exits 1 (`gitHead 2f6d441b78d2 is not the witnessed
+head cac67b4aa35d; testedCodeSha …`). `CB53_SYNC_CONTROL=1` under `--only` caught all 5 planted
+falsifications on both harnesses exercised, so the flag cannot be used to dodge its own control.
+
+**Register neutrality.** The edit is exactly `74,76c74,76` (3 lines, 3 changed / 3 changed), the record count
+stays 81, and the `file:line` citation count stays 9. `build-help-coverage-matrix.mjs --check` printed
+`coverage ledger matches its inputs: 974 Help topics.` and `build-toolbar-parity.mjs --check` printed
+`toolbar parity matches the register: 139 Help rows, 139 verdicts.` — both before the edit and after it on the
+same tree, so the green result is not an artifact of the new rows.
+
+**Two byte-shape traps this unit found in its own verification.** First, `grep -c $'\r' <file>` returns 0 on
+this host for files in which *every* line ends CRLF (MSYS grep strips the CR before matching); the working
+copies in this docs tree were CRLF while every main blob is LF, and the fact only appeared under
+`tr -cd '\r' | wc -c`. Every CR claim above is measured that way and all three docs paths are 0 CR. Second,
+`git show origin/main:<path>` writes CRLF on this host while `git cat-file blob origin/main:<path>` writes the
+blob's raw LF bytes, so a baseline taken with `git show` made a 39/15 content change look like a 224/248
+whole-file rewrite; deltas here are computed against `cat-file` output. A third, smaller one: driving the
+three sync invocations from `for spec in "name dir sha run"; set -- $spec` silently word-split every artifact
+path, because the session directory contains a space, and all three aborted on
+`--head must be a hex commit id`. The instrument was right and the calling shell was wrong.
+
+**`activity-suspend-resume-v26` still has no E2E register row.** It is cited in
+`docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv:155` (PARTIAL) and
+`help-coverage-matrix.tsv:454`; its ten green scenarios are recorded here rather than as a new TSV row,
+because appending would move the register from 81 records to 82 and force the coverage (974) and
+toolbar-parity (139) pins to be re-measured inside a docs unit whose only claim is the re-score of existing
+rows. Adding that row is a unit of its own.
+
+**Still red, and not this unit's claim.** The same census (run 50447520244) left failures that have nothing to
+do with noise attribution, each a seeded-state or geometry defect to be walked in its own unit:
+`administration-v26` scenario 01 tab labels, `calendars-jalali-v26` `first cell 2026-11-22`,
+`calendars-usage-v26` `input target not found: input[name="resource-id"]`, `exchange-v26` dataset catalogue,
+`field-chooser-v26` `seeded layout still has 4 available fields`, `page-setup-v26`
+`the printed document has 1 sheet(s)`, `project-details-v26` `viewer leveling input must be disabled`,
+`workspace-canonical-v26` scenario 09.
+
+**Owed from #2598.** `preflight-witness-hooks.mjs` still reports the two citations that are stale on main —
+`data-context-menu-portal` in `wbs-cut-copy-paste-v26`, `value="planner"` in `activity-suspend-resume-v26`.
+They were deliberately untouched there, because that unit changed no selector, attribute or command id.
+
+**Rows still reporting `scenarios = 0+0-0`.** Four remain after this change —
+`activity-details-behavior-v26` (line 6), `context-menus-v26` (33), `toolbar-rails-v26` (71),
+`workspace-visual-acceptance-v26` (80) — down from the seven CB-53 recorded. Nothing in this entry claims a
+product behaviour that was not walked in a browser on the head named beside it.

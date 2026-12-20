@@ -36,13 +36,15 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
-import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
+import { attributeWitnessNoise, ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
 let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-12";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const PROJECT = "preview-rps-01";
 const TARGET = "A130";       // In Progress, Task Dependent, actual start 2026-10-07, 5 remaining days
+/** The route the date rules are asserted on, spelled out so a claim can name it without a template hole. */
+const TARGET_PATH = `/api/projects/${PROJECT}/p6/activities/${TARGET}`;
 const NOT_STARTED = "A140";  // Not Started, Task Dependent — Help's actual-start precondition subject
 const RUN = "2026-10-14";    // the stop
 const RES = "2026-10-19";    // the resumption
@@ -60,6 +62,13 @@ mkdirSync(evidenceDir, { recursive: true });
 const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
+// Scenario 08 asserts four route rejections (three date rules on TARGET, plus the activity-type rule when the
+// fixture has a qualifying activity). Those responses are the evidence, so each assertion registers a claim
+// here and the shared attribution consumes one captured 4xx per claim. A refusal captured anywhere else, or a
+// fifth one, stays unexplained and the artifact stays red (CB-52).
+const apiClaims = [];
+let activeScenario = null;
+let judgedNoise = null;
 const writes = [];
 let initialLocale = "";
 let servedBundle = null;
@@ -82,12 +91,16 @@ function record(id, name, status, details = {}) {
 
 async function scenario(id, name, body) {
   log(`\n[${id}] ${name}`);
+  activeScenario = id;
   try {
     const details = (await body()) ?? {};
     record(id, name, "pass", details);
   } catch (error) {
     record(id, name, "fail", { error: String(error && error.stack ? error.stack : error) });
     await recoverPage();
+  } finally {
+    // Anything the recovery walk or a late response still produces cannot be pinned to this scenario.
+    activeScenario = null;
   }
 }
 
@@ -384,16 +397,6 @@ function writeCount() {
 }
 
 function writeReport() {
-  // Scenario 08 asks the route to reject three writes, so those 400s are the evidence, not defects. The
-  // witness is only clean when every other response was healthy.
-  const expectedRejections = writes
-    .filter((entry) => entry.status >= 400)
-    .map((entry) => `${entry.url} ${entry.status}`);
-  const unmatched = [...apiFailures];
-  for (const wanted of expectedRejections) {
-    const index = unmatched.findIndex((failure) => `${(failure.url ?? "").replace(baseUrl, "")} ${failure.status}` === wanted);
-    if (index >= 0) unmatched.splice(index, 1);
-  }
   const report = {
     kind: "activity-suspend-resume-v26",
     help: "G57535-02 v26 pages.txt:15181-15211 (printed p.16 of 61), 10820-10833 (printed p.4 of 68), 13069-13080 (printed p.45 of 68), 42320-42321 (printed p.64 of 79)",
@@ -420,10 +423,20 @@ function writeReport() {
     exceptions,
     consoleErrors,
     apiFailures,
-    expectedApiFailures: expectedRejections,
-    unexpectedApiFailures: unmatched,
+    // One entry per assertion that held in scenario 08, in the same "url status" shape the earlier
+    // write-derived list used, so a reader can compare the claim pool against rawApiFailures.
+    expectedApiFailures: apiClaims.map((claim) => `${claim.urlPath} ${claim.status}`),
     writes,
   };
+  // Scenario 08 asks the route to reject three writes, so those 400s are the evidence, not defects. The
+  // shared attribution consumes a captured 4xx against the assertion that provoked it — same scenario, same
+  // url, same status, one per claim — and leaves `apiFailures` holding only the unexplained responses. The
+  // previous version derived the excuse from `writes`, which meant any failing write could excuse itself;
+  // now a refusal nobody asserted stays in the judged array and the artifact reads red.
+  judgedNoise = attributeWitnessNoise(report, "apiFailures", apiClaims);
+  report.unexpectedApiFailures = report.apiFailures;
+  report.noiseClaims = { apiFailures: apiClaims };
+  report.noiseAttribution = { apiFailures: judgedNoise };
   // The verdict is stamped here rather than in main's teardown because `report` is a local of
   // this function: a stamp outside it is a ReferenceError, and the artifact never reaches the gate.
   stampWitnessReport(report, scenarios);
@@ -464,7 +477,7 @@ async function main() {
   page.cdp.on("Network.responseReceived", (params) => {
     const entry = pending.get(params.requestId);
     const response = params.response ?? {};
-    if (response.status >= 400) apiFailures.push({ url: response.url, status: response.status });
+    if (response.status >= 400) apiFailures.push({ url: response.url, status: response.status, scenario: activeScenario });
     if (!entry) return;
     if (entry.method === "PATCH" || entry.method === "POST") {
       writes.push({ ...entry, status: response.status });
@@ -716,6 +729,13 @@ async function main() {
       assert(rejected.notAfterActualStart.code === "SUSPEND_DATE_NOT_AFTER_ACTUAL_START", JSON.stringify(rejected.notAfterActualStart));
       assert(rejected.resumeWithoutSuspend.status === 400 && rejected.resumeWithoutSuspend.code === "RESUME_DATE_WITHOUT_SUSPEND_DATE", JSON.stringify(rejected.resumeWithoutSuspend));
       assert(rejected.notAfterSuspend.status === 400 && rejected.notAfterSuspend.code === "RESUME_DATE_NOT_AFTER_SUSPEND_DATE", JSON.stringify(rejected.notAfterSuspend));
+      // One claim per assertion that just held, written out so the parity instrument can pair each claim with
+      // the rule it excuses. All three share the target's path and status, so the pool only empties the judged
+      // array when the route really refused three times: two refusals leave one claim unused, a fourth refusal
+      // nobody asserted stays unexplained, and the artifact reads red either way.
+      apiClaims.push({ scenario: activeScenario, status: 400, urlPath: TARGET_PATH, reason: "scenario 08 asserts 400 SUSPEND_DATE_NOT_AFTER_ACTUAL_START on the target activity" });
+      apiClaims.push({ scenario: activeScenario, status: 400, urlPath: TARGET_PATH, reason: "scenario 08 asserts 400 RESUME_DATE_WITHOUT_SUSPEND_DATE on the target activity" });
+      apiClaims.push({ scenario: activeScenario, status: 400, urlPath: TARGET_PATH, reason: "scenario 08 asserts 400 RESUME_DATE_NOT_AFTER_SUSPEND_DATE on the target activity" });
       const stored = await serverRecord(page, TARGET);
       assert(stored.suspend === untouched.suspend && stored.resume === untouched.resume
         && stored.revision === untouched.revision,
@@ -739,6 +759,9 @@ async function main() {
       if (!typeRule.skipped) {
         assert(typeRule.code === "SUSPEND_RESUME_REQUIRES_TASK_OR_RESOURCE_DEPENDENT", `the type rule answered ${JSON.stringify(typeRule)}`);
         assert(typeRule.status === 400, `the type rule returned ${typeRule.status}`);
+        // The claim names the activity the request went to, and attribution matches the path exactly, so this
+        // can neither borrow one of TARGET's entries nor lend one of its own to them.
+        apiClaims.push({ scenario: activeScenario, status: 400, urlPath: `/api/projects/${PROJECT}/p6/activities/${typeRule.activity}`, reason: "scenario 08 asserts 400 SUSPEND_RESUME_REQUIRES_TASK_OR_RESOURCE_DEPENDENT on the type-rule activity" });
       }
       await capture(page, "08-server-codes");
       return { ...rejected, typeRule, stillStored: [stored.suspend, stored.resume] };
@@ -806,7 +829,9 @@ async function main() {
     if (witness) await witness.stop();
     writeReport();
     log(`writes: ${writes.length} (${writes.map((entry) => `${entry.method} ${entry.url.split("/api/")[1] ?? entry.url}=${entry.status}`).join(", ")})`);
-    log(`exceptions: ${exceptions.length}, console errors: ${consoleErrors.length}, api failures: ${apiFailures.length}`);
+    log(`exceptions: ${exceptions.length}, console errors: ${consoleErrors.length}, ` +
+      `4xx responses: ${apiFailures.length} captured, ${judgedNoise?.claimed ?? 0} attributed to an asserted refusal, ` +
+      `${judgedNoise?.unclaimed ?? apiFailures.length} unexplained (${judgedNoise?.unusedClaims ?? 0} claims unused)`);
     await chrome.stop();
   }
 }

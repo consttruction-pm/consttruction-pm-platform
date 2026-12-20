@@ -1,0 +1,26 @@
+SC-37 - citation census over the shipped harness
+Taken 2026-12-19 in the Line 2 SC-37 worktree at head 733047111 (0 tracked modification(s), 1 untracked (this bundle's own records)), branch line2/sc37-menu-state-ci-boot-2026-12-19.
+Commands, verbatim:
+  py -3 -X utf8 -B docs\workspace\evidence\sc36-copy-baselines-dialog-2026-12-19\scripts\dump-cites.py . docs/workspace/evidence/sc22-citation-pairing-2026-12-13/enumerate-cites3.py docs/reference/help/engineering-v26/pages.txt apps/web/e2e/projects-scenario-menu-state-e2e.mjs docs/audit/fix-log-scenario.md
+
+tests/test_help_quote_pairing.py holds a ceiling of 4 blind cite rows for this file (BLIND_AFTER). The
+census over the shipped harness reads 6 cite rows, 4 blind, so the ceiling is met. This unit's commit
+adds 134 lines to that file and 0 of them carry a printed-page address, so the repair moved neither
+number: the sentences it writes are about the harness's own plumbing, not about the Help booklet.
+
+The same dump covers the ledger as the tree holds it now, before this unit's ledger row: 155 cite rows,
+84 blind. The ledger row is measured again by its own record once it is written, because an append to that
+file is the one edit in this unit that can move a cite count.
+
+harness rows, verbatim from the dump:
+
+== apps/web/e2e/projects-scenario-menu-state-e2e.mjs: 6 cite rows, 4 blind
+    ok  line     5  cite 25           AGREE          phrase="Why don't I see the Merge Reflection into Source Project menu   option when I right click on a reflection proj"
+  BLIND line    22  cite 25           NO-QUOTE       phrase=''
+    ok  line   112  cite 24           AGREE          phrase='select    Source Project and click to move the Source Project field into the Selected Options    column'
+  BLIND line   343  cite 25           NOT-IN-CORPUS  phrase=''
+  BLIND line   346  cite 25           NO-QUOTE       phrase=''
+  BLIND line   380  cite 25           NOT-IN-CORPUS  phrase=''
+
+git diff --numstat d0c224691624d30c35763147d7e4df7c0e4e3f66..HEAD -- apps/web/e2e/projects-scenario-menu-state-e2e.mjs: 134	47	apps/web/e2e/projects-scenario-menu-state-e2e.mjs
+git diff --numstat d0c224691624d30c35763147d7e4df7c0e4e3f66..HEAD -- docs/audit/fix-log-scenario.md: 164	0	docs/audit/fix-log-scenario.md
