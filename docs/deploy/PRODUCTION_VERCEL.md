@@ -354,8 +354,8 @@ The password must be at least 12 characters. It is hashed with scrypt
   `503 not_ready` instead of raising. A database outage returns
   `503 {"code":"SERVICE_UNAVAILABLE"}` for application routes.
 - The production composition never mounts operational, preview or demo
-  endpoints (`operational_endpoints=False`), and no preview persona module is
-  imported by `deployment/`.
+  endpoints (`operational_endpoints=False`); no production module under
+  `deployment/` imports a preview persona - `vercel_preview.py` does, and only the preview route loads it.
 
 ## Verification (what was actually run)
 
@@ -8627,4 +8627,109 @@ per-element scheme editing - is stated in the dialog and not built; ACT-013's Ne
 Copy From remain unbuilt; the canonical-origin and configuration-generation questions stay the
 owner's. The living section above the limit does not move: the limit stays 396, the headings of rows
 75 to 78 stay at 8116, 8226, 8328 and 8418, and this row's heading sits at 8558 in 79 `## `
+headings.
+
+## 2026-12-20 — the session and security model's numbers are pinned to the code, and its one false bullet is repaired in place
+
+**What was open.** Rows 76 to 78 pinned the configuration divergence, the configuration shape and
+the "Required environment variables" table; the "Session and security model" section above the
+living limit had no test reading a single one of its numbers or phrases. It carries the cookie
+names and flags, the 12-hour absolute lifetime and 2-hour idle timeout with an idle touch at most
+once per minute, the SHA-256-only session storage, the readable CSRF cookie built from
+HMAC-SHA256 over `"csrf:" + token`, the generic 401 refusal throttled per email and per hashed IP,
+the 12-character password floor hashed with scrypt, the four headers on the static `/login`
+document, the liveness/readiness split, and the composition rule. The new module
+`tests/test_deployment_session_security_contract.py` (535 lines, blob `daec92e65805`) holds 16
+tests, all offline, and reads the document above the living limit side by side with the code.
+
+**What the module pins.** Names: `SESSION_COOKIE_NAME`, `CSRF_COOKIE_NAME` and
+`CSRF_HEADER_NAME` are `cp_session`, `cubi_csrf` and `X-CSRF-Token`. Flags: the session cookie
+header carries `Path=/`, `HttpOnly`, `SameSite=Lax`, `Secure` and `Max-Age=43200` while the CSRF
+cookie header carries no `HttpOnly`. Lifetimes: `DEFAULT_SESSION_TTL`, `DEFAULT_IDLE_TIMEOUT` and
+`TOUCH_INTERVAL` equal the 12 hours, 2 hours and 60 seconds parsed out of the prose, and the
+clock-driven service proves an idle session is revoked at 2 hours, hourly activity keeps a session
+alive for 11 hours yet the absolute span ends it at hour 12 while the idle window is only an hour
+old, and `last_seen_at` is rewritten only when at least 60 seconds have passed since the last touch
+(59 seconds untouched, 60 seconds touched, and the same again). Token: `new_session_token()` decodes
+to 32 bytes (256 bits), `token_hash()` is the SHA-256 hex digest, and a real WSGI login over the
+in-memory SQLite store sets both cookies with `Max-Age=43200`, never echoes the raw token in the
+body, and stores exactly its hash. CSRF: `csrf_token()` equals an independent base64url
+HMAC-SHA256 of `"csrf:" + token` and `verify_csrf()` accepts it and refuses tampered or empty
+values. Passwords: the floor is 12 characters (`PASSWORD_TOO_SHORT` at 11, accepted at 12), the
+hash is `scrypt$16384$8$1$` with a 16-byte salt and does not contain the plaintext. Refusals: the
+documented (5) per email, (20) per IP and 15-minute window equal the service defaults; through the
+production WSGI boundary a wrong password and an unknown account answer the identical 401
+`{"code":"AUTHENTICATION_FAILED"}`, the sixth attempt for a throttled email answers 429
+`{"code":"AUTHENTICATION_THROTTLED"}` with `Retry-After: 900` (the window in seconds), twenty
+failures across distinct accounts from one `x-real-ip` answer 401 and the twenty-first answers
+429, and the raw address appears in no `identity_login_attempts` row. `_client_ip` prefers the
+single-value `x-real-ip` header, then the first `x-forwarded-for` entry. Headers: the `/login` and
+`/login.html` entries of `apps/web/vercel.json` both carry `Cache-Control: no-store`,
+`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`, and
+the WSGI `GET /login` answers with those four. Health: `/api/health/live` returns
+`{"status":"ok"}` in 15 bytes without invoking the readiness callback, and a readiness probe
+answering `not_ready` is reported as 503 with that body rather than raised. Composition: an AST
+walk of `deployment/production_runtime.py` and `production_web.py` finds no
+`construction_pm.preview` import and no `DEMO_USERS_BY_ROLE` name, while
+`deployment/vercel_preview.py` imports `construction_pm.preview.runtime`, `.preview.server` and
+`.preview.storage` with `DEMO_USERS_BY_ROLE`, and `production_runtime.py` passes
+`operational_endpoints=False`.
+
+**The one false bullet, repaired in place.** The section's last bullet said "no preview persona
+module is imported by `deployment/`"; the register's earlier section audit already measured that
+`deployment/vercel_preview.py:31-37` imports the preview runtime, server and persona table, and
+left a suggested wording unapplied. This row applies it on the same three physical lines, so
+nothing below moves: lines 357-358 now read "no production module under `deployment/` imports a
+preview persona - `vercel_preview.py` does, and only the preview route loads it." The diff is two
+lines removed and two added (`git diff --numstat` `2 2`), the file is 8,630 lines before and after,
+the living limit heading stays at line 396, rows 75 to 79 keep their headings at 8116, 8226, 8328,
+8418 and 8558, and a test pins the old phrase absent, the new phrase present, the three-line shape
+of the bullet and the limit at line 396.
+
+**What production served while this row was read.** Anonymous reads only, no platform-owner
+session. At 16:56:01Z the canonical origin answered `GET /login` 200 in 22,054 bytes whose body
+sha256 `d9c226465e6e6488` equals the committed `apps/web/login.html` blob, with `Cache-Control:
+no-store`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy:
+no-referrer`, `X-Vercel-Cache: MISS` and `Age: 0` on `fra1`; a warm read minutes earlier answered
+`HIT` with `Age: 290`, the edge-cache caveat the section's own bullet records. `/api/health/live`
+answered 200 in 15 bytes and `/api/health/ready` 200 in 854 bytes: `status: ready`, `schema.version`
+68, `tables` 178, `head_reached: true`, ledger and runtime 68, `applied: 0`, `applied_versions:
+[]`, `current_hash` equal to `recorded_hash` `e76cb04c8205e421`, the single revision entry
+`project-lifecycle` version 5 with `settled: false`, `manifest_first` 61 / `manifest_last` 68 /
+`manifest_rows` 7, `revision_open` 1, and the structural, body and checksum lists empty.
+
+**The row-79 fix is proved in the served bundle, on immutable deployments.** The production build
+`dpl_5YSLwwTyDUoLdk8e8cZMkR32JFzg`, attributed to `0b307a370`, created 16:42:31Z and the alias's
+target until the next landing, still serves `/dist/main.bundle.js` at its own host: 200,
+6,220,900 bytes, sha256 `0f3f446675fd40e05600dd5e6dfce692ef93e1f6e263d18fb4f63aaa6b251fea`,
+byte-identical to the local bundle built from the merged tree, carrying
+`openActivityNetworkOptions(workspace` once and `openActivityNetworkOptions(container` three times.
+The previous production build `dpl_FNJN3vccsHJsvX2PExxrTPWodMcp` (`106a81c1d`) serves the same
+6,220,900 bytes with sha256 `7552c461304d0f597ae4bf8f51dc99dd0a5b92f7945984c87d5cbd8e6614c486` and
+answers 0 and 4. While this row was being read main moved to `a8e5ba14c` (#2610), the platform
+built `dpl_3dxpvMYGucubCjonkMRPb8dwxRaU` READY for it and the canonical origin then served a
+6,239,980-byte bundle with sha256 `770a8b038f809bd60da3ddd7d10803585f97fda689f84b56d87c0f6b1c221775`
+that still carries the `(workspace` call once - so the fix survives the next landing, and the
+manifest-moving alias is the reason this paragraph cites immutable hosts.
+
+**Controls.** Green answers 16 passed in 5.84 s; then five mutants ran against the same module and
+every leg collected 16 tests. Changing the document's "12-hour absolute lifetime" to 24 hours
+answers 1 failed 15 passed, its "at least 12 characters" to 10 answers 1 failed 15 passed, the
+code's `DEFAULT_MAX_EMAIL_FAILURES` 5 to 4 answers 1 failed 15 passed, `TOUCH_INTERVAL` 60 to 30
+answers 2 failed 14 passed, and replacing the repaired clause with the old wording answers 2
+failed 14 passed. Each target file was restored byte-identically (document digest `d5bd9866e4b1`
+and `identity_session.py` digest `4b87ecf6b228` the same before and after every leg) and the final
+green leg answers 16 passed. The neighbouring `tests/test_deployment_environment_contract.py` still
+answers 12 passed against the repaired document.
+
+**What this row does not settle.** The timing clause "Unknown accounts spend comparable scrypt
+time" is not measured here; the module pins the mechanism (the dummy-hash verification on the
+unknown-account branch) by inspection only, not by timing. Constant-time comparison is asserted by
+code path (`hmac.compare_digest`), not measured. The real runtime's `SELECT 1` inside readiness and
+its pool behaviour stay with the production-runtime suites; this module pins the WSGI boundary
+only. The section-audit row's proposal to qualify the "What the deployment serves" table by
+deployment target remains unapplied, as the earlier row recorded. S8 of the scenario harness is
+still not completed on this host. No platform-owner session was held and no write verb was sent.
+The living section above the limit does not move: the limit stays 396, the headings of rows 75 to
+79 stay at 8116, 8226, 8328, 8418 and 8558, and this row's heading sits at 8632 in 80 `## `
 headings.
