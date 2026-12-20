@@ -87,6 +87,17 @@ test("network options default to Help's layout and normalize loosely", () => {
     verticalSpacing: 1,
     horizontalSpacing: 1,
     order: "longest-top",
+    boxTemplate: {
+      preset: "default",
+      fields: [
+        { field: "id", width: 150, height: 18 },
+        { field: "name", width: 170, height: 18 },
+      ],
+      totalWidth: 190,
+      fontFamily: "ui-monospace",
+      backColor: null,
+      boxColor: null,
+    },
   });
   assert.deepEqual(normalizeNetworkOptions(null), NETWORK_OPTIONS_DEFAULTS);
   assert.deepEqual(normalizeNetworkOptions("nope"), NETWORK_OPTIONS_DEFAULTS);
@@ -108,6 +119,7 @@ test("network options default to Help's layout and normalize loosely", () => {
       verticalSpacing: NETWORK_SPACING_MAX,
       horizontalSpacing: NETWORK_SPACING_MIN,
       order: "shortest-top",
+      boxTemplate: NETWORK_OPTIONS_DEFAULTS.boxTemplate,
     },
   );
   assert.equal(clampNetworkSpacing(Number.NaN), 1);
