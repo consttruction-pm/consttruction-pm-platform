@@ -140,16 +140,43 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
   // Raised with each batch on purpose: the number is the thing being protected. CB-51 brings the 67th: the
   // launcher witness, which is the one harness in this directory whose file name does not end in -v26 and
   // which therefore joins the matrix only through the workflow's `harness` input, never by diff detection.
-  assert.ok(names.length >= 67, `expected every harness the branch converted, found ${names.length} importing witness-boot`);
+  // CB-55 brings the 69th and 70th members: toolbar-rails and context-menus, the last two line-5 harnesses whose
+  // register rows were scored from hand-written logs rather than a gate-readable artifact. The floor is set to
+  // what the directory actually holds (71, counting the two this unit converted) so a dropped import fails here.
+  assert.ok(names.length >= 71, `expected every harness the branch converted, found ${names.length} importing witness-boot`);
   for (const name of names) {
     const src = read(`${name}.mjs`);
-    assert.match(src, /import \{ ensurePreview, stampWitnessReport \} from "\.\/witness-boot\.mjs";/, `${name}: import`);
+    // The import check used to be one exact string. CB-52 then gave activity-suspend-resume a third name on the
+    // same line (attributeWitnessNoise), and CB-55 found the checkout red for it long after the merge: an
+    // exact-line match protects the shape of the import, not the contract it carries. What matters is that the
+    // stamp is imported, and that the shared boot is imported by every harness whose preview comes from it.
+    // One citizen is exempt from the boot half by name - top-down-estimation starts and stops its own disposable
+    // full-stack preview rather than resolving one through ensurePreview - and it is listed rather than inferred
+    // so a harness cannot lose its ensurePreview import and quietly downgrade to the weaker shape.
+    const SELF_MANAGED_PREVIEW = new Set(["top-down-estimation-v26"]);
+    const wb = src.match(/import \{([^}]*)\} from "\.\/witness-boot\.mjs";/);
+    assert.ok(wb, `${name}: does not import ./witness-boot.mjs`);
+    const wbNames = wb[1].split(",").map((part) => part.trim()).filter(Boolean);
+    for (const part of wbNames) assert.match(part, /^[A-Za-z_$][\w$]*$/, `${name}: import ${part} is aliased, but the checks below read the exported names`);
+    assert.ok(wbNames.includes("stampWitnessReport"), `${name}: import is missing stampWitnessReport (${wbNames.join(", ") || "empty"})`);
+    const selfManaged = !wbNames.includes("ensurePreview");
+    if (selfManaged) {
+      assert.ok(SELF_MANAGED_PREVIEW.has(name), `${name}: imports ./witness-boot.mjs without ensurePreview and is not a self-managed-preview harness`);
+      // With no shared boot there is no stop/finally pair to order, so the ordering the stamp exists for is
+      // checked directly: the bytes the gate reads must come after the stamp filled the report they serialise.
+      const own = src.split("\n");
+      const stampLine = own.findIndex((line) => /^\s*stampWitnessReport\((\w+), scenarios\);$/.test(line));
+      const gateLine = own.findIndex((line) => /writeFileSync\(.*outDir.*JSON\.stringify\((\w+)/.test(line));
+      assert.ok(stampLine >= 0 && gateLine > stampLine, `${name}: the artifact under outDir is serialised before the stamp (stamp line ${stampLine + 1}, write line ${gateLine + 1})`);
+    }
+    if (!selfManaged) {
     assert.match(src, /^let baseUrl = process\.env\.CUBI_PREVIEW_URL \|\| "";$/m, `${name}: no default magic port`);
     assert.equal((src.match(/CUBI_PREVIEW_URL \|\| "http/g) || []).length, 0, `${name}: a hard-coded attach target came back`);
     // The Usage header is part of the contract too: four harnesses carried "against an already-running preview
     // at 127.0.0.1:42xx" above a booting harness, which is prose that tells the next reader to do the very
     // thing CI cannot. Checking the whole file, not just the assignment, is what makes that impossible to hide.
     assert.equal((src.match(/127\.0\.0\.1:4\d{3}/g) || []).length, 0, `${name}: a magic preview port survives, in code or in the Usage prose`);
+    }
     // A string formatted at module scope captured the baseUrl of the old attach-only harness, which is now the
     // empty string until the boot runs. gantt-calendar-nonworking-toggle proved what that looks like in CI:
     // every navigate fails with "Cannot navigate to invalid URL", and the report is written anyway, so the
@@ -174,7 +201,8 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
     // whose state and teardown live at module scope, so the boot has to be an assignment to `let witness`.
     // Both shapes are checked for the same three guarantees; which lines carry them differs, so the branch is
     // read off the boot line itself rather than from a list of file names that would rot with the next batch.
-    const boot = src.match(/^\s*(const )?witness = await ensurePreview\(baseUrl(?:, log)?\);$/m);
+    const boot = selfManaged ? null : src.match(/^\s*(const )?witness = await ensurePreview\(baseUrl(?:, log)?\);$/m);
+    if (!selfManaged) {
     assert.ok(boot, `${name}: boot`);
     if (!boot[1]) assert.match(src, /^let witness = null;$/m, `${name}: module-scope boot assigns to nothing`);
     assert.match(src, /baseUrl = witness\.baseUrl;/, `${name}: adopts the booted address`);
@@ -188,6 +216,7 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
         `${name}: the boot has to come before the first request that needs the runtime`,
       );
     }
+    }
     // Member accesses are read from driver lines only. Harness prose names files like
     // pro004-served-witness.py, and a guard that reports "calls witness.py" for a comment is the kind of
     // red that teaches everyone to ignore the guard.
@@ -198,8 +227,9 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
       }
     }
     const stopAt = src.indexOf("if (witness) await witness.stop();");
+    const finAt = stopAt < 0 ? -1 : src.lastIndexOf("} finally {", stopAt);
+    if (!selfManaged) {
     assert.ok(stopAt >= 0, `${name}: runtime must be stopped`);
-    const finAt = src.lastIndexOf("} finally {", stopAt);
     assert.ok(finAt >= 0, `${name}: the stop must sit in a finally block, not on the happy path`);
     // process.exit() ends the process where it is called, so one that sits BEFORE the teardown means the
     // finally above it never runs and the preview keeps the runner's port. An exit after the stop is only
@@ -211,6 +241,7 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
         assert.ok(at > stopAt, `${name}: process.exit() ahead of the teardown skips the release of the witness runtime`);
       }
       at += line.length + 1;
+    }
     }
     // A stamp is only worth writing if the code around it can resolve the object it names. Round 3 found the
     // counter-example in four harnesses: the converter put `stampWitnessReport(report, scenarios);` above the
@@ -293,7 +324,9 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
       `${name}: the artifact names testedCodeSha but not gitHead, so the gate cannot compare the two heads`,
     );
     // Read the teardown from the stop onward rather than from the file's first `finally`: a harness may
-    // close a browser in an inner finally, and that one has nothing to do with the witness runtime.
+    // close a browser in an inner finally, and that one has nothing to do with the witness runtime. The
+    // self-managed-preview harness has no shared stop, so its ordering was checked at the import above.
+    if (!selfManaged) {
     const fin = src.slice(finAt, finAt + 2000);
     if (fin.includes("stampWitnessReport")) {
       // The teardown shape: stamp inside the block that releases the runtime, after the release.
@@ -337,6 +370,7 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
           `${name}: the module-scope teardown must wrap an awaited main(), or a rejection skips the stop`,
         );
       }
+    }
     }
     // A stamped verdict reads the scenario list and nothing else (witness-boot.mjs:74-82). So a harness whose
     // catch records a crash only as `report.error` writes an artifact reading "passed" over a run that never
@@ -479,7 +513,9 @@ test("no harness screenshots into a directory nothing creates", () => {
   const files = readdirSync(here)
     .filter((file) => file.endsWith(".mjs") && !file.endsWith(".test.mjs") && !file.endsWith(".diag.mjs"))
     .filter((file) => read(file).includes("./witness-boot.mjs"));
-  assert.ok(files.length >= 66, `expected the converted harnesses, found ${files.length}`);
+  // Raised with each batch, and CB-55 raises it to the directory's actual membership (71), because the two
+  // harnesses it converts are the first whose screenshots land in a directory of their own naming.
+  assert.ok(files.length >= 71, `expected the converted harnesses, found ${files.length}`);
   // Both directions of the analyzer are pinned before it is trusted over the corpus: a resolver that reports
   // nothing at all would "pass" this test the way the missing initialize() call passed three witness rounds.
   const broken = [

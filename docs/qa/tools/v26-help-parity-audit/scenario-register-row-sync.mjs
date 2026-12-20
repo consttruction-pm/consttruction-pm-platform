@@ -61,6 +61,10 @@ const HARNESS = [
   "wbs-cut-copy-paste-v26",
   "wbs-hierarchy-v26",
   "wbs-status-milestones-v26",
+  // CB-55: the last two line-5 rows scored from hand-written logs. They were converted to the shared boot and
+  // the witness stamp in the same unit, so their rows are re-scored from CI artifacts like every row above.
+  "toolbar-rails-v26",
+  "context-menus-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 

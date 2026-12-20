@@ -2,7 +2,10 @@
 //
 // Six register-cited harnesses (toolbars-v26, gantt-fit-v26, gantt-scroll-sync-v26, gantt-options-v26,
 // activity-baseline-v26, activity-details-v26) were rewritten so their artifact carries recorded scenarios and
-// so a red run still publishes something the CI verdict gate can read. That is only a repair if nothing the old
+// so a red run still publishes something the CI verdict gate can read. CB-55 adds the last two line-5 harnesses
+// (toolbar-rails-v26, context-menus-v26) to the same gate; the pair grades through check() calls and the shared
+// stampWitnessReport instead of assert() and hand-written report fields, which is why both recorders are read.
+// That is only a repair if nothing the old
 // walk checked was dropped along the way - a scenario wrapper makes it easy to "simplify" a step by deleting its
 // assertion. This instrument proves the opposite: it takes every assert(...) call out of the old blob and requires
 // the same predicate to exist in the new one, and it compiles every in-page body so a template broken by the
@@ -39,6 +42,11 @@ const HARNESS = [
   "gantt-options-v26",
   "activity-baseline-v26",
   "activity-details-v26",
+  // CB-55: the last two line-5 harnesses converted to the witness contract. They exist on the baseline too, so
+  // their assertions and in-page bodies are comparable exactly like the six above; their recorder is a check()
+  // helper rather than scenario(), which is why checkPair() reads both.
+  "toolbar-rails-v26",
+  "context-menus-v26",
 ];
 
 function readTree(ref, name) {
@@ -206,6 +214,15 @@ function checkPair(oldSrc, newSrc) {
     if (relaxedNew.has(loose) || relaxedHaystack.includes(loose)) { relaxed.push(loose.slice(0, 60)); continue; }
     out.push("assertion predicate is gone: " + pred.slice(0, 110));
   }
+  // check()-based harnesses (context-menus is one) grade with a helper rather than assert(), and the observation
+  // is still a call: every old labeled check(...) argument list must survive into the new file. The definition is
+  // skipped by the label test, because "function check(name, condition, …)" is not an observation.
+  const newNorm = norm(newSrc);
+  for (const site of callSites(oldSrc, "check")) {
+    if (!/^\s*["'`]/.test(site.args)) continue;
+    const args = norm(site.args);
+    if (!newNorm.includes(args)) out.push("check observation is gone: " + args.slice(0, 110));
+  }
   const oldBodies = pageBodies(oldSrc).length;
   const newBodies = pageBodies(newSrc).length;
   // A body whose surrounding call stops scanning as a call simply vanishes from the list, which would make the
@@ -243,16 +260,24 @@ try {
     compared++;
 
     if (CONTROL) {
-      // Two planted defects, each aimed at one claim of the real run. Mutant A deletes one assert() call whose
-      // predicate text occurs exactly once, so a hit cannot be a coincidence of duplicated conditions. Mutant B
+      // Two planted defects, each aimed at one claim of the real run. Mutant A deletes one observation whose
+      // argument text occurs exactly once, so a hit cannot be a coincidence of duplicated conditions. Which call
+      // is "the observation" differs by harness: the CB-53 batch asserts with assert(), context-menus grades with
+      // labeled check() calls - so the mutant and the finding the gate must print are chosen together. Mutant B
       // appends unbalanced tokens to the first in-page body, which is what a careless template edit looks like.
-      const sites = callSites(newSrc, "assert");
+      const assertSites = callSites(newSrc, "assert");
+      const sites = assertSites.length ? assertSites : callSites(newSrc, "check").filter((s) => /^\s*["'`]/.test(s.args));
+      const expectedKind = assertSites.length ? "assertion predicate is gone" : "check observation is gone";
+      // What has to be unique is the text the gate keys on: an assert's predicate, or a check call's whole
+      // argument list. Using the whole assert args here would pick a call whose *message* is unique while its
+      // condition recurs elsewhere, and the deletion would then look like no loss at all.
+      const siteKey = (s) => norm(assertSites.length ? predicate(s.args) : s.args);
       const unique = sites.find((s) => {
-        const p = norm(predicate(s.args));
+        const p = siteKey(s);
         return p.length >= 20 && newSrc.split(p).length - 1 === 1;
       }) ?? sites[0];
       let mutant = unique
-        ? newSrc.slice(0, unique.start) + "/* planted: assertion deleted */" + newSrc.slice(unique.end + 1)
+        ? newSrc.slice(0, unique.start) + "/* planted: observation deleted */" + newSrc.slice(unique.end + 1)
         : newSrc.replace("function assert(", "function assertUnusedGuard(");
       const bodySites = pageBodySites(mutant);
       let brokeBody = false;
@@ -263,9 +288,9 @@ try {
       }
       writeFileSync(path.join(scratch, name + ".mjs"), mutant);
       const { findings: found } = checkPair(oldSrc, mutant);
-      const caught = found.some((f) => f.startsWith("assertion predicate is gone"))
+      const caught = found.some((f) => f.startsWith(expectedKind))
         && (!brokeBody || found.some((f) => f.startsWith("in-page body")));
-      lines.push("CONTROL " + name + " caught=" + caught + " assertSites=" + sites.length + " bodies=" + bodySites.length + " findings=" + found.length + " first=" + (found[0] || "none").slice(0, 80));
+      lines.push("CONTROL " + name + " caught=" + caught + " sites=" + sites.length + " expected=" + expectedKind + " bodies=" + bodySites.length + " findings=" + found.length + " first=" + (found[0] || "none").slice(0, 80));
       if (!caught) reds.push("control: " + name + " survived a planted mutant, so this gate cannot see the defect class it claims to catch");
       continue;
     }
@@ -284,13 +309,22 @@ try {
       " findings " + found.length +
       " receiver_renames " + relaxed.length + (relaxed.length ? " [" + relaxed.join(" ;; ") + "]" : ""),
     );
-    if (!/function scenario\b[\s\S]*const scenarios = \[\]/.test(newSrc) && !/const scenarios = \[\][\s\S]*function scenario\b/.test(newSrc)) {
-      reds.push(name + ": no scenarios array plus scenario() recorder, so the contract is not actually authored");
+    // Two authored shapes publish the same contract. The CB-53 batch wrote a local scenario() recorder, then
+    // copied the list and a derived status onto the report. Harnesses converted through the shared boot (CB-50
+    // onward) call stampWitnessReport instead, which writes those same fields from the same list. A gate that
+    // only knows the first shape would refuse an artifact the CI gate reads fine, and "fixing" a harness to
+    // satisfy the spelling would prove nothing about the artifact. So the requirement is stated once, on the
+    // artifact: an array named scenarios, a recorder that pushes into it, and one of the two derivations.
+    const manualStamp = /report\.scenarios = scenarios/.test(newSrc) && /report\.status = outcome/.test(newSrc);
+    const sharedStamp = /stampWitnessReport\(\s*\w+\s*,\s*scenarios\s*\)/.test(newSrc);
+    const pushes = (newSrc.match(/scenarios\.push\(/g) || []).length;
+    if (!/const scenarios = \[\]/.test(newSrc) || (scenarioCount < 1 && pushes < 1)) {
+      reds.push(name + ": no scenarios array with a recorder that pushes into it, so the contract is not actually authored");
     }
-    if (!/report\.scenarios = scenarios/.test(newSrc)) reds.push(name + ": the published report never receives the scenario list");
-    if (!/report\.status = outcome/.test(newSrc)) reds.push(name + ": report.status is not derived from the recorded scenarios");
+    if (!manualStamp && !sharedStamp) {
+      reds.push(name + ": nothing derives the published report's status from the scenario list (neither the hand-written fields nor stampWitnessReport)");
+    }
     if (newAsserts < oldAsserts) reds.push(name + ": fewer assert() calls than " + OLD_REF + " (" + newAsserts + " vs " + oldAsserts + ")");
-    if (scenarioCount < 1) reds.push(name + ": zero scenario() call sites");
   }
 
   for (const l of lines) console.log(l);
