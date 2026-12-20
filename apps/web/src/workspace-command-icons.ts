@@ -221,6 +221,12 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   // Help's Store Period Performance runs on the Progress window's period section,
   // so it carries that window's glyph rather than inventing a new one.
   "tools.period-performance": "progress",
+  // Ch.12's "Administer Job Services option" says what the row does: it lets a profile
+  // "set up the Apply Actuals, Batch Reports, Export, Schedule, and Summarize services to
+  // run at specific time intervals using the Job Service" (engineering pages.txt:26219-26221).
+  // A time interval is the clock glyph the Tools rails already carry for Schedule, so the row
+  // reuses it rather than inventing a near-duplicate path.
+  "tools.job-services": "clock",
   // Help's Tools > Global Change is a bulk edit over the activity table. The shell has no
   // bulk-edit glyph, so the row carries the Tools glyph the tool rails already use instead
   // of inventing a near-duplicate path.

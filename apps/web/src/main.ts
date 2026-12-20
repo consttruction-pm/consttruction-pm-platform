@@ -311,6 +311,7 @@ import { mountWorkspaceProjectCheckerDialog } from "./workspace-project-checker.
 import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.js";
 import { mountWorkspaceTopDownEstimationDialog } from "./workspace-top-down-estimation.js";
 import { mountWorkspaceStatusUpdateDialog } from "./workspace-status-update.js";
+import { mountWorkspaceJobServicesDialog } from "./workspace-job-services.js";
 import { mountWorkspaceIssueNavigatorDialog } from "./workspace-issue-navigator.js";
 // TOOLS-003: Tools > Launching External Applications (Help v26 Ch.11, matrix row 113). The menu rows
 // are the administrator's dictionary read from /menu, and the window is the /resolve payload.
@@ -4361,6 +4362,26 @@ function renderApp(
           projectName: activeProjectLabel(state.context.project_id),
           onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
           onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+        });
+        return;
+      }
+      case "tools.job-services": {
+        // Help v26 Ch.11 step 1 opens the window with "Choose Tools, Job Services."
+        // (engineering pages.txt:23579) on the hot key Alt-T, J (:2182), and Ch.14 prints
+        // the dialog's own controls (:32792-32847); CUBI mounts them over
+        // p6-job-services.v1 (workspace-job-services.ts). `canAdminister` only decides
+        // which write controls are painted — Ch.12's global.administer_job_services
+        // access level (:26218) is enforced by the route on every write, and the panel
+        // shows that refusal with the privilege named, the same split the global-change
+        // case documents for its gate. No workspace re-read follows: storing a job moves
+        // the register's own rows, not the activity table. Running one would, and this
+        // installation has no Job Service Server component (:23560-23561), which the
+        // window records on its panel instead of offering a run.
+        mountWorkspaceJobServicesDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          canAdminister: canAdministerProject(activeWorkspaceRoles),
         });
         return;
       }

@@ -1826,6 +1826,27 @@ def _initialize_project_checker_register(connection: Any) -> None:
     )
 
 
+def _initialize_job_service_register(connection: Any) -> None:
+    """Give a deployed database the register ``Tools > Job Services`` writes to.
+
+    Ch.14 treats a job service as a stored schedule, not a dialog state: the dialog exists "to
+    automatically run any number of jobs on multiple projects/EPS nodes at a specified time", and
+    its rows report "the last date and time that the job was run" and "the next scheduled date and
+    time for the job" (G57535-02, printed "Page 93 of 187"). Only the SQLite register creates its
+    table inside ``__init__``, so a deployed runtime had nowhere to keep an added job and every Add
+    answered that the job was never created; this step delegates to
+    ``PostgresJobServiceRegister.initialize()`` the way step 66 delegates the status-update register.
+
+    A job row carries the assigned project/EPS list, the batch report and log destinations an
+    operator chose, so the relation receives the step-16 direct-API lock.
+    """
+
+    from ..job_services_persistence import PostgresJobServiceRegister
+
+    PostgresJobServiceRegister(connection).initialize()
+    _harden_tables(connection, ("p6_job_service",))
+
+
 def _initialize_status_update_register(connection: Any) -> None:
     """Give a deployed database the register ``Tools > Approvals > Status Updates`` writes to.
 
@@ -2130,6 +2151,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "status-update-register",
         1,
         _initialize_status_update_register,
+    ),
+    MigrationStep(
+        67,
+        "job-service-register",
+        1,
+        _initialize_job_service_register,
     ),
 )
 
