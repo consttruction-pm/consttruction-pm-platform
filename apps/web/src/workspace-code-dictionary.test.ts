@@ -17,6 +17,7 @@
  * (p6_code_repository.py:76-81, PRIMARY KEY at :80).
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -34,6 +35,9 @@ import {
   type NewCodeDraft,
 } from "./workspace-code-dictionary.js";
 import {
+  codeCeilingFor,
+  codeCeilingValue,
+  codeHierarchy,
   codeSubjectAreaMatches,
   createCodeDefinition,
   filterCodesBySubjectArea,
@@ -382,4 +386,268 @@ test("every error the deployed routes answer has its own sentence", () => {
     assert.ok(pair[0].length > 20 && pair[1].length > 20, `${code} is spelled for the form`);
     assert.ok(!pair[0].includes(code), `${code} is not echoed as its own explanation`);
   }
+});
+
+/**
+ * ADM-004d — the stored Code Separator gives a code value its hierarchy levels, and the
+ * Data Limits tab bounds how far each of the five code trees may reach.
+ *
+ * G57530-01 §4 p. 38 / G57535-02 ch. 12 printed p. 5: "The global code separator is the
+ * character that separates cost account and activity codes to indicate hierarchy levels",
+ * repeated as the dialog's own field note at G57535-02 ch. 14 printed p. 72, and ch. 14
+ * printed pp. 44-45 state the five *Code tree maximum levels* ceilings. The corpus leg at
+ * the end of this file reads both pages back from the archived text. The server applies that pair at
+ * src/construction_pm/p6_code_api.py:142-148 over GeneralSettings.code_segments
+ * (p6_general_settings.py), so the legs below measure the same value the same way and
+ * prove the window cannot state a rule the write path contradicts. The five tests are
+ * the client half of tests/test_p6_code_separator_v26.py, which drives the HTTP routes.
+ */
+test("the separator is what turns a value into levels, and nothing else is", () => {
+  // An unset General tab leaves every value one segment at level 1, which is what
+  // p6_general_settings.code_depth returns for the same empty separator.
+  assert.deepEqual(codeHierarchy("CW", ""), { segments: ["CW"], depth: 1 });
+  assert.deepEqual(codeHierarchy("A.B.C", "."), { segments: ["A", "B", "C"], depth: 3 });
+  // The server splits the stored text after trimming it, so the client trims too.
+  assert.equal(codeHierarchy("  A.B  ", ".").depth, 2);
+  // An empty piece between two separator characters is still a level: the Help defines
+  // levels by the separator, not by whether the piece carries text.
+  assert.equal(codeHierarchy("A..B", ".").depth, 3);
+  assert.equal(codeHierarchy("A", ".").depth, 1, "a value the separator never splits stays level 1");
+  assert.equal(codeHierarchy("", ".").depth, 1, "an empty value is not zero levels");
+});
+
+test("each subject area knows the Data Limits field that bounds its tree", () => {
+  // Mirrors CODE_CEILING_KIND_FOR_SUBJECT_AREA (p6_general_settings.py:172-178), which
+  // is the table p6_code_api.py consults before it refuses.
+  assert.deepEqual(
+    ["activity", "RESOURCE", " project ", "assignment", "Role"].map(
+      (area) => codeCeilingFor(area)?.kind,
+    ),
+    [
+      "activity_code_levels",
+      "resource_code_levels",
+      "project_code_levels",
+      "assignment_code_levels",
+      "role_code_levels",
+    ],
+  );
+  // Cost accounts are absent because their tree is measured by parent links against
+  // cost_account_levels; a second measurement would refuse one write twice.
+  assert.equal(codeCeilingFor("cost account"), null);
+  assert.equal(codeCeilingFor(""), null);
+  const limits = { activityCodeLevels: 2, resourceCodeLevels: null, projectCodeLevels: 4 };
+  assert.equal(codeCeilingValue("ACTIVITY", limits), 2);
+  // A blank cell is "not stored", which DataLimits.check reads as unbounded
+  // (p6_data_limits.py:326-328), not as a tree of zero levels.
+  assert.equal(codeCeilingValue("RESOURCE", limits), null);
+  assert.equal(codeCeilingValue("PROJECT", null), null);
+  assert.equal(codeCeilingValue("cost account", limits), null);
+});
+
+test("the form refuses the level the project service refuses", () => {
+  const dictionary = RECORDS;
+  const ok = validateNewCode(draft({ value: "A.B" }), dictionary, "RESOURCE", {
+    separator: ".",
+    ceiling: 2,
+  });
+  assert.ok(ok.ok, "two segments under a ceiling of two is the ceiling, not past it");
+  const deep = validateNewCode(draft({ value: "A.B.C" }), dictionary, "RESOURCE", {
+    separator: ".",
+    ceiling: 2,
+  });
+  assert.ok(!deep.ok);
+  if (!deep.ok) assert.deepEqual([deep.field, deep.code], ["value", "CODE_VALUE_LEVEL_LIMIT_REACHED"]);
+  // No separator means nothing to measure, so the ceiling cannot bite - the same state
+  // tests/test_p6_code_separator_v26.py proves over HTTP.
+  assert.ok(validateNewCode(draft({ value: "A.B.C" }), dictionary, "RESOURCE", { separator: "", ceiling: 2 }).ok);
+  assert.ok(validateNewCode(draft({ value: "A.B.C" }), dictionary, "RESOURCE", { separator: ".", ceiling: null }).ok);
+  // The platform-owner session is exempt from every ceiling (p6_data_limits.py:407-423),
+  // so the form must not predict a refusal the server would not produce.
+  assert.ok(
+    validateNewCode(draft({ value: "A.B.C" }), dictionary, "RESOURCE", {
+      separator: ".",
+      ceiling: 2,
+      ownerExempt: true,
+    }).ok,
+    "an exempt account is not refused locally",
+  );
+  // A tree the tab names no field for arrives with a null ceiling, which is what
+  // p6_data_limits.py:326-328 reads as unbounded - cost accounts are measured by their
+  // parent links on the server, not by the separator.
+  assert.equal(codeCeilingValue("COST ACCOUNT", { resourceCodeLevels: 1, costAccountLevels: 1 }), null);
+  assert.ok(
+    validateNewCode(draft({ value: "A.B.C" }), dictionary, "COST ACCOUNT", {
+      separator: ".",
+      ceiling: codeCeilingValue("COST ACCOUNT", { resourceCodeLevels: 1 }),
+    }).ok,
+    "the ceiling the form applies is the one the area actually has",
+  );
+  // A caller that never read the preferences row sends no limits at all, and the server
+  // stays the authority.
+  assert.ok(validateNewCode(draft({ value: "A.B.C" }), dictionary, "RESOURCE").ok);
+});
+
+test("the window states the levels the stored separator gives the typed value", () => {
+  const base = { ...defaultCodeDictionaryState("resource-codes"), dictionary: RECORDS, read: true };
+  const unset = codeDictionaryDialogMarkup(options({ "resource-codes": base }), "resource-codes");
+  assert.match(unset, /data-code-dictionary-hierarchy/);
+  assert.match(unset, /No code separator is stored on the General tab/);
+  assert.match(unset, /five code trees may reach/);
+
+  const deep = codeDictionaryDialogMarkup(
+    options({ "resource-codes": { ...base, separator: ".", levelCeiling: 2, draft: draft({ value: "A.B.C" }) } }),
+    "resource-codes",
+  );
+  assert.match(deep, /data-code-dictionary-hierarchy/);
+  assert.match(deep, /splits this value into 3 levels/);
+  assert.match(deep, /allows 2 levels for this code tree/);
+  assert.match(deep, /refused by the project service/);
+  // The exemption is stated so the sentence is true for the owner session too.
+  assert.match(deep, /platform owner/);
+
+  const level1 = codeDictionaryDialogMarkup(
+    options({ "resource-codes": { ...base, separator: ".", levelCeiling: 2 } }),
+    "resource-codes",
+  );
+  assert.match(level1, /this one is level 1/);
+  assert.doesNotMatch(level1, /splits this value into/);
+
+  const persian = codeDictionaryDialogMarkup(
+    options({ "resource-codes": { ...base, separator: ".", levelCeiling: 2, draft: draft({ value: "A.B.C" }) } }, "fa"),
+    "resource-codes",
+  );
+  assert.match(persian, /جداکنندهٔ کد ذخیره‌شده/);
+  assert.match(persian, /سطح می‌شکافد/);
+  assert.match(persian, /مالک سامانه/);
+});
+
+test("the level codes the service answers are spelled for the form", () => {
+  for (const code of [
+    "CODE_VALUE_LEVEL_LIMIT_REACHED",
+    "ACTIVITY_CODE_LEVEL_LIMIT_REACHED",
+    "RESOURCE_CODE_LEVEL_LIMIT_REACHED",
+    "PROJECT_CODE_LEVEL_LIMIT_REACHED",
+    "ASSIGNMENT_CODE_LEVEL_LIMIT_REACHED",
+    "ROLE_CODE_LEVEL_LIMIT_REACHED",
+  ]) {
+    const pair = describeCodeDictionaryError(code);
+    assert.ok(pair[0].length > 20 && pair[1].length > 20, `${code} is spelled for the form`);
+    assert.ok(!pair[0].includes(code), `${code} is not echoed as its own explanation`);
+    assert.ok(pair[1].includes("سطح") || pair[1].includes("سقف"), `${code} explains the ceiling in Persian`);
+  }
+  // A 400 from the dictionary reaches the same sentence the window prints.
+  const failed = codeDictionaryDialogMarkup(
+    options({ "resource-codes": { ...defaultCodeDictionaryState("resource-codes"), error: "RESOURCE_CODE_LEVEL_LIMIT_REACHED", separator: ".", levelCeiling: 2 } }),
+    "resource-codes",
+  );
+  assert.match(failed, /data-code-dictionary-error/);
+  assert.match(failed, /resource code tree may reach/);
+});
+
+test("the shell hands the window the separator it read, not one it invents", () => {
+  const main = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
+  // Both fields come off the one preferences read the Online Help pair already makes, and
+  // the separator is the stored text trimmed - the window has no separator control of its
+  // own, which is what the Admin Preferences gate in the server test protects.
+  assert.match(
+    main,
+    /typeof result\.data\.codeSeparator === "string" \? result\.data\.codeSeparator\.trim\(\) : ""/,
+    "the separator is read, never typed in the dictionary window",
+  );
+  assert.ok(
+    main.includes("const nextLimits = { ...(result.data.dataLimits ?? {}) };"),
+    "the ceilings come from the same preferences read, not from a second request",
+  );
+  // A ceiling that moved has to repaint, exactly as an abbreviation that moved does.
+  assert.match(main, /const codeHierarchyChanged = activeCodeHierarchyProjectId !== projectId/);
+  assert.match(
+    main,
+    /&& !abbrevChanged\s+&& !codeHierarchyChanged\s*\n\s*\) \{/,
+    "the loader's early return obeys the new fields, so a saved separator reaches the open window",
+  );
+  // The dialog state is refreshed from that cache before every render.
+  assert.match(main, /const ceiling = codeCeilingValue\(shown\.subjectArea, activeCodeLimits\);/);
+  assert.match(main, /storeCodeDictionary\(name, \{ separator: activeCodeSeparator, levelCeiling: ceiling \}\)/);
+  // And the refusal is measured with it, including the account the service exempts.
+  assert.match(
+    main,
+    /validateNewCode\(draft, current\.dictionary, current\.subjectArea, \{[\s\S]{0,240}?separator: current\.separator \?\? activeCodeSeparator,[\s\S]{0,140}?ceiling: current\.levelCeiling \?\? null,[\s\S]{0,140}?ownerExempt: isPlatformOwner\(activeWorkspaceRoles\),/,
+    "the form refuses against the stored pair and the exempt session",
+  );
+  // Switching projects drops the cache instead of reusing the previous project's row.
+  assert.match(
+    main,
+    /activeCodeHierarchyProjectId = null;[\s\S]{0,60}activeCodeSeparator = "";[\s\S]{0,60}activeCodeLimits = \{\};[\s\S]{0,80}void loadActiveOnlineHelpPreference\(/,
+    "a project switch re-reads rather than inheriting",
+  );
+  assert.match(main, /isPlatformOwner,/, "the exemption predicate is imported, not re-derived");
+});
+
+test("both Admin Preferences notices state the pairing this unit wires", () => {
+  const admin = readFileSync(new URL("./workspace-administration.ts", import.meta.url), "utf8");
+  assert.match(
+    admin,
+    /the five \*Code tree maximum levels\* fields of the Data Limits tab have a hierarchy to measure/,
+    "the General tab names the consumer the separator now has",
+  );
+  assert.match(admin, /p6_code_api\.py counts the segments it produces and refuses a value past the ceiling/);
+  assert.match(admin, /پنج خانهٔ «حداکثر سطوح درخت کد» در برگهٔ Data Limits/, "and says it in Persian too");
+  // The copy-baseline field is stated by where its ceiling actually binds, which the
+  // scenario service has done since the reflection copy was wired.
+  assert.match(admin, /All thirteen reach a write\./);
+  assert.match(admin, /has no project-copy operation in CUBI, so its ceiling binds the nearest write/);
+  assert.match(admin, /scenario_api\.py:917-944/);
+  assert.match(admin, /هر سیزده خانه به یک نوشتار می‌رسد/, "and says it in Persian too");
+  assert.doesNotMatch(admin, /Two of the thirteen|One of the thirteen/, "no notice claims a stored field is dead");
+});
+
+/**
+ * The page numbers the window prints are read back from the archived corpus, from the page
+ * whose own footer names it. `pages.txt` splits on a form feed, one chunk per PDF page: the
+ * Administration Guide's §4 procedure page carries the footer "Page 3 of 7", the engineering
+ * guide's ch. 12 page "Page 5 of 49", and the Data Limits dialog spans the ch. 14 pages whose
+ * footers read "Page 44 of 187" and "Page 45 of 187".
+ */
+test("the Help pages this window cites really carry the sentences it states", () => {
+  const flat = (chunk: string) => chunk.replace(/\s+/g, " ");
+  const page = (file: string, footer: string): string => {
+    const chunks = readFileSync(new URL(file, import.meta.url), "utf8").split("");
+    const hits = chunks.filter((chunk) => chunk.includes(footer));
+    assert.equal(hits.length, 1, `${footer}: ${hits.length} chunks in ${file}`);
+    return flat(hits[0]);
+  };
+  const adminProcedure = page(
+    "../../../docs/reference/help/administration-v26/pages.txt",
+    "Page 3 of 7",
+  );
+  assert.match(adminProcedure, /type a new code separator character in the Code Separator section/);
+  assert.match(adminProcedure, /Specify the number of hierarchy levels each hierarchy may have/);
+  assert.match(
+    adminProcedure,
+    /If you change maximum hierarchy level settings, your change only applies when you add new elements or edit existing elements/,
+    "the Note the notice paraphrases is printed on the same page",
+  );
+  const engineeringProcedure = page(
+    "../../../docs/reference/help/engineering-v26/pages.txt",
+    "Page 5 of 49",
+  );
+  assert.match(
+    engineeringProcedure,
+    /The global code separator is the character that separates cost account and activity codes to indicate hierarchy levels/,
+    "p. 5 is the page the dictionary window cites for the separator",
+  );
+  const limits = page("../../../docs/reference/help/engineering-v26/pages.txt", "Page 45 of 187");
+  for (const area of ["Activity", "Resource", "Project", "Assignment", "Role"]) {
+    assert.ok(
+      limits.includes(
+        `${area} Code tree maximum levels: Specify the maximum number of levels for ${area.toLowerCase()} codes. Valid values are 1-25.`,
+      ),
+      `the ${area.toLowerCase()} code tree ceiling is printed with its own range`,
+    );
+  }
+  assert.match(
+    page("../../../docs/reference/help/engineering-v26/pages.txt", "Page 72 of 187"),
+    /Code Separator: The character that separates cost account and activity codes to indicate hierarchy levels\. You can type a new character\./,
+    "the dialog page the notices cite is the one that defines the field",
+  );
 });

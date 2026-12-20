@@ -42,9 +42,11 @@ What the Help does not state, and this module therefore does not invent:
 
 * No shipped separator character, no allowed charset and no length. p. 459 says only
   "type a new code separator character", so `code_separator` defaults to blank - meaning
-  no separator is defined and no code value is measured as a hierarchy - which is exactly
-  CUBI's behaviour today (src/construction_pm/p6_code_repository.py:15-27 stores a flat
-  value with no separator anywhere in the write path). The one-character bound is CUBI's
+  no separator is defined and no code value is measured as a hierarchy. That is the state
+  an untouched tab leaves the write path in: `p6_code_repository.py:15-27` stores a flat
+  value with no parent column, so the levels of a code tree come from the separator and
+  from nowhere else, and an unset separator keeps every value at level 1. Once an
+  administrator types a character, `p6_code_api.py` measures it (ADM-004d). The one-character bound is CUBI's
   own reading of "a code separator character", and refusing whitespace and control
   characters is CUBI's storage guard, both recorded as choices.
 * No shipped starting day. p. 593 says what the field means, not what it holds out of
@@ -492,13 +494,37 @@ class P6GeneralSettingsPolicy:
         return self.settings(tenant_id, project_id).code_depth(value)
 
 
+def settings_from_preferences_row(row: Any) -> GeneralSettings:
+    """The stored preferences record as the tab's own object.
+
+    ADM-004d gives the separator its first consumer, and the record keeps the General
+    tab as three flat text columns (`administration_persistence.py:493-495`) while this
+    module models the tab as one object. Two columns map straight across. The default
+    duration does not: the record holds the typed text ("8h"), which the activity path
+    already splits with `split_activity_duration`, and a unit guessed here would be a
+    second parser of one field. Leaving it unset is the state `GeneralSettings.defaults`
+    already documents for a tab nobody has filled in, and neither the separator nor the
+    week boundary reads it.
+    """
+
+    if row is None:
+        return GeneralSettings.defaults()
+    stored_day = str(getattr(row, "week_start_day", "") or "").strip().lower()
+    return GeneralSettings(
+        code_separator=_separator_value(getattr(row, "code_separator", "")),
+        week_start_day=(
+            stored_day if stored_day in WEEK_START_SLOTS else DEFAULT_WEEK_START_DAY
+        ),
+    )
+
+
 def policy_from_administration_store(store: Any) -> P6GeneralSettingsPolicy:
     """Bind the policy to the preferences row the Administration window writes."""
 
     return P6GeneralSettingsPolicy(
-        lambda tenant_id, project_id: store.read_preferences(
-            tenant_id, project_id
-        ).general_settings
+        lambda tenant_id, project_id: settings_from_preferences_row(
+            store.read_preferences(tenant_id, project_id)
+        )
     )
 
 
@@ -531,5 +557,6 @@ __all__ = [
     "WEEK_START_DAYS",
     "WEEK_START_SLOTS",
     "policy_from_administration_store",
+    "settings_from_preferences_row",
     "settings_or_defaults",
 ]
