@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import pytest
 
+from construction_pm.application.project_lifecycle import ProjectLifecycleError
 from construction_pm.p6_obs_repository import P6OBSNode
 from construction_pm.preview.storage import PREVIEW_TENANT_ID
 from construction_pm.scenario_api import SCENARIO_SOURCE_LINKS_VERSION
@@ -187,6 +188,67 @@ def test_deleting_the_source_project_empties_the_field(harness: Harness) -> None
     assert page["links"] == {}
     assert page["unlinked"] == ()
     assert page["orphaned"] == (reflection,)
+
+
+def test_deleting_the_source_project_through_the_lifecycle_clears_the_link(
+    harness: Harness,
+) -> None:
+    """p.24: the source's deletion removes the reflection's Source Project link.
+
+    Deleting through the lifecycle service (DEC-023) removes the source and the stored
+    link rows, so the surviving reflection is an ordinary project whose field is empty -
+    an ``unlinked`` row rather than an ``orphaned`` link to a vanished source.
+    """
+
+    author = _author(harness)
+    _seed_source(harness, author)
+    first, second = _two_reflections(harness, author)
+
+    result = harness.lifecycle.delete_project(author, SOURCE, now=harness.clock())
+
+    assert result["deleted"] is True
+    assert result["project_id"] == SOURCE
+    with pytest.raises(ProjectLifecycleError) as missing:
+        harness.lifecycle.get_project(author, SOURCE, now=harness.clock())
+    assert str(missing.value) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED"
+    assert harness.scenarios.get(PREVIEW_TENANT_ID, first) is None
+    assert harness.scenarios.get(PREVIEW_TENANT_ID, second) is None
+    assert harness.lifecycle.get_project(author, first, now=harness.clock()).status == "what_if"
+    assert harness.lifecycle.get_project(author, second, now=harness.clock()).status == "what_if"
+
+    page = harness.service.source_links(author, [first, second], now=harness.clock())
+    assert page["links"] == {}
+    assert page["orphaned"] == ()
+    assert set(page["unlinked"]) == {first, second}
+
+
+def test_a_shared_reference_project_cannot_be_deleted(harness: Harness) -> None:
+    author = _author(harness)
+    harness.create_project(author, "CUBI-DAM-001", "Shared Reference")
+    harness.connection.execute(
+        "INSERT INTO cubi_reference_project "
+        "(tenant_id, project_id, source_sha256, project_revision, registered_at) "
+        "VALUES (?,?,?,?,?)",
+        (PREVIEW_TENANT_ID, "CUBI-DAM-001", "sha", 0, NOW.isoformat()),
+    )
+    harness.connection.commit()
+
+    with pytest.raises(ProjectLifecycleError) as refused:
+        harness.lifecycle.delete_project(author, "CUBI-DAM-001", now=harness.clock())
+
+    assert str(refused.value) == "PROJECT_SHARED_REFERENCE_READ_ONLY"
+    assert harness.store.get_for_tenant(PREVIEW_TENANT_ID, "CUBI-DAM-001") is not None
+
+
+def test_deleting_an_unknown_project_is_denied(harness: Harness) -> None:
+    author = _author(harness)
+    _seed_source(harness, author)
+
+    with pytest.raises(ProjectLifecycleError) as missing:
+        harness.lifecycle.delete_project(author, "CUBI-NEVER-CREATED", now=harness.clock())
+
+    assert str(missing.value) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED"
+    assert harness.store.get_for_tenant(PREVIEW_TENANT_ID, SOURCE) is not None
 
 
 def test_reading_the_column_writes_nothing_and_audits_nothing(harness: Harness) -> None:
