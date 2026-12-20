@@ -3267,3 +3267,17 @@ census and update that table. It claims no product behaviour and re-grades nothi
 **Where the line stands.** With this census green, line 5 has no unit it can complete without one of the named
 dependencies; its remaining days are the dependent units' days, not this line's. The closure is falsifiable at a
 named tree rather than asserted in prose, which is the only form of "closed" this project accepts.
+
+**Landed, re-derived with the squash commit named.** PR #2618 squash-merged into main as
+`b7a7111e2f86c167eb7f3962a5ef513bce62d97a` (main was `cad93a750` when the landing proof was prepared; five merges —
+#2613, #2615, #2617, #2619, #2616 — landed while the checks ran, so the real merge base was `1ce9f87df`).
+`git merge-tree --write-tree 1ce9f87df 8caa0cb77` is `acf2fe3ff075`, exactly `b7a7111e2^{tree}`, and the landed
+diff is exactly this PR's three paths (`fix-log-commandbar.md 58dd50103`, the closure file `ed3f6c6d2` and the
+census `c75680b3f`, the last two absent on the base). `squash-landing-proof.mjs --pr=2618 --verify` prints
+`BLOB_IDENTITY 3/3 ok` with both controls firing (`planted_blob_mismatch_caught=yes`,
+`parent_head_tree_differs=yes`); its two red claims are those concurrent merges and they name them
+(`main_moved=51`, `main_only` = the five PRs' files) plus the stale prepare-time prediction, which re-predicting
+against `1ce9f87df` replaces with the landed tree. On `b7a7111e2` the census still prints GREEN with
+`CONTROL PASS: all 6 planted falsifications were refused`, and the one ledger line the concurrent ADM-004b merge
+moved (Display Toolbar > Online Help: `help.local` → `help.online`, status PARTIAL unchanged) leaves every pinned
+total intact — so the closure holds on the tree main ships, not only on the branch that claimed it.
