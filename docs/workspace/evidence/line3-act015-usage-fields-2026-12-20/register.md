@@ -173,6 +173,18 @@ The server half of main's #2627 (`tests/test_p6_code_separator_v26.py` and the o
 on this host (no Python on PATH, ~0.5 GB free); GitHub Actions runs it on the combined head and its verdict is
 in the PR checks.
 
+## Line-3 housekeeping carried by this PR
+
+The charter's stale-`C:`-path sweep ran over line 3's own evidence files. Three registers carry reproduction
+commands that no longer resolve, and each now states it:
+`line3-sch007-non-driving-types-2026-12-10/sch-007-audit-and-plan.md` (pytest `cd`/`PYTHONPATH` block),
+`line3-res007-future-buckets-2026-12-13/res-007-future-bucket-planning-audit.md` (§6 `cd`), and
+`line3-audit-followup-2026-12-07/util-001-global-change-status.md` (Preview-server `PYTHONPATH`).
+Two other hits are deliberately left verbatim because they are recorded output rather than instructions:
+`line3-pro004-suspend-resume-2026-12-12/pro004-suspend-resume-audit.md:114` (a logged `MODULE_ORIGIN=`) and
+`line3-audit-followup-2026-12-07/trk-002-tracking-layout-register.md:56` (a path a log reported), plus
+matrix line 185 (the TOOLS-005 row's witness sqlite path). No historical transcript was rewritten.
+
 ## Remaining / limits
 
 - Not VERIFIED: no served-browser witness ran on this head, so the chooser's interactive DOM path (real
