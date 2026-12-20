@@ -856,3 +856,35 @@ runtime (76 by the composition arithmetic, bound to the existing `document_api`)
 - Docs in the same slice: `docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md` Table E
   rows and 50/52/76 counts, `QODER-CONNECTION.md` gap 5, `INSTALL-AND-VERIFY.md`; old `C:`
   absolute paths in the plugin docs this line owns repointed to the D: clone.
+
+## Delivery record — `audit.read` (2026-12-20)
+
+**PR:** #2621 (`feat/ai-assistant-audit-read-2026-12-20`), branched from main `42503c5ec`,
+code commit `05228dc1c`.
+
+The first missing tool id after the document family in #2125 §4 ("authorized history and
+execution evidence"): `audit.read` reads the project's append-only central audit register
+(`cubi_audit_event`) through `CentralAuditAPI.list_project` — the same object
+`GET /api/projects/{id}/audit` serves — newest first, one bounded page (`limit` default 50,
+max 200), truncation named from a +1 probe, no invented filters, scope from the session and
+`project.read` from the policy. Composed once through `build_ai_action_tools(audit=...)` on
+preview (53 tools measured), the stdio connector (51 registrations measured, stderr prints
+51) and the deployed Postgres runtime (77 by composition arithmetic; the audit store, API and
+recorder were hoisted before the tool builder so the route and the tool share one
+`CentralAuditAPI`).
+
+- Code path: `src/construction_pm/ai_action_audit_tools.py`; canonical service
+  `src/construction_pm/central_audit.py` (`CentralAuditAPI.list_project`).
+- Ten-language routing: new `audit` concept and `TOOL_HINTS["audit.read"]`; a generic
+  "audit history" phrase in the full registry clarifies between `audit.read` and
+  `change.history.read` rather than guessing; "show central audit register" resolves.
+- Tests on the code commit: `tests/test_ai_action_audit_tools.py` (11), four intelligence
+  suites including the ten-language additions (351), architecture contracts and production
+  audit/documents wiring (36), MCP/production/orchestration/regression batch (106). All green
+  locally; CI carries the combined-tree gate.
+- Status: `WIRED_READ`. Remaining gap: the tenant-wide `/api/audit` (platform owner) view and
+  the AI-action gateway journal are not exposed here; deployed-runtime/browser evidence that
+  would raise it to `LIVE_VERIFIED` is unchanged (Table E gaps).
+- Note on order: `import.*` is the first id in the §4 table still absent, but it waits on the
+  whole-project import engine (#1799 / G-01 / G-02), which is its own program; this slice took
+  the next bounded, unblocked §4 id (`audit.read`).

@@ -17,12 +17,12 @@ Status vocabulary is defined in [CAPABILITY-STATUS.md](file:///D:/CUBI/Documents
 | Field | Value |
 |---|---|
 | Branch | Tables A–C from `feat/qoder-oauth-pkce-identity`; Table E and the composition counts from `main` |
-| Evidence commit | `feeb37d8fa351e2858af0414d13a3b99db283544` (PR #2547 squash) for Table E and the three composition counts. The `document.*` rows and the updated 50/52/76 counts were re-derived on 2026-12-20 over the document-library slice; re-derive with the commands at the end — the rows are only as current as that run. |
+| Evidence commit | `feeb37d8fa351e2858af0414d13a3b99db283544` (PR #2547 squash) for Table E and the three composition counts. The `document.*` and `audit.read` rows and the updated 51/53/77 counts were re-derived on 2026-12-20 over the document-library and audit-history slices; re-derive with the commands at the end — the rows are only as current as that run. |
 | Mission baseline | `24710e9add5eeccb225b171ef79a4fefd26f0bce` |
-| Recorded | 2026-12-10 for Tables A–C, 2026-12-18 for the capability families and the compositions, 2026-12-20 for the Work Products and Documents family |
-| Line anchors | Every one of the 52 Table D and Table E rows names the line that carries its `tool_name`, verified against the blob on `main` (`git show origin/main:src/construction_pm/<module>`), not against any working tree: the `file:///` paths below point into the main local clone of this repository on `D:`, which sits on its own checkout and can therefore show a different line for the same module. This sweep re-anchored 21 rows whose line had drifted away from their tool (17 in Table D, the 2 `compliance.*` and 2 `team.*` rows that PR #2547's own commits moved) and gave the 7 module-only rows a line, then added the 5 measured ids no table listed. The three `document.*` rows were added 2026-12-20 and enter `origin/main` with that slice. |
+| Recorded | 2026-12-10 for Tables A–C, 2026-12-18 for the capability families and the compositions, 2026-12-20 for the Work Products and Documents family and `audit.read` |
+| Line anchors | Every one of the 53 Table D and Table E rows names the line that carries its `tool_name`, verified against the blob on `main` (`git show origin/main:src/construction_pm/<module>`), not against any working tree: the `file:///` paths below point into the main local clone of this repository on `D:`, which sits on its own checkout and can therefore show a different line for the same module. This sweep re-anchored 21 rows whose line had drifted away from their tool (17 in Table D, the 2 `compliance.*` and 2 `team.*` rows that PR #2547's own commits moved) and gave the 7 module-only rows a line, then added the 5 measured ids no table listed. The three `document.*` rows and `audit.read` were added 2026-12-20 and enter `origin/main` with their slices. |
 
-| Derivation | Contracts read from the built registry (`build_ai_action_tools` → `register_tools_as_capabilities` → `CapabilityRegistry.snapshot()`), not from this file. The connector's 50 registrations were re-measured by booting `mcp_server_cli.main()` in-process (its own stderr line prints the same number); the preview and deployed sets are derived from the dependencies each composition passes to `build_ai_action_tools`, which is what decides them. Re-run the commands at the end before quoting any row. |
+| Derivation | Contracts read from the built registry (`build_ai_action_tools` → `register_tools_as_capabilities` → `CapabilityRegistry.snapshot()`), not from this file. The connector's 51 registrations were re-measured by booting `mcp_server_cli.main()` in-process (its own stderr line prints the same number); the preview and deployed sets are derived from the dependencies each composition passes to `build_ai_action_tools`, which is what decides them. Re-run the commands at the end before quoting any row. |
 
 Every row below is a **registered** contract, not a design intention. Two further tool specs
 (`form_submission_write`, `form_workflow`) exist in the same module and are registered as well;
@@ -175,7 +175,7 @@ and audited by
 
 The seven `report.*` rows are the §5 Report Intelligence surface: thin contracts over the one
 `ReportAPI` instance each deployment already serves, composed into the preview assistant (24 → 31 tools),
-the stdio connector (27 → 34 → 47 → 50 registered, see Table E) and the production runtime, each in exactly one place.
+the stdio connector (27 → 34 → 47 → 50 → 51 registered, see Table E) and the production runtime, each in exactly one place.
 
 `Verb` is the action word the tool itself carries; `Side effect` is what the Gateway records for it.
 They differ on purpose — `create`/`update`/`delete` are mutations, and treating the verb as the class
@@ -268,20 +268,21 @@ this host; the in-process transport test is what the gates run.
 
 ## Table E — the capability families added after the report surface
 
-These sixteen ids are what the Native Assistant roadmap delivered after §5: the Project Checker
+These seventeen ids are what the Native Assistant roadmap delivered after §5: the Project Checker
 read, the canonical risk register, the coaching surface, the procurement comparison, the team
-coordination slice, and the Work Products and Documents library family added 2026-12-20
-(`document.search`, `document.read`, `document.version` — #2125 §4 and gap G-10). Every cell is
+coordination slice, the Work Products and Documents library family added 2026-12-20
+(`document.search`, `document.read`, `document.version` — #2125 §4 and gap G-10) and the central
+audit history read added the same day (`audit.read` — #2125 §4). Every cell is
 derived from the objects the stdio connector registers — permission
 from `CANONICAL_CAPABILITY_PERMISSIONS`, verb from the tool definition, side effect and approval mode
 from the `CapabilityContract` — not from a hand-kept list, which is what made the previous sweep
 stale. Re-measured against the connector's own boot at `feeb37d8f`: all thirteen ids delivered then
 were registered, each with `side_effect = none`, `approval_mode = none`, `idempotent = true` and
-`supported_hosts = ("qoder", "internal")`, and the three `document.*` ids were measured the same way
-on 2026-12-20 (connector 50 registrations, preview 52). The permission column below is the canonical
-map's value for the same id. Rows are `WIRED_READ`: the contracts are composed and executed in-process
-against real stores, and all sixteen compose on the deployed Postgres runtime too (gap 6); no row
-claims the deployed-browser evidence that would make it `LIVE_VERIFIED`.
+`supported_hosts = ("qoder", "internal")`, and the three `document.*` ids plus `audit.read` were
+measured the same way on 2026-12-20 (connector 51 registrations, preview 53). The permission column
+below is the canonical map's value for the same id. Rows are `WIRED_READ`: the contracts are composed
+and executed in-process against real stores, and all seventeen compose on the deployed Postgres
+runtime too (gap 6); no row claims the deployed-browser evidence that would make it `LIVE_VERIFIED`.
 
 Two of the thirteen persist even while declaring no side effect, in the two different senses that
 matter: `coaching.*` appends the coach's own journal rows, which its delivery record names, and
@@ -292,7 +293,10 @@ side-effect-free; both are readable afterwards, and the checker's read-back is v
 server by `tests/integration/test_postgres_project_checker_live.py`. The three `document.*` tools
 write nothing at all; `document.search` is the canonical library filter over `document_id` and
 `title` (not full-text content search), `document.read` returns the stored record with its revision
-and `document.version` lists the append-only content versions with their hashes.
+and `document.version` lists the append-only content versions with their hashes. `audit.read` reads
+the append-only `cubi_audit_event` register through `CentralAuditAPI.list_project` -- the same
+history `GET /api/projects/{id}/audit` serves -- newest first, bounded by `limit` (default 50, max
+200) and with a full page reported as `truncated`; it writes nothing and takes no invented filters.
 
 | Tool ID | Permission | Verb → side effect | Approval | Source module | Status |
 |---|---|---|---|---|---|
@@ -312,6 +316,7 @@ and `document.version` lists the append-only content versions with their hashes.
 | `document.search` | `project.read` | `read` → `none` | none | [ai_action_document_tools.py:386](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_document_tools.py#L386) | WIRED_READ |
 | `document.read` | `project.read` | `read` → `none` | none | [:487](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_document_tools.py#L487) | WIRED_READ |
 | `document.version` | `project.read` | `read` → `none` | none | [:587](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_document_tools.py#L587) | WIRED_READ |
+| `audit.read` | `project.read` | `read` → `none` | none | [ai_action_audit_tools.py:278](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_audit_tools.py#L278) | WIRED_READ |
 
 `team.collaboration_roster` is listed with the other two because the roadmap row it implements
 (`coordinate_team_tasks`) asks for the roster as part of the summary; it reads the project's own
@@ -375,10 +380,11 @@ and meeting actions are not capabilities of this deployment, and a payload namin
    composed **73** (those same 28 ids minus `scenario.simulate_impact`, plus the 26 `form_*`, the 7
    `report.*` and all 13 Table E ids) — by that arithmetic, not executed against a live server, because
    its repositories are Postgres-only and no `P6_TEST_POSTGRES_DSN` exists on this host.
-   Re-measured on 2026-12-20 after the Work Products and Documents family: the connector boots **50**
-   (re-measured in-process; its stderr prints 50), the preview composes **52** (re-measured; the
-   `document.*` ids are in `runtime.ai_tool_names`), and production composes **76** by the same
-   arithmetic (73 + the three `document.*` ids, bound to the existing `document_api`). The deployed
+   Re-measured on 2026-12-20 after the Work Products and Documents family and `audit.read`: the
+   connector boots **51** (re-measured in-process; its stderr prints 51), the preview composes **53**
+   (re-measured; the `document.*` and `audit.read` ids are in `runtime.ai_tool_names`), and
+   production composes **77** by the same arithmetic (73 + the three `document.*` ids bound to the
+   existing `document_api` + `audit.read` bound to the existing `central_audit_api`). The deployed
    absences this row used to name are closed: `procurement.*` arrived with migration step 62 and
    `compliance.*` with step 63 (2026-12-18), because each gained a Postgres store that holds the
    connection without touching a statement while the request proxy is still unbuilt — the same CB-15
@@ -387,16 +393,16 @@ and meeting actions are not capabilities of this deployment, and a payload namin
    families each surface carries, not whether the deployment can answer them: a Form Builder tool is
    reachable from Qoder but not from the CUBI chatroom preview, and a schedule tool is the other way
    round; `project.comparison` is connector-only, and `project.plan.create` and
-   `scenario.simulate_impact` are preview-only. The `document.*` family is the exception on both
-   sides: it is composed by preview, connector and production alike. This is reported, not fixed:
-   which surface each composition should carry is an owner decision, and wiring the two together
-   changes what the assistant may do on a project. The per-account discovery split is not
-   re-measured on this commit: a `write`-level member was measured discovering 44 of the connector's
-   47 registrations at `feat/qoder-oauth-pkce-identity`, withheld set `form_publish`, `form_update`,
-   `form_workflow`, and what is measured here is only that none of the Table E ids adds a write
-   contract (`side_effect = none` on every one), so that withheld set is unchanged in kind and the
-   three new reads raise the connector's discoverable set to 47 of 50 by that arithmetic, not by a
-   fresh authorizer run.
+   `scenario.simulate_impact` are preview-only. The `document.*` family and `audit.read` are the
+   exception on both sides: they are composed by preview, connector and production alike. This is
+   reported, not fixed: which surface each composition should carry is an owner decision, and wiring
+   the two together changes what the assistant may do on a project. The per-account discovery split
+   is not re-measured on this commit: a `write`-level member was measured discovering 44 of the
+   connector's 47 registrations at `feat/qoder-oauth-pkce-identity`, withheld set `form_publish`,
+   `form_update`, `form_workflow`, and what is measured here is only that none of the Table E ids
+   adds a write contract (`side_effect = none` on every one), so that withheld set is unchanged in
+   kind and the four added reads (three `document.*` plus `audit.read`) raise the connector's
+   discoverable set to 48 of 51 by that arithmetic, not by a fresh authorizer run.
 7. **Table D rows are Unit-and-registration evidence only.** The schedule tools execute through the
    runtime calling convention in their own test modules; none has been invoked through a connector or
    clicked inside Qoder Desktop, so none can be `LIVE_VERIFIED`. The seven `report.*` rows are the
@@ -441,21 +447,22 @@ PYTHONPATH=src py -3 -c "from construction_pm.ai_action_form_tools import FORM_T
 PYTHONPATH=src py -3 -c "from construction_pm.ai_action_report_intelligence_tools import REPORT_TOOL_NAMES as n; print(len(n)); print(sorted(n))"
 PYTHONPATH=src py -3 -m pytest tests/test_mcp_server_composition.py -q
 
-# Table E: the six capability families, straight from the modules that build them.
-PYTHONPATH=src py -3 -c "from construction_pm.ai_action_compliance_tools import COMPLIANCE_TOOL_NAMES as a; from construction_pm.ai_action_risk_tools import RISK_TOOL_NAMES as r; from construction_pm.ai_action_coaching_tools import COACHING_TOOL_NAMES as c; from construction_pm.ai_action_bid_tools import BID_TOOL_NAMES as b; from construction_pm.ai_action_team_tools import TEAM_TOOL_NAMES as t; from construction_pm.ai_action_document_tools import DOCUMENT_TOOL_NAMES as d; ids=sorted([*a,*r,*c,*b,*t,*d]); print(len(ids)); print(ids)"
+# Table E: the capability families, straight from the modules that build them
+# (five delivered 2026-12-16/18, the Work Products and Documents family and audit.read added 2026-12-20).
+PYTHONPATH=src py -3 -c "from construction_pm.ai_action_compliance_tools import COMPLIANCE_TOOL_NAMES as a; from construction_pm.ai_action_risk_tools import RISK_TOOL_NAMES as r; from construction_pm.ai_action_coaching_tools import COACHING_TOOL_NAMES as c; from construction_pm.ai_action_bid_tools import BID_TOOL_NAMES as b; from construction_pm.ai_action_team_tools import TEAM_TOOL_NAMES as t; from construction_pm.ai_action_document_tools import DOCUMENT_TOOL_NAMES as d; from construction_pm.ai_action_audit_tools import AUDIT_TOOL_NAMES as u; ids=sorted([*a,*r,*c,*b,*t,*d,*u]); print(len(ids)); print(ids)"
 
 # The connector's registration total from the gateway the connector itself builds: 47 at `feeb37d8f`,
-# 50 measured 2026-12-20 after the document family
-# (26 form_*, 7 report.*, the 13 Table E ids, project.comparison, the 3 document.* ids), which is also the
-# number its own stderr boot note prints. The per-account discovery split — 44 for a write-level member,
-# 40 for a read-level one, form_publish / form_update / form_workflow withheld — is measured by
-# tests/test_mcp_server_composition.py at the branch it ran on, not by this one-liner.
+# 50 measured 2026-12-20 after the document family, 51 after audit.read
+# (26 form_*, 7 report.*, the 13 Table E ids delivered then, project.comparison, the 3 document.* ids and
+# audit.read), which is also the number its own stderr boot note prints. The per-account discovery split —
+# 44 for a write-level member, 40 for a read-level one, form_publish / form_update / form_workflow withheld
+# — is measured by tests/test_mcp_server_composition.py at the branch it ran on, not by this one-liner.
 PYTHONPATH=src py -3 -c "import os, sqlite3, tempfile; from pathlib import Path; os.environ['CUBI_MCP_DB']=str(Path(tempfile.mkdtemp())/'c.db'); import construction_pm.mcp_server_cli as cli; seen={}; cli.run_mcp_server=lambda g,cfg,**kw: seen.update(tools=tuple(g.registry.snapshot())); cli.main(); ids=sorted({c.capability_id for c in seen['tools']}); print(len(ids)); print(ids)"
 
 # Gap 6: the registers each composition hands the builder. A family contributes its ids only when its
 # dependency keyword is present, so this — not any list in a document — is what the counts are made of
 # (production passes form_tools and not scenario_simulation, preview the reverse plus project_plan;
-# preview, connector and production all pass documents).
+# preview, connector and production all pass documents and audit).
 PYTHONPATH=src py -3 -c "
 import ast, pathlib
 def deps(path):
@@ -482,7 +489,7 @@ def src(m):
         cache[m]=subprocess.run(['git','show','origin/main:src/construction_pm/'+m],capture_output=True,text=True,encoding='utf-8').stdout.replace('\r\n','\n').split('\n')
     return cache[m]
 bad=[t for t,m,n in rows if not any('tool_name=\"%s\"'%t in l or '\"tool_name\": \"%s\"'%t in l for l in src(m)[int(n)-1:int(n)+1])]
-print('checked',len(rows),'drift',len(bad),bad); sys.exit(1 if bad or len(rows)<52 else 0)
+print('checked',len(rows),'drift',len(bad),bad); sys.exit(1 if bad or len(rows)<53 else 0)
 "
 
 # Coordination derivations and the three coordination tools, including the planted-drift control.

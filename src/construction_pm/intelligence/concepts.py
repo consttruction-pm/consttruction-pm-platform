@@ -804,6 +804,23 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
         ("दस्तावेज़", "दस्तावेज"),
         en=("document", "documents"),
     ),
+    _concept(
+        "audit",
+        "governance",
+        "audit history",
+        "The append-only register of who changed what in the project, with the entity, detail "
+        "and time of each recorded event (the central audit register).",
+        ("ممیزی", "حسابرسی", "تاریخچه حسابرسی"),
+        ("تدقيق", "التدقيق", "سجل التدقيق"),
+        ("denetim", "denetim kaydı"),
+        ("audit", "piste d'audit", "journal d'audit"),
+        ("prüfprotokoll", "prüfung", "audit"),
+        ("auditoría", "auditoria", "registro de auditoría"),
+        ("аудит", "журнал аудита"),
+        ("审计", "审计日志"),
+        ("ऑडिट", "लेखा परीक्षण"),
+        en=("audit", "audits", "audit log", "audit history"),
+    ),
 )
 
 

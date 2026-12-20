@@ -1024,8 +1024,8 @@ function preferenceSamples(
   examples: Record<PreferenceExampleKey, number>,
 ): PreferenceSamples {
   return {
-    units: formatTimeQuantity(examples.units, formats.units.unit, formats.units, factors) ?? String(examples.units),
-    durations: formatTimeQuantity(examples.durations, formats.durations.unit, formats.durations, factors) ?? String(examples.durations),
+    units: formatTimeQuantity(examples.units, formats.units.unit, formats.units, factors, formats.timeAbbreviations) ?? String(examples.units),
+    durations: formatTimeQuantity(examples.durations, formats.durations.unit, formats.durations, factors, formats.timeAbbreviations) ?? String(examples.durations),
     unitsTime: formatUnitsTime(
       examples.rate,
       formats.durations.unit,

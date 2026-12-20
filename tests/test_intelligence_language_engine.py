@@ -754,3 +754,64 @@ def test_an_ambiguous_document_request_asks_instead_of_guessing(
     assert resolution.code == "AMBIGUOUS"
     assert "/document.read" in resolution.options
     assert resolution.command is None
+
+
+# The ten requests for the central audit register (#2125 §4 ``audit.read``).
+AUDIT_SENTENCES: dict[str, str] = {
+    "fa": "نمایش ممیزی",
+    "en": "show audit history",
+    "ar": "اعرض سجل التدقيق",
+    "tr": "denetim kaydı göster",
+    "fr": "afficher l'audit du projet",
+    "de": "prüfprotokoll zeigen",
+    "es": "mostrar la auditoría",
+    "ru": "показать аудит",
+    "zh": "显示审计日志",
+    "hi": "ऑडिट दिखाएं",
+}
+
+
+@pytest.fixture(scope="module")
+def audit_tools() -> dict:
+    """The real audit.read tool built over the canonical CentralAuditAPI."""
+
+    import sqlite3
+
+    from construction_pm.ai_action_activity_tools import (
+        SQLiteAIActionExecutionIdempotencyStore,
+    )
+    from construction_pm.ai_action_audit_tools import (
+        AuditToolDependencies,
+        build_audit_tools,
+    )
+    from construction_pm.application.authorization import default_project_policy
+    from construction_pm.backend_p0.transactions import SQLiteTransactionManager
+    from construction_pm.central_audit import CentralAuditAPI, SQLiteCentralAuditStore
+
+    connection = sqlite3.connect(":memory:")
+    api = CentralAuditAPI(SQLiteCentralAuditStore(connection), default_project_policy())
+    tools = build_audit_tools(
+        dependencies=AuditToolDependencies(
+            central_audit_api=api, authorization_policy=default_project_policy()
+        ),
+        idempotency_store=SQLiteAIActionExecutionIdempotencyStore(connection),
+        transaction_manager=SQLiteTransactionManager(connection),
+    )
+    try:
+        yield {tool.tool_name: tool for tool in tools}
+    finally:
+        connection.close()
+
+
+@pytest.mark.parametrize("code", ASSISTANT_LANGUAGES)
+def test_an_audit_history_request_finds_its_registered_command(
+    code: str, live_tools: dict, audit_tools: dict
+) -> None:
+    registry = {**live_tools, **audit_tools}
+    resolution = resolve_request(
+        AUDIT_SENTENCES[code], tools=registry, language=code, today="2026-12-19"
+    )
+    assert resolution.status == "resolved", (code, resolution.code, resolution.reply)
+    assert resolution.command.command_name == "audit.read"
+    assert resolution.language == code
+    assert resolution.command.payload == {"limit": 50}

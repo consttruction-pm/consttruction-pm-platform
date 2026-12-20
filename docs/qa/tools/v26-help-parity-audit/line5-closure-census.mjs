@@ -1,0 +1,253 @@
+// Line-5 closure census: what "the command-bar/toolbar line is closed" is allowed to mean.
+//
+// Line 5's boundary is the per-window command bar and rail toolbars, the menu bar and its submenus, the icon and
+// hot-key/command paths, right-click menus, the clipboard commands and the filter/search/display-setting command
+// paths (docs/audit/fix-log-commandbar.md, "Boundary"). Every one of those surfaces is graded in a ledger this
+// line does not own - the keyboard matrix, the context-menu matrix, the shortcut/search matrix, the toolbar
+// verdicts - and its harnesses are scored in the E2E register. "Closed" therefore cannot be a sentence in a
+// journal: it is a claim about four ledgers and one register at a named tree, and this instrument is that claim.
+//
+// It pins the disposition totals and the exact sets that are allowed to stay open (BLOCKED / DOCUMENTED
+// DIVERGENCE / ENTERPRISE_SCOPE / P6_DESKTOP_ONLY / GAP), requires every open row to carry the reason it is open,
+// and requires the two known-drift register rows to be the only zero-scenario rows left. When any of that moves,
+// the census goes red and names the row - a line that quietly reopens is the failure mode this file exists for.
+//
+// What it does NOT do: it never edits a ledger, never re-grades a row and never claims a product behaviour. The
+// three ledgers and the toolbar verdicts belong to the audit line; this only reads them.
+//
+//   node line5-closure-census.mjs          # census the checkout this file lives in
+//   LINE5_CENSUS_CONTROL=1 node line5-closure-census.mjs
+//       # self-test: six planted falsifications (a blanked status, an unknown status, a BLOCKED row that lost
+//       # its reason, a MATCH toolbar row with no command, a line-5 register row that lost its CI evidence, a
+//       # register row whose scenario triple disagrees with its counters) and requires every one to be refused.
+//
+// Exit: 0 = census green; 1 = at least one finding; 2 = an input is unusable.
+
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const repo = process.env.CUBI_REPO ? path.resolve(process.env.CUBI_REPO) : path.resolve(HERE, "..", "..", "..", "..");
+const CONTROL = process.env.LINE5_CENSUS_CONTROL === "1";
+
+const FILES = {
+  keyboard: "docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv",
+  context: "docs/qa/CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.tsv",
+  search: "docs/qa/CUBI_V26_SHORTCUT_SEARCH_MATRIX_2026-12-01.tsv",
+  toolbar: "docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv",
+  register: "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
+};
+
+// Pinned at the CB-56 tree. A count is not decoration: the ledgers are exhaustive over Help's rows, so a total
+// that moves is a ledger edit, and every one of those arrives with a unit that must re-pin this file.
+const EXPECT = {
+  keyboard: {
+    rows: 136,
+    statuses: { VERIFIED: 96, BLOCKED: 11, "DOCUMENTED DIVERGENCE": 29 },
+    blocked: ["ENG-KEY-K005", "ENG-KEY-K014", "ENG-KEY-K023", "ENG-KEY-K033", "ENG-KEY-K037", "ENG-KEY-K104",
+      "ENG-KEY-K105", "ENG-KEY-K106", "ENG-KEY-K107", "ENG-KEY-K119", "ENG-KEY-K130"],
+  },
+  context: {
+    rows: 193,
+    statuses: { VERIFIED: 180, BLOCKED: 9, "DOCUMENTED DIVERGENCE": 4 },
+    blocked: ["ENG-CTX-007", "ENG-CTX-037", "ENG-CTX-060", "ENG-CTX-065", "ENG-CTX-185", "ENG-CTX-186",
+      "ENG-CTX-187", "ENG-CTX-188", "ENG-CTX-189"],
+  },
+  search: { rows: 52, statuses: { VERIFIED: 44, "DOCUMENTED DIVERGENCE": 8 } },
+  toolbar: {
+    rows: 139,
+    statuses: { MATCH: 84, PARTIAL: 27, GAP: 16, ENTERPRISE_SCOPE: 6, DOCUMENTED_DIVERGENCE: 5, P6_DESKTOP_ONLY: 1 },
+  },
+  // The harness rows line 5 made CI-attestable (the six CB-53 conversions, the three CB-52 re-scores, the two
+  // CB-55 conversions) plus the one line-5 product row that is PARTIAL by design rather than by a red witness.
+  register: {
+    verified: {
+      "toolbars-v26": "15", "gantt-fit-v26": "10", "gantt-scroll-sync-v26": "12", "gantt-options-v26": "18",
+      "activity-baseline-v26": "11", "activity-details-v26": "18",
+      "wbs-cut-copy-paste-v26": "8", "wbs-hierarchy-v26": "7", "wbs-status-milestones-v26": "9",
+      "toolbar-rails-v26": "28", "context-menus-v26": "95",
+    },
+    partial: { "monitor-thresholds-v26": "docs/workspace/evidence/monitor-thresholds-v26-2026-12-16" },
+    zeroScenario: ["activity-details-behavior-v26", "workspace-visual-acceptance-v26"],
+    columns: 11,
+  },
+};
+
+function readTable(rel) {
+  const file = path.join(repo, rel);
+  if (!existsSync(file)) {
+    console.log("CENSUS ABORT: " + rel + " is not in " + repo);
+    process.exit(2);
+  }
+  const lines = readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean);
+  return { header: lines[0].split("\t"), rows: lines.slice(1).map((l) => l.split("\t")), file };
+}
+
+function load() {
+  const t = {};
+  for (const [k, rel] of Object.entries(FILES)) t[k] = readTable(rel);
+  return t;
+}
+
+const sorted = (a) => [...a].sort().join(",");
+const countBy = (rows, idx) => rows.reduce((m, r) => ((m[r[idx]] = (m[r[idx]] ?? 0) + 1), m), {});
+// Key order follows the ledger's first appearance, which is not the pinned order; compare by sorted keys so a
+// total that did not move never reads as drift.
+const stable = (o) => JSON.stringify(Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))));
+
+function census(t) {
+  const out = [];
+
+  // Keyboard matrix: every Help hot key, one row, graded VERIFIED / BLOCKED / DOCUMENTED DIVERGENCE.
+  {
+    const { header, rows } = t.keyboard;
+    const s = header.indexOf("status");
+    const div = header.indexOf("divergence");
+    const ev = header.indexOf("evidence");
+    if (rows.length !== EXPECT.keyboard.rows) out.push("keyboard: " + rows.length + " rows, expected " + EXPECT.keyboard.rows);
+    const got = countBy(rows, s);
+    if (stable(got) !== stable(EXPECT.keyboard.statuses)) out.push("keyboard: status totals " + JSON.stringify(got));
+    const blocked = rows.filter((r) => r[s] === "BLOCKED").map((r) => r[0]);
+    if (sorted(blocked) !== sorted(EXPECT.keyboard.blocked)) out.push("keyboard: blocked set drifted: " + blocked.join(","));
+    for (const r of rows) {
+      if (!["VERIFIED", "BLOCKED", "DOCUMENTED DIVERGENCE"].includes(r[s])) out.push("keyboard " + r[0] + ": status '" + r[s] + "'");
+      if ((r[s] === "BLOCKED" || r[s] === "DOCUMENTED DIVERGENCE") && (r[div] ?? "").length < 20) out.push("keyboard " + r[0] + ": open row carries no divergence reason");
+      if (r[s] === "VERIFIED" && !(r[ev] ?? "").trim()) out.push("keyboard " + r[0] + ": VERIFIED with no evidence");
+    }
+  }
+
+  // Context-menu matrix: Help's right-click surfaces.
+  {
+    const { header, rows } = t.context;
+    const s = header.indexOf("disposition");
+    const note = header.indexOf("note");
+    if (rows.length !== EXPECT.context.rows) out.push("context: " + rows.length + " rows, expected " + EXPECT.context.rows);
+    const got = countBy(rows, s);
+    if (stable(got) !== stable(EXPECT.context.statuses)) out.push("context: disposition totals " + JSON.stringify(got));
+    const blocked = rows.filter((r) => r[s] === "BLOCKED").map((r) => r[0]);
+    if (sorted(blocked) !== sorted(EXPECT.context.blocked)) out.push("context: blocked set drifted: " + blocked.join(","));
+    for (const r of rows) {
+      if (!["VERIFIED", "BLOCKED", "DOCUMENTED DIVERGENCE"].includes(r[s])) out.push("context " + r[0] + ": disposition '" + r[s] + "'");
+      if (r[s] !== "VERIFIED" && (r[note] ?? "").length < 60) out.push("context " + r[0] + ": open row carries no note");
+      if (r[s] === "VERIFIED" && !(r[note] ?? "").trim()) out.push("context " + r[0] + ": VERIFIED with no note recording what the click did");
+    }
+  }
+
+  // Shortcut/search matrix.
+  {
+    const { header, rows } = t.search;
+    const s = header.indexOf("status");
+    const basis = header.indexOf("basis");
+    const ev = header.indexOf("evidence_file");
+    if (rows.length !== EXPECT.search.rows) out.push("search: " + rows.length + " rows, expected " + EXPECT.search.rows);
+    const got = countBy(rows, s);
+    if (stable(got) !== stable(EXPECT.search.statuses)) out.push("search: status totals " + JSON.stringify(got));
+    for (const r of rows) {
+      if (!["VERIFIED", "DOCUMENTED DIVERGENCE"].includes(r[s])) out.push("search " + r[0] + ": status '" + r[s] + "'");
+      if (!(r[ev] ?? "").trim()) out.push("search " + r[0] + ": no evidence file");
+      if (r[s] !== "VERIFIED" && (r[basis] ?? "").length < 40) out.push("search " + r[0] + ": divergence carries no basis");
+    }
+  }
+
+  // Toolbar verdicts: Help's toolbar leaves against the shipped registry.
+  {
+    const { header, rows } = t.toolbar;
+    const s = header.indexOf("status");
+    const cmd = header.indexOf("cubi_command");
+    const reason = header.indexOf("reason");
+    if (rows.length !== EXPECT.toolbar.rows) out.push("toolbar: " + rows.length + " rows, expected " + EXPECT.toolbar.rows);
+    const got = countBy(rows, s);
+    if (stable(got) !== stable(EXPECT.toolbar.statuses)) out.push("toolbar: status totals " + JSON.stringify(got));
+    for (const r of rows) {
+      const label = r[0] + " > " + r[1];
+      if (!(EXPECT.toolbar.statuses[r[s]] >= 0)) out.push("toolbar " + label + ": unknown status '" + r[s] + "'");
+      if (r[s] === "MATCH" && !(r[cmd] ?? "").trim() && !(r[reason] ?? "").trim()) out.push("toolbar " + label + ": MATCH with neither a cubi_command nor a reason");
+      if (r[s] !== "MATCH" && (r[reason] ?? "").length < 20) out.push("toolbar " + label + ": " + r[s] + " without its reason");
+    }
+  }
+
+  // E2E register: the line's witness rows, and the two zero-scenario rows it does not own.
+  {
+    const { rows } = t.register;
+    if (rows.some((r) => r.length !== EXPECT.register.columns)) {
+      out.push("register: a line does not carry " + EXPECT.register.columns + " columns");
+    }
+    const byName = new Map(rows.map((r) => [r[0], r]));
+    for (const [name, passed] of Object.entries(EXPECT.register.verified)) {
+      const r = byName.get(name);
+      if (!r) { out.push("register: " + name + " is gone"); continue; }
+      if (r[1] !== "VERIFIED") out.push("register " + name + ": status " + r[1] + ", expected VERIFIED");
+      if (!/^github-actions run \d+ \(line5-browser-witness\)$/.test(r[5])) out.push("register " + name + ": evidence '" + r[5] + "' is not a CI witness");
+      if (Number(r[2]) !== Number(passed) || Number(r[3]) !== 0) out.push("register " + name + ": counters " + r[2] + "/" + r[3] + " disagree with the pinned " + passed + "/0");
+      if (r[4] !== passed + "+0-" + passed) out.push("register " + name + ": scenario triple '" + r[4] + "' disagrees with its counters");
+    }
+    for (const [name, dir] of Object.entries(EXPECT.register.partial)) {
+      const r = byName.get(name);
+      if (!r) { out.push("register: " + name + " is gone"); continue; }
+      if (r[1] !== "PARTIAL") out.push("register " + name + ": status " + r[1] + ", expected PARTIAL");
+      if (!r[5].startsWith(dir)) out.push("register " + name + ": evidence '" + r[5] + "' is not " + dir);
+      if (!/^\d+ scenarios, \d+ pass \/ \d+ fail$/.test(r[4])) out.push("register " + name + ": scenario summary '" + r[4] + "'");
+      if (r[4] !== r[2] + " scenarios, " + r[2] + " pass / " + r[3] + " fail") out.push("register " + name + ": summary disagrees with its counters");
+    }
+    const zero = rows.filter((r) => r[4] === "0+0-0").map((r) => r[0]);
+    if (sorted(zero) !== sorted(EXPECT.register.zeroScenario)) out.push("register: zero-scenario rows are " + zero.join(","));
+  }
+  return out;
+}
+
+const tables = load();
+if (CONTROL) {
+  // Six falsifications, each aimed at one class of claim above. A census that accepts any of them would print a
+  // closure it did not measure.
+  const mutants = [
+    ["blanked_keyboard_status", (t) => { t.keyboard.rows[0][t.keyboard.header.indexOf("status")] = ""; }],
+    ["unknown_toolbar_status", (t) => { t.toolbar.rows[0][t.toolbar.header.indexOf("status")] = "LOOKS_FINE"; }],
+    ["blocked_without_reason", (t) => {
+      const r = t.keyboard.rows.find((x) => x[t.keyboard.header.indexOf("status")] === "BLOCKED");
+      r[t.keyboard.header.indexOf("divergence")] = "";
+    }],
+    ["match_without_command", (t) => {
+      // A MATCH may legitimately answer Help with a shell-local control (Reset All Toolbars) whose reason is the
+      // only record of what runs, so the falsification is a MATCH row with neither command nor reason.
+      const r = t.toolbar.rows.find((x) => x[t.toolbar.header.indexOf("status")] === "MATCH");
+      r[t.toolbar.header.indexOf("cubi_command")] = "";
+      r[t.toolbar.header.indexOf("reason")] = "";
+    }],
+    ["line5_row_lost_its_witness", (t) => {
+      const r = t.register.rows.find((x) => x[0] === "toolbar-rails-v26");
+      r[5] = "spec re-run (isolated runtime)";
+    }],
+    ["triple_disagrees_with_counters", (t) => {
+      const r = t.register.rows.find((x) => x[0] === "context-menus-v26");
+      r[4] = "94+0-94";
+    }],
+  ];
+  let caught = 0;
+  for (const [tag, mutate] of mutants) {
+    const clone = structuredClone(tables);
+    mutate(clone);
+    const found = census(clone);
+    if (found.length) caught++;
+    console.log("CONTROL " + tag + " caught=" + Boolean(found.length) + " findings=" + found.length + " first=" + (found[0] || "none").slice(0, 100));
+  }
+  console.log(caught === mutants.length
+    ? "CONTROL PASS: all " + mutants.length + " planted falsifications were refused"
+    : "CONTROL FAIL escaped=" + (mutants.length - caught));
+  process.exit(caught === mutants.length ? 0 : 1);
+}
+
+const findings = census(tables);
+console.log(
+  "census keyboard=" + tables.keyboard.rows.length + " (" + JSON.stringify(countBy(tables.keyboard.rows, tables.keyboard.header.indexOf("status"))) + ")" +
+  " context=" + tables.context.rows.length + " (" + JSON.stringify(countBy(tables.context.rows, tables.context.header.indexOf("disposition"))) + ")" +
+  " search=" + tables.search.rows.length + " (" + JSON.stringify(countBy(tables.search.rows, tables.search.header.indexOf("status"))) + ")",
+);
+console.log(
+  "census toolbar=" + tables.toolbar.rows.length + " (" + JSON.stringify(countBy(tables.toolbar.rows, tables.toolbar.header.indexOf("status"))) + ")" +
+  " register=" + tables.register.rows.length + " rows, line-5 verified=" + Object.keys(EXPECT.register.verified).length +
+  " partial=" + Object.keys(EXPECT.register.partial).length + " zero-scenario=" + EXPECT.register.zeroScenario.length,
+);
+for (const f of findings) console.log("RED " + f);
+console.log(findings.length ? "LINE5 CLOSURE FAIL red=" + findings.length : "GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins");
+process.exit(findings.length ? 1 : 0);

@@ -3200,8 +3200,70 @@ keeps 11 columns, and `scenarios = 0+0-0` now appears on exactly two rows — li
 `build-toolbar-parity.mjs --check` printed `toolbar parity matches the register: 139 Help rows, 139 verdicts.`
 on the same tree that carries the edited rows.
 
+**Landed, re-derived with the squash commit named.** PR #2611 squash-merged into main as
+`cad93a75085f09273cd2c25e42f3313a6e06494a` (main was `32b5e98f6` when the landing proof was prepared; #2614 landed
+while the checks ran, so the true merge base was its tip `812a557f9`). `git merge-tree --write-tree cad93a750^
+5af1894d3` is `7b9a5cd17d3d`, exactly `cad93a750^{tree}`, and the landed diff is exactly the PR's nine paths — all
+nine blobs byte-identical between the gated head and main (`context-menus-v26.mjs 8542da5fa`,
+`toolbar-rails-v26.mjs 8568a2dd1`, `top-down-estimation-v26.mjs 21adea64a`, `witness-boot.test.mjs 035ae86fd`,
+`fix-log-commandbar.md 4f25498b6`, the register `c43ad060f`, the shape probe `817044f36`, the parity gate
+`8c1d9bb7e`, the sync `7f506bb6e`), while all nine differ on `cad93a750^`. `squash-landing-proof.mjs --pr=2611
+--verify` prints `BLOB_IDENTITY 9/9 ok` and both controls fired (`planted_blob_mismatch_caught=yes`,
+`parent_head_tree_differs=yes`); its two red claims are the concurrent merge and they name it:
+`main_moved=11 pr_paths=9 main_only=docs/deploy/PRODUCTION_VERCEL.md,tests/test_deployment_session_security_contract.py`
+(is exactly #2614) and `MERGE_TREE predicted=f1ec5e551 ... equal=no` — that prediction was against the prepared
+main, and re-predicting against the real base reproduces the landed tree exactly, which is the claim that matters.
+
 **Still open, and not this unit's claim.** Lines 6 and 80 still carry `0+0-0`; they are the activity-tab walk and
 the visual-acceptance sweep, neither of them a row this unit opened, and they are named rather than silently
 absorbed. CB-52's owed `preflight-witness-hooks.mjs` citations are likewise untouched here, because this unit
 changed no selector, attribute or command id. Nothing in this entry claims a product behaviour that was not
 walked in a browser on `8cff18092`.
+
+## CB-56 — line 5's closure was a sentence; it is now a census with a control (2026-12-20)
+
+**What was left, and why this is the unit.** After CB-55 no product unit remained that this line could finish on
+its own. The toolbar ledger still carries 16 GAP rows and the keyboard ledger 11 BLOCKED rows, but every one of
+them waits on something outside the line — line 3's dissolve route (PR #2355), an HTTP read for the step-template
+repository, a list route for the durable job plane, resource-curve/shift stores, a status-history or graphics
+surface, per-document privacy, an EPS/OBS server model, free-form layout offsets — or on an owner decision the
+ledgers already cost out (K005's printer, the EPPM `ENTERPRISE_SCOPE` targets, and the desktop-only spell check).
+Building any of them here would mean inventing another line's contract, which the boundary forbids. So the unit is
+the closure claim itself: a file that says exactly what "closed" means, and an instrument that goes red when it
+stops being true. The claim lives in `docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md`; the instrument is
+`docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs`.
+
+**What the census pins, and what it refuses.** It reads the four ledgers and the register, never writes them. It
+pins the totals (keyboard 96/11/29 of 136; context 180/9/4 of 193; search 44/8 of 52; toolbar 84 MATCH / 27 PARTIAL
+/ 16 GAP / 6 ENTERPRISE_SCOPE / 5 DOCUMENTED_DIVERGENCE / 1 P6_DESKTOP_ONLY of 139), the exact eleven BLOCKED
+keyboard ids and nine BLOCKED context ids, a reason-bearing note on every open row, the eleven CI-witnessed rows
+(run id, counters, scenario triple, `gitHead`-grade evidence string), the one PARTIAL-by-design row with its
+evidence directory, and the two zero-scenario register rows this line does not own. On the merged tree it prints
+`GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins`.
+
+**Its control found a hole in itself.** `LINE5_CENSUS_CONTROL=1` plants six falsifications. The first run caught
+five and escaped one — `match_without_command`, because the first MATCH row the mutant hit was `Reset All
+Toolbars`, a shell-local control whose *reason* is the only record of what runs, so deleting its empty
+`cubi_command` left the row legitimately matched. That is the census's rule being wrong, not the ledger's: a MATCH
+row is now required to have a command *or* a reason, and the mutant clears both. `CONTROL PASS: all 6 planted
+falsifications were refused`.
+
+**Four rules the ledgers corrected, none by editing a ledger.** The first draft compared status totals by
+`JSON.stringify`, and key insertion order alone made an unchanged total read as drift. It required a non-empty
+`observed_effect` on every context VERIFIED row; the matrix records what a click did in `note`
+(`window-strip, dom-structure:13278->13122`) and leaves `observed_effect` for side-effect prose. It required a
+`cubi_command` on every MATCH toolbar row; three shell-local controls (`Reset All Toolbars`, `Lock All Toolbars`,
+`Layout Toolbar > New`) answer Help through their reason. And it required 60 characters of reason from every open
+row; `Edit Toolbar > Public Document` says the whole truth in 47 — "Same missing field as the Private Document
+row." Each was a census bug; each fix loosened the census to the ledger's real shape without loosening the claim
+it makes, because the control still has to catch a planted defect of that same class.
+
+**The envelope file.** It carries the status table, the witness envelope (eleven artifact-scored rows and the four
+instruments with their controls), a dependency table naming, for every open row, the contract or decision it waits
+on, the owner-decision list with the ledgers' costed options, and the rule that reopens the line: only a ledger's
+owner can move a row, and any move makes the census red, so the same PR that re-grades a row has to re-pin this
+census and update that table. It claims no product behaviour and re-grades nothing.
+
+**Where the line stands.** With this census green, line 5 has no unit it can complete without one of the named
+dependencies; its remaining days are the dependent units' days, not this line's. The closure is falsifiable at a
+named tree rather than asserted in prose, which is the only form of "closed" this project accepts.
