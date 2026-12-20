@@ -16,18 +16,64 @@ overwriting a transcript loses the older measurement; the caller decides whether
       --title "<what the record certifies>" --marker "<verdict line>" --cwd <where to run> -- <command...>
 """
 import argparse
+import datetime
 import pathlib
 import subprocess
 import sys
 
 NL = chr(10)
 BUNDLE = "docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19"
+# A refused run's transcript goes under this prefix, which is deliberately not a record prefix: every entry the
+# evidence index reads is resolved by a prefix like `index-controls-`, so a file named `refused-...` cannot be
+# cited as a record while still being readable on disk.
+REFUSAL_PREFIX = "refused-"
 
 
 def sh(*args, cwd):
     p = subprocess.run(list(args), capture_output=True, text=True, encoding="utf-8",
                        errors="replace", cwd=str(cwd))
     return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+
+def keep_refusal(logs, prefix, head, out, problems, check):
+    """Write a refused run's transcript instead of discarding it, and return its name (None when nothing is written).
+
+    The first version of this instrument threw the transcript away on refusal, and it cost a controls lane: the run
+    exited 1, the file on disk held three `PROBLEM` lines about the refusal, and nothing said which of the planted
+    mutants escaped. A red measurement that keeps no output is not a red, it is a lost hour.
+
+    It writes outside the record namespace, keeps the reasons and the whole transcript, never overwrites an earlier
+    refusal, and reads the bytes back before claiming success.
+    """
+    if check:
+        return None
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%H%M%S")
+    name = "%s%s%s-%s.txt" % (REFUSAL_PREFIX, prefix, head[:9], stamp)
+    p = pathlib.Path(logs) / name
+    n = 1
+    while p.exists():
+        n += 1
+        p = pathlib.Path(logs) / ("%s%s%s-%s-%d.txt" % (REFUSAL_PREFIX, prefix, head[:9], stamp, n))
+    lines = ["SC-37 - a run that was refused its record, kept so the red is readable.",
+             "This file is NOT an evidence record: it is named `%s`, which matches none of the prefixes the"
+             % p.name,
+             "evidence index resolves, so the index cannot and will not cite it.",
+             "Refused because:"]
+    lines += ["  - %s" % x for x in problems]
+    lines += ["", "  prefix ........................... %s" % prefix,
+              "  head at the time ................. %s" % head,
+              "  taken ............................ %s"
+              % datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "", "transcript:", ""]
+    text = NL.join(lines) + (out or "").rstrip() + NL
+    p.write_text(text, encoding="utf-8", newline="")
+    back = p.read_text(encoding="utf-8", errors="replace")
+    if back != text:
+        raise SystemExit("ABORT the refused transcript on disk is not the text built")
+    for probe in (REFUSAL_PREFIX, "transcript:"):
+        if probe not in back:
+            raise SystemExit("ABORT the refused transcript does not hold %r" % probe)
+    return p.name
 
 
 def in_bundle(r):
@@ -95,6 +141,9 @@ def main():
     if problems:
         for p in problems:
             print("PROBLEM %s" % p)
+        kept = keep_refusal(logs, a.prefix, head, out, problems, a.check)
+        print(("refusal kept the transcript: logs/%s" % kept) if kept
+              else "no transcript kept (--check writes nothing)")
         print("VERDICT: SC37 HEADSTAMP NOT WRITTEN")
         return 1
     lines = ["SC-37 - " + a.title,
@@ -128,9 +177,11 @@ def main():
 
 
 def selftest(root):
-    """Three planted transcripts and one real refusal. The instrument exists to stop an unverified header being
-    written, so each of its three doors - a red command, a transcript with no verdict line, an existing record -
-    has to be shown to close, and the good case has to be shown to open in the same run."""
+    """Three planted transcripts, the overwrite door, and three refusal-keeping states. The instrument exists to stop
+    an unverified header being written, so each of its doors - a red command, a transcript with no verdict line, an
+    existing record - has to be shown to close and the good case to open in the same run. The refusal states judge
+    the newer promise: a refused run keeps a readable transcript under a name the evidence index cannot cite, a
+    second refusal does not overwrite the first, and `--check` still writes nothing."""
     import tempfile
     bad = []
     cases = [("a red command", "return 1\nprint('VERDICT: X PASS')", False),
@@ -159,7 +210,43 @@ def selftest(root):
         would = logs / ("ledger-record-selftest-%s.txt" % head[:9])
         print("OK  the overwrite guard is judged against %d existing record(s); one for this head: %s"
               % (len(existing), would.exists()))
-    print("selftest: %d transcript states judged, %d misjudged" % (len(cases), len(bad)))
+    # The refusal door has to keep its evidence: a red run whose transcript is discarded teaches nothing and costs
+    # the whole lane. Judged against a temp folder so the bundle never holds a fixture file.
+    rec_prefixes = ("index-controls-", "scratch-inventory-", "landing-squash-", "patch-selftest-",
+                    "ledger-record-selftest-")
+    d2 = pathlib.Path(tempfile.mkdtemp(prefix="sc37-refusal-"))
+    kept = keep_refusal(d2, "index-controls-", "0123456789abcdef", "line one\nVERDICT: SC37 INDEX CONTROLS RED (1)\n",
+                        ["the command exited 1, so its transcript is a red run"], False)
+    files = sorted(p.name for p in d2.iterdir())
+    if kept is None or len(files) != 1:
+        bad.append("a red refusal kept no transcript")
+        print("BAD a red refusal -> kept=%s, %d file(s) in the folder" % (kept, len(files)))
+    else:
+        body = (d2 / kept).read_text(encoding="utf-8", errors="replace")
+        invisible = not any(kept.startswith(x) for x in rec_prefixes)
+        if "the command exited 1" not in body or "VERDICT: SC37 INDEX CONTROLS RED (1)" not in body:
+            bad.append("the kept transcript lacks the reason or the red verdict")
+            print("BAD a red refusal -> the file holds neither the reason nor the transcript's verdict")
+        elif not invisible:
+            bad.append("the kept name sits inside a record namespace, so the index could cite a refusal")
+            print("BAD a red refusal -> %s is readable as a record to the index" % kept)
+        else:
+            print("OK  a red refusal -> kept logs/%s (reason + transcript, and no record prefix matches it)" % kept)
+    again = keep_refusal(d2, "index-controls-", "0123456789abcdef", "second red\n", ["the command exited 1"], False)
+    if again is None or again == kept:
+        bad.append("a second refusal in the same second overwrote or skipped the first")
+        print("BAD a second refusal -> %s vs %s" % (again, kept))
+    else:
+        print("OK  a second refusal -> a distinct file (%s), the first is untouched" % again)
+    n = len(list(d2.iterdir()))
+    if keep_refusal(d2, "index-controls-", "0123456789abcdef", "not written\n", ["x"], True) is not None \
+            or len(list(d2.iterdir())) != n:
+        bad.append("--check wrote a refusal file")
+        print("BAD --check -> a refusal file was written, so the read-only mode is not read-only")
+    else:
+        print("OK  --check -> no refusal file written (%d files remain, the same as before)" % n)
+    print("selftest: %d transcript states and %d refusal states judged, %d misjudged"
+          % (len(cases), 3, len(bad)))
     if bad:
         print("VERDICT: SC37 HEADSTAMP SELFTEST RED (%d)" % len(bad))
         return 1

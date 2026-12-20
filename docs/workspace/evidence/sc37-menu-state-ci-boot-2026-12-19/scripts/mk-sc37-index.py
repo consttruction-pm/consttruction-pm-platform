@@ -404,8 +404,14 @@ def build(root, problems, gitroot=None, entries=None):
         best = [c for c in picks if not any(o is not c and c[1] and o[1] and is_ancestor(gitroot, c[1], o[1])
                                             for o in picks)]
         if not best:
-            problems.append("no record for %s: %s" % (rel, rejects[0] if rejects
-                            else "no file under this prefix exists"))
+            # Every candidate's reason, not the first one alphabetically. Printing only `rejects[0]` let an entry
+            # refuse for a stale twin while a freshly planted row sat silently rejected underneath it, and a control
+            # that reads the printed reason could not tell the two apart: the message was true about one file and
+            # mute about the one that mattered.
+            why = " | ".join(rejects[:4]) if rejects else "no file under this prefix exists"
+            if len(rejects) > 4:
+                why += " (+%d more rejected)" % (len(rejects) - 4)
+            problems.append("no record for %s: %s" % (rel, why))
             continue
         if len(best) > 1:
             problems.append("%d records for %s qualify and neither is a descendant of the other (%s), so the "
@@ -602,20 +608,30 @@ def run_selftest(root, gitroot):
                                     "qualifying candidate and the comparison proved nothing")
                 else:
                     print("    the planted ancestor does qualify on its own, so the choice above was a choice")
-        if released and name in (MAIN_MOVE, OWN_MOVE):
-            # A release that does not say who moved the file hides the staleness, and a refusal that does not name
-            # the unit's own commit could have come from any other rule. Either way the state has to be judged by
-            # the thing it tests, which is why both branches check the text rather than only the verdict.
+        # A release that does not say who moved the file hides the staleness, and a refusal that does not name the
+        # unit's own commit could have come from any other rule. So the state is judged by the thing it tests, in
+        # both directions. The first version of this block ran only `if released`, which made the conviction case
+        # unjudgeable: it wants released=False, so its own assertion was skipped, and any unrelated record in the
+        # folder could satisfy the state - a mutant that stops "this unit's own move" from being recognised still
+        # looked convicted. Checking the planted record's *name* as well as the commit closes that second escape:
+        # text about some other file is not proof about the row this state planted.
+        judged = None
+        if name in (MAIN_MOVE, OWN_MOVE) and released == want:
             cite = PLANTED.get("cite", "")
-            hay = block if name == MAIN_MOVE else " | ".join(problems)
-            if not cite:
-                released, _ = False, problems.append("the state planted no commit to look for")
+            rec = pathlib.Path(PLANTED.get("file", "")).name
+            hay = (block or "") if name == MAIN_MOVE else " | ".join(problems)
+            if not cite or not rec:
+                judged = "the state planted no commit and no record name to look for"
             elif cite not in hay:
-                released, _ = False, problems.append("the %s case never named %r"
-                                                     % ("attribution" if name == MAIN_MOVE else "conviction", cite))
-            else:
-                print("    it named %s" % cite[-34:])
-        if released != want:
+                judged = ("the %s case never named %r"
+                          % ("attribution" if name == MAIN_MOVE else "conviction", cite))
+            elif rec not in hay:
+                judged = ("the %s names no planted record, so the sentence speaks about some other file: %r absent"
+                          % ("block" if name == MAIN_MOVE else "refusal", rec))
+        if judged:
+            bad.append(name)
+            print("BAD %s -> %s" % (name, judged[:150]))
+        elif released != want:
             bad.append(name)
             print("BAD %s -> released=%s (want %s) %s" % (name, released, want, (problems or [""])[:1][0][:80]))
         elif CITE.get(name) and not any(CITE[name] in x for x in problems):
@@ -623,7 +639,9 @@ def run_selftest(root, gitroot):
             print("BAD %s -> refused for the wrong reason: %s" % (name, " | ".join(x[:48] for x in problems[:2])))
         else:
             print("OK  %s -> released=%s%s" % (name, released,
-                  "" if want else " (%s)" % (problems[0][:74] if problems else "")))
+                  ("" if want else " (%s)" % (problems[0][:74] if problems else ""))
+                  + (" | named %s for %s" % (PLANTED.get("cite", "")[-30:], pathlib.Path(PLANTED.get("file", "")).name)
+                     if name in (MAIN_MOVE, OWN_MOVE) else "")))
         shutil.rmtree(str(scratch))
     # Placement must be idempotent: writing the block twice leaves one block.
     problems = []
@@ -654,7 +672,43 @@ def run_selftest(root, gitroot):
             print("BAD the append path does not carry exactly one heading")
         else:
             print("OK  hand-written headings above the block are removed, and a file with no block gets one")
-    n = len(states) + 1
+    # The first version of this control judged `classify_moves` only through the planted attribution states, and a
+    # mutant that deletes the squash clause escaped them: the mover there is a docs commit main cannot reach, so the
+    # unreachable-commit clause owned it and the squash clause was never needed. This state asks the one question
+    # where only that clause can answer - a mover that IS the certified squash, which main reaches (so the
+    # unreachable clause is silent) and which is not an ancestor of its own gated tip (so the branch clause is
+    # silent). The two facts are asserted before the call, because a control whose preconditions have quietly gone
+    # is worse than no control: it prints OK about nothing.
+    gates, gwhy = landing_proof(str(root), gitroot)
+    if not gates:
+        bad.append("the squash-ownership control has no qualifying landing record: %s" % (gwhy or "")[:110])
+        print("BAD the squash-ownership control cannot run, so the squash clause goes unjudged")
+    else:
+        main_sha = sh("git", "rev-parse", "origin/main", cwd=str(gitroot))[1].strip()
+        # Several landing records are the normal shape once a unit's own proofs land, so the control takes the first
+        # squash whose two preconditions hold on this tree rather than assuming the alphabetically-first file is the
+        # one main already carries. If none qualifies, the bundle has no landed squash to judge and the lane says so.
+        plant = [(s, g) for s, g in gates if len(s) == 40 and main_sha
+                 and is_ancestor(gitroot, s, main_sha) and not is_ancestor(gitroot, s, g)]
+        if not plant:
+            bad.append("no certified squash in this bundle is both reachable from origin/main and not an ancestor of "
+                       "its own gated tip (%d record(s)), so the squash clause cannot be exercised" % len(gates))
+            print("BAD the squash-ownership control -> its two preconditions hold for none of the %d squash(es), so "
+                  "it would judge the wrong clause" % len(gates))
+        else:
+            sq = plant[0][0]
+            own, fore = classify_moves([("apps/web/e2e/witness-boot.mjs", [(sq, "the squash that landed it")])],
+                                       gates, main_sha, gitroot)
+            if not own or fore:
+                bad.append("the squash %s went to `foreign` (owned %d, foreign %d)" % (sq[:9], len(own), len(fore)))
+                print("BAD the squash-ownership control -> the unit's own squash is not recognised as its work")
+            elif own[0][1][0][0] != sq:
+                bad.append("the squash clause kept a different mover than the planted one (%s)" % own[0][1][0][0][:9])
+                print("BAD the squash-ownership control -> the answer does not name the squash it was given")
+            else:
+                print("OK  the squash-ownership control -> %s is owned by the squash clause alone (main reaches it, "
+                      "and it is not an ancestor of its own gated tip)" % sq[:9])
+    n = len(states) + 2
     print("selftest: %d states judged, %d misjudged" % (n, len(bad)))
     if bad:
         print("VERDICT: SC37 INDEX SELFTEST RED (%d misjudged)" % len(bad))

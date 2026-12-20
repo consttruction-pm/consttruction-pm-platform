@@ -91,7 +91,49 @@ ROLES = {
     "splice-plant.py": "the anchor-asserted splicer that replaced the plant, and compiled the result",
     "selftest-after-plant.txt": "the index selftest transcript after the plant rewrite, superseded by the stamped "
                                 "controls record",
+    "mk-sc37-docs-body.py": "the follow-up docs PR body instrument, before `close-sc37-1.sh` placed it into this "
+                            "bundle; the committed copy is what the body record cites",
+    "place-docs-body.py": "the placer that copies that instrument into the bundle byte-identically, compiles the "
+                          "placed copy, and refuses if any probe differs",
+    "diag-mutants.py": "the escapee finder: plants each mutant in its own copy and keeps each run's transcript, so "
+                       "a red controls lane names which plant escaped instead of losing the output",
+    "close-sc37-1.sh": "the mechanical half of the closure, in absolute paths, run after the controls record is "
+                       "green; step 0 refuses unless that record is present and passing",
+    "controls-run-h2.log": "the headstamp wrapper's 3-line refusal for the red controls run, which is what showed "
+                           "the wrapper discards a red transcript and led to `keep_refusal`",
+    "index-controls-a629d5959.superseded.txt": "the controls run that measured an older instrument head, parked so "
+                                               "the newer record cannot be quoted against it",
+    "list-sc37-procs.ps1": "the process census that proved a sibling line's runner was holding the memory this lane "
+                           "was waiting on; reads only, kills nothing",
 }
+
+# Two families of scratch file carry the head their run measured in their own name, so an exact key would stale on
+# the next commit and the folder would read as unclaimed. A pattern states what the file is for without pretending
+# its name is fixed.
+PATTERN_ROLES = [
+    (re.compile(r"^diag-mutant-\d+\.py$"),
+     "the out-of-repository copy `diag-mutants.py` planted one mutant in, so the shipped index is never the mutant"),
+    (re.compile(r"^mutant-\d+-\w{9}\.log$"),
+     "one mutant's own transcript, written by its subprocess so a red controls lane says which plant escaped"),
+    (re.compile(r"^diag-mutants(-\d+)?\.(out|log)$"),
+     "the escapee summary: per-mutant verdicts plus the count that planted, escaped, and was convicted"),
+    (re.compile(r"^selftest-[a-z0-9-]+\.txt$"),
+     "an unstamped index selftest transcript, kept beside the stamped record that supersedes it"),
+    (re.compile(r"^(ram|cpu)-probe.*\.ps1$"),
+     "a host-pressure probe the lanes read between steps; it measures free memory and CPU, and touches nothing"),
+]
+
+
+def role_for(name):
+    """The exact table first, then the pattern families. A file that matches neither still prints its size and its
+    committed twin, so an unclaimed draft is visible rather than silent."""
+    r = ROLES.get(name)
+    if r:
+        return r
+    for pat, why in PATTERN_ROLES:
+        if pat.match(name):
+            return why
+    return None
 
 
 def sh(*args, cwd=None):
@@ -167,9 +209,9 @@ def main():
             same = p.read_bytes().replace(b"\r\n", b"\n") == committed
             state = "byte-identical to the committed blob" if same else "differs from the committed blob"
         cites = citing(root, p.name)
-        role = ROLES.get(p.name) or ("the scratch draft of `scripts/%s`; the committed blob is what the records "
-                                     "in this bundle ran" % p.name if committed is not None else
-                                     "(unclaimed: no committed record or instrument names a role for this file)")
+        role = role_for(p.name) or ("the scratch draft of `scripts/%s`; the committed blob is what the records "
+                                    "in this bundle ran" % p.name if committed is not None else
+                                    "(unclaimed: no committed record or instrument names a role for this file)")
         rows.append((p.name, p.stat().st_size, state, cites, role))
     for p in dirs:
         n = 0
