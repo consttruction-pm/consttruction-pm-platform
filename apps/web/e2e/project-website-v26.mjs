@@ -1,0 +1,419 @@
+#!/usr/bin/env node
+/**
+ * PUB-001 browser witness: Tools ▸ Publish ▸ Project Web Site over `p6-project-website.v1`.
+ *
+ * Help v26 authority (G57535-02 Ch.10 "Publishing Project Web sites", printed pp.1-5 of 5):
+ * - "Project Web Site Publisher": publish project plans in HTML format with the default template
+ *   (scheme) or a saved one.
+ * - "Publish projects as Web sites" (p.2-3): General (Web Site Name, Description, Publish
+ *   Directory, Scheme), Topics, and Publish.
+ * - "Customize a Project Website" / Save As (p.4): saving under an existing scheme name replaces
+ *   it, a new name saves a separate scheme.
+ * - "Delete a Project Website scheme" (p.5): delete a scheme; the built-in Default stays.
+ *
+ * The unit suites prove the API client and the page state machine
+ * (`project-website-api.test.ts`, `workspace-project-website.test.ts`); this file proves the
+ * served part: that Tools ▸ Publish ▸ Project Web Site opens the publisher dialog on the preview
+ * runtime, that Publish renders a real static site fetched back from its own route, that Edit and
+ * republish rewrites the served file, that Save Scheme / Delete Scheme add and remove a scheme
+ * while Default stays, and that deleting the site removes only that site. Nothing is mocked: the
+ * runtime is `ensurePreview` (a temporary SQLite preview on a free port with `--reset`), the
+ * session is the product's admin persona, and every asserted value is painted in the DOM or read
+ * back from the route the page itself calls. The report lands in the gitignored `e2e/artifacts/`
+ * tree, per the owner's 2026-12-18 directive.
+ *
+ * Usage:
+ *   CUBI_PYTHON="<abs interpreter>" node apps/web/e2e/project-website-v26.mjs
+ *   CUBI_PREVIEW_URL=http://127.0.0.1:4173 node apps/web/e2e/project-website-v26.mjs
+ */
+
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { Page, artifactsDir, gitHead, launchChrome, pinWorkspaceLanguage, waitForHttp } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
+
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
+const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
+const suiteName = "project-website-v26";
+const outDir = join(artifactsDir, suiteName);
+mkdirSync(outDir, { recursive: true });
+
+const PROJECT = "preview-rps-01";
+const SITE_NAME = "Witness Site";
+const SITE_NAME_EDITED = "Witness Site Edited";
+const SITE_DIRECTORY = "row79-witness-site";
+const SCHEME_NAME = "Witness Scheme";
+
+const exceptions = [];
+const consoleErrors = [];
+const apiFailures = [];
+const scenarios = [];
+const screenshots = [];
+
+function log(message) {
+  process.stdout.write(`${message}\n`);
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
+}
+
+function record(id, name, status, details = {}) {
+  scenarios.push({ id, name, status, at: new Date().toISOString(), ...details });
+  log(`  ${status.toUpperCase()} ${id}. ${name}`);
+}
+
+async function scenario(id, name, body) {
+  log(`\n[${id}] ${name}`);
+  try {
+    const details = (await body()) ?? {};
+    record(id, name, "pass", details);
+    return details;
+  } catch (error) {
+    record(id, name, "fail", { error: String(error && error.stack ? error.stack : error) });
+    throw error;
+  }
+}
+
+async function capture(page, name) {
+  const file = `${suiteName}/${name}.png`;
+  await page.screenshot(file);
+  screenshots.push(`e2e/artifacts/${file}`);
+  return file;
+}
+
+async function openMenu(page, menu) {
+  const opened = await page.evaluate(`(() => {
+    const trigger = document.querySelector('[data-desktop-menu=${JSON.stringify(menu)}]');
+    if (!trigger) return false;
+    if (trigger.getAttribute("aria-expanded") !== "true") trigger.click();
+    return true;
+  })()`);
+  assert(opened, `menu trigger missing: ${menu}`);
+  await sleep(250);
+}
+
+async function openPublisher(page) {
+  await openMenu(page, "tools");
+  const triggerOpened = await page.evaluate(`(() => {
+    const trigger = document.querySelector('[data-desktop-submenu-trigger="tools.publish"]');
+    if (!trigger) return false;
+    if (trigger.getAttribute("aria-expanded") !== "true") trigger.click();
+    return true;
+  })()`);
+  assert(triggerOpened, "Tools ▸ Publish submenu trigger is missing");
+  await sleep(300);
+  const clicked = await page.evaluate(`(() => {
+    const item = [...document.querySelectorAll('[data-desktop-command="tools.publish.site"]')]
+      .find((entry) => entry.getClientRects().length > 0);
+    if (!item || item.hasAttribute("disabled")) return false;
+    item.click();
+    return true;
+  })()`);
+  assert(clicked, "Tools ▸ Publish ▸ Project Web Site is missing or disabled");
+  await page.waitForSelector("[data-project-website-dialog]", "Project Web Site Publisher dialog", 20000);
+  await page.waitFor(`(() => {
+    const dialog = document.querySelector("[data-project-website-dialog]");
+    return Boolean(dialog && dialog.querySelector("[data-pw-root]") && !dialog.querySelector("[data-pw-loading]"));
+  })()`, "publisher listing loaded", 30000);
+  await sleep(500);
+}
+
+async function dialogState(page) {
+  return page.evaluate(`(() => {
+    const dialog = document.querySelector("[data-project-website-dialog]");
+    if (!dialog) return null;
+    const text = (selector) => (dialog.querySelector(selector)?.textContent || "").replace(/\\s+/g, " ").trim();
+    return {
+      present: true,
+      heading: text("[data-project-website-heading]"),
+      privilege: text("[data-pw-privilege]"),
+      divergence: text("[data-pw-divergence]"),
+      notice: text("[data-pw-notice]"),
+      noticeState: dialog.querySelector("[data-pw-notice]")?.getAttribute("data-state") ?? null,
+      editing: (dialog.querySelector("[data-pw-editing]")?.getAttribute("data-pw-editing") ?? "") || null,
+      empty: Boolean(dialog.querySelector("[data-pw-empty]")),
+      sites: [...dialog.querySelectorAll("[data-pw-site-row]")].map((row) => ({
+        id: row.getAttribute("data-pw-site-row"),
+        cells: [...row.querySelectorAll("td")].map((cell) => (cell.textContent || "").replace(/\\s+/g, " ").trim()),
+        openHref: row.querySelector("[data-pw-open]")?.getAttribute("href") ?? null,
+      })),
+      schemes: [...dialog.querySelectorAll("[data-pw-scheme-row]")].map((row) => ({
+        id: row.getAttribute("data-pw-scheme-row"),
+        cells: [...row.querySelectorAll("td")].map((cell) => (cell.textContent || "").replace(/\\s+/g, " ").trim()),
+        deleteDisabled: Boolean(row.querySelector("[data-pw-delete-scheme]")?.disabled),
+      })),
+      publishDisabled: Boolean(dialog.querySelector('[data-pw-action="publish"]')?.disabled),
+      readOnly: Boolean(dialog.querySelector("[data-pw-read-only]")),
+    };
+  })()`);
+}
+
+async function waitForNotice(page, predicate, label, timeoutMs = 20000) {
+  const deadline = Date.now() + timeoutMs;
+  let last = null;
+  while (Date.now() < deadline) {
+    last = await dialogState(page);
+    if (last?.notice && predicate(last)) return last;
+    await sleep(300);
+  }
+  throw new Error(`TIMEOUT waiting for ${label}; notice=${JSON.stringify(last?.notice)} state=${last?.noticeState}`);
+}
+
+async function setTextField(page, selector, value) {
+  await page.setInput(selector, value);
+  await sleep(350);
+}
+
+async function clickAction(page, selector) {
+  const clicked = await page.evaluate(`(() => {
+    const button = document.querySelector(${JSON.stringify(selector)});
+    if (!button || button.disabled) return false;
+    button.click();
+    return true;
+  })()`);
+  assert(clicked, `${selector} is missing or disabled`);
+  await sleep(400);
+}
+
+async function fetchResource(page, url) {
+  return page.evaluate(`(async () => {
+    const response = await fetch(${JSON.stringify(url)});
+    const text = await response.text();
+    return {
+      status: response.status,
+      contentType: response.headers.get("content-type") ?? "",
+      bytes: text.length,
+      text: text.slice(0, 200000),
+    };
+  })()`, { awaitPromise: true });
+}
+
+async function listing(page) {
+  return page.evaluate(`(async () => {
+    const response = await fetch(${JSON.stringify(`/api/projects/${PROJECT}/p6/project-websites`)});
+    const body = await response.json().catch(() => null);
+    return { status: response.status, body };
+  })()`, { awaitPromise: true });
+}
+
+async function main() {
+  witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
+  const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
+  if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${JSON.stringify(health)}`);
+  const chrome = await launchChrome();
+  const page = new Page(chrome.cdp);
+  await page.initialize();
+  page.cdp.on("Runtime.exceptionThrown", (params) => {
+    exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "exception");
+  });
+  page.cdp.on("Runtime.consoleAPICalled", (params) => {
+    if (params.type !== "error") return;
+    consoleErrors.push((params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
+  });
+  page.cdp.on("Network.responseReceived", (params) => {
+    const url = params.response?.url ?? "";
+    if (url.includes("/api/") && params.response.status >= 500) apiFailures.push({ status: params.response.status, url });
+  });
+
+  const report = {
+    contract: "cubi-project-website-v26.v1",
+    baseUrl,
+    gitHead: gitHead(),
+    testedCodeSha,
+    capturedAt: new Date().toISOString(),
+    scenarios,
+    screenshots,
+    exceptions,
+    consoleErrors,
+    apiFailures,
+  };
+
+  let threw = null;
+  let siteId = null;
+  let siteHref = null;
+  let schemeId = null;
+  try {
+    await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await sleep(300);
+    await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, "form", "login");
+    const adminClicked = await page.evaluate(`(() => {
+      const button = document.querySelector('form.persona button[value="admin"]');
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`);
+    assert(adminClicked, "admin persona login button is missing");
+    await page.waitForSelector(`[data-project-id="${PROJECT}"]`, "project chooser", 60000);
+    await page.click(`[data-project-id="${PROJECT}"]`);
+    await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows", 60000);
+    // The publisher's wording is asserted in English below; the workspace default locale is the
+    // user's stored choice, so the driver pins it through the control a user would use.
+    await pinWorkspaceLanguage(page, "en");
+    await sleep(2500);
+
+    await scenario("01", "Tools ▸ Publish ▸ Project Web Site opens the publisher dialog on p6-project-website.v1 with the Default scheme protected", async () => {
+      await openPublisher(page);
+      const state = await dialogState(page);
+      assert(state?.present, "the publisher dialog did not open");
+      assert(state.heading === "Project Web Site Publisher", `dialog heading is ${JSON.stringify(state.heading)}`);
+      assert(state.privilege === "p6-project-website.v1 · project.publish_project_website", `privilege line is ${JSON.stringify(state.privilege)}`);
+      assert(state.divergence.includes("Graphics and Reports"), `divergence note is ${JSON.stringify(state.divergence)}`);
+      assert(state.readOnly === false, "the admin persona is refused the publisher privilege");
+      assert(state.publishDisabled === false, "Publish is disabled for the admin persona");
+      const defaultScheme = state.schemes.find((scheme) => scheme.id === "default");
+      assert(defaultScheme, `no Default scheme is listed: ${JSON.stringify(state.schemes.map((s) => s.id))}`);
+      assert(defaultScheme.deleteDisabled, "the built-in Default scheme's Delete button is enabled");
+      await capture(page, "01-publisher-dialog");
+      return { heading: state.heading, privilege: state.privilege, schemes: state.schemes.map((s) => s.id) };
+    });
+
+    await scenario("02", "Publish renders a static site that is listed and fetched back from its own route", async () => {
+      const before = await dialogState(page);
+      await setTextField(page, '[data-pw-field="name"]', SITE_NAME);
+      await setTextField(page, '[data-pw-field="description"]', "Row 79 preview publisher witness");
+      await setTextField(page, '[data-pw-field="directory"]', SITE_DIRECTORY);
+      const draft = await page.evaluate(`(() => {
+        const dialog = document.querySelector("[data-project-website-dialog]");
+        const checkboxes = [...dialog.querySelectorAll("[data-pw-topic]")].map((box) => ({ value: box.dataset.pwTopic, checked: box.checked }));
+        return {
+          name: dialog.querySelector('[data-pw-field="name"]')?.value,
+          description: dialog.querySelector('[data-pw-field="description"]')?.value,
+          directory: dialog.querySelector('[data-pw-field="directory"]')?.value,
+          scheme: dialog.querySelector('[data-pw-field="scheme_id"]')?.value,
+          topics: checkboxes,
+        };
+      })()`);
+      assert(draft.name === SITE_NAME && draft.directory === SITE_DIRECTORY, `draft fields ${JSON.stringify(draft)}`);
+      assert(draft.topics.some((topic) => topic.value === "general" && topic.checked), `default Topics are ${JSON.stringify(draft.topics)}`);
+      await clickAction(page, '[data-pw-action="publish"]');
+      const afterPublish = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Published"), "publish notice");
+      const site = afterPublish.sites.find((row) => row.cells[0] === SITE_NAME);
+      assert(site, `published site is not listed: ${JSON.stringify(afterPublish.sites)}`);
+      assert(site.cells[1] === SITE_DIRECTORY, `directory cell is ${JSON.stringify(site.cells[1])}`);
+      const pages = Number(site.cells[5]);
+      assert(Number.isFinite(pages) && pages > 0, `page count cell is ${JSON.stringify(site.cells[5])}`);
+      assert(afterPublish.sites.length === before.sites.length + 1, `site count ${before.sites.length} -> ${afterPublish.sites.length}`);
+      assert(site.openHref && site.openHref.includes(`/p6/project-websites/`) && site.openHref.endsWith(`/files/index.html`),
+        `Open link is ${JSON.stringify(site.openHref)}`);
+      siteId = site.id;
+      siteHref = site.openHref;
+      const file = await fetchResource(page, siteHref);
+      assert(file.status === 200, `published index.html answered ${file.status}`);
+      assert(file.contentType.includes("text/html"), `published index.html content-type is ${JSON.stringify(file.contentType)}`);
+      assert(file.text.includes(SITE_NAME), "published index.html does not carry the site name");
+      const readBack = await listing(page);
+      assert(readBack.status === 200 && Array.isArray(readBack.body?.websites), `listing answered ${readBack.status}`);
+      const record = readBack.body.websites.find((entry) => entry.website_id === siteId);
+      assert(record && record.revision >= 1 && record.page_count === pages, `listing record is ${JSON.stringify(record)}`);
+      await capture(page, "02-site-published");
+      return { siteId, directory: SITE_DIRECTORY, pages, bytes: file.bytes, revision: record.revision };
+    });
+
+    await scenario("03", "Edit republishes in place and the served file carries the edited name", async () => {
+      assert(siteId, "no site was published");
+      await clickAction(page, `[data-pw-edit-site="${siteId}"]`);
+      await sleep(500);
+      const editing = await dialogState(page);
+      assert(editing.editing === siteId, `editing state is ${JSON.stringify(editing.editing)}`);
+      await setTextField(page, '[data-pw-field="name"]', SITE_NAME_EDITED);
+      await clickAction(page, '[data-pw-action="save-edit"]');
+      const saved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Saved"), "edit notice");
+      const row = saved.sites.find((entry) => entry.id === siteId);
+      assert(row && row.cells[0] === SITE_NAME_EDITED, `edited row is ${JSON.stringify(row)}`);
+      const file = await fetchResource(page, siteHref);
+      assert(file.status === 200 && file.text.includes(SITE_NAME_EDITED), `edited site file does not carry the new name (status ${file.status})`);
+      assert(saved.editing === null, "the dialog stayed in editing state after Save changes and republish");
+      const readBack = await listing(page);
+      const record = readBack.body?.websites?.find((entry) => entry.website_id === siteId);
+      assert(record && record.revision >= 2 && record.name === SITE_NAME_EDITED, `edited record is ${JSON.stringify(record)}`);
+      await capture(page, "03-site-edited");
+      return { revision: record.revision, name: record.name };
+    });
+
+    await scenario("04", "Save Scheme adds a named scheme and Delete Scheme removes only that scheme", async () => {
+      const before = await dialogState(page);
+      await clickAction(page, '[data-pw-action="new-scheme"]');
+      await sleep(400);
+      await setTextField(page, '[data-pw-scheme-field="name"]', SCHEME_NAME);
+      await setTextField(page, '[data-pw-scheme-field="splash_text"]', "Witness splash");
+      await setTextField(page, '[data-pw-scheme-field="accent_color"]', "#1a2b3c");
+      await setTextField(page, '[data-pw-scheme-field="background_color"]', "#f4f5f6");
+      await page.setSelect('[data-pw-scheme-field="font_family"]', "serif");
+      await sleep(400);
+      await clickAction(page, '[data-pw-action="save-scheme"]');
+      const saved = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.includes("scheme"), "scheme notice");
+      const scheme = saved.schemes.find((row) => row.cells[0] === SCHEME_NAME);
+      assert(scheme, `saved scheme is not listed: ${JSON.stringify(saved.schemes.map((s) => s.cells[0]))}`);
+      assert(saved.schemes.length === before.schemes.length + 1, `scheme count ${before.schemes.length} -> ${saved.schemes.length}`);
+      assert(scheme.cells[2] === "#1a2b3c" && scheme.cells[3] === "#f4f5f6" && scheme.cells[4] === "serif",
+        `saved scheme cells are ${JSON.stringify(scheme.cells)}`);
+      assert(!scheme.deleteDisabled, "the saved scheme's Delete button is disabled");
+      schemeId = scheme.id;
+      await clickAction(page, `[data-pw-delete-scheme="${schemeId}"]`);
+      const deleted = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Deleted scheme"), "scheme delete notice");
+      assert(!deleted.schemes.some((row) => row.id === schemeId), `deleted scheme ${schemeId} is still listed`);
+      const defaultScheme = deleted.schemes.find((row) => row.id === "default");
+      assert(defaultScheme && defaultScheme.deleteDisabled, "Default scheme lost its delete protection");
+      await capture(page, "04-scheme-lifecycle");
+      return { created: schemeId, remaining: deleted.schemes.map((row) => row.id) };
+    });
+
+    await scenario("05", "Delete removes only that published site and its files", async () => {
+      assert(siteId, "no site was published");
+      const before = await dialogState(page);
+      await clickAction(page, `[data-pw-delete-site="${siteId}"]`);
+      const deleted = await waitForNotice(page, (state) => state.noticeState === "ok" && state.notice.startsWith("Deleted"), "site delete notice");
+      assert(!deleted.sites.some((row) => row.id === siteId), `deleted site ${siteId} is still listed`);
+      assert(deleted.sites.length === before.sites.length - 1, `site count ${before.sites.length} -> ${deleted.sites.length}`);
+      const file = await fetchResource(page, siteHref);
+      assert(file.status >= 400, `deleted site file still answers ${file.status}`);
+      const readBack = await listing(page);
+      assert(readBack.status === 200 && !(readBack.body?.websites ?? []).some((entry) => entry.website_id === siteId),
+        "the listing still carries the deleted site");
+      if ((readBack.body?.websites ?? []).length === 0) {
+        const fresh = await dialogState(page);
+        assert(fresh.empty, "the empty-sites sentence is not painted after deleting the last site");
+      }
+      await capture(page, "05-site-deleted");
+      return { remainingWebsites: (readBack.body?.websites ?? []).length, deletedFileStatus: file.status };
+    });
+
+    await scenario("06", "Close dismisses the dialog and the run recorded no page or server faults", async () => {
+      await clickAction(page, '[data-pw-action="close-dialog"]');
+      await sleep(600);
+      const gone = await page.evaluate(`Boolean(document.querySelector("[data-project-website-dialog]"))`);
+      assert(!gone, "Close left the publisher dialog in the document");
+      assert(exceptions.length === 0, `page exceptions: ${JSON.stringify(exceptions)}`);
+      assert(consoleErrors.length === 0, `console errors: ${JSON.stringify(consoleErrors)}`);
+      assert(apiFailures.length === 0, `API 5xx: ${JSON.stringify(apiFailures)}`);
+      return { dialogClosed: true, exceptions: 0, consoleErrors: 0, apiFailures: 0 };
+    });
+  } catch (error) {
+    threw = error;
+  } finally {
+    report.scenarios = scenarios;
+    report.screenshots = screenshots;
+    report.apiFailures = apiFailures;
+    report.exceptions = exceptions;
+    report.consoleErrors = consoleErrors;
+    stampWitnessReport(report, scenarios);
+    report.finishedAt = new Date().toISOString();
+    const json = JSON.stringify(report, null, 2);
+    writeFileSync(join(outDir, "witness.json"), json);
+    log(`\nreport: ${join(outDir, "witness.json")}`);
+    if (chrome?.stop) await chrome.stop();
+    if (witness?.stop) await witness.stop();
+  }
+  if (threw) {
+    log(`FAILED: ${threw}`);
+    process.exit(1);
+  }
+  log(`${report.passed}/${scenarios.length} scenarios passed`);
+  process.exit(0);
+}
+
+await main();

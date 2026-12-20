@@ -8554,3 +8554,77 @@ that, on its own rows. And the exclusion still has no guard on the platform side
 operator from setting `CONSTRUCTION_PM_DATABASE_URL` to a transaction-pooler DSN tomorrow, which the
 loader would accept silently because it validates only the scheme. No platform-owner session was held for
 any of these reads.
+
+## 2026-12-20 — the served preview is witnessed in a browser for the three merged units, and a menu row that did nothing is repaired
+
+**What this row measures.** After the C: to D: move, line 4 ran the three units other lines merged
+(ACT-013 `106a81c1d`, PUB-001 `769a45acaa`, SC-38 `fdc2327c6`) in a real browser against the served
+full-stack preview (`construction_pm.preview`, temporary SQLite `--reset`, admin persona, no mocks):
+two new harnesses for the two surfaces those units added and four existing harnesses re-run
+unchanged. Per the owner's 2026-12-18 directive the browser output (PNGs, logs, witness JSON) is not
+committed; the numbers are recorded here and in the PR body.
+
+**One real defect, found by the served witness and fixed.** View ▸ Activity Network ▸ Activity
+Network Options did nothing in the served app. In `apps/web/src/main.ts` the `view.network-options`
+case handed `openActivityNetworkOptions(container)` the app container, while the workspace render
+records are keyed by the `#workspace` host that `renderMainWorkspace(workspace, …)` writes to, so the
+lookup came back empty and the menu row exited silently. The case now resolves `workspace` the way
+the rest of that dispatch does (Help Ch.7 printed p.22 of 48). The new harness
+`apps/web/e2e/activity-network-options-v26.mjs` (contract `cubi-activity-network-options-v26.v1`)
+proves the row end to end in six scenarios, 6 of 6 green: the dialog opens from the menu with its
+painted defaults (organize top, order longest-top, adjust false, always zoom false, show progress
+true, spacing 1/1) and a Cancel, Apply, OK footer; Apply keeps the dialog open, OK closes it, and
+the stored options survive a full reload (organize centered, order shortest-top, adjust true, show
+progress false, spacing 2/2, under `cubi:workspace:network-options:v1:cubi-preview-tenant:preview-rps-01:schedule`);
+Cancel discards the draft; dragging node `A100` from (26, 26) to (98, 74) marks it positioned,
+Reorganize keeps that box and Reorganize All clears it; Shift+F12 holds the boxes while spacing
+changes to 3 and Reorganize releases them (8 boxes moved); and the run recorded 0 schedule, activity
+or relationship writes, 0 page exceptions, 0 console errors and 0 API failures. The CI verdict
+instrument answers GREEN, `status=passed scenarios=6 pass=6 fail=0`.
+
+**PUB-001's publisher, same treatment.** The new harness `apps/web/e2e/project-website-v26.mjs`
+(contract `cubi-project-website-v26.v1`) drives Tools ▸ Publish ▸ Project Web Site in six scenarios,
+6 of 6 green: the dialog opens with heading "Project Web Site Publisher", the privilege line
+`p6-project-website.v1 · project.publish_project_website`, the divergence note naming Graphics and
+Reports, and the Default scheme's Delete button disabled; publishing "Witness Site" to
+`row79-witness-site` lists it at 21 pages, revision 1, and its `index.html` fetched back from the
+Open link answers 200 `text/html`, 2,138 characters, carrying the site name; Edit and Save changes
+and republish moves it to "Witness Site Edited" at revision 2 and the served file carries the new
+name; Save Scheme creates "Witness Scheme" (#1a2b3c, #f4f5f6, serif) and Delete Scheme removes only
+that scheme while Default stays protected; Delete removes the site, its file answers 404, the
+listing drops it and the empty-sites sentence is painted; Close removes the dialog, with 0
+exceptions, 0 console errors and 0 API failures. Verdict GREEN, `status=passed scenarios=6 pass=6
+fail=0`.
+
+**The existing harnesses re-run unchanged on the same served preview.** `auto-reorg-v26.mjs` 7 of 7,
+`activity-network-v26.mjs` 9 of 9, `publish-layouts-v26.mjs` 10 pass 0 fail, and
+`projects-scenario-e2e.mjs` S1 to S5b 8 scenarios pass, with S4b asserting the Replace radio stays
+enabled after SC-38's merge. S8 of the scenario harness stopped on a host `MemoryError` inside its
+staging subprocess (`stage-cost-currency.py`) before reaching its assertions; that is this
+workstation's memory ceiling, not a product answer, and S8 is recorded as not completed rather than
+green.
+
+**What production serves, read anonymously at 16:29:11Z.** The newest production build,
+`dpl_FNJN3vccsHJsvX2PExxrTPWodMcp`, is READY (57 s build, created 15:41:48Z) and the platform
+attributes it to `106a81c1d` on main. `/api/health/ready` answers 200, 854 bytes, `status: ready`,
+one healthy `database` component, pool idle 1 / live 1 / max 2 / pooled 1, `schema.version` 68 and
+178 tables, migration `head_reached: true` with ledger and runtime both 68, `applied: 0` and
+`applied_versions: []`, drift policy `report` with `current_hash` equal to `recorded_hash`
+`e76cb04c8205e421`, the single revision entry `project-lifecycle` at version 5 with `settled:
+false`, `manifest_first` 61 / `manifest_last` 68 / `manifest_rows` 7, `revision_open` 1, and the
+structural, body and checksum lists empty. An earlier read in the same session answered 859 bytes
+with `applied_versions: [67, 68]` and unequal hashes, the boot-apply oscillation this register
+already names. `/api/health/live` answers 200 in 15 bytes `{"status":"ok"}`; `/login` answers 200 in
+22,054 bytes with `Cache-Control: no-store`; an anonymous `GET
+/api/projects/preview-rps-01/p6/project-websites` answers 401 in 150 bytes, `SESSION_REQUIRED`,
+carrying `contract_version: p6-project-website.v1`. No platform-owner session was held and no write
+verb was sent.
+
+**What this row does not settle.** Production serves `106a81c1d`, which predates the `main.ts` fix,
+so the served View menu row stays dead until this change is merged, built and promoted. S8 still
+needs a host with memory to spare. PUB-001's Help divergence - the Graphics and Reports tabs and
+per-element scheme editing - is stated in the dialog and not built; ACT-013's Network Save, Open and
+Copy From remain unbuilt; the canonical-origin and configuration-generation questions stay the
+owner's. The living section above the limit does not move: the limit stays 396, the headings of rows
+75 to 78 stay at 8116, 8226, 8328 and 8418, and this row's heading sits at 8558 in 79 `## `
+headings.
