@@ -103,18 +103,27 @@ import {
   type WorkspaceWbsClipboardEntry,
 } from "./workspace-wbs-clipboard.js";
 import { anchorPoint, openContextMenu, type ContextMenuItem } from "./workspace-context-menu.js";
-import { clampNetworkZoom, NETWORK_ZOOM_MAX, NETWORK_ZOOM_MIN, readNetworkZoom, renderActivityNetwork, storeNetworkZoom, type ActivityNetworkRenderOptions } from "./workspace-network.js";
+import { buildActivityNetwork, clampNetworkZoom, layoutActivityNetwork, NETWORK_ZOOM_MAX, NETWORK_ZOOM_MIN, readNetworkZoom, renderActivityNetwork, storeNetworkZoom, type ActivityNetworkRenderOptions } from "./workspace-network.js";
 import {
+  applyNetworkLayoutFile,
+  downloadNetworkLayoutFile,
   movedNetworkPosition,
+  networkLayoutFileName,
+  networkLayoutNameTaken,
   openNetworkOptionsDialog,
+  openOpenNetworkPositionsDialog,
+  openSaveNetworkPositionsDialog,
   readNetworkOptions,
   readNetworkPositions,
   releaseNetworkHold,
+  rememberNetworkLayoutName,
   resolveNetworkPositions,
+  serializeNetworkLayoutFile,
   storeNetworkOptions,
   storeNetworkPositions,
   type ActivityNetworkOptions,
   type ActivityNetworkPosition,
+  type NetworkLayoutFile,
 } from "./workspace-network-options.js";
 import { readTraceLogicDepths, renderTraceLogic, storeTraceLogicDepths } from "./workspace-trace-logic.js";
 import {
@@ -985,6 +994,88 @@ export function openActivityNetworkOptions(container: HTMLElement): void {
 }
 
 /**
+ * Help Ch.7 "Save and Open an Activity Network Layout" (:18965-18971): the saved layout file
+ * (ANP) records the current box coordinates, which boxes the operator positioned, and the network
+ * options/box template. The rendered SVG is the source of the shown coordinates, so a held or
+ * dragged arrangement is saved exactly as painted.
+ */
+function currentNetworkSnapshot(
+  container: HTMLElement,
+  state: WorkspaceState,
+  options: ActivityNetworkOptions,
+  storage: Storage | null,
+): { positions: Record<string, ActivityNetworkPosition>; positioned: string[] } {
+  const positions: Record<string, ActivityNetworkPosition> = {};
+  const positioned: string[] = [];
+  const nodes = typeof container.querySelectorAll === "function"
+    ? Array.from(container.querySelectorAll<Element>("[data-network-view] [data-gantt-activity-id]"))
+    : [];
+  for (const node of nodes) {
+    const id = node.getAttribute("data-gantt-activity-id") ?? "";
+    const x = Number(node.getAttribute("data-network-x"));
+    const y = Number(node.getAttribute("data-network-y"));
+    if (!id || !Number.isFinite(x) || !Number.isFinite(y)) continue;
+    positions[id] = { x, y };
+    if (node.getAttribute("data-network-positioned") === "true") positioned.push(id);
+  }
+  if (Object.keys(positions).length) return { positions, positioned };
+  const user = readNetworkPositions(storage, state.context, state.activeMenu);
+  const layout = layoutActivityNetwork(buildActivityNetwork(state.activities, state.relationships), options, user);
+  return {
+    positions: layout.positions,
+    positioned: Object.keys(user).filter((id) => id in layout.positions),
+  };
+}
+
+function saveNetworkPositions(container: HTMLElement): void {
+  const record = workspaceRenderRecords.get(container);
+  if (!record) return;
+  const state = record.state;
+  const storage = networkStorage();
+  openSaveNetworkPositionsDialog({
+    host: container,
+    locale: state.locale,
+    defaultName: "Activity Network",
+    isNameTaken: (name) => networkLayoutNameTaken(storage, state.context, state.activeMenu, name),
+    onSave: (name) => {
+      const latest = workspaceRenderRecords.get(container)?.state ?? state;
+      const latestStorage = networkStorage();
+      const options = readNetworkOptions(latestStorage, latest.context, latest.activeMenu);
+      const snapshot = currentNetworkSnapshot(container, latest, options, latestStorage);
+      const content = serializeNetworkLayoutFile({
+        name,
+        options,
+        positions: snapshot.positions,
+        positioned: snapshot.positioned,
+      });
+      const doc = (container as HTMLElement & { ownerDocument?: Document | null }).ownerDocument
+        ?? (typeof document !== "undefined" ? document : null);
+      if (doc) downloadNetworkLayoutFile(doc, networkLayoutFileName(name), content);
+      rememberNetworkLayoutName(latestStorage, latest.context, latest.activeMenu, name);
+    },
+  });
+}
+
+function openNetworkPositions(container: HTMLElement): void {
+  const record = workspaceRenderRecords.get(container);
+  if (!record) return;
+  const state = record.state;
+  openOpenNetworkPositionsDialog({
+    host: container,
+    locale: state.locale,
+    onOpen: (file: NetworkLayoutFile) => {
+      const latestRecord = workspaceRenderRecords.get(container);
+      const latest = latestRecord?.state ?? state;
+      const storage = networkStorage();
+      const validIds = new Set(latest.activities.map((activity) => activity.id));
+      applyNetworkLayoutFile(storage, latest.context, latest.activeMenu, file, validIds);
+      releaseNetworkHold(latestRecord?.options.autoReorg, networkHoldKey(latest));
+      rerenderWorkspaceRows(container);
+    },
+  });
+}
+
+/**
  * Help Ch.7 "Reorganize the Activity Network layout" (:18883-18895):
  * - Reorganize moves every box the operator has not positioned;
  * - Reorganize All moves every box including the positioned ones.
@@ -1578,7 +1669,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     }
   });
   container.addEventListener("click", (event) => {
-    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-desktop-window],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-tabgroup-tab],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-move],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-network-options-open],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
+    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-desktop-window],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-tabgroup-tab],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-move],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-network-options-open],[data-network-save-positions],[data-network-open-positions],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
     if (!target) return;
     const record = workspaceRenderRecords.get(container);
     if (!record) return;
@@ -2033,6 +2124,14 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     }
     if (target.dataset.networkOptionsOpen !== undefined) {
       openActivityNetworkOptions(container);
+      return;
+    }
+    if (target.dataset.networkSavePositions !== undefined) {
+      saveNetworkPositions(container);
+      return;
+    }
+    if (target.dataset.networkOpenPositions !== undefined) {
+      openNetworkPositions(container);
       return;
     }
     if (target.dataset.ganttRelationshipsToggle !== undefined) {
@@ -2973,6 +3072,8 @@ function networkLayoutMenuItems(state: WorkspaceState, separatorFirst = false): 
     contextItem(state, "network-reorganize", { en: "Reorganize", fa: "بازسازمان‌دهی" }, "network", { separator: separatorFirst }),
     contextItem(state, "network-reorganize-all", { en: "Reorganize All", fa: "بازسازمان‌دهی همه" }, "network"),
     contextItem(state, "network-options", { en: "Activity Network Options…", fa: "گزینه‌های شبکهٔ فعالیت‌ها…" }, "settings"),
+    contextItem(state, "network-save-positions", { en: "Save Network Positions…", fa: "ذخیرهٔ موقعیت‌های شبکه…" }, "export"),
+    contextItem(state, "network-open-positions", { en: "Open Network Positions…", fa: "بازکردن موقعیت‌های شبکه…" }, "open"),
   ];
 }
 
@@ -3227,6 +3328,12 @@ function runWorkspaceMenuCommand(
       return;
     case "network-options":
       openActivityNetworkOptions(container);
+      return;
+    case "network-save-positions":
+      saveNetworkPositions(container);
+      return;
+    case "network-open-positions":
+      openNetworkPositions(container);
       return;
     case "reset-table-split":
       resetTableSplit(container);
@@ -7714,6 +7821,14 @@ function renderLayoutOptionsDialog(state: WorkspaceState, t: WorkspaceLabels, op
         ${traceAvailable ? "" : `<p>${escapeHtml(uiText(state.locale, "Trace Logic needs a selected activity and persisted relationships. Select an activity with loaded logic to enable it.", "ردیابی منطق به یک فعالیت انتخاب‌شده و روابط ذخیره‌شده نیاز دارد. برای فعال‌شدن، فعالیتی با منطق بارگذاری‌شده انتخاب کنید."))}</p>`}
         ${usageAvailable ? "" : `<p>${escapeHtml(uiText(state.locale, "The Activity Usage views need stored assignment periods for this project. They stay disabled instead of drawing a fabricated zero profile.", "نماهای مصرف فعالیت به دوره‌های تخصیص ذخیره‌شده برای این پروژه نیاز دارند. برای پرهیز از رسم نیم‌رخ صفر ساختگی، غیرفعال می‌مانند."))}</p>`}
       </section>
+      ${networkAvailable ? `<section class="cp-layout-options-section">
+        <h3>${escapeHtml(uiText(state.locale, "Activity Network", "شبکهٔ فعالیت‌ها"))}</h3>
+        <div class="cp-layout-options-actions">
+          <button type="button" data-network-save-positions>${escapeHtml(uiText(state.locale, "Save Network Positions…", "ذخیرهٔ موقعیت‌های شبکه…"))}</button>
+          <button type="button" data-network-open-positions>${escapeHtml(uiText(state.locale, "Open Network Positions…", "بازکردن موقعیت‌های شبکه…"))}</button>
+        </div>
+        <p>${escapeHtml(uiText(state.locale, "Save writes an .anp layout file with the network options, box template and box positions; Open applies a saved .anp file to this project's Activity Network.", "ذخیره فایل چیدمان .anp را با گزینه‌های شبکه، الگوی کادر و موقعیت کادرها می‌نویسد؛ بازکردن فایل .anp ذخیره‌شده را روی شبکهٔ فعالیت این پروژه اعمال می‌کند."))}</p>
+      </section>` : ""}
       <section class="cp-layout-options-section">
         <h3>${escapeHtml(uiText(state.locale, "Timescale", "مقیاس زمانی"))}</h3>
         <label>${escapeHtml(uiText(state.locale, "Display interval", "بازه نمایش"))}
