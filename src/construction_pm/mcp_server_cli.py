@@ -23,6 +23,7 @@ from .ai_action_compliance_tools import build_compliance_dependencies
 from .ai_action_coaching_tools import build_coaching_dependencies
 from .ai_action_risk_tools import build_risk_dependencies
 from .ai_action_team_tools import build_team_dependencies
+from .ai_action_document_tools import DocumentToolDependencies
 from .ai_action_report_intelligence_tools import ReportToolDependencies
 from .ai_action_runtime import AIActionRuntimeError
 from .ai_action_tool_registry import build_ai_action_tools
@@ -71,6 +72,13 @@ from .report_persistence import SQLiteReportStore
 from .report_schedules import ReportScheduleService, SQLiteReportScheduleStore
 from .risk_persistence import SQLiteRiskStore
 from .coaching_persistence import SQLiteCoachingSessionStore
+from .document_api import DocumentAPI
+from .document_application import DocumentApplicationService
+from .document_content_repository import SQLiteDocumentContentRepository
+from .document_persistence import (
+    RolePermissionDocumentLifecycleAuthorizer,
+    SQLiteDocumentStore,
+)
 from .schedule_input_snapshot_repository import SQLiteScheduleInputSnapshotRepository
 
 
@@ -243,6 +251,29 @@ def main() -> None:
         authorization_policy=policy,
         project_access=project_access,
     )
+    # The Work Products and Documents tools read the same document register the Documents
+    # window serves, on the connection the connector was pointed at. initialize() is the
+    # explicit CREATE TABLE IF NOT EXISTS every connector store already calls; the rows are
+    # the deployed database's own, so an ephemeral store still answers with empty lists
+    # instead of an invented document.
+    connector_documents_store = SQLiteDocumentStore(conn)
+    connector_documents_store.initialize()
+    connector_document_content = SQLiteDocumentContentRepository(conn)
+    connector_document_content.initialize()
+    connector_document_api = DocumentAPI(
+        DocumentApplicationService(
+            connector_documents_store,
+            policy,
+            RolePermissionDocumentLifecycleAuthorizer(),
+            transaction_manager,
+            content_repository=connector_document_content,
+        )
+    )
+    connector_documents = DocumentToolDependencies(
+        document_api=connector_document_api,
+        authorization_policy=policy,
+        project_access=project_access,
+    )
 
     tools = build_ai_action_tools(
         idempotency_store=idempotency_store,
@@ -259,6 +290,7 @@ def main() -> None:
         coaching=connector_coaching,
         bids=connector_bids,
         teams=connector_teams,
+        documents=connector_documents,
     )
     register_tools_as_capabilities(registry, tools)
 

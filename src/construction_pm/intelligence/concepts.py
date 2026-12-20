@@ -787,6 +787,23 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
         ("变更申请",),
         ("परिवर्तन अनुरोध",),
     ),
+    _concept(
+        "document",
+        "general",
+        "document",
+        "A stored Work Product or Document record in the project library, with its status, "
+        "content reference and immutable content versions (Help v26, Work Products and Documents).",
+        ("سند", "اسناد", "مدرک", "مدارک"),
+        ("مستند", "مستندات", "المستندات", "وثيقة", "وثائق", "الوثائق"),
+        ("belge", "belgeler", "doküman"),
+        ("document", "documents"),
+        ("dokument", "dokumente", "unterlage"),
+        ("documento", "documentos"),
+        ("документ", "документы"),
+        ("文档", "文件"),
+        ("दस्तावेज़", "दस्तावेज"),
+        en=("document", "documents"),
+    ),
 )
 
 
