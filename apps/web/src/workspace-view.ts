@@ -103,7 +103,19 @@ import {
   type WorkspaceWbsClipboardEntry,
 } from "./workspace-wbs-clipboard.js";
 import { anchorPoint, openContextMenu, type ContextMenuItem } from "./workspace-context-menu.js";
-import { clampNetworkZoom, NETWORK_ZOOM_MAX, NETWORK_ZOOM_MIN, readNetworkZoom, renderActivityNetwork, storeNetworkZoom } from "./workspace-network.js";
+import { clampNetworkZoom, NETWORK_ZOOM_MAX, NETWORK_ZOOM_MIN, readNetworkZoom, renderActivityNetwork, storeNetworkZoom, type ActivityNetworkRenderOptions } from "./workspace-network.js";
+import {
+  movedNetworkPosition,
+  openNetworkOptionsDialog,
+  readNetworkOptions,
+  readNetworkPositions,
+  releaseNetworkHold,
+  resolveNetworkPositions,
+  storeNetworkOptions,
+  storeNetworkPositions,
+  type ActivityNetworkOptions,
+  type ActivityNetworkPosition,
+} from "./workspace-network-options.js";
 import { readTraceLogicDepths, renderTraceLogic, storeTraceLogicDepths } from "./workspace-trace-logic.js";
 import {
   ACTIVITY_USAGE_DEFAULT_PREFS,
@@ -340,6 +352,50 @@ function networkZoomStorageKey(state: WorkspaceState): string {
     encodeURIComponent(state.context.project_id),
     state.activeMenu,
   ].join(":");
+}
+
+function networkStorage(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function networkHoldKey(state: WorkspaceState): string {
+  return [
+    encodeURIComponent(state.context.tenant_id ?? ""),
+    encodeURIComponent(state.context.project_id),
+    state.activeMenu,
+  ].join(":");
+}
+
+/**
+ * Resolves the options, user-positioned boxes and Auto-Reorganization hold the Activity Network
+ * paints with. Help Ch.7 :18850-18895 names the layout choices; Ch.11 :24285-24339 says the switch
+ * holds the active window's arrangement still until a view change, filter, cut, copy, paste or
+ * refresh reorganizes it (the controller epoch advances on every one of those).
+ */
+function buildNetworkRenderOptions(
+  state: WorkspaceState,
+  options: WorkspaceRendererOptions,
+): { options: ActivityNetworkOptions; userPositions: Record<string, ActivityNetworkPosition>; render: ActivityNetworkRenderOptions } {
+  const storage = networkStorage();
+  const settings = readNetworkOptions(storage, state.context, state.activeMenu);
+  const userPositions = readNetworkPositions(storage, state.context, state.activeMenu);
+  const controller = options.autoReorg;
+  const disabled = Boolean(controller && !controller.isEnabled("schedule"));
+  const epoch = controller?.epoch ?? 0;
+  const key = networkHoldKey(state);
+  return {
+    options: settings,
+    userPositions,
+    render: {
+      options: settings,
+      userPositions,
+      resolvePositions: (computed) => resolveNetworkPositions({ computed, user: userPositions, disabled, controller, key, epoch }),
+    },
+  };
 }
 
 /** The network needs persisted activities and relationships; the table does not. */
@@ -908,6 +964,112 @@ function fitNetworkZoom(section: HTMLElement): number {
   return clampNetworkZoom(Math.min(availableWidth / baseWidth, availableHeight / baseHeight, 1));
 }
 
+/** Layout signature of the last network paint per host, so "Always Zoom to Best Fit After Reorganize" only reacts to a reorganize. */
+const lastNetworkSignatures = new WeakMap<HTMLElement, string>();
+
+/** Opens Help's Activity Network Options dialog (View > Activity Network > Activity Network Options, Ch.7 p.22). */
+export function openActivityNetworkOptions(container: HTMLElement): void {
+  const record = workspaceRenderRecords.get(container);
+  if (!record) return;
+  const initial = record.state;
+  openNetworkOptionsDialog({
+    host: container,
+    locale: initial.locale,
+    options: readNetworkOptions(networkStorage(), initial.context, initial.activeMenu),
+    onApply: (next) => {
+      const latest = workspaceRenderRecords.get(container)?.state ?? initial;
+      storeNetworkOptions(networkStorage(), latest.context, latest.activeMenu, next);
+      rerenderWorkspaceRows(container);
+    },
+  });
+}
+
+/**
+ * Help Ch.7 "Reorganize the Activity Network layout" (:18883-18895):
+ * - Reorganize moves every box the operator has not positioned;
+ * - Reorganize All moves every box including the positioned ones.
+ * The fresh calculator layout always moves the unpositioned boxes; releasing the
+ * Auto-Reorganization hold lets them move while that switch stays off, and the
+ * positioned map is cleared only for Reorganize All.
+ */
+function reorganizeActivityNetwork(container: HTMLElement, includePositioned: boolean): void {
+  const record = workspaceRenderRecords.get(container);
+  if (!record) return;
+  const state = record.state;
+  const storage = networkStorage();
+  if (includePositioned) {
+    storeNetworkPositions(storage, state.context, state.activeMenu, {});
+  }
+  releaseNetworkHold(record.options.autoReorg, networkHoldKey(state));
+  rerenderWorkspaceRows(container);
+  const section = container.querySelector<HTMLElement>("[data-network-view]");
+  const settings = readNetworkOptions(networkStorage(), state.context, state.activeMenu);
+  if (section && settings.alwaysZoomToBestFit) applyNetworkZoom(section, fitNetworkZoom(section));
+}
+
+const NETWORK_DRAG_THRESHOLD = 4;
+
+/**
+ * Dragging a box positions it for this project/window (Help Ch.7 :18892-18895 treats positioned
+ * boxes as the ones Reorganize leaves alone). Coordinates are stored in the unscaled viewBox, so
+ * the drag delta is divided by the rendered SVG scale. A press that travels less than four pixels
+ * stays a click and selects the activity.
+ */
+function beginNetworkNodeDrag(
+  container: HTMLElement,
+  node: Element,
+  event: PointerEvent,
+  onLanded: () => void,
+): void {
+  const activityId = node.getAttribute("data-gantt-activity-id") ?? "";
+  const section = node.closest<HTMLElement>("[data-network-view]");
+  if (!activityId || !section) return;
+  const svg = section.querySelector<SVGSVGElement>(".cp-network-svg");
+  const baseWidth = Number(section.dataset.networkBaseWidth);
+  let scale = Number(section.dataset.networkZoom) || 1;
+  const rect = typeof svg?.getBoundingClientRect === "function" ? svg.getBoundingClientRect() : null;
+  if (rect && rect.width > 0 && Number.isFinite(baseWidth) && baseWidth > 0) scale = rect.width / baseWidth;
+  if (!Number.isFinite(scale) || scale <= 0) scale = 1;
+  const origin = { x: event.clientX, y: event.clientY };
+  const startX = Number(node.getAttribute("data-network-x")) || 0;
+  const startY = Number(node.getAttribute("data-network-y")) || 0;
+  let moved = false;
+  const move = (moveEvent: PointerEvent): void => {
+    const dx = moveEvent.clientX - origin.x;
+    const dy = moveEvent.clientY - origin.y;
+    if (!moved && Math.hypot(dx, dy) < NETWORK_DRAG_THRESHOLD) return;
+    moved = true;
+    node.setAttribute("transform", `translate(${(dx / scale).toFixed(1)}, ${(dy / scale).toFixed(1)})`);
+  };
+  const teardown = (): void => {
+    container.removeEventListener("pointermove", move);
+    container.removeEventListener("pointerup", finish);
+    container.removeEventListener("pointercancel", cancel);
+  };
+  const finish = (upEvent: PointerEvent): void => {
+    teardown();
+    if (!moved) return;
+    const record = workspaceRenderRecords.get(container);
+    if (!record) return;
+    const dx = upEvent.clientX - origin.x;
+    const dy = upEvent.clientY - origin.y;
+    const state = record.state;
+    const storage = networkStorage();
+    const next = { ...readNetworkPositions(storage, state.context, state.activeMenu) };
+    next[activityId] = movedNetworkPosition({ x: startX, y: startY }, dx, dy, scale);
+    storeNetworkPositions(storage, state.context, state.activeMenu, next);
+    onLanded();
+    rerenderWorkspaceRows(container);
+  };
+  const cancel = (): void => {
+    teardown();
+  };
+  try { (node as Element & { setPointerCapture?: (id: number) => void }).setPointerCapture?.(event.pointerId); } catch { /* optional pointer capture */ }
+  container.addEventListener("pointermove", move);
+  container.addEventListener("pointerup", finish);
+  container.addEventListener("pointercancel", cancel);
+}
+
 /** The press must travel this far before a tab press becomes a drag, so a click still activates a tab. */
 const TAB_GROUP_DRAG_THRESHOLD = 6;
 
@@ -1073,6 +1235,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
   // WS-011: a tab press that travelled far enough to tile is a drop, not a click; the flag lets the
   // release apply the arrangement and swallows the click event the browser still fires afterwards.
   let tabGroupDragLanded = false;
+  let networkDragLanded = false;
   if (typeof container.addEventListener !== "function" || workspaceEventDelegation.has(container)) return;
   workspaceEventDelegation.add(container);
   // The activity table and the chart are one vertical surface: scrolling
@@ -1119,6 +1282,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
   }, true);
   container.addEventListener("pointerdown", (event) => {
     tabGroupDragLanded = false;
+    networkDragLanded = false;
     const target = event.target as HTMLElement | null;
     const columnHandle = target?.closest?.<HTMLElement>("[data-column-resize]");
     if (columnHandle) {
@@ -1153,6 +1317,13 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     // resolved geometrically against the row's primary duration bar. Secondary
     // buttons keep their context-menu behaviour.
     if (event.button !== 0) return;
+    // Help Ch.7 :18892-18895 — a box dragged in the Activity Network is positioned by the
+    // operator, so Reorganize later leaves it where it was dropped.
+    const networkNode = target?.closest?.<Element>("[data-network-view] [data-gantt-activity-id]");
+    if (networkNode) {
+      beginNetworkNodeDrag(container, networkNode, event, () => { networkDragLanded = true; });
+      return;
+    }
     const gantt = target?.closest?.<HTMLElement>("#cp-gantt");
     let primaryBar: HTMLElement | null = null;
     let activityRow: HTMLElement | null = null;
@@ -1407,7 +1578,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     }
   });
   container.addEventListener("click", (event) => {
-    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-desktop-window],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-tabgroup-tab],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-move],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
+    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-desktop-window],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-tabgroup-tab],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-move],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-network-options-open],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
     if (!target) return;
     const record = workspaceRenderRecords.get(container);
     if (!record) return;
@@ -1860,11 +2031,18 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       applyNetworkZoom(section, next);
       return;
     }
+    if (target.dataset.networkOptionsOpen !== undefined) {
+      openActivityNetworkOptions(container);
+      return;
+    }
     if (target.dataset.ganttRelationshipsToggle !== undefined) {
       options.onGanttRelationshipsChange?.(target.dataset.ganttRelationshipsToggle === "true");
       return;
     }
     if (target.dataset.ganttActivityId) {
+      // A drag that positioned a network box ended in a repaint; the click the browser fires
+      // afterwards must not also change the selected activity.
+      if (networkDragLanded && typeof target.closest === "function" && target.closest("[data-network-view]")) return;
       const activityId = target.dataset.ganttActivityId;
       return void options.onGanttActivitySelect?.(
         activityId,
@@ -2350,6 +2528,7 @@ export type WorkspaceContextKind =
   | "gantt-timescale"
   | "network-activity"
   | "network-link"
+  | "network-empty"
   | "project-row";
 
 export type WorkspaceContextTarget = {
@@ -2388,7 +2567,8 @@ function workspaceContextAt(target: HTMLElement): WorkspaceContextTarget | null 
     const node = closest<HTMLElement>("[data-network-view] [data-gantt-activity-id]");
     const activityId = node?.dataset.ganttActivityId ?? "";
     if (activityId) return { kind: "network-activity", activityId, anchor: node as HTMLElement };
-    return null;
+    // Blank space inside the layout still owns Help Ch.7's Reorganize commands (:18892-18895).
+    return { kind: "network-empty", anchor: network };
   }
   const link = closest<SVGPathElement>("[data-gantt-link],[data-gantt-link-hit]");
   const relationshipId = link?.dataset.ganttLink ?? link?.dataset.ganttLinkHit;
@@ -2787,6 +2967,19 @@ function projectRowMenuItems(record: WorkspaceRenderRecord, projectId: string): 
   return [contextItem(state, "scenario.create-reflection", SCENARIO_CREATE_REFLECTION_LABEL, "copy")];
 }
 
+/** Help Ch.7 "Reorganize the Activity Network layout" (:18883-18895) and the options dialog. */
+function networkLayoutMenuItems(state: WorkspaceState, separatorFirst = false): ContextMenuItem[] {
+  return [
+    contextItem(state, "network-reorganize", { en: "Reorganize", fa: "بازسازمان‌دهی" }, "network", { separator: separatorFirst }),
+    contextItem(state, "network-reorganize-all", { en: "Reorganize All", fa: "بازسازمان‌دهی همه" }, "network"),
+    contextItem(state, "network-options", { en: "Activity Network Options…", fa: "گزینه‌های شبکهٔ فعالیت‌ها…" }, "settings"),
+  ];
+}
+
+function networkEmptyMenuItems(state: WorkspaceState): ContextMenuItem[] {
+  return networkLayoutMenuItems(state);
+}
+
 export function workspaceMenuItems(record: WorkspaceRenderRecord, context: WorkspaceContextTarget): ContextMenuItem[] {
   const { state, options } = record;
   const lineNumbers = (record.options.presentation ?? DEFAULT_PRESENTATION).table.lineNumbers;
@@ -2800,8 +2993,9 @@ export function workspaceMenuItems(record: WorkspaceRenderRecord, context: Works
     }
     case "gantt-activity": return activityMenuItems(state, options, context.activityId, true, lineNumbers);
     case "gantt-link": return ganttLinkMenuItems(state, context.relationshipId);
-    case "network-activity": return activityMenuItems(state, options, context.activityId, true, lineNumbers);
-    case "network-link": return ganttLinkMenuItems(state, context.relationshipId);
+    case "network-activity": return [...activityMenuItems(state, options, context.activityId, true, lineNumbers), ...networkLayoutMenuItems(state, true)];
+    case "network-link": return [...ganttLinkMenuItems(state, context.relationshipId), ...networkLayoutMenuItems(state, true)];
+    case "network-empty": return networkEmptyMenuItems(state);
     case "gantt-wbs": {
       const collapsed = getCollapsedWbsIds(state.context.project_id).has(context.wbsId ?? "");
       return wbsMenuItems(state, context.wbsId, collapsed);
@@ -2824,6 +3018,7 @@ const CONTEXT_MENU_LABELS: Record<WorkspaceContextKind, { en: string; fa: string
   "gantt-timescale": { en: "Timescale", fa: "مقیاس زمانی" },
   "network-activity": { en: "Network Activity", fa: "فعالیت شبکه" },
   "network-link": { en: "Relationship", fa: "رابطه" },
+  "network-empty": { en: "Activity Network", fa: "شبکهٔ فعالیت‌ها" },
   "project-row": { en: "Project", fa: "پروژه" },
 };
 
@@ -3023,6 +3218,15 @@ function runWorkspaceMenuCommand(
       return;
     case "layout-options":
       openLayoutOptionsDialog(container);
+      return;
+    case "network-reorganize":
+      reorganizeActivityNetwork(container, false);
+      return;
+    case "network-reorganize-all":
+      reorganizeActivityNetwork(container, true);
+      return;
+    case "network-options":
+      openActivityNetworkOptions(container);
       return;
     case "reset-table-split":
       resetTableSplit(container);
@@ -4007,7 +4211,7 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
                 </section>
                 ${topLayout === "table-only" ? "" : `<div class="cp-p6-splitter" data-panel-splitter role="separator" aria-orientation="vertical" tabindex="0" aria-label="${escapeAttribute(topLayout === "activity-network" ? uiText(state.locale, "Resize table and Activity Network", "تغییر اندازهٔ جدول و شبکهٔ فعالیت‌ها") : uiText(state.locale, "Resize table and Gantt", "تغییر اندازهٔ جدول و گانت"))}" aria-valuemin="${MIN_TABLE_SPLIT}" aria-valuemax="${MAX_TABLE_SPLIT}" aria-valuenow="${tableSplit.toFixed(0)}" data-resize-handle="table-gantt"><span></span></div>
                 ${topLayout === "activity-network"
-                  ? renderActivityNetwork(state.activities, state.relationships, state.locale, state.selectedActivityId, readNetworkZoom(networkZoomStorageKey(state)), networkZoomStorageKey(state))
+                  ? renderActivityNetwork(state.activities, state.relationships, state.locale, state.selectedActivityId, readNetworkZoom(networkZoomStorageKey(state)), networkZoomStorageKey(state), buildNetworkRenderOptions(state, options).render)
                   : `<section id="cp-gantt" class="cp-panel cp-gantt" ${!state.visiblePanels.gantt ? "hidden" : ""}${printMarks.ganttChart ? "" : " data-print-include=\"off\""} data-workspace-menu="schedule" tabindex="-1">
                   <div class="cp-p6-gantt-head">
                     <h2>${escapeHtml(t.gantt)}</h2>
@@ -4146,6 +4350,27 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
   `;
 
   workspaceRenderRecords.set(container, { state, options });
+  // Help Ch.7 :18862-18863 — "Always Zoom to Best Fit After Reorganize" reacts when the layout
+  // actually changed, not when a selection repainted the same diagram.
+  if (topLayout === "activity-network") {
+    const section = typeof container.querySelector === "function" ? container.querySelector<HTMLElement>("[data-network-view]") : null;
+    if (section) {
+      const nodes = typeof section.querySelectorAll === "function"
+        ? Array.from(section.querySelectorAll<Element>("[data-gantt-activity-id]"))
+        : [];
+      const signature = [
+        section.dataset?.networkBaseWidth ?? "",
+        section.dataset?.networkBaseHeight ?? "",
+        nodes.map((node) => `${node.getAttribute("data-gantt-activity-id")}:${node.getAttribute("data-network-x")},${node.getAttribute("data-network-y")}`).join("|"),
+      ].join("/");
+      const previous = lastNetworkSignatures.get(container);
+      lastNetworkSignatures.set(container, signature);
+      if (previous !== undefined && previous !== signature) {
+        const settings = readNetworkOptions(networkStorage(), state.context, state.activeMenu);
+        if (settings.alwaysZoomToBestFit) applyNetworkZoom(section, fitNetworkZoom(section));
+      }
+    }
+  }
   if (!workspaceEventDelegation.has(container)) bindWorkspaceEvents(container);
   const detailsSurface = container.querySelector?.<HTMLElement>("#cp-details");
   if (detailsSurface && bottomLayout === "details") options.enhanceActivityDetails?.(detailsSurface, state);

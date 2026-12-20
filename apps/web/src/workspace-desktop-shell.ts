@@ -210,6 +210,7 @@ export type DesktopCommand =
   | "view.top-table"
   | "view.top-table-gantt"
   | "view.top-network"
+  | "view.network-options"
   | "view.bottom-details"
   | "view.bottom-trace"
   | "view.bottom-usage-spreadsheet"
@@ -1551,6 +1552,19 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
           command: "view.top-network",
           checked: state.activityTopLayout === "activity-network",
           disabledReason: !layoutScopeOk ? layoutScopeReason : caps.hasRelationships ? undefined : unavailable(REASONS.noRelationships, locale),
+        },
+        {
+          // Help Ch.7 printed p.22 of 48: "Choose View, Activity Network, Activity Network Options."
+          id: "view.activity-network",
+          label: { en: "Activity Network", fa: "شبکهٔ فعالیت‌ها" },
+          submenu: [
+            {
+              id: "view.network-options",
+              label: { en: "Activity Network Options…", fa: "گزینه‌های شبکهٔ فعالیت‌ها…" },
+              command: "view.network-options",
+              disabledReason: !layoutScopeOk ? layoutScopeReason : caps.hasRelationships ? undefined : unavailable(REASONS.noRelationships, locale),
+            },
+          ],
         },
         {
           id: "view.bottom-details",

@@ -5943,7 +5943,8 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 .cp-p6 .cp-p6-network .cp-register-notice { margin: 4px 8px; }
 .cp-p6 .cp-network-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 4px; background: #f7f9fb; }
 .cp-p6 .cp-network-svg { display: block; }
-.cp-p6 .cp-network-node { cursor: pointer; }
+.cp-p6 .cp-network-node { cursor: grab; }
+.cp-p6 .cp-network-node:active { cursor: grabbing; }
 .cp-p6 .cp-network-node-surface { fill: #fff; stroke: #9db4cc; stroke-width: 1; }
 .cp-p6 .cp-network-node-accent { fill: #4a7bb7; }
 .cp-p6 .cp-network-node.is-critical .cp-network-node-accent { fill: #c0392b; }
@@ -8014,6 +8015,19 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 /* Activities Layout Options dialog — native modal with compact engineering controls. */
 .cp-layout-options-dialog{width:min(560px,calc(100vw - 28px));max-width:560px;max-height:min(82vh,680px);padding:0;border:1px solid #9eafc2;border-radius:4px;background:#fff;color:#20344c;box-shadow:0 18px 55px #14253b45}
 .cp-layout-options-dialog::backdrop{background:#10243b66}
+/* Activity Network Options dialog (Help v26 Ch.7 printed p.22 of 48). */
+.cp-network-options-dialog{width:min(520px,calc(100vw - 28px));max-width:520px;max-height:min(82vh,660px);padding:0;border:1px solid #9eafc2;border-radius:4px;background:#fff;color:#20344c;box-shadow:0 18px 55px #14253b45}
+.cp-network-options-dialog::backdrop{background:#10243b66}
+.cp-network-options-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;border-bottom:1px solid #cbd5e1;background:#edf2f8}
+.cp-network-options-head strong{color:#173d68;font-size:14px}
+.cp-network-options-close{border:0;background:transparent;font-size:18px;line-height:1;cursor:pointer;color:#33465c}
+.cp-network-options-dialog fieldset{margin:10px 15px;border:1px solid #d7e0ea;border-radius:3px;padding:8px 10px}
+.cp-network-options-dialog legend{padding:0 4px;font-size:12px;font-weight:700;color:#173d68}
+.cp-network-options-dialog fieldset label{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:12px}
+.cp-network-options-dialog input[type="number"]{width:72px;padding:2px 4px}
+.cp-network-options-note{margin:8px 15px;color:#4a5c70;font-size:11px}
+.cp-network-options-foot{display:flex;justify-content:flex-end;gap:8px;padding:10px 15px;border-top:1px solid #cbd5e1;background:#f5f8fb}
+.cp-network-options-foot button{padding:4px 12px}
 .cp-layout-options-form{display:flex;flex-direction:column;max-height:inherit}
 .cp-layout-options-form>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;border-bottom:1px solid #cbd5e1;background:#edf2f8}
 .cp-layout-options-form>header small{color:#6b7b8f;font-size:10px}

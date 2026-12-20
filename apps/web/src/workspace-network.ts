@@ -1,5 +1,11 @@
 import type { WorkspaceActivityRow, WorkspaceRelationshipRow, WorkspaceRelationshipType } from "./workspace-model.js";
 import { translateWorkspaceUiText } from "./workspace-localization.js";
+import {
+  NETWORK_OPTIONS_DEFAULTS,
+  normalizeNetworkOptions,
+  type ActivityNetworkOptions,
+  type ActivityNetworkPosition,
+} from "./workspace-network-options.js";
 
 /**
  * Presentation-only Activity Network.
@@ -9,6 +15,13 @@ import { translateWorkspaceUiText } from "./workspace-localization.js";
  * never infers missing logic and never invents nodes or edges. Level assignment
  * is a deterministic longest-path layout over the stored predecessor/successor
  * pairs, so the same revision always renders the same diagram.
+ *
+ * Help v26 Ch.7 (:18850-18895) adds the layout choices this module now applies:
+ * Organization Options, Adjust to Show All Relationships, Always Zoom to Best Fit,
+ * Show Progress, vertical/horizontal spacing factors, Network Order Options
+ * (Longest on Top / Shortest on Top), user-positioned boxes and Reorganize /
+ * Reorganize All. Where Help states an outcome but not an algorithm, the
+ * conservative deterministic reading is documented beside the function.
  */
 
 export type ActivityNetworkNode = {
@@ -38,6 +51,23 @@ export type ActivityNetworkModel = {
   cycleDetected: boolean;
   omittedActivities: number;
   omittedRelationships: number;
+};
+
+export type ActivityNetworkRenderOptions = {
+  /** Activity Network Layout tab values (Help Ch.7 p.22 of 48). */
+  options?: unknown;
+  /** Boxes the operator positioned; these win over the calculator and Reorganize keeps them. */
+  userPositions?: Readonly<Record<string, ActivityNetworkPosition>>;
+  /** Auto-Reorganization resolution over the calculator's coordinates (Help Ch.11 p.26). */
+  resolvePositions?: (computed: Record<string, ActivityNetworkPosition>) => Record<string, ActivityNetworkPosition>;
+};
+
+export type ActivityNetworkLayout = {
+  positions: Record<string, ActivityNetworkPosition>;
+  width: number;
+  height: number;
+  rowCount: number;
+  levelCount: number;
 };
 
 export const MAX_NETWORK_ACTIVITIES = 150;
@@ -186,6 +216,210 @@ export function buildActivityNetwork(
   };
 }
 
+type LayoutNode = { id: string; level: number; row: number; index: number };
+
+/**
+ * Calculates each box's coordinate for the current options.
+ *
+ * - Network Order Options (:18867-18870): connected groups are stacked by their
+ *   longest linked path — descending for Longest on Top, ascending for Shortest on
+ *   Top — with the first visible activity breaking ties.
+ * - Adjust to Show All Relationships (:18858-18861): boxes inside a level are
+ *   ordered by the average vertical position of their predecessors (stable
+ *   barycenter) and every row gap grows by half when a relationship skips a level,
+ *   the conservative deterministic reading of "reposition the boxes so all lines
+ *   are visible".
+ * - Organize Along the Top / Organize Centered (:18855-18857): the top mode aligns
+ *   the boxes row by row; the centered mode shifts each box toward the average
+ *   centre of its predecessors (or successors when it has none yet), resolving
+ *   collisions downward by one row gap.
+ * - Spacing factors multiply the horizontal and vertical gaps.
+ */
+export function layoutActivityNetwork(
+  model: ActivityNetworkModel,
+  rawOptions?: unknown,
+  userPositions?: Readonly<Record<string, ActivityNetworkPosition>>,
+): ActivityNetworkLayout {
+  const options: ActivityNetworkOptions = normalizeNetworkOptions(rawOptions ?? NETWORK_OPTIONS_DEFAULTS);
+  const nodes: LayoutNode[] = model.nodes.map((node, index) => ({
+    id: node.id,
+    level: node.level,
+    row: node.row,
+    index,
+  }));
+  const nodeById = new Map(nodes.map((node) => [node.id, node] as const));
+
+  // Connected groups over the persisted edges; an isolated node is its own group.
+  const parent = new Map<string, string>();
+  for (const node of nodes) parent.set(node.id, node.id);
+  const find = (start: string): string => {
+    let root = start;
+    while ((parent.get(root) ?? root) !== root) root = parent.get(root) ?? root;
+    let cursor = start;
+    while (cursor !== root) {
+      const next = parent.get(cursor) ?? root;
+      parent.set(cursor, root);
+      cursor = next;
+    }
+    return root;
+  };
+  for (const edge of model.edges) {
+    if (!nodeById.has(edge.from) || !nodeById.has(edge.to)) continue;
+    const a = find(edge.from);
+    const b = find(edge.to);
+    if (a !== b) parent.set(b, a);
+  }
+  const components = new Map<string, LayoutNode[]>();
+  for (const node of nodes) {
+    const root = find(node.id);
+    const list = components.get(root) ?? [];
+    list.push(node);
+    components.set(root, list);
+  }
+  const orderedComponents = [...components.values()].map((list) => {
+    const minLevel = Math.min(...list.map((node) => node.level));
+    const maxLevel = Math.max(...list.map((node) => node.level));
+    return { list, path: maxLevel - minLevel + 1, first: Math.min(...list.map((node) => node.index)) };
+  });
+  orderedComponents.sort((a, b) => {
+    if (a.path !== b.path) return options.order === "longest-top" ? b.path - a.path : a.path - b.path;
+    return a.first - b.first;
+  });
+  let rowBase = 0;
+  for (const component of orderedComponents) {
+    const byLevel = new Map<number, LayoutNode[]>();
+    for (const node of component.list) {
+      const list = byLevel.get(node.level) ?? [];
+      list.push(node);
+      byLevel.set(node.level, list);
+    }
+    let span = 0;
+    for (const level of [...byLevel.keys()].sort((a, b) => a - b)) {
+      const list = byLevel.get(level) ?? [];
+      list.sort((a, b) => a.index - b.index);
+      list.forEach((node, row) => { node.row = rowBase + row; });
+      span = Math.max(span, list.length);
+    }
+    rowBase += span;
+  }
+
+  const predecessors = new Map<string, string[]>();
+  const successors = new Map<string, string[]>();
+  for (const node of nodes) {
+    predecessors.set(node.id, []);
+    successors.set(node.id, []);
+  }
+  let skipLevelEdge = false;
+  for (const edge of model.edges) {
+    if (!nodeById.has(edge.from) || !nodeById.has(edge.to)) continue;
+    successors.get(edge.from)?.push(edge.to);
+    predecessors.get(edge.to)?.push(edge.from);
+    const from = nodeById.get(edge.from);
+    const to = nodeById.get(edge.to);
+    if (from && to && to.level - from.level > 1) skipLevelEdge = true;
+  }
+
+  if (options.adjustToShowAllRelationships) {
+    const levelList = new Map<number, LayoutNode[]>();
+    for (const node of nodes) {
+      const list = levelList.get(node.level) ?? [];
+      list.push(node);
+      levelList.set(node.level, list);
+    }
+    for (const level of [...levelList.keys()].sort((a, b) => a - b)) {
+      const list = levelList.get(level) ?? [];
+      const keyOf = (node: LayoutNode): number => {
+        const preds = (predecessors.get(node.id) ?? [])
+          .map((id) => nodeById.get(id))
+          .filter((entry): entry is LayoutNode => entry !== undefined && entry.level < node.level);
+        if (!preds.length) return node.row;
+        return preds.reduce((sum, entry) => sum + entry.row, 0) / preds.length;
+      };
+      list.sort((a, b) => keyOf(a) - keyOf(b) || a.row - b.row || a.index - b.index);
+      list.forEach((node, row) => { node.row = row; });
+    }
+  }
+
+  const colGap = COLUMN_GAP * options.horizontalSpacing;
+  const rowGap = ROW_GAP * options.verticalSpacing * (options.adjustToShowAllRelationships && skipLevelEdge ? 1.5 : 1);
+  const xOf = (level: number): number => PADDING + level * (NODE_WIDTH + colGap);
+  const baseYOf = (row: number): number => PADDING + row * (NODE_HEIGHT + rowGap);
+
+  const positions: Record<string, ActivityNetworkPosition> = {};
+  if (options.organize === "top") {
+    for (const node of nodes) {
+      positions[node.id] = { x: Math.round(xOf(node.level)), y: Math.round(baseYOf(node.row)) };
+    }
+  } else {
+    const centreById = new Map<string, number>();
+    const levelList = new Map<number, LayoutNode[]>();
+    for (const node of nodes) {
+      const list = levelList.get(node.level) ?? [];
+      list.push(node);
+      levelList.set(node.level, list);
+    }
+    for (const level of [...levelList.keys()].sort((a, b) => a - b)) {
+      const list = levelList.get(level) ?? [];
+      const desired = list.map((node) => {
+        const predCentres = (predecessors.get(node.id) ?? [])
+          .filter((id) => (nodeById.get(id)?.level ?? level) < level)
+          .map((id) => centreById.get(id))
+          .filter((value): value is number => typeof value === "number");
+        if (predCentres.length) {
+          return {
+            node,
+            centre: predCentres.reduce((sum, value) => sum + value, 0) / predCentres.length,
+          };
+        }
+        const succCentres = (successors.get(node.id) ?? [])
+          .map((id) => nodeById.get(id))
+          .filter((entry): entry is LayoutNode => entry !== undefined && entry.level > level)
+          .map((entry) => baseYOf(entry.row) + NODE_HEIGHT / 2);
+        if (succCentres.length) {
+          return {
+            node,
+            centre: succCentres.reduce((sum, value) => sum + value, 0) / succCentres.length,
+          };
+        }
+        return { node, centre: baseYOf(node.row) + NODE_HEIGHT / 2 };
+      });
+      desired.sort((a, b) => a.centre - b.centre || a.node.row - b.node.row || a.node.index - b.node.index);
+      let previousBottom = Number.NEGATIVE_INFINITY;
+      for (const entry of desired) {
+        const wanted = entry.centre - NODE_HEIGHT / 2;
+        const y = Math.max(PADDING, wanted, previousBottom + rowGap);
+        const rounded = Math.round(y);
+        positions[entry.node.id] = { x: Math.round(xOf(entry.node.level)), y: rounded };
+        centreById.set(entry.node.id, rounded + NODE_HEIGHT / 2);
+        previousBottom = rounded + NODE_HEIGHT;
+      }
+    }
+  }
+
+  for (const [id, position] of Object.entries(userPositions ?? {})) {
+    if (id in positions) {
+      positions[id] = { x: Math.max(0, Math.round(position.x)), y: Math.max(0, Math.round(position.y)) };
+    }
+  }
+
+  let maxRight = 0;
+  let maxBottom = 0;
+  for (const position of Object.values(positions)) {
+    maxRight = Math.max(maxRight, position.x + NODE_WIDTH);
+    maxBottom = Math.max(maxBottom, position.y + NODE_HEIGHT);
+  }
+  const rowCount = nodes.reduce((count, node) => Math.max(count, node.row + 1), 0);
+  const colWidth = PADDING * 2 + Math.max(1, model.levelCount) * NODE_WIDTH + Math.max(0, model.levelCount - 1) * colGap;
+  const colHeight = PADDING * 2 + Math.max(1, rowCount) * NODE_HEIGHT + Math.max(0, rowCount - 1) * rowGap;
+  return {
+    positions,
+    width: Math.round(Math.max(colWidth, maxRight + PADDING)),
+    height: Math.round(Math.max(colHeight, maxBottom + PADDING)),
+    rowCount,
+    levelCount: model.levelCount,
+  };
+}
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
@@ -201,19 +435,11 @@ function truncate(value: string, max: number): string {
   return value.length > max ? `${value.slice(0, Math.max(0, max - 1))}…` : value;
 }
 
-function nodeX(level: number): number {
-  return PADDING + level * (NODE_WIDTH + COLUMN_GAP);
-}
-
-function nodeY(row: number): number {
-  return PADDING + row * (NODE_HEIGHT + ROW_GAP);
-}
-
-function edgePath(from: ActivityNetworkNode, to: ActivityNetworkNode): string {
-  const sx = nodeX(from.level) + NODE_WIDTH;
-  const sy = nodeY(from.row) + NODE_HEIGHT / 2;
-  const tx = nodeX(to.level);
-  const ty = nodeY(to.row) + NODE_HEIGHT / 2;
+function edgePathAt(from: ActivityNetworkPosition, to: ActivityNetworkPosition): string {
+  const sx = from.x + NODE_WIDTH;
+  const sy = from.y + NODE_HEIGHT / 2;
+  const tx = to.x;
+  const ty = to.y + NODE_HEIGHT / 2;
   if (tx > sx + 12) {
     const middle = sx + (tx - sx) / 2;
     return `M ${sx} ${sy} H ${middle} V ${ty} H ${tx}`;
@@ -229,8 +455,10 @@ export function renderActivityNetwork(
   selectedActivityId: string | null,
   zoom: number = NETWORK_ZOOM_DEFAULT,
   storageKey = "",
+  renderOptions?: ActivityNetworkRenderOptions,
 ): string {
   const model = buildActivityNetwork(activities, relationships);
+  const options = normalizeNetworkOptions(renderOptions?.options ?? NETWORK_OPTIONS_DEFAULTS);
   const t = (en: string, fa: string): string => translateWorkspaceUiText(locale, en, fa);
 
   if (!activities.length) {
@@ -240,12 +468,25 @@ export function renderActivityNetwork(
     ))}</div></section>`;
   }
 
+  const layout = layoutActivityNetwork(model, options, renderOptions?.userPositions);
+  const positions = renderOptions?.resolvePositions
+    ? renderOptions.resolvePositions({ ...layout.positions })
+    : layout.positions;
+  let maxRight = 0;
+  let maxBottom = 0;
+  for (const node of model.nodes) {
+    const position = positions[node.id] ?? layout.positions[node.id];
+    if (!position) continue;
+    maxRight = Math.max(maxRight, position.x + NODE_WIDTH);
+    maxBottom = Math.max(maxBottom, position.y + NODE_HEIGHT);
+  }
+  const baseWidth = Math.round(Math.max(layout.width, maxRight + PADDING));
+  const baseHeight = Math.round(Math.max(layout.height, maxBottom + PADDING));
   const level = clampNetworkZoom(zoom);
-  const baseWidth = PADDING * 2 + Math.max(1, model.levelCount) * NODE_WIDTH + Math.max(0, model.levelCount - 1) * COLUMN_GAP;
-  const baseHeight = PADDING * 2 + Math.max(1, model.rowCount) * NODE_HEIGHT + Math.max(0, model.rowCount - 1) * ROW_GAP;
   const width = Math.round(baseWidth * level);
   const height = Math.round(baseHeight * level);
-  const nodesById = new Map(model.nodes.map((node) => [node.id, node]));
+  const nodesById = new Map(model.nodes.map((node) => [node.id, node] as const));
+  const userPositions = renderOptions?.userPositions ?? {};
 
   const edgeMarkup = model.edges
     .filter((edge) => nodesById.has(edge.from) && nodesById.has(edge.to))
@@ -253,22 +494,28 @@ export function renderActivityNetwork(
       const from = nodesById.get(edge.from);
       const to = nodesById.get(edge.to);
       if (!from || !to) return "";
-      const sx = nodeX(from.level) + NODE_WIDTH;
-      const sy = nodeY(from.row) + NODE_HEIGHT / 2;
-      const tx = nodeX(to.level);
-      const ty = nodeY(to.row) + NODE_HEIGHT / 2;
+      const fromPosition = positions[from.id] ?? layout.positions[from.id] ?? { x: PADDING, y: PADDING };
+      const toPosition = positions[to.id] ?? layout.positions[to.id] ?? { x: PADDING, y: PADDING };
+      const sx = fromPosition.x + NODE_WIDTH;
+      const sy = fromPosition.y + NODE_HEIGHT / 2;
+      const tx = toPosition.x;
+      const ty = toPosition.y + NODE_HEIGHT / 2;
       const labelX = tx > sx + 12 ? sx + (tx - sx) / 2 + 4 : Math.max(sx, tx) + 14;
       const labelY = (sy + ty) / 2 - 5;
       const title = `${edge.type} ${edge.from} → ${edge.to}${edge.lagValue === "0" ? "" : ` (${edge.lagValue} ${edge.lagUnit})`}`;
-      return `<g class="cp-network-edge-group${from.critical && to.critical ? " is-critical" : ""}" data-network-relationship-id="${escapeHtml(edge.relationshipId)}" data-link-from="${escapeHtml(edge.from)}" data-link-to="${escapeHtml(edge.to)}" data-link-type="${escapeHtml(edge.type)}" role="button" tabindex="0" aria-label="${escapeHtml(title)}"><title>${escapeHtml(title)}</title><path class="cp-network-edge-hit" data-network-edge-hit="${escapeHtml(edge.relationshipId)}" d="${edgePath(from, to)}" /><path class="cp-network-edge" d="${edgePath(from, to)}" marker-end="url(#cp-network-arrowhead)" /><text class="cp-network-edge-label" x="${labelX}" y="${labelY}">${escapeHtml(edge.label)}</text></g>`;
+      const path = edgePathAt(fromPosition, toPosition);
+      return `<g class="cp-network-edge-group${from.critical && to.critical ? " is-critical" : ""}" data-network-relationship-id="${escapeHtml(edge.relationshipId)}" data-link-from="${escapeHtml(edge.from)}" data-link-to="${escapeHtml(edge.to)}" data-link-type="${escapeHtml(edge.type)}" role="button" tabindex="0" aria-label="${escapeHtml(title)}"><title>${escapeHtml(title)}</title><path class="cp-network-edge-hit" data-network-edge-hit="${escapeHtml(edge.relationshipId)}" d="${path}" /><path class="cp-network-edge" d="${path}" marker-end="url(#cp-network-arrowhead)" /><text class="cp-network-edge-label" x="${labelX}" y="${labelY}">${escapeHtml(edge.label)}</text></g>`;
     })
     .join("");
 
   const nodeMarkup = model.nodes.map((node) => {
-    const x = nodeX(node.level);
-    const y = nodeY(node.row);
+    const position = positions[node.id] ?? layout.positions[node.id] ?? { x: PADDING, y: PADDING };
+    const positioned = Object.prototype.hasOwnProperty.call(userPositions, node.id);
     const selected = selectedActivityId === node.id;
-    return `<g class="cp-network-node${node.critical ? " is-critical" : ""}${selected ? " is-selected" : ""}" data-gantt-activity-id="${escapeHtml(node.id)}" role="button" tabindex="0" aria-pressed="${selected ? "true" : "false"}" aria-label="${escapeHtml(`${node.id} — ${node.name}`)}"><title>${escapeHtml(`${node.id} — ${node.name}`)}</title><rect class="cp-network-node-surface" x="${x}" y="${y}" width="${NODE_WIDTH}" height="${NODE_HEIGHT}" rx="8" /><rect class="cp-network-node-accent" x="${x}" y="${y}" width="4" height="${NODE_HEIGHT}" rx="2" /><text class="cp-network-node-id" x="${x + 14}" y="${y + 22}">${escapeHtml(node.id)}</text><text class="cp-network-node-name" x="${x + 14}" y="${y + 43}">${escapeHtml(truncate(node.name, 30))}</text>${node.progressLabel ? `<text class="cp-network-node-status" x="${x + NODE_WIDTH - 12}" y="${y + 22}" text-anchor="end">${escapeHtml(node.progressLabel)}</text>` : ""}</g>`;
+    const progress = options.showProgress && node.progressLabel
+      ? `<text class="cp-network-node-status" x="${position.x + NODE_WIDTH - 12}" y="${position.y + 22}" text-anchor="end">${escapeHtml(node.progressLabel)}</text>`
+      : "";
+    return `<g class="cp-network-node${node.critical ? " is-critical" : ""}${selected ? " is-selected" : ""}" data-gantt-activity-id="${escapeHtml(node.id)}" data-network-x="${position.x}" data-network-y="${position.y}"${positioned ? ' data-network-positioned="true"' : ""} role="button" tabindex="0" aria-pressed="${selected ? "true" : "false"}" aria-label="${escapeHtml(`${node.id} — ${node.name}`)}"><title>${escapeHtml(`${node.id} — ${node.name}`)}</title><rect class="cp-network-node-surface" x="${position.x}" y="${position.y}" width="${NODE_WIDTH}" height="${NODE_HEIGHT}" rx="8" /><rect class="cp-network-node-accent" x="${position.x}" y="${position.y}" width="4" height="${NODE_HEIGHT}" rx="2" /><text class="cp-network-node-id" x="${position.x + 14}" y="${position.y + 22}">${escapeHtml(node.id)}</text><text class="cp-network-node-name" x="${position.x + 14}" y="${position.y + 43}">${escapeHtml(truncate(node.name, 30))}</text>${progress}</g>`;
   }).join("");
 
   const notices: string[] = [];
@@ -291,7 +538,7 @@ export function renderActivityNetwork(
     ));
   }
 
-  return `<section class="cp-p6-network" data-network-view data-network-levels="${model.levelCount}" data-network-nodes="${model.nodes.length}" data-network-edges="${model.edges.length}" data-network-base-width="${baseWidth}" data-network-base-height="${baseHeight}" data-network-zoom="${level}" data-network-storage-key="${escapeHtml(storageKey)}">
+  return `<section class="cp-p6-network" data-network-view data-network-levels="${model.levelCount}" data-network-nodes="${model.nodes.length}" data-network-edges="${model.edges.length}" data-network-base-width="${baseWidth}" data-network-base-height="${baseHeight}" data-network-zoom="${level}" data-network-storage-key="${escapeHtml(storageKey)}" data-network-organize="${options.organize}" data-network-order="${options.order}" data-network-show-progress="${options.showProgress ? "true" : "false"}" data-network-spacing-v="${options.verticalSpacing}" data-network-spacing-h="${options.horizontalSpacing}">
     <header class="cp-p6-network-head">
       <div>
         <h2>${escapeHtml(t("Activity Network", "شبکهٔ فعالیت‌ها"))}</h2>
@@ -305,6 +552,7 @@ export function renderActivityNetwork(
         <button type="button" data-network-zoom="in" title="${escapeAttribute(t("Zoom In", "بزرگ‌نمایی"))}" aria-label="${escapeAttribute(t("Zoom In", "بزرگ‌نمایی"))}"${level >= NETWORK_ZOOM_MAX ? " disabled" : ""}>+</button>
         <button type="button" data-network-zoom="out" title="${escapeAttribute(t("Zoom Out", "کوچک‌نمایی"))}" aria-label="${escapeAttribute(t("Zoom Out", "کوچک‌نمایی"))}"${level <= NETWORK_ZOOM_MIN ? " disabled" : ""}>−</button>
         <button type="button" data-network-zoom="fit" title="${escapeAttribute(t("Zoom to Best Fit", "تنظیم برای بهترین جاگیری"))}" aria-label="${escapeAttribute(t("Zoom to Best Fit", "تنظیم برای بهترین جاگیری"))}">${escapeHtml(t("Fit", "جاگیری"))}</button>
+        <button type="button" data-network-options-open title="${escapeAttribute(t("Activity Network Options", "گزینه‌های شبکهٔ فعالیت‌ها"))}" aria-label="${escapeAttribute(t("Activity Network Options", "گزینه‌های شبکهٔ فعالیت‌ها"))}">${escapeHtml(t("Options", "گزینه‌ها"))}</button>
       </div>
       <span class="cp-p6-network-note">${escapeHtml(t(
         "Projection of the persisted plan logic. Dates are read from the shared scheduling result and are not recalculated in this view.",
