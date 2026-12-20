@@ -389,6 +389,10 @@ grep -n "data-assignment-curve-cell\|data-bucket-editable" apps/web/src/workspac
 sed -n '12316p;13633p' docs/reference/help/engineering-v26/pages.txt   # pages 31 and 54 of 68
 ```
 
+**Path note (2026-12-20, line 3):** the `cd` target above is the historical run location and no longer
+exists; the remaining commands are repository-relative. On this host the clone is
+`D:\CUBI\Documents\GitHub\consttruction-pm-platform` (unit worktrees under `D:\CUBI\AppData\Local\`).
+
 ## 7. What this row still cannot claim
 
 The row moves to **WIRED_WRITE** on the numbers §4 records, and no further. What stays open:

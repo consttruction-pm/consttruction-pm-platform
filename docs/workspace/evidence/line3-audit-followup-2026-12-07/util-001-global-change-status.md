@@ -83,6 +83,11 @@ PYTHONPATH="C:/Users/SAAM FF/Documents/GitHub/cubi-line3-impl/src" \
      --web-root <built apps/web> --host 127.0.0.1 --port 4179
 ```
 
+**Path note (2026-12-20, line 3):** that `PYTHONPATH` names the old `C:` checkout, which is gone. Re-running
+the same observation on this host means `D:\CUBI\Documents\GitHub\consttruction-pm-platform\src` (or the
+active unit worktree under `D:\CUBI\AppData\Local\`); the rule the command demonstrates — the Preview server
+must see this worktree's `src` first — is unchanged.
+
 The pytest suites are not exposed to this: `tests/test_global_change_routes.py` asserts that
 `construction_pm.http.global_change_routes.__file__` resolves inside this repository, so a wrong
 resolution fails the suite instead of producing a fake PASS.

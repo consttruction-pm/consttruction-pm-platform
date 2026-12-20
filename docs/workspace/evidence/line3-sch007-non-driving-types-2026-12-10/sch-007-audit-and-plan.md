@@ -179,6 +179,11 @@ PYTHONPATH="C:/Users/SAAM FF/Documents/GitHub/cubi-line3-sch007/src" py -3 -m py
   tests/scheduling/test_activity_type_scheduling.py tests/test_scheduling_activity_semantics.py
 ```
 
+**Path note (2026-12-20, line 3):** the block above keeps its `C:/Users/…` coordinates as the record of the
+run that was measured there. Those checkouts are gone; line 3 now runs from
+`D:\CUBI\Documents\GitHub\consttruction-pm-platform` with unit worktrees under `D:\CUBI\AppData\Local\`, so
+substitute the current clone/worktree path before re-running.
+
 §7 is that same gate after current `origin/main` was merged into this branch, which is the tree the PR
 head is. The client stages are deliberately not claimed here: `git diff --name-only origin/main...HEAD`
 over this branch names no file under `apps/web`.

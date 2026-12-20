@@ -8870,3 +8870,126 @@ this host. Production carries this harness only as a committed test; nothing in 
 promoted or read from production, and no platform-owner session was held. The living section above
 the limit does not move: the limit stays 396, the headings of rows 75 to 81 stay at 8116, 8226,
 8328, 8418, 8558, 8632 and 8737, and this row's heading sits at 8803 in 82 `## ` headings.
+
+## 2026-12-20 — the Time Period abbreviations and the Online Help location are witnessed in the served preview, and a notice that denied its own read path is repaired
+
+**What this row witnesses.** Line 3's two Administrative-Preferences units merged with code and unit
+tests but no browser witness (`enterprise/adm-004c-time-abbreviations` → ADM-004c `fd7a41b78`, #2620,
+matrix row "Set abbreviations for displaying time (P6 Professional Only)", printed p. 461; and
+`enterprise/adm-004b-online-help` → ADM-004b `30085b96f`, #2613, matrix row
+"Set the Online Help location (P6 Professional Only)", printed p. 462 - the item row 82 still listed
+as unwitnessed). This row supplies both on the full-stack preview (`construction_pm.preview`,
+temporary SQLite `--reset`, admin persona, no mocks, no fixtures standing in for the read model):
+`apps/web/e2e/admin-time-abbreviations-v26.mjs` (726 lines, blob `5a6286d9d93`, contract
+`cubi-admin-time-abbreviations-v26.v1`) and `apps/web/e2e/help-online-preference-v26.mjs` (623 lines,
+blob `7a7f60ecef5`, contract `cubi-help-online-preference-v26.v1`), six scenarios each, 6 of 6 pass
+each, both verdict GREEN on head `8e42c1c7b` (`status=passed scenarios=6 pass=6 fail=0`,
+`gitHead=testedCodeSha=8e42c1c7b`).
+
+**The one product change.** The Administration dialog still carried the notice written before #2613:
+`In this build the pair is stored, derived and audited, but no menu reads it` (and its Persian
+half). The witness disproved it - the served Help menu launches the stored URL - so the sentence is
+repaired in place in both languages to state what the pair does and where it is read (2 lines
+replaced in `apps/web/src/workspace-administration.ts:5785-5786`, the file staying 9,024 lines, and
+`apps/web/src/workspace-administration.test.ts` +51 lines). No other file repeated the claim, and a
+grep over shipped source finds neither stale denial left: #2620 had already done the same repair to
+the abbreviation hint, flipping its unit assertion from `/no display surface reads them yet/` to
+`/label time-unit values in the workspace/`.
+
+**What ADM-004c's six scenarios prove.** 01: the Time Periods tab paints the five abbreviation fields
+with the stored row (`abbreviationHour=h`, `abbreviationDay=d`, Week/Month/Year blank), its own hint
+quoting ch. 14 printed p. 173, `Revision 0`, and reading the tab issues 0 PUTs. 02: the served
+activity grid prints no unit at all until the user's own Edit > User Preferences "Show Duration
+Label" switch (`durations.showLabel`) is on: `A100=1, A110=3, A210=2` become `A100=1 d, A110=3 d,
+A210=2 d, A120=4 d` and the dialog's own example moves `10 → 10 d`; `remaining_duration` prints
+`0/0/—`, so only the planned-duration column states a unit. 03: the administrator saving `hr/dy/wk/
+mn/yr` relabels the real cells with no reload (`A100=1 dy, A110=3 dy, A210=2 dy, A120=4 dy`), stores
+the five abbreviations at revision 1, and answers `Preferences saved.` 04: after a reload the served
+grid first paints the shipped spelling, because `main.ts` fills
+`presentation.formats.timeAbbreviations` from a background `loadPreferences` read and only then calls
+`repaintWorkspaceAfterBackgroundRead`; the stored spelling returns inside that settle window
+(`firstPaint A100=1 d, A110=3 d, A210=2 d, A120=4 d` → `afterReload A100=1 dy, A110=3 dy, A210=2 dy,
+A120=4 dy`) and survives an Alt+3 / Alt+2 window
+switch, and the tab repaints the stored five. 05: fourteen
+keystrokes stop at twelve characters (`typed:14, stoppedAt:"daysdaysdays", maxlength:"12"`) with no
+`tooLong` flag, an over-long programmatic value is sliced on the way to the write
+(`storedSlice:"daysdaysdays"`) and paints `1 daysdaysdays`, and a blank field returns the shipped
+spelling (`blankStored:"", blankCell:"1 d"`). 06: 3 preferences PUTs and 62 reads, one layout write
+(the harness's own saved layout: the label switch is a user preference), two preview project-open
+POSTs, 0 schedule/activity/relationship writes, 0 page exceptions, 0 console errors, 0 API 5xx.
+
+**What ADM-004b's six scenarios prove.** 01: the Help menu lists `help.online` as "Online Help" with
+`Ctrl+Alt+F1`, and with the shipped default stored the row opens the hosted manual's topic of the
+window in focus - `https://docs.oracle.com/cd/G48902_01/client_help/en_US/managing_projects_using_
+the_eps.htm` on the Activities window and `.../administration.htm` on the Administration window -
+while bare F1 and Ctrl+F1 both stay inside the workspace on `/documentation/`. 02: a custom stored
+URL (`http://127.0.0.1:53842/preview/health`) launches verbatim, opens exactly one window, and the
+destination really answers (fetch returns 200 `application/json`), with `online_help_enabled true`
+on the server row. 03: marking the F1 switch sends the context-help chord to that same URL while
+Ctrl+F1 stays on `/documentation/`. 04: a blank URL flips the server to `online_help_enabled false`,
+disables the menu row with the printed reason "Online Help is disabled by the administrator (the
+Admin Preferences Online Help URL is blank)", the chord opens 0 windows, F1 keeps local help, and the
+tab's F1 checkbox renders disabled. 05: the disabled state survives a reload, restoring the shipped
+default brings the row back and opens the hosted topic again (row at revision 4), and the repaired
+notice is the one the served app paints. 06: 4 preferences PUTs and 63 reads, 0 layout writes, 2
+preview project-open POSTs, 0 schedule writes, 0 exceptions, 0 console errors, 0 API 5xx.
+
+**Controls, regressions and the gate.** The ADM-004b destinations are the product's own, not
+simulated: `installRecorder` replaces `window.open` with a push into `window.__opens` before the
+first chord, so the harness reads the exact string `onlineHelpTarget()` / `contextHelpDestination()`
+returned and creates no tab, and scenario 02 fetches that recorded URL separately to show it really
+answers. Chrome's `validity.tooLong` never sets for a programmatic
+`.value`, so scenario 05 drives the field with real `Input.dispatchKeyEvent` keystrokes and proves
+the write-path slice separately. Saving Administration preferences replaces the whole window on the
+next repaint (the observer stream shows the notice painted, then `hostLive=false` as the Administration
+window remounts - scenario 05 samples the remount on the `preferences` tab, scenario 03 caught it
+mid-remount and recorded `null`), so both harnesses wait on the MutationObserver stream they arm before the
+submit rather than on a node that is already gone. Scenario 04 first sampled once after a fixed sleep
+and failed on the reload's first frame (`reload lost the stored spelling: A100=1 d`); the wait, not
+the product, changed - it now records that frame and polls to the settled one. The new unit test
+carries a mutation control: the notice text alone was reverted to the retired denial, the test went
+red on `assert.doesNotMatch(hint[1], /no menu reads it/)`, and the file was restored byte-identically
+(sha256 `ee9b23ccac9c…` before and after). On the merged tree `workspace-administration`,
+`workspace-desktop-shell` and `workspace-formats` answer 281 passed, `workspace-network-copy-from`
+and `workspace-view` 148 passed, `harness-selectors` / `witness-control` / `ram-instrument` /
+`nav-flyout` 48 passed - 477 passed, 0 failed, 0 skipped - and `tsc -p tsconfig.test.json`,
+`tsc -p tsconfig.build.json` and the esbuild bundles succeed. `origin/main` had moved `aecc65f63`
+(ACT-013 Copy From another layout) and `491476007` (CB-57) into the merge `744c4eef9`, and while this
+PR stood open it moved a third time: `1f850eb93` (ADM-004d, #2627) widens the very
+`loadActiveOnlineHelpPreference` read that scenario 04 explains, so nothing was inherited - the build,
+the unit gate above and both witnesses were re-run on `8e42c1c7b`, that second combined tip, and both
+verdicts are stamped `gitHead=testedCodeSha=8e42c1c7b`.
+
+**What production served while this row was written.** Anonymous reads only, no platform-owner session,
+no write verb. This closes the item rows 81 and 82 left open ("Production carries the two repairs only
+after this change is merged, built and promoted"). `vercel ls` at 20:04Z names the newest
+production-targeted build `dpl_FsmWkaGmJB6HmGyyVkodoirZJTLp` (`…-dfrvymt3h-…`), created
+2026-12-20T19:09:44.935Z, whose own `meta.githubCommitSha` is `491476007` on `main`; `git
+merge-base --is-ancestor` answers that `480dab57f` (the row-81 preset and live-sample repair),
+`1ce9f87df` (the row-82 .anp pair) and `aecc65f63` are all ancestors of it. The served bytes confirm the
+record rather than resting on it: `GET /dist/main.bundle.js` on that immutable host answers 200 with
+6,279,596 bytes (sha256 `08acb3c44cc4cf02e93775d040d90e53db8888ad1f0a10c54d209e969e530acd`, ETag
+`d0dee590cb2e32989e81234dac737289`, `X-Vercel-Cache: HIT`), carrying `networkBoxPreset !== void 0)`
+once - the presence test #2619 introduces, absent from `480dab57f^`, where the same file has 0
+`renderPreview` mentions against 4 after - plus 12 `renderPreview` mentions and 12 `.anp` strings. The
+older immutable production build `…-jnz7mnft8-…` (`480dab57f`, 6,246,964 bytes) carries the same
+presence test, and the alias itself is not consulted: `cubi-web-preview-foroughichamshir-7811.vercel.app`
+still resolves to `dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV` (`target=preview`, created 2026-11-22T05:19:08Z),
+exactly as lines 489, 982 and 3400 record.
+
+**What this row does not settle.** Help's own tab name is not CUBI's: the printed section says
+"Click the Time Periods tab" and "Click the Options tab", and CUBI keeps the Online Help pair on its
+Preferences tab beside the rest of that row. The shipped default URL is the Administration-guide
+host `docs.oracle.com/cd/E63417_01_01/client_help/`, while the topics the shell derives for the
+active window live under `cd/G48902_01/client_help/en_US/` - the row is obeyed as a "launch the
+version hosted by Oracle" default, not as a literal single-document prefix. `remaining_duration`
+cells still print no unit, which is what the shipped `workspace-formats` spelling does. SC-39
+(`32b5e98f6`), SC-40 (`ca222e015`), the assistant document tools (`42503c5ec`), `audit.read`
+(`feb77b0d2`) and the sc41 tests (`822a80c39`) still have no served-preview browser witness here, S8
+is still not completed on this host, and ACT-013's Copy From another layout landed on main in
+`aecc65f63` rather than needing this line. Production carries these harnesses only as committed
+tests: neither witness ran against a production host, and the production reads above are of the
+row-81 and row-82 repairs, not of this row's pair. No platform-owner session was
+held. The living section above the limit does not move: the limit stays 396, the headings of rows 75
+to 82 stay at 8116, 8226, 8328, 8418, 8558, 8632, 8737 and 8803, and this row's heading sits at
+8874 among 83 `## ` headings in 8995 lines.
