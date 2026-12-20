@@ -116,6 +116,16 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "form_workflow": "form.review",
     "global_change.execute": "project.write",
     "global_change.preview": "project.read",
+    # The corpus tools read the published help cards, the project's own knowledge
+    # entries and the assistant's memory through the canonical KnowledgeAPI, which
+    # gates every one of them on KNOWLEDGE_READ itself (knowledge/api.py:_require).
+    # ``knowledge.ask`` answers from those same cards; when nothing matches it
+    # appends only the assistant's own gap journal and audit row, never a project
+    # record, so - like the coaching tools - it answers on the read grant rather
+    # than a write the tool does not perform.
+    "knowledge.ask": "knowledge.read",
+    "knowledge.read": "knowledge.read",
+    "knowledge.search": "knowledge.read",
     "management.report": "project.read",
     # The bid tools read the procurement register and the project's own currency rows and
     # write nothing, so they carry the grant the P0 and Administration read paths themselves

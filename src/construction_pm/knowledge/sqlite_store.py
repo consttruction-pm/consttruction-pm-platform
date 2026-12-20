@@ -369,22 +369,66 @@ def _strings(value: object) -> list[str]:
     return [str(item) for item in value] if isinstance(value, list) else []
 
 
+class _NamedRowConnection:
+    """Connection adapter that gives every one of its cursors a row factory.
+
+    The store reads rows by column name throughout this module, and its signature
+    accepts the deployment's already-open SQLite handle - the MCP connector and any
+    composition that shares one connection between families does exactly that. A
+    borrowed handle must not be reconfigured: the preview runtime and every other
+    repository on the same file read plain tuples, so setting ``row_factory`` there
+    would silently change their rows ("Never change the shared connection's
+    row_factory", ``form_builder_repository``; ``update_progress_persistence`` says
+    the same). Named access is therefore provided per cursor on this adapter, and the
+    handle itself is left exactly as it was found. ``PostgresKnowledgeStore`` wraps its
+    driver connection in the same shape, so ``_transaction`` yields an adapter either
+    way.
+    """
+
+    __slots__ = ("raw",)
+
+    def __init__(self, connection: sqlite3.Connection) -> None:
+        self.raw = connection
+
+    def cursor(self):
+        # ``sqlite3.Connection.cursor()`` takes no ``row_factory`` keyword; the
+        # factory is set on the cursor, which is what leaves the handle untouched.
+        cursor = self.raw.cursor()
+        cursor.row_factory = sqlite3.Row
+        return cursor
+
+    def execute(self, sql: str, parameters: object = ()):
+        return self.cursor().execute(sql, tuple(parameters or ()))
+
+    def executemany(self, sql: str, parameters_seq) -> None:
+        self.cursor().executemany(sql, parameters_seq)
+
+    def executescript(self, sql_script: str):
+        return self.raw.executescript(sql_script)
+
+    def __getattr__(self, name: str):
+        # commit, rollback, in_transaction and close belong to the handle.
+        return getattr(self.raw, name)
+
+
 class SqliteKnowledgeStore:
     """Durable, migration-checked store used by ingestion, search and workflows."""
 
     def __init__(self, location: str | Path | sqlite3.Connection) -> None:
         if isinstance(location, sqlite3.Connection):
-            self._connection = location
+            self._raw = location
+            self._connection = _NamedRowConnection(location)
             self._owns_connection = False
         else:
             # The knowledge middleware is mounted in front of the WSGI app, which
             # serves requests on a worker thread pool. A connection created on
             # the boot thread must therefore be usable from a request thread;
             # SQLite still serialises access to the database file itself.
-            self._connection = sqlite3.connect(
+            self._raw = sqlite3.connect(
                 str(location), timeout=30, check_same_thread=False
             )
-            self._connection.row_factory = sqlite3.Row
+            self._raw.row_factory = sqlite3.Row
+            self._connection = _NamedRowConnection(self._raw)
             self._owns_connection = True
         self._connection.execute("PRAGMA foreign_keys = ON")
         self.migrate()
@@ -491,7 +535,7 @@ class SqliteKnowledgeStore:
 
     def close(self) -> None:
         if self._owns_connection:
-            self._connection.close()
+            self._raw.close()
 
     # -- concurrency hooks -----------------------------------------------
     def _lock_card(self, connection, card_id: str) -> None:

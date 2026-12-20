@@ -621,3 +621,57 @@ def test_http_locale_errors_are_explicit(middleware, store, card_factory) -> Non
     )
     assert status.startswith("400")
     assert payload["code"] == "KNOWLEDGE_LOCALE_UNSUPPORTED"
+
+
+def test_the_store_needs_no_row_factory_from_a_shared_handle(card_factory) -> None:
+    """One deployment connection, two families, neither reconfigured by the other.
+
+    The MCP connector and any composition that hands one SQLite handle to several
+    stores hits this path: the knowledge store reads its rows by column name, while
+    every other family on the same handle reads plain tuples. Mutating
+    ``row_factory`` on the shared handle would have quietly changed those families'
+    rows for the rest of the process, so named access comes from the store's own
+    cursors instead, and a borrowed handle is left exactly as it was found.
+    """
+
+    handle = sqlite3.connect(":memory:")          # default factory: plain tuples
+    assert handle.row_factory is None
+    store = SqliteKnowledgeStore(handle)
+    try:
+        assert handle.row_factory is None
+
+        card = card_factory(published=True)
+        store.save_card(card)
+        assert store.get_card(card.card_id).title == card.title
+
+        # A read through the handle still returns a tuple, and still compares equal
+        # to one - which is what a ``sqlite3.Row`` would have broken.
+        raw = handle.execute(
+            "SELECT card_id, title FROM knowledge_card WHERE card_id=?", (card.card_id,)
+        ).fetchone()
+        assert raw == (card.card_id, card.title)
+        assert isinstance(raw, tuple)
+
+        # Writes still commit through the shared handle rather than a private one.
+        handle.execute("SELECT 1")
+        assert not handle.in_transaction
+        assert handle.execute(
+            "SELECT COUNT(*) FROM knowledge_card"
+        ).fetchone()[0] == 1
+
+        # The negative control: a mutation attempted through the store's own cursor
+        # reaches the same register the handle reads, so there is one database here.
+        store._connection.execute(
+            "UPDATE knowledge_card SET category='Working with the WBS' WHERE card_id=?",
+            (card.card_id,),
+        )
+        assert handle.execute(
+            "SELECT category FROM knowledge_card WHERE card_id=?", (card.card_id,)
+        ).fetchone()[0] == "Working with the WBS"
+
+        # Shutting the store down releases only what it opened: the connector closes its
+        # corpus without taking the deployment handle out from under the other families.
+        store.close()
+        assert handle.execute("SELECT 1").fetchone()[0] == 1
+    finally:
+        handle.close()
