@@ -1,3 +1,5 @@
+SUPERSEDED 2026-12-20 by 344a91cd1: mk-sc37-docs-body.py moved in the bundle scripts folder after this inventory ran - its fixture deleted the scratch record it was citing and never restored it, which made every plant after that state refuse for the missing file instead of for its own arithmetic - and that folder is this record's measured input. The table cites logs/scratch-inventory-344a91cd1.txt. Kept and committed, not deleted.
+
 SC-37 - what is still local-only, measured from the instrument head
 Taken 2026-12-19 in the Line 2 SC-37 worktree, branch line2/sc37-landing-record-2026-12-19; the tree was clean when it ran - no tracked
 edit and no untracked path outside docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19. Inside the bundle it held 3 untracked record(s) and 1
