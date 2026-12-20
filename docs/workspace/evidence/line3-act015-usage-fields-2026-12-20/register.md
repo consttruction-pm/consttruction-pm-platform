@@ -1,8 +1,11 @@
 # ACT-015 Activity Usage Spreadsheet Fields + Spreadsheet Options unit register
 
 - Date: 2026-12-20
-- Branch: `feat/line3-act015-usage-fields-2026-12-20` (based on `origin/main` `491476007`, which is still
-  `origin/main` at the time of the gates — measured with `git log --oneline HEAD..origin/main`, empty)
+- Branch: `feat/line3-act015-usage-fields-2026-12-20`, PR #2629. Unit head `a3ac4479d` was cut on
+  `origin/main` `491476007` (measured empty with `git log --oneline HEAD..origin/main` at gate time); main
+  then moved to `1f850eb93` (ADM-004d, #2627), so the branch merged it as `bf52477b8` and every gate below was
+  re-run on that combined tree. The merge kept main's ADM-004 §2 row and its §2.1 row byte-identical (proved
+  by line comparison against `git show origin/main:…`, merged file = main's 706 lines plus this unit's row).
 - Matrix row: ACT-015 (line 56); status stays **WIRED_READ**; the "no column/field chooser" gap on the row
   is closed.
 
@@ -135,7 +138,8 @@ remaining_units"`, `data-usage-avg-divisor="2"`, `data-value="187.75"`,
 `<option value="usage-spreadsheet" selected>` and both buttons.
 
 Sequential full-file leg (`node --import tsx --test src/<file>.test.ts`, one process at a time), all exit 0,
-0 skipped, 0 failed — 19 files, 375 tests:
+0 skipped, 0 failed — re-run on the combined tree `bf52477b8` as 24 files / 650 tests (the 19-file / 375-test
+pass below is the pre-merge leg on `a3ac4479d`, kept for the record):
 
 | Suite | Result |
 |---|---|
@@ -154,10 +158,20 @@ Sequential full-file leg (`node --import tsx --test src/<file>.test.ts`, one pro
 | `workspace-command-help.test.ts` | 4 passed |
 | `workspace-activity-scale.test.ts` / `workspace-resize.test.ts` / `workspace-scheduling-reference.test.ts` | 5 each |
 | `workspace-view-submenu-navigation.test.ts` | 2 passed |
-| `tsc -p tsconfig.build.json --noEmit` | exit 0 |
-| `scan-shortcut-catalogue.mjs --check` | exit 0 (27 shortcut rows) |
-| `build-toolbar-parity.mjs --check` | exit 0 (139 Help rows, 139 verdicts) |
-| `build-help-coverage-matrix.mjs --check` | exit 0 (974 Help topics) |
+| merged tree only — `workspace-administration.test.ts` | 175 passed |
+| merged tree only — `workspace-dialogs.test.ts` | 59 passed |
+| merged tree only — `workspace-code-dictionary.test.ts` (main's new suite) | 22 passed |
+| merged tree only — `workspace-codes.test.ts` | 14 passed |
+| merged tree only — `workspace-permissions.test.ts` | 5 passed |
+| `tsc -p tsconfig.build.json --noEmit` | exit 0 on both `a3ac4479d` and `bf52477b8` |
+| `scan-shortcut-catalogue.mjs --check` | exit 0 on both heads (27 shortcut rows) |
+| `build-toolbar-parity.mjs --check` | exit 0 on both heads (139 Help rows, 139 verdicts) |
+| `build-help-coverage-matrix.mjs --check` | exit 0 on both heads (974 Help topics) |
+| `apps/web/styles.css` vs `apps/web/public/styles.css` | `identical: true 571710 571710` on both heads |
+
+The server half of main's #2627 (`tests/test_p6_code_separator_v26.py` and the other Python suites) is not run
+on this host (no Python on PATH, ~0.5 GB free); GitHub Actions runs it on the combined head and its verdict is
+in the PR checks.
 
 ## Remaining / limits
 
