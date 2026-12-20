@@ -156,7 +156,7 @@ test("the merge request omits the selection when everything is marked", () => {
 
   assert.equal(request.selection, undefined);
   assert.equal(request.run_id, "run-1");
-  assert.deepEqual(request.options, { baseline_copy: false });
+  assert.deepEqual(request.options, { baseline_copy: false, after_merging: "keep" });
 });
 
 test("a partially cleared grid sends exactly the marked activity ids", () => {
@@ -173,6 +173,17 @@ test("the baseline copy answer and the currency override travel as options", () 
   assert.deepEqual(mergeRequest(response(grid), draft).options, {
     baseline_copy: true,
     baseline_currency: "USD",
+    after_merging: "keep",
+  });
+});
+
+test("Replace reflection travels as the After merging answer", () => {
+  let draft = createScenarioMergeDraft(response(grid));
+  draft = setAfterMerging(draft, "replace");
+
+  assert.deepEqual(mergeRequest(response(grid), draft).options, {
+    baseline_copy: false,
+    after_merging: "replace",
   });
 });
 
@@ -186,12 +197,12 @@ test("the currency override accepts only ISO-4217 three-letter codes (DEC-012)",
   assert.throws(() => setBaselineCurrency(draft, "USDD"), /BASELINE_CURRENCY_INVALID/);
 });
 
-test("delete and replace are refused in state, not remembered (DEC-003)", () => {
+test("delete is refused in state, while replace is a real After merging answer", () => {
   const draft = createScenarioMergeDraft(response(grid));
 
   assert.equal(setAfterMerging(draft, "keep").after_merging, "keep");
   assert.throws(() => setAfterMerging(draft, "delete"), /AFTER_MERGING_UNAVAILABLE/);
-  assert.throws(() => setAfterMerging(draft, "replace"), /AFTER_MERGING_UNAVAILABLE/);
+  assert.equal(setAfterMerging(draft, "replace").after_merging, "replace");
 });
 
 test("grouping switches between the reference dialog's two orders", () => {
@@ -804,6 +815,34 @@ test("p.23's Cancel clause closes the dialog without a single write (corpus 1557
     );
   } finally {
     persian.restore();
+  }
+});
+
+test("the After merging radios offer Replace live and Delete disabled (DEC-003)", () => {
+  const harness = mountDialogHarness();
+  try {
+    mountScenarioMergeDialog({
+      response: response(grid),
+      locale: "en",
+      canWrite: true,
+      client: new ScenarioClient(new FakeTransport()),
+      context: { tenant_id: "tenant-1", project_id: "preview-rps-01", revision: 7 },
+    });
+    const html = harness.html();
+    assert.ok(
+      html.includes('<input type="radio" name="after-merging" value="replace">'),
+      "Replace reflection is a reachable radio answer",
+    );
+    assert.ok(
+      html.includes('<input type="radio" name="after-merging" value="delete" disabled>'),
+      "Delete reflection stays disabled with DEC-003",
+    );
+    assert.ok(
+      html.includes('data-scenario-action="merge"'),
+      "the dialog still offers Merge Changes",
+    );
+  } finally {
+    harness.restore();
   }
 });
 

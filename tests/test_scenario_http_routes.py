@@ -845,7 +845,8 @@ def test_an_unauthenticated_call_never_reaches_the_merge_service(runtime) -> Non
 
 
 def test_an_unsupported_dialog_option_is_refused_with_its_reason(runtime) -> None:
-    """DEC-003/DEC-004: the .xer and delete/replace boxes are refused, not faked."""
+    """DEC-003/DEC-004: the .xer and delete boxes (and the wrong replace flag) are
+    refused, not faked; Replace is the dialog's ``after_merging: "replace"`` answer."""
 
     owner = _session(runtime, OWNER)
     reflection_id, _ = _reflection(runtime, owner)
@@ -861,6 +862,28 @@ def test_an_unsupported_dialog_option_is_refused_with_its_reason(runtime) -> Non
         assert status == 400, (option, body)
         assert body["code"] == "SCENARIO_OPTION_UNSUPPORTED", (option, body)
         assert body["detail"]["reason"], body
+    for value in ("delete", "replace"):
+        status, body = _request(
+            runtime.app,
+            "POST",
+            _scenario_path(reflection_id, "merge/preview"),
+            body={"options": {"after_merging": value}},
+            cookie=owner,
+        )
+        if value == "delete":
+            assert status == 400, body
+            assert body["code"] == "SCENARIO_OPTION_UNSUPPORTED", body
+            assert "DEC-003" in body["detail"]["reason"], body
+        else:
+            # Replace is the dialog's supported answer: the preview reports it and
+            # writes nothing (a preview never changes the reflection or its link).
+            assert status == 200, body
+            assert body["dry_run"] is True, body
+            assert body["after_merging"] == {
+                "requested": "replace",
+                "applied": "none",
+            }, body
+            assert body["writes"] == 0, body
 
     status, body = _request(
         runtime.app,

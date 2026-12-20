@@ -306,6 +306,8 @@ export type ScenarioMergeOptions = Readonly<{
   baseline_copy?: boolean;
   /** Explicit ISO currency override; the capture otherwise reads the cost rows. */
   baseline_currency?: string;
+  /** "replace" refreshes the reflection from the source after the merge. */
+  after_merging?: "keep" | "replace";
 }>;
 
 export type ScenarioMergeRequest = Readonly<{
