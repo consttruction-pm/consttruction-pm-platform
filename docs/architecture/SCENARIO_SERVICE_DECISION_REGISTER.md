@@ -133,24 +133,25 @@ of the *After merging* group (dialog reference, printed p.113-114 of 187; the sa
 three answers — Keep / Delete / Replace — appear in the chapter's procedure, printed
 p.21-22 of 61).
 
-**Decision (BLOCKED for Delete; Replace shipped under DEC-021, 2026-12-20).** There is still
-no project-delete path anywhere in `src/construction_pm`: a fresh search for `delete_project`,
-`remove_project` and a `DELETE FROM` against the project store returns nothing. A reflection
-that must not be deleted can still be *kept*, and the merged state is recorded on the link
-(`SCENARIO_MERGED`, guarded by `expected_status`), but "Delete reflection" cannot be offered
-until the project store gains a delete. This is disclosed rather than faked by leaving the
-project row orphaned. "Replace reflection" no longer needs a project delete: it refreshes the
-same reflection project in place from the source's post-merge data and reopens the link
-(DEC-021).
+**Decision (CLOSED, 2026-12-20: Replace under DEC-021, Delete under DEC-023).** The
+project store now has a delete path: `PreviewProjectRepository.delete_for_user` walks the
+live SQLite schema and removes every project-scoped row for the project (with deferred
+foreign keys), and `PostgresProjectRepository.delete_for_user` performs the equivalent
+schema-discovered deletion in dependency order; `ProjectLifecycleService.delete_project`
+requires project-admin authority, refuses shared reference projects, and refuses
+compositions whose repository has no delete path. `after_merging = "delete"` therefore runs
+inside the merge transaction after the source writes and removes the merged reflection
+project from the register with its schedule, baseline, mapping, field, layout and scenario
+rows (the append-only merge journal survives as the audit record); a failed delete rolls the
+source writes back. `after_merging = "replace"` refreshes the same reflection in place and
+reopens the link (DEC-021).
 
-Where the decision becomes visible: `after_merging = "delete"` and the
-`delete_reflection` flag are refused with `SCENARIO_OPTION_UNSUPPORTED` and the DEC-003
-reason (`scenario_merge.py`, `_after_merging` / `_reject_unsupported_options`), and the web
-dialog renders the Delete radio disabled with that reason
-(`apps/web/src/scenario-merge-dialog.ts`, whose state function refuses Delete instead of
-remembering one the service would refuse). Over HTTP an explicit refusal exists only for the
-merge options; the radio itself is a dialog-side representation, so no extra status code is
-invented for it.
+Where the decision becomes visible: the dialog's Keep, Delete and Replace radios are all
+reachable (`apps/web/src/scenario-merge-dialog.ts`), and the legacy
+`delete_reflection`/`replace_reflection` flags are refused with
+`SCENARIO_OPTION_UNSUPPORTED` pointing at the `after_merging` radio values. Over HTTP a
+composition that cannot delete refuses `after_merging = "delete"` with the same code and
+the DEC-023 reason.
 
 ---
 
@@ -1087,3 +1088,44 @@ the preview shape, the journal summary without content, and the refusal-before-w
 `tests/test_scenario_http_routes.py` pins the preview over HTTP; `apps/web/src/scenario-merge-dialog.test.ts`
 and `scenario-api.test.ts` pin the checkbox state/request, the download payload and the strict
 response parser.
+
+---
+
+## DEC-023 — "Delete reflection" after merging removes the project and its scoped rows in the merge transaction (CLOSED)
+
+**Question.** Help's *After merging* group offers "Delete reflection": "Mark this radio button to
+clean up the database by deleting the reflection after merging it with the source project"
+(printed p.22 of 61; p.113-114 of 187). The project store had no delete path, so DEC-003 refused
+the outcome. What is the honest implementation?
+
+**Decision (CLOSED).** A schema-discovered project deletion now exists and runs inside the
+merge's single transaction after the source writes and the link stamp:
+- `PreviewStore.delete_project_rows` (`preview/storage.py`) lists every SQLite table with
+  `tenant_id` + `project_id`, deletes those rows, also deletes `scenario_project_id`-keyed
+  scenario rows (except the append-only `scenario_merge` journal, DEC-008) and links where the
+  deleted project was the source of a reflection, and defers foreign keys for the transaction
+  so the commit checks the project is wholly gone. `PreviewProjectRepository.delete_for_user`
+  exposes it.
+- `PostgresProjectRepository.delete_for_user` discovers the same project tables from
+  `information_schema`, orders them by `pg_constraint` foreign-key dependencies (referencing
+  tables first) and deletes the rows; `scenario_merge` is preserved and
+  `scenario_reflection.source_project_id` links are removed.
+- `ProjectLifecycleService.delete_project` requires the project-admin permission, refuses
+  shared reference projects, and refuses compositions whose repository has no `delete_for_user`
+  (`PROJECT_DELETE_UNAVAILABLE`). `supports_project_delete()` lets the merge refuse
+  `after_merging = "delete"` before any write with `SCENARIO_OPTION_UNSUPPORTED` and the DEC-023
+  reason when the composition cannot honour it.
+- In `ScenarioMergeService._apply`, `after_merging = "delete"` calls `delete_project` inside the
+  transaction; a failed delete rolls the source writes back and journals a failed merge. The
+  applied merge journal row is inserted after the deletion and remains with the audit trail;
+  the response reports `after_merging.applied = "delete"` with the `reflection_deletion` counts
+  and `scenario.status = "merged"`. Preview reports the requested choice with `applied: "none"`
+  and writes nothing. The web dialog enables the Delete radio and carries `after_merging`
+  through the existing request; the legacy `delete_reflection` flag points at that radio.
+
+**Tests.** `tests/test_scenario_merge.py` pins the full deletion (project gone, schedule, WBS,
+baseline and scenario link rows gone, a schema sweep reports no project-scoped rows left, source
+keeps the merged values, journal remains), the preview no-op, and the failed-delete rollback.
+`tests/test_scenario_http_routes.py` pins the preview over HTTP; `apps/web/src/scenario-merge-dialog.test.ts`
+pins the live Delete radio and request; the e2e dialog-state assertion now expects all three
+radios live.

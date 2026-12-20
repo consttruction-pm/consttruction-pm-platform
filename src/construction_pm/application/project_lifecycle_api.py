@@ -136,6 +136,14 @@ class ProjectLifecycleAPI:
     ) -> ProjectSummary:
         return self._service.get_project(session_id, project_id, now=now)
 
+    def supports_project_delete(self) -> bool:
+        return self._service.supports_project_delete()
+
+    def delete_project(
+        self, session_id: str, project_id: str, *, now: datetime
+    ) -> dict[str, object]:
+        return self._service.delete_project(session_id, project_id, now=now)
+
     def update_project(
         self,
         session_id: str,

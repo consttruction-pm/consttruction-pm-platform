@@ -322,7 +322,7 @@ export type ScenarioMergeOptions = Readonly<{
   /** Explicit ISO currency override; the capture otherwise reads the cost rows. */
   baseline_currency?: string;
   /** "replace" refreshes the reflection from the source after the merge. */
-  after_merging?: "keep" | "replace";
+  after_merging?: "keep" | "delete" | "replace";
   /** Build the source project's .xer backup before the merge (DEC-022). */
   xer_backup?: boolean;
 }>;

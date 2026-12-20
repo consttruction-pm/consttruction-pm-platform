@@ -636,6 +636,78 @@ class PreviewStore:
         ).fetchone()
         return row is not None
 
+    def delete_project_rows(self, tenant_id: str, project_id: str) -> dict[str, int]:
+        """Delete every project-scoped row held for one project (DEC-023).
+
+        The project data is spread across tables owned by many repositories, so the
+        deletion walks the schema instead of listing table names a later store could
+        forget. Foreign keys are deferred for this transaction, letting the rows leave
+        in any order while the commit checks that the whole project is gone. Scenario
+        rows keyed by ``scenario_project_id`` and links where this project was the
+        source leave with it, except the append-only merge journal (DEC-008); tenant-wide
+        dictionaries carry no project column and stay.
+        """
+
+        connection = self.connection
+        was_in_transaction = connection.in_transaction
+        if not was_in_transaction:
+            connection.execute("BEGIN IMMEDIATE")
+        removed: dict[str, int] = {}
+        try:
+            connection.execute("PRAGMA defer_foreign_keys = ON")
+            tables = [
+                str(row[0])
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' "
+                    "AND name NOT LIKE 'sqlite_%' ORDER BY name"
+                ).fetchall()
+            ]
+            for table in tables:
+                columns = {
+                    str(row[1])
+                    for row in connection.execute(f'PRAGMA table_info("{table}")').fetchall()
+                }
+                if {"tenant_id", "project_id"} <= columns:
+                    cursor = connection.execute(
+                        f'DELETE FROM "{table}" WHERE tenant_id=? AND project_id=?',
+                        (tenant_id, project_id),
+                    )
+                    count = int(cursor.rowcount or 0)
+                    if count:
+                        removed[table] = removed.get(table, 0) + count
+                if (
+                    {"tenant_id", "scenario_project_id"} <= columns
+                    and table != "scenario_merge"
+                ):
+                    # The merge journal is append-only (DEC-008); its rows survive the
+                    # reflection project as the audit record of what was applied.
+                    cursor = connection.execute(
+                        f'DELETE FROM "{table}" WHERE tenant_id=? AND scenario_project_id=?',
+                        (tenant_id, project_id),
+                    )
+                    count = int(cursor.rowcount or 0)
+                    if count:
+                        removed[table] = removed.get(table, 0) + count
+                if (
+                    table == "scenario_reflection"
+                    and {"tenant_id", "source_project_id"} <= columns
+                ):
+                    cursor = connection.execute(
+                        "DELETE FROM scenario_reflection "
+                        "WHERE tenant_id=? AND source_project_id=?",
+                        (tenant_id, project_id),
+                    )
+                    count = int(cursor.rowcount or 0)
+                    if count:
+                        removed[table] = removed.get(table, 0) + count
+            if not was_in_transaction:
+                connection.commit()
+            return removed
+        except Exception:
+            if not was_in_transaction and connection.in_transaction:
+                connection.rollback()
+            raise
+
     def insert_project(
         self,
         *,
@@ -1445,6 +1517,14 @@ class PreviewProjectRepository:
         self, tenant_id: str, project_id: str
     ) -> ProjectSummary | None:
         return self.store.get_for_tenant(tenant_id, project_id)
+
+    def delete_for_user(
+        self, tenant_id: str, user_id: str, project_id: str
+    ) -> dict[str, int]:
+        """Delete a project the lifecycle service has already authorized (DEC-023)."""
+
+        del user_id
+        return self.store.delete_project_rows(tenant_id, project_id)
 
     def list_shared_reference_for_user(self, tenant_id: str) -> tuple[ProjectSummary, ...]:
         return self.store.list_shared_reference_for_user(tenant_id)

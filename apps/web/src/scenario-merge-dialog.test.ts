@@ -4,7 +4,7 @@ import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import type { ScenarioMergeResponse } from "./scenario-api.js";
 import { ScenarioClient } from "./scenario-api.js";
 import {
-  afterMergingUnavailableReason,
+  afterMergingExplanation,
   carriesCheckBox,
   alreadyMergedReason,
   canMerge,
@@ -235,11 +235,17 @@ test("the currency override accepts only ISO-4217 three-letter codes (DEC-012)",
   assert.throws(() => setBaselineCurrency(draft, "USDD"), /BASELINE_CURRENCY_INVALID/);
 });
 
-test("delete is refused in state, while replace is a real After merging answer", () => {
+test("delete and replace are real After merging answers and travel in the request", () => {
   const draft = createScenarioMergeDraft(response(grid));
 
   assert.equal(setAfterMerging(draft, "keep").after_merging, "keep");
-  assert.throws(() => setAfterMerging(draft, "delete"), /AFTER_MERGING_UNAVAILABLE/);
+  const deleted = setAfterMerging(draft, "delete");
+  assert.equal(deleted.after_merging, "delete");
+  assert.deepEqual(mergeRequest(response(grid), deleted).options, {
+    baseline_copy: false,
+    after_merging: "delete",
+    xer_backup: false,
+  });
   assert.equal(setAfterMerging(draft, "replace").after_merging, "replace");
 });
 
@@ -255,15 +261,15 @@ test("grouping switches between the reference dialog's two orders", () => {
 test("the disabled boxes carry their real reasons in both languages", () => {
   const enXer = xerBackupNote("en");
   const faXer = xerBackupNote("fa");
-  const enAfter = afterMergingUnavailableReason("en");
-  const faAfter = afterMergingUnavailableReason("fa");
+  const enAfter = afterMergingExplanation("en");
+  const faAfter = afterMergingExplanation("fa");
   const enRead = readonlyReason("en");
   const faRead = readonlyReason("fa");
 
   assert.match(enXer, /\.xer file before the merge/);
   assert.match(faXer, /\.xer ذخیره/);
-  assert.match(enAfter, /project-delete path/);
-  assert.match(faAfter, /مسیر حذف پروژه/);
+  assert.match(enAfter, /Delete removes it from the database/);
+  assert.match(faAfter, /حذف/);
   assert.match(enRead, /project superuser/);
   assert.match(faRead, /کاربر ارشد پروژه/);
 });
@@ -856,7 +862,7 @@ test("p.23's Cancel clause closes the dialog without a single write (corpus 1557
   }
 });
 
-test("the After merging radios offer Replace live and Delete disabled (DEC-003)", () => {
+test("the After merging radios offer Keep, Delete and Replace live (DEC-021, DEC-023)", () => {
   const harness = mountDialogHarness();
   try {
     mountScenarioMergeDialog({
@@ -872,8 +878,8 @@ test("the After merging radios offer Replace live and Delete disabled (DEC-003)"
       "Replace reflection is a reachable radio answer",
     );
     assert.ok(
-      html.includes('<input type="radio" name="after-merging" value="delete" disabled>'),
-      "Delete reflection stays disabled with DEC-003",
+      html.includes('<input type="radio" name="after-merging" value="delete">'),
+      "Delete reflection is a reachable radio answer",
     );
     assert.ok(
       html.includes('data-scenario-action="merge"'),

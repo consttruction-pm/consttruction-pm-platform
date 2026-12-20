@@ -22,6 +22,7 @@ from types import SimpleNamespace
 import pytest
 
 from construction_pm.activity_master_repository import ActivityMaster
+from construction_pm.application.project_lifecycle import ProjectLifecycleError
 from construction_pm.backend_p0.models import BackendScope
 from construction_pm.p6_activity_master_api import P6ActivityMasterAPI
 from construction_pm.p6_baseline_capture import P6BaselineCaptureError
@@ -41,6 +42,7 @@ from construction_pm.scenario_diff import (
     STATUS_UPDATED,
 )
 from construction_pm.scenario_merge import (
+    AFTER_DELETE,
     AFTER_KEEP,
     AFTER_REPLACE,
     BAND_WITHOUT_CHECKBOX_REASON,
@@ -882,14 +884,14 @@ def test_a_requested_baseline_without_the_surface_refuses_the_merge(stack: Harne
     assert _activity(stack, SOURCE, "A100") == before
 
 
-def test_the_reflection_delete_option_and_legacy_flags_are_refused(stack: Harness) -> None:
-    """DEC-003 stays open for Delete; Replace is the dialog's after_merging radio, so
-    the old replace_reflection flag names that route instead."""
+def test_the_legacy_after_merging_flags_are_refused(stack: Harness) -> None:
+    """The dialog's After merging radio carries Delete and Replace as after_merging
+    values, so the old delete_reflection/replace_reflection flags name those routes."""
 
     session_id, reflection_id = _edited(stack)
     service = _merge_service(stack)
     expected = {
-        "delete_reflection": "DEC-003",
+        "delete_reflection": "after_merging='delete'",
         "replace_reflection": "after_merging='replace'",
     }
     for option, marker in expected.items():
@@ -897,11 +899,6 @@ def test_the_reflection_delete_option_and_legacy_flags_are_refused(stack: Harnes
             service.merge(session_id, reflection_id, options={option: True}, now=stack.clock())
         assert refused.value.code == "SCENARIO_OPTION_UNSUPPORTED"
         assert marker in refused.value.detail["reason"]
-
-    with pytest.raises(ScenarioError) as refused:
-        service.merge(session_id, reflection_id, options={"after_merging": "delete"}, now=stack.clock())
-    assert refused.value.code == "SCENARIO_OPTION_UNSUPPORTED"
-    assert "DEC-003" in refused.value.detail["reason"]
 
     with pytest.raises(ScenarioError) as unknown:
         service.merge(session_id, reflection_id, options={"copy_risks": True}, now=stack.clock())
@@ -1360,6 +1357,121 @@ def test_a_failed_xer_backup_prevents_the_merge(stack: Harness, monkeypatch) -> 
     assert failed.value.detail["reason"] == "backup exploded"
     assert _activity(stack, SOURCE, "A100").duration_value == Decimal("10")
     assert _journal(stack, reflection_id) == ()
+
+
+def test_delete_reflection_removes_the_merged_reflection_project_and_its_rows(
+    stack: Harness,
+) -> None:
+    """DEC-023: Delete reflection removes the merged reflection from the register and
+    every project-scoped store row it owns, inside the merge transaction."""
+
+    session_id, reflection_id = _edited(stack)
+    service = _merge_service(stack)
+
+    result = service.merge(
+        session_id, reflection_id, options={"after_merging": AFTER_DELETE}, now=stack.clock()
+    )
+
+    assert result["after_merging"]["requested"] == AFTER_DELETE
+    assert result["after_merging"]["applied"] == AFTER_DELETE
+    deletion = result["after_merging"]["reflection_deletion"]
+    assert deletion["deleted"] is True
+    assert deletion["project_id"] == reflection_id
+    removed = deletion["removed"]
+    assert removed.get("preview_project") == 1
+    assert removed.get("activity_master", 0) >= 2
+    assert removed.get("wbs_master", 0) >= 2
+    assert removed.get("scenario_reflection") == 1
+    assert result["scenario"]["status"] == "merged"
+
+    assert _activity(stack, SOURCE, "A100").duration_value == Decimal("8")
+    assert _activity(stack, reflection_id, "A100") is None
+    with pytest.raises(ProjectLifecycleError) as missing:
+        stack.lifecycle.get_project(session_id, reflection_id, now=stack.clock())
+    assert str(missing.value) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED"
+    assert stack.scenarios.get(PREVIEW_TENANT_ID, reflection_id) is None
+    listed = stack.service.list_for_source(session_id, SOURCE, now=stack.clock())
+    assert listed["reflections"] == ()
+
+    leftover: dict[str, int] = {}
+    tables = [
+        str(row[0])
+        for row in stack.connection.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+        ).fetchall()
+    ]
+    for table in tables:
+        if table == "scenario_merge":
+            # The append-only merge journal survives the deleted reflection (DEC-008).
+            continue
+        columns = {
+            str(row[1])
+            for row in stack.connection.execute(f'PRAGMA table_info("{table}")').fetchall()
+        }
+        if "tenant_id" not in columns:
+            continue
+        for column in ("project_id", "scenario_project_id"):
+            if column not in columns:
+                continue
+            count = int(
+                stack.connection.execute(
+                    f'SELECT COUNT(*) FROM "{table}" WHERE tenant_id=? AND "{column}"=?',
+                    (PREVIEW_TENANT_ID, reflection_id),
+                ).fetchone()[0]
+            )
+            if count:
+                leftover[table] = count
+    assert leftover == {}, leftover
+    journal = _journal(stack, reflection_id)
+    assert [item.outcome for item in journal] == ["applied"]
+    assert journal[0].detail["after_merging"]["applied"] == AFTER_DELETE
+
+
+def test_delete_reflection_is_a_preview_no_op_until_applied(stack: Harness) -> None:
+    session_id, reflection_id = _edited(stack)
+    service = _merge_service(stack)
+    before_source = _activity(stack, SOURCE, "A100")
+
+    preview = service.merge(
+        session_id,
+        reflection_id,
+        options={"after_merging": AFTER_DELETE},
+        dry_run=True,
+        now=stack.clock(),
+    )
+
+    assert preview["dry_run"] is True
+    assert preview["after_merging"] == {"requested": AFTER_DELETE, "applied": "none"}
+    assert _activity(stack, SOURCE, "A100") == before_source
+    assert _activity(stack, reflection_id, "A100").duration_value == Decimal("8")
+    record = stack.scenarios.get(PREVIEW_TENANT_ID, reflection_id)
+    assert record is not None and record.status == SCENARIO_OPEN
+
+
+def test_a_failed_reflection_delete_rolls_the_merge_back(stack: Harness, monkeypatch) -> None:
+    session_id, reflection_id = _edited(stack)
+    service = _merge_service(stack)
+
+    def _boom(*_: object, **__: object) -> dict:
+        raise RuntimeError("delete exploded")
+
+    monkeypatch.setattr(stack.lifecycle, "delete_project", _boom)
+    with pytest.raises(ScenarioError) as failed:
+        service.merge(
+            session_id,
+            reflection_id,
+            options={"after_merging": AFTER_DELETE},
+            now=stack.clock(),
+        )
+
+    assert failed.value.code == "SCENARIO_MERGE_APPLY_FAILED"
+    assert _activity(stack, SOURCE, "A100").duration_value == Decimal("10")
+    assert _activity(stack, reflection_id, "A100").duration_value == Decimal("8")
+    record = stack.scenarios.get(PREVIEW_TENANT_ID, reflection_id)
+    assert record is not None and record.status == SCENARIO_OPEN
+    assert [item.outcome for item in stack.scenarios.list_merges(PREVIEW_TENANT_ID, reflection_id)] == [
+        "failed"
+    ]
 
 
 # ------------------------------------------------------------- atomicity and evidence

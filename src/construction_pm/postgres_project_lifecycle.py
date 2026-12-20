@@ -342,6 +342,91 @@ class PostgresProjectRepository(ProjectRepository):
             removed += max(0, int(getattr(cursor, "rowcount", 0) or 0))
         return removed
 
+    def delete_for_user(
+        self, tenant_id: str, user_id: str | None, project_id: str
+    ) -> dict[str, int]:
+        """Delete the project and every project-scoped row it owns (DEC-023).
+
+        Tables are discovered from the live schema rather than listed by hand, so a
+        store added later cannot leave an orphan; foreign keys are honoured by deleting
+        referencing tables first (a self-reference is satisfied by deleting the table's
+        rows in one statement). The lifecycle service has already authorized the call.
+        """
+
+        del user_id
+        schema_filter = "table_schema = ANY (current_schemas(false))"
+        project_rows = self._connection.execute(
+            "SELECT c1.table_name "
+            "FROM information_schema.columns c1 "
+            "JOIN information_schema.columns c2 "
+            "  ON c1.table_schema = c2.table_schema AND c1.table_name = c2.table_name "
+            f"WHERE {schema_filter.replace('table_schema', 'c1.table_schema')} "
+            "  AND c1.column_name = 'tenant_id' AND c2.column_name = 'project_id' "
+            "ORDER BY c1.table_name"
+        ).fetchall()
+        scenario_rows = self._connection.execute(
+            "SELECT c1.table_name "
+            "FROM information_schema.columns c1 "
+            "JOIN information_schema.columns c2 "
+            "  ON c1.table_schema = c2.table_schema AND c1.table_name = c2.table_name "
+            f"WHERE {schema_filter.replace('table_schema', 'c1.table_schema')} "
+            "  AND c1.column_name = 'tenant_id' AND c2.column_name = 'scenario_project_id' "
+            "ORDER BY c1.table_name"
+        ).fetchall()
+        project_tables = {str(row[0]) for row in project_rows}
+        scenario_tables = {
+            str(row[0]) for row in scenario_rows
+            if str(row[0]) not in project_tables and str(row[0]) != "scenario_merge"
+        }
+        all_tables = sorted(project_tables | scenario_tables)
+        if not all_tables:
+            return {}
+        dependency_rows = self._connection.execute(
+            "SELECT DISTINCT child.relname, parent.relname "
+            "FROM pg_constraint c "
+            "JOIN pg_class child ON child.oid = c.conrelid "
+            "JOIN pg_class parent ON parent.oid = c.confrelid "
+            "JOIN pg_namespace n ON n.oid = child.relnamespace "
+            "WHERE c.contype = 'f' AND n.nspname = ANY (current_schemas(false))"
+        ).fetchall()
+        children: dict[str, set[str]] = {table: set() for table in all_tables}
+        for child_row in dependency_rows:
+            child, parent = str(child_row[0]), str(child_row[1])
+            if child != parent and child in children and parent in children:
+                children[parent].add(child)
+        ordered: list[str] = []
+        remaining = set(all_tables)
+        while remaining:
+            ready = sorted(
+                table for table in remaining if not (children.get(table, set()) & remaining)
+            )
+            if not ready:
+                # A reference cycle cannot be ordered; let the database judge the set.
+                ready = sorted(remaining)
+            for table in ready:
+                ordered.append(table)
+                remaining.remove(table)
+        removed: dict[str, int] = {}
+        for table in ordered:
+            quoted = '"' + table.replace('"', '""') + '"'
+            column = "scenario_project_id" if table in scenario_tables else "project_id"
+            cursor = self._connection.execute(
+                f"DELETE FROM {quoted} WHERE tenant_id=%s AND {column}=%s",
+                (tenant_id, project_id),
+            )
+            count = int(getattr(cursor, "rowcount", 0) or 0)
+            if count:
+                removed[table] = count
+        if "scenario_reflection" in project_tables:
+            cursor = self._connection.execute(
+                "DELETE FROM scenario_reflection WHERE tenant_id=%s AND source_project_id=%s",
+                (tenant_id, project_id),
+            )
+            count = int(getattr(cursor, "rowcount", 0) or 0)
+            if count:
+                removed["scenario_reflection"] = removed.get("scenario_reflection", 0) + count
+        return removed
+
     def member_ids(self, tenant_id: str, project_id: str) -> tuple[str, ...]:
         rows = self._connection.execute(
             "SELECT user_id FROM project_lifecycle_memberships "
