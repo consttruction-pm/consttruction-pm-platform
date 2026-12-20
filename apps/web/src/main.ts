@@ -68,6 +68,7 @@ import {
 } from "./workspace-model.js";
 import {
   beginWorkspaceRepaint,
+  buildActivityNetworkLayoutMetadata,
   refreshProjectRegister,
   invalidateWorkspaceRender,
   isWorkspaceTopLayoutAvailable,
@@ -81,6 +82,7 @@ import {
   storeWorkspaceTopLayout,
   type ScenarioContextCommand,
 } from "./workspace-view.js";
+import { parseNetworkLayoutObject, type NetworkCopySource } from "./workspace-network-options.js";
 import { collapseAllWbsIds, getCollapsedWbsIds, setCollapsedWbsIds, wbsPathIds } from "./workspace-wbs-display.js";
 import { wbsClipboardLabels } from "./workspace-wbs-clipboard.js";
 import { wbsMovePlan } from "./workspace-wbs-hierarchy.js";
@@ -6158,6 +6160,10 @@ function renderApp(
       const current = currentWorkspaceState ?? state;
       if (!current.p6Layout || !current.p6FieldRegistry) return null;
       const base = current.p6Layout;
+      const layoutName = name ?? (typeof base.metadata?.layoutName === "string" && base.metadata.layoutName.trim()
+        ? base.metadata.layoutName
+        : "Activity Layout");
+      const networkLayout = buildActivityNetworkLayoutMetadata(container, current, layoutName);
       const bumped = withGroupSortMetadata({
         ...base,
         revision: base.revision + 1,
@@ -6166,6 +6172,7 @@ function renderApp(
           ...(name ? { layoutName: name } : {}),
           presentation: visualPreferences.presentation,
           presentationUpdatedAt: visualPreferences.updatedAt,
+          activityNetwork: networkLayout,
         },
       }, current.activityGroupBy, current.activitySortLevels, Date.now(), current.activityGroupLevels);
       return commitLayout(setP6Presentation(current, current.p6FieldRegistry, bumped));
@@ -6204,6 +6211,7 @@ function renderApp(
           layoutName: name,
           presentation: visualPreferences.presentation,
           presentationUpdatedAt: visualPreferences.updatedAt,
+          activityNetwork: buildActivityNetworkLayoutMetadata(container, snapshot, name),
         },
       }, snapshot.activityGroupBy, snapshot.activitySortLevels, Date.now(), snapshot.activityGroupLevels), getCollapsedWbsIds(snapshot.context.project_id)));
       layoutPreviewBase = null;
@@ -6601,6 +6609,28 @@ function renderApp(
     renderAppPreservingDrafts(container, state, persistence);
   };
 
+  const loadNetworkCopySources = async (): Promise<NetworkCopySource[]> => {
+    const current = currentWorkspaceState ?? state;
+    try {
+      const catalog = await loadLayoutCatalog(aiTransport, current.context, "activity");
+      const sources: NetworkCopySource[] = [];
+      for (const scope of ["project", "user"] as const) {
+        const layout = catalog[scope];
+        if (!layout || layout.scope !== scope) continue;
+        const raw = layout.metadata?.activityNetwork;
+        sources.push({
+          scope,
+          name: layoutDisplayName(layout, current.locale),
+          revision: layout.revision,
+          layout: parseNetworkLayoutObject(raw),
+        });
+      }
+      return sources;
+    } catch {
+      return [];
+    }
+  };
+
   renderMainWorkspace(workspace, state, {
     // WS-011 — the tiling plane: the arrangement divides the window area and each gesture writes back.
     tabGroups: getTabGroupArrangement(state.context.project_id, getOpenWindows(), state.activeMenu),
@@ -6610,6 +6640,7 @@ function renderApp(
     openWindows: getOpenWindows(),
     presentation: visualPreferences.presentation,
     autoReorg,
+    loadNetworkCopySources,
     dataDate: projectDataDate,
     // CB-31: the Options tab's print stamps come from the stored Page Setup.
     pageSetup: currentPageSetup(state.context.project_id),
