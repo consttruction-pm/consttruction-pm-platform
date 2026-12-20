@@ -3072,3 +3072,45 @@ the delete operation. DEC-015's delete-source bullet is updated to the new behav
 **Tests.** `PYTHONPATH=src py -3 -m pytest tests/test_scenario_source_links.py -q` → **13
 passed**. The rest of the scenario family and the project lifecycle suite are unchanged from
 SC-40 on this tree; the citation and booklet gates pass.
+
+### SC-42 — the register's async column repaint reaches the register that asked for it (web, 2026-12-21)
+
+**What this unit claims.** DEC-015's Source Project column has answered from the batch route since
+SC-13, but the cell only filled after a page reload: `renderMainWorkspace` keys its render record by
+the node it paints into (`#workspace`), while the callers that hold the app root — every async read
+in `main.ts`, including `prefetchScenarioSourceLinks` — handed that root to `refreshProjectRegister`,
+which looked the record up by the element it was given, found none, and returned. The same lesson is
+already written down for `view.network-options` (`main.ts`, "handing over the container found no
+record and the menu row silently did nothing in the served app"); this closes the register's copy of
+it. Two further facts ride along:
+
+- `refreshProjectRegister` resolves the record host (the container itself when it carries the record,
+  otherwise its `#workspace` child) before the lookup, and renders from that host;
+- the repaint carries the register's live `[data-scenario-operation-notice]` node across its own
+  `outerHTML` swap, so making the column land did not silently erase the sentence that tells the
+  operator what the create or the merge just did. Context menus and dialogs are untouched: both
+  portals mount on `document.body`.
+- `prefetchScenarioSourceLinks` keeps every caller's host instead of dropping it behind an in-flight
+  read, and queues one follow-up read when rows appeared while that read was away, so a reflection
+  created after the request left is still answered. A refusal clears the queue rather than starting a
+  second read behind the caller's back.
+
+**Tests.** `node node_modules/tsx/dist/cli.mjs --test src/workspace-view.test.ts
+src/scenario-merge-dialog.test.ts src/scenario-api.test.ts` → **203 passed / 0 failed** (145 view
+records, of which one is this unit's repaint pin). The pin is `a register repaint finds its record
+through the #workspace host and keeps the operation notice`, and a mutation control proves it is
+load-bearing: restoring the old `workspaceRenderHost` body, and removing the notice carry-over, each
+turn that test red (`2 mutants planted, 0 survived`), with the file restored byte-identically.
+The register's status-filter fixture gained the `querySelector` its repaint now uses, and its global
+stand-in cleanup moved into `t.after` so a mid-test throw cannot leak a fake `document` into the
+rest of the file.
+
+**Page witness.** Scenario **S17** of `apps/web/e2e/projects-scenario-e2e.mjs` (contract
+`cubi-scenario-register-mount.v7` → `v8`) witnesses the column from a live create in one document:
+the header index and the cell's own attribute agree, the new row's cell names the source's Project ID
+as a `<code>` label with zero editor controls and survives a double-click, ordinary rows show the
+empty marker, every linked row is a What-If row, and the painted cell equals both
+`GET /api/scenario/source-links` and `GET /api/projects/{id}/scenario` while a window marker proves no
+reload happened. S17 can only pass on the repaired repaint, which is why it is the witness this row
+owes SC-13 rather than a screenshot of it. The journey runs in Actions on the exact head
+(`harness=projects-scenario-e2e.mjs`), so the record names the merged tree.
