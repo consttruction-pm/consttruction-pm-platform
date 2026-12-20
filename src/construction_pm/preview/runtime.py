@@ -71,6 +71,7 @@ from construction_pm.ai_action_risk_tools import build_risk_dependencies
 from construction_pm.ai_action_coaching_tools import build_coaching_dependencies
 from construction_pm.ai_action_bid_tools import build_bid_dependencies
 from construction_pm.ai_action_team_tools import build_team_dependencies
+from construction_pm.ai_action_document_tools import DocumentToolDependencies
 from construction_pm.ai_action_report_intelligence_tools import ReportToolDependencies
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
@@ -2509,6 +2510,41 @@ def open_preview_runtime(
             project_access=project_access,
             clock=PreviewClock().now,
         )
+        # One DocumentAPI object serves the Documents window routes and the assistant's
+        # Work Products and Documents reads: an assistant answer and a window read come
+        # from the same register, policy and content repository.
+        document_api = DocumentAPI(
+            DocumentApplicationService(
+                repositories.documents,
+                policy,
+                RolePermissionDocumentLifecycleAuthorizer(),
+                repositories.transaction_manager,
+                storage=LocalDocumentStorage(database.parent / "document-store"),
+                content_repository=repositories.document_content,
+                scanner=ReferenceDocumentScanner(),
+                require_scanned_content=True,
+                ocr_store=repositories.document_ocr,
+                disposition_repository=repositories.document_retention,
+            ),
+            ocr=DocumentOcrService(
+                repositories.document_ocr,
+                repositories.document_content,
+                policy,
+            ),
+            retention=DocumentRetentionService(
+                repositories.document_retention,
+                repositories.document_content,
+                repositories.documents,
+                LocalDocumentStorage(database.parent / "document-store"),
+                policy,
+            ),
+        )
+        ai_document_dependencies = DocumentToolDependencies(
+            document_api=document_api,
+            authorization_policy=policy,
+            project_access=project_access,
+            clock=PreviewClock().now,
+        )
         ai_action_runtime = AIActionRuntime(
             store=action_store,
             permission_adapter=permission_adapter,
@@ -2641,6 +2677,7 @@ def open_preview_runtime(
                     coaching=ai_coaching_dependencies,
                     bids=ai_bid_dependencies,
                     teams=ai_team_dependencies,
+                    documents=ai_document_dependencies,
                 ),
                 project_plan_tool,
             ),
@@ -3021,32 +3058,7 @@ def open_preview_runtime(
             repositories.activity_step_service,
             policy,
         ),
-        document_api=DocumentAPI(
-            DocumentApplicationService(
-                repositories.documents,
-                policy,
-                RolePermissionDocumentLifecycleAuthorizer(),
-                repositories.transaction_manager,
-                storage=LocalDocumentStorage(database.parent / "document-store"),
-                content_repository=repositories.document_content,
-                scanner=ReferenceDocumentScanner(),
-                require_scanned_content=True,
-                ocr_store=repositories.document_ocr,
-                disposition_repository=repositories.document_retention,
-            ),
-            ocr=DocumentOcrService(
-                repositories.document_ocr,
-                repositories.document_content,
-                policy,
-            ),
-            retention=DocumentRetentionService(
-                repositories.document_retention,
-                repositories.document_content,
-                repositories.documents,
-                LocalDocumentStorage(database.parent / "document-store"),
-                policy,
-            ),
-        ),
+        document_api=document_api,
         # TOOLS-003: the Tools dictionary Ch.11 describes, gated by the two Ch.14 boxes. The
         # same profile service the Security Profiles dialog writes through answers for the
         # scope box, so a profile without "Administer Global External Applications" cannot

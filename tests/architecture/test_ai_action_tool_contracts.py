@@ -36,6 +36,17 @@ from construction_pm.ai_action_team_tools import (
     TEAM_TOOL_NAMES,
     build_team_dependencies,
 )
+from construction_pm.ai_action_document_tools import (
+    DOCUMENT_TOOL_NAMES,
+    DocumentToolDependencies,
+)
+from construction_pm.document_api import DocumentAPI
+from construction_pm.document_application import DocumentApplicationService
+from construction_pm.document_content_repository import SQLiteDocumentContentRepository
+from construction_pm.document_persistence import (
+    RolePermissionDocumentLifecycleAuthorizer,
+    SQLiteDocumentStore,
+)
 from construction_pm.enterprise_task_sqlite_repository import (
     SQLiteEnterpriseTaskRepository,
 )
@@ -213,6 +224,23 @@ def _compose_connector_tools(tmp_path: Path) -> tuple[AIActionToolDefinition, ..
             authorization_policy=policy,
             project_access=project_access,
         ),
+        # The Work Products and Documents family is composed by the connector over the
+        # documents register on the same connection, through the canonical DocumentAPI.
+        documents=DocumentToolDependencies(
+            document_api=DocumentAPI(
+                DocumentApplicationService(
+                    _initialise(SQLiteDocumentStore(connection)),
+                    policy,
+                    RolePermissionDocumentLifecycleAuthorizer(),
+                    transaction_manager,
+                    content_repository=_initialise(
+                        SQLiteDocumentContentRepository(connection)
+                    ),
+                )
+            ),
+            authorization_policy=policy,
+            project_access=project_access,
+        ),
     )
 
 
@@ -312,6 +340,25 @@ class TestTheCompositionsExposeRealCapabilities:
         for name, tool in sorted(by_name.items()):
             assert tool.action == "read", f"{name} presents {tool.action} as a read"
             assert tool.requires_human_approval is False, name
+            assert canonical_permission_for(name) == "project.read", name
+
+    def test_both_surfaces_expose_the_document_library_ids(self, composed) -> None:
+        # The Work Products and Documents family (#2125 §4 / G-10) must reach both the native
+        # assistant and the connector Qoder launches, and every id must stay a read on the grant
+        # the canonical DocumentAPI enforces.
+        for surface in ("app", "connector"):
+            names = {tool.tool_name for tool in composed[surface]}
+            assert set(DOCUMENT_TOOL_NAMES) <= names, f"{surface} composes {sorted(names)}"
+        by_name = {
+            tool.tool_name: tool
+            for tool in (*composed["app"], *composed["connector"])
+            if tool.tool_name in DOCUMENT_TOOL_NAMES
+        }
+        assert set(by_name) == set(DOCUMENT_TOOL_NAMES)
+        for name, tool in sorted(by_name.items()):
+            assert tool.action == "read", f"{name} presents {tool.action} as a read"
+            assert tool.requires_human_approval is False, name
+            assert tool.resource_domain == "document", name
             assert canonical_permission_for(name) == "project.read", name
 
     def test_the_assistant_reports_the_tools_it_composes(self, composed) -> None:

@@ -107,6 +107,7 @@ from ..backend_p0.persistence import PostgresBackendP0Repository
 from ..ai_action_risk_tools import build_risk_dependencies
 from ..ai_action_coaching_tools import build_coaching_dependencies
 from ..ai_action_team_tools import build_team_dependencies
+from ..ai_action_document_tools import DocumentToolDependencies
 from ..coaching_persistence import PostgresCoachingSessionStore
 from ..ai_action_report_intelligence_tools import ReportToolDependencies
 from ..ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
@@ -1656,6 +1657,14 @@ class ProductionRuntime:
             authorization_policy=policy,
             project_access=project_access,
         )
+        # The Work Products and Documents tools read the same DocumentAPI the Documents
+        # window routes are served with; the Postgres stores hold the connection without
+        # a statement at composition time, so this composes on the request proxy (CB-15).
+        ai_document_dependencies = DocumentToolDependencies(
+            document_api=document_api,
+            authorization_policy=policy,
+            project_access=project_access,
+        )
 
         # Field events need a register this backend can compose, and
         # ``SQLiteFieldOperationRepository`` cannot be it: its constructor runs
@@ -1744,6 +1753,7 @@ class ProductionRuntime:
                 # P0 boundary serves rather than from an invented RFQ.
                 bids=ai_bid_dependencies,
                 teams=ai_team_dependencies,
+                documents=ai_document_dependencies,
                 activity_api=activity_api,
                 activity_delete=ActivityDeleteDependencies(
                     activity_repository=activity_repository,
