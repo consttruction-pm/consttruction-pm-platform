@@ -16,8 +16,8 @@ the boolean the dictionary row already carries. This witness proves the flip
 works when the privilege is held and refuses with ADMIN_PERMISSION_DENIED when
 it is not.
 
-Run against the local Postgres test DSN:
-    source "C:/Users/SAAM FF/cubi-e2e-secrets/pg-test.env"
+Run against the local Postgres test DSN (the value of CUBI_E2E_TEST_DSN carried by the
+deployment's secrets directory):
     export CONSTRUCTION_PM_POSTGRES_DSN="$CUBI_E2E_TEST_DSN"
     py -3 -m pytest -q tests/e2e_baseline_inactivation_witness.py
 

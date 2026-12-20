@@ -261,6 +261,11 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   // command cannot cite a URL it does not have. The shipped behaviour is apps/web/src/workspace-job-
   // services.ts over the served p6-job-services.v1 register.
   "tools.job-services": "Help Ch.11 names Tools > Job Services (engineering pages.txt:23579) and Ch.14 documents its Job Details and Job Options tabs (:32792, :32846), but the traceability set records no command topic for it; the window runs on the served p6-job-services.v1 register",
+  // PUB-001: Help Ch.10 "Publishing Project Web sites" (printed pp.1-5 of 5) describes the Project
+  // Web Site Publisher; the traceability set compiled from docs/traceability/*.json has no command
+  // topic row for it, so the command cannot cite a URL it does not have. The shipped behaviour is
+  // apps/web/src/workspace-project-website.ts over the served p6-project-website.v1 register.
+  "tools.publish.site": "Help Ch.10 names Tools > Publish > Project Web Site (printed pp.2-5 of 5), but the traceability set records no command topic for it; the window runs on the served p6-project-website.v1 register",
   // Help v26 Ch.6 writes the procedure ("Choose Tools, Apply Actuals", printed "Page 16 of 61"
   // and "Page 17 of 61" for the recalculation switch) and Ch.14 describes the dialog box
   // itself (printed "Page 12 of 187"). The write itself is gated by the Admin > Project

@@ -236,6 +236,24 @@ from construction_pm.job_services_persistence import (
     PostgresJobServiceRegister,
     SqliteJobServiceRegister,
 )
+# PUB-001: Tools ▸ Publish ▸ Project Web Site. The publisher, its registers on both engines and
+# the snapshot of the project's stored records its renderer reads; the Postgres relations arrive
+# through migrations.py step 68.
+from construction_pm.http.project_website_routes import ProjectWebsiteHttpRoutes
+from construction_pm.project_website import (
+    ProjectWebsiteService,
+    WebsiteActivity,
+    WebsiteDocument,
+    WebsiteIssue,
+    WebsiteResource,
+    WebsiteRole,
+    WebsiteSnapshot,
+    WebsiteWbs,
+)
+from construction_pm.project_website_persistence import (
+    PostgresProjectWebsiteRegister,
+    SqliteProjectWebsiteRegister,
+)
 
 
 def _register_backend(
@@ -1161,6 +1179,226 @@ def _build_job_services_routes(
     )
 
 
+def _composed_website_text(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, (list, tuple)):
+        return ", ".join(str(item) for item in value)
+    return str(getattr(value, "value", value))
+
+
+def _composed_website_date(value: Any) -> str:
+    if value is None:
+        return ""
+    isoformat = getattr(value, "isoformat", None)
+    return str(isoformat()) if callable(isoformat) else str(value)
+
+
+class _ComposedWebsiteSnapshot:
+    """The stored project records a published Web site renders, read through existing services.
+
+    Nothing here writes and nothing derives a schedule figure: the pages are a snapshot of the
+    records the rest of the workspace already reads (activities and WBS from their repositories,
+    resources and roles from their registers, documents and issues through their APIs when this
+    composition carries them). A source the composition does not mount renders an empty section
+    with its honest "No …" line instead of inventing rows.
+    """
+
+    def __init__(
+        self,
+        *,
+        activities: Any,
+        wbs: Any,
+        resources: Any = None,
+        roles: Any = None,
+        documents: Any = None,
+        issues: Any = None,
+    ) -> None:
+        self._activities = activities
+        self._wbs = wbs
+        self._resources = resources
+        self._roles = roles
+        self._documents = documents
+        self._issues = issues
+
+    def __call__(self, context: Any, auth_context: Any) -> WebsiteSnapshot:
+        scope = BackendScope(context.tenant_id, context.project_id, context.revision)
+        wbs_rows = tuple(
+            WebsiteWbs(
+                wbs_id=str(row.wbs_id),
+                code=str(row.code),
+                name=str(row.name),
+                parent_wbs_id=None if row.parent_wbs_id is None else str(row.parent_wbs_id),
+                sequence_number=int(getattr(row, "sequence_number", 0) or 0),
+                status=_composed_website_text(getattr(row, "status", "")),
+            )
+            for row in self._wbs.list(scope)
+        )
+        activity_rows = []
+        for row in self._activities.list(scope):
+            duration = (
+                f"{row.duration_value} {_composed_website_text(row.duration_unit)}".strip()
+                if getattr(row, "duration_value", None) is not None
+                else ""
+            )
+            percent = getattr(row, "percent_complete", None)
+            activity_rows.append(
+                WebsiteActivity(
+                    activity_id=str(row.activity_id),
+                    name=str(getattr(row, "name", "") or ""),
+                    wbs_id=None if getattr(row, "wbs_id", None) is None else str(row.wbs_id),
+                    activity_type=_composed_website_text(getattr(row, "activity_type", "")),
+                    status=_composed_website_text(getattr(row, "status", "")),
+                    duration=duration,
+                    duration_type=_composed_website_text(getattr(row, "duration_type", "")),
+                    percent_complete="" if percent is None else f"{float(percent):.2f}".rstrip("0").rstrip("."),
+                    percent_complete_type=_composed_website_text(
+                        getattr(row, "percent_complete_type", "")
+                    ),
+                    start=_composed_website_date(
+                        getattr(row, "actual_start", None) or getattr(row, "remaining_start", None)
+                    ),
+                    finish=_composed_website_date(
+                        getattr(row, "actual_finish", None) or getattr(row, "planned_finish", None)
+                    ),
+                    expected_finish=_composed_website_date(getattr(row, "expected_finish", None)),
+                    actual_start=_composed_website_date(getattr(row, "actual_start", None)),
+                    actual_finish=_composed_website_date(getattr(row, "actual_finish", None)),
+                    suspend_date=_composed_website_date(getattr(row, "suspend_date", None)),
+                    resume_date=_composed_website_date(getattr(row, "resume_date", None)),
+                    primary_resource_id=str(getattr(row, "primary_resource_id", None) or ""),
+                    cost_account_id=str(getattr(row, "cost_account_id", None) or ""),
+                )
+            )
+        resource_rows: tuple[WebsiteResource, ...] = ()
+        if self._resources is not None:
+            resource_rows = tuple(
+                WebsiteResource(
+                    resource_id=str(row.resource_id),
+                    name=str(row.name),
+                    resource_type=str(getattr(row, "resource_type", "") or ""),
+                    parent_resource_id=(
+                        None if getattr(row, "parent_resource_id", None) is None else str(row.parent_resource_id)
+                    ),
+                    unit_of_measure=str(getattr(row, "unit_of_measure", None) or ""),
+                )
+                for row in self._resources.list(
+                    context.tenant_id, context.project_id, context.revision
+                )
+            )
+        role_rows: tuple[WebsiteRole, ...] = ()
+        if self._roles is not None:
+            role_rows = tuple(
+                WebsiteRole(
+                    role_id=str(row.role_id),
+                    name=str(row.name),
+                    description=str(getattr(row, "description", None) or ""),
+                )
+                for row in self._roles.list(
+                    context.tenant_id, context.project_id, context.revision
+                )
+            )
+        document_rows: tuple[WebsiteDocument, ...] = ()
+        if self._documents is not None:
+            listed = self._documents.list(
+                tenant_id=context.tenant_id,
+                project_id=context.project_id,
+                context=auth_context,
+            )
+            if isinstance(listed, Mapping) and isinstance(listed.get("documents"), list):
+                document_rows = tuple(
+                    WebsiteDocument(
+                        document_id=str(item.get("document_id", "")),
+                        title=str(item.get("title", "")),
+                        status=str(item.get("status", "") or ""),
+                        category=str(item.get("resource_type", "") or ""),
+                    )
+                    for item in listed["documents"]
+                    if isinstance(item, Mapping)
+                )
+        issue_rows: tuple[WebsiteIssue, ...] = ()
+        if self._issues is not None:
+            listed_issues = self._issues.list(scope, auth_context=auth_context)
+            rows = listed_issues if isinstance(listed_issues, (list, tuple)) else ()
+            for entry in rows:
+                issue = entry.get("issue", {}) if isinstance(entry, Mapping) else {}
+                if not isinstance(issue, Mapping):
+                    continue
+                issue_rows = issue_rows + (
+                    WebsiteIssue(
+                        issue_id=str(issue.get("issue_id", "")),
+                        title=str(issue.get("title", "")),
+                        status=str(issue.get("status", "") or ""),
+                        priority=str(issue.get("priority", "") or ""),
+                    ),
+                )
+        return WebsiteSnapshot(
+            project_id=str(context.project_id),
+            project_name=str(getattr(context, "project_name", "") or context.project_id),
+            wbs=wbs_rows,
+            activities=tuple(activity_rows),
+            resources=resource_rows,
+            roles=role_rows,
+            documents=document_rows,
+            issues=issue_rows,
+        )
+
+
+def _build_project_website_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    wbs: WBSMasterRepository | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    authorization_policy: AuthorizationPolicy | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+    resource_repository: P6ResourceRepository | None = None,
+    role_repository: P6RoleRepository | None = None,
+    document_api: DocumentAPI | None = None,
+    issue_api: P6IssueAPI | None = None,
+) -> ProjectWebsiteHttpRoutes | None:
+    """Mount Tools ▸ Publish ▸ Project Web Site on the store and snapshot source the deployment has.
+
+    The same engine decision every register family uses: the SQLite branch creates its two
+    relations in the register's constructor, while the PostgreSQL branch creates nothing because
+    boot stays DDL-free and migration step 68 owns ``p6_project_website`` and
+    ``p6_project_website_scheme``. Activities and WBS are the minimum an honest snapshot needs;
+    without either there is nothing to publish and the family is not mounted.
+    """
+
+    if activities is None or wbs is None:
+        return None
+    backend = _register_backend(activities)
+    if backend is None:
+        return None
+    engine, connection = backend
+    register: Any
+    if engine == "sqlite":
+        register = SqliteProjectWebsiteRegister(connection)  # type: ignore[arg-type]
+    else:
+        register = PostgresProjectWebsiteRegister(connection)
+    return ProjectWebsiteHttpRoutes(
+        service=ProjectWebsiteService(
+            register=register,
+            snapshot_source=_ComposedWebsiteSnapshot(
+                activities=activities,
+                wbs=wbs,
+                resources=resource_repository,
+                roles=role_repository,
+                documents=document_api,
+                issues=issue_api,
+            ),
+            clock=None if clock is None else clock.now,
+        ),
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        authorization_policy=authorization_policy,  # type: ignore[arg-type]
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
 def build_project_lifecycle_wsgi_app(
     *,
     lifecycle_api: ProjectLifecycleAPI,
@@ -1774,6 +2012,21 @@ def build_project_lifecycle_wsgi_app(
         audit_recorder=central_audit_recorder,
         clock=clock,
     )
+    # PUB-001: Tools ▸ Publish ▸ Project Web Site. The publisher renders stored project records
+    # into a static HTML site kept with its publication and retrieved from its own route.
+    project_website_routes = _build_project_website_routes(
+        activities=activity_master_repository,
+        wbs=wbs_master_repository,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        authorization_policy=authorization_policy,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+        resource_repository=tracking_resource_repository,
+        role_repository=tracking_role_repository,
+        document_api=document_api,
+        issue_api=p6_issue_api,
+    )
     # Zero-intersection mount: the CUBI authorization server (§9). Dynamic
     # registration stays closed unless the deployment opens it explicitly.
     from .oauth_routes import build_oauth_routes
@@ -1825,6 +2078,7 @@ def build_project_lifecycle_wsgi_app(
                 project_checker_routes,
                 drift_settlement_routes,
                 job_services_routes,
+                project_website_routes,
                 oauth_routes,
                 mcp_routes,
             )

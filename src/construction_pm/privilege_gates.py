@@ -330,6 +330,10 @@ _V26_PAGES: dict[str, int] = {
     # services to run at specific time intervals using the Job Service." The label is re-read
     # from the committed text by the paired test.
     "global.administer_job_services": 485,
+    # PUB-001: Tools > Publish > Project Web Site spends the project box the catalogue already
+    # carries - "Publish Project Web site option" (G57535-02 Ch.12, PDF p.491, footer "Page 37
+    # of 49"; G57530-01 p.71). The label is re-read from the committed text by the paired test.
+    "project.publish_project_website": 491,
 }
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
@@ -666,6 +670,17 @@ GATE_RULES: tuple[_Rule, ...] = (
         WRITE_METHODS,
         "global.administer_job_services",
         "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/job-services[/…]",
+    ),
+    # PUB-001: Tools > Publish > Project Web Site. The project privilege catalogue already
+    # carries the box - "Publish Project Web site" (G57530-01 p.71; G57535-02 Ch.12 PDF p.491
+    # "Publish Project Web site option") - and nothing consumed it before this family. Schemes
+    # and publications are both written through this namespace, so saving, deleting or
+    # publishing a scheme answers to the same box; reads stay on the ordinary project read.
+    _rule(
+        "project-websites",
+        WRITE_METHODS,
+        "project.publish_project_website",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/project-websites[/…]",
     ),
 )
 

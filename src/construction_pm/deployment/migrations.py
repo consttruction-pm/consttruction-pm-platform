@@ -1847,6 +1847,28 @@ def _initialize_job_service_register(connection: Any) -> None:
     _harden_tables(connection, ("p6_job_service",))
 
 
+def _initialize_project_website_register(connection: Any) -> None:
+    """Give a deployed database the two relations Tools ▸ Publish ▸ Project Web Site writes to.
+
+    Help Ch.10 treats a published site and its scheme as stored objects: publishing writes the
+    site's HTML files into the publish directory ("Publish projects as Web sites", printed p.2-3 of
+    5) and a scheme is reusable across publishes ("You can use the default Web site template, or
+    'scheme'", printed p.1 of 5). Only the SQLite register creates its tables inside ``__init__``,
+    so a deployed runtime had nowhere to keep either; this step delegates to
+    ``PostgresProjectWebsiteRegister.initialize()`` the way step 67 delegates the Job Services
+    register.
+
+    A scheme row carries tenant-wide template settings and a publication row carries a whole
+    rendered site (operator-written names, descriptions and project data in HTML), so both
+    relations receive the step-16 direct-API lock.
+    """
+
+    from ..project_website_persistence import PostgresProjectWebsiteRegister
+
+    PostgresProjectWebsiteRegister(connection).initialize()
+    _harden_tables(connection, ("p6_project_website", "p6_project_website_scheme"))
+
+
 def _initialize_status_update_register(connection: Any) -> None:
     """Give a deployed database the register ``Tools > Approvals > Status Updates`` writes to.
 
@@ -2157,6 +2179,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "job-service-register",
         1,
         _initialize_job_service_register,
+    ),
+    MigrationStep(
+        68,
+        "project-website-publisher",
+        1,
+        _initialize_project_website_register,
     ),
 )
 

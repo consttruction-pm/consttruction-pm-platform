@@ -2123,8 +2123,10 @@ test("Tools > Reports is Help's flyout and Report Wizard runs the dialog", () =>
   // Publish" and ?, T opens "Select Tracking Layouts to Publish", each writing
   // the picked layouts to a file (witnessed in
   // docs/workspace/evidence/line5-publish-layouts-v26-2026-12-11/summary.md).
-  // Project Web Site keeps the announcement because this deployment implements
-  // no EPPM publishing endpoint - coarse announcement only, no publish write.
+  // PUB-001 replaced the announcement with the Project Web Site Publisher
+  // window over p6-project-website.v1 (Help Ch.10, printed pp.1-5 of 5): the
+  // row runs the tools.publish.site command, the same one the Publish rail
+  // button publish.web runs.
   // Publish's own letter is the shell's fallback "b", not Help's printed "p"
   // (p belongs to Tools > Reports); that is pinned in
   // workspace-desktop-hotkeys.test.ts, not here.
@@ -2133,7 +2135,7 @@ test("Tools > Reports is Help's flyout and Report Wizard runs the dialog", () =>
   assert.deepEqual(
     publish?.submenu?.map((entry) => [entry.accessKey, entry.id, entry.command ?? "disabled"]),
     [
-      ["p", "tools.publish.site", "dialog.publish-announcement"],
+      ["p", "tools.publish.site", "tools.publish.site"],
       ["a", "tools.publish.activity-layouts", "dialog.publish-activity-layouts"],
       ["t", "tools.publish.tracking-layouts", "dialog.publish-tracking-layouts"],
     ],

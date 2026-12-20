@@ -962,8 +962,8 @@ async function main() {
         `flyout Activity Layouts row: ${JSON.stringify(byId["tools.publish.activity-layouts"])}`);
       assert(byId["tools.publish.tracking-layouts"]?.access === "t" && byId["tools.publish.tracking-layouts"]?.command === "dialog.publish-tracking-layouts",
         `flyout Tracking Layouts row: ${JSON.stringify(byId["tools.publish.tracking-layouts"])}`);
-      assert(byId["tools.publish.site"]?.command === "dialog.publish-announcement",
-        `Project Web Site row moved off the announcement: ${JSON.stringify(byId["tools.publish.site"])}`);
+      assert(byId["tools.publish.site"]?.command === "tools.publish.site",
+        `Project Web Site row moved off the publisher command: ${JSON.stringify(byId["tools.publish.site"])}`);
       assert(!flyout.items.some((item) => item.disabled), `a Publish row is greyed: ${JSON.stringify(flyout.items.filter((item) => item.disabled))}`);
       return {
         // The letter is read off the live row, not hardcoded: Help p.16 gives Publish the parent letter P,

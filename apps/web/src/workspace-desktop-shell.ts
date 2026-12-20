@@ -298,6 +298,11 @@ export type DesktopCommand =
   // Server component is not part of this installation, which is exactly what
   // :23560-23561 says the feature needs.
   | "tools.job-services"
+  // PUB-001: Tools ▸ Publish ▸ Project Web Site. Help Ch.10 (printed pp.1-5 of 5) describes the
+  // Project Web Site Publisher; CUBI mounts that window over p6-project-website.v1
+  // (workspace-project-website.ts), so this row runs the publisher instead of the announcement
+  // dialog the deployment showed while no publishing target existed.
+  | "tools.publish.site"
   // Help v26 Ch.11 ("Choose Tools, Global Change"; Alt-T, G on the hot-key page) opens the
   // specification register. CUBI's register is the server family mounted at
   // /p6/global-change-definitions, so this command opens that window rather than a one-shot
@@ -1908,13 +1913,13 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // explained at ITEM_ACCESS_KEYS. The two layout rows open the
         // Select-Layouts-to-Publish registers of pages.txt:35611-35618 and
         // 36279-36286, which read the stored layout registers and hand back a snapshot file;
-        // Project Web Site is the EPPM announcement, because this deployment has no web tier
-        // to publish into. No row performs a publish write.
+        // Project Web Site opens the publisher window over p6-project-website.v1, which renders
+        // the project's stored records into a static site kept by the workspace (PUB-001).
         {
           id: "tools.publish",
           label: { en: "Publish", fa: "انتشار" },
           submenu: [
-            { id: "tools.publish.site", label: { en: "Project Web Site", fa: "وب‌سایت پروژه" }, command: "dialog.publish-announcement" },
+            { id: "tools.publish.site", label: { en: "Project Web Site", fa: "وب‌سایت پروژه" }, command: "tools.publish.site" },
             { id: "tools.publish.activity-layouts", label: { en: "Activity Layouts", fa: "چیدمان فعالیت‌ها" }, command: "dialog.publish-activity-layouts" },
             { id: "tools.publish.tracking-layouts", label: { en: "Tracking Layouts", fa: "چیدمان رهگیری" }, command: "dialog.publish-tracking-layouts" },
           ],

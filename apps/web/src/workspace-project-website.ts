@@ -1,0 +1,736 @@
+/**
+ * The Project Web Site Publisher window (Help v26 Ch.10, printed pp.1-5 of 5).
+ *
+ * The window is the operator surface over `p6-project-website.v1` (project-website-api.ts). It
+ * paints only what the server answered: the vocabulary, the tenant's schemes, the project's
+ * published sites, and each refusal with its own sentence.
+ *
+ * Help procedures represented here:
+ *   - "Publish projects as Web sites" (printed pp.2-3 of 5): General (Web Site Name, Web Site
+ *     Description, Publish Directory, scheme select), Topics checkboxes with Help's rule that
+ *     clearing every box auto-selects General activity information, the Automatically Launch Web
+ *     Site Preview tip, and Publish with the "older Web site files ... will be deleted" warning
+ *     modelled as the Overwrite confirmation.
+ *   - "Customize a Project Website" / Save As (printed p.4 of 5): the scheme's splash text,
+ *     accent and background colours and font family; saving under an existing scheme name replaces
+ *     it and a new name creates another scheme.
+ *   - "Delete a Project Website scheme" (printed p.5 of 5): Delete on a stored scheme; the built-in
+ *     Default scheme is refused by the server so a publish always has a template.
+ *
+ * Disclosed limits, stated on the panel instead of painted as dead controls: Help's Graphics tab
+ * (activity/tracking layout snapshots in the site), Reports tab and per-element scheme drag/drop
+ * customizer are not built; the Publish Directory is a CUBI-managed site name retrieved from this
+ * workspace's own route, not an external web server folder.
+ */
+import type { ApiResult, ApiTransport, ClientError, ProjectContext } from "./client.js";
+import {
+  PROJECT_WEBSITE_API_VERSION,
+  WEBSITE_BLANK_DRAFT,
+  WEBSITE_DEFAULT_SCHEME_DRAFT,
+  effectiveWebsiteTopics,
+  deleteProjectWebsite,
+  deleteProjectWebsiteScheme,
+  listProjectWebsites,
+  publishProjectWebsite,
+  saveProjectWebsiteScheme,
+  updateProjectWebsite,
+  websiteDirectoryProblem,
+  websiteFileUrl,
+  websiteRefusalText,
+} from "./project-website-api.js";
+import type {
+  WebsiteDraft,
+  WebsiteListing,
+  WebsiteScheme,
+  WebsiteSchemeDraft,
+  WebsiteSummary,
+  WebsiteTopicOption,
+} from "./project-website-api.js";
+
+function esc(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function say(locale: string, en: string, fa: string): string {
+  return String(locale).toLowerCase().startsWith("fa") ? fa : en;
+}
+
+export type ProjectWebsitePageOptions = {
+  transport: ApiTransport;
+  context: ProjectContext;
+  locale: string;
+  /** project.publish_project_website: a profile without it sees the registers but no write control. */
+  canPublish: boolean;
+  /** Opens a published file; the host passes window.open, tests capture the URL. */
+  openWebsite?: (url: string) => void;
+  onChanged?: () => void;
+};
+
+type Notice = { kind: "ok" | "error"; text: string };
+
+type Editing = { website: WebsiteSummary; baseRevision: number };
+
+type State = {
+  loaded: boolean;
+  loading: boolean;
+  busy: boolean;
+  error: ClientError | null;
+  websites: readonly WebsiteSummary[];
+  schemes: readonly WebsiteScheme[];
+  topics: readonly WebsiteTopicOption[];
+  fonts: readonly string[];
+  draft: WebsiteDraft;
+  schemeDraft: WebsiteSchemeDraft;
+  editing: Editing | null;
+  notice: Notice | null;
+};
+
+function initialDraft(scheme: WebsiteScheme | undefined): WebsiteDraft {
+  return {
+    ...WEBSITE_BLANK_DRAFT,
+    topics: Object.freeze(["general"]),
+    scheme_id: scheme?.scheme_id ?? "default",
+  };
+}
+
+function schemeDraftOf(scheme: WebsiteScheme | undefined): WebsiteSchemeDraft {
+  if (scheme === undefined) return { ...WEBSITE_DEFAULT_SCHEME_DRAFT };
+  return {
+    name: scheme.name,
+    splash_text: scheme.splash_text,
+    accent_color: scheme.accent_color,
+    background_color: scheme.background_color,
+    font_family: scheme.font_family,
+  };
+}
+
+function defaultOpen(url: string): void {
+  if (typeof window !== "undefined" && typeof window.open === "function") {
+    window.open(url, "_blank", "noopener");
+  }
+}
+
+function topicLabel(topics: readonly WebsiteTopicOption[], key: string): string {
+  return topics.find((topic) => topic.value === key)?.label ?? key;
+}
+
+function actionButton(action: string, label: string, disabled = false): string {
+  return `<button type="button" data-pw-action="${esc(action)}"${disabled ? " disabled" : ""}>${esc(label)}</button>`;
+}
+
+export function projectWebsiteMarkup(state: State, options: ProjectWebsitePageOptions): string {
+  const { locale, canPublish } = options;
+  if (!state.loaded && state.loading) {
+    return `<div class="cp-admin-body" data-pw-root><p class="cp-register-notice" data-pw-loading>${esc(
+      say(locale, "Reading the publisher…", "در حال خواندن سامانهٔ انتشار…"),
+    )}</p></div>`;
+  }
+  if (!state.loaded && state.error !== null) {
+    return `<div class="cp-admin-body" data-pw-root>
+      <p class="cp-dialog-error" data-pw-error="${esc(state.error.code)}">${esc(
+        websiteRefusalText(locale, state.error),
+      )}</p>
+      ${actionButton("reload", say(locale, "Retry", "تلاش دوباره"))}
+    </div>`;
+  }
+
+  const editing = state.editing;
+  const draft = state.draft;
+  const schemeDraft = state.schemeDraft;
+  const schemeOptions = state.schemes
+    .map(
+      (scheme) =>
+        `<option value="${esc(scheme.scheme_id)}"${scheme.scheme_id === draft.scheme_id ? " selected" : ""}>${esc(
+          scheme.name,
+        )}${scheme.is_default ? ` (${esc(say(locale, "default", "پیش‌فرض"))})` : ""}</option>`,
+    )
+    .join("");
+  const topicBoxes = state.topics
+    .map((topic) => {
+      const checked = draft.topics.includes(topic.value);
+      return `<label data-pw-topic-label="${esc(topic.value)}"><input type="checkbox" data-pw-topic="${esc(
+        topic.value,
+      )}"${checked ? " checked" : ""}/> ${esc(topic.label)}</label>`;
+    })
+    .join(" ");
+  const fontOptions = state.fonts
+    .map(
+      (font) =>
+        `<option value="${esc(font)}"${font === schemeDraft.font_family ? " selected" : ""}>${esc(font)}</option>`,
+    )
+    .join("");
+
+  const disabledAttr = !canPublish || state.busy ? " disabled" : "";
+  const editNote = editing
+    ? `<p class="cp-register-notice" data-pw-editing="${esc(editing.website.website_id)}">${esc(
+        say(
+          locale,
+          `Editing “${editing.website.name}” at revision ${editing.baseRevision}. Directory: ${editing.website.directory}.`,
+          `در حال ویرایش «${editing.website.name}» در بازنگری ${editing.baseRevision}. پوشه: ${editing.website.directory}.`,
+        ),
+      )} ${actionButton("cancel-edit", say(locale, "Cancel edit", "لغو ویرایش"), state.busy)}</p>`
+    : "";
+
+  const siteRows = state.websites
+    .map((site) => {
+      const url = websiteFileUrl(options.context, site.website_id, site.entry_path || "index.html");
+      const topics = site.topics.map((topic) => topicLabel(state.topics, topic)).join(", ");
+      return `<tr data-pw-site-row="${esc(site.website_id)}">
+        <td>${esc(site.name)}</td>
+        <td>${esc(site.directory)}</td>
+        <td>${esc(site.scheme_name)}</td>
+        <td>${esc(topics)}</td>
+        <td>${esc(site.published_at)}</td>
+        <td>${esc(site.page_count)}</td>
+        <td>
+          <a data-pw-open="${esc(site.website_id)}" href="${esc(url)}" target="_blank" rel="noopener">${esc(
+            say(locale, "Open", "باز کردن"),
+          )}</a>
+          <button type="button" data-pw-edit-site="${esc(site.website_id)}"${disabledAttr}>${esc(
+            say(locale, "Edit", "ویرایش"),
+          )}</button>
+          <button type="button" data-pw-delete-site="${esc(site.website_id)}"${disabledAttr}>${esc(
+            say(locale, "Delete", "حذف"),
+          )}</button>
+        </td>
+      </tr>`;
+    })
+    .join("");
+  const sitesTable = state.websites.length === 0
+    ? `<p class="cp-calendar-empty" data-pw-empty>${esc(
+        say(locale, "No project web site has been published yet.", "هنوز هیچ وب‌سایت پروژه‌ای منتشر نشده است."),
+      )}</p>`
+    : `<table class="cp-admin-table" data-pw-sites><thead><tr>
+        <th>${esc(say(locale, "Web Site Name", "نام وب‌سایت"))}</th>
+        <th>${esc(say(locale, "Publish Directory", "پوشهٔ انتشار"))}</th>
+        <th>${esc(say(locale, "Scheme", "طرح"))}</th>
+        <th>${esc(say(locale, "Topics", "موضوع‌ها"))}</th>
+        <th>${esc(say(locale, "Published", "زمان انتشار"))}</th>
+        <th>${esc(say(locale, "Pages", "صفحه‌ها"))}</th>
+        <th>${esc(say(locale, "Actions", "کنش‌ها"))}</th>
+      </tr></thead><tbody>${siteRows}</tbody></table>`;
+
+  const schemeRows = state.schemes
+    .map(
+      (scheme) => `<tr data-pw-scheme-row="${esc(scheme.scheme_id)}">
+        <td>${esc(scheme.name)}</td>
+        <td>${esc(scheme.splash_text)}</td>
+        <td>${esc(scheme.accent_color)}</td>
+        <td>${esc(scheme.background_color)}</td>
+        <td>${esc(scheme.font_family)}</td>
+        <td>
+          <button type="button" data-pw-edit-scheme="${esc(scheme.scheme_id)}"${disabledAttr}>${esc(
+            say(locale, "Load", "بارگذاری"),
+          )}</button>
+          <button type="button" data-pw-delete-scheme="${esc(scheme.scheme_id)}"${
+            scheme.is_default ? " disabled" : disabledAttr
+          }>${esc(say(locale, "Delete", "حذف"))}</button>
+        </td>
+      </tr>`,
+    )
+    .join("");
+  const schemesTable = `<table class="cp-admin-table" data-pw-schemes><thead><tr>
+      <th>${esc(say(locale, "Scheme", "طرح"))}</th>
+      <th>${esc(say(locale, "Splash", "صفحهٔ آغازین"))}</th>
+      <th>${esc(say(locale, "Accent", "رنگ اصلی"))}</th>
+      <th>${esc(say(locale, "Background", "رنگ زمینه"))}</th>
+      <th>${esc(say(locale, "Font", "قلم"))}</th>
+      <th>${esc(say(locale, "Actions", "کنش‌ها"))}</th>
+    </tr></thead><tbody>${schemeRows}</tbody></table>`;
+
+  const readOnlyNote = canPublish
+    ? ""
+    : `<p class="cp-register-notice" data-pw-read-only>${esc(
+        say(
+          locale,
+          "Your profile does not hold the Publish Project Web site privilege: the publisher is read-only here.",
+          "پروفایل شما مجوز «انتشار وب‌سایت پروژه» را ندارد: سامانهٔ انتشار اینجا فقط‌خواندنی است.",
+        ),
+      )}</p>`;
+
+  const notice = state.notice
+    ? `<p class="${state.notice.kind === "error" ? "cp-dialog-error" : "cp-calendar-notice"}" data-pw-notice data-state="${
+        state.notice.kind
+      }" role="status">${esc(state.notice.text)}</p>`
+    : "";
+
+  const overwriteBox = editing
+    ? ""
+    : `<label data-pw-flag-label="overwrite"><input type="checkbox" data-pw-flag="overwrite"${
+        draft.overwrite ? " checked" : ""
+      }/> ${esc(
+        say(
+          locale,
+          "Overwrite older files in this directory when publishing (the Yes answer to Help's warning)",
+          "بازنویسی پرونده‌های قدیمی این پوشه هنگام انتشار (پاسخ بله به هشدار راهنما)",
+        ),
+      )}</label>`;
+
+  return `<div class="cp-admin-body" data-pw-root data-pw-editing="${editing ? esc(editing.website.website_id) : ""}">
+    <div class="cp-desktop-toolbar" data-pw-toolbar>
+      ${actionButton("reload", say(locale, "Refresh", "نوسازی"), state.busy)}
+      ${actionButton("new-scheme", say(locale, "New Scheme", "طرح تازه"), state.busy || !canPublish)}
+      <span data-pw-privilege>${esc(PROJECT_WEBSITE_API_VERSION)} · project.publish_project_website</span>
+    </div>
+    ${readOnlyNote}
+    ${notice}
+    <p class="cp-register-notice" data-pw-divergence>${esc(
+      say(
+        locale,
+        "Published sites are static HTML snapshots stored by this workspace and opened from their own link. Help's Graphics and Reports tabs (layout/report snapshots on the site) and per-element scheme editing are not built in this version.",
+        "وب‌سایت‌های منتشرشده عکس‌های فوری HTML ایستا هستند که در همین محیط نگه‌داری و از پیوند خودشان باز می‌شوند. زبانه‌های Graphics و Reports راهنما (عکس چیدمان‌ها/گزارش‌ها در سایت) و ویرایش عنصربه‌عنصر طرح در این نسخه ساخته نشده‌اند.",
+      ),
+    )}</p>
+    <section data-pw-form>
+      <h3>${esc(
+        editing
+          ? say(locale, "Edit published site", "ویرایش وب‌سایت منتشرشده")
+          : say(locale, "Publish a project web site", "انتشار وب‌سایت پروژه"),
+      )}</h3>
+      ${editNote}
+      <fieldset data-pw-general>
+        <legend>${esc(say(locale, "General", "عمومی"))}</legend>
+        <label>${esc(say(locale, "Web Site Name", "نام وب‌سایت"))}
+          <input type="text" data-pw-field="name" value="${esc(draft.name)}"${disabledAttr}/></label>
+        <label>${esc(say(locale, "Web Site Description", "توضیح وب‌سایت"))}
+          <input type="text" data-pw-field="description" value="${esc(draft.description)}"${disabledAttr}/></label>
+        <label>${esc(say(locale, "Publish Directory", "پوشهٔ انتشار"))}
+          <input type="text" data-pw-field="directory" value="${esc(editing ? editing.website.directory : draft.directory)}"${
+            editing ? " disabled" : disabledAttr
+          }/></label>
+        <label>${esc(say(locale, "Scheme", "طرح"))}
+          <select data-pw-field="scheme_id"${disabledAttr}>${schemeOptions}</select></label>
+        <label><input type="checkbox" data-pw-flag="auto_launch_preview"${
+          draft.auto_launch_preview ? " checked" : ""
+        }${disabledAttr}/> ${esc(
+          say(
+            locale,
+            "Automatically Launch Web Site Preview After Publishing",
+            "اجرای خودکار پیش‌نمایش وب‌سایت پس از انتشار",
+          ),
+        )}</label>
+        ${overwriteBox}
+      </fieldset>
+      <fieldset data-pw-topics>
+        <legend>${esc(say(locale, "Topics", "موضوع‌ها"))}</legend>
+        ${topicBoxes}
+        <p class="cp-register-notice" data-pw-topics-note>${esc(
+          say(
+            locale,
+            "If you clear all checkboxes, General Activity Information is selected automatically.",
+            "اگر همهٔ کادرها را خالی کنید، «اطلاعات عمومی فعالیت» به‌طور خودکار انتخاب می‌شود.",
+          ),
+        )}</p>
+      </fieldset>
+      <div class="cp-dialog-buttons">
+        ${editing
+          ? actionButton("save-edit", say(locale, "Save changes and republish", "ذخیره و انتشار دوباره"), !canPublish || state.busy)
+          : actionButton("publish", say(locale, "Publish", "انتشار"), !canPublish || state.busy)}
+      </div>
+    </section>
+    <section data-pw-scheme-editor>
+      <h3>${esc(say(locale, "Edit Scheme (Save As)", "ویرایش طرح (ذخیره با نام)"))}</h3>
+      <label>${esc(say(locale, "Scheme name", "نام طرح"))}
+        <input type="text" data-pw-scheme-field="name" value="${esc(schemeDraft.name)}"${disabledAttr}/></label>
+      <label>${esc(say(locale, "Splash text", "متن صفحهٔ آغازین"))}
+        <input type="text" data-pw-scheme-field="splash_text" value="${esc(schemeDraft.splash_text)}"${disabledAttr}/></label>
+      <label>${esc(say(locale, "Accent colour", "رنگ اصلی"))}
+        <input type="text" data-pw-scheme-field="accent_color" value="${esc(schemeDraft.accent_color)}"${disabledAttr}/></label>
+      <label>${esc(say(locale, "Background colour", "رنگ زمینه"))}
+        <input type="text" data-pw-scheme-field="background_color" value="${esc(schemeDraft.background_color)}"${disabledAttr}/></label>
+      <label>${esc(say(locale, "Font", "قلم"))}
+        <select data-pw-scheme-field="font_family"${disabledAttr}>${fontOptions}</select></label>
+      <div class="cp-dialog-buttons">
+        ${actionButton("save-scheme", say(locale, "Save Scheme", "ذخیرهٔ طرح"), !canPublish || state.busy)}
+      </div>
+      <p class="cp-register-notice" data-pw-scheme-rule>${esc(
+        say(
+          locale,
+          "Saving under an existing scheme name replaces that scheme; a new name saves a separate scheme. The built-in Default scheme cannot be deleted.",
+          "ذخیره با نام طرح موجود همان طرح را جایگزین می‌کند؛ نام تازه یک طرح جدا می‌سازد. طرح پیش‌فرض داخلی حذف‌شدنی نیست.",
+        ),
+      )}</p>
+    </section>
+    <section data-pw-sites-section>
+      <h3>${esc(say(locale, "Published project web sites", "وب‌سایت‌های منتشرشدهٔ پروژه"))}</h3>
+      ${sitesTable}
+    </section>
+    <section data-pw-schemes-section>
+      <h3>${esc(say(locale, "Schemes", "طرح‌ها"))}</h3>
+      ${schemesTable}
+    </section>
+  </div>`;
+}
+
+export function mountWorkspaceProjectWebsitePage(
+  host: HTMLElement,
+  options: ProjectWebsitePageOptions,
+): void {
+  const locale = options.locale;
+  const openWebsite = options.openWebsite ?? defaultOpen;
+  const state: State = {
+    loaded: false,
+    loading: false,
+    busy: false,
+    error: null,
+    websites: [],
+    schemes: [],
+    topics: [],
+    fonts: [],
+    draft: { ...WEBSITE_BLANK_DRAFT, topics: Object.freeze(["general"]) },
+    schemeDraft: { ...WEBSITE_DEFAULT_SCHEME_DRAFT },
+    editing: null,
+    notice: null,
+  };
+
+  const render = (): void => {
+    host.innerHTML = projectWebsiteMarkup(state, options);
+  };
+
+  const applyListing = (listing: WebsiteListing): void => {
+    state.websites = listing.websites;
+    state.schemes = listing.schemes;
+    state.topics = listing.topics;
+    state.fonts = listing.fonts;
+    const defaultScheme = listing.schemes.find((scheme) => scheme.scheme_id === "default") ?? listing.schemes[0];
+    if (!listing.schemes.some((scheme) => scheme.scheme_id === state.draft.scheme_id)) {
+      state.draft = { ...state.draft, scheme_id: defaultScheme?.scheme_id ?? "default" };
+    }
+    state.loaded = true;
+    state.error = null;
+  };
+
+  const load = async (notice?: Notice | null): Promise<void> => {
+    state.loading = true;
+    if (notice !== undefined) state.notice = notice;
+    render();
+    const result = await listProjectWebsites(options.transport, options.context);
+    state.loading = false;
+    if (result.ok) {
+      applyListing(result.data);
+    } else {
+      state.error = result.error;
+      state.notice = { kind: "error", text: websiteRefusalText(locale, result.error) };
+    }
+    render();
+  };
+
+  const errorNotice = (error: ClientError): Notice => ({
+    kind: "error",
+    text: websiteRefusalText(locale, error),
+  });
+
+  const publish = async (): Promise<void> => {
+    const problem = websiteDirectoryProblem(state.draft.directory);
+    if (problem !== null) {
+      state.notice = { kind: "error", text: problem };
+      render();
+      return;
+    }
+    if (state.draft.name.trim().length === 0) {
+      state.notice = { kind: "error", text: say(locale, "Enter the Web Site Name.", "نام وب‌سایت را وارد کنید.") };
+      render();
+      return;
+    }
+    state.busy = true;
+    state.notice = null;
+    render();
+    const result = await publishProjectWebsite(options.transport, options.context, state.draft);
+    state.busy = false;
+    if (!result.ok) {
+      state.notice = errorNotice(result.error);
+      render();
+      return;
+    }
+    const website = result.data.website;
+    state.draft = { ...initialDraft(state.schemes.find((scheme) => scheme.scheme_id === state.draft.scheme_id)) };
+    state.notice = {
+      kind: "ok",
+      text: say(
+        locale,
+        result.data.replaced
+          ? `Published “${website.name}” again: its older files were replaced (revision ${website.revision}).`
+          : `Published “${website.name}” to ${website.directory} (${website.page_count} pages).`,
+        result.data.replaced
+          ? `«${website.name}» دوباره منتشر شد: پرونده‌های قدیمی جایگزین شدند (بازنگری ${website.revision}).`
+          : `«${website.name}» در ${website.directory} منتشر شد (${website.page_count} صفحه).`,
+      ),
+    };
+    await load(state.notice);
+    if (website.auto_launch_preview) {
+      openWebsite(websiteFileUrl(options.context, website.website_id, website.entry_path || "index.html"));
+    }
+    options.onChanged?.();
+  };
+
+  const saveEdit = async (): Promise<void> => {
+    const editing = state.editing;
+    if (editing === null) return;
+    if (state.draft.name.trim().length === 0) {
+      state.notice = { kind: "error", text: say(locale, "Enter the Web Site Name.", "نام وب‌سایت را وارد کنید.") };
+      render();
+      return;
+    }
+    state.busy = true;
+    state.notice = null;
+    render();
+    const result = await updateProjectWebsite(
+      options.transport,
+      options.context,
+      editing.website.website_id,
+      state.draft,
+      editing.baseRevision,
+    );
+    state.busy = false;
+    if (!result.ok) {
+      state.notice = errorNotice(result.error);
+      render();
+      return;
+    }
+    const website = result.data.website;
+    state.editing = null;
+    state.notice = {
+      kind: "ok",
+      text: say(
+        locale,
+        `Saved “${website.name}” and re-rendered its files (revision ${website.revision}).`,
+        `«${website.name}» ذخیره و پرونده‌هایش دوباره تولید شدند (بازنگری ${website.revision}).`,
+      ),
+    };
+    await load(state.notice);
+    options.onChanged?.();
+  };
+
+  const saveScheme = async (): Promise<void> => {
+    if (state.schemeDraft.name.trim().length === 0) {
+      state.notice = { kind: "error", text: say(locale, "Enter the scheme name.", "نام طرح را وارد کنید.") };
+      render();
+      return;
+    }
+    state.busy = true;
+    state.notice = null;
+    render();
+    const result = await saveProjectWebsiteScheme(options.transport, options.context, state.schemeDraft);
+    state.busy = false;
+    if (!result.ok) {
+      state.notice = errorNotice(result.error);
+      render();
+      return;
+    }
+    const scheme = result.data.scheme;
+    state.draft = { ...state.draft, scheme_id: scheme.scheme_id };
+    state.schemeDraft = schemeDraftOf(scheme);
+    state.notice = {
+      kind: "ok",
+      text: say(
+        locale,
+        result.data.created
+          ? `Saved scheme “${scheme.name}”.`
+          : `Replaced scheme “${scheme.name}” (revision ${scheme.revision}).`,
+        result.data.created ? `طرح «${scheme.name}» ذخیره شد.` : `طرح «${scheme.name}» جایگزین شد (بازنگری ${scheme.revision}).`,
+      ),
+    };
+    await load(state.notice);
+    options.onChanged?.();
+  };
+
+  const deleteSite = async (websiteId: string): Promise<void> => {
+    const site = state.websites.find((row) => row.website_id === websiteId);
+    if (site === undefined) return;
+    state.busy = true;
+    state.notice = null;
+    render();
+    const result = await deleteProjectWebsite(options.transport, options.context, websiteId, site.revision);
+    state.busy = false;
+    if (!result.ok) {
+      state.notice = errorNotice(result.error);
+      render();
+      return;
+    }
+    if (state.editing?.website.website_id === websiteId) state.editing = null;
+    state.notice = {
+      kind: "ok",
+      text: say(locale, `Deleted “${site.name}” and only its files.`, `«${site.name}» و فقط پرونده‌هایش حذف شد.`),
+    };
+    await load(state.notice);
+    options.onChanged?.();
+  };
+
+  const deleteScheme = async (schemeId: string): Promise<void> => {
+    state.busy = true;
+    state.notice = null;
+    render();
+    const result = await deleteProjectWebsiteScheme(options.transport, options.context, schemeId);
+    state.busy = false;
+    if (!result.ok) {
+      state.notice = errorNotice(result.error);
+      render();
+      return;
+    }
+    if (state.draft.scheme_id === schemeId) state.draft = { ...state.draft, scheme_id: "default" };
+    state.notice = { kind: "ok", text: say(locale, `Deleted scheme “${schemeId}”.`, `طرح «${schemeId}» حذف شد.`) };
+    await load(state.notice);
+    options.onChanged?.();
+  };
+
+  host.addEventListener("click", (event: Event) => {
+    const target = event.target as HTMLElement | null;
+    if (target === null || typeof target.closest !== "function") return;
+    const action = target.closest<HTMLElement>("[data-pw-action]")?.dataset.pwAction;
+    if (action !== undefined) {
+      if (action === "reload") void load();
+      else if (action === "publish") void publish();
+      else if (action === "save-edit") void saveEdit();
+      else if (action === "save-scheme") void saveScheme();
+      else if (action === "cancel-edit") {
+        state.editing = null;
+        state.draft = { ...initialDraft(state.schemes.find((scheme) => scheme.scheme_id === "default")) };
+        state.notice = null;
+        render();
+      } else if (action === "new-scheme") {
+        state.schemeDraft = { ...WEBSITE_DEFAULT_SCHEME_DRAFT, name: "", splash_text: "" };
+        state.notice = null;
+        render();
+      }
+      return;
+    }
+    const editSite = target.closest<HTMLElement>("[data-pw-edit-site]")?.dataset.pwEditSite;
+    if (editSite !== undefined) {
+      const site = state.websites.find((row) => row.website_id === editSite);
+      if (site !== undefined) {
+        state.editing = { website: site, baseRevision: site.revision };
+        state.draft = {
+          name: site.name,
+          description: site.description,
+          directory: site.directory,
+          scheme_id: site.scheme_id,
+          topics: Object.freeze([...site.topics]),
+          auto_launch_preview: site.auto_launch_preview,
+          overwrite: false,
+        };
+        state.schemeDraft = schemeDraftOf(state.schemes.find((scheme) => scheme.scheme_id === site.scheme_id));
+        state.notice = null;
+        render();
+      }
+      return;
+    }
+    const deleteSiteId = target.closest<HTMLElement>("[data-pw-delete-site]")?.dataset.pwDeleteSite;
+    if (deleteSiteId !== undefined) {
+      void deleteSite(deleteSiteId);
+      return;
+    }
+    const editScheme = target.closest<HTMLElement>("[data-pw-edit-scheme]")?.dataset.pwEditScheme;
+    if (editScheme !== undefined) {
+      const scheme = state.schemes.find((row) => row.scheme_id === editScheme);
+      if (scheme !== undefined) {
+        state.draft = { ...state.draft, scheme_id: scheme.scheme_id };
+        state.schemeDraft = schemeDraftOf(scheme);
+        state.notice = null;
+        render();
+      }
+      return;
+    }
+    const deleteSchemeId = target.closest<HTMLElement>("[data-pw-delete-scheme]")?.dataset.pwDeleteScheme;
+    if (deleteSchemeId !== undefined) {
+      void deleteScheme(deleteSchemeId);
+    }
+  });
+
+  host.addEventListener("change", (event: Event) => {
+    const target = event.target as HTMLInputElement | null;
+    if (target === null || typeof target.closest !== "function") return;
+    const dataset = (target.dataset ?? {}) as Record<string, string | undefined>;
+    if (dataset.pwField !== undefined) {
+      const field = dataset.pwField as keyof WebsiteDraft;
+      if (field === "topics" || field === "auto_launch_preview" || field === "overwrite") return;
+      const value = String(target.value ?? "");
+      if (field === "scheme_id") {
+        state.draft = { ...state.draft, scheme_id: value };
+        state.schemeDraft = schemeDraftOf(state.schemes.find((scheme) => scheme.scheme_id === value));
+      } else {
+        state.draft = { ...state.draft, [field]: value };
+      }
+      render();
+      return;
+    }
+    if (dataset.pwTopic !== undefined) {
+      const key = dataset.pwTopic;
+      const current = new Set(state.draft.topics);
+      if (target.checked) current.add(key);
+      else current.delete(key);
+      state.draft = { ...state.draft, topics: Object.freeze(effectiveWebsiteTopics([...current])) };
+      render();
+      return;
+    }
+    if (dataset.pwFlag !== undefined) {
+      const flag = dataset.pwFlag;
+      if (flag === "auto_launch_preview") state.draft = { ...state.draft, auto_launch_preview: Boolean(target.checked) };
+      else if (flag === "overwrite") state.draft = { ...state.draft, overwrite: Boolean(target.checked) };
+      render();
+      return;
+    }
+    if (dataset.pwSchemeField !== undefined) {
+      const field = dataset.pwSchemeField as keyof WebsiteSchemeDraft;
+      state.schemeDraft = { ...state.schemeDraft, [field]: String(target.value ?? "") };
+      render();
+    }
+  });
+
+  render();
+  void load();
+}
+
+/**
+ * Open the publisher as a modal, the same frame Tool windows use (`cp-modal-register`),
+ * appended to `document.body` so the shared dialog rules apply.
+ */
+export function mountWorkspaceProjectWebsiteDialog(
+  options: ProjectWebsitePageOptions & { onClosed?: () => void },
+): void {
+  document
+    .querySelectorAll<HTMLElement>("[data-project-website-dialog]")
+    .forEach((element) => element.remove());
+  const dialog = document.createElement("dialog");
+  dialog.className = "cp-desktop-dialog cp-project-website-dialog cp-modal-register";
+  dialog.dataset.projectWebsiteDialog = "";
+  dialog.setAttribute("aria-labelledby", "cp-project-website-heading");
+  const heading = document.createElement("h2");
+  heading.id = "cp-project-website-heading";
+  heading.dataset.projectWebsiteHeading = "";
+  heading.textContent = say(options.locale, "Project Web Site Publisher", "سامانهٔ انتشار وب‌سایت پروژه");
+  const body = document.createElement("div");
+  body.dataset.projectWebsiteHost = "";
+  const footer = document.createElement("div");
+  footer.className = "cp-dialog-buttons";
+  footer.innerHTML = `<button type="button" data-pw-action="close-dialog">${esc(
+    say(options.locale, "Close", "بستن"),
+  )}</button>`;
+  dialog.append(heading, body, footer);
+  document.body.append(dialog);
+
+  let closed = false;
+  const finish = (): void => {
+    if (closed) return;
+    closed = true;
+    dialog.remove();
+    options.onClosed?.();
+  };
+  const close = (): void => {
+    if (typeof dialog.close === "function" && dialog.open) {
+      dialog.close();
+      return;
+    }
+    finish();
+  };
+  dialog.addEventListener("click", (event) => {
+    if ((event.target as HTMLElement).closest("[data-pw-action='close-dialog']")) close();
+  });
+  dialog.addEventListener("close", finish);
+  mountWorkspaceProjectWebsitePage(body, options);
+  if (typeof dialog.showModal === "function") dialog.showModal();
+}

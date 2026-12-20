@@ -312,6 +312,7 @@ import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.
 import { mountWorkspaceTopDownEstimationDialog } from "./workspace-top-down-estimation.js";
 import { mountWorkspaceStatusUpdateDialog } from "./workspace-status-update.js";
 import { mountWorkspaceJobServicesDialog } from "./workspace-job-services.js";
+import { mountWorkspaceProjectWebsiteDialog } from "./workspace-project-website.js";
 import { mountWorkspaceIssueNavigatorDialog } from "./workspace-issue-navigator.js";
 // TOOLS-003: Tools > Launching External Applications (Help v26 Ch.11, matrix row 113). The menu rows
 // are the administrator's dictionary read from /menu, and the window is the /resolve payload.
@@ -4361,6 +4362,21 @@ function renderApp(
           locale: state.locale,
           projectName: activeProjectLabel(state.context.project_id),
           onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+          onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+        });
+        return;
+      }
+      case "tools.publish.site": {
+        // Help v26 Ch.10 "Publishing Project Web sites" (printed pp.1-5 of 5): the Project Web
+        // Site Publisher. CUBI mounts the window over p6-project-website.v1
+        // (workspace-project-website.ts); `canPublish` only decides which write controls are
+        // painted - the project privilege project.publish_project_website is enforced by the
+        // route on every write, and a refusal is shown on the panel with its code.
+        mountWorkspaceProjectWebsiteDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          canPublish: canWriteProject(activeWorkspaceRoles),
           onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
         });
         return;

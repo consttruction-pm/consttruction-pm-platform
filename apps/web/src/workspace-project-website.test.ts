@@ -1,0 +1,556 @@
+/**
+ * The Project Web Site Publisher window, driven through a fake host over the shipped wire shapes.
+ * Help Ch.10 procedures: General fields + Topics + Publish, Save As scheme, Delete scheme, and the
+ * published site's Open/Edit/Delete rows; plus the read-only state for a profile without the box.
+ */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import type { ApiResult, ApiTransport, ClientError, ProjectContext } from "./client.js";
+import {
+  PROJECT_WEBSITE_API_VERSION,
+  WEBSITE_PRIVILEGE,
+  websitesPath,
+  type WebsiteScheme,
+  type WebsiteSummary,
+} from "./project-website-api.js";
+import {
+  mountWorkspaceProjectWebsiteDialog,
+  mountWorkspaceProjectWebsitePage,
+} from "./workspace-project-website.js";
+
+const context: ProjectContext = { tenant_id: "T1", project_id: "P1", revision: 3 };
+const BASE = websitesPath(context);
+const CONTRACT = PROJECT_WEBSITE_API_VERSION;
+
+const TOPICS = [
+  { value: "general", label: "General Activity Information" },
+  { value: "status", label: "Status" },
+  { value: "dates", label: "Activity Dates" },
+  { value: "codes", label: "Codes and WBS" },
+  { value: "resources", label: "Resources" },
+];
+const FONTS = ["sans", "serif", "monospace"];
+const LIMITS = { name_max: 120, description_max: 500, scheme_name_max: 60, splash_text_max: 200, directory_max: 64 };
+const DEFAULT_SCHEME: WebsiteScheme = {
+  contract_version: CONTRACT,
+  scheme_id: "default",
+  name: "Default",
+  splash_text: "Project Web Site",
+  accent_color: "#1f5f8b",
+  background_color: "#ffffff",
+  font_family: "sans",
+  is_default: true,
+  revision: 1,
+  created_at: null,
+  updated_at: null,
+};
+
+type Call = { body: unknown; method: string; path: string };
+
+function site(overrides: Partial<WebsiteSummary> = {}): WebsiteSummary {
+  return {
+    contract_version: CONTRACT,
+    website_id: "ws-1",
+    directory: "riverside",
+    name: "Riverside Web Site",
+    description: "Snapshot",
+    scheme_id: "default",
+    scheme_name: "Default",
+    topics: ["general"],
+    auto_launch_preview: false,
+    revision: 1,
+    page_count: 8,
+    published_by: "u1",
+    published_at: "2026-12-20T09:00:00+00:00",
+    created_at: null,
+    updated_at: null,
+    entry_path: "index.html",
+    file_count: 8,
+    ...overrides,
+  };
+}
+
+function fixtureServer(options: { conflict?: boolean } = {}) {
+  const calls: Call[] = [];
+  let sites: WebsiteSummary[] = [];
+  let schemes: WebsiteScheme[] = [{ ...DEFAULT_SCHEME }];
+  const error = (code: string): ApiResult<never> => ({
+    ok: false,
+    error: {
+      code,
+      retryable: false,
+      message_key: `error.project_website.${code.toLowerCase()}`,
+      available_actions: [],
+    } as ClientError,
+  });
+  const transport = {
+    get: async (path: string): Promise<ApiResult<unknown>> => {
+      calls.push({ body: undefined, method: "GET", path });
+      return {
+        ok: true,
+        data: {
+          contract_version: CONTRACT,
+          privilege: WEBSITE_PRIVILEGE,
+          websites: sites,
+          schemes,
+          topics: TOPICS,
+          fonts: FONTS,
+          limits: LIMITS,
+        },
+      };
+    },
+    post: async (path: string, body: unknown): Promise<ApiResult<unknown>> => {
+      calls.push({ body, method: "POST", path });
+      if (path === `${BASE}/schemes`) {
+        const input = body as Record<string, string>;
+        const existing = schemes.find((row) => row.name.toLowerCase() === input.name.toLowerCase());
+        const created = !existing;
+        const saved: WebsiteScheme = {
+          ...DEFAULT_SCHEME,
+          scheme_id: existing?.scheme_id ?? input.name.toLowerCase(),
+          name: input.name,
+          splash_text: input.splash_text,
+          accent_color: input.accent_color,
+          background_color: input.background_color,
+          font_family: input.font_family,
+          is_default: existing?.is_default ?? false,
+          revision: (existing?.revision ?? 0) + 1,
+        };
+        schemes = existing ? schemes.map((row) => (row.scheme_id === existing.scheme_id ? saved : row)) : [...schemes, saved];
+        return { ok: true, data: { contract_version: CONTRACT, created, scheme: saved } };
+      }
+      if (options.conflict) return error("WEBSITE_DIRECTORY_NOT_EMPTY");
+      const input = body as Record<string, unknown>;
+      const existing = sites.find((row) => row.directory === input.directory);
+      if (existing && input.overwrite !== true) return error("WEBSITE_DIRECTORY_NOT_EMPTY");
+      const created: WebsiteSummary = site({
+        website_id: existing?.website_id ?? `ws-${sites.length + 1}`,
+        name: String(input.name),
+        description: String(input.description),
+        directory: String(input.directory),
+        scheme_id: String(input.scheme_id),
+        scheme_name: schemes.find((row) => row.scheme_id === input.scheme_id)?.name ?? "Default",
+        topics: input.topics as string[],
+        auto_launch_preview: Boolean(input.auto_launch_preview),
+        revision: (existing?.revision ?? 0) + 1,
+      });
+      sites = existing ? sites.map((row) => (row.website_id === created.website_id ? created : row)) : [...sites, created];
+      return { ok: true, data: { contract_version: CONTRACT, replaced: Boolean(existing), website: created } };
+    },
+    patch: async (path: string, body: unknown): Promise<ApiResult<unknown>> => {
+      calls.push({ body, method: "PATCH", path });
+      const input = body as Record<string, unknown>;
+      const id = path.split("/").pop() ?? "";
+      const existing = sites.find((row) => row.website_id === id);
+      if (!existing) return error("WEBSITE_NOT_FOUND");
+      if (input.revision !== existing.revision) return error("WEBSITE_STALE_REVISION");
+      const updated: WebsiteSummary = {
+        ...existing,
+        name: String(input.name),
+        description: String(input.description),
+        scheme_id: String(input.scheme_id),
+        topics: input.topics as string[],
+        auto_launch_preview: Boolean(input.auto_launch_preview),
+        revision: existing.revision + 1,
+      };
+      sites = sites.map((row) => (row.website_id === id ? updated : row));
+      return { ok: true, data: { contract_version: CONTRACT, website: updated } };
+    },
+    delete: async (path: string, body: unknown): Promise<ApiResult<unknown>> => {
+      calls.push({ body, method: "DELETE", path });
+      if (path.includes("/schemes/")) {
+        const id = path.split("/").pop() ?? "";
+        if (id === "default") return error("WEBSITE_SCHEME_DEFAULT_REQUIRED");
+        schemes = schemes.filter((row) => row.scheme_id !== id);
+        return { ok: true, data: { contract_version: CONTRACT, deleted: id } };
+      }
+      const id = path.split("/").pop() ?? "";
+      sites = sites.filter((row) => row.website_id !== id);
+      return { ok: true, data: { contract_version: CONTRACT, deleted: id } };
+    },
+  } as unknown as ApiTransport;
+  return { calls, schemes: () => schemes, sites: () => sites, transport };
+}
+
+// --------------------------------------------------------------------------- the fake host (same shape as the Job Services window test)
+
+type FakeNode = {
+  attrs: Record<string, string>;
+  children: FakeNode[];
+  className: string;
+  dataset: Record<string, string>;
+  dispatch: (type: string, target: unknown) => void;
+  innerHTML: string;
+  open: boolean;
+  parent: FakeNode | null;
+  tagName: string;
+  addEventListener: (type: string, fn: (event: { target: unknown }) => void) => void;
+  append: (...kids: FakeNode[]) => void;
+  close: () => void;
+  contains: () => boolean;
+  getAttribute: (name: string) => string | null;
+  querySelector: (selector: string) => FakeNode | null;
+  querySelectorAll: (selector: string) => FakeNode[];
+  remove: () => void;
+  setAttribute: (name: string, value: string) => void;
+  showModal: () => void;
+};
+
+const camel = (attribute: string): string =>
+  attribute.replace(/-([a-z0-9])/g, (_all, letter: string) => letter.toUpperCase());
+const selectorKey = (selector: string): string => {
+  const match = /\[(data-)?([\w-]+)(?:=.*?)?\]/.exec(selector);
+  return match ? camel(match[2]) : "";
+};
+function painted(node: { children: FakeNode[] }): { get: () => string; set: (value: string) => void } {
+  let html = "";
+  return {
+    get: () => html,
+    set: (value: string) => {
+      html = value;
+      node.children.length = 0;
+    },
+  };
+}
+const walk = (node: FakeNode, key: string, found: FakeNode[]): void => {
+  node.children.forEach((child) => {
+    if (child.dataset[key] !== undefined) found.push(child);
+    walk(child, key, found);
+  });
+};
+function fakeElement(tagName: string): FakeNode {
+  const listeners = new Map<string, Array<(event: { target: unknown }) => void>>();
+  const el: FakeNode = {
+    addEventListener: (type, fn) => {
+      const list = listeners.get(type) ?? [];
+      list.push(fn);
+      listeners.set(type, list);
+    },
+    append: (...kids: FakeNode[]) => kids.forEach((kid) => {
+      kid.parent = el;
+      el.children.push(kid);
+    }),
+    attrs: {},
+    children: [],
+    className: "",
+    close: () => {
+      el.open = false;
+      el.dispatch("close", el);
+    },
+    contains: () => true,
+    dataset: {},
+    dispatch: (type, target) => listeners.get(type)?.slice().forEach((fn) => fn({ target })),
+    getAttribute: (name) => el.attrs[name] ?? null,
+    innerHTML: "",
+    open: false,
+    parent: null,
+    querySelector: (selector) => el.querySelectorAll(selector)[0] ?? null,
+    querySelectorAll: (selector) => {
+      const key = selectorKey(selector);
+      const found: FakeNode[] = [];
+      if (key !== "") walk(el, key, found);
+      return found;
+    },
+    remove: () => {
+      const index = el.parent ? el.parent.children.indexOf(el) : -1;
+      if (el.parent !== null && index >= 0) el.parent.children.splice(index, 1);
+    },
+    setAttribute: (name, value) => {
+      el.attrs[name] = value;
+    },
+    showModal: () => {
+      el.open = true;
+    },
+    tagName,
+  };
+  const paint = painted(el);
+  Object.defineProperty(el, "innerHTML", { configurable: true, get: paint.get, set: paint.set });
+  return el;
+}
+
+type Spec = { checked?: boolean; dataset?: Record<string, string>; value?: string };
+
+function fakeTarget(spec: Spec): Record<string, unknown> {
+  const dataset = spec.dataset ?? {};
+  const node: Record<string, unknown> = {
+    checked: spec.checked ?? false,
+    dataset,
+    value: spec.value ?? "",
+    closest: (selector: string) => (dataset[selectorKey(selector)] !== undefined ? node : null),
+    matches: (selector: string) => dataset[selectorKey(selector)] !== undefined,
+  };
+  return node;
+}
+
+function mountHost(): {
+  change: (spec: Spec) => void;
+  click: (spec: Spec) => void;
+  dialogs: () => FakeNode[];
+  host: HTMLElement;
+  paintedHost: () => string;
+} {
+  const listeners = new Map<string, (event: { target: unknown }) => void>();
+  const body = fakeElement("body");
+  const host: Record<string, unknown> = {
+    addEventListener: (type: string, listener: (event: { target: unknown }) => void) => {
+      listeners.set(type, listener);
+    },
+    append: (...kids: FakeNode[]) => kids.forEach((kid) => {
+      kid.parent = host as unknown as FakeNode;
+      (host.children as FakeNode[]).push(kid);
+    }),
+    children: [] as FakeNode[],
+    contains: () => true,
+    dataset: {} as Record<string, string>,
+    innerHTML: "",
+    querySelector: (selector: string) => (host.querySelectorAll as (s: string) => FakeNode[])(selector)[0] ?? null,
+    querySelectorAll: (selector: string) => {
+      const key = selectorKey(selector);
+      return (host.children as FakeNode[]).filter((child) => child.dataset[key] !== undefined);
+    },
+  };
+  const paint = painted(host as unknown as { children: FakeNode[] });
+  Object.defineProperty(host, "innerHTML", { configurable: true, get: paint.get, set: paint.set });
+  (globalThis as { document?: unknown }).document = {
+    body,
+    createElement: (tag: string) => fakeElement(tag),
+    querySelectorAll: (selector: string) => {
+      const key = selectorKey(selector);
+      const found: FakeNode[] = [];
+      if (key !== "") walk(body, key, found);
+      return found;
+    },
+  };
+  const fire = (type: string, spec: Spec): void => {
+    listeners.get(type)?.({ target: fakeTarget(spec) });
+  };
+  return {
+    change: (spec) => fire("change", spec),
+    click: (spec) => fire("click", spec),
+    dialogs: () => {
+      const found: FakeNode[] = [];
+      walk(body, "projectWebsiteDialog", found);
+      return found;
+    },
+    host: host as unknown as HTMLElement,
+    paintedHost: () => paint.get(),
+  };
+}
+
+const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+const settleTwice = async (): Promise<void> => {
+  await settle();
+  await settle();
+};
+
+async function openWindow(options: { canPublish?: boolean; conflict?: boolean; locale?: string } = {}) {
+  const server = fixtureServer({ conflict: options.conflict });
+  const mounted = mountHost();
+  const opened: string[] = [];
+  mountWorkspaceProjectWebsitePage(mounted.host, {
+    transport: server.transport,
+    context,
+    locale: options.locale ?? "en-US",
+    canPublish: options.canPublish ?? true,
+    openWebsite: (url) => opened.push(url),
+  });
+  await settleTwice();
+  return {
+    calls: server.calls,
+    change: mounted.change,
+    click: mounted.click,
+    html: mounted.paintedHost,
+    opened,
+    sites: server.sites,
+    schemes: server.schemes,
+    tap: async (spec: Spec) => {
+      mounted.click(spec);
+      await settleTwice();
+    },
+    type: async (spec: Spec) => {
+      mounted.change(spec);
+      await settleTwice();
+    },
+  };
+}
+
+const writes = (calls: Call[]): Call[] => calls.filter((call) => call.method !== "GET");
+const bodyOf = (call: Call): Record<string, unknown> => (call.body ?? {}) as Record<string, unknown>;
+
+// --------------------------------------------------------------------------- legs
+
+test("opening reads the listing and paints the vocabulary, empty sites and Default scheme", async () => {
+  const view = await openWindow();
+  const html = view.html();
+  assert.match(html, /data-pw-empty/);
+  assert.match(html, /data-pw-sites-section/);
+  assert.match(html, /data-pw-scheme-row="default"/);
+  assert.match(html, /data-pw-topic="general" checked/);
+  assert.match(html, /data-pw-topics-note/);
+  assert.match(html, /data-pw-divergence/);
+  assert.match(html, /value="default" selected/);
+  assert.deepEqual(view.calls.map((call) => call.method), ["GET"]);
+  assert.match(html, /project\.publish_project_website/);
+});
+
+test("publishing posts Help's General and Topics fields and auto-launches the preview when ticked", async () => {
+  const view = await openWindow();
+  await view.type({ dataset: { pwField: "name" }, value: "Riverside Web Site" });
+  await view.type({ dataset: { pwField: "description" }, value: "Public snapshot" });
+  await view.type({ dataset: { pwField: "directory" }, value: "riverside" });
+  await view.type({ dataset: { pwTopic: "dates" }, checked: true });
+  await view.type({ dataset: { pwFlag: "auto_launch_preview" }, checked: true });
+  await view.tap({ dataset: { pwAction: "publish" } });
+
+  const post = writes(view.calls).find((call) => call.method === "POST" && call.path === BASE);
+  assert.ok(post, "publish POST was made");
+  assert.deepEqual(bodyOf(post), {
+    name: "Riverside Web Site",
+    description: "Public snapshot",
+    directory: "riverside",
+    scheme_id: "default",
+    topics: ["general", "dates"],
+    auto_launch_preview: true,
+    overwrite: false,
+  });
+  const html = view.html();
+  assert.match(html, /data-pw-site-row="ws-1"/);
+  assert.match(html, /Riverside Web Site/);
+  assert.match(html, /data-pw-notice data-state="ok"/);
+  assert.deepEqual(view.opened, [`${BASE}/ws-1/files/index.html`]);
+  assert.match(html, new RegExp(`data-pw-open="ws-1"[^>]*href="${BASE}/ws-1/files/index\\.html"`));
+});
+
+test("clearing every topic still publishes General activity information", async () => {
+  const view = await openWindow();
+  await view.type({ dataset: { pwField: "name" }, value: "Site" });
+  await view.type({ dataset: { pwField: "directory" }, value: "site" });
+  await view.type({ dataset: { pwTopic: "general" }, checked: false });
+  await view.tap({ dataset: { pwAction: "publish" } });
+  const post = writes(view.calls).find((call) => call.method === "POST");
+  if (post === undefined) throw new Error("no publish POST was made");
+  assert.deepEqual(bodyOf(post).topics, ["general"]);
+});
+
+test("a directory conflict paints the refusal and keeps the draft", async () => {
+  const view = await openWindow({ conflict: true });
+  await view.type({ dataset: { pwField: "name" }, value: "Site" });
+  await view.type({ dataset: { pwField: "directory" }, value: "site" });
+  await view.tap({ dataset: { pwAction: "publish" } });
+  const html = view.html();
+  assert.match(html, /data-pw-notice data-state="error"/);
+  assert.match(html, /Overwrite/);
+  assert.match(html, /data-pw-field="directory" value="site"/);
+});
+
+test("a viewer without the box sees the register read-only", async () => {
+  const view = await openWindow({ canPublish: false });
+  const html = view.html();
+  assert.match(html, /data-pw-read-only/);
+  assert.match(html, /data-pw-action="publish" disabled/);
+  assert.match(html, /data-pw-topic="general" checked[^>]*\/>|data-pw-topic="general" checked/);
+});
+
+test("Save Scheme posts the editor draft; same name replaces, new name creates", async () => {
+  const view = await openWindow();
+  await view.tap({ dataset: { pwAction: "new-scheme" } });
+  await view.type({ dataset: { pwSchemeField: "name" }, value: "Ocean" });
+  await view.type({ dataset: { pwSchemeField: "splash_text" }, value: "Welcome" });
+  await view.type({ dataset: { pwSchemeField: "accent_color" }, value: "#004466" });
+  await view.type({ dataset: { pwSchemeField: "background_color" }, value: "#ffffff" });
+  await view.type({ dataset: { pwSchemeField: "font_family" }, value: "serif" });
+  await view.tap({ dataset: { pwAction: "save-scheme" } });
+  const post = writes(view.calls).find((call) => call.method === "POST" && call.path === `${BASE}/schemes`);
+  assert.ok(post, "scheme POST was made");
+  assert.deepEqual(bodyOf(post), {
+    name: "Ocean",
+    splash_text: "Welcome",
+    accent_color: "#004466",
+    background_color: "#ffffff",
+    font_family: "serif",
+  });
+  assert.match(view.html(), /data-pw-scheme-row="ocean"/);
+  assert.deepEqual(view.schemes().map((row) => row.scheme_id), ["default", "ocean"]);
+
+  // Saving the same name again replaces it at the store.
+  await view.tap({ dataset: { pwAction: "save-scheme" } });
+  assert.equal(view.schemes().find((row) => row.scheme_id === "ocean")?.revision, 2);
+});
+
+test("deleting a custom scheme calls the scheme route; the default control is disabled", async () => {
+  const view = await openWindow();
+  await view.tap({ dataset: { pwAction: "new-scheme" } });
+  await view.type({ dataset: { pwSchemeField: "name" }, value: "Ocean" });
+  await view.tap({ dataset: { pwAction: "save-scheme" } });
+  assert.match(view.html(), /data-pw-delete-scheme="default" disabled/);
+  await view.tap({ dataset: { pwDeleteScheme: "ocean" } });
+  assert.ok(writes(view.calls).some((call) => call.method === "DELETE" && call.path === `${BASE}/schemes/ocean`));
+  assert.deepEqual(view.schemes().map((row) => row.scheme_id), ["default"]);
+});
+
+test("Edit a published site loads it and Save changes PATCHes with the stored revision", async () => {
+  const view = await openWindow();
+  await view.type({ dataset: { pwField: "name" }, value: "Riverside Web Site" });
+  await view.type({ dataset: { pwField: "directory" }, value: "riverside" });
+  await view.tap({ dataset: { pwAction: "publish" } });
+  await view.tap({ dataset: { pwEditSite: "ws-1" } });
+  let html = view.html();
+  assert.match(html, /data-pw-editing="ws-1"/);
+  assert.match(html, /data-pw-action="save-edit"/);
+  await view.type({ dataset: { pwField: "name" }, value: "Renamed Site" });
+  await view.type({ dataset: { pwTopic: "status" }, checked: true });
+  await view.tap({ dataset: { pwAction: "save-edit" } });
+  const patch = writes(view.calls).find((call) => call.method === "PATCH" && call.path === `${BASE}/ws-1`);
+  assert.ok(patch, "PATCH was made");
+  assert.deepEqual(bodyOf(patch), {
+    name: "Renamed Site",
+    description: "",
+    scheme_id: "default",
+    topics: ["general", "status"],
+    auto_launch_preview: false,
+    revision: 1,
+  });
+  html = view.html();
+  assert.doesNotMatch(html, /data-pw-editing="ws-1"/);
+  assert.match(html, /Renamed Site/);
+  assert.equal(view.sites()[0]?.revision, 2);
+});
+
+test("Delete removes only the chosen published site", async () => {
+  const view = await openWindow();
+  await view.type({ dataset: { pwField: "name" }, value: "One" });
+  await view.type({ dataset: { pwField: "directory" }, value: "one" });
+  await view.tap({ dataset: { pwAction: "publish" } });
+  // second site: publish again with another directory
+  await view.type({ dataset: { pwField: "name" }, value: "Two" });
+  await view.type({ dataset: { pwField: "directory" }, value: "two" });
+  await view.tap({ dataset: { pwAction: "publish" } });
+  const ids = view.sites().map((row) => row.website_id);
+  assert.equal(ids.length, 2);
+  assert.deepEqual(ids, ["ws-1", "ws-2"]);
+  await view.tap({ dataset: { pwDeleteSite: "ws-1" } });
+  assert.ok(writes(view.calls).some((call) => call.method === "DELETE" && call.path === `${BASE}/ws-1`));
+  assert.deepEqual(view.sites().map((row) => row.website_id), ["ws-2"]);
+  await view.tap({ dataset: { pwDeleteSite: "ws-2" } });
+  assert.equal(view.sites().length, 0);
+  assert.match(view.html(), /data-pw-empty/);
+});
+
+test("the modal wrapper mounts on body and closes through its own button", async () => {
+  const mounted = mountHost();
+  mountWorkspaceProjectWebsiteDialog({
+    transport: fixtureServer().transport,
+    context,
+    locale: "fa-IR",
+    canPublish: true,
+  });
+  await settleTwice();
+  const dialogs = mounted.dialogs();
+  assert.equal(dialogs.length, 1);
+  assert.equal(dialogs[0]?.open, true);
+  assert.equal(dialogs[0]?.getAttribute("aria-labelledby"), "cp-project-website-heading");
+  assert.ok((dialogs[0]?.children.length ?? 0) >= 3, "heading, host and footer were appended");
+  dialogs[0]?.dispatch("click", fakeTarget({ dataset: { pwAction: "close-dialog" } }));
+  assert.equal(mounted.dialogs().length, 0);
+});
