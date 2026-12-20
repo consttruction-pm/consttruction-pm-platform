@@ -254,6 +254,13 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   // chapter, but the traceability set carries no command topic row for either. The behaviour is
   // contracted by the served p6-summarize.v1 register instead.
   "tools.summarize": "Help's hot-key page names Tools > Summarize but the traceability set records no command topic for it; the roll-up runs on the served p6-summarize.v1 register",
+  // Help v26 names the entrance ("Choose Tools, Job Services.", engineering pages.txt:23579, on the
+  // Alt-T, J chord at :2182) and gives the dialog box two documented tabs — "Job Details tab - Job
+  // Services dialog box (P6 Professional Only)" at :32792 and "Job Options tab - …" at :32846 — but the
+  // traceability set compiled from docs/traceability/*.json carries no command topic row for it, so the
+  // command cannot cite a URL it does not have. The shipped behaviour is apps/web/src/workspace-job-
+  // services.ts over the served p6-job-services.v1 register.
+  "tools.job-services": "Help Ch.11 names Tools > Job Services (engineering pages.txt:23579) and Ch.14 documents its Job Details and Job Options tabs (:32792, :32846), but the traceability set records no command topic for it; the window runs on the served p6-job-services.v1 register",
   // Help v26 Ch.6 writes the procedure ("Choose Tools, Apply Actuals", printed "Page 16 of 61"
   // and "Page 17 of 61" for the recalculation switch) and Ch.14 describes the dialog box
   // itself (printed "Page 12 of 187"). The write itself is gated by the Admin > Project
