@@ -161,24 +161,21 @@ backup inside the merge dialog ("Prior to merging: Create a copy of source proje
 as a baseline" with the `-Bx` name, and "Create a backup file (.xer)" with a desktop
 location chooser).
 
-**Decision (PARTIALLY CLOSED / OPEN; re-checked 2026-12-08).** The baseline half is
+**Decision (CLOSED, updated 2026-12-20 under DEC-022).** The baseline half is
 available: the baseline surface (`p6_baseline`, `p6_baseline_activity`,
 `p6_baseline_role_assignment`) is already wired into reflection creation and a
 pre-merge baseline copy is a normal capture, reached from the dialog through the
 `baseline_copy` merge option (preview reports `requested`/`would_create`/`name`, the
-apply reports `created`; pinned by `tests/test_scenario_http_routes.py`). The .xer
-half is **not** one-call, re-verified against the current worktree:
-`P6InterchangeAPI.export_document` still takes caller-supplied `values` (and optional
-`extensions`) rather than reading a project from the store, so the service cannot
-produce a backup file from a project id alone. The merge package must either assemble
-those rows explicitly or refuse the option with a clear error; it must not mark the
-option as satisfied. The current answer is the refusal by name: the merge option
-`xer_backup` raises `SCENARIO_OPTION_UNSUPPORTED` with a reason (pinned over HTTP by
-`tests/test_scenario_http_routes.py::test_an_unsupported_dialog_option_is_refused_with_its_reason`),
-and the web dialog renders the box disabled with the same disclosure
-(`apps/web/src/scenario-merge-dialog.ts::xerBackupReason`) instead of hiding it. The
-location chooser is desktop-side state this repository cannot represent, which is part
-of why the box stays a refusal rather than a stub.
+apply reports `created`; pinned by `tests/test_scenario_http_routes.py`). The .xer half
+is now implemented rather than refused: `scenario_xer_backup.build_xer_backup` assembles
+`PROJECT`, `PROJWBS`, `WBSMILESTONE`, `TASK` and `TASKPRED` rows from the source project's
+stores and encodes them with the repository's `P6XerCodec`, so the merge option
+`xer_backup: true` returns a real `.xer` document (`name`, `sha256`, `bytes`, `content`)
+on apply and a name/count prediction on preview; the dialog's checkbox is live and the
+browser downloads the document when the merge completes. The desktop location chooser is
+replaced by the browser's own download prompt. The document round-trips through
+`P6XerCodec`; applying it back to a project remains the separate XER import path and is not
+claimed as a new restore engine here (DEC-022).
 
 ---
 
@@ -1053,3 +1050,40 @@ and reflection-only rows, does not act on a preview, and rolls back the whole me
 refresh fails. `tests/test_scenario_http_routes.py` pins that the preview accepts
 `after_merging: "replace"` as a no-op while `delete` and the legacy flag stay refused.
 `apps/web/src/scenario-merge-dialog.test.ts` pins Replace in state and request.
+
+---
+
+## DEC-022 — the Prior to merging .xer backup is built from the source stores and returned to the dialog (CLOSED)
+
+**Question.** Help offers "Create a backup file (.xer)" under *Prior to merging* (p.22 of 61,
+p.113 of 187): the checked box creates an XER file "which you can use to rollback the changes
+you made with this dialog box via an XER import". DEC-004 refused the option because
+`P6InterchangeAPI.export_document` takes caller-supplied rows rather than reading a project.
+What is the honest implementation while that import boundary is unchanged?
+
+**Decision (CLOSED).** Assemble the rows explicitly from the source project's authoritative
+stores with the repository's `P6XerCodec` (`src/construction_pm/scenario_xer_backup.py`):
+`PROJECT`, `PROJWBS`, `WBSMILESTONE`, `TASK` and `TASKPRED`, one row per stored record, with
+dates/decimals/enums serialized as XER strings. `after_merging` and the backup are independent:
+`options.xer_backup = true` previews as `requested: true, created: false, would_create: true`
+with the file name and table counts (no document body, no writes); on apply the document is
+built **before** the baseline capture and `_apply` source writes, and the applied response
+returns `name`, `format: XER_PROJECT`, `encoding: utf-8`, `bytes`, `sha256` and the full
+`content`. The journal stores the identity (`name`, `sha256`, `bytes`, `tables`) but never the
+document body. If the backup cannot be built the merge is refused with
+`SCENARIO_XER_BACKUP_FAILED` (500) before any source row is written. The web dialog's checkbox
+is live, travels as `xer_backup` in the merge request, and downloads the returned document
+through the browser when the merge completes (the desktop location chooser is replaced by
+the browser's own download prompt).
+
+**Boundary kept.** The produced file is a real XER document encoded by `P6XerCodec` and
+decoded back unchanged by it (pinned in `tests/test_scenario_merge.py`). Restoring it into a
+project remains the separate XER import/mapping path; this unit does not add a new restore
+engine and does not claim one.
+
+**Tests.** `tests/test_scenario_merge.py` pins the pre-merge snapshot (the backed-up A100 still
+carries the source's value while the merge writes the reflection's), the XER codec round-trip,
+the preview shape, the journal summary without content, and the refusal-before-write path.
+`tests/test_scenario_http_routes.py` pins the preview over HTTP; `apps/web/src/scenario-merge-dialog.test.ts`
+and `scenario-api.test.ts` pin the checkbox state/request, the download payload and the strict
+response parser.

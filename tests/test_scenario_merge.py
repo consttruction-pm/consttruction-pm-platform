@@ -27,6 +27,7 @@ from construction_pm.p6_activity_master_api import P6ActivityMasterAPI
 from construction_pm.p6_baseline_capture import P6BaselineCaptureError
 from construction_pm.p6_baseline_capture_api import P6BaselineCaptureAPI
 from construction_pm.p6_baseline_repository import P6Baseline
+from construction_pm.p6_xer_codec import P6XerCodec
 from construction_pm.preview.storage import PREVIEW_TENANT_ID
 from construction_pm.relationship_master_repository import (
     RelationshipMaster,
@@ -881,14 +882,13 @@ def test_a_requested_baseline_without_the_surface_refuses_the_merge(stack: Harne
     assert _activity(stack, SOURCE, "A100") == before
 
 
-def test_the_xer_backup_and_reflection_removal_options_are_refused(stack: Harness) -> None:
-    """DEC-004 and DEC-003 stay open for the .xer box and Delete; Replace is the dialog's
-    after_merging radio, so the old replace_reflection flag names that route."""
+def test_the_reflection_delete_option_and_legacy_flags_are_refused(stack: Harness) -> None:
+    """DEC-003 stays open for Delete; Replace is the dialog's after_merging radio, so
+    the old replace_reflection flag names that route instead."""
 
     session_id, reflection_id = _edited(stack)
     service = _merge_service(stack)
     expected = {
-        "xer_backup": "DEC-004",
         "delete_reflection": "DEC-003",
         "replace_reflection": "after_merging='replace'",
     }
@@ -1259,6 +1259,107 @@ def test_a_failed_reflection_refresh_rolls_the_merge_back(stack: Harness) -> Non
     assert [item.outcome for item in stack.scenarios.list_merges(PREVIEW_TENANT_ID, reflection_id)] == [
         "failed"
     ]
+
+
+def test_xer_backup_is_taken_before_the_merge_and_round_trips_through_the_xer_codec(
+    stack: Harness,
+) -> None:
+    """The Prior to merging .xer backup captures the source before the merge writes."""
+
+    session_id, reflection_id = _edited(stack)
+    service = _merge_service(stack)
+
+    result = service.merge(
+        session_id, reflection_id, options={"xer_backup": True}, now=stack.clock()
+    )
+
+    backup = result["xer_backup"]
+    assert backup["requested"] is True
+    assert backup["created"] is True
+    assert backup["would_create"] is False
+    assert backup["format"] == "XER_PROJECT"
+    assert backup["encoding"] == "utf-8"
+    assert backup["name"].startswith(f"{SOURCE}-backup-")
+    assert backup["name"].endswith(".xer")
+    assert backup["bytes"] == len(backup["content"].encode("utf-8"))
+    assert len(backup["sha256"]) == 64
+    assert backup["tables"] == {
+        "PROJECT": 1,
+        "PROJWBS": 2,
+        "WBSMILESTONE": 2,
+        "TASK": 2,
+        "TASKPRED": 1,
+    }
+
+    rows = P6XerCodec().decode(backup["content"], stack.scope(SOURCE))
+    tables: dict[str, list[dict[str, object]]] = {}
+    for row in rows:
+        tables.setdefault(str(row.extensions["p6.xer.table"]), []).append(dict(row.values))
+    assert tables["PROJECT"][0]["proj_id"] == SOURCE
+    tasks = {str(row["task_id"]): row for row in tables["TASK"]}
+    assert tasks["A100"]["task_code"] == "A100"
+    assert tasks["A100"]["duration_value"] == "10", "the backup is the pre-merge source"
+    assert tasks["A110"]["duration_value"] == "5"
+    pred = tables["TASKPRED"][0]
+    assert pred["task_pred_id"] == "REL-1"
+    assert pred["pred_task_id"] == "A100"
+    assert pred["task_id"] == "A110"
+    assert +Decimal(str(pred["lag_val"])) == Decimal("2")
+
+    assert _activity(stack, SOURCE, "A100").duration_value == Decimal("8")
+    journal = _journal(stack, reflection_id)
+    assert len(journal) == 1
+    detail = journal[0].detail
+    assert "content" not in detail["xer_backup"]
+    assert detail["xer_backup"]["sha256"] == backup["sha256"]
+    assert detail["xer_backup"]["name"] == backup["name"]
+
+
+def test_xer_backup_preview_names_the_file_without_encoding_or_writing(
+    stack: Harness,
+) -> None:
+    session_id, reflection_id = _edited(stack)
+    service = _merge_service(stack)
+
+    preview = service.merge(
+        session_id,
+        reflection_id,
+        dry_run=True,
+        options={"xer_backup": True},
+        now=stack.clock(),
+    )
+
+    backup = preview["xer_backup"]
+    assert backup["requested"] is True
+    assert backup["created"] is False
+    assert backup["would_create"] is True
+    assert backup["name"].endswith(".xer")
+    assert "content" not in backup
+    assert "sha256" not in backup
+    assert backup["tables"]["TASK"] == 2
+    assert _activity(stack, SOURCE, "A100").duration_value == Decimal("10")
+
+
+def test_a_failed_xer_backup_prevents_the_merge(stack: Harness, monkeypatch) -> None:
+    session_id, reflection_id = _edited(stack)
+    service = _merge_service(stack)
+
+    def _boom(**_: object) -> dict:
+        raise RuntimeError("backup exploded")
+
+    monkeypatch.setattr("construction_pm.scenario_merge.build_xer_backup", _boom)
+    with pytest.raises(ScenarioError) as failed:
+        service.merge(
+            session_id,
+            reflection_id,
+            options={"xer_backup": True},
+            now=stack.clock(),
+        )
+
+    assert failed.value.code == "SCENARIO_XER_BACKUP_FAILED"
+    assert failed.value.detail["reason"] == "backup exploded"
+    assert _activity(stack, SOURCE, "A100").duration_value == Decimal("10")
+    assert _journal(stack, reflection_id) == ()
 
 
 # ------------------------------------------------------------- atomicity and evidence

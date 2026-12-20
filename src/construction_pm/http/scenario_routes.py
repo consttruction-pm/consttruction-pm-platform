@@ -90,6 +90,7 @@ _STATUS_BY_CODE = {
     "SCENARIO_BASELINE_COPY_REFUSED": 409,
     # Write and boundary failures the client cannot fix by editing the request.
     "SCENARIO_COPY_FAILED": 500,
+    "SCENARIO_XER_BACKUP_FAILED": 500,
     "SCENARIO_LINK_WRITE_FAILED": 500,
     "SCENARIO_STATUS_WRITE_FAILED": 500,
     "SCENARIO_REFLECTION_ROOT_MISSING": 500,

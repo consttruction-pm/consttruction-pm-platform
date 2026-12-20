@@ -845,13 +845,13 @@ def test_an_unauthenticated_call_never_reaches_the_merge_service(runtime) -> Non
 
 
 def test_an_unsupported_dialog_option_is_refused_with_its_reason(runtime) -> None:
-    """DEC-003/DEC-004: the .xer and delete boxes (and the wrong replace flag) are
-    refused, not faked; Replace is the dialog's ``after_merging: "replace"`` answer."""
+    """DEC-003: Delete and the wrong replace flag are refused; the .xer backup and
+    Replace are the dialog's supported answers and preview without writing."""
 
     owner = _session(runtime, OWNER)
     reflection_id, _ = _reflection(runtime, owner)
 
-    for option in ("xer_backup", "delete_reflection", "replace_reflection"):
+    for option in ("delete_reflection", "replace_reflection"):
         status, body = _request(
             runtime.app,
             "POST",
@@ -862,6 +862,22 @@ def test_an_unsupported_dialog_option_is_refused_with_its_reason(runtime) -> Non
         assert status == 400, (option, body)
         assert body["code"] == "SCENARIO_OPTION_UNSUPPORTED", (option, body)
         assert body["detail"]["reason"], body
+
+    status, body = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(reflection_id, "merge/preview"),
+        body={"options": {"xer_backup": True}},
+        cookie=owner,
+    )
+    assert status == 200, body
+    assert body["dry_run"] is True, body
+    assert body["xer_backup"]["requested"] is True, body
+    assert body["xer_backup"]["would_create"] is True, body
+    assert body["xer_backup"]["name"].endswith(".xer"), body
+    assert body["xer_backup"]["tables"]["TASK"] >= 1, body
+    assert "content" not in body["xer_backup"], body
+    assert body["writes"] == 0, body
     for value in ("delete", "replace"):
         status, body = _request(
             runtime.app,

@@ -37,7 +37,9 @@ import {
   setBaselineCurrency,
   setGroupBy,
   toggleActivityMark,
-  xerBackupReason,
+  setXerBackup,
+  xerBackupNote,
+  xerBackupPayload,
   type ScenarioDisplayState,
 } from "./scenario-merge-dialog.js";
 
@@ -125,6 +127,7 @@ test("p.22 default: every mergeable activity check box is marked", () => {
   assert.deepEqual(markedActivities(response(grid), draft), ["A-1", "A-2"]);
   assert.equal(draft.baseline_copy, false);
   assert.equal(draft.after_merging, "keep");
+  assert.equal(draft.xer_backup, false);
   assert.equal(selectableActivities(response(grid)).join(","), "A-1,A-2");
   assert.equal(canMerge(response(grid), draft), true);
 });
@@ -156,7 +159,11 @@ test("the merge request omits the selection when everything is marked", () => {
 
   assert.equal(request.selection, undefined);
   assert.equal(request.run_id, "run-1");
-  assert.deepEqual(request.options, { baseline_copy: false, after_merging: "keep" });
+  assert.deepEqual(request.options, {
+    baseline_copy: false,
+    after_merging: "keep",
+    xer_backup: false,
+  });
 });
 
 test("a partially cleared grid sends exactly the marked activity ids", () => {
@@ -174,6 +181,7 @@ test("the baseline copy answer and the currency override travel as options", () 
     baseline_copy: true,
     baseline_currency: "USD",
     after_merging: "keep",
+    xer_backup: false,
   });
 });
 
@@ -184,7 +192,37 @@ test("Replace reflection travels as the After merging answer", () => {
   assert.deepEqual(mergeRequest(response(grid), draft).options, {
     baseline_copy: false,
     after_merging: "replace",
+    xer_backup: false,
   });
+});
+
+test("the .xer backup check box is live and travels in the merge request", () => {
+  const draft = setXerBackup(createScenarioMergeDraft(response(grid)), true);
+
+  assert.equal(draft.xer_backup, true);
+  assert.deepEqual(mergeRequest(response(grid), draft).options, {
+    baseline_copy: false,
+    after_merging: "keep",
+    xer_backup: true,
+  });
+});
+
+test("the applied answer's backup payload carries the file name and document", () => {
+  const applied = {
+    ...response(grid),
+    xer_backup: {
+      requested: true,
+      created: true,
+      name: "preview-rps-01-backup-20261220T000000Z.xer",
+      content: "%T\tPROJECT\n%E\n",
+    },
+  };
+
+  assert.deepEqual(xerBackupPayload(applied), {
+    name: "preview-rps-01-backup-20261220T000000Z.xer",
+    content: "%T\tPROJECT\n%E\n",
+  });
+  assert.equal(xerBackupPayload(response(grid)), null);
 });
 
 test("the currency override accepts only ISO-4217 three-letter codes (DEC-012)", () => {
@@ -215,15 +253,15 @@ test("grouping switches between the reference dialog's two orders", () => {
 });
 
 test("the disabled boxes carry their real reasons in both languages", () => {
-  const enXer = xerBackupReason("en");
-  const faXer = xerBackupReason("fa");
+  const enXer = xerBackupNote("en");
+  const faXer = xerBackupNote("fa");
   const enAfter = afterMergingUnavailableReason("en");
   const faAfter = afterMergingUnavailableReason("fa");
   const enRead = readonlyReason("en");
   const faRead = readonlyReason("fa");
 
-  assert.match(enXer, /no Primavera \.xer export surface/);
-  assert.match(faXer, /\.xer ندارد/);
+  assert.match(enXer, /\.xer file before the merge/);
+  assert.match(faXer, /\.xer ذخیره/);
   assert.match(enAfter, /project-delete path/);
   assert.match(faAfter, /مسیر حذف پروژه/);
   assert.match(enRead, /project superuser/);

@@ -2972,3 +2972,43 @@ and `scenario-copy-baselines-dialog.test.ts` **91 passed / 0 failed**; scenario-
 `tsc --noEmit` over the scenario sources and tests is clean (the full `apps/web` `tsc` could
 not complete on this host's memory; CI's `typecheck (apps/web)` leg is the witness and the PR
 waits on it).
+
+### SC-39 — the Prior to merging .xer backup is built from the source stores and returned to the dialog (p.22, p.113; 2026-12-20)
+
+**What moved.** New `src/construction_pm/scenario_xer_backup.py` builds a real XER document
+with the repository's `P6XerCodec` from the source project's stored `PROJECT`, `PROJWBS`,
+`WBSMILESTONE`, `TASK` and `TASKPRED` rows. `src/construction_pm/scenario_merge.py` accepts
+`options.xer_backup = true`: preview answers `requested/created=false/would_create` with the
+file name and table counts and writes nothing; apply builds the document before the baseline
+capture and `_apply` writes, refusing with `SCENARIO_XER_BACKUP_FAILED` before any source
+write when it cannot build, and returns the full document (`name`, `format`, `encoding`,
+`bytes`, `sha256`, `content`) while the journal keeps only the identity (never the body).
+`src/construction_pm/http/scenario_routes.py` maps the new failure to 500.
+`apps/web/src/scenario-merge-dialog.ts` and `scenario-api.ts` make the checkbox live, send
+`xer_backup` in the merge request, parse the optional block strictly, and download the
+document when the merge completes; the e2e dialog-state assertion now checks the checkbox is
+present, enabled and labelled.
+
+**Where the clause came from and the boundary kept.** Help G57535-02's Preview Changes to
+Project dialog puts "Create a backup file (.xer)" under *Prior to merging* (printed p.22 of
+61, corpus 15538-15539; p.113 of 187, corpus 33884-33885): the file is meant to roll the
+source back through an XER import. DEC-004 had refused it because the interchange API takes
+caller-supplied rows; DEC-022 records the implemented assembly from the authoritative stores
+and its boundary: the file round-trips through `P6XerCodec`, while applying it back to a
+project remains the separate XER import path and is not claimed here. The desktop location
+chooser is replaced by the browser's download prompt.
+
+**Tests measured on this tree (2026-12-20).** `PYTHONPATH=src py -3 -m pytest
+tests/test_scenario_merge.py tests/test_scenario_http_routes.py` → **79 passed** (includes
+the pre-merge snapshot round-trip, preview shape, journal-without-content and
+refusal-before-write cases). The rest of the scenario family (`test_scenario_service.py`,
+`test_scenario_diff.py`, `test_scenario_source_links.py`, `test_scenario_identity_fields.py`,
+`test_scenario_manual_deletion_kinds.py`, `test_scenario_manual_deletion_records.py`,
+`test_scenario_merge_concurrency.py`) → **114 passed**; the citation and booklet gates
+(`test_help_quote_pairing.py`, `test_help_booklet_register.py`) → **7 + 26 passed**.
+`tests/test_help_quote_pairing.py` stayed green with no new page citations added to the
+pinned files (the previous SC-38 counts are unchanged). Web: targeted `tsx --test` over
+`scenario-merge-dialog.test.ts`, `scenario-api.test.ts`, `scenario-difference-report.test.ts`
+and `scenario-copy-baselines-dialog.test.ts` → **94 passed / 0 failed**; scenario-scoped
+`tsc --noEmit` is clean and `node --check` on `projects-scenario-e2e.mjs` passes. The full
+`apps/web` `tsc` remains host-OOM locally; CI's `typecheck (apps/web)` leg is the gate.
