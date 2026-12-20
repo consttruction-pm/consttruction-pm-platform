@@ -206,6 +206,10 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   "help.about": "CUBI About dialog; not a P6 Professional window",
   "help.context": "CUBI's F1 entry point; the topic it opens comes from the active window's traceability row",
   "help.documentation": "Opens CUBI's own documentation page, which is the destination rather than a P6 Professional command",
+  // ADM-004b: Help ch.12 printed p.8 of 49 and ch.14 printed p.108 make the Admin Preferences
+  // Online Help URL the destination of Help > Online Help; the traceability set compiled from
+  // docs/traceability/*.json has no command topic for that administrator-configured URL.
+  "help.online": "Help Ch.12 names the Online Help URL in Admin Preferences as this row's destination (printed p.8 of 49; Ch.14 p.108); the traceability set records no command topic for that stored URL",
   "help.shortcuts": "CUBI shortcut dialog; not a P6 Professional window",
   "layout.line-numbers": "CUBI table option; no P6 Professional topic",
   "nav.all": "CUBI window chooser; no single P6 Professional topic",

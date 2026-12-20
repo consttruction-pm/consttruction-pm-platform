@@ -60,6 +60,10 @@ from .ai_action_compliance_tools import (
     ComplianceToolDependencies,
     build_compliance_tools,
 )
+from .ai_action_document_tools import (
+    DocumentToolDependencies,
+    build_document_tools,
+)
 from .ai_action_field_tools import (
     build_log_field_event_tool,
 )
@@ -288,6 +292,7 @@ def build_ai_action_tools(
     coaching: CoachingToolDependencies | None = None,
     bids: BidToolDependencies | None = None,
     teams: TeamToolDependencies | None = None,
+    documents: DocumentToolDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -645,6 +650,16 @@ def build_ai_action_tools(
                 transaction_manager=transaction_manager,
             )
         )
+    if documents is not None:
+        # The Work Products and Documents family reads the same DocumentAPI the window and
+        # /documents routes are composed with: one register, one policy, read-only tools.
+        tools.extend(
+            build_document_tools(
+                dependencies=documents,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
 
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")
@@ -671,6 +686,7 @@ __all__ = [
     "ComplianceToolDependencies",
     "DataDateReadDependencies",
     "DataDateUpdateDependencies",
+    "DocumentToolDependencies",
     "EarnedValueReadDependencies",
     "FormToolDependencies",
     "ResourceAssignmentDependencies",

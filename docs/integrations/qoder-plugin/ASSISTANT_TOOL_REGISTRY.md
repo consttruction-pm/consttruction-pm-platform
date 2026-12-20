@@ -10,19 +10,19 @@ but share its contract, permission model and audit trail. The seven Report Intel
 added by this mission (`report.*` in Table D) are also outside the Part I list: the Part I REPORT-01..10
 IDs are the Form Builder submission surface, while `report.*` drives the report register, and both are
 composed into the connector now.
-Status vocabulary is defined in [CAPABILITY-STATUS.md](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/CAPABILITY-STATUS.md).
+Status vocabulary is defined in [CAPABILITY-STATUS.md](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/CAPABILITY-STATUS.md).
 
 ## Provenance
 
 | Field | Value |
 |---|---|
 | Branch | Tables A–C from `feat/qoder-oauth-pkce-identity`; Table E and the composition counts from `main` |
-| Evidence commit | `feeb37d8fa351e2858af0414d13a3b99db283544` (PR #2547 squash) for Table E and the three composition counts — re-derive with the commands at the end; the rows are only as current as that run. |
+| Evidence commit | `feeb37d8fa351e2858af0414d13a3b99db283544` (PR #2547 squash) for Table E and the three composition counts. The `document.*` rows and the updated 50/52/76 counts were re-derived on 2026-12-20 over the document-library slice; re-derive with the commands at the end — the rows are only as current as that run. |
 | Mission baseline | `24710e9add5eeccb225b171ef79a4fefd26f0bce` |
-| Recorded | 2026-12-10 for Tables A–C, 2026-12-18 for the capability families and the compositions |
-| Line anchors | Every one of the 49 Table D and Table E rows names the line that carries its `tool_name`, verified against the blob on `main` (`git show origin/main:src/construction_pm/<module>`), not against any working tree: the `file:///` paths below point into a second local clone of this repository, which sits on its own checkout and can therefore show a different line for the same module. This sweep re-anchored 21 rows whose line had drifted away from their tool (17 in Table D, the 2 `compliance.*` and 2 `team.*` rows that PR #2547's own commits moved) and gave the 7 module-only rows a line, then added the 5 measured ids no table listed. |
+| Recorded | 2026-12-10 for Tables A–C, 2026-12-18 for the capability families and the compositions, 2026-12-20 for the Work Products and Documents family |
+| Line anchors | Every one of the 52 Table D and Table E rows names the line that carries its `tool_name`, verified against the blob on `main` (`git show origin/main:src/construction_pm/<module>`), not against any working tree: the `file:///` paths below point into the main local clone of this repository on `D:`, which sits on its own checkout and can therefore show a different line for the same module. This sweep re-anchored 21 rows whose line had drifted away from their tool (17 in Table D, the 2 `compliance.*` and 2 `team.*` rows that PR #2547's own commits moved) and gave the 7 module-only rows a line, then added the 5 measured ids no table listed. The three `document.*` rows were added 2026-12-20 and enter `origin/main` with that slice. |
 
-| Derivation | Contracts read from the built registry (`build_ai_action_tools` → `register_tools_as_capabilities` → `CapabilityRegistry.snapshot()`), not from this file. The connector's 47 registrations were re-measured by booting `mcp_server_cli.main()` in-process (its own stderr line prints the same number); the preview and deployed sets are derived from the dependencies each composition passes to `build_ai_action_tools`, which is what decides them. Re-run the commands at the end before quoting any row. |
+| Derivation | Contracts read from the built registry (`build_ai_action_tools` → `register_tools_as_capabilities` → `CapabilityRegistry.snapshot()`), not from this file. The connector's 50 registrations were re-measured by booting `mcp_server_cli.main()` in-process (its own stderr line prints the same number); the preview and deployed sets are derived from the dependencies each composition passes to `build_ai_action_tools`, which is what decides them. Re-run the commands at the end before quoting any row. |
 
 Every row below is a **registered** contract, not a design intention. Two further tool specs
 (`form_submission_write`, `form_workflow`) exist in the same module and are registered as well;
@@ -35,33 +35,33 @@ Five further contracts — `qoder.agent.session.start`, `qoder.agent.turn.send`,
 — are registered **only** when `CUBI_QODER_API_KEY` is present, and only for `supported_hosts =
 ("internal",)`, so Qoder never discovers them. They belong to Direction B and are documented with
 their status in
-[QODER-CONNECTION.md §2.2](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/QODER-CONNECTION.md#L132),
+[QODER-CONNECTION.md §2.2](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/QODER-CONNECTION.md#L132),
 not here.
 
 ## Table A — identity, routing, exposure
 
 | Tool ID | Capability ID | Source Path | API/Service (`FormBuilderAPI`) | Permission | Gateway Registration | MCP Exposure |
 |---|---|---|---|---|---|---|
-| FORM-01 | `form_create` | [ai_action_form_tools.py:529](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L529) | `assistant_draft`, `create_template` | `form.create` | `v1.0`, scope `tenant/project`, hosts `qoder,internal`, binding `ai_action_runtime.propose:form_create` | `tools/list`¹ + `tools/call`² |
-| FORM-02 | `form_read` | [...:559](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L559) | `get_template` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_read` | `tools/list`¹ + `tools/call`² |
-| FORM-03 | `form_update` | [...:584](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L584) | `save_template` | `form.design` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.propose:form_update` | `tools/list`¹ + `tools/call`² |
-| FORM-04 | `form_validate` | [...:647](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L647) | `validate`, `get_template` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_validate` | `tools/list`¹ + `tools/call`² |
-| FORM-05 | `form_preview` | [...:695](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L695) | `inspect_submission` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_preview` | `tools/list`¹ + `tools/call`² |
-| FORM-06 | `form_clone` | [...:728](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L728) | `copy_template` | `form.create` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.propose:form_clone` | `tools/list`¹ + `tools/call`² |
-| FORM-07 | `form_compare_versions` | [...:770](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L770) | `diff_versions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_compare_versions` | `tools/list`¹ + `tools/call`² |
-| FORM-08 | `form_publish` | [...:952](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L952) | `publish_template` | `form.publish` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.propose:form_publish` | `tools/list`¹ + `tools/call`² |
-| FORM-09 | `form_list` | [...:980](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L980) | `list_templates` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_list` | `tools/list`¹ + `tools/call`² |
-| FORM-10 | `form_library_search` | [...:1067](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1067) | `list_templates` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_library_search` | `tools/list`¹ + `tools/call`² |
-| REPORT-01 | `form_submission_list` | [...:1153](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1153) | `list_submissions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_submission_list` | `tools/list`¹ + `tools/call`² |
-| REPORT-02 | `form_submission_read` | [...:1183](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1183) | `get_submission` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_submission_read` | `tools/list`¹ + `tools/call`² |
-| REPORT-03 | `form_submission_search` | [...:1243](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1243) | `list_submissions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_submission_search` | `tools/list`¹ + `tools/call`² |
-| REPORT-04 | `form_submission_validate` | [...:1312](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1312) | `get_submission`, `evaluate_submission` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_submission_validate` | `tools/list`¹ + `tools/call`² |
-| REPORT-05 | `form_report_summarize` | [...:1371](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1371) | `overview`, `stats`, `list_submissions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_summarize` | `tools/list`¹ + `tools/call`² |
-| REPORT-06 | `form_report_analyze` | [...:1394](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1394) | `aggregate` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_analyze` | `tools/list`¹ + `tools/call`² |
-| REPORT-07 | `form_report_compare` | [...:1505](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1505) | `aggregate` (twice, via `_aggregate_pair` at [...:1428](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1428)) | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_compare` | `tools/list`¹ + `tools/call`² |
-| REPORT-08 | `form_approval_status` | [...:1592](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1592) | `get_submission`, `overview`, `list_submissions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_approval_status` | `tools/list`¹ + `tools/call`² |
-| REPORT-09 | `form_report_export` | [...:1652](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1652) | `export_submission`, `print_submission` | `form.export` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_export` | `tools/list`¹ + `tools/call`² |
-| REPORT-10 | `form_report_provenance` | [...:1727](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1727) | `get_submission` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_provenance` | `tools/list`¹ + `tools/call`² |
+| FORM-01 | `form_create` | [ai_action_form_tools.py:529](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L529) | `assistant_draft`, `create_template` | `form.create` | `v1.0`, scope `tenant/project`, hosts `qoder,internal`, binding `ai_action_runtime.propose:form_create` | `tools/list`¹ + `tools/call`² |
+| FORM-02 | `form_read` | [...:559](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L559) | `get_template` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_read` | `tools/list`¹ + `tools/call`² |
+| FORM-03 | `form_update` | [...:584](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L584) | `save_template` | `form.design` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.propose:form_update` | `tools/list`¹ + `tools/call`² |
+| FORM-04 | `form_validate` | [...:647](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L647) | `validate`, `get_template` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_validate` | `tools/list`¹ + `tools/call`² |
+| FORM-05 | `form_preview` | [...:695](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L695) | `inspect_submission` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_preview` | `tools/list`¹ + `tools/call`² |
+| FORM-06 | `form_clone` | [...:728](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L728) | `copy_template` | `form.create` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.propose:form_clone` | `tools/list`¹ + `tools/call`² |
+| FORM-07 | `form_compare_versions` | [...:770](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L770) | `diff_versions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_compare_versions` | `tools/list`¹ + `tools/call`² |
+| FORM-08 | `form_publish` | [...:952](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L952) | `publish_template` | `form.publish` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.propose:form_publish` | `tools/list`¹ + `tools/call`² |
+| FORM-09 | `form_list` | [...:980](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L980) | `list_templates` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_list` | `tools/list`¹ + `tools/call`² |
+| FORM-10 | `form_library_search` | [...:1067](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1067) | `list_templates` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_library_search` | `tools/list`¹ + `tools/call`² |
+| REPORT-01 | `form_submission_list` | [...:1153](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1153) | `list_submissions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_submission_list` | `tools/list`¹ + `tools/call`² |
+| REPORT-02 | `form_submission_read` | [...:1183](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1183) | `get_submission` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_submission_read` | `tools/list`¹ + `tools/call`² |
+| REPORT-03 | `form_submission_search` | [...:1243](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1243) | `list_submissions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_submission_search` | `tools/list`¹ + `tools/call`² |
+| REPORT-04 | `form_submission_validate` | [...:1312](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1312) | `get_submission`, `evaluate_submission` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_submission_validate` | `tools/list`¹ + `tools/call`² |
+| REPORT-05 | `form_report_summarize` | [...:1371](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1371) | `overview`, `stats`, `list_submissions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_summarize` | `tools/list`¹ + `tools/call`² |
+| REPORT-06 | `form_report_analyze` | [...:1394](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1394) | `aggregate` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_analyze` | `tools/list`¹ + `tools/call`² |
+| REPORT-07 | `form_report_compare` | [...:1505](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1505) | `aggregate` (twice, via `_aggregate_pair` at [...:1428](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1428)) | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_compare` | `tools/list`¹ + `tools/call`² |
+| REPORT-08 | `form_approval_status` | [...:1592](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1592) | `get_submission`, `overview`, `list_submissions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_approval_status` | `tools/list`¹ + `tools/call`² |
+| REPORT-09 | `form_report_export` | [...:1652](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1652) | `export_submission`, `print_submission` | `form.export` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_export` | `tools/list`¹ + `tools/call`² |
+| REPORT-10 | `form_report_provenance` | [...:1727](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1727) | `get_submission` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_provenance` | `tools/list`¹ + `tools/call`² |
 
 `MCP Exposure` means the capability is reachable through the connector that Qoder launches
 (`mcp_server_cli.main()` for stdio, `build_mcp_http_routes` for hosted Streamable HTTP). It is not
@@ -78,10 +78,10 @@ designer already uses — no second evaluator, no second repository.
 
 | Tool ID | Capability ID | Source Path | API/Service (`FormBuilderAPI`) | Permission | Gateway Registration | MCP Exposure |
 |---|---|---|---|---|---|---|
-| FORM-X1 | `form_test_formula` | [ai_action_form_tools.py:804](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L804) | `test_formula` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_test_formula` | `tools/list`¹ + `tools/call`² |
-| FORM-X2 | `form_list_versions` | [...:847](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L847) | `list_versions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_list_versions` | `tools/list`¹ + `tools/call`² |
-| FORM-X3 | `form_get_version` | [...:873](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L873) | `get_version` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_get_version` | `tools/list`¹ + `tools/call`² |
-| FORM-X4 | `form_list_assignees` | [...:906](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L906) | `list_assignees` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_list_assignees` | `tools/list`¹ + `tools/call`² |
+| FORM-X1 | `form_test_formula` | [ai_action_form_tools.py:804](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L804) | `test_formula` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_test_formula` | `tools/list`¹ + `tools/call`² |
+| FORM-X2 | `form_list_versions` | [...:847](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L847) | `list_versions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_list_versions` | `tools/list`¹ + `tools/call`² |
+| FORM-X3 | `form_get_version` | [...:873](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L873) | `get_version` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_get_version` | `tools/list`¹ + `tools/call`² |
+| FORM-X4 | `form_list_assignees` | [...:906](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L906) | `list_assignees` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_list_assignees` | `tools/list`¹ + `tools/call`² |
 
 Each one is read-only at the Gateway because the method it calls checks `Permission.FORM_READ`
 itself and writes nothing: a formula trial leaves the draft revision unchanged, and a version read
@@ -121,10 +121,10 @@ built by the same `_tool_to_contract` path and carry the same flags.
 
 ## Table C — evidence and status
 
-`Unit` = [tests/test_ai_action_form_tools.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/tests/test_ai_action_form_tools.py) (31 cases).
-`Stdio` = [tests/test_mcp_server_composition.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/tests/test_mcp_server_composition.py) (10 cases).
-`HTTP` = [tests/test_mcp_http_production_composition.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/tests/test_mcp_http_production_composition.py) (8 cases).
-`Journal` = [tests/test_gateway_audit_sqlite.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/tests/test_gateway_audit_sqlite.py) (56 cases).
+`Unit` = [tests/test_ai_action_form_tools.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/tests/test_ai_action_form_tools.py) (31 cases).
+`Stdio` = [tests/test_mcp_server_composition.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/tests/test_mcp_server_composition.py) (10 cases).
+`HTTP` = [tests/test_mcp_http_production_composition.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/tests/test_mcp_http_production_composition.py) (8 cases).
+`Journal` = [tests/test_gateway_audit_sqlite.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/tests/test_gateway_audit_sqlite.py) (56 cases).
 
 | Tool ID | Test IDs | Runtime Evidence | Status |
 |---|---|---|---|
@@ -169,13 +169,13 @@ These contracts are what the **native assistant** discovers: derived from the co
 a factory list. Nine of them were unreachable before this commit — the legacy factories took a
 `BackendScope` and an `AuthorizationContext` as keywords, so the runtime could not call them and
 the Gateway could not classify them. They are now bridged once in
-[ai_action_tool_registry.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_tool_registry.py)
+[ai_action_tool_registry.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_tool_registry.py)
 and audited by
-[test_ai_action_tool_contracts.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/tests/architecture/test_ai_action_tool_contracts.py).
+[test_ai_action_tool_contracts.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/tests/architecture/test_ai_action_tool_contracts.py).
 
 The seven `report.*` rows are the §5 Report Intelligence surface: thin contracts over the one
 `ReportAPI` instance each deployment already serves, composed into the preview assistant (24 → 31 tools),
-the stdio connector (27 → 34 → 47 registered, see Table E) and the production runtime, each in exactly one place.
+the stdio connector (27 → 34 → 47 → 50 registered, see Table E) and the production runtime, each in exactly one place.
 
 `Verb` is the action word the tool itself carries; `Side effect` is what the Gateway records for it.
 They differ on purpose — `create`/`update`/`delete` are mutations, and treating the verb as the class
@@ -183,42 +183,42 @@ is what made a write look side-effect-free.
 
 | Tool ID | Permission | Verb → side effect | Approval | Source module | Status |
 |---|---|---|---|---|---|
-| `activity.create` | `project.write` | `create` → `write` | human | [ai_action_activity_tools.py:364](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_activity_tools.py#L364) | WIRED_WRITE |
-| `activity.update` | `project.write` | `update` → `write` | human | [...:613](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_activity_tools.py#L613) | WIRED_WRITE |
-| `activity.delete` | `project.write` | `delete` → `destructive` | human | [...:856](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_activity_tools.py#L856) | WIRED_WRITE |
-| `activity.calendar.assign` | `project.schedule` | `update` → `write` | human | [ai_action_calendar_tools.py:144](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_calendar_tools.py#L144) | WIRED_WRITE |
-| `baseline.capture` | `project.write` | `create` → `write` | human | [ai_action_baseline_tools.py:187](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_baseline_tools.py#L187) | WIRED_WRITE |
-| `baseline.variance` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:502](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L502) | WIRED_READ |
-| `calendar.read` | `project.read` | `read` → `none` | none | [ai_action_calendar_working_days_tools.py:123](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_calendar_working_days_tools.py#L123) | WIRED_READ |
-| `calendar.working_days.update` | `project.write` | `write` → `write` | human | [...:237](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_calendar_working_days_tools.py#L237) | WIRED_WRITE |
-| `change.draft_request` | `project.write` | `create` → `write` | human | [ai_action_change_tools.py:170](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_change_tools.py#L170) | WIRED_WRITE |
-| `change.history.read` | `project.read` | `read` → `none` | none | [ai_action_global_change_tools.py:272](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_global_change_tools.py#L272) | WIRED_READ |
-| `evm.summary` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:238](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L238) | WIRED_READ |
-| `field.log_event` | `project.write` | `create` → `write` | human | [ai_action_field_tools.py:163](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_field_tools.py#L163) | WIRED_WRITE |
-| `global_change.preview` | `project.read` | `read` → `none` | none | [ai_action_global_change_tools.py:112](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_global_change_tools.py#L112) | WIRED_READ |
-| `global_change.execute` | `project.write` | `write` → `write` | human | [...:180](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_global_change_tools.py#L180) | WIRED_WRITE |
-| `management.report` | `project.read` | `read` → `none` | none | [ai_action_management_report_tools.py:283](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_management_report_tools.py#L283) | WIRED_READ |
-| `project.data_date.read` | `project.read` | `read` → `none` | none | [ai_action_data_date_tools.py:111](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_data_date_tools.py#L111) | WIRED_READ |
-| `project.data_date.update` | `project.schedule` | `write` → `write` | human | [...:275](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_data_date_tools.py#L275) | WIRED_WRITE |
-| `project.plan.create` | `project.write` | `create` → `write` | human | [ai_action_project_plan_tools.py:531](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_project_plan_tools.py#L531) | WIRED_WRITE |
-| `report.catalogue` | `project.read` | `read` → `none` | none | [:221](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L221) | WIRED_READ |
-| `report.list_definitions` | `project.read` | `read` → `none` | none | [:240](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L240) | WIRED_READ |
-| `report.read_definition` | `project.read` | `read` → `none` | none | [:271](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L271) | WIRED_READ |
-| `report.run` | `project.read` | `execute` → `write` | human | [:314](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L314) | WIRED_WRITE |
-| `report.list_runs` | `project.read` | `read` → `none` | none | [:338](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L338) | WIRED_READ |
-| `report.read_run` | `project.read` | `read` → `none` | none | [:362](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L362) | WIRED_READ |
-| `report.export_run` | `project.read` | `read` → `none` | none | [:408](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L408) | WIRED_READ |
-| `relationship.create` | `project.write` | `create` → `write` | human | [ai_action_relationship_tools.py:249](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_relationship_tools.py#L249) | WIRED_WRITE |
-| `relationship.update` | `project.write` | `update` → `write` | human | [...:509](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_relationship_tools.py#L509) | WIRED_WRITE |
-| `relationship.delete` | `project.write` | `delete` → `destructive` | human | [...:656](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_relationship_tools.py#L656) | WIRED_WRITE |
-| `resource.assignment.create` | `project.write` | `create` → `write` | human | [ai_action_resource_tools.py:254](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_resource_tools.py#L254) | WIRED_WRITE |
-| `resource.capacity` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:704](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L704) | WIRED_READ |
-| `resource.check_availability` | `project.write` | `read` → `none` | none | [ai_action_read_tools.py:1435](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L1435) | WIRED_READ |
-| `resource.leveling` | `project.schedule` | `read` → `none` | none | [ai_action_read_tools.py:801](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L801) | WIRED_READ |
-| `scenario.simulate_impact` | `project.write` | `create` → `write` | human | [ai_action_scenario_tools.py:872](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_scenario_tools.py#L872) | WIRED_WRITE |
-| `schedule.critical_path` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:383](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L383) | WIRED_READ |
-| `schedule.health_summary` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:1127](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L1127) | WIRED_READ |
-| `wbs.tree` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:596](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L596) | WIRED_READ |
+| `activity.create` | `project.write` | `create` → `write` | human | [ai_action_activity_tools.py:364](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_activity_tools.py#L364) | WIRED_WRITE |
+| `activity.update` | `project.write` | `update` → `write` | human | [...:613](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_activity_tools.py#L613) | WIRED_WRITE |
+| `activity.delete` | `project.write` | `delete` → `destructive` | human | [...:856](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_activity_tools.py#L856) | WIRED_WRITE |
+| `activity.calendar.assign` | `project.schedule` | `update` → `write` | human | [ai_action_calendar_tools.py:144](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_calendar_tools.py#L144) | WIRED_WRITE |
+| `baseline.capture` | `project.write` | `create` → `write` | human | [ai_action_baseline_tools.py:187](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_baseline_tools.py#L187) | WIRED_WRITE |
+| `baseline.variance` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:502](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L502) | WIRED_READ |
+| `calendar.read` | `project.read` | `read` → `none` | none | [ai_action_calendar_working_days_tools.py:123](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_calendar_working_days_tools.py#L123) | WIRED_READ |
+| `calendar.working_days.update` | `project.write` | `write` → `write` | human | [...:237](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_calendar_working_days_tools.py#L237) | WIRED_WRITE |
+| `change.draft_request` | `project.write` | `create` → `write` | human | [ai_action_change_tools.py:170](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_change_tools.py#L170) | WIRED_WRITE |
+| `change.history.read` | `project.read` | `read` → `none` | none | [ai_action_global_change_tools.py:272](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_global_change_tools.py#L272) | WIRED_READ |
+| `evm.summary` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:238](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L238) | WIRED_READ |
+| `field.log_event` | `project.write` | `create` → `write` | human | [ai_action_field_tools.py:163](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_field_tools.py#L163) | WIRED_WRITE |
+| `global_change.preview` | `project.read` | `read` → `none` | none | [ai_action_global_change_tools.py:112](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_global_change_tools.py#L112) | WIRED_READ |
+| `global_change.execute` | `project.write` | `write` → `write` | human | [...:180](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_global_change_tools.py#L180) | WIRED_WRITE |
+| `management.report` | `project.read` | `read` → `none` | none | [ai_action_management_report_tools.py:283](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_management_report_tools.py#L283) | WIRED_READ |
+| `project.data_date.read` | `project.read` | `read` → `none` | none | [ai_action_data_date_tools.py:111](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_data_date_tools.py#L111) | WIRED_READ |
+| `project.data_date.update` | `project.schedule` | `write` → `write` | human | [...:275](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_data_date_tools.py#L275) | WIRED_WRITE |
+| `project.plan.create` | `project.write` | `create` → `write` | human | [ai_action_project_plan_tools.py:531](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_project_plan_tools.py#L531) | WIRED_WRITE |
+| `report.catalogue` | `project.read` | `read` → `none` | none | [:221](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L221) | WIRED_READ |
+| `report.list_definitions` | `project.read` | `read` → `none` | none | [:240](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L240) | WIRED_READ |
+| `report.read_definition` | `project.read` | `read` → `none` | none | [:271](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L271) | WIRED_READ |
+| `report.run` | `project.read` | `execute` → `write` | human | [:314](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L314) | WIRED_WRITE |
+| `report.list_runs` | `project.read` | `read` → `none` | none | [:338](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L338) | WIRED_READ |
+| `report.read_run` | `project.read` | `read` → `none` | none | [:362](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L362) | WIRED_READ |
+| `report.export_run` | `project.read` | `read` → `none` | none | [:408](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L408) | WIRED_READ |
+| `relationship.create` | `project.write` | `create` → `write` | human | [ai_action_relationship_tools.py:249](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_relationship_tools.py#L249) | WIRED_WRITE |
+| `relationship.update` | `project.write` | `update` → `write` | human | [...:509](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_relationship_tools.py#L509) | WIRED_WRITE |
+| `relationship.delete` | `project.write` | `delete` → `destructive` | human | [...:656](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_relationship_tools.py#L656) | WIRED_WRITE |
+| `resource.assignment.create` | `project.write` | `create` → `write` | human | [ai_action_resource_tools.py:254](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_resource_tools.py#L254) | WIRED_WRITE |
+| `resource.capacity` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:704](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L704) | WIRED_READ |
+| `resource.check_availability` | `project.write` | `read` → `none` | none | [ai_action_read_tools.py:1435](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L1435) | WIRED_READ |
+| `resource.leveling` | `project.schedule` | `read` → `none` | none | [ai_action_read_tools.py:801](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L801) | WIRED_READ |
+| `scenario.simulate_impact` | `project.write` | `create` → `write` | human | [ai_action_scenario_tools.py:872](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_scenario_tools.py#L872) | WIRED_WRITE |
+| `schedule.critical_path` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:383](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L383) | WIRED_READ |
+| `schedule.health_summary` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:1127](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L1127) | WIRED_READ |
+| `wbs.tree` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:596](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L596) | WIRED_READ |
 
 Five rows came from this sweep's re-derivation rather than the original Table D list:
 `change.draft_request`, `field.log_event`, `resource.check_availability`,
@@ -226,7 +226,7 @@ Five rows came from this sweep's re-derivation rather than the original Table D 
 after Table D was first written.
 Their permissions are `CANONICAL_CAPABILITY_PERMISSIONS`, their verbs the `action` each definition
 carries, their side effects `_SIDE_EFFECT_MAP[action]` in
-[qoder_capability_registration.py:32](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/qoder_capability_registration.py#L32)
+[qoder_capability_registration.py:32](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/qoder_capability_registration.py#L32)
 — the same three sources the Gateway reads, so the row cannot disagree with the contract. Two of the
 five are worth naming: `resource.check_availability` is a read that the canonical map grants at
 `project.write`, and `scenario.simulate_impact` is registered by the preview runtime only — the
@@ -240,7 +240,7 @@ from the service each tool calls, so the Gateway grant and the service decision 
 
 ### The report leg, measured over the connector transport
 
-[tests/test_mcp_server_composition.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/tests/test_mcp_server_composition.py)
+[tests/test_mcp_server_composition.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/tests/test_mcp_server_composition.py)
 (`TestTheConnectorServesReportIntelligence`, 4 cases) boots the object graph `mcp_server_cli.main()`
 composes, mints an OAuth bearer through the §9 PKCE flow, seeds two activities and one definition
 through the repositories the report service reads, then speaks MCP to it. Nothing is stubbed and no
@@ -268,16 +268,19 @@ this host; the in-process transport test is what the gates run.
 
 ## Table E — the capability families added after the report surface
 
-These thirteen ids are what the Native Assistant roadmap delivered after §5: the Project Checker
-read, the canonical risk register, the coaching surface, the procurement comparison and the team
-coordination slice. Every cell is derived from the objects the stdio connector registers — permission
+These sixteen ids are what the Native Assistant roadmap delivered after §5: the Project Checker
+read, the canonical risk register, the coaching surface, the procurement comparison, the team
+coordination slice, and the Work Products and Documents library family added 2026-12-20
+(`document.search`, `document.read`, `document.version` — #2125 §4 and gap G-10). Every cell is
+derived from the objects the stdio connector registers — permission
 from `CANONICAL_CAPABILITY_PERMISSIONS`, verb from the tool definition, side effect and approval mode
 from the `CapabilityContract` — not from a hand-kept list, which is what made the previous sweep
-stale. Re-measured against the connector's own boot at `feeb37d8f`: all thirteen are registered,
-each with `side_effect = none`, `approval_mode = none`, `idempotent = true` and
-`supported_hosts = ("qoder", "internal")`, and the permission column below is the canonical map's
-value for the same id. Rows are `WIRED_READ`: the contracts are composed and executed in-process
-against real stores, and all thirteen now compose on the deployed Postgres runtime too (gap 6); no row
+stale. Re-measured against the connector's own boot at `feeb37d8f`: all thirteen ids delivered then
+were registered, each with `side_effect = none`, `approval_mode = none`, `idempotent = true` and
+`supported_hosts = ("qoder", "internal")`, and the three `document.*` ids were measured the same way
+on 2026-12-20 (connector 50 registrations, preview 52). The permission column below is the canonical
+map's value for the same id. Rows are `WIRED_READ`: the contracts are composed and executed in-process
+against real stores, and all sixteen compose on the deployed Postgres runtime too (gap 6); no row
 claims the deployed-browser evidence that would make it `LIVE_VERIFIED`.
 
 Two of the thirteen persist even while declaring no side effect, in the two different senses that
@@ -286,23 +289,29 @@ matter: `coaching.*` appends the coach's own journal rows, which its delivery re
 `project_checker_run_projects`, which migration step 63 created on this engine so the deployment has
 a register to write into at all. Neither is project state, which is why both contracts stay
 side-effect-free; both are readable afterwards, and the checker's read-back is verified on a live
-server by `tests/integration/test_postgres_project_checker_live.py`.
+server by `tests/integration/test_postgres_project_checker_live.py`. The three `document.*` tools
+write nothing at all; `document.search` is the canonical library filter over `document_id` and
+`title` (not full-text content search), `document.read` returns the stored record with its revision
+and `document.version` lists the append-only content versions with their hashes.
 
 | Tool ID | Permission | Verb → side effect | Approval | Source module | Status |
 |---|---|---|---|---|---|
-| `compliance.rule_set` | `project.read` | `read` → `none` | none | [ai_action_compliance_tools.py:332](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_compliance_tools.py#L332) | WIRED_READ |
-| `compliance.run_checks` | `project.read` | `read` → `none` | none | [:484](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_compliance_tools.py#L484) | WIRED_READ |
-| `risk.register_read` | `project.read` | `read` → `none` | none | [ai_action_risk_tools.py:903](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L903) | WIRED_READ |
-| `risk.identify` | `project.read` | `read` → `none` | none | [:1524](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1524) | WIRED_READ |
-| `coaching.session_start` | `project.read` | `read` → `none` | none | [ai_action_coaching_tools.py:619](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_coaching_tools.py#L619) | WIRED_READ |
-| `coaching.progress_record` | `project.read` | `read` → `none` | none | [:853](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_coaching_tools.py#L853) | WIRED_READ |
-| `coaching.session_read` | `project.read` | `read` → `none` | none | [:1035](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_coaching_tools.py#L1035) | WIRED_READ |
-| `procurement.bid_read` | `project.read` | `read` → `none` | none | [ai_action_bid_tools.py:795](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_bid_tools.py#L795) | WIRED_READ |
-| `procurement.bid_policy_read` | `project.read` | `read` → `none` | none | [:887](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_bid_tools.py#L887) | WIRED_READ |
-| `procurement.bid_compare` | `project.read` | `read` → `none` | none | [:681](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_bid_tools.py#L681) | WIRED_READ |
-| `team.task_read` | `project.read` | `read` → `none` | none | [ai_action_team_tools.py:623](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_team_tools.py#L623) | WIRED_READ |
-| `team.briefing_prepare` | `project.read` | `read` → `none` | none | [:776](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_team_tools.py#L776) | WIRED_READ |
-| `team.collaboration_roster` | `project.read` | `read` → `none` | none | [:892](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_team_tools.py#L892) | WIRED_READ |
+| `compliance.rule_set` | `project.read` | `read` → `none` | none | [ai_action_compliance_tools.py:332](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_compliance_tools.py#L332) | WIRED_READ |
+| `compliance.run_checks` | `project.read` | `read` → `none` | none | [:484](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_compliance_tools.py#L484) | WIRED_READ |
+| `risk.register_read` | `project.read` | `read` → `none` | none | [ai_action_risk_tools.py:903](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L903) | WIRED_READ |
+| `risk.identify` | `project.read` | `read` → `none` | none | [:1524](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1524) | WIRED_READ |
+| `coaching.session_start` | `project.read` | `read` → `none` | none | [ai_action_coaching_tools.py:619](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_coaching_tools.py#L619) | WIRED_READ |
+| `coaching.progress_record` | `project.read` | `read` → `none` | none | [:853](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_coaching_tools.py#L853) | WIRED_READ |
+| `coaching.session_read` | `project.read` | `read` → `none` | none | [:1035](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_coaching_tools.py#L1035) | WIRED_READ |
+| `procurement.bid_read` | `project.read` | `read` → `none` | none | [ai_action_bid_tools.py:795](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_bid_tools.py#L795) | WIRED_READ |
+| `procurement.bid_policy_read` | `project.read` | `read` → `none` | none | [:887](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_bid_tools.py#L887) | WIRED_READ |
+| `procurement.bid_compare` | `project.read` | `read` → `none` | none | [:681](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_bid_tools.py#L681) | WIRED_READ |
+| `team.task_read` | `project.read` | `read` → `none` | none | [ai_action_team_tools.py:623](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_team_tools.py#L623) | WIRED_READ |
+| `team.briefing_prepare` | `project.read` | `read` → `none` | none | [:776](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_team_tools.py#L776) | WIRED_READ |
+| `team.collaboration_roster` | `project.read` | `read` → `none` | none | [:892](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_team_tools.py#L892) | WIRED_READ |
+| `document.search` | `project.read` | `read` → `none` | none | [ai_action_document_tools.py:386](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_document_tools.py#L386) | WIRED_READ |
+| `document.read` | `project.read` | `read` → `none` | none | [:487](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_document_tools.py#L487) | WIRED_READ |
+| `document.version` | `project.read` | `read` → `none` | none | [:587](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_document_tools.py#L587) | WIRED_READ |
 
 `team.collaboration_roster` is listed with the other two because the roadmap row it implements
 (`coordinate_team_tasks`) asks for the roster as part of the summary; it reads the project's own
@@ -321,7 +330,7 @@ and meeting actions are not capabilities of this deployment, and a payload namin
 | Writes need a pinned revision | `GATEWAY_REVISION_REQUIRED` before authorization | `Stdio:test_the_composed_server_answers_the_bearer` (exact refusal string) |
 | Writes are replay-protected and journalled | `ai_gateway_invocation_idempotency` | `Journal:test_a_claim_is_not_visible_until_the_caller_commits`, `Journal:test_a_recorded_result_survives_the_connection`, `Journal:test_a_side_effect_capability_without_a_journal_is_refused`, `Journal:test_the_same_capability_runs_once_and_replays_with_a_journal` |
 | Every call is audited | `ai_gateway_audit_event`, append-only | `Journal:test_read_is_scoped_to_one_principal_and_capability`, `HTTP:test_a_read_tool_answers_from_the_real_library` |
-| Production composition cannot silently drop any of this | AST guards | [tests/architecture/test_production_runtime_route_wiring.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/tests/architecture/test_production_runtime_route_wiring.py) (15 cases) |
+| Production composition cannot silently drop any of this | AST guards | [tests/architecture/test_production_runtime_route_wiring.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/tests/architecture/test_production_runtime_route_wiring.py) (15 cases) |
 
 ## Named gaps
 
@@ -353,20 +362,23 @@ and meeting actions are not capabilities of this deployment, and a payload namin
    DSN-gated here.
 5. **The hosted transport is the stdio connector's twin, not the plugin's own registration.** The
    repository `.mcp.json` ships `stdio` with an empty `env`, which cannot carry a bearer and is
-   ineligible for Qoder Cloud sync. See [QODER-CONNECTION.md](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/QODER-CONNECTION.md).
+   ineligible for Qoder Cloud sync. See [QODER-CONNECTION.md](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/QODER-CONNECTION.md).
 6. **The three compositions register different tool sets.** Re-measured on `main` at `feeb37d8f` from
    the dependencies each composition hands `build_ai_action_tools`, which is the only thing that decides
-   the set: the stdio connector registers **47** — the 26 `form_*` tools, the 7 `report.*`, the 13
+   the set: the stdio connector registered **47** — the 26 `form_*` tools, the 7 `report.*`, the 13
    Table E ids and `project.comparison`, and nothing of the schedule surface — confirmed by booting
    `mcp_server_cli.main()` in-process, whose own stderr line prints the same 47; the preview app
-   composes **49** (the 28 schedule/calendar/change/resource/relationship ids, the 7 `report.*`, the 13
-   Table E ids and `project.plan.create`, which preview alone adds outside the builder at
-   [preview/runtime.py:2440](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/preview/runtime.py#L2440))
+   composed **49** (the 28 schedule/calendar/change/resource/relationship ids, the 7 `report.*`, the 13
+   Table E ids and `project.plan.create`, which preview alone adds outside the builder)
    and still no `form_*` tool;
-   [production_runtime.py:1703](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1703)
-   composes **73** (those same 28 ids minus `scenario.simulate_impact`, plus the 26 `form_*`, the 7
+   [production_runtime.py:1703](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1703)
+   composed **73** (those same 28 ids minus `scenario.simulate_impact`, plus the 26 `form_*`, the 7
    `report.*` and all 13 Table E ids) — by that arithmetic, not executed against a live server, because
-   its repositories are Postgres-only and no `P6_TEST_POSTGRES_DSN` exists on this host. The deployed
+   its repositories are Postgres-only and no `P6_TEST_POSTGRES_DSN` exists on this host.
+   Re-measured on 2026-12-20 after the Work Products and Documents family: the connector boots **50**
+   (re-measured in-process; its stderr prints 50), the preview composes **52** (re-measured; the
+   `document.*` ids are in `runtime.ai_tool_names`), and production composes **76** by the same
+   arithmetic (73 + the three `document.*` ids, bound to the existing `document_api`). The deployed
    absences this row used to name are closed: `procurement.*` arrived with migration step 62 and
    `compliance.*` with step 63 (2026-12-18), because each gained a Postgres store that holds the
    connection without touching a statement while the request proxy is still unbuilt — the same CB-15
@@ -375,13 +387,16 @@ and meeting actions are not capabilities of this deployment, and a payload namin
    families each surface carries, not whether the deployment can answer them: a Form Builder tool is
    reachable from Qoder but not from the CUBI chatroom preview, and a schedule tool is the other way
    round; `project.comparison` is connector-only, and `project.plan.create` and
-   `scenario.simulate_impact` are preview-only. This is reported, not fixed: which surface each
-   composition should carry is an owner decision, and wiring the two together changes what the assistant
-   may do on a project. The per-account discovery split is not re-measured on this commit: a
-   `write`-level member was measured discovering 44 of the connector's 47 registrations at
-   `feat/qoder-oauth-pkce-identity`, withheld set `form_publish`, `form_update`, `form_workflow`, and
-   what is measured here is only that none of the thirteen Table E ids adds a write contract
-   (`side_effect = none` on every one), so that withheld set is unchanged in kind.
+   `scenario.simulate_impact` are preview-only. The `document.*` family is the exception on both
+   sides: it is composed by preview, connector and production alike. This is reported, not fixed:
+   which surface each composition should carry is an owner decision, and wiring the two together
+   changes what the assistant may do on a project. The per-account discovery split is not
+   re-measured on this commit: a `write`-level member was measured discovering 44 of the connector's
+   47 registrations at `feat/qoder-oauth-pkce-identity`, withheld set `form_publish`, `form_update`,
+   `form_workflow`, and what is measured here is only that none of the Table E ids adds a write
+   contract (`side_effect = none` on every one), so that withheld set is unchanged in kind and the
+   three new reads raise the connector's discoverable set to 47 of 50 by that arithmetic, not by a
+   fresh authorizer run.
 7. **Table D rows are Unit-and-registration evidence only.** The schedule tools execute through the
    runtime calling convention in their own test modules; none has been invoked through a connector or
    clicked inside Qoder Desktop, so none can be `LIVE_VERIFIED`. The seven `report.*` rows are the
@@ -390,10 +405,10 @@ and meeting actions are not capabilities of this deployment, and a payload namin
    they are `WIRED_READ`/`WIRED_WRITE` rather than `LIVE_VERIFIED`.
 8. **Approval on the connector path is the host's consent, not CUBI's proposal workflow.**
    `_make_executor` in
-   [qoder_capability_registration.py:223](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/qoder_capability_registration.py#L223)
+   [qoder_capability_registration.py:223](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/qoder_capability_registration.py#L223)
    builds an `AIActionProposal` from the principal and calls `tool.execute` immediately; the Gateway
    validates `approval_mode == "human"` at registration time only
-   ([ai_gateway.py:257](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_gateway.py#L257)).
+   ([ai_gateway.py:257](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_gateway.py#L257)).
    Measured consequence: `report.run`, which declares `requires_human_approval=True`, stored its run
    through `tools/call` with no CUBI approval step, and the same bridge is what executes
    `global_change.execute` for a Qoder session. Two ways out, both costing more than a line: accept the
@@ -411,7 +426,7 @@ and meeting actions are not capabilities of this deployment, and a payload namin
 ## Re-deriving this file
 
 ```bash
-cd "C:/Users/SAAM FF/Documents/GitHub/consttruction-pm-platform"
+cd "D:/CUBI/Documents/GitHub/consttruction-pm-platform"
 
 # Table D: the tools the assistant composition actually registers.
 PYTHONPATH=src CUBI_AI_ACTIONS_ENABLED=1 py -3 -c "import tempfile; from pathlib import Path; from construction_pm.preview.runtime import open_preview_runtime; rt = open_preview_runtime(Path(tempfile.mkdtemp()) / 'p.db', reset=True); print(len(rt.ai_tool_names)); print(sorted(rt.ai_tool_names)); rt.close()"
@@ -426,20 +441,21 @@ PYTHONPATH=src py -3 -c "from construction_pm.ai_action_form_tools import FORM_T
 PYTHONPATH=src py -3 -c "from construction_pm.ai_action_report_intelligence_tools import REPORT_TOOL_NAMES as n; print(len(n)); print(sorted(n))"
 PYTHONPATH=src py -3 -m pytest tests/test_mcp_server_composition.py -q
 
-# Table E: the five capability families, straight from the modules that build them.
-PYTHONPATH=src py -3 -c "from construction_pm.ai_action_compliance_tools import COMPLIANCE_TOOL_NAMES as a; from construction_pm.ai_action_risk_tools import RISK_TOOL_NAMES as r; from construction_pm.ai_action_coaching_tools import COACHING_TOOL_NAMES as c; from construction_pm.ai_action_bid_tools import BID_TOOL_NAMES as b; from construction_pm.ai_action_team_tools import TEAM_TOOL_NAMES as t; ids=sorted([*a,*r,*c,*b,*t]); print(len(ids)); print(ids)"
+# Table E: the six capability families, straight from the modules that build them.
+PYTHONPATH=src py -3 -c "from construction_pm.ai_action_compliance_tools import COMPLIANCE_TOOL_NAMES as a; from construction_pm.ai_action_risk_tools import RISK_TOOL_NAMES as r; from construction_pm.ai_action_coaching_tools import COACHING_TOOL_NAMES as c; from construction_pm.ai_action_bid_tools import BID_TOOL_NAMES as b; from construction_pm.ai_action_team_tools import TEAM_TOOL_NAMES as t; from construction_pm.ai_action_document_tools import DOCUMENT_TOOL_NAMES as d; ids=sorted([*a,*r,*c,*b,*t,*d]); print(len(ids)); print(ids)"
 
-# The connector's registration total from the gateway the connector itself builds: 47 at `feeb37d8f`
-# (26 form_*, 7 report.*, the 13 Table E ids, project.comparison), which is also the number its own
-# stderr boot note prints. The per-account discovery split — 44 for a write-level member, 40 for a
-# read-level one, form_publish / form_update / form_workflow withheld — is measured by
+# The connector's registration total from the gateway the connector itself builds: 47 at `feeb37d8f`,
+# 50 measured 2026-12-20 after the document family
+# (26 form_*, 7 report.*, the 13 Table E ids, project.comparison, the 3 document.* ids), which is also the
+# number its own stderr boot note prints. The per-account discovery split — 44 for a write-level member,
+# 40 for a read-level one, form_publish / form_update / form_workflow withheld — is measured by
 # tests/test_mcp_server_composition.py at the branch it ran on, not by this one-liner.
 PYTHONPATH=src py -3 -c "import os, sqlite3, tempfile; from pathlib import Path; os.environ['CUBI_MCP_DB']=str(Path(tempfile.mkdtemp())/'c.db'); import construction_pm.mcp_server_cli as cli; seen={}; cli.run_mcp_server=lambda g,cfg,**kw: seen.update(tools=tuple(g.registry.snapshot())); cli.main(); ids=sorted({c.capability_id for c in seen['tools']}); print(len(ids)); print(ids)"
 
 # Gap 6: the registers each composition hands the builder. A family contributes its ids only when its
 # dependency keyword is present, so this — not any list in a document — is what the counts are made of
-# (production passes form_tools and not scenario_simulation, preview the reverse plus project_plan,
-# the connector only project_comparison and the five families).
+# (production passes form_tools and not scenario_simulation, preview the reverse plus project_plan;
+# preview, connector and production all pass documents).
 PYTHONPATH=src py -3 -c "
 import ast, pathlib
 def deps(path):
@@ -466,7 +482,7 @@ def src(m):
         cache[m]=subprocess.run(['git','show','origin/main:src/construction_pm/'+m],capture_output=True,text=True,encoding='utf-8').stdout.replace('\r\n','\n').split('\n')
     return cache[m]
 bad=[t for t,m,n in rows if not any('tool_name=\"%s\"'%t in l or '\"tool_name\": \"%s\"'%t in l for l in src(m)[int(n)-1:int(n)+1])]
-print('checked',len(rows),'drift',len(bad),bad); sys.exit(1 if bad or len(rows)<49 else 0)
+print('checked',len(rows),'drift',len(bad),bad); sys.exit(1 if bad or len(rows)<52 else 0)
 "
 
 # Coordination derivations and the three coordination tools, including the planted-drift control.

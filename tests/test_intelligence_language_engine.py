@@ -641,3 +641,116 @@ def test_the_engine_holds_no_model_and_no_second_runtime() -> None:
             assert needle not in text, f"{path.name} mentions {needle!r}"
     assert not list(root.rglob("*.bin")) and not list(root.rglob("*.onnx"))
     assert not list(root.rglob("*.safetensors")) and not list(root.rglob("*.zip"))
+
+
+# The ten requests for the Work Products and Documents library (#2125 §4 / G-10). One per
+# language, using the read verb and the document terminology each language already owns.
+DOCUMENT_LIBRARY_SENTENCES: dict[str, str] = {
+    "fa": "نمایش اسناد",
+    "en": "show documents",
+    "ar": "اعرض قائمة المستندات",
+    "tr": "dokümanları göster",
+    "fr": "afficher les documents",
+    "de": "dokumente anzeigen",
+    "es": "mostrar documentos",
+    "ru": "показать документы",
+    "zh": "显示文档",
+    "hi": "दस्तावेज़ दिखाएं",
+}
+
+
+@pytest.fixture(scope="module")
+def document_tools() -> dict:
+    """The three real document tools built over the canonical DocumentAPI."""
+
+    import sqlite3
+
+    from construction_pm.ai_action_activity_tools import (
+        SQLiteAIActionExecutionIdempotencyStore,
+    )
+    from construction_pm.ai_action_document_tools import (
+        DocumentToolDependencies,
+        build_document_tools,
+    )
+    from construction_pm.application.authorization import default_project_policy
+    from construction_pm.backend_p0.transactions import SQLiteTransactionManager
+    from construction_pm.document_api import DocumentAPI
+    from construction_pm.document_application import DocumentApplicationService
+    from construction_pm.document_content_repository import (
+        SQLiteDocumentContentRepository,
+    )
+    from construction_pm.document_persistence import (
+        RolePermissionDocumentLifecycleAuthorizer,
+        SQLiteDocumentStore,
+    )
+
+    connection = sqlite3.connect(":memory:")
+    store = SQLiteDocumentStore(connection)
+    store.initialize()
+    content = SQLiteDocumentContentRepository(connection)
+    content.initialize()
+    api = DocumentAPI(
+        DocumentApplicationService(
+            store,
+            default_project_policy(),
+            RolePermissionDocumentLifecycleAuthorizer(),
+            SQLiteTransactionManager(connection),
+            content_repository=content,
+        )
+    )
+    tools = build_document_tools(
+        dependencies=DocumentToolDependencies(
+            document_api=api, authorization_policy=default_project_policy()
+        ),
+        idempotency_store=SQLiteAIActionExecutionIdempotencyStore(connection),
+        transaction_manager=SQLiteTransactionManager(connection),
+    )
+    try:
+        yield {tool.tool_name: tool for tool in tools}
+    finally:
+        connection.close()
+
+
+@pytest.mark.parametrize("code", ASSISTANT_LANGUAGES)
+def test_a_document_library_request_finds_its_registered_command(
+    code: str, live_tools: dict, document_tools: dict
+) -> None:
+    registry = {**live_tools, **document_tools}
+    resolution = resolve_request(
+        DOCUMENT_LIBRARY_SENTENCES[code],
+        tools=registry,
+        language=code,
+        today="2026-12-19",
+    )
+    assert resolution.status == "resolved", (code, resolution.code, resolution.reply)
+    assert resolution.command.command_name == "document.search"
+    assert resolution.language == code
+    assert resolution.command.payload["search"] is None
+
+
+def test_a_document_version_request_carries_the_named_document(
+    live_tools: dict, document_tools: dict
+) -> None:
+    registry = {**live_tools, **document_tools}
+    resolution = resolve_request(
+        "list document versions of DOC-1",
+        tools=registry,
+        language="en",
+        today="2026-12-19",
+    )
+    assert resolution.status == "resolved", (resolution.code, resolution.reply)
+    assert resolution.command.command_name == "document.version"
+    assert resolution.command.payload == {"document_id": "DOC-1"}
+
+
+def test_an_ambiguous_document_request_asks_instead_of_guessing(
+    live_tools: dict, document_tools: dict
+) -> None:
+    registry = {**live_tools, **document_tools}
+    resolution = resolve_request(
+        "show document DOC-1", tools=registry, language="en", today="2026-12-19"
+    )
+    assert resolution.status == "clarification"
+    assert resolution.code == "AMBIGUOUS"
+    assert "/document.read" in resolution.options
+    assert resolution.command is None

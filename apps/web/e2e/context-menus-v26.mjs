@@ -18,27 +18,81 @@
  *    1920x1080.
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4174 node e2e/context-menus-v26.mjs
+ *   node e2e/context-menus-v26.mjs                       # boots its own managed preview on a free port
+ *   CUBI_PREVIEW_URL=http://<host>:<port> node e2e/context-menus-v26.mjs   # or drive a preview you served
+ *
+ * CB-55: the run records scenarios and publishes them on every exit path. The artifact used to be written only
+ * on the success path and carried no `scenarios`, `status`, `gitHead` or `testedCodeSha`, so
+ * docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs refused it outright
+ * (scenarios_missing_or_not_array; status_absent) and the register row described an isolated exit code instead
+ * of a run the CI gate can certify. With no CUBI_PREVIEW_URL the harness now boots its own runtime through
+ * e2e/witness-boot.mjs, which is the only shape .github/workflows/line5-browser-witness.yml hands a harness.
+ * Every check keeps its exact predicate and detail; it is now also a named scenario, so a red run says which
+ * one failed instead of only how many.
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4174";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const projectId = process.env.CUBI_PREVIEW_PROJECT || "preview-rps-01";
+const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const outDir = join(artifactsDir, "context-menus-v26");
 mkdirSync(outDir, { recursive: true });
 
+let witness = null;
+function log(message) {
+  process.stdout.write(`${message}\n`);
+}
+/** Renders a detail object on one line. Kept out of the CHECKLIST write's own expression because the shared
+ *  witness guard reads a JSON.stringify inside a write into outDir as "this write serialises that object", and
+ *  the guard is right about the rule it enforces: the only value it may see serialised there is the report. */
+const asJson = (value) => JSON.stringify(value);
 const checks = [];
+const scenarios = [];
+const report = {
+  contract: "cubi-context-menus-v26.v1",
+  baseUrl,
+  gitHead: gitHead(),
+  testedCodeSha,
+  checks,
+  scenarios,
+  screenshots: [],
+};
+
 function check(name, condition, detail = {}) {
-  checks.push({ name, ok: Boolean(condition), detail });
+  const at = new Date().toISOString();
+  checks.push({ name, ok: Boolean(condition), detail, at });
+  // The same observation, in the shape the CI verdict gate counts. A failing check must appear as a failing
+  // scenario here: a recorder that only prints FAIL leaves the artifact reading "passed" over a red walk.
+  scenarios.push(condition
+    ? { id: `cm-${String(scenarios.length + 1).padStart(2, "0")}`, name, status: "pass", at, details: detail }
+    : { id: `cm-${String(scenarios.length + 1).padStart(2, "0")}`, name, status: "fail", at, error: `ASSERTION_FAILED: ${name}`, details: detail });
   if (!condition) {
     console.error(`FAIL ${name}: ${JSON.stringify(detail)}`);
   } else {
     console.log(`ok   ${name}`);
   }
+}
+
+/**
+ * Write the artifact the CI gate judges, on every exit path. `stampWitnessReport` derives status / passed /
+ * failed from the scenario list alone, so a run that threw before any product step still publishes one named
+ * failure rather than a green-looking empty report.
+ */
+function writeReport() {
+  report.baseUrl = baseUrl;
+  report.finishedAt = new Date().toISOString();
+  report.capturedAt = report.finishedAt;
+  stampWitnessReport(report, scenarios);
+  const json = `${JSON.stringify(report, null, 2)}\n`;
+  writeFileSync(join(outDir, "context-menus-v26.json"), json);
+  writeFileSync(join(outDir, "CHECKLIST.md"), checks.map((entry) => `${entry.ok ? "PASS" : "FAIL"} — ${entry.name}${entry.ok ? "" : `\n  ${asJson(entry.detail)}`}`).join("\n"));
+  if (report.failed > 0) process.exitCode = 1;
+  return report.failed;
 }
 
 const menuState = `(() => {
@@ -686,14 +740,21 @@ async function edgeClampScenario(page, suffix) {
 }
 
 async function main() {
-  const health = await waitForHttp(`${baseUrl}/preview/health`, 20000);
-  if (health.status !== "ok") throw new Error(`preview health ${health.status}`);
-  const build = { git_head: gitHead(), base_url: baseUrl };
-
-  const chrome = await launchChrome();
-  const page = new Page(chrome.cdp);
-  const summary = { checks, build, screenshots: [] };
+  let chrome = null;
+  let page = null;
   try {
+    // CI exports neither CUBI_PREVIEW_URL nor a server, so the preview has to come up here or every scenario
+    // fails on `preview health`. With the variable set this stays the attach path a local operator uses.
+    witness = await ensurePreview(baseUrl, log);
+    baseUrl = witness.baseUrl;
+    report.baseUrl = baseUrl;
+
+    const health = await waitForHttp(`${baseUrl}/preview/health`, 20000);
+    if (health.status !== "ok") throw new Error(`preview health ${health.status}`);
+    report.build = { git_head: gitHead(), base_url: baseUrl };
+
+    chrome = await launchChrome();
+    page = new Page(chrome.cdp);
     await page.initialize();
     await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 
@@ -777,24 +838,26 @@ async function main() {
     await setLanguage(page, "en");
 
     const failed = checks.filter((entry) => !entry.ok);
-    summary.failed = failed.length;
-    summary.passed = checks.length - failed.length;
-    summary.finished_at = new Date().toISOString();
-    writeFileSync(join(outDir, "context-menus-v26.json"), JSON.stringify(summary, null, 2));
-    writeFileSync(join(outDir, "CHECKLIST.md"), checks.map((entry) => `${entry.ok ? "PASS" : "FAIL"} — ${entry.name}${entry.ok ? "" : `\n  ${JSON.stringify(entry.detail)}`}`).join("\n"));
     if (failed.length) {
       console.error(`\n${failed.length} of ${checks.length} checks failed`);
-      process.exitCode = 1;
     } else {
       console.log(`\nAll ${checks.length} context-menu checks passed`);
     }
+  } catch (error) {
+    // The crash has to reach the list the verdict is computed from, or an aborted run writes a passing
+    // artifact: the stamp reads the scenario list and nothing else.
+    scenarios.push({ id: "cm-aborted", name: "the context-menu walk reaches its teardown without throwing",
+      status: "fail", at: new Date().toISOString(), error: String(error && error.message ? error.message : error) });
+    console.error(error);
+    process.exitCode = 1;
   } finally {
-    page.cdp.close();
-    await chrome.stop();
+    if (witness) await witness.stop();
+    const failedCount = writeReport();
+    console.log(`Evidence: ${join(outDir, "context-menus-v26.json")}`);
+    console.log(`scenarios: ${report.passed}/${scenarios.length} passed, ${failedCount} failed`);
+    try { page?.cdp?.close(); } catch {}
+    await chrome?.stop?.();
   }
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+await main();

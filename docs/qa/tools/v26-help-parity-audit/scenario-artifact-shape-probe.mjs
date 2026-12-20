@@ -19,8 +19,10 @@
 //   node scenario-artifact-shape-probe.mjs                     # probe the checkout this file lives in
 //   node scenario-artifact-shape-probe.mjs <ref>               # probe the harnesses of a tree, without checkout
 //   node scenario-artifact-shape-probe.mjs <ref> --baseline=<ref>
-//       # also run the same probe on the baseline tree and require the refusal class there, which is what stops
-//       # an always-green probe: if the old shape printed the same verdict, this file measures nothing.
+//       # also run the same probe on an earlier tree and require the shapes to be distinguishable there - the
+//       # baseline either refuses the artifact outright or records a different scenario set than the head's,
+//       # which is what stops an always-green probe. Pick the ref before the conversion under test; a ref that
+//       # already carries it proves nothing either way.
 //
 // Exit: 0 = every harness publishes a judged, scenario-bearing artifact (and, with --baseline, the old shape is
 // still refused); 1 = at least one harness fails the contract; 2 = an input is unusable.
@@ -55,6 +57,11 @@ const HARNESSES = [
   "gantt-options-v26",
   "activity-baseline-v26",
   "activity-details-v26",
+  // CB-55: the two line-5 harnesses that were still scored from hand-written logs. They boot through the shared
+  // module, so the probe stages witness-boot.mjs next to them (see probe()) - a scratch tree without it would
+  // measure an import failure instead of the artifact shape.
+  "toolbar-rails-v26",
+  "context-menus-v26",
 ];
 
 // A sha that cannot be mistaken for a witness: gitHead comes from the stub, testedCodeSha from this env value,
@@ -163,6 +170,12 @@ function probe(tree, name, workRoot, mode = "attach") {
   mkdirSync(artDir, { recursive: true });
   const bootMark = path.join(workRoot, name, "stub-boot.json");
   writeFileSync(path.join(dir, name + ".mjs"), src);
+  // Harnesses converted after CB-50 import the shared boot module by relative path. The stub replaces
+  // preview-e2e.mjs, but without witness-boot.mjs in this directory the child dies at import time and the probe
+  // would report "no artifact" for a harness whose artifact shape it never reached. The module travels with the
+  // tree being probed (ref or checkout), so a baseline without the module still shows the old shape honestly.
+  const bootSrc = harnessSource("witness-boot", tree);
+  if (bootSrc !== null) writeFileSync(path.join(dir, "witness-boot.mjs"), bootSrc);
   writeFileSync(
     path.join(dir, "preview-e2e.mjs"),
     stubSource
@@ -304,9 +317,17 @@ try {
           reds.push("control: " + tag + " cannot show the old shape because the harness is absent from " + BASELINE);
           continue;
         }
-        const ok = row.refused || row.exit === null;
-        console.log("BASELINE " + mode + " " + name + " " + BASELINE.slice(0, 9) + " refused=" + row.refused + " judged=" + row.judged + " boot=" + (row.boot.booted ?? 0) + (row.scenarioLine ? " | " + row.scenarioLine : ""));
-        if (!ok) reds.push("control: " + tag + " already published a readable artifact on " + BASELINE + ", so this probe cannot tell the two shapes apart");
+        // The old premise was that a baseline ref holds the pre-conversion shape. That stopped being true as the
+        // conversions merged: origin/main now carries the new shape, and a ref picked by date can hold a
+        // half-converted harness (toolbar-rails already mapped its check log to all-pass scenarios before
+        // CB-55). What the control must prove is that this probe can TELL the two shapes apart - so either the
+        // baseline artifact is refused outright, or it differs from the head's in the thing this unit closes:
+        // the scenario records the gate counts.
+        const head = rows.find((r) => r.name === name && r.mode === mode);
+        const differs = !head || head.refused !== row.refused || head.scenarioCount !== row.scenarioCount;
+        const ok = row.refused || row.exit === null || differs;
+        console.log("BASELINE " + mode + " " + name + " " + BASELINE.slice(0, 9) + " refused=" + row.refused + " judged=" + row.judged + " differs_from_head=" + differs + " boot=" + (row.boot.booted ?? 0) + (row.scenarioLine ? " | " + row.scenarioLine : ""));
+        if (!ok) reds.push("control: " + tag + " published the same readable artifact on " + BASELINE + " and on the head, so this probe cannot tell the two shapes apart");
       }
     }
   }

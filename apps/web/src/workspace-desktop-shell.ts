@@ -404,6 +404,10 @@ export type DesktopCommand =
   | "help.about"
   // Help p.85: F1 opens the topic for the window that is currently active.
   | "help.context"
+  // ADM-004b: Help > Online Help (Alt-H, O / Ctrl+Alt+F1). Help v26 ch.12 printed p.8 of 49
+  // and ch.14 printed p.108 make the Admin Preferences Options-tab Online Help URL the target
+  // of this row and disable it for all users when the URL is blank.
+  | "help.online"
   // Help's Local Help row: CUBI ships one documentation surface, served by this
   // same build at /<locale>/documentation/, so the row opens that page.
   | "help.documentation"
@@ -507,10 +511,28 @@ export type DesktopProjectTab = {
   active: boolean;
 };
 
+export type OnlineHelpPreference = {
+  /** The Admin Preferences Options-tab Online Help URL, trimmed; blank disables Online Help. */
+  url: string;
+  /** Derived by the server (online_help_enabled): false when the stored URL is blank. */
+  enabled: boolean;
+  /** The Always launch Online Help for F1 / context-sensitive help switch. */
+  f1Online: boolean;
+};
+
+/** Help ch.14 printed p.108: the default stored Online Help URL is Oracle's hosted client help. */
+export const ONLINE_HELP_ORACLE_URL = "http://docs.oracle.com/cd/E63417_01_01/client_help/";
+
 export type DesktopShellState = {
   locale: string;
   activeWindow: WorkspaceMenuKey;
   openWindows: readonly WorkspaceMenuKey[];
+  /**
+   * ADM-004b — the Admin Preferences Online Help pair (Help v26 ch.12 printed p.8 of 49,
+   * ch.14 printed p.108). Null or absent means the pair has not been read for this project;
+   * the shell then follows the printed defaults: Oracle URL on, local help for F1.
+   */
+  onlineHelp?: OnlineHelpPreference | null;
   /**
    * WS-011 — the tab-group arrangement the workspace area is tiled into (engineering pages.txt:1718-1769).
    * Absent or untiled means the single window tab bar is the whole tab story, exactly as before; when tiled,
@@ -814,6 +836,9 @@ const REASONS = {
   undo: { en: "No earlier layout change is available", fa: "تغییر قبلی چیدمان در دسترس نیست" },
   redo: { en: "No layout change to reapply", fa: "تغییری برای اعمال دوباره وجود ندارد" },
   singleWindow: { en: "The last open window cannot be closed", fa: "آخرین پنجرهٔ باز را نمی‌توان بست" },
+  // ADM-004b: Help ch.14 printed p.108 — "If the P6 Professional Online Help URL field is
+  // blank, the Online Help option on the Help menu is disabled for all users."
+  onlineHelpDisabled: { en: "Online Help is disabled by the administrator (the Admin Preferences Online Help URL is blank)", fa: "راهنمای آنلاین را مدیر غیرفعال کرده است (نشانی راهنمای آنلاین در ترجیحات مدیریت خالی است)" },
   // WS-011: Help tiles the workspace by moving the active tab out of the group it is in
   // (engineering pages.txt:1738-1755), which needs a second window to move, and merging is
   // only meaningful once a grouping exists (:1762-1763).
@@ -1142,6 +1167,7 @@ function assignItemAccessKeys(items: DesktopMenuItem[]): void {
 
 export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
   const { capabilities: caps, locale } = state;
+  const onlineHelp = effectiveOnlineHelp(state);
   const presentation = state.presentation ?? DEFAULT_PRESENTATION;
   // Show on Top / Show on Bottom only address the Activities window layout.
   const layoutScopeOk = state.activeWindow === "schedule";
@@ -1978,13 +2004,17 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
       // Help v26 documents Local Help (Alt+H, L, Ctrl+F1) and Online Help
       // (Alt+H, O, Ctrl+Alt+F1). CUBI ships one documentation surface, served by
       // this build for every interface language, so Alt+H, L opens it. Online Help
-      // is the other half and it has a real target: the command palette row F1
-      // already runs (help.context) resolves the active window's official P6 V26
-      // HTML Help topic through the traceability registry and opens that page, so
-      // the documented row and chord run the same command instead of adding a
-      // second help path to keep in step.
+      // obeys the Admin Preferences pair ADM-004b wired (Help ch.12 printed p.8 of
+      // 49, ch.14 printed p.108): the stored Online Help URL launches when it is
+      // set, and a blank URL disables this row for all users with its stated reason.
       { id: "help.local", label: { en: "Local Help (documentation)", fa: "راهنمای محلی (مستندات)" }, command: "help.documentation", shortcut: "Ctrl+F1" },
-      { id: "help.online", label: { en: "Online Help (this window's P6 topic)", fa: "راهنمای آنلاین (موضوع این پنجره در P6)" }, command: "help.context", shortcut: "Ctrl+Alt+F1" },
+      {
+        id: "help.online",
+        label: { en: "Online Help", fa: "راهنمای آنلاین" },
+        command: "help.online",
+        shortcut: "Ctrl+Alt+F1",
+        disabledReason: onlineHelp.enabled ? undefined : unavailable(REASONS.onlineHelpDisabled, locale),
+      },
       { id: "help.about", label: { en: "About CUBI Workspace", fa: "دربارهٔ محیط کار CUBI" }, command: "help.about" },
     ],
   });
@@ -2364,10 +2394,9 @@ const DESKTOP_SHORTCUTS: readonly DesktopShortcut[] = [
   // Help v26 binds Ctrl+F1 to Local Help. CUBI's documentation page answers it, so
   // the chord is real rather than reserved.
   { id: "shortcut.documentation", label: { en: "Local Help (documentation)", fa: "راهنمای محلی (مستندات)" }, keys: "Ctrl+F1", chord: { key: "F1", ctrlOrMeta: true }, command: "help.documentation" },
-  // Help v26 (Using Shortcut Keys, PDF p.46) binds Ctrl+Alt+F1 to Online Help. The
-  // shell already has the command that opens the active window's official P6 V26
-  // topic, so the documented chord runs it instead of being recorded as reserved.
-  { id: "shortcut.online-help", label: { en: "Online Help (this window's P6 topic)", fa: "راهنمای آنلاین (موضوع این پنجره در P6)" }, keys: "Ctrl+Alt+F1", chord: { key: "F1", ctrlOrMeta: true, alt: true }, command: "help.context" },
+  // Help v26 (Using Shortcut Keys, PDF p.46) binds Ctrl+Alt+F1 to Online Help, the same
+  // Admin Preferences-driven command the Help menu row runs (ADM-004b).
+  { id: "shortcut.online-help", label: { en: "Online Help", fa: "راهنمای آنلاین" }, keys: "Ctrl+Alt+F1", chord: { key: "F1", ctrlOrMeta: true, alt: true }, command: "help.online" },
   // Shift+F12 belonged here until the parity audit: Help v26 documents that chord
   // as Tools > Disable Auto-Reorganization, so the shell must not answer it with a
   // different window. About stays reachable from its own menu row (Alt+H, A).
@@ -3294,13 +3323,68 @@ export function contextHelpTopic(activeWindow: WorkspaceMenuKey): CommandHelp | 
   return windowHelp(activeWindow);
 }
 
-function openContextHelp(host: HTMLElement, state: DesktopShellState): void {
-  const topic = contextHelpTopic(state.activeWindow)?.topic;
-  if (!topic) {
-    openDialog(host, "shortcuts");
-    return;
+export const ONLINE_HELP_DEFAULT: OnlineHelpPreference = Object.freeze({
+  url: ONLINE_HELP_ORACLE_URL,
+  enabled: true,
+  f1Online: false,
+});
+
+function effectiveOnlineHelp(state: DesktopShellState): OnlineHelpPreference {
+  return state.onlineHelp ?? ONLINE_HELP_DEFAULT;
+}
+
+export function localHelpHref(locale: string): string {
+  return locale && locale !== "en" ? `/${locale}/documentation/` : "/documentation/";
+}
+
+function isOracleDefaultOnlineHelpUrl(url: string): boolean {
+  const strip = (value: string) => value.trim().replace(/\/+$/, "").toLowerCase();
+  return strip(url) === strip(ONLINE_HELP_ORACLE_URL);
+}
+
+/**
+ * Where Help > Online Help (Alt-H, O / Ctrl+Alt+F1) goes, or null when the administrator
+ * blanked the Admin Preferences Online Help URL (Help ch.14 printed p.108 disables the option
+ * for all users in that state). A custom stored URL launches exactly as stored; the printed
+ * default Oracle URL opens the active window's official P6 V26 topic inside that hosted help,
+ * which is the "topic reflects the currently active window" sentence of ch.2.
+ */
+export function onlineHelpTarget(state: DesktopShellState): string | null {
+  const pref = effectiveOnlineHelp(state);
+  const url = pref.url.trim();
+  if (!pref.enabled || url.length === 0) return null;
+  if (isOracleDefaultOnlineHelpUrl(url)) {
+    const topic = contextHelpTopic(state.activeWindow)?.topic;
+    if (topic) return topic.url;
   }
-  window.open(topic.url, "_blank", "noopener,noreferrer");
+  return url;
+}
+
+/**
+ * Where F1 / context-sensitive help goes (Help ch.14 printed p.108): by default local help
+ * launches; when the administrator marks "Always launch Online Help for the F1 shortcut key
+ * and context-sensitive help option" and an Online Help URL exists, the Online Help target
+ * launches instead. A blank URL keeps local help.
+ */
+export function contextHelpDestination(state: DesktopShellState): string {
+  const pref = effectiveOnlineHelp(state);
+  if (pref.enabled && pref.f1Online) {
+    const target = onlineHelpTarget(state);
+    if (target !== null) return target;
+  }
+  return localHelpHref(state.locale);
+}
+
+function openOnlineHelp(host: HTMLElement, state: DesktopShellState): void {
+  void host;
+  const target = onlineHelpTarget(state);
+  if (target === null) return;
+  window.open(target, "_blank", "noopener,noreferrer");
+}
+
+function openContextHelp(host: HTMLElement, state: DesktopShellState): void {
+  void host;
+  window.open(contextHelpDestination(state), "_blank", "noopener,noreferrer");
 }
 
 function dialogNameForCommand(command: string): DesktopDialogName | null {
@@ -3358,6 +3442,7 @@ function runDesktopCommand(host: HTMLElement, runtime: ShellRuntime, target: HTM
   const { command, window: windowKey } = commandForTarget(target);
   closeMenus(host);
   if (command === "help.context") { openContextHelp(host, runtime.state); return; }
+  if (command === "help.online") { openOnlineHelp(host, runtime.state); return; }
   if (command === "help.shortcuts") { openDialog(host, "shortcuts"); return; }
   if (command === "help.about") { openDialog(host, "about"); return; }
   const dialogName = command ? dialogNameForCommand(command) : null;
@@ -4588,6 +4673,7 @@ function bindHost(host: HTMLElement): void {
     }
     if (!shortcut.command) return;
     if (shortcut.command === "help.context") { openContextHelp(host, runtime.state); return; }
+    if (shortcut.command === "help.online") { openOnlineHelp(host, runtime.state); return; }
     if (shortcut.command === "help.shortcuts") { openDialog(host, "shortcuts"); return; }
     if (shortcut.command === "help.about") { openDialog(host, "about"); return; }
     const dialogName = dialogNameForCommand(shortcut.command);

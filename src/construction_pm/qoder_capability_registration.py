@@ -76,6 +76,11 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     # dialog uses (project.read) rather than a write the tool never performs.
     "compliance.rule_set": "project.read",
     "compliance.run_checks": "project.read",
+    # The Work Products and Documents tools read the document register through the
+    # DocumentAPI the Documents window calls, which gates every read on PROJECT_READ.
+    "document.read": "project.read",
+    "document.search": "project.read",
+    "document.version": "project.read",
     "evm.summary": "project.read",
     "field.log_event": "project.write",
     "form_approval_status": "form.read",
