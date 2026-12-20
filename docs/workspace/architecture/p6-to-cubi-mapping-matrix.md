@@ -100,7 +100,7 @@ Submenu mappings:
 | Check In / Check Out | Retired: no checkout model — superseded 2026-12-11 for the wizard half: Help v26 Ch.13's remote-project exchange is mounted as the File-menu commands `file.check-out` / `file.check-in` (toolbar registrations `project.check-out` / `project.check-in`) over the served `p6-remote-exchange.v1` contract, PR #2398, evidence `docs/workspace/evidence/util-002c-remote-exchange-2026-12-11/`. Status `WIRED_WRITE`, not `VERIFIED` (the deployed witness still needs the owner's production test account). The keyboard-parity rows K011/K012 and the blocked-divergence inventory entries that quote this cell were measured before those menu rows existed and need the keyboard line's re-measurement. |
 | Send Project (XER email) | Retired |
 | Send to Unifier | Retired |
-| Job Services / Job Status | Retired from workspace |
+| Job Services / Job Status | Retired from workspace - superseded 2026-12-20: Help v26 Ch.11 "Choose Tools, Job Services." (engineering pages.txt:23579) is mounted as the Tools menu row `tools.job-services` on Alt-T, J and its toolbar button, over `p6-job-services.v1` (apps/web/src/workspace-job-services.ts, register src/construction_pm/job_services.py), PR #2601. Status PARTIAL, not VERIFIED: the Job Service Server component is absent, so a job is stored and scheduled but never executed, and the keyboard-parity row K092 and the blocked-divergence entry that quote this cell were measured before the menu row existed. |
 | Visualizer | Replaced by Activity Network + Trace Logic |
 | Approvals > Timesheets | Out of scope |
 | Publish Project Web Site | Disabled: local preview is read-only and no publishing service exists |
