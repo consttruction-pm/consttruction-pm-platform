@@ -8044,6 +8044,10 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 .cp-network-positions-form{display:grid;gap:8px;padding:12px 15px}
 .cp-network-positions-form>label{display:grid;gap:4px;font-size:12px}
 .cp-network-positions-error{margin:0;color:#a32222;font-size:11px}
+.cp-network-copy-sources{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.cp-network-copy-source label{display:flex;align-items:center;gap:6px;font-size:12px}
+.cp-network-copy-no-settings{display:block;margin-left:22px;color:#6b7b8f;font-size:11px}
+.cp-network-copy-empty{color:#4a5c70;font-size:12px}
 .cp-layout-options-actions{display:flex;gap:8px;flex-wrap:wrap}
 .cp-layout-options-actions button{padding:4px 10px}
 .cp-layout-options-form{display:flex;flex-direction:column;max-height:inherit}

@@ -106,6 +106,7 @@ import { anchorPoint, openContextMenu, type ContextMenuItem } from "./workspace-
 import { buildActivityNetwork, clampNetworkZoom, layoutActivityNetwork, NETWORK_ZOOM_MAX, NETWORK_ZOOM_MIN, readNetworkZoom, renderActivityNetwork, storeNetworkZoom, type ActivityNetworkRenderOptions } from "./workspace-network.js";
 import {
   applyNetworkLayoutFile,
+  buildNetworkLayoutFile,
   downloadNetworkLayoutFile,
   movedNetworkPosition,
   networkLayoutFileName,
@@ -123,6 +124,7 @@ import {
   storeNetworkPositions,
   type ActivityNetworkOptions,
   type ActivityNetworkPosition,
+  type NetworkCopySource,
   type NetworkLayoutFile,
 } from "./workspace-network-options.js";
 import { readTraceLogicDepths, renderTraceLogic, storeTraceLogicDepths } from "./workspace-trace-logic.js";
@@ -981,6 +983,15 @@ export function openActivityNetworkOptions(container: HTMLElement): void {
   const record = workspaceRenderRecords.get(container);
   if (!record) return;
   const initial = record.state;
+  const applyCopied = (file: NetworkLayoutFile): void => {
+    const latestRecord = workspaceRenderRecords.get(container);
+    const latest = latestRecord?.state ?? initial;
+    const storage = networkStorage();
+    const validIds = new Set(latest.activities.map((activity) => activity.id));
+    applyNetworkLayoutFile(storage, latest.context, latest.activeMenu, file, validIds);
+    releaseNetworkHold(latestRecord?.options.autoReorg, networkHoldKey(latest));
+    rerenderWorkspaceRows(container);
+  };
   openNetworkOptionsDialog({
     host: container,
     locale: initial.locale,
@@ -990,6 +1001,8 @@ export function openActivityNetworkOptions(container: HTMLElement): void {
       storeNetworkOptions(networkStorage(), latest.context, latest.activeMenu, next);
       rerenderWorkspaceRows(container);
     },
+    loadCopySources: record.options.loadNetworkCopySources,
+    onCopyFrom: applyCopied,
   });
 }
 
@@ -1025,6 +1038,27 @@ function currentNetworkSnapshot(
     positions: layout.positions,
     positioned: Object.keys(user).filter((id) => id in layout.positions),
   };
+}
+
+/**
+ * Help Ch.7 "Apply Activity Network settings from another layout" (:18819-18825) and "Copy From"
+ * (:28333): saving an Activity Layout stores the current Activity Network settings beside the
+ * layout's presentation, so Copy From can apply them from a stored project/user layout.
+ */
+export function buildActivityNetworkLayoutMetadata(
+  container: HTMLElement,
+  state: WorkspaceState,
+  name: string,
+): NetworkLayoutFile {
+  const storage = networkStorage();
+  const options = readNetworkOptions(storage, state.context, state.activeMenu);
+  const snapshot = currentNetworkSnapshot(container, state, options, storage);
+  return buildNetworkLayoutFile({
+    name,
+    options,
+    positions: snapshot.positions,
+    positioned: snapshot.positioned,
+  });
 }
 
 function saveNetworkPositions(container: HTMLElement): void {
@@ -3762,6 +3796,11 @@ export type WorkspaceRendererOptions = {
    * 31). Absent means the default: every repaint follows the group and sort criteria.
    */
   autoReorg?: AutoReorgController;
+  /**
+   * Stored Activity Layouts (project/user) offered by Help's "Copy From" in the Activity Network
+   * Options dialog (Ch.7 :18819-18825); each layout's metadata carries its Activity Network settings.
+   */
+  loadNetworkCopySources?: () => Promise<NetworkCopySource[]>;
   onWbsSelect?: (wbsId: string) => void;
   onWbsCreate?: (input: { code: string; name: string; sequenceNumber: number; parentWbsId: string | null }) => void | Promise<void>;
   onWbsUpdate?: (wbsId: string, input: { code: string; name: string; sequenceNumber: number; status?: "planned" | "active" | "inactive" | "what_if"; percentCompleteTechnique?: "activities" | "milestones"; parentKind?: "project" | "wbs"; parentWbsId?: string | null }) => void | Promise<void>;
