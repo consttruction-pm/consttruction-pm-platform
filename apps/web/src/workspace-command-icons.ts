@@ -124,6 +124,8 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "view.top-table": "table",
   "view.top-table-gantt": "gantt",
   "view.top-network": "network",
+  // Help Ch.7 p.37-38 of 48: the same spreadsheet surface, shown in the top layout instead of the bottom.
+  "view.top-usage-spreadsheet": "table",
   // Help Ch.7 p.22: View ▸ Activity Network ▸ Activity Network Options opens the layout dialog.
   "view.activity-network": "network",
   "view.network-options": "settings",

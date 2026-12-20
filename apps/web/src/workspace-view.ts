@@ -347,7 +347,13 @@ function splitStorageKey(kind: "table-gantt" | "details", state: WorkspaceState)
   ].join(":");
 }
 
-export type WorkspaceTopLayout = "table-only" | "table-gantt" | "activity-network";
+export type WorkspaceTopLayout = "table-only" | "table-gantt" | "activity-network" | "activity-usage-spreadsheet";
+export const WORKSPACE_TOP_LAYOUTS: readonly WorkspaceTopLayout[] = [
+  "table-only",
+  "table-gantt",
+  "activity-network",
+  "activity-usage-spreadsheet",
+];
 export type WorkspaceBottomLayout = "details" | "trace-logic" | "usage-profile" | "usage-spreadsheet" | "none";
 
 function topLayoutStorageKey(state: WorkspaceState): string {
@@ -424,8 +430,16 @@ function buildNetworkRenderOptions(
 }
 
 /** The network needs persisted activities and relationships; the table does not. */
-export function isWorkspaceTopLayoutAvailable(layout: WorkspaceTopLayout, state: WorkspaceState): boolean {
+export function isWorkspaceTopLayoutAvailable(
+  layout: WorkspaceTopLayout,
+  state: WorkspaceState,
+  usageSource?: ActivityUsageSource,
+): boolean {
   if (layout === "activity-network") return state.activities.length > 0 && state.relationships.length > 0;
+  // Help Ch.7 :19680 (p.37 of 48) admits the Activity Usage Spreadsheet to the top layout, and it is
+  // the same stored-facts surface as the bottom one: with no readable assignment periods it stays
+  // unavailable rather than drawing a spreadsheet of zeros.
+  if (layout === "activity-usage-spreadsheet") return usageSourceAvailable(usageSource);
   return true;
 }
 
@@ -453,11 +467,13 @@ function usageSourceAvailable(source: ActivityUsageSource | undefined): boolean 
   return source !== undefined && source.status === "loaded" && source.periods.length > 0;
 }
 
-export function readWorkspaceTopLayout(state: WorkspaceState): WorkspaceTopLayout {
+export function readWorkspaceTopLayout(state: WorkspaceState, usageSource?: ActivityUsageSource): WorkspaceTopLayout {
   try {
     const raw = window.localStorage.getItem(topLayoutStorageKey(state));
-    if ((raw === "table-only" || raw === "table-gantt" || raw === "activity-network") && isWorkspaceTopLayoutAvailable(raw, state)) {
-      return raw;
+    if (
+      raw === "table-only" || raw === "table-gantt" || raw === "activity-network" || raw === "activity-usage-spreadsheet"
+    ) {
+      if (isWorkspaceTopLayoutAvailable(raw, state, usageSource)) return raw;
     }
   } catch {
     // Preference storage is optional; fall back to the table + Gantt layout.
@@ -471,6 +487,20 @@ export function storeWorkspaceTopLayout(state: WorkspaceState, layout: Workspace
   } catch {
     // Preference storage is optional; the choice still applies to this render.
   }
+}
+
+/**
+ * Which layout a View ▸ Show on Top command selects (Help Ch.7 :19734 lists the four rows and
+ * :19735-19736 repeats them on the Layout Options bar). The command switch in `main.ts` and the
+ * Layout Options bar both read this table, so a menu row can never select a layout the renderer
+ * does not know. Any other command maps to `null`.
+ */
+export function topLayoutForCommand(command: string): WorkspaceTopLayout | null {
+  if (command === "view.top-table") return "table-only";
+  if (command === "view.top-table-gantt") return "table-gantt";
+  if (command === "view.top-network") return "activity-network";
+  if (command === "view.top-usage-spreadsheet") return "activity-usage-spreadsheet";
+  return null;
 }
 
 export function readWorkspaceBottomLayout(
@@ -2558,9 +2588,10 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       const value = (element as HTMLSelectElement).value;
       const record = workspaceRenderRecords.get(container);
       if (!record) return;
-      if (value !== "table-only" && value !== "table-gantt" && value !== "activity-network") return;
-      if (!isWorkspaceTopLayoutAvailable(value, record.state)) return;
-      storeWorkspaceTopLayout(record.state, value);
+      const layout = value as WorkspaceTopLayout;
+      if (!WORKSPACE_TOP_LAYOUTS.includes(layout)) return;
+      if (!isWorkspaceTopLayoutAvailable(layout, record.state, record.options.activityUsage)) return;
+      storeWorkspaceTopLayout(record.state, layout);
       // Presentation-only switch: the workspace state, revision and schedule
       // result are untouched. A full render swaps the primary view and closes
       // the options dialog while the details pane and selection survive.
@@ -2616,7 +2647,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       } catch {
         // Presentation-only preference; the choice still applies to this render.
       }
-      renderBottomSurface(container, record.state, record.options);
+      renderUsageSurfaces(container, record.state, record.options);
       return;
     }
     if (Object.prototype.hasOwnProperty.call(element.dataset, "layoutTimescale")) {
@@ -3629,7 +3660,7 @@ function applyUsageFields(container: HTMLElement, fields: readonly ActivityUsage
   } catch {
     // Presentation-only preference; the choice still applies to this render.
   }
-  renderBottomSurface(container, record.state, record.options);
+  renderUsageSurfaces(container, record.state, record.options);
 }
 
 function applyUsageSpreadsheetOptions(
@@ -3643,7 +3674,7 @@ function applyUsageSpreadsheetOptions(
   } catch {
     // Presentation-only preference; the choice still applies to this render.
   }
-  renderBottomSurface(container, record.state, record.options);
+  renderUsageSurfaces(container, record.state, record.options);
 }
 
 function openUsageFieldsDialog(container: HTMLElement): void {
@@ -3688,6 +3719,79 @@ function bottomLayoutHeading(layout: WorkspaceBottomLayout): string {
   if (layout === "trace-logic") return "cp-trace-heading";
   if (layout === "usage-profile" || layout === "usage-spreadsheet") return "cp-usage-heading";
   return "cp-details-heading";
+}
+
+/**
+ * The Activity Usage Spreadsheet in the top layout (Help Ch.7 :19680, printed p.37 of 48:
+ * "Display the Activity Usage Spreadsheet in the top or bottom layout of the Activities window").
+ * :19685-19688 splits the window into the Activity Table on the left - "including all the columns,
+ * grouping, sorting, and filtering options defined for the Activity Table" - and the timescaled data
+ * on the right, so this half receives the grid's own visible activities (`visibleIds`) instead of the
+ * full stored list: a filter, a collapsed branch or a sort on the left changes which rows the right
+ * shows and in what order. The surface itself stays the read-only bottom one (:19716 "You cannot
+ * change the data in the Activity Usage Spreadsheet") and carries `pane: "top"` so both halves can be
+ * painted at once.
+ */
+function renderTopUsageSurface(
+  state: WorkspaceState,
+  options: WorkspaceRendererOptions,
+  visibleIds: readonly string[],
+): string {
+  const byId = new Map(state.activities.map((activity) => [activity.id, activity]));
+  const visible = visibleIds.flatMap((id) => {
+    const activity = byId.get(id);
+    return activity ? [{ id: activity.id, code: activity.code, name: activity.name }] : [];
+  });
+  const shownIds = new Set(visible.map((activity) => activity.id));
+  const source = options.activityUsage ?? { status: "loading", errorCode: null, periods: [] };
+  // The row set is filtered only once the Activity Table has delivered its rows; while the table is
+  // still empty the projection keeps showing the stored periods rather than going blank on a race.
+  const shown = source.status === "loaded" && state.activities.length > 0
+    ? { ...source, periods: source.periods.filter((period) => shownIds.has(period.activityId)) }
+    : source;
+  // Whichever empty state the mirror produces, say what caused it: the module's own wording assumes
+  // the bottom pane's scope selection, which is not what emptied this half.
+  const emptyNote = state.activities.length === 0
+    ? undefined
+    : visible.length === 0
+      ? {
+        en: "No activity is visible in the Activity Table, so the spreadsheet has no rows to show.",
+        fa: "هیچ فعالیتی در جدول فعالیت‌ها نمایان نیست، بنابراین صفحه‌گسترده ردیفی برای نمایش ندارد.",
+      }
+      : source.status === "loaded" && shown.periods.length === 0
+        ? {
+          en: "No stored assignment period belongs to the activities the Activity Table shows.",
+          fa: "هیچ دورهٔ تخصیص ذخیره‌شده‌ای به فعالیت‌های نمایان در جدول فعالیت‌ها تعلق ندارد.",
+        }
+        : undefined;
+  return renderActivityUsage({
+    view: "spreadsheet",
+    source: shown,
+    activities: visible,
+    selectedIds: selectedActivityIdList(state),
+    locale: state.locale,
+    prefs: usagePrefs(state),
+    periodSeries: options.earnedValuePeriodSeries,
+    fields: usageFields(state),
+    spreadsheetOptions: usageSpreadsheetOptions(state),
+    pane: "top",
+    rowsEmptyNote: emptyNote,
+  });
+}
+
+/** The ordered activity ids the top pane last followed, so a field or option change repaints it in step. */
+const usageTopPaneOrders = new WeakMap<HTMLElement, string[]>();
+
+function renderTopUsageSpreadsheet(
+  state: WorkspaceState,
+  options: WorkspaceRendererOptions,
+  visibleIds: readonly string[],
+  printMarks: Record<string, boolean>,
+): string {
+  return `<section id="cp-usage-top" class="cp-panel cp-usage cp-usage-top" data-usage-top-pane data-workspace-menu="schedule" tabindex="-1"${printMarks.spreadsheet ? "" : " data-print-include=\"off\""}>
+  <div class="cp-p6-usage-top-head"><h2>${escapeHtml(uiText(state.locale, "Activity Usage Spreadsheet", "صفحه‌گستردهٔ مصرف فعالیت"))}</h2></div>
+  <div class="cp-p6-usage-top-body" data-usage-top-body>${renderTopUsageSurface(state, options, visibleIds)}</div>
+</section>`;
 }
 
 /**
@@ -3763,6 +3867,27 @@ function renderBottomSurface(container: HTMLElement, state: WorkspaceState, opti
   if (layout === "details") options.enhanceActivityDetails?.(aside, state);
   container.querySelector<HTMLDialogElement>("[data-layout-options-dialog]")?.close();
   workspaceRenderRecords.set(container, { state, options });
+}
+
+/**
+ * Repaints both usage halves after a field, option, metric or scope change. Help :19680 lets the
+ * Activity Usage Spreadsheet sit in the top layout while the bottom pane shows its own surface, and
+ * both halves read the *same* stored preferences (:19781-19794 names one Selected Options list), so a
+ * change applied from either half must not leave the other one showing the previous selection.
+ * Exported as that one seam: every usage preference handler routes through it, and the top-layout test
+ * proves the repaint keeps the two halves in step without a full workspace render.
+ */
+export function renderUsageSurfaces(container: HTMLElement, state: WorkspaceState, options: WorkspaceRendererOptions): void {
+  const body = container.querySelector<HTMLElement>("[data-usage-top-body]");
+  if (
+    body &&
+    state.activeMenu === "schedule" &&
+    readWorkspaceTopLayout(state, options.activityUsage) === "activity-usage-spreadsheet"
+  ) {
+    const order = usageTopPaneOrders.get(container) ?? state.activities.map((activity) => activity.id);
+    body.innerHTML = renderTopUsageSurface(state, options, order);
+  }
+  renderBottomSurface(container, state, options);
 }
 
 function applyIncrementalWorkspaceUpdate(container: HTMLElement, previous: WorkspaceState, next: WorkspaceState, options: WorkspaceRendererOptions): boolean {
@@ -4224,6 +4349,9 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
     state.locale,
   );
   const visibleActivityIds = displayRows.flatMap((row) => (row.kind === "activity" ? [row.activity.id] : []));
+  // Help :19685-19688: the top-layout spreadsheet mirrors exactly this order, so a usage repaint
+  // (field, option or scope change) can re-derive it without a full workspace render.
+  usageTopPaneOrders.set(container, visibleActivityIds);
   const activityCounts = computeActivityCounts({
     activities: state.activities,
     filterMatchedIds: filterApplication.matchedIds,
@@ -4354,7 +4482,7 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
   const detailsSplitKey = splitStorageKey("details", state);
   const tableSplit = Math.min(MAX_TABLE_SPLIT, Math.max(MIN_TABLE_SPLIT, readStoredSplit(tableSplitKey, DEFAULT_TABLE_SPLIT)));
   const detailsSplit = Math.min(MAX_DETAILS_SPLIT, Math.max(MIN_DETAILS_SPLIT, readStoredSplit(detailsSplitKey, DEFAULT_DETAILS_SPLIT)));
-  const topLayout: WorkspaceTopLayout = state.activeMenu === "schedule" ? readWorkspaceTopLayout(state) : "table-gantt";
+  const topLayout: WorkspaceTopLayout = state.activeMenu === "schedule" ? readWorkspaceTopLayout(state, options.activityUsage) : "table-gantt";
   const bottomLayout: WorkspaceBottomLayout = state.activeMenu === "schedule" ? readWorkspaceBottomLayout(state, options.activityUsage) : "details";
   const detailsVisible = bottomDetailsVisible(state, bottomLayout);
   // The session list already carries the authoritative name, so the title bar
@@ -4481,10 +4609,12 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
                     </table>
                   </div>
                 </section>
-                ${topLayout === "table-only" ? "" : `<div class="cp-p6-splitter" data-panel-splitter role="separator" aria-orientation="vertical" tabindex="0" aria-label="${escapeAttribute(topLayout === "activity-network" ? uiText(state.locale, "Resize table and Activity Network", "تغییر اندازهٔ جدول و شبکهٔ فعالیت‌ها") : uiText(state.locale, "Resize table and Gantt", "تغییر اندازهٔ جدول و گانت"))}" aria-valuemin="${MIN_TABLE_SPLIT}" aria-valuemax="${MAX_TABLE_SPLIT}" aria-valuenow="${tableSplit.toFixed(0)}" data-resize-handle="table-gantt"><span></span></div>
+                ${topLayout === "table-only" ? "" : `<div class="cp-p6-splitter" data-panel-splitter role="separator" aria-orientation="vertical" tabindex="0" aria-label="${escapeAttribute(topLayout === "activity-network" ? uiText(state.locale, "Resize table and Activity Network", "تغییر اندازهٔ جدول و شبکهٔ فعالیت‌ها") : topLayout === "activity-usage-spreadsheet" ? uiText(state.locale, "Resize table and Activity Usage Spreadsheet", "تغییر اندازهٔ جدول و صفحه‌گستردهٔ مصرف فعالیت") : uiText(state.locale, "Resize table and Gantt", "تغییر اندازهٔ جدول و گانت"))}" aria-valuemin="${MIN_TABLE_SPLIT}" aria-valuemax="${MAX_TABLE_SPLIT}" aria-valuenow="${tableSplit.toFixed(0)}" data-resize-handle="table-gantt"><span></span></div>
                 ${topLayout === "activity-network"
                   ? renderActivityNetwork(state.activities, state.relationships, state.locale, state.selectedActivityId, readNetworkZoom(networkZoomStorageKey(state)), networkZoomStorageKey(state), buildNetworkRenderOptions(state, options).render)
-                  : `<section id="cp-gantt" class="cp-panel cp-gantt" ${!state.visiblePanels.gantt ? "hidden" : ""}${printMarks.ganttChart ? "" : " data-print-include=\"off\""} data-workspace-menu="schedule" tabindex="-1">
+                  : topLayout === "activity-usage-spreadsheet"
+                    ? renderTopUsageSpreadsheet(state, options, visibleActivityIds, printMarks)
+                    : `<section id="cp-gantt" class="cp-panel cp-gantt" ${!state.visiblePanels.gantt ? "hidden" : ""}${printMarks.ganttChart ? "" : " data-print-include=\"off\""} data-workspace-menu="schedule" tabindex="-1">
                   <div class="cp-p6-gantt-head">
                     <h2>${escapeHtml(t.gantt)}</h2>
                   </div>
@@ -7960,7 +8090,7 @@ function renderLayoutOptionsDialog(state: WorkspaceState, t: WorkspaceLabels, op
     quarter: t.scaleQuarter,
     year: t.scaleYear,
   };
-  const topLayout = readWorkspaceTopLayout(state);
+  const topLayout = readWorkspaceTopLayout(state, options.activityUsage);
   const bottomLayout = readWorkspaceBottomLayout(state, options.activityUsage);
   const networkAvailable = isWorkspaceTopLayoutAvailable("activity-network", state);
   const traceAvailable = isWorkspaceTraceLogicAvailable(state);
@@ -7975,9 +8105,10 @@ function renderLayoutOptionsDialog(state: WorkspaceState, t: WorkspaceLabels, op
       <section class="cp-layout-options-section">
         <h3>${escapeHtml(uiText(state.locale, "Top Layout", "چیدمان بالا"))}</h3>
         <label>${escapeHtml(uiText(state.locale, "Primary view", "نمای اصلی"))}
-          <select data-top-layout><option value="table-only"${topLayout === "table-only" ? " selected" : ""}>${escapeHtml(uiText(state.locale, "Activity Table", "جدول فعالیت‌ها"))}</option><option value="table-gantt"${topLayout === "table-gantt" ? " selected" : ""}>${escapeHtml(uiText(state.locale, "Activity Table + Gantt Chart", "جدول فعالیت‌ها + نمودار گانت"))}</option><option value="activity-network"${networkAvailable ? "" : " disabled"}${topLayout === "activity-network" ? " selected" : ""}>${escapeHtml(uiText(state.locale, "Activity Network", "شبکهٔ فعالیت‌ها"))}</option><option value="activity-usage-spreadsheet" disabled>Activity Usage Spreadsheet</option><option value="activity-usage-profile" disabled>Activity Usage Profile</option><option value="resource-usage-spreadsheet" disabled>Resource Usage Spreadsheet</option><option value="resource-usage-profile" disabled>Resource Usage Profile</option></select>
+          <select data-top-layout><option value="table-only"${topLayout === "table-only" ? " selected" : ""}>${escapeHtml(uiText(state.locale, "Activity Table", "جدول فعالیت‌ها"))}</option><option value="table-gantt"${topLayout === "table-gantt" ? " selected" : ""}>${escapeHtml(uiText(state.locale, "Activity Table + Gantt Chart", "جدول فعالیت‌ها + نمودار گانت"))}</option><option value="activity-network"${networkAvailable ? "" : " disabled"}${topLayout === "activity-network" ? " selected" : ""}>${escapeHtml(uiText(state.locale, "Activity Network", "شبکهٔ فعالیت‌ها"))}</option><option value="activity-usage-spreadsheet"${usageAvailable ? "" : " disabled"}${topLayout === "activity-usage-spreadsheet" ? " selected" : ""} title="${escapeAttribute(uiText(state.locale, "Help Ch.7 p.37 of 48: display the Activity Usage Spreadsheet in the top or bottom layout of the Activities window.", "راهنمای فصل ۷، ص ۳۷ از ۴۸: صفحه‌گستردهٔ مصرف فعالیت را در چیدمان بالا یا پایین پنجرهٔ فعالیت‌ها نمایش دهید."))}">${escapeHtml(uiText(state.locale, "Activity Usage Spreadsheet", "صفحه‌گستردهٔ مصرف فعالیت"))}</option><option value="activity-usage-profile" disabled title="${escapeAttribute(uiText(state.locale, "Help Ch.7 p.27 of 48: the Activity Usage Profile is displayed with View, Show on Bottom.", "راهنمای فصل ۷، ص ۲۷ از ۴۸: نیم‌رخ مصرف فعالیت با View، Show on Bottom نمایش داده می‌شود."))}">${escapeHtml(uiText(state.locale, "Activity Usage Profile", "نیم‌رخ مصرف فعالیت"))}</option><option value="resource-usage-spreadsheet" disabled title="${escapeAttribute(uiText(state.locale, "Help Ch.7 p.40 of 48: in the Activities window the Resource Usage Spreadsheet is available only in the bottom layout.", "راهنمای فصل ۷، ص ۴۰ از ۴۸: در پنجرهٔ فعالیت‌ها، صفحه‌گستردهٔ مصرف منبع فقط در چیدمان پایین در دسترس است."))}">${escapeHtml(uiText(state.locale, "Resource Usage Spreadsheet", "صفحه‌گستردهٔ مصرف منبع"))}</option><option value="resource-usage-profile" disabled title="${escapeAttribute(uiText(state.locale, "Help Ch.7 p.23 of 48: the Resource Usage Profile is displayed with View, Show on Bottom.", "راهنمای فصل ۷، ص ۲۳ از ۴۸: نیم‌رخ مصرف منبع با View، Show on Bottom نمایش داده می‌شود."))}">${escapeHtml(uiText(state.locale, "Resource Usage Profile", "نیم‌رخ مصرف منبع"))}</option></select>
         </label>
         ${networkAvailable ? "" : `<p>${escapeHtml(uiText(state.locale, "The Activity Network needs persisted activities and relationships. It stays disabled for this project instead of drawing placeholder nodes.", "شبکهٔ فعالیت‌ها به فعالیت‌ها و روابط ذخیره‌شده نیاز دارد. برای این پروژه غیرفعال می‌ماند تا گره‌های ساختگی ترسیم نشوند."))}</p>`}
+        <p>${escapeHtml(uiText(state.locale, "Version 26 puts only the Activity Usage Spreadsheet in the top layout (Ch.7 printed p.37 of 48); the two usage profiles and both Resource Usage views are reached with View, Show on Bottom in the Activities window (p.27 and p.40 of 48), so they stay disabled here.", "نسخهٔ ۲۶ فقط صفحه‌گستردهٔ مصرف فعالیت را در چیدمان بالا قرار می‌دهد (فصل ۷، ص ۳۷ از ۴۸); دو نیم‌رخ مصرف و هر دو نماهای مصرف منبع با View، Show on Bottom در پنجرهٔ فعالیت‌ها باز می‌شوند (ص ۲۷ و ص ۴۰ از ۴۸)، بنابراین اینجا غیرفعال می‌مانند."))}</p>
         <p>${escapeHtml(uiText(state.locale, "The Activity Network and Trace Logic are drawn from the persisted activities and relationships already loaded in this workspace; the Activity Usage views project stored assignment periods and stay disabled until that read returns rows.", "شبکهٔ فعالیت‌ها و ردیابی منطق از فعالیت‌ها و روابط ذخیره‌شده و بارگذاری‌شده در این محیط کار ترسیم می‌شوند؛ نماهای مصرف، دوره‌های تخصیص ذخیره‌شده را نمایش می‌دهند و تا زمانی که این خواندن ردیفی برنگرداند غیرفعال می‌مانند."))}</p>
         <h3>${escapeHtml(uiText(state.locale, "Bottom Layout", "چیدمان پایین"))}</h3>
         <label>${escapeHtml(uiText(state.locale, "Details view", "نمای جزئیات"))}
