@@ -131,13 +131,22 @@ async function openOptionsFromViewMenu(page) {
   })()`);
   assert(triggerOpened.found, "View ▸ Activity Network submenu trigger is missing");
   await sleep(300);
-  const clicked = await page.evaluate(`(() => {
-    const item = [...document.querySelectorAll('[data-desktop-command="view.network-options"]')]
-      .find((entry) => entry.getClientRects().length > 0);
-    if (!item || item.hasAttribute("disabled")) return false;
-    item.click();
-    return true;
-  })()`);
+  // The submenu paints asynchronously after a reload on a loaded host: poll until the visible
+  // row exists instead of sampling once, so a slow paint is waited for rather than reported red.
+  let clicked = false;
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline && !clicked) {
+    clicked = await page.evaluate(`(() => {
+      const trigger = document.querySelector('[data-desktop-submenu-trigger="view.activity-network"]');
+      if (trigger && trigger.getAttribute("aria-expanded") !== "true") trigger.click();
+      const item = [...document.querySelectorAll('[data-desktop-command="view.network-options"]')]
+        .find((entry) => entry.getClientRects().length > 0);
+      if (!item || item.hasAttribute("disabled")) return false;
+      item.click();
+      return true;
+    })()`);
+    if (!clicked) await sleep(200);
+  }
   assert(clicked, "View ▸ Activity Network ▸ Activity Network Options is missing or disabled");
   await page.waitForSelector("[data-network-options-dialog]", "Activity Network Options dialog");
   await sleep(400);
