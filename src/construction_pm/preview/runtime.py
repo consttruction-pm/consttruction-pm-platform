@@ -2922,6 +2922,7 @@ def open_preview_runtime(
         activity_master_repository=repositories.activities,
         id_lengths_policy=id_lengths_policy,
         data_limits_policy=data_limits_policy,
+        general_settings_policy=general_settings_policy,
         activity_operation_api=activity_operation_api,
         activity_progress_history_repository=repositories.progress_history,
         activity_progress_transaction_manager=repositories.transaction_manager,

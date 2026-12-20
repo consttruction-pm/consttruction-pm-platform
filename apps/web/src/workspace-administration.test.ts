@@ -5841,6 +5841,7 @@ function generalMount(
   overrides: Record<string, unknown> = {},
   write: ApiResult<unknown> | null = null,
   onSaved?: Parameters<typeof mountWorkspaceAdministrationPage>[1]["onPreferencesSaved"],
+  locale: "en" | "fa" = "en",
 ): {
   host: HTMLElement;
   calls: Call[];
@@ -5879,7 +5880,7 @@ function generalMount(
   mountWorkspaceAdministrationPage(host, {
     transport: stub.transport,
     context,
-    locale: "en",
+    locale,
     canAdmin: true,
     initialTab: "preferences",
     onPreferencesSaved: onSaved,
@@ -5920,6 +5921,49 @@ test("the Preferences tab shows the three General fields filled from the stored 
     /the default only for activities added after the change/,
   );
 });
+
+test("the General hint names every surface the stored week anchors", async () => {
+  const mounted = generalMount({
+    code_separator: "/",
+    week_start_day: "saturday",
+    default_activity_duration: "5d",
+  });
+  await settled();
+
+  // ch. 12 printed p. 5 says the setting "applies to all global, project, and resource
+  // calendars", so the notice names the week each shipped surface carries and states the
+  // boundary the Note does not reach: a calendar keeps its own working-day set.
+  const hint = hintOf(mounted.host.innerHTML);
+  assert.match(hint, /the week the calendar window labels/);
+  assert.match(hint, /the tracking bar chart, the activity profile and the Resource Explorer/);
+  assert.match(hint, /working days stay its own weekday set, which rotating a label cannot change/);
+});
+
+test("the same hint reaches a Persian administrator with the same three claims", async () => {
+  const mounted = generalMount(
+    {
+      code_separator: "/",
+      week_start_day: "saturday",
+      default_activity_duration: "5d",
+    },
+    null,
+    undefined,
+    "fa",
+  );
+  await settled();
+
+  const hint = hintOf(mounted.host.innerHTML);
+  assert.match(hint, /پنجرهٔ تقویم برچسب می‌زند/);
+  assert.match(hint, /نمودار میله‌ای ردیابی، نمای فعالیت و بازه‌های دورهٔ ذخیره‌شدهٔ کاوشگر منبع/);
+  assert.match(hint, /چرخاندن یک برچسب آن را تغییر نمی‌دهد/);
+  // A Persian tab that fell back to the English string would pass the length check
+  // above, so the English claim has to be absent from the rendered notice.
+  assert.doesNotMatch(hint, /the week the calendar window labels/);
+});
+
+function hintOf(html: string): string {
+  return html.match(/data-admin-general-hint[^>]*>([^<]*)</)?.[1] ?? "";
+}
 
 test("the General fields compose one duration and save with the row", async () => {
   const mounted = generalMount({

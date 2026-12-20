@@ -2257,6 +2257,12 @@ class ProductionRuntime:
             # builds itself, so Schedule Query replays under the stored mode
             # (G57530-01 §4 p. 39).
             time_periods_policy=time_periods_policy,
+            # The General tab's Starting Day of Week reaches the two week-bucketed
+            # reads this composition builds (tracking bar chart/profile, Resource
+            # Explorer periods), so a saved day groups the same week in the served
+            # payload as in the summarizer's spreads (G57535-02 ch. 12 printed p. 5,
+            # ch. 14 printed p. 72).
+            general_settings_policy=general_settings_policy,
             p6_layout_definition_api=P6LayoutDefinitionAPI(layout_repository, policy),
             risk_api=risk_api,
             threshold_api=threshold_api,
