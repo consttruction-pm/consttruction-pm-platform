@@ -3052,3 +3052,23 @@ passed**; the citation and booklet gates (`test_help_quote_pairing.py`,
 and `scenario-copy-baselines-dialog.test.ts` → **94 passed / 0 failed**; scenario-scoped
 `tsc --noEmit` is clean and `node --check` on `projects-scenario-e2e.mjs` passes. The full
 `apps/web` `tsc` remains host-OOM locally; CI's `typecheck (apps/web)` leg is the gate.
+
+### SC-41 — project deletion obeys the p.24 source-delete answer and its lifecycle boundaries (tests, 2026-12-20)
+
+**What this unit claims.** With SC-40's project deletion in place, the source-delete half of
+p.24's FAQ ("The link is deleted from the source project field in the reflection") now runs
+through the real lifecycle boundary rather than a raw test delete. `tests/test_scenario_source_links.py`
+adds three pins:
+- deleting the source through `ProjectLifecycleService.delete_project` removes the source and
+  the `scenario_reflection` link rows, leaves the reflections as what-if projects whose
+  Source Project field is empty (`unlinked`, not `orphaned`), and keeps the append-only merge
+  journal;
+- a shared reference project (`CUBI-DAM-001`) is refused with
+  `PROJECT_SHARED_REFERENCE_READ_ONLY` and stays present;
+- an unknown project is refused with `PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED`.
+The existing orphaned-link test stays as the defense for a link whose source vanished outside
+the delete operation. DEC-015's delete-source bullet is updated to the new behaviour.
+
+**Tests.** `PYTHONPATH=src py -3 -m pytest tests/test_scenario_source_links.py -q` → **13
+passed**. The rest of the scenario family and the project lifecycle suite are unchanged from
+SC-40 on this tree; the citation and booklet gates pass.

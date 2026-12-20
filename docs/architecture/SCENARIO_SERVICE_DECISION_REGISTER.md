@@ -746,11 +746,12 @@ the source project? A. The link is deleted from the source project field in the 
   therefore ships the column **always present** in the Projects register's fixed table and records
   the divergence as *column visibility is not user-customisable yet*: no user can move or hide the
   field, and no per-user column preference is stored.
-- **Deleting the source has no product surface yet**, so p.24's delete answer is implemented as the
-  observable half: a stored link whose source no longer resolves for the session is returned in
-  `orphaned` and the cell is emptied, which is what "the link is deleted from the source project
-  field" means to a reader. When a delete-project surface lands, it has to leave this column empty
-  through the same read — not by clearing the link row, which the merge history still needs.
+- **Deleting the source** is now a real lifecycle operation (DEC-023): `ProjectLifecycleService.delete_project`
+  removes the source and the `scenario_reflection` rows that named it as their source, so the
+  surviving reflection is an ordinary project whose Source Project field is empty through the
+  same `source_links` read (`unlinked`, not `orphaned`). The append-only `scenario_merge` journal
+  is preserved as the audit record. A link whose source vanished without that operation still
+  answers `orphaned` and empties the cell.
 
 **Evidence.** `tests/test_scenario_source_links.py` — **10 passed / 0 failed** at `5a44d9a55`,
 including `test_the_column_answers_a_whole_page_from_one_store_read`,
