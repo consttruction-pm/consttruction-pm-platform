@@ -5678,8 +5678,8 @@ export function mountWorkspaceAdministrationPage(
     )}</p>
     <p class="cp-register-notice" data-admin-data-limits-gap>${escapeHtml(
       say(
-        "Two of the thirteen are stored and audited but not yet obeyed: \"Maximum baselines copied with project\" has no copy-with-project operation in this build, and the hierarchy ceilings take effect only when new elements are added or existing ones edited (p. 6 Note).",
-        "دو مورد از سیزده خانه ذخیره و ممیزی می‌شوند ولی هنوز اعمال نمی‌شوند: «حداکثر خط پایهٔ کپی‌شده با پروژه» عملیات کپی‌با-پروژه در این نسخه ندارد، و سقف‌های سلسله‌مراتب تنها هنگام افزودن یا ویرایش عنصر اثر می‌کنند (یادداشت ص ۶).",
+        "All thirteen reach a write. \"Maximum baselines copied with project\" has no project-copy operation in CUBI, so its ceiling binds the nearest write this build has - the copy-baselines step of creating a reflection, which refuses past it (src/construction_pm/scenario_api.py:917-944). The hierarchy ceilings take effect only when new elements are added or existing ones edited (p. 6 Note), and the five *Code tree maximum levels* fields measure the levels the General tab's code separator produces - with that field blank a code value is one level, which is the tab's own meaning rather than a gap here.",
+        "هر سیزده خانه به یک نوشتار می‌رسد. «حداکثر خط پایهٔ کپی‌شده با پروژه» عملیات کپی‌پروژه در کیوبی ندارد، پس سقفش نزدیک‌ترین نوشتارِ موجود را محدود می‌کند: گام کپی خط پایه‌ها در ساخت بازتاب که گذر از آن را رد می‌کند (src/construction_pm/scenario_api.py:917-944). سقف‌های سلسله‌مراتب تنها هنگام افزودن یا ویرایش عنصر اثر می‌کنند (یادداشت ص ۶)، و پنج خانهٔ «حداکثر سطوح درخت کد» سطوحی را می‌سنجند که جداکنندهٔ کدِ برگهٔ General می‌سازد — تا آن خانه خالی است هر مقدار کد یک سطح است، و این معنای خودِ برگه است نه شکافِ اینجا.",
       ),
     )}</p>`;
   }
@@ -5859,8 +5859,8 @@ export function mountWorkspaceAdministrationPage(
     <p class="cp-register-notice">${escapeHtml(say("Preferences are project facts used by financial and calendar presentation. Only a project administrator can change them.", "ترجیحات، واقعیت‌های پروژه برای نمایش مالی و تقویمی هستند و فقط مدیر پروژه می‌تواند آن‌ها را تغییر دهد."))}</p>
     <p class="cp-register-notice" data-admin-general-hint>${escapeHtml(
       say(
-        "General: the code separator splits cost account and activity codes into hierarchy levels (p. 71); the starting day of week applies to all global, project, and resource calendars (p. 5); the activity duration is the default only for activities added after the change (p. 5).",
-        "عمومی: جداکنندهٔ کد، سطوح سلسله‌مراتب را در کدهای حساب هزینه و فعالیت جدا می‌کند (ص ۷۱); روز آغاز هفته بر همهٔ تقویم‌های سراسری، پروژه و منبع اثر می‌گذارد (ص ۵); مدت فعالیت فقط پیش‌فرض فعالیت‌های افزوده‌شده پس از تغییر است (ص ۵).",
+        "General: the code separator splits cost account and activity codes into hierarchy levels (ch. 14 printed p. 72); the starting day of week applies to all global, project, and resource calendars (p. 5); the activity duration is the default only for activities added after the change (p. 5). The separator is also what the five *Code tree maximum levels* fields of the Data Limits tab have a hierarchy to measure: while this field is blank a code value is one level and no code-tree ceiling binds it, and once a character is stored p6_code_api.py counts the segments it produces and refuses a value past the ceiling.",
+        "عمومی: جداکنندهٔ کد، سطوح سلسله‌مراتب را در کدهای حساب هزینه و فعالیت جدا می‌کند (ص ۷۲); روز آغاز هفته بر همهٔ تقویم‌های سراسری، پروژه و منبع اثر می‌گذارد (ص ۵); مدت فعالیت فقط پیش‌فرض فعالیت‌های افزوده‌شده پس از تغییر است (ص ۵). جداکننده همان چیزی است که پنج خانهٔ «حداکثر سطوح درخت کد» در برگهٔ Data Limits برای سنجیدن یک سلسله‌مراتب با آن کار می‌کنند: تا این خانه خالی است هر مقدار کد یک سطح است و هیچ سقفی درخت کد را محدود نمی‌کند، و وقتی یک نویسه ذخیره شد p6_code_api.py تعداد بخش‌های ساخته‌شده را می‌شمارد و مقدار عبورکننده از سقف را رد می‌کند.",
       ),
     )}</p>
     <p class="cp-register-notice" data-admin-document-types-hint>${escapeHtml(

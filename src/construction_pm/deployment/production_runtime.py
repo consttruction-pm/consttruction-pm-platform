@@ -129,6 +129,9 @@ from ..project_collaboration import (
 from ..form_builder_repository import PostgresFormBuilderRepository
 from ..administration_api import AdministrationAPI
 from ..p6_id_lengths import policy_from_administration_store
+from ..p6_general_settings import (
+    policy_from_administration_store as general_settings_policy_from_store,
+)
 from ..p6_data_limits import (
     policy_from_administration_store as data_limits_policy_from_store,
 )
@@ -1012,6 +1015,12 @@ class ProductionRuntime:
         time_periods_policy = time_periods_policy_from_store(
             administration_store
         )
+        # G57530-01 §4 p. 38 with ch. 14 printed p. 72: the General tab's Code
+        # Separator, read live over the same row, so a saved separator gives the next
+        # code written its hierarchy levels (ADM-004d).
+        general_settings_policy = general_settings_policy_from_store(
+            administration_store
+        )
         # No DDL here: the composition must stay connection-free at boot (PR #2300),
         # and the grant columns are added by migration step 44. A database that has
         # not migrated yet simply reports no recorded owner, so every account keeps
@@ -1249,7 +1258,12 @@ class ProductionRuntime:
         code_assignment_service = P6CodeAssignmentApplicationService(
             code_assignment_repository, transaction_manager
         )
-        p6_code_api = P6CodeAPI(code_service, policy, data_limits=data_limits_policy)
+        p6_code_api = P6CodeAPI(
+            code_service,
+            policy,
+            data_limits=data_limits_policy,
+            general_settings=general_settings_policy,
+        )
         p6_code_assignment_api = P6CodeAssignmentAPI(code_assignment_service, policy)
         activity_step_service = P6ActivityStepApplicationService(
             activity_step_repository, transaction_manager
