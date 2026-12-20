@@ -3281,3 +3281,35 @@ against `1ce9f87df` replaces with the landed tree. On `b7a7111e2` the census sti
 `CONTROL PASS: all 6 planted falsifications were refused`, and the one ledger line the concurrent ADM-004b merge
 moved (Display Toolbar > Online Help: `help.local` → `help.online`, status PARTIAL unchanged) leaves every pinned
 total intact — so the closure holds on the tree main ships, not only on the branch that claimed it.
+
+## CB-57 — the line's landing record was three journal sections written before the merges they describe (2026-12-20)
+
+**What changed.** No product surface, no ledger, no harness: #2622 landed CB-56's landing paragraph, and that proof —
+like #2611's and #2618's — had existed only in the session that produced it. `docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md`
+now carries a "How the line landed" section with the three PRs' heads, squash commits, real pre-merge parents,
+merge-tree equalities and blob counts, and it restates what the closure reads as true on the tree main actually ships.
+
+**Measured on the tip, not remembered from the branch.** `git merge-tree --write-tree` was re-run from this checkout for
+all three rows: `812a557f9 + 5af1894d3` → `7b9a5cd17d3d` = `cad93a750^{tree}`, `1ce9f87df + 8caa0cb77` →
+`acf2fe3ff075` = `b7a7111e2^{tree}`, `822a80c39 + 95b47ee8a` → `630bb5610fba` = `288b0b359^{tree}` — `equal=yes` for
+each, and each landed diff is exactly its PR's paths (9, 3, 1). PR #2622 was prepared against main `b7a7111e2` at
+18:03:58Z and squash-merged at 18:34:42Z as `288b0b3598cccb5276ea61bf35db29d3e16058f5`, by which time #2621, #2620 and
+#2623 had moved 31 paths, so `--verify` again printed `BLOB_IDENTITY 1/1 ok` under `LAND PROOF RED 2 claim(s) failed`
+(`main_moved=31`, `predicted=31ceb8d00d2a` from a base main no longer existed) with both controls firing. Checks before
+the merge: `test (3.11) pass 22m37s`, `(3.12) 13m34s`, `(3.13) 16m43s`, four typecheck legs pass, `Vercel –
+cubi-web-preview` pass; the two `consttruction-pm-platform-*` Vercel legs failed identically on merged #2609, #2612,
+#2614, #2618 and #2622, which is why they are environmental rather than a red on this line.
+
+**What was re-run on `288b0b359`.** `line5-closure-census.mjs` → the same two census lines and
+`GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins`, with
+`LINE5_CENSUS_CONTROL=1` → `CONTROL PASS: all 6 planted falsifications were refused`; register rows 33 and 71 still cite
+CI runs 50651845335 (95+0-95) and 50651834056 (28+0-28); `build-toolbar-parity.mjs --check` → 139 Help rows / 139
+verdicts; `build-help-coverage-matrix.mjs --check` → 974 Help topics. The three concurrent merges touched
+`help-coverage-matrix.tsv` and `help-topic-verdicts.tsv` (audit-line files the census does not pin) and left every pinned
+total where CB-56 set it.
+
+**The stop rule.** Landing proofs stop here. A proof committed to the journal needs a merge, and that merge needs a
+proof, so the sequence has no last element — and a table that grows a row per merge is a table nothing checks. The
+closure file states this, names `288b0b359` as the tip it was verified on rather than as a permanent pin, and hands the
+guard role to the census: any later unit that moves a line-5 row re-pins its totals, and its PR's own landing proof is
+reported with that unit.
