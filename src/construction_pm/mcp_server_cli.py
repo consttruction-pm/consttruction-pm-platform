@@ -24,6 +24,7 @@ from .ai_action_coaching_tools import build_coaching_dependencies
 from .ai_action_risk_tools import build_risk_dependencies
 from .ai_action_team_tools import build_team_dependencies
 from .ai_action_document_tools import DocumentToolDependencies
+from .ai_action_audit_tools import AuditToolDependencies
 from .ai_action_report_intelligence_tools import ReportToolDependencies
 from .ai_action_runtime import AIActionRuntimeError
 from .ai_action_tool_registry import build_ai_action_tools
@@ -37,6 +38,7 @@ from .backend_p0.transactions import SQLiteTransactionManager
 from .budget_api import BudgetAPI
 from .budget_application import BudgetApplicationService
 from .budget_persistence import SQLiteBudgetStore
+from .central_audit import CentralAuditAPI, SQLiteCentralAuditStore
 from .cost_api import CostAPI
 from .cost_application import CostApplicationService
 from .cost_persistence import SQLiteCostStore
@@ -274,6 +276,15 @@ def main() -> None:
         authorization_policy=policy,
         project_access=project_access,
     )
+    # The audit history reads the central audit register the /audit route serves; the
+    # SQLite store creates its own table on construction, over the same connection.
+    connector_audit_store = SQLiteCentralAuditStore(conn)
+    connector_audit_api = CentralAuditAPI(connector_audit_store, policy)
+    connector_audit = AuditToolDependencies(
+        central_audit_api=connector_audit_api,
+        authorization_policy=policy,
+        project_access=project_access,
+    )
 
     tools = build_ai_action_tools(
         idempotency_store=idempotency_store,
@@ -291,6 +302,7 @@ def main() -> None:
         bids=connector_bids,
         teams=connector_teams,
         documents=connector_documents,
+        audit=connector_audit,
     )
     register_tools_as_capabilities(registry, tools)
 

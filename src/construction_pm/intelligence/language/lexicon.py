@@ -207,6 +207,7 @@ TOOL_HINTS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     "activity.update": ("update", ("activity", "duration", "constraint", "wbs", "schedule_delay")),
     "baseline.capture": ("create", ("baseline", "earned_value", "cost")),
     "baseline.variance": ("analyze", ("baseline", "earned_value", "cost", "progress")),
+    "audit.read": ("read", ("audit",)),
     "change.draft_request": ("create", ("change_order", "approval", "issue")),
     "coaching.progress_record": ("create", ("progress",)),
     "coaching.session_read": ("read", ("progress",)),

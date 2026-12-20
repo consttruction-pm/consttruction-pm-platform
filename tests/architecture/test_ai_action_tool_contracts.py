@@ -40,6 +40,11 @@ from construction_pm.ai_action_document_tools import (
     DOCUMENT_TOOL_NAMES,
     DocumentToolDependencies,
 )
+from construction_pm.ai_action_audit_tools import (
+    AUDIT_TOOL_NAMES,
+    AuditToolDependencies,
+)
+from construction_pm.central_audit import CentralAuditAPI, SQLiteCentralAuditStore
 from construction_pm.document_api import DocumentAPI
 from construction_pm.document_application import DocumentApplicationService
 from construction_pm.document_content_repository import SQLiteDocumentContentRepository
@@ -241,6 +246,15 @@ def _compose_connector_tools(tmp_path: Path) -> tuple[AIActionToolDefinition, ..
             authorization_policy=policy,
             project_access=project_access,
         ),
+        # The audit history reads the central audit register on the same connection,
+        # through the canonical CentralAuditAPI.
+        audit=AuditToolDependencies(
+            central_audit_api=CentralAuditAPI(
+                SQLiteCentralAuditStore(connection), policy
+            ),
+            authorization_policy=policy,
+            project_access=project_access,
+        ),
     )
 
 
@@ -359,6 +373,24 @@ class TestTheCompositionsExposeRealCapabilities:
             assert tool.action == "read", f"{name} presents {tool.action} as a read"
             assert tool.requires_human_approval is False, name
             assert tool.resource_domain == "document", name
+            assert canonical_permission_for(name) == "project.read", name
+
+    def test_both_surfaces_expose_the_audit_history_id(self, composed) -> None:
+        # #2125 §4 audit.read reaches the native assistant and the connector Qoder launches,
+        # and stays a read on the grant the canonical CentralAuditAPI enforces.
+        for surface in ("app", "connector"):
+            names = {tool.tool_name for tool in composed[surface]}
+            assert set(AUDIT_TOOL_NAMES) <= names, f"{surface} composes {sorted(names)}"
+        by_name = {
+            tool.tool_name: tool
+            for tool in (*composed["app"], *composed["connector"])
+            if tool.tool_name in AUDIT_TOOL_NAMES
+        }
+        assert set(by_name) == set(AUDIT_TOOL_NAMES)
+        for name, tool in sorted(by_name.items()):
+            assert tool.action == "read", f"{name} presents {tool.action} as a read"
+            assert tool.requires_human_approval is False, name
+            assert tool.resource_domain == "audit", name
             assert canonical_permission_for(name) == "project.read", name
 
     def test_the_assistant_reports_the_tools_it_composes(self, composed) -> None:
