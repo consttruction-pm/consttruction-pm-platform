@@ -546,11 +546,24 @@ async function main() {
 
     await scenario("04", "the labels survive a reload and a window switch, because the row is read per project", async () => {
       await page.reload("#cp-activity-grid tbody tr[data-activity-id]", "workspace reload");
-      await sleep(4000);
-      const reloaded = await page.evaluate(gridDurations);
+      // Measured, not assumed (D:\Temp\row83\abbrev-8.log): a reload paints the grid from the shipped
+      // spelling first, because main.ts fills `visualPreferences.presentation.formats.timeAbbreviations`
+      // from a background `loadPreferences` read and only then calls repaintWorkspaceAfterBackgroundRead.
+      // The scenario therefore records that first paint and waits, bounded, for the row to arrive - the
+      // claim is "the stored abbreviation returns after a reload", not "it is painted on the first frame".
+      await sleep(600);
+      const firstPaint = await page.evaluate(gridDurations);
+      let reloaded = firstPaint;
+      const settleDeadline = Date.now() + 20000;
+      while (Date.now() < settleDeadline) {
+        reloaded = await page.evaluate(gridDurations);
+        const settledOut = reloaded.filter((row) => /^\d/.test(row.planned));
+        if (settledOut.length > 0 && settledOut.every((row) => row.planned.endsWith(" dy"))) break;
+        await sleep(500);
+      }
       assert(
         reloaded.filter((row) => /^\d/.test(row.planned)).every((row) => row.planned.endsWith(" dy")),
-        `reload lost the stored spelling: ${JSON.stringify(reloaded.slice(0, 4))}`,
+        `reload lost the stored spelling: firstPaint=${JSON.stringify(firstPaint.slice(0, 4))} last=${JSON.stringify(reloaded.slice(0, 4))}`,
       );
       // Alt+3 raises Administration, Alt+2 the Activities window: the same repaint path a user takes.
       for (const [key, modifiers] of [["3", 1], ["2", 1]]) {
@@ -572,6 +585,7 @@ async function main() {
       );
       await capture(page, "04-labels-after-reload");
       return {
+        firstPaint: firstPaint.slice(0, 4).map((entry) => `${entry.id}=${entry.planned}`),
         afterReload: reloaded.slice(0, 4).map((entry) => `${entry.id}=${entry.planned}`),
         afterWindowSwitch: switched.slice(0, 4).map((entry) => `${entry.id}=${entry.planned}`),
         tabFields: painted.fields.map((field) => `${field.key}=${field.value}`),
