@@ -639,6 +639,12 @@ export function openNetworkOptionsDialog(input: {
     };
     return normalizeNetworkOptions(next);
   };
+  const renderPreview = (): void => {
+    // The sample box is the dialog's live preview: a text, width, height, font or colour edit
+    // must repaint it without rebuilding the whole body (which would drop input focus).
+    const preview = mount?.querySelector<HTMLElement>("[data-network-box-preview]");
+    if (preview) preview.innerHTML = renderNetworkBoxPreview(draft.boxTemplate, input.locale);
+  };
   const close = (): void => {
     const native = dialog as HTMLDialogElement | null;
     if (native && typeof native.close === "function") {
@@ -649,12 +655,16 @@ export function openNetworkOptionsDialog(input: {
   };
   const apply = (): void => {
     draft = readDraft();
+    renderPreview();
     input.onApply(draft);
   };
-  mount?.addEventListener("input", () => { draft = readDraft(); });
+  mount?.addEventListener("input", () => { draft = readDraft(); renderPreview(); });
   mount?.addEventListener("change", (event) => {
     const target = event.target as HTMLInputElement | null;
-    if (target?.dataset?.networkBoxPreset) {
+    // `data-network-box-preset` is a boolean attribute, so its dataset value is the empty
+    // string: a truthiness test skipped the preset branch and the dropdown changed without
+    // repainting the field rows or the sample. presence is the test.
+    if (target?.dataset?.networkBoxPreset !== undefined) {
       draft = readDraft();
       const preset = target.value;
       if (preset === "default" || preset === "compact") {
@@ -664,6 +674,7 @@ export function openNetworkOptionsDialog(input: {
       return;
     }
     draft = readDraft();
+    renderPreview();
   });
   mount?.addEventListener("click", (event) => {
     const target = event.target as HTMLElement | null;
