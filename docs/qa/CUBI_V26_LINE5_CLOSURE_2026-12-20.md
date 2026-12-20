@@ -11,7 +11,7 @@ and hot-key/command paths, right-click menus, the clipboard commands, and the fi
 command paths. Grid/Gantt rendering, activity/WBS semantics, the Details pane, and server contracts for schedulers,
 permissions and enterprise data are outside it.
 
-## Status at `cad93a750` (CB-55's squash on main)
+## Status at `cad93a750` (CB-55's squash), re-run green on `288b0b359`
 
 | ledger | rows | closed | still open, with a recorded reason |
 | --- | --- | --- | --- |
@@ -37,6 +37,40 @@ control (`LINE5_CENSUS_CONTROL=1`) plants six falsifications — a blanked statu
 that lost its reason, a MATCH row with neither command nor reason, a line-5 row that lost its CI evidence, a
 scenario triple that disagrees with its counters — and requires each to be refused: `CONTROL PASS: all 6 planted
 falsifications were refused`.
+
+## How the line landed
+
+The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
+moved main under it, so they are collected here against the tree they were last re-run on. The journal
+(`docs/audit/fix-log-commandbar.md`) carries the surrounding narrative for each unit; this table is the arithmetic.
+
+| PR | unit | branch head | squash on main | pre-merge parent | `merge-tree parent head` = landed tree | blobs |
+| --- | --- | --- | --- | --- | --- | --- |
+| #2611 | CB-55 | `5af1894d3` | `cad93a750` | `812a557f9` | `7b9a5cd17d3d` = `cad93a750^{tree}` | 9/9 |
+| #2618 | CB-56 | `8caa0cb77` | `b7a7111e2` | `1ce9f87df` | `acf2fe3ff075` = `b7a7111e2^{tree}` | 3/3 |
+| #2622 | CB-56's landing line | `95b47ee8a` | `288b0b359` | `822a80c39` | `630bb5610fba` = `288b0b359^{tree}` | 1/1 |
+
+`squash-landing-proof.mjs --prepare` runs while the checks are still on the branch that opened the PR, and the other
+lines merge continuously: by the time #2622 was accepted, main had moved 31 paths (`#2621`, `#2620`, `#2623`), so
+`--verify` printed `BLOB_IDENTITY 1/1 ok` under `LAND PROOF RED 2 claim(s) failed` — `FILESET main_moved=31` naming
+those PRs' files, and `predicted=31ceb8d00d2a` computed against a main that no longer existed. Re-deriving the
+prediction against the real parent (`git merge-tree --write-tree 822a80c39 95b47ee8a`) returns the landed tree exactly,
+which is what the claim means; the instrument's controls (`planted_blob_mismatch_caught=yes`,
+`parent_head_tree_differs=yes`) fired in the same run, so the equality is measured, not assumed. The same re-derivation
+cleared #2611 and #2618, and all three rows above were re-checked from this checkout in one pass — `equal=yes` for
+each. Each landed diff is also exactly its own PR's paths and nothing else: nine for #2611, three for #2618, one for
+#2622.
+
+What the closure reads as true on `288b0b359`, re-run rather than quoted: the census prints the block above verbatim
+with `GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins` and
+`CONTROL PASS: all 6 planted falsifications were refused`; register rows 33 and 71 still carry
+`github-actions run 50651845335 (line5-browser-witness)` and the same for run 50651834056; and the neighbouring
+ledgers agree — `toolbar parity matches the register: 139 Help rows, 139 verdicts.` plus `coverage ledger matches its
+inputs: 974 Help topics.`
+
+This entry is the line's terminal landing record. A landing proof written into the journal needs its own merge, and
+its merge needs its own proof, so the sequence has no last element: the next unit that touches line 5 reports its
+proof with the row it moves, and the census — not this table — is the guard that makes an unreported move loud.
 
 ## The witness envelope line 5 leaves behind
 
