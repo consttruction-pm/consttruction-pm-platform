@@ -3126,12 +3126,13 @@ throws, in both preview shapes, and hands the result to the untouched gate:
 
 **The guard that should have caught this was already red on main.** `apps/web/e2e/witness-boot.test.mjs` at
 `106a81c1d` line 146 required the literal line `import { ensurePreview, stampWitnessReport } from
-"./witness-boot.mjs";` for every converted harness, and pinned membership at 67/66. #2598 made
-`activity-suspend-resume-v26` import `{ attributeWitnessNoise, ensurePreview, stampWitnessReport }` (line 39),
-and #2597's `top-down-estimation-v26` imports `{ stampWitnessReport }` only (line 58) because it has always
-started its own preview on `127.0.0.1:4311` and documents it. So the exact-line rule and the count pins failed
-on two harnesses that were, by their own contracts, correct — and any honest conversion of the two rows above
-would have been blocked behind a red suite. The repair states the property instead of the spelling: the named
+"./witness-boot.mjs";` for every converted harness. #2598 made `activity-suspend-resume-v26` import
+`{ attributeWitnessNoise, ensurePreview, stampWitnessReport }` (line 39), and #2597's
+`top-down-estimation-v26` imports `{ stampWitnessReport }` only (line 58) because it has always started its own
+preview on `127.0.0.1:4311` and documents it. So that assertion fired on two harnesses that are, by their own
+contracts, correct — and its membership pins (67 names / 66 files) were already below the real 69 importers, so
+they could not have caught a conversion going missing either. Any honest conversion of the two rows above would
+have been blocked behind that red suite. The repair states the property instead of the spelling: the named
 import list is parsed (no aliasing), `stampWitnessReport` is required everywhere, and the one self-managed shape
 is named (`SELF_MANAGED_PREVIEW = new Set(["top-down-estimation-v26"])`) with its own rule — stamp before the
 write into `outDir`, no `ensurePreview`, no boot/teardown/health-magic-port assertions. Both count pins moved to
