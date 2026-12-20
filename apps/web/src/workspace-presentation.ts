@@ -348,6 +348,12 @@ export type DisplayFormats = {
   showCurrencySymbol: boolean;
   /** Currency tab > Show Decimal Digits. */
   showCurrencyDecimals: boolean;
+  /**
+   * ADM-004c: the administrator's five time-period abbreviations (Help ch.14 printed
+   * p.173: "For each time period increment, specify the abbreviation you want to use
+   * when displaying time unit values"). Empty or absent means the built-in labels.
+   */
+  timeAbbreviations?: Partial<Record<TimeUnit, string>>;
 };
 
 export type WorkspacePresentation = {
@@ -503,6 +509,7 @@ export const DEFAULT_FORMATS: DisplayFormats = {
   showCurrencySymbol: false,
   showCurrencyDecimals: true,
   codeDisplay: "value",
+  timeAbbreviations: {},
 };
 
 export const DEFAULT_PRESENTATION: WorkspacePresentation = {
@@ -521,6 +528,7 @@ export const DEFAULT_PRESENTATION: WorkspacePresentation = {
     ...DEFAULT_FORMATS,
     units: { ...DEFAULT_FORMATS.units },
     durations: { ...DEFAULT_FORMATS.durations },
+    timeAbbreviations: {},
   },
   gantt: {
     ...DEFAULT_GANTT,
@@ -780,6 +788,18 @@ function timeFormat(value: unknown, fallback: TimeUnitFormat): TimeUnitFormat {
  * preferences apply; anything else falls back rather than printing a stray
  * symbol in front of a cost.
  */
+function normalizeTimeAbbreviations(value: unknown): Partial<Record<TimeUnit, string>> {
+  const input = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  const out: Partial<Record<TimeUnit, string>> = {};
+  for (const unit of TIME_UNITS) {
+    const raw = input[unit];
+    if (typeof raw !== "string") continue;
+    const trimmed = raw.trim();
+    if (trimmed.length > 0 && trimmed.length <= 12) out[unit] = trimmed;
+  }
+  return out;
+}
+
 export function normalizeFormats(value: unknown, fallback: DisplayFormats = DEFAULT_FORMATS): DisplayFormats {
   const input = value && typeof value === "object" ? value as Record<string, unknown> : {};
   const currency = typeof input.currency === "string" ? input.currency.trim().toUpperCase() : "";
@@ -801,6 +821,7 @@ export function normalizeFormats(value: unknown, fallback: DisplayFormats = DEFA
     currency: /^[A-Z]{3}$/.test(currency) ? currency : "",
     showCurrencySymbol: boolean(input.showCurrencySymbol, fallback.showCurrencySymbol),
     showCurrencyDecimals: boolean(input.showCurrencyDecimals, fallback.showCurrencyDecimals),
+    timeAbbreviations: normalizeTimeAbbreviations(input.timeAbbreviations),
   };
 }
 

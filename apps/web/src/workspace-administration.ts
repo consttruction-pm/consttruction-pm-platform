@@ -5723,8 +5723,8 @@ export function mountWorkspaceAdministrationPage(
     )}</p>
     <p class="cp-register-notice" data-admin-abbreviation-hint>${escapeHtml(
       say(
-        "p. 173 asks for one abbreviation per increment «For each time period increment, specify the abbreviation you want to use when displaying time unit values»; the twelve-character guard on these five fields is CUBI's own storage limit, not a printed one. In this build the abbreviations are stored, validated and audited, but no display surface reads them yet, so a change here is not visible in a duration cell.",
-        "ص ۱۷۳ برای هر دوره یک مخفف می‌خواهد: «برای هر دورهٔ زمانی مخففی را که می‌خواهید نمایش داده شود مشخص کنید». محدودیت دوازده‌نویسه‌ای روی این پنج خانه، نگهبان ذخیره‌سازی خودِ کیوبی است نه چاپ‌شده. در این نسخه مخفف‌ها ذخیره، اعتبارسنجی و ممیزی می‌شوند ولی هنوز هیچ سطح نمایشی آن‌ها را نمی‌خواند، پس تغییر اینجا در خانهٔ مدت دیده نمی‌شود.",
+        "p. 173 asks for one abbreviation per increment «For each time period increment, specify the abbreviation you want to use when displaying time unit values»; the twelve-character guard on these five fields is CUBI's own storage limit, not a printed one. The stored abbreviations label time-unit values in the workspace's duration and unit cells (ADM-004c: workspace-formats.ts reads formats.timeAbbreviations, which main.ts fills from this row).",
+        "ص ۱۷۳ برای هر دوره یک مخفف می‌خواهد: «برای هر دورهٔ زمانی مخففی را که می‌خواهید نمایش داده شود مشخص کنید». محدودیت دوازده‌نویسه‌ای روی این پنج خانه، نگهبان ذخیره‌سازی خودِ کیوبی است نه چاپ‌شده. مخفف‌های ذخیره‌شده برچسب واحدهای زمانی در خانه‌های مدت و واحد محیط کار را می‌سازند (ADM-004c: workspace-formats.ts از formats.timeAbbreviations می‌خواند و main.ts آن را از همین ردیف پر می‌کند).",
       ),
     )}</p>`;
   }

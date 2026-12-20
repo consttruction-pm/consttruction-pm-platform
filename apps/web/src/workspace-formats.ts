@@ -124,8 +124,9 @@ function trimZeros(text: string): string {
   return text.includes(".") ? text.replace(/\.?0+$/, "") : text;
 }
 
-function unitLabel(unit: TimeUnit): string {
-  return TIME_UNIT_ABBREVIATIONS[unit] ?? "";
+function unitLabel(unit: TimeUnit, abbreviations?: Partial<Record<TimeUnit, string>>): string {
+  const custom = abbreviations?.[unit]?.trim();
+  return custom && custom.length > 0 ? custom : (TIME_UNIT_ABBREVIATIONS[unit] ?? "");
 }
 
 /** One step down the ladder, or null for hours. */
@@ -146,6 +147,7 @@ export function formatTimeQuantity(
   storedUnit: TimeUnit | null,
   format: TimeUnitFormat,
   factors: TimeFactorSet | null,
+  abbreviations?: Partial<Record<TimeUnit, string>>,
 ): string | null {
   if (!Number.isFinite(value)) return null;
   // An undeclared stored unit cannot be labelled or restated without asserting
@@ -168,13 +170,13 @@ export function formatTimeQuantity(
         // A value smaller than one display unit reads in the sub-unit alone;
         // "0w 4d" would only add a unit the duration does not contain.
         text = whole === 0
-          ? `${sub}${unitLabel(lower)}`
-          : `${whole}${unitLabel(target)} ${sub}${unitLabel(lower)}`;
+          ? `${sub}${unitLabel(lower, abbreviations)}`
+          : `${whole}${unitLabel(target, abbreviations)} ${sub}${unitLabel(lower, abbreviations)}`;
         usedSubUnit = true;
       }
     }
   }
-  if (format.showLabel && !usedSubUnit) text = `${text} ${unitLabel(target)}`;
+  if (format.showLabel && !usedSubUnit) text = `${text} ${unitLabel(target, abbreviations)}`;
   return text;
 }
 
@@ -185,7 +187,7 @@ export function formatDurationQuantity(
   formats: DisplayFormats,
   factors: TimeFactorSet | null,
 ): string | null {
-  return formatTimeQuantity(value, storedUnit, formats.durations, factors);
+  return formatTimeQuantity(value, storedUnit, formats.durations, factors, formats.timeAbbreviations);
 }
 
 /** Units Format from the Time Units tab (work, availability, unit columns). */
@@ -195,7 +197,7 @@ export function formatWorkQuantity(
   formats: DisplayFormats,
   factors: TimeFactorSet | null,
 ): string | null {
-  return formatTimeQuantity(value, storedUnit, formats.units, factors);
+  return formatTimeQuantity(value, storedUnit, formats.units, factors, formats.timeAbbreviations);
 }
 
 /**
@@ -223,8 +225,8 @@ export function formatUnitsTime(
   if (period === null) return null;
   const amount = trimZeros(value.toFixed(formats.units.decimals));
   return formats.units.showLabel
-    ? `${amount} ${unitLabel("hour")}/${unitLabel(period)}`
-    : `${amount}${unitLabel("hour")}/${unitLabel(period)}`;
+    ? `${amount} ${unitLabel("hour", formats.timeAbbreviations)}/${unitLabel(period, formats.timeAbbreviations)}`
+    : `${amount}${unitLabel("hour", formats.timeAbbreviations)}/${unitLabel(period, formats.timeAbbreviations)}`;
 }
 
 /**
@@ -264,11 +266,16 @@ export function formatStoredRate(
  * and nothing else; an abbreviation appears only when the data itself declares
  * the unit.
  */
-export function formatUnitCount(value: number, format: TimeUnitFormat, storedUnit: TimeUnit | null): string | null {
+export function formatUnitCount(
+  value: number,
+  format: TimeUnitFormat,
+  storedUnit: TimeUnit | null,
+  abbreviations?: Partial<Record<TimeUnit, string>>,
+): string | null {
   if (!Number.isFinite(value)) return null;
   const text = trimZeros(value.toFixed(format.decimals));
   if (!storedUnit) return text;
-  return format.showLabel ? `${text} ${unitLabel(storedUnit)}` : text;
+  return format.showLabel ? `${text} ${unitLabel(storedUnit, abbreviations)}` : text;
 }
 
 type DateParts = {
