@@ -328,6 +328,43 @@ test("the apply answer without the preview-only would_create field parses", asyn
   assert.equal(result.data.baseline.requested, false);
 });
 
+test("the xer backup block parses, and a malformed one is refused", async () => {
+  const transport = new FakeTransport();
+  transport.responses.push(ok({
+    ...mergeResponse,
+    outcome: "applied",
+    dry_run: false,
+    applied: true,
+    xer_backup: {
+      requested: true,
+      created: true,
+      would_create: false,
+      name: "preview-rps-01-backup-20261220T000000Z.xer",
+      format: "XER_PROJECT",
+      encoding: "utf-8",
+      bytes: 18,
+      sha256: "a".repeat(64),
+      tables: { PROJECT: 1, TASK: 1 },
+      content: "%T\tPROJECT\n%E\n",
+    },
+  }));
+  const parsed = await new ScenarioClient(transport).merge(context, "preview-rps-01-R1", {
+    options: { xer_backup: true },
+  });
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  assert.equal(parsed.data.xer_backup?.name, "preview-rps-01-backup-20261220T000000Z.xer");
+  assert.equal(parsed.data.xer_backup?.content, "%T\tPROJECT\n%E\n");
+  assert.equal(parsed.data.xer_backup?.tables?.TASK, 1);
+
+  const malformed = new FakeTransport();
+  malformed.responses.push(ok({ ...mergeResponse, xer_backup: { requested: "yes", created: true } }));
+  const refused = await new ScenarioClient(malformed).previewMerge(context, "preview-rps-01-R1");
+  assert.equal(refused.ok, false);
+  if (refused.ok) return;
+  assert.equal(refused.error.code, "INVALID_SCENARIO_RESPONSE");
+});
+
 test("post-merge instruction ids parse, and a payload without them still parses", async () => {
   // SC-18 adds `next_action_keys` to the v1 answer (G57535-02 printed p.23 of 61). It is
   // additive: the client localizes from the ids and falls back to the sentence the service
