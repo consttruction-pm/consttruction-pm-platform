@@ -17,7 +17,10 @@ and plants a mutant tally the transcript's own conviction lines contradict, a co
 transcript, a buried verdict line, a deleted record, and - on the CI attribution record that writes the Limits
 sentence - an Actions red hidden from the tally, a quotable red missing from the list that counts it, a comparator
 number the counts were not taken over, and a moved red renamed in one of the two lines that have to agree, each of
-which has to make the body refuse. The fixture
+which has to make the body refuse; a fifth renames an Actions job row and requires the body to follow it, which is the
+state that shows the job list is read rather than recited. Each plant restores what it changed, and the deleted record
+is restored with a re-run of the export control, because the first version left the folder without its scratch
+inventory and every later plant then refused for the missing file instead of for the arithmetic it planted. The fixture
 replaces only where text is read; the git questions still go to the real checkout, so a planted number is still
 judged against a table generated from real heads.
 
@@ -328,7 +331,7 @@ def selftest(gitroot, base):
                 # the figure would be typed off one line while the line that proves the lane discriminated says
                 # something else. The refusal has to name that mismatch, not just any refusal.
                 if mm is None and pin in (why or ""):
-                    print("OK  %s -> refused, and the reason names the conviction count" % label)
+                    print("OK  %s -> refused, and the reason names %r" % (label, pin))
                     out = 0
                 elif mm is not None:
                     print("BAD %s -> a tally the transcript contradicts still released a body" % label)
@@ -393,6 +396,7 @@ def selftest(gitroot, base):
         cp.write_text(t, encoding="utf-8", newline="")
         judged[0] += 1
         sp = fixture / "logs" / m["scratch"][0]
+        st = sp.read_text(encoding="utf-8", errors="replace")
         sp.unlink()
         mm, why = measure(gitroot, base, fixture=fixture)
         if mm is None:
@@ -400,7 +404,22 @@ def selftest(gitroot, base):
         else:
             bad += 1
             print("BAD a missing cited record still released a body")
-        judged[0] += 1
+        # Restored, because a fixture that stays missing its inventory judges every later plant against the wrong
+        # refusal: the first run of the five attribution plants reported "the bundle does not hold" for all of them,
+        # which is the deleted file talking, not the planted arithmetic.
+        sp.write_text(st, encoding="utf-8", newline="")
+        if (fixture / "logs" / m["scratch"][0]).read_text(encoding="utf-8", errors="replace") != st:
+            bad += 1
+            judged[0] += 1
+            print("BAD the deleted record did not come back byte-identically, so the states below judge a mutant")
+        else:
+            same2, _ = measure(gitroot, base, fixture=fixture)
+            judged[0] += 1
+            if same2 is None or body(same2) != real:
+                bad += 1
+                print("BAD the fixture does not reproduce the live body after the record is restored")
+            else:
+                print("OK  the record is restored and the fixture reproduces the live body again")
         # The Limits sentence is now built from the attribution record, so each of its arithmetic agreements has to be
         # proven to bite: an Actions red hidden behind the deployment ones, a name missing from the list it counts, a
         # comparator number the counts were not computed over, and a moved red whose two descriptions of itself stop
