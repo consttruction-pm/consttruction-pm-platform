@@ -103,7 +103,7 @@ Submenu mappings:
 | Job Services / Job Status | Retired from workspace - superseded 2026-12-20: Help v26 Ch.11 "Choose Tools, Job Services." (engineering pages.txt:23579) is mounted as the Tools menu row `tools.job-services` on Alt-T, J and its toolbar button, over `p6-job-services.v1` (apps/web/src/workspace-job-services.ts, register src/construction_pm/job_services.py), PR #2601. Status PARTIAL, not VERIFIED: the Job Service Server component is absent, so a job is stored and scheduled but never executed, and the keyboard-parity row K092 and the blocked-divergence entry that quote this cell were measured before the menu row existed. |
 | Visualizer | Replaced by Activity Network + Trace Logic |
 | Approvals > Timesheets | Out of scope |
-| Publish Project Web Site | Disabled: local preview is read-only and no publishing service exists |
+| Publish Project Web Site | Superseded 2026-12-20 (PUB-001): Tools > Publish > Project Web Site opens the Project Web Site Publisher window over `p6-project-website.v1` (`apps/web/src/workspace-project-website.ts`, `src/construction_pm/project_website.py`) with the Publish rail button `publish.web` running the same command. Status WIRED_WRITE, not VERIFIED: a static HTML site is rendered from the stored WBS, Activities, Resources, Roles, Documents and Issues, listed, retrieved from `/api/projects/<id>/p6/project-websites/<id>/files/index.html` and deleted alone; Help Ch.10 printed pp.1-5 of 5 Graphics/Reports tabs and per-element scheme editing are not built, and the keyboard-parity rows K102/K103 were measured before the menu row existed. |
 | Tasks / EPPM-only fields | Retired by edition boundary |
 
 ## Naming rules

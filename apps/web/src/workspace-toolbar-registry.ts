@@ -160,7 +160,7 @@ const R = {
   // not available" reason would contradict the product. The organising half
   // shipped too - Report Groups and Batch Reports hold stored contracts and
   // their rows run dialogs - so their reasons are gone with the dead rows.
-  publish: reason("Publishing writes to an external target; this deployment exposes no publishing endpoint", "انتشار به مقصدی بیرونی می‌نویسد؛ این محیط پایانهٔ انتشار ارائه نمی‌دهد"),
+  publish: reason("Publishing to PDF or Excel is not implemented in this workspace", "انتشار به PDF یا Excel در این محیط کار پیاده‌سازی نشده است"),
   admin: reason("Requires the project administrator role", "به نقش مدیر پروژه نیاز دارد"),
   activitiesWindow: reason("Switch to the Activities window to use this command", "برای استفاده از این فرمان به پنجرهٔ فعالیت‌ها بروید"),
   layout: reason("This project has no saved layout to write", "این پروژه چیدمان ذخیره‌شده‌ای برای نوشتن ندارد"),
@@ -429,7 +429,9 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // Right rail — Publish.
   cmd("publish.pdf", { en: "Publish to PDF", fa: "انتشار به PDF" }, "export", ["publish"], run("file.print"), { disabledReason: always(R.publish) }),
   cmd("publish.excel", { en: "Publish to Excel", fa: "انتشار به Excel" }, "excel", ["publish"], run("file.print"), { disabledReason: always(R.publish) }),
-  cmd("publish.web", { en: "Publish to Web Site", fa: "انتشار به وب" }, "workspace", ["publish"], run("file.print"), { disabledReason: always(R.publish) }),
+  // PUB-001: the Project Web Site Publisher ships (Help Ch.10, printed pp.1-5 of 5), so the
+  // Publish rail button opens the same window the Tools menu row opens over p6-project-website.v1.
+  cmd("publish.web", { en: "Publish to Web Site", fa: "انتشار به وب" }, "workspace", ["publish"], run("tools.publish.site")),
 
   // Right rail — Standard Reports.
   cmd("reports.open", { en: "Reports", fa: "گزارش‌ها" }, "reports", ["standard-reports"], win("reports")),
