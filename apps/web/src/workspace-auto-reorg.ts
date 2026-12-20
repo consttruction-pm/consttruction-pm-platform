@@ -60,6 +60,16 @@ export function applyAutoReorg<T>(
 
 export class AutoReorgController {
   private readonly switches = new Map<AutoReorgWindow, WindowSwitch>();
+  private revision = 0;
+
+  /**
+   * Monotonic counter advanced whenever the held order is released or the switch flips. The
+   * Activity Network holds its own box coordinates beside this controller and reads the epoch to
+   * know when Help's always-reorganize actions released that snapshot too.
+   */
+  get epoch(): number {
+    return this.revision;
+  }
 
   /** Help's default: auto-reorganization is enabled until the operator switches it off. */
   isEnabled(window: AutoReorgWindow): boolean {
@@ -81,6 +91,7 @@ export class AutoReorgController {
     state.off = !state.off;
     state.frozen = null;
     this.switches.set(window, state);
+    this.revision += 1;
     return state.off;
   }
 
@@ -92,16 +103,19 @@ export class AutoReorgController {
   reorganize(window?: string): void {
     if (window === undefined) {
       for (const state of this.switches.values()) state.frozen = null;
+      this.revision += 1;
       return;
     }
     if (!isAutoReorgWindow(window)) return;
     const state = this.switches.get(window);
     if (state) state.frozen = null;
+    this.revision += 1;
   }
 
   /** Closing the project or logging out switches auto-reorganization back on everywhere. */
   resetAll(): void {
     this.switches.clear();
+    this.revision += 1;
   }
 
   /** The order currently held for a window, or null when the window organizes on every repaint. */

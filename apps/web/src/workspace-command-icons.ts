@@ -124,6 +124,9 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "view.top-table": "table",
   "view.top-table-gantt": "gantt",
   "view.top-network": "network",
+  // Help Ch.7 p.22: View ▸ Activity Network ▸ Activity Network Options opens the layout dialog.
+  "view.activity-network": "network",
+  "view.network-options": "settings",
   "view.bottom-details": "activity",
   "view.bottom-trace": "tracking",
   "view.bottom-usage-spreadsheet": "activity",

@@ -73,6 +73,7 @@ import {
   isWorkspaceTopLayoutAvailable,
   isWorkspaceTraceLogicAvailable,
   isWorkspaceUsageAvailable,
+  openActivityNetworkOptions,
   readWorkspaceBottomLayout,
   readWorkspaceTopLayout,
   renderMainWorkspace,
@@ -4169,6 +4170,12 @@ function renderApp(
         // is on (engineering pages.txt:24299-24301), so the held order is released before the repaint.
         autoReorg.reorganize(state.activeMenu);
         renderApp(container, state, persistence);
+        return;
+      }
+      case "view.network-options": {
+        // Help Ch.7 printed p.22 of 48: View ▸ Activity Network ▸ Activity Network Options.
+        if (state.activeMenu !== "schedule") return;
+        openActivityNetworkOptions(container);
         return;
       }
       // WS-011 — View, Tab Groups, New Horizontal / New Vertical / Merge all (engineering pages.txt:1738-
