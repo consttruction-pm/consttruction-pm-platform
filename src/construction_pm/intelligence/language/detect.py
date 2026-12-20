@@ -229,7 +229,11 @@ def detect_language(text: object, *, default: str = "en") -> LanguageProfile:
     best_negative, best_language, best_script, best_evidence = scored[0]
     if best_language == "tr" and turkish >= 2:
         return _profile("tr", best_script, 0.8, (best_evidence, f"latin={counts['latin']}"), counts)
-    if best_language == "es" and spanish >= 2:
+    if best_language == "es" and spanish >= 2 and spanish >= french:
+        # "la" and "de" belong to French as much as to Spanish, so a sentence that carries
+        # strictly more French evidence than Spanish evidence is not stolen by those two
+        # shared words. A tie keeps the previous Spanish reading, which is what every
+        # Spanish request in the fixtures actually relies on.
         return _profile("es", best_script, 0.8, (best_evidence, f"latin={counts['latin']}"), counts)
     if base in {"de", "fr"}:
         return _profile(base, "Latin", 0.75, (f"knowledge_locale={base}",), counts)

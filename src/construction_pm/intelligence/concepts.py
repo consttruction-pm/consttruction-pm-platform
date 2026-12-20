@@ -821,6 +821,28 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
         ("ऑडिट", "लेखा परीक्षण"),
         en=("audit", "audits", "audit log", "audit history"),
     ),
+    # The knowledge corpus is its own subject: the published help cards, the project's
+    # knowledge entries and the assistant's learning memory. The terminology stays clear of
+    # the ``document`` concept's words ("document"/"سند"/"文档"), because the Work Products
+    # and Documents library is a different register the same reader can ask for, and a
+    # sentence that names both must stay decidable rather than become a coin toss.
+    _concept(
+        "knowledge",
+        "general",
+        "knowledge base",
+        "The published engineering help cards, this project's own knowledge entries and the "
+        "assistant's learning memory that the deterministic assistant answers from.",
+        ("دانش", "پایگاه دانش", "راهنما", "آموزش"),
+        ("معرفة", "قاعدة المعرفة", "الدليل"),
+        ("bilgi", "bilgi tabanı", "yardım"),
+        ("connaissance", "base de connaissances", "aide"),
+        ("wissen", "wissensdatenbank", "hilfe"),
+        ("conocimiento", "base de conocimiento", "ayuda"),
+        ("знание", "база знаний", "справка"),
+        ("知识", "知识库", "帮助"),
+        ("ज्ञान", "ज्ञान आधार", "सहायता"),
+        en=("knowledge", "knowledge base", "help", "how to"),
+    ),
 )
 
 

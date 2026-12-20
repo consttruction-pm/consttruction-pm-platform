@@ -815,3 +815,107 @@ def test_an_audit_history_request_finds_its_registered_command(
     assert resolution.command.command_name == "audit.read"
     assert resolution.language == code
     assert resolution.command.payload == {"limit": 50}
+
+
+# The ten requests for the engineering knowledge corpus (``knowledge.*``). Each names the
+# knowledge base in its own language and nothing that would decide between the three ids.
+KNOWLEDGE_CORPUS_SENTENCES: dict[str, str] = {
+    "fa": "نمایش پایگاه دانش",
+    "en": "show the knowledge base",
+    "ar": "اعرض قاعدة المعرفة",
+    "tr": "bilgi tabanını göster",
+    "fr": "afficher les fiches de connaissances",
+    "de": "wissensdatenbank anzeigen",
+    "es": "mostrar la base de conocimiento",
+    "ru": "показать базу знаний",
+    "zh": "显示知识库",
+    "hi": "ज्ञान आधार दिखाएँ",
+}
+
+
+@pytest.fixture(scope="module")
+def knowledge_tools() -> dict:
+    """The three real corpus tools built over the canonical KnowledgeAPI."""
+
+    import sqlite3
+
+    from construction_pm.ai_action_activity_tools import (
+        SQLiteAIActionExecutionIdempotencyStore,
+    )
+    from construction_pm.ai_action_knowledge_tools import (
+        KnowledgeToolDependencies,
+        build_knowledge_tools,
+    )
+    from construction_pm.application.authorization import default_project_policy
+    from construction_pm.backend_p0.transactions import SQLiteTransactionManager
+    from construction_pm.knowledge.runtime import compose_knowledge_services
+    from construction_pm.knowledge.sqlite_store import SqliteKnowledgeStore
+
+    connection = sqlite3.connect(":memory:")
+    services = compose_knowledge_services(
+        policy=default_project_policy(), store=SqliteKnowledgeStore(connection)
+    )
+    tools = build_knowledge_tools(
+        dependencies=KnowledgeToolDependencies(
+            knowledge_api=services.api, authorization_policy=default_project_policy()
+        ),
+        idempotency_store=SQLiteAIActionExecutionIdempotencyStore(connection),
+        transaction_manager=SQLiteTransactionManager(connection),
+    )
+    try:
+        yield {tool.tool_name: tool for tool in tools}
+    finally:
+        connection.close()
+
+
+@pytest.mark.parametrize("code", ASSISTANT_LANGUAGES)
+def test_a_knowledge_corpus_request_offers_the_three_registered_commands(
+    code: str, live_tools: dict, knowledge_tools: dict
+) -> None:
+    registry = {**live_tools, **knowledge_tools}
+    resolution = resolve_request(
+        KNOWLEDGE_CORPUS_SENTENCES[code],
+        tools=registry,
+        language=code,
+        today="2026-12-20",
+    )
+    # The family is found in every language, and the engine asks which of its three
+    # commands the engineer means instead of guessing: listing the corpus, reading one
+    # card and asking a question need different parameters.
+    assert resolution.status == "clarification", (code, resolution.code, resolution.reply)
+    assert resolution.code == "AMBIGUOUS"
+    assert set(resolution.options) == {"/knowledge.search", "/knowledge.read", "/knowledge.ask"}
+    assert resolution.language == code
+    assert resolution.command is None
+
+
+def test_the_corpus_does_not_steal_the_document_library_request(
+    live_tools: dict, knowledge_tools: dict, document_tools: dict
+) -> None:
+    # A sentence that names the document register is answered by the document library,
+    # not by the corpus: the ``knowledge`` concept deliberately shares no terminology with
+    # the ``document`` one, so the two read families stay decidable against each other.
+    registry = {**live_tools, **document_tools, **knowledge_tools}
+    resolution = resolve_request(
+        DOCUMENT_LIBRARY_SENTENCES["en"], tools=registry, language="en", today="2026-12-20"
+    )
+    assert resolution.status == "resolved", (resolution.code, resolution.reply)
+    assert resolution.command.command_name == "document.search"
+
+
+def test_the_corpus_does_not_hijack_a_request_about_a_specific_register(
+    live_tools: dict, knowledge_tools: dict
+) -> None:
+    # ``knowledge`` deliberately owns no document, audit or activity wording, so a
+    # sentence that names the critical path still reaches the schedule command even
+    # though it also mentions the knowledge base.
+    registry = {**live_tools, **knowledge_tools}
+    resolution = resolve_request(
+        "search the knowledge base for the critical path",
+        tools=registry,
+        language="en",
+        today="2026-12-20",
+    )
+    assert resolution.command is not None, (resolution.code, resolution.reply)
+    assert resolution.command.command_name == "schedule.critical_path"
+

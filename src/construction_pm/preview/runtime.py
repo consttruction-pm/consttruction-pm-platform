@@ -73,6 +73,9 @@ from construction_pm.ai_action_bid_tools import build_bid_dependencies
 from construction_pm.ai_action_team_tools import build_team_dependencies
 from construction_pm.ai_action_document_tools import DocumentToolDependencies
 from construction_pm.ai_action_audit_tools import AuditToolDependencies
+from construction_pm.ai_action_knowledge_tools import KnowledgeToolDependencies
+from construction_pm.knowledge.runtime import compose_knowledge_services
+from construction_pm.knowledge.sqlite_store import SqliteKnowledgeStore
 from construction_pm.ai_action_report_intelligence_tools import ReportToolDependencies
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
@@ -2458,6 +2461,53 @@ def open_preview_runtime(
             policy,
         ),
     )
+    # The deterministic knowledge/assistant surface is mounted in front of the
+    # lifecycle application. It owns only /api/knowledge* and the project
+    # knowledge route; every other request is delegated unchanged.
+    knowledge_database = (
+        os.environ.get("CUBI_KNOWLEDGE_DB", "").strip()
+        or str(database.parent / "knowledge.sqlite3")
+    )
+    knowledge_plan_port = MasterDataPlanPort(
+        wbs_api=P6WBSMasterAPI(
+            repositories.wbs,
+            policy,
+            checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
+        ),
+        activity_api=P6ActivityMasterAPI(
+            repositories.activities,
+            policy,
+            checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
+            wbs_repository=repositories.wbs,
+        ),
+        relationship_api=P6RelationshipAPI(
+            repositories.relationships,
+            policy,
+            repositories.activities,
+            checkout_lease=checkout_lease,
+        ),
+        settings_port=RealScheduleSettingsWriter(
+            publication_api=snapshot_api,
+            calendar_repository=repositories.calendars,
+            calendar_snapshot_repository=repositories.calendar_snapshots,
+            settings_repository=repositories.settings,
+        ),
+        snapshot_api=snapshot_api,
+    )
+    # The corpus is composed once, outside the assistant gate: the /api/knowledge*
+    # routes mount this object and the assistant tools below bind the same
+    # KnowledgeAPI, so a card the engineer publishes in the Knowledge window is
+    # the card the assistant cites, with no second retrieval path to drift.
+    knowledge_services = compose_knowledge_services(
+        policy=policy,
+        store=SqliteKnowledgeStore(knowledge_database),
+        lifecycle_api=lifecycle_api,
+        plan_port=knowledge_plan_port,
+        clock=PreviewClock().now,
+    )
     if ai_actions_enabled:
         action_store = SQLiteAIActionRuntimeStore(connection)
         idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
@@ -2558,6 +2608,14 @@ def open_preview_runtime(
         # The audit history tool reads the same CentralAuditAPI the /audit route serves.
         ai_audit_dependencies = AuditToolDependencies(
             central_audit_api=central_audit_api,
+            authorization_policy=policy,
+            project_access=project_access,
+            clock=PreviewClock().now,
+        )
+        # The corpus tools read the same KnowledgeAPI the /api/knowledge* middleware mounts,
+        # so the assistant cites the cards, project entries and memory the window shows.
+        ai_knowledge_dependencies = KnowledgeToolDependencies(
+            knowledge_api=knowledge_services.api,
             authorization_policy=policy,
             project_access=project_access,
             clock=PreviewClock().now,
@@ -2696,6 +2754,7 @@ def open_preview_runtime(
                     teams=ai_team_dependencies,
                     documents=ai_document_dependencies,
                     audit=ai_audit_dependencies,
+                    knowledge=ai_knowledge_dependencies,
                 ),
                 project_plan_tool,
             ),
@@ -2865,42 +2924,6 @@ def open_preview_runtime(
             policy,
             repositories.transaction_manager,
         )
-    )
-    # The deterministic knowledge/assistant surface is mounted in front of the
-    # lifecycle application. It owns only /api/knowledge* and the project
-    # knowledge route; every other request is delegated unchanged.
-    knowledge_database = (
-        os.environ.get("CUBI_KNOWLEDGE_DB", "").strip()
-        or str(database.parent / "knowledge.sqlite3")
-    )
-    knowledge_plan_port = MasterDataPlanPort(
-        wbs_api=P6WBSMasterAPI(
-            repositories.wbs,
-            policy,
-            checkout_lease=checkout_lease,
-            id_lengths=id_lengths_policy,
-            data_limits=data_limits_policy,
-        ),
-        activity_api=P6ActivityMasterAPI(
-            repositories.activities,
-            policy,
-            checkout_lease=checkout_lease,
-            id_lengths=id_lengths_policy,
-            wbs_repository=repositories.wbs,
-        ),
-        relationship_api=P6RelationshipAPI(
-            repositories.relationships,
-            policy,
-            repositories.activities,
-            checkout_lease=checkout_lease,
-        ),
-        settings_port=RealScheduleSettingsWriter(
-            publication_api=snapshot_api,
-            calendar_repository=repositories.calendars,
-            calendar_snapshot_repository=repositories.calendar_snapshots,
-            settings_repository=repositories.settings,
-        ),
-        snapshot_api=snapshot_api,
     )
     # Cut / Copy / Paste / Delete is owned by one transactional service over
     # the canonical activity and WBS repositories, so the preview Edit menu
@@ -3149,8 +3172,7 @@ def open_preview_runtime(
         clock=PreviewClock(),
         ai_action_runtime=ai_action_runtime,
         form_builder_api=form_builder_api,
-        knowledge_database=knowledge_database,
-        knowledge_plan_port=knowledge_plan_port,
+        knowledge_services=knowledge_services,
     )
     # The health block reports what the composition mounted, not what the environment
     # asked for: a flag that survived a refused mount would tell a browser journey the
