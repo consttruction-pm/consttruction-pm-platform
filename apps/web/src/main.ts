@@ -7697,6 +7697,8 @@ function renderApp(
         // Help menu row and F1, so the cached pair is re-read and the shell repainted.
         activeOnlineHelpProjectId = null;
         activeOnlineHelpPreference = null;
+        activeTimeAbbrevProjectId = null;
+        activeTimeAbbrev = {};
         void loadActiveOnlineHelpPreference(container, state.context);
       },
     });
@@ -8092,6 +8094,29 @@ function activeActivityDurationDefaultFor(projectId: string): string {
 let activeOnlineHelpProjectId: string | null = null;
 let activeOnlineHelpPreference: { url: string; enabled: boolean; f1Online: boolean } | null = null;
 const activeOnlineHelpInflight = new Set<string>();
+// ADM-004c: the Admin Preferences Time Periods abbreviations (Help ch.14 printed p.173) the
+// duration/unit display labels obey; keyed to the project whose preferences were read.
+type AdminTimeAbbreviations = Partial<Record<"hour" | "day" | "week" | "month" | "year", string>>;
+let activeTimeAbbrevProjectId: string | null = null;
+let activeTimeAbbrev: AdminTimeAbbreviations = {};
+
+function adminTimeAbbreviationsOf(preferences: { timePeriods?: { abbreviations?: Record<string, string> } | null } | null): AdminTimeAbbreviations {
+  const raw = preferences?.timePeriods?.abbreviations ?? {};
+  const out: AdminTimeAbbreviations = {};
+  const pairs: ReadonlyArray<readonly ["hour" | "day" | "week" | "month" | "year", string]> = [
+    ["hour", "abbreviationHour"],
+    ["day", "abbreviationDay"],
+    ["week", "abbreviationWeek"],
+    ["month", "abbreviationMonth"],
+    ["year", "abbreviationYear"],
+  ];
+  for (const [unit, key] of pairs) {
+    const value = typeof raw[key] === "string" ? raw[key].trim() : "";
+    if (value.length > 0 && value.length <= 12) out[unit] = value;
+  }
+  return out;
+}
+
 
 async function loadActiveOnlineHelpPreference(
   container: HTMLElement,
@@ -8114,12 +8139,20 @@ async function loadActiveOnlineHelpPreference(
       ? url.length > 0
       : result.data.onlineHelpEnabled === true && url.length > 0;
     const f1Online = enabled && result.data.onlineHelpF1Enabled === true;
+    const nextAbbrev = adminTimeAbbreviationsOf(result.data);
+    const abbrevChanged = activeTimeAbbrevProjectId !== projectId
+      || JSON.stringify(activeTimeAbbrev) !== JSON.stringify(nextAbbrev);
+    activeTimeAbbrevProjectId = projectId;
+    activeTimeAbbrev = nextAbbrev;
+    // Keep the one presentation object every renderer reads in step with the stored row.
+    visualPreferences.presentation.formats.timeAbbreviations = nextAbbrev;
     const previous = activeOnlineHelpProjectId === projectId ? activeOnlineHelpPreference : null;
     if (
       previous !== null
       && previous.url === url
       && previous.enabled === enabled
       && previous.f1Online === f1Online
+      && !abbrevChanged
     ) {
       return;
     }

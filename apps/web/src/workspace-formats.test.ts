@@ -244,6 +244,24 @@ test("units/time reads as a rate or a percentage on declared data only", () => {
   assert.equal(formatUnitsTime(8, "day", 0, asPercent), null);
 });
 
+test("ADM-004c: the stored Admin Preferences abbreviations label time values", () => {
+  // Help ch.14 printed p.173: "For each time period increment, specify the abbreviation you
+  // want to use when displaying time unit values". A stored map overrides only the units it names.
+  const custom = normalizeFormats({
+    units: { unit: "day", decimals: 0, showLabel: true },
+    durations: { unit: "day", decimals: 0, showLabel: true },
+    timeAbbreviations: { day: "روز", hour: "ساعت", week: "wk", bogus: "x", year: "" },
+  });
+  assert.deepEqual(custom.timeAbbreviations, { day: "روز", hour: "ساعت", week: "wk" });
+  assert.equal(formatDurationQuantity(5, "day", custom, factors), "5 روز");
+  assert.equal(formatWorkQuantity(5, "day", custom, factors), "5 روز");
+  assert.equal(formatUnitsTime(8, "day", 8, custom), "8 ساعت/روز");
+  // Units the row does not name keep the built-in labels; empty duration cells keep defaults.
+  assert.equal(formatDurationQuantity(5, "day", normalizeFormats({ durations: { showLabel: true } }), factors), "5 d");
+  const defaulted = normalizeFormats({ timeAbbreviations: { day: "x".repeat(13) } });
+  assert.deepEqual(defaulted.timeAbbreviations, {});
+});
+
 test("a stored rate triple prints only what its own components support", () => {
   assert.equal(formatStoredRate("8", "day", "8", DEFAULT_FORMATS), "8h/d");
   // Canonical duration-unit spellings carry the same period.

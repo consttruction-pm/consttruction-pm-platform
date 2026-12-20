@@ -8505,8 +8505,8 @@ test("an abbreviation is capped at CUBI's own guard and the tab says it is CUBI'
   const sent = sentBody(mounted).time_periods as Record<string, unknown>;
   assert.equal((sent.abbreviation_day as string).length, ADMIN_TIME_PERIOD_ABBREVIATION_MAX);
   assert.equal(sent.abbreviation_day, "daysdaysdaysd".slice(0, 12));
-  // p. 173 asks for the abbreviations but no surface displays them yet; the tab states the gap.
-  assert.match(mounted.host.innerHTML, /no display surface reads them yet/);
+  // ADM-004c: the stored abbreviations drive the workspace duration/unit labels; the tab says so.
+  assert.match(mounted.host.innerHTML, /label time-unit values in the workspace/);
 });
 
 test("the F1 mark is unreachable while the Online Help URL is blank", async () => {

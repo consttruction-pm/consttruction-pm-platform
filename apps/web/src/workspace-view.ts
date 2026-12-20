@@ -6709,7 +6709,7 @@ function formatCellText(
   if (isWorkUnitColumn(column.dataType, column.unit) && Number.isFinite(numeric)) {
     // A unit-typed column declares no time dimension, so only the decimal count
     // and label rules of the Units Format apply to it.
-    const formatted = formatUnitCount(numeric, context.formats.units, null);
+    const formatted = formatUnitCount(numeric, context.formats.units, null, context.formats.timeAbbreviations);
     if (formatted !== null) return formatted;
   }
   if (isCostColumn(column.dataType, column.unit) && Number.isFinite(numeric)) {
