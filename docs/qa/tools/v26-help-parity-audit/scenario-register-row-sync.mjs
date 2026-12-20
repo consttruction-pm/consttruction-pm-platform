@@ -65,6 +65,11 @@ const HARNESS = [
   // the witness stamp in the same unit, so their rows are re-scored from CI artifacts like every row above.
   "toolbar-rails-v26",
   "context-menus-v26",
+  // CB-58: WS-004 and WS-006 leave the hand-written-log vocabulary with this unit. `workspace-window-tabs-v26`
+  // is converted to the shared boot and the CI artifact path here; `activity-multi-select-v26` was converted by
+  // CB-50 and its row has been cited from an isolated local log ever since, so both are re-scored from artifacts.
+  "workspace-window-tabs-v26",
+  "activity-multi-select-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 

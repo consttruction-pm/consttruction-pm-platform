@@ -13,8 +13,14 @@
 //
 //   node scenario-contract-parity.mjs --old=origin/main     # the real gate
 //   CB53_PARITY_CONTROL=1 node scenario-contract-parity.mjs --old=origin/main
-//       # self-test: plants a deleted assertion and a broken in-page body in a scratch copy of each harness and
-//       # requires this file to call both reds. An always-green parity gate certifies nothing.
+//       # self-test: plants three defects in scratch copies of each harness - a deleted observation, the same
+//       # observation with its comparison inverted, and a broken in-page body - and requires each to be named by
+//       # its own finding. An always-green parity gate certifies nothing. The first two are planted only on an
+//       # observation the old walk also made, because a predicate the conversion invented has nothing for an
+//       # old->new comparison to notice. The inversion looks for its operator inside the condition and not the
+//       # failure message, and moves on to the next mirrored observation when a condition holds no comparison at
+//       # all - a harness like context-menus-v26, whose graded observations are template-shaped checks, then
+//       # plants two mutants rather than three.
 //
 // The in-page bodies are compiled with new Function and never called: this file executes no page code and reads
 // only source from the named refs. Portable: the repo root comes from this file's own location, CUBI_REPO points
@@ -47,6 +53,11 @@ const HARNESS = [
   // helper rather than scenario(), which is why checkPair() reads both.
   "toolbar-rails-v26",
   "context-menus-v26",
+  // CB-58: WS-004 and WS-006. `workspace-window-tabs-v26` moves onto the witness contract in this unit (it used
+  // to boot unconditionally and publish only under docs/workspace/evidence); `activity-multi-select-v26` was
+  // converted by CB-50 but never re-scored from CI, so its contract is compared like the rest.
+  "workspace-window-tabs-v26",
+  "activity-multi-select-v26",
 ];
 
 function readTree(ref, name) {
@@ -251,6 +262,7 @@ const scratch = mkdtempSync(path.join(tmpdir(), "cubi-scenario-parity-"));
 const reds = [];
 const lines = [];
 let compared = 0;
+let mutantsPlanted = 0;
 try {
   for (const name of HARNESS) {
     const oldSrc = readTree(OLD_REF, name);
@@ -260,11 +272,18 @@ try {
     compared++;
 
     if (CONTROL) {
-      // Two planted defects, each aimed at one claim of the real run. Mutant A deletes one observation whose
-      // argument text occurs exactly once, so a hit cannot be a coincidence of duplicated conditions. Which call
-      // is "the observation" differs by harness: the CB-53 batch asserts with assert(), context-menus grades with
-      // labeled check() calls - so the mutant and the finding the gate must print are chosen together. Mutant B
+      // Three planted defects, each aimed at one claim of the real run, and each needing its own finding: one
+      // mutant that carries two defects reports one finding and looks like a pass for the other.
+      //
+      // Mutant A deletes an observation, mutant B keeps the call and inverts its comparison (the shape a
+      // "simplified" step takes when the harness author flips a predicate and nobody reads the diff), mutant C
       // appends unbalanced tokens to the first in-page body, which is what a careless template edit looks like.
+      //
+      // A and B have to be planted on an observation the OLD walk also made. That distinction is what CB-58
+      // learned the hard way: this gate compares old assertions into the new file, so deleting an assertion the
+      // conversion invented — CB-58's new precondition scenario is exactly that — changes nothing the gate is
+      // looking at, and the run reported the gate as vacuous when the mutant was simply unobservable. A harness
+      // with no mirrored observation left to falsify is a refusal, not a pass.
       const assertSites = callSites(newSrc, "assert");
       const sites = assertSites.length ? assertSites : callSites(newSrc, "check").filter((s) => /^\s*["'`]/.test(s.args));
       const expectedKind = assertSites.length ? "assertion predicate is gone" : "check observation is gone";
@@ -272,26 +291,67 @@ try {
       // argument list. Using the whole assert args here would pick a call whose *message* is unique while its
       // condition recurs elsewhere, and the deletion would then look like no loss at all.
       const siteKey = (s) => norm(assertSites.length ? predicate(s.args) : s.args);
-      const unique = sites.find((s) => {
+      const oldHay = norm(oldSrc);
+      const mirrored = sites.filter((s) => {
         const p = siteKey(s);
-        return p.length >= 20 && newSrc.split(p).length - 1 === 1;
-      }) ?? sites[0];
-      let mutant = unique
-        ? newSrc.slice(0, unique.start) + "/* planted: observation deleted */" + newSrc.slice(unique.end + 1)
-        : newSrc.replace("function assert(", "function assertUnusedGuard(");
-      const bodySites = pageBodySites(mutant);
-      let brokeBody = false;
+        return p.length >= 20 && newSrc.split(p).length - 1 === 1 && (oldHay.includes(p) || oldHay.includes(siteKey(s).replace(/\b(?:report|ref)\./g, "")));
+      });
+      const unique = mirrored[0] ?? null;
+      const cases = [];
+      if (unique) {
+        const p = siteKey(unique);
+        cases.push(["deleted_observation", newSrc.slice(0, unique.start) + "/* planted: observation deleted */" + newSrc.slice(unique.end + 1), expectedKind]);
+        // B: a comparison reversed, on whichever mirrored observation actually has one. The gate keys on text, so
+        // a flipped operator is a lost observation whatever else survived around it — provided the operator is in
+        // the condition. Searching the whole argument list finds the ">" of an "=>" that sits in the failure
+        // message, and mutating the message leaves the predicate untouched: the run then reports the gate as
+        // vacuous for a defect that was never planted. predicate() stops at the first top-level comma for the
+        // same reason. A site whose condition is a bare `a || b` has no comparison to flip, so the next mirrored
+        // site is tried; a harness with none plants two mutants rather than three.
+        const OPERATORS = ["!==", "===", ">=", "<=", "==", "!=", ">", "<"];
+        const FLIP = { "!==": "===", "===": "!==", ">=": "<=", "<=": ">=", "==": "!=", "!=": "==", ">": "<=", "<": ">=" };
+        for (const site of mirrored) {
+          const pred = predicate(site.args);
+          const found = [];
+          for (const op of OPERATORS) {
+            let i = pred.indexOf(op);
+            while (i >= 0) {
+              // ">" is also the tail of "=>" and of a generic "<T>"; only a comparison counts.
+              if (op === ">" && /[=!<>]/.test(pred[i + 1] ?? "")) break;
+              if (op === "<" && pred[i + 1] === "<") break;
+              found.push({ op, i });
+              i = pred.indexOf(op, i + 1);
+            }
+          }
+          found.sort((x, y) => x.i - y.i || y.op.length - x.op.length);
+          const at = found.find((c) => !/[=!<>+\-*/%&|^]/.test(pred[c.i - 1] ?? ""));
+          if (!at) continue;
+          const argsStart = site.start + site.fn.length + 1;
+          const flipped = pred.slice(0, at.i) + FLIP[at.op] + pred.slice(at.i + at.op.length);
+          cases.push(["inverted_operator", newSrc.slice(0, argsStart) + flipped + newSrc.slice(argsStart + site.args.length), expectedKind]);
+          break;
+        }
+      }
+      const bodySites = pageBodySites(newSrc);
       if (bodySites.length) {
         const victim = bodySites[0];
-        mutant = mutant.slice(0, victim.end) + " )));; {{" + mutant.slice(victim.end);
-        brokeBody = true;
+        cases.push(["broken_page_body", newSrc.slice(0, victim.end) + " )));; {{" + newSrc.slice(victim.end), "in-page body"]);
       }
-      writeFileSync(path.join(scratch, name + ".mjs"), mutant);
-      const { findings: found } = checkPair(oldSrc, mutant);
-      const caught = found.some((f) => f.startsWith(expectedKind))
-        && (!brokeBody || found.some((f) => f.startsWith("in-page body")));
-      lines.push("CONTROL " + name + " caught=" + caught + " sites=" + sites.length + " expected=" + expectedKind + " bodies=" + bodySites.length + " findings=" + found.length + " first=" + (found[0] || "none").slice(0, 80));
-      if (!caught) reds.push("control: " + name + " survived a planted mutant, so this gate cannot see the defect class it claims to catch");
+      if (!unique || !cases.length) {
+        reds.push("control: " + name + " has no observation the " + OLD_REF + " walk also made, so this gate cannot be falsified on it and certifies nothing there");
+        lines.push("CONTROL " + name + " plantable=no mirrored=" + mirrored.length + " sites=" + sites.length + " bodies=" + bodySites.length);
+        continue;
+      }
+      let escaped = 0;
+      for (const [tag, mutant, expect] of cases) {
+        mutantsPlanted += 1;
+        writeFileSync(path.join(scratch, name + "." + tag + ".mjs"), mutant);
+        const { findings: found } = checkPair(oldSrc, mutant);
+        const caught = found.some((f) => f.startsWith(expect));
+        if (!caught) escaped++;
+        lines.push("CONTROL " + name + " " + tag + " caught=" + caught + " findings=" + found.length + " first=" + (found[0] || "none").slice(0, 80));
+      }
+      if (escaped) reds.push("control: " + name + " let " + escaped + " of " + cases.length + " planted mutants escape, so this gate cannot see the defect class it claims to catch");
       continue;
     }
 
@@ -332,13 +392,16 @@ try {
   if (compared !== HARNESS.length) {
     reds.push("coverage: " + compared + " of " + HARNESS.length + " harnesses were compared, so this run certifies less than its name claims");
   }
+  if (CONTROL && mutantsPlanted < HARNESS.length * 2) {
+    reds.push("control: only " + mutantsPlanted + " mutants were planted for " + HARNESS.length + " harnesses, so this control ran less than two defects per file and cannot call the gate non-vacuous");
+  }
   console.log("old_ref=" + OLD_REF + " old_repo=" + oldRepo + " new_tree=" + repo + " compared=" + compared + "/" + HARNESS.length + (CONTROL ? " MODE=planted-mutant-control" : ""));
   if (CONTROL) {
     // Control mode answers a different question, so it must not print the shipping gate's verdict line: here a
     // green run means "every defect I planted was caught", never "the harnesses are fine".
     console.log(reds.length
       ? "CONTROL FAIL escaped=" + reds.length + " - the gate is vacuous for the class it claims to catch"
-      : "CONTROL PASS: all " + HARNESS.length + " planted mutants (one deleted assertion, one broken page body) were caught");
+      : "CONTROL PASS: all " + mutantsPlanted + " planted mutants (deleted observation, inverted comparison, broken page body) were caught across " + HARNESS.length + " harnesses");
     process.exit(reds.length ? 1 : 0);
   }
   console.log(reds.length ? "PARITY FAIL red=" + reds.length : "GREEN: no assertion lost, every in-page body compiles, every harness carries the scenario contract");
