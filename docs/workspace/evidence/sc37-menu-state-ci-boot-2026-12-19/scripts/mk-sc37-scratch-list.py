@@ -121,6 +121,11 @@ PATTERN_ROLES = [
      "an unstamped index selftest transcript, kept beside the stamped record that supersedes it"),
     (re.compile(r"^(ram|cpu)-probe.*\.ps1$"),
      "a host-pressure probe the lanes read between steps; it measures free memory and CPU, and touches nothing"),
+    (re.compile(r"^close-sc37-\d+\.sh$"),
+     "the mechanical half of the closure, in absolute paths; each part refuses at its own gate rather than "
+     "continuing on a red step"),
+    (re.compile(r"^controls-run-\w{9}\.log$"),
+     "the headstamp wrapper's own transcript for a controls run, named for the head the lane measured"),
 ]
 
 
