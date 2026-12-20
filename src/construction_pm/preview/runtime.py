@@ -72,6 +72,7 @@ from construction_pm.ai_action_coaching_tools import build_coaching_dependencies
 from construction_pm.ai_action_bid_tools import build_bid_dependencies
 from construction_pm.ai_action_team_tools import build_team_dependencies
 from construction_pm.ai_action_document_tools import DocumentToolDependencies
+from construction_pm.ai_action_audit_tools import AuditToolDependencies
 from construction_pm.ai_action_report_intelligence_tools import ReportToolDependencies
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
@@ -2545,6 +2546,13 @@ def open_preview_runtime(
             project_access=project_access,
             clock=PreviewClock().now,
         )
+        # The audit history tool reads the same CentralAuditAPI the /audit route serves.
+        ai_audit_dependencies = AuditToolDependencies(
+            central_audit_api=central_audit_api,
+            authorization_policy=policy,
+            project_access=project_access,
+            clock=PreviewClock().now,
+        )
         ai_action_runtime = AIActionRuntime(
             store=action_store,
             permission_adapter=permission_adapter,
@@ -2678,6 +2686,7 @@ def open_preview_runtime(
                     bids=ai_bid_dependencies,
                     teams=ai_team_dependencies,
                     documents=ai_document_dependencies,
+                    audit=ai_audit_dependencies,
                 ),
                 project_plan_tool,
             ),

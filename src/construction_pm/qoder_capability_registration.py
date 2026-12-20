@@ -51,6 +51,9 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "activity.create": "project.write",
     "activity.delete": "project.write",
     "activity.update": "project.write",
+    # The audit history tool reads the central audit register through the canonical
+    # CentralAuditAPI, whose list_project checks PROJECT_READ itself.
+    "audit.read": "project.read",
     "baseline.capture": "project.write",
     "baseline.variance": "project.read",
     # The legacy schedule tools are mapped to the permission their own service

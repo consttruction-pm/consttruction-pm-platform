@@ -244,16 +244,17 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    `cubi/project_select` with `revision_id`); without it the refusal is
    `GATEWAY_REVISION_REQUIRED`, which is correct behaviour but is a usability cliff for the plugin.
 5. **What Qoder discovers is the connector's surface, not the assistant's.** The connector now
-   registers 50 capabilities: the 26 `form_*` tools, `project.comparison`, the seven `report.*`
+   registers 51 capabilities: the 26 `form_*` tools, `project.comparison`, the seven `report.*`
    ids added when the report family was composed into `mcp_server_cli.main()`, the 13
    capability-family ids of
    [ASSISTANT_TOOL_REGISTRY.md Table E](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md)
-   (`compliance.*`, `risk.*`, `coaching.*`, `procurement.*`, `team.*`), and the three
+   (`compliance.*`, `risk.*`, `coaching.*`, `procurement.*`, `team.*`), the three
    Work Products and Documents reads (`document.search`, `document.read`, `document.version`)
-   added 2026-12-20. Of the 47 registered before that family, a `write`-level
-   member discovers 44 — `form_publish`, `form_update` and `form_workflow` are withheld by the grant
-   check — and a `read`-level member discovers 40; the three new reads were not re-measured through
-   the per-account authorizer, and raise those counts to 47 of 50 and 43 of 50 by arithmetic only.
+   and the central audit history read (`audit.read`) added 2026-12-20. Of the 47 registered
+   before those reads, a `write`-level member discovers 44 — `form_publish`, `form_update` and
+   `form_workflow` are withheld by the grant check — and a `read`-level member discovers 40; the
+   four new reads were not re-measured through the per-account authorizer, and raise those counts
+   to 48 of 51 and 44 of 51 by arithmetic only.
    The schedule, calendar and global-change tools — the remainder of
    Table D — still reach the native CUBI assistant and the production composition but not the connector, so a
    Qoder prompt cannot ask for `management.report` today even though the platform can run it.

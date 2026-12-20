@@ -44,7 +44,7 @@ expecting project data.
    must carry that file at its root with no wrapper folder.
 3. Enable the plugin at user or project scope, then start a new task.
 4. Confirm the surface: `/cubi-project-status` appears in the slash menu, the two skills
-   are listed, and the `cubi-gateway` MCP server shows as connected with 50 capabilities.
+   are listed, and the `cubi-gateway` MCP server shows as connected with 51 capabilities.
    If the server is red, read its log line: `capabilities registered over an ephemeral
    in-memory store` means it launched but no database was named.
 
@@ -57,11 +57,11 @@ no CUBI variables, and speaks real JSON-RPC to the child:
 | Check | Measured result |
 | --- | --- |
 | `initialize` | `serverInfo` = `cubi-gateway` `0.1.0`, capabilities `[tools]` |
-| capabilities registered | 50 |
+| capabilities registered | 51 |
 | `tools/list` without a credential | `MCP_AUTHENTICATION_REQUIRED` |
 | `tools/call` without a credential | `MCP_AUTHENTICATION_REQUIRED` |
 | exit code after stdin close | 0 |
-| stderr | `cubi-mcp: 50 capabilities registered over an ephemeral in-memory store (set CUBI_MCP_DB to the engineer database)` |
+| stderr | `cubi-mcp: 51 capabilities registered over an ephemeral in-memory store (set CUBI_MCP_DB to the engineer database)` |
 
 Anonymous sessions therefore discover nothing and invoke nothing, which is the owner's
 "هیچ دسترسی ناشناس یا مشترک مجاز نیست" requirement, tested rather than asserted.
@@ -88,7 +88,7 @@ PYTHONPATH=src py -3 -m pytest tests/test_qoder_plugin_package.py -q
 - [ ] Plugin appears in Installed and is enabled.
 - [ ] `/cubi-project-status` appears in the slash menu and carries its argument hint.
 - [ ] Both skills are discoverable and each names its activation trigger.
-- [ ] `cubi-gateway` reports connected with 50 capabilities.
+- [ ] `cubi-gateway` reports connected with 51 capabilities.
 - [ ] `CUBI_MCP_DB` names the engineer's database before any report is requested.
 - [ ] No CUBI password, token or API key appears in the package, the host configuration
       written for it, or the server log.

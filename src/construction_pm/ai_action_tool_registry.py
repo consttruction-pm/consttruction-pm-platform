@@ -60,6 +60,10 @@ from .ai_action_compliance_tools import (
     ComplianceToolDependencies,
     build_compliance_tools,
 )
+from .ai_action_audit_tools import (
+    AuditToolDependencies,
+    build_audit_tools,
+)
 from .ai_action_document_tools import (
     DocumentToolDependencies,
     build_document_tools,
@@ -293,6 +297,7 @@ def build_ai_action_tools(
     bids: BidToolDependencies | None = None,
     teams: TeamToolDependencies | None = None,
     documents: DocumentToolDependencies | None = None,
+    audit: AuditToolDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -660,6 +665,16 @@ def build_ai_action_tools(
                 transaction_manager=transaction_manager,
             )
         )
+    if audit is not None:
+        # The history id reads the same CentralAuditAPI the /audit route serves; the
+        # register is append-only and the tool only ever reads a bounded page of it.
+        tools.extend(
+            build_audit_tools(
+                dependencies=audit,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
 
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")
@@ -678,6 +693,7 @@ def build_ai_action_tools(
 
 __all__ = [
     "ActivityDeleteDependencies",
+    "AuditToolDependencies",
     "BaselineVarianceReadDependencies",
     "BidToolDependencies",
     "CalendarReadDependencies",

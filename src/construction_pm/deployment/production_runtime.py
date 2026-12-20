@@ -108,6 +108,7 @@ from ..ai_action_risk_tools import build_risk_dependencies
 from ..ai_action_coaching_tools import build_coaching_dependencies
 from ..ai_action_team_tools import build_team_dependencies
 from ..ai_action_document_tools import DocumentToolDependencies
+from ..ai_action_audit_tools import AuditToolDependencies
 from ..coaching_persistence import PostgresCoachingSessionStore
 from ..ai_action_report_intelligence_tools import ReportToolDependencies
 from ..ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
@@ -1665,6 +1666,20 @@ class ProductionRuntime:
             authorization_policy=policy,
             project_access=project_access,
         )
+        # Central audit: one append-only register for project, activity and
+        # baseline mutations, written best-effort beside the durable change and
+        # read through GET /api/projects/{id}/audit (project scope) or
+        # GET /api/audit (tenant-wide, platform owner). The table is created by
+        # migration step 30. Composed before the assistant tools because
+        # audit.read reads this same CentralAuditAPI instance.
+        central_audit_store = PostgresCentralAuditStore(connection)
+        central_audit_api = CentralAuditAPI(central_audit_store, policy)
+        central_audit_recorder = CentralAuditRecorder(central_audit_store)
+        ai_audit_dependencies = AuditToolDependencies(
+            central_audit_api=central_audit_api,
+            authorization_policy=policy,
+            project_access=project_access,
+        )
 
         # Field events need a register this backend can compose, and
         # ``SQLiteFieldOperationRepository`` cannot be it: its constructor runs
@@ -1754,6 +1769,7 @@ class ProductionRuntime:
                 bids=ai_bid_dependencies,
                 teams=ai_team_dependencies,
                 documents=ai_document_dependencies,
+                audit=ai_audit_dependencies,
                 activity_api=activity_api,
                 activity_delete=ActivityDeleteDependencies(
                     activity_repository=activity_repository,
@@ -1981,11 +1997,8 @@ class ProductionRuntime:
         # baseline mutations, written best-effort beside the durable change and
         # read through GET /api/projects/{id}/audit (project scope) or
         # GET /api/audit (tenant-wide, platform owner). The table is created by
-        # migration step 30.
-        central_audit_store = PostgresCentralAuditStore(connection)
-        central_audit_api = CentralAuditAPI(central_audit_store, policy)
-        central_audit_recorder = CentralAuditRecorder(central_audit_store)
-
+        # migration step 30. (The store, API and recorder are built above,
+        # before the assistant tools that also read the API.)
         # The financial-period register is a product surface in its own right:
         # the Administration window lists and creates periods and the profile
         # Earned Value series measures against them. One repository instance
