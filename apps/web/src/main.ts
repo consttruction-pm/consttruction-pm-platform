@@ -301,6 +301,7 @@ import {
   loadPreferences,
   loadUsers,
   mountWorkspaceAdministrationPage,
+  ONLINE_HELP_DEFAULT_URL,
   type AdminTab,
 } from "./workspace-administration.js";
 import { mountWorkspaceExchangePage } from "./workspace-exchange.js";
@@ -5758,6 +5759,8 @@ function renderApp(
       // Tools > Launching External Applications: the rows are the administrator's dictionary as the
       // server listed and ranked them, including the two Help disabled states.
       externalApplications: activeExternalApplications,
+      // ADM-004b: the Admin Preferences Online Help pair the Help menu and F1 obey.
+      onlineHelp: activeOnlineHelpFor(state.context.project_id),
       // Project > Set Default Project shows whether the open project already is
       // the one this browser opens next.
       defaultProjectId: activeWorkspaceUserId ? readDefaultProject(activeWorkspaceUserId) : null,
@@ -7687,6 +7690,11 @@ function renderApp(
         }
         activeActivityDurationDefaultProjectId = null;
         void loadActiveActivityDurationDefault(container, state.context);
+        // ADM-004b: the Online Help URL / F1 switch the administrator just saved drive the
+        // Help menu row and F1, so the cached pair is re-read and the shell repainted.
+        activeOnlineHelpProjectId = null;
+        activeOnlineHelpPreference = null;
+        void loadActiveOnlineHelpPreference(container, state.context);
       },
     });
     pendingAdminTab = null;
@@ -8074,6 +8082,56 @@ function activeActivityDurationDefaultFor(projectId: string): string {
     : "";
 }
 
+// ADM-004b: the Admin Preferences Online Help pair the Help menu and F1 obey (Help ch.12
+// printed p.8 of 49, ch.14 printed p.108). Read once per project activation and again after
+// Admin Preferences saves; null means the pair was never read and the shell follows the
+// printed defaults (Oracle URL on, local help for F1).
+let activeOnlineHelpProjectId: string | null = null;
+let activeOnlineHelpPreference: { url: string; enabled: boolean; f1Online: boolean } | null = null;
+const activeOnlineHelpInflight = new Set<string>();
+
+async function loadActiveOnlineHelpPreference(
+  container: HTMLElement,
+  context: ProjectContext,
+): Promise<void> {
+  const projectId = context.project_id;
+  if (activeOnlineHelpInflight.has(projectId)) return;
+  activeOnlineHelpInflight.add(projectId);
+  try {
+    const result = await loadPreferences(
+      new FetchApiTransport(window.location.origin),
+      context,
+    );
+    if (!result.ok) return;
+    const current = currentWorkspaceState;
+    if (!current || current.context.project_id !== projectId) return;
+    const rawUrl = result.data.onlineHelpUrl;
+    const url = rawUrl === null ? ONLINE_HELP_DEFAULT_URL : rawUrl.trim();
+    const enabled = result.data.onlineHelpEnabled === null
+      ? url.length > 0
+      : result.data.onlineHelpEnabled === true && url.length > 0;
+    const f1Online = enabled && result.data.onlineHelpF1Enabled === true;
+    const previous = activeOnlineHelpProjectId === projectId ? activeOnlineHelpPreference : null;
+    if (
+      previous !== null
+      && previous.url === url
+      && previous.enabled === enabled
+      && previous.f1Online === f1Online
+    ) {
+      return;
+    }
+    activeOnlineHelpProjectId = projectId;
+    activeOnlineHelpPreference = { url, enabled, f1Online };
+    repaintWorkspaceAfterBackgroundRead(container, current);
+  } finally {
+    activeOnlineHelpInflight.delete(projectId);
+  }
+}
+
+function activeOnlineHelpFor(projectId: string): { url: string; enabled: boolean; f1Online: boolean } | null {
+  return activeOnlineHelpProjectId === projectId ? activeOnlineHelpPreference : null;
+}
+
 function baselineScopeKey(context: ProjectContext): string {
   return `${context.tenant_id}:${context.project_id}:${context.revision}`;
 }
@@ -8351,6 +8409,7 @@ function renderBootstrapState(
     void loadActiveExternalApplications(container, state.context);
     void loadActiveProjectDataDate(container, state.context);
     void loadActiveActivityDurationDefault(container, state.context);
+    void loadActiveOnlineHelpPreference(container, state.context);
     void loadActiveProjectBaseline(container, state.context);
     void loadActiveAssignmentPeriods(container, state.context);
     return;

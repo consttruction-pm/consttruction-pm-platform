@@ -7,6 +7,9 @@ import {
   getDesktopToolbar,
   getDesktopToolbarGroups,
   contextHelpTopic,
+  contextHelpDestination,
+  onlineHelpTarget,
+  ONLINE_HELP_ORACLE_URL,
   clearShortcutSearch,
   matchDesktopShortcut,
   normalizeShortcutSearchText,
@@ -1286,7 +1289,7 @@ test("typing in a field swallows letter and command shortcuts", () => {
   assert.deepEqual(dispatched, []);
 });
 
-test("Help p.85: F1 answers for the active window while its search field has focus", () => {
+test("Help p.85 / ADM-004b: F1 answers for the active window while its search field has focus", () => {
   const recorded = recordHost();
   const opened: string[] = [];
   const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
@@ -1308,9 +1311,9 @@ test("Help p.85: F1 answers for the active window while its search field has foc
       listener({ key: "F1", target: input, preventDefault: () => { prevented += 1; } } as unknown as Event);
     }
     assert.equal(prevented, 1, "F1 must claim the key instead of typing it");
-    assert.deepEqual(opened, [
-      "https://docs.oracle.com/cd/G48902_01/client_help/en_US/managing_projects_using_the_eps.htm",
-    ]);
+    // ADM-004b / Help ch.14 printed p.108: the printed default has "Always launch Online Help for
+    // the F1 shortcut key" not selected, so by default local help launches for F1.
+    assert.deepEqual(opened, ["/documentation/"]);
   } finally {
     if (previous) Object.defineProperty(globalThis, "window", previous);
     else Reflect.deleteProperty(globalThis, "window");
@@ -1715,21 +1718,21 @@ test("File's Print Preview and Help's Local Help answer the letters Help documen
   assert.equal(local?.command, "help.documentation");
   assert.equal(local?.disabledReason, undefined, "the documentation ships with this build");
 
-  // Help v26 (p.44) documents Alt+H, O for Online Help and (PDF p.46) Ctrl+Alt+F1
-  // for the same row. Its CUBI target already exists: the command F1 runs opens the
-  // active window's official P6 V26 topic, so the row and the chord run it rather
-  // than adding a second help path.
+  // ADM-004b: Help v26 ch.12 printed p.8 of 49 and ch.14 printed p.108 make the Admin
+  // Preferences Online Help URL the target of the Help menu's Online Help row and make a blank
+  // URL disable the option for all users. The row runs its own command so the preference is
+  // obeyed; Ctrl+Alt+F1 is Help's chord for the same row.
   const online = item("help", "help.online");
   assert.equal(online?.accessKey, "o", "Help: Alt+H, O");
-  assert.equal(online?.command, "help.context", "Online Help opens the documented topic, not a stub");
+  assert.equal(online?.command, "help.online", "Online Help is its own preference-driven command");
   assert.equal(online?.shortcut, "Ctrl+Alt+F1");
-  assert.equal(online?.disabledReason, undefined, "the target command ships");
+  assert.equal(online?.disabledReason, undefined, "the printed default keeps Online Help on");
   assert.notEqual(online?.command, local?.command, "local and online help stay two different destinations");
 
   const f1 = getDesktopShortcuts(["schedule"]).filter((entry) => /f1\b/i.test(entry.chord.key ?? ""));
   assert.deepEqual(
     f1.map((entry) => [entry.keys, entry.command]),
-    [["F1", "help.context"], ["Ctrl+F1", "help.documentation"], ["Ctrl+Alt+F1", "help.context"]],
+    [["F1", "help.context"], ["Ctrl+F1", "help.documentation"], ["Ctrl+Alt+F1", "help.online"]],
   );
   // Help's Tools menu key table binds <Shift>+<F12> to Disable Auto-Reorganization (engineering
   // pages.txt:2263). The row sat unused while no reorganization existed; TOOLS-002 ships the switch, so the
@@ -1740,6 +1743,51 @@ test("File's Print Preview and Help's Local Help answer the letters Help documen
     [["Shift+F12", "tools.auto-reorg"]],
     "Shift+F12 runs Help's Tools row, reserved for no other surface",
   );
+});
+
+test("ADM-004b: Ctrl+Alt+F1 opens the stored Online Help URL and stays silent when the URL is blank", () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  try {
+    const run = (onlineHelp: DesktopShellState["onlineHelp"]): { opened: string[]; prevented: number } => {
+      const opened: string[] = [];
+      Object.defineProperty(globalThis, "window", {
+        value: { open: (url: string) => opened.push(url) },
+        configurable: true,
+      });
+      const recorded = recordHost();
+      renderDesktopShell(recorded.host, { ...shellState(), activeWindow: "project", onlineHelp }, {
+        onWindowOpen: () => {},
+        onWindowClose: () => {},
+        onCommand: () => {},
+      });
+      const input = { closest: () => null };
+      let prevented = 0;
+      for (const listener of recorded.keydown) {
+        listener({
+          key: "F1",
+          ctrlKey: true,
+          altKey: true,
+          target: input,
+          preventDefault: () => { prevented += 1; },
+        } as unknown as Event);
+      }
+      return { opened, prevented };
+    };
+    // Unread pair and default Oracle URL: the active window's official P6 V26 topic opens.
+    const fallback = run(undefined);
+    assert.equal(fallback.prevented, 1);
+    assert.deepEqual(fallback.opened, [
+      "https://docs.oracle.com/cd/G48902_01/client_help/en_US/managing_projects_using_the_eps.htm",
+    ]);
+    const custom = run({ url: "https://help.example/portal/", enabled: true, f1Online: false });
+    assert.deepEqual(custom.opened, ["https://help.example/portal/"]);
+    const blank = run({ url: "", enabled: false, f1Online: false });
+    assert.equal(blank.prevented, 1, "a disabled Online Help chord is still claimed, not typed");
+    assert.deepEqual(blank.opened, [], "a blank Admin Preferences URL disables Online Help for all users");
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
 });
 
 test("Help p.85: F1 resolves the topic of the active window, with a list fallback", () => {
@@ -1756,6 +1804,66 @@ test("Help p.85: F1 resolves the topic of the active window, with a list fallbac
     null,
     "CUBI backup has no P6 Professional topic, so F1 falls back to the shortcut list",
   );
+});
+
+test("ADM-004b: the Admin Preferences Online Help pair drives the Help menu and F1", () => {
+  const base = shellState();
+  const onlineItem = (patch: Partial<DesktopShellState>) =>
+    getDesktopMenus({ ...base, ...patch })
+      .find((menu) => menu.id === "help")
+      ?.items.find((entry) => entry.id === "help.online");
+
+  // The pair was never read: the printed defaults hold and the row stays enabled.
+  const unread = onlineItem({});
+  assert.equal(unread?.command, "help.online");
+  assert.equal(unread?.disabledReason, undefined);
+
+  // Blank URL: Help ch.14 printed p.108 disables the option on the Help menu for all users.
+  const disabled = onlineItem({ onlineHelp: { url: "", enabled: false, f1Online: false } });
+  assert.match(disabled?.disabledReason?.en ?? "", /disabled by the administrator/i);
+  assert.match(disabled?.disabledReason?.fa ?? "", /مدیر/);
+  const disabledFa = onlineItem({
+    locale: "fa",
+    onlineHelp: { url: "", enabled: false, f1Online: false },
+  });
+  assert.match(disabledFa?.disabledReason?.fa ?? "", /نشانی راهنمای آنلاین/);
+
+  // A stored custom URL keeps the row enabled.
+  const custom = onlineItem({
+    onlineHelp: { url: "https://help.example/portal/", enabled: true, f1Online: false },
+  });
+  assert.equal(custom?.disabledReason, undefined);
+
+  const sched = { ...base, activeWindow: "schedule" as const };
+  // The printed default Oracle URL opens the active window's P6 topic inside that hosted help
+  // (Help ch.2: "The topic that displays when you open the Online Help reflects the currently
+  // active window"), and without the F1 switch local help is what F1 launches (ch.14 p.108).
+  assert.match(onlineHelpTarget(sched) ?? "", /\/schedulingprojects\.htm$/);
+  assert.equal(contextHelpDestination(sched), "/documentation/");
+  assert.equal(contextHelpDestination({ ...sched, locale: "fa" }), "/fa/documentation/");
+
+  // Always launch Online Help for F1 marked: F1 launches the online target.
+  const f1Online = {
+    ...sched,
+    onlineHelp: { url: ONLINE_HELP_ORACLE_URL, enabled: true, f1Online: true },
+  };
+  assert.equal(contextHelpDestination(f1Online), onlineHelpTarget(f1Online));
+
+  // A custom stored URL launches exactly as stored, for the row and for F1 alike.
+  const customState = {
+    ...sched,
+    onlineHelp: { url: "https://help.example/portal/", enabled: true, f1Online: true },
+  };
+  assert.equal(onlineHelpTarget(customState), "https://help.example/portal/");
+  assert.equal(contextHelpDestination(customState), "https://help.example/portal/");
+
+  // Blank URL: no online target even if a stale f1Online flag is present; F1 keeps local help.
+  const blankState = {
+    ...sched,
+    onlineHelp: { url: "   ", enabled: false, f1Online: true },
+  };
+  assert.equal(onlineHelpTarget(blankState), null);
+  assert.equal(contextHelpDestination(blankState), "/documentation/");
 });
 
 test("Project's window rows open the windows Help's Project menu names", () => {
