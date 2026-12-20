@@ -2419,6 +2419,35 @@ def open_preview_runtime(
             repositories.transaction_manager,
         )
     )
+    # One DocumentAPI object serves the Documents window routes and the assistant's
+    # Work Products and Documents reads. It is composed outside the assistant gate because
+    # the Documents window itself uses it with AI actions switched off.
+    document_api = DocumentAPI(
+        DocumentApplicationService(
+            repositories.documents,
+            policy,
+            RolePermissionDocumentLifecycleAuthorizer(),
+            repositories.transaction_manager,
+            storage=LocalDocumentStorage(database.parent / "document-store"),
+            content_repository=repositories.document_content,
+            scanner=ReferenceDocumentScanner(),
+            require_scanned_content=True,
+            ocr_store=repositories.document_ocr,
+            disposition_repository=repositories.document_retention,
+        ),
+        ocr=DocumentOcrService(
+            repositories.document_ocr,
+            repositories.document_content,
+            policy,
+        ),
+        retention=DocumentRetentionService(
+            repositories.document_retention,
+            repositories.document_content,
+            repositories.documents,
+            LocalDocumentStorage(database.parent / "document-store"),
+            policy,
+        ),
+    )
     if ai_actions_enabled:
         action_store = SQLiteAIActionRuntimeStore(connection)
         idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
@@ -2509,35 +2538,6 @@ def open_preview_runtime(
             authorization_policy=policy,
             project_access=project_access,
             clock=PreviewClock().now,
-        )
-        # One DocumentAPI object serves the Documents window routes and the assistant's
-        # Work Products and Documents reads: an assistant answer and a window read come
-        # from the same register, policy and content repository.
-        document_api = DocumentAPI(
-            DocumentApplicationService(
-                repositories.documents,
-                policy,
-                RolePermissionDocumentLifecycleAuthorizer(),
-                repositories.transaction_manager,
-                storage=LocalDocumentStorage(database.parent / "document-store"),
-                content_repository=repositories.document_content,
-                scanner=ReferenceDocumentScanner(),
-                require_scanned_content=True,
-                ocr_store=repositories.document_ocr,
-                disposition_repository=repositories.document_retention,
-            ),
-            ocr=DocumentOcrService(
-                repositories.document_ocr,
-                repositories.document_content,
-                policy,
-            ),
-            retention=DocumentRetentionService(
-                repositories.document_retention,
-                repositories.document_content,
-                repositories.documents,
-                LocalDocumentStorage(database.parent / "document-store"),
-                policy,
-            ),
         )
         ai_document_dependencies = DocumentToolDependencies(
             document_api=document_api,

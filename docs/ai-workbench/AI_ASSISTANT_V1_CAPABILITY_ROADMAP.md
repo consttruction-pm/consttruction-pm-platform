@@ -842,7 +842,7 @@ runtime (76 by the composition arithmetic, bound to the existing `document_api`)
 - Ten-language routing: new `document` concept (`intelligence/concepts.py`) and three
   `TOOL_HINTS` (`intelligence/language/lexicon.py`); "show documents" resolves to
   `document.search` in all ten languages against the full registry.
-- Tests on the code commit: `tests/test_ai_action_document_tools.py` (14), the ten-language
+- Tests on the code commit: `tests/test_ai_action_document_tools.py` (15), the ten-language
   additions in `tests/test_intelligence_language_engine.py` (183 total), architecture contracts
   and production documents wiring (23), intelligence/registry regressions (168), MCP/footprint
   (64), adjacent assistant/production/MCP suites (104). All green locally; CI carries the

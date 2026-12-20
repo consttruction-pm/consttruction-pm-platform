@@ -730,6 +730,26 @@ def _seed_preview_document(runtime, document: DocumentRecord, versions=()) -> No
         content.append(version)
 
 
+def test_the_preview_composes_with_ai_actions_off_because_the_window_needs_it_too(
+    tmp_path,
+) -> None:
+    """The Documents window uses ``document_api`` whether or not AI actions are enabled.
+
+    Keeping the API construction inside the assistant gate made the preview raise
+    NameError on every boot with the flag off; the route surface must still compose.
+    """
+
+    os.environ.pop("CUBI_AI_ACTIONS_ENABLED", None)
+    os.environ.pop("CUBI_AI_ENABLED", None)
+    runtime = open_preview_runtime(str(tmp_path / "preview-off.sqlite3"), reset=True)
+    try:
+        assert runtime.ai_action_tools == ()
+        assert runtime.ai_tool_names == ()
+        assert hasattr(runtime, "app")
+    finally:
+        runtime.close()
+
+
 def test_the_document_library_reaches_the_native_assistant_composition(tmp_path) -> None:
     runtime, _, _ = _assistant(tmp_path)
     try:
