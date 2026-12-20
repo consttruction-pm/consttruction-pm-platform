@@ -32,6 +32,12 @@ RECORD_PREFIX = "scratch-inventory-"
 # Written knowledge, not measurement: what each scratch entry was for. Anything absent here is reported as
 # unclaimed rather than given a plausible sentence.
 ROLES = {
+    "patch-scratch-roles-sc37.py": "this patcher: it writes the entries below into the lister and checks that removing the block returns the original bytes, so an instrument edit cannot half-apply",
+    "probe-ownmove-sc37.py": "reads the shipped index as a module, plants the conviction state in a temp copy, and prints the whole refusal: the selftest truncates its BAD line, so which rule fired was otherwise a guess",
+    "mutant-cap-index.py": "a copy of the index with the rejected-name cap restored, run against this checkout to show the new twin state bites; the shipped file is never the mutant, and the lane carries the same plant as its eighth mutant",
+    "procs-sc37.ps1": "the process census read before a lane was armed: free memory, every python child with its CPU seconds, and every git child - list-sc37-procs.ps1 is the earlier shape of the same probe",
+    "controls-run-b89ee232a-retry.log": "the wrapper output of the retry that produced logs/index-controls-b89ee232a.txt after the first attempt hit its own ceiling; buffered, so it stays empty until the record appears",
+    "controls-run-c512cceee.log": "this lane's wrapper output, held by the headstamp until it writes logs/index-controls-c512cceee.txt",
     "candidate-sc37.mjs": "the harness text under edit before it was patched in place; kept because the patch "
                           "instrument's before/after pair is the only record of what the scanner rewrite changed",
     "harness-next.mjs": "the patched harness as it stood before it was committed; the committed blob supersedes it",

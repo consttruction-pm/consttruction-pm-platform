@@ -12,10 +12,11 @@ the emitted text.
 
 `--selftest` proves the reading is real. It copies the bundle to a folder outside the repository, requires the
 unmutated copy to reproduce the live body byte-for-byte (the export control: without it, a fixture that always
-agrees with itself would prove nothing), then plants a different mutant tally, a different entry count, a deleted
-record, and a buried verdict line, and requires the body to move with the first two and refuse on the last two. The
-fixture replaces only where text is read; the git questions still go to the real checkout, so a planted number is
-still judged against a table generated from real heads.
+agrees with itself would prove nothing), then plants a different entry count and requires the body to move with it,
+and plants a mutant tally the transcript's own conviction lines contradict, a conviction line stripped out of that
+transcript, a deleted record, and a buried verdict line, each of which has to make the body refuse. The fixture
+replaces only where text is read; the git questions still go to the real checkout, so a planted number is still
+judged against a table generated from real heads.
 
   py -3 -X utf8 -B mk-sc37-docs-body.py --root <sc37 worktree> [--base origin/main] [--publish] [--selftest]
 """
@@ -117,6 +118,16 @@ def parse(out):
     if not m:
         return None, "the controls record prints no parseable mutant tally, so the body would invent one"
     out["mutants"], out["unconvicted"] = m.group(1), m.group(2)
+    # How many convictions in the transcript arrive with the selftest's own RED line. A mutant that crashes before it
+    # judges anything also exits non-zero, so without this the lane could read as "every rule was shown to matter"
+    # while one of its plants never ran to a verdict - which is what happened to an earlier mutant on this bundle.
+    red = len([l for l in out["controls"][1].splitlines()
+               if l.startswith("OK ") and "VERDICT: SC37 INDEX SELFTEST RED" in l])
+    if red != int(m.group(1)):
+        return None, ("the controls record plants %s mutants but only %d conviction lines carry a selftest verdict, "
+                      "so a mutant that died before judging would be counted as one that discriminated"
+                      % (m.group(1), red))
+    out["convictions"] = str(red)
     m = re.search(r"Totals \.+ (\d+) files \((\d+) B\) and (\d+) directories \((\d+) files, (\d+) B\) - (\d+) entries",
                   out["scratch"][1])
     if not m:
@@ -175,8 +186,9 @@ def body(m):
         "## Controls",
         "",
         "- `logs/%s`: %s mutants of the index planted, %s unconvicted, and the shipped file restored byte-identical "
-        "in the same run. The index's own `--selftest` reports thirteen planted bundles from the same transcript."
-        % (m["controls"][0], m["mutants"], m["unconvicted"]),
+        "in the same run. Every one of the %s convictions reaches the selftest's own `RED` line in that transcript, "
+        "which is what separates a rule that stopped working from a mutant that crashed before it judged anything."
+        % (m["controls"][0], m["mutants"], m["unconvicted"], m["convictions"]),
         "- `logs/%s`: %s files (%s B) and %s directories (%s files, %s B) walked - %s entries in all, of which %s "
         "are named by no committed record and stay on disk under the no-deletion rule."
         % (m["scratch"][0], m["totals"][0], m["totals"][1], m["totals"][2], m["totals"][3], m["totals"][4],
@@ -202,8 +214,8 @@ def body(m):
 
 def check(m, text):
     """Every measured figure has to reach the emitted text, or a sentence silently dropped its number."""
-    missing = [v for v in (m["mutants"], m["unconvicted"], m["totals"][5], m["unclaimed"], m["landed"][0],
-                           m["squash"], str(len(m["rows"]))) if v not in text]
+    missing = [v for v in (m["mutants"], m["unconvicted"], m["convictions"], m["totals"][5], m["unclaimed"],
+                           m["landed"][0], m["squash"], str(len(m["rows"]))) if v not in text]
     return missing
 
 
@@ -214,6 +226,9 @@ def live_body(gitroot, base):
 
 def selftest(gitroot, base):
     bad = 0
+    judged = [0]  # how many states this selftest actually ran, counted as they run: the first version printed a
+    # literal "5 states judged" that went stale the moment a sixth was added, which is the same failure this
+    # instrument exists to keep out of the PR body.
     real, m = live_body(gitroot, base)
     if real is None:
         print("BAD the live bundle yields no body: %s" % m)
@@ -230,17 +245,30 @@ def selftest(gitroot, base):
             print("BAD the unmutated fixture does not reproduce the live body, so the comparison below is noise")
         else:
             print("OK  the unmutated fixture reproduces the live body (%d B)" % len(got))
+        judged[0] += 1
 
-        def plant(fname, old, new, label, phrase, old_phrase):
+        def plant(fname, old, new, label, phrase, old_phrase, expect_move=True, pin=""):
             p = fixture / "logs" / fname
             t = p.read_text(encoding="utf-8", errors="replace")
             if t.count(old) != 1:
                 print("BAD %s: the anchor %r appears %d times, so nothing was planted" % (label, old[:30], t.count(old)))
+                judged[0] += 1  # a state that failed to plant was still judged, and the count has to stay >= misjudged
                 return 1
             p.write_text(t.replace(old, new, 1), encoding="utf-8", newline="")
             mm, why = measure(gitroot, base, fixture=fixture)
             out = 1
-            if mm is None:
+            if not expect_move:
+                # This plant makes the record contradict its own transcript, so a body that still moves is the bug:
+                # the figure would be typed off one line while the line that proves the lane discriminated says
+                # something else. The refusal has to name that mismatch, not just any refusal.
+                if mm is None and pin in (why or ""):
+                    print("OK  %s -> refused, and the reason names the conviction count" % label)
+                    out = 0
+                elif mm is not None:
+                    print("BAD %s -> a tally the transcript contradicts still released a body" % label)
+                else:
+                    print("BAD %s -> refused for something else: %s" % (label, (why or "")[:66]))
+            elif mm is None:
                 print("BAD %s -> refused instead of moving with the record: %s" % (label, why[:66]))
             elif check(mm, body(mm)):
                 print("BAD %s -> a measured figure never reached the text" % label)
@@ -252,13 +280,39 @@ def selftest(gitroot, base):
                 print("OK  %s -> the body moved to %r with the record" % (label, phrase))
                 out = 0
             p.write_text(t, encoding="utf-8", newline="")
+            judged[0] += 1
             return out
 
         bad += plant(m["controls"][0], "%s mutants planted" % m["mutants"], "99 mutants planted",
-                     "the mutant tally is planted", "99 mutants of the index planted",
-                     "%s mutants of the index planted" % m["mutants"])
+                     "the mutant tally is planted against the transcript", "99 mutants of the index planted",
+                     "%s mutants of the index planted" % m["mutants"], expect_move=False,
+                     pin="conviction lines carry a selftest verdict")
         bad += plant(m["scratch"][0], "%s entries in all" % m["totals"][5], "4242 entries in all",
                      "the entry total is planted", "4242 entries in all", "%s entries in all" % m["totals"][5])
+        # The other direction of the same rule. A transcript that counts eight mutants but prints seven verdict lines
+        # has a crash inside it, and a body that recites eight would be quoting a lane that proved nothing.
+        cv = fixture / "logs" / m["controls"][0]
+        ct = cv.read_text(encoding="utf-8", errors="replace")
+        hits = [l for l in ct.splitlines() if l.startswith("OK ") and "VERDICT: SC37 INDEX SELFTEST RED" in l]
+        if not hits:
+            bad += 1
+            judged[0] += 1
+            print("BAD the live controls record prints no conviction line, so the figure above has nothing behind it")
+        else:
+            stripped = hits[0].replace("VERDICT: SC37 INDEX SELFTEST RED", "the selftest was expected to print red")
+            cv.write_text(ct.replace(hits[0], stripped, 1), encoding="utf-8", newline="")
+            mm, why = measure(gitroot, base, fixture=fixture)
+            if mm is not None:
+                bad += 1
+                print("BAD a record with %d verdict lines for %s mutants still released a body"
+                      % (len(hits) - 1, m["mutants"]))
+            elif "conviction lines carry a selftest verdict" not in (why or ""):
+                bad += 1
+                print("BAD the stripped transcript was refused for something else: %s" % (why or "")[:66])
+            else:
+                print("OK  a conviction line stripped from the transcript is refused: %s" % (why or "")[:60])
+            cv.write_text(ct, encoding="utf-8", newline="")
+            judged[0] += 1
         cp = fixture / "logs" / m["controls"][0]
         t = cp.read_text(encoding="utf-8", errors="replace")
         cp.write_text(t.replace("VERDICT: SC37 INDEX CONTROLS PASS",
@@ -271,6 +325,7 @@ def selftest(gitroot, base):
             bad += 1
             print("BAD a verdict buried in prose still released a body")
         cp.write_text(t, encoding="utf-8", newline="")
+        judged[0] += 1
         sp = fixture / "logs" / m["scratch"][0]
         sp.unlink()
         mm, why = measure(gitroot, base, fixture=fixture)
@@ -279,12 +334,14 @@ def selftest(gitroot, base):
         else:
             bad += 1
             print("BAD a missing cited record still released a body")
+        judged[0] += 1
         if check(m, real):
             bad += 1
             print("BAD the live body is missing %s" % check(m, real))
         else:
             print("OK  the live body recites every figure the records state")
-        print("selftest: 5 states judged, %d misjudged" % bad)
+        judged[0] += 1
+        print("selftest: %d states judged, %d misjudged" % (judged[0], bad))
         print("VERDICT: SC37 DOCS BODY SELFTEST PASS" if not bad else
               "VERDICT: SC37 DOCS BODY SELFTEST RED (%d)" % bad)
         return 1 if bad else 0
