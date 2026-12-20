@@ -3101,3 +3101,106 @@ They were deliberately untouched there, because that unit changed no selector, a
 `activity-details-behavior-v26` (line 6), `context-menus-v26` (33), `toolbar-rails-v26` (71),
 `workspace-visual-acceptance-v26` (80) — down from the seven CB-53 recorded. Nothing in this entry claims a
 product behaviour that was not walked in a browser on the head named beside it.
+
+## CB-55 — the last two line-5 rows were scored from hand-written logs, and their guard had been red on main for two units (2026-12-20)
+
+**What the register still claimed.** CB-52 closed with four `scenarios = 0+0-0` rows. Two of them are line-5
+harnesses whose `VERIFIED` came from a spec re-run log, not from any artifact: `context-menus-v26` (line 33) and
+`toolbar-rails-v26` (line 71), both with `evidence_source = spec re-run (isolated runtime)`. A row without an
+artifact is a claim that cannot be re-scored, and CB-52's `scenario-register-row-sync.mjs` refuses to write one
+from memory — correctly, so re-scoring them required making both harnesses publish what the CI verdict gate reads.
+
+**Why neither artifact was attestable on the merge base.** Measured, not assumed, with
+`CB53_PROBE_ONLY=context-menus-v26,toolbar-rails-v26 node scenario-artifact-shape-probe.mjs 8cff18092
+--baseline=106a81c1d` — the probe stages each harness behind a stubbed `preview-e2e.mjs` whose every page call
+throws, in both preview shapes, and hands the result to the untouched gate:
+
+- `context-menus-v26` on `106a81c1d`: `VERDICT refused reason=no_evidence_json` in attach *and* boot. The summary
+  object is written once, after the whole menu catalogue has been walked, so a walk that dies anywhere earlier
+  leaves the artifact directory empty. Even on success its `context-menus-v26.json` carried
+  `{ checks, build, screenshots }` — no `scenarios` and no `status`.
+- `toolbar-rails-v26` on `106a81c1d`: `FILE toolbar-rails-v26/evidence.json verdict=RED status=failed
+  scenarios=0 pass=0 fail=0` in both shapes. It already mapped its check log (`record()` pushes only after an
+  assert passes) to `status:"pass"` scenarios, so a crash before the first check published an artifact naming
+  zero scenarios — exactly the shape CB-55 exists to remove, and one the sync refuses.
+
+**The guard that should have caught this was already red on main.** `apps/web/e2e/witness-boot.test.mjs` at
+`106a81c1d` line 146 required the literal line `import { ensurePreview, stampWitnessReport } from
+"./witness-boot.mjs";` for every converted harness, and pinned membership at 67/66. #2598 made
+`activity-suspend-resume-v26` import `{ attributeWitnessNoise, ensurePreview, stampWitnessReport }` (line 39),
+and #2597's `top-down-estimation-v26` imports `{ stampWitnessReport }` only (line 58) because it has always
+started its own preview on `127.0.0.1:4311` and documents it. So the exact-line rule and the count pins failed
+on two harnesses that were, by their own contracts, correct — and any honest conversion of the two rows above
+would have been blocked behind a red suite. The repair states the property instead of the spelling: the named
+import list is parsed (no aliasing), `stampWitnessReport` is required everywhere, and the one self-managed shape
+is named (`SELF_MANAGED_PREVIEW = new Set(["top-down-estimation-v26"])`) with its own rule — stamp before the
+write into `outDir`, no `ensurePreview`, no boot/teardown/health-magic-port assertions. Both count pins moved to
+71, the measured membership after the two conversions.
+
+**One real defect fell out of the census.** `top-down-estimation-v26`'s catch (line 1891 on `106a81c1d`) set
+`report.result = "fail"` and left the scenario list all-pass; `stampWitnessReport` derives `status` from that
+list, so a crash would have published `status=passed`. The catch now records `td-run` as failed with
+`report.fatal`, which is also what the guard's "every catch records" census asks of every harness.
+
+**Both conversions, against the same gate and the same boot contract.** `context-menus-v26` grades through its
+`check()` helper rather than `assert()`; the conversion kept that shape and made `check()` push a `cm-NN` record
+(pass or fail, with the error) into `scenarios`, added `cm-aborted` in the catch, booted through
+`ensurePreview`, and stamped via `stampWitnessReport`. Its CHECKLIST text write no longer contains a
+`JSON.stringify` inline — a module-scope `asJson()` keeps the guard from reading that write as serialising the
+artifact. `toolbar-rails-v26` keeps `record()` and its hundred asserts, pushes `rail-NN` records and `rail-run`
+on the crash path, and now declares `gitHead: gitHead()` / `testedCodeSha` inside the evidence literal instead of
+assigning them in teardown. The shape probe found two more defects in it worth naming: `appsWebWorktreeStatus()`
+ran *outside* the `try` (in the probe's scratch tree it threw — "not a git repository" — so `finally` never
+stopped the runtime it had just booted: `boot=1/0`), and `cdp.close()` threw before `witness.stop()` when Chrome
+had never launched. The teardown now stops the preview first and closes page/chrome null-safely.
+
+**Witnessed in CI on the exact head.** Both runs dispatched on `8cff18092`, then re-read from the downloaded
+artifacts:
+
+- `toolbar-rails-v26` (line 71, run 50651834056, job 156295084278): log line 5048
+  `FILE toolbar-rails-v26/evidence.json verdict=GREEN status=passed scenarios=28 pass=28 fail=0
+  gitHead=8cff18092 testedCodeSha=8cff18092`, line 5049
+  `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=8cff18092`, line 5050 `WITNESS_ACCEPTABLE`.
+- `context-menus-v26` (line 33, run 50651845335, job 156296320676): log line 5117
+  `FILE context-menus-v26/context-menus-v26.json verdict=GREEN status=passed scenarios=95 pass=95 fail=0`,
+  line 5118 `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=8cff18092`, line 5119
+  `WITNESS_ACCEPTABLE`.
+
+**Rows re-scored from those artifacts, never typed.** `scenario-register-row-sync.mjs` already knew nine
+harnesses (CB-53's six plus CB-52's three); the two names were added, and the note prefix made unit-neutral —
+CB-53 had hard-coded its own number there, so a row re-scored by a later unit read as if an older batch had
+produced it. Each row was written by `--only=<spec> --apply` against its own artifact directory and run id, and
+then verified independently of the sync: 2 rows x 9 checks (status, `passed`, `failed`, scenario triple, run id
+in `evidence_source`, run id in the note, `gitHead` and `testedCodeSha` equal to `8cff18092` on the artifact,
+empty `exceptions`/`consoleErrors`/`apiFailures`) — `consistent` for both. `CB53_SYNC_CONTROL=1` under `--only`
+refused all 5 planted falsifications on each harness (foreign `gitHead`, a hidden failed scenario caught as
+`declared passed=28 disagrees with the scenario list (27)`, zero scenarios, one planted exception, a truncated
+row), so the narrowing cannot be used to dodge its own control.
+
+**Instruments, and the vacuity traps each needed.** The shape probe now stages `witness-boot.mjs` from the tree
+it is probing into the scratch directory — without it a converted harness dies at import and the probe measures
+an import failure instead of the artifact shape. Its baseline control had to change question: it used to demand
+that the baseline artifact be *refused*, which stopped being true as the CB-53 conversions merged into main; it
+now demands that the two shapes be *distinguishable* (refused, unreadable, or a different scenario set), which is
+what the baseline run above shows on both harnesses. The full probe on this head prints 16 runs (8 harnesses x 2
+preview shapes) `GREEN`, with `boot=1/1` on every boot run and `boot=0` on every attach run — and against the
+stub, each harness still names the failure (`rail-run`, `cm-aborted`) instead of publishing a bare exit code.
+`scenario-contract-parity.mjs` learned the check() shape: every labelled old `check(...)` argument list must
+survive (context-menus has 0 asserts and 39 labelled checks), the contract is accepted through either
+hand-written fields or `stampWitnessReport(...)`, and the control picks its mutant from the calls the harness
+actually has and expects the matching finding — 8/8 harnesses GREEN with `toolbar-rails-v26 assert 100->100`,
+`context-menus-v26` 61 and 14 in-page bodies; `CONTROL PASS: all 8 planted mutants (one deleted assertion, one
+broken page body) were caught`.
+
+**Register neutrality.** The edit is two one-line hunks (lines 33 and 71), the record count stays 81, every line
+keeps 11 columns, and `scenarios = 0+0-0` now appears on exactly two rows — line 6
+`activity-details-behavior-v26` and line 80 `workspace-visual-acceptance-v26` — down from the four CB-52 left.
+`build-help-coverage-matrix.mjs --check` printed `coverage ledger matches its inputs: 974 Help topics.` and
+`build-toolbar-parity.mjs --check` printed `toolbar parity matches the register: 139 Help rows, 139 verdicts.`
+on the same tree that carries the edited rows.
+
+**Still open, and not this unit's claim.** Lines 6 and 80 still carry `0+0-0`; they are the activity-tab walk and
+the visual-acceptance sweep, neither of them a row this unit opened, and they are named rather than silently
+absorbed. CB-52's owed `preflight-witness-hooks.mjs` citations are likewise untouched here, because this unit
+changed no selector, attribute or command id. Nothing in this entry claims a product behaviour that was not
+walked in a browser on `8cff18092`.

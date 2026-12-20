@@ -151,7 +151,9 @@ function buildRow(existing, name, v, head, run) {
   const status = v.clean ? "VERIFIED" : "PARTIAL";
   const evidence = `github-actions run ${run} (line5-browser-witness)`;
   const ids = v.ids.length > 8 ? v.ids.slice(0, 8).join(",") + ",+" + (v.ids.length - 8) : v.ids.join(",");
-  const witnessed = `CB-53 scenario conversion witnessed in CI on ${head.slice(0, 9)}: ${v.total} scenarios, ${v.pass} pass / ${v.fail} fail${v.finishedAt ? " (" + v.finishedAt + ")" : ""}; ids ${ids || "none"}.`;
+  // Unit-neutral on purpose: CB-53 named itself here, and a row re-scored by a later unit then read as if an
+  // older batch had produced it. The evidence column (run id) and the head are what identify the witness.
+  const witnessed = `Scenario conversion witnessed in CI on ${head.slice(0, 9)}: ${v.total} scenarios, ${v.pass} pass / ${v.fail} fail${v.finishedAt ? " (" + v.finishedAt + ")" : ""}; ids ${ids || "none"}.`;
   const redNote = v.clean ? "" : " Red because " + v.problems.join("; ") + (ALLOW_RED ? `; owner-accepted reason: ${ALLOW_RED}` : "");
   const previous = existing[9] ? " Previously: " + existing[9] : "";
   return [
