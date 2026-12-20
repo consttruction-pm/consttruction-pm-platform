@@ -132,6 +132,10 @@ PATTERN_ROLES = [
      "continuing on a red step"),
     (re.compile(r"^controls-run-\w{9}\.log$"),
      "the headstamp wrapper's own transcript for a controls run, named for the head the lane measured"),
+    (re.compile(r"^NEXT-sc37-\d+\.md$"),
+     "the closure plan prose written while a lane runs: which heads are measured, what the next part has to do, and what a refused lane taught about the order"),
+    (re.compile(r"^patch-scratch-roles-sc37\w*\.py$"),
+     "an anchored inserter for this lister's own role tables, which asserts the byte round-trip before it writes and keeps a second run idempotent"),
 ]
 
 

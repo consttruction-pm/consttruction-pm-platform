@@ -14,7 +14,10 @@ the emitted text.
 unmutated copy to reproduce the live body byte-for-byte (the export control: without it, a fixture that always
 agrees with itself would prove nothing), then plants a different entry count and requires the body to move with it,
 and plants a mutant tally the transcript's own conviction lines contradict, a conviction line stripped out of that
-transcript, a deleted record, and a buried verdict line, each of which has to make the body refuse. The fixture
+transcript, a buried verdict line, a deleted record, and - on the CI attribution record that writes the Limits
+sentence - an Actions red hidden from the tally, a quotable red missing from the list that counts it, a comparator
+number the counts were not taken over, and a moved red renamed in one of the two lines that have to agree, each of
+which has to make the body refuse. The fixture
 replaces only where text is read; the git questions still go to the real checkout, so a planted number is still
 judged against a table generated from real heads.
 
@@ -95,6 +98,21 @@ def measure(gitroot, base, fixture=None):
         if not any(l.strip().startswith(marker) for l in t.splitlines()):
             return None, "%s does not print %r at a line start" % (hits[0], marker[:40])
         out[key] = (hits[0], t)
+    # The CI attribution record is not a table row: giving it an ENTRIES prefix would move the controls record's
+    # measured input for no correctness gain, exactly as with the body-selftest transcript. It is found in the bundle
+    # by its own prefix instead, under the same single-qualifying-file rule, and a second live copy is a refusal
+    # rather than a choice - two readings of the same account mean neither can be quoted.
+    cands = sorted(p.name for p in (src / "logs").glob("checks-attribution-*.txt")
+                   if not p.name.startswith("refused-"))
+    if len(cands) != 1:
+        return None, ("the bundle holds %d checks-attribution records (%s), so the body cannot say which reading of "
+                      "the comparators it quotes" % (len(cands), ", ".join(cands) or "none"))
+    ct = (src / "logs" / cands[0]).read_text(encoding="utf-8", errors="replace")
+    if ct.splitlines() and ct.splitlines()[0].startswith("SUPERSEDED"):
+        return None, "%s is annotated superseded, so the bundle no longer means this reading" % cands[0]
+    if not any(l.startswith("VERDICT: SC37 CHECKS ATTRIBUTION MEASURED") for l in ct.splitlines()):
+        return None, "%s does not print its measured verdict at a line start" % cands[0]
+    out["checks"] = (cands[0], ct)
     rc, paths = sh("git", "diff", "--name-only", "%s...HEAD" % base, cwd=gitroot)
     if rc != 0:
         return None, "git could not diff HEAD against %s" % base
@@ -128,6 +146,46 @@ def parse(out):
                       "so a mutant that died before judging would be counted as one that discriminated"
                       % (m.group(1), red))
     out["convictions"] = str(red)
+    # The Limits bullet used to recite two check names and two PR numbers from the author's memory of a `gh pr
+    # checks` run. Read from the stamped record instead: the counts have to agree with each other and with the name
+    # lists, because the sentence the body builds is exactly the claim that they do.
+    m = re.search(r"^attribution: prs=(\d+) shared-red=(\d+) shared-red-not-actions=(\d+) actions-jobs=(\d+) "
+                  r"actions-red=(\d+) docs-only=(\d+)$", out["checks"][1], re.M)
+    if not m:
+        return None, "the attribution record prints no parseable attribution line, so the body would invent one"
+    a = m.groups()
+    nm = re.search(r"^shared-red-names: (.*)$", out["checks"][1], re.M)
+    pm = re.search(r"^prs: (.*)$", out["checks"][1], re.M)
+    if not nm or not pm:
+        return None, "the attribution record states counts without the names and prs those counts cover"
+    names = [x.strip() for x in nm.group(1).split(",")] if not nm.group(1).strip().endswith("(none)") else []
+    prs = pm.group(1).split()
+    moved = [l for l in out["checks"][1].splitlines() if l.startswith("moved ")]
+    moved_names = [l.split(": ", 1)[0][len("moved "):] for l in moved]
+    only = re.search(r"^red-on-one-pr-only: (.*)$", out["checks"][1], re.M)
+    solo_names = [] if not only or only.group(1).startswith("none") else [x.strip() for x in only.group(1).split(",")]
+    jobs = [l[len("  job "):].split(" = ")[0] for l in out["checks"][1].splitlines() if l.startswith("  job ")]
+    if a[0] != str(len(prs)):
+        return None, ("the attribution line counts prs=%s while the record lists %d comparator numbers (%s)"
+                      % (a[0], len(prs), " ".join(prs)))
+    if a[2] != a[1] or a[2] != str(len(names)):
+        return None, ("the attribution line counts %s quotable reds of %s shared while the name list holds %d, so the "
+                      "sentence would quote a set the record does not establish" % (a[2], a[1], len(names)))
+    if a[4] != "0":
+        return None, ("the record reads %s Actions job(s) red on a docs-only comparator, so the deployment reds are "
+                      "not the whole story and the body may not close the Limits bullet with them" % a[4])
+    if a[5] != a[0]:
+        return None, ("the record calls only %s of its %s comparators docs-only, so one of them proves nothing about "
+                      "what a docs-only diff does" % (a[5], a[0]))
+    if a[3] != str(len(jobs)):
+        return None, ("the attribution line counts actions-jobs=%s while the record prints %d job rows"
+                      % (a[3], len(jobs)))
+    if sorted(moved_names) != sorted(solo_names):
+        return None, ("the record marks %s as red on some comparators but prints moved lines for %s, so the "
+                      "fluctuation is described in one place and not the other"
+                      % (", ".join(solo_names) or "nothing", ", ".join(moved_names) or "nothing"))
+    out["attr"], out["attr_names"], out["attr_prs"] = a, names, prs
+    out["attr_moved"], out["attr_jobs"] = moved_names, jobs
     m = re.search(r"Totals \.+ (\d+) files \((\d+) B\) and (\d+) directories \((\d+) files, (\d+) B\) - (\d+) entries",
                   out["scratch"][1])
     if not m:
@@ -200,12 +258,17 @@ def body(m):
         "## Limits, stated here rather than discovered later",
         "",
         "- This branch is docs-only against `%s` (`%s`): no path outside `docs/` differs, so no product gate is owed "
-        "by it. The two Vercel deployment checks (`consttruction-pm-platform-web`, "
-        "`consttruction-pm-platform-public`) fail identically on the merged docs-only PRs #2599 and #2602 in this "
-        "window while every `test (3.11/3.12/3.13)` and `typecheck (apps/*)` job passes on both, which makes them "
-        "account-wide rather than caused by this diff; the python and typecheck jobs are the ones bearing on "
-        "correctness."
-        % (m["base_label"], m["main"]),
+        "by it. What the account's CI does to a docs-only diff is read rather than remembered: `logs/%s` pulls the "
+        "roll-ups of the merged docs-only PRs %s from the API, and %s of their checks - %s - fail on every one of "
+        "them while none of those is a GitHub Actions job, and all %s Actions jobs (%s) pass on every one. That "
+        "shape is what makes the two deployment reds account state rather than this diff; the python and typecheck "
+        "jobs are the ones bearing on correctness%s"
+        % (m["base_label"], m["main"], m["checks"][0], ", ".join("#%s" % p for p in m["attr_prs"]), m["attr"][2],
+           ", ".join("`%s`" % n for n in m["attr_names"]), m["attr"][3],
+           ", ".join("`%s`" % j for j in m["attr_jobs"]),
+           (", and the record also keeps the red that moves: %s, whose states on each comparator are printed line "
+            "for line rather than averaged away" % ", ".join("`%s`" % n for n in m["attr_moved"]))
+           if m["attr_moved"] else "") + ".",
         "- A squash-merged PR cannot carry the record of its own landing: the transcript that certifies this squash "
         "is necessarily written above it. After the merge `scripts/record-sc37-landing.py --pr <this one> --dry` "
         "re-runs the shared prover, and its output is posted on this PR rather than committed inside it.",
@@ -215,7 +278,10 @@ def body(m):
 def check(m, text):
     """Every measured figure has to reach the emitted text, or a sentence silently dropped its number."""
     missing = [v for v in (m["mutants"], m["unconvicted"], m["convictions"], m["totals"][5], m["unclaimed"],
-                           m["landed"][0], m["squash"], str(len(m["rows"]))) if v not in text]
+                           m["landed"][0], m["squash"], str(len(m["rows"])), m["attr"][2], m["attr"][3],
+                           m["checks"][0], str(len(m["attr_prs"]))) + tuple(m["attr_names"])
+               + tuple("#%s" % p for p in m["attr_prs"]) + tuple(m["attr_moved"]) + tuple(m["attr_jobs"])
+              if v not in text]
     return missing
 
 
@@ -335,6 +401,31 @@ def selftest(gitroot, base):
             bad += 1
             print("BAD a missing cited record still released a body")
         judged[0] += 1
+        # The Limits sentence is now built from the attribution record, so each of its arithmetic agreements has to be
+        # proven to bite: an Actions red hidden behind the deployment ones, a name missing from the list it counts, a
+        # comparator number the counts were not computed over, and a moved red whose two descriptions of itself stop
+        # agreeing. The last plant moves the body instead, to show the job list is read and not recited.
+        ck = m["checks"][0]
+        bad += plant(ck, "actions-red=0", "actions-red=1",
+                     "an Actions job red on a comparator is planted out of the tally",
+                     "", "", expect_move=False, pin="Actions job(s) red on a docs-only comparator")
+        bad += plant(ck, "shared-red-names: %s" % ", ".join(m["attr_names"]),
+                     "shared-red-names: %s" % ", ".join(m["attr_names"][:1]),
+                     "a quotable red is dropped from the name list under its stated count",
+                     "", "", expect_move=False, pin="while the name list holds")
+        bad += plant(ck, "prs: %s" % " ".join(m["attr_prs"]), "prs: %s 2699" % " ".join(m["attr_prs"]),
+                     "a comparator is added to the list the counts were not taken over",
+                     "", "", expect_move=False, pin="while the record lists")
+        if m["attr_moved"]:
+            bad += plant(ck, "moved %s:" % m["attr_moved"][0], "moved Vercel – renamed:",
+                         "the moved red is renamed in one line only, so the record disagrees with itself",
+                         "", "", expect_move=False, pin="prints moved lines for")
+        else:
+            judged[0] += 1
+            print("OK  the live record reads no moving red at this head, so the checks instrument's own selftest is "
+                  "what stands behind the moved-line cross-check")
+        bad += plant(ck, "  job test (3.11) = pass", "  job test (3.99) = pass",
+                     "a job row is renamed and the body has to follow it", "`test (3.99)`", "`test (3.11)`")
         if check(m, real):
             bad += 1
             print("BAD the live body is missing %s" % check(m, real))
