@@ -6,9 +6,9 @@
  * row must offer Create Reflection, the server must copy the source through its
  * 201 route, the register must re-read the session list and show the new
  * What-If row, right-clicking that row must offer Preview Changes to Project,
- * and the merge dialog must present the server's preview grid with the Delete
- * control still disabled while Replace and the .xer backup check box are live
- * (DEC-003, DEC-021, DEC-022). Nothing is mocked.
+ * and the merge dialog must present the server's preview grid with Keep, Delete,
+ * Replace and the .xer backup check box all live (DEC-021, DEC-022, DEC-023).
+ * Nothing is mocked.
  *
  * S4b drives the dialog's own controls through the real page — Select All / Clear
  * All, the per-activity Merge checkbox, the group-by switch and the Display menu —
@@ -1158,7 +1158,7 @@ async function main() {
       const deleteRadio = state.afterMerging.find((radio) => radio.value === "delete");
       const replaceRadio = state.afterMerging.find((radio) => radio.value === "replace");
       const keepRadio = state.afterMerging.find((radio) => radio.value === "keep");
-      assert(deleteRadio?.disabled && !replaceRadio?.disabled && keepRadio?.checked === true && !keepRadio?.disabled,
+      assert(!deleteRadio?.disabled && !replaceRadio?.disabled && keepRadio?.checked === true && !keepRadio?.disabled,
         `after-merging radios: ${JSON.stringify(state.afterMerging)}`);
       await capture(page, "s4-merge-dialog");
       return { merge: state.merge, gridRowCount: state.gridRows.length - 1, xer: state.xer };

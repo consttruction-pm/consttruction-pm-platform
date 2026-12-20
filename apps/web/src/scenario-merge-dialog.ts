@@ -67,7 +67,7 @@ export type ScenarioMergeDraft = {
   baseline_copy: boolean;
   /** Empty means the capture reads the currency from the source's cost rows. */
   baseline_currency: string;
-  after_merging: "keep" | "replace";
+  after_merging: "keep" | "delete" | "replace";
   xer_backup: boolean;
 };
 
@@ -173,17 +173,14 @@ export function setBaselineCurrency(draft: ScenarioMergeDraft, currency: string)
 }
 
 /**
- * The After merging radio group: Keep and Replace are reachable. Replace refreshes
- * the reflection from the source project's data after the merge. Delete needs a
- * project-delete path this repository does not have
- * (DEC-003), so the state function refuses it instead of pretending to remember a
- * box the service would refuse.
+ * The After merging radio group: Keep, Delete and Replace are all reachable.
+ * Delete removes the merged reflection from the register (DEC-023), Replace
+ * refreshes it from the source's post-merge data (DEC-021), Keep leaves it as is.
  */
 export function setAfterMerging(
   draft: ScenarioMergeDraft,
   value: "keep" | "delete" | "replace",
 ): ScenarioMergeDraft {
-  if (value === "delete") throw new Error("AFTER_MERGING_UNAVAILABLE");
   return { ...draft, after_merging: value };
 }
 
@@ -214,7 +211,7 @@ export function mergeRequest(
   options: {
     baseline_copy: boolean;
     baseline_currency?: string;
-    after_merging: "keep" | "replace";
+    after_merging: "keep" | "delete" | "replace";
     xer_backup: boolean;
   };
   run_id: string;
@@ -281,12 +278,12 @@ function downloadXerBackupFile(name: string, content: string): void {
   }
 }
 
-/** DEC-003: Delete (not Replace) needs a project-delete path this repository does not have. */
-export function afterMergingUnavailableReason(locale: string): string {
+/** What each After merging radio answer does after a successful merge. */
+export function afterMergingExplanation(locale: string): string {
   return t(
     locale,
-    "Delete needs a project-delete path this repository does not have; choose Keep or Replace.",
-    "حذف به مسیر حذف پروژه‌ای نیاز دارد که این مخزن ندارد؛ «نگه‌داشتن» یا «جایگزینی» را انتخاب کنید.",
+    "After a successful merge, Keep leaves the reflection in place, Delete removes it from the database, and Replace refreshes it from the source project.",
+    "پس از ادغام موفق، «نگه‌داشتن» بازتاب را نگه می‌دارد، «حذف» آن را از پایگاه داده حذف می‌کند و «جایگزینی» آن را از پروژهٔ مبدأ به‌روز می‌کند.",
   );
 }
 
@@ -741,7 +738,7 @@ function labels(locale: string): DialogUi {
     afterMergingKeep: t(locale, "Keep the current reflection project", "نگه‌داشتن پروژهٔ بازتاب کنونی"),
     afterMergingDelete: t(locale, "Delete the current reflection project", "حذف پروژهٔ بازتاب کنونی"),
     afterMergingReplace: t(locale, "Replace the current reflection project with the source project", "جایگزینی پروژهٔ بازتاب کنونی با پروژهٔ مبدأ"),
-    afterMergingNote: afterMergingUnavailableReason(locale),
+    afterMergingNote: afterMergingExplanation(locale),
     display: t(locale, "Display", "نمایش"),
     displayReflectionDifferences: t(locale, "Reflection Differences", "تفاوت‌های بازتاب"),
     displayMenu: t(locale, "Display", "نمایش"),
@@ -1120,7 +1117,7 @@ function renderDialogBody(
     <fieldset class="cp-scenario-after">
       <legend>${esc(ui.afterMerging)}</legend>
       ${afterRadio("keep", ui.afterMergingKeep, false)}
-      ${afterRadio("delete", ui.afterMergingDelete, true)}
+      ${afterRadio("delete", ui.afterMergingDelete, false)}
       ${afterRadio("replace", ui.afterMergingReplace, false)}
       <p class="cp-dialog-note">${esc(ui.afterMergingNote)}</p>
     </fieldset>
@@ -1448,15 +1445,8 @@ export function mountScenarioMergeDialog(options: ScenarioMergeDialogOptions): v
       return;
     }
     if (target.name === "after-merging") {
-      try {
-        draft = setAfterMerging(draft, target.value as "keep" | "delete" | "replace");
-        render();
-      } catch (error) {
-        if (error instanceof Error && error.message === "AFTER_MERGING_UNAVAILABLE") {
-          notice(ui.afterMergingNote, true);
-          render();
-        }
-      }
+      draft = setAfterMerging(draft, target.value as "keep" | "delete" | "replace");
+      render();
     }
   });
 

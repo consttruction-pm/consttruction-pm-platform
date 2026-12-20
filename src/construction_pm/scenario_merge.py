@@ -42,9 +42,9 @@ What the documented dialog demands of this service:
   ``Keep reflection`` leaves the reflection as it is. ``Replace reflection`` refreshes the
   reflection in place from the source project's post-merge data — WBS, milestones, activities
   and relationships — while keeping the baselines the original reflection held, and reopens
-  the source link (the decision is recorded as DEC-021 in the register). The project
-  store has no delete (DEC-003), so the replacement reuses the same reflection project;
-  ``Delete reflection`` still needs that project delete and is refused (DEC-003). p.23 adds the
+  the source link (the decision is recorded as DEC-021 in the register). ``Delete reflection``
+  removes the merged reflection project and every project-scoped row it owns through the
+  project lifecycle boundary, in the same transaction (DEC-023). p.23 adds the
   advice the product has to give rather than keep in a payload: "We suggest opening and
   scheduling the source project after merging changes into it" (corpus 15576-15577,
   sheet footer `Page 23 of 61` at 15610), which is the first ``next_actions`` entry and
@@ -181,11 +181,11 @@ SUPPORTED_MERGE_OPTIONS = (
 # baseline failure.
 _CURRENCY_CODE = re.compile(r"[A-Z]{3}")
 
-# The "After merging" outcome this release cannot honour: removing the reflection needs a
-# project delete the store does not have (DEC-003).
+# A composition whose project repository has no delete path refuses Delete reflection
+# up front instead of letting the merge reach the transaction and fail there (DEC-023).
 PROJECT_DELETE_REASON = (
-    "DEC-003: no repository in src/construction_pm deletes a project together with its "
-    "schedule rows, so a reflection cannot be removed from the EPS"
+    "DEC-023: this composition's project repository has no delete_for_user, so the "
+    "merged reflection cannot be removed from the register"
 )
 
 # The capture boundary's documented preconditions (``p6_baseline_capture``): each names a
@@ -208,7 +208,8 @@ _CAPTURE_PRECONDITIONS = frozenset(
 # (and the register entry) instead of quietly doing nothing, which is what would make
 # a user believe a rollback path exists when it does not.
 UNSUPPORTED_MERGE_OPTIONS: dict[str, str] = {
-    "delete_reflection": PROJECT_DELETE_REASON,
+    "delete_reflection": "the dialog's After merging radio carries this outcome as "
+    "after_merging='delete'",
     "replace_reflection": "the dialog's After merging radio carries this outcome as "
     "after_merging='replace'",
 }
@@ -403,6 +404,18 @@ class ScenarioMergeService:
         options = dict(options or {})
         self._reject_unsupported_options(options)
         after_merging = self._after_merging(options)
+        if after_merging == AFTER_DELETE:
+            supports = getattr(self._lifecycle, "supports_project_delete", None)
+            if not callable(supports) or not supports():
+                raise ScenarioError(
+                    "SCENARIO_OPTION_UNSUPPORTED",
+                    "delete after merging needs a project delete this composition does "
+                    "not have",
+                ).with_detail(
+                    option="after_merging",
+                    outcome=AFTER_DELETE,
+                    reason=PROJECT_DELETE_REASON,
+                )
 
         reflection = self._readable(session_id, reflection_project_id, now=moment)
         record = self._scenarios.get(reflection.tenant_id, reflection.project_id)
@@ -515,7 +528,7 @@ class ScenarioMergeService:
 
         warning_pairs = self._warning_pairs(plan, baseline=baseline)
         warnings = [text for _key, text in warning_pairs]
-        records, refresh = self._apply(
+        records, refresh, deletion, final_record = self._apply(
             plan,
             session_id=session_id,
             source_auth=source_auth,
@@ -540,6 +553,8 @@ class ScenarioMergeService:
             warning_keys=[key for key, _text in warning_pairs],
             refresh=refresh,
             xer_backup=xer_backup,
+            deletion=deletion,
+            final_record=final_record,
         )
 
     def merge_history(
@@ -1556,13 +1571,16 @@ class ScenarioMergeService:
         moment: datetime,
         warning_keys: Sequence[str] = (),
         xer_backup: Mapping[str, Any] | None = None,
-    ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    ) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, Any], ScenarioRecord | None]:
         """One transaction for every write, including the link status.
 
         When the dialog asked for ``Replace reflection`` (DEC-021) the reflection is
         refreshed from the source *inside this transaction* after the source writes:
         a refresh that fails rolls the whole merge back, so the source is never left
-        changed with the reflection still holding its pre-merge copy.
+        changed with the reflection still holding its pre-merge copy. When it asked for
+        ``Delete reflection`` (DEC-023) the merged reflection project is removed through
+        the project lifecycle boundary inside the same transaction, so a failed delete
+        also rolls the source writes back.
         """
 
         if self._transactions is None:
@@ -1572,6 +1590,8 @@ class ScenarioMergeService:
             )
         results: list[dict[str, Any]] = []
         refresh: dict[str, Any] = {}
+        deletion: dict[str, Any] = {}
+        final_record: ScenarioRecord | None = None
         source_scope = BackendScope(source.tenant_id, source.project_id, source.revision)
         reflection_scope = BackendScope(
             reflection.tenant_id, reflection.project_id, reflection.revision
@@ -1582,17 +1602,27 @@ class ScenarioMergeService:
                     results.append(self._write(op, source_auth=source_auth))
                 # Guarded by the status the link had when this merge started, so two
                 # concurrent merges cannot both claim the reflection.
-                self._scenarios.mark_merged(
+                merged_record = self._scenarios.mark_merged(
                     tenant_id=record.tenant_id,
                     project_id=record.project_id,
                     actor_user_id=source_auth.user_id,
                     merged_at=moment,
                     expected_status=SCENARIO_OPEN,
                 )
-                if after_merging == AFTER_REPLACE:
+                if after_merging == AFTER_DELETE:
+                    # DEC-023: remove the merged reflection from the register and its
+                    # project stores inside this transaction; a failure rolls back the
+                    # source writes too. The applied journal row is written afterwards.
+                    deletion = dict(
+                        self._lifecycle.delete_project(
+                            session_id, record.project_id, now=moment
+                        )
+                    )
+                    final_record = merged_record
+                elif after_merging == AFTER_REPLACE:
                     # DEC-021: refresh the reflection from the source's post-merge data,
                     # keeping the baselines the reflection already holds, then reopen the
-                    # link because the project store has no delete (DEC-003).
+                    # link.
                     refresh = self._refresh_reflection(
                         source_scope=source_scope,
                         reflection_scope=reflection_scope,
@@ -1646,6 +1676,7 @@ class ScenarioMergeService:
                 "baseline_created": bool(baseline.get("created")),
                 "after_merging": after_merging,
                 "reflection_refreshed": bool(refresh),
+                "reflection_deleted": bool(deletion.get("deleted")),
                 "xer_backup_created": bool((xer_backup or {}).get("created")),
             },
         )
@@ -1671,6 +1702,7 @@ class ScenarioMergeService:
                     difference=difference, warnings=warnings,
                     warning_keys=warning_keys, refresh=refresh,
                     xer_backup=_xer_backup_summary(xer_backup),
+                    deletion=deletion,
                 )
             ),
         )
@@ -1687,7 +1719,7 @@ class ScenarioMergeService:
             ).with_detail(merge_id=merge_id, reason=str(exc)) from exc
         for item in results:
             item["merge_id"] = merge_id
-        return results, refresh
+        return results, refresh, deletion, final_record
 
     def _write(self, op: MergeOperation, *, source_auth: AuthorizationContext) -> dict[str, Any]:
         """Apply one operation through the boundary that owns that table."""
@@ -1738,13 +1770,13 @@ class ScenarioMergeService:
 
         Help's ``Replace reflection`` outcome leaves an updated reflection based on the
         source project's current data after the merge, while the new reflection keeps the
-        baselines the original reflection held. The project store has no delete (DEC-003),
-        so the replacement keeps the same reflection project and rebuilds what a fresh
-        reflection copy would hold: its WBS elements, milestones, activities and logic
-        links come from the source's state after the merge, while the baselines the
-        reflection already holds are left untouched. Only the domains the reflection copy
-        owns are refreshed; the copy never carries resource, cost, document or issue rows,
-        so nothing there is invented.
+        baselines the original reflection held. Refreshing the same reflection project in
+        place keeps those baselines and the reflection's identity intact, and rebuilds
+        what a fresh reflection copy would hold: its WBS elements, milestones, activities
+        and logic links come from the source's state after the merge, while the baselines
+        the reflection already holds are left untouched. Only the domains the reflection
+        copy owns are refreshed; the copy never carries resource, cost, document or issue
+        rows, so nothing there is invented.
 
         The caller runs this inside the merge's single transaction: a failure rolls the
         source writes back with it, and :meth:`ScenarioRepository.reopen` puts the link
@@ -1911,9 +1943,10 @@ class ScenarioMergeService:
         warning_keys: Sequence[str] = (),
         refresh: Mapping[str, Any] | None = None,
         xer_backup: Mapping[str, Any] | None = None,
+        deletion: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
-        # Keep and Replace are the two outcomes this merge runs (DEC-021); Delete stays
-        # refused by DEC-003 (G57535-02 p.22).
+        # Keep, Delete and Replace are the After merging outcomes (DEC-021, DEC-023;
+        # G57535-02 p.22).
         return {
             "contract_version": MERGE_SERVICE_VERSION,
             "run_id": marked_run_id,
@@ -1946,6 +1979,7 @@ class ScenarioMergeService:
                 "requested": after_merging,
                 "applied": after_merging,
                 **({"reflection_refresh": dict(refresh)} if refresh else {}),
+                **({"reflection_deletion": dict(deletion)} if deletion else {}),
             },
             "coverage": dict(difference["result"].get("coverage") or {}),
             "warnings": list(warnings),
@@ -2233,14 +2267,6 @@ class ScenarioMergeService:
             raise ScenarioError("SCENARIO_OPTION_INVALID").with_detail(
                 option="after_merging", received=repr(value), expected=AFTER_MERGING_VALUES
             )
-        if value == AFTER_DELETE:
-            # Removing the reflection needs a project delete the store does not have
-            # (DEC-003). ``replace`` refreshes the same reflection in place instead.
-            raise ScenarioError(
-                "SCENARIO_OPTION_UNSUPPORTED",
-                f"{value} after merging needs a reflection delete this repository does "
-                "not have",
-            ).with_detail(option="after_merging", outcome=value, reason=PROJECT_DELETE_REASON)
         return value
 
     def _already_merged(self, record: ScenarioRecord) -> ScenarioError:
@@ -2391,6 +2417,8 @@ class ScenarioMergeService:
         warning_keys: Sequence[str] = (),
         refresh: Mapping[str, Any] | None = None,
         xer_backup: Mapping[str, Any] | None = None,
+        deletion: Mapping[str, Any] | None = None,
+        final_record: ScenarioRecord | None = None,
     ) -> dict[str, Any]:
         stored = self._scenarios.get(record.tenant_id, record.project_id)
         merge_id = operations[0]["merge_id"] if operations else ""
@@ -2403,7 +2431,7 @@ class ScenarioMergeService:
             "applied": not dry_run,
             "run_id": marked_run_id,
             "applied_run_id": applied_run_id,
-            "scenario": (stored or record).as_dict(),
+            "scenario": (stored or final_record or record).as_dict(),
             "source": {
                 "project_id": source.project_id,
                 "revision": source.revision,
@@ -2454,6 +2482,7 @@ class ScenarioMergeService:
                 "requested": after_merging,
                 "applied": "none" if dry_run else after_merging,
                 **({"reflection_refresh": dict(refresh)} if refresh else {}),
+                **({"reflection_deletion": dict(deletion)} if deletion else {}),
             },
             "coverage": dict(difference["result"].get("coverage") or {}),
             "warnings": warnings,

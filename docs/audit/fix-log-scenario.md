@@ -3012,3 +3012,43 @@ pinned files (the previous SC-38 counts are unchanged). Web: targeted `tsx --tes
 and `scenario-copy-baselines-dialog.test.ts` → **94 passed / 0 failed**; scenario-scoped
 `tsc --noEmit` is clean and `node --check` on `projects-scenario-e2e.mjs` passes. The full
 `apps/web` `tsc` remains host-OOM locally; CI's `typecheck (apps/web)` leg is the gate.
+
+### SC-40 — After merging: Delete reflection removes the merged reflection and its scoped rows in the merge transaction (p.22, p.113-114; 2026-12-20)
+
+**What moved.** Project deletion now exists and is wired into the merge:
+`src/construction_pm/preview/storage.py` (`PreviewStore.delete_project_rows`,
+`PreviewProjectRepository.delete_for_user`), `src/construction_pm/postgres_project_lifecycle.py`
+(`PostgresProjectRepository.delete_for_user`), `src/construction_pm/application/project_lifecycle.py`
+(`ProjectLifecycleService.delete_project` / `supports_project_delete`) and
+`src/construction_pm/application/project_lifecycle_api.py` (delegation).
+`src/construction_pm/scenario_merge.py` accepts `after_merging = "delete"`: the deletion runs
+inside the merge transaction after the source writes, the response/journal record
+`after_merging.applied = delete` and the `reflection_deletion` counts, and a failed delete rolls
+the source writes back. The dialog enables the Delete radio, `afterMergingExplanation` replaces
+the old refusal note, and the legacy `delete_reflection` flag now points at
+`after_merging = "delete"`. DEC-003 is closed for both Delete and Replace; DEC-023 records the
+deletion mechanics and boundaries.
+
+**Where the clause came from and the boundary kept.** Help G57535-02's Preview Changes to
+Project dialog defines "Delete reflection (x): Mark this radio button to clean up the database
+by deleting the reflection after merging it with the source project" (printed p.22 of 61,
+corpus 15543-15545; p.113-114 of 187, corpus 33885-33887). The deletion is schema-discovered so
+a table added by another line cannot leave an orphan; foreign keys are deferred in SQLite and
+tables are deleted in dependency order in PostgreSQL. The append-only `scenario_merge` journal
+deliberately survives the deleted project as the audit record (DEC-008), and the applied row for
+this merge is written after the transaction commits. Shared reference projects refuse deletion,
+and a composition whose project repository has no `delete_for_user` refuses `after_merging =
+"delete"` before any write.
+
+**Tests measured on this tree (2026-12-20).** `PYTHONPATH=src py -3 -m pytest
+tests/test_scenario_merge.py tests/test_scenario_http_routes.py` → **82 passed** (includes the
+full deletion sweep, preview no-op and failed-delete rollback). The rest of the scenario family
+(`test_scenario_service.py`, `test_scenario_diff.py`, `test_scenario_source_links.py`,
+`test_scenario_identity_fields.py`, `test_scenario_manual_deletion_kinds.py`,
+`test_scenario_manual_deletion_records.py`, `test_scenario_merge_concurrency.py`) → **114
+passed**; the citation and booklet gates (`test_help_quote_pairing.py`,
+`test_help_booklet_register.py`) → **7 + 26 passed**. Web: targeted `tsx --test` over
+`scenario-merge-dialog.test.ts`, `scenario-api.test.ts`, `scenario-difference-report.test.ts`
+and `scenario-copy-baselines-dialog.test.ts` → **94 passed / 0 failed**; scenario-scoped
+`tsc --noEmit` is clean and `node --check` on `projects-scenario-e2e.mjs` passes. The full
+`apps/web` `tsc` remains host-OOM locally; CI's `typecheck (apps/web)` leg is the gate.

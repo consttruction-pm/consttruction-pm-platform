@@ -1140,6 +1140,43 @@ class ProjectLifecycleService:
             raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
         return project
 
+    def supports_project_delete(self) -> bool:
+        """Whether the project repository wired here can delete a project (DEC-023)."""
+
+        return callable(getattr(self._projects, "delete_for_user", None))
+
+    def delete_project(
+        self, session_id: str, project_id: str, *, now: datetime
+    ) -> dict[str, object]:
+        """Delete one project and every project-scoped row it owns (DEC-023).
+
+        The caller must hold project-admin authority on the project. Shared reference
+        projects are read-only for every account. A composition whose repository has
+        no deletion path refuses with ``PROJECT_DELETE_UNAVAILABLE`` instead of leaving
+        the project half-removed.
+        """
+
+        session = self.session(session_id, now=now)
+        project = self._project_for_session(session, project_id)
+        if project is None:
+            raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
+        context = self._context_for_project(session, project)
+        self._policy.require(
+            context.authorization_context(session.roles), Permission.PROJECT_ADMIN
+        )
+        if self._shared_reference(project):
+            raise ProjectLifecycleError("PROJECT_SHARED_REFERENCE_READ_ONLY")
+        delete = getattr(self._projects, "delete_for_user", None)
+        if not callable(delete):
+            raise ProjectLifecycleError("PROJECT_DELETE_UNAVAILABLE")
+        removed = delete(session.tenant_id, session.user_id, project_id)
+        return {
+            "tenant_id": session.tenant_id,
+            "project_id": project_id,
+            "deleted": True,
+            "removed": dict(removed or {}),
+        }
+
     def update_project(
         self,
         session_id: str,
