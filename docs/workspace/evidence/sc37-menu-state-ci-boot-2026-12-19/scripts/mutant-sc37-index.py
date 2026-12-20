@@ -34,6 +34,11 @@ MUTANTS = [
     ("a landing squash is not recognised as this unit's work",
      "        mine = [(c, s) for c, s in coms if c in squashes or any(",
      "        mine = [(c, s) for c, s in coms if any("),
+    # The rejection sentence used to print four reasons and a count. That count mutes records, which is the bug the
+    # selftest's twin state now plants five of: restoring it has to be caught, or the fix is a preference.
+    ("the rejected-record names go back behind a printed count",
+     '                why += " (also rejected: %s)" % ", ".join(r.split(" ", 1)[0] for r in rejects[4:])',
+     '                why += " (+%d more rejected)" % (len(rejects) - 4)'),
 ]
 fails = 0
 for name, old, new in MUTANTS:

@@ -407,10 +407,14 @@ def build(root, problems, gitroot=None, entries=None):
             # Every candidate's reason, not the first one alphabetically. Printing only `rejects[0]` let an entry
             # refuse for a stale twin while a freshly planted row sat silently rejected underneath it, and a control
             # that reads the printed reason could not tell the two apart: the message was true about one file and
-            # mute about the one that mattered.
+            # mute about the one that mattered. Capping the reasons at four reintroduced that bug by another door:
+            # each re-stamp leaves a SUPERSEDED twin behind, so on the fifth the sentence said "(+1 more rejected)"
+            # about exactly the record a selftest state had planted, and the conviction case read as an unrelated
+            # refusal. So the reasons stay capped for length and the names never are - a record this index judged is
+            # a record this index can point at.
             why = " | ".join(rejects[:4]) if rejects else "no file under this prefix exists"
             if len(rejects) > 4:
-                why += " (+%d more rejected)" % (len(rejects) - 4)
+                why += " (also rejected: %s)" % ", ".join(r.split(" ", 1)[0] for r in rejects[4:])
             problems.append("no record for %s: %s" % (rel, why))
             continue
         if len(best) > 1:
@@ -539,6 +543,10 @@ SELFTEST_ENTRIES = [e for e in ENTRIES if e[0] != "logs/INDEX_CONTROLS"]
 # drift into three different spellings of one control.
 MAIN_MOVE = "a shared input moved under the record, but through main's merge"
 OWN_MOVE = "the same input moved under the record by this unit's own landing"
+# The naming of a *rejected* candidate, tested with a count the bundle cannot fall below. Each re-stamp leaves a
+# superseded twin behind, so the rejected list only ever grows - and a printed cap of four muted the newest record,
+# which is the one an attribution state plants. This state guarantees five so the cap cannot return unnoticed.
+FIVE_TWIN = "five rejected records for one prefix, and the refusal has to name every one"
 # What the duplicate-record plant actually planted, so the assertion after the build judges the same pair rather
 # than guessing at file names from today's HEAD.
 PLANTED = {}
@@ -561,7 +569,7 @@ def run_selftest(root, gitroot):
               ("two records qualify for one prefix, and the descendant has to win", True),
               ("the landing record is gone, so off-chain heads have no voucher", False),
               ("the landing record reports a blob that landed rewritten", False),
-              (MAIN_MOVE, True), (OWN_MOVE, False)]
+              (MAIN_MOVE, True), (OWN_MOVE, False), (FIVE_TWIN, False)]
     # Two of these refusals have to come from the rule they test, not from the row the plant also breaks. The
     # deleted landing record is itself a missing row, so the state is only a control if an off-chain record is
     # convicted for the absence of the voucher too.
@@ -616,7 +624,18 @@ def run_selftest(root, gitroot):
         # looked convicted. Checking the planted record's *name* as well as the commit closes that second escape:
         # text about some other file is not proof about the row this state planted.
         judged = None
-        if name in (MAIN_MOVE, OWN_MOVE) and released == want:
+        if name == FIVE_TWIN:
+            twins = PLANTED.get("twins") or []
+            hay = " | ".join(problems)
+            hidden = [t for t in twins if t not in hay]
+            if not twins:
+                judged = "the state planted no twins, so no cap was ever reached"
+            elif released:
+                judged = "the prefix released a row although every candidate pins a head git does not know"
+            elif hidden:
+                judged = ("the refusal hides %d of the %d planted records, so a cap is muting them again: %s"
+                          % (len(hidden), len(twins), ", ".join(hidden[:2])))
+        elif name in (MAIN_MOVE, OWN_MOVE) and released == want:
             cite = PLANTED.get("cite", "")
             rec = pathlib.Path(PLANTED.get("file", "")).name
             hay = (block or "") if name == MAIN_MOVE else " | ".join(problems)
@@ -641,7 +660,8 @@ def run_selftest(root, gitroot):
             print("OK  %s -> released=%s%s" % (name, released,
                   ("" if want else " (%s)" % (problems[0][:74] if problems else ""))
                   + (" | named %s for %s" % (PLANTED.get("cite", "")[-30:], pathlib.Path(PLANTED.get("file", "")).name)
-                     if name in (MAIN_MOVE, OWN_MOVE) else "")))
+                     if name in (MAIN_MOVE, OWN_MOVE) else "")
+                  + (" | named all %d planted twins" % len(PLANTED.get("twins") or []) if name == FIVE_TWIN else "")))
         shutil.rmtree(str(scratch))
     # Placement must be idempotent: writing the block twice leaves one block.
     problems = []
@@ -864,6 +884,31 @@ def plant_state(bundle, name, head9, gitroot=None, prior9="", prior_full=""):
         PLANTED["cite"] = cite
         PLANTED["head"] = gated[:9]
         PLANTED["file"] = nname
+        return ""
+    if name == FIVE_TWIN:
+        # Five records the index has to reject, planted rather than waited for. Every re-stamp leaves a superseded
+        # twin behind, so a state that relied on the folder having grown past the printed cap would stop testing the
+        # cap the day the folder is tidied - and would look like a pass while doing it. Each twin pins a sha git has
+        # never seen, so the rejection is the unknown-head rule and the record's prose stays readable: what is under
+        # test here is whether the refusal can still be *pointed at* each file it judged.
+        pref = PREFIXED["logs/SCRATCH_INVENTORY"]
+        donor = sorted((bundle / "logs").glob("%s*.txt" % pref))
+        if not donor:
+            return "the copy holds no scratch inventory to copy the twins from"
+        d = donor[-1].read_text(encoding="utf-8", errors="replace")
+        m = re.search(r"(head this record was written at \.+ )(\w{40})", d)
+        if not m:
+            return "the donor record states no head in the shape this index reads"
+        for q in donor:
+            q.unlink()
+        PLANTED["twins"] = []
+        for k in range(5):
+            sha = ("deadbee%02d" % k).ljust(40, "0")
+            nm = "%s%s.txt" % (pref, sha[:9])
+            (bundle / "logs" / nm).write_text(d[:m.start(2)] + sha + d[m.end(2):], encoding="utf-8", newline="")
+            PLANTED["twins"].append(nm)
+        if len(set(PLANTED["twins"])) != 5:
+            return "the five planted heads collapse to %d file names, so the cap is not being tested" % len(set(PLANTED["twins"]))
         return ""
     if name.startswith("two records qualify"):
         if not gitroot:
