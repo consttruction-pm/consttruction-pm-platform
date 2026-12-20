@@ -18,6 +18,10 @@ from .p6_data_limits import (
     P6DataLimitPolicy,
     limits_or_defaults as data_limits_for,
 )
+from .p6_general_settings import (
+    P6GeneralSettingsPolicy,
+    settings_or_defaults as general_settings_for,
+)
 from .p6_code_assignment_repository import (
     P6CodeAssignment,
     P6CodeAssignmentApplicationService,
@@ -97,6 +101,9 @@ class P6CodeAPI:
     authorization_policy: AuthorizationPolicy
     # G57530-01 §4 p. 39: Maximum activity codes per project.
     data_limits: P6DataLimitPolicy | None = None
+    # G57530-01 §4 p. 38 with ch. 14 p. 72: the General tab's Code Separator, which is
+    # what gives the five *Code tree maximum levels* fields a hierarchy to measure.
+    general_settings: P6GeneralSettingsPolicy | None = None
 
     def create(
         self,
@@ -115,18 +122,37 @@ class P6CodeAPI:
         # only the activity area has a per-project ceiling on the tab.
         subject = definition.subject_area.strip().lower()
         existing = self.service.read(definition.scope, definition.code_id)
+        limits = data_limits_for(
+            self.data_limits,
+            definition.scope.tenant_id,
+            definition.scope.project_id,
+            actor_roles=auth_context.roles,
+        )
+        # ADM-004d. "The global code separator is the character that separates cost
+        # account and activity codes to indicate hierarchy levels" (G57530-01 p. 38,
+        # repeated at ch. 14 printed p. 72), and the Data Limits tab states the levels
+        # each of the five code trees may reach (ch. 14 printed pp. 44-45). The two
+        # sentences only mean something together: the separator is what makes a code
+        # value a hierarchy, so a value's segment count is the level it lands on and the
+        # stored ceiling bounds it. An unset General tab stores no separator, which
+        # leaves every value one segment at level 1 so no ceiling can bite - the same
+        # "an unset tab moves nothing" rule week_bucket_start follows at :400-415. The
+        # check runs through DataLimits, so the platform-owner exemption (D-44) covers
+        # the level fields exactly as it covers the count below.
+        settings = general_settings_for(
+            self.general_settings, definition.scope.tenant_id, definition.scope.project_id
+        )
+        ceiling = settings.ceiling_kind_for_subject_area(definition.subject_area)
+        if ceiling is not None:
+            for item in definition.values:
+                limits.check_depth(ceiling, settings.code_depth(item.value))
         if subject == "activity" and existing is None:
             total = 1 + sum(
                 1
                 for item in self.service.list(definition.scope)
                 if item.subject_area.strip().lower() == "activity"
             )
-            data_limits_for(
-                self.data_limits,
-                definition.scope.tenant_id,
-                definition.scope.project_id,
-                actor_roles=auth_context.roles,
-            ).check_count("activity_codes_per_project", total)
+            limits.check_count("activity_codes_per_project", total)
         return _code_dto(self.service.save(definition))
 
     def get(

@@ -27,12 +27,16 @@ outside its stated range, and refusing the next add or edit past the stored ceil
 are all driven here over the shipped preview composition, so a green run means the
 written ceiling is the ceiling the write paths obey.
 
-Two honest exceptions are written into the tests rather than smoothed over. The
-five code-tree ceilings (Activity, Resource, Project, Assignment, Role Code) are
-stored and range-checked but cannot bind a write, because CUBI's code dictionary is
-flat - P6CodeValue has no parent - so there is no hierarchy to depth-check; and
-"Maximum baselines copied with project" is stored without an effect because CUBI
-has no project-copy operation. Both are recorded as gaps in the closure document.
+Two boundaries are written into the tests rather than smoothed over. The five
+code-tree ceilings (Activity, Resource, Project, Assignment, Role Code) measure the
+levels the General tab's Code Separator creates, so they bind a write only once an
+administrator has stored a separator: that applied half lives in
+tests/test_p6_code_separator_v26.py, and while the tab is unset a code value stays at
+level 1 and no ceiling bites, which the stored-only scenario below still shows.
+"Maximum baselines copied with project" bounds a project-copy operation CUBI does not
+implement, so its ceiling is obeyed on the nearest write the product has - the
+copy-baselines step of creating a reflection (src/construction_pm/scenario_api.py:917-944,
+tests/test_scenario_service.py) - and that substitution is stated in the closure record.
 
 The last scenario enforces the owner's 2026-12-06 instruction: the platform-owner
 account is the single account no security profile, ceiling or permission gate may
@@ -723,18 +727,21 @@ def test_the_platform_owner_account_is_not_restricted(tmp_path: Path) -> None:
 
 
 # ------------------------------------------------------- what the tab only stores
-def test_the_code_tree_and_baseline_copy_fields_are_stored_without_a_write_path(
+def test_an_unset_tab_stores_the_code_tree_fields_without_binding_a_write(
     tmp_path: Path,
 ) -> None:
-    """Recorded as a gap, not papered over: five level fields and one count field
-    have no CUBI structure to bind.
+    """What the tab does while nobody has filled it in, stated rather than assumed.
 
-    ``P6CodeValue`` is flat (src/construction_pm/p6_code_repository.py), so the
-    Activity/Resource/Project/Assignment/Role Code tree ceilings cannot be depth-
-    checked, and CUBI has no project-copy operation for "Maximum baselines copied
-    with project" to bound.  Both are stored, read back, and range-checked here so
-    an administrator's entry survives the session; the enforcement half is open
-    work, stated in the closure document.
+    ``P6CodeValue`` has no parent column (src/construction_pm/p6_code_repository.py), so
+    a code tree's levels come from the General tab's separator and from nothing else.
+    With that separator unset - the shipped state this database is in - the five
+    *Code tree maximum levels* fields are stored, read back and range-checked, and bind
+    no write, which is what the first leg of tests/test_p6_code_separator_v26.py proves
+    from the other side. "Maximum baselines copied with project" is the field whose
+    written operation CUBI does not have: no project-copy exists, so its ceiling binds
+    the copy-baselines step of creating a reflection (scenario_api.py:917-944) instead,
+    which tests/test_scenario_service.py measures, and the substitution stays recorded
+    in the closure document.
     """
 
     runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
@@ -753,8 +760,9 @@ def test_the_code_tree_and_baseline_copy_fields_are_stored_without_a_write_path(
         tab = _tab(runtime.app, admin.session_id)
         for field in stored_only:
             assert tab[field] == 3, (field, tab)
-        # A code dictionary still accepts a sixth definition: nothing in CUBI reads
-        # these six numbers, so the tab cannot claim it enforces them.
+        # With no separator stored, a code definition still lands: the five level
+        # fields have nothing to measure yet (tests/test_p6_code_separator_v26.py
+        # stores the character and shows them refusing).
         tag = _tag()
         status, body = _code_count(runtime.app, admin.session_id, f"DL{tag}Z", "PROJECT")
         assert status == 200, body[:300]

@@ -294,7 +294,11 @@ import {
   type CodeDictionaryDialogState,
   type NewCodeDraft,
 } from "./workspace-code-dictionary.js";
-import { createCodeDefinition, loadCodeDictionary } from "./workspace-codes.js";
+import {
+  codeCeilingValue,
+  createCodeDefinition,
+  loadCodeDictionary,
+} from "./workspace-codes.js";
 import { mountWorkspaceExpensesPage } from "./workspace-expenses.js";
 import { mountWorkspaceRisksPage } from "./workspace-risks.js";
 import { mountWorkspaceReportsPage } from "./workspace-reports.js";
@@ -364,7 +368,12 @@ import { mountFormulaEditorPanel } from "./p6-formula-panel.js";
 import { mountInterchangePanel } from "./p6-interchange-panel.js";
 import { mountCapacityPanel } from "./p6-capacity-panel.js";
 import { openDesktopDialog, renderDesktopShell, WINDOW_TITLES, type DesktopCommand } from "./workspace-desktop-shell.js";
-import { canAdministerProject, canWriteProject, isProjectAdmin } from "./workspace-permissions.js";
+import {
+  canAdministerProject,
+  canWriteProject,
+  isPlatformOwner,
+  isProjectAdmin,
+} from "./workspace-permissions.js";
 import { renderStatusBar, type ChromeLayoutState } from "./workspace-chrome.js";
 import { enhanceActivityDetails } from "./workspace-activity-details.js";
 import { enhanceWorkspaceComments, openWorkspaceComments } from "./workspace-comments.js";
@@ -4988,6 +4997,15 @@ function renderApp(
    */
   const codeDictionaryScopeKey = () => `${activeWorkspaceUserId || "anon"}:${state.context.project_id || "none"}`;
   const codeDictionaryReopen = (name: CodeDictionaryDialogName): void => {
+    // ADM-004d: every render of the window states the levels the stored separator gives
+    // the draft, so the two preference fields are refreshed from the row the loader last
+    // read before markup, and a separator saved while the window is open shows on the
+    // next keystroke-driven repaint instead of waiting for a reload.
+    const shown = currentCodeDictionaryState(name);
+    const ceiling = codeCeilingValue(shown.subjectArea, activeCodeLimits);
+    if (shown.separator !== activeCodeSeparator || shown.levelCeiling !== ceiling) {
+      storeCodeDictionary(name, { separator: activeCodeSeparator, levelCeiling: ceiling });
+    }
     renderAppPreservingDrafts(container, state, persistence);
     openDesktopDialog(desktopHost, name, { notify: false });
   };
@@ -5037,7 +5055,15 @@ function renderApp(
       return;
     }
     const current = currentCodeDictionaryState(name);
-    const verdict = validateNewCode(draft, current.dictionary, current.subjectArea);
+    // The same measurement p6_code_api.py:142-148 makes against the ceiling, so the form
+    // refuses the level the project service would refuse - and exempts the one account the
+    // service exempts (p6_data_limits.py:407-423). With no preferences row read yet the
+    // limits stay empty, so the server's answer is the only one.
+    const verdict = validateNewCode(draft, current.dictionary, current.subjectArea, {
+      separator: current.separator ?? activeCodeSeparator,
+      ceiling: current.levelCeiling ?? null,
+      ownerExempt: isPlatformOwner(activeWorkspaceRoles),
+    });
     if (!verdict.ok) {
       // Field-level refusal: nothing is sent, so the dictionary cannot have moved
       // and the rows on screen stay truthful.
@@ -7730,6 +7756,9 @@ function renderApp(
         activeOnlineHelpPreference = null;
         activeTimeAbbrevProjectId = null;
         activeTimeAbbrev = {};
+        activeCodeHierarchyProjectId = null;
+        activeCodeSeparator = "";
+        activeCodeLimits = {};
         void loadActiveOnlineHelpPreference(container, state.context);
       },
     });
@@ -8130,6 +8159,14 @@ const activeOnlineHelpInflight = new Set<string>();
 type AdminTimeAbbreviations = Partial<Record<"hour" | "day" | "week" | "month" | "year", string>>;
 let activeTimeAbbrevProjectId: string | null = null;
 let activeTimeAbbrev: AdminTimeAbbreviations = {};
+// ADM-004d: the General tab's Code Separator (G57530-01 p. 38, ch. 14 printed p. 72) and
+// the five *Code tree maximum levels* fields (ch. 14 printed pp. 44-45) the code
+// dictionary measures a value's levels against. Both come from the same preferences read
+// the Online Help pair uses, keyed to the project that read produced, so the window
+// states the rule the server applies instead of a second one.
+let activeCodeHierarchyProjectId: string | null = null;
+let activeCodeSeparator = "";
+let activeCodeLimits: Record<string, number | null> = {};
 
 function adminTimeAbbreviationsOf(preferences: { timePeriods?: { abbreviations?: Record<string, string> } | null } | null): AdminTimeAbbreviations {
   const raw = preferences?.timePeriods?.abbreviations ?? {};
@@ -8175,6 +8212,18 @@ async function loadActiveOnlineHelpPreference(
       || JSON.stringify(activeTimeAbbrev) !== JSON.stringify(nextAbbrev);
     activeTimeAbbrevProjectId = projectId;
     activeTimeAbbrev = nextAbbrev;
+    // The separator is trimmed exactly as workspace-administration.ts:7969 stores one
+    // typed character, and an empty cell means the tab never defined one, which the
+    // server reads as "no hierarchy" rather than "a separator of nothing".
+    const nextSeparator =
+      typeof result.data.codeSeparator === "string" ? result.data.codeSeparator.trim() : "";
+    const nextLimits = { ...(result.data.dataLimits ?? {}) };
+    const codeHierarchyChanged = activeCodeHierarchyProjectId !== projectId
+      || activeCodeSeparator !== nextSeparator
+      || JSON.stringify(activeCodeLimits) !== JSON.stringify(nextLimits);
+    activeCodeHierarchyProjectId = projectId;
+    activeCodeSeparator = nextSeparator;
+    activeCodeLimits = nextLimits;
     // Keep the one presentation object every renderer reads in step with the stored row.
     visualPreferences.presentation.formats.timeAbbreviations = nextAbbrev;
     const previous = activeOnlineHelpProjectId === projectId ? activeOnlineHelpPreference : null;
@@ -8184,6 +8233,7 @@ async function loadActiveOnlineHelpPreference(
       && previous.enabled === enabled
       && previous.f1Online === f1Online
       && !abbrevChanged
+      && !codeHierarchyChanged
     ) {
       return;
     }
