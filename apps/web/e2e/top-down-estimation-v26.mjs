@@ -1891,6 +1891,13 @@ async function main() {
   } catch (error) {
     report.result = "fail";
     report.fatal = String(error && error.stack ? error.stack : error);
+    // A crash between scenarios (setup, teardown, a route the walk never reached) is still a named failure in
+    // the list the shared stamp derives the verdict from; recording it only in `fatal` leaves the counters at
+    // 0/0 over a run that threw, which the witness guard reads as an artifact that can certify a walk it never
+    // completed.
+    if (!scenarios.some((row) => row.status !== "pass")) {
+      record("td-run", "the top-down walk reaches its teardown without throwing", "fail", { error: report.fatal });
+    }
     try {
       await page.screenshot("top-down-estimation-v26/failure.png");
       copyFileSync(join(outDir, "failure.png"), join(scratch, "failure.png"));

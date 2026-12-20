@@ -12,7 +12,7 @@
  *
  * Usage:
  *   node e2e/toolbar-rails-v26.mjs                     # starts its own managed preview
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4202 \  # or drives a preview you already served
+ *   CUBI_PREVIEW_URL=http://<host>:<port> \  # or drives a preview you already served
  *   CUBI_TESTED_CODE_SHA=<sha> \
  *   node e2e/toolbar-rails-v26.mjs
  */
@@ -21,7 +21,8 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, startManagedRuntime } from "./preview-e2e.mjs";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
 // Empty means "this harness brings its own preview", which is what the hosted witness job needs: it builds the
 // bundle and runs the harness, and exports no CUBI_PREVIEW_URL. The old default pointed at a port that job never
@@ -36,10 +37,14 @@ mkdirSync(outDir, { recursive: true });
 mkdirSync(evidenceDir, { recursive: true });
 
 const checks = [];
+const scenarios = [];
 const screenshots = [];
 const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
+// CB-55: assigned in main() and released in its finally, so the shared boot owns the server lifetime on both
+// the attach and the boot path, exactly as the witness-boot contract describes.
+let witness = null;
 // Harness fix: 8235b8a (#2138/#2168) removed the "enterprise" family from the
 // Engineering right rail - Engineering and Enterprise are independent environments and
 // the choice belongs to the Personal Workbench. The registry
@@ -71,7 +76,11 @@ function assert(condition, message) {
 }
 
 function record(name, detail = {}) {
-  checks.push({ name, detail, at: new Date().toISOString() });
+  const at = new Date().toISOString();
+  checks.push({ name, detail, at });
+  // The same observation in the shape the CI verdict gate counts. record() only ever runs after its asserts
+  // pass, so these are passes; a run that throws is named by the `run` scenario the catch pushes.
+  scenarios.push({ id: `rail-${String(scenarios.length + 1).padStart(2, "0")}`, name, status: "pass", at, details: detail });
   log(`  ok  ${name}`);
 }
 
@@ -317,35 +326,43 @@ async function openCustomize(page) {
 }
 
 async function main() {
-  // Same shape as apply-actuals-v26.mjs:468 - start the shared managed runtime unless a caller supplied a URL.
-  // startManagedRuntime waits on /preview/health itself and reports PREVIEW_RUNTIME_EXITED with the server log
-  // when the child dies, which is the diagnosis this run needed and the bare port probe could not give.
-  let runtime = null;
-  if (!baseUrl) {
-    runtime = await startManagedRuntime();
-    baseUrl = runtime.baseUrl;
-  }
+  // CB-55: one boot for both shapes. ensurePreview attaches when CUBI_PREVIEW_URL names a preview and otherwise
+  // starts a managed runtime with its own temp database, which is what line5-browser-witness.yml requires - it
+  // exports neither a URL nor a server. The previous startManagedRuntime call here could not describe the attach
+  // path; this helper hands the finally one `stop()` on either path.
+  witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   evidence.base_url = baseUrl;
-  appsWebStatusAtCapture = appsWebWorktreeStatus();
-  const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
-  if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
-
-  const chrome = await launchChrome();
-  const page = new Page(chrome.cdp);
-  await page.initialize();
-  page.cdp.on("Runtime.exceptionThrown", (params) => {
-    exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "unknown exception");
-  });
-  page.cdp.on("Runtime.consoleAPICalled", (params) => {
-    if (params.type !== "error") return;
-    consoleErrors.push((params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
-  });
-  page.cdp.on("Network.responseReceived", (params) => {
-    const url = params.response?.url ?? "";
-    if (url.includes("/api/") && params.response.status >= 500) apiFailures.push({ status: params.response.status, url });
-  });
-
+  // Capture-time git state is evidence metadata, not a precondition: outside a checkout (the shape probe's
+  // scratch tree, an exported tarball) the old call threw here, before the try below, and the finally that
+  // releases the runtime never ran. The row records the fact instead of losing the whole run over it.
   try {
+    appsWebStatusAtCapture = appsWebWorktreeStatus();
+  } catch {
+    appsWebStatusAtCapture = ["(git status unavailable at capture)"];
+  }
+
+  let chrome = null;
+  let page = null;
+  try {
+    const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
+    if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
+
+    chrome = await launchChrome();
+    page = new Page(chrome.cdp);
+    await page.initialize();
+    page.cdp.on("Runtime.exceptionThrown", (params) => {
+      exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "unknown exception");
+    });
+    page.cdp.on("Runtime.consoleAPICalled", (params) => {
+      if (params.type !== "error") return;
+      consoleErrors.push((params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
+    });
+    page.cdp.on("Network.responseReceived", (params) => {
+      const url = params.response?.url ?? "";
+      if (url.includes("/api/") && params.response.status >= 500) apiFailures.push({ status: params.response.status, url });
+    });
+
     await setViewport(page, 1366, 768);
     await login(page, "admin");
     await setLanguage(page, "en");
@@ -958,10 +975,14 @@ async function main() {
     if (apiFailures.length > 0) throw new Error(`API_5XX_RESPONSES: ${JSON.stringify(apiFailures.slice(0, 5))}`);
     record("no uncaught browser exceptions or API 5xx responses", { consoleErrorCount: consoleErrors.length });
   } finally {
-    page?.cdp.close();
-    chrome.cdp.close();
-    await chrome.stop();
-    if (runtime) await runtime.stop();
+    // Release the runtime first (witness-boot's contract), and keep every teardown step null-safe. The previous
+    // shape called chrome.cdp.close() unconditionally: a throw before launchChrome left `chrome` null, this line
+    // then threw, and the stop below it never ran - the booted server survived the job. The CB-55 shape probe
+    // caught that in boot mode as boot=1/0 without a browser anywhere in the walk.
+    if (witness) await witness.stop();
+    try { page?.cdp.close(); } catch { /* already gone */ }
+    try { chrome?.cdp?.close(); } catch { /* already gone */ }
+    await chrome?.stop?.();
   }
 }
 
@@ -969,6 +990,10 @@ const evidence = {
   test: "toolbar-rails-v26",
   base_url: baseUrl,
   tested_code_sha: testedCodeSha,
+  // ci-witness-verdict.mjs compares these two heads and judges the scenario list, not a bare check log. Both
+  // are written into the artifact itself (clause 4), not only read from the environment that produced it.
+  gitHead: gitHead(),
+  testedCodeSha,
   evidence_date: evidenceDate,
   started_at: new Date().toISOString(),
   checks,
@@ -983,22 +1008,21 @@ try {
   await main();
 } catch (error) {
   failure = error;
+  // A crash is a named failing scenario, not only a prose line: the stamp reads the scenario list, so an
+  // aborted run that recorded nothing here would publish "passed" over a walk that never finished.
+  scenarios.push({ id: "rail-run", name: "the rail walk reaches its teardown without throwing",
+    status: "fail", at: new Date().toISOString(), error: String(error && error.message ? error.message : error) });
   log(`\nE2E FAILED: ${error instanceof Error ? error.message : String(error)}`);
   if (error instanceof Error && error.stack) log(error.stack);
 } finally {
   evidence.finished_at = new Date().toISOString();
-  // ci-witness-verdict.mjs judges scenarios and the gitHead/testedCodeSha pair, not a bare check log. These
-  // scenarios are the records the run already made - record() pushes only after its asserts pass - so a pass
-  // counter cannot outstate the browser.
-  evidence.scenarios = checks.map((c, i) => ({ id: `rail-${String(i + 1).padStart(2, "0")}`, name: c.name, status: "pass", at: c.at }));
-  evidence.passed = evidence.scenarios.length;
-  evidence.failed = 0;
-  evidence.gitHead = gitHead();
-  evidence.testedCodeSha = testedCodeSha;
+  // The two heads and the scenario list are declared in the literal above; the stamp derives status / passed /
+  // failed from those records - the ones record() already made, plus the failing `rail-run` record when the walk
+  // threw - so a pass counter cannot outstate the browser.
   evidence.capturedAt = evidence.finished_at;
   evidence.appsWebStatusAtCapture = appsWebStatusAtCapture;
-  evidence.status = failure ? "failed" : "passed";
   evidence.failure = failure ? { message: failure.message, stack: failure.stack ?? null } : null;
+  stampWitnessReport(evidence, scenarios);
   writeFileSync(join(evidenceDir, "evidence.json"), JSON.stringify(evidence, null, 2));
   writeFileSync(join(outDir, "evidence.json"), JSON.stringify(evidence, null, 2));
   log(`\nEvidence: ${join(evidenceDir, "evidence.json")}`);
