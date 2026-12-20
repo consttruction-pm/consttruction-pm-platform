@@ -441,6 +441,392 @@ export function movedNetworkPosition(
   };
 }
 
+export const NETWORK_LAYOUT_FORMAT = "cubi-activity-network-layout.v1";
+export const NETWORK_LAYOUT_FILE_EXTENSION = ".anp";
+export const NETWORK_LAYOUT_NAMES_STORAGE_PREFIX = "cubi:workspace:network-layout-names:v1";
+export const NETWORK_LAYOUT_MAX_POSITIONS = 5000;
+
+/**
+ * The saved Activity Network layout file (Help Ch.7 "Save and Open an Activity Network Layout",
+ * :18965-18971, calls it the ANP file). It carries the layout options, the box template, the
+ * current box coordinates and which boxes the operator positioned, so opening it restores the
+ * same arrangement; it never carries project data.
+ */
+export type NetworkLayoutFile = {
+  format: typeof NETWORK_LAYOUT_FORMAT;
+  name: string;
+  options: ActivityNetworkOptions;
+  positions: Record<string, ActivityNetworkPosition>;
+  positioned: string[];
+};
+
+export type NetworkLayoutParseError =
+  | "NETWORK_LAYOUT_FILE_INVALID"
+  | "NETWORK_LAYOUT_FORMAT_UNSUPPORTED"
+  | "NETWORK_LAYOUT_NAME_REQUIRED"
+  | "NETWORK_LAYOUT_TOO_LARGE";
+
+export type NetworkLayoutParseResult =
+  | { ok: true; file: NetworkLayoutFile }
+  | { ok: false; error: NetworkLayoutParseError };
+
+export function sanitizeNetworkLayoutName(value: unknown): string {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+}
+
+export function networkLayoutFileName(value: unknown): string {
+  const name = sanitizeNetworkLayoutName(value) || "activity-network";
+  return `${name}${NETWORK_LAYOUT_FILE_EXTENSION}`;
+}
+
+export function buildNetworkLayoutFile(input: {
+  name: unknown;
+  options: unknown;
+  positions: unknown;
+  positioned?: readonly string[];
+}): NetworkLayoutFile {
+  const positions = normalizeNetworkPositions(input.positions);
+  const positioned = Array.isArray(input.positioned)
+    ? [...new Set(input.positioned.filter((id): id is string => typeof id === "string" && id in positions))]
+    : Object.keys(positions);
+  return {
+    format: NETWORK_LAYOUT_FORMAT,
+    name: sanitizeNetworkLayoutName(input.name) || "Activity Network",
+    options: normalizeNetworkOptions(input.options),
+    positions,
+    positioned,
+  };
+}
+
+export function serializeNetworkLayoutFile(input: {
+  name: unknown;
+  options: unknown;
+  positions: unknown;
+  positioned?: readonly string[];
+}): string {
+  return JSON.stringify(buildNetworkLayoutFile(input), null, 2);
+}
+
+export function parseNetworkLayoutFile(raw: unknown): NetworkLayoutParseResult {
+  if (typeof raw !== "string" || raw.length === 0 || raw.length > 2_000_000) {
+    return { ok: false, error: "NETWORK_LAYOUT_FILE_INVALID" };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw) as unknown;
+  } catch {
+    return { ok: false, error: "NETWORK_LAYOUT_FILE_INVALID" };
+  }
+  if (!isRecord(parsed)) return { ok: false, error: "NETWORK_LAYOUT_FILE_INVALID" };
+  if (parsed.format !== NETWORK_LAYOUT_FORMAT) {
+    return { ok: false, error: "NETWORK_LAYOUT_FORMAT_UNSUPPORTED" };
+  }
+  const name = sanitizeNetworkLayoutName(parsed.name);
+  if (!name) return { ok: false, error: "NETWORK_LAYOUT_NAME_REQUIRED" };
+  const positions = normalizeNetworkPositions(parsed.positions);
+  if (Object.keys(positions).length > NETWORK_LAYOUT_MAX_POSITIONS) {
+    return { ok: false, error: "NETWORK_LAYOUT_TOO_LARGE" };
+  }
+  const positionedRaw = Array.isArray(parsed.positioned) ? parsed.positioned : [];
+  const positioned = [...new Set(positionedRaw.filter((id): id is string => typeof id === "string" && id in positions))];
+  return {
+    ok: true,
+    file: {
+      format: NETWORK_LAYOUT_FORMAT,
+      name,
+      options: normalizeNetworkOptions(parsed.options),
+      positions,
+      positioned,
+    },
+  };
+}
+
+export async function readNetworkLayoutFile(
+  file: { text?: () => Promise<string> } | null | undefined,
+): Promise<NetworkLayoutParseResult> {
+  if (!file || typeof file.text !== "function") return { ok: false, error: "NETWORK_LAYOUT_FILE_INVALID" };
+  try {
+    return parseNetworkLayoutFile(await file.text());
+  } catch {
+    return { ok: false, error: "NETWORK_LAYOUT_FILE_INVALID" };
+  }
+}
+
+export function networkLayoutNamesStorageKey(scope: NetworkMenuScope, windowKey = "schedule"): string {
+  return [
+    NETWORK_LAYOUT_NAMES_STORAGE_PREFIX,
+    encodeURIComponent(scope.tenant_id ?? ""),
+    encodeURIComponent(scope.project_id),
+    windowKey,
+  ].join(":");
+}
+
+export function readNetworkLayoutNames(
+  storage: ReadStorage,
+  scope: NetworkMenuScope,
+  windowKey = "schedule",
+): string[] {
+  if (!storage) return [];
+  try {
+    const raw = storage.getItem(networkLayoutNamesStorageKey(scope, windowKey));
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return [...new Set(parsed.map((entry) => sanitizeNetworkLayoutName(entry)).filter(Boolean))];
+  } catch {
+    return [];
+  }
+}
+
+export function networkLayoutNameTaken(
+  storage: ReadStorage,
+  scope: NetworkMenuScope,
+  windowKey: string,
+  name: unknown,
+): boolean {
+  const clean = sanitizeNetworkLayoutName(name);
+  if (!clean) return false;
+  const lower = clean.toLowerCase();
+  return readNetworkLayoutNames(storage, scope, windowKey).some((entry) => entry.toLowerCase() === lower);
+}
+
+export function rememberNetworkLayoutName(
+  storage: WriteStorage,
+  scope: NetworkMenuScope,
+  windowKey: string,
+  name: unknown,
+): string[] {
+  const clean = sanitizeNetworkLayoutName(name);
+  const candidate = storage as unknown as { getItem?: (key: string) => string | null } | null;
+  const current = candidate && typeof candidate.getItem === "function"
+    ? readNetworkLayoutNames(candidate as Pick<Storage, "getItem">, scope, windowKey)
+    : [];
+  if (!clean) return current;
+  const lower = clean.toLowerCase();
+  if (current.some((entry) => entry.toLowerCase() === lower)) return current;
+  const next = [...current, clean].slice(-100);
+  if (storage) {
+    try {
+      storage.setItem(networkLayoutNamesStorageKey(scope, windowKey), JSON.stringify(next));
+    } catch {
+      // Storage refusal leaves the saved file valid.
+    }
+  }
+  return next;
+}
+
+/** Applies a parsed ANP file to the project/window storage, ignoring boxes whose activity is absent. */
+export function applyNetworkLayoutFile(
+  storage: WriteStorage,
+  scope: NetworkMenuScope,
+  windowKey: string,
+  file: NetworkLayoutFile,
+  validActivityIds?: ReadonlySet<string>,
+): { options: ActivityNetworkOptions; positions: Record<string, ActivityNetworkPosition> } {
+  const options = storeNetworkOptions(storage, scope, windowKey, file.options);
+  const positioned = new Set(file.positioned);
+  const positions: Record<string, ActivityNetworkPosition> = {};
+  for (const [id, position] of Object.entries(file.positions)) {
+    if (!positioned.has(id)) continue;
+    if (validActivityIds && !validActivityIds.has(id)) continue;
+    positions[id] = position;
+  }
+  const storedPositions = storeNetworkPositions(storage, scope, windowKey, positions);
+  return { options, positions: storedPositions };
+}
+
+export function networkLayoutErrorMessage(locale: string, code: NetworkLayoutParseError | "NETWORK_LAYOUT_NAME_TAKEN"): string {
+  switch (code) {
+    case "NETWORK_LAYOUT_FORMAT_UNSUPPORTED":
+      return text(locale, "This file is not a CUBI Activity Network layout (.anp).", "این فایل، چیدمان شبکهٔ فعالیت CUBI (.anp) نیست.");
+    case "NETWORK_LAYOUT_NAME_REQUIRED":
+      return text(locale, "Type a name for the network layout.", "نامی برای چیدمان شبکه وارد کنید.");
+    case "NETWORK_LAYOUT_TOO_LARGE":
+      return text(locale, "The network layout file carries too many positions to apply.", "فایل چیدمان شبکه موقعیت‌های زیادی برای اعمال دارد.");
+    case "NETWORK_LAYOUT_NAME_TAKEN":
+      return text(locale, "A network layout with this name was already saved in this browser.", "چیدمان شبکه‌ای با این نام پیش‌تر در این مرورگر ذخیره شده است.");
+    case "NETWORK_LAYOUT_FILE_INVALID":
+    default:
+      return text(locale, "The selected file could not be read as an Activity Network layout.", "فایل انتخاب‌شده به‌عنوان چیدمان شبکهٔ فعالیت خوانده نشد.");
+  }
+}
+
+export function renderSaveNetworkPositionsDialog(locale: string, defaultName = ""): string {
+  const title = esc(text(locale, "Save Network Positions", "ذخیرهٔ موقعیت‌های شبکه"));
+  return `<dialog class="cp-network-positions-dialog" data-network-save-positions-dialog aria-label="${title}">
+    <header class="cp-network-options-head"><strong>${title}</strong>
+      <button type="button" class="cp-network-options-close" data-network-positions-cancel aria-label="${esc(text(locale, "Close", "بستن"))}">×</button>
+    </header>
+    <form method="dialog" class="cp-network-positions-form">
+      <label>${esc(text(locale, "Layout name", "نام چیدمان"))}
+        <input type="text" data-network-save-positions-name maxlength="80" autocomplete="off" value="${esc(defaultName)}">
+      </label>
+      <p class="cp-network-options-note">${esc(text(locale, "The saved .anp file stores this layout's Activity Network options, box template and box positions; it never carries project data.", "فایل .anp ذخیره‌شده گزینه‌های شبکهٔ فعالیت، الگوی کادر و موقعیت کادرهای این چیدمان را نگه می‌دارد و هرگز دادهٔ پروژه را حمل نمی‌کند."))}</p>
+      <p class="cp-network-positions-error" data-network-save-positions-error role="alert" hidden></p>
+      <footer class="cp-network-options-foot">
+        <button type="button" data-network-positions-cancel>${esc(text(locale, "Cancel", "انصراف"))}</button>
+        <button type="button" data-network-save-positions-save>${esc(text(locale, "Save", "ذخیره"))}</button>
+      </footer>
+    </form>
+  </dialog>`;
+}
+
+export function renderOpenNetworkPositionsDialog(locale: string): string {
+  const title = esc(text(locale, "Open Network Positions", "بازکردن موقعیت‌های شبکه"));
+  return `<dialog class="cp-network-positions-dialog" data-network-open-positions-dialog aria-label="${title}">
+    <header class="cp-network-options-head"><strong>${title}</strong>
+      <button type="button" class="cp-network-options-close" data-network-positions-cancel aria-label="${esc(text(locale, "Close", "بستن"))}">×</button>
+    </header>
+    <form method="dialog" class="cp-network-positions-form">
+      <label>${esc(text(locale, "Layout file (.anp)", "فایل چیدمان (.anp)"))}
+        <input type="file" data-network-open-positions-file accept=".anp,.json,application/json">
+      </label>
+      <p class="cp-network-options-note">${esc(text(locale, "Opening a saved layout applies its Activity Network options, box template and positioned boxes to this project.", "بازکردن چیدمان ذخیره‌شده، گزینه‌های شبکهٔ فعالیت، الگوی کادر و کادرهای جابه‌جاشدهٔ آن را به این پروژه اعمال می‌کند."))}</p>
+      <p class="cp-network-positions-error" data-network-open-positions-error role="alert" hidden></p>
+      <footer class="cp-network-options-foot">
+        <button type="button" data-network-positions-cancel>${esc(text(locale, "Cancel", "انصراف"))}</button>
+        <button type="button" data-network-open-positions-open>${esc(text(locale, "Open", "بازکردن"))}</button>
+      </footer>
+    </form>
+  </dialog>`;
+}
+
+/** Downloads the serialized ANP file through a temporary anchor; returns false when the host cannot. */
+export function downloadNetworkLayoutFile(doc: Document, filename: string, content: string): boolean {
+  try {
+    if (typeof Blob === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return false;
+    const blob = new Blob([content], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = doc.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.style.display = "none";
+    doc.body?.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function openSaveNetworkPositionsDialog(input: {
+  host: HTMLElement;
+  locale: string;
+  defaultName?: string;
+  isNameTaken?: (name: string) => boolean;
+  onSave: (name: string) => void;
+}): void {
+  const doc = input.host.ownerDocument ?? (typeof document !== "undefined" ? document : null);
+  const body = doc?.body ?? input.host;
+  doc?.querySelectorAll?.("[data-network-save-positions-dialog],[data-network-open-positions-dialog]").forEach((element) => element.remove());
+  const template = doc?.createElement?.("template") ?? null;
+  let dialog: HTMLDialogElement | null = null;
+  if (template) {
+    template.innerHTML = renderSaveNetworkPositionsDialog(input.locale, input.defaultName ?? "").trim();
+    dialog = template.content.firstElementChild as HTMLDialogElement | null;
+    if (dialog) body.appendChild(dialog);
+  }
+  if (!dialog) return;
+  const field = dialog.querySelector<HTMLInputElement>("[data-network-save-positions-name]");
+  const error = dialog.querySelector<HTMLElement>("[data-network-save-positions-error]");
+  const showError = (code: NetworkLayoutParseError | "NETWORK_LAYOUT_NAME_TAKEN"): void => {
+    if (!error) return;
+    error.textContent = networkLayoutErrorMessage(input.locale, code);
+    error.hidden = false;
+  };
+  const close = (): void => {
+    const native = dialog as HTMLDialogElement | null;
+    if (native && typeof native.close === "function") {
+      try { native.close(); } catch { native.removeAttribute("open"); }
+    }
+    dialog?.remove();
+  };
+  const save = (): void => {
+    const name = sanitizeNetworkLayoutName(field?.value ?? "");
+    if (!name) {
+      showError("NETWORK_LAYOUT_NAME_REQUIRED");
+      return;
+    }
+    if (input.isNameTaken?.(name)) {
+      showError("NETWORK_LAYOUT_NAME_TAKEN");
+      return;
+    }
+    close();
+    input.onSave(name);
+  };
+  dialog.querySelectorAll("[data-network-positions-cancel]").forEach((button) => button.addEventListener("click", close));
+  dialog.querySelector("[data-network-save-positions-save]")?.addEventListener("click", save);
+  dialog.addEventListener("close", () => { dialog?.remove(); });
+  if (typeof dialog.showModal === "function") {
+    try { dialog.showModal(); } catch { dialog.setAttribute("open", ""); }
+  } else {
+    dialog.setAttribute("open", "");
+  }
+  field?.focus?.({ preventScroll: true });
+}
+
+export function openOpenNetworkPositionsDialog(input: {
+  host: HTMLElement;
+  locale: string;
+  onOpen: (file: NetworkLayoutFile) => void;
+}): void {
+  const doc = input.host.ownerDocument ?? (typeof document !== "undefined" ? document : null);
+  const body = doc?.body ?? input.host;
+  doc?.querySelectorAll?.("[data-network-save-positions-dialog],[data-network-open-positions-dialog]").forEach((element) => element.remove());
+  const template = doc?.createElement?.("template") ?? null;
+  let dialog: HTMLDialogElement | null = null;
+  if (template) {
+    template.innerHTML = renderOpenNetworkPositionsDialog(input.locale).trim();
+    dialog = template.content.firstElementChild as HTMLDialogElement | null;
+    if (dialog) body.appendChild(dialog);
+  }
+  if (!dialog) return;
+  const field = dialog.querySelector<HTMLInputElement>("[data-network-open-positions-file]");
+  const error = dialog.querySelector<HTMLElement>("[data-network-open-positions-error]");
+  const showError = (code: NetworkLayoutParseError): void => {
+    if (!error) return;
+    error.textContent = networkLayoutErrorMessage(input.locale, code);
+    error.hidden = false;
+  };
+  const close = (): void => {
+    const native = dialog as HTMLDialogElement | null;
+    if (native && typeof native.close === "function") {
+      try { native.close(); } catch { native.removeAttribute("open"); }
+    }
+    dialog?.remove();
+  };
+  const open = (): void => {
+    const file = field?.files?.[0];
+    if (!file) {
+      showError("NETWORK_LAYOUT_FILE_INVALID");
+      return;
+    }
+    void readNetworkLayoutFile(file).then((result) => {
+      if (!result.ok) {
+        showError(result.error);
+        return;
+      }
+      close();
+      input.onOpen(result.file);
+    });
+  };
+  dialog.querySelectorAll("[data-network-positions-cancel]").forEach((button) => button.addEventListener("click", close));
+  dialog.querySelector("[data-network-open-positions-open]")?.addEventListener("click", open);
+  dialog.addEventListener("close", () => { dialog?.remove(); });
+  if (typeof dialog.showModal === "function") {
+    try { dialog.showModal(); } catch { dialog.setAttribute("open", ""); }
+  } else {
+    dialog.setAttribute("open", "");
+  }
+}
+
 export function networkOptionsMenuItems(locale: string): { command: string; label: string; icon: WorkspaceIconName }[] {
   return [
     {
