@@ -8733,3 +8733,69 @@ still not completed on this host. No platform-owner session was held and no writ
 The living section above the limit does not move: the limit stays 396, the headings of rows 75 to
 79 stay at 8116, 8226, 8328, 8418 and 8558, and this row's heading sits at 8632 in 80 `## `
 headings.
+
+## 2026-12-20 — the Activity Box Template tab is witnessed in the served preview, and two dialog behaviours that did nothing are repaired
+
+**What this row witnesses.** Line 3's box-template unit `a8e5ba14c` (#2610; Help v26 Ch.7 printed
+pp.23-24 and Ch.14, matrix row ACT-013) merged with its message saying "No browser witness on this
+host; ANP Save/Open Network Positions and Copy From remain open." This row supplies the witness on
+the full-stack preview (`construction_pm.preview`, temporary SQLite `--reset`, admin persona, no
+mocks): the new harness `apps/web/e2e/activity-box-template-v26.mjs` (657 lines, blob
+`005498b7ab09`, contract `cubi-activity-box-template-v26.v1`) runs six scenarios, 6 of 6 pass, and
+the CI verdict instrument answers GREEN with `status=passed scenarios=6 pass=6 fail=0`. Browser
+output stays local per the owner's 2026-12-18 directive.
+
+**Two dialog behaviours did nothing, and both are repaired in `workspace-network-options.ts`.** The
+first run of the harness failed scenario 02: choosing Compact or Default in the Box Template preset
+dropdown changed the dropdown but painted neither new field rows nor a new sample. The select
+carries the boolean attribute `data-network-box-preset`, so `dataset.networkBoxPreset` is the empty
+string and the truthiness test `if (target?.dataset?.networkBoxPreset)` skipped the preset branch;
+the change handler fell through to a draft read that normalized Compact with the old Default rows.
+The branch now tests presence (`!== undefined`). The next run exposed the second: edits to field
+Width and Height, Total Width, Font, Back Color or Box Color updated the draft but never repainted
+`[data-network-box-preview]` until an unrelated Add, Delete, Move or preset click rebuilt the body,
+so the "live sample box" stayed stale and Apply left it stale. A `renderPreview()` helper now
+repaints only the sample from `renderNetworkBoxPreview(draft.boxTemplate, locale)` on every input
+and change event and on Apply without rebuilding the body, so focus is not dropped. The change is
+13 lines added and 2 removed in one file; `tsc -p tsconfig.build.json` and the esbuild bundle
+succeed, and the three network unit suites (`workspace-network-box-template`, `-layout`, `-network`)
+answer 26 passed after it.
+
+**What the six scenarios prove.** 01: the dialog carries the two Help tabs (`Activity Box Template`,
+`Activity Network Layout`), opens on the layout tab, and the Box Template tab opens on the painted
+Default preset - field rows Activity ID 150x18 and Activity Name 170x18 (Move Up disabled on the
+first, Move Down on the last), the nine field options, Total Width 190, font `ui-monospace`, Back
+Color `#f7f9fb`, Box Color `#ffffff`, a 190x62 sample reading `A100` and `Sample activity`; the
+network section carries `data-network-box-template="default" data-network-box-width="190"
+data-network-box-height="62"` and all 14 nodes are 190x62 boxes with non-empty ID and Name fields
+in the monospace font and 0 overlapping box pairs; Cancel closes. 02: selecting Compact paints one
+row (Activity ID 140x18), Total Width 170 and a 170x62 sample reading `A100`; Apply keeps the
+dialog open and repaints every node as a 170x62 single-ID box; returning to Default repaints
+190x62 ID and Name with 0 overlaps; Cancel after a Compact draft leaves the Default template
+painted. 03: Add twice yields ID, Name, Code, Progress (preset custom, adding the first unused
+field each time); Move Down then Move Up and Delete produce ID, Progress, Code; row 2 is changed to
+Duration and the rows set to 200x18, 150x26, 160x20 with Total Width 240, font Courier New, Back
+Color `#eef2f6` and Box Color `#dde6ee`; the sample repaints live to 240x84 reading `A100`, `50%`,
+`5d` with background `rgb(238, 242, 246)` and fill `rgb(221, 230, 238)`; Apply keeps the dialog
+open and the network paints custom 240x84 with the same background, every node 240x84 with ID,
+Progress and Duration in Courier New and fill `rgb(221, 230, 238)`, and 0 overlapping pairs; OK
+closes and writes `boxTemplate` under
+`cubi:workspace:network-options:v1:cubi-preview-tenant:preview-rps-01:schedule` as
+`{preset: custom, fields: [id 200x18, progress 150x26, duration 160x20], totalWidth: 240,
+fontFamily: Courier New, backColor: #eef2f6, boxColor: #dde6ee}`; a full reload repaints the same
+template, font, colours and box coordinates. 04: Cancel discards a Compact plus Back Color draft
+and leaves custom 240x84 and the positions untouched. 05: a legacy stored options object with no
+`boxTemplate` (its seven keys are organize through order) upgrades on reload to the Default
+template 190x62 with ID and Name, 0 overlaps, and the dialog opens on Default. 06: 0 schedule,
+activity or relationship writes, 0 page exceptions, 0 console errors, 0 API 5xx. The row-79 harness
+`activity-network-options-v26.mjs` also re-runs unchanged on this build: 6 of 6 pass, verdict
+GREEN, so the added tabs did not disturb the layout tab's controls.
+
+**What this row does not settle.** ANP Save Network Positions, Open Network Positions and Copy
+From remain unbuilt, as #2610 states. The dialog's event wiring has no unit harness; the browser
+witness is its guard. SC-39 (#2612, the prior-to-merge .xer backup) merged after this row's base
+and still has no served-preview browser witness here. Production carries the two repairs only
+after this change is merged, built and promoted. No platform-owner session was held and no
+schedule data was written. The living section above the limit does not move: the limit stays 396,
+the headings of rows 75 to 80 stay at 8116, 8226, 8328, 8418, 8558 and 8632, and this row's
+heading sits at 8737 in 81 `## ` headings.
