@@ -8799,3 +8799,74 @@ after this change is merged, built and promoted. No platform-owner session was h
 schedule data was written. The living section above the limit does not move: the limit stays 396,
 the headings of rows 75 to 80 stay at 8116, 8226, 8328, 8418, 8558 and 8632, and this row's
 heading sits at 8737 in 81 `## ` headings.
+
+## 2026-12-20 — Save and Open Network Positions are witnessed in the served preview through a real .anp download
+
+**What this row witnesses.** Line 3's Save/Open Network Positions unit `1ce9f87df` (#2616; Help v26
+Ch.7 "Save and Open an Activity Network Layout" printed p.23 and Ch.14, matrix row ACT-013) merged
+with its message saying "No browser witness on this host; Copy From another layout remains open."
+This row supplies it on the full-stack preview (`construction_pm.preview`, temporary SQLite
+`--reset`, admin persona, no mocks): the new harness
+`apps/web/e2e/activity-network-positions-v26.mjs` (896 lines, blob `2e3499f15e57`, contract
+`cubi-activity-network-positions-v26.v1`) runs six scenarios, 6 of 6 pass, verdict GREEN
+(`status=passed scenarios=6 pass=6 fail=0`). No product code changed: the two red legs while
+writing the harness were its own. Chrome leaves a locked `downloads.htm.crdownload` transient in
+the download folder, so the harness clears and asserts only `.anp` files; and
+`releaseNetworkHold` drops the held snapshot while the Disable Auto-Reorganization switch stays on,
+so the open scenario proves the switch remains on and the boxes still move from the held Default
+coordinates to the opened Compact ones instead of expecting the switch to turn off.
+
+**What the six scenarios prove.** 01: the blank-area context menu lists Reorganize, Reorganize All,
+Activity Network Options, Save Network Positions and Open Network Positions with the labels "Save
+Network Positions…" and "Open Network Positions…"; the Save dialog opens on name "Activity Network"
+(maxlength 80) with the note that the file carries options, box template and positions and "never
+carries project data". With the Compact template and box `A100` dragged to (98, 74), Save downloads
+`Layout One.anp` (1,375 bytes) through the browser's own download manager; its JSON has exactly the
+keys `format`, `name`, `options`, `positions`, `positioned`, format `cubi-activity-network-layout.v1`,
+the Compact template (one field, Activity ID 140x18, Total Width 170), 14 positions all equal to
+the painted box coordinates, `positioned: ["A100"]`, and none of the project id, tenant id or
+project name; the names key holds `["Layout One"]`. 02: the Layout Options dialog's Activity Network
+section carries "Save Network Positions…" and "Open Network Positions…"; Save with a blank name
+answers "Type a name for the network layout.", the case-insensitive duplicate "layout one" answers
+"A network layout with this name was already saved in this browser.", both leave the dialog open
+and download nothing, and a unique "Layout Two" downloads `Layout Two.anp` with
+`["Layout One", "Layout Two"]` stored. 03: after Reorganize All and the Default template reset,
+Shift+F12 turns Disable Auto-Reorganization on; the Open dialog (title "Open Network Positions",
+accept `.anp,.json,application/json`, note naming options, box template and positioned boxes)
+opens `Layout One.anp`, closes, leaves the switch on while releasing the hold - all 14 boxes are
+repainted as Compact 170x62 at the saved coordinates (boxes that were held at the Default
+coordinates moved), `A100` is positioned at (98, 74), the stored options are Compact and the stored
+positions are exactly `{A100: {x: 98, y: 74}}`. 04: Open with no file, an unsupported format, a
+missing name, malformed JSON and a 5,001-position file fails closed with the four localized
+messages ("The selected file could not be read as an Activity Network layout.", "This file is not
+a CUBI Activity Network layout (.anp).", "Type a name for the network layout.", "The network layout
+file carries too many positions to apply."), the dialog stays open, and Cancel leaves the painted
+options, boxes, stored options and stored positions untouched. 05: a crafted valid file (organize
+centered, order shortest-top, Show Progress off, spacing 2/2, custom template 230x64 with Activity
+ID 210x20 and Duration 150x24 in Tahoma, Back Color `#f0f0f0`, Box Color `#e0e8f0`, positions
+`A100: (123, 77)` and `GHOST-999: (5, 5)` both positioned) applies its options and template (nodes
+230x64 with the two fields and `rgb(224, 232, 240)` fill on `rgb(240, 240, 240)`),
+does not paint the absent `GHOST-999`, paints only `A100` positioned at (123, 77), stores only
+`{A100: {x: 123, y: 77}}` and stores the file's options and box template verbatim. 06: 0 schedule,
+activity or relationship writes, 0 page exceptions, 0 console errors, 0 API 5xx.
+
+**Regressions and the one timing repair.** The row-81 harness `activity-box-template-v26.mjs`
+answers 6 of 6 GREEN on the same build. The row-79 harness `activity-network-options-v26.mjs`
+failed once at its scenario 03 after a reload because its View submenu helper sampled the row once
+300 ms after opening the menu; a re-run answered 6 of 6, and its helper now polls up to 5 seconds
+for the visible row instead of sampling once (16 lines added, 7 removed, blob `c76c8cc59e0e`),
+after which it answers 6 of 6 GREEN again. That is a harness wait, not a product change. The unit
+suites (`workspace-network-positions`, `-box-template`, `-layout`, `-network`, `-auto-reorg`,
+`-view`) answer 186 passed; `harness-selectors` and `witness-control` answer 31 passed; `tsc -p
+tsconfig.build.json` and the esbuild bundle succeed.
+
+**What this row does not settle.** Copy From another layout remains unbuilt, as #2616 states. The
+layout-name registry lives in browser localStorage, so uniqueness is per browser profile, tenant,
+project and window - the message itself says "in this browser" - not a server-side registry. The
+file carries no project data, which is why the absent `GHOST-999` is ignored rather than an error.
+SC-39 (#2612), SC-40 (`ca222e015`), adm-004b (`30085b96f`) and the assistant document tools
+(`42503c5ec`) still have no served-preview browser witness here, and S8 is still not completed on
+this host. Production carries this harness only as a committed test; nothing in this row was
+promoted or read from production, and no platform-owner session was held. The living section above
+the limit does not move: the limit stays 396, the headings of rows 75 to 81 stay at 8116, 8226,
+8328, 8418, 8558, 8632 and 8737, and this row's heading sits at 8803 in 82 `## ` headings.
