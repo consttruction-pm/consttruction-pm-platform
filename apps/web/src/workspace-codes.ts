@@ -377,3 +377,65 @@ export function codeCellText(row: ActivityCodeRow, display: "value" | "descripti
   if (display === "description") return row.description.trim() || row.value;
   return row.value;
 }
+
+/**
+ * The five subject areas whose Data Limits tree ceiling the separator can measure, one
+ * row per server table entry (CODE_CEILING_KIND_FOR_SUBJECT_AREA at
+ * src/construction_pm/p6_general_settings.py:172-178). `kind` is what the refusal prints
+ * in its details and `limitKey` is the same field's name in AdminPreferences.dataLimits,
+ * which workspace-administration.ts:291-295 keys camelCase off ADMIN_DATA_LIMIT_FIELDS.
+ * Cost accounts are absent on purpose: that tree is measured by its parent links against
+ * cost_account_levels, and a second measurement would refuse one write twice.
+ */
+export const CODE_CEILING_BY_SUBJECT_AREA: Readonly<
+  Record<string, { kind: string; limitKey: string }>
+> = {
+  activity: { kind: "activity_code_levels", limitKey: "activityCodeLevels" },
+  resource: { kind: "resource_code_levels", limitKey: "resourceCodeLevels" },
+  project: { kind: "project_code_levels", limitKey: "projectCodeLevels" },
+  assignment: { kind: "assignment_code_levels", limitKey: "assignmentCodeLevels" },
+  role: { kind: "role_code_levels", limitKey: "roleCodeLevels" },
+};
+
+/** Which Data Limits field bounds this subject area's code tree, if any. */
+export function codeCeilingFor(
+  subjectArea: string,
+): { kind: string; limitKey: string } | null {
+  return CODE_CEILING_BY_SUBJECT_AREA[subjectArea.trim().toLowerCase()] ?? null;
+}
+
+/**
+ * The ceiling the stored preferences row sets for one subject area, or null when the row
+ * names no field for it or the tab left that field blank. An administrator can clear a
+ * limit, and p6_data_limits.py treats null as "not stored" rather than zero, so a blank
+ * cell must not read as a tree of no levels.
+ */
+export function codeCeilingValue(
+  subjectArea: string,
+  dataLimits: Record<string, number | null> | null | undefined,
+): number | null {
+  const field = codeCeilingFor(subjectArea);
+  if (!field || !dataLimits) return null;
+  return dataLimits[field.limitKey] ?? null;
+}
+
+/**
+ * ADM-004d: the hierarchy one code value reaches under the administrator's separator.
+ *
+ * "The global code separator is the character that separates cost account and activity
+ * codes to indicate hierarchy levels" (G57530-01 p. 38, ch. 14 printed p. 72). The
+ * server measures the same way - GeneralSettings.code_segments splits the stored value
+ * and code_depth counts the pieces, and p6_code_api.py sends that count to the ceiling -
+ * so this is the client's reading of one rule, not a second opinion: with no separator
+ * stored a value is one segment at level 1, and an empty piece between two characters
+ * still counts as a level because the Help defines levels by the separator.
+ */
+export function codeHierarchy(
+  value: string,
+  separator: string,
+): { readonly segments: readonly string[]; depth: number } {
+  const text = (value ?? "").trim();
+  if (!separator) return { segments: [text], depth: 1 };
+  const segments = text.split(separator);
+  return { segments, depth: Math.max(1, segments.length) };
+}

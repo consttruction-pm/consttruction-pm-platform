@@ -67,3 +67,18 @@ export function canAdministerProject(roles: readonly string[]): boolean {
 export function isProjectAdmin(roles: readonly string[]): boolean {
   return hasAnyRole(effectiveProjectRoles(roles), [PROJECT_ROLE.projectAdmin]);
 }
+
+/**
+ * The platform-owner session, named the same way the server names it
+ * (`is_platform_owner`, src/construction_pm/application/authorization.py:359-360, over
+ * `PLATFORM_OWNER_ROLE` at :351).
+ *
+ * Only one consumer needs the account itself rather than what it may do: Data Limits
+ * ceilings are lifted for this session alone (p6_data_limits.py:407-423), so a surface
+ * that predicts a refusal has to know it, and predicting one the server would not
+ * produce is a false gate. Recognising the role here grants nothing; every write is
+ * still authorized server-side against the same session roles.
+ */
+export function isPlatformOwner(roles: readonly string[] | null | undefined): boolean {
+  return Array.isArray(roles) && roles.includes(PROJECT_ROLE.globalAdmin);
+}

@@ -22,7 +22,11 @@
  * dialog says which of Help's controls the contract cannot persist instead of
  * rendering controls that would silently do nothing.
  */
-import { filterCodesBySubjectArea, type P6CodeDefinitionRecord } from "./workspace-codes.js";
+import {
+  codeHierarchy,
+  filterCodesBySubjectArea,
+  type P6CodeDefinitionRecord,
+} from "./workspace-codes.js";
 
 /** The two windows this unit owns; activity codes stay on the Details tab. */
 export const CODE_DICTIONARY_DIALOGS = ["resource-codes", "project-codes"] as const;
@@ -56,6 +60,13 @@ export type CodeDictionaryDialogState = {
   refusal: { field: keyof NewCodeDraft | "form"; code: string } | null;
   /** A stored code id, set after a successful create so the list shows it as new. */
   storedCodeId: string | null;
+  /**
+   * ADM-004d: the General tab's Code Separator the window measures levels with, "" when
+   * the tab is unset. Read from GET /administration/preferences, never typed here.
+   */
+  separator?: string;
+  /** The Data Limits ceiling for this subject area, or null when the tab names none. */
+  levelCeiling?: number | null;
   busy: boolean;
   error: string | null;
 };
@@ -72,6 +83,8 @@ export function defaultCodeDictionaryState(name: CodeDictionaryDialogName): Code
     draft: defaultNewCodeDraft(),
     refusal: null,
     storedCodeId: null,
+    separator: "",
+    levelCeiling: null,
     busy: false,
     error: null,
   };
@@ -148,16 +161,33 @@ export type NewCodeValidation =
   | { ok: false; field: keyof NewCodeDraft | "form"; code: string };
 
 /**
+ * The separator and the tree ceiling the level refusal is measured against, plus the
+ * account fact that decides whether the ceiling bites at all: `for_actor` in
+ * src/construction_pm/p6_data_limits.py:407-423 exempts the platform owner from every
+ * ceiling, so a client that refused for that session would contradict the server.
+ */
+export type CodeHierarchyLimits = {
+  separator: string;
+  ceiling: number | null;
+  ownerExempt?: boolean;
+};
+
+/**
  * Refuses the input the dictionary contract would reject anyway, and refuses a
  * code id the dictionary already carries under any subject area: the primary key
  * is (tenant, project, revision, code_id), so a repeated id is not a second
  * dictionary entry but a collision the service answers with
  * P6_CODE_REQUEST_INVALID / DUPLICATE_CODE_VALUE.
+ *
+ * `limits` is the ADM-004d pair read from Admin Preferences. Passing it lets the form
+ * name the refused level before the round trip; it is optional because the server
+ * stays the authority, so a caller that has not read the row simply gets the 400.
  */
 export function validateNewCode(
   draft: NewCodeDraft,
   dictionary: readonly P6CodeDefinitionRecord[],
   subjectArea: string,
+  limits?: CodeHierarchyLimits,
 ): NewCodeValidation {
   const missing = (["codeId", "name", "valueId", "value"] as const).find((key) => draft[key].trim() === "");
   if (missing) return { ok: false, field: missing, code: "FIELD_REQUIRED" };
@@ -174,6 +204,19 @@ export function validateNewCode(
     // id), so an id that only differs by case from its own value is stored as two
     // spellings of one thing. Refused rather than silently normalised.
     return { ok: false, field: "valueId", code: "CODE_VALUE_ID_MATCHES_VALUE" };
+  }
+  if (
+    limits
+    && !limits.ownerExempt
+    && limits.separator
+    && limits.ceiling !== null
+    && limits.ceiling !== undefined
+  ) {
+    // p. 38 with pp. 44-45: the separator gives the value its levels and the stored
+    // ceiling bounds them, which is exactly what p6_code_api.py:142-148 refuses with
+    // *_CODE_LEVEL_LIMIT_REACHED. Same measurement, so the form cannot contradict it.
+    const depth = codeHierarchy(draft.value, limits.separator).depth;
+    if (depth > limits.ceiling) return { ok: false, field: "value", code: "CODE_VALUE_LEVEL_LIMIT_REACHED" };
   }
   return {
     ok: true,
@@ -206,6 +249,32 @@ export const CODE_DICTIONARY_ERROR_CODES: Record<string, [string, string]> = {
   CODE_VALUE_ID_MATCHES_VALUE: [
     "The value id and the value differ only by letter case. The dictionary stores one value per spelling, so give them distinct text.",
     "شناسهٔ مقدار و مقدار تنها در بزرگی/کوچکی حرف فرق دارند؛ متن متمایزی بدهید.",
+  ],
+  CODE_VALUE_LEVEL_LIMIT_REACHED: [
+    "This value's code separator segments pass the level the Data Limits tab allows this code tree. Shorten the value or raise the ceiling in Admin Preferences.",
+    "بخش‌های این مقدار که جداکنندهٔ کد می‌سازد از سقف سطحِ جدول Data Limits برای این درخت کد بیشترند. مقدار را کوتاه‌تر کنید یا سقف را در Admin Preferences بالا ببرید.",
+  ],
+  // The project service refuses the same write with its own printed code
+  // (DATA_LIMIT_ERROR_CODES, src/construction_pm/p6_data_limits.py:152-157).
+  ACTIVITY_CODE_LEVEL_LIMIT_REACHED: [
+    "Admin Preferences bounds how many levels an activity code tree may reach, and this value's separator segments pass that ceiling.",
+    "Admin Preferences تعداد سطوح مجاز درخت کد فعالیت را محدود می‌کند و بخش‌های این مقدار از آن سقف می‌گذرند.",
+  ],
+  RESOURCE_CODE_LEVEL_LIMIT_REACHED: [
+    "Admin Preferences bounds how many levels a resource code tree may reach, and this value's separator segments pass that ceiling.",
+    "Admin Preferences تعداد سطوح مجاز درخت کد منبع را محدود می‌کند و بخش‌های این مقدار از آن سقف می‌گذرند.",
+  ],
+  PROJECT_CODE_LEVEL_LIMIT_REACHED: [
+    "Admin Preferences bounds how many levels a project code tree may reach, and this value's separator segments pass that ceiling.",
+    "Admin Preferences تعداد سطوح مجاز درخت کد پروژه را محدود می‌کند و بخش‌های این مقدار از آن سقف می‌گذرند.",
+  ],
+  ASSIGNMENT_CODE_LEVEL_LIMIT_REACHED: [
+    "Admin Preferences bounds how many levels an assignment code tree may reach, and this value's separator segments pass that ceiling.",
+    "Admin Preferences تعداد سطوح مجاز درخت کد انتساب را محدود می‌کند و بخش‌های این مقدار از آن سقف می‌گذرند.",
+  ],
+  ROLE_CODE_LEVEL_LIMIT_REACHED: [
+    "Admin Preferences bounds how many levels a role code tree may reach, and this value's separator segments pass that ceiling.",
+    "Admin Preferences تعداد سطوح مجاز درخت کد نقش را محدود می‌کند و بخش‌های این مقدار از آن سقف می‌گذرند.",
   ],
   DUPLICATE_CODE_VALUE: [
     "The dictionary refused the pair: a value id or a value is already stored on this code.",
