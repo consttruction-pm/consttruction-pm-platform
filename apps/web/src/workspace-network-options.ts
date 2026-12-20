@@ -460,6 +460,14 @@ export type NetworkLayoutFile = {
   positioned: string[];
 };
 
+/** One stored Activity Layout offered by Help's "Copy From" (Ch.7 :18819-18825). */
+export type NetworkCopySource = {
+  scope: "project" | "user";
+  name: string;
+  revision: number;
+  layout: NetworkLayoutFile | null;
+};
+
 export type NetworkLayoutParseError =
   | "NETWORK_LAYOUT_FILE_INVALID"
   | "NETWORK_LAYOUT_FORMAT_UNSUPPORTED"
@@ -544,6 +552,17 @@ export function parseNetworkLayoutFile(raw: unknown): NetworkLayoutParseResult {
       positioned,
     },
   };
+}
+
+/** Reads the Activity Network settings saved inside a stored Activity Layout's metadata. */
+export function parseNetworkLayoutObject(value: unknown): NetworkLayoutFile | null {
+  if (!isRecord(value) || value.format !== NETWORK_LAYOUT_FORMAT) return null;
+  try {
+    const result = parseNetworkLayoutFile(JSON.stringify(value));
+    return result.ok ? result.file : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function readNetworkLayoutFile(
@@ -827,6 +846,89 @@ export function openOpenNetworkPositionsDialog(input: {
   }
 }
 
+export function renderCopyFromDialog(locale: string, sources: readonly NetworkCopySource[]): string {
+  const title = esc(text(locale, "Copy From", "کپی از"));
+  const scopeLabel = (scope: NetworkCopySource["scope"]): string =>
+    scope === "user"
+      ? esc(text(locale, "User layout", "چیدمان کاربر"))
+      : esc(text(locale, "Project layout", "چیدمان پروژه"));
+  const rows = sources.length
+    ? sources.map((source, index) => `<li class="cp-network-copy-source" data-network-copy-source-row data-index="${index}">
+        <label><input type="radio" name="network-copy-source" data-network-copy-source value="${index}"${source.layout ? "" : " disabled"}>
+          ${scopeLabel(source.scope)} — ${esc(source.name)} <small>(rev ${source.revision})</small></label>
+        ${source.layout ? "" : `<span class="cp-network-copy-no-settings" data-network-copy-no-settings>${esc(text(locale, "This layout does not carry Activity Network settings.", "این چیدمان تنظیمات شبکهٔ فعالیت را در خود ندارد."))}</span>`}
+      </li>`).join("")
+    : `<li class="cp-network-copy-empty" data-network-copy-from-empty>${esc(text(locale, "No saved activity layout is available to copy from.", "هیچ چیدمان ذخیره‌شدهٔ فعالیتی برای کپی وجود ندارد."))}</li>`;
+  return `<dialog class="cp-network-positions-dialog" data-network-copy-from-dialog aria-label="${title}">
+    <header class="cp-network-options-head"><strong>${title}</strong>
+      <button type="button" class="cp-network-options-close" data-network-copy-from-cancel aria-label="${esc(text(locale, "Close", "بستن"))}">×</button>
+    </header>
+    <form method="dialog" class="cp-network-positions-form">
+      <p class="cp-network-options-note">${esc(text(locale, "Select the layout containing the Activity Network settings you want to apply, then click Open.", "چیدمانی را که تنظیمات شبکهٔ فعالیت موردنظر را دارد انتخاب کنید و سپس بازکردن را بزنید."))}</p>
+      <ul class="cp-network-copy-sources" data-network-copy-sources>${rows}</ul>
+      <p class="cp-network-positions-error" data-network-copy-from-error role="alert" hidden></p>
+      <footer class="cp-network-options-foot">
+        <button type="button" data-network-copy-from-cancel>${esc(text(locale, "Cancel", "انصراف"))}</button>
+        <button type="button" data-network-copy-from-open>${esc(text(locale, "Open", "بازکردن"))}</button>
+      </footer>
+    </form>
+  </dialog>`;
+}
+
+export function openNetworkCopyFromDialog(input: {
+  host: HTMLElement;
+  locale: string;
+  sources: readonly NetworkCopySource[];
+  onOpen: (file: NetworkLayoutFile) => void;
+}): void {
+  const doc = input.host.ownerDocument ?? (typeof document !== "undefined" ? document : null);
+  const body = doc?.body ?? input.host;
+  doc?.querySelectorAll?.("[data-network-copy-from-dialog]").forEach((element) => element.remove());
+  const template = doc?.createElement?.("template") ?? null;
+  let dialog: HTMLDialogElement | null = null;
+  if (template) {
+    template.innerHTML = renderCopyFromDialog(input.locale, input.sources).trim();
+    dialog = template.content.firstElementChild as HTMLDialogElement | null;
+    if (dialog) body.appendChild(dialog);
+  }
+  if (!dialog) return;
+  const error = dialog.querySelector<HTMLElement>("[data-network-copy-from-error]");
+  const showError = (message: string): void => {
+    if (!error) return;
+    error.textContent = message;
+    error.hidden = false;
+  };
+  const close = (): void => {
+    const native = dialog as HTMLDialogElement | null;
+    if (native && typeof native.close === "function") {
+      try { native.close(); } catch { native.removeAttribute("open"); }
+    }
+    dialog?.remove();
+  };
+  const open = (): void => {
+    const chosen = dialog.querySelector<HTMLInputElement>("[data-network-copy-source]:checked");
+    if (!chosen) {
+      showError(text(input.locale, "Select a layout to copy from.", "چیدمانی را برای کپی انتخاب کنید."));
+      return;
+    }
+    const source = input.sources[Number(chosen.value)];
+    if (!source?.layout) {
+      showError(text(input.locale, "The selected layout does not carry Activity Network settings.", "چیدمان انتخاب‌شده تنظیمات شبکهٔ فعالیت را در خود ندارد."));
+      return;
+    }
+    close();
+    input.onOpen(source.layout);
+  };
+  dialog.querySelectorAll("[data-network-copy-from-cancel]").forEach((button) => button.addEventListener("click", close));
+  dialog.querySelector("[data-network-copy-from-open]")?.addEventListener("click", open);
+  dialog.addEventListener("close", () => { dialog?.remove(); });
+  if (typeof dialog.showModal === "function") {
+    try { dialog.showModal(); } catch { dialog.setAttribute("open", ""); }
+  } else {
+    dialog.setAttribute("open", "");
+  }
+}
+
 export function networkOptionsMenuItems(locale: string): { command: string; label: string; icon: WorkspaceIconName }[] {
   return [
     {
@@ -949,6 +1051,7 @@ export function renderNetworkOptionsBody(
       )}</p>
     </section>
     <footer class="cp-network-options-foot">
+      <button type="button" data-network-options-copy-from>${label("Copy From…", "کپی از…")}</button>
       <button type="button" data-network-options-cancel>${label("Cancel", "انصراف")}</button>
       <button type="button" data-network-options-apply>${label("Apply", "اعمال")}</button>
       <button type="button" data-network-options-ok>${label("OK", "تأیید")}</button>
@@ -978,6 +1081,8 @@ export function openNetworkOptionsDialog(input: {
   locale: string;
   options: ActivityNetworkOptions;
   onApply: (options: ActivityNetworkOptions) => void;
+  loadCopySources?: () => Promise<NetworkCopySource[]>;
+  onCopyFrom?: (file: NetworkLayoutFile) => void;
   onClose?: () => void;
 }): void {
   const doc = input.host.ownerDocument ?? (typeof document !== "undefined" ? document : null);
@@ -1079,6 +1184,26 @@ export function openNetworkOptionsDialog(input: {
     }
     if (button.dataset.networkOptionsCancel !== undefined) {
       close();
+      return;
+    }
+    if (button.dataset.networkOptionsCopyFrom !== undefined) {
+      if (!input.loadCopySources) return;
+      draft = readDraft();
+      const showChooser = (sources: readonly NetworkCopySource[]): void => {
+        openNetworkCopyFromDialog({
+          host: input.host,
+          locale: input.locale,
+          sources,
+          onOpen: (file) => {
+            draft = normalizeNetworkOptions(file.options);
+            renderBody();
+            renderPreview();
+            if (input.onCopyFrom) input.onCopyFrom(file);
+            else input.onApply(draft);
+          },
+        });
+      };
+      void input.loadCopySources().then(showChooser).catch(() => showChooser([]));
       return;
     }
     if (button.dataset.networkOptionsApply !== undefined) {
