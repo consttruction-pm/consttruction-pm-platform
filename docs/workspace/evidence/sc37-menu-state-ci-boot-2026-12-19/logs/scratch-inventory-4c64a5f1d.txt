@@ -1,0 +1,559 @@
+SC-37 - what is still local-only, measured from the folder at the instrument head
+Taken 2026-12-19 in the Line 2 SC-37 worktree, branch line2/sc37-landing-record-2026-12-19; the tree was clean when it ran - no tracked
+edit and no untracked path outside docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19. Inside the bundle it held 0 untracked record(s) and 0
+modified file(s), named below, which are this unit's own evidence rather than inputs the command read:
+  untracked: (none)
+  modified: (none)
+  head this record was written at .... 4c64a5f1d44ddadf17a506a5148d0441cb731401
+  run from ........................... .
+Commands, verbatim:
+  py -3 -X utf8 -B docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mk-sc37-scratch-list.py --root .
+
+Stamped at 4c64a5f1d because this bundle's scripts folder is the inventory's measured input: the record names each local draft, whether the bundle carries a byte-identical committed instrument of that name, and which committed records cite it. Any commit that moves a script above the stamping head makes the older inventory a claim about a folder nobody has; the two inventories above this one in logs/ are exactly that and each says so at its top line. The controls record stays pinned at b89ee232a because the only files it reads - mk-sc37-index.py and mutant-sc37-index.py - did not move after that lane ran.
+
+transcript:
+
+SC-37 - what is still local-only, measured from the folder rather than recalled from the journal.
+Folder ....... C:/Users/SAAM FF/AppData/Local/cubi-gates/sc37-plan
+Bundle root .. docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19
+Measured ..... 2026-12-20T04:22:59Z
+Totals ....... 109 files (4593884 B) and 8 directories (42 files, 6108922 B) - 117 entries in all
+
+A scratch file is not a lost deliverable when the bundle carries the committed instrument it became, or
+when a committed record cites this path as the copy that was measured. Both columns below are read, not
+asserted: the first compares bytes with `git show HEAD:...`, the second greps the bundle for the name.
+
+body-check-8f0655c22.txt (6858 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the body instrument's --check output at one head, cited by the body selftest
+candidate-sc37.mjs (43276 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the harness text under edit before it was patched in place; kept because the patch instrument's before/after pair is the only record of what the scanner rewrite changed
+close-sc37-1.sh (3533 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the mechanical half of the closure, in absolute paths, run after the controls record is green; step 0 refuses unless that record is present and passing
+close-sc37-2.sh (3686 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the mechanical half of the closure, in absolute paths; each part refuses at its own gate rather than continuing on a red step
+close-sc37-3.sh (2198 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the mechanical half of the closure, in absolute paths; each part refuses at its own gate rather than continuing on a red step
+committed-instrument.py (58636 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the bundle's own instrument read back out of the commit, used to show the file that ran is the file that ships
+controls-run-6d8dc78e6.log (292 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the headstamp wrapper's own transcript for a controls run, named for the head the lane measured
+controls-run-a5c41eeea.log (122 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the headstamp wrapper's own transcript for a controls run, named for the head the lane measured
+controls-run-b89ee232a-retry.log (122 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... (unclaimed: no committed record or instrument names a role for this file)
+controls-run-b89ee232a.log (0 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the headstamp wrapper's own transcript for a controls run, named for the head the lane measured
+controls-run-h2.log (213 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the headstamp wrapper's 3-line refusal for the red controls run, which is what showed the wrapper discards a red transcript and led to `keep_refusal`
+cpu-probe-sc37.ps1 (674 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... a host-pressure probe the lanes read between steps; it measures free memory and CPU, and touches nothing
+diag-eval-parse.py (2196 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... diagnostic that proved a page evaluation serialised an unresolved Promise as an empty object, which is why the harness awaits explicitly
+diag-mutant-1.py (59598 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the out-of-repository copy `diag-mutants.py` planted one mutant in, so the shipped index is never the mutant
+diag-mutant-2.py (59616 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the out-of-repository copy `diag-mutants.py` planted one mutant in, so the shipped index is never the mutant
+diag-mutant-3.py (59509 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the out-of-repository copy `diag-mutants.py` planted one mutant in, so the shipped index is never the mutant
+diag-mutant-4.py (64103 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the out-of-repository copy `diag-mutants.py` planted one mutant in, so the shipped index is never the mutant
+diag-mutant-5.py (61050 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the out-of-repository copy `diag-mutants.py` planted one mutant in, so the shipped index is never the mutant
+diag-mutant-6.py (59613 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the out-of-repository copy `diag-mutants.py` planted one mutant in, so the shipped index is never the mutant
+diag-mutant-7.py (64067 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the out-of-repository copy `diag-mutants.py` planted one mutant in, so the shipped index is never the mutant
+diag-mutants-57.out (682 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the escapee summary: per-mutant verdicts plus the count that planted, escaped, and was convicted
+diag-mutants-7.log (388 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the escapee summary: per-mutant verdicts plus the count that planted, escaped, and was convicted
+diag-mutants.out (2605 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the escapee summary: per-mutant verdicts plus the count that planted, escaped, and was convicted
+diag-mutants.py (4353 B)
+   committed twin: no committed instrument of this name
+   cited by ...... logs/index-controls-a5c41eeea.txt, logs/index-controls-b89ee232a.txt
+   role .......... the escapee finder: plants each mutant in its own copy and keeps each run's transcript, so a red controls lane names which plant escaped instead of losing the output
+harness-next.mjs (44109 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the patched harness as it stood before it was committed; the committed blob supersedes it
+index-controls-a629d5959.superseded.txt (2148 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the controls run that measured an older instrument head, parked so the newer record cannot be quoted against it
+index-controls-run2.txt (514 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... a bare run of the mutant driver, superseded by the stamped record
+index-mutant-copy.py (64104 B)
+   committed twin: no committed instrument of this name
+   cited by ...... logs/index-controls-11dc8a22c.txt, logs/index-controls-56f1729e7.txt, logs/index-controls-a5c41eeea.txt, logs/index-controls-b89ee232a.txt
+   role .......... the live target of `scripts/mutant-sc37-index.py`: the copy that is mutated, so the shipped index is never the mutant
+landing-dry-2.txt (653 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the recorder's own traceback when its regexes did not match the prover's real output; the crash shape is a planted state in the recorder's selftest now
+ledger-row1-two-quote-733047111.md (286349 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the ledger with one row carrying two citations, which is the planted state the splice selftest convicts
+ledger-with-row-52592d3d9.md (284163 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the ledger with the SC-37 row spliced in, before it was committed
+list-sc37-procs.ps1 (210 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the process census that proved a sibling line's runner was holding the memory this lane was waiting on; reads only, kills nothing
+main-copy.mjs (36996 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the harness read out of origin/main, used to prove this unit's edits are additive
+main-delta-694d1c3e0.txt (1166 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... main's delta against this branch at the carry, cited by the carry record
+mk-sc37-bootguard.py (15490 B)
+   committed twin: byte-identical to the committed blob
+   cited by ...... logs/boot-guard-attribution-733047111.txt, scripts/mk-sc37-bootguard.py, scripts/splice-sc37-ledger.py
+   role .......... the scratch draft of `scripts/mk-sc37-bootguard.py`; the committed blob is what the records in this bundle ran
+mk-sc37-carry-record.py (8234 B)
+   committed twin: byte-identical to the committed blob
+   cited by ...... logs/ledger-record-selftest-8e12d3523.txt, logs/pr-body-selftest-8e12d3523.txt, logs/records-selftest-controls-8e12d3523.txt
+   role .......... the scratch draft of `scripts/mk-sc37-carry-record.py`; the committed blob is what the records in this bundle ran
+mk-sc37-carry.py (11177 B)
+   committed twin: byte-identical to the committed blob
+   cited by ...... logs/carry-main-8e12d3523.txt, logs/carry-main-a08526431.txt, logs/ledger-record-selftest-8e12d3523.txt, logs/pr-body-selftest-8e12d3523.txt, logs/records-selftest-controls-8e12d3523.txt, scripts/mk-sc37-carry-record.py, scripts/mk-sc37-carry.py, scripts/mk-sc37-pr-body.py
+   role .......... the scratch draft of `scripts/mk-sc37-carry.py`; the committed blob is what the records in this bundle ran
+mk-sc37-docs-body.py (19790 B)
+   committed twin: byte-identical to the committed blob
+   cited by ...... scripts/mk-sc37-docs-body.py
+   role .......... the follow-up docs PR body instrument, before `close-sc37-1.sh` placed it into this bundle; the committed copy is what the body record cites
+mk-sc37-green.py (16989 B)
+   committed twin: byte-identical to the committed blob
+   cited by ...... ci-witness-run-50510744604-green.txt, ci-witness-run-50518435077-green.txt, scripts/mk-sc37-green.py, scripts/mk-sc37-supersede.py, scripts/splice-sc37-ledger.py
+   role .......... the scratch draft of `scripts/mk-sc37-green.py`; the committed blob is what the records in this bundle ran
+mk-sc37-headstamp.py (9289 B)
+   committed twin: differs from the committed blob
+   cited by ...... logs/ledger-record-selftest-8e12d3523.txt, logs/pr-body-selftest-8e12d3523.txt, logs/records-selftest-controls-8e12d3523.txt, scripts/mk-sc37-headstamp.py
+   role .......... the scratch draft of `scripts/mk-sc37-headstamp.py`; the committed blob is what the records in this bundle ran
+mk-sc37-index.py (18920 B)
+   committed twin: differs from the committed blob
+   cited by ...... logs/index-controls-11dc8a22c.txt, logs/index-controls-56f1729e7.txt, logs/index-controls-a5c41eeea.txt, logs/index-controls-b89ee232a.txt, logs/ledger-record-selftest-8e12d3523.txt, logs/pr-body-selftest-8e12d3523.txt, logs/records-selftest-controls-8e12d3523.txt, scope.md, scripts/mk-sc37-docs-body.py, scripts/mk-sc37-index.py, scripts/mk-sc37-pr-body.py
+   role .......... the scratch draft of `scripts/mk-sc37-index.py`; the committed blob is what the records in this bundle ran
+mk-sc37-ledger-record.py (11535 B)
+   committed twin: byte-identical to the committed blob
+   cited by ...... logs/ledger-record-selftest-56f1729e7.txt, logs/ledger-record-selftest-8e12d3523.txt, logs/ledger-row-32ea3ce42.txt, scripts/mk-sc37-ledger-record.py, scripts/splice-sc37-ledger.py
+   role .......... the scratch draft of `scripts/mk-sc37-ledger-record.py`; the committed blob is what the records in this bundle ran
+mk-sc37-pr-body.py (20074 B)
+   committed twin: byte-identical to the committed blob
+   cited by ...... logs/pr-body-selftest-56f1729e7.txt, logs/pr-body-selftest-8e12d3523.txt, scripts/mk-sc37-index.py, scripts/mk-sc37-pr-body.py
+   role .......... the scratch draft of `scripts/mk-sc37-pr-body.py`; the committed blob is what the records in this bundle ran
+mk-sc37-pristine.py (1400 B)
+   committed twin: byte-identical to the committed blob
+   cited by ...... scripts/mk-sc37-pristine.py, scripts/splice-sc37-ledger.py
+   role .......... the scratch draft of `scripts/mk-sc37-pristine.py`; the committed blob is what the records in this bundle ran
+mk-sc37-records-mutant.py (14686 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... (unclaimed: no committed record or instrument names a role for this file)
+mk-sc37-records.py (14686 B)
+   committed twin: byte-identical to the committed blob
+   cited by ...... logs/records-selftest-controls-8e12d3523.txt, scripts/mk-sc37-index.py, scripts/mk-sc37-records.py, scripts/mutant-sc37-records.py, scripts/splice-sc37-ledger.py
+   role .......... the scratch draft of `scripts/mk-sc37-records.py`; the committed blob is what the records in this bundle ran
+mk-sc37-supersede.py (7920 B)
+   committed twin: byte-identical to the committed blob
+   cited by ...... ci-witness-run-50510744604-green.txt, scope.md, scripts/mk-sc37-index.py, scripts/mk-sc37-supersede.py, scripts/splice-sc37-ledger.py
+   role .......... the scratch draft of `scripts/mk-sc37-supersede.py`; the committed blob is what the records in this bundle ran
+mutant-1-7019de4f8.log (1926 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... one mutant's own transcript, written by its subprocess so a red controls lane says which plant escaped
+mutant-2-7019de4f8.log (2056 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... one mutant's own transcript, written by its subprocess so a red controls lane says which plant escaped
+mutant-3-7019de4f8.log (1967 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... one mutant's own transcript, written by its subprocess so a red controls lane says which plant escaped
+mutant-4-7019de4f8.log (854 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... one mutant's own transcript, written by its subprocess so a red controls lane says which plant escaped
+mutant-4-a5c41eeea.log (2291 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... one mutant's own transcript, written by its subprocess so a red controls lane says which plant escaped
+mutant-5-7019de4f8.log (1988 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... one mutant's own transcript, written by its subprocess so a red controls lane says which plant escaped
+mutant-6-7019de4f8.log (2056 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... one mutant's own transcript, written by its subprocess so a red controls lane says which plant escaped
+mutant-7-7019de4f8.log (2177 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... one mutant's own transcript, written by its subprocess so a red controls lane says which plant escaped
+mutant-copy-index.py (31404 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... an earlier target of that same driver, kept because the record that named it is committed
+mutant-copy-records.py (14686 B)
+   committed twin: no committed instrument of this name
+   cited by ...... logs/records-selftest-controls-8e12d3523.txt
+   role .......... the live target of `scripts/mutant-sc37-records.py`
+mutant-out.txt (2194 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... a bare run of the records mutant driver, superseded by the stamped record
+mutant-sc37-records.py (2495 B)
+   committed twin: differs from the committed blob
+   cited by ...... logs/ledger-record-selftest-8e12d3523.txt, logs/pr-body-selftest-8e12d3523.txt, logs/records-selftest-controls-8e12d3523.txt
+   role .......... the scratch draft of `scripts/mutant-sc37-records.py`; the committed blob is what the records in this bundle ran
+patch-index-2.py (8170 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... one-shot patch script that moved the index's heading inside its generated block; kept because its anchor assertions are the record of that edit
+patch-index-heading.py (5090 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the first version of that patch, which the heading rule in the record replaced
+patch-sc37-harness.before-scanner.py (41657 B)
+   committed twin: no committed instrument of this name
+   cited by ...... scripts/splice-sc37-scanner.py
+   role .......... the patch instrument as it stood before the scanner rewrite; cited by the patch selftest record as the red it replaced
+patch-sc37-harness.py (58636 B)
+   committed twin: byte-identical to the committed blob
+   cited by ...... logs/patch-selftest-32ea3ce42.txt, logs/patch-selftest-7240a8e1b.txt, logs/patch-selftest-733047111.txt, logs/patch-selftest-f17d187d0.txt, scripts/mk-sc37-bootguard.py, scripts/mk-sc37-index.py, scripts/mk-sc37-pr-body.py, scripts/mk-sc37-records.py, scripts/patch-sc37-harness.py, scripts/splice-sc37-ledger.py, scripts/splice-sc37-scanner.py
+   role .......... the scratch draft of `scripts/patch-sc37-harness.py`; the committed blob is what the records in this bundle ran
+place-docs-body.py (1099 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the placer that copies that instrument into the bundle byte-identically, compiles the placed copy, and refuses if any probe differs
+plant-attribution-block.py (5342 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the same block under its earlier name, before it was fed to the splicer as text
+plant-attribution-block.txt (5342 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the replacement attribution plant, spliced into the index by `splice-plant.py`; kept because the splice's anchor assertions are the record of which lines it replaced
+pr-body-2584-current.md (3704 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the published PR body read back from gh, for the regeneration comparison
+pr-body-2584-generated.md (7142 B)
+   committed twin: no committed instrument of this name
+   cited by ...... scripts/mk-sc37-pr-body.py
+   role .......... the body the instrument generated, compared byte-for-byte with the published one
+pr-body-sc37.md (3703 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the first draft of the PR body, before the body instrument generated it
+pristine-for-record.mjs (37644 B)
+   committed twin: no committed instrument of this name
+   cited by ...... logs/patch-selftest-32ea3ce42.txt, logs/patch-selftest-7240a8e1b.txt, logs/patch-selftest-733047111.txt, logs/patch-selftest-f17d187d0.txt, scripts/mk-sc37-pristine.py, scripts/mk-sc37-records.py
+   role .......... the copy `scripts/mk-sc37-pristine.py` regenerated so a committed record's digest resolves to bytes outside the repository
+pristine-menu-state.mjs (41176 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the harness as it arrived from main before any SC-37 edit
+procs-sc37.ps1 (539 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... (unclaimed: no committed record or instrument names a role for this file)
+prover-sc37-1803.txt (5707 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the shared prover's first run output for this squash, before the recorder wrapped it
+ram-probe.ps1 (138 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... a host-pressure probe the lanes read between steps; it measures free memory and CPU, and touches nothing
+record-sc37-landing.py (14312 B)
+   committed twin: differs from the committed blob
+   cited by ...... logs/landing-squash-1803d2042.txt, scope.md, scripts/mk-sc37-docs-body.py, scripts/mk-sc37-index.py, scripts/record-sc37-landing.py
+   role .......... the recorder draft from before its fixes; the committed blob supersedes it
+run-50413514962.log (0 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... an empty transcript: the run was cancelled before its first log line, which is why no record cites it as a witness
+run-50480460361-full.log (901623 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... (unclaimed: no committed record or instrument names a role for this file)
+run-50480460361-gates.txt (3349 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... (unclaimed: no committed record or instrument names a role for this file)
+run-50510744604-full.log (901805 B)
+   committed twin: no committed instrument of this name
+   cited by ...... logs/run-50510744604-gates.txt
+   role .......... (unclaimed: no committed record or instrument names a role for this file)
+run-50510744604-gates.txt (3103 B)
+   committed twin: no committed instrument of this name
+   cited by ...... ci-witness-run-50510744604-green.txt
+   role .......... (unclaimed: no committed record or instrument names a role for this file)
+run-50518435077-full.log (904630 B)
+   committed twin: no committed instrument of this name
+   cited by ...... logs/run-50518435077-gates.txt
+   role .......... (unclaimed: no committed record or instrument names a role for this file)
+run-50518435077-gates.txt (3103 B)
+   committed twin: no committed instrument of this name
+   cited by ...... ci-witness-run-50518435077-green.txt, scope.md
+   role .......... (unclaimed: no committed record or instrument names a role for this file)
+sc37-scope.md (6331 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the scope document as it stood before the evidence index generated its section
+sc37-selftest-patch-29edits.txt (5261 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the patch instrument judging its 29 planted edits
+sc37-selftest-patch-final.txt (5645 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the same instrument after the scanner rewrite
+scanner-block.txt (7229 B)
+   committed twin: no committed instrument of this name
+   cited by ...... scripts/splice-sc37-scanner.py
+   role .......... the scanner block the harness rewrite inserted, extracted for the patch selftest
+scope-index-block.md (2187 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the generated block extracted for comparison with scope.md
+selftest-after-assertion-fix.txt (2064 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... an unstamped index selftest transcript, kept beside the stamped record that supersedes it
+selftest-after-plant.txt (1996 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the index selftest transcript after the plant rewrite, superseded by the stamped controls record
+selftest-after-reject-list.txt (2094 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... an unstamped index selftest transcript, kept beside the stamped record that supersedes it
+selftest-direct.txt (1996 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... an unstamped index selftest transcript, kept beside the stamped record that supersedes it
+selftest-squash-control.txt (2257 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... an unstamped index selftest transcript, kept beside the stamped record that supersedes it
+splice-plant.py (1865 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the anchor-asserted splicer that replaced the plant, and compiled the result
+splice-sc37-ledger.py (25865 B)
+   committed twin: byte-identical to the committed blob
+   cited by ...... logs/ledger-row-32ea3ce42.txt, logs/ledger-splice-52592d3d9.txt, logs/selftest-ledger.txt, scripts/mk-sc37-index.py, scripts/mk-sc37-ledger-record.py, scripts/splice-sc37-ledger.py
+   role .......... the scratch draft of `scripts/splice-sc37-ledger.py`; the committed blob is what the records in this bundle ran
+splice-sc37-scanner.py (1962 B)
+   committed twin: byte-identical to the committed blob
+   cited by ...... scripts/splice-sc37-ledger.py, scripts/splice-sc37-scanner.py
+   role .......... the scratch draft of `scripts/splice-sc37-scanner.py`; the committed blob is what the records in this bundle ran
+splice-selftest-mutant.py (24117 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the mutated copy the ledger splice's selftest judges
+splice-selftest.py (5254 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... an earlier copy of the splice selftest, superseded by the committed instrument
+watch-2584.sh (807 B)
+   committed twin: byte-identical to the committed blob
+   cited by ...... nothing in this bundle
+   role .......... the shell poller for #2584's checks; the committed copy is `scripts/watch-2584.sh`
+watch-2584.txt (3388 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... (unclaimed: no committed record or instrument names a role for this file)
+watch-50510744604.txt (3389 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... (unclaimed: no committed record or instrument names a role for this file)
+watch-50518435077.dup-attempt.txt (2897 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... (unclaimed: no committed record or instrument names a role for this file)
+watch-50518435077.txt (3101 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... (unclaimed: no committed record or instrument names a role for this file)
+watch-sc37-run.py (4100 B)
+   committed twin: byte-identical to the committed blob
+   cited by ...... scripts/watch-sc37-run.py
+   role .......... the Actions run poller; `scripts/watch-sc37-run.py` is the committed copy
+witness-boot-test-after-usage-fix.txt (1610 B)
+   committed twin: no committed instrument of this name
+   cited by ...... logs/boot-guard-attribution-733047111.txt, scripts/mk-sc37-bootguard.py
+   role .......... the boot contract after the usage-line fix
+witness-boot-test-carried-03db0ec69.txt (1687 B)
+   committed twin: no committed instrument of this name
+   cited by ...... logs/boot-guard-attribution-733047111.txt, scripts/mk-sc37-bootguard.py
+   role .......... the boot contract run against the carried tree
+witness-boot-test-final.txt (1676 B)
+   committed twin: no committed instrument of this name
+   cited by ...... logs/boot-guard-attribution-733047111.txt, scripts/mk-sc37-bootguard.py
+   role .......... the boot contract, final of three before the harness edit
+witness-boot-test-final2.txt (1669 B)
+   committed twin: no committed instrument of this name
+   cited by ...... logs/boot-guard-attribution-733047111.txt, scripts/mk-sc37-bootguard.py
+   role .......... the boot contract, second attempt at the same tree
+witness-boot-test-final3.txt (693 B)
+   committed twin: no committed instrument of this name
+   cited by ...... nothing in this bundle
+   role .......... the boot contract's tail, which is the shape the runner prints
+witness-boot-test-sc37head.txt (1644 B)
+   committed twin: no committed instrument of this name
+   cited by ...... logs/boot-guard-attribution-733047111.txt, scripts/mk-sc37-bootguard.py
+   role .......... the boot contract run against this branch's head
+
+__pycache__/ (1 files, 32097 B)
+   role .......... the interpreter's bytecode cache for the scratch drafts; regenerates on the next import
+artifact-50480460361/ (5 files, 456207 B)
+   role .......... the Actions artifact folder for the first cancelled witness run
+artifact-50510744604/ (8 files, 1140066 B)
+   role .......... the artifact for the superseded green run, whose record is committed and annotated
+artifact-50518435077/ (8 files, 1140066 B)
+   role .......... the artifact for the shipped green run: report, screenshots, harness log
+artifact-50518435077.dup-attempt/ (8 files, 1140066 B)
+   role .......... a second download of that artifact, taken to prove the two are identical rather than assuming it
+parked-ledger-records-733047111/ (2 files, 3336 B)
+   role .......... two ledger records parked out of the worktree when a run had to be annotated superseded instead of deleted
+screenshots-not-committed-50510744604/ (5 files, 1098542 B)
+   role .......... the five PNGs of the superseded run; the committed records digest them and the bundle does not carry binaries
+screenshots-not-committed-50518435077/ (5 files, 1098542 B)
+   role .......... the five PNGs of the shipped run, digested by the witness record
+
+UNCLAIMED 74 file(s) that no committed record outside this inventory names, and that have no committed instrument of the same name:
+   body-check-8f0655c22.txt
+   candidate-sc37.mjs
+   close-sc37-1.sh
+   close-sc37-2.sh
+   close-sc37-3.sh
+   committed-instrument.py
+   controls-run-6d8dc78e6.log
+   controls-run-a5c41eeea.log
+   controls-run-b89ee232a-retry.log
+   controls-run-b89ee232a.log
+   controls-run-h2.log
+   cpu-probe-sc37.ps1
+   diag-eval-parse.py
+   diag-mutant-1.py
+   diag-mutant-2.py
+   diag-mutant-3.py
+   diag-mutant-4.py
+   diag-mutant-5.py
+   diag-mutant-6.py
+   diag-mutant-7.py
+   diag-mutants-57.out
+   diag-mutants-7.log
+   diag-mutants.out
+   harness-next.mjs
+   index-controls-a629d5959.superseded.txt
+   index-controls-run2.txt
+   landing-dry-2.txt
+   ledger-row1-two-quote-733047111.md
+   ledger-with-row-52592d3d9.md
+   list-sc37-procs.ps1
+   main-copy.mjs
+   main-delta-694d1c3e0.txt
+   mk-sc37-records-mutant.py
+   mutant-1-7019de4f8.log
+   mutant-2-7019de4f8.log
+   mutant-3-7019de4f8.log
+   mutant-4-7019de4f8.log
+   mutant-4-a5c41eeea.log
+   mutant-5-7019de4f8.log
+   mutant-6-7019de4f8.log
+   mutant-7-7019de4f8.log
+   mutant-copy-index.py
+   mutant-out.txt
+   patch-index-2.py
+   patch-index-heading.py
+   place-docs-body.py
+   plant-attribution-block.py
+   plant-attribution-block.txt
+   pr-body-2584-current.md
+   pr-body-sc37.md
+   pristine-menu-state.mjs
+   procs-sc37.ps1
+   prover-sc37-1803.txt
+   ram-probe.ps1
+   run-50413514962.log
+   run-50480460361-full.log
+   run-50480460361-gates.txt
+   sc37-scope.md
+   sc37-selftest-patch-29edits.txt
+   sc37-selftest-patch-final.txt
+   scope-index-block.md
+   selftest-after-assertion-fix.txt
+   selftest-after-plant.txt
+   selftest-after-reject-list.txt
+   selftest-direct.txt
+   selftest-squash-control.txt
+   splice-plant.py
+   splice-selftest-mutant.py
+   splice-selftest.py
+   watch-2584.txt
+   watch-50510744604.txt
+   watch-50518435077.dup-attempt.txt
+   watch-50518435077.txt
+   witness-boot-test-final3.txt
+A role line above can still come from this instrument's own table, which is written knowledge about
+what the draft was for; it is not a citation, and only a citation is part of another record's proof.
+They stay on disk (the no-deletion rule outlives this unit), and they are named here so a reader
+knows the folder was walked, not trusted.
+VERDICT: SC37 SCRATCH INVENTORY MEASURED (109 files, 8 dirs, 117 entries)

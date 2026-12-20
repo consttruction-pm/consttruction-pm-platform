@@ -85,6 +85,7 @@ the SC-36 pre-landing merge f437d2b02. `apps/web/e2e/witness-boot.mjs` (82 lines
 
 
 
+
 ## Evidence index (generated)
 
 <!-- sc37-evidence-index begin (scripts/mk-sc37-index.py) -->
@@ -116,7 +117,7 @@ run is about to write, so this table's own controls row is demanded by the shipp
 | `logs/index-controls-b89ee232a.txt` | this index's mutants driven against copies: a marker test that stops anchoring at a line start, a head column rendered empty, duplicate records resolved alphabetically, and the halves of the rule that separates this unit's moved inputs from another line's merge | `b89ee232a` |
 | `logs/pr-body-selftest-56f1729e7.txt` | the PR body regenerated from measurements, with a planted census figure proving the number is read rather than restated | `56f1729e7` |
 | `logs/landing-squash-1803d2042.txt` | that the squash really is main's: the merge-tree prediction equals the squash tree, the landed path set equals the gated delta, 0 blobs differ, and the three planted controls (mismatch, rewritten, dropped) were each convicted - written by `scripts/record-sc37-landing.py`, which shells out to the shared SC-35 prover rather than restating it | `1803d2042` |
-| `logs/scratch-inventory-b89ee232a.txt` | what is still local-only: the unit's scratch folder walked entry by entry, each file sized, compared with `git show HEAD:` for the committed instrument of the same name, and matched to the committed records that cite it - written by `scripts/mk-sc37-scratch-list.py`, which measures the folder rather than recalling it | `b89ee232a` |
+| `logs/scratch-inventory-4c64a5f1d.txt` | what is still local-only: the unit's scratch folder walked entry by entry, each file sized, compared with `git show HEAD:` for the committed instrument of the same name, and matched to the committed records that cite it - written by `scripts/mk-sc37-scratch-list.py`, which measures the folder rather than recalling it | `4c64a5f1d` |
 | `logs/run-50518435077-gates.txt` | the runner's own gate lines for the shipped witness | `(Actions run 50518435077)` |
 | `logs/harness-50518435077.log` | the harness output inside that run: five scenarios, the report status line | `(Actions run 50518435077)` |
 | `logs/preview-server-50518435077.log` | the preview server output inside that run, including the health calls the harness made | `(Actions run 50518435077)` |
