@@ -8934,7 +8934,11 @@ default brings the row back and opens the hosted topic again (row at revision 4)
 notice is the one the served app paints. 06: 4 preferences PUTs and 63 reads, 0 layout writes, 2
 preview project-open POSTs, 0 schedule writes, 0 exceptions, 0 console errors, 0 API 5xx.
 
-**Controls, regressions and the gate.** Chrome's `validity.tooLong` never sets for a programmatic
+**Controls, regressions and the gate.** The ADM-004b destinations are the product's own, not
+simulated: `installRecorder` replaces `window.open` with a push into `window.__opens` before the
+first chord, so the harness reads the exact string `onlineHelpTarget()` / `contextHelpDestination()`
+returned and creates no tab, and scenario 02 fetches that recorded URL separately to show it really
+answers. Chrome's `validity.tooLong` never sets for a programmatic
 `.value`, so scenario 05 drives the field with real `Input.dispatchKeyEvent` keystrokes and proves
 the write-path slice separately. Saving Administration preferences replaces the whole window on the
 next repaint (the observer stream shows the notice painted, then `hostLive=false` as the Administration
@@ -8968,4 +8972,4 @@ is still not completed on this host, and ACT-013's Copy From another layout land
 tests; nothing in this row was promoted or read from production, and no platform-owner session was
 held. The living section above the limit does not move: the limit stays 396, the headings of rows 75
 to 82 stay at 8116, 8226, 8328, 8418, 8558, 8632, 8737 and 8803, and this row's heading sits at
-8874 among 83 `## ` headings in 8971 lines.
+8874 among 83 `## ` headings in 8975 lines.
