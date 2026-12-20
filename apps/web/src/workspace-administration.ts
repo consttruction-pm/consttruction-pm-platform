@@ -5782,8 +5782,8 @@ export function mountWorkspaceAdministrationPage(
           `نشانی ذخیره‌شده ${stored} است؛ ص ۱۰۸ می‌گوید گزینهٔ راهنمای آنلاین منوی Help همان را باز می‌کند و سرور online_help_enabled را ${enabled} برمی‌گرداند.`,
         );
     return say(
-      `${stateLine} In this build the pair is stored, derived and audited, but no menu reads it: the Help menu's Online Help row opens the in-product context help instead, which is a documented choice of this workspace rather than an obeyed preference.`,
-      `${stateLine} در این نسخه این جفت ذخیره، مشتق و ممیزی می‌شوند ولی هیچ منویی آن‌ها را نمی‌خواند: ردیف راهنمای آنلاین منوی Help به‌جای آن، راهنمای زمینه‌ای درون‌محیط را باز می‌کند — انتخابی ثبت‌شدهٔ همین محیط است، نه اعمال این ترجیح.`,
+      `${stateLine} The row is read, not merely stored: the Help menu's Online Help item and its Ctrl+Alt+F1 chord launch this URL — the shipped Oracle default opens that manual's topic for the window in focus, and a blank URL disables the item with a printed reason — while F1 and Ctrl+F1 stay inside this workspace unless the switch above is on (ADM-004b: workspace-desktop-shell.ts takes the pair from onlineHelp, which main.ts fills from this row).`,
+      `${stateLine} این ردیف خوانده می‌شود، نه فقط ذخیره: گزینهٔ راهنمای آنلاین منوی Help و کلید Ctrl+Alt+F1 همین نشانی را باز می‌کنند — پیش‌فرض اوراکل موضوعِ همان راهنما را برای پنجرهٔ فعال می‌گشاید و نشانی خالی، گزینه را با دلیلِ چاپ‌شده از کار می‌اندازد — و F1 و Ctrl+F1 تا کلیدِ بالا روشن نشده باشد، درون همین محیط می‌مانند (ADM-004b: workspace-desktop-shell.ts این جفت را از onlineHelp می‌خواند و main.ts آن را از همین ردیف پر می‌کند).`,
     );
   }
 
