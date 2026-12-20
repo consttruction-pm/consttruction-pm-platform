@@ -893,9 +893,15 @@ recorder were hoisted before the tool builder so the route and the tool share on
 ## Delivery record — `knowledge.search` / `knowledge.read` / `knowledge.ask` (2026-12-20)
 
 **PR:** #2630 (`feat/ai-assistant-knowledge-read-2026-12-20`), branched from main `a27a2b1ae`,
-code commit `9112a9db5`, gated on the combined trees `90f6517a2` (main `491476007`) and
-`0d9b77fb5` (main `1f850eb93`, #2627 — it touches `production_runtime.py` and `preview/runtime.py`,
-merged without a conflict and re-gated).
+code commit `9112a9db5`, docs commit `82b3d9295`. It was gated on three combined trees:
+`90f6517a2` (main `491476007`), `0d9b77fb5` (main `1f850eb93`, #2627 — it touches
+`production_runtime.py` and `preview/runtime.py`, merged without a conflict and re-gated leg by
+leg), and the shipped head `d3964c795` (main `f2064a310`, #2628 + #2629). Main's last delta is
+16 files under `apps/web/` and `docs/` and no file under `src/` or `tests/` — that is what makes the
+carry honest rather than assumed: legs A and B were re-run on `d3964c795` (**330 passed, 24
+skipped**) — a combined tree, since `merge-tree --write-tree` against main `f2064a310` predicts
+exactly that head's tree `085651e04` — and legs C–F run over python whose bytes are identical on
+both trees.
 
 This takes the `knowledge.*` entry out of the open-families list this roadmap carries (line 853 of
 the `document.*` record) and closes the sentence in #2125's safety section that the assistant must
@@ -909,7 +915,8 @@ reachable on the preview runtime (**56** unique tools measured by booting the pr
 and reading `runtime.ai_tool_names`), the stdio connector (**54** registrations measured in-process,
 stderr printing 54) and the deployed Postgres runtime (**80** by the registry's declared arithmetic,
 77 + 3, the three ids bound to the one `knowledge_services` object that also serves the HTTP
-surface).
+surface); both measurements were repeated on `0d9b77fb5` after the second merge, whose python the
+shipped head carries unchanged.
 
 - Canonical service: `KnowledgeAPI` (`src/construction_pm/knowledge/api.py`) over
   `compose_knowledge_services()` (`src/construction_pm/knowledge/runtime.py`); code path
@@ -948,7 +955,8 @@ surface).
   specific register ("search the knowledge base for the critical path" still resolves to
   `schedule.critical_path`).
 - Tests on the gated tree (per leg, not summed — `tests/architecture` is inside leg A and one of its
-  files is inside leg D): A `tests/test_ai_action_knowledge_tools.py` (20 new) +
+  files is inside leg D; legs A and B were then re-run on the shipped head `d3964c795` and gave the
+  same 73 + 257 with the same 24 skips): A `tests/test_ai_action_knowledge_tools.py` (20 new) +
   `tests/architecture` (53, incl. 3 new) = **73 passed**; B `tests/knowledge` = **257 passed,
   24 skipped**; C the four intelligence suites = **363 passed**; D the document/audit/MCP/route-wiring/
   plugin-package batch = **79 passed**; E orchestration + preview assistant turn = **25 passed**;
