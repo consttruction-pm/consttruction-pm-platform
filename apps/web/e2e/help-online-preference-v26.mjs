@@ -3,9 +3,15 @@
  * ADM-004b browser witness: the Admin Preferences Online Help pair governs what the Help menu's
  * Online Help row and its chords launch, observed in the served Preview.
  *
- * Help v26 ch. 12 "Defining Administrative Preferences (P6 Professional Only)" printed p. 8 of 49,
- * read with ch. 14 printed p. 108 ("Enter the URL for the P6 Professional online help Web site" and
- * the F1 option), is matrix row "Define online help (P6 Professional Only)" at printed p. 462 of
+ * Help v26 authority: `docs/reference/help/administration-v26/pages.txt:2130-2141` ("Set the Online
+ * Help location (P6 Professional Only)", ch. 4 of G57530-01, footer "Page 6 of 7"; "Leave the
+ * default URL to launch the version of the Help hosted by Oracle when Online Help is selected from
+ * the Help menu. Remove the URL to disable the Online Help option from the Help menu for all
+ * users.") read with `docs/reference/help/engineering-v26/pages.txt:33614-33623` (printed p. 108 of
+ * 187: "When you select the Online Help option from the Help menu, the URL that is specified in
+ * this section will launch. By default, the P6 Professional Online Help URL field is populated with
+ * the version hosted by Oracle, http://docs.oracle.com/cd/E63417_01_01/client_help/"), is matrix
+ * row "Set the Online Help location (P6 Professional Only)" at printed p. 462 of
  * docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv. Line 3 flipped that row to MATCH in
  * `30085b96f` (#2613) from code and unit tests: `apps/web/src/workspace-desktop-shell.ts` derives
  * `onlineHelpTarget()` from the stored pair and `apps/web/src/main.ts` hands it the row it reads
@@ -341,7 +347,7 @@ async function main() {
       gitHead: gitHead(),
       testedCodeSha,
       capturedAt: new Date().toISOString(),
-      row: "help-coverage-matrix - 12 Administration / Define online help (P6 Professional Only), printed p. 462",
+      row: "help-coverage-matrix - 12 Administration / Set the Online Help location (P6 Professional Only), printed p. 462",
       clauses: [
         "the shipped default URL opens the official topic of the window in focus",
         "a custom stored URL launches verbatim and resolves",

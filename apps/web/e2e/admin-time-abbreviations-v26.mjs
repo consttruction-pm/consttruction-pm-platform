@@ -3,10 +3,14 @@
  * ADM-004c browser witness: the Admin Preferences Time Period abbreviations label the served
  * workspace's duration cells, observed in the served Preview.
  *
- * Help v26 ch. 12 "Defining Administrative Preferences (P6 Professional Only)" printed p. 7 of 49,
- * read with ch. 14 printed p. 173 ("For each time period increment, specify the abbreviation you
- * want to use when displaying time unit values"), is matrix row "Set abbreviations for displaying
- * time (P6 Professional Only)" at printed p. 461 of
+ * Help v26 authority: `docs/reference/help/administration-v26/pages.txt:2035-2047` ("Set
+ * abbreviations for displaying time (P6 Professional Only)", ch. 4 of G57530-01, footer "Page 4 of
+ * 7"; "In the Time Period Abbreviations section, type the abbreviations you want to use when
+ * displaying each time period.") read with `docs/reference/help/engineering-v26/pages.txt:36910`
+ * (printed p. 173 of 187: "For each time period increment, specify the abbreviation you want to use
+ * when displaying time unit values") and `:36942` (printed p. 174: "Show Duration Label: Mark to
+ * display the time unit abbreviation with the duration value."), is matrix row "Set abbreviations
+ * for displaying time (P6 Professional Only)" at printed p. 461 of
  * docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv. Line 3 flipped that row to MATCH in
  * `fd7a41b78` (#2620) from code and unit tests: `apps/web/src/workspace-formats.ts` now threads
  * `formats.timeAbbreviations` through `unitLabel`, and `apps/web/src/main.ts` fills that field from
@@ -16,7 +20,7 @@
  * This harness does exactly that on the full-stack preview (`construction_pm.preview`, temporary
  * SQLite `--reset`, admin persona, no mocks, no fixtures standing in for the read model):
  * the five fields are read from the painted tab, the user's own "Show Duration Label" switch
- * (Edit > User Preferences, the `durations.showLabel` control the same Help names on p. 203) makes
+ * (Edit > User Preferences, the `durations.showLabel` control the same Help names on p. 174) makes
  * the served grid print a unit at all, and the administrator's stored abbreviations then relabel
  * the real `activity.planned_duration` cells without a reload, survive a reload and a window
  * switch, obey the dialog's own 12-character guard, and fall back to the shipped spelling when a
