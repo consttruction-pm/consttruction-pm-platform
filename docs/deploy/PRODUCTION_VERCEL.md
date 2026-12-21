@@ -9035,10 +9035,14 @@ moved that runtime again, so the runner dispatched a sixth time on the tip this 
 testedCodeSha=1277dc7e7` for `code-separator-ceilings-v26/witness.json` (`VERDICT ok artifacts=1 red=0
 fixtures_skipped=0 expect=1277dc7e7`, captured 2026-12-21T05:49:34.033Z,
 `CUBI_TESTED_CODE_SHA=1277dc7e7ca9f9fe8fef342e267c70457e39f8f8`, run created 05:47:45Z and completed
-05:50:06Z). Certified head and landing head are the same commit for every path the witness reads: the
-five earlier dispatches each pinned their own tip, and
-`git diff --name-only 1277dc7e7 HEAD -- apps/web/src src/construction_pm` returns nothing, so the bundle
-the sixth dispatch loaded and the harness it drove are the ones that land.
+05:50:06Z). BASE-001's runtime change then required the seventh dispatch, run 50739312873 on the tip this
+register now lands on: `verdict=GREEN status=passed scenarios=6 pass=6 fail=0 gitHead=9c995c691
+testedCodeSha=9c995c691` (`VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=9c995c691`, captured
+2026-12-21T06:00:43.711Z, `CUBI_TESTED_CODE_SHA=9c995c691d47a1f720130da71a852b55b20fda28`, run created
+05:59:02Z and completed 06:01:11Z). Certified head and landing head are therefore the same commit for
+every path the witness reads - the six earlier dispatches each pinned their own tip - and
+`git diff --name-only 9c995c691 HEAD -- apps/web src` returns nothing, so the bundle the seventh dispatch
+loaded and the preview runtime it drove are the ones that land.
 
 **The one product change.** The dictionary note #2627 ships named one coordinate twice and disagreed
 with itself: the English half printed "(Help p. 38)" and the Persian half "(Help ص ۵)" for the same
@@ -9117,10 +9121,10 @@ defect worth keeping: `stampWitnessReport` (witness-boot.mjs:74-82) certified th
 scenarios as `status=passed scenarios=3`, which the CI verdict step would read as GREEN, so the harness
 now records each scenario that did not complete as a failed leg before stamping (legs 3-6 reported
 `scenarios=6 pass=4 fail=2` instead), and `ci-witness-verdict.mjs` refused leg 7's stale file with
-`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. Main moved ten times under this branch
+`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. Main moved eleven times under this branch
 (`11c283e80`, `3ea8a896d` / CB-58, `2527aed38` / SC-42, `2733cdb36` / ACT-015, `32262b5d1` / WS-003,
 `0751e1680` / SC-43, `547a4c054` / L3 group 6, `c303e6b3b` / ADM-004f, `784f4bfde` / #2642,
-`31d5aa09a` / BASE-001 #2643), and the gate
+`31d5aa09a` / BASE-001 #2643, `ec83716bb` / #2636), and the gate
 re-ran on every combined tip that moved a file this row measures; the last is `1277dc7e7` (parents
 `9d72ced9c`, `31d5aa09a`), `HEAD..origin/main` = 0,
 `git status --porcelain` empty in both shapes - the two scratch scripts another line had left under
@@ -9174,7 +9178,12 @@ carried at all: it creates `src/construction_pm/p6_baseline_delete.py` (195 line
 ADM-004f had left `8f92487ac54…` - and retypes three client files this bundle carries
 (`baseline-dialogs.ts` to 688 lines `0ec1114ae2f…`, `baseline-maintain.ts` to 756 `acfcf9cdabf…`,
 `workspace-cost.ts` to 1,599 `6fb5eb73e3d…`), so the whole cheap gate re-ran on the merged tip `1277dc7e7`
-and the runner certified that same tip rather than an ancestor of it.
+and the runner certified that same tip rather than an ancestor of it. The eleventh move (#2636,
+`ec83716bb`) is the split case: `git diff --name-only 1277dc7e7 9c995c691 -- apps/web` returns 0 paths, so
+the types, the seventeen legs, the five instrument tests and this row's dialogs/dictionary/main.ts blobs
+carry by identity, but its 41 new lines land on `src/construction_pm/preview/runtime.py` - now
+`3c44a4dc577…` - which is the process the harness boots, so the runner dispatched a seventh time instead of
+the gate being reused.
 `workspace-dialogs.ts` lands as `4f0e654abb5`, not as this branch's `8c1002b147d`:
 ACT-015 retypes `activityTopLayout` to the print model's own union in the same file, and the merge keeps
 both - that type change plus this row's six citation sites, which still print 72 on the combined tree and
@@ -9210,7 +9219,7 @@ compiled with its `${…}` holes replaced (25 payloads, 0 parse failures, and th
 control plants a broken payload and exits 1).
 
 **What production served while this row was written.** Anonymous reads only through `vercel ls`, no
-platform-owner session, no write verb, measured five times. When the row was first written the newest
+platform-owner session, no write verb, measured six times. When the row was first written the newest
 production-targeted build was `dpl_6CLaq8KJSXw8uJ2GaKn9pv8aAZb9`
 (`cubi-web-preview-9qn1jolwa-foroughichamshir-7811.vercel.app`), `meta.githubCommitSha` `11c283e80` on
 `main`, created 2026-12-21T00:08:35.601Z and READY at 00:09:58.533Z. Re-read on the fourth-move head, the
@@ -9229,10 +9238,17 @@ twice while this row's gate ran. A fifth read, at 05:10:14Z, answers
 alias `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`), `meta.githubCommitSha`
 `c303e6b3b57f53691b0ec49e7227e33bb82f3790` (ADM-004f, #2641) on `main`, created 04:47:35.744Z and READY at
 04:48:29.760Z - the same fifty-four seconds, and production moved a third time while this row's gate ran.
-`git merge-base --is-ancestor` against that newest sha answers
+A sixth read, at 05:57:05.902Z, found it twice more, each READY inside a minute: `dpl_EMqwcpSJk9RPLhGREPHTDPrXJxHc`
+(`cubi-web-preview-bfmd7v49k-foroughichamshir-7811.vercel.app`) carries
+`31d5aa09a30388353f2638e0e318ebb1f11a961f` (BASE-001, #2643), created 05:30:32.059Z and READY 05:31:30.636Z,
+and the newest `target=production` deployment is now `dpl_C5SZvRiwcXTpjFFSNbLqLGerzGJL`
+(`cubi-web-preview-1lm6zok6c-foroughichamshir-7811.vercel.app`) carrying
+`ec83716bbaa5207dd49d0028edbe3d79e9bdf6c8` (the progress/tracking assistant tools, #2636), created
+05:54:07.949Z and READY 05:55:05.539Z. `git merge-base --is-ancestor` against that newest sha answers
 `1f850eb93` (ADM-004d), `3ea8a896d` (CB-58), `2527aed38` (SC-42), `2733cdb36` (ACT-015), `32262b5d1`
-(WS-003), `0751e1680` (SC-43), `547a4c054` (L3 group 6) and `c303e6b3b` (ADM-004f) all in, the last two
-being this branch's own merge parents, so production today serves the separator field, the five ceilings
+(WS-003), `0751e1680` (SC-43), `547a4c054` (L3 group 6), `c303e6b3b` (ADM-004f), `784f4bfde` (#2642),
+`31d5aa09a` (BASE-001) and `ec83716bb` (#2636) - eleven shas, all in - so production today serves the
+separator field, the five ceilings
 and the depth guard - together with the contradictory "(Help p. 38)" / "(Help ص ۵)" citation this row
 repairs, which reaches production only after this change is merged, built and promoted. Nothing here was
 read from a production session and no production write was attempted.
@@ -9259,4 +9275,4 @@ Ch.2 Top Layout toolbar family, which is the third route to that same pane. Prod
 harness only as a committed test. The living section above the limit does not move: the limit stays
 396, the headings of rows 76 to 83 stay at 8226, 8328, 8418, 8558, 8632, 8737, 8803 and
 8874, and this row's heading sits at 8997 among 84 `## ` headings in
-9262 lines.
+9278 lines.
