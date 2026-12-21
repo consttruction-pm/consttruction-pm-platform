@@ -18,6 +18,7 @@ import {
   readPageSetupForm,
   type PageSetup,
   type PageSetupTab,
+  type PageSetupTopLayout,
 } from "./workspace-page-setup.js";
 import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncChartBoxInputs, syncFilterField, syncFilterOperator, syncPageSetupReadouts, syncPageSetupTab, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncMonitorThresholdsWindow, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
 import {
@@ -210,6 +211,9 @@ export type DesktopCommand =
   | "view.top-table"
   | "view.top-table-gantt"
   | "view.top-network"
+  // Help Ch.7 printed p.37-38 of 48: the Activity Usage Spreadsheet is the one usage view the
+  // Activities window also shows in the top layout ("Choose View, Show on Top, …").
+  | "view.top-usage-spreadsheet"
   | "view.network-options"
   | "view.bottom-details"
   | "view.bottom-trace"
@@ -553,8 +557,9 @@ export type DesktopShellState = {
   presentation?: WorkspacePresentation;
   /** Bottom Details pane visibility; drives the View command label and state. */
   detailsVisible?: boolean;
-  /** Activities window: which view owns the top half. */
-  activityTopLayout?: "table-only" | "table-gantt" | "activity-network";
+  /** Activities window: which view owns the top half (Help Ch.7 :19680 adds the usage spreadsheet).
+   *  Typed as the print model's union so a new layout must also reach Page Setup's availability. */
+  activityTopLayout?: PageSetupTopLayout;
   /** Activities window: which view owns the bottom half. */
   activityBottomLayout?: "details" | "trace-logic" | "usage-profile" | "usage-spreadsheet" | "none";
   /** Active workspace skin token set. */
@@ -1578,6 +1583,18 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
           command: "view.top-network",
           checked: state.activityTopLayout === "activity-network",
           disabledReason: !layoutScopeOk ? layoutScopeReason : caps.hasRelationships ? undefined : unavailable(REASONS.noRelationships, locale),
+        },
+        {
+          // Help Ch.7 printed p.38 of 48: "Choose View, Show on Top or Show on Bottom, Activity Usage
+          // Spreadsheet." The usage views' other three entries are bottom-only (p.27 and p.40 of 48),
+          // which is why only this one appears under Show on Top.
+          id: "view.top-usage-spreadsheet",
+          label: { en: "Show on Top: Activity Usage Spreadsheet", fa: "نمایش در بالا: صفحه‌گستردهٔ مصرف فعالیت" },
+          command: "view.top-usage-spreadsheet",
+          checked: state.activityTopLayout === "activity-usage-spreadsheet",
+          disabledReason: !layoutScopeOk
+            ? layoutScopeReason
+            : caps.hasAssignmentPeriods ? undefined : unavailable(REASONS.noAssignmentPeriods, locale),
         },
         {
           // Help Ch.7 printed p.22 of 48: "Choose View, Activity Network, Activity Network Options."

@@ -485,7 +485,7 @@ test("the spreadsheet renders one row group and one total row per selected field
   const html = spreadsheetHtml({ fields: ["budgeted_units", "remaining_units"] });
   assert.match(
     html,
-    /<div class="cp-usage-surface" data-usage-view="spreadsheet" data-usage-metric="units" data-usage-scope="all" data-usage-fields="budgeted_units remaining_units">/,
+    /<div class="cp-usage-surface" data-usage-view="spreadsheet" data-usage-metric="units" data-usage-scope="all" data-usage-fields="budgeted_units remaining_units" data-usage-pane="bottom">/,
   );
   assert.match(html, /<table class="cp-usage-table cp-usage-table-multi-field">/);
   assert.match(html, /<th scope="col" class="cp-usage-activity">Activity<\/th><th scope="col" class="cp-usage-field">Field<\/th>/);
