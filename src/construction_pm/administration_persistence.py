@@ -1504,6 +1504,17 @@ class AdministrationStore(Protocol):
         occurred_at: datetime,
     ) -> bool: ...
 
+    def record_consent_email_request(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        actor_id: str,
+        occurred_at: datetime,
+        recipients: tuple[str, ...],
+    ) -> int: ...
+
     def list_currencies(
         self, tenant_id: str, project_id: str
     ) -> tuple[AdminCurrency, ...]: ...
@@ -3184,6 +3195,43 @@ class SQLiteAdministrationStore:
             )
         return removed
 
+    def record_consent_email_request(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        actor_id: str,
+        occurred_at: datetime,
+        recipients: tuple[str, ...],
+    ) -> int:
+        """ch.12 printed p.3: "To email users who have rejected or not responded to
+        a consent notice click Email."
+
+        The page names the button and its audience; what the platform does with the
+        request is nowhere in the corpus, so the conservative path is to record it -
+        the type, the actor, how many users it names - and claim no delivery, because
+        CUBI ships no mail transport (row 113 "Enter email settings" is the blocker).
+        Send Email on a status-update card already answers the same way
+        (src/construction_pm/status_update.py:1242-1269).
+        """
+
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        with self.connection:
+            self._append_audit(
+                tenant_id,
+                project_id,
+                "consent_notice",
+                consent_type,
+                "email",
+                actor,
+                stamp,
+                1,
+                str(len(recipients)),
+            )
+        return len(recipients)
+
     def _append_audit(
         self,
         tenant_id: str,
@@ -4611,6 +4659,42 @@ class PostgresAdministrationStore:
             consent_type,
         )
         return removed
+
+    def record_consent_email_request(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        actor_id: str,
+        occurred_at: datetime,
+        recipients: tuple[str, ...],
+    ) -> int:
+        """ch.12 printed p.3: "To email users who have rejected or not responded to
+        a consent notice click Email."
+
+        The page names the button and its audience; what the platform does with the
+        request is nowhere in the corpus, so the conservative path is to record it -
+        the type, the actor, how many users it names - and claim no delivery, because
+        CUBI ships no mail transport (row 113 "Enter email settings" is the blocker).
+        Send Email on a status-update card already answers the same way
+        (src/construction_pm/status_update.py:1242-1269).
+        """
+
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        self._append_audit(
+            tenant_id,
+            project_id,
+            "consent_notice",
+            consent_type,
+            "email",
+            actor,
+            stamp,
+            1,
+            str(len(recipients)),
+        )
+        return len(recipients)
 
     def _append_audit(
         self,

@@ -49,6 +49,7 @@ import {
   deleteFinancialPeriods,
   deleteUser,
   deleteSecurityProfile,
+  emailConsentNoticeAudience,
   forgetAllConsentAcceptance,
   forgetConsentAnswer,
   loadAdminCategoryGrid,
@@ -5444,6 +5445,29 @@ function consentMount(
         if (String(row.message) !== String(stored.message)) delete myAnswers[type];
         return { ok: true, data: { contract_version: ADMIN_API_VERSION, ...stored } };
       }
+      if (method === "post" && path === `${CONSENT_BASE}/email`) {
+        const payload = (body ?? {}) as Record<string, unknown>;
+        // The audience is the server's, from the same rows the tab paints:
+        // everyone who is not Accepted (ch.12 printed p.3).
+        const audience = (
+          consentAcceptanceDto().rows as Record<string, unknown>[]
+        ).filter((row) => row.status !== "accepted");
+        return {
+          ok: true,
+          data: {
+            contract_version: ADMIN_API_VERSION,
+            emailed: false,
+            delivered: false,
+            transport: "none",
+            consent_type: String(payload.consent_type ?? ""),
+            recipients: audience.length,
+            recipient_ids: audience.map((row) => String(row.user_id)),
+            rejected: 1,
+            not_responded: 1,
+            directory_available: true,
+          },
+        };
+      }
       if (method === "post" && path === `${CONSENT_BASE}/forget-all`) {
         const payload = (body ?? {}) as Record<string, unknown>;
         acceptance = {
@@ -5587,6 +5611,108 @@ test("a member sees the consent tabs without the write controls", async () => {
   click("consent-status");
   await settled();
   assert.doesNotMatch(host.innerHTML, /data-admin-consent-forget-all/);
+});
+
+test("Email on the acceptance tab records the audience without claiming a send", async () => {
+  const stub = consentMount();
+  const { host, click, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "consent",
+  });
+  await settled();
+  click("consent-status");
+  await settled();
+
+  // ch.12 printed p.3 puts the button on this tab, for the type it is showing.
+  assert.match(host.innerHTML, /data-admin-consent-email="download_data"/);
+  stub.calls.length = 0;
+  clickAttr("[data-admin-consent-email]", { adminConsentEmail: "download_data" });
+  await settled();
+
+  assert.deepEqual(
+    stub.calls
+      .filter((call) => call.method === "POST")
+      .map((call) => [call.path, call.body]),
+    [[`${CONSENT_BASE}/email`, { consent_type: "download_data" }]],
+  );
+  // Two rows on the tab are not Accepted, and the notice counts them in the
+  // server's own words rather than the client's guess.
+  assert.match(host.innerHTML, /E-mail request recorded for 2 user\(s\)/);
+  assert.match(host.innerHTML, /nothing was sent/);
+});
+
+test("the e-mail receipt carries the audience count and the refusal to deliver", async () => {
+  const stub = consentMount();
+  const result = await emailConsentNoticeAudience(
+    stub.transport,
+    context,
+    "download_data",
+  );
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(result.data, {
+    consentType: "download_data",
+    recipients: 2,
+    rejected: 1,
+    notResponded: 1,
+    delivered: false,
+    transport: "none",
+  });
+});
+
+test("a member gets Print on the acceptance tab but not the write commands", async () => {
+  const stub = consentMount();
+  const { host, click, clickAttr } = mountHost();
+  let printed = 0;
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: false,
+    initialTab: "consent",
+    print: () => {
+      printed += 1;
+    },
+  });
+  await settled();
+  click("consent-status");
+  await settled();
+
+  // Email is a write; printing the list the tab already shows is not.
+  assert.doesNotMatch(host.innerHTML, /data-admin-consent-email/);
+  assert.match(host.innerHTML, /data-admin-consent-print="download_data"/);
+  clickAttr("[data-admin-consent-print]", { adminConsentPrint: "download_data" });
+  await settled();
+  assert.equal(printed, 1);
+  assert.match(host.innerHTML, /handed to the print dialog/);
+  assert.equal(
+    stub.calls.filter((call) => call.method === "POST").length,
+    0,
+    "Print reached the server, but it is a local action",
+  );
+});
+
+test("a window that cannot print says so instead of looking idle", async () => {
+  const { host, click, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: consentMount().transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "consent",
+  });
+  await settled();
+  click("consent-status");
+  await settled();
+
+  // No seam and no window in this runtime, so the button reports the refusal.
+  clickAttr("[data-admin-consent-print]", { adminConsentPrint: "download_data" });
+  await settled();
+  assert.match(host.innerHTML, /This window cannot open a print dialog\./);
 });
 
 test("a database without the consent register says so and keeps Administration open", async () => {
