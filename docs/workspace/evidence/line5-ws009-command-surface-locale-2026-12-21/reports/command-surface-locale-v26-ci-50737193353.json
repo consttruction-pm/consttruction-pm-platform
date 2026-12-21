@@ -1,9 +1,9 @@
 {
   "contract": "cubi-command-surface-locale-v26.v1",
-  "baseUrl": "http://127.0.0.1:46641",
-  "gitHead": "e1ba9d42be66ea96de6c3aed88f92032a188fed8",
-  "testedCodeSha": "e1ba9d42be66ea96de6c3aed88f92032a188fed8",
-  "capturedAt": "2026-12-21T04:34:26.423Z",
+  "baseUrl": "http://127.0.0.1:35319",
+  "gitHead": "f434a432d295d9aea95e557b3ded69fa1f90e54e",
+  "testedCodeSha": "f434a432d295d9aea95e557b3ded69fa1f90e54e",
+  "capturedAt": "2026-12-21T05:43:31.494Z",
   "declaredLocales": [
     "en",
     "fa",
@@ -32,14 +32,14 @@
       "id": "00",
       "name": "the preview serves a workspace whose language control offers every declared locale",
       "status": "pass",
-      "at": "2026-12-21T04:34:28.588Z"
+      "at": "2026-12-21T05:43:33.558Z"
     },
     {
       "baseline": 34,
       "id": "01",
       "name": "the picker's English captions are recorded as the baseline",
       "status": "pass",
-      "at": "2026-12-21T04:34:29.293Z"
+      "at": "2026-12-21T05:43:34.263Z"
     },
     {
       "cyrillic": 11,
@@ -47,7 +47,7 @@
       "id": "02",
       "name": "the picker follows the shipped baseline catalog for Russian",
       "status": "pass",
-      "at": "2026-12-21T04:34:30.753Z"
+      "at": "2026-12-21T05:43:35.708Z"
     },
     {
       "triggers": 7,
@@ -56,7 +56,7 @@
       "id": "03",
       "name": "the workspace menu bar renders the English baseline",
       "status": "pass",
-      "at": "2026-12-21T04:34:33.275Z"
+      "at": "2026-12-21T05:43:38.167Z"
     },
     {
       "changed": 7,
@@ -64,14 +64,14 @@
       "id": "04",
       "name": "Persian mirrors the menu bar and flips the layout direction",
       "status": "pass",
-      "at": "2026-12-21T04:34:33.608Z"
+      "at": "2026-12-21T05:43:38.535Z"
     },
     {
       "items": 62,
       "id": "05",
       "name": "every item of the View menu is Persian",
       "status": "pass",
-      "at": "2026-12-21T04:34:34.012Z"
+      "at": "2026-12-21T05:43:38.921Z"
     },
     {
       "translated": 8,
@@ -86,14 +86,14 @@
       "id": "06",
       "name": "Turkish paints the toolbar rail from its catalog instead of English",
       "status": "pass",
-      "at": "2026-12-21T04:34:34.343Z"
+      "at": "2026-12-21T05:43:39.233Z"
     },
     {
       "translated": 7,
       "id": "07",
       "name": "Arabic mirrors the workspace and translates the menu titles",
       "status": "pass",
-      "at": "2026-12-21T04:34:34.674Z"
+      "at": "2026-12-21T05:43:39.549Z"
     },
     {
       "locales": 8,
@@ -166,14 +166,14 @@
       "id": "08",
       "name": "the per-locale command-surface census is measured, not asserted",
       "status": "pass",
-      "at": "2026-12-21T04:34:37.080Z"
+      "at": "2026-12-21T05:43:41.653Z"
     },
     {
       "checked": 6,
       "id": "09",
       "name": "no offered locale exposes a raw key or undefined in the command surface",
       "status": "pass",
-      "at": "2026-12-21T04:34:38.371Z"
+      "at": "2026-12-21T05:43:43.282Z"
     },
     {
       "stored": "ru",
@@ -181,14 +181,14 @@
       "id": "10",
       "name": "the chosen locale survives a full reload",
       "status": "pass",
-      "at": "2026-12-21T04:34:40.744Z"
+      "at": "2026-12-21T05:43:45.752Z"
     },
     {
       "restored": 7,
       "id": "11",
       "name": "returning to English restores the recorded baseline exactly",
       "status": "pass",
-      "at": "2026-12-21T04:34:41.045Z"
+      "at": "2026-12-21T05:43:46.069Z"
     }
   ],
   "screenshots": [

@@ -1,6 +1,6 @@
 # the two artifacts as Actions produced them, hashed before the copy was made (the copy below must match)
-report command-surface-locale-v26 run=50728837650 as=report.json sha256=cc03ef7b0805bf1126df46e9b393f81cd73c5b56950edd0e0c67e171ade96225 bytes=6816
-log command-surface-locale-v26 run=50728837650 sha256=5db285f7a7475cbda3effe6ba3592614cbd568bd434a571c145854fb211a7566 bytes=3822
+report command-surface-locale-v26 run=50737193353 as=report.json sha256=298be94f32102dcf3c2dccb65d874c1ad276b4eda49013108dac45f994e4080b bytes=6816
+log command-surface-locale-v26 run=50737193353 sha256=c65ed8acb5bc935e59cb61fc8b8111e5ae53db43b8b1891e55d5294b794000fe bytes=3822
 
 # every file in this bundle. sha256 and byte count are over the bytes git stores: the repository sets
 # core.autocrlf=true, and the .gitattributes beside this file marks *.json, *.txt and *.png -text so those are
@@ -8,18 +8,18 @@ log command-surface-locale-v26 run=50728837650 sha256=5db285f7a7475cbda3effe6ba3
 # A host that rewrites line endings on a -text artifact invalidates its own hash rather than quietly changing it.
 file .gitattributes sha256=9038d0ae7ac0f5568fd821d47b49ba8a582e00168a9e1a936d2a1ce4b0812bd8 bytes=632 mode=lf-normalised
 file INDEX.md sha256=c791358b07015d4f03d163d7234038ad396c5de90187ed4cfd6013ba79d31919 bytes=11962 mode=lf-normalised
-file controls.txt sha256=a66127bcdb9495967d0f9fe58a0c58ba2fb675dc01597c363a8042b69db660ce bytes=11954 mode=raw
-file logs/census-after-apply.txt sha256=dd558b79d6d0ff8be87478beaebb1e92ccbb9c43fe16deba4416f8d309995c56 bytes=1992 mode=raw
+file controls.txt sha256=7a8c56782adc2ab407a7481132e74e4ece12728722ade9759a6856f34c99c741 bytes=13457 mode=raw
+file logs/census-after-apply.txt sha256=9bbe7cb432c546d755b840dec0b1ae79498c57c7579296008a7c7ebda5d006e0 bytes=2072 mode=raw
 file logs/census-before-repin.txt sha256=4d0ed40c036fdbf8f342c89052ea9b2e5bc6ab2d74a58a790ea9e3d51c950779 bytes=1606 mode=raw
 file logs/census-pin-live.txt sha256=bed590e86997e6ff3db5b753dc9db28197b2d2719fb3e522890bd59ca411404f bytes=1023 mode=raw
-file logs/command-surface-locale-v26-ci-50728837650.log.txt sha256=5db285f7a7475cbda3effe6ba3592614cbd568bd434a571c145854fb211a7566 bytes=3822 mode=raw
-file logs/eval-bodies-run.txt sha256=a94c5a0b7542074783442a9115ee85c9c05569d80e3b23cd426aca32db0e5ffb bytes=3494 mode=raw
-file logs/eval-bodies.txt sha256=35c39c6212876863d8bd6fbfb6c322872eb72e7fda39b0b12f23792e37dddbc3 bytes=2021 mode=raw
-file logs/harness-selectors.txt sha256=e804d8fd206770483d2319384800a64f596ffbe965b82781f8ae589570e7a57f bytes=1517 mode=raw
-file logs/measurement-local.txt sha256=8a883b743251b4d93421db08cce593fde70d836615934d3fbd1ca5275a95aae7 bytes=2042 mode=raw
-file logs/parity-checks.txt sha256=2857f7ffd5e669e2db879393726d5c8b5ae38b4f3f83e6e38df5babc46ac3c68 bytes=407 mode=raw
-file logs/register-sync.txt sha256=b822f2ce02b9ed952d1a1c35a2098ce95620b0e03a0c94ae27b3e28a76b9402f bytes=3465 mode=raw
-file reports/command-surface-locale-v26-ci-50728837650.json sha256=cc03ef7b0805bf1126df46e9b393f81cd73c5b56950edd0e0c67e171ade96225 bytes=6816 mode=raw
+file logs/command-surface-locale-v26-ci-50737193353.log.txt sha256=c65ed8acb5bc935e59cb61fc8b8111e5ae53db43b8b1891e55d5294b794000fe bytes=3822 mode=raw
+file logs/eval-bodies-run.txt sha256=c221797dd36925600623c43fac02bfa0cb5f7662fee788851b1ce28904d7b42a bytes=3782 mode=raw
+file logs/eval-bodies.txt sha256=dcc2b433294f7fe4c881fc68d9d52a9cd595c9aa3d6698206af3c363dddf9555 bytes=2117 mode=raw
+file logs/harness-selectors.txt sha256=f1744c392d460a1bdbb20b4c75df77f155736633d9a0aa592f74320d2519c5c7 bytes=1516 mode=raw
+file logs/measurement-local.txt sha256=63f63d8974bc920081b3a649a515f0007a962ec0a55e32b40b48c046b215f476 bytes=2047 mode=raw
+file logs/parity-checks.txt sha256=53ceae8fbec80279ed9ba6d6333cc9365a738342b2e4ce6a4d144c9391388e7c bytes=407 mode=raw
+file logs/register-sync.txt sha256=edc811c831690c17a7f2453c685bff21f32f98a7f46418123f3f23886203be25 bytes=4356 mode=raw
+file reports/command-surface-locale-v26-ci-50737193353.json sha256=298be94f32102dcf3c2dccb65d874c1ad276b4eda49013108dac45f994e4080b bytes=6816 mode=raw
 file scripts/ws009-bundle.mjs sha256=4593ffdfe4eb13d620dd0bc0bf9c21b47e40bd775bf5beb6312a5aad94b69dc1 bytes=2857 mode=lf-normalised
 file scripts/ws009-check-eval-bodies.mjs sha256=e285efb0100e5ef5606a48d4f6402d6129798e259150a81a771868cd7e2e4777 bytes=8553 mode=lf-normalised
 file scripts/ws009-judge.mjs sha256=31ee925e21f04123219e7fc376f9a3d11fbe9e0d817e40df22b0397e14ad4536 bytes=2524 mode=lf-normalised
@@ -35,4 +35,4 @@ file shots/05-menubar-ar.png sha256=e31e29da13f7f16fa84966fa179bbfd3ca4803184419
 file shots/06-census-locale.png sha256=f27fa80f2964536d0dda8d680e176acad8d0936757aaa6789f184cb1824e03be bytes=211105 mode=raw
 file shots/07-after-reload-ru.png sha256=0b5985caf6540cbbd84dacda4b1c289984dc3221e40da5c19aed6a7933d71ae9 bytes=220171 mode=raw
 file shots/08-back-to-en.png sha256=93ce6af209cbd74d78c939094e27514b03b025c3e07dff6483b91d9d9d5bad08 bytes=209486 mode=raw
-file verdicts.txt sha256=1047b333ab51e43d3ef7ce9b37dfaff35baea83d02f8fa0cb145c1b89543c016 bytes=4849 mode=raw
+file verdicts.txt sha256=a185ccac8f87b99a814e299f8560e40d9e2dd2f5b6de2a09bf9d6c5c74f9b41c bytes=8652 mode=raw

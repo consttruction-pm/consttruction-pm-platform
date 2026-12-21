@@ -1,23 +1,23 @@
-# WS-009 local measurement log — witnessed head e1ba9d42be66ea96de6c3aed88f92032a188fed8 at 2026-12-21T04:50:55Z
+# WS-009 local measurement log — witnessed head f434a432d295d9aea95e557b3ded69fa1f90e54e at 2026-12-21T05:50:43Z
 # command: cd apps/web && npx tsx --test src/command-surface-locale-coverage.test.ts src/bootstrap-labels.test.ts
-✔ bootstrap labels preserve English and Persian project-flow parity (8.1766ms)
-✔ bootstrap errors are localized and never expose a raw message key (4.9582ms)
-✔ a lost server-side session is classified as a sign-in recovery case (1.0628ms)
-✔ Chapter 8 refusals read as permission copy, not as a generic failure (12.9053ms)
-✔ the shipped baseline catalogs reach the bootstrap dialog surface, not only the shell (6.5421ms)
-✔ built-in Persian still wins on the bootstrap surface, and never falls through to a catalog (3.5336ms)
-✔ German and Chinese keep their shared-table coverage of the bootstrap surface (2.3746ms)
-✔ no offered locale exposes a raw key, an empty label or the word undefined on the bootstrap surface (8.5703ms)
-✔ a locale with no source for a sentence falls back to the English source, never to another language (2.5666ms)
+✔ bootstrap labels preserve English and Persian project-flow parity (5.2286ms)
+✔ bootstrap errors are localized and never expose a raw message key (10.8232ms)
+✔ a lost server-side session is classified as a sign-in recovery case (1.4425ms)
+✔ Chapter 8 refusals read as permission copy, not as a generic failure (2.718ms)
+✔ the shipped baseline catalogs reach the bootstrap dialog surface, not only the shell (127.0182ms)
+✔ built-in Persian still wins on the bootstrap surface, and never falls through to a catalog (1.5065ms)
+✔ German and Chinese keep their shared-table coverage of the bootstrap surface (1.9322ms)
+✔ no offered locale exposes a raw key, an empty label or the word undefined on the bootstrap surface (14.1212ms)
+✔ a locale with no source for a sentence falls back to the English source, never to another language (7.7402ms)
 menu bar and desktop shell: de=120/351 zh=121/351 ru=142/351 fr=139/351 ja=141/351 ko=141/351 ar=141/351 tr=140/351
 toolbar command registry: de=44/195 zh=45/195 ru=53/195 fr=50/195 ja=52/195 ko=52/195 ar=52/195 tr=52/195
 register commands and context menus: de=4/26 zh=5/26 ru=5/26 fr=4/26 ja=5/26 ko=5/26 ar=5/26 tr=5/26
-✔ the command surfaces carry a Persian sibling for every English label (85.2953ms)
-✔ each non-Persian locale reaches the part of the command surface it actually ships (86.9803ms)
-✔ English is never rewritten by the fallback chain (58.1585ms)
-✔ every toolbar rail family is named in every offered locale but Turkish is still translated (1.9707ms)
-✔ each catalog locale ships a catalog of the promised size (0.8119ms)
-✔ right-to-left is declared for exactly the two rtl locales the product offers (4.1893ms)
+✔ the command surfaces carry a Persian sibling for every English label (272.5531ms)
+✔ each non-Persian locale reaches the part of the command surface it actually ships (511.0717ms)
+✔ English is never rewritten by the fallback chain (497.7144ms)
+✔ every toolbar rail family is named in every offered locale but Turkish is still translated (1.7386ms)
+✔ each catalog locale ships a catalog of the promised size (0.7272ms)
+✔ right-to-left is declared for exactly the two rtl locales the product offers (3.2962ms)
 ℹ tests 15
 ℹ suites 0
 ℹ pass 15
@@ -25,4 +25,4 @@ register commands and context menus: de=4/26 zh=5/26 ru=5/26 fr=4/26 ja=5/26 ko=
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 2679.4598
+ℹ duration_ms 6500.6495

@@ -1,4 +1,4 @@
-# WS-009 fake-DOM execution gate on head e1ba9d42be66ea96de6c3aed88f92032a188fed8 at 2026-12-21T04:50:55Z
+# WS-009 fake-DOM execution gate on head f434a432d295d9aea95e557b3ded69fa1f90e54e at 2026-12-21T05:50:43Z
 # command: node scripts/ws009-run-eval-bodies.mjs apps/web/e2e/command-surface-locale-v26.mjs
 # why: run 50721724531 died on a body that compiled cleanly — page.evaluate with the body ({...})(), which is a
 #      TypeError and not a syntax error, so the compile gate above cannot see that class at all.
@@ -27,9 +27,9 @@ TOTAL evaluate bodies=210 nonLiteralArgs=61 runtimeErrors=0
 exit=0
 
 == the fixture, which must NOT come back clean
-<BUNDLE>/scripts/ws009-nested-cases.mjs line 35: SYNTAX Invalid or unexpected token / Invalid or unexpected token / all 3 stub shapes failed
-<BUNDLE>/scripts/ws009-nested-cases.mjs line 45: SYNTAX Unexpected token ')' / Unexpected end of input / all 3 stub shapes failed
-<BUNDLE>/scripts/ws009-nested-cases.mjs line 49: RUNTIME TypeError: {(intermediate value)} is not a function
+D:/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/scripts/ws009-nested-cases.mjs line 35: SYNTAX Invalid or unexpected token / Invalid or unexpected token / all 3 stub shapes failed
+D:/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/scripts/ws009-nested-cases.mjs line 45: SYNTAX Unexpected token ')' / Unexpected end of input / all 3 stub shapes failed
+D:/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/scripts/ws009-nested-cases.mjs line 49: RUNTIME TypeError: {(intermediate value)} is not a function
 TOTAL evaluate bodies=6 nonLiteralArgs=0 runtimeErrors=3
 exit=1
 

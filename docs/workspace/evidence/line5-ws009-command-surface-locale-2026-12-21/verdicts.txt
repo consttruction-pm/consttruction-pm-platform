@@ -1,53 +1,118 @@
-WS-009 verdict transcripts, collected 2026-12-21 after run 50728837650 completed.
+WS-009 verdict transcripts, collected 2026-12-21 after run 50737193353 completed.
 The gate is the committed one, docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs; nothing here is a
 second implementation of the verdict. --expect is the dispatched head, so a report from any other commit is red.
-Run 50723175008 on 3cdac0d12 was judged GREEN too and is quoted in section 4; the rebase below is why the row
-rests on 50728837650 instead.
+Two earlier runs are quoted below: 50723175008 (head 3cdac0d12, orphaned when the branch was rebased) and
+50728837650 (head e1ba9d42b, superseded when origin/main moved). This row rests on 50737193353, whose head is the
+PR head itself.
 
 == 1. the downloaded Actions artifact, in the layout CI produced (the gate reads the harness's own directory)
-command: node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs <download>/apps/web/e2e/artifacts/command-surface-locale-v26 --expect=e1ba9d42be66ea96de6c3aed88f92032a188fed8
+command: node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs <download>/apps/web/e2e/artifacts/command-surface-locale-v26 --expect=f434a432d295d9aea95e557b3ded69fa1f90e54e
 instrument ci-witness-verdict.mjs root=D:\CUBI\AppData\Local\cubi-l5-cb55 files=1
-FILE command-surface-locale-v26/report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=e1ba9d42b testedCodeSha=e1ba9d42b capturedAt=2026-12-21T04:34:26.423Z
-VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=e1ba9d42b
+FILE command-surface-locale-v26/report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=f434a432d testedCodeSha=f434a432d capturedAt=2026-12-21T05:43:31.494Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=f434a432d
 exit=0
 # Pointing the gate at the parent directory instead prints VERDICT refused reason=no_evidence_json: it lists
 # *.json non-recursively, and one level up the report sits inside <harness>/. The workflow judges the leaf.
 
 == 2. this bundle's own copy, after the Actions artifact expires (30 days)
-command: node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs /d/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/reports --expect=e1ba9d42be66ea96de6c3aed88f92032a188fed8
+command: node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs /d/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/reports --expect=f434a432d295d9aea95e557b3ded69fa1f90e54e
 instrument ci-witness-verdict.mjs root=D:\CUBI\AppData\Local\cubi-l5-cb55 files=1
-FILE reports/command-surface-locale-v26-ci-50728837650.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=e1ba9d42b testedCodeSha=e1ba9d42b capturedAt=2026-12-21T04:34:26.423Z
-VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=e1ba9d42b
+FILE reports/command-surface-locale-v26-ci-50737193353.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=f434a432d testedCodeSha=f434a432d capturedAt=2026-12-21T05:43:31.494Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=f434a432d
 exit=0
 
 # Both print the same verdict line over the same bytes; copy 2 is what the register row will rest on in a month.
-# The copy in reports/ is byte-identical to the artifact (digests.txt), which is why re-judging it is a re-judge
-# and not a restatement.
+# reports/ holds exactly one report on purpose: the gate lists *.json non-recursively, so keeping the superseded
+# run beside this one would make the bundle refuse its own --expect. The superseded report's digest is recorded
+# in INDEX.md and in digests.txt as it was written.
 
 == 3. the fields the register row reads, via scripts/ws009-judge.mjs
-command: node /d/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/scripts/ws009-judge.mjs /d/Temp/ws009-art2/command-surface-locale-v26.mjs-witness-ci-50728837650 50728837650 e1ba9d42be66ea96de6c3aed88f92032a188fed8
-==== command-surface-locale-v26 run=50728837650 judged=D:\Temp\ws009-art2\command-surface-locale-v26.mjs-witness-ci-50728837650\apps\web\e2e\artifacts\command-surface-locale-v26 gate_exit=0
+command: node /d/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/scripts/ws009-judge.mjs /d/Temp/ws009-art3/command-surface-locale-v26.mjs-witness-ci-50737193353 50737193353 f434a432d295d9aea95e557b3ded69fa1f90e54e
+==== command-surface-locale-v26 run=50737193353 judged=D:\Temp\ws009-art3\command-surface-locale-v26.mjs-witness-ci-50737193353\apps\web\e2e\artifacts\command-surface-locale-v26 gate_exit=0
 instrument ci-witness-verdict.mjs root=D:\CUBI\AppData\Local\cubi-l5-cb55 files=1
-FILE command-surface-locale-v26/report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=e1ba9d42b testedCodeSha=e1ba9d42b capturedAt=2026-12-21T04:34:26.423Z
-VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=e1ba9d42b
-   file=report.json gitHead=e1ba9d42be66ea96de6c3aed88f92032a188fed8 testedCodeSha=e1ba9d42be66ea96de6c3aed88f92032a188fed8 status=passed passed=12 failed=0 scenarios=12 finishedAt=2026-12-21T04:34:26.423Z
+FILE command-surface-locale-v26/report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=f434a432d testedCodeSha=f434a432d capturedAt=2026-12-21T05:43:31.494Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=f434a432d
+   file=report.json gitHead=f434a432d295d9aea95e557b3ded69fa1f90e54e testedCodeSha=f434a432d295d9aea95e557b3ded69fa1f90e54e status=passed passed=12 failed=0 scenarios=12 finishedAt=2026-12-21T05:43:31.494Z
    noise: exceptions=0 consoleErrors=0 apiFailures=0 screenshots=9
    ids: 00:pass 01:pass 02:pass 03:pass 04:pass 05:pass 06:pass 07:pass 08:pass 09:pass 10:pass 11:pass
 exit=0
 
-== 4. the rebase question: is the witnessed head reachable, and did the rebase change what the harness measured?
-command: git merge-base --is-ancestor e1ba9d42be66ea96de6c3aed88f92032a188fed8 HEAD
-reachable_from_branch_head=yes exit=0
-# 3cdac0d12 (run 50723175008) fails this test now: the branch was rebased onto 547a4c054 when line 3's group 6
-# landed, so a ledger row naming it would attest a commit nobody can check out from the merged history.
-command: compare the nine frames of the two runs, byte for byte
-png sha256 comparison vs the superseded run: identical=9 differ=0 absent=0
-# identical frames on two heads is the evidence that the rebase moved a commit id, not the behaviour the witness
-# measures. It is not a substitute for the run itself: only 50728837650's report names a reachable head.
+== 4. what main moved, and why that called for a third witness rather than another re-attestation
+command: git log --oneline --name-only e1ba9d42b..origin/main
+apps/web/e2e/activity-details-behavior-v26.mjs
+apps/web/e2e/activity-gantt-overlays-v26.mjs
+apps/web/e2e/gantt-bar-styles-v26.mjs
+apps/web/src/workspace-administration.test.ts
+apps/web/src/workspace-administration.ts
+src/construction_pm/administration_application.py
+src/construction_pm/administration_persistence.py
+src/construction_pm/ai_action_baseline_tools.py
+src/construction_pm/deployment/migrations.py
+src/construction_pm/deployment/production_runtime.py
+src/construction_pm/http/project_lifecycle_routes.py
+src/construction_pm/p6_baseline_capture.py
+src/construction_pm/p6_baseline_capture_api.py
+src/construction_pm/p6_earned_value_defaults.py
+src/construction_pm/p6_earned_value_read_model.py
+src/construction_pm/preview/runtime.py
+src/construction_pm/scheduling/evm_source.py
+tests/test_admin_general_options_v26.py
+tests/test_job_services_persistence.py
+tests/test_migrations_admin_categories.py
+tests/test_migrations_ai_action_idempotency.py
+tests/test_migrations_baseline_current_source.py
+tests/test_migrations_baseline_registers.py
+tests/test_migrations_change_claim_register.py
+tests/test_migrations_coaching_sessions.py
+tests/test_migrations_consent_notices.py
+tests/test_migrations_drift_settlement.py
+tests/test_migrations_field_operation_register.py
+tests/test_migrations_financial_periods.py
+tests/test_migrations_global_change_registers.py
+tests/test_migrations_identity_account_columns.py
+tests/test_migrations_oauth_authorization.py
+tests/test_migrations_procurement_register.py
+tests/test_migrations_project_checker_register.py
+tests/test_migrations_report_organizations.py
+tests/test_migrations_summarize_store.py
+tests/test_migrations_summary_baseline_register.py
+tests/test_migrations_summary_register.py
+tests/test_migrations_tracking_registers.py
+tests/test_p6_earned_value_defaults_v26.py
+tests/test_postgres_administration_store.py
+tests/test_project_website_persistence.py
+tests/test_status_update_persistence.py
+tests/test_summarize_periods_v26.py
+tests/test_top_down_estimation_persistence.py
+tests/test_witness_ci_boot_contract.py
+# e1ba9d42b was green on a preview runtime that #2641 then changed (src/construction_pm/preview/runtime.py)
+# and added an admin surface (apps/web/src/workspace-administration.ts). The witness boots the full-stack
+# preview through that runtime, so 'the rows after the witness are docs-only' no longer carried the claim: the
+# head the row cited had never been served together with main's product code. Re-attesting again onto a
+# reachable head would have been an argument; this run is a measurement.
 
-== 5. does the branch head still deserve this witness? (files the harness exercises, witnessed head..branch head)
-command: git diff --name-only e1ba9d42be66ea96de6c3aed88f92032a188fed8..HEAD -- apps/web | wc -l ; git diff --name-only e1ba9d42be66ea96de6c3aed88f92032a188fed8..HEAD | wc -l
-apps/web changed=0  everything changed=21
-# the commits after the witness touch docs only, so the product and the harness the report measured are the
-# bytes this branch merges. That is why the row was re-attested from the existing artifact instead of burning a
-# third serialised witness slot on a no-op re-run.
+== 5. did the merge change anything the harness measures? compare the two runs' bytes
+command: compare the nine frames and the recorded scenario payloads of runs 50728837650 and 50737193353
+png sha256 comparison vs the pre-merge run: identical=9 differ=0
+scenario payload (ids, statuses, measured cells) equal: true
+# Nine identical frames and an equal payload on two heads: main's ADM-004f code does not move the command
+# surface this witness walks. That is the measured version of the argument the previous commit made in prose.
+
+== 6. is the witnessed head reachable, and what moved after it?
+command: git merge-base --is-ancestor f434a432d295d9aea95e557b3ded69fa1f90e54e HEAD ; git diff --name-only f434a432d295d9aea95e557b3ded69fa1f90e54e..HEAD -- apps/web src
+reachable_from_branch_head=yes exit=0
+product files moved since the witnessed head (apps/web + src): 0
+all files moved since the witnessed head: 0
+# The head this row cites is the merge commit, so it is reachable by definition and it is what the PR carries.
+# What follows it is this bundle and the ledger/docs files that restate it: apps/web and src/ move zero files,
+# so the bytes the report measured are the bytes this PR merges. Before the merge the row could only argue the
+# same thing through ancestry plus a frame comparison; now the attested head is the head itself.
+
+== 7. the dispatch that failed first (a real firing of the plan gate, not a planted control)
+command: gh workflow run line5-browser-witness.yml --ref line5/ws009-command-surface-locales -f harness=command-surface-locale-v26 -f sha=f434a432d295d9aea95e557b3ded69fa1f90e54e
+run 50736763377: plan=failure, witness=skipped, no artifact.
+HARNESS_NOT_ON_TARGET: command-surface-locale-v26 is not apps/web/e2e/command-surface-locale-v26 on f434a432d295d9aea95e557b3ded69fa1f90e54e
+# The harness input is a file name, so it needs the .mjs: git cat-file -e "$TARGET:apps/web/e2e/$n". Passing
+# the bare stem looked like a missing harness. This is note 2b in the workflow: a plan that cannot find the
+# harness exits 1 instead of skipping quietly, which is exactly why the mistake cost one red run and no
+# attestation. Re-dispatched with harness=command-surface-locale-v26.mjs -> run 50737193353, GREEN above.

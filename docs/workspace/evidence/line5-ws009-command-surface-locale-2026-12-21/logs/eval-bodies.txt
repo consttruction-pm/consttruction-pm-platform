@@ -1,4 +1,4 @@
-# WS-009 compile gate on head e1ba9d42be66ea96de6c3aed88f92032a188fed8 at 2026-12-21T04:50:55Z
+# WS-009 compile gate on head f434a432d295d9aea95e557b3ded69fa1f90e54e at 2026-12-21T05:50:43Z
 # command: node scripts/ws009-check-eval-bodies.mjs apps/web/e2e/<harness>.mjs   (one per harness, tee'd here)
 # why: the CI witness is the only place these bodies execute, so a body that cannot parse costs a serialised
 #      witness slot that nothing on this host would have shown (run 50712871813).
@@ -18,4 +18,4 @@ apps/web/e2e/workspace-window-tabs-v26.mjs: evaluate bodies=6 syntaxErrors=0 non
 -- scripts/ws009-nested-cases.mjs: 3 valid interpolation shapes, 2 broken outer bodies, 1 called object literal
 line 35: SYNTAX Invalid or unexpected token / Invalid or unexpected token / all 3 stub shapes failed
 line 45: SYNTAX Unexpected token ')' / Unexpected end of input / all 3 stub shapes failed
-<BUNDLE>/scripts/ws009-nested-cases.mjs: evaluate bodies=6 syntaxErrors=2 nonLiteralArgs=0
+D:/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/scripts/ws009-nested-cases.mjs: evaluate bodies=6 syntaxErrors=2 nonLiteralArgs=0
