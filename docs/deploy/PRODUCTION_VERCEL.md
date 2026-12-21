@@ -9023,8 +9023,13 @@ pass=6 fail=0 gitHead=66741556f testedCodeSha=66741556f` (`VERDICT ok artifacts=
 fixtures_skipped=0 expect=66741556f`, captured 2026-12-21T04:36:50.694Z,
 `CUBI_TESTED_CODE_SHA=66741556f70406c947e0242e717906dc231f6ca9`), which certifies the harness, bundle and
 preview runtime as they stood on the seventh move - SC-43's `3868275194d…`. ADM-004f then moved that
-runtime, so the runner dispatched a fifth time on the tip this register is committed to; that verdict
-follows in the next sentence.
+runtime, so the runner dispatched a fifth time on the tip this register is committed to: run
+50733442269 answers `verdict=GREEN status=passed scenarios=6 pass=6 fail=0 gitHead=59b3dd37b
+testedCodeSha=59b3dd37b` for `code-separator-ceilings-v26/witness.json` (`VERDICT ok artifacts=1 red=0
+fixtures_skipped=0 expect=59b3dd37b`, captured 2026-12-21T05:14:01.689Z, `CUBI_TESTED_CODE_SHA=59b3dd37b…`,
+run created 05:12:33Z and completed 05:14:33Z), so the harness, bundle and preview runtime the runner
+drove - including ADM-004f's nine new runtime lines - are the ones that land. Only this register's own
+line numbers move after `59b3dd37b`.
 
 **The one product change.** The dictionary note #2627 ships named one coordinate twice and disagreed
 with itself: the English half printed "(Help p. 38)" and the Persian half "(Help ص ۵)" for the same
@@ -9224,4 +9229,4 @@ Ch.2 Top Layout toolbar family, which is the third route to that same pane. Prod
 harness only as a committed test. The living section above the limit does not move: the limit stays
 396, the headings of rows 76 to 83 stay at 8226, 8328, 8418, 8558, 8632, 8737, 8803 and
 8874, and this row's heading sits at 8997 among 84 `## ` headings in
-9227 lines.
+9232 lines.
