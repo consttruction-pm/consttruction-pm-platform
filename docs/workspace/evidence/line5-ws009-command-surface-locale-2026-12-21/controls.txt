@@ -1,0 +1,102 @@
+WS-009 control transcripts, 2026-12-21. Each instrument that this unit's claim rests on is run against planted
+falsifications, so a green line below means the instrument can still see the failure it was written for. A gate
+that cannot fail is worse than no gate: it turns an unmeasured claim into a measured-looking one.
+
+== 1. line5-closure-census.mjs — the ledger claim (6 falsifications)
+command: LINE5_CENSUS_CONTROL=1 node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs
+CONTROL blanked_keyboard_status caught=true findings=2 first=keyboard: status totals {"":1,"VERIFIED":95,"BLOCKED":11,"DOCUMENTED DIVERGENCE":29}
+CONTROL unknown_toolbar_status caught=true findings=2 first=toolbar: status totals {"LOOKS_FINE":1,"MATCH":83,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUME
+CONTROL blocked_without_reason caught=true findings=1 first=keyboard ENG-KEY-K005: open row carries no divergence reason
+CONTROL match_without_command caught=true findings=1 first=toolbar Action Toolbar > Import: MATCH with neither a cubi_command nor a reason
+CONTROL line5_row_lost_its_witness caught=true findings=1 first=register toolbar-rails-v26: evidence 'spec re-run (isolated runtime)' is not a CI witness
+CONTROL triple_disagrees_with_counters caught=true findings=1 first=register context-menus-v26: scenario triple '94+0-94' disagrees with its counters
+CONTROL PASS: all 6 planted falsifications were refused
+exit=0
+
+== 2. scenario-register-row-sync.mjs — the row this unit wrote (6 falsifications)
+command: CB53_SYNC_CONTROL=1 node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=<download> --register=<pre-apply copy> --head=3cdac0d123216e114fb23f95785dc8d75ef551ca --run=50723175008 --only=command-surface-locale-v26
+CONTROL foreign_gitHead caught=true problems=1 first=gitHead 111111111111 is not the witnessed head 3cdac0d12321
+CONTROL hidden_failed_scenario caught=true problems=3 first=declared passed=12 disagrees with the scenario list (11)
+CONTROL zero_scenarios caught=true problems=1 first=the artifact records zero scenarios, which is the shape this unit clos
+CONTROL clean_runtime_broken caught=true problems=1 first=exceptions carries 1 entries
+CONTROL truncated_row caught=true
+CONTROL nested_history caught=true levels=1
+CONTROL PASS: all 6 planted falsifications were refused
+exit=0
+
+== 3. the committed CI verdict gate over a deliberately wrong expectation (must refuse)
+command: node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs /d/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/reports --expect=0000000000000000000000000000000000000000
+instrument ci-witness-verdict.mjs root=D:\CUBI\AppData\Local\cubi-l5-cb55 files=1
+FILE reports/command-surface-locale-v26-ci-50723175008.json verdict=RED status=passed scenarios=12 pass=12 fail=0 gitHead=3cdac0d12 testedCodeSha=3cdac0d12 capturedAt=2026-12-21T03:47:11.551Z problems=[gitHead_not_tested_ref head=3cdac0d12 expect=000000000]
+VERDICT refused red=1 of 1 reports (fixtures_skipped=0)
+exit=1  (non-zero is the pass condition: the report is only attested for the head it names)
+
+== 4. ws009-check-eval-bodies.mjs — the compile gate, six harnesses already witnessed green (logs/eval-bodies.txt)
+command: node scripts/ws009-check-eval-bodies.mjs apps/web/e2e/<harness>.mjs   (one per harness; tee'd)
+# WS-009 evaluate-body compile gate on the witnessed head 3cdac0d123216e114fb23f95785dc8d75ef551ca at 2026-12-21T03:44:01Z
+# scripts/ws009-check-eval-bodies.mjs <harness.mjs> — extract each page.evaluate body, stub its interpolations, compile it
+# why: run 50712871813 died on an unterminated string inside a template literal, and no local tool parses what the browser runs.
+# controls are harnesses already witnessed GREEN in CI on 4dd8a996, so an error line here is the instrument defect, not the harness.
+# nonLiteralArgs counts page.evaluate(fnRef) call sites the gate cannot see (stated limitation).
+
+CONTROL command-surface-locale-v26
+apps/web/e2e/command-surface-locale-v26.mjs: evaluate bodies=12 syntaxErrors=0 nonLiteralArgs=0
+CONTROL toolbars-v26
+apps/web/e2e/toolbars-v26.mjs: evaluate bodies=24 syntaxErrors=0 nonLiteralArgs=1
+CONTROL context-menus-v26
+apps/web/e2e/context-menus-v26.mjs: evaluate bodies=33 syntaxErrors=0 nonLiteralArgs=30
+CONTROL workspace-window-tabs-v26
+apps/web/e2e/workspace-window-tabs-v26.mjs: evaluate bodies=6 syntaxErrors=0 nonLiteralArgs=22
+CONTROL activity-multi-select-v26
+apps/web/e2e/activity-multi-select-v26.mjs: evaluate bodies=5 syntaxErrors=0 nonLiteralArgs=1
+CONTROL toolbar-rails-v26
+apps/web/e2e/toolbar-rails-v26.mjs: evaluate bodies=75 syntaxErrors=0 nonLiteralArgs=0
+
+== 5. ws009-run-eval-bodies.mjs — the fake-DOM gate: its three planted mutants (must fire on all three)
+command: node scripts/ws009-run-eval-bodies.mjs apps/web/e2e/command-surface-locale-v26.mjs
+== non-vacuity: the gate against its own planted mutants
+-- planted mutants (the gate must fire on all three) --
+CONTROL object literal called caught=true first=TypeError: {(intermediate value)} is not a function
+CONTROL missing global caught=true first=ReferenceError: cubiNotDefinedAnywhere is not defined
+CONTROL undefined property call caught=true first=TypeError: Cannot read properties of undefined (reading 'oops')
+CONTROL PASS: 3/3 planted runtime defects were caught
+TOTAL evaluate bodies=12 nonLiteralArgs=0 runtimeErrors=0
+
+== 6. the same fake-DOM gate against the head that CI paid for, 0aad921fe (must fire; the compile gate must not)
+command: SKIP_PLANTED=1 node scripts/ws009-run-eval-bodies.mjs D:/Temp/ws009-prefix-harness.mjs
+command-surface-locale-v26.mjs@0aad921fe line 219: RUNTIME TypeError: {(intermediate value)(intermediate value)(intermediate value)(intermediate value)} is not a function
+   ({
+command-surface-locale-v26.mjs@0aad921fe: evaluate bodies=12 nonLiteralArgs=0 runtimeErrors=1
+TOTAL evaluate bodies=12 nonLiteralArgs=0 runtimeErrors=1
+exit=1
+compile gate on the same file: D:/Temp/ws009-prefix-harness.mjs: evaluate bodies=12 syntaxErrors=0 nonLiteralArgs=0 exit=0
+
+== 7. apps/web/e2e/harness-selectors.test.mjs — the committed selector guard (13 rules, this harness included)
+command: npx tsx --test apps/web/e2e/harness-selectors.test.mjs   (tee'd into logs/harness-selectors.txt)
+# selector-suite guard on 3cdac0d123216e114fb23f95785dc8d75ef551ca at 2026-12-21T03:57:43Z
+# why: the first WS-009 witness died on a selector that no local check could parse; this suite is the committed cousin of that failure class
+✔ the login harness only selects ids the served tree defines (3.5259ms)
+✔ the renamed sign-in control is really gone from the tree (1.5113ms)
+✔ the Apply Actuals harness only selects hooks the shipped window paints (4.4585ms)
+✔ the apply-actuals hook scan can fail, and the shipped vocabularies it depends on are the server's (1.5526ms)
+✔ no harness concatenates a marker onto a selector without a combinator (203.7873ms)
+✔ the assistant witness only selects ids the served tree defines (4.5757ms)
+✔ the assistant witness id scan goes red on a renamed panel (2.6739ms)
+✔ every command the assistant witness types is one the shipped schema accepts (148.5891ms)
+✔ the command scan reads driver lines, not the prose that describes them (2.079ms)
+✔ the command contract scan fires on the payload mistake it exists to catch (233.1739ms)
+✔ no witness harness asks page.evaluate for an arrow it never calls (404.6892ms)
+✔ no witness harness hands page.waitFor an arrow it never calls (196.1102ms)
+✔ the un-invoked scan is not vacuous: it reads the bug it was written for (0.69ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 24055.6531
+
+# 1 and 2 are the ledgers' own gates; 3 is the committed verdict contract; 4-6 are the two pre-dispatch gates
+# this unit added; 7 predates it and is quoted because run 50712871813's SyntaxError is the same class of defect
+# the guard's un-invoked-arrow rule exists to stop.

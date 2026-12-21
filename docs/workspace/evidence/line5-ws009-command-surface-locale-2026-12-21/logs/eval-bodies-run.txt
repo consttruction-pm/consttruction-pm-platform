@@ -1,0 +1,39 @@
+# WS-009 fake-DOM execution gate on the witnessed head 3cdac0d123216e114fb23f95785dc8d75ef551ca at 2026-12-21T03:45:04Z
+# scripts/ws009-run-eval-bodies.mjs — execute each stubbed page.evaluate body in a node:vm fake DOM
+# why: run 50721724531 died on rootStates `({...})()` — parentheses around an object literal, which parses fine and throws at call time.
+# A parse gate cannot see that class, so this one runs it. Controls are the harnesses already witnessed GREEN in CI on 4dd8a996:
+# any error on them is this instruments own gap, and two were found and fixed (document.elementFromPoint, node.form/requestSubmit).
+
+== controls + this harness
+apps/web/e2e/command-surface-locale-v26.mjs: evaluate bodies=12 nonLiteralArgs=0 runtimeErrors=0
+apps/web/e2e/toolbars-v26.mjs: evaluate bodies=24 nonLiteralArgs=1 runtimeErrors=0
+apps/web/e2e/context-menus-v26.mjs: evaluate bodies=33 nonLiteralArgs=30 runtimeErrors=0
+apps/web/e2e/workspace-window-tabs-v26.mjs: evaluate bodies=6 nonLiteralArgs=22 runtimeErrors=0
+apps/web/e2e/activity-multi-select-v26.mjs: evaluate bodies=5 nonLiteralArgs=1 runtimeErrors=0
+apps/web/e2e/toolbar-rails-v26.mjs: evaluate bodies=75 nonLiteralArgs=0 runtimeErrors=0
+TOTAL evaluate bodies=155 nonLiteralArgs=54 runtimeErrors=0
+
+== non-vacuity: the gate against its own planted mutants
+-- planted mutants (the gate must fire on all three) --
+CONTROL object literal called caught=true first=TypeError: {(intermediate value)} is not a function
+CONTROL missing global caught=true first=ReferenceError: cubiNotDefinedAnywhere is not defined
+CONTROL undefined property call caught=true first=TypeError: Cannot read properties of undefined (reading 'oops')
+CONTROL PASS: 3/3 planted runtime defects were caught
+TOTAL evaluate bodies=12 nonLiteralArgs=0 runtimeErrors=0
+
+# the same gate on the head BEFORE this fix, for the record: rootState's body was
+#   ({ lang: …, dir: …, workspaceDir: …, stored: … })()
+# which the planted 'object literal called' mutant reproduces exactly.
+
+
+== the same instruments against the pre-fix head (0aad921fe), which is what CI actually paid for
+command: SKIP_PLANTED=1 node ws009-run-eval-bodies.mjs D:/Temp/ws009-prefix-harness.mjs   (a copy of
+         the harness at 0aad921fe; the sed below only shortens the name it prints)
+exit=1
+command-surface-locale-v26.mjs@0aad921fe line 219: RUNTIME TypeError: {(intermediate value)(intermediate value)(intermediate value)(intermediate value)} is not a function
+   ({
+command-surface-locale-v26.mjs@0aad921fe: evaluate bodies=12 nonLiteralArgs=0 runtimeErrors=1
+TOTAL evaluate bodies=12 nonLiteralArgs=0 runtimeErrors=1
+-- and the compile gate over the very same file says it is fine, which is the point:
+exit=0
+command-surface-locale-v26.mjs@0aad921fe: evaluate bodies=12 syntaxErrors=0 nonLiteralArgs=0

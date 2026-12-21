@@ -257,13 +257,16 @@ const PLANTED = [
 ];
 
 let ran = 0;
+let executed = 0;
 let failed = 0;
 for (const file of files) {
   const entries = evalBodies(file);
   let fileFailed = 0;
+  let fileRan = 0;
   ran += entries.length;
   for (const entry of entries) {
     if (entry.skipped !== undefined) continue;
+    fileRan += 1;
     const error = await runBody(entry.body);
     if (!error) continue;
     failed += 1;
@@ -271,7 +274,8 @@ for (const file of files) {
     console.log(`${file} line ${entry.line}: RUNTIME ${error}`);
     console.log("   " + entry.body.split("\n").map((l) => l.trim()).filter(Boolean)[0]?.slice(0, 140));
   }
-  console.log(`${file}: bodies=${entries.length} runtimeErrors=${fileFailed}`);
+  executed += fileRan;
+  console.log(`${file}: evaluate bodies=${fileRan} nonLiteralArgs=${entries.length - fileRan} runtimeErrors=${fileFailed}`);
 }
 
 if (files.length === 1 && !process.env.SKIP_PLANTED) {
@@ -286,5 +290,5 @@ if (files.length === 1 && !process.env.SKIP_PLANTED) {
   if (caught !== PLANTED.length) process.exit(1);
 }
 
-console.log(`TOTAL bodies=${ran} runtimeErrors=${failed}`);
+console.log(`TOTAL evaluate bodies=${executed} nonLiteralArgs=${ran - executed} runtimeErrors=${failed}`);
 process.exit(failed ? 1 : 0);

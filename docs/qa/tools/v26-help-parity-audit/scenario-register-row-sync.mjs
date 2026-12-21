@@ -175,9 +175,13 @@ function buildRow(existing, name, v, head, run) {
   const ids = v.ids.length > 8 ? v.ids.slice(0, 8).join(",") + ",+" + (v.ids.length - 8) : v.ids.join(",");
   // Unit-neutral on purpose: CB-53 named itself here, and a row re-scored by a later unit then read as if an
   // older batch had produced it. The evidence column (run id) and the head are what identify the witness.
-  const witnessed = `Scenario conversion witnessed in CI on ${head.slice(0, 9)}: ${v.total} scenarios, ${v.pass} pass / ${v.fail} fail${v.finishedAt ? " (" + v.finishedAt + ")" : ""}; ids ${ids || "none"}.`;
-  const redNote = v.clean ? "" : " Red because " + v.problems.join("; ") + (ALLOW_RED ? `; owner-accepted reason: ${ALLOW_RED}` : "");
+  // "Conversion" is only true of a row that already carried a claim for this witness to replace. WS-009's
+  // command-surface-locale-v26 arrived as a new harness with an empty note, and a note that calls it a conversion
+  // sends a reviewer looking for a superseded claim that never existed, so the verb follows the row.
   const previous = chainHistory(existing[9] ?? "");
+  const verb = previous ? "Scenario conversion" : "New harness";
+  const witnessed = `${verb} witnessed in CI on ${head.slice(0, 9)}: ${v.total} scenarios, ${v.pass} pass / ${v.fail} fail${v.finishedAt ? " (" + v.finishedAt + ")" : ""}; ids ${ids || "none"}.`;
+  const redNote = v.clean ? "" : " Red because " + v.problems.join("; ") + (ALLOW_RED ? `; owner-accepted reason: ${ALLOW_RED}` : "");
   return [
     name,
     status,

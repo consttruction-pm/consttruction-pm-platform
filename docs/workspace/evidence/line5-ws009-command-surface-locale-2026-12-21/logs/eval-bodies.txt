@@ -1,0 +1,18 @@
+# WS-009 evaluate-body compile gate on the witnessed head 3cdac0d123216e114fb23f95785dc8d75ef551ca at 2026-12-21T03:44:01Z
+# scripts/ws009-check-eval-bodies.mjs <harness.mjs> — extract each page.evaluate body, stub its interpolations, compile it
+# why: run 50712871813 died on an unterminated string inside a template literal, and no local tool parses what the browser runs.
+# controls are harnesses already witnessed GREEN in CI on 4dd8a996, so an error line here is the instrument defect, not the harness.
+# nonLiteralArgs counts page.evaluate(fnRef) call sites the gate cannot see (stated limitation).
+
+CONTROL command-surface-locale-v26
+apps/web/e2e/command-surface-locale-v26.mjs: evaluate bodies=12 syntaxErrors=0 nonLiteralArgs=0
+CONTROL toolbars-v26
+apps/web/e2e/toolbars-v26.mjs: evaluate bodies=24 syntaxErrors=0 nonLiteralArgs=1
+CONTROL context-menus-v26
+apps/web/e2e/context-menus-v26.mjs: evaluate bodies=33 syntaxErrors=0 nonLiteralArgs=30
+CONTROL workspace-window-tabs-v26
+apps/web/e2e/workspace-window-tabs-v26.mjs: evaluate bodies=6 syntaxErrors=0 nonLiteralArgs=22
+CONTROL activity-multi-select-v26
+apps/web/e2e/activity-multi-select-v26.mjs: evaluate bodies=5 syntaxErrors=0 nonLiteralArgs=1
+CONTROL toolbar-rails-v26
+apps/web/e2e/toolbar-rails-v26.mjs: evaluate bodies=75 syntaxErrors=0 nonLiteralArgs=0

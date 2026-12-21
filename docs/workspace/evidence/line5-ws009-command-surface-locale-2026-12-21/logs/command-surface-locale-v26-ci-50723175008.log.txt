@@ -1,0 +1,59 @@
+witness: no CUBI_PREVIEW_URL, booting a managed preview on a free port with its own temp database
+witness: preview ready at http://127.0.0.1:39127 (log /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/preview-server.log)
+
+[00] the preview serves a workspace whose language control offers every declared locale
+  captured command-surface-locale-v26/00-picker-en.png
+  PASS 00. the preview serves a workspace whose language control offers every declared locale
+
+[01] the picker's English captions are recorded as the baseline
+  PASS 01. the picker's English captions are recorded as the baseline
+
+[02] the picker follows the shipped baseline catalog for Russian
+  captured command-surface-locale-v26/01-picker-ru.png
+  PASS 02. the picker follows the shipped baseline catalog for Russian
+
+[03] the workspace menu bar renders the English baseline
+  captured command-surface-locale-v26/02-workspace-en.png
+  PASS 03. the workspace menu bar renders the English baseline
+
+[04] Persian mirrors the menu bar and flips the layout direction
+  captured command-surface-locale-v26/03-menubar-fa.png
+  PASS 04. Persian mirrors the menu bar and flips the layout direction
+
+[05] every item of the View menu is Persian
+  PASS 05. every item of the View menu is Persian
+
+[06] Turkish paints the toolbar rail from its catalog instead of English
+  captured command-surface-locale-v26/04-toolbar-rail-tr.png
+  PASS 06. Turkish paints the toolbar rail from its catalog instead of English
+
+[07] Arabic mirrors the workspace and translates the menu titles
+  captured command-surface-locale-v26/05-menubar-ar.png
+  PASS 07. Arabic mirrors the workspace and translates the menu titles
+
+[08] the per-locale command-surface census is measured, not asserted
+  census {"locale":"de","menuTitlesTranslated":6,"menuTitles":7,"menuTitlesPinnedFloor":6,"railFamiliesTranslated":7,"railFamilies":10}
+  census {"locale":"zh","menuTitlesTranslated":6,"menuTitles":7,"menuTitlesPinnedFloor":6,"railFamiliesTranslated":8,"railFamilies":10}
+  census {"locale":"ru","menuTitlesTranslated":7,"menuTitles":7,"menuTitlesPinnedFloor":7,"railFamiliesTranslated":8,"railFamilies":10}
+  census {"locale":"fr","menuTitlesTranslated":7,"menuTitles":7,"menuTitlesPinnedFloor":7,"railFamiliesTranslated":8,"railFamilies":10}
+  census {"locale":"ja","menuTitlesTranslated":7,"menuTitles":7,"menuTitlesPinnedFloor":7,"railFamiliesTranslated":8,"railFamilies":10}
+  census {"locale":"ko","menuTitlesTranslated":7,"menuTitles":7,"menuTitlesPinnedFloor":7,"railFamiliesTranslated":8,"railFamilies":10}
+  census {"locale":"ar","menuTitlesTranslated":7,"menuTitles":7,"menuTitlesPinnedFloor":7,"railFamiliesTranslated":8,"railFamilies":10}
+  census {"locale":"tr","menuTitlesTranslated":7,"menuTitles":7,"menuTitlesPinnedFloor":7,"railFamiliesTranslated":8,"railFamilies":10}
+  captured command-surface-locale-v26/06-census-locale.png
+  PASS 08. the per-locale command-surface census is measured, not asserted
+
+[09] no offered locale exposes a raw key or undefined in the command surface
+  PASS 09. no offered locale exposes a raw key or undefined in the command surface
+
+[10] the chosen locale survives a full reload
+  captured command-surface-locale-v26/07-after-reload-ru.png
+  PASS 10. the chosen locale survives a full reload
+
+[11] returning to English restores the recorded baseline exactly
+  captured command-surface-locale-v26/08-back-to-en.png
+  PASS 11. returning to English restores the recorded baseline exactly
+
+Command-surface locale E2E: 12/12 scenarios passed
+Census: de=6/7 zh=6/7 ru=7/7 fr=7/7 ja=7/7 ko=7/7 ar=7/7 tr=7/7
+Screenshots: 00-picker-en.png, 01-picker-ru.png, 02-workspace-en.png, 03-menubar-fa.png, 04-toolbar-rail-tr.png, 05-menubar-ar.png, 06-census-locale.png, 07-after-reload-ru.png, 08-back-to-en.png
