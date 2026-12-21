@@ -1164,6 +1164,70 @@ tells the tab which of the two cases it is showing.
 
 Evidence: `::test_the_acceptance_grid_joins_the_users_it_must_show`.
 
+### D-510 — What does the Email button leave behind, and what does Print do offline?
+
+Help answer — ch.12 printed p.3, whose own footer is "Page 3 of 3" (G57530-01;
+G57535-02 repeats it on ch.12 printed p.3 of 49, and ch.14 printed p.168 of 187 labels
+the same three commands):
+
+> "To email users who have rejected or not responded to a consent notice click Email."
+> "To print a list of all users and their consent status click Print."
+
+and from the field page:
+
+> "Email: Enables you to send an email to the selected users who have rejected this
+consent notice type."
+
+The two pages name the button and its audience but nowhere define what a send is in the
+data, and this product has no mail transport at all - register row 113 "Enter email
+settings" is a GAP - so D-505's "the administration surface sends nothing" had to
+become a concrete record rather than a refusal.
+
+Decision: **Email records, and says so.** The verb writes one `project_administration_
+audit` row in the shape Forget All already uses (`record_consent_email_request`,
+src/construction_pm/administration_persistence.py:1507 Protocol, SQLite :3198, Postgres
+:4663 - entity_kind `consent_notice`, entity_id the type, action `email`, details the
+audience size) and answers `emailed: false, delivered: false, transport: "none"`, which
+is the convention status_update.py:1242 already keeps for Send Email (`"delivered":
+False` at :1269). A receipt that claimed a send would be the product inventing an
+action it does not have; a silent no-op would be the button Help prints not existing.
+The client states the refusal in its own notice, so the administrator reads the same
+truth the record holds.
+
+Decision: **Print is the window, not a write.** D-507 ruled Print has no endpoint and
+this unit kept it: the button hands the table the tab already painted to the host's own
+print dialog (`options.print`, else `window.print` - the two places CUBI prints today,
+apps/web/src/enterprise/pages/records.ts:240 and apps/web/src/main.ts:3635), and a
+runtime with neither repaints with "This window cannot open a print dialog."
+(apps/web/src/workspace-administration.ts:738, :7076, :7655-7685). A dead button is the
+one answer the operator cannot act on.
+
+Decision: **the audience is derived, not recomputed.** `AdministrationApi.
+consent_email_request` (src/construction_pm/administration_api.py:847-900) composes the
+grid the GET returns and emails exactly the rows it paints as Rejected or Not Responded,
+never Accepted, and hands a failed read straight back as the answer - so the receipt and
+the screen cannot disagree. Where the pages differ, ch.14 printed p.168's "the selected
+users" is the field describing a default selection and ch.12 printed p.3 is the
+procedure giving the button its purpose; D-505 already ranked them, and this tab offers
+no row selection, so the audience is the whole not-Accepted list of the page.
+
+Two clauses stay unsatisfied and are recorded rather than worked around: p.38 of ch.14
+names a Consent Message Editor for text CUBI stores plain (D-507 keeps it as entered),
+and no action outside the Administration read - login, add resource, add user, download
+data, Visualizer - blocks on a stored answer yet. That is why both consent rows of the
+ledger are PARTIAL and not MATCH.
+
+Evidence: `tests/test_admin_consent_notices_v26.py::test_the_email_button_records_the_
+audience_it_names`, `::test_the_email_button_over_http_addresses_the_rows_the_tab_shows`,
+`::test_the_email_button_passes_the_grid_failure_through`, and in
+`apps/web/src/workspace-administration.test.ts` "a member gets Print on the acceptance
+tab but not the write commands" and "a window that cannot print says so instead of
+looking idle". Twelve shipped guards broken one at a time on this tree, each file
+restored byte-identically after its leg: eleven reddened on the first pass, and the
+twelfth - deleting the grid-failure pass-through - stayed green, which is how the
+pass-through leg came to exist and why a green mutant is treated as a hole in the tests
+rather than as a spare line of code.
+
 ---
 
 ## Unit 4 — Financial Periods and its calendar (inferences re-checked against Help)
