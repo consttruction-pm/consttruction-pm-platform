@@ -1,8 +1,9 @@
 # ACT-015 Activity Usage Spreadsheet in the top layout — unit register
 
 - Date: 2026-12-21
-- Branch: `feat/line3-act015-top-layout`. Code commits `a2e346155` (the unit) and `6f83d2ee5` (the printed-page
-  correction below), cut on `origin/main` `f2064a310`.
+- Branch: `feat/line3-act015-top-layout`. Commits `a2e346155` (the unit), `6f83d2ee5` (the printed-page correction
+  below), `af6ca63b7` (matrix row + this register), `2584612ec` (the rail-gate wording), then the merge of
+  `origin/main` `11c283e80` at `f10ad9339`; cut on `origin/main` `f2064a310`.
 - Matrix row: ACT-015 (line 56); status stays **WIRED_READ**; the row's "top-layout display is unwired"
   gap is closed. Remaining on the row: bucket editing, field Edit Title, Financial Period Value fields,
   and the Top Layout toolbar button.
@@ -19,7 +20,9 @@ are the footer that closes each cited range.
   displays timescaled spreadsheet data for each activity" (`:19685-19688`).
 - Ch.7 "Display the Activity Usage Spreadsheet", printed pp.37-38 of 48, `:19732-19738`: three routes —
   View ▸ Show on Top/Show on Bottom (`:19734`), the Layout Options bar (`:19735-19736`), and a Top Layout
-  / Bottom Layout toolbar button (`:19738`).
+  / Bottom Layout toolbar button (`:19738`). `:19734` still prints three Show on Top rows in v26 (Activity Table,
+  Activity Table + Gantt Chart, Activity Network) while `:19736` names the spreadsheet as the bar's fourth entry,
+  and `:19680` states that the top layout admits this view.
 - Ch.7 "Customize Activity Usage Spreadsheet columns", printed p.38 of 48, `:19740-19742`: the left pane's
   columns are the Activity Table's own View ▸ Columns dialog (ACT-001), not a second chooser.
 - Ch.7 "You cannot change the data in the Activity Usage Spreadsheet", printed p.38 of 48, `:19716`: the
@@ -65,6 +68,11 @@ are the footer that closes each cited range.
 
 ## Divergence (documented, not silent)
 
+- The View ▸ Show on Top submenu carries a fourth row (`view.top-usage-spreadsheet`) beyond `:19734`'s three,
+  because `:19680` admits the sheet to the top layout and `:19735-19736` prints it on the Layout Options bar; both
+  routes read one command table (`topLayoutForCommand`) so the menu and the bar cannot drift apart. The stricter
+  reading — reaching the top sheet only through the bar — is recorded here for the owner to choose.
+
 Help's Print-tab sentence (`:33667-33670`) gates the Spreadsheet checkbox on the bottom-paned sheet
 *and* a visible Gantt, because that text predates the top layout carrying the sheet. CUBI keeps the
 stated rule for the bottom half and additionally offers the mark when the spreadsheet owns the top
@@ -83,7 +91,7 @@ other conservative path and is recorded here for the owner to choose.
   `workspace-page-setup.test.ts` (24/24) with the top-paned availability rule.
 - Carried: `workspace-usage-spreadsheet-fields.test.ts` (23/23) now pins the shipped
   `data-usage-pane="bottom"` attribute; `workspace-activity-usage.test.ts` 14/14.
-- Regression sweep, all green: workspace-view 144, workspace-network 7, workspace-shortcut-catalogue 4,
+- Regression sweep on the pre-merge head, all green: workspace-view 144, workspace-network 7, workspace-shortcut-catalogue 4,
   workspace-shortcut-preferences 7, workspace-layout-selector 26, workspace-toolbars 4,
   workspace-toolbar-rails 17, resource-usage 9, workspace-layout-settings 7, workspace-tracking-layouts
   45, workspace-publish-layouts 10, ui-layout 10, p6-layout-persistence-adapter 5,
@@ -91,6 +99,13 @@ other conservative path and is recorded here for the owner to choose.
 - `tsc -p tsconfig.build.json --noEmit`: clean.
 - Parity gates `--check`: shortcut catalogue "CHECK OK: 27 shortcut rows match DESKTOP_SHORTCUTS";
   toolbar parity "139 Help rows, 139 verdicts"; coverage matrix "974 Help topics".
+- Re-gated on the combined tree after `origin/main` moved to `11c283e80` (#2631, which grows `resource-usage`
+  to 10 and `workspace-administration` to 178 and adds `workspace-resources` 20): workspace-usage-spreadsheet-top
+  12, workspace-desktop-shell 87, workspace-page-setup 24, workspace-usage-spreadsheet-fields 23,
+  workspace-activity-usage 14, workspace-view 144, resource-usage 10, workspace-resources 20,
+  workspace-administration 178, workspace-shortcut-catalogue 4 - every leg exit 0; `tsc
+  -p tsconfig.build.json --noEmit` exit 0; the three parity `--check` gates exit 0 again. The only merge
+  conflict was this matrix's §2.1 head, resolved as the union of both 2026-12-21 rows.
 
 ## Residual
 
