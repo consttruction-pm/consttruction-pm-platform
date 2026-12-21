@@ -50,6 +50,8 @@ from construction_pm.backend_p0.workspace_read import (
     InMemoryWorkspaceReadProvider,
     WorkspaceControlRoomReadService,
 )
+from construction_pm.ai_action_schedule_tools import ScheduleCompareDependencies
+from construction_pm.http.production_composition import compose_comparisons_service
 from construction_pm.calendar_master_repository import (
     CalendarMaster,
     SQLiteCalendarAssignmentRepository,
@@ -149,6 +151,7 @@ EXPECTED_TOOLS = {
     "evm.summary",
     "schedule.critical_path",
     "schedule.health_summary",
+    "schedule.compare",
     "baseline.variance",
     "wbs.tree",
     "resource.assignment.create",
@@ -257,6 +260,33 @@ def _publish_schedule(conn: sqlite3.Connection) -> PublishedScheduleFactsProvide
     )
 
 
+class _UncomposedComparisonGateway:
+    """A lifecycle gateway that refuses by name, for a fixture whose job is to publish commands.
+
+    ``schedule.compare`` is wired into this composition so the language engine routes the
+    difference question against the command the assistant is really handed, exactly as
+    ``workspace.read`` is wired over an empty provider above. This bare connection has no project
+    lifecycle, and an engine that invented one would answer with a difference that exists nowhere.
+    Every call here raises the scenario family's own ``ScenarioError``, which
+    :meth:`ComparisonsService._translate` turns into ``COMPARISONS_ENGINE_REFUSAL`` with the
+    unmapped code kept in the detail -- a named refusal, not a crash. The served comparison, over
+    a real reflection on a real register, is proven in ``tests/test_ai_action_schedule_tools.py``
+    and in ``tests/architecture/test_production_runtime_schedule_wiring.py``.
+    """
+
+    def __getattr__(self, name: str):
+        from construction_pm.scenario_api import ScenarioError
+
+        def _refuse(*_args, **_kwargs):
+            raise ScenarioError(
+                "SCENARIO_LIFECYCLE_NOT_COMPOSED",
+                f"the registry fixture publishes commands; it mounts no lifecycle gateway "
+                f"({name})",
+            )
+
+        return _refuse
+
+
 @pytest.fixture
 def setup(tmp_path):
     conn = sqlite3.connect(str(tmp_path / "test.db"))
@@ -346,6 +376,18 @@ def setup(tmp_path):
             authorization_policy=policy,
         ),
         schedule_facts=schedule_facts,
+        # Composed over the family's single construction site, on the repositories this fixture
+        # already seeds, so the routing below measures the command as the assistant holds it.
+        schedule_compare=ScheduleCompareDependencies(
+            comparisons=compose_comparisons_service(
+                activities=activity_repository,
+                wbs=wbs_repository,
+                relationships=relationship_repository,
+                lifecycle_api=_UncomposedComparisonGateway(),
+                audit_recorder=None,
+                clock=None,
+            )
+        ),
         baseline_variance=BaselineVarianceReadDependencies(
             baseline_update_api=P6BaselineUpdateAPI(
                 P6BaselineUpdateService(
@@ -469,7 +511,7 @@ def test_registry_registers_every_stage_1_5_tool(setup) -> None:
 
 def test_registry_carries_reads_and_mutations_apart(setup) -> None:
     tools = setup["runtime"].tools
-    for read in ("evm.summary", "schedule.critical_path", "schedule.health_summary", "baseline.variance", "wbs.tree", "resource.capacity", "resource.check_availability", "resource.leveling", "activity.read"):
+    for read in ("evm.summary", "schedule.critical_path", "schedule.health_summary", "schedule.compare", "baseline.variance", "wbs.tree", "resource.capacity", "resource.check_availability", "resource.leveling", "activity.read"):
         assert tools[read].requires_human_approval is False
         assert tools[read].action == "read"
     for mutation in ("activity.create", "activity.delete", "baseline.capture", "resource.assignment.create"):
