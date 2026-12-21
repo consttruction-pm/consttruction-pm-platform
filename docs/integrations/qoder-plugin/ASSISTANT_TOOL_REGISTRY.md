@@ -215,6 +215,7 @@ is what made a write look side-effect-free.
 | `resource.capacity` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:704](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L704) | WIRED_READ |
 | `resource.check_availability` | `project.write` | `read` → `none` | none | [ai_action_read_tools.py:1435](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L1435) | WIRED_READ |
 | `resource.leveling` | `project.schedule` | `read` → `none` | none | [ai_action_read_tools.py:801](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L801) | WIRED_READ |
+| `scenario.read_reflection` | `project.read` | `read` → `none` | none | [ai_action_scenario_read_tools.py:303](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_scenario_read_tools.py#L303) | WIRED_READ |
 | `scenario.simulate_impact` | `project.write` | `create` → `write` | human | [ai_action_scenario_tools.py:872](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_scenario_tools.py#L872) | WIRED_WRITE |
 | `schedule.critical_path` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:383](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L383) | WIRED_READ |
 | `schedule.health_summary` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:1127](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L1127) | WIRED_READ |
@@ -468,14 +469,22 @@ exactly how the defect survived to the routing layer.
    bound to the one `knowledge_services` composition that also serves `/api/knowledge*`, the row's
    anchor being the `build_ai_action_tools(` call at
    [production_runtime.py:1751](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1751)
-   on this slice's head; it was 1727 on the merge-base and the 1703 this row carried had drifted).
-   Re-measured on 2026-12-21 after the progress pair: the connector still boots **54** (in-process, its
+   on this slice's head; it was 1727 on the merge-base and the 1703 this row carried had drifted). Re-measured on
+   2026-12-21 after SC-43: the preview composes **57** — measured by booting `open_preview_runtime` and
+   counting `runtime.ai_tool_names`, which holds `scenario.read_reflection`; the same tree counts **56**
+   with that one id removed, so this unit adds exactly one capability and leaves the previous figure
+   standing. The connector and production counts do not move, because `build_ai_action_tools` registers
+   the read only when a `scenario_read` dependency is passed and no composition outside
+   [preview/runtime.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/preview/runtime.py)
+   passes one — the same shape gap 6 records for `scenario.simulate_impact`. Re-measured on 2026-12-21 after the progress pair, and again on the tree that carries SC-43 as well: the connector still boots **54** (in-process, its
    stderr printing 54 — `mcp_server_cli.py` hands `build_ai_action_tools` no `progress` keyword, so
-   neither id is published there), the preview composes **58** (re-measured; both ids are in
-   `runtime.ai_tool_names`), and production composes **81** by the same arithmetic — 80 plus
+   neither id is published there), the preview composes **58** on the pair's own tree and **59** on the
+   merged tree (re-measured by booting `open_preview_runtime` on the merge: both progress ids and
+   `scenario.read_reflection` are in `runtime.ai_tool_names`), and production composes **81** by the same arithmetic — 80 plus
    `tracking.read` alone, because the `ai_progress_service` that composition builds is
    `compose_update_progress_service` over Postgres repositories, which returns `None`, and
-   `build_progress_tools` registers an id only over the object it was handed. The row's anchor is the
+   `build_progress_tools` registers an id only over the object it was handed; SC-43 does not move it,
+   since no composition outside the preview passes `scenario_read`. The row's anchor is the
    `build_ai_action_tools(` call at
    [production_runtime.py:1801](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1801)
    on this slice's head (1751 on the knowledge slice, and the `ai_tracking_api` compose the row leans on
@@ -490,8 +499,8 @@ exactly how the defect survived to the routing layer.
    `RISK_CHECKER_SERVICE_NOT_COMPOSED` branch on that backend. What remains asymmetric is which
    families each surface carries, not whether the deployment can answer them: a Form Builder tool is
    reachable from Qoder but not from the CUBI chatroom preview, and a schedule tool is the other way
-   round; `project.comparison` is connector-only, and `project.plan.create` and
-   `scenario.simulate_impact` are preview-only. The `document.*` family, `audit.read` and the
+   round; `project.comparison` is connector-only, and `project.plan.create`,
+   `scenario.simulate_impact` and `scenario.read_reflection` are preview-only. The `document.*` family, `audit.read` and the
    `knowledge.*` family are the exception on both sides: they are composed by preview, connector and
    production alike. The progress pair is an exception of the opposite kind — absent from the
    connector, present on preview, and split by engine on the deployment (`tracking.read` yes,

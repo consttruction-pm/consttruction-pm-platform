@@ -651,6 +651,17 @@ follows is a repository decision.**
   and the refused merge's sentence are produced from one code-keyed table
   (`refusalReasons` in `apps/web/src/scenario-merge-dialog.ts`), in both interface languages,
   prefixed with the stable code (DEC-008).
+- **A menu already open is not repainted under the pointer (settled 2026-12-21).** PR #2393 carried a
+  third fix alongside the two that landed as SC-42: a late `cubi-scenario-menu-state.v1` answer
+  refreshing the open row menu (`refreshContextMenuItems` in
+  `apps/web/src/workspace-context-menu.ts`). It was reviewed and left out. G57535-02 says nothing about
+  a menu that mutates while the pointer rests on it, and this line's own probe states the opposite
+  contract: "the menu open at the moment of a change shows the answer the page already had and the
+  next open shows the answer the service just gave. That is the product's own stated contract"
+  (`apps/web/e2e/projects-scenario-menu-state-e2e.mjs`, contract note). The portal keeps no per-item
+  subscription today (`let active` holds one `ActiveMenu` and `openContextMenu` begins with
+  `close(false)`), so live repaint would be new behavior rather than restored behavior, and new
+  behavior needs a Help clause. The row stays as shipped: **the answer is taken when the menu opens.**
 
 **Evidence.** `tests/test_scenario_merge.py` (the menu-state family, including
 `test_menu_state_disables_the_merge_entry_for_the_authority_rules_p25_names`,
@@ -666,8 +677,12 @@ src/scenario-api.test.ts` — **25 tests, 25 passed / 0 failed** at `677b76c8e` 
 `apps/web/e2e/projects-scenario-menu-state-e2e.mjs` (contract
 `cubi-scenario-register-menu-state.v1`, P1 route-vs-DOM agreement, P2 the created
 reflection's row, P3 a real checkout through `POST /api/projects/{id}/checkout`, P4 the
-merged row, P5 the shared reference), whose pass counts and screenshots are recorded in
-the SC-12 row of `docs/audit/fix-log-scenario.md`.
+merged row, P5 the shared reference). Written 2026-12-11, this sentence pointed at pass
+counts the SC-12 row did not have: that row said in terms that the witness had **no
+executed pass record**. It has one now, and the sentence names it instead of gesturing at
+a folder — Actions run `50708393265`, harness `projects-scenario-menu-state-e2e.mjs`,
+`verdict=GREEN scenarios=5 pass=5 fail=0`, `testedCodeSha=2527aed38`, recorded in
+`docs/audit/fix-log-scenario.md` under the SC-12 follow-up of 2026-12-21.
 
 **What would settle it.** A product statement that the menu may be computed locally from
 row state. If that is the intended design, this read becomes an optimisation the client
@@ -1155,3 +1170,54 @@ keeps the merged values, journal remains), the preview no-op, and the failed-del
 `tests/test_scenario_http_routes.py` pins the preview over HTTP; `apps/web/src/scenario-merge-dialog.test.ts`
 pins the live Delete radio and request; the e2e dialog-state assertion now expects all three
 radios live.
+
+---
+
+## DEC-024 — Help's reflection-as-.XER round trip: the product has the backup half, not the round trip (BLOCKED)
+
+**Question.** Help's list of what a reflection enables contains one workflow that is a file
+round trip rather than a dialog: "Reviewing changes to a project by exporting a reflection as
+an .XER file. You can send the .XER file to outside users who can import the file into their
+database. After making changes to the project, the outside users can export the file and send
+the resulting .XER file back to you. By importing the .XER file back into your reflection, you
+can decide which changes to keep when you merge the reflection back into the source project"
+(`docs/reference/help/engineering-v26/pages.txt:15367-15371`, the work-flow list that opens
+*Creating and using reflections*). Is CUBI's reflection an .XER round-trip object, or only a
+database sibling?
+
+**Measured, leg by leg.** The clause is three legs and the product has one and a half:
+
+- *Reflection → .XER bytes*: exists, but only as the merge dialog's **Prior to merging** backup
+  (DEC-022, `scenario_xer_backup.build_xer_backup`, reached from
+  `scenario_merge._capture_xer_backup`). There is no export command on a reflection itself, so
+  the file cannot be produced until a merge is already being decided — the reverse of Help's
+  order, where the export is how the outside review begins.
+- *.XER → a database*: exists for a **new** project. The importer's only "overwrite" is
+  `authorized_calendar_overwrites=()`, an argument of a calendar privilege check
+  (`exchange_application.py:2144`), not a project-level overwrite mode.
+- *.XER → this same reflection, link intact*: absent. `scenario_reflection` is named by
+  `scenario_repository.py`, `scenario_api.py`, `preview/storage.py`,
+  `postgres_project_lifecycle.py` and SC-43's read tool, and by nothing in
+  `exchange_application.py` or `importing/` — zero matches in each. Re-importing a returned file
+  would therefore create a second project with no source pointer, and the merge dialog would
+  have nothing to compare: the difference engine reads that link, not a filename.
+
+**Decision (BLOCKED — the owner's call, not this line's).** Both costs are on the table:
+
+- **Option A — build the round trip: ≈ 4.5 working days**, in four cuts. A reflection-scoped
+  `.XER` export reusing DEC-022's builder (0.5); an import that replaces an existing project's
+  rows inside one transaction, so a returned file lands where its export came from (2.0);
+  preserving and restoring the `scenario_reflection` link so the re-imported reflection still
+  knows its source and the difference engine recomputes against it (1.0); tests plus the CI
+  witness leg (1.0). The cost is honest but not island-local: it edits
+  `exchange_application.py`, which the enterprise import line also edits, so it needs a merge
+  window with that line rather than a solo PR.
+- **Option B — record a documented divergence: ≈ 0.5 working day.** This DEC, the
+  coverage-matrix row, and the Help citation; DEC-022's backup stays shipped as the honest half
+  and the row states that the outside-user leg is unimplemented until an overwrite import exists.
+
+**What neither option does.** Neither promotes a row. No witness of a completed round trip
+exists — no export, no outside edit, no re-import, no merge from a re-imported reflection — so
+the row stays BLOCKED/UNVERIFIED either way, and per the standing rule this line does not raise a
+status to make the matrix greener. Option A would create the witness; Option B would record its
+absence.

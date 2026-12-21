@@ -298,8 +298,10 @@ export type DialogOptions = {
    */
   pageSetupSurface?: "layout" | "report";
   /** The pane layout the Activity workspace shows, so the Options tab can follow Help's
-   *  "The available options on this tab vary according to the current view" (`:33651-33652`). */
-  activityTopLayout?: "table-only" | "table-gantt" | "activity-network";
+   *  "The available options on this tab vary according to the current view" (`:33651-33652`).
+   *  Typed as the print model's own layout union so a new top layout cannot reach the shell here
+   *  without also reaching `pageSetupPrintAvailability`. */
+  activityTopLayout?: PageSetupTopLayout;
   activityBottomLayout?: "details" | "trace-logic" | "usage-profile" | "usage-spreadsheet" | "none";
   /**
    * Tools > Check Schedule parameter sheet plus the last report this session

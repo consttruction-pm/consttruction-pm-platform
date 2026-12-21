@@ -1444,6 +1444,37 @@ test("View menu exposes the Activities Show on Top and Show on Bottom layouts", 
   assert.equal(item("view.bottom-trace")?.disabledReason, undefined);
 });
 
+// ACT-015: Help v26 Ch.7 printed p.37 of 48 (engineering-v26/pages.txt:19680) admits the Activity Usage
+// Spreadsheet to the top layout, and :19734 reaches it through View, Show on Top.
+test("View ▸ Show on Top carries the Activity Usage Spreadsheet row", () => {
+  const row = (state: Partial<DesktopShellState>) =>
+    getDesktopMenus({ ...shellState(), ...state }).find((menu) => menu.id === "view")?.items.find((entry) => entry.id === "view.top-usage-spreadsheet");
+  const usage = row({ activityTopLayout: "activity-usage-spreadsheet" });
+  assert.ok(usage, "missing view.top-usage-spreadsheet");
+  assert.deepEqual(usage?.label, { en: "Show on Top: Activity Usage Spreadsheet", fa: "نمایش در بالا: صفحه‌گستردهٔ مصرف فعالیت" });
+  assert.equal(usage?.command, "view.top-usage-spreadsheet");
+  assert.equal(usage?.checked, true);
+  assert.equal(usage?.disabledReason, undefined);
+  // The row checks exactly one layout, and it sits with the other Show on Top rows.
+  const view = getDesktopMenus({ ...shellState(), activityTopLayout: "activity-usage-spreadsheet" }).find((menu) => menu.id === "view");
+  const ids = (view?.items ?? []).map((entry) => entry.id);
+  // One row per layout command, and it sits with the other Show on Top rows.
+  assert.equal(ids.filter((entry) => entry === "view.top-usage-spreadsheet").length, 1);
+  assert.ok(ids.indexOf("view.top-usage-spreadsheet") < ids.indexOf("view.bottom-details"));
+  assert.equal(
+    getDesktopMenus({ ...shellState(), activityTopLayout: "activity-usage-spreadsheet" })
+      .find((menu) => menu.id === "view")?.items.find((entry) => entry.id === "view.top-table-gantt")?.checked,
+    false,
+  );
+  // Without stored assignment periods the row explains itself instead of painting an empty grid.
+  const dry = row({ activityTopLayout: "table-gantt", capabilities: { ...capable, hasAssignmentPeriods: false } });
+  assert.equal(dry?.checked, false);
+  assert.match(dry?.disabledReason?.en ?? "", /no assignment periods/i);
+  // Any other window is out of scope for the Activities layout rows.
+  const otherWindow = row({ activeWindow: "project" });
+  assert.match(otherWindow?.disabledReason?.en ?? "", /Activities window/i);
+});
+
 test("logic layouts explain why they are unavailable instead of pretending to work", () => {
   const view = getDesktopMenus({ ...shellState({ hasRelationships: false }) }).find((menu) => menu.id === "view");
   assert.ok(view);

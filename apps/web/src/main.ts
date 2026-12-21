@@ -80,6 +80,7 @@ import {
   renderMainWorkspace,
   storeWorkspaceBottomLayout,
   storeWorkspaceTopLayout,
+  topLayoutForCommand,
   type ScenarioContextCommand,
 } from "./workspace-view.js";
 import { parseNetworkLayoutObject, type NetworkCopySource } from "./workspace-network-options.js";
@@ -4211,14 +4212,25 @@ function renderApp(
         return;
       case "view.top-table":
       case "view.top-table-gantt":
-      case "view.top-network": {
-        const layout = command === "view.top-table" ? "table-only" : command === "view.top-network" ? "activity-network" : "table-gantt";
-        if (state.activeMenu !== "schedule" || !isWorkspaceTopLayoutAvailable(layout, state)) return;
+      case "view.top-network":
+      case "view.top-usage-spreadsheet": {
+        const layout = topLayoutForCommand(command);
+        if (!layout) return;
+        if (state.activeMenu !== "schedule" || !isWorkspaceTopLayoutAvailable(layout, state, activeActivityUsageSource(state.context.project_id))) return;
         storeWorkspaceTopLayout(state, layout);
         // Help's second Note: changing views reorganizes the data even while Disable Auto-Reorganization
         // is on (engineering pages.txt:24299-24301), so the held order is released before the repaint.
         autoReorg.reorganize(state.activeMenu);
         renderApp(container, state, persistence);
+        return;
+      }
+      case "view.toggle-relationship-lines": {
+        // WS-003 — Help Ch.2 "Top Layout Toolbar", printed p.79 of 93 (engineering pages.txt:6040-6042).
+        // Help prints "None" for this icon's menu command, so the rail is the only surface that offers it as a
+        // command; it flips the same `showGanttRelationships` field as the Gantt header control
+        // (onGanttRelationshipsChange, :7364), so the checked state and the painted Gantt share one owner.
+        if (state.activeMenu !== "schedule") return;
+        renderApp(container, setGanttRelationshipsVisible(state, !state.showGanttRelationships), persistence);
         return;
       }
       case "view.network-options": {
@@ -5862,7 +5874,7 @@ function renderApp(
       groupLevels: state.activityGroupLevels,
       presentation: visualPreferences.presentation,
       detailsVisible: state.visiblePanels.details && !(state.activeMenu === "schedule" && readWorkspaceBottomLayout(state, activeActivityUsageSource(state.context.project_id)) === "none"),
-      activityTopLayout: state.activeMenu === "schedule" ? readWorkspaceTopLayout(state) : undefined,
+      activityTopLayout: state.activeMenu === "schedule" ? readWorkspaceTopLayout(state, activeActivityUsageSource(state.context.project_id)) : undefined,
       activityBottomLayout: state.activeMenu === "schedule" ? readWorkspaceBottomLayout(state, activeActivityUsageSource(state.context.project_id)) : undefined,
       theme: activeWorkspaceTheme,
       dataAvailability: presentationDataAvailability(state.activities),

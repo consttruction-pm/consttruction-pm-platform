@@ -257,6 +257,9 @@ TOOL_HINTS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     "resource.leveling": ("analyze", ("leveling", "resource")),
     "risk.identify": ("analyze", ("risk",)),
     "risk.register_read": ("read", ("risk",)),
+    # Only the noun the reflection flow is named by: the assistant never merges, so a
+    # "merge this" request must not be routed to a tool that can only read the blockers.
+    "scenario.read_reflection": ("read", ("reflection",)),
     "scenario.simulate_impact": ("simulate", ("scenario", "duration", "critical_path")),
     "schedule.critical_path": ("analyze", ("critical_path", "float_total")),
     "schedule.health_summary": ("analyze", ("critical_path", "progress", "risk", "float_total")),

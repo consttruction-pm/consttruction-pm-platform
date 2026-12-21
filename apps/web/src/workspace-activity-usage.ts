@@ -120,7 +120,34 @@ export type ActivityUsageRenderOptions = {
   fields?: readonly ActivityUsageFieldId[];
   /** Spreadsheet Options dialog result (Help p.167). */
   spreadsheetOptions?: ActivityUsageSpreadsheetOptions;
+  /**
+   * Names the real cause of an empty grid. Both empty states carry it: no stored period at all, and
+   * stored periods that none of the shown activities owns. The default wording assumes the bottom
+   * pane's scope selection; in the top layout the spreadsheet shows the activities the Activity Table
+   * leaves visible (Help Ch.7 :19685-19688), so filtering or collapsing the table can empty it without
+   * any scope selection, and the caller says so instead of the module guessing.
+   */
+  rowsEmptyNote?: { en: string; fa: string };
+  /**
+   * Which pane hosts the surface. Help Ch.7 :19680 (printed p.37 of 48) admits the Activity Usage
+   * Spreadsheet to *either* layout of the Activities window, so both panes can show one at once;
+   * the top instance carries its own heading id so the page keeps one `cp-usage-heading`.
+   */
+  pane?: ActivityUsagePane;
 };
+
+/** The pane a usage surface is painted in; see `ActivityUsageRenderOptions.pane`. */
+export type ActivityUsagePane = "bottom" | "top";
+
+/** One heading id per pane - two surfaces must not share an `id`. */
+function usageHeadingId(pane: ActivityUsagePane | undefined): string {
+  return pane === "top" ? "cp-usage-top-heading" : "cp-usage-heading";
+}
+
+/** The surface stamp every pane carries, so a witness can tell which half painted. */
+function usagePaneAttr(pane: ActivityUsagePane | undefined): string {
+  return ` data-usage-pane="${pane === "top" ? "top" : "bottom"}"`;
+}
 
 export const ACTIVITY_USAGE_DEFAULT_PREFS: ActivityUsagePrefs = { metric: "units", scope: "all" };
 
@@ -405,16 +432,17 @@ function renderControls(
 
 function renderStatus(options: ActivityUsageRenderOptions, view: ActivityUsageView): string {
   const { locale, source } = options;
-  const heading = `<h3 id="cp-usage-heading">${escapeHtml(view === "spreadsheet" ? text(locale, "Activity Usage Spreadsheet", "صفحه‌گستردهٔ مصرف فعالیت") : text(locale, "Activity Usage Profile", "نیم‌رخ مصرف فعالیت"))}</h3>`;
+  const heading = `<h3 id="${usageHeadingId(options.pane)}">${escapeHtml(view === "spreadsheet" ? text(locale, "Activity Usage Spreadsheet", "صفحه‌گستردهٔ مصرف فعالیت") : text(locale, "Activity Usage Profile", "نیم‌رخ مصرف فعالیت"))}</h3>`;
   const controls = renderControls(locale, view, options.prefs, source.periods.length);
+  const paneAttr = usagePaneAttr(options.pane);
   if (source.status === "loading") {
-    return `<div class="cp-usage-surface" data-usage-view="${view}" data-usage-metric="${options.prefs.metric}" data-usage-scope="${options.prefs.scope}">
+    return `<div class="cp-usage-surface" data-usage-view="${view}"${paneAttr} data-usage-metric="${options.prefs.metric}" data-usage-scope="${options.prefs.scope}">
       ${heading}${controls}
       <div class="cp-calendar-empty" data-usage-status="loading" role="status">${escapeHtml(text(locale, "Reading stored assignment periods…", "در حال خواندن دوره‌های ذخیره‌شدهٔ تخصیص…"))}</div>
     </div>`;
   }
   if (source.status === "error") {
-    return `<div class="cp-usage-surface" data-usage-view="${view}" data-usage-metric="${options.prefs.metric}" data-usage-scope="${options.prefs.scope}">
+    return `<div class="cp-usage-surface" data-usage-view="${view}"${paneAttr} data-usage-metric="${options.prefs.metric}" data-usage-scope="${options.prefs.scope}">
       ${heading}${controls}
       <div class="cp-calendar-empty" data-usage-status="error" role="alert">${escapeHtml(text(locale, "Stored assignment periods could not be read", "خواندن دوره‌های ذخیره‌شدهٔ تخصیص ناموفق بود"))} (${escapeHtml(source.errorCode ?? "unknown")})</div>
     </div>`;
@@ -452,22 +480,32 @@ function cellMarkup(row: ActivityUsageRow, cell: ActivityUsageCell): string {
 
 function renderSpreadsheet(options: ActivityUsageRenderOptions, model: ActivityUsageSpreadsheetModel): string {
   const { locale } = options;
-  const heading = `<h3 id="cp-usage-heading">${escapeHtml(text(locale, "Activity Usage Spreadsheet", "صفحه‌گستردهٔ مصرف فعالیت"))}</h3>`;
+  const heading = `<h3 id="${usageHeadingId(options.pane)}">${escapeHtml(text(locale, "Activity Usage Spreadsheet", "صفحه‌گستردهٔ مصرف فعالیت"))}</h3>`;
   const fieldLabels = model.series.map((series) => activityUsageFieldLabel(series.fieldId, locale));
   const controls = renderControls(locale, "spreadsheet", options.prefs, model.storedPeriodCount, fieldLabels);
   const surfaceAttrs = `data-usage-view="spreadsheet" data-usage-metric="${model.metric}" data-usage-scope="${model.scope}" data-usage-fields="${escapeHtml(model.fields.join(" "))}"${
     model.divisor === null ? "" : ` data-usage-avg-divisor="${escapeHtml(String(model.divisor))}"`
-  }`;
+  }${usagePaneAttr(options.pane)}`;
   if (model.storedPeriodCount === 0) {
+    const emptyNote = options.rowsEmptyNote
+      ?? {
+        en: "No assignment period is stored for this project, so the Activity Usage Spreadsheet has no values to show.",
+        fa: "برای این پروژه دورهٔ تخصیصی ذخیره نشده است؛ بنابراین صفحه‌گستردهٔ مصرف فعالیت مقداری برای نمایش ندارد.",
+      };
     return `<div class="cp-usage-surface" ${surfaceAttrs}>
       ${heading}${controls}
-      <div class="cp-calendar-empty" data-usage-status="empty" data-usage-empty>${escapeHtml(text(locale, "No assignment period is stored for this project, so the Activity Usage Spreadsheet has no values to show.", "برای این پروژه دورهٔ تخصیصی ذخیره نشده است؛ بنابراین صفحه‌گستردهٔ مصرف فعالیت مقداری برای نمایش ندارد."))}</div>
+      <div class="cp-calendar-empty" data-usage-status="empty" data-usage-empty>${escapeHtml(text(locale, emptyNote.en, emptyNote.fa))}</div>
     </div>`;
   }
   if (!model.rows.length) {
+    const emptyNote = options.rowsEmptyNote
+      ?? {
+        en: "No stored assignment period belongs to the selected activities.",
+        fa: "هیچ دورهٔ تخصیص ذخیره‌شده‌ای به فعالیت‌های انتخاب‌شده تعلق ندارد.",
+      };
     return `<div class="cp-usage-surface" ${surfaceAttrs}>
       ${heading}${controls}${renderSummary(locale, model)}
-      <div class="cp-calendar-empty" data-usage-status="scope-empty" data-usage-scope-empty>${escapeHtml(text(locale, "No stored assignment period belongs to the selected activities.", "هیچ دورهٔ تخصیص ذخیره‌شده‌ای به فعالیت‌های انتخاب‌شده تعلق ندارد."))}</div>
+      <div class="cp-calendar-empty" data-usage-status="scope-empty" data-usage-scope-empty>${escapeHtml(text(locale, emptyNote.en, emptyNote.fa))}</div>
     </div>`;
   }
   const multiField = model.series.length > 1;

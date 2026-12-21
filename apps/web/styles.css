@@ -10146,6 +10146,37 @@ html[data-cubi-theme-surface="layered"] :focus-visible { outline-color:var(--ski
 .cp-p6 .cp-usage-profile-bar b { display: block; width: 70%; max-width: 48px; background: #2f6fa8; border-radius: 2px 2px 0 0; }
 .cp-p6 .cp-usage-profile-bar .cp-usage-bar-value { margin-bottom: 2px; font-size: 9px; color: #24486f; font-variant-numeric: tabular-nums; }
 .cp-p6 .cp-usage-profile-bar em { margin-top: 2px; font-style: normal; font-size: 9px; color: #66788c; }
+/* Activity Usage Spreadsheet in the top layout (Help Ch.7 :19680, printed p.37 of 48). The split keeps
+   the Activity Table in column 1 and the splitter in column 2, so this half takes column 3 and owns its
+   own scroll; the surface's own heading stays for assistive tech but the pane head already shows it. */
+.cp-p6 .cp-p6-split > .cp-usage-top {
+  grid-column: 3;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #fff;
+}
+.cp-p6 .cp-p6-usage-top-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 8px;
+  border-bottom: 1px solid #dbe3ec;
+  background: #edf2f8;
+}
+.cp-p6 .cp-p6-usage-top-head h2 { margin: 0; color: #173d68; font-size: 11px; }
+.cp-p6 .cp-p6-usage-top-body { display: flex; flex: 1 1 auto; min-height: 0; }
+.cp-p6 .cp-usage-top .cp-usage-surface > h3 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 
 /* Projects register: persisted Business Domain tree, search/filter/sort and

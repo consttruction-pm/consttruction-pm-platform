@@ -176,6 +176,10 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "schedule.critical_path": "project.read",
     "schedule.health_summary": "project.read",
     "resource.check_availability": "project.read",
+    # The reflection read answers from the stored link, the register's own menu state,
+    # the saved difference run and the merge journal; it writes nothing and recomputes
+    # nothing, so it carries the grant the ``/api/scenario/*`` reads already require.
+    "scenario.read_reflection": "project.read",
     "scenario.simulate_impact": "project.write",
     # The coordination tools read the Enterprise task register and the project's own grant rows
     # and write nothing, so they carry PROJECT_READ - the permission the canonical task service
