@@ -9021,8 +9021,10 @@ expect=1b5721b22`, captured 2026-12-21T04:05:49.756Z, run completed `success`), 
 run 50729122442, tests the merged L3-group-6 tip itself: `verdict=GREEN status=passed scenarios=6
 pass=6 fail=0 gitHead=66741556f testedCodeSha=66741556f` (`VERDICT ok artifacts=1 red=0
 fixtures_skipped=0 expect=66741556f`, captured 2026-12-21T04:36:50.694Z,
-`CUBI_TESTED_CODE_SHA=66741556f70406c947e0242e717906dc231f6ca9`), so the harness, bundle
-and preview runtime the runner drove are the ones that land.
+`CUBI_TESTED_CODE_SHA=66741556f70406c947e0242e717906dc231f6ca9`), which certifies the harness, bundle and
+preview runtime as they stood on the seventh move - SC-43's `3868275194d…`. ADM-004f then moved that
+runtime, so the runner dispatched a fifth time on the tip this register is committed to; that verdict
+follows in the next sentence.
 
 **The one product change.** The dictionary note #2627 ships named one coordinate twice and disagreed
 with itself: the English half printed "(Help p. 38)" and the Persian half "(Help ص ۵)" for the same
@@ -9055,7 +9057,7 @@ separator "." is what gives a value its levels (Help p. 72); this one is level 1
 tab allows 2 levels for this code tree." - one measurement beside the other, on 2 dictionary reads and
 0 POSTs, with the table holding only the two `ACTIVITY`-area codes. 04: with `A.B.C` typed the note
 *stays* on the level-1 sentence while the field already holds `A.B.C`, because the note derives from
-the state draft and `main.ts:5110`/`:5120` write that draft only on submit; the press then paints the
+the state draft and `main.ts:5119`/`:5129` write that draft only on submit; the press then paints the
 refusal ("This value's code separator segments pass the level the Data Limits tab allows this code
 tree. Shorten the value or raise the ceiling in Admin Preferences.") on the same frame as the branch
 that says the separator "splits this value into 3 levels (Help p. 72)" and "every session but the
@@ -9063,7 +9065,7 @@ platform owner's, which no ceiling binds" - 0 POSTs, draft kept, window open, no
 ceiling must not bind depth 2, so the form is filled at `A.B` with the Name left blank: the guard stops
 on the field ("Fill every required field before storing the code.", `workspace-code-dictionary.ts:240`),
 sends 0 POSTs, and the note settles on "splits this value into 2 levels (Help p. 72)" - the only stable
-paint of that branch, since the accepted path resets the draft at `main.ts:5145`. The same draft with a
+paint of that branch, since the accepted path resets the draft at `main.ts:5154`. The same draft with a
 Name goes out as `{"code_id":"LINE4OK","subject_area":"PROJECT","scope_kind":"GLOBAL","scope_key":"cubi-preview-tenant","values":[{"value_id":"OK","value":"A.B",…}]}`,
 is reported as "Stored the project code LINE4OK. The dictionary read returned it, so it is listed
 above.", lists the cell as `A.B — two levels inside a ceiling of two` under `data-code-value="OK"`, and
@@ -9101,10 +9103,12 @@ defect worth keeping: `stampWitnessReport` (witness-boot.mjs:74-82) certified th
 scenarios as `status=passed scenarios=3`, which the CI verdict step would read as GREEN, so the harness
 now records each scenario that did not complete as a failed leg before stamping (legs 3-6 reported
 `scenarios=6 pass=4 fail=2` instead), and `ci-witness-verdict.mjs` refused leg 7's stale file with
-`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. Main moved seven times under this branch
+`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. Main moved eight times under this branch
 (`11c283e80`, `3ea8a896d` / CB-58, `2527aed38` / SC-42, `2733cdb36` / ACT-015, `32262b5d1` / WS-003,
-`0751e1680` / SC-43, `547a4c054` / L3 group 6), and the gate ran on every combined tip; the last is
-`66741556f` (parents `55deae88f`, `547a4c054`), `HEAD..origin/main` = 0, porcelain 0, and the carry is
+`0751e1680` / SC-43, `547a4c054` / L3 group 6, `c303e6b3b` / ADM-004f), and the gate ran on every
+combined tip; the last is `e553314ce` (parents `9baefcfb8`, `c303e6b3b`), `HEAD..origin/main` = 0,
+`git status --porcelain --untracked-files=no` empty - the only untracked paths are two scratch scripts
+another line left under `docs/workspace/evidence/`, untouched here - and the carry is
 proved by blob both ways:
 `witness-boot.test.mjs` `b36489688f4…`, `workspace-window-tabs-v26.mjs` `249b6bfdb14…` and
 `projects-scenario-e2e.mjs` `a3be593b45c…` from main, the harness `175f22f43ed…` from this branch, and
@@ -9129,11 +9133,18 @@ matrix and one audit file, none of them under `apps/web` - and the branch carrie
 (`p6_formula_definition_api.py` `d373291b414…`, `test_p6_formula_definition_api.py` `78b38c10776…`,
 `fix-log-scenario.md` `2c00d487088…`, the matrix `a56b42394ed…`), which is why the fourth dispatch needed
 only a ninety-one-second witness job (`04:35:49Z` to `04:37:20Z`, run 50729122442 created `04:35:12Z`) to
-re-certify the tip that lands. Between `ac30a8f0c`, where the numbers
-below were measured, and `66741556f` the client tree does not move at all: `git diff --name-only
-ac30a8f0c 66741556f -- apps/web` returns nothing, and the five files that differ are two server files, one
-audit file, one matrix file and this register. The platform's own `typecheck (apps/web)` and `web` jobs
-also ran on `66741556f` and passed, so the seventh move is measured by identity rather than by a rerun.
+re-certify that tip. The seventh move was carried by identity rather than by rerun: between
+`ac30a8f0c` and `66741556f` the client tree does not move at all - `git diff --name-only ac30a8f0c
+66741556f -- apps/web` returns nothing, and the five files that differ are two server files, one audit
+file, one matrix file and this register - and the platform's own `typecheck (apps/web)` and `web` jobs
+passed on `66741556f` as well. The eighth move forbids that shortcut: ADM-004f (`c303e6b3b`, #2641) adds
+293 lines to `apps/web/src/workspace-administration.ts` (`edb502979c0…` at both tips), 309 to its test
+(`487b511ca6a…`) and nine to `src/construction_pm/preview/runtime.py` - the very runtime this harness
+boots, now `8f92487ac54…` where SC-43 had left it at `3868275194d…` - so the whole gate re-ran on
+`e553314ce`, while `main.ts` stayed `134c62f3fe7…` and this row's dialogs, harness and dictionary-test
+blobs did not move at all. That 293-line growth is also what leaves one pointer in this row's own dictionary
+leg stale: the General-tab notice it names as `workspace-administration.ts:5862` prints at `:6113` on the
+merged tree, and row 85, which touches that test file next, re-pins it.
 `workspace-dialogs.ts` lands as `4f0e654abb5`, not as this branch's `8c1002b147d`:
 ACT-015 retypes `activityTopLayout` to the print model's own union in the same file, and the merge keeps
 both - that type change plus this row's six citation sites, which still print 72 on the combined tree and
@@ -9147,8 +9158,10 @@ seventeen unit legs (`account-password`, `workspace-code-dictionary`, `workspace
 `workspace-dialog-open-state`, `workspace-dialogs`, `workspace-portfolio`, `workspace-summarize`,
 `workspace-permissions`, `workspace-administration`, `workspace-resources`, `resource-usage`,
 `workspace-desktop-shell`, `workspace-view`, `workspace-toolbar-rails`, `workspace-page-setup`, and
-ACT-015's two spreadsheet legs) answer 694 passed / 0 failed / 0 skipped, the five e2e instrument tests
-answer 58 / 0 / 0, and the five esbuild entries build a 6,364,277-byte `main.bundle.js`
+ACT-015's two spreadsheet legs) answer 702 passed / 0 failed / 0 skipped on `e553314ce` - eight more
+than the 694 that `ac30a8f0c` measured, and all eight are ADM-004f's, since `workspace-administration.test.ts`
+grew from 178 to 186 top-level legs while no other leg in the list changed - the five e2e instrument tests
+answer 58 / 0 / 0, and the five esbuild entries build a 6,378,275-byte `main.bundle.js`
 carrying "(Help p. 72)" three times, "(Help p. 38)" zero
 times and the Persian half three times as esbuild's ascii escape `(Help \u0635 \u06F7\u06F2)` with the
 retired `(Help ص ۵)` zero times. `preflight-witness-hooks.mjs` on the shipped harness resolves 22/22
@@ -9162,7 +9175,7 @@ compiled with its `${…}` holes replaced (25 payloads, 0 parse failures, and th
 control plants a broken payload and exits 1).
 
 **What production served while this row was written.** Anonymous reads only through `vercel ls`, no
-platform-owner session, no write verb, measured four times. When the row was first written the newest
+platform-owner session, no write verb, measured five times. When the row was first written the newest
 production-targeted build was `dpl_6CLaq8KJSXw8uJ2GaKn9pv8aAZb9`
 (`cubi-web-preview-9qn1jolwa-foroughichamshir-7811.vercel.app`), `meta.githubCommitSha` `11c283e80` on
 `main`, created 2026-12-21T00:08:35.601Z and READY at 00:09:58.533Z. Re-read on the fourth-move head, the
@@ -9176,9 +9189,15 @@ to CB-58. Third read, on the WS-003 combined head:
 02:52:14.445Z, so production had moved again, to WS-003. Fourth read, at 03:40:14Z:
 `dpl_7WwAguFLhfvuwko5rNPgeNHkZrPL`, `meta.githubCommitSha` `0751e1680` (SC-43, #2639) on `main`, created
 03:30:15.444Z and READY at 03:31:09.378Z - fifty-four seconds from create to ready, and production moved
-twice while this row's gate ran. `git merge-base --is-ancestor` against that newest sha answers
+twice while this row's gate ran. A fifth read, at 05:10:14Z, answers
+`dpl_4srQUam1SgYyukzyFcb8k38si2Bt` (`cubi-web-preview-ch8o74e3t-foroughichamshir-7811.vercel.app`, branch
+alias `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`), `meta.githubCommitSha`
+`c303e6b3b57f53691b0ec49e7227e33bb82f3790` (ADM-004f, #2641) on `main`, created 04:47:35.744Z and READY at
+04:48:29.760Z - the same fifty-four seconds, and production moved a third time while this row's gate ran.
+`git merge-base --is-ancestor` against that newest sha answers
 `1f850eb93` (ADM-004d), `3ea8a896d` (CB-58), `2527aed38` (SC-42), `2733cdb36` (ACT-015), `32262b5d1`
-(WS-003) and `0751e1680` (SC-43) all in, so production today serves the separator field, the five ceilings
+(WS-003), `0751e1680` (SC-43), `547a4c054` (L3 group 6) and `c303e6b3b` (ADM-004f) all in, the last two
+being this branch's own merge parents, so production today serves the separator field, the five ceilings
 and the depth guard - together with the contradictory "(Help p. 38)" / "(Help ص ۵)" citation this row
 repairs, which reaches production only after this change is merged, built and promoted. Nothing here was
 read from a production session and no production write was attempted.
@@ -9205,4 +9224,4 @@ Ch.2 Top Layout toolbar family, which is the third route to that same pane. Prod
 harness only as a committed test. The living section above the limit does not move: the limit stays
 396, the headings of rows 76 to 83 stay at 8226, 8328, 8418, 8558, 8632, 8737, 8803 and
 8874, and this row's heading sits at 8997 among 84 `## ` headings in
-9208 lines.
+9227 lines.
