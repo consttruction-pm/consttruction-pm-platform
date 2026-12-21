@@ -3546,7 +3546,7 @@ pass; failures=0` — the sixth repair adds 47: both papers and the value ink re
 rules required to *read* the token rather than a copy of it, and the 2.88 / 3.04 / 2.62 ratios CI printed
 re-derived from the colours the run itself named. `ws010-ink-mutants.mjs` 21/21 GREEN `restored=byte-identical`,
 then `RESTORED exit=0 sha=true`; `E3` is the mutant that breaks no ratio anywhere and is caught only by the
-separation. `ws010-run-eval-bodies.mjs` 18 bodies, 0 runtime errors, 6/6 planted defects caught — and it went red
+separation. `ws010-run-eval-bodies.mjs` 20 bodies, 0 runtime errors, 6/6 planted defects caught — and it went red
 on its own host first, because the fake node answered no `el.tagName`; a host that cannot name an element is a bad
 host, so the node gained `tagName`/`id` plus a control that fails if it stops answering. `ws010-alias-control.mjs`
 fires both plants with 17 named FAILs each and returns the sheet `sha-equal=true`.

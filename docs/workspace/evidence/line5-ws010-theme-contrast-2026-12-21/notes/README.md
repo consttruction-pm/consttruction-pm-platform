@@ -354,7 +354,7 @@ a colour that has to beat the same 4.5:1 the failing sample was graded at.
   for the placeholder (resolves, is not overridden by the skin, clears 4.5:1 on each paper, stays 1.6:1 from a
   real value, stays lighter than one), and two planted refusals — `#8a95a3` must not read as AA text and a
   placeholder inked exactly like a value must not read as tellable.
-- `scripts/ws010-run-eval-bodies.mjs` — 18 `page.evaluate` bodies parsed and executed against stub
+- `scripts/ws010-run-eval-bodies.mjs` — 20 `page.evaluate` bodies parsed and executed against stub
   DOMs, 0 runtime errors, 6/6 planted defects caught, plus two positive controls that fail the run if the fake
   host *cannot* do what a body needs (a host so permissive it answers anything would otherwise certify the
   scenario 07 read while making it meaningless): one round trips a planted colour through an inserted probe, and
