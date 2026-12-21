@@ -38,8 +38,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4299";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const projectId = process.env.CUBI_PREVIEW_PROJECT || "preview-rps-01";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const outDir = join(artifactsDir, "tracking-layouts-v26");
@@ -424,6 +425,11 @@ async function loginAs(page, role) {
 }
 
 async function main() {
+  /* CI runs this harness with CUBI_PREVIEW_URL unset and never starts a server of its own, so the
+     target has to be resolved through the shared boot helper: attach when the environment names a
+     preview, otherwise boot a managed one on a free port with its own temp database. */
+  const witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
   const chrome = await launchChrome();
@@ -472,13 +478,12 @@ async function main() {
   };
 
   function writeReport() {
-    report.scenarios = scenarios;
-    report.passed = scenarios.filter((entry) => entry.status === "pass").length;
-    report.failed = scenarios.filter((entry) => entry.status === "fail").length;
+    stampWitnessReport(report, scenarios);
     writeFileSync(join(outDir, "tracking-layouts-v26.json"), JSON.stringify(report, null, 2));
   }
 
   const created = { layoutId: null, copyId: null, importedId: null };
+  let exitCode = 0;
 
   try {
     await loginAs(page, "admin");
@@ -798,9 +803,9 @@ async function main() {
       assert(state.actions.reload, "Refresh must stay available: reading is not a write");
       assert(!state.actions.create, "New must be disabled for a read-only account");
       assert(state.importDisabled, "the import field must be disabled for a read-only account");
-      const witness = state.rows.find((row) => row.id === created.layoutId) ?? null;
-      assert(witness, `the shared layout is not visible to a read-only account (${state.rows.map((row) => row.name).join(", ")})`);
-      assert(witness.availability.includes("All Users"), `availability cell reads ${witness.availability}`);
+      const sharedLayout = state.rows.find((row) => row.id === created.layoutId) ?? null;
+      assert(sharedLayout, `the shared layout is not visible to a read-only account (${state.rows.map((row) => row.name).join(", ")})`);
+      assert(sharedLayout.availability.includes("All Users"), `availability cell reads ${sharedLayout.availability}`);
       await clickRow(page, "open", created.layoutId);
       await waitForNotice(page, "Opened");
       const opened = await registerState(page);
@@ -813,7 +818,7 @@ async function main() {
       await waitForNotice(page, "Exported the layout document");
       await capture(page, "s7-read-only");
       assert(await closeRegister(page), "the read-only frame did not close");
-      return { rows: state.rows.length, notice: state.readonlyNotice, availability: witness.availability };
+      return { rows: state.rows.length, notice: state.readonlyNotice, availability: sharedLayout.availability };
     });
 
     await scenario("S8", "The administrator deletes what the witness created and no register call failed", async () => {
@@ -858,8 +863,6 @@ async function main() {
     writeReport();
     log(`\nOK ${report.counts.passed}/${report.counts.scenarios} scenarios, ${report.counts.apiCalls} register calls`);
     log(`Artifacts: ${outDir}`);
-    await chrome.stop().catch(() => {});
-    process.exit(0);
   } catch (error) {
     writeReport();
     log(`\nFAILED ${String(error && error.stack ? error.stack : error)}`);
@@ -869,9 +872,12 @@ async function main() {
     } catch {
       /* the failure screenshot is best-effort */
     }
+    exitCode = 1;
+  } finally {
+    if (witness) await witness.stop();
     await chrome.stop().catch(() => {});
-    process.exit(1);
   }
+  process.exit(exitCode);
 }
 
 main().catch((error) => {
