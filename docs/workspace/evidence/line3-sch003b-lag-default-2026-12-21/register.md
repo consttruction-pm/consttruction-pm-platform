@@ -86,8 +86,15 @@ Gate legs are whole scopes, not samples:
 
 COMPILE_GATE files=13 bad=0 []
 
-The same six files answer `161 passed in 82.14s (0:01:22)` on the current branch head after the then-latest
-`origin/main` was folded in (a merge commit, no code change), so the tree CI checks is the tested tree.
+The same six files answer `161 passed in 82.14s (0:01:22)` on the branch head after the then-latest
+`origin/main` was folded in (a merge commit, no code change). `origin/main` moved once more before landing -
+one commit, 17 files, of which three paths meet this unit's diff - and the head the second merge commit
+produces is what CI verifies: those ten files (the six, unit 9's two lag legs, and the two test files the
+incoming commit added) answer `265 passed in 62.56s (0:01:02)`, the merged-tree sweep is
+`COMPILE_GATE files=22 bad=0 []`, `tsc --noEmit` is clean, and `npm test` in `apps/web` exits 0 with
+`2979 pass, 0 fail, 0 skipped` in its tsx suite plus five further node suites also at 0 fail. Both merges
+carry every line each side added, checked line by line against each author's own diff rather than by
+length, so the tree CI checks is the tested tree.
 
 ### The numeric witness
 
