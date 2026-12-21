@@ -163,7 +163,7 @@ export type NewCodeValidation =
 /**
  * The separator and the tree ceiling the level refusal is measured against, plus the
  * account fact that decides whether the ceiling bites at all: `for_actor` in
- * src/construction_pm/p6_data_limits.py:407-423 exempts the platform owner from every
+ * src/construction_pm/p6_data_limits.py:413-429 exempts the platform owner from every
  * ceiling, so a client that refused for that session would contradict the server.
  */
 export type CodeHierarchyLimits = {
@@ -255,7 +255,7 @@ export const CODE_DICTIONARY_ERROR_CODES: Record<string, [string, string]> = {
     "بخش‌های این مقدار که جداکنندهٔ کد می‌سازد از سقف سطحِ جدول Data Limits برای این درخت کد بیشترند. مقدار را کوتاه‌تر کنید یا سقف را در Admin Preferences بالا ببرید.",
   ],
   // The project service refuses the same write with its own printed code
-  // (DATA_LIMIT_ERROR_CODES, src/construction_pm/p6_data_limits.py:152-157).
+  // (DATA_LIMIT_DEPTH_ERROR_CODES, src/construction_pm/p6_data_limits.py:153-164).
   ACTIVITY_CODE_LEVEL_LIMIT_REACHED: [
     "Admin Preferences bounds how many levels an activity code tree may reach, and this value's separator segments pass that ceiling.",
     "Admin Preferences تعداد سطوح مجاز درخت کد فعالیت را محدود می‌کند و بخش‌های این مقدار از آن سقف می‌گذرند.",
