@@ -311,6 +311,6 @@ run 50917893445  head d3a43dfdf  captured 2026-12-21T22:48:10.019Z  GREEN witnes
          sweeps record min 4.16 / 9.90 / 9.03 / 6.07 / 7.93 / 7.98 against the 3.0 floor, so
          classic is the tightest surface pair and still clears it. Nothing in this run
          needed a threshold move: the floors are the ones run 50775368243 was graded at.
-  census: nine dispatches, eight witnesses, one refused at plan. Scenario 11 reaches its
+  census: ten dispatches, nine witnesses, one refused at plan. Scenario 11 reaches its
          assert on the first pass, so all 12 scenarios have now executed green on a main-
          reachable head (d24190270 merged origin/main into this branch before d3a43dfdf).

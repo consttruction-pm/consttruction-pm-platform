@@ -41,9 +41,10 @@ paints `#111` ink for a white bar, and the two met in the browser, not in the fi
 now walks the served DOM (`getComputedStyle`) and grades each sampled element against the worst
 surface in its own paint chain, so a repaint that forgets its ink goes red.
 
-Eight CI runs have been dispatched so far, and each one is a real verdict rather than a step:
+Ten CI dispatches have run on this harness so far, nine of them witnesses, and each one is a real verdict rather
+than a step:
 
-`verdicts.txt` carries them, eight in all. The short version: run 50775368243 failed on the instrument (the
+`verdicts.txt` carries them, nine in all. The short version: run 50775368243 failed on the instrument (the
 sweep sampled fewer pairs than its own floor assumed, so the floor was taken from the measured
 page instead of an assumed one); run 50777725978 failed on the product but named only `CUBI<1.26`,
 which is not an actionable diagnosis, so the harness was made to report element, container, CSS
