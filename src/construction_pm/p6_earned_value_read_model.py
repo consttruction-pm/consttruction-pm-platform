@@ -8,7 +8,7 @@ persisted actual/expense cost rows. It never reads display dates or calculates
 schedule dates in the client.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Callable, Iterable, Protocol
@@ -21,6 +21,7 @@ from .p6_earned_value_defaults import (
     P6EarnedValueDefaultsPolicy,
     stored_defaults,
 )
+from .p6_expense_cost import resolve_expense_costs
 from .p6_expense_repository import P6Expense
 from .scheduling.calendar import WorkingTimeResolver
 from .scheduling.earned_value import (
@@ -237,6 +238,24 @@ def _current_percent(activity: ActivityMaster) -> Decimal:
     return value
 
 
+def _effective_percent(activity: ActivityMaster) -> Decimal:
+    """Help's completion percentage for an activity row, as this loop already reads it.
+
+    Shared with the earned-value row below so an auto-computed expense actual
+    (pages.txt:40242-40244) can never use a different percentage than the activity's
+    own earned value does. The stored percentage is validated first, exactly as the
+    activity branch always did.
+    """
+
+    percent = _current_percent(activity)
+    status = _status_value(activity.status)
+    if status == "COMPLETED" or activity.actual_finish is not None:
+        return Decimal("100")
+    if status == "IN_PROGRESS" or activity.actual_start is not None:
+        return percent
+    return Decimal("0")
+
+
 def _progress_rows(
     baseline: Iterable[P6BaselineActivity],
     activities: Iterable[ActivityMaster],
@@ -294,6 +313,24 @@ def _progress_rows(
             raise P6EarnedValueReadModelError(
                 f"EVM_EXPENSE_ACTIVITY_NOT_IN_BASELINE:{row.activity_id}"
             )
+        if row.auto_compute_actuals and row.activity_id in activity_map:
+            # Help computes this expense's actual from the activity's completion
+            # percentage and lets remaining follow its own equation
+            # (pages.txt:40234-40236, :40242-40244). Only a flagged row is re-derived:
+            # an unflagged row keeps its stored pair, so the deliberate
+            # "unknown remaining poisons the activity" rule is untouched.
+            costs = resolve_expense_costs(
+                planned_cost=row.planned_cost,
+                actual_cost=row.actual_cost,
+                remaining_cost=row.remaining_cost,
+                auto_compute_actuals=True,
+                percent_complete=_effective_percent(activity_map[row.activity_id]),
+            )
+            row = replace(
+                row,
+                actual_cost=costs.actual_cost,
+                remaining_cost=costs.remaining_cost,
+            )
         if row.actual_cost is not None:
             actual_cost[row.activity_id] = (
                 actual_cost.get(row.activity_id, Decimal("0")) + row.actual_cost
@@ -323,11 +360,7 @@ def _progress_rows(
             or status == "IN_PROGRESS"
             or current.actual_start is not None
         )
-        percent = _current_percent(current)
-        if completed:
-            percent = Decimal("100")
-        elif not started:
-            percent = Decimal("0")
+        percent = _effective_percent(current)
         default_remaining = Decimal("0") if completed else None
         result.append(
             EarnedValueProgress(
