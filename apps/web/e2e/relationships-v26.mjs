@@ -21,8 +21,9 @@ import {
   artifactsDir,
   gitHead,
   launchChrome,
-  startManagedRuntime,
+  waitForHttp,
 } from "./preview-e2e.mjs";
+import { attributeWitnessNoise, ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-13";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
@@ -48,7 +49,7 @@ const apiFailures = [];
 const writes = [];
 const scenarios = [];
 const screenshots = [];
-let baseUrl = "";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 
 function log(message) {
   process.stdout.write(`${message}\n`);
@@ -189,8 +190,10 @@ function pickFreshPair(state) {
 }
 
 async function main() {
-  const runtime = await startManagedRuntime();
-  baseUrl = runtime.baseUrl;
+  const witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
+  const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
+  if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
   const chrome = await launchChrome();
   const page = new Page(chrome.cdp);
   await page.initialize();
@@ -435,17 +438,24 @@ async function main() {
 
     return report;
   } finally {
+    if (witness) await witness.stop();
     report.finishedAt = new Date().toISOString();
-    report.status = scenarios.some((item) => item.status === "fail") ? "failed" : "passed";
     report.writes = writes;
-    const reportFile = join(evidenceDir, "relationships-v26.json");
-    writeFileSync(reportFile, JSON.stringify(report, null, 2));
-    log(`\nEvidence: ${reportFile}`);
+    // Scenario 11 asserts that the only console errors this walk produces are the two deliberately refused
+    // relationship mutations; attribute those two by the client's own refusal prefix so the gate judges the
+    // unexplained noise, not the refusals the harness asked for (witness-boot attributeWitnessNoise).
+    attributeWitnessNoise(report, "consoleErrors", [
+      { reason: "duplicate/self-link relationship mutation refused and asserted by scenario 11", token: "Relationship mutation failed", count: 2 },
+    ]);
+    stampWitnessReport(report, scenarios);
+    const json = JSON.stringify(report, null, 2);
+    writeFileSync(join(outDir, "relationships-v26.json"), json);
+    writeFileSync(join(evidenceDir, "relationships-v26.json"), json);
+    log(`\nEvidence: ${join(evidenceDir, "relationships-v26.json")}`);
     log(`Screenshots: ${screenshots.length}`);
     log(`Exceptions: ${exceptions.length}, console errors: ${consoleErrors.length}, 5xx: ${apiFailures.length}`);
     page.cdp.close();
     await chrome.stop();
-    await runtime.stop();
   }
 }
 

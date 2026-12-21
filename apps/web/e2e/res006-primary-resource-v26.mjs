@@ -29,8 +29,9 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4189";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
 const outDir = join(artifactsDir, "res006-primary-resource-v26");
@@ -268,6 +269,11 @@ const tablePrimaryResourceCleared = (activityId) => `(() => {
 let CURRENT_ACTIVITY = "";
 
 async function main() {
+  /* CI runs this harness with CUBI_PREVIEW_URL unset and never starts a server of its own, so the
+     target has to be resolved through the shared boot helper: attach when the environment names a
+     preview, otherwise boot a managed one on a free port with its own temp database. */
+  const witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
   const chrome = await launchChrome();
@@ -334,9 +340,7 @@ async function main() {
   };
 
   function writeReport() {
-    report.scenarios = scenarios;
-    report.passed = scenarios.filter((entry) => entry.status === "pass").length;
-    report.failed = scenarios.filter((entry) => entry.status === "fail").length;
+    stampWitnessReport(report, scenarios);
     const json = JSON.stringify(report, null, 2);
     writeFileSync(join(outDir, "res006-primary-resource-v26.json"), json);
     writeFileSync(join(evidenceDir, "res006-primary-resource-v26.json"), json);
@@ -663,6 +667,7 @@ async function main() {
     writeReport();
     try { page.cdp.close(); } catch {}
     try { chrome.child?.kill("SIGKILL"); } catch {}
+    if (witness) await witness.stop();
   }
 
   const failed = scenarios.filter((entry) => entry.status !== "pass").length;
