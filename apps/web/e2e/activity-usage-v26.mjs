@@ -142,6 +142,10 @@ const usageState = `(() => {
         available: list("[data-usage-field-available]"),
         chosen: list("[data-usage-field-selected]"),
         addDisabled: dialog.querySelector("[data-usage-field-add]")?.hasAttribute("disabled") ?? null,
+        removeDisabled: dialog.querySelector("[data-usage-field-remove]")?.hasAttribute("disabled") ?? null,
+        removeAllDisabled: dialog.querySelector("[data-usage-field-remove-all]")?.hasAttribute("disabled") ?? null,
+        moveLeftDisabled: dialog.querySelector("[data-usage-field-move-left]")?.hasAttribute("disabled") ?? null,
+        moveRightDisabled: dialog.querySelector("[data-usage-field-move-right]")?.hasAttribute("disabled") ?? null,
         errorVisible: note ? !note.hasAttribute("hidden") : null,
       };
     })(),
@@ -443,7 +447,17 @@ async function main() {
       ]), `available options ${JSON.stringify(dialog.available)}`);
       assert(dialog.available.slice(0, 2).every((row) => !row.disabled), "a stored field is offered as disabled");
       assert(dialog.available.slice(2).every((row) => row.disabled && /^Not available: the range of financial periods/.test(row.title ?? "")), `financial-period rows ${JSON.stringify(dialog.available.slice(2))}`);
-      assert(dialog.addDisabled === true, "Add is enabled while no row is active");
+      // The draft seeds `active` from the first chosen field (workspace-usage-spreadsheet-options.ts:467), so
+      // Add is live at open, and for a field that is already chosen it must be a no-op rather than a duplicate (:484).
+      assert(dialog.chosen[0].active === true, `no chosen row is active at open ${JSON.stringify(dialog.chosen)}`);
+      assert(dialog.available.every((row) => !row.active), `an available row is active at open ${JSON.stringify(dialog.available)}`);
+      assert(dialog.addDisabled === false, `Add is gated while a chosen row is active ${JSON.stringify(dialog)}`);
+      assert(dialog.removeDisabled === false && dialog.moveLeftDisabled === false && dialog.moveRightDisabled === false, `the reorder controls are gated with an active row ${JSON.stringify(dialog)}`);
+      await page.click("[data-usage-field-add]");
+      await sleep(200);
+      const afterAdd = (await page.evaluate(usageState)).fieldsDialog;
+      assert(JSON.stringify(afterAdd?.chosen.map((row) => row.field)) === JSON.stringify(["budgeted_units", "budgeted_cost"]), `Add duplicated the active field ${JSON.stringify(afterAdd?.chosen)}`);
+      assert(afterAdd?.errorVisible === false, "the no-op Add raised the empty-selection error");
 
       // Help :19795-19800: the arrow buttons order the Selected Options list, and the grid follows it.
       await page.click('[data-usage-field-selected] [data-usage-field-row="budgeted_cost"]');
@@ -492,6 +506,10 @@ async function main() {
       await sleep(250);
       view = await page.evaluate(usageState);
       assert(view.fieldsDialog?.errorVisible === true, `an empty field list was accepted silently ${JSON.stringify(view.fieldsDialog)}`);
+      // An empty list has no active row, so every verb that needs one is gated, not merely inert.
+      assert(view.fieldsDialog?.addDisabled === true, `Add stayed live with nothing selected ${JSON.stringify(view.fieldsDialog)}`);
+      assert(view.fieldsDialog?.removeDisabled === true && view.fieldsDialog?.moveLeftDisabled === true && view.fieldsDialog?.moveRightDisabled === true, `a row verb stayed live with nothing selected ${JSON.stringify(view.fieldsDialog)}`);
+      assert(view.fieldsDialog?.removeAllDisabled === true, "Remove All stayed live on an empty list");
       assert(JSON.stringify(view.fields) === JSON.stringify(["budgeted_cost", "budgeted_units", "remaining_units"]), `the refused Apply changed the grid to ${view.fields}`);
 
       // Default restores the documented pair, OK closes, and a later custom order survives a full reload.
