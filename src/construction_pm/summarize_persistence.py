@@ -628,6 +628,10 @@ class ProjectSummaryStore(Protocol):
         self, *, tenant_id: str, project_id: str
     ) -> tuple[dict[str, Any], ...]: ...  # pragma: no cover
 
+    def clear_baseline_rows(
+        self, *, tenant_id: str, project_id: str, source_id: str
+    ) -> int: ...  # pragma: no cover
+
     def replace_periods(
         self,
         *,
@@ -963,6 +967,29 @@ class SQLiteProjectSummaryStore(ProjectSummaryStore):
             (tenant_id, project_id),
         ).fetchall()
         return _baseline_view(rows)
+
+    def clear_baseline_rows(
+        self, *, tenant_id: str, project_id: str, source_id: str
+    ) -> int:
+        """BASE-001 — drop the baseline half that a deleted snapshot authored.
+
+        ``project_baseline_rollup`` stores the source it rolled from, so a row whose ``source_id`` is a
+        baseline that no longer exists would make the Project Baseline register claim a snapshot the
+        project cannot show. The delete is narrow (only that source), the rows are re-creatable by the
+        next Summarize run, and it does not bump the project revision because a rollup is derived
+        register data, not plan data — the same reason ``write_baseline_rows`` overwrites in place.
+        """
+
+        _require_scope(tenant_id=tenant_id, project_id=project_id)
+        if not isinstance(source_id, str) or not source_id.strip():
+            raise ProjectSummaryError("BASELINE_ROLLUP_SOURCE_INVALID")
+        with self.connection:
+            cursor = self.connection.execute(
+                "DELETE FROM project_baseline_rollup "
+                "WHERE tenant_id=? AND project_id=? AND source_id=?",
+                (tenant_id, project_id, source_id),
+            )
+            return int(cursor.rowcount or 0)
 
     def list_periods(
         self,

@@ -11,6 +11,12 @@ import {
   renderBaselineAssignDialog,
   renderBaselineUpdateDialog,
   renderBaselineHistoryDialog,
+  BASELINE_ACTIVE_NOTE,
+  BASELINE_PROJECT_SLOT_NOTE,
+  createBaselineMaintainDialogState,
+  deleteFailureCopy,
+  handleBaselineMaintainAction,
+  renderBaselineMaintainDialog,
 } from "./baseline-dialogs.js";
 import {
   assignBaselineRole,
@@ -58,6 +64,10 @@ class FakeTransport implements ApiTransport {
   }
   async post<I, O>(path: string, request: I, context: ProjectContext): Promise<ApiResult<O>> {
     this.calls.push({ method: "POST", path, request });
+    return this.next<O>();
+  }
+  async delete<I, O>(path: string, request: I, context: ProjectContext): Promise<ApiResult<O>> {
+    this.calls.push({ method: "DELETE", path, request });
     return this.next<O>();
   }
   private next<T>(): ApiResult<T> {
@@ -647,4 +657,247 @@ test("history rows read the register's own columns, including a slot with no ver
   assert.match(fa, /<td>پروژهٔ فعلی<\/td>/);
   assert.match(fa, /<td>جایگزینی مبنا<\/td>/);
   assert.match(fa, /<td>انتساب<\/td>/);
+});
+
+/* BASE-001 — the Maintain Baselines dialog: Help's "Select the baseline ... click Delete, then click Yes". */
+
+const MAINTAIN_OPEN = { ...createBaselineMaintainDialogState(), open: true };
+
+test("maintain dialog is invisible until Help's menu command opens it", () => {
+  assert.equal(renderBaselineMaintainDialog("en", createBaselineMaintainDialogState(), BASELINES, SUMMARY), "");
+});
+
+test("maintain dialog lists every stored baseline and offers Delete only where it can succeed", () => {
+  const html = renderBaselineMaintainDialog("en", MAINTAIN_OPEN, BASELINES, SUMMARY);
+  assert.match(html, /data-baseline-dialog="maintain"/);
+  assert.match(html, /<h2 id="cp-baseline-maintain-heading">Maintain Baselines<\/h2>/);
+  assert.match(html, /data-baseline-row="BL-1"/);
+  assert.match(html, /data-baseline-row="BL-2"/);
+  // BL-1 is the Primary Baseline, so Help's note stands where the button would be.
+  assert.match(
+    html,
+    /data-baseline-undeletable="BASELINE_ACTIVE_CANNOT_DELETE:PRIMARY"/
+  );
+  assert.match(html, /You cannot delete an active baseline: this baseline is the Primary Baseline\./);
+  assert.equal(
+    html.includes('data-baseline-maintain-action="delete" data-baseline-id="BL-1"'),
+    false
+  );
+  assert.match(html, /data-baseline-maintain-action="delete" data-baseline-id="BL-2"/);
+});
+
+test("maintain dialog answers in Persian when the workspace is Persian", () => {
+  const html = renderBaselineMaintainDialog("fa", MAINTAIN_OPEN, BASELINES, SUMMARY);
+  assert.match(html, /<h2 id="cp-baseline-maintain-heading">نگهداری مبناها<\/h2>/);
+  assert.match(html, /نمی‌توانید مبنای فعال را حذف کنید؛ این مبنا مبنای اصلی پروژه است\./);
+  assert.match(html, />حذف</);
+});
+
+test("the Project Baseline row says which field blocks it, and does not call it active", () => {
+  const held: BaselineSummary = {
+    ...SUMMARY,
+    roles: { ...SUMMARY.roles, PROJECT: SUMMARY.roles.PRIMARY, PRIMARY: null },
+  };
+  const html = renderBaselineMaintainDialog("en", MAINTAIN_OPEN, BASELINES, held);
+  assert.match(html, /data-baseline-undeletable="BASELINE_PROJECT_SLOT_IN_USE"/);
+  assert.match(html, /This baseline is the Project Baseline\. Assign another source to that field/);
+  assert.equal(html.includes(BASELINE_ACTIVE_NOTE.PRIMARY.en), false);
+  assert.match(html, /Project Baseline<\/span>/);
+});
+
+test("an empty register says so instead of rendering a headerless table", () => {
+  const html = renderBaselineMaintainDialog("en", MAINTAIN_OPEN, [], SUMMARY);
+  assert.match(html, /No baselines are stored for this project\./);
+  assert.equal(html.includes("<table>"), false);
+  const fa = renderBaselineMaintainDialog("fa", MAINTAIN_OPEN, [], SUMMARY);
+  assert.match(fa, /هیچ مبنایی برای این پروژه ذخیره نشده است\./);
+});
+
+test("the confirm step is Help's second click and names the snapshot it will remove", () => {
+  const html = renderBaselineMaintainDialog(
+    "en",
+    { ...MAINTAIN_OPEN, step: "confirm", pending: "BL-2" },
+    BASELINES,
+    SUMMARY
+  );
+  assert.match(html, /Delete the baseline BL-2 — Secondary baseline\?/);
+  assert.match(html, /data-baseline-maintain-action="yes"/);
+  assert.match(html, /data-baseline-maintain-action="no"/);
+  // The list is replaced, not doubled: the operator cannot click Delete twice at once.
+  assert.equal(html.includes('data-baseline-maintain-action="delete"'), false);
+});
+
+test("a busy dialog disables both the row buttons and the confirmation", () => {
+  const busy = { ...MAINTAIN_OPEN, busy: true };
+  const list = renderBaselineMaintainDialog("en", busy, BASELINES, SUMMARY);
+  assert.match(
+    list,
+    /data-baseline-maintain-action="delete" data-baseline-id="BL-2" disabled>/
+  );
+  const confirm = renderBaselineMaintainDialog(
+    "en",
+    { ...busy, step: "confirm", pending: "BL-2" },
+    BASELINES,
+    SUMMARY
+  );
+  assert.match(confirm, /data-baseline-maintain-action="yes" disabled>/);
+  assert.match(confirm, /data-baseline-maintain-action="no" disabled>/);
+});
+
+test("the success line reports what actually left the registers", () => {
+  const html = renderBaselineMaintainDialog(
+    "en",
+    {
+      ...MAINTAIN_OPEN,
+      receipt: {
+        baselineId: "BL-2",
+        name: "Secondary baseline",
+        baselineType: "SECONDARY",
+        sourceRevision: 6,
+        activitiesDeleted: 2,
+        rollupRowsCleared: 3,
+      },
+    },
+    BASELINES,
+    SUMMARY
+  );
+  assert.match(
+    html,
+    /Baseline BL-2 deleted; 2 baseline activity windows and 3 project-baseline rows were removed with it\./
+  );
+});
+
+test("open, delete, no and close walk the two steps Help describes", async () => {
+  const transport = new FakeTransport();
+  const opened = await handleBaselineMaintainAction(
+    transport,
+    CONTEXT,
+    createBaselineMaintainDialogState(),
+    SUMMARY,
+    "open"
+  );
+  assert.deepEqual(opened, MAINTAIN_OPEN);
+  const asked = await handleBaselineMaintainAction(
+    transport,
+    CONTEXT,
+    opened,
+    SUMMARY,
+    "delete",
+    "BL-2"
+  );
+  assert.equal(asked.step, "confirm");
+  assert.equal(asked.pending, "BL-2");
+  assert.equal(asked.receipt, null);
+  const declined = await handleBaselineMaintainAction(transport, CONTEXT, asked, SUMMARY, "no");
+  assert.equal(declined.step, "list");
+  assert.equal(declined.pending, "");
+  assert.equal(declined.open, true);
+  assert.equal(transport.calls.length, 0);
+  const closed = await handleBaselineMaintainAction(transport, CONTEXT, declined, SUMMARY, "close");
+  assert.deepEqual(closed, createBaselineMaintainDialogState());
+});
+
+test("a Delete click with no row, and a Yes with nothing pending, change nothing", async () => {
+  const transport = new FakeTransport();
+  const same = await handleBaselineMaintainAction(transport, CONTEXT, MAINTAIN_OPEN, SUMMARY, "delete");
+  assert.deepEqual(same, MAINTAIN_OPEN);
+  const noPending = { ...MAINTAIN_OPEN, step: "confirm" as const, pending: "" };
+  const answered = await handleBaselineMaintainAction(transport, CONTEXT, noPending, SUMMARY, "yes");
+  assert.deepEqual(answered, noPending);
+  assert.equal(transport.calls.length, 0);
+  const unknown = await handleBaselineMaintainAction(transport, CONTEXT, noPending, SUMMARY, "maybe");
+  assert.deepEqual(unknown, noPending);
+});
+
+test("yes runs the delete and the receipt lands on the list step", async () => {
+  const transport = new FakeTransport();
+  transport.responses.push({
+    ok: true,
+    data: {
+      kind: "p6_baseline_deleted",
+      scope: { tenant_id: "t1", project_id: "project-1", project_revision: 7 },
+      baseline_id: "BL-2",
+      name: "Secondary baseline",
+      baseline_type: "SECONDARY",
+      source_revision: 6,
+      activities_deleted: 2,
+      rollup_rows_cleared: 3,
+    },
+  });
+  const confirmed = { ...MAINTAIN_OPEN, step: "confirm" as const, pending: "BL-2" };
+  const done = await handleBaselineMaintainAction(transport, CONTEXT, confirmed, SUMMARY, "yes");
+  assert.deepEqual(
+    transport.calls.map((call) => [call.method, call.path, call.request]),
+    [
+      [
+        "DELETE",
+        "/api/projects/project-1/p6/baselines/BL-2",
+        { contract_version: "p6-baseline-delete.v1", expected_revision: 7 },
+      ],
+    ]
+  );
+  assert.equal(done.step, "list");
+  assert.equal(done.pending, "");
+  assert.equal(done.busy, false);
+  assert.equal(done.error, null);
+  assert.equal(done.receipt?.baselineId, "BL-2");
+  assert.equal(done.receipt?.activitiesDeleted, 2);
+  assert.equal(done.receipt?.rollupRowsCleared, 3);
+  // The receipt renders through the same dialog function the register uses.
+  const html = renderBaselineMaintainDialog("en", done, BASELINES, SUMMARY);
+  assert.match(html, /Baseline BL-2 deleted; 2 baseline activity windows and 3 project-baseline rows/);
+});
+
+test("a snapshot that left the register between the list and the click is still named", async () => {
+  const transport = new FakeTransport();
+  transport.responses.push({ ok: false, error: { code: "BASELINE_NOT_FOUND", retryable: false, message_key: "error.p6.baseline.not_found", available_actions: [] } });
+  const confirmed = { ...MAINTAIN_OPEN, step: "confirm" as const, pending: "BL-9" };
+  const failed = await handleBaselineMaintainAction(transport, CONTEXT, confirmed, SUMMARY, "yes");
+  assert.equal(failed.error, "BASELINE_NOT_FOUND");
+  assert.equal(failed.step, "list");
+  assert.equal(failed.pending, "");
+  assert.equal(failed.failed, "BL-9");
+  assert.equal(failed.receipt, null);
+  const html = renderBaselineMaintainDialog("en", failed, BASELINES, SUMMARY);
+  assert.match(html, /The baseline BL-9 is no longer stored; refresh the register\./);
+});
+
+test("a refusal the client can see never becomes a request, and reads the same sentence", async () => {
+  const transport = new FakeTransport();
+  const confirmed = { ...MAINTAIN_OPEN, step: "confirm" as const, pending: "BL-1" };
+  const refused = await handleBaselineMaintainAction(transport, CONTEXT, confirmed, SUMMARY, "yes");
+  assert.equal(transport.calls.length, 0);
+  assert.equal(refused.error, "BASELINE_ACTIVE_CANNOT_DELETE:PRIMARY");
+  assert.equal(refused.failed, "BL-1");
+  const html = renderBaselineMaintainDialog("en", refused, BASELINES, SUMMARY);
+  assert.match(html, /class="cp-baseline-error" role="alert">You cannot delete an active baseline: this baseline is the Primary Baseline\.</);
+});
+
+test("deleteFailureCopy answers every code this route can return", () => {
+  assert.equal(
+    deleteFailureCopy("en", "BASELINE_ACTIVE_CANNOT_DELETE:TERTIARY", "BL-4"),
+    BASELINE_ACTIVE_NOTE.TERTIARY.en
+  );
+  assert.equal(
+    deleteFailureCopy("fa", "BASELINE_ACTIVE_CANNOT_DELETE:SECONDARY", "BL-4"),
+    BASELINE_ACTIVE_NOTE.SECONDARY.fa
+  );
+  assert.equal(
+    deleteFailureCopy("fa", "BASELINE_ACTIVE_CANNOT_DELETE:PROJECT", "BL-4"),
+    "نمی‌توانید مبنای فعال را حذف کنید."
+  );
+  assert.equal(
+    deleteFailureCopy("en", "BASELINE_PROJECT_SLOT_IN_USE", "BL-4"),
+    BASELINE_PROJECT_SLOT_NOTE.en
+  );
+  assert.match(deleteFailureCopy("en", "BASELINE_NOT_FOUND", "BL-7"), /baseline BL-7 is no longer stored/);
+  assert.match(
+    deleteFailureCopy("en", "BASELINE_DELETE_STALE_REVISION", "BL-7"),
+    /The project changed since this register was read/
+  );
+  assert.equal(
+    deleteFailureCopy("en", "BASELINE_DELETE_CONTRACT_VERSION_UNSUPPORTED", "BL-7"),
+    "Baseline delete failed (BASELINE_DELETE_CONTRACT_VERSION_UNSUPPORTED)"
+  );
+  assert.match(deleteFailureCopy("fa", "BASELINE_NOT_FOUND", "BL-7"), /مبنای BL-7 دیگر ذخیره نشده است/);
 });
