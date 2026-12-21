@@ -9028,11 +9028,17 @@ runtime, so the runner dispatched a fifth time on the tip this register is commi
 testedCodeSha=59b3dd37b` for `code-separator-ceilings-v26/witness.json` (`VERDICT ok artifacts=1 red=0
 fixtures_skipped=0 expect=59b3dd37b`, captured 2026-12-21T05:14:01.689Z, `CUBI_TESTED_CODE_SHA=59b3dd37b…`,
 run created 05:12:33Z and completed 05:14:33Z), so the harness, bundle and preview runtime the runner
-drove - including ADM-004f's nine new runtime lines - are the ones that land. The only commits after
-`59b3dd37b` are this register's own line-number re-pins and `784f4bfde` (#2642), which repairs three
-harnesses line 2 owns and adds a Python boot-contract test: `git diff --name-only 59b3dd37b HEAD --
-apps/web/src src/construction_pm apps/web/e2e/code-separator-ceilings-v26.mjs` returns nothing, so the
-bundle the fifth dispatch loaded and the harness it drove are byte-identical on the landing tip.
+drove - including ADM-004f's nine new runtime lines - are the ones that land. #2642 (`784f4bfde`) then
+repaired three harnesses line 2 owns and added a Python boot-contract test, and BASE-001 (`31d5aa09a`)
+moved that runtime again, so the runner dispatched a sixth time on the tip this register lands on: run
+50737939197 answers `verdict=GREEN status=passed scenarios=6 pass=6 fail=0 gitHead=1277dc7e7
+testedCodeSha=1277dc7e7` for `code-separator-ceilings-v26/witness.json` (`VERDICT ok artifacts=1 red=0
+fixtures_skipped=0 expect=1277dc7e7`, captured 2026-12-21T05:49:34.033Z,
+`CUBI_TESTED_CODE_SHA=1277dc7e7ca9f9fe8fef342e267c70457e39f8f8`, run created 05:47:45Z and completed
+05:50:06Z). Certified head and landing head are the same commit for every path the witness reads: the
+five earlier dispatches each pinned their own tip, and
+`git diff --name-only 1277dc7e7 HEAD -- apps/web/src src/construction_pm` returns nothing, so the bundle
+the sixth dispatch loaded and the harness it drove are the ones that land.
 
 **The one product change.** The dictionary note #2627 ships named one coordinate twice and disagreed
 with itself: the English half printed "(Help p. 38)" and the Persian half "(Help ص ۵)" for the same
@@ -9111,13 +9117,14 @@ defect worth keeping: `stampWitnessReport` (witness-boot.mjs:74-82) certified th
 scenarios as `status=passed scenarios=3`, which the CI verdict step would read as GREEN, so the harness
 now records each scenario that did not complete as a failed leg before stamping (legs 3-6 reported
 `scenarios=6 pass=4 fail=2` instead), and `ci-witness-verdict.mjs` refused leg 7's stale file with
-`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. Main moved nine times under this branch
+`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. Main moved ten times under this branch
 (`11c283e80`, `3ea8a896d` / CB-58, `2527aed38` / SC-42, `2733cdb36` / ACT-015, `32262b5d1` / WS-003,
-`0751e1680` / SC-43, `547a4c054` / L3 group 6, `c303e6b3b` / ADM-004f, `784f4bfde` / #2642), and the gate
-re-ran on every combined tip that moved a file this row measures; the last is `c4d999bb6` (parents
-`ad65aa5cc`, `784f4bfde`), `HEAD..origin/main` = 0,
-`git status --porcelain --untracked-files=no` empty - the only untracked paths are two scratch scripts
-another line left under `docs/workspace/evidence/`, untouched here - and the carry is
+`0751e1680` / SC-43, `547a4c054` / L3 group 6, `c303e6b3b` / ADM-004f, `784f4bfde` / #2642,
+`31d5aa09a` / BASE-001 #2643), and the gate
+re-ran on every combined tip that moved a file this row measures; the last is `1277dc7e7` (parents
+`9d72ced9c`, `31d5aa09a`), `HEAD..origin/main` = 0,
+`git status --porcelain` empty in both shapes - the two scratch scripts another line had left under
+`docs/workspace/evidence/` are no longer untracked because #2643 committed them - and the carry is
 proved by blob both ways:
 `witness-boot.test.mjs` `b36489688f4…`, `workspace-window-tabs-v26.mjs` `249b6bfdb14…` and
 `projects-scenario-e2e.mjs` `a3be593b45c…` from main, the harness `175f22f43ed…` from this branch, and
@@ -9160,7 +9167,14 @@ the `ensurePreview` boot path and lands `tests/test_witness_ci_boot_contract.py`
 with four planted mutants, two single-rule mutants and one reverse control over every `-v26.mjs` in the
 tree). None of that is imported by this harness, whose own blob is `175f22f43ed…` on both sides of the
 merge, so the client gate was carried rather than re-run, and it is CI's python legs that read this
-branch's harnesses against the new contract.
+branch's harnesses against the new contract. The tenth move (BASE-001, `31d5aa09a`, #2643) cannot be
+carried at all: it creates `src/construction_pm/p6_baseline_delete.py` (195 lines, `781c4a5b841…`) and
+`tests/test_p6_baseline_delete.py` (650, `2f220c2ad25…`), adds 11 lines to
+`src/construction_pm/preview/runtime.py` - the runtime this harness boots, now `d9cf5d0ee83…` where
+ADM-004f had left `8f92487ac54…` - and retypes three client files this bundle carries
+(`baseline-dialogs.ts` to 688 lines `0ec1114ae2f…`, `baseline-maintain.ts` to 756 `acfcf9cdabf…`,
+`workspace-cost.ts` to 1,599 `6fb5eb73e3d…`), so the whole cheap gate re-ran on the merged tip `1277dc7e7`
+and the runner certified that same tip rather than an ancestor of it.
 `workspace-dialogs.ts` lands as `4f0e654abb5`, not as this branch's `8c1002b147d`:
 ACT-015 retypes `activityTopLayout` to the print model's own union in the same file, and the merge keeps
 both - that type change plus this row's six citation sites, which still print 72 on the combined tree and
@@ -9174,10 +9188,15 @@ seventeen unit legs (`account-password`, `workspace-code-dictionary`, `workspace
 `workspace-dialog-open-state`, `workspace-dialogs`, `workspace-portfolio`, `workspace-summarize`,
 `workspace-permissions`, `workspace-administration`, `workspace-resources`, `resource-usage`,
 `workspace-desktop-shell`, `workspace-view`, `workspace-toolbar-rails`, `workspace-page-setup`, and
-ACT-015's two spreadsheet legs) answer 702 passed / 0 failed / 0 skipped on `e553314ce` - eight more
+ACT-015's two spreadsheet legs) answer 702 passed / 0 failed / 0 skipped on `e553314ce` and again,
+unchanged, on the tenth merged tip `1277dc7e7` - eight more
 than the 694 that `ac30a8f0c` measured, and all eight are ADM-004f's, since `workspace-administration.test.ts`
-grew from 178 to 186 top-level legs while no other leg in the list changed - the five e2e instrument tests
-answer 58 / 0 / 0, and the five esbuild entries build a 6,378,275-byte `main.bundle.js`
+grew from 178 to 186 top-level legs while no other leg in the list changed; BASE-001's own four new legs
+(`workspace-cost.test.ts` 19 → 23 top-level `test(`) sit in a file this seventeen-leg set does not run, which
+is why the count does not move - the five e2e instrument tests
+answer 58 / 0 / 0 on both tips, and the five esbuild entries build a 6,393,026-byte `main.bundle.js`
+(14,751 bytes larger than the 6,378,275 `e553314ce` produced, which is BASE-001's baseline-maintain flow
+entering the bundle)
 carrying "(Help p. 72)" three times, "(Help p. 38)" zero
 times and the Persian half three times as esbuild's ascii escape `(Help \u0635 \u06F7\u06F2)` with the
 retired `(Help ص ۵)` zero times. `preflight-witness-hooks.mjs` on the shipped harness resolves 22/22
@@ -9240,4 +9259,4 @@ Ch.2 Top Layout toolbar family, which is the third route to that same pane. Prod
 harness only as a committed test. The living section above the limit does not move: the limit stays
 396, the headings of rows 76 to 83 stay at 8226, 8328, 8418, 8558, 8632, 8737, 8803 and
 8874, and this row's heading sits at 8997 among 84 `## ` headings in
-9243 lines.
+9262 lines.
