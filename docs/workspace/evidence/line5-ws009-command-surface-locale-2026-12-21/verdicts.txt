@@ -44,3 +44,10 @@ command: compare the nine frames of the two runs, byte for byte
 png sha256 comparison vs the superseded run: identical=9 differ=0 absent=0
 # identical frames on two heads is the evidence that the rebase moved a commit id, not the behaviour the witness
 # measures. It is not a substitute for the run itself: only 50728837650's report names a reachable head.
+
+== 5. does the branch head still deserve this witness? (files the harness exercises, witnessed head..branch head)
+command: git diff --name-only e1ba9d42be66ea96de6c3aed88f92032a188fed8..HEAD -- apps/web | wc -l ; git diff --name-only e1ba9d42be66ea96de6c3aed88f92032a188fed8..HEAD | wc -l
+apps/web changed=0  everything changed=21
+# the commits after the witness touch docs only, so the product and the harness the report measured are the
+# bytes this branch merges. That is why the row was re-attested from the existing artifact instead of burning a
+# third serialised witness slot on a no-op re-run.

@@ -3473,7 +3473,7 @@ than decorative. `CB53_SYNC_CONTROL=1` → 6/6 refused.
 locales still fall back to English for most command labels (120-142 of 351 shell labels, the six catalog locales
 139-142 and German and Chinese 120 and 121 through the shared sentence table), which is the documented contract and the
 split report's language-pack dependency. WS-009 stays WIRED_WRITE and matrix line 39 is not promoted on this run. The
-witnessed head is a PR-head commit that a squash-merge leaves unreachable from `main`; the durable proof is the artifact
+witnessed head is a commit inside the PR that a squash-merge leaves unreachable from `main` — and after the rebase it is an ancestor of the branch head rather than the head itself, with `apps/web` byte-identical between the two (0 files moved), which is why the row was re-attested from the existing artifact instead of spending a third witness slot; the durable proof is the artifact
 copy in the bundle, re-judgeable with `ci-witness-verdict.mjs <BUNDLE>/reports --expect=e1ba9d42b…`. One instrument
 choice is handed over rather than taken unilaterally: `harness-selectors.test.mjs` already refuses an un-invoked arrow
 in `page.evaluate`, but nothing in CI compiles or executes the *bodies* of those calls, which is what cost two witness

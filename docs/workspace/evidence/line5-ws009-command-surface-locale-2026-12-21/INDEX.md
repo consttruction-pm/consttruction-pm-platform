@@ -103,8 +103,9 @@ that artifact. It does not promote matrix line 39 to VERIFIED, and not for want 
 that locale routing reaches the served DOM, while the row's other half is language-pack content — the eight
 non-Persian locales still resolve 120-142 of 351 shell labels (the six interface-catalog locales 139-142, German and
 Chinese 120 and 121, since they route through the shared sentence table rather than a catalog) and fall back to English
-for the rest, which is the documented contract. The witnessed head is also a PR-head commit that a squash-merge leaves
-unreachable from `main`; what survives is the artifact copy here plus its digest, which is why the bundle is committed
+for the rest, which is the documented contract. The witnessed head is also a commit inside the PR that a squash-merge leaves
+unreachable from `main` — an ancestor of the branch head, with `apps/web` byte-identical between the two, so the
+artifact here and the merged tree describe the same bytes; what survives is the artifact copy here plus its digest, which is why the bundle is committed
 in the same PR as the row it supports.
 
 `scripts/ws009-check-eval-bodies.mjs` has one stated limit: it compiles literal-string `page.evaluate` arguments and
