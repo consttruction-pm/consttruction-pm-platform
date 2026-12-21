@@ -255,14 +255,7 @@ async function loginToPicker(page) {
     assert([0, 200, 302, 303].includes(logoutStatus), `unexpected logout status ${logoutStatus}`);
     await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, ".persona", "persona cards after sign out");
   }
-  const clicked = await page.evaluate(`(() => {
-    const button = document.querySelector('button[name="role"][value=${JSON.stringify(persona)}])
-      ?? [...document.querySelectorAll("form button")].find((item) => (item.textContent || "").trim().startsWith(${JSON.stringify(persona)}));
-    if (!button) return false;
-    button.click();
-    return true;
-  })()`);
-  assert(clicked, `${persona} login button is missing`);
+  await page.click(`button[name="role"][value="${persona}"]`);
   await page.waitForSelector("[data-project-id]", "project picker");
   await sleep(900);
 }
@@ -335,6 +328,9 @@ async function main() {
 
     // 01 - the picker's English baseline, captured positionally so 02 can diff against the same elements.
     await scenario("01", "the picker's English captions are recorded as the baseline", async () => {
+      // Pinned, not assumed: the bootstrap screen renders whatever locale the browser already carries, so the
+      // baseline every later diff compares against is taken after "en" is selected rather than on first paint.
+      await setBootstrapLanguage(page, "en");
       enPicker = await bootstrapCaptions(page);
       const latinOnly = enPicker.filter((text) => !PERSIAN.test(text) && !CYRILLIC.test(text));
       assert(latinOnly.length >= 5, `only ${latinOnly.length} of ${enPicker.length} picker captions are English`);

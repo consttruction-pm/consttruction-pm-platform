@@ -71,6 +71,11 @@ const HARNESS = [
   // CB-50 and its row has been cited from an isolated local log ever since, so both are re-scored from artifacts.
   "workspace-window-tabs-v26",
   "activity-multi-select-v26",
+  // WS-009: this is a new harness, not a re-score, so it is listed here and given its register row in the same
+  // PR. The order matters both ways: a harness missing from this list is a spec the sync cannot judge, and a
+  // register row missing for a listed harness is a refusal (line ~208) rather than a silent no-op. The row's
+  // VERIFIED status still comes only from the downloaded CI artifact, never from the row being typed up front.
+  "command-surface-locale-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 
