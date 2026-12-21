@@ -19,6 +19,7 @@
  */
 
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
+import { industrySayArgs } from "./workspace-terminology.js";
 
 export const RESOURCE_EXPLORER_API_VERSION = "resource-explorer.v1";
 
@@ -595,7 +596,9 @@ const FIELD_LABELS: Record<string, [string, string]> = {
 export function explorerFieldLabel(field: string, locale: string): string {
   const pair = FIELD_LABELS[field];
   if (!pair) return field.replaceAll("_", " ");
-  return text(locale, pair[0], pair[1]);
+  // A field name the printed table never spells is returned untouched; one it does spell
+  // - planned_units reads "Planned Units" on p. 9 - follows the stored industry.
+  return text(locale, ...industrySayArgs(pair[0], pair[1]));
 }
 
 export function explorerFilterLabel(view: ExplorerView, filter: string, locale: string): string {
@@ -850,7 +853,7 @@ function renderSelection(input: ExplorerPaneInput): string {
   }
   const totals = selection.totals;
   const chips = [
-    ["planned_units", say("Planned Units", "واحد برنامه‌ای")],
+    ["planned_units", say(...industrySayArgs("Planned Units", "واحد برنامه‌ای"))],
     ["actual_units", say("Actual Units", "واحد واقعی")],
     ["remaining_units", say("Remaining Units", "واحد باقی‌مانده")],
     ["assignment_count", say("Assignments", "تخصیص‌ها")],
