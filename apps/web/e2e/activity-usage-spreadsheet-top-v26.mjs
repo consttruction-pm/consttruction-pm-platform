@@ -195,12 +195,48 @@ async function menuRowState(page, menu, command) {
   })()`);
 }
 
+/**
+ * Open the Layout Options bar dialog and wait for it, repeating only the press.
+ *
+ * A /app reload renders progressively (project, layout revision, grid, then the menubar), so the button
+ * that answered clickVisible can be replaced by the next repaint before its handler has opened the dialog.
+ * Run 50782690963 measured that on the served preview: scenario 01's open passed, the open right after
+ * scenario 02's reload (line 725) timed out at the 20 s budget with the click itself reporting "clicked",
+ * and scenarios 03-07 inherited that same abort. apps/web/e2e/activity-shortcuts-v26.mjs:193-217 documents
+ * and repairs the identical race for a keystroke, so the predicate stays exactly as it was and only the
+ * press repeats; each failed attempt records what the page really held, so a bar that genuinely never
+ * opens shows up as diagnostics rather than as a flaky wait.
+ */
 async function openLayoutOptions(page) {
-  await clickVisible(page, "[data-layout-options-open]", "Layout Options bar");
-  await page.waitFor(
-    'document.querySelector("[data-layout-options-dialog]")?.open === true',
-    "layout options dialog",
-  );
+  const OPENED = 'document.querySelector("[data-layout-options-dialog]")?.open === true';
+  const seen = [];
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    await clickVisible(page, "[data-layout-options-open]", "Layout Options bar");
+    try {
+      await page.waitFor(OPENED, `layout options dialog (attempt ${attempt})`, 4000);
+      await sleep(250);
+      return;
+    } catch (error) {
+      seen.push({
+        attempt,
+        ...(await pageEval(page, `(() => {
+          const dialog = document.querySelector("[data-layout-options-dialog]");
+          return {
+            visibleBars: [...document.querySelectorAll("[data-layout-options-open]")]
+              .filter((node) => node.getClientRects().length > 0).length,
+            dialogInDom: Boolean(dialog),
+            dialogOpen: dialog ? dialog.open : null,
+            otherOpenDialogs: [...document.querySelectorAll("dialog[open]")]
+              .map((node) => node.getAttribute("data-desktop-dialog") || "layout-options"),
+            splitLayout: document.querySelector(".cp-p6-split[data-top-layout]")?.dataset.topLayout ?? null,
+            ready: document.readyState,
+          };
+        })()`)),
+      });
+      await sleep(600);
+    }
+  }
+  await page.waitFor(OPENED, `layout options dialog, after ${JSON.stringify(seen)}`);
   await sleep(250);
 }
 
