@@ -3400,7 +3400,7 @@ host and leave every digest describing a file it no longer matches.
 **Scope.** Item 2 of the owner's 2026-12-20 transfer (22 rows ≈ 19.3 working days), matrix line 39, 1.5 working days.
 Line 5 owns the witness; line 3 keeps the matrix, so every ledger touch here is §2.1 append-only on this row's lines
 plus the census re-pin in the same PR. Branch `line5/ws009-command-surface-locales`, witnessed head
-`3cdac0d123216e114fb23f95785dc8d75ef551ca` over main `32262b5d1`, PR #2637.
+`e1ba9d42be66ea96de6c3aed88f92032a188fed8` over main `547a4c054`, PR #2637. The branch was rebased once before merge, because line 3's group 6 landed first; the witness below is the one dispatched on the rebased head.
 
 **What changed.** Two routing defects, one new measurement suite, one new CI-attested harness, and no status promotion:
 
@@ -3434,10 +3434,14 @@ to a non-admin. Run 50721724531 (`0aad921fe`) then died at the same scenario wit
 not a function`, from a shared helper whose body was `({...})()` — parentheses group an object literal, so calling it
 throws, and no syntax error exists anywhere for a compile gate to find.
 
-Run **50723175008** on `3cdac0d12` is the witness: 12 scenarios, 12 pass / 0 fail, `exceptions=0 consoleErrors=0
-apiFailures=0`, 9 screenshots, finished `2026-12-21T03:47:11.551Z`. The committed gate judges the downloaded artifact
+Run **50728837650** on `e1ba9d42b` is the witness: 12 scenarios, 12 pass / 0 fail, `exceptions=0
+consoleErrors=0 apiFailures=0`, 9 screenshots, finished `2026-12-21T04:34:26.423Z`. It is the
+second green run of this harness: 50723175008 on `3cdac0d12` read GREEN as well, and the rebase
+that left that commit unreachable from the branch is what required the re-dispatch. All nine PNGs
+and every measured cell are byte-identical between the two runs, which is the check that says the
+rebase moved a commit id and not the behaviour. The committed gate judges the downloaded artifact
 and this bundle's copy identically (`FILE command-surface-locale-v26/report.json verdict=GREEN status=passed
-scenarios=12 pass=12 fail=0 gitHead=3cdac0d12 testedCodeSha=3cdac0d12`, `VERDICT ok artifacts=1 red=0`), and
+scenarios=12 pass=12 fail=0 gitHead=e1ba9d42b testedCodeSha=e1ba9d42b`, `VERDICT ok artifacts=1 red=0`), and
 `--expect` is the dispatched head, so a report from any other commit is refused — which is the third control in
 `controls.txt` rather than an assumption.
 
@@ -3447,10 +3451,17 @@ src/bootstrap-labels.test.ts` → 15/15 pass; `npx tsx --test apps/web/e2e/harne
 `scan-shortcut-catalogue.mjs --check` → CHECK OK 27 rows; `build-toolbar-parity.mjs --check` → 139 rows;
 `build-help-coverage-matrix.mjs --check` → 974 topics. Two pre-dispatch gates were added for the two failure classes
 above. `ws009-check-eval-bodies.mjs` extracts and compiles every literal `page.evaluate` body — this harness reports
-`evaluate bodies=12 syntaxErrors=0 nonLiteralArgs=0`, and six harnesses already witnessed green in CI are listed beside
-it as controls, because its first version produced a false red on `toolbar-rails-v26` by stubbing an interpolation
-inside a quoted selector into a double-quoted string. `ws009-run-eval-bodies.mjs` executes those bodies against a fake
-DOM: 3/3 planted mutants caught, `evaluate bodies=12 nonLiteralArgs=0 runtimeErrors=0` on the witnessed harness, and on
+`evaluate bodies=12 syntaxErrors=0 nonLiteralArgs=0`, and nine harnesses already witnessed green
+in CI are listed beside it as controls, because it produced a false red on a green harness twice
+over: first on `toolbar-rails-v26`, where an interpolation inside a quoted selector was stubbed
+into a double-quoted string, then on `wbs-hierarchy-v26`, whose `${cond ? "" : `body: …`}` first
+truncated the capture at the inner backtick and then parsed as a quoted token in an object
+literal. An interpolation is now stubbed three ways and counted as an error only when every shape
+fails to parse, and the planted file — three valid shapes, two broken outer bodies, one called
+object literal — is what says the three shapes did not simply mute the gate.
+`ws009-run-eval-bodies.mjs` executes those bodies against a fake
+DOM: 3/3 planted mutants caught, `evaluate bodies=12 nonLiteralArgs=0 runtimeErrors=0` on the witnessed harness, `210
+bodies … runtimeErrors=0` across all nine CI-green harnesses run together, and on
 the harness as it stood at `0aad921fe` it prints the exact CI failure — line 219 `RUNTIME TypeError: {(intermediate
 value)…} is not a function`, `runtimeErrors=1`, `exit=1` — while the compile gate over the same file says it is fine.
 The ledger gates moved too: `LINE5_CENSUS_CONTROL=1` → 6/6 refused with the plain census at `register=81 rows,
@@ -3463,7 +3474,7 @@ locales still fall back to English for most command labels (120-142 of 351 shell
 139-142 and German and Chinese 120 and 121 through the shared sentence table), which is the documented contract and the
 split report's language-pack dependency. WS-009 stays WIRED_WRITE and matrix line 39 is not promoted on this run. The
 witnessed head is a PR-head commit that a squash-merge leaves unreachable from `main`; the durable proof is the artifact
-copy in the bundle, re-judgeable with `ci-witness-verdict.mjs <BUNDLE>/reports --expect=3cdac0d12…`. One instrument
+copy in the bundle, re-judgeable with `ci-witness-verdict.mjs <BUNDLE>/reports --expect=e1ba9d42b…`. One instrument
 choice is handed over rather than taken unilaterally: `harness-selectors.test.mjs` already refuses an un-invoked arrow
 in `page.evaluate`, but nothing in CI compiles or executes the *bodies* of those calls, which is what cost two witness
 slots — the bundle's two gates are that check, and the day they belong in `apps/web/e2e` is the day line 5 next owns

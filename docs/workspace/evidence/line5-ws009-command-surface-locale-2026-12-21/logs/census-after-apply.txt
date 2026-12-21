@@ -1,5 +1,6 @@
 line5-closure-census.mjs after scenario-register-row-sync.mjs --apply wrote the command-surface-locale-v26 row.
 Register expectation moved from 13 verified rows (80 rows, 5 refusals: logs/census-pin-live.txt) to 14 (81 rows, green).
+Re-run after the rebase restamped the row to head e1ba9d42be66ea96de6c3aed88f92032a188fed8 / run 50728837650: the counts did not move, so the same pin holds.
 
 command: node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs
 census keyboard=136 ({"VERIFIED":96,"BLOCKED":11,"DOCUMENTED DIVERGENCE":29}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})

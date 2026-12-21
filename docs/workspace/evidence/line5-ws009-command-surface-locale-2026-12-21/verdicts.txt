@@ -1,21 +1,23 @@
-WS-009 verdict transcripts, collected 2026-12-21 after run 50723175008 completed.
+WS-009 verdict transcripts, collected 2026-12-21 after run 50728837650 completed.
 The gate is the committed one, docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs; nothing here is a
 second implementation of the verdict. --expect is the dispatched head, so a report from any other commit is red.
+Run 50723175008 on 3cdac0d12 was judged GREEN too and is quoted in section 4; the rebase below is why the row
+rests on 50728837650 instead.
 
 == 1. the downloaded Actions artifact, in the layout CI produced (the gate reads the harness's own directory)
-command: node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs <download>/apps/web/e2e/artifacts/command-surface-locale-v26 --expect=3cdac0d123216e114fb23f95785dc8d75ef551ca
+command: node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs <download>/apps/web/e2e/artifacts/command-surface-locale-v26 --expect=e1ba9d42be66ea96de6c3aed88f92032a188fed8
 instrument ci-witness-verdict.mjs root=D:\CUBI\AppData\Local\cubi-l5-cb55 files=1
-FILE command-surface-locale-v26/report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=3cdac0d12 testedCodeSha=3cdac0d12 capturedAt=2026-12-21T03:47:11.551Z
-VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=3cdac0d12
+FILE command-surface-locale-v26/report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=e1ba9d42b testedCodeSha=e1ba9d42b capturedAt=2026-12-21T04:34:26.423Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=e1ba9d42b
 exit=0
 # Pointing the gate at the parent directory instead prints VERDICT refused reason=no_evidence_json: it lists
 # *.json non-recursively, and one level up the report sits inside <harness>/. The workflow judges the leaf.
 
 == 2. this bundle's own copy, after the Actions artifact expires (30 days)
-command: node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs /d/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/reports --expect=3cdac0d123216e114fb23f95785dc8d75ef551ca
+command: node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs /d/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/reports --expect=e1ba9d42be66ea96de6c3aed88f92032a188fed8
 instrument ci-witness-verdict.mjs root=D:\CUBI\AppData\Local\cubi-l5-cb55 files=1
-FILE reports/command-surface-locale-v26-ci-50723175008.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=3cdac0d12 testedCodeSha=3cdac0d12 capturedAt=2026-12-21T03:47:11.551Z
-VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=3cdac0d12
+FILE reports/command-surface-locale-v26-ci-50728837650.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=e1ba9d42b testedCodeSha=e1ba9d42b capturedAt=2026-12-21T04:34:26.423Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=e1ba9d42b
 exit=0
 
 # Both print the same verdict line over the same bytes; copy 2 is what the register row will rest on in a month.
@@ -23,12 +25,22 @@ exit=0
 # and not a restatement.
 
 == 3. the fields the register row reads, via scripts/ws009-judge.mjs
-command: node /d/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/scripts/ws009-judge.mjs /d/Temp/ws009-art 50723175008 3cdac0d123216e114fb23f95785dc8d75ef551ca
-==== command-surface-locale-v26 run=50723175008 judged=D:\Temp\ws009-art\apps\web\e2e\artifacts\command-surface-locale-v26 gate_exit=0
+command: node /d/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/scripts/ws009-judge.mjs /d/Temp/ws009-art2/command-surface-locale-v26.mjs-witness-ci-50728837650 50728837650 e1ba9d42be66ea96de6c3aed88f92032a188fed8
+==== command-surface-locale-v26 run=50728837650 judged=D:\Temp\ws009-art2\command-surface-locale-v26.mjs-witness-ci-50728837650\apps\web\e2e\artifacts\command-surface-locale-v26 gate_exit=0
 instrument ci-witness-verdict.mjs root=D:\CUBI\AppData\Local\cubi-l5-cb55 files=1
-FILE command-surface-locale-v26/report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=3cdac0d12 testedCodeSha=3cdac0d12 capturedAt=2026-12-21T03:47:11.551Z
-VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=3cdac0d12
-   file=report.json gitHead=3cdac0d123216e114fb23f95785dc8d75ef551ca testedCodeSha=3cdac0d123216e114fb23f95785dc8d75ef551ca status=passed passed=12 failed=0 scenarios=12 finishedAt=2026-12-21T03:47:11.551Z
+FILE command-surface-locale-v26/report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=e1ba9d42b testedCodeSha=e1ba9d42b capturedAt=2026-12-21T04:34:26.423Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=e1ba9d42b
+   file=report.json gitHead=e1ba9d42be66ea96de6c3aed88f92032a188fed8 testedCodeSha=e1ba9d42be66ea96de6c3aed88f92032a188fed8 status=passed passed=12 failed=0 scenarios=12 finishedAt=2026-12-21T04:34:26.423Z
    noise: exceptions=0 consoleErrors=0 apiFailures=0 screenshots=9
    ids: 00:pass 01:pass 02:pass 03:pass 04:pass 05:pass 06:pass 07:pass 08:pass 09:pass 10:pass 11:pass
 exit=0
+
+== 4. the rebase question: is the witnessed head reachable, and did the rebase change what the harness measured?
+command: git merge-base --is-ancestor e1ba9d42be66ea96de6c3aed88f92032a188fed8 HEAD
+reachable_from_branch_head=yes exit=0
+# 3cdac0d12 (run 50723175008) fails this test now: the branch was rebased onto 547a4c054 when line 3's group 6
+# landed, so a ledger row naming it would attest a commit nobody can check out from the merged history.
+command: compare the nine frames of the two runs, byte for byte
+png sha256 comparison vs the superseded run: identical=9 differ=0 absent=0
+# identical frames on two heads is the evidence that the rebase moved a commit id, not the behaviour the witness
+# measures. It is not a substitute for the run itself: only 50728837650's report names a reachable head.

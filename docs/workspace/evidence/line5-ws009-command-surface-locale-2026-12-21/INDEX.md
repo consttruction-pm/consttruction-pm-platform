@@ -7,17 +7,22 @@ days; after that, everything the register claim rests on must still be readable 
 
 Witnessed head (the pushed WS-009 branch head, `line5/ws009-command-surface-locales`):
 
-    3cdac0d123216e114fb23f95785dc8d75ef551ca
+    e1ba9d42be66ea96de6c3aed88f92032a188fed8
+
+The harness went green on `3cdac0d12` first (run 50723175008). The branch was then rebased onto `547a4c054`, because
+line 3's group 6 merged first, and that commit stopped being reachable from the branch — so the register row rests on
+the head above. All nine screenshots and every measured cell are byte-identical between the two runs, which is the
+evidence that the rebase moved a commit id and not the behaviour.
 
 ## What is in this directory
 
 | path | what it is |
 | --- | --- |
-| `reports/command-surface-locale-v26-ci-50723175008.json` | the report the verdict gate judged inside CI, byte-for-byte as downloaded |
-| `logs/command-surface-locale-v26-ci-50723175008.log.txt` | the harness stdout the workflow teed beside the artifact (boot, page, teardown lines) |
+| `reports/command-surface-locale-v26-ci-50728837650.json` | the report the verdict gate judged inside CI, byte-for-byte as downloaded |
+| `logs/command-surface-locale-v26-ci-50728837650.log.txt` | the harness stdout the workflow teed beside the artifact (boot, page, teardown lines) |
 | `logs/measurement-local.txt` | `npx tsx --test src/command-surface-locale-coverage.test.ts src/bootstrap-labels.test.ts` on the witnessed head — 15/15 and the per-locale counts the matrix now quotes |
 | `logs/harness-selectors.txt` | the committed selector guard, 13/13 on the witnessed head (its rule against an un-invoked `page.evaluate` arrow is the cousin of the defect that cost run 50721724531) |
-| `logs/eval-bodies.txt` | `scripts/ws009-check-eval-bodies.mjs` over this harness and six controls, before dispatch |
+| `logs/eval-bodies.txt` | `scripts/ws009-check-eval-bodies.mjs` over this harness and nine CI-green controls, before dispatch |
 | `logs/eval-bodies-run.txt` | `scripts/ws009-run-eval-bodies.mjs` over this harness, its three planted mutants, and the pre-fix head that CI paid for |
 | `logs/parity-checks.txt` | the three parity gates: shortcut catalogue (27 rows), toolbar parity (139), coverage ledger (974 topics) |
 | `logs/census-before-repin.txt` | `line5-closure-census.mjs` plain and in control mode before the WS-009 re-pin — `register=80 rows, line-5 verified=13`, 6/6 falsifications refused |
@@ -25,19 +30,22 @@ Witnessed head (the pushed WS-009 branch head, `line5/ws009-command-surface-loca
 | `logs/census-after-apply.txt` | the census after the row was written from the artifact — `register=81 rows, line-5 verified=14`, GREEN, plus 6/6 falsifications |
 | `logs/register-sync.txt` | `scenario-register-row-sync.mjs` replayed against a pre-apply copy of the register, and its 6 control falsifications |
 | `shots/*.png` | the nine frames the harness wrote inside CI, hashed in `digests.txt` so they survive the run |
-| `verdicts.txt` | `ci-witness-verdict.mjs --expect=3cdac0d123…` over the downloaded directory and over this bundle's own `reports/` |
+| `verdicts.txt` | `ci-witness-verdict.mjs --expect=e1ba9d42b…` over the downloaded directory and over this bundle's own `reports/` |
 | `controls.txt` | the instrument self-tests: census (6 falsifications), register sync (6), the verdict gate against a wrong `--expect`, and both evaluate-body gates |
-| `digests.txt` | sha256 + byte count of every file in this directory, verified by re-hashing (`digest verify ok=28 bad=0 of 28`) |
+| `digests.txt` | sha256 + byte count of every file in this directory (30 files, `digest verify ok=30 bad=0 of 30`), over the bytes git stores: `-text` paths raw, the rest LF-normalised, recorded per line in a `mode=` column and proven against three blobs already in the committed tree |
 | `scripts/ws009-judge.mjs` | run the committed gate over a downloaded artifact directory and print the fields the register row reads |
 | `scripts/ws009-bundle.mjs` | copy report + log into this bundle with digests |
-| `scripts/ws009-check-eval-bodies.mjs` | compile every `page.evaluate` body a harness hands to the browser |
+| `scripts/ws009-check-eval-bodies.mjs` | compile every `page.evaluate` body a harness hands to the browser (three stub shapes per interpolation) |
 | `scripts/ws009-run-eval-bodies.mjs` | execute every one of those bodies against a fake DOM, for the class that compiles and then throws |
+| `scripts/ws009-prefix-harness.mjs` | the harness exactly as it stood at `0aad921fe`, the commit whose CI run died on `({...})()` — the fixture the fake-DOM gate must fire on and the compile gate must not |
+| `scripts/ws009-nested-cases.mjs` | the planted fixture both gates are measured against: three interpolation shapes that must pass, two broken outer bodies and one called object literal that must not |
 
 ## The witness
 
 | harness | run | report | scenarios | pass / fail | register row |
 | --- | --- | --- | --- | --- | --- |
-| `command-surface-locale-v26` | 50723175008 | `report.json` | 12 | 12 / 0 | VERIFIED, 12+0-12 |
+| `command-surface-locale-v26` | 50728837650 | `report.json` | 12 | 12 / 0 | VERIFIED, 12+0-12 |
+| `command-surface-locale-v26` | 50723175008 | `report.json` | 12 | 12 / 0 | the same witness on `3cdac0d12`, superseded by the rebase |
 
 Three dispatches went red before this one, and the journal records all three rather than hiding them. Run
 50712871813 died on a nested quote inside a template literal (the harness's own `SyntaxError`); run 50716737548 on a
@@ -74,19 +82,19 @@ where the resolver used to return 0.
 
 From the repository root, with this directory checked out as `<BUNDLE>`:
 
-    node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs <BUNDLE>/reports --expect=3cdac0d123216e114fb23f95785dc8d75ef551ca
+    node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs <BUNDLE>/reports --expect=e1ba9d42be66ea96de6c3aed88f92032a188fed8
 
 The gate judges the copied reports directly; it does not need the run to still exist. Note that it lists `*.json`
 non-recursively, so a downloaded artifact is judged at `apps/web/e2e/artifacts/<harness>/`, not at its parent — the
 parent prints `VERDICT refused reason=no_evidence_json`, which is recorded in `verdicts.txt` rather than tidied away.
 To re-derive the register row from a copied artifact, point `scenario-register-row-sync.mjs` at a directory laid out as
-the CI one is (`<harness>/report.json`) with `--head=3cdac0d123…` and the matching `--run`.
+the CI one is (`<harness>/report.json`) with `--head=e1ba9d42b…` and the matching `--run`.
 
 `digests.txt` is sha256 over these files, so a host that rewrites line endings would invalidate it; the directory
 carries a `.gitattributes` marking `*.json`, `*.txt` and `*.png` `-text` for exactly that reason (the repository sets
 `core.autocrlf=true`). Re-hash a copy and compare the `sha256=` field that names it:
 
-    sha256sum reports/command-surface-locale-v26-ci-50723175008.json
+    sha256sum reports/command-surface-locale-v26-ci-50728837650.json
 
 ## What this bundle does not claim
 
@@ -100,17 +108,20 @@ unreachable from `main`; what survives is the artifact copy here plus its digest
 in the same PR as the row it supports.
 
 `scripts/ws009-check-eval-bodies.mjs` has one stated limit: it compiles literal-string `page.evaluate` arguments and
-reports a call that passes a function reference (`page.evaluate(menuState, …)`) as `nonLiteralArgs` and skips it. Its
-first version also produced a false positive — an interpolation inside a quoted selector stubbed to `""stub""` — which
-is why the log lists harnesses already witnessed green as controls: a red line on one of them is the instrument's
-fault, and that was the instrument's fault until it tracked string state.
+reports a call that passes a function reference (`page.evaluate(menuState, …)`) as `nonLiteralArgs` and skips it. It
+produced a false red on a CI-green harness three times before the controls said so: an interpolation inside a quoted
+selector stubbed to `""stub""` (`toolbar-rails-v26`), a capture truncated by an inner backtick, and a quoted token
+standing where an interpolation expands to a whole `key: value,` pair (both `wbs-hierarchy-v26`). That is why the log
+lists nine harnesses already witnessed green as controls: a red line on one of them is the instrument's fault, and
+three times it was. The gate now tracks string nesting with a frame stack and stubs each interpolation three ways.
 
 `scripts/ws009-run-eval-bodies.mjs` exists because compiling was not enough — run 50721724531 parsed cleanly and threw
 anyway. Its stated limits follow from what it is: a crash gate, not a behaviour gate. Unknown element properties
 resolve to a permissive callable, so a body that reaches for an un-modelled DOM API is not reported as a defect, which
 also means a body can pass here and still assert the wrong thing about a real page. Interpolations are stubbed, so the
-gate exercises a selector's shape and not its runtime value. Non-vacuity is recorded the same way twice — the three
-planted mutants fire, and the gate fires on line 219 of the harness as it stood at `0aad921fe`, the exact commit whose
+gate exercises a selector's shape and not its runtime value. Non-vacuity is recorded three ways — the three
+planted mutants fire, `scripts/ws009-nested-cases.mjs` keeps its three valid bodies clean while naming its two broken
+outer bodies and the called object literal, and the gate fires on line 219 of the harness as it stood at `0aad921fe`, the exact commit whose
 CI run died with `TypeError: {(intermediate value)…} is not a function`, while the compile gate over the same file
 returns clean. Behaviour is what the CI witness is for; this only stops a harness from arriving at that witness
 already broken. Both gates live in this bundle rather than in `apps/web/e2e`, because the workstation that writes

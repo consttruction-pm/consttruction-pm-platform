@@ -103,27 +103,34 @@ one of them except the two the file names by reason (`—` and `OBS…`); the ot
 shell labels — the six catalog locales 139-142, German and Chinese 120 and 121, because those two route through the
 shared sentence table rather than a catalog — 44-53 of 195 toolbar commands and 4-5 of 26 register commands. Floors are
 absolute (measured minus three, minus one on the 26-label register surface) so a locale losing reachability turns the
-suite red instead of shipping quietly. 15/15 with `apps/web/src/bootstrap-labels.test.ts` on `3cdac0d12`.
+suite red instead of shipping quietly. 15/15 with `apps/web/src/bootstrap-labels.test.ts` on `e1ba9d42b`.
 
-WS-009 is also the first unit whose witness had to be re-dispatched twice after going red, and all three failures were
-the harness's own rather than the product's:
+WS-009 is also the first unit whose witness had to be re-dispatched after going red — twice, and then a fourth time for
+a reason that had nothing to do with the harness: all three failures were the harness's own rather than the product's:
 
 | run | head | verdict | what it proved |
 | --- | --- | --- | --- |
 | 50712871813 | `14176f7ee` | RED 1 / 0 pass / 1 fail | `loginToPicker` wrote a persona selector with nested quotes inside a template literal — an unterminated string that no local tool parses, because no local build serves this app |
 | 50716737548 | `2a2c72ade` | RED 4 / 3 pass / 1 fail | scenarios 00-02 walked the served DOM (login, picker, Russian catalog) and 03 refused: the planner persona is served **7** menu triggers, not 8, because `workspace-desktop-shell.ts:1985-1988` pushes administration only on the server-issued `caps.canAdminister` |
 | 50721724531 | `0aad921fe` | RED 4 / 3 pass / 1 fail | a shared helper handed `page.evaluate` the body `({...})()`, which is valid JavaScript that calls an object literal — a `TypeError`, with no syntax error anywhere for a compile gate to find |
-| 50723175008 | `3cdac0d12` | GREEN 12 / 12 pass / 0 fail | the catalog locales reach the served DOM, Persian mirrors the shell, Turkish paints the rail band from its own catalog, and the census scenario fails if a locale loses the reachability it claims |
+| 50723175008 | `3cdac0d12` | GREEN 12 / 12 pass / 0 fail | the catalog locales reach the served DOM, Persian mirrors the shell, Turkish paints the rail band from its own catalog, and the census scenario fails if a locale loses the reachability it claims — **superseded by the next row** |
+| 50728837650 | `e1ba9d42b` | GREEN 12 / 12 pass / 0 fail | the same witness on the head the PR actually carries. The branch had to be rebased onto `547a4c054` because line 3's group 6 landed first, which left run 50723175008 reporting a commit no longer reachable from it — an attestation the ledger cannot rest on. All nine screenshots and the measured cells are byte-identical to the superseded run's, so the rebase moved the commit id and not the behaviour |
 
 Two of those classes are now caught before a dispatch burns a serialised witness slot. `ws009-check-eval-bodies.mjs`
-extracts and compiles every literal `page.evaluate` body of a harness (12 bodies / 0 syntax errors here, plus six
-harnesses already witnessed green as controls — an interpolation inside a quoted selector initially stubbed to a
-double-quoted string and produced a false red on `toolbar-rails-v26`, which is why the controls exist).
+extracts and compiles every literal `page.evaluate` body of a harness (12 bodies / 0 syntax errors here, plus nine
+harnesses already witnessed green in CI as controls — an interpolation inside a quoted selector initially stubbed to a
+double-quoted string and produced a false red on `toolbar-rails-v26`, which is why the controls exist; the same gate
+later called `wbs-hierarchy-v26` broken twice over one nested template, once by truncating the capture at the inner
+backtick and once by standing a quoted token where the interpolation expands to a whole `key: value,` pair, so an
+interpolation is now stubbed three ways and only counted as an error when every shape fails to parse).
 `ws009-run-eval-bodies.mjs` goes further and executes each body against a fake DOM, catching the `({...})()` class
 that compiles cleanly: it fires on all three planted mutants and on line 219 of the harness as it stood at
 `0aad921fe`, printing the same `TypeError` CI printed, while the compile gate over that identical file returns clean.
 It is a crash gate and not a behaviour gate — unknown properties resolve to a permissive callable, so a body can pass
-it and still assert the wrong thing about a real page, which is what the CI witness remains for.
+it and still assert the wrong thing about a real page, which is what the CI witness remains for. Both gates were then
+run over all nine CI-green harnesses together rather than one at a time: 210 bodies, 0 syntax errors and 0 runtime
+errors, while the planted file (`scripts/`-adjacent, six bodies) reports exactly its two broken outer bodies and the
+called object literal. A gate that cannot fail on a defect it was written for is not evidence.
 
 Register and census: `command-surface-locale-v26` was added to `scenario-register-row-sync.mjs`'s harness set and given
 a pending row, the census was re-pinned to it, and the census then refused that ledger — 5 findings, `exit=1` — while
@@ -131,7 +138,10 @@ the row was un-attested, which is the proof that the pin is live rather than dec
 the artifact was downloaded, and prints `register=81 rows, line-5 verified=14 partial=1 zero-scenario=2` over the same
 four ledger totals with `GREEN` and `CONTROL PASS: all 6 planted falsifications were refused`. The sync's note column
 also changed here: a row with no prior claim is written as "New harness witnessed in CI", because calling a first
-attestation a "Scenario conversion" sends a reviewer looking for a superseded claim that never existed. Bundle:
+attestation a "Scenario conversion" sends a reviewer looking for a superseded claim that never existed. The rebase
+moved that attestation, so the row was rewritten the same way rather than patched: the pending row was restored in a
+scratch copy, the tool proposed from the new artifact (`head=e1ba9d42b run=50728837650`, `refusals=0`), `--apply` wrote
+it, and the census went GREEN over it with its control mode still refusing 6/6. Bundle:
 `docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/` carries the report, the harness log, both gate
 transcripts, the measurement log, `verdicts.txt`, `controls.txt` and sha256 digests, so the claim survives the 30-day
 Actions retention and re-judges from its own copy.
