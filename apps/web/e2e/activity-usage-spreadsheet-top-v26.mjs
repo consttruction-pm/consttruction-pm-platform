@@ -285,8 +285,8 @@ async function topSheetState(page) {
     const tableRows = [...document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]")];
     return {
       splitLayout: split?.getAttribute("data-top-layout") ?? null,
-      // [data-resize-handle] matches the per-column width handles first (workspace-view.ts:4647, "Resize
-      // <label> column"); the top/bottom pane splitter is the table-gantt one at :4652.
+      // [data-resize-handle] matches the per-column width handles first (workspace-view.ts:4648, "Resize
+      // <label> column"); the top/bottom pane splitter is the table-gantt one at :4653.
       splitterLabel: split?.querySelector('[data-resize-handle="table-gantt"]')?.getAttribute("aria-label") ?? null,
       topPresent: Boolean(top),
       topPaneAttr: Boolean(top?.hasAttribute("data-usage-top-pane")),
@@ -401,10 +401,10 @@ async function printMarks(page) {
     const dialog = document.querySelector('dialog[data-desktop-dialog="page-setup"]');
     const panel = dialog?.querySelector('[data-page-setup-panel="options"]');
     const box = (key) => {
-      // Mirrors the product's own reader (workspace-dialogs.ts:2032): the marks carry a name, not an id, and
+      // Mirrors the product's own reader (workspace-dialogs.ts:2033): the marks carry a name, not an id, and
       // each key paints a hidden "off" companion before the checkbox, so an unfiltered [name=] query would
       // grade the hidden input. The label carries data-page-setup-print-unavailable when the view has no such
-      // pane (:1717-1720), which is the "greyed out" state Help's Page Setup row describes.
+      // pane (:1718-1721), which is the "greyed out" state Help's Page Setup row describes.
       const input = dialog?.querySelector('input[type="checkbox"][name="pageSetupPrint' + key[0].toUpperCase() + key.slice(1) + '"]');
       if (!input) return null;
       const label = input.closest("label");
@@ -710,7 +710,7 @@ async function main() {
       const before = await topSheetState(page);
       // Help Ch.2 prints "Displays by default? Yes" for BOTH the table row (pages.txt:6012-6014) and the
       // Gantt chart row (:6015-6017), inside the chunk whose footer reads "Page 78 of 93" (:6034), and
-      // workspace-desktop-shell.ts:1577 falls back to "table-gantt" when nothing is stored. CI run
+      // workspace-desktop-shell.ts:1578 falls back to "table-gantt" when nothing is stored. CI run
       // 50746784774 measured that default on the served preview; an earlier draft asserted "table-only"
       // here, which is a harness error against a product that matches Help.
       assert(before.splitLayout === "table-gantt", `initial top layout is ${String(before.splitLayout)}`);
