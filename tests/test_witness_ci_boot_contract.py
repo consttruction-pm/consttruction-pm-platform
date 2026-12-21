@@ -35,7 +35,9 @@ E2E = ROOT / "apps" / "web" / "e2e"
 
 # Harnesses line 2 has to certify in CI for the transferred activity/Gantt rows. The three repaired here
 # (gantt-bar-styles, activity-gantt-overlays, activity-details-behavior) plus the exemplars that already
-# certify, so a later edit cannot quietly drop them off the boot path.
+# certify, so a later edit cannot quietly drop them off the boot path. Batch 2 adds the five that the
+# transferred WBS/project/relationship/resource/calendar/tracking/issues rows need: calendars-v26,
+# tracking-layouts-v26, issue-navigator-v26, res006-primary-resource-v26 and relationships-v26.
 CI_CERTIFIABLE = [
     "gantt-bar-styles-v26",
     "activity-gantt-overlays-v26",
@@ -46,6 +48,11 @@ CI_CERTIFIABLE = [
     "activity-usage-v26",
     "gantt-calendar-nonworking-toggle-v26",
     "gantt-calendar-exceptions-v26",
+    "calendars-v26",
+    "tracking-layouts-v26",
+    "issue-navigator-v26",
+    "res006-primary-resource-v26",
+    "relationships-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")
