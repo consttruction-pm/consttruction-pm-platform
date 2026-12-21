@@ -9009,12 +9009,16 @@ booted by the harness with no `CUBI_PREVIEW_URL`, temporary SQLite `--reset`, ad
 platform runner so the certification is not host-bound: run 50720670565 answers
 `verdict=GREEN status=passed scenarios=6 pass=6 fail=0 gitHead=5767d8cd5 testedCodeSha=5767d8cd5`
 (`VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=5767d8cd5`, captured
-2026-12-21T03:24:10.763Z) and run 50722880968 answers the same six on the code head that lands -
+2026-12-21T03:24:10.763Z) and run 50722880968 answers the same six on the merged SC-43 head -
 `verdict=GREEN status=passed scenarios=6 pass=6 fail=0 gitHead=ac30a8f0c testedCodeSha=ac30a8f0c`,
 `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=ac30a8f0c`, captured 2026-12-21T03:42:53.905Z,
 run completed `success` at 03:43:54Z after the step echoed
-`CUBI_TESTED_CODE_SHA=ac30a8f0c2b4fa86dcc80e5561f57bad5a28890a`. Nothing under `apps/` or `src/` moves
-after that code head; the only later commits touch this file.
+`CUBI_TESTED_CODE_SHA=ac30a8f0c2b4fa86dcc80e5561f57bad5a28890a`. A third dispatch, run 50725320120,
+tests `1b5721b22` - that merge with this register's own sixth-move re-pin added, which is the head the
+PR carried when the runner finished: `verdict=GREEN status=passed scenarios=6 pass=6 fail=0
+gitHead=1b5721b22 testedCodeSha=1b5721b22` (`VERDICT ok artifacts=1 red=0 fixtures_skipped=0
+expect=1b5721b22`, captured 2026-12-21T04:05:49.756Z, run completed `success`), so the harness, bundle
+and preview runtime the runner drove are the ones that land.
 
 **The one product change.** The dictionary note #2627 ships named one coordinate twice and disagreed
 with itself: the English half printed "(Help p. 38)" and the Persian half "(Help ص ۵)" for the same
@@ -9187,4 +9191,4 @@ Ch.2 Top Layout toolbar family, which is the third route to that same pane. Prod
 harness only as a committed test. The living section above the limit does not move: the limit stays
 396, the headings of rows 76 to 83 stay at 8226, 8328, 8418, 8558, 8632, 8737, 8803 and
 8874, and this row's heading sits at 8997 among 84 `## ` headings in
-9190 lines.
+9193 lines.
