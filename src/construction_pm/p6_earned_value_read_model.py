@@ -17,11 +17,22 @@ from .activity_master_repository import ActivityMaster
 from .backend_p0.models import BackendScope
 from .p6_activity_period_actual_repository import P6ActivityPeriodActual
 from .p6_baseline_activity_repository import P6BaselineActivity
+from .p6_earned_value_defaults import (
+    P6EarnedValueDefaultsPolicy,
+    stored_defaults,
+)
 from .p6_expense_repository import P6Expense
 from .scheduling.calendar import WorkingTimeResolver
-from .scheduling.earned_value import ETC_REMAINING_COST
+from .scheduling.earned_value import (
+    ETC_PF_CPI,
+    ETC_PF_CPI_SPI,
+    ETC_PF_ONE,
+    ETC_REMAINING_COST,
+    ETC_USER_PF,
+)
 from .scheduling.evm_source import (
     EarnedValueAssignment,
+    EarnedValueCurrentWindow,
     EarnedValueCostAdjustment,
     EarnedValuePVBucket,
     EarnedValuePVCurve,
@@ -35,6 +46,18 @@ from .scheduling.evm_source import (
 from .wbs_master_repository import WBSParentKind, WBSPersistenceError
 
 P6_EARNED_VALUE_READ_MODEL_VERSION = "p6-earned-value-read-model.v1"
+
+# The Admin, Preferences Earned Value tab stores its ETC section in the same vocabulary
+# the core uses; the names are mapped rather than passed through so the core's constants
+# stay the single source of a method, and tests/test_p6_earned_value_defaults_v26.py
+# pins that the two vocabularies hold the same five values.
+ETC_METHOD_BY_TAB_TECHNIQUE = {
+    "REMAINING_COST": ETC_REMAINING_COST,
+    "PF_ONE": ETC_PF_ONE,
+    "PF_CPI": ETC_PF_CPI,
+    "PF_CPI_SPI": ETC_PF_CPI_SPI,
+    "USER_PF": ETC_USER_PF,
+}
 
 
 class P6EarnedValueReadModelError(ValueError):
@@ -320,6 +343,53 @@ def _progress_rows(
     return tuple(result), tuple(cost_adjustments)
 
 
+def _as_date(value: object) -> date | None:
+    """A stored datetime read as the calendar day it falls on."""
+
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    return None
+
+
+def _current_windows(
+    baseline: Iterable[P6BaselineActivity],
+    activities: Iterable[ActivityMaster],
+    tab: object,
+) -> tuple[EarnedValueCurrentWindow, ...]:
+    """The activities' own windows, but only when the stored mode asks for them.
+
+    The shipped planned-planned mode reads nothing extra, so it cannot change a number or
+    the cost of a read. A mode that names current dates uses the progressed dates CUBI
+    already stores - actual start, then the remaining start a status run leaves, and the
+    actual or expected finish. An activity whose window is not fully known, or whose dates
+    run backwards, is left out and measured on its baseline window instead: the tab is a
+    default, and dropping a row from a measurement is not what any printed page says.
+    """
+
+    if not bool(getattr(tab, "uses_current_dates", lambda: False)()):
+        return ()
+    by_id = {activity.activity_id: activity for activity in activities}
+    rows: list[EarnedValueCurrentWindow] = []
+    for row in baseline:
+        activity = by_id.get(row.activity_id)
+        if activity is None:
+            continue
+        start = _as_date(activity.actual_start) or _as_date(activity.remaining_start)
+        finish = _as_date(activity.actual_finish) or _as_date(activity.expected_finish)
+        if start is None or finish is None or finish < start:
+            continue
+        rows.append(
+            EarnedValueCurrentWindow(
+                activity_id=row.activity_id,
+                start=start,
+                finish=finish,
+            )
+        )
+    return tuple(rows)
+
+
 def _assignment_rows(
     assignments: Iterable[object],
     baseline_ids: frozenset[str],
@@ -393,6 +463,10 @@ class P6EarnedValueReadModelService:
     wbs_repository: WBSHierarchySource | None = None
     resource_assignments: AssignmentCostSource | None = None
     resolver_provider: Callable[[BackendScope], WorkingTimeResolver] | None = None
+    # The Admin, Preferences Earned Value tab, read live so a saved default reaches the
+    # next measurement without a restart. None keeps the shipped answers, which are the
+    # same three values an unset tab stores.
+    defaults_policy: P6EarnedValueDefaultsPolicy | None = None
 
     def _resolver_for(self, scope: BackendScope) -> WorkingTimeResolver:
         """Resolve the project working calendar at read time.
@@ -435,7 +509,7 @@ class P6EarnedValueReadModelService:
         *,
         data_date: date,
         currency: str,
-        etc_method: str = ETC_REMAINING_COST,
+        etc_method: str | None = None,
         performance_factor: Decimal | None = None,
         settings: P6EarnedValueSettings | None = None,
     ) -> P6EarnedValueReadModel:
@@ -447,6 +521,19 @@ class P6EarnedValueReadModelService:
         if not isinstance(settings, P6EarnedValueSettings):
             raise P6EarnedValueReadModelError("EVM_SETTINGS_REQUIRED")
         settings.validate()
+        # Admin, Preferences, Earned Value tab (ch. 12 printed p. 7 of 49, ch. 14 printed
+        # p. 57 of 187). Each section is a default under the answer a lower level gives, so
+        # a caller that names a method keeps its answer and only a call that names none
+        # takes the tab's - the same order the technique ladder below follows. A caller
+        # that names a method but no factor is not handed the tab's PF either: that pairing
+        # belongs to the tab, and the core refuses an unpaired one.
+        tab = stored_defaults(
+            self.defaults_policy, scope.tenant_id, scope.project_id
+        )
+        if etc_method is None:
+            etc_method = ETC_METHOD_BY_TAB_TECHNIQUE[tab.etc_technique]
+            if performance_factor is None:
+                performance_factor = tab.performance_factor
         baseline = self.baseline_activities.list(scope, baseline_id)
         if not baseline:
             raise P6EarnedValueReadModelError(
@@ -461,9 +548,10 @@ class P6EarnedValueReadModelService:
                 currency=currency,
             )
         try:
+            current_rows = self.activities.list(scope)
             progress, cost_adjustments = _progress_rows(
                 baseline,
-                self.activities.list(scope),
+                current_rows,
                 self.actuals.list(scope),
                 self.expenses.list(scope),
                 currency=currency,
@@ -492,6 +580,8 @@ class P6EarnedValueReadModelService:
                 pv_buckets=settings.pv_buckets,
                 pv_curves=settings.pv_curves,
                 assignments=assignment_rows,
+                calculation_mode=tab.calculation_mode,
+                current_windows=_current_windows(baseline, current_rows, tab),
             )
         except EarnedValueSourceError as exc:
             raise P6EarnedValueReadModelError(str(exc)) from exc

@@ -21,6 +21,10 @@ import {
   ONLINE_HELP_DEFAULT_URL,
   PERIOD_API_VERSION,
   PERIOD_CALENDAR_API_VERSION,
+  EARNED_VALUE_DEFAULT,
+  EV_CALCULATION_MODES,
+  EV_ETC_TECHNIQUES,
+  EV_PERFORMANCE_TECHNIQUES,
   RECOMMENDED_INVALID_DOCUMENT_TYPES,
   SUMMARIZE_PERIODS_DEFAULT,
   WEEK_START_DAYS,
@@ -82,6 +86,7 @@ import {
   parseDictionaryEntry,
   parseDictionaryList,
   parseDirectoryUser,
+  parseEarnedValueDefaults,
   parseExceptionSiteList,
   parseFinancialPeriodCalendar,
   parseFinancialPeriodList,
@@ -1847,6 +1852,17 @@ test("category writes move values, confirm an in-use delete and rename the WBS t
         by_financial_period: false,
         wbs_interval: "month",
         resource_interval: "month",
+      },
+      // The Earned Value tab (ch. 12 printed p. 7 of 49, ch. 14 printed p. 57 of 187) rides
+      // the same row by the same rule: a rename resends the three stored answers, so
+      // touching the WBS tab cannot clear the defaults an administrator set for earned
+      // value. The fixture row has none, so they go out as the values CUBI measured with
+      // before the tab existed - which is also what an unset tab stores.
+      earned_value: {
+        performance_technique: "ACTIVITY_PERCENT_COMPLETE",
+        etc_technique: "REMAINING_COST",
+        performance_factor: null,
+        calculation_mode: "PLANNED_VALUES_PLANNED_DATES",
       },
       // The Industry choice (ch. 12 printed p. 9, D-612) follows the same whole-row rule:
       // a rename resends the stored key as it was read, so touching the WBS tab cannot
@@ -5968,6 +5984,22 @@ function hintOf(html: string): string {
   return html.match(/data-admin-general-hint[^>]*>([^<]*)</)?.[1] ?? "";
 }
 
+/** The note under the Earned Value tab, read the way the dialog shows it. */
+function evHintOf(html: string): string {
+  return html.match(/data-admin-earned-value-hint[^>]*>([^<]*)</)?.[1] ?? "";
+}
+
+/** A row that has been written: all three sections answered, in the server's own keys. */
+function evBody(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    performance_technique: "WBS_MILESTONE",
+    etc_technique: "USER_PF",
+    performance_factor: "1.25",
+    calculation_mode: "PLANNED_VALUES_CURRENT_DATES",
+    ...overrides,
+  };
+}
+
 test("the General fields compose one duration and save with the row", async () => {
   const mounted = generalMount({
     code_separator: "/",
@@ -6465,6 +6497,275 @@ test("a width outside the printed four is offered and left standing", async () =
       .wbs_interval,
     "fortnight",
   );
+});
+
+test("the Earned Value tab reads the three answers, else what CUBI measured with", () => {
+  // ch. 14 printed p. 57 prints no starting choice for any of the three sections, unlike the
+  // summarization section beside it. An absent cell is therefore read as the values CUBI
+  // measured with before the tab existed, which is also what the server stores for a tab
+  // nobody opened - not as a blank dialog that changes the next measurement.
+  assert.deepEqual(parseEarnedValueDefaults(undefined), EARNED_VALUE_DEFAULT);
+  assert.deepEqual(parseEarnedValueDefaults({}), EARNED_VALUE_DEFAULT);
+  assert.deepEqual(parseEarnedValueDefaults("earned value"), EARNED_VALUE_DEFAULT);
+  assert.equal(
+    parsePreferences(preferences()).earnedValue.calculationMode,
+    EARNED_VALUE_DEFAULT.calculationMode,
+  );
+
+  // A written row arrives in the server's own keys, with the factor as the text Decimal prints.
+  assert.deepEqual(parseEarnedValueDefaults(evBody()), {
+    performanceTechnique: "WBS_MILESTONE",
+    etcTechnique: "USER_PF",
+    performanceFactor: "1.25",
+    calculationMode: "PLANNED_VALUES_CURRENT_DATES",
+  });
+  assert.deepEqual(
+    parsePreferences(preferences({ earned_value: evBody() })).earnedValue,
+    {
+      performanceTechnique: "WBS_MILESTONE",
+      etcTechnique: "USER_PF",
+      performanceFactor: "1.25",
+      calculationMode: "PLANNED_VALUES_CURRENT_DATES",
+    },
+  );
+
+  // Trimming and casing follow the intervals' tolerant read; a number is the field's text, and
+  // a null is the cleared field rather than a zero factor.
+  assert.equal(parseEarnedValueDefaults({ etc_technique: " user_pf " }).etcTechnique, "USER_PF");
+  assert.equal(parseEarnedValueDefaults({ performance_factor: 2 }).performanceFactor, "2");
+  assert.equal(parseEarnedValueDefaults({ performance_factor: null }).performanceFactor, "");
+  // A value that is not a value falls back; a value the page does not print stays standing,
+  // because silently rewriting an administrator's row is the one thing this read may not do.
+  assert.equal(
+    parseEarnedValueDefaults({ calculation_mode: 7 }).calculationMode,
+    EARNED_VALUE_DEFAULT.calculationMode,
+  );
+  assert.equal(
+    parseEarnedValueDefaults({ performance_technique: "RESOURCE_CURVE" }).performanceTechnique,
+    "RESOURCE_CURVE",
+  );
+  // The three vocabularies are the printed fifteen choices, and no more.
+  assert.equal(EV_PERFORMANCE_TECHNIQUES.length, 5);
+  assert.equal(EV_ETC_TECHNIQUES.length, 5);
+  assert.equal(EV_CALCULATION_MODES.length, 3);
+});
+
+test("the save sends the earned value group whole, and only when the caller opened the tab", async () => {
+  // The route merges field by field, so a caller that never showed the tab leaves the key out;
+  // sending it is what makes the three controls a write.
+  const untouched = transport((call) => {
+    assert.equal((call.body as Record<string, unknown>).earned_value, undefined);
+    return { ok: true, data: preferences({ currency: "EUR", revision: 5 }) };
+  });
+  const plain = await savePreferences(
+    untouched.transport,
+    context,
+    {
+      currency: "EUR",
+      unitOfMeasure: "day",
+      dateDisplay: "gregorian",
+      decimalPlaces: 2,
+      fiscalYearStartMonth: 1,
+      wbsCategoryName: "Project Phase",
+      passwordPolicyEnabled: false,
+    },
+    4,
+  );
+  assert.equal(plain.ok, true);
+  assert.equal(untouched.calls.length, 1);
+
+  const stated = transport((call) => {
+    assert.deepEqual((call.body as Record<string, unknown>).earned_value, {
+      performance_technique: "FIFTY_FIFTY",
+      etc_technique: "PF_CPI",
+      // A blank box is the field p. 57 leaves untyped, not a string the route must strip.
+      performance_factor: null,
+      calculation_mode: "BASELINE_AT_COMPLETION_CURRENT_DATES",
+    });
+    return { ok: true, data: preferences({ revision: 5 }) };
+  });
+  const withTab = await savePreferences(
+    stated.transport,
+    context,
+    {
+      currency: "EUR",
+      unitOfMeasure: "day",
+      dateDisplay: "gregorian",
+      decimalPlaces: 2,
+      fiscalYearStartMonth: 1,
+      wbsCategoryName: "Project Phase",
+      passwordPolicyEnabled: false,
+      earnedValue: {
+        performanceTechnique: "FIFTY_FIFTY",
+        etcTechnique: "PF_CPI",
+        performanceFactor: "  ",
+        calculationMode: "BASELINE_AT_COMPLETION_CURRENT_DATES",
+      },
+    },
+    4,
+  );
+  assert.equal(withTab.ok, true);
+  assert.equal(stated.calls.length, 1);
+});
+
+test("the tab paints p. 57's choices and the answers the row holds", async () => {
+  const mounted = generalMount({ earned_value: evBody() });
+  await settled();
+
+  assert.match(mounted.host.innerHTML, /data-admin-earned-value-section/);
+  // The five methods the page prints under the first heading, then the five under the second,
+  // then the three answers to the calculation question - all offered, none paraphrased.
+  for (const printed of [
+    "Activity % Complete",
+    "Use WBS Milestones",
+    "0/100 % Complete",
+    "50/50% Complete",
+    "Custom% Complete",
+    "ETC = remaining cost for activity",
+    "PF = 1/Cost Performance Index",
+    "PF = 1/ (Cost Performance Index * Schedule Performance Index)",
+    "Budgeted or planned values with planned dates",
+    "Budgeted or planned values with current dates",
+  ]) {
+    assert.ok(mounted.host.innerHTML.includes(printed), `missing printed choice: ${printed}`);
+  }
+  assert.match(
+    mounted.host.innerHTML,
+    /name="admin-ev-performance-technique"[^>]*>[\s\S]*?<option value="WBS_MILESTONE" selected>/,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /name="admin-ev-etc-technique"[^>]*>[\s\S]*?<option value="USER_PF" selected>/,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /name="admin-ev-calculation-mode"[^>]*>[\s\S]*?<option value="PLANNED_VALUES_CURRENT_DATES" selected>/,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /<input name="admin-ev-performance-factor"[^>]*value="1\.25"/,
+  );
+  // The section headings are the printed ones, and the note quotes the page the tab comes from.
+  assert.match(
+    mounted.host.innerHTML,
+    /Technique for computing performance percent complete/,
+  );
+  assert.match(mounted.host.innerHTML, /When calculating earned value from a baseline use/);
+  assert.match(evHintOf(mounted.host.innerHTML), /\(ch\. 14 p\. 57, G57530-01 p\. 5\)/);
+});
+
+test("PF = with no factor says the write will be refused, and typing one fixes it", async () => {
+  const mounted = generalMount({});
+  await settled();
+  assert.doesNotMatch(evHintOf(mounted.host.innerHTML), /saving this tab is refused/);
+
+  mounted.fire(
+    "change",
+    mounted.element([], { name: "admin-ev-etc-technique", value: "USER_PF" }),
+  );
+  await settled();
+  // p. 57: "If you choose this option, type a factor in the PF field." The panel says so before
+  // the administrator spends a click on Save, and writes nothing in the meantime.
+  assert.match(evHintOf(mounted.host.innerHTML), /PF = is chosen with no factor typed/);
+  assert.match(evHintOf(mounted.host.innerHTML), /so saving this tab is refused/);
+  assert.equal(mounted.calls.filter((call) => call.method === "PUT").length, 0);
+
+  mounted.fire(
+    "input",
+    mounted.element([], { name: "admin-ev-performance-factor", value: "1.25" }),
+  );
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+  const put = mounted.calls.find((call) => call.method === "PUT");
+  assert.deepEqual((put?.body as Record<string, unknown>).earned_value, {
+    performance_technique: "ACTIVITY_PERCENT_COMPLETE",
+    etc_technique: "USER_PF",
+    performance_factor: "1.25",
+    calculation_mode: "PLANNED_VALUES_PLANNED_DATES",
+  });
+  assert.doesNotMatch(evHintOf(mounted.host.innerHTML), /saving this tab is refused/);
+});
+
+test("switching away from PF = clears the factor the row would refuse", async () => {
+  const mounted = generalMount({ earned_value: evBody() });
+  await settled();
+  assert.match(
+    mounted.host.innerHTML,
+    /<input name="admin-ev-performance-factor"[^>]*value="1\.25"/,
+  );
+
+  mounted.fire(
+    "change",
+    mounted.element([], { name: "admin-ev-etc-technique", value: "PF_CPI" }),
+  );
+  await settled();
+  // The field belongs to one method alone, so carrying a typed factor under another would be a
+  // write the route refuses; the box empties with the choice instead.
+  assert.match(
+    mounted.host.innerHTML,
+    /<input name="admin-ev-performance-factor"[^>]*value=""/,
+  );
+  assert.doesNotMatch(evHintOf(mounted.host.innerHTML), /saving this tab is refused/);
+
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+  const put = mounted.calls.find((call) => call.method === "PUT");
+  assert.deepEqual((put?.body as Record<string, unknown>).earned_value, {
+    performance_technique: "WBS_MILESTONE",
+    etc_technique: "PF_CPI",
+    performance_factor: null,
+    calculation_mode: "PLANNED_VALUES_CURRENT_DATES",
+  });
+});
+
+test("the third section says which window the next measurement spreads planned value on", async () => {
+  // G57530-01 printed p. 5: "The current dates options use the Start/Finish dates for an
+  // activity or resource assignment." The note states that difference rather than leaving the
+  // administrator to guess which of the three answers changes a number.
+  const atCompletion = generalMount({
+    earned_value: evBody({ calculation_mode: "BASELINE_AT_COMPLETION_CURRENT_DATES" }),
+  });
+  await settled();
+  assert.match(atCompletion.host.innerHTML, /The baseline&#39;s At Completion values and current dates/);
+  assert.match(evHintOf(atCompletion.host.innerHTML), /spread across its own current dates/);
+  assert.match(evHintOf(atCompletion.host.innerHTML), /is not read as the planned series here/);
+  assert.match(
+    evHintOf(atCompletion.host.innerHTML),
+    /still measured on its baseline window \(p\. 57\)/,
+  );
+
+  const planned = generalMount({});
+  await settled();
+  assert.match(evHintOf(planned.host.innerHTML), /keeps the row&#39;s own buckets or curve/);
+});
+
+test("a choice outside the printed vocabulary stays selectable and standing", async () => {
+  // Same rule the summarization widths follow: the dialog shows what the row holds, so saving
+  // this tab cannot quietly rename a value the printed page does not offer.
+  const mounted = generalMount({
+    earned_value: evBody({ performance_technique: "RESOURCE_CURVE" }),
+  });
+  await settled();
+  assert.match(
+    mounted.host.innerHTML,
+    /name="admin-ev-performance-technique"[^>]*>[\s\S]*?<option value="RESOURCE_CURVE" selected>/,
+  );
+
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+  const put = mounted.calls.find((call) => call.method === "PUT");
+  const sent = (put?.body as Record<string, unknown>).earned_value as Record<string, unknown>;
+  assert.equal(sent.performance_technique, "RESOURCE_CURVE");
+});
+
+test("the tab reaches a Persian administrator with the printed wording", async () => {
+  const mounted = generalMount({ earned_value: evBody() }, null, undefined, "fa");
+  await settled();
+  assert.match(mounted.host.innerHTML, /تکنیک محاسبهٔ درصد تکمیل عملکرد/);
+  assert.match(mounted.host.innerHTML, /انتخاب سنگ‌های Milestone|استفاده از سنگ‌های Milestone در WBS/);
+  assert.match(evHintOf(mounted.host.innerHTML), /ص ۵۷/);
+  // English-only strings would mean the tab paraphrased the guide for half the administrators.
+  assert.doesNotMatch(evHintOf(mounted.host.innerHTML), /planned value keeps the row/);
 });
 
 test("the field splits the list the way the server stores it", () => {
@@ -8059,6 +8360,14 @@ test("saving the Industry tab writes industry_type once under the read revision"
     by_financial_period: false,
     wbs_interval: "month",
     resource_interval: "month",
+  });
+  // and the Earned Value tab beside it, so choosing an industry cannot reset the method
+  // the next earned value calculation is measured with (ch. 14 printed p. 57).
+  assert.deepEqual(body.earned_value, {
+    performance_technique: "ACTIVITY_PERCENT_COMPLETE",
+    etc_technique: "REMAINING_COST",
+    performance_factor: null,
+    calculation_mode: "PLANNED_VALUES_PLANNED_DATES",
   });
   assert.equal(mounted.stored(), "utilities_oil_gas");
   assert.match(mounted.host.innerHTML, /Preferences saved\./);

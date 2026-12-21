@@ -139,6 +139,9 @@ from ..p6_data_limits import (
 from ..p6_time_periods import (
     policy_from_administration_store as time_periods_policy_from_store,
 )
+from ..p6_earned_value_defaults import (
+    policy_from_administration_store as earned_value_policy_from_store,
+)
 from ..administration_application import AdministrationApplicationService
 from ..administration_persistence import PostgresAdministrationStore
 from ..security_profiles import Actor, SecurityProfileService, SecurityProfileStore
@@ -1366,6 +1369,9 @@ class ProductionRuntime:
             expense_repository,
             PublishedScheduleCaptureSource(published_schedule_facts),
             transaction_manager,
+            # Admin, Preferences, Earned Value tab, read live over the same store the
+            # Administration window writes.
+            defaults_policy=earned_value_policy_from_store(administration_store),
         )
         baseline_capture_api = P6BaselineCaptureAPI(baseline_capture_service, policy)
         p6_baseline_api = P6BaselineAPI(
@@ -1540,6 +1546,9 @@ class ProductionRuntime:
             resolver_provider=_evm_resolver,
             wbs_repository=wbs_repository,
             resource_assignments=None,
+            # The tab's ETC section and calculation mode, applied when a caller names no
+            # method, so a saved default reaches the next measurement.
+            defaults_policy=earned_value_policy_from_store(administration_store),
         )
         earned_value_read_api = P6EarnedValueReadModelAPI(
             earned_value_service,

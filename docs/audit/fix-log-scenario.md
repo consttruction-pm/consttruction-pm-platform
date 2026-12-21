@@ -852,6 +852,16 @@ for the same row, with screenshots and the JSON bundle under `docs/workspace/evi
 owns that run; when it lands it writes a witness document and a follow-up row here, and this section is not
 reopened.
 
+**Closed 2026-12-21, as a follow-up row rather than as a rewording of the one above.** The owed run landed on CI,
+not on this host: Actions run `50708393265` executed `projects-scenario-menu-state-e2e.mjs` against merged main
+`2527aed38` and the gate accepted the artifact — `verdict=GREEN status=passed scenarios=5 pass=5 fail=0
+gitHead=2527aed38 testedCodeSha=2527aed38 capturedAt=2026-12-21T01:36:06.428Z`, evidence
+`projects-scenario-menu-state-evidence.json` in that run's artifact. The five scenarios are the harness's P1-P5
+above. What the row above guessed is now measured: the rendered row menu agrees with `menu_state()`'s answer for
+the same row on a composition the browser actually booted. The JSON bundle is not committed to
+`docs/workspace/evidence/`; the run id and the artifact are the record, per the owner's 2026-12-18 directive
+against bulky committed output, and this line owes no local screenshot.
+
 
 
 ### SC-13 — printed p.24's three open clauses: the Source Project column, the OBS assignment, and the Contributor module note (2026-12-10)
@@ -3129,4 +3139,74 @@ Run 50704048392 then got all the way through the cell and failed on `the new row
 "فرضی"`: S17 follows S16, which pins the workspace to Persian, and the status assertion named the
 English label. The probe now reads the locale off the header it located and compares the cell to the
 label `projectStatusLabel` gives in that locale — an exact match in either language, so the fix
-tightens the pin rather than widening it. The re-dispatched run is the record this row cites.
+tightens the pin rather than widening it. The re-dispatched run is the record this row cites:
+Actions run `50717655411`, `harness=projects-scenario-e2e.mjs sha=32262b5d1… ref_hint=main`, dispatched
+2026-12-21 so the journey runs on the merged tree rather than on a PR head a squash makes unreachable. The gate has read that artifact:
+`FILE projects-scenario-e2e/projects-scenario-evidence.json verdict=GREEN status=passed scenarios=21 pass=21
+fail=0 gitHead=32262b5d1 testedCodeSha=32262b5d1 capturedAt=2026-12-21T03:30:01.762Z`, `VERDICT ok
+artifacts=1 red=0 fixtures_skipped=0 expect=32262b5d1`, `WITNESS_ACCEPTABLE`, `harness_exit=0`, on
+`target_commit=32262b5d1119d654304c5e94a2b33e62fd1148e5`. That closes the witness this row owed and changes no
+claim above it: SC-42 merged on its unit and client evidence and on S1–S16's earlier green, and the twenty-one
+journey scenarios now also have a CI artifact on a merged head behind them.
+
+### SC-43 — the assistant reads a reflection the way the dialog reads it, and writes nothing (ai, 2026-12-21)
+
+**What this unit is.** Help's reflection chapter (G57535-02 printed pp.19-24 of 61, with p.25's FAQ answers) is
+mostly a chapter about *looking*:
+which reflections a source has, what one row's state is, whether Merge is offered and why, what the last
+comparison found. The assistant could already simulate an impact (the write-shaped `scenario.simulate_impact`)
+but had no way to answer any of those without a page. SC-43 gives it `scenario.read_reflection`, one tool with
+two modes — `source_reflections` (the list a source owns, capped at `MAX_REFLECTION_ROWS = 25` and reported
+with `truncated`) and `reflection_detail` (one reflection, its menu state, its stored difference, its merge
+history) — served by the same three services the dialog runs on
+(`src/construction_pm/ai_action_scenario_read_tools.py`).
+
+**Why it is not a merge wearing a read label.** The tempting implementation was `ScenarioMergeService.merge(dry_run=True)`,
+and it is a lie: that path calls `self._differences.compare(..., persist=True)`, so a dry-run merge writes a
+difference run. Advertising it as `action="read"` would make the gateway's `side_effect="none"` and
+`approval_mode="none"` derivations false in the contract itself. The read is built from the five pure methods
+instead — `get_reflection`, `list_for_source`, `menu_state`, `merge_history`, `latest_difference` — and it
+reports the stored comparison rather than recomputing one, which is what `provenance.difference_recomputed =
+False`, `merge_attempted = False`, `writes_performed = 0` state in every answer.
+
+**One merge service, not two.** The composition moved: `ScenarioMergeService` is now constructed once, beside
+`ScenarioDifferenceService`, and the object is handed both to `ScenarioHttpMiddleware` and to
+`ScenarioReadDependencies`. Two instances would have been two authorities over one merge journal, and the
+assistant's answer would have been able to disagree with the dialog's for reasons no test could name. The
+sharing is pinned behaviourally, not by inspection: the tool's `menu_state` answer must equal, byte for byte,
+the answer `GET /api/projects/{ref}/scenario/menu-state` serves.
+
+**Refusals, named.** `AI_ACTION_SCENARIO_SESSION_REQUIRED`, `AI_ACTION_SCENARIO_READ_SCOPE_MISMATCH`,
+`AI_ACTION_SCENARIO_READ_PAYLOAD_INVALID:<keys>`, `AI_ACTION_SCENARIO_READ_WRITE_FIELD_UNSUPPORTED:<keys>` (a
+payload that carries a write-shaped word — `merge`, `apply`, `checkout`, … — is refused rather than ignored, so
+an operator asking for a merge gets a sentence instead of a list), `AI_ACTION_SCENARIO_READ_TARGET_INVALID`,
+`AI_ACTION_SCENARIO_READ_SOURCE_OUTSIDE_SCOPE`, plus the underlying `ScenarioError.code` passed through.
+`qoder_capability_registration.py` maps the id to `project.read`, so the gateway derives `side_effect="none"`
+and `approval_mode="none"` from the verb rather than from a claim in this file; `lexicon.py` teaches the
+assistant the noun "reflection" for it and nothing else.
+
+**Tests — measured on the merged tree, head `32262b5d1`.** `tests/test_ai_action_scenario_read_tools.py` (new)
+**15 passed in 47.22 s**. Its load-bearing legs: the whole-database fingerprint (every table's ordered rows
+hashed) is equal on both sides of two direct `tool.execute` calls, with `assert not moved` naming any table
+that did move, and `scenario_run` scoped to the reflection answers 0; the fakes raise if the read calls
+`merge()` or `compare()` at all; the positive control proves the fingerprint can see a write by persisting a
+real comparison (`scenario_run` +1, `scenario_merge` unmoved) and then shows the read replaying that stored run
+unchanged; and the assistant turn leg runs the actual `AIAssistantTurnOrchestrator` over the preview's own
+composed tool list, so the answer arrives through the gateway path and only `ai_action_proposals` moves — read
+as the journal, because a runtime does not journal an assistant read into `cubi_audit_event`. Siblings that
+the merge-service relocation could break, run on the same head: `tests/test_scenario_http_routes.py` **24 passed
+in 53.36 s**, `tests/test_scenario_merge.py` **58 passed in 47.73 s**,
+`tests/architecture/test_ai_action_tool_contracts.py` **23 passed in 42.10 s** (schema, self-description,
+calling convention, permission mapping, no-stale-mapping, no-mutation-as-read),
+`tests/architecture/test_qoder_reverse_registration_boundary.py` **5 passed in 2.44 s**.
+Composition counts re-measured by booting the preview: **57** ids in `runtime.ai_tool_names`, **56** with this
+unit's id removed.
+
+**What this row does not claim.** No production wiring: the read is registered by the preview runtime only,
+exactly as `scenario.simulate_impact` is, and gap 6 of `docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md`
+stays open for both — a deployed scenario read needs the Postgres scenario stores wired first, which is not
+this island's decision. No browser witness: the tool has no page surface, so its witness is the assistant turn
+above, and the reflection flow's page evidence remains SC-12's harness (closed 2026-12-21, run `50708393265`,
+`verdict=GREEN scenarios=5 pass=5 fail=0` at `2527aed38`) and SC-42's S17. Nothing in the Help parity matrix
+moves for this unit: a new assistant capability is not a Help clause, and no row is raised without a witness of it.
+

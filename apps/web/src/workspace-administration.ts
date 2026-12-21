@@ -184,6 +184,116 @@ export const SUMMARIZE_PERIODS_DEFAULT: SummarizePeriodsSection = {
 };
 
 /**
+ * The Earned Value tab of the same dialog. Ch. 12 printed p. 7 of 49 walks the administrator
+ * to it ("Click the Earned Value tab.") and ch. 14 printed p. 57 of 187 says what it is for:
+ * "The Earned Value tab enables you to specify default settings for calculating earned value."
+ * Three sections, stored in one cell beside the summarization section above it.
+ */
+export type EarnedValueSection = {
+  performanceTechnique: string;
+  etcTechnique: string;
+  /** The tab's PF field, which p. 57 ties to the "PF =" method. Blank means no factor. */
+  performanceFactor: string;
+  calculationMode: string;
+};
+
+/** The five methods p. 57 prints for "Technique for Computing Performance Percent Complete". */
+export const EV_PERFORMANCE_TECHNIQUES = [
+  "ACTIVITY_PERCENT_COMPLETE",
+  "WBS_MILESTONE",
+  "ZERO_HUNDRED",
+  "FIFTY_FIFTY",
+  "CUSTOM_PERCENT_COMPLETE",
+] as const;
+
+/** The five methods p. 57 prints for "Technique for Computing Estimate To Complete (ETC)". */
+export const EV_ETC_TECHNIQUES = [
+  "REMAINING_COST",
+  "PF_ONE",
+  "PF_CPI",
+  "PF_CPI_SPI",
+  "USER_PF",
+] as const;
+
+/** The three answers p. 57 prints for "When calculating earned value from a baseline use". */
+export const EV_CALCULATION_MODES = [
+  "BASELINE_AT_COMPLETION_CURRENT_DATES",
+  "PLANNED_VALUES_PLANNED_DATES",
+  "PLANNED_VALUES_CURRENT_DATES",
+] as const;
+
+// The English side is the printed wording of ch. 14 printed p. 57, kept identical to
+// p6_earned_value_defaults.EV_*_LABELS so the panel cannot paraphrase the guide; the
+// acronyms stay in the Persian line because the guide's own formulae use them.
+const EV_CHOICE_LABELS: Record<string, { en: string; fa: string }> = {
+  ACTIVITY_PERCENT_COMPLETE: {
+    en: "Activity % Complete",
+    fa: "درصد تکمیل فعالیت",
+  },
+  WBS_MILESTONE: {
+    en: "Use WBS Milestones",
+    fa: "استفاده از سنگ‌های Milestone در WBS",
+  },
+  ZERO_HUNDRED: {
+    en: "0/100 % Complete",
+    fa: "۰/۱۰۰ درصد تکمیل",
+  },
+  FIFTY_FIFTY: {
+    en: "50/50% Complete",
+    fa: "۵۰/۵۰ درصد تکمیل",
+  },
+  CUSTOM_PERCENT_COMPLETE: {
+    en: "Custom% Complete",
+    fa: "درصد تکمیل سفارشی",
+  },
+  REMAINING_COST: {
+    en: "ETC = remaining cost for activity",
+    fa: "ETC = هزینهٔ باقی‌ماندهٔ فعالیت",
+  },
+  PF_ONE: {
+    en: "ETC = PF * (Budget at Completion – Earned Value Cost), where PF = 1",
+    fa: "ETC = PF × (بودجهٔ در نقطهٔ پایان − ارزش کسب‌شده)، با PF = ۱",
+  },
+  PF_CPI: {
+    en: "PF = 1/Cost Performance Index",
+    fa: "PF = ۱ / شاخص عملکرد هزینه",
+  },
+  PF_CPI_SPI: {
+    en: "PF = 1/ (Cost Performance Index * Schedule Performance Index)",
+    fa: "PF = ۱ / (شاخص عملکرد هزینه × شاخص عملکرد زمان)",
+  },
+  USER_PF: {
+    en: "PF =",
+    fa: "PF =",
+  },
+  BASELINE_AT_COMPLETION_CURRENT_DATES: {
+    en: "The baseline's At Completion values and current dates",
+    fa: "مقادیر At Completion خط پایه با تاریخ‌های فعلی",
+  },
+  PLANNED_VALUES_PLANNED_DATES: {
+    en: "Budgeted or planned values with planned dates",
+    fa: "مقادیر بودجه‌شده یا برنامه‌ریزی‌شده با تاریخ‌های برنامه‌ای",
+  },
+  PLANNED_VALUES_CURRENT_DATES: {
+    en: "Budgeted or planned values with current dates",
+    fa: "مقادیر بودجه‌شده یا برنامه‌ریزی‌شده با تاریخ‌های فعلی",
+  },
+};
+
+/**
+ * No page prints a starting choice for any of the three sections, unlike the summarization
+ * section above it. The panel therefore starts where CUBI already measured - Activity Percent
+ * Complete, ETC = remaining cost for activity, planned values with planned dates - which is
+ * the same section the server stores for a tab nobody opened.
+ */
+export const EARNED_VALUE_DEFAULT: EarnedValueSection = {
+  performanceTechnique: "ACTIVITY_PERCENT_COMPLETE",
+  etcTechnique: "REMAINING_COST",
+  performanceFactor: "",
+  calculationMode: "PLANNED_VALUES_PLANNED_DATES",
+};
+
+/**
  * The four choices of the Industry tab, in the printed order of ch. 12 printed p. 9.
  *
  * The labels are the dialog's own field definitions, ch. 14 printed p. 91: "Engineering and
@@ -363,6 +473,8 @@ export type AdminPreferences = {
   invalidDocumentTypes: string;
   /** ch.11 p.9 / ch.14 p.108: the Options-tab summarization section the next run obeys. */
   summarizePeriods: SummarizePeriodsSection;
+  /** ch.12 p.7 / ch.14 p.57: the Earned Value tab's three default sections. */
+  earnedValue: EarnedValueSection;
   /**
    * ch.12 pp.6-7 / ch.14 pp.44-45, 86, 87, 173: the three Professional-only tabs of the same
    * dialog. Null means the read carried no group at all, which is the state a runtime whose
@@ -407,6 +519,8 @@ export type AdminPreferencesInput = {
   invalidDocumentTypes?: string;
   /** Omitted means "unchanged": ch. 11's section belongs to the same row, not to this dialog. */
   summarizePeriods?: SummarizePeriodsSection;
+  /** Omitted means "unchanged": the Earned Value tab of ch. 14 p. 57 rides on the same row. */
+  earnedValue?: EarnedValueSection;
   /** Omitted means "unchanged"; an empty string clears the choice back to the unset state. */
   industryType?: string;
   /**
@@ -694,6 +808,34 @@ export function parseSummarizePeriods(value: unknown): SummarizePeriodsSection {
   };
 }
 
+/**
+ * The stored Earned Value tab, read tolerantly. A runtime without migration step 69 has no
+ * cell to read and ch. 14 printed p. 57 names no starting choice, so absence means the three
+ * values CUBI measured with before the tab existed. A choice outside the printed vocabulary
+ * is kept as the row holds it and gains an option, the same rule the summarization intervals
+ * follow: the panel must not silently rewrite a value it cannot name.
+ */
+export function parseEarnedValueDefaults(value: unknown): EarnedValueSection {
+  const raw = isRecord(value) ? value : {};
+  const choice = (stored: unknown, fallback: string): string =>
+    typeof stored === "string" && stored.trim()
+      ? stored.trim().toUpperCase()
+      : fallback;
+  const factor =
+    raw.performance_factor === null || raw.performance_factor === undefined
+      ? ""
+      : String(raw.performance_factor).trim();
+  return {
+    performanceTechnique: choice(
+      raw.performance_technique,
+      EARNED_VALUE_DEFAULT.performanceTechnique,
+    ),
+    etcTechnique: choice(raw.etc_technique, EARNED_VALUE_DEFAULT.etcTechnique),
+    performanceFactor: factor,
+    calculationMode: choice(raw.calculation_mode, EARNED_VALUE_DEFAULT.calculationMode),
+  };
+}
+
 function numberOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
@@ -828,6 +970,9 @@ export function parsePreferences(value: unknown): AdminPreferences {
     // A runtime without migration step 56 has no section cell, and ch. 14 printed p. 108 prints the
     // starting marks, so absence reads as the printed state rather than as an unreadable dialog.
     summarizePeriods: parseSummarizePeriods(value.summarize_periods),
+    // Step 69's cell, absent on a runtime that has not migrated yet, which reads as the
+    // three values CUBI measured with before the tab existed.
+    earnedValue: parseEarnedValueDefaults(value.earned_value),
     // The three Professional-only tabs of ch. 12 pp. 6-7 ride on the same row. Absence reads as "no
     // group stored", never as zeroes: the printed pages give no starting number for any of the
     // thirteen Data Limits fields, so inventing one would put an undocumented ceiling into a
@@ -1085,6 +1230,20 @@ export async function savePreferences(
       // ch. 12 printed p. 9 makes the Industry tab a control of this same row, so the dialog that shows
       // it sends the choice; a caller with no Industry control leaves the key out, which the route reads
       // as "unchanged" (the preferences route keeps the stored value).
+      // ch. 14 printed p. 57 puts the three sections on this same dialog, so the panel that
+      // shows them sends the group whole; a caller with no such control leaves the key out,
+      // which the route reads as "unchanged". A blank PF is sent as null, the cleared field
+      // p. 57 leaves the other four methods with.
+      ...(input.earnedValue === undefined
+        ? {}
+        : {
+            earned_value: {
+              performance_technique: input.earnedValue.performanceTechnique,
+              etc_technique: input.earnedValue.etcTechnique,
+              performance_factor: input.earnedValue.performanceFactor.trim() || null,
+              calculation_mode: input.earnedValue.calculationMode,
+            },
+          }),
       ...(input.industryType === undefined
         ? {}
         : { industry_type: input.industryType }),
@@ -4561,6 +4720,9 @@ function inputFrom(preferences: AdminPreferences): AdminPreferencesInput {
     // Every caller that rewrites the row sends the section back as it was read, so a currency or
     // General-tab change cannot clear an administrator's summarization marks.
     summarizePeriods: { ...preferences.summarizePeriods },
+    // Same rule as the section above: the tab rides on every write of this row, so a
+    // currency change cannot clear an administrator's earned value defaults.
+    earnedValue: { ...preferences.earnedValue },
     // Same rule as the General tab: the Industry choice rides on every write of this row so a
     // currency change cannot clear an administrator's industry.
     industryType: preferences.industryType,
@@ -5523,6 +5685,48 @@ export function mountWorkspaceAdministrationPage(
   }
 
   /**
+   * The note under the Earned Value tab. It states what the three stored answers make the
+   * next measurement do, in the printed page's own terms: a technique is a default under a
+   * WBS setting or an activity's own answer (p. 57: "default settings"), the PF field exists
+   * only for "PF =" ("If you choose this option, type a factor in the PF field."), and the
+   * calculation mode chooses the series and the dates, which G57530-01 printed p. 5 splits:
+   * "The current dates options use the Start/Finish dates for an activity or resource
+   * assignment."
+   */
+  function earnedValueNotice(section: EarnedValueSection): string {
+    const mode = EV_CHOICE_LABELS[section.calculationMode];
+    const modeLabel = mode ? say(mode.en, mode.fa) : section.calculationMode;
+    if (section.etcTechnique === "USER_PF" && !section.performanceFactor) {
+      return say(
+        "PF = is chosen with no factor typed, so saving this tab is refused: p. 57 says " +
+          "\"If you choose this option, type a factor in the PF field.\"",
+        "گزینهٔ «PF =» با PF خالی انتخاب شده، پس ذخیرهٔ این زبانه رد می‌شود: " +
+          "در صفحهٔ ۵۷ آمده «اگر این گزینه را انتخاب کردید، یک ضریب در فیلد PF تایپ کنید.»",
+      );
+    }
+    if (section.calculationMode === "BASELINE_AT_COMPLETION_CURRENT_DATES") {
+      return say(
+        `${modeLabel}: the row's Budget at Completion is spread across its own current dates, "` +
+          "so a period bucket or resource curve is not read as the planned series here. An " +
+          "activity with no progressed window is still measured on its baseline window (p. 57).",
+        `${modeLabel}: بودجهٔ در نقطهٔ پایان سطر روی تاریخ‌های فعلی همان فعالیت پخش می‌شود، ` +
+          "پس در این حالت bucket دوره‌ای یا منحنی منبع به‌جای سری برنامه‌ای خوانده نمی‌شود. " +
+          "فعالیتی که پنجرهٔ پیشرفتهٔ کاملی ندارد همان پنجرهٔ خط پایه را نگه می‌دارد (ص ۵۷).",
+      );
+    }
+    return say(
+      `${modeLabel}: planned value keeps the row's own buckets or curve where it has them. ` +
+        "The technique is the default a baseline capture stamps on its rows, under a WBS " +
+        "setting or an activity's own answer, and the ETC method is what a measurement with no " +
+        "explicit method divides by (ch. 14 p. 57, G57530-01 p. 5).",
+      `${modeLabel}: ارزش برنامه‌ای در سطری که bucket یا منحنی دارد همان را نگه می‌دارد. ` +
+        "تکنیک، پیش‌فرضی است که یک Capture روی سطرها می‌زند و پایین‌تر از تنظیم WBS یا پاسخ " +
+        "خود فعالیت می‌نشیند؛ روش ETC هم ضریبی است که یک اندازه‌گیری بدون روش صریح از آن " +
+        "استفاده می‌کند (ص ۵۷ فصل ۱۴، ص ۵ راهنمای G57530-01).",
+    );
+  }
+
+  /**
    * The note under the Industry select. It restates the two columns of ch. 12 printed p. 9 for the
    * choice on screen, and carries the printed Note of the same page: "If you set the industry type and
    * later change it, the new industry setting is immediately effective for new users. However, the change
@@ -5823,6 +6027,22 @@ export function mountWorkspaceAdministrationPage(
     )
       ? SUMMARIZE_PERIOD_INTERVALS
       : ([...SUMMARIZE_PERIOD_INTERVALS, section.resourceInterval] as string[]);
+    // ch. 12 printed p. 7 of 49 opens a third block on the same dialog - the Earned Value
+    // tab - whose three sections ch. 14 printed p. 57 of 187 defines. Like the intervals
+    // above, a stored choice outside the printed vocabulary stays selectable, so saving the
+    // tab cannot silently rewrite a value the panel cannot name.
+    const earned = preferenceDraft.earnedValue ?? EARNED_VALUE_DEFAULT;
+    const earnedChoices = (values: readonly string[], current: string): string[] =>
+      values.includes(current) ? [...values] : [...values, current];
+    const earnedOptions = (values: readonly string[], current: string) =>
+      values
+        .map(
+          (value) =>
+            `<option value="${escapeHtml(value)}" ${current === value ? "selected" : ""}>${escapeHtml(
+              say(EV_CHOICE_LABELS[value]?.en ?? value, EV_CHOICE_LABELS[value]?.fa ?? value),
+            )}</option>`,
+        )
+        .join("");
     const intervalOptions = (values: readonly string[], current: string) =>
       values
         .map(
@@ -5850,6 +6070,37 @@ export function mountWorkspaceAdministrationPage(
         <label class="cp-report-field"><span>${escapeHtml(say("Resource/Role Assignment Level", "سطح انتساب منبع/نقش"))}</span><select name="admin-summarize-resource-interval" data-admin-summarize-resource-interval ${disabled}>${intervalOptions(resourceIntervals, section.resourceInterval)}</select></label>
         <label class="cp-report-field"><input type="checkbox" name="admin-summarize-by-financial" data-admin-summarize-by-financial ${section.byFinancialPeriod ? "checked" : ""} ${disabled}> ${escapeHtml(say("By financial period", "بر اساس دورهٔ مالی"))}</label>
       </fieldset>
+      <fieldset class="cp-report-field" data-admin-earned-value-section>
+        <legend>${escapeHtml(say("Earned Value", "ارزش کسب‌شده"))}</legend>
+        <label class="cp-report-field"><span>${escapeHtml(
+          say(
+            "Technique for computing performance percent complete",
+            "تکنیک محاسبهٔ درصد تکمیل عملکرد",
+          ),
+        )}</span><select name="admin-ev-performance-technique" data-admin-ev-performance-technique ${disabled}>${earnedOptions(
+          earnedChoices(EV_PERFORMANCE_TECHNIQUES, earned.performanceTechnique),
+          earned.performanceTechnique,
+        )}</select></label>
+        <label class="cp-report-field"><span>${escapeHtml(
+          say(
+            "Technique for computing Estimate To Complete (ETC)",
+            "تکنیک محاسبهٔ برآورد تا تکمیل (ETC)",
+          ),
+        )}</span><select name="admin-ev-etc-technique" data-admin-ev-etc-technique ${disabled}>${earnedOptions(
+          earnedChoices(EV_ETC_TECHNIQUES, earned.etcTechnique),
+          earned.etcTechnique,
+        )}</select></label>
+        <label class="cp-report-field"><span>${escapeHtml(say("PF =", "PF ="))}</span><input name="admin-ev-performance-factor" data-admin-ev-performance-factor type="text" inputmode="decimal" maxlength="12" size="6" placeholder="${escapeHtml(say("only for PF =", "فقط برای PF ="))}" value="${escapeHtml(earned.performanceFactor)}" ${disabled}></label>
+        <label class="cp-report-field"><span>${escapeHtml(
+          say(
+            "When calculating earned value from a baseline use",
+            "هنگام محاسبهٔ ارزش کسب‌شده از خط پایه، این را به کار ببر",
+          ),
+        )}</span><select name="admin-ev-calculation-mode" data-admin-ev-calculation-mode ${disabled}>${earnedOptions(
+          earnedChoices(EV_CALCULATION_MODES, earned.calculationMode),
+          earned.calculationMode,
+        )}</select></label>
+      </fieldset>
       <fieldset class="cp-report-field" data-admin-online-help-section>
         <legend>${escapeHtml(say("Online Help", "راهنمای آنلاین"))}</legend>
         ${onlineHelpFieldsHtml(prefs, disabled)}
@@ -5868,6 +6119,9 @@ export function mountWorkspaceAdministrationPage(
     )}</p>
     <p class="cp-register-notice" data-admin-summarize-hint>${escapeHtml(
       summarizePeriodsNotice(section),
+    )}</p>
+    <p class="cp-register-notice" data-admin-earned-value-hint>${escapeHtml(
+      earnedValueNotice(earned),
     )}</p>
     <p class="cp-register-notice" data-admin-password-policy-hint>${escapeHtml(
       preferenceDraft.passwordPolicyEnabled
@@ -7940,6 +8194,22 @@ export function mountWorkspaceAdministrationPage(
       }));
       return;
     }
+    if (target.name === "admin-ev-performance-factor") {
+      // p. 57 gives this field to one option alone - "If you choose this option, type a
+      // factor in the PF field." - and the server stores a positive decimal. The digits are
+      // kept as typed (a full render would drop the caret), and only the note is rewritten.
+      const typed = target.value.replace(/[^0-9.]/g, "");
+      const digits = typed.replace(/\.(?=.*\.)/g, "").slice(0, 12);
+      if (digits !== target.value) target.value = digits;
+      const next = {
+        ...(preferenceDraft.earnedValue ?? EARNED_VALUE_DEFAULT),
+        performanceFactor: digits,
+      };
+      preferenceDraft.earnedValue = next;
+      const evHint = host.querySelector<HTMLElement>("[data-admin-earned-value-hint]");
+      if (evHint) evHint.textContent = earnedValueNotice(next);
+      return;
+    }
     if (target.name === "admin-online-help-url") {
       // ch. 12 printed p. 8 makes a removed URL a decision ("Remove the URL to disable the Online
       // Help option from the Help menu for all users"), so the blank is kept as the blank rather than
@@ -8337,6 +8607,29 @@ export function mountWorkspaceAdministrationPage(
           next.resourceInterval = box.value;
         }
         preferenceDraft.summarizePeriods = next;
+        render();
+        break;
+      }
+      case "admin-ev-performance-technique":
+      case "admin-ev-etc-technique":
+      case "admin-ev-calculation-mode": {
+        // ch. 12 printed p. 7 makes each of the three sections a statement about the next
+        // earned value calculation, so the draft carries the whole group and the note under
+        // the tab restates it at once. Nothing is written until Save preferences posts the row.
+        const pick = target as HTMLSelectElement;
+        const next = { ...(preferenceDraft.earnedValue ?? EARNED_VALUE_DEFAULT) };
+        if (pick.name === "admin-ev-performance-technique") {
+          next.performanceTechnique = pick.value;
+        } else if (pick.name === "admin-ev-etc-technique") {
+          next.etcTechnique = pick.value;
+          // The PF field belongs to "PF =" alone, and the route refuses a factor stored under
+          // any other method, so switching away from it clears the typed value here rather
+          // than carrying a group the save cannot accept.
+          if (pick.value !== "USER_PF") next.performanceFactor = "";
+        } else {
+          next.calculationMode = pick.value;
+        }
+        preferenceDraft.earnedValue = next;
         render();
         break;
       }

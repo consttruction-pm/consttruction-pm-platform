@@ -245,6 +245,11 @@ from ..administration_persistence import (
     split_activity_duration,
 )
 from ..p6_data_limits import DataLimits, P6DataLimitError
+from ..p6_earned_value_defaults import (
+    EV_TAB_LABELS,
+    EarnedValueDefaults,
+    P6EarnedValueDefaultsError,
+)
 from ..p6_id_lengths import IdLengths, P6IdLengthError
 from ..p6_summarize_periods import (
     P6SummarizePeriodError,
@@ -7813,6 +7818,24 @@ class ProjectLifecycleHttpRoutes:
                                     except P6SummarizePeriodError:
                                         return SummarizePeriods.defaults()
 
+                                def _stored_earned_value() -> EarnedValueDefaults:
+                                    """The tab as the row holds it, as the base a payload merges into.
+
+                                    Ch. 14 printed p. 57 puts the three sections in one tab of one
+                                    dialog, so a payload that names one of them is the administrator
+                                    having changed one control and the other two belong to the stored
+                                    row. Merging over the shipped defaults instead would rewrite a
+                                    technique the dialog never touched.
+                                    """
+
+                                    raw = current.get("earned_value")
+                                    if not isinstance(raw, Mapping):
+                                        return EarnedValueDefaults.defaults()
+                                    try:
+                                        return EarnedValueDefaults.from_payload(raw)
+                                    except P6EarnedValueDefaultsError:
+                                        return EarnedValueDefaults.defaults()
+
                                 preferences = AdministrationPreferences(
                                     tenant_id=context.tenant_id,
                                     project_id=context.project_id,
@@ -7891,6 +7914,15 @@ class ProjectLifecycleHttpRoutes:
                                     summarize_periods=SummarizePeriods.merged(
                                         _stored_summarize_periods(),
                                         _kept("summarize_periods", {}),
+                                    ),
+                                    # Earned Value tab, ch. 12 printed p. 7 of 49 and ch. 14 printed
+                                    # p. 57 of 187. A body that names no section keeps the stored tab;
+                                    # one that names a technique keeps the other two; a technique that
+                                    # has no PF field cannot arrive with a factor, which is what
+                                    # ``EarnedValueDefaults.merged`` refuses on the way in.
+                                    earned_value=EarnedValueDefaults.merged(
+                                        _stored_earned_value(),
+                                        _kept("earned_value", {}),
                                     ),
                                     # Options tab, Online Help section. ch. 14 printed p. 108
                                     # gives the URL a shipped value ("populated with the version
@@ -8441,6 +8473,21 @@ class ProjectLifecycleHttpRoutes:
                                     "label": SUMMARIZE_PERIOD_LABELS.get(
                                         str(exc.field), ""
                                     ),
+                                    "value": exc.value,
+                                },
+                            )
+                        except P6EarnedValueDefaultsError as exc:
+                            # The Earned Value tab names the control it refused, and the label
+                            # is the one ch. 14 printed p. 57 prints for it, so the dialog marks
+                            # the right popup or the PF field instead of reporting a malformed
+                            # request. It has to stay above the ValueError collapse below it.
+                            return self._error(
+                                400,
+                                exc.code,
+                                "error.request.invalid",
+                                {
+                                    "field": exc.field,
+                                    "label": EV_TAB_LABELS.get(str(exc.field), ""),
                                     "value": exc.value,
                                 },
                             )
@@ -12421,10 +12468,10 @@ class ProjectLifecycleHttpRoutes:
                 baseline_type=payload.get("baseline_type", "USER_SELECTED"),
                 notes=payload.get("notes"),
                 currency=payload.get("currency"),
-                earned_value_technique=payload.get(
-                    "earned_value_technique",
-                    "ACTIVITY_PERCENT_COMPLETE",
-                ),
+                # No technique in the body is the tab's case, not a choice of Activity
+                # Percent Complete: the capture stamps the stored Earned Value default
+                # (ch. 12 printed p. 7 of 49, ch. 14 printed p. 57 of 187).
+                earned_value_technique=payload.get("earned_value_technique"),
                 contract_version=payload.get(
                     "contract_version", P6_BASELINE_CAPTURE_API_VERSION
                 ),

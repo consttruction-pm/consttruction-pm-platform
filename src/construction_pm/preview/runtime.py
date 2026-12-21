@@ -41,6 +41,9 @@ from construction_pm.ai_action_read_tools import (
 from construction_pm.ai_action_scenario_tools import (
     ScenarioSimulationDependencies,
 )
+from construction_pm.ai_action_scenario_read_tools import (
+    ScenarioReadDependencies,
+)
 from construction_pm.field_operations import (
     FieldOperationService,
     SQLiteFieldOperationRepository,
@@ -163,6 +166,9 @@ from construction_pm.p6_data_limits import (
 )
 from construction_pm.p6_time_periods import (
     policy_from_administration_store as time_periods_policy_from_store,
+)
+from construction_pm.p6_earned_value_defaults import (
+    policy_from_administration_store as earned_value_policy_from_store,
 )
 from construction_pm.resource_security import resource_security_from_connection
 from construction_pm.http.production_composition import (
@@ -2227,6 +2233,9 @@ def open_preview_runtime(
         expense_repository=repositories.expenses,
         schedule_source=PublishedScheduleCaptureSource(facts_provider),
         transaction_manager=repositories.transaction_manager,
+        # Admin, Preferences, Earned Value tab: the technique a capture with no answer
+        # stamps, read live over the row the Administration window writes.
+        defaults_policy=earned_value_policy_from_store(repositories.administration),
     )
     baseline_capture_api = P6BaselineCaptureAPI(
         baseline_capture_service,
@@ -2287,6 +2296,9 @@ def open_preview_runtime(
         # EVM therefore measures at activity level; assignments remain
         # authoritative for the resource histogram and loading views.
         resource_assignments=None,
+        # The same tab's ETC section and calculation mode, read at measurement time, so a
+        # saved default reaches the next read without a restart.
+        defaults_policy=earned_value_policy_from_store(repositories.administration),
     )
     earned_value_read_api = P6EarnedValueReadModelAPI(
         earned_value_service,
@@ -2399,6 +2411,27 @@ def open_preview_runtime(
         wbs=repositories.wbs,
         activities=repositories.activities,
         relationships=repositories.relationships,
+        clock=PreviewClock().now,
+        audit=central_audit_recorder,
+    )
+    # Built here rather than where the HTTP boundary wraps it, because the assistant's
+    # reflection reads (:mod:`construction_pm.ai_action_scenario_read_tools`) answer from
+    # ``menu_state`` and ``merge_history`` and have to be served by the same object the
+    # dialog merges with: two instances would be two authorities over one journal. The
+    # constructor only stores these references and builds the two P6 boundaries over
+    # them, so the move changes no behaviour.
+    scenario_merge = ScenarioMergeService(
+        lifecycle=lifecycle_api,
+        scenarios=scenario_store,
+        differences=scenario_differences,
+        activities=repositories.activities,
+        relationships=repositories.relationships,
+        wbs=repositories.wbs,
+        baselines=repositories.baselines,
+        transactions=repositories.transaction_manager,
+        policy=policy,
+        checkout_lease=checkout_lease,
+        baseline_capture=baseline_capture_api,
         clock=PreviewClock().now,
         audit=central_audit_recorder,
     )
@@ -2682,6 +2715,14 @@ def open_preview_runtime(
                         settings_repository=repositories.settings,
                         relationship_api=relationship_api,
                         calendar_assignment=calendar_assignment_api,
+                    ),
+                    # The reflection reads go through the same service objects the dialog
+                    # is wrapped with, so the assistant and the register cannot disagree
+                    # about a blocker or about which difference run is the stored one.
+                    scenario_read=ScenarioReadDependencies(
+                        scenario_service=scenario_service,
+                        merge=scenario_merge,
+                        difference=scenario_differences,
                     ),
                     baseline_variance=BaselineVarianceReadDependencies(
                         baseline_update_api=baseline_update_api,
@@ -3271,21 +3312,6 @@ def open_preview_runtime(
     # scenario services unimportable in that order, so the composition seam — the only
     # place they are used — takes them lazily, the way ``_date_based_mode`` does.
     from construction_pm.http.scenario_routes import ScenarioHttpMiddleware
-    scenario_merge = ScenarioMergeService(
-        lifecycle=lifecycle_api,
-        scenarios=scenario_store,
-        differences=scenario_differences,
-        activities=repositories.activities,
-        relationships=repositories.relationships,
-        wbs=repositories.wbs,
-        baselines=repositories.baselines,
-        transactions=repositories.transaction_manager,
-        policy=policy,
-        checkout_lease=checkout_lease,
-        baseline_capture=baseline_capture_api,
-        clock=PreviewClock().now,
-        audit=central_audit_recorder,
-    )
     app = ScenarioHttpMiddleware(
         app,
         scenarios=scenario_service,

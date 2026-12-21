@@ -33,7 +33,6 @@ from .p6_baseline_capture import BASELINE_CAPTURE_BASELINE_TYPES
 from .p6_baseline_capture_api import P6BaselineCaptureAPI
 from .scheduling.evm_source import (
     EVM_TECHNIQUES,
-    EVM_TECHNIQUE_ACTIVITY_PERCENT_COMPLETE,
 )
 
 
@@ -99,17 +98,19 @@ def build_baseline_capture_tool(
         baseline_type = payload.get("baseline_type", "USER_SELECTED")
         if baseline_type not in BASELINE_CAPTURE_BASELINE_TYPES:
             raise ValueError("BASELINE_CAPTURE_TYPE_INVALID")
-        technique = payload.get(
-            "earned_value_technique", EVM_TECHNIQUE_ACTIVITY_PERCENT_COMPLETE
-        )
-        if technique not in EVM_TECHNIQUES:
+        # A proposal that names no technique is not a proposal that chose Activity Percent
+        # Complete: the key is left out so the capture stamps the Admin, Preferences Earned
+        # Value tab's stored technique instead (ch. 12 printed p. 7, ch. 14 printed p. 57).
+        technique = payload.get("earned_value_technique")
+        if technique is not None and technique not in EVM_TECHNIQUES:
             raise ValueError("BASELINE_CAPTURE_EARNED_VALUE_TECHNIQUE_INVALID")
         result: dict[str, object] = {
             "baseline_id": payload["baseline_id"],
             "name": payload["name"],
             "baseline_type": baseline_type,
-            "earned_value_technique": technique,
         }
+        if technique is not None:
+            result["earned_value_technique"] = technique
         for key in ("notes", "currency"):
             if key not in payload:
                 continue
@@ -179,7 +180,7 @@ def build_baseline_capture_tool(
                 baseline_type=str(payload["baseline_type"]),
                 notes=payload.get("notes"),
                 currency=payload.get("currency"),
-                earned_value_technique=str(payload["earned_value_technique"]),
+                earned_value_technique=payload.get("earned_value_technique"),
             ),
         )
 
