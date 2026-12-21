@@ -21,8 +21,9 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4184";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-12";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
@@ -246,6 +247,11 @@ async function saveWorkday(page, weekday) {
 }
 
 async function main() {
+  /* CI runs this harness with CUBI_PREVIEW_URL unset and never starts a server of its own, so the
+     target has to be resolved through the shared boot helper: attach when the environment names a
+     preview, otherwise boot a managed one on a free port with its own temp database. */
+  const witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
 
@@ -280,6 +286,13 @@ async function main() {
     consoleErrors,
     apiFailures,
   };
+
+  function writeReport() {
+    stampWitnessReport(report, scenarios);
+    const json = `${JSON.stringify(report, null, 2)}\n`;
+    writeFileSync(join(outDir, "calendars-v26.json"), json, "utf8");
+    writeFileSync(join(evidenceDir, "calendars-v26.json"), json, "utf8");
+  }
 
   try {
     await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -624,14 +637,15 @@ async function main() {
     });
 
     report.finishedAt = new Date().toISOString();
-    writeFileSync(join(evidenceDir, "calendars-v26.json"), `${JSON.stringify(report, null, 2)}\n`, "utf8");
+    writeReport();
     log(`\nScenarios: ${scenarios.filter((item) => item.status === "pass").length} passed, ${scenarios.filter((item) => item.status === "fail").length} failed`);
   } catch (error) {
     report.finishedAt = new Date().toISOString();
-    writeFileSync(join(evidenceDir, "calendars-v26.json"), `${JSON.stringify(report, null, 2)}\n`, "utf8");
+    writeReport();
     log(`\nFAILED: ${error && error.message ? error.message : error}`);
     process.exitCode = 1;
   } finally {
+    if (witness) await witness.stop();
     try {
       await chrome.close();
     } catch {
