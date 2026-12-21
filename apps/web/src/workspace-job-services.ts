@@ -32,10 +32,18 @@
  *     (Ch.11 step 6), because that is the text an operator follows, and the Ch.14 box is cited in the
  *     ledger row as the documented alternative.
  *   - Ch.11's note "The Job Service Server component must be installed to use the Job Services feature"
- *     (pages.txt:23560-23561) is not satisfiable in this deployment: no job service server runs here, so a
- *     due job is answered as a recorded refusal (`JOB_SERVICE_SERVER_COMPONENT_NOT_INSTALLED`). The window
- *     therefore paints Ch.14's Add/Delete and the register's dates, and says in the panel that scheduling
- *     is stored but execution is refused, rather than offering a Run Now button Ch.14 does not print.
+ *     (pages.txt:23560-23561) is not satisfiable in this deployment: no job service server daemon runs
+ *     here. The register is ticked by `POST /p6/job-services/run-due`, and behind it the composed
+ *     deployment runs the two services whose engines exist — Apply Actuals and Summarize go through the
+ *     project's own routes as the caller of the tick — while Batch Reports, Export and Schedule record a
+ *     refusal that names the type, because there is no reachable engine to run them (`src/construction_pm/
+ *     http/job_service_legs.py`). The window paints Ch.14's Add/Delete and the register's dates and prints
+ *     whatever Last Run Detail says, rather than offering a Run Now button Ch.14 does not print.
+ *   - Ch.14's Job Options tab prints "Application User Login Name: Lists the login name for the user
+ *     running the job" (pages.txt:32793). CUBI holds no credential for a stored login, so a scheduled run
+ *     happens as the principal that ticked the register and the row's own login field stays the
+ *     informational field the dialog shows; a tick with no principal behind it is refused. The divergence
+ *     is carried in the parity register rather than resolved by minting an authority here.
  *   - Ch.14's Job Options tab lists "the projects/EPS nodes" of the whole enterprise breakdown structure.
  *     This deployment has no EPS tree (`eps_node` exists only in the knowledge corpus), so the browse reads
  *     the project register `GET /api/projects` and labels itself as doing that; a row the register lists as

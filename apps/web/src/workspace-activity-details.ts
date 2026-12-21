@@ -1227,9 +1227,9 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
         planned: record.plannedCost ?? "—",
         actual: record.actualCost ?? "—",
         remaining: record.remainingCost ?? "—",
-        atCompletion: "—",
-        vendor: "—",
-        autoCompute: "—",
+        atCompletion: record.atCompletionCost ?? "—",
+        vendor: record.vendor ?? "—",
+        autoCompute: record.autoComputeActuals ? t(locale, "Yes", "بله") : "—",
       });
       const rows = data.records
         .filter((record) => !record.activityId || record.activityId === activity?.id)
@@ -1251,13 +1251,14 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
           { name: "currency", label: t(locale, "Currency", "ارز"), required: true, value: "USD" },
           { name: "plannedCost", label: t(locale, ...industrySayArgs("Planned cost", "هزینهٔ برنامه‌ای")), placeholder: "0" },
           { name: "note", label: t(locale, "Note", "یادداشت"), wide: true },
+          { name: "vendor", label: t(locale, "Vendor", "فروشنده") },
         ])
         : controlBar(locale, [
           disabledControl(locale, t(locale, "Add", "افزودن"), notWritable),
           disabledControl(locale, t(locale, "Delete", "حذف"), t(locale, "No expense is selected.", "هیچ هزینه‌ای انتخاب نشده است.")),
         ].join(""))}
       ${controlBar(locale, reloadControl(locale, "expenses"))}
-      <p class="cp-detail-hint">${esc(t(locale, "Expenses are read from the cost service with an activity filter. The editor records a new expense tied to this activity and reloads the authoritative list. At-completion and vendor values stay empty because the cost record does not store them.", "هزینه‌ها از سرویس هزینه با فیلتر فعالیت خوانده می‌شوند. ویرایشگر یک هزینهٔ جدید مرتبط با این فعالیت ثبت می‌کند و فهرست مرجع را دوباره بارگذاری می‌کند. مقادیر پایان کار و فروشنده خالی می‌مانند زیرا رکورد هزینه آن‌ها را ذخیره نمی‌کند."))}</p>`;
+      <p class="cp-detail-hint">${esc(t(locale, "Expenses are read from the cost service with an activity filter. The editor records a new expense tied to this activity and reloads the authoritative list. Remaining cost falls back to planned minus actual and at-completion cost is their sum, both published by the cost service; a remaining cost you enter stays your override.", "هزینه‌ها از سرویس هزینه با فیلتر فعالیت خوانده می‌شوند. ویرایشگر یک هزینهٔ جدید مرتبط با این فعالیت ثبت می‌کند و فهرست مرجع را دوباره بارگذاری می‌کند. هزینه باقی‌مانده از تفاوت مبلغ برنامه‌ای و واقعی ساخته می‌شود و هزینه پایان کار مجموع همان دو است؛ اگر خودتان باقی‌مانده را وارد کنید، همان مقدار نگه داشته می‌شود."))}</p>`;
     }
     case "summary": {
       const costRow = (label: string, prefix: string): string[] => [
@@ -2418,6 +2419,8 @@ export function enhanceActivityDetails(
           plannedCost: optional("plannedCost"),
           actualCost: null,
           remainingCost: null,
+          vendor: optional("vendor"),
+          autoComputeActuals: false,
           currency: value("currency"),
           note: optional("note"),
         });
