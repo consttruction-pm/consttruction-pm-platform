@@ -535,12 +535,19 @@ def build_wbs_tree_tool(
     wbs_read: WBSReadDependencies,
     idempotency_store: AIActionExecutionIdempotencyStore,
     transaction_manager: object,
+    project_access: object | None = None,
 ) -> AIActionToolDefinition:
     """Build a read tool that returns the project's WBS hierarchy.
 
     The tool delegates to ``P6WBSMasterAPI.list``, which already enforces Limited
     WBS Read: a caller with a narrowed scope sees only the branches their grant
     permits. The assistant therefore cannot bypass the authorization boundary.
+
+    The runtime context it is handed carries role tokens and an account type but no
+    membership row, and the branch grant lives on that row. So the surface that
+    knows the member supplies ``project_access`` and this tool hydrates the context
+    with it, exactly as ``activity.read`` does; a surface that does not supply it
+    says so in the payload instead of silently claiming the whole tree is scoped.
     """
     connection = getattr(transaction_manager, "connection", None)
     wbs_connection = getattr(wbs_read.wbs_api.repository, "connection", None)
@@ -584,12 +591,28 @@ def build_wbs_tree_tool(
             project_id=context.project_id,
             user_id=context.subject_id,
             roles=context.roles,
+            account_type=context.account_type,
         )
+        # ``grant_for`` answers ``None`` for an account with no membership row, which
+        # leaves the role-token authority exactly where the policy already put it.
+        grant = (
+            None
+            if project_access is None
+            else project_access.grant_for(
+                context.tenant_id, context.project_id, context.subject_id
+            )
+        )
+        if project_access is not None:
+            auth = auth.with_grant(grant)
         nodes = wbs_read.wbs_api.list(scope, auth_context=auth)
         return {
             "kind": "wbs_tree",
             "node_count": len(nodes),
             "nodes": nodes,
+            # Stated, not assumed: on a surface with no membership service the branch
+            # grant was never applied, and a reader can see that here.
+            "membership_grant_available": project_access is not None,
+            "wbs_scope_limited": auth.wbs_scope_limited,
         }
 
     return AIActionToolDefinition(

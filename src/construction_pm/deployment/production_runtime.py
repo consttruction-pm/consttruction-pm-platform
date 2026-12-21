@@ -1833,6 +1833,9 @@ class ProductionRuntime:
                 field_operations=field_operations_api,
                 idempotency_store=ai_idempotency_store,
                 transaction_manager=transaction_manager,
+                # The two structure reads hydrate their authorization context from the
+                # membership row, and this surface has the service that answers it.
+                project_access=project_access,
                 # Workstream A's twenty tools are operational here, not preview-only:
                 # the same ids, the same FormBuilderAPI and the same project
                 # membership the native assistant and the MCP connector read.
