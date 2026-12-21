@@ -5057,7 +5057,7 @@ function renderApp(
     const current = currentCodeDictionaryState(name);
     // The same measurement p6_code_api.py:142-148 makes against the ceiling, so the form
     // refuses the level the project service would refuse - and exempts the one account the
-    // service exempts (p6_data_limits.py:407-423). With no preferences row read yet the
+    // service exempts (p6_data_limits.py:413-429). With no preferences row read yet the
     // limits stay empty, so the server's answer is the only one.
     const verdict = validateNewCode(draft, current.dictionary, current.subjectArea, {
       separator: current.separator ?? activeCodeSeparator,

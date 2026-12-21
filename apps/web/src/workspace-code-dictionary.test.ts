@@ -461,7 +461,7 @@ test("the form refuses the level the project service refuses", () => {
   // tests/test_p6_code_separator_v26.py proves over HTTP.
   assert.ok(validateNewCode(draft({ value: "A.B.C" }), dictionary, "RESOURCE", { separator: "", ceiling: 2 }).ok);
   assert.ok(validateNewCode(draft({ value: "A.B.C" }), dictionary, "RESOURCE", { separator: ".", ceiling: null }).ok);
-  // The platform-owner session is exempt from every ceiling (p6_data_limits.py:407-423),
+  // The platform-owner session is exempt from every ceiling (p6_data_limits.py:413-429),
   // so the form must not predict a refusal the server would not produce.
   assert.ok(
     validateNewCode(draft({ value: "A.B.C" }), dictionary, "RESOURCE", {
@@ -650,4 +650,66 @@ test("the Help pages this window cites really carry the sentences it states", ()
     /Code Separator: The character that separates cost account and activity codes to indicate hierarchy levels\. You can type a new character\./,
     "the dialog page the notices cite is the one that defines the field",
   );
+});
+
+/**
+ * The citation the last test reads is only worth anything if the number the window *prints* is the
+ * number the corpus carries. This test reads the page out of the rendered sentence and finds the
+ * chunk whose own footer says that number, so a note cannot cite a page that holds something else.
+ *
+ * It exists because of a measured defect: the hierarchy note printed "(Help p. 38)" for the
+ * separator while the Persian half of the same sentence printed "(Help ص ۵)". Engineering-v26's
+ * footer-named page 38 is the Consent Notice tab and never mentions a separator, and the Admin
+ * Preferences General tab notice in the same build cites ch. 14 printed p. 72 for the same clause
+ * (workspace-administration.ts:5862). Both halves now cite p. 72, the page whose "Code Separator:"
+ * entry defines the field, and this test is what keeps them there: reverting either number to 38 or
+ * 5 fails on the footer lookup, and mutating the corpus sentence fails on the carrier count.
+ */
+test("the separator page each half of the note prints is the page whose footer names it", () => {
+  const chunks = readFileSync(
+    new URL("../../../docs/reference/help/engineering-v26/pages.txt", import.meta.url),
+    "utf8",
+  ).split(String.fromCharCode(12));
+  const carriers = chunks.filter((chunk) =>
+    /Code Separator: The character that separates cost account and activity codes/.test(chunk));
+  assert.equal(carriers.length, 1, `${carriers.length} pages define the separator field`);
+  const footers = [...carriers[0].matchAll(/Page (\d+) of \d+/g)].map((match) => match[1]);
+  assert.deepEqual(footers, ["72"], `the carrier page's own footers: ${JSON.stringify(footers)}`);
+
+  const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
+  const toLatin = (text: string) => [...text].map((char) => {
+    const index = PERSIAN_DIGITS.indexOf(char);
+    return index === -1 ? char : String(index);
+  }).join("");
+  const base = { ...defaultCodeDictionaryState("project-codes"), dictionary: RECORDS, read: true };
+  const states: Record<string, unknown> = {
+    "unset separator": base,
+    "measured levels": { ...base, separator: ".", levelCeiling: 2, draft: draft({ value: "A.B.C" }) },
+    "level one with a separator": { ...base, separator: ".", levelCeiling: 2, draft: draft({ value: "A" }) },
+  };
+  const cited = new Map<string, string[]>();
+  for (const [branch, state] of Object.entries(states)) {
+    // Each locale renders only its own half of the sentence, so the two numbers can be compared
+    // only by rendering the same state twice.
+    const noteIn = (locale: "en" | "fa") => {
+      const markup = codeDictionaryDialogMarkup(options({ "project-codes": state }, locale), "project-codes");
+      const start = markup.indexOf("data-code-dictionary-hierarchy");
+      assert.ok(start !== -1, `${branch} (${locale}): no hierarchy note was rendered`);
+      return markup.slice(start, markup.indexOf("</p>", start));
+    };
+    const english = [...noteIn("en").matchAll(/\(Help p\. (\d+)\)/g)].map((match) => match[1]);
+    const persian = [...toLatin(noteIn("fa")).matchAll(/\(Help ص (\d+)\)/g)].map((match) => match[1]);
+    assert.ok(english.length >= 1, `${branch}: the English half cites no page for the separator`);
+    assert.deepEqual(persian, english,
+      `${branch}: the two halves print different pages (${JSON.stringify({ english, persian })})`);
+    cited.set(branch, english);
+  }
+  // The separator clause is the first citation in each branch; the ceiling clause keeps its own
+  // printed pp. 44-45, which the test above pins to the chunks that list the five code trees.
+  for (const [branch, numbers] of cited) {
+    assert.equal(numbers[0], footers[0], `${branch} cites p. ${numbers[0]} for the separator`);
+    const carrier = chunks.find((chunk) => chunk.includes(`Page ${numbers[0]} of 187`));
+    assert.ok(carrier !== undefined, `${branch}: no chunk carries the footer the note prints`);
+    assert.match(carrier, /Code Separator|code separator/, `${branch}: the cited page never names the separator`);
+  }
 });
