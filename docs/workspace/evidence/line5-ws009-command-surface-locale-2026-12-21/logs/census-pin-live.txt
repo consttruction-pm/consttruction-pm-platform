@@ -1,0 +1,10 @@
+# census with the WS-009 pin in place and the register row still pending (proves the pin is live, not decorative)
+exit=1
+census keyboard=136 ({"VERIFIED":96,"BLOCKED":11,"DOCUMENTED DIVERGENCE":29}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})
+census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=81 rows, line-5 verified=14 partial=1 zero-scenario=2
+RED register command-surface-locale-v26: status PARTIAL, expected VERIFIED
+RED register command-surface-locale-v26: evidence 'pending: line5-browser-witness dispatch' is not a CI witness
+RED register command-surface-locale-v26: counters 0/0 disagree with the pinned 12/0
+RED register command-surface-locale-v26: scenario triple '0+0-0' disagrees with its counters
+RED register: zero-scenario rows are activity-details-behavior-v26,command-surface-locale-v26,workspace-visual-acceptance-v26
+LINE5 CLOSURE FAIL red=5

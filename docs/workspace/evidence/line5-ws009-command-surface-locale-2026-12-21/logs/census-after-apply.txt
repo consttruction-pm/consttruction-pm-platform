@@ -1,0 +1,21 @@
+line5-closure-census.mjs after scenario-register-row-sync.mjs --apply rewrote the command-surface-locale-v26 row
+onto the merged head 911e67f804c9037bee8a4e2aee2d1e2eca94905e (run 50744663156).
+The register expectation is unchanged from the pre-merge pin: 81 rows, 14 line-5 verified, because a re-attestation
+moves a head and a run id, not a count. A census that went red on a re-attestation would mean the row changed
+class, which would be its own claim to write down.
+
+command: node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs
+census keyboard=136 ({"VERIFIED":96,"BLOCKED":11,"DOCUMENTED DIVERGENCE":29}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})
+census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=81 rows, line-5 verified=14 partial=1 zero-scenario=2
+GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+exit=0
+
+command: LINE5_CENSUS_CONTROL=1 node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs
+CONTROL blanked_keyboard_status caught=true findings=2 first=keyboard: status totals {"":1,"VERIFIED":95,"BLOCKED":11,"DOCUMENTED DIVERGENCE":29}
+CONTROL unknown_toolbar_status caught=true findings=2 first=toolbar: status totals {"LOOKS_FINE":1,"MATCH":83,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUME
+CONTROL blocked_without_reason caught=true findings=1 first=keyboard ENG-KEY-K005: open row carries no divergence reason
+CONTROL match_without_command caught=true findings=1 first=toolbar Action Toolbar > Import: MATCH with neither a cubi_command nor a reason
+CONTROL line5_row_lost_its_witness caught=true findings=1 first=register toolbar-rails-v26: evidence 'spec re-run (isolated runtime)' is not a CI witness
+CONTROL triple_disagrees_with_counters caught=true findings=1 first=register context-menus-v26: scenario triple '94+0-94' disagrees with its counters
+CONTROL PASS: all 6 planted falsifications were refused
+exit=0

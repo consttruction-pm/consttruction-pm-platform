@@ -1,0 +1,46 @@
+# WS-009 fake-DOM execution gate on head 911e67f804c9037bee8a4e2aee2d1e2eca94905e at 2026-12-21T06:45:20Z
+# command: node scripts/ws009-run-eval-bodies.mjs apps/web/e2e/command-surface-locale-v26.mjs
+# why: run 50721724531 died on a body that compiled cleanly — page.evaluate with the body ({...})(), which is a
+#      TypeError and not a syntax error, so the compile gate above cannot see that class at all.
+apps/web/e2e/command-surface-locale-v26.mjs: evaluate bodies=12 nonLiteralArgs=0 runtimeErrors=0
+-- planted mutants (the gate must fire on all three) --
+CONTROL object literal called caught=true first=TypeError: {(intermediate value)} is not a function
+CONTROL missing global caught=true first=ReferenceError: cubiNotDefinedAnywhere is not defined
+CONTROL undefined property call caught=true first=TypeError: Cannot read properties of undefined (reading 'oops')
+CONTROL PASS: 3/3 planted runtime defects were caught
+TOTAL evaluate bodies=12 nonLiteralArgs=0 runtimeErrors=0
+exit=0  (0 = every body ran; the planted mutants above are what make that meaningful)
+
+== the same gate over all nine CI-green harnesses at once
+command: node scripts/ws009-run-eval-bodies.mjs apps/web/e2e/<each>.mjs
+# each prints runtimeErrors=0; a nonzero figure would be this instrument's gap, because CI ran all of them green.
+apps/web/e2e/command-surface-locale-v26.mjs: evaluate bodies=12 nonLiteralArgs=0 runtimeErrors=0
+apps/web/e2e/toolbar-rails-v26.mjs: evaluate bodies=75 nonLiteralArgs=0 runtimeErrors=0
+apps/web/e2e/context-menus-v26.mjs: evaluate bodies=33 nonLiteralArgs=30 runtimeErrors=0
+apps/web/e2e/toolbars-v26.mjs: evaluate bodies=24 nonLiteralArgs=1 runtimeErrors=0
+apps/web/e2e/gantt-options-v26.mjs: evaluate bodies=8 nonLiteralArgs=1 runtimeErrors=0
+apps/web/e2e/activity-details-v26.mjs: evaluate bodies=29 nonLiteralArgs=1 runtimeErrors=0
+apps/web/e2e/wbs-hierarchy-v26.mjs: evaluate bodies=18 nonLiteralArgs=5 runtimeErrors=0
+apps/web/e2e/activity-multi-select-v26.mjs: evaluate bodies=5 nonLiteralArgs=1 runtimeErrors=0
+apps/web/e2e/workspace-window-tabs-v26.mjs: evaluate bodies=6 nonLiteralArgs=22 runtimeErrors=0
+TOTAL evaluate bodies=210 nonLiteralArgs=61 runtimeErrors=0
+exit=0
+
+== the fixture, which must NOT come back clean
+D:/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/scripts/ws009-nested-cases.mjs line 35: SYNTAX Invalid or unexpected token / Invalid or unexpected token / all 3 stub shapes failed
+D:/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/scripts/ws009-nested-cases.mjs line 45: SYNTAX Unexpected token ')' / Unexpected end of input / all 3 stub shapes failed
+D:/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/scripts/ws009-nested-cases.mjs line 49: RUNTIME TypeError: {(intermediate value)} is not a function
+TOTAL evaluate bodies=6 nonLiteralArgs=0 runtimeErrors=3
+exit=1
+
+== the same gate against the pre-fix head (0aad921fe), which is what CI actually paid for
+command: SKIP_PLANTED=1 node ws009-run-eval-bodies.mjs <bundle>/scripts/ws009-prefix-harness.mjs   (a copy of the
+         harness at 0aad921fe; the sed below only shortens the name it prints)
+command-surface-locale-v26.mjs@0aad921fe line 219: RUNTIME TypeError: {(intermediate value)(intermediate value)(intermediate value)(intermediate value)} is not a function
+   ({
+command-surface-locale-v26.mjs@0aad921fe: evaluate bodies=12 nonLiteralArgs=0 runtimeErrors=1
+TOTAL evaluate bodies=12 nonLiteralArgs=0 runtimeErrors=1
+exit=1
+-- and the compile gate over the very same file says it is fine, which is the point:
+command-surface-locale-v26.mjs@0aad921fe: evaluate bodies=12 syntaxErrors=0 nonLiteralArgs=0
+exit=0
