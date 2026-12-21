@@ -159,6 +159,13 @@ function contrastRatio(a, b) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+/** The colour as it would be typed in the sheet, so a red run names the pixel rather than a number. */
+function hex(color) {
+  if (!color) return "-";
+  const part = (value) => Math.round(Math.min(255, Math.max(0, value))).toString(16).padStart(2, "0");
+  return `#${part(color.red)}${part(color.green)}${part(color.blue)}${color.alpha < 1 ? `@${Math.round(color.alpha * 100)}%` : ""}`;
+}
+
 /** Every `rgb()/rgba()` colour inside a computed background-image, i.e. the stops a gradient can paint. */
 function gradientStops(image) {
   if (!image) return [];
@@ -446,11 +453,33 @@ function sameTriple(state, skin) {
   return state.theme === want.theme && state.surface === want.surface && state.scheme === want.scheme;
 }
 
+/** One graded pair, written the way an operator would look it up: where it is, what ink, what paper. */
+function describePair(row) {
+  const who = row.name ?? row.sample ?? row.container ?? "-";
+  const where = row.container ? `${row.container} ` : "";
+  const colours = row.ratio === undefined
+    ? `css=${row.color ?? row.foreground ?? "-"} error=${row.error ?? "-"}`
+    : `css=${row.color ?? row.foreground ?? "-"} painted=${row.ink}@${row.paper}=${row.ratio}${row.surfaces ? `/${row.surfaces}surfaces` : ""}`;
+  return `${who} ${where}${colours} min ${row.min}`;
+}
+
+/**
+ * Names every offender on the console before the assertion throws. A red CI run that says only "1 of 45 below the
+ * floor -> CUBI<1.26" makes the next fix a guess about which element and which two colours were compared, and this
+ * witness runs where no debugger can follow it; the lines below are what turns one red into one diagnosis.
+ */
+function offenderLines(label, rows, limit = 8) {
+  const bad = rows.filter((row) => !row.ok);
+  for (const row of bad.slice(0, limit)) log(`OFFENDER ${label}: ${describePair(row)}`);
+  if (bad.length > limit) log(`OFFENDER ${label}: +${bad.length - limit} more`);
+  return bad.map((row) => describePair(row));
+}
+
 /** Fails with the offenders named, so a red run points at a control instead of at a count. */
 function reportFailures(label, rows) {
   const bad = rows.filter((row) => !row.ok);
   if (bad.length) {
-    const detail = bad.slice(0, 6).map((row) => `${row.name ?? row.sample ?? row.container}<${row.ratio ?? "-"}@min ${row.min}`).join(" ; ");
+    const detail = bad.slice(0, 6).map(describePair).join(" ; ");
     return `${label}: ${bad.length} of ${rows.length} below the floor -> ${detail}`;
   }
   return "";
@@ -460,15 +489,33 @@ function reportFailures(label, rows) {
 function gradeText(sample) {
   const flat = flatten(sample.color, sample.backdrop);
   const min = sample.fontSize >= LARGE_PX || sample.fontWeight >= LARGE_WEIGHT ? AA_LARGE_OR_UI : AA_TEXT;
-  if (flat.error) return { ...sample, name: sample.sample, ok: false, min, error: flat.error };
-  return { ...sample, name: sample.sample, ratio: Number(flat.ratio.toFixed(2)), min, ok: flat.ratio >= min };
+  if (flat.error) return { ...sample, name: sample.sample, ok: false, min, error: flat.error, ink: sample.color };
+  return {
+    ...sample,
+    name: sample.sample,
+    ratio: Number(flat.ratio.toFixed(2)),
+    min,
+    ok: flat.ratio >= min,
+    ink: hex(flat.ink),
+    paper: hex(flat.paper),
+    surfaces: flat.surfaces,
+  };
 }
 
 function gradeUi(object, floor = AA_LARGE_OR_UI) {
   if (object.missing) return { ...object, name: object.name, ok: false, min: floor, error: "element_missing" };
   const edge = flatten(object.outline && object.outline !== "rgba(0, 0, 0, 0)" ? object.outline : object.color, object.backdrop);
-  if (edge.error) return { ...object, name: object.name, ok: false, min: floor, error: edge.error };
-  return { ...object, name: object.name, ratio: Number(edge.ratio.toFixed(2)), min: floor, ok: edge.ratio >= floor };
+  if (edge.error) return { ...object, name: object.name, ok: false, min: floor, error: edge.error, ink: object.color };
+  return {
+    ...object,
+    name: object.name,
+    ratio: Number(edge.ratio.toFixed(2)),
+    min: floor,
+    ok: edge.ratio >= floor,
+    ink: hex(edge.ink),
+    paper: hex(edge.paper),
+    surfaces: edge.surfaces,
+  };
 }
 
 /* ------------------------------------------------------------------------------ walk ------------------------- */
@@ -636,10 +683,23 @@ async function main() {
         // the containers the sweep really reached are recorded in paintLog so a future tightening cites this artifact.
         assert(rows.length >= 30, `the sweep measured only ${rows.length} text pairs on ${skin}`);
         const worst = rows.reduce((best, row) => (row.ratio < best.ratio ? row : best), rows[0]);
+        const offenders = offenderLines(`${skin} text`, rows);
         const problems = reportFailures(`${skin} text`, rows);
-        paintLog.push({ skin, kind: "text", pairs: rows.length, min: Number(worst.ratio.toFixed(2)), worst: worst.sample, containers: [...new Set(rows.map((row) => row.container))] });
+        // The three lowest pairs are recorded whether the skin passed or not, so the artifact says what the
+        // witness nearly caught and not only what it caught.
+        const lowest = [...rows].sort((a, b) => a.ratio - b.ratio).slice(0, 3).map(describePair);
+        paintLog.push({
+          skin,
+          kind: "text",
+          pairs: rows.length,
+          min: Number(worst.ratio.toFixed(2)),
+          worst: worst.sample,
+          lowest,
+          offenders,
+          containers: [...new Set(rows.map((row) => row.container))],
+        });
         assert(!problems, problems || "measured");
-        perSkin.push({ skin, pairs: rows.length, min: Number(worst.ratio.toFixed(2)), worst: worst.sample });
+        perSkin.push({ skin, pairs: rows.length, min: Number(worst.ratio.toFixed(2)), worst: worst.sample, offenders: offenders.length });
       }
       await chooseSkinViaMenu(page, "classic");
       const floors = perSkin.map((row) => `${row.skin}=${row.min}`);
@@ -654,10 +714,17 @@ async function main() {
       for (const skin of SKINS) {
         await chooseSkinViaMenu(page, skin);
         const objects = (await uiObjects(page)).map((object) => gradeUi(object));
-        const problems = reportFailures(`${skin} UI`, objects);
         const measured = objects.filter((row) => !row.error);
         assert(measured.length >= 3, `only ${measured.length} UI objects resolved on ${skin}: ${objects.map((row) => `${row.name}=${row.error ?? row.ratio}`).join(", ")}`);
-        paintLog.push({ skin, kind: "ui", objects: measured.map((row) => `${row.name}=${row.ratio}`), min: Math.min(...measured.map((row) => row.ratio)) });
+        const offenders = offenderLines(`${skin} UI`, objects);
+        const problems = reportFailures(`${skin} UI`, objects);
+        paintLog.push({
+          skin,
+          kind: "ui",
+          objects: measured.map((row) => `${row.name}=${row.ratio}`),
+          min: Math.min(...measured.map((row) => row.ratio)),
+          offenders,
+        });
         assert(!problems, problems || "measured");
         perSkin.push({ skin, objects: measured.map((row) => `${row.name}=${row.ratio}`) });
       }
