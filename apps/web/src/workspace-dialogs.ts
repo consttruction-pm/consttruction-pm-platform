@@ -113,6 +113,7 @@ import {
   sortPublishRows,
   type PublishLayoutsDialogState,
 } from "./workspace-publish-layouts.js";
+import { industrySayArgs } from "./workspace-terminology.js";
 import {
   dictionaryRowsForRender,
   describeCodeDictionaryError,
@@ -2684,7 +2685,7 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
     ? `<table class="cp-dialog-table" data-summarize-node-table><thead><tr>
         <th>${esc(t(locale, "WBS Code", "کد WBS"))}</th><th>${esc(t(locale, "WBS Name", "نام WBS"))}</th><th>${esc(t(locale, "Level", "سطح"))}</th>
         <th>${esc(t(locale, "Units", "واحدها"))}</th><th>${esc(t(locale, "Actual Units", "واحدهای واقعی"))}</th><th>${esc(t(locale, "Remaining Units", "واحدهای باقیمانده"))}</th>
-        <th>${esc(t(locale, "Planned Cost", "هزینهٔ برنامه‌ریزی‌شده"))}</th><th>${esc(t(locale, "Actual Cost", "هزینهٔ واقعی"))}</th><th>${esc(t(locale, "Remaining Cost", "هزینهٔ باقیمانده"))}</th>
+        <th>${esc(t(locale, ...industrySayArgs("Planned Cost", "هزینهٔ برنامه‌ریزی‌شده")))}</th><th>${esc(t(locale, "Actual Cost", "هزینهٔ واقعی"))}</th><th>${esc(t(locale, "Remaining Cost", "هزینهٔ باقیمانده"))}</th>
         <th>${esc(t(locale, "Currency", "ارز"))}</th><th>${esc(t(locale, "Summarized At", "زمان خلاصه‌سازی"))}</th>
       </tr></thead><tbody>${nodeRows}</tbody></table>`
     : state?.loaded
@@ -2878,7 +2879,7 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
           <th>${esc(t(locale, "WBS", "WBS"))}</th><th>${esc(t(locale, "Level", "سطح"))}</th>
           <th>${esc(t(locale, "Baseline activities", "فعالیت‌های مبنا"))}</th>
           <th>${esc(t(locale, "Planned window", "بازهٔ زمانی‌شده"))}</th>
-          <th>${esc(t(locale, "Budgeted cost", "هزینهٔ بودجه‌شده"))}</th>
+          <th>${esc(t(locale, ...industrySayArgs("Budgeted cost", "هزینهٔ بودجه‌شده")))}</th>
           <th>${esc(t(locale, "Currency", "ارز"))}</th>
           <th>${esc(t(locale, "Source", "منبع"))}</th>
           <th>${esc(t(locale, "Summarized At", "زمان خلاصه‌سازی"))}</th>

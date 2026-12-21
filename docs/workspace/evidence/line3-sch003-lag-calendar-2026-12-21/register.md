@@ -9,7 +9,7 @@ Matrix rows: lines 79 (SCH-002) and 80 (SCH-003) of
 
 ## What Help v26 says (grepped on this tree)
 
-`docs/reference/help/engineering-v26/pages.txt:32641-32646` (Chapter 14, "General tab - Schedule
+`docs/reference/help/engineering-v26/pages.txt:32043-32048` (Chapter 14, "General tab - Schedule
 Options dialog box", footer `Page 78 of 187`):
 
 > Calendar for scheduling Relationship Lag: Select a calendar to calculate the lag between
@@ -19,12 +19,16 @@ Options dialog box", footer `Page 78 of 187`):
 > or calculate lag using the Project Default Calendar which is the calendar selected as Default for
 > New Activities on the Defaults tab of Project Details.
 
-`docs/reference/help/engineering-v26/pages.txt:16474-16483` ("Choose a calendar for relationship
+`docs/reference/help/engineering-v26/pages.txt:16179-16188` ("Choose a calendar for relationship
 lag", footer `Page 34 of 61`): the procedure is Tools, Schedule, Options, then "select a calendar in
 the Calendar for Scheduling Relationship Lag field", followed by the Note "Lag entered in a unit
 other than hours is converted to hours based on the predecessor activity's calendar." The same Note
-repeats at `pages.txt:32647-32648`. A corpus search of `engineering-v26` and `user-guide-v26` for
-"Relationship Lag" answers only these places, so Help describes one project-wide selector.
+repeats at `pages.txt:32049-32050`. A corpus search of `engineering-v26` and `user-guide-v26` for
+"Relationship Lag" answers four places, all of them this field: the table-of-contents entry at
+`pages.txt:598` (whose page column also reads 34), the procedure and its Note at
+`pages.txt:16179-16188`, and the field description and Note at
+`pages.txt:32043-32050`.
+So Help describes one project-wide selector.
 
 ## What the platform had before this unit
 

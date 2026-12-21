@@ -3419,7 +3419,7 @@ def _lag_project(directory, *, lag: str = "4"):
     A-1 works on CAL-A (Monday-Thursday), B-1 on the project calendar
     (Monday-Friday), and the logic link carries four days of lag. Help's
     "Calendar for scheduling Relationship Lag" field (engineering v26
-    pages.txt:32641-32646) is what decides which calendar measures those four
+    pages.txt:32043-32048) is what decides which calendar measures those four
     days, so the published successor start date is the observable answer.
     """
     directory.mkdir(parents=True, exist_ok=True)

@@ -25,6 +25,7 @@ import {
   projectDetailsMenuItems,
   type ProjectDetailsData,
 } from "./workspace-project-details.js";
+import { industrySayArgs } from "./workspace-terminology.js";
 
 /**
  * Project tracking read client.
@@ -930,10 +931,10 @@ export function mountWorkspaceTrackingPage(
       say("Type", "نوع"),
       say("Assignments", "تخصیص‌ها"),
       say("Activities", "فعالیت‌ها"),
-      say("Planned Units", "واحد برنامه‌ای"),
+      say(...industrySayArgs("Planned Units", "واحد برنامه‌ای")),
       say("Actual Units", "واحد واقعی"),
       say("Remaining Units", "واحد باقی‌مانده"),
-      say("Planned Cost", "هزینه برنامه‌ای"),
+      say(...industrySayArgs("Planned Cost", "هزینه برنامه‌ای")),
       say("Actual Cost", "هزینه واقعی"),
       say("Remaining Cost", "هزینه باقی‌مانده"),
       say("Currency", "ارز"),

@@ -219,3 +219,50 @@ def test_earned_value_is_reproducible_from_persisted_facts() -> None:
         assert Decimal("0.9") < Decimal(earned["schedule_performance_index"]) < Decimal("1.1")
         assert len(payload["activities"]) == 180
     connection.close()
+
+
+def test_import_maps_every_help_lag_calendar_label() -> None:
+    """Help v26 (engineering-v26 pages.txt:32043-32048, printed p. 78 of 187) names four choices for "Calendar for scheduling
+    Relationship Lag" and says an unselected field means the Successor Activity
+    Calendar. The importer recognised only a "predecessor" prefix, so the other two
+    names and every absent field were persisted as the project calendar.
+    """
+    from construction_pm.importing.reference_persistence import (
+        _relationship_lag_calendar,
+    )
+    from construction_pm.scheduling.calendar_context import RelationshipLagCalendar
+
+    cases = (
+        ("Successor Activity Calendar", RelationshipLagCalendar.SUCCESSOR),
+        ("Predecessor Activity Calendar", RelationshipLagCalendar.PREDECESSOR),
+        ("Predecessor Calendar", RelationshipLagCalendar.PREDECESSOR),
+        ("24 Hour Calendar", RelationshipLagCalendar.TWENTY_FOUR_HOUR),
+        ("Project Default Calendar", RelationshipLagCalendar.PROJECT_DEFAULT),
+        ("project default calendar", RelationshipLagCalendar.PROJECT_DEFAULT),
+        ("", RelationshipLagCalendar.SUCCESSOR),
+        ("   ", RelationshipLagCalendar.SUCCESSOR),
+        (None, RelationshipLagCalendar.SUCCESSOR),
+        ("Some other vendor wording", RelationshipLagCalendar.SUCCESSOR),
+    )
+    for raw, expected in cases:
+        assert _relationship_lag_calendar(raw) is expected, raw
+
+
+def test_shipped_reference_bundle_keeps_its_predecessor_choice() -> None:
+    """The corpus the preview imports is unchanged by the new mapping."""
+    from construction_pm.importing.reference_persistence import (
+        _relationship_lag_calendar,
+    )
+    from construction_pm.scheduling.calendar_context import RelationshipLagCalendar
+
+    bundle = load_bundle()
+    rows = [
+        row for entry in bundle["projects"].values() for row in entry.get("schedule_options", [])
+    ]
+    assert len(rows) == 3
+    for row in rows:
+        assert row.get("calendar_for_relationship_lag") == "Predecessor Calendar"
+        assert (
+            _relationship_lag_calendar(row.get("calendar_for_relationship_lag"))
+            is RelationshipLagCalendar.PREDECESSOR
+        )

@@ -2,7 +2,7 @@
 
 Help v26 exposes the lag calendar as one project-wide selector on the General
 tab of the Schedule Options dialog
-(``docs/reference/help/engineering-v26/pages.txt:32641-32646``, printed
+(``docs/reference/help/engineering-v26/pages.txt:32043-32048``, printed
 p. 78 of 187)::
 
     Calendar for scheduling Relationship Lag: Select a calendar to calculate the
@@ -13,8 +13,8 @@ p. 78 of 187)::
     lag using the Project Default Calendar which is the calendar selected as
     Default for New Activities on the Defaults tab of Project Details.
 
-and the same note appears twice, at ``pages.txt:16481-16483`` (printed
-p. 34 of 61) and ``pages.txt:32647-32648``::
+and the same note appears twice, at ``pages.txt:16187-16188`` (printed
+p. 34 of 61) and ``pages.txt:32049-32050``::
 
     Lag entered in a unit other than hours is converted to hours based on the
     predecessor activity's calendar.

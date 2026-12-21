@@ -1449,7 +1449,7 @@ class ProductionRuntime:
             transaction_manager,
         )
         # SCH-003 — Tools > Schedule > Options names one project-wide lag calendar
-        # (engineering pages.txt:32641-32646), and the shared core reads a stored
+        # (engineering pages.txt:32043-32048), and the shared core reads a stored
         # per-relationship override through the snapshot composer. The rows were
         # writable only by import; this API is the editor that writes them through
         # the same registers the composer reads, so a stored value can never be one

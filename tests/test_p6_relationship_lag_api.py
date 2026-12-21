@@ -1,9 +1,9 @@
 """SCH-003 — the per-relationship lag-calendar editor's own refusals.
 
 Help's Schedule Options dialog names four policies for "Calendar for scheduling
-Relationship Lag" (engineering v26 pages.txt:32641-32646, printed p. 78 of
-187) and states the non-hour lag conversion rule (pages.txt:16481-16483,
-printed p. 34 of 61, repeated at :32647-32648).
+Relationship Lag" (engineering v26 pages.txt:32043-32048, printed p. 78 of
+187) and states the non-hour lag conversion rule (pages.txt:16187-16188,
+printed p. 34 of 61, repeated at :32049-32050).
 This file pins the write boundary that stores one relationship's override: what
 it accepts, what it refuses before anything is written, and who may call it.
 """

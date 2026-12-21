@@ -537,7 +537,8 @@ from the restricted-session tests named above, not from what `GLOBAL_ADMIN` can 
 
 The owner's queue for this line named ID lengths, Online Help URL, Industry Type and
 abbreviations. Before writing code, the parallel Administration line was listed again
-(`git log` in `C:/Users/SAAM FF/Documents/GitHub/cubi-eng-admin`), and three of those rows
+through its commits (`git log` there; the `cubi-eng-admin` working copy is no longer on
+this host, while the commits it produced are named below and live on the shared remote), and three of those rows
 turn out to be taken there, so none of them is implemented a second time here:
 
 - **`9dc5fed84` — ID Lengths tab.** Read against this line's copy of the corpus:
@@ -908,6 +909,86 @@ is at :34227-34239. No live-browser witness was run.
 
 
 ---
+
+### D-615 — What the Industry tab's choice changes on screen, and what it does not
+
+**What the page prints.** G57535-02 ch. 12 printed p. 9
+(`docs/reference/help/engineering-v26/pages.txt:25486-25497`) prints one table whose middle column is the
+whole mandate, under the heading "Industry Types" and the column titles "Industry Type", "Industry
+Terminology Examples" and "Default startup window in P6 Professional". Each row wraps across two printed
+lines: "Engineering and Construction" carries "Budgeted Units Budgeted Cost" and "Activities window"
+(`:25490`) with "Original Duration" on the next (`:25491`); "Government, Aerospace, and" carries "Planned
+Units Planned Cost Planned" and "Projects window" (`:25492`) with "Duration" on the next (`:25493`);
+"High-Technology, Manufacturing" carries the same planned column and "Projects window" (`:25494-25495`);
+"Utilities, Oil, and Gas" carries the budgeted column but "Projects window" (`:25496-25497`). The
+Administration Guide prints the procedure on printed p. 17 (`…/pages.txt:1481-1487`, whose footer at
+`:1488` reads "Page 17 of 25") and the same table on the page that follows (`…/pages.txt:1508-1520`,
+register page 463; the footer at `:1545` reads "Page 18 of 25"); there the third row is
+spelled "High-Technology, Manufacturing," / "and Others" (`:1517-1518`), which is the spelling CUBI's
+stored enum `high_technology_manufacturing_others` follows. Ch. 14 printed p. 91
+(`docs/reference/help/engineering-v26/pages.txt:33345-33357`) is the tab's own field definition.
+
+**The decision.** The four stored industries and their two effects were settled in D-612; what was left
+open was the consequence. The server now derives the printed spellings into the preferences read as
+`industry_labels` (one dict per row, keyed units/cost/duration) and the client prints them, so the
+captions the row ties to the choice follow it instead of sitting on one neutral wording. The read is the
+authority for the English half: `INDUSTRY_TERMINOLOGY_LABELS` in
+`src/construction_pm/administration_persistence.py` is mirrored, not re-derived, by
+`apps/web/src/workspace-terminology.ts`, and a wording change there fails
+`tests/test_industry_terminology_v26.py::test_the_client_module_spells_the_printed_captions`.
+
+**Where the page is silent, and the conservative path it leaves.**
+
+- The pages print no caption for a header that carries units in one view and cost in another. CUBI already
+  spelled that header "Budgeted or Planned", so the sweep maps it to the industry's first word
+  ("Budgeted" / "Planned") rather than guessing which of the two columns the reader means.
+- The pages are English. Where a surface already prints the industry's own English spelling, its own
+  Persian wording is kept, because two Persian registers for the same caption ship in this tree
+  ("هزینه برنامه‌ای" at `apps/web/src/workspace-assignments.ts:210`, "هزینهٔ برنامه‌ریزی‌شده" at
+  `apps/web/src/workspace-dialogs.ts:2688`) and nothing on p. 9 chooses between them. Where the industry
+  changes the English, the Persian comes from the same row of this table, so a caption never arrives
+  half-moved.
+- The Columns dialog keeps an operator's retyped title exactly as written. No printed page says a name an
+  administrator renamed should be renamed again by the industry, so `columnTitle()` resolves only the
+  field's default name (`apps/web/src/p6-columns-dialog.ts:110-116`).
+- The default startup window arrives on an asynchronous read, after the shell has already picked its
+  window. It is applied once, and only for a session that has no module address and no remembered window
+  of its own and has not since navigated (`industryStartupMenuWhenUnremembered`). That is the narrowest
+  reading of the Note printed above that table on p. 18 — "the new industry setting is immediately
+  effective for new users. However, the change will not take effect for users who have logged in since it
+  was last set" (`docs/reference/help/administration-v26/pages.txt:1502-1504`): a reader who is already in a
+  window keeps it. The administrator who made the change sees it in their own session at once, because the
+  preferences write returns the row and the shell re-reads it.
+- "The industry type determines the terminology and default calculation settings that display in P6
+  Professional" (ch. 12 printed p. 9, `…/engineering-v26/pages.txt:25501-25503`, and the same sentence at
+  `…/administration-v26/pages.txt:1483-1485`) and "terminology and default settings for calculations"
+  (ch. 14 printed p. 91) are the only calculation sentences the pages print, and ch. 14's four per-industry
+  sentences (`:33350-33357`) differ from one another only in the industry they name. No table anywhere
+  spells a calculation default per industry, so nothing is derived for it: D-612's two-value effect set
+  stands, and this row records the clause as unspelled rather than inventing settings the corpus never
+  names.
+- Three surfaces spell a printed caption in a lowercase casing rather than the table's: "Budgeted units"
+  in the assignment form (`apps/web/src/workspace-activity-details.ts:999`), "Planned cost" in the same
+  sheet's assignment and expense forms (`:1003`, `:1252`) and "Budgeted cost" in the summarize-baseline
+  dialog header (`apps/web/src/workspace-dialogs.ts:2882`). The pages print one spelling, not two, so the
+  map resolves the casing this tree ships instead of skipping it, and
+  `tests/test_industry_terminology_v26.py::test_a_lowercase_caption_variant_is_painted_through_the_module`
+  refuses a bare literal coming back.
+- The corpus is English and CUBI's Persian comes from this table, so no printed page says what an
+  industry-spelled caption should read in the tree's other languages. Fifteen catalog entries key on one of
+  these captions, and every one of them is the duration caption ("Original Duration" / "Original duration"):
+  five in `apps/web/src/workspace-locale-catalogs.ts:1038,1069,1100,1131,1162`, three in
+  `apps/web/src/workspace-ui-translations.ts:317,394,612`, one each in `workspace-turkish-catalog.ts:217` and
+  in the six `workspace-arabic-ui.ts:157`, `workspace-french-ui.ts:153`, `workspace-russian-ui.ts:153`,
+  `workspace-turkish-ui.ts:154`, `workspace-korean-ui.ts:157`, `workspace-japanese-ui.ts:157` catalogs.
+  Inventing six translations per language for a vocabulary the pages never localize is the larger invention,
+  so the sweep leaves them: a caption the industry moves resolves through the module, and where a catalog has
+  no entry for the moved spelling the surface prints the industry's own English rather than a translation of
+  the other industry's wording. The units and cost captions have no catalog entries at all, so they already
+  printed the module's pair for every non-Persian locale.
+- The sample route (`apps/web/src/workspace-visual-demo.ts`) prints illustrative tables whose literals its
+  own suite pins at `apps/web/src/workspace-visual-demo.test.ts:205,220`. The printed procedure names the P6
+  windows, not this demonstration surface, so it is deliberately outside the sweep.
 
 ## Unit 5 — Consent Notices
 

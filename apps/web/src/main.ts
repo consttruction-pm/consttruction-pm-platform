@@ -243,6 +243,14 @@ import {
 } from "./workspace-summarize.js";
 import { getWorkspaceShellLabels } from "./shell-labels.js";
 import { moduleMenuFromPath } from "./workspace-module-routes.js";
+import {
+  activeIndustryLabel,
+  clearIndustryTerminologySnapshot,
+  industrySnapshotFromPreferences,
+  industryStartupMenuWhenUnremembered,
+  readIndustryTerminologySnapshot,
+  setIndustryTerminologySnapshot,
+} from "./workspace-terminology.js";
 import { renderLandingPage } from "./landing.js";
 import { getAvailableWorkspaceLocales, getWorkspaceLocaleDirection, getWorkspaceLocaleDisplayName, translateWorkspaceUiText } from "./workspace-localization.js";
 import { createWorkspaceLanguageSelect } from "./workspace-language-switch.js";
@@ -470,7 +478,7 @@ const layoutHistoryStore = new Map<string, LayoutHistoryState>();
 /** One transport for activity-scoped detail reads; never rebuilt per render. */
 /**
  * Stamp which relationships carry a lag-calendar override (Help Schedule Options,
- * engineering pages.txt:32641-32646, applied per relationship).
+ * engineering pages.txt:32043-32048, applied per relationship).
  *
  * The register read is advisory: a deployment without the editor answers with no
  * rows, and the panel then shows the project-wide answer for every row — which is
@@ -1268,12 +1276,29 @@ function rememberOpenedProject(userId: string, projectId: string): void {
   }
 }
 
+/**
+ * The window this session opened with while nothing was remembered, or null once that
+ * chance is spent.
+ *
+ * ch. 12 printed p. 9 gives each industry a "Default startup window in P6 Professional",
+ * but the industry arrives on an asynchronous read that lands after this choice is made, so
+ * the shell remembers what it fell back to and lets the read replace it - once, and only
+ * while the reader is still on that window (D-615).
+ */
+let industryStartupSessionMenu: WorkspaceMenuKey | null = null;
+
 function applyRememberedMenu(workspace: WorkspaceState): WorkspaceState {
   // A module address such as /app/wbs/ wins over the last window the browser
   // remembered, so a bookmarked or refreshed module link opens that module.
   const menu =
     moduleMenuFromPath(window.location.pathname) ?? readWorkspaceMenuPreference();
-  return menu ? { ...workspace, activeMenu: menu } : workspace;
+  if (menu) {
+    // The reader already owns a window choice, so the industry names nothing for this session.
+    industryStartupSessionMenu = null;
+    return { ...workspace, activeMenu: menu };
+  }
+  industryStartupSessionMenu = workspace.activeMenu;
+  return workspace;
 }
 
 function createLanguageSwitch(
@@ -5978,7 +6003,7 @@ function renderApp(
       dirtyWindows: workspaceHasPendingEdits(container) ? [state.activeMenu] : [],
       project: chromeProject,
       layout: chromeLayout,
-      sortColumns: state.columns.map((column) => ({ id: column.id, label: column.label })),
+      sortColumns: state.columns.map((column) => ({ id: column.id, label: activeIndustryLabel(column.label) })),
       sortColumnId: state.activitySort?.columnId ?? null,
       sortDirection: state.activitySort?.direction ?? "asc",
       sortLevels: state.activitySortLevels,
@@ -7955,6 +7980,10 @@ function renderApp(
         activeCodeHierarchyProjectId = null;
         activeCodeSeparator = "";
         activeCodeLimits = {};
+        // ADM-004h: the Industry tab is the same row, so its derived vocabulary goes stale here
+        // too. Clearing it keeps the captions as the pages wrote them until the re-read lands the
+        // new industry, rather than leaving a half-switched sheet on screen.
+        clearIndustryTerminologySnapshot();
         void loadActiveOnlineHelpPreference(container, state.context);
       },
     });
@@ -8423,6 +8452,16 @@ async function loadActiveOnlineHelpPreference(
     activeCodeHierarchyProjectId = projectId;
     activeCodeSeparator = nextSeparator;
     activeCodeLimits = nextLimits;
+    // ADM-004h: the same row carries the Industry tab choice, and ch. 12 printed p. 9 makes it
+    // decide which of the two printed vocabularies the budget, cost and duration captions use.
+    // The printed Note makes a change effective for a user from their next login, so this read -
+    // the one activation already performs - is where the snapshot is set; onPreferencesSaved below
+    // is where the administrator who made the change picks it up in their own session.
+    const nextIndustry = industrySnapshotFromPreferences(projectId, result.data);
+    const industryChanged =
+      JSON.stringify(readIndustryTerminologySnapshot(projectId))
+      !== JSON.stringify(nextIndustry);
+    setIndustryTerminologySnapshot(nextIndustry);
     // Keep the one presentation object every renderer reads in step with the stored row.
     visualPreferences.presentation.formats.timeAbbreviations = nextAbbrev;
     const previous = activeOnlineHelpProjectId === projectId ? activeOnlineHelpPreference : null;
@@ -8433,12 +8472,25 @@ async function loadActiveOnlineHelpPreference(
       && previous.f1Online === f1Online
       && !abbrevChanged
       && !codeHierarchyChanged
+      && !industryChanged
     ) {
+      // Nothing moved, so the window this session fell back to is spent: either an earlier read
+      // already applied the industry's window, or the reader has since chosen one of their own.
+      industryStartupSessionMenu = null;
       return;
     }
     activeOnlineHelpProjectId = projectId;
     activeOnlineHelpPreference = { url, enabled, f1Online };
-    repaintWorkspaceAfterBackgroundRead(container, current);
+    const startupMenu = industryStartupMenuWhenUnremembered(
+      current.activeMenu,
+      industryStartupSessionMenu,
+      moduleMenuFromPath(window.location.pathname) ?? readWorkspaceMenuPreference(),
+    );
+    industryStartupSessionMenu = null;
+    repaintWorkspaceAfterBackgroundRead(
+      container,
+      startupMenu ? { ...current, activeMenu: startupMenu } : current,
+    );
   } finally {
     activeOnlineHelpInflight.delete(projectId);
   }
