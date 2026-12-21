@@ -21,7 +21,7 @@
     "expense": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["expense_id", "name", "category", "activity_id", "wbs_id", "expense_date", "planned_cost", "actual_cost", "remaining_cost", "currency", "note"],
+      "required": ["expense_id", "name", "category", "activity_id", "wbs_id", "expense_date", "planned_cost", "actual_cost", "remaining_cost", "currency", "note", "vendor", "auto_compute_actuals", "at_completion_cost"],
       "properties": {
         "expense_id": {"type": "string", "minLength": 1},
         "name": {"type": "string", "minLength": 1},
@@ -33,7 +33,10 @@
         "actual_cost": {"type": ["string", "null"]},
         "remaining_cost": {"type": ["string", "null"]},
         "currency": {"type": ["string", "null"]},
-        "note": {"type": ["string", "null"]}
+        "note": {"type": ["string", "null"]},
+        "vendor": {"type": ["string", "null"]},
+        "auto_compute_actuals": {"type": "boolean"},
+        "at_completion_cost": {"type": ["string", "null"]}
       }
     }
   }

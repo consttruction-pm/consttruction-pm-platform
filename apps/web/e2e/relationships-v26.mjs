@@ -87,6 +87,8 @@ const logicState = `(() => {
     type: (row.querySelector(".cp-logic-type")?.textContent ?? "").trim(),
     lag: (row.querySelector(".cp-logic-lag")?.textContent ?? "").trim(),
     revision: Number(row.querySelector("[data-relationship-delete]")?.getAttribute("data-relationship-revision") ?? 0),
+    lagOption: row.querySelector('form[data-relationship-lag-form] select[name="lag_calendar_option"]')?.value ?? null,
+    lagOptions: [...(row.querySelector('form[data-relationship-lag-form] select[name="lag_calendar_option"]')?.options ?? [])].map((option) => option.value),
   }));
   const form = document.querySelector("#cp-logic form[data-relationship-create-form]");
   return {
@@ -434,6 +436,72 @@ async function main() {
       assert(consoleErrors.length === 2, `console errors ${JSON.stringify(consoleErrors)}`);
       assert(apiFailures.length === 0, `5xx responses ${JSON.stringify(apiFailures)}`);
       return { rejectedWrites: consoleErrors.length };
+    });
+
+    await scenario("12", "the per-relationship lag calendar follows the project by default, persists a chosen override and clears back", async () => {
+      await page.evaluate('fetch("/preview/logout", { method: "POST", redirect: "manual" }).then(() => true)');
+      await sleep(800);
+      await loginAs(page, "Project administrator");
+      const panel = await openLogic(page);
+      const pair = pickFreshPair(panel);
+      const before = panel.rows.length;
+      await submitCreate(page, pair.predecessor, pair.successor, "FF", "1");
+      const afterCreate = await waitForChange(page, before, "", "scenario 12 relationship");
+      const expectedPair = `${pair.predecessor} \u2192 ${pair.successor}`;
+      const row = afterCreate.rows.find((item) => item.pair === expectedPair);
+      assert(row, `scenario 12 row ${expectedPair} missing`);
+      assert(row.lagOption === "", `a fresh row must follow the project option, got ${JSON.stringify(row.lagOption)}`);
+      assert(JSON.stringify(row.lagOptions) === JSON.stringify(["", "SUCCESSOR_ACTIVITY_CALENDAR", "PREDECESSOR_ACTIVITY_CALENDAR", "24_HOUR_CALENDAR", "PROJECT_DEFAULT_CALENDAR"]), `Help's answers are not in the dialog's order: ${JSON.stringify(row.lagOptions)}`);
+      await capture(page, "12-lag-follow-project-default");
+      const opened = await page.evaluate(`(() => {
+        const box = document.querySelector('[data-relationship-edit-box="${row.id}"]');
+        if (!box) return false;
+        box.open = true;
+        const form = box.querySelector('form[data-relationship-lag-form]');
+        if (!form) return false;
+        form.querySelector('[name="lag_calendar_option"]').value = "24_HOUR_CALENDAR";
+        form.requestSubmit();
+        return true;
+      })()`);
+      assert(opened, "the lag calendar form did not open");
+      let saved = null;
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        await sleep(250);
+        saved = await page.evaluate(logicState);
+        const item = saved.rows.find((entry) => entry.id === row.id);
+        if (item && item.lagOption === "24_HOUR_CALENDAR") break;
+      }
+      const savedRow = saved?.rows.find((entry) => entry.id === row.id);
+      assert(savedRow && savedRow.lagOption === "24_HOUR_CALENDAR", `the lag override did not stick: ${savedRow ? savedRow.lagOption : "row vanished"}`);
+      await capture(page, "12-lag-override-saved");
+      await page.reload("[data-window-tab]");
+      await sleep(1800);
+      const reloadedPanel = await openLogic(page);
+      const reloadedRow = reloadedPanel.rows.find((entry) => entry.id === row.id);
+      assert(reloadedRow, "relationship vanished after reload");
+      assert(reloadedRow.lagOption === "24_HOUR_CALENDAR", `the lag override was lost on reload: ${reloadedRow.lagOption}`);
+      await capture(page, "12-lag-override-reloaded");
+      const cleared = await page.evaluate(`(() => {
+        const box = document.querySelector('[data-relationship-edit-box="${row.id}"]');
+        if (!box) return false;
+        box.open = true;
+        const button = box.querySelector('[data-relationship-lag-clear]');
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`);
+      assert(cleared, "the remove-lag-override control is missing");
+      let afterClear = null;
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        await sleep(250);
+        afterClear = await page.evaluate(logicState);
+        const item = afterClear.rows.find((entry) => entry.id === row.id);
+        if (item && item.lagOption === "") break;
+      }
+      const clearedRow = afterClear?.rows.find((entry) => entry.id === row.id);
+      assert(clearedRow && clearedRow.lagOption === "", `the override did not clear: ${clearedRow ? clearedRow.lagOption : "row vanished"}`);
+      await capture(page, "12-lag-override-cleared");
+      return { id: row.id, default: "follow project", saved: "24_HOUR_CALENDAR", cleared: true };
     });
 
     return report;

@@ -20,6 +20,7 @@ import {
 } from "./workspace-activity-details.js";
 import type { ActivityDetailsTabId } from "./workspace-activity-details.js";
 import type { DocumentRecord } from "./workspace-documents.js";
+import type { ExpenseRecord } from "./workspace-expenses.js";
 import { DEFAULT_FORMATS, normalizeFormats, type DisplayFormats } from "./workspace-presentation.js";
 
 const ACTIVITIES: WorkspaceActivityRow[] = [
@@ -860,4 +861,46 @@ test("the Status tab names the broken entry rule in the session language", () =>
     renderStatusTab(contradicted, { canWrite: true, locale: "fa" }),
     /تاریخ توقف باید بعد از تاریخ شروع واقعی باشد/,
   );
+});
+
+/** The Activity Details Expenses tab with one authoritative record already read. */
+function expensesPanel(record: ExpenseRecord, locale = "en"): string {
+  return renderActivityDetailsPanel({
+    locale, activities: ACTIVITIES, selectedActivityId: "act-1", relationships: [],
+    projectName: "project-1", dataDate: "2026-10-07", calendarMode: "gregorian",
+    visibleTabs: ["expenses"],
+    data: { expenses: { status: "loaded", records: [record], errorCode: null } },
+  });
+}
+
+const DASH = "—";
+
+function expenseRowCells(html: string): string[] {
+  const body = html.match(/<tbody>([\s\S]*?)<\/tbody>/);
+  assert.ok(body, "the loaded expense table renders a body");
+  const row = body[1].match(/<tr>([\s\S]*?)<\/tr>/);
+  assert.ok(row, "the loaded expense table renders a row");
+  return [...row[1].matchAll(/<td>([\s\S]*?)<\/td>/g)].map((cell) => cell[1]);
+}
+
+test("Help's at-completion cost, vendor and auto-compute flag reach the Activity Details grid", () => {
+  const record = (overrides: Partial<ExpenseRecord> = {}): ExpenseRecord => ({
+    expenseId: "EXP-HELP", name: "Concrete", category: "material", activityId: "act-1",
+    wbsId: "wbs-1", costAccountId: null, expenseDate: "2026-11-15", accrualType: "START",
+    plannedCost: "1200.00", actualCost: "600.00", remainingCost: "400.00",
+    atCompletionCost: "1000.00", vendor: "Pars Concrete", autoComputeActuals: true,
+    currency: "USD", note: null, revision: 3,
+    ...overrides,
+  });
+  // Columns stay in registry order, so each cell below answers one Help column.
+  assert.deepEqual(expenseRowCells(expensesPanel(record())), [
+    "Concrete", DASH, "material", "START", "1200.00", "600.00", "400.00",
+    "1000.00", "Pars Concrete", "Yes",
+  ]);
+  // Control: the same row from a record that stores nothing keeps the dash.
+  const blank = expenseRowCells(expensesPanel(record({
+    atCompletionCost: null, vendor: null, autoComputeActuals: false,
+  })));
+  assert.deepEqual(blank.slice(7), [DASH, DASH, DASH]);
+  assert.match(expensesPanel(record({}), "fa"), /<th>فروشنده<\/th>/);
 });

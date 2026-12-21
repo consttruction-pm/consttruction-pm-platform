@@ -234,6 +234,7 @@ from construction_pm.p6_financial_period_repository import (
 )
 # TOOLS-004: Tools ▸ Job Services. The dictionary, its service and its register on both engines;
 # the Postgres relation arrives through migrations.py step 67, so only the SQLite branch creates it.
+from construction_pm.http.job_service_legs import build_job_service_dispatcher
 from construction_pm.http.job_services_routes import JobServicesHttpRoutes
 from construction_pm.job_services import JobServiceService
 from construction_pm.job_services_persistence import (
@@ -1018,6 +1019,77 @@ def _build_status_update_routes(
     )
 
 
+def compose_comparisons_service(
+    *,
+    activities: ActivityMasterRepository | None,
+    wbs: WBSMasterRepository | None,
+    relationships: RelationshipMasterRepository | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+    differences: Any | None = None,
+    runs: Any | None = None,
+) -> Any | None:
+    """Build the Comparisons-window service, or say this deployment cannot back it.
+
+    The single construction site, shared by ``/api/projects/<id>/p6/comparisons`` and the
+    assistant's ``schedule.compare``: a recorded comparison is a persisted run, so two
+    instances would be two authorities over one journal of runs. The return type is written as
+    ``Any`` only because the import below has to stay inside the function -- ``scenario_diff``
+    resolves its clock through ``construction_pm.preview.storage``, whose package ``__init__``
+    imports that runtime, which imports *this* module. A module-level import here would make
+    the composition unimportable in that order, which is the same seam reason
+    :func:`_build_comparisons_routes` and :mod:`construction_pm.preview.runtime` give for
+    taking the scenario services lazily.
+
+    ``differences`` and ``runs`` are handed through when the caller already owns them. The
+    preview runtime builds the scenario engine and its store for the reflection tools, so it
+    passes both here and the window reads the journal the merge dialog writes; a caller that
+    owns neither gets them built over the Activity Master's own connection.
+
+    Anything the engine would have to guess about returns ``None``: without pre-built objects
+    the family needs the scenario store on the same SQLite connection the Activity Master uses,
+    plus the two repositories the engine reads the other side of the diff from. No half-bound
+    service is handed out, because a window or a tool that shows a difference nobody can reopen
+    later is worse than the absent one. On the Postgres deployment the Activity Master is the
+    request-scoped proxy, so this is exactly the branch that answers ``None`` and neither the
+    window nor the id is mounted there -- the same SQLite-bound split that gives the deployed
+    runtime ``tracking.read`` without ``progress.read``.
+
+    Nothing in the engine is reconfigured beyond its documented constructor: the same
+    repository object, the same lifecycle API, the same central audit recorder.
+    """
+
+    if differences is None or runs is None:
+        if activities is None or wbs is None or relationships is None:
+            return None
+        connection = getattr(activities, "connection", None)
+        if not isinstance(connection, sqlite3.Connection):
+            return None
+        from construction_pm.scenario_diff import ScenarioDifferenceService
+        from construction_pm.scenario_repository import SQLiteScenarioRepository
+
+        store = SQLiteScenarioRepository(connection)
+        differences = ScenarioDifferenceService(
+            scenarios=store,
+            lifecycle=lifecycle_api,
+            wbs=wbs,
+            activities=activities,
+            relationships=relationships,
+            **({"clock": clock.now} if clock is not None else {}),
+            **({"audit": audit_recorder} if audit_recorder is not None else {}),
+        )
+        runs = store
+    from construction_pm.comparisons_api import ComparisonsService
+
+    return ComparisonsService(
+        differences=differences,
+        runs=runs,
+        **({"clock": clock.now} if clock is not None else {}),
+        audit_recorder=audit_recorder,
+    )
+
+
 def _build_comparisons_routes(
     *,
     activities: ActivityMasterRepository | None,
@@ -1027,53 +1099,35 @@ def _build_comparisons_routes(
     administration_api: AdministrationAPI | None,
     audit_recorder: CentralAuditRecorder | None,
     clock: Clock | None,
+    comparisons_service: Any | None = None,
 ) -> ComparisonsHttpRoutes | None:
     """Mount the Comparisons window, or not at all.
 
-    A recorded comparison is a persisted run, so the family needs the scenario store on the
-    same SQLite connection the Activity Master uses, plus the two repositories the engine
-    reads the other side of the diff from. Anything less returns ``None``: the routes are
-    absent and answer 404 through the lifecycle router, rather than a window that shows a
-    difference nobody can reopen later.
-
-    The scenario imports are inside the function, not at module scope, for the same reason
-    :mod:`construction_pm.preview.runtime` takes them lazily: ``scenario_diff`` resolves its
-    clock through ``construction_pm.preview.storage``, whose package ``__init__`` imports
-    that runtime, which imports *this* module. A module-level import here would make the
-    composition unimportable in that order.
-
-    Nothing in the engine is reconfigured beyond its documented constructor: the same
-    repository object, the same lifecycle API, the same central audit recorder.
+    The service comes from :func:`compose_comparisons_service` -- the family's only
+    construction site -- unless the deployment already built it there and hands it in, which
+    is what production does so the assistant's ``schedule.compare`` and the browser's window
+    answer from one object. Without one, the routes are absent and answer 404 through the
+    lifecycle router rather than serving a window over a store that cannot keep a run.
     """
 
-    if activities is None or wbs is None or relationships is None:
+    service = (
+        comparisons_service
+        if comparisons_service is not None
+        else compose_comparisons_service(
+            activities=activities,
+            wbs=wbs,
+            relationships=relationships,
+            lifecycle_api=lifecycle_api,
+            audit_recorder=audit_recorder,
+            clock=clock,
+        )
+    )
+    if service is None:
         return None
-    connection = getattr(activities, "connection", None)
-    if not isinstance(connection, sqlite3.Connection):
-        return None
-    from construction_pm.comparisons_api import ComparisonsService
-    from construction_pm.scenario_diff import ScenarioDifferenceService
-    from construction_pm.scenario_repository import SQLiteScenarioRepository
-
     from construction_pm.http.comparisons_routes import ComparisonsHttpRoutes as _Routes
 
-    store = SQLiteScenarioRepository(connection)
-    differences = ScenarioDifferenceService(
-        scenarios=store,
-        lifecycle=lifecycle_api,
-        wbs=wbs,
-        activities=activities,
-        relationships=relationships,
-        **({"clock": clock.now} if clock is not None else {}),
-        **({"audit": audit_recorder} if audit_recorder is not None else {}),
-    )
     return _Routes(
-        service=ComparisonsService(
-            differences=differences,
-            runs=store,
-            **({"clock": clock.now} if clock is not None else {}),
-            audit_recorder=audit_recorder,
-        ),
+        service=service,
         sessions=lifecycle_api,
         administration_api=administration_api,
         audit_recorder=audit_recorder,
@@ -1165,6 +1219,9 @@ def _build_job_services_routes(
     authorization_policy: AuthorizationPolicy | None,
     audit_recorder: CentralAuditRecorder | None,
     clock: Clock | None,
+    apply_actuals_routes: Any = None,
+    lifecycle_routes: Any = None,
+    environment: Mapping[str, str] | None = None,
 ) -> JobServicesHttpRoutes | None:
     """Mount Tools ▸ Job Services on whichever authoritative store the deployment runs on.
 
@@ -1177,19 +1234,31 @@ def _build_job_services_routes(
     store, and the PostgreSQL branch creates nothing, because boot has to stay DDL-free and
     migrations.py step 67 owns ``p6_job_service``.
 
-    No dispatcher is injected here, and that is the deployed behaviour rather than a gap in it. Help
-    puts execution on a component this deployment does not have -- "The Job Service Server component
-    must be installed to use the Job Services feature. Also, using the Job Services feature requires
-    the appropriate level of security. If a job does not run as scheduled, check with your system
-    administrator" (Ch.11 lines 23560-23562) -- and CUBI has no job-service server, no EPS
-    enumeration to expand a
-    node target into its projects, and no session-free ``AuthorizationContext`` with which to run a
-    batch report as the job's Application User. ``JobServiceService.run_now`` therefore records the
-    attempt as "refused" in Last Run Status with
-    ``JOB_SERVICE_SERVER_COMPONENT_NOT_INSTALLED`` in Last Run Detail — "The Last Run Status field
-    shows a status message from the last job run" (Ch.11 line 23589) is where the reference product's
-    own dialog says so — and keeps the Next Run slot. A deployment that installs an executor passes it
-    as ``dispatcher=`` and gets the same date bookkeeping with a real outcome.
+    The executor is the one from :mod:`construction_pm.http.job_service_legs`, composed against the
+    route families this very function is given: Apply Actuals posts to the same
+    ``POST /api/projects/<id>/p6/apply-actuals/run`` the dialog uses, and Summarize posts to the
+    ``POST /api/projects/<id>/p6/summarize`` the Summary Service dialog uses. That is the whole point
+    of the seam -- a tick acquires no authority the operator's window does not show, because the
+    session lookup, the module gate and the audit entry are the same code a click travels. A row whose
+    type has no reachable engine here is refused by name, and the reasons are in that module's
+    docstring: Schedule needs the ``snapshot_id`` a scheduling pass publishes, and Batch Reports and
+    Export need an output location this deployment does not have.
+
+    Help puts execution on a component this deployment does not install -- "The Job Service Server
+    component must be installed to use the Job Services feature. Also, using the Job Services feature
+    requires the appropriate level of security. If a job does not run as scheduled, check with your
+    system administrator" (Ch.11 lines 23560-23562) -- and it puts the run under a stored login,
+    "Application User Login Name: Lists the login name for the user running the job" (Ch.14 line
+    32793). CUBI has neither an EPS enumeration to expand a node target nor a credential for a stored
+    login, so a served tick runs as the caller of the tick and the divergence travels in the parity
+    register. ``requires_principal`` therefore stays true: an anonymous tick is refused rather than
+    run unowned, and the row's Last Run Status says which.
+
+    ``CUBI_JOB_LOG_ROOT`` is what makes Ch.11's "You can mark the Log to File checkbox to send log
+    information on the current job to a file you specify" (lines 23592-23593) real: the root belongs to
+    the deployment, and :class:`JobFileLogSink` confines every row's path beneath it. With the
+    variable unset the run still happens and the row records ``JOB_SERVICE_LOG_SINK_UNSET``, because a
+    log nobody can point at is not a log.
 
     ``administration_api`` is not optional either: without it the profile matrix cannot be asked, and
     a window that paints Add and then writes without the box checked is the worse failure.
@@ -1208,10 +1277,17 @@ def _build_job_services_routes(
         register = SqliteJobServiceRegister(connection)  # type: ignore[arg-type]
     else:
         register = PostgresJobServiceRegister(connection)
+    environment = os.environ if environment is None else environment
+    log_root = str(environment.get("CUBI_JOB_LOG_ROOT", "")).strip() or None
     return JobServicesHttpRoutes(
         service=JobServiceService(
             register=register,
             clock=None if clock is None else clock.now,
+            dispatcher=build_job_service_dispatcher(
+                apply_actuals_routes=apply_actuals_routes,
+                lifecycle_routes=lifecycle_routes,
+                log_root=log_root,
+            ),
         ),
         sessions=lifecycle_api,
         administration_api=administration_api,
@@ -1550,6 +1626,11 @@ def build_project_lifecycle_wsgi_app(
     p6_activity_step_api: P6ActivityStepReadAPI | None = None,
     document_api: DocumentAPI | None = None,
     external_application_api: ExternalApplicationAPI | None = None,
+    # The one Comparisons-window service, built by ``compose_comparisons_service`` at the
+    # runtime edge so the assistant's ``schedule.compare`` and ``/api/comparisons/*`` share it.
+    # Left ``None`` here means "compose it inside the mount", which is what every caller that
+    # never shows the assistant does; nobody gets a second instance of either.
+    comparisons_service: Any | None = None,
     tracking_read_api: TrackingReadAPI | None = None,
     tracking_resource_assignment_repository: P6ResourceAssignmentRepository | None = None,
     tracking_resource_repository: P6ResourceRepository | None = None,
@@ -1984,6 +2065,7 @@ def build_project_lifecycle_wsgi_app(
         administration_api=administration_api,
         audit_recorder=central_audit_recorder,
         clock=clock,
+        comparisons_service=comparisons_service,
     )
     # The summary register is read and written by the lifecycle router's own summarize slice,
     # so it is composed here rather than through an extra mount family.
@@ -2109,7 +2191,9 @@ def build_project_lifecycle_wsgi_app(
         clock=clock,
     )
     # TOOLS-004: Tools ▸ Job Services. The tenant's service dictionary, gated by the Administer Job
-    # Services access level, with the two dates Help's Job Details tab reports.
+    # Services access level, with the two dates Help's Job Details tab reports. The executor is composed
+    # against the two route families already mounted in this deployment, so a scheduled run reaches the
+    # project's own engine through the same handler the operator's click reaches.
     job_services_routes = _build_job_services_routes(
         activities=activity_master_repository,
         lifecycle_api=lifecycle_api,
@@ -2117,6 +2201,9 @@ def build_project_lifecycle_wsgi_app(
         authorization_policy=authorization_policy,
         audit_recorder=central_audit_recorder,
         clock=clock,
+        apply_actuals_routes=apply_actuals_routes,
+        lifecycle_routes=routes,
+        environment=environment,
     )
     # PUB-001: Tools ▸ Publish ▸ Project Web Site. The publisher renders stored project records
     # into a static HTML site kept with its publication and retrieved from its own route.

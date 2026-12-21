@@ -194,6 +194,9 @@ def test_expense_lifecycle_serialises_money_filters_and_summary(api) -> None:
         "actual_amount": "900.00",
         "remaining_amount": "100.00",
         "note": "Batch 4",
+        "vendor": None,
+        "auto_compute_actuals": False,
+        "at_completion_amount": "1000.00",
         "revision": 1,
     }
     updated = api.update_expense(
@@ -275,3 +278,53 @@ def test_error_envelopes_cover_missing_conflict_and_authorization(api) -> None:
     )
     assert conflict["code"] == "COST_ACCOUNT_ALREADY_EXISTS"
     assert conflict["category"] == "conflict"
+
+
+def test_blank_actual_is_not_read_as_zero_at_the_write_boundary(api) -> None:
+    """An expense posted without an actual keeps an empty Remaining Cost through the API.
+
+    Help defines remaining as "Planned Cost - Actual Cost" (pages.txt:40234-40236), which needs
+    both operands, and the live Postgres acceptance row asserts `remaining_cost IS NULL` for
+    exactly this payload
+    (`tests/integration/test_cubi_database_operationalization_postgres_live.py`). That leg is the
+    only integration gate for the rule and it cannot run on a host without a DSN, so this row is
+    the local witness: `CostAPI.create_expense` is where `with_costs_resolved()` runs, and the
+    store underneath persists whatever it is handed.
+    """
+
+    api.create_account(
+        account(),
+        idempotency_key="k-blank",
+        context=context(),
+        actor_id="u-1",
+        occurred_at=NOW,
+    )
+    unknown = api.create_expense(
+        expense(actual_amount=None, remaining_amount=None),
+        idempotency_key="e-blank",
+        context=context(),
+        actor_id="u-1",
+        occurred_at=NOW,
+    )
+    assert "code" not in unknown, unknown
+    assert unknown["planned_amount"] == "1000.00"
+    assert unknown["actual_amount"] is None
+    assert unknown["remaining_amount"] is None
+    # With no remaining and no actual, Help's at-completion sum is unknown too (:40237-40239).
+    assert unknown["at_completion_amount"] is None
+    listed = api.list_expenses(tenant_id="T-1", project_id="P-1", context=context())
+    assert [(item["expense_id"], item["remaining_amount"]) for item in listed["expenses"]] == [
+        ("EX-1", None)
+    ]
+    # The formula still fills a blank remaining when the actual is known.
+    filled = api.create_expense(
+        expense(
+            expense_id="EX-2", actual_amount=Decimal("250.00"), remaining_amount=None
+        ),
+        idempotency_key="e-filled",
+        context=context(),
+        actor_id="u-1",
+        occurred_at=NOW,
+    )
+    assert filled["remaining_amount"] == "750.00"
+    assert filled["at_completion_amount"] == "1000.00"

@@ -285,7 +285,7 @@ class CostAPI:
         try:
             return _expense(
                 self.service.create_expense(
-                    expense,
+                    expense.with_costs_resolved(),
                     idempotency_key=idempotency_key,
                     context=context,
                     actor_id=actor_id,
@@ -307,7 +307,7 @@ class CostAPI:
         try:
             return _expense(
                 self.service.update_expense(
-                    expense,
+                    expense.with_costs_resolved(),
                     expected_revision=expected_revision,
                     context=context,
                     actor_id=actor_id,
@@ -425,6 +425,11 @@ def _expense(stored: StoredExpense) -> dict[str, Any]:
         if expense.remaining_amount is None
         else money_text(expense.remaining_amount),
         "note": expense.note,
+        "vendor": expense.vendor,
+        "auto_compute_actuals": expense.auto_compute_actuals,
+        "at_completion_amount": None
+        if expense.costs.at_completion_cost is None
+        else money_text(expense.costs.at_completion_cost),
         "revision": stored.revision,
     }
 
