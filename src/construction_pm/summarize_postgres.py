@@ -229,6 +229,22 @@ class PostgresProjectSummaryStore(ProjectSummaryStore):
         ).fetchall()
         return _baseline_view(rows)
 
+    def clear_baseline_rows(
+        self, *, tenant_id: str, project_id: str, source_id: str
+    ) -> int:
+        """BASE-001 — the SQLite store's narrow rollup delete, so a deployment refuses identically."""
+
+        _require_scope(tenant_id=tenant_id, project_id=project_id)
+        if not isinstance(source_id, str) or not source_id.strip():
+            raise ProjectSummaryError("BASELINE_ROLLUP_SOURCE_INVALID")
+        with self._transaction():
+            cursor = self.connection.execute(
+                "DELETE FROM project_baseline_rollup"
+                " WHERE tenant_id = %s AND project_id = %s AND source_id = %s",
+                (tenant_id, project_id, source_id),
+            )
+            return int(getattr(cursor, "rowcount", 0) or 0)
+
     def list_periods(
         self,
         *,

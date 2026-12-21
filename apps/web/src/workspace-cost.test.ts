@@ -10,6 +10,7 @@ import {
   captureBaseline,
   createFinancialPeriod,
   loadBaselineActivityDates,
+  BASELINE_API_VERSION,
   loadBaselines,
   loadCashFlow,
   loadFinancialPeriods,
@@ -877,4 +878,155 @@ test("the assign dialog's Cancel closes the dialog and posts nothing", async () 
 
   assert.deepEqual(posts, []);
   assert.doesNotMatch(host.innerHTML, /data-baseline-dialog="assign"/);
+});
+
+// ---------------------------------------------------------------- BASE-001 maintain-baselines click routing
+//
+// Help's own command is "Choose Project, Maintain Baselines. Select the baseline you want to delete,
+// click Delete, then click Yes" (engineering-v26 ch. Creating Baselines, printed p. 11 of 61). The two
+// clicks are the product's guard against removing a snapshot, so the routing legs below pin that the
+// first click renders the confirmation and sends nothing, and only the second one leaves the page —
+// after which the register is re-read rather than patched locally.
+
+function maintainTransport(state: { deletes: Array<{ path: string; request: unknown }>; listRounds: { n: number } }): ApiTransport {
+  const stub: ApiResult<never> = {
+    ok: false,
+    error: { code: "STUB_NOT_SEEDED", retryable: false, message_key: "error.stub.not_seeded", available_actions: [] },
+  };
+  return {
+    async get(path) {
+      if (path.endsWith("/p6/baselines/summary")) return { ok: true, data: summaryEnvelope() } as ApiResult<never>;
+      if (path.endsWith("/p6/baselines")) {
+        state.listRounds.n += 1;
+        const baselines = state.deletes.length
+          ? []
+          : [
+              baselineEnvelope({
+                baseline_id: "BL-9",
+                name: "February checkpoint",
+                baseline_type: "SECONDARY",
+                source_revision: 5,
+                created_at: "2026-12-01T00:00:00Z",
+              }),
+            ];
+        return { ok: true, data: { contract_version: BASELINE_API_VERSION, baselines } } as ApiResult<never>;
+      }
+      return stub;
+    },
+    async post(path, request) {
+      return stub;
+    },
+    async delete(path, request) {
+      state.deletes.push({ path, request });
+      return {
+        ok: true,
+        data: {
+          contract_version: "p6-baseline-delete.v1",
+          kind: "p6_baseline_deleted",
+          scope: { tenant_id: "t1", project_id: "project-1", project_revision: 7 },
+          baseline_id: "BL-9",
+          name: "February checkpoint",
+          baseline_type: "SECONDARY",
+          source_revision: 5,
+          activities_deleted: 2,
+          rollup_rows_cleared: 3,
+        },
+      } as ApiResult<never>;
+    },
+  };
+}
+
+test("the Maintain Baselines button opens Help's stored list with a Delete on the free snapshot", async () => {
+  const state = { deletes: [] as Array<{ path: string; request: unknown }>, listRounds: { n: 0 } };
+  const { host, click } = costHostWith({ value: BASELINE_CURRENT_PROJECT_VALUE });
+  mountWorkspaceCostPage(host, {
+    transport: maintainTransport(state),
+    context: CONTEXT,
+    locale: "en",
+    canWrite: true,
+    canApprove: false,
+  });
+  await settle();
+  assert.match(host.innerHTML, /data-baseline-dialog-action="open-maintain"[^>]*>Maintain Baselines</);
+
+  click(dataNode({ baselineDialogAction: "open-maintain" }));
+  await settle();
+  assert.match(host.innerHTML, /data-baseline-dialog="maintain"/);
+  assert.match(host.innerHTML, /data-baseline-row="BL-9"/);
+  assert.match(host.innerHTML, /data-baseline-maintain-action="delete" data-baseline-id="BL-9"/);
+  assert.deepEqual(state.deletes, [], "opening the register must not delete anything");
+});
+
+test("the first click only asks the question Help's second click answers", async () => {
+  const state = { deletes: [] as Array<{ path: string; request: unknown }>, listRounds: { n: 0 } };
+  const { host, click } = costHostWith({ value: BASELINE_CURRENT_PROJECT_VALUE });
+  mountWorkspaceCostPage(host, {
+    transport: maintainTransport(state),
+    context: CONTEXT,
+    locale: "en",
+    canWrite: true,
+    canApprove: false,
+  });
+  await settle();
+  click(dataNode({ baselineDialogAction: "open-maintain" }));
+  await settle();
+  click(dataNode({ baselineMaintainAction: "delete", baselineId: "BL-9" }));
+  await settle();
+
+  assert.match(host.innerHTML, /Delete the baseline BL-9 — February checkpoint\?/);
+  assert.match(host.innerHTML, /data-baseline-maintain-action="yes"/);
+  assert.match(host.innerHTML, /data-baseline-maintain-action="no"/);
+  assert.deepEqual(state.deletes, [], "the confirmation must not reach the network");
+});
+
+test("the maintain dialog's Yes sends one DELETE and the register comes back from the server", async () => {
+  const state = { deletes: [] as Array<{ path: string; request: unknown }>, listRounds: { n: 0 } };
+  const { host, click } = costHostWith({ value: BASELINE_CURRENT_PROJECT_VALUE });
+  mountWorkspaceCostPage(host, {
+    transport: maintainTransport(state),
+    context: CONTEXT,
+    locale: "en",
+    canWrite: true,
+    canApprove: false,
+  });
+  await settle();
+  const seededRounds = state.listRounds.n;
+  click(dataNode({ baselineDialogAction: "open-maintain" }));
+  await settle();
+  click(dataNode({ baselineMaintainAction: "delete", baselineId: "BL-9" }));
+  await settle();
+  click(dataNode({ baselineMaintainAction: "yes" }));
+  await settle();
+
+  assert.deepEqual(state.deletes, [
+    {
+      path: "/api/projects/project-1/p6/baselines/BL-9",
+      request: { contract_version: "p6-baseline-delete.v1", expected_revision: 7 },
+    },
+  ]);
+  assert.match(
+    host.innerHTML,
+    /Baseline BL-9 deleted; 2 baseline activity windows and 3 project-baseline rows were removed with it\./
+  );
+  // The snapshot is gone from three registers, so the list is re-read: the row disappears and the
+  // empty-register line takes its place, while the receipt stays on screen.
+  assert.ok(state.listRounds.n > seededRounds, "the register must reload after a delete");
+  assert.equal(host.innerHTML.includes('data-baseline-row="BL-9"'), false);
+  assert.match(host.innerHTML, /No baselines are stored for this project\./);
+  assert.match(host.innerHTML, /data-baseline-dialog="maintain"/);
+});
+
+test("a read-only operator is not offered the delete register at all", async () => {
+  const state = { deletes: [] as Array<{ path: string; request: unknown }>, listRounds: { n: 0 } };
+  const { host } = costHostWith({ value: BASELINE_CURRENT_PROJECT_VALUE });
+  mountWorkspaceCostPage(host, {
+    transport: maintainTransport(state),
+    context: CONTEXT,
+    locale: "en",
+    canWrite: false,
+    canApprove: false,
+  });
+  await settle();
+  assert.equal(host.innerHTML.includes('data-baseline-dialog-action="open-maintain"'), false);
+  assert.deepEqual(state.deletes, []);
 });
