@@ -9647,8 +9647,34 @@ ceiling=2`. The cheap gates were re-measured on the merged tree and agree with t
 `npm run typecheck` exit 0, `npm run build` exit 0, this harness's 22 page payloads parse with 0 failures, the boot
 contract answers `violations=none` with its reverse control still refusing 17 harnesses,
 `node --test e2e/witness-boot.test.mjs` 10 pass / 0 fail / 0 skipped, `e2e/harness-selectors.test.mjs` 13 pass and
-`e2e/witness-control.test.mjs` 18 pass. `git diff --name-only origin/main HEAD` still names exactly the three paths
-this unit owns: this harness, `workspace-code-dictionary.test.ts`, and this register.
+`e2e/witness-control.test.mjs` 18 pass. `git diff --name-only a2ed959c8 HEAD` names exactly the three paths this
+unit owns: this harness, `workspace-code-dictionary.test.ts`, and this register - pinned to that SHA rather than to
+`origin/main`, because main moved again below, and the sentence a reader can reproduce is the one that says which
+two trees were compared.
+
+The sixteenth dispatch is the head this row lands. Run 50920044835, `gh workflow run
+line5-browser-witness.yml --ref line4/activity-usage-spreadsheet-top-witness-2026-12-21 -f
+sha=6dd507f1dc9e179664987d049ecfe0500fefbc42 -f harness=activity-usage-spreadsheet-top-v26.mjs`, prints the gate
+line `FILE activity-usage-spreadsheet-top-v26/witness.json verdict=GREEN status=passed scenarios=7 pass=7 fail=0
+gitHead=6dd507f1d testedCodeSha=6dd507f1d capturedAt=2026-12-21T23:01:27.613Z` and the summary `VERDICT ok
+artifacts=1 red=0 fixtures_skipped=0 expect=6dd507f1d`, with 10 files and 1,479,070 bytes into artifact
+`activity-usage-spreadsheet-top-v26.mjs-witness-ci-50920044835` - plan job 22:59:14Z to 22:59:40Z, witness job
+23:00:38Z to 23:02:12Z. The instrument is byte-identical to the one the fifteenth green graded, blob
+`ede986539ff`, 1053 lines and 57,715 bytes, so nothing about the seventh scenario changed; what the run buys is the
+commit, `gitHead` = `testedCodeSha` = the landing head, which is the only equality the merge guard can use.
+
+main's tenth move arrived while that run was in flight - #2677 (`1978fa6fe`, the acceptance-matrix row-shape
+census) - and for this row it is inert, measured from the merge base rather than by file count so that this branch's
+own three files are not miscounted as crossings: `git merge-base HEAD origin/main` = `a2ed959c8`, and `git diff
+--name-only a2ed959c8 origin/main` names 3 paths - `docs/workspace/architecture/
+v26-window-traceability-and-acceptance-matrix.md`, `docs/workspace/evidence/line3-matrix-row-shape-2026-12-22/
+register.md`, `tests/test_matrix_row_shape.py` - of which `comm -12` against this branch's own delta names 0. No
+module under `apps/web` moved and no harness moved, so the 6,434,875-byte bundle measured on the ninth-merge tree is
+the bundle this merge ships; no fresh build was needed to say so, because #2677 touches none of its inputs. That is
+what licenses landing on `6dd507f1d` without carrying main a tenth time and without a seventeenth dispatch, and it
+holds for row 86's S8 certificate below as well: the same 3 paths fall outside `apps/web/src`,
+`src/construction_pm` and `apps/web/e2e/projects-scenario-e2e.mjs`. The row-shape gate #2677 adds reads only the
+matrix file, which this unit does not touch.
 
 ## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
 
@@ -9731,13 +9757,38 @@ gitHead=45020586c testedCodeSha=45020586c capturedAt=2026-12-21T15:08:14.925Z` w
 red=0 fixtures_skipped=0`, and its per-scenario gate lines name PASS on all of S1 through S9 including **S8**
 ("the Prior-to-merging baseline box leaves a real baseline…") and **S8b** ("the Copy Baselines dialog lists the
 source's baselines…") - plan job 18 s (15:06:16Z to 15:06:34Z), witness job 2 m 24 s (15:06:53Z to 15:09:17Z).
-`45020586c` is main's tip at the moment row 85's fourteenth green was in hand, so this run grades the shell that
-ships, not a superseded one, and the one degree of freedom left - that row 85 lands on top of it - is measured
-rather than assumed: `git diff --name-only 45020586c HEAD -- apps/web/src src/construction_pm
-apps/web/e2e/projects-scenario-e2e.mjs` names exactly `apps/web/src/workspace-code-dictionary.test.ts`, a file
-the served bundle does not import (the only mention of it anywhere in `apps/web/src` is a comment at
-`workspace-dialogs.ts:3124`, and no `from "./workspace-code-dictionary.test"` exists), while
-`src/construction_pm` names 0 changed paths and the harness itself is untouched. So the served code S8 walked is
-byte-identical to the served code row 85 merges onto, and SC-39 and SC-40 now carry a green on current main too,
-not only on `2adf26403`. What remains unwitnessed on this line is unchanged: the assistant document tools
-(`42503c5ec`, #2615), `audit.read` (`feb77b0d2`, #2621), SC-41's deletion tests (`822a80c39`, Python-only today).
+`45020586c` was main's tip at the moment row 85's fourteenth green was in hand, so that run graded the shell then
+about to ship, and the one degree of freedom left - that row 85 lands on top of it - was measured rather than
+assumed: `git diff --name-only 45020586c HEAD -- apps/web/src src/construction_pm
+apps/web/e2e/projects-scenario-e2e.mjs`, taken against the `HEAD` of 15:08Z, named exactly
+`apps/web/src/workspace-code-dictionary.test.ts`, a file the served bundle does not import (the only mention of it
+anywhere in `apps/web/src` is a comment at `workspace-dialogs.ts:3124`, and no
+`from "./workspace-code-dictionary.test"` exists), while `src/construction_pm` named 0 changed paths and the harness
+itself was untouched. So at that hour the served code S8 walked was byte-identical to the served code row 85 was
+about to merge onto, and SC-39 and SC-40 carried a green on current main too, not only on `2adf26403`.
+
+That equality is the kind that has to be re-taken, and it went stale under this row twice: row 85's eighth merge
+(#2671) and ninth merge (#2672, `a2ed959c8`) pulled 20 paths into that same read set, which the 15:08Z command
+could not see. Re-measured on the landing head, `git diff --name-only 45020586c HEAD -- apps/web/src
+src/construction_pm apps/web/e2e/projects-scenario-e2e.mjs` names 20 paths - `workspace-activity-details.ts`,
+`workspace-administration.ts` and `workspace-expenses.ts` plus their three test files, and 13 modules under
+`src/construction_pm` among them `http/project_lifecycle_routes.py`, `administration_api.py` and
+`p6_field_registry.py`, which the served preview really boots - while `apps/web/e2e/projects-scenario-e2e.mjs` is
+not among them: its blob is still `a3be593b45c`. The instrument did not move, the walked code did. So the
+certificate above describes a shell that is superseded, and rather than soften that sentence S8 was dispatched
+again on the head that ships.
+
+**The repair run.** Run 50921078749, `gh workflow run line5-browser-witness.yml --ref
+line4/activity-usage-spreadsheet-top-witness-2026-12-21 -f sha=6dd507f1dc9e179664987d049ecfe0500fefbc42 -f
+harness=projects-scenario-e2e.mjs`, answers `FILE projects-scenario-e2e/projects-scenario-evidence.json
+verdict=GREEN status=passed scenarios=21 pass=21 fail=0 gitHead=6dd507f1d testedCodeSha=6dd507f1d
+capturedAt=2026-12-21T23:06:08.989Z` with `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=6dd507f1d`, and
+the log closes `ALL SCENARIOS PASSED`; its per-scenario lines name PASS on **S8** ("the Prior-to-merging baseline
+box leaves a real baseline…") at 23:06:25Z and **S8b** ("the Copy Baselines dialog lists the source's baselines…")
+at 23:06:27Z, sitting between S5b and S9 as before. plan job 23:04:41Z to 23:05:09Z, witness job 23:05:15Z to
+23:07:10Z, 32 files and 6,834,302 bytes into artifact `projects-scenario-e2e.mjs-witness-ci-50921078749`;
+screenshot bodies stay there and are not committed. Row 86 therefore certifies `6dd507f1d` - the tree row 85 lands,
+whose served code carries #2671 and #2672 - and by the count in row 85's last paragraph main's tenth move (#2677)
+puts no path inside this harness's read set either, so that green is still the shipped one. What remains
+unwitnessed on this line is unchanged: the assistant document tools (`42503c5ec`, #2615), `audit.read`
+(`feb77b0d2`, #2621), SC-41's deletion tests (`822a80c39`, Python-only today).
