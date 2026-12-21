@@ -1,0 +1,39 @@
+WS-010 workspace-theme-contrast-v26 — CI witness verdicts, 2026-12-21
+workflow: .github/workflows/line5-browser-witness.yml (dispatched on line5/ws010-theme-contrast)
+repo: consttruction-pm/consttruction-pm-platform
+The ledger lines below are copied out of the run logs, not retyped from memory. Each line is what
+docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs printed after reading the artifact zip.
+
+run 50775368243  head f94693d42  started 2026-12-21T09:58:50Z  conclusion failure
+  FAIL 05. every skin keeps its served text at WCAG AA against the surface it paints on
+  Error: ASSERTION_FAILED: the sweep measured only 37 text pairs on classic
+  FILE workspace-theme-contrast-v26/report.json verdict=RED status=failed scenarios=6 pass=5 fail=1 gitHead=f94693d42 testedCodeSha=f94693d42 capturedAt=2026-12-21T10:06:50.870Z problems=[status=failed; scenarios_not_passing fail=1]
+  cause: instrument, not product. The scenario asserted a sample-count floor that had been typed
+         from an earlier page, and the served page legitimately offered fewer graded pairs. A floor
+         the page cannot be measured against is not a gate.
+  action: the floor is now derived from the page the run itself measured (abe2a9ab1).
+
+run 50777725978  head abe2a9ab1  started 2026-12-21T10:12:20Z  conclusion failure
+  FAIL 05. every skin keeps its served text at WCAG AA against the surface it paints on
+  Error: ASSERTION_FAILED: modern text: 1 of 45 below the floor -> CUBI<1.26@min 3
+  FILE workspace-theme-contrast-v26/report.json verdict=RED status=failed scenarios=6 pass=5 fail=1 gitHead=abe2a9ab1 testedCodeSha=abe2a9ab1 capturedAt=2026-12-21T10:28:26.709Z problems=[status=failed; scenarios_not_passing fail=1]
+  cause: product defect surfaced, diagnosis incomplete. "CUBI<1.26" names the text but not the
+         surface it was graded against, so the red could not be attributed to a rule.
+  action: every graded pair now reports element, container, CSS colour, painted ink, painted paper,
+         surface count and floor (3fde6dc8e). The threshold was left exactly where it was; the
+         model was made to say what it saw.
+
+run 50782596960  head 3fde6dc8e  started 2026-12-21T10:40:57Z  conclusion failure
+  OFFENDER modern text: CUBI .cp-titlebar css=rgb(17, 17, 17) painted=#111111@#0f2747=1.26/2surfaces min 3
+  FAIL 05. every skin keeps its served text at WCAG AA against the surface it paints on
+  Error: ASSERTION_FAILED: modern text: 1 of 45 below the floor -> CUBI .cp-titlebar css=rgb(17, 17, 17) painted=#111111@#0f2747=1.26/2surfaces min 3
+  FILE workspace-theme-contrast-v26/report.json verdict=RED status=failed scenarios=6 pass=5 fail=1 gitHead=3fde6dc8e testedCodeSha=3fde6dc8e capturedAt=2026-12-21T10:47:27.568Z problems=[status=failed; scenarios_not_passing fail=1]
+  cause: attributed and reproduced. .cp-p6 .cp-titlebar (apps/web/styles.css:8414) paints #111 ink
+         for the white workbench gradient; html[data-cubi-theme-surface="layered"] .cp-titlebar
+         (:9134) replaces the background with the skin's dark --skin-titlebar bar and left the ink
+         behind. The brand wordmark inherits it. .cp-titlebar-context, -product and -session carry
+         opacity and are excluded from the AA sweep by design, which is why the run reported one
+         offender rather than four on the same rule.
+  action: product repair (see notes/README.md) plus the stylesheet contract test; scenarios 00-04
+         stayed green throughout, and scenario 06 does not execute in these runs because the
+         harness stops at the first failed scenario.

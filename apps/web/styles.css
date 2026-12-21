@@ -9010,6 +9010,7 @@ html[data-cubi-theme="modern"] {
   --skin-hover: #edf5ff;
   --skin-focus: #1565c0;
   --skin-titlebar: linear-gradient(180deg, #1b4473, #0f2747);
+  --skin-titlebar-text: #ffffff;
   --skin-grid-head: linear-gradient(180deg, #f8fbfe, #edf3fa);
   --skin-radius-card: 10px;
   --skin-radius-control: 6px;
@@ -9046,7 +9047,7 @@ html[data-cubi-theme="graphite"] {
   --skin-bg:#111a27; --skin-surface:#1a2736; --skin-sunken:#121e2c; --skin-chrome:#202f40; --skin-header:#26394d;
   --skin-text:#edf4fb; --skin-muted:#a9bbcd; --skin-border:rgba(174,201,224,.22); --skin-divider:rgba(174,201,224,.13);
   --skin-accent:#4cc8d8; --skin-accent-strong:#8ce8ef; --skin-selection:rgba(76,200,216,.2); --skin-hover:rgba(76,200,216,.11); --skin-focus:#8ce8ef;
-  --skin-titlebar:linear-gradient(180deg,#354b60,#172331); --skin-grid-head:linear-gradient(180deg,#2a3d50,#213245);
+  --skin-titlebar:linear-gradient(180deg,#354b60,#172331); --skin-titlebar-text:#ffffff; --skin-grid-head:linear-gradient(180deg,#2a3d50,#213245);
   --skin-radius-card:12px; --skin-radius-control:7px; --skin-radius-menu:10px;
   --skin-shadow-card:0 2px 5px rgba(0,0,0,.2),0 16px 36px rgba(0,0,0,.24); --skin-shadow-menu:0 20px 48px rgba(0,0,0,.48),0 3px 8px rgba(0,0,0,.2); --skin-shadow-raised:0 2px 4px rgba(0,0,0,.2),0 6px 16px rgba(0,0,0,.2);
   --skin-statusbar:rgba(25,39,54,.96); --skin-menu-bg:rgba(26,39,54,.98); --skin-body-background:radial-gradient(900px 520px at 12% -10%,rgba(76,200,216,.14),transparent 62%),radial-gradient(800px 500px at 100% 0%,rgba(82,106,168,.16),transparent 58%),var(--skin-bg);
@@ -9066,7 +9067,7 @@ html[data-cubi-theme="arctic"] {
   --skin-bg:#eaf2f6; --skin-surface:#fff; --skin-sunken:#f4f9fb; --skin-chrome:#e6f0f3; --skin-header:#dcebef;
   --skin-text:#173443; --skin-muted:#4a6572; --skin-border:rgba(24,75,91,.18); --skin-divider:rgba(24,75,91,.12);
   --skin-accent:#086b76; --skin-accent-strong:#08636b; --skin-selection:#d7eff0; --skin-hover:#ebf8f8; --skin-focus:#087f88;
-  --skin-titlebar:linear-gradient(180deg,#1b6c77,#124650); --skin-grid-head:linear-gradient(180deg,#fbfeff,#e5f1f4);
+  --skin-titlebar:linear-gradient(180deg,#1b6c77,#124650); --skin-titlebar-text:#ffffff; --skin-grid-head:linear-gradient(180deg,#fbfeff,#e5f1f4);
   --skin-radius-card:12px; --skin-radius-control:7px; --skin-radius-menu:10px;
   --skin-shadow-card:0 2px 4px rgba(21,73,88,.06),0 14px 32px rgba(21,73,88,.09); --skin-shadow-menu:0 18px 42px rgba(21,73,88,.2),0 3px 8px rgba(21,73,88,.08); --skin-shadow-raised:0 2px 4px rgba(21,73,88,.08),0 6px 16px rgba(21,73,88,.08);
   --skin-statusbar:rgba(246,251,252,.96); --skin-menu-bg:rgba(255,255,255,.98); --skin-body-background:radial-gradient(980px 520px at 8% -12%,#d9eff4 0%,transparent 60%),radial-gradient(860px 480px at 100% 0%,#e7f5ef 0%,transparent 58%),var(--skin-bg);
@@ -9081,7 +9082,7 @@ html[data-cubi-theme="copper"] {
   --skin-bg:#f2e9df; --skin-surface:#fffdfa; --skin-sunken:#f8f1e9; --skin-chrome:#efe2d4; --skin-header:#ead9c7;
   --skin-text:#392a20; --skin-muted:#6b5342; --skin-border:rgba(91,57,37,.2); --skin-divider:rgba(91,57,37,.13);
   --skin-accent:#964526; --skin-accent-strong:#7d3d25; --skin-selection:#f4ddcf; --skin-hover:#fbefe7; --skin-focus:#bd653e;
-  --skin-titlebar:linear-gradient(180deg,#75452f,#3e2a20); --skin-grid-head:linear-gradient(180deg,#fffaf4,#efdfce);
+  --skin-titlebar:linear-gradient(180deg,#75452f,#3e2a20); --skin-titlebar-text:#ffffff; --skin-grid-head:linear-gradient(180deg,#fffaf4,#efdfce);
   --skin-radius-card:12px; --skin-radius-control:7px; --skin-radius-menu:10px;
   --skin-shadow-card:0 2px 4px rgba(74,45,28,.07),0 14px 30px rgba(74,45,28,.11); --skin-shadow-menu:0 18px 42px rgba(58,35,22,.24),0 3px 8px rgba(58,35,22,.1); --skin-shadow-raised:0 2px 4px rgba(74,45,28,.08),0 6px 16px rgba(74,45,28,.1);
   --skin-statusbar:rgba(250,245,239,.96); --skin-menu-bg:rgba(255,252,247,.98); --skin-body-background:radial-gradient(980px 520px at 10% -12%,#f8e5d2 0%,transparent 60%),radial-gradient(820px 480px at 100% 0%,#efe4d6 0%,transparent 56%),var(--skin-bg);
@@ -9096,7 +9097,7 @@ html[data-cubi-theme="midnight"] {
   --skin-bg:#081727; --skin-surface:#10243a; --skin-sunken:#0b1b2d; --skin-chrome:#142d47; --skin-header:#193954;
   --skin-text:#eaf4ff; --skin-muted:#a6bfd5; --skin-border:rgba(127,177,218,.22); --skin-divider:rgba(127,177,218,.13);
   --skin-accent:#68baff; --skin-accent-strong:#b9e0ff; --skin-selection:rgba(70,151,224,.24); --skin-hover:rgba(70,151,224,.12); --skin-focus:#8acaff;
-  --skin-titlebar:linear-gradient(180deg,#20547e,#091a2d); --skin-grid-head:linear-gradient(180deg,#1b3e5b,#132c44);
+  --skin-titlebar:linear-gradient(180deg,#20547e,#091a2d); --skin-titlebar-text:#ffffff; --skin-grid-head:linear-gradient(180deg,#1b3e5b,#132c44);
   --skin-radius-card:10px; --skin-radius-control:6px; --skin-radius-menu:9px;
   --skin-shadow-card:0 2px 5px rgba(0,0,0,.2),0 16px 38px rgba(0,0,0,.26); --skin-shadow-menu:0 22px 50px rgba(0,0,0,.52),0 3px 8px rgba(0,0,0,.24); --skin-shadow-raised:0 2px 4px rgba(0,0,0,.22),0 6px 16px rgba(0,0,0,.2);
   --skin-statusbar:rgba(13,34,55,.96); --skin-menu-bg:rgba(16,36,58,.98); --skin-body-background:radial-gradient(1000px 540px at 12% -12%,rgba(47,123,184,.24),transparent 62%),radial-gradient(800px 480px at 100% 0%,rgba(88,81,165,.18),transparent 58%),var(--skin-bg);
@@ -9135,6 +9136,15 @@ html[data-cubi-theme-surface="layered"] .cp-titlebar {
   border-bottom: 2px solid var(--skin-titlebar-accent);
   border-radius: 14px 14px 0 0;
   background: var(--skin-titlebar);
+  /* The paper and the ink move together, the way the menubar trigger below takes
+     --skin-text with --skin-chrome. `.cp-p6 .cp-titlebar` paints #111 for the white
+     workbench gradient; this rule replaced that gradient with a dark skin bar and left
+     the ink behind, which CI measured as the brand wordmark at #111111 on #0f2747 —
+     1.26:1 against a 3:1 floor (run 50782596960, modern). White clears 4.5:1 against
+     both stops of all six --skin-titlebar gradients; the weakest pair is #ffffff on
+     the teal top stop at 6.07:1, so the token is #ffffff everywhere and each skin
+     still states its own ink rather than inheriting the workbench one. */
+  color: var(--skin-titlebar-text, #fff);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18);
 }
 html[data-cubi-theme-surface="layered"] .cp-titlebar-mark {

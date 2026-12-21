@@ -12,9 +12,9 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import {
   AA_LARGE_OR_UI, AA_TEXT, DEFAULT_SKIN,
-  collides, composite, compareSpecificity, contrastRatio, cssBlocks, effectiveDeclaration, hsl,
+  backdrops, collides, composite, compareSpecificity, contrastRatio, cssBlocks, effectiveDeclaration, hsl,
   missingSkinTokens, mix, optionOverrides,
-  paletteFor, paletteWithOption, parseColor, relativeLuminance, resolveToken, resolveValue,
+  paletteFor, paletteWithOption, parseColor, relativeLuminance, resolvePaintStops, resolveToken, resolveValue,
   skinTokenUniverse, specificity, themedSkins, undeclaredUsages, type Rgb,
 } from "./workspace-contrast.js";
 import { WORKSPACE_THEME_IDS, DEFAULT_WORKSPACE_THEME, applyWorkspaceTheme } from "./workspace-theme.js";
@@ -536,6 +536,47 @@ test("the filter ladder owns its paper and its ink, and the paper rule steps asi
     const ratio = contrastRatio(parseColor(ink!.value)!, parseColor(tone)!);
     assert.ok(ratio >= AA_TEXT,
       `classic: the ${tone} filter band with ${ink!.value} ink is ${ratio.toFixed(2)}:1, needs ${AA_TEXT}:1`);
+  }
+});
+
+/**
+ * The layered skins repaint the titlebar with the skin's own bar, and a repaint that
+ * carries no ink of its own inherits the workbench's: CI measured the wordmark as
+ * #111111 on #0f2747, 1.26:1, on modern (run 50782596960). Both halves are pinned --
+ * the rule must read the token, and every skin's declared ink must clear AA against
+ * *both* stops of its own gradient, because text on a gradient is graded against the
+ * stop it is hardest to read on.
+ */
+test("the layered titlebar paints its ink with its paper", () => {
+  const LAYERED_BAR = /^html\[data-cubi-theme-surface="layered"\] \.cp-titlebar$/;
+  const paper = effectiveDeclaration(css, LAYERED_BAR, "background");
+  assert.ok(paper && paper.value.includes("--skin-titlebar"),
+    `the layered titlebar must paint the skin's own bar, found ${paper ? paper.value : "nothing"}`);
+  const ink = effectiveDeclaration(css, LAYERED_BAR, "color");
+  assert.ok(ink && ink.value.includes("--skin-titlebar-text"),
+    `a titlebar that repaints its paper must repaint its ink, found ${ink ? ink.value : "nothing"}`);
+  for (const skin of WORKSPACE_THEME_IDS.filter((name) => name !== DEFAULT_SKIN)) {
+    const palette = palettes.get(skin)!;
+    const stops = backdrops(palette, "--skin-titlebar", surfaceOf(skin));
+    assert.ok(stops.length >= 2, `${skin}: --skin-titlebar resolved to ${stops.length} paint stop(s), expected a gradient`);
+    const declared = resolveToken(palette, "--skin-titlebar-text", surfaceOf(skin));
+    assert.ok(declared, `${skin}: paints a bar it declares no ink for`);
+    for (const stop of stops) {
+      const ratio = contrastRatio(declared!, stop);
+      assert.ok(ratio >= AA_TEXT,
+        `${skin}: titlebar ink ${hex(declared)} on bar ${hex(stop)} is ${ratio.toFixed(2)}:1, needs ${AA_TEXT}:1`);
+    }
+  }
+  // Classic keeps the reference workbench bar: white chrome, dark ink. The layered
+  // fallback must not have been pointed at that pairing.
+  const workbenchPaper = effectiveDeclaration(css, /^\.cp-p6 \.cp-titlebar$/, "background");
+  const workbenchInk = effectiveDeclaration(css, /^\.cp-p6 \.cp-titlebar$/, "color");
+  assert.ok(workbenchPaper && workbenchInk && parseColor(workbenchInk.value),
+    `classic titlebar lost its paper or its ink (${workbenchPaper?.value ?? "none"} / ${workbenchInk?.value ?? "none"})`);
+  for (const stop of resolvePaintStops(workbenchPaper!.value, palettes.get(DEFAULT_SKIN)!, WHITE)) {
+    const ratio = contrastRatio(parseColor(workbenchInk!.value)!, stop);
+    assert.ok(ratio >= AA_TEXT,
+      `classic: titlebar ink ${workbenchInk!.value} on ${hex(stop)} is ${ratio.toFixed(2)}:1, needs ${AA_TEXT}:1`);
   }
 });
 

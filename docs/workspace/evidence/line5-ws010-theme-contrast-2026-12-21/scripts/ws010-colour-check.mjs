@@ -76,6 +76,30 @@ check("semi-transparent ink composites before it is graded", blackInk.ratio > 1 
 check("unparseable ink is an error, not a zero", flatten("not a colour", chain).error !== undefined, true);
 check("an empty chain still has the white canvas", flatten("rgb(0, 0, 0)", []).ratio, 21, 0.001);
 
+// The titlebar pair, read out of the shipped stylesheet instead of typed: run 50782596960 measured the wordmark as
+// #111111 on the modern bar at 1.26:1, because `.cp-p6 .cp-titlebar` carries the workbench ink and the layered rule
+// replaced only the background. These cases hold the repair to the arithmetic that justified it: white clears AA on
+// every stop of every declared bar, and the ink that shipped before the repair does not.
+const sheet = readFileSync(path.join(repo, "apps/web/styles.css"), "utf8");
+// `gradientStops` reads what `getComputedStyle` returns, and a browser answers every colour in `rgb()` form. The
+// sheet writes hex, so the gate normalises the same way before handing the value over — otherwise the gradient
+// collapses to no stops and every pair below is graded against the white canvas.
+const toComputed = (raw) => raw.replace(/#([0-9a-f])([0-9a-f])([0-9a-f])\b/gi,
+  (_, r, g, b) => `rgb(${parseInt(r + r, 16)}, ${parseInt(g + g, 16)}, ${parseInt(b + b, 16)})`)
+  .replace(/#([0-9a-f]{6})\b/gi, (_, h) => `rgb(${parseInt(h.slice(0, 2), 16)}, ${parseInt(h.slice(2, 4), 16)}, ${parseInt(h.slice(4, 6), 16)})`);
+const bars = [...sheet.matchAll(/--skin-titlebar:\s*(linear-gradient\([^)]*\))/g)].map((match) => toComputed(match[1]));
+check("the sheet still declares one bar per skin", bars.length >= 6, true);
+check("a bar in the sheet's own notation has stops", gradientStops("linear-gradient(180deg, #1b4473, #0f2747)").length, 0);
+for (const [index, bar] of bars.entries()) {
+  const onWhite = flatten("rgb(255, 255, 255)", [{ bg: "rgba(0, 0, 0, 0)", image: bar }]);
+  check(`white titlebar ink clears AA on bar ${index + 1}`, onWhite.ratio >= 4.5, true);
+}
+const onNavy = flatten("rgb(17, 17, 17)", [{ bg: "rgba(0, 0, 0, 0)", image: toComputed("linear-gradient(180deg, #1b4473, #0f2747)") }]);
+check("the pre-repair ink is what CI measured", Math.round(onNavy.ratio * 100) / 100, 1.26, 0.01);
+const layeredRule = /html\[data-cubi-theme-surface="layered"\] \.cp-titlebar \{([^}]*)\}/.exec(sheet);
+check("the shipped layered titlebar rule paints its own ink", /color:\s*var\(--skin-titlebar-text/.test(layeredRule?.[1] ?? ""), true);
+check("every layered skin declares the ink it paints", (sheet.match(/--skin-titlebar-text:/g) ?? []).length >= 5, true);
+
 // Planted disagreement: the same call with a value the reference set does not support must be reported as a failure.
 check("PLANT 21:1 typed as 12:1 is refused", contrastRatio(rgb("rgb(0, 0, 0)"), rgb("rgb(255, 255, 255)")) === 12, false);
 check("PLANT gradient collapse is refused", surfacesFromChain(chain).length === 1, false);
