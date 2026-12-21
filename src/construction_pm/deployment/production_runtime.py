@@ -182,6 +182,7 @@ from ..p6_baseline_capture import (
     PublishedScheduleCaptureSource,
 )
 from ..p6_baseline_capture_api import P6BaselineCaptureAPI
+from ..p6_baseline_delete import P6BaselineDeleteAPI
 from ..p6_baseline_conversion import P6BaselineConversionService
 from ..p6_baseline_conversion_api import P6BaselineConversionAPI
 from ..p6_baseline_repository import (
@@ -1423,6 +1424,18 @@ class ProductionRuntime:
             ),
             policy,
         )
+        # BASE-001 — Help G57535-02 "Delete a baseline" (engineering pages.txt:14921-14929, printed
+        # p.11 of 61; G57529-01 user-guide :7958-7966, printed p.9 of 54) is the one Maintain Baselines
+        # write the deployed registers never had. It reads the same three registers the capture and the
+        # role routes already own, and the composition attaches the summarize store afterwards so the
+        # rollup that cites a deleted snapshot cannot outlive it.
+        p6_baseline_delete_api = P6BaselineDeleteAPI(
+            baseline_repository,
+            baseline_activity_repository,
+            baseline_role_assignment_repository,
+            policy,
+            transaction_manager,
+        )
         # The workspace read projects the newest published snapshot through the
         # single Shared Core evaluator. Without this provider the grid renders
         # persisted inputs only and no date, float or criticality is invented.
@@ -2321,6 +2334,7 @@ class ProductionRuntime:
             p6_baseline_api=p6_baseline_api,
             p6_baseline_activity_api=p6_baseline_activity_api,
             p6_baseline_capture_api=baseline_capture_api,
+            p6_baseline_delete_api=p6_baseline_delete_api,
             # Summarize's Project Baseline field can name the current project, and that option has to
             # resolve through the same capture-backed authority as Convert, so a deployed account sees
             # today's budget in both dialogs rather than two readers that can disagree.

@@ -11,6 +11,11 @@
  * project" — which arrives here as a slot of kind `CURRENT_PROJECT` carrying no baseline id, so every
  * parse below reads the payload keys the register actually sends (`P6BaselineRoleAssignment`'s and
  * `P6BaselineRoleSummaryEntry`'s `to_payload`) and leaves an unstated one null.
+ *
+ * Delete a stored baseline (ch. 4 "Creating Baselines" printed p. 11 of 61, and the user guide's same
+ * procedure printed p. 9 of 54) is the one write the register was missing: the snapshot is addressed
+ * in the path, the verb carries the intent, and Help's note — an active baseline cannot be deleted —
+ * is `baselineDeleteRefusal`'s precondition as well as the route's.
  */
 
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
@@ -621,5 +626,131 @@ export async function applyBaselineUpdate(
     return { ok: true, data: parseUpdateApply(result.data) };
   } catch (error) {
     return { ok: false, error: { code: "INVALID_APPLY_RESPONSE", retryable: false, message_key: "error.apply.invalid", available_actions: [] } };
+  }
+}
+
+/**
+ * The contract the delete route answers on (`p6_baseline_delete.P6_BASELINE_DELETE_API_VERSION`).
+ */
+export const BASELINE_DELETE_API_VERSION = "p6-baseline-delete.v1";
+
+/**
+ * Help's own list of what makes a baseline "active": primary, secondary or tertiary in the Assign
+ * Baselines dialog. The Project Baseline slot is deliberately absent — ch. 4 printed p. 11 of 61
+ * names only those three, and `p6_baseline_delete.ACTIVE_BASELINE_ROLES` is the server's copy of the
+ * same sentence, so a refusal here and a refusal there read the same.
+ */
+export const BASELINE_ACTIVE_DELETE_ROLES: readonly BaselineRole[] = [
+  "PRIMARY",
+  "SECONDARY",
+  "TERTIARY",
+];
+
+/** What one successful Delete removed, as the route reports it. */
+export type BaselineDeleteReceipt = {
+  baselineId: string;
+  name: string;
+  baselineType: string;
+  sourceRevision: number;
+  activitiesDeleted: number;
+  rollupRowsCleared: number;
+};
+
+function parseDeleteReceipt(value: unknown): BaselineDeleteReceipt {
+  if (!isRecord(value)) throw new Error("INVALID_DELETE_RESPONSE");
+  if (value.kind !== "p6_baseline_deleted") throw new Error("INVALID_DELETE_RESPONSE");
+  return {
+    baselineId: requiredText(value.baseline_id, "INVALID_DELETE_RESPONSE"),
+    name: requiredText(value.name, "INVALID_DELETE_RESPONSE"),
+    baselineType: requiredText(value.baseline_type, "INVALID_DELETE_RESPONSE"),
+    sourceRevision: requiredNumber(value.source_revision, "INVALID_DELETE_RESPONSE"),
+    activitiesDeleted: requiredNumber(value.activities_deleted, "INVALID_DELETE_RESPONSE"),
+    rollupRowsCleared: requiredNumber(value.rollup_rows_cleared, "INVALID_DELETE_RESPONSE"),
+  };
+}
+
+/**
+ * The rule the route applies before it deletes anything, stated here so the register cannot offer a
+ * Delete that is certain to fail: a baseline a comparison role names is active and undeletable. The
+ * returned code is the server's (`BASELINE_ACTIVE_CANNOT_DELETE:<ROLE>`), so the row reads the same
+ * whether the refusal came from the register's own data or from the response.
+ *
+ * The Project Baseline slot is not one of Help's three, but it is a real foreign key
+ * (`p6_baseline_role_assignment.baseline_id → p6_baseline`), so `p6_baseline_delete` refuses it under
+ * its own code rather than unassigning the project's own baseline. `p6_baseline_delete.PROJECT_BASELINE_ROLE`
+ * is the server's copy of that name.
+ */
+export function baselineActiveRole(
+  baselineId: string,
+  summary: BaselineSummary | null
+): BaselineRole | null {
+  if (!summary) return null;
+  for (const role of BASELINE_ACTIVE_DELETE_ROLES) {
+    const assignment = summary.roles[role];
+    if (assignment && assignment.baselineId === baselineId) return role;
+  }
+  return null;
+}
+
+export function baselineHeldByProjectSlot(
+  baselineId: string,
+  summary: BaselineSummary | null
+): boolean {
+  if (!summary) return false;
+  const slot = summary.roles.PROJECT;
+  return slot !== null && slot.baselineId === baselineId;
+}
+
+/**
+ * Delete is a two-click command in Help — Delete, then Yes — so the confirmation step needs to know
+ * the answer before it sends: an empty id never reaches the network, and a snapshot a slot names is
+ * refused with the reason that blocks it rather than a generic error.
+ */
+export function baselineDeleteRefusal(
+  baselineId: string,
+  summary: BaselineSummary | null
+): string | null {
+  if (typeof baselineId !== "string" || !baselineId.trim()) return "BASELINE_DELETE_REQUEST_INVALID";
+  const role = baselineActiveRole(baselineId, summary);
+  if (role) return `BASELINE_ACTIVE_CANNOT_DELETE:${role}`;
+  return baselineHeldByProjectSlot(baselineId, summary)
+    ? "BASELINE_PROJECT_SLOT_IN_USE"
+    : null;
+}
+
+export async function deleteBaseline(
+  transport: ApiTransport,
+  context: ProjectContext,
+  input: { baselineId: string; expectedRevision: number; summary?: BaselineSummary | null }
+): Promise<ApiResult<BaselineDeleteReceipt>> {
+  const refusal = baselineDeleteRefusal(input.baselineId, input.summary ?? null);
+  if (refusal) {
+    return {
+      ok: false,
+      error: { code: refusal, retryable: false, message_key: "error.p6.baseline.conflict", available_actions: [] },
+    };
+  }
+  if (typeof transport.delete !== "function") {
+    return {
+      ok: false,
+      error: { code: "DELETE_TRANSPORT_UNAVAILABLE", retryable: false, message_key: "error.p6.baseline.invalid", available_actions: [] },
+    };
+  }
+  const result = await transport.delete<
+    { contract_version: string; expected_revision: number },
+    unknown
+  >(
+    projectPath(context, `/p6/baselines/${encodeURIComponent(input.baselineId)}`),
+    { contract_version: BASELINE_DELETE_API_VERSION, expected_revision: input.expectedRevision },
+    context
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseDeleteReceipt(result.data) };
+  } catch (error) {
+    return {
+      ok: false,
+      error: { code: "INVALID_DELETE_RESPONSE", retryable: false, message_key: "error.p6.baseline.invalid", available_actions: [] },
+    };
   }
 }

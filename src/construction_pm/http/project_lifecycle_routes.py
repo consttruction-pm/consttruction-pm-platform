@@ -137,6 +137,11 @@ from ..p6_baseline_capture_api import (
     P6BaselineCaptureAPI,
 )
 from ..p6_baseline_capture import P6BaselineCaptureError
+from ..p6_baseline_delete import (
+    P6_BASELINE_DELETE_API_VERSION,
+    P6BaselineDeleteAPI,
+    P6BaselineDeleteError,
+)
 from ..p6_current_activity_value_repository import (
     P6CurrentActivityPersistenceError,
 )
@@ -518,6 +523,7 @@ class ProjectLifecycleHttpRoutes:
         p6_baseline_assignment_api: P6BaselineAssignmentAPI | None = None,
         p6_baseline_conversion_api: P6BaselineConversionAPI | None = None,
         p6_baseline_capture_api: P6BaselineCaptureAPI | None = None,
+        p6_baseline_delete_api: P6BaselineDeleteAPI | None = None,
         p6_baseline_current_source: BaselineCurrentActivitySource | None = None,
         p6_earned_value_read_api: P6EarnedValueReadModelAPI | None = None,
         p6_earned_value_period_api: P6EarnedValuePeriodSeriesAPI | None = None,
@@ -596,6 +602,7 @@ class ProjectLifecycleHttpRoutes:
         self._p6_baseline_assignment_api = p6_baseline_assignment_api
         self._p6_baseline_conversion_api = p6_baseline_conversion_api
         self._p6_baseline_capture_api = p6_baseline_capture_api
+        self._p6_baseline_delete_api = p6_baseline_delete_api
         # Tools > Summarize's Project Baseline field can name the live project (ch. 11 printed p. 11 of
         # 31), and the capture's own current source is the only authority for "the project as it stands
         # now" in this codebase — a second reader would disagree with the window Update Baselines compares.
@@ -12529,6 +12536,19 @@ class ProjectLifecycleHttpRoutes:
         ):
             role = remainder[len("roles/"):-len("/history")]
             operation = "history"
+        elif (
+            method == "DELETE"
+            and remainder
+            and "/" not in remainder
+            and remainder != "capture"
+        ):
+            # BASE-001 — Help G57535-02 "Delete a baseline", printed p.11 of 61
+            # (engineering pages.txt:14921-14929; G57529-01 user-guide :7958-7966, printed p.9 of 54).
+            # The snapshot is addressed in the path and the verb carries the intent, the same shape
+            # every other p6 register delete uses. "capture" is excluded because it is the POST
+            # sibling's own marker, never a baseline id.
+            baseline_id = remainder
+            operation = "delete"
         if operation is None:
             return None
         if "/" in baseline_id or "/" in role:
@@ -12537,6 +12557,11 @@ class ProjectLifecycleHttpRoutes:
             )
         if operation == "convert":
             if self._p6_baseline_conversion_api is None:
+                return self._error(
+                    404, "ROUTE_NOT_FOUND", "error.route.not_found"
+                )
+        elif operation == "delete":
+            if self._p6_baseline_delete_api is None:
                 return self._error(
                     404, "ROUTE_NOT_FOUND", "error.route.not_found"
                 )
@@ -12576,6 +12601,64 @@ class ProjectLifecycleHttpRoutes:
                 return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
             except P6BaselineAssignmentError as exc:
                 return self._baseline_role_error(exc)
+            return self._json(200, result)
+
+        if operation == "delete":
+            try:
+                payload = json.loads(body.decode("utf-8") or "{}")
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                return self._error(
+                    400, "P6_BASELINE_REQUEST_INVALID", "error.request.invalid"
+                )
+            if not isinstance(payload, dict):
+                return self._error(
+                    400, "P6_BASELINE_REQUEST_INVALID", "error.request.invalid"
+                )
+            if set(payload) - {"contract_version", "expected_revision"}:
+                return self._error(
+                    400, "P6_BASELINE_REQUEST_INVALID", "error.request.invalid"
+                )
+            try:
+                result = self._p6_baseline_delete_api.delete(
+                    scope,
+                    baseline_id,
+                    expected_revision=payload.get("expected_revision"),
+                    auth_context=auth,
+                    contract_version=payload.get(
+                        "contract_version", P6_BASELINE_DELETE_API_VERSION
+                    ),
+                )
+            except AuthorizationError as exc:
+                return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+            except P6BaselineDeleteError as exc:
+                return self._baseline_delete_error(exc)
+            except (
+                P6BaselinePersistenceError,
+                P6BaselineActivityPersistenceError,
+            ) as exc:
+                code = str(exc)
+                if code == "REVISION_CONFLICT":
+                    return self._error(409, code, "error.p6.baseline.conflict")
+                return self._error(400, code, "error.p6.baseline.invalid")
+            self._record_audit(
+                tenant_id=context.tenant_id,
+                project_id=context.project_id,
+                actor_user_id=session.user_id,
+                action="baseline.delete",
+                entity_kind="baseline",
+                entity_id=baseline_id,
+                detail={
+                    "project_id": context.project_id,
+                    "baseline_id": baseline_id,
+                    "name": result.get("name", ""),
+                    "activities_deleted": int(
+                        result.get("activities_deleted", 0) or 0
+                    ),
+                    "rollup_rows_cleared": int(
+                        result.get("rollup_rows_cleared", 0) or 0
+                    ),
+                },
+            )
             return self._json(200, result)
 
         try:
@@ -12694,6 +12777,23 @@ class ProjectLifecycleHttpRoutes:
                     409, code, "error.p6.baseline.conflict"
                 )
             return self._error(400, code, "error.p6.baseline.invalid")
+
+    @classmethod
+    def _baseline_delete_error(
+        cls, exc: P6BaselineDeleteError
+    ) -> tuple[int, dict[str, str], bytes]:
+        """Help's refusal and the register's own failures, on the status codes the other baseline
+        routes already answer with (G57535-02 printed p.11 of 61 for the refusal itself)."""
+
+        code = str(exc)
+        if code == "BASELINE_NOT_FOUND":
+            return cls._error(404, code, "error.p6.baseline.not_found")
+        if code in {
+            "BASELINE_DELETE_STALE_REVISION",
+            "BASELINE_PROJECT_SLOT_IN_USE",
+        } or code.startswith("BASELINE_ACTIVE_CANNOT_DELETE:"):
+            return cls._error(409, code, "error.p6.baseline.conflict")
+        return cls._error(400, code, "error.p6.baseline.invalid")
 
     @classmethod
     def _baseline_role_error(
