@@ -38,6 +38,48 @@ that lost its reason, a MATCH row with neither command nor reason, a line-5 row 
 scenario triple that disagrees with its counters — and requires each to be refused: `CONTROL PASS: all 6 planted
 falsifications were refused`.
 
+## CB-58 (2026-12-21): the envelope reopens, and thirteen rows are artifact-scored
+
+The owner transferred 22 rows of line 3's queue to line 5 on 2026-12-20 (`D:\Temp\l3-audit-20261220\REPORT-l3-split-2026-12-20.md`),
+so this file's "closed" claim is bounded by that date: the four ledgers above are still in the dispositions the census
+pins, and line 5's work is not finished. What CB-58 changes is the witness half of item 1 of that share (WS-002…WS-006).
+
+Two rows the owner named — `workspace-window-tabs-v26` (WS-004) and `activity-multi-select-v26` (WS-006) — were the
+last line-5 rows cited from a hand-written local log, and `toolbars-v26`, `toolbar-rails-v26`, `context-menus-v26`
+were still pinned to heads that predate CB-58's edit of the shared boot. All five are now scored from downloaded
+Actions artifacts on one head, `4dd84a996d38d58e0f1d176bbd9aadb70712afe2`, each judged GREEN by the committed gate:
+
+| harness | Actions run | scenarios | pass / fail |
+| --- | --- | --- | --- |
+| `workspace-window-tabs-v26` | 50697601965 | 12 | 12 / 0 |
+| `activity-multi-select-v26` | 50697601965 | 9 | 9 / 0 |
+| `toolbars-v26` | 50697644153 | 15 | 15 / 0 |
+| `toolbar-rails-v26` | 50698983191 | 28 | 28 / 0 |
+| `context-menus-v26` | 50698993038 | 95 | 95 / 0 |
+
+The register rows were rewritten only by `scenario-register-row-sync.mjs --apply` reading those artifacts, the census
+re-pinned in the same PR to thirteen artifact-scored rows, and the bundle `docs/workspace/evidence/line5-cb58-ws002-006-ci-witness-2026-12-21/`
+carries the reports, logs, gate transcripts, control outputs and sha256 digests so the claim survives the 30-day
+Actions retention. Re-run on CB-58's tree, the census prints `register=80 rows, line-5 verified=13 partial=1
+zero-scenario=2` over the same four ledger totals and stays `GREEN`, with its control still
+`CONTROL PASS: all 6 planted falsifications were refused`.
+
+Three instruments were hardened here because a witness is only worth what its own control falsifies.
+`scenario-contract-parity.mjs` was planting an inverted operator inside a failure message, where the parity gate
+cannot see it, so the mutation now searches the recorded condition and moves to the next mirrored observation when a
+condition holds no comparison; it answers `CONTROL PASS: all 29 planted mutants … across 10 harnesses`.
+`scenario-register-row-sync.mjs` capped its note column at one superseded claim — a row re-scored by CB-55 and again
+by CB-58 would otherwise accumulate a `Previously:` chain nobody reads — and plants a three-level note to prove the
+cap, answering `CONTROL PASS: all 6 planted falsifications were refused`. `apps/web/e2e/witness-boot.test.mjs` grew
+the magic-port clause, the boot-shape and recorder rules and a pinned late-release debt list, and reads 10/10.
+
+No row of the window matrix was promoted to VERIFIED on this evidence, and that is deliberate rather than
+incomplete: `4dd84a996` is a PR-head commit that a squash-merge leaves unreachable from `main`, so a VERIFIED stamped
+from its artifact would cite a tree no later reviewer can check out. §2.1 of the matrix records the witness and the
+stale local-log pointers are restamped with run ids; the status words stay where the audit line put them, and
+WS-003's "Baselines disabled" wording is handed to that line as a narrowing candidate (rail-23 passes with
+`hasSection=true, captureLabel="Capture baseline", baselineReadModel=true`) instead of being edited from another line.
+
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
@@ -68,13 +110,15 @@ with `GREEN: line 5's four ledgers and its witness rows are in the closed dispos
 ledgers agree — `toolbar parity matches the register: 139 Help rows, 139 verdicts.` plus `coverage ledger matches its
 inputs: 974 Help topics.`
 
-This entry is the line's terminal landing record. A landing proof written into the journal needs its own merge, and
+This entry was written as the line's terminal landing record, and CB-58 supersedes that word: the owner's 2026-12-20
+transfer put line 3's remaining command-bar and tools work here, so the sequence plainly has no last element. A landing
+proof written into the journal needs its own merge, and
 its merge needs its own proof, so the sequence has no last element: the next unit that touches line 5 reports its
 proof with the row it moves, and the census — not this table — is the guard that makes an unreported move loud.
 
 ## The witness envelope line 5 leaves behind
 
-Eleven harness rows are scored from downloaded CI artifacts, not from logs or memory: `toolbars-v26`,
+Eleven harness rows were scored from downloaded CI artifacts when this section was written, not from logs or memory: `toolbars-v26`,
 `gantt-fit-v26`, `gantt-scroll-sync-v26`, `gantt-options-v26`, `activity-baseline-v26`, `activity-details-v26`
 (run 50521717958), `wbs-hierarchy-v26` (50528123272), `wbs-status-milestones-v26` (50529631889),
 `wbs-cut-copy-paste-v26` (50539018915), `toolbar-rails-v26` (50651834056, 28/28) and `context-menus-v26`
@@ -82,6 +126,13 @@ Eleven harness rows are scored from downloaded CI artifacts, not from logs or me
 re-score is refused from an artifact that disagrees. `monitor-thresholds-v26` is PARTIAL by design: Help's date
 window cannot reach the shipped monitor endpoint, and the dialog reports `windowCarriedToServer=false` instead of
 claiming it.
+
+CB-58 carries that envelope to thirteen rows, and its run ids are the ones the register now cites for five of them:
+`toolbar-rails-v26` 50698983191 and `context-menus-v26` 50698993038 re-witness the 28/28 and 95/95 on the head whose
+`witness-boot.mjs` edit they run through, superseding the 2026-12-20 ids above. The instrument counts moved with it —
+`witness-boot.test.mjs` 10/10, `scenario-contract-parity.mjs` 10 harnesses and 29 planted mutants,
+`scenario-register-row-sync.mjs` 6 falsifications — and are listed in the CB-58 section rather than rewritten into the
+snapshot above.
 
 The instruments that guard this envelope and were each proved falsifiable: `witness-boot.test.mjs` (7/7, with the
 self-managed-preview exception named rather than pattern-matched), `scenario-contract-parity.mjs` (8/8 harnesses,

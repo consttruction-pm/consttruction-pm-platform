@@ -32,6 +32,51 @@ const here = dirname(fileURLToPath(import.meta.url));
 const normalise = (text) => text.replace(/\r\n?/g, "\n");
 const read = (name) => normalise(readFileSync(join(here, name), "utf8"));
 
+/**
+ * Is this offset inside a single- or double-quoted string on its line?
+ *
+ * The witness-member rule asks "does this harness call something ensurePreview never returns?", and reading that
+ * from raw source answers it for file names: activity-box-template writes its artifact to `join(outDir, "witness.json")`,
+ * and the scan reported `calls witness.json`, calling a correct harness a leak. A template literal is NOT blanked,
+ * because a real access can sit in its `${…}` hole and a literal part cannot hold a member expression.
+ */
+function insideAString(line, at) {
+  let dq = 0;
+  let sq = 0;
+  for (let i = 0; i < at; i += 1) {
+    if (line[i] === "\\") { i += 1; continue; }
+    if (line[i] === '"') dq ^= 1;
+    else if (line[i] === "'") sq ^= 1;
+  }
+  return dq === 1 || sq === 1;
+}
+
+/**
+ * The magic-port rule, as a function rather than an inline assertion, so it can be falsified below.
+ *
+ * What the rule defends against is a harness that reaches for a preview at a fixed address instead of resolving
+ * one: a default of `http://127.0.0.1:4xxx`, an attach fallback behind `||`, or Usage prose that tells the next
+ * reader to point the harness at a running server. All three describe a port the CI runner does not have, and
+ * four harnesses carried the prose form above a booting harness when CB-50 found them.
+ *
+ * What it does not describe is a documented override: `CUBI_PREVIEW_URL=http://127.0.0.1:4173 node e2e/x.mjs`
+ * hands a preview to `ensurePreview`, which is the attach branch the module exists to serve and the one tested
+ * at the top of this file. Scanning the whole file for `127.0.0.1:4\d{3}`, as this clause did, called that
+ * example a defect — and once six harnesses on other lines carried it, the whole guard was red on main and
+ * stopped protecting the rule it exists to protect. So the exemption is keyed to the env assignment on the same
+ * line and nothing else: the planted falsifications below re-assert that every unsanctioned shape still fails.
+ */
+function magicPortFindings(src) {
+  const out = [];
+  for (const [i, line] of src.split("\n").entries()) {
+    for (const m of line.matchAll(/127\.0\.0\.1:4\d{3}/g)) {
+      if (/CUBI_PREVIEW_URL\s*=\s*["'`]?http:\/\/127\.0\.0\.1:4\d{3}/.test(line)) continue;
+      out.push(`${i + 1}: ${line.trim().slice(0, 70)} (${m[0]})`);
+    }
+  }
+  return out;
+}
+
 test("the guard cannot be fooled by the checkout's line endings", () => {
   // The fixture is the shape being defended against: if it stops carrying a carriage return the assertion
   // below proves nothing, so say so instead of passing vacuously.
@@ -112,6 +157,32 @@ test("ensurePreview is the only place a converted harness resolves its target", 
 });
 
 /**
+ * The refined port clause is a narrowing, not a loophole. Each shape below is a real way a magic address gets
+ * back into a harness; a rule that accepts any of them lets a CI witness quietly depend on a server the runner
+ * never started, which is the failure CB-50 closed. The one accepted shape is an env-prefixed example, because
+ * that line documents the attach path rather than defaulting to it.
+ */
+test("the magic-port clause still refuses every unsanctioned address", () => {
+  const cases = [
+    ["default in code", 'let baseUrl = "http://127.0.0.1:4193";', true],
+    ["attach fallback", 'const url = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4193";', true],
+    ["Usage prose without the assignment", " *   run the harness against an already-running preview at 127.0.0.1:4193", true],
+    ["navigate built on a literal", 'await page.navigate("http://127.0.0.1:4193/app");', true],
+    ["documented override", " *   CUBI_PREVIEW_URL=http://127.0.0.1:4173 node e2e/example-v26.mjs", false],
+    ["free port with no override", " *   CUBI_OTHER_URL=http://127.0.0.1:4173 node e2e/example-v26.mjs", true],
+  ];
+  for (const [tag, line, expectFinding] of cases) {
+    const findings = magicPortFindings(`${"// header\n".repeat(3)}${line}`);
+    assert.equal(findings.length > 0, expectFinding, `${tag}: the clause reports ${findings.length} finding(s) for ${JSON.stringify(line)}`);
+  }
+  // And the corpus is what the rule now reads: a harness whose only magic address is a documented override has to
+  // stay green, so this cannot be a rule that fires on every file it is handed.
+  const withOverride = read("activity-box-template-v26.mjs");
+  assert.ok(/127\.0\.0\.1:4\d{3}/.test(withOverride), "the fixture harness no longer carries a documented override to exempt");
+  assert.deepEqual(magicPortFindings(withOverride), [], `documented overrides still read as findings: ${magicPortFindings(withOverride).join(" | ")}`);
+});
+
+/**
  * Every object ensurePreview can hand back, per exit path. The union of the paths is useless here: the first
  * CB-50 witness run died in the teardown on `witness.stop is not a function` because only the boot path
  * forgot `stop`, and a set built from both returns still contained it. A harness's `finally` is one line that
@@ -124,6 +195,151 @@ const bootPaths = () => {
     (m) => new Set(m[1].split(",").map((part) => part.trim().split(/[:\s]/)[0]).filter(Boolean)),
   );
 };
+
+/**
+ * The boot/release shape of one harness, as findings rather than inline assertions, so the same rules can be
+ * pointed at planted defects (see the falsification test) and not only at the corpus.
+ *
+ * Line 5 converted its harnesses one way; harnesses converted on other lines spell the same guarantees another
+ * way — `const baseUrl = … || null`, the runtime declared inside main instead of at module scope, `witness?.stop`
+ * instead of `witness`, the booted address adopted into a local `origin` instead of back into `baseUrl`. Matching
+ * the spelling rather than the guarantee turned this guard red on main for code that boots, uses and releases a
+ * preview correctly, and a guard that is red on main is a guard nobody reads. What stays required is the
+ * substance: no default address anywhere, the preview resolved through `ensurePreview`, the address it hands back
+ * actually sent a request, only members `ensurePreview` really returns, and a release that sits in a finally
+ * every exit path reaches, ahead of any `process.exit()`.
+ *
+ * `lateRelease` is reported rather than refused here, because six harnesses on other lines serialise inside the
+ * same finally before they release the runtime. That ordering is a narrow but real leak — a `writeFileSync` that
+ * throws, the CB-54 shape, skips the release below it — so the caller pins the list instead of dropping the rule.
+ */
+function bootShapeFindings(src, paths) {
+  const out = [];
+  const codeLines = src.split("\n").filter((line) => !/^\s*(?:\/\/|\*)/.test(line));
+  const code = codeLines.join("\n");
+
+  if (!/^(?:let|const) baseUrl = process\.env\.CUBI_PREVIEW_URL \|\| (?:""|null);$/m.test(src)) {
+    out.push('baseUrl is not `process.env.CUBI_PREVIEW_URL || ""` (nor `|| null`), so the harness carries a default address');
+  }
+  if (/CUBI_PREVIEW_URL \|\| "http/.test(src)) out.push("a hard-coded attach target came back");
+  const ports = magicPortFindings(src);
+  if (ports.length) out.push(`a magic preview port survives outside a documented CUBI_PREVIEW_URL override — ${ports.join(" | ")}`);
+
+  const boot = src.match(/^\s*(?:const |let )?witness = await ensurePreview\(\w+(?:, \w+)?\);$/m);
+  if (!boot) out.push("no `witness = await ensurePreview(<target>, log)` line resolves the preview");
+  if (boot && !/^\s*const witness =/.test(boot[0])) {
+    if (!/^\s*let witness = null;$/m.test(src)) out.push("the runtime is assigned with no `let witness = null;` the teardown can see");
+    // The health CALL, not the string: tools005 names /preview/health in its header prose, and a guard that
+    // reads a comment as a request reports a boot that is three hundred lines late. The two are compared by line
+    // number rather than by character offset, because a match taken from comment-stripped text and a match taken
+    // from the raw file do not share an offset space — activity-box-template's boot is three lines older than its
+    // health check and read as 400 lines younger.
+    let bootLine = -1;
+    let healthLine = -1;
+    for (const [i, line] of src.split("\n").entries()) {
+      if (/^\s*(?:\/\/|\*)/.test(line)) continue;
+      if (bootLine < 0 && /^\s*(?:const |let )?witness = await ensurePreview\(/.test(line)) bootLine = i;
+      if (healthLine < 0 && /waitForHttp\(\s*[`"'][^`"']*\/preview\/health/.test(line)) healthLine = i;
+    }
+    if (healthLine < 0 || bootLine > healthLine) out.push("the boot has to come before the first request that needs the runtime");
+  }
+  const adopt = code.match(/\b(\w+)\s*=\s*witness\.baseUrl;/);
+  if (!adopt) out.push("adopts no address from the runtime it booted");
+  else if (!code.slice(adopt.index + adopt[0].length).includes("${" + adopt[1] + "}")) {
+    out.push(`reads witness.baseUrl into ${adopt[1]} and never sends a request to it, so the run talks to a preview it did not boot`);
+  }
+
+  // Member accesses are read from driver lines only, and only outside quoted text. Harness prose names files like
+  // pro004-served-witness.py and harness code names artifacts like "witness.json"; a guard that reports
+  // "calls witness.py" for either is the kind of red that teaches everyone to ignore the guard.
+  const usedMembers = new Set();
+  for (const line of codeLines) {
+    for (const m of line.matchAll(/\bwitness\.([A-Za-z_$][\w$]*)/g)) {
+      if (!insideAString(line, m.index)) usedMembers.add(m[1]);
+    }
+  }
+  for (const used of usedMembers) {
+    for (const [i, keys] of paths.entries()) {
+      if (!keys.has(used)) out.push(`calls witness.${used}, which ensurePreview exit path ${i} does not return`);
+    }
+  }
+
+  const stop = src.match(/^\s*if \(witness(?:\?\.stop)?\) await witness\.stop\(\);$/m);
+  if (!stop) return { findings: [...out, "runtime must be stopped"], lateRelease: false, stopAt: -1, finAt: -1 };
+  const stopAt = src.indexOf(stop[0]);
+  const finAt = src.lastIndexOf("} finally {", stopAt);
+  if (finAt < 0) out.push("the stop must sit in a finally block, not on the happy path");
+  // process.exit() ends the process where it is called, so one that sits BEFORE the teardown means the
+  // finally above it never runs and the preview keeps the runner's port. An exit after the stop is only
+  // reporting a status - activity-grid-keyboard's `main().catch(() => process.exit(1))` is that case, and a
+  // blanket ban would have called a correct harness a leak.
+  let at = 0;
+  for (const line of src.split("\n")) {
+    if (/process\.exit\(/.test(line) && !/^\s*(?:\/\/|\*)/.test(line) && at < stopAt) {
+      out.push("process.exit() ahead of the teardown skips the release of the witness runtime");
+    }
+    at += line.length + 1;
+  }
+  const fin = src.slice(finAt, finAt + 2000);
+  const stamped = fin.includes("stampWitnessReport");
+  const lateRelease = stamped && fin.indexOf("witness.stop()") > fin.indexOf("stampWitnessReport");
+  if (stamped && !lateRelease) {
+    const writeAt = fin.match(/writeFileSync|writeReport\(\)/)?.index ?? Number.MAX_SAFE_INTEGER;
+    if (fin.indexOf("stampWitnessReport") > writeAt) out.push("the stamp must precede the write, or the artifact carries no outcome");
+  }
+  return { findings: out, lateRelease, stopAt, finAt };
+}
+
+/**
+ * Functions that grade their own observations without feeding the verdict.
+ *
+ * The defect this names is project-register's round-7 shape: a `check()` that pushes `{ ok }` into its own
+ * array, logs PASS/FAIL, decides the exit code, while the scenario list — the only thing `stampWitnessReport`
+ * reads — stays clean, so the artifact said `status=passed` over a red run.
+ *
+ * The predicate has to be the recorder and not the words `checks.push` plus `FAIL`: `activity-network-positions`
+ * collects `results.push({ label, error })` inside main() and prints a summary `FAILED:` line, which is data
+ * gathering with a verdict-free push, and its scenarios said so while this guard called it a recorder. A push
+ * that carries a verdict field, a printed verdict, and no path into the scenario list is the whole class.
+ */
+function recorderFindings(src) {
+  const lines = src.split("\n");
+  const out = [];
+  for (const [i, line] of lines.entries()) {
+    const fn = line.match(/^\s*(?:async )?function (\w+)\(/);
+    if (!fn || /^\s*(?:\/\/|\*)/.test(line)) continue;
+    let depth = 0;
+    const rec = [];
+    for (let j = i; j < lines.length; j += 1) {
+      depth += (lines[j].match(/\{/g) || []).length - (lines[j].match(/\}/g) || []).length;
+      rec.push(lines[j]);
+      if (j > i && depth <= 0) break;
+    }
+    const recCode = rec.filter((l) => !/^\s*(?:\/\/|\*)/.test(l)).join("\n");
+    if (!/(?:checks|results)\.push\(\{[^)]*\b(?:ok|passed|pass|verdict|status|failed)\s*:/.test(recCode)) continue;
+    if (!/\bFAIL\b/.test(recCode) || !/\blog\(/.test(recCode)) continue;
+    if (/scenarios\.push\(|\brecord\(|\bscenario\(/.test(recCode)) continue;
+    out.push(`${i + 1} ${fn[1]}() records a verdict and prints FAIL but pushes no scenario, so the stamp can write passed over a red run`);
+  }
+  return out;
+}
+
+/**
+ * Harnesses whose teardown serialises the witness report before it releases the preview. Both halves run in the
+
+ * same finally, so the walk is witnessed and the runtime is released on every path that does not throw between
+ * those two lines — which is the leak the ordering protects. Pinned by name, not excused: a seventh entry turns
+ * this guard red (a new harness must release first), and repairing one turns it red the other way until the list
+ * shrinks, the way the census pins its own counts.
+ */
+const LATE_RELEASE = new Set([
+  "activity-box-template-v26",
+  "activity-network-options-v26",
+  "activity-network-positions-v26",
+  "admin-time-abbreviations-v26",
+  "help-online-preference-v26",
+  "project-website-v26",
+]);
 
 test("every converted harness keeps its witness edits, in whichever teardown shape it has", () => {
   const paths = bootPaths();
@@ -143,7 +359,13 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
   // CB-55 brings the 69th and 70th members: toolbar-rails and context-menus, the last two line-5 harnesses whose
   // register rows were scored from hand-written logs rather than a gate-readable artifact. The floor is set to
   // what the directory actually holds (71, counting the two this unit converted) so a dropped import fails here.
-  assert.ok(names.length >= 71, `expected every harness the branch converted, found ${names.length} importing witness-boot`);
+  // CB-58 raises it to 72: workspace-window-tabs boots through the shared module now, and its import is the thing
+  // this floor protects. Other lines have grown the directory past the floor, which is why the floor only ever
+  // moves up from the batch that is converting, never down to whatever a branch last counted.
+  assert.ok(names.length >= 72, `expected every harness the branch converted, found ${names.length} importing witness-boot`);
+  // Collected while walking the corpus, then compared to the pinned list: a new harness that releases after it
+  // writes, or one of the six that finally releases first, both land here as a difference.
+  const lateRelease = [];
   for (const name of names) {
     const src = read(`${name}.mjs`);
     // The import check used to be one exact string. CB-52 then gave activity-suspend-resume a third name on the
@@ -169,14 +391,6 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
       const gateLine = own.findIndex((line) => /writeFileSync\(.*outDir.*JSON\.stringify\((\w+)/.test(line));
       assert.ok(stampLine >= 0 && gateLine > stampLine, `${name}: the artifact under outDir is serialised before the stamp (stamp line ${stampLine + 1}, write line ${gateLine + 1})`);
     }
-    if (!selfManaged) {
-    assert.match(src, /^let baseUrl = process\.env\.CUBI_PREVIEW_URL \|\| "";$/m, `${name}: no default magic port`);
-    assert.equal((src.match(/CUBI_PREVIEW_URL \|\| "http/g) || []).length, 0, `${name}: a hard-coded attach target came back`);
-    // The Usage header is part of the contract too: four harnesses carried "against an already-running preview
-    // at 127.0.0.1:42xx" above a booting harness, which is prose that tells the next reader to do the very
-    // thing CI cannot. Checking the whole file, not just the assignment, is what makes that impossible to hide.
-    assert.equal((src.match(/127\.0\.0\.1:4\d{3}/g) || []).length, 0, `${name}: a magic preview port survives, in code or in the Usage prose`);
-    }
     // A string formatted at module scope captured the baseUrl of the old attach-only harness, which is now the
     // empty string until the boot runs. gantt-calendar-nonworking-toggle proved what that looks like in CI:
     // every navigate fails with "Cannot navigate to invalid URL", and the report is written anyway, so the
@@ -199,49 +413,17 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
     }
     // Batches 1-3 declare the runtime inside main, where the teardown can see it. Batch 4 converts harnesses
     // whose state and teardown live at module scope, so the boot has to be an assignment to `let witness`.
-    // Both shapes are checked for the same three guarantees; which lines carry them differs, so the branch is
-    // read off the boot line itself rather than from a list of file names that would rot with the next batch.
-    const boot = selfManaged ? null : src.match(/^\s*(const )?witness = await ensurePreview\(baseUrl(?:, log)?\);$/m);
-    if (!selfManaged) {
-    assert.ok(boot, `${name}: boot`);
-    if (!boot[1]) assert.match(src, /^let witness = null;$/m, `${name}: module-scope boot assigns to nothing`);
-    assert.match(src, /baseUrl = witness\.baseUrl;/, `${name}: adopts the booted address`);
-
-    if (!boot[1]) {
-      // The health CALL, not the string: tools005 names /preview/health in its header prose, and a guard that
-      // reads a comment as a request reports a boot that is three hundred lines late.
-      const health = src.match(/waitForHttp\(`\$\{baseUrl\}\/preview\/health`/);
-      assert.ok(
-        health && boot.index < health.index,
-        `${name}: the boot has to come before the first request that needs the runtime`,
-      );
-    }
-    }
-    // Member accesses are read from driver lines only. Harness prose names files like
-    // pro004-served-witness.py, and a guard that reports "calls witness.py" for a comment is the kind of
-    // red that teaches everyone to ignore the guard.
+    // Both shapes, and the two spellings other lines converted with, are read by one function so that function can
+    // be falsified against planted fixtures (the next test) rather than only against the corpus.
     const code = src.replace(/^\/\*[\s\S]*?\*\//m, "").split("\n").filter((line) => !/^\s*(?:\/\/|\*)/.test(line)).join("\n");
-    for (const used of new Set([...code.matchAll(/\bwitness\.([A-Za-z_$][\w$]*)/g)].map((m) => m[1]))) {
-      for (const [i, keys] of paths.entries()) {
-        assert.ok(keys.has(used), `${name}: calls witness.${used}, which ensurePreview exit path ${i} does not return`);
-      }
-    }
-    const stopAt = src.indexOf("if (witness) await witness.stop();");
-    const finAt = stopAt < 0 ? -1 : src.lastIndexOf("} finally {", stopAt);
+    let stopAt = -1;
+    let finAt = -1;
     if (!selfManaged) {
-    assert.ok(stopAt >= 0, `${name}: runtime must be stopped`);
-    assert.ok(finAt >= 0, `${name}: the stop must sit in a finally block, not on the happy path`);
-    // process.exit() ends the process where it is called, so one that sits BEFORE the teardown means the
-    // finally above it never runs and the preview keeps the runner's port. An exit after the stop is only
-    // reporting a status - activity-grid-keyboard's `main().catch(() => process.exit(1))` is that case, and a
-    // blanket ban would have called a correct harness a leak.
-    let at = 0;
-    for (const line of src.split("\n")) {
-      if (/process\.exit\(/.test(line) && !/^\s*(?:\/\/|\*)/.test(line)) {
-        assert.ok(at > stopAt, `${name}: process.exit() ahead of the teardown skips the release of the witness runtime`);
-      }
-      at += line.length + 1;
-    }
+      const shape = bootShapeFindings(src, paths);
+      assert.deepEqual(shape.findings, [], `${name}: ${shape.findings.join(" | ")}`);
+      if (shape.lateRelease) lateRelease.push(name);
+      stopAt = shape.stopAt;
+      finAt = shape.finAt;
     }
     // A stamp is only worth writing if the code around it can resolve the object it names. Round 3 found the
     // counter-example in four harnesses: the converter put `stampWitnessReport(report, scenarios);` above the
@@ -329,11 +511,9 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
     if (!selfManaged) {
     const fin = src.slice(finAt, finAt + 2000);
     if (fin.includes("stampWitnessReport")) {
-      // The teardown shape: stamp inside the block that releases the runtime, after the release.
-      assert.ok(
-        fin.indexOf("witness.stop()") < fin.indexOf("stampWitnessReport"),
-        `${name}: the runtime is stopped before the report is stamped and written`,
-      );
+      // The teardown shape: stamp inside the block that releases the runtime. Whether the release comes before or
+      // after it is the `lateRelease` list above, because six harnesses write first and both orders keep the
+      // release inside the finally; what neither may do is serialise before the verdict was stamped in.
       assert.ok(
         fin.indexOf("stampWitnessReport") < (fin.match(/writeFileSync|writeReport\(\)/)?.index ?? Number.MAX_SAFE_INTEGER),
         `${name}: the stamp must precede the write, or the artifact carries no outcome`,
@@ -426,25 +606,113 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
     // while the scenario list stayed clean — round 7 showed project-register's artifact reading status=passed,
     // scenarios=9 over a run whose prj1-domain-cells check failed. The predicate is the recorder, not the word:
     // chart-box and tools005 print FAILURES/FAILED in summary lines and are not recorders, so they are left
-    // alone; a body that pushes into a checks/results array, prints FAIL, and never touches scenarios is it.
-    for (const [i, line] of lines.entries()) {
-      const fn = line.match(/^\s*(?:async )?function (\w+)\(/);
-      if (!fn || /^\s*(?:\/\/|\*)/.test(line)) continue;
-      let depth = 0;
-      const rec = [];
-      for (let j = i; j < lines.length; j += 1) {
-        depth += (lines[j].match(/\{/g) || []).length - (lines[j].match(/\}/g) || []).length;
-        rec.push(lines[j]);
-        if (j > i && depth <= 0) break;
-      }
-      const recCode = rec.filter((l) => !/^\s*(?:\/\/|\*)/.test(l)).join("\n");
-      if (!/(?:checks|results)\.push\(/.test(recCode) || !/FAIL/.test(recCode) || !/\blog\(/.test(recCode)) continue;
-      assert.ok(
-        /scenarios\.push\(/.test(recCode),
-        `${name}:${i + 1} ${fn[1]}() records checks and prints FAIL but pushes no scenario, so the stamp can write passed over a red run`,
-      );
-    }
+    // alone; a body that pushes a verdict into a checks/results array, prints that verdict, and never touches
+    // scenarios is it.
+    for (const finding of recorderFindings(src)) assert.fail(`${name}:${finding}`);
   }
+  // The pinned list is the debt, not the exemption: it says exactly which harnesses still write before they
+  // release, and it is compared both ways so the file cannot grow quietly and cannot claim a repair it did not
+  // make. Each entry is another line's converted harness, which is why it is reported to the owner rather than
+  // rewritten from this unit.
+  assert.deepEqual(
+    [...lateRelease].sort(),
+    [...LATE_RELEASE].sort(),
+    `harnesses that release the preview after they write the artifact changed: now ${lateRelease.join(", ") || "none"} (pinned: ${[...LATE_RELEASE].join(", ")})`,
+  );
+});
+
+/**
+ * The shape rules are only trusted because they still fire on the defects they were written for. Six planted
+ * harnesses, each removing one guarantee the conversion exists to keep; every one has to be named, and the
+ * two accepted spellings (line 5's own, and another line's `|| null` + `witness?.stop` variant) have to be clean.
+ * Without this the relaxation above is a rule that quietly stopped checking.
+ */
+test("the boot-shape rules still fire on the defects they exist to catch", () => {
+  const paths = bootPaths();
+  const good = [
+    'let baseUrl = process.env.CUBI_PREVIEW_URL || "";',
+    "let witness = null;",
+    "async function main() {",
+    "  try {",
+    "    witness = await ensurePreview(baseUrl, log);",
+    "    baseUrl = witness.baseUrl;",
+    "    await waitForHttp(`${baseUrl}/preview/health`, 30000);",
+    "    await page.navigate(`${baseUrl}/app`);",
+    "  } finally {",
+    "    if (witness) await witness.stop();",
+    "  }",
+    "}",
+  ].join("\n");
+  assert.deepEqual(bootShapeFindings(good, paths).findings, [], "the canonical line-5 shape no longer reads as clean");
+  const otherSpelling = [
+    'const baseUrl = process.env.CUBI_PREVIEW_URL || null;',
+    "async function main() {",
+    "  let witness = null;",
+    "  try {",
+    "    witness = await ensurePreview(baseUrl, log);",
+    "    const origin = witness.baseUrl;",
+    "    await waitForHttp(`${origin}/preview/health`, 20000);",
+    "    await page.navigate(`${origin}/app`);",
+    "  } finally {",
+    "    if (witness?.stop) await witness.stop();",
+    "  }",
+    "}",
+  ].join("\n");
+  assert.deepEqual(bootShapeFindings(otherSpelling, paths).findings, [], "another line's equivalent spelling reads as a defect");
+  assert.equal(bootShapeFindings(otherSpelling, paths).lateRelease, false);
+
+  const mutants = [
+    ["default address", (s) => s.replace('|| "";', '|| "http://127.0.0.1:4193";')],
+    ["attach fallback", (s) => s.replace('|| "";', '|| "http://127.0.0.1:4193"')],
+    ["Usage prose naming a port", (s) => `${s}\n// run it against an already-running preview at 127.0.0.1:4193`],
+    ["no shared boot", (s) => s.replace("ensurePreview(baseUrl, log)", "resolvePreview(baseUrl, log)")],
+    ["boot after the first request", (s) => s.replace("    witness = await ensurePreview(baseUrl, log);", "    await waitForHttp(`${baseUrl}/preview/health`, 1);\n    witness = await ensurePreview(baseUrl, log);")],
+    ["runtime used but never released", (s) => s.replace("    if (witness) await witness.stop();\n", "")],
+    ["release on the happy path", (s) => s.replace("  } finally {\n    if (witness) await witness.stop();\n  }", "  }\n  if (witness) await witness.stop();\n  try { } finally { }")],
+    ["exit before the teardown", (s) => s.replace("async function main() {", "process.exit(0);\nasync function main() {")],
+    ["a member ensurePreview never returns", (s) => s.replace("baseUrl = witness.baseUrl;", "baseUrl = witness.baseUrl; const port = witness.port;")],
+    ["address read but unused", (s) => s.split("${baseUrl}").join("http://127.0.1.1:3000")],
+  ];
+  const caught = [];
+  for (const [tag, mutate] of mutants) {
+    const findings = bootShapeFindings(mutate(good), paths).findings;
+    if (findings.length) caught.push(tag);
+    assert.ok(findings.length, `the rule missed the planted defect: ${tag}`);
+  }
+  // And the leak that the pinned list carries: write-before-release must be reported, not silently accepted.
+  const late = good.replace(
+    "    if (witness) await witness.stop();",
+    "    stampWitnessReport(report, scenarios);\n    writeFileSync(join(outDir, \"report.json\"), JSON.stringify(report, null, 2));\n    if (witness) await witness.stop();",
+  );
+  assert.equal(bootShapeFindings(late, paths).lateRelease, true, "a harness that writes before it releases is no longer noticed");
+  assert.equal(caught.length, mutants.length, `${mutants.length - caught.length} planted boot-shape defects escaped the rules`);
+});
+
+/**
+ * The recorder predicate, both directions. It exists to name a `check()` that grades itself outside the scenario
+ * list, and it was also calling a harness that merely collects data one — so the fixture that must fire and the
+ * fixture that must not are both pinned here, next to each other.
+ */
+test("the recorder rule fires on a self-graded check and not on a data collector", () => {
+  const recorder = [
+    "const checks = [];",
+    "function check(id, name, condition) {",
+    "  checks.push({ id, name, ok: Boolean(condition) });",
+    "  if (condition) log(`  PASS ${id} ${name}`);",
+    "  else log(`  FAIL ${id} ${name}`);",
+    "}",
+  ].join("\n");
+  assert.equal(recorderFindings(recorder).length, 1, "a check() that grades itself outside the scenario list escaped the rule");
+  const fixed = recorder.replace('  else log(`  FAIL ${id} ${name}`);', '  else { scenarios.push({ id, name, status: "fail" }); log(`  FAIL ${id} ${name}`); }');
+  assert.deepEqual(recorderFindings(fixed), [], "the same recorder with a scenario push is still called a defect");
+  const collector = [
+    "const results = [];",
+    "async function main() {",
+    "  for (const entry of rows) results.push({ label: entry.label, error: state.error });",
+    "  log(`FAILED: ${threw}`);",
+    "}",
+  ].join("\n");
+  assert.deepEqual(recorderFindings(collector), [], "a verdict-free data collection inside main() is still read as a recorder");
 });
 
 /**

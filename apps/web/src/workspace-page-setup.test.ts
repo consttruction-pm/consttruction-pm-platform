@@ -854,6 +854,15 @@ test("CB-31: the Print checkboxes follow the panes the current view carries", ()
   assert.equal(pageSetupPrintAvailability(null, "usage-profile").profile, false);
   // Spreadsheet needs the bottom spreadsheet AND the Gantt on top (`:33667-33670`).
   assert.equal(pageSetupPrintAvailability("table-only", "usage-spreadsheet").spreadsheet, false, "the Gantt is not on screen");
+  // ACT-015: with the spreadsheet moved to the top layout (Ch.7 :19680, printed p.37 of 48) the same
+  // mark governs it, so the checkbox exists there too - the documented divergence in
+  // `pageSetupPrintAvailability`. The Activity Table still prints beside it, the Gantt no longer does.
+  assert.deepEqual(pageSetupPrintAvailability("activity-usage-spreadsheet", "details"), {
+    activityTable: true, allColumns: true, gridLines: true,
+    ganttChart: false, profile: false, spreadsheet: true, traceLogic: false,
+  });
+  assert.equal(pageSetupPrintAvailability("activity-usage-spreadsheet", "usage-profile").profile, true);
+  assert.equal(pageSetupPrintAvailability("activity-usage-spreadsheet", "trace-logic").traceLogic, false);
   // Trace Logic needs the bottom pane of the Activity Network.
   assert.equal(pageSetupPrintAvailability("table-gantt", "trace-logic").traceLogic, false);
   assert.equal(pageSetupPrintAvailability(null, "details").activityTable, false);

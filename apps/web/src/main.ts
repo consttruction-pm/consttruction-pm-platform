@@ -80,6 +80,7 @@ import {
   renderMainWorkspace,
   storeWorkspaceBottomLayout,
   storeWorkspaceTopLayout,
+  topLayoutForCommand,
   type ScenarioContextCommand,
 } from "./workspace-view.js";
 import { parseNetworkLayoutObject, type NetworkCopySource } from "./workspace-network-options.js";
@@ -516,15 +517,39 @@ async function prefetchScenarioMenuStates(only?: string): Promise<void> {
 const scenarioSourceLinks = new Map<string, ScenarioSourceLink>();
 let scenarioSourceLinksClient: ScenarioClient | null = null;
 let scenarioSourceLinksInflight: Promise<void> | null = null;
+/** Registers that asked for the column while a read was already in flight. */
+const scenarioSourceLinksWaiting = new Set<HTMLElement>();
+/** Set when a caller arrived mid-flight: the rows that appeared after that read was
+ * composed are not in its answer, so one more pass is needed before anyone is painted. */
+let scenarioSourceLinksFollowUp = false;
+
+function repaintWaitingRegisters(): void {
+  for (const host of scenarioSourceLinksWaiting) refreshProjectRegister(host);
+  scenarioSourceLinksWaiting.clear();
+}
 
 function prefetchScenarioSourceLinks(host?: HTMLElement | null): Promise<void> {
-  if (scenarioSourceLinksInflight) return scenarioSourceLinksInflight;
+  if (host) scenarioSourceLinksWaiting.add(host);
+  if (scenarioSourceLinksInflight) {
+    // The answer on its way was asked for the row list as it stood when it left, so it cannot
+    // name a reflection created since. Dropping this caller's host with it would leave the new
+    // row's Source Project field empty until the page reloads, which the column's own promise
+    // does not allow: the field belongs to the row the session list already shows (DEC-015).
+    scenarioSourceLinksFollowUp = true;
+    return scenarioSourceLinksInflight;
+  }
   const run = (async () => {
     const bootstrap = currentBootstrap;
-    if (!bootstrap) return;
+    if (!bootstrap) {
+      scenarioSourceLinksWaiting.clear();
+      scenarioSourceLinksFollowUp = false;
+      return;
+    }
     const rows = bootstrap.openableProjects();
     if (!rows.length) {
       scenarioSourceLinks.clear();
+      scenarioSourceLinksFollowUp = false;
+      repaintWaitingRegisters();
       return;
     }
     scenarioSourceLinksClient ??= new ScenarioClient(new FetchApiTransport(window.location.origin));
@@ -533,18 +558,31 @@ function prefetchScenarioSourceLinks(host?: HTMLElement | null): Promise<void> {
       { tenant_id: first.tenant_id, project_id: first.project_id, revision: first.revision },
       rows.map((row) => row.project_id),
     );
-    if (!result.ok) return;
+    // A refusal leaves the cells that are already shown rather than guessing, and it is no
+    // reason to start a second read behind the caller's back.
+    if (!result.ok) {
+      scenarioSourceLinksWaiting.clear();
+      scenarioSourceLinksFollowUp = false;
+      return;
+    }
     scenarioSourceLinks.clear();
     for (const [projectId, link] of Object.entries(result.data.links)) {
       scenarioSourceLinks.set(projectId, link);
     }
-    // The register was painted before this answer existed, so the column is repainted
-    // here; a refusal leaves the cells that are already shown rather than guessing.
-    if (host) refreshProjectRegister(host);
+    // The register was painted before this answer existed, so every register that asked for the
+    // column is repainted here — including the one that asked while this read was already in
+    // flight, which is painted by the follow-up pass instead.
+    if (scenarioSourceLinksFollowUp) return;
+    repaintWaitingRegisters();
   })();
   scenarioSourceLinksInflight = run;
   run.finally(() => {
     if (scenarioSourceLinksInflight === run) scenarioSourceLinksInflight = null;
+    if (scenarioSourceLinksFollowUp) {
+      scenarioSourceLinksFollowUp = false;
+      // The hosts still queued are painted by this pass, not by the answer they had to wait for.
+      void prefetchScenarioSourceLinks();
+    }
   });
   return run;
 }
@@ -4174,9 +4212,11 @@ function renderApp(
         return;
       case "view.top-table":
       case "view.top-table-gantt":
-      case "view.top-network": {
-        const layout = command === "view.top-table" ? "table-only" : command === "view.top-network" ? "activity-network" : "table-gantt";
-        if (state.activeMenu !== "schedule" || !isWorkspaceTopLayoutAvailable(layout, state)) return;
+      case "view.top-network":
+      case "view.top-usage-spreadsheet": {
+        const layout = topLayoutForCommand(command);
+        if (!layout) return;
+        if (state.activeMenu !== "schedule" || !isWorkspaceTopLayoutAvailable(layout, state, activeActivityUsageSource(state.context.project_id))) return;
         storeWorkspaceTopLayout(state, layout);
         // Help's second Note: changing views reorganizes the data even while Disable Auto-Reorganization
         // is on (engineering pages.txt:24299-24301), so the held order is released before the repaint.
@@ -5825,7 +5865,7 @@ function renderApp(
       groupLevels: state.activityGroupLevels,
       presentation: visualPreferences.presentation,
       detailsVisible: state.visiblePanels.details && !(state.activeMenu === "schedule" && readWorkspaceBottomLayout(state, activeActivityUsageSource(state.context.project_id)) === "none"),
-      activityTopLayout: state.activeMenu === "schedule" ? readWorkspaceTopLayout(state) : undefined,
+      activityTopLayout: state.activeMenu === "schedule" ? readWorkspaceTopLayout(state, activeActivityUsageSource(state.context.project_id)) : undefined,
       activityBottomLayout: state.activeMenu === "schedule" ? readWorkspaceBottomLayout(state, activeActivityUsageSource(state.context.project_id)) : undefined,
       theme: activeWorkspaceTheme,
       dataAvailability: presentationDataAvailability(state.activities),

@@ -1,0 +1,127 @@
+{
+  "contract": "cubi-activity-multi-select-v26.v1",
+  "baseUrl": "http://127.0.0.1:39219",
+  "gitHead": "4dd84a996d38d58e0f1d176bbd9aadb70712afe2",
+  "testedCodeSha": "4dd84a996d38d58e0f1d176bbd9aadb70712afe2",
+  "capturedAt": "2026-12-20T23:58:14.973Z",
+  "cells": [
+    {
+      "viewport": "1366x768",
+      "locale": "en",
+      "direction": "ltr",
+      "role": "planner"
+    },
+    {
+      "viewport": "1280x720",
+      "locale": "fa",
+      "direction": "rtl",
+      "role": "planner"
+    }
+  ],
+  "scenarios": [
+    {
+      "rows": 14,
+      "multiSelectable": "true",
+      "id": "00",
+      "name": "the served preview logs a planner in and paints a multi-selectable activity grid",
+      "status": "pass",
+      "at": "2026-12-20T23:58:18.515Z"
+    },
+    {
+      "selected": [
+        "A100"
+      ],
+      "id": "01",
+      "name": "a plain click selects exactly one row",
+      "status": "pass",
+      "at": "2026-12-20T23:58:18.968Z"
+    },
+    {
+      "selected": [
+        "A100",
+        "A210"
+      ],
+      "primary": "A210",
+      "id": "02",
+      "name": "Ctrl-click adds a row and focuses its details",
+      "status": "pass",
+      "at": "2026-12-20T23:58:19.401Z"
+    },
+    {
+      "selected": [
+        "A210",
+        "A120",
+        "A130"
+      ],
+      "anchor": "A210",
+      "id": "03",
+      "name": "Shift-click selects the inclusive range from the fixed anchor",
+      "status": "pass",
+      "at": "2026-12-20T23:58:19.850Z"
+    },
+    {
+      "remaining": [
+        "A210"
+      ],
+      "id": "04",
+      "name": "Ctrl-click removes only the clicked row",
+      "status": "pass",
+      "at": "2026-12-20T23:58:20.604Z"
+    },
+    {
+      "selected": [
+        "A110"
+      ],
+      "id": "05",
+      "name": "a plain click collapses back to one row",
+      "status": "pass",
+      "at": "2026-12-20T23:58:20.992Z"
+    },
+    {
+      "table": [
+        "A110",
+        "A210"
+      ],
+      "gantt": [
+        "A110",
+        "A210"
+      ],
+      "id": "06",
+      "name": "the Gantt shares the same multi-row selection",
+      "status": "pass",
+      "at": "2026-12-20T23:58:21.399Z"
+    },
+    {
+      "selected": [],
+      "id": "07",
+      "name": "a full reload clears the in-memory selection",
+      "status": "pass",
+      "at": "2026-12-20T23:58:22.922Z"
+    },
+    {
+      "locale": "fa",
+      "selected": [
+        "A100",
+        "A110",
+        "A210"
+      ],
+      "id": "08",
+      "name": "Shift-range selection works in the Persian RTL layout",
+      "status": "pass",
+      "at": "2026-12-20T23:58:25.079Z"
+    }
+  ],
+  "screenshots": [
+    "01-single-select.png",
+    "02-ctrl-select.png",
+    "03-shift-range.png",
+    "04-gantt-selection.png",
+    "05-fa-shift-range.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "status": "passed",
+  "passed": 9,
+  "failed": 0
+}
