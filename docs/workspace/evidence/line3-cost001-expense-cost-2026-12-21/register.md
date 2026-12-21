@@ -3,9 +3,12 @@
 Date: 2026-12-21. Line 3 (Help v26 audit and coverage matrix). Branch `feat/line3-cost001-expense-cost`,
 based on `faad0fe6a` (the landed unit 10), with `origin/main f7801c985` folded in as `0272ece1b`
 because ADM-004h's industry captions landed on the same Expenses header line this unit extends,
-and then `origin/main 45020586c` folded in as `f3cd359f1`. Every gate number below was measured
-on `0272ece1b`; the Second fold paragraph states which legs that makes carry by blob identity to
-`f3cd359f1`, the head the PR now carries, and which three were re-run on it.
+then `origin/main 45020586c` folded in as `f3cd359f1`, then `origin/main 29c2cdeb5` folded in as
+`5d530af6f`. Every gate number below was measured on `0272ece1b`; the Second fold and Third fold
+paragraphs say which legs carry from that head by blob identity and which were re-run on each fold.
+`561507f85` is the repair CI's `postgres` leg forced, and it is why the python figures after it are
+re-measured. The documentation re-pin that follows the third fold is the last commit, so CI certifies
+a head differing from `5d530af6f` by the two documentation paths and nothing else.
 This unit ships what the COST-001 clause kept as absent:
 Help's four Expenses-tab cost columns and the flag that makes one of them follow the activity.
 
@@ -156,7 +159,13 @@ that repair holds: chunk 2 passed on its first pass (291 passed, 1 skipped in 89
 1787 / 7 / 0 figure above is one uninterrupted run over the head the PR carries, not a composite.
 
 **Targeted python** - `tests/test_p6_expense_cost_rules.py` plus the extended
-`tests/test_cost_api.py`: **24 passed in 17.41s** (20 + 4).
+`tests/test_cost_api.py`: **24 passed in 17.41s** (20 + 4) before the repair, **25 passed in
+11.69s** on `561507f85` after it. The transitive set that imports `p6_expense_cost`,
+`cost_persistence`, `p6_expense_repository` or `p6_earned_value_read_model` - listed by
+`git grep -l` over both test trees, 22 files - is **180 passed, 1 skipped in 54.14s** on that
+repair head, the one skip being the DSN skip named above. Same set with
+`tests/test_admin_consent_notices_v26.py` added, because the third fold moved it, run on the merged
+tree: **216 passed in 119.77s**.
 
 **Citation instrument** - `D:/Temp/line3-cost001/verify_register.py`, run on the merged head at
 14:55:10-14:55:12, re-reads this register's
@@ -189,6 +198,69 @@ legs that read `apps/web/e2e/` were re-run on the new head:
 HARNESS 13 passed, RAM 3 passed, NAV 14 passed, each leg `fail 0` and `exit=0`
 (`SUMMARY2 HARNESS=1 RAM=1 NAV=1`). So the client figures above hold unchanged on `f3cd359f1`,
 and no python number in this register needed re-measurement for it.
+
+**CI caught what this unit's own oracle encoded** - the PR head `2bd7ce592` went red on four legs
+with one cause. The `postgres` leg (run 50831229525, job 156878685047) and `test (3.11)`,
+`test (3.12)`, `test (3.13)` (run 50831229610, jobs 156878685715/6375/350) all failed
+`tests/integration/test_cubi_database_operationalization_postgres_live.py::test_expenses_are_operational_and_roll_into_the_baseline`
+at `:4821`, the `stored_rows` assertion; 3.11 reported `1 failed, 11831 passed, 25 skipped,
+17 subtests passed in 955.55s`, so nothing else in the twenty files moved. The row at `:4823`
+asserts `(expense_w, None, root_wbs, "100", None, None, "USD", revision)`: an expense POSTed with a
+planned figure and no actual must store `remaining_cost` as NULL. `resolved_remaining_cost` returned
+`planned_cost - Decimal("0")` there, so the write boundary at `cost_api.py:288` and `:310` persisted
+a number the user never entered.
+
+Why the local gate could not see it, stated plainly: this line's python gate greps `tests/*.py`, so
+`tests/integration/` is outside its scope, and every Postgres-backed test skips here without
+`P6_TEST_POSTGRES_DSN` - CI is the only place that leg runs, under
+`CONSTRUCTION_PM_POSTGRES_DSN`. Worse, the unit-level oracle asserted the wrong value:
+`tests/test_p6_expense_cost_rules.py` required `resolved_remaining_cost(planned=1000, actual=None,
+remaining=None) == Decimal("1000.00")`, which is the defect written as a requirement. That is also
+why the mutant suite stayed green over it: M2 mutates `resolved_at_completion_cost`, not
+`resolved_remaining_cost`, so no mutant probed a rule the test itself defined wrongly. A mutant
+cannot kill a rule its oracle endorses.
+
+`561507f85` repairs three things. `resolved_remaining_cost` (`p6_expense_cost.py:78-102`) now needs
+both operands and returns `None` otherwise, which is the stance `resolved_at_completion_cost`
+already took and the one Help supports - "Remaining Cost = Budgeted or Planned Cost - Actual Cost"
+with the blank left blank, not read as zero. That test premise flips to `is None`. And
+`tests/test_cost_api.py` gains `test_blank_actual_is_not_read_as_zero_at_the_write_boundary`, the
+runtime witness this unit lacked: through `CostAPI.create_expense` on sqlite, an expense with
+`actual_amount=None` keeps `remaining_amount` and `at_completion_amount` NULL, the read-back through
+`list_expenses` shows the stored row as NULL rather than a computed figure, and a known actual still
+fills the difference (`750.00` remaining, `1000.00` at completion). Control:
+`D:/Temp/line3-cost001/mutate_remaining_control.py` splices the old arithmetic back into the real
+source file and reports `MUTANT rc=1 2 failed, 19 passed` - exactly the two witnesses, so both can
+fail - then restores the file, verified by re-hashing (`RESTORED True sha=6aa6a8551`, the same
+prefix measured before the run). No client change was needed: the surfaces render
+`remainingCost ?? "-"` (`apps/web/src/workspace-expenses.ts:604`,
+`apps/web/src/workspace-cost.ts:888`), so a blank actual now shows the placeholder instead of a
+fabricated remaining figure.
+
+**Third fold** - CI's python legs were still running when `origin/main` moved to `29c2cdeb5`
+(ADM-004i's consent Email and Print buttons, #2671), which made this PR `CONFLICTING` with
+`mergeStateStatus=DIRTY`; folding it in as `5d530af6f` clears that. Eleven paths moved between
+`45020586c` and `29c2cdeb5`, and two of them are paths this PR also touches.
+`src/construction_pm/http/project_lifecycle_routes.py` auto-merged: this unit's `vendor` and
+`auto_compute_actuals` payload keys sit in the two expense-route builders, ADM-004i's consent
+commands elsewhere in the same file. The matrix conflicted once, in section 2.1, because both lines
+appended a dated row to the head of a newest-first table - the resolution keeps this unit's COST-001
+row and ADM-004i's row. `D:/Temp/line3-cost001/resolve_matrix_fold3.py` proves that against the merge
+base rather than by eye: measured there ours added 2 lines and theirs added 2, and all four are
+present in the merged file exactly once with no marker left.
+
+A merged tree is a tree neither side ever tested, so the fold head was gated rather than carried.
+`D:/Temp/line3-cost001/gate_fold3.sh`, log `gate-fold3.log`, run 01:32:40-01:39:12 on `5d530af6f`:
+`apps/web` `tsc --noEmit` rc=0 (01:32:40-01:34:15), `tsc -p tsconfig.test.json` rc=0
+(01:35:10-01:36:37), the client leg that reads the file the fold moved
+(`src/workspace-administration.test.ts`, `src/workspace-expenses.test.ts`, `src/workspace-cost.ts`)
+**207 passed, 0 failed** (01:36:37-01:36:58), then HARNESS 13, RAM 3 and NAV 14 passed, each
+`exit=0` (01:36:58-01:39:12). Python on the merged tree, the 21-file expense/cost/EVM set with
+`tests/test_admin_consent_notices_v26.py` added because the fold moved it: **216 passed in 119.77s**.
+The derived ledger, which ADM-004i regenerates and which this line owns, was checked on the merged
+tree: `coverage ledger matches its inputs: 974 Help topics`. The row-shape census on the merged
+matrix reports 8 tables and one violation - line 185, the pre-existing unclosed ADM-004d cell, which
+is the hygiene unit's row and is not something this fold introduced.
 
 **Mutation** - `D:/Temp/line3-cost001/run_mutants.py`, log `gate-mutants.log`: **6/6 killed, all
 six product files restored** (`VERDICT mutants_killed=6/6 restored_all=True`), run 14:16:49-14:20:22
