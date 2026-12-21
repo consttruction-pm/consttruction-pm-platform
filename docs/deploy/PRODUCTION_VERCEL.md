@@ -9299,7 +9299,7 @@ bottom views only; and 0 of the checkout's other 120 `apps/web/e2e/*-v26.mjs` ha
 `top.usage-spreadsheet` or `cp-usage-top` at all, so the rail route lived only in
 `workspace-desktop-shell.test.ts:1451-1455`, which asserts the menu entry exists without painting it. The
 pane's markup is one `cp-usage-top` literal each in `workspace-activity-usage.ts` and `workspace-view.ts`,
-routed by `main.ts:4271` (`case "view.top-usage-spreadsheet"`; the drafted number `:4216` was an
+routed by `main.ts:4296` (`case "view.top-usage-spreadsheet"`; the drafted number `:4216` was an
 off-by-53 mis-citation found in this row's own sweep - at `98fe08cfe` that statement was already at `:4269`, and
 the fifth merge moved it two lines).
 
@@ -9313,8 +9313,8 @@ header, :6045-6048 the row "Shows or hides the Activity Usage Spreadsheet in the
 36/37/38.
 
 **What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (1053 newline-terminated lines; blob
-`5436d6106d0` at install, `f2d68a8891e` from the tenth repair to the fourth merge, `4c58a2e697e` on the certified
-head after the citation re-pin - the two figures the draft carried, 1054 lines and 25 payloads, were row 84's
+`5436d6106d0` at install, `f2d68a8891e` from the tenth repair to the fourth merge, `4c58a2e697e` on the
+head the thirteenth dispatch certified and `ede986539ff` after the sixth merge's comment re-pin - the two figures the draft carried, 1054 lines and 25 payloads, were row 84's
 template numbers and both are corrected here from a recount of this file, not from the previous row),
 contract `cubi-activity-usage-spreadsheet-top-v26.v1`), seven scenarios against a managed preview the
 harness boots itself (own temporary SQLite, `--reset`, no `CUBI_PREVIEW_URL`, no mocks), plus this
@@ -9403,9 +9403,9 @@ assertion was corrected to the measured default, and the whole gate re-ran on th
 
 The second dispatch, run 50748482146 on `0c7d15e3a`, was again the harness: scenario 01 passed and scenario 02
 read `ASSERTION_FAILED: splitter label is Resize Activity ID column`. `topSheetState` had taken the first
-`[data-resize-handle]` under the split, which is a per-column width handle (`workspace-view.ts:4647` on the
+`[data-resize-handle]` under the split, which is a per-column width handle (`workspace-view.ts:4648` on the
 merged tree, :4617 before main's `fd9e6892e`), while the pane splitter is the `data-resize-handle="table-gantt"`
-element at :4652 whose label the scenario names.
+element at :4653 whose label the scenario names.
 The selector is narrowed to that handle and its value, not a remembered string, is what the assertion reads.
 Six dispatches of `line5-browser-witness.yml` between 07:13:09Z and 07:15:33Z ended `cancelled` with no job
 created at all; the workflow pins `cancel-in-progress: false`, so those were explicit cancels, and this line
@@ -9447,11 +9447,12 @@ exactly 1, and a `contenteditable="false"` host with an id staying out. The seve
 `e6ac1c1bc`, answers `verdict=RED status=failed scenarios=7 pass=4 fail=3 gitHead=e6ac1c1bc
 testedCodeSha=e6ac1c1bc capturedAt=2026-12-21T10:34:03.640Z`: scenarios 01 to 04 are green and the last three
 fail together on `Page Setup's Options panel has no Spreadsheet mark`. That is the third reader mistake in the
-same direction. `pageSetupPrintFieldName` (`workspace-dialogs.ts:1658-1659`, used at :1715) gives each mark a
-`name` and no `id`, and paints a hidden `value="off"` input before the checkbox (:1721-1723), which is why the
-product reads its own dialog with `input[type="checkbox"][name=...]` (:2032); the harness asked for
+same direction. `pageSetupPrintFieldName` (`workspace-dialogs.ts:1659-1660` on the landing tree, used at :1716)
+gives each mark a
+`name` and no `id`, and paints a hidden `value="off"` input before the checkbox (:1723-1724), which is why the
+product reads its own dialog with `input[type="checkbox"][name=...]` (:2033); the harness asked for
 `#pageSetupPrintSpreadsheet`, got null, and reported every mark absent. `d824fa89a` reads and sets the marks
-with that selector, adds the `data-page-setup-print-unavailable` refusal (:1720), and requires the four sibling
+with that selector, adds the `data-page-setup-print-unavailable` refusal (:1721), and requires the four sibling
 marks to resolve too, so a reader that merely stops crashing on one key cannot pass. The eighth dispatch, run
 50779800937 on the merged tree `8734b97c7`, reproduced the same three failures
 (`pass=4 fail=3 gitHead=8734b97c7 testedCodeSha=8734b97c7 capturedAt=2026-12-21T10:40:40.777Z`) - the red
@@ -9462,7 +9463,7 @@ to 07 all carrying `WAIT_TIMEOUT: layout options dialog` while scenario 01's ide
 dates the press at 10:50:19 and the timeout at 10:50:41 with `clickVisible` having reported `clicked`, and the
 open that failed is the one straight after `page.reload` (harness :761 then :763). The bar's handler is a
 delegated listener attached during the shell render (`workspace-view.ts:1770` lists `[data-layout-options-open]`
-in its target selector, :2203 dispatches it), so a press landing between element creation and listener
+in its target selector, :2205 dispatches it), so a press landing between element creation and listener
 attachment opens nothing - the same race `apps/web/e2e/activity-shortcuts-v26.mjs:193-221` documents and
 repairs for a keystroke. Repeating the press cannot mask a stuck dialog because the button is not a toggle
 (:2203-2205 calls `openLayoutOptionsDialog` unconditionally), so `694f07d16` keeps the original predicate and
@@ -9550,6 +9551,33 @@ artifacts=1 red=0 fixtures_skipped=0` and PASS on ids 01-07 - the certified head
 `4c58a2e697e` are one thing. Two limits ride along with that green and neither is patched over: the run still
 cannot say whether the post-reload open needed one press or two, because the harness records presses only when a
 wait fails, and the Spreadsheet Options averaging dialog named above stays outside this harness.
+
+main moved a sixth time before this row could land, and the thirteenth green stopped describing the landing
+tree with it. Nine commits and ten PRs arrived (`48961d829` #2657, `ae4538b35` #2658, `7e2e4ca5f` #2662,
+`faad0fe6a` #2656, `16857ea68` #2660, `cf1d7bec5` #2664, `f514a912a` #2665, `3ce10ff3f` #2661, `f7801c985`
+#2663), and `git diff --name-only d598b5828 f7801c985 -- apps/web/src src/construction_pm
+apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` names **32** files inside this witness's read set - the
+bundled shell (`main.ts`, `workspace-view.ts`, `workspace-dialogs.ts`, `workspace-terminology.ts`), the server,
+and `workspace-usage-spreadsheet-options.ts`, the very module the remainder above names. `e92fcf5a9` is the
+sixth merge; the harness file itself is untouched by all ten, so its blob stayed `4c58a2e697e` through the
+merge and its 1053 lines and 22 payloads held. Because the read set moved, the fourteenth dispatch re-grades
+the merged tree rather than carrying the thirteenth: every cheap gate was re-measured here too - both `tsc`
+configs exit 0, the five entries build a 6,427,310-byte `main.bundle.js` (7,286 bytes above the fifth-merge
+figure, and this PR still changes no bundled source), the verifier answers the same
+`en_p72=3 en_p38=0 fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2 ceiling=2`, the preflight stays
+GREEN on 23/23 names, 16/16 pairs, 4/4 commands and 2/2 routes, the lifted controls stay at 7 of 7, 8 of 8 and
+10 of 10, the boot contract answers `violations=none` with its reverse control still refusing 17 harnesses, and
+`node --test e2e/witness-boot.test.mjs` answers 10 pass / 0 fail / 0 skipped. The citations that moved were
+re-measured one statement at a time, because the offsets are not uniform: `workspace-view.ts` `:4647` to
+`:4648` and the splitter `:4652` to `:4653`, its layout-options dispatch `:2203` to `:2205`; in
+`workspace-dialogs.ts` `:1658-1659` to `:1659-1660`, `:1715` to `:1716`, `:1721-1723` to `:1723-1724`, `:1720`
+to `:1721`, `:2032` to `:2033`; and `main.ts` `:4271` to `:4296`. One correction belongs to this line and not to
+the merge: the harness's shell-default comment still read `workspace-desktop-shell.ts:1577` after #2648 moved
+that statement to `:1578`, so the fifth-merge re-pin shifted the register's copy of the cite and missed the
+harness's, and `af039f2d1` fixes both it and the code-dictionary test's `workspace-administration.ts:6113`,
+which #2660 moves to `:6128`. That re-pin touches comment text only - no selector, predicate or assertion - but
+it changes the harness blob to `ede986539ff`, so the fourteenth dispatch is what certifies the landed blob:
+@ME4@
 
 ## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
 
