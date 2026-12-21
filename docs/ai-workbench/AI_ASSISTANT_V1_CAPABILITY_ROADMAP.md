@@ -1295,3 +1295,114 @@ so the slice adds no permission to any surface.
   canonical project read service exists to bind a read tool to, only per-window APIs. `import.*`
   remains the first §4 id absent and still waits on the whole-project import engine (#1799 / G-01 /
   G-02); scenario work belongs to line 2.
+
+## Delivery record — `workspace.read` (2026-12-21)
+
+**PR:** #2661 (`feat/ai-assistant-workspace-read-2026-12-21`), branched from `a59662677` — this
+line's `activity.read` squash on `main`. Code commit `6d35ab51d` (12 files, 2362 insertions,
+3 deletions), registry-tables commit `95c13c41f`, one merge of `main` (`36b1f65a4` onto `d598b5828` —
+SCH-003's relationship-lag work, WS-009, ACT-015 and ADM-004g's summarization-spread removal), which
+auto-merged with no conflict: its
+only edit to the two runtimes is SCH-003's `P6RelationshipLagAPI` composition (+17 production,
++15 preview lines, none of them at an assistant call site), so no capability id moves — the
+composition probe re-run on this merged tree prints the same **36 / 37 / 13** keyword counts and
+the preview still advertises **61** — but it does push the cited lines down by sixteen and
+fourteen, which is the whole reason for the re-pin commit that follows and the evidence commit
+carrying this record after that.
+
+This closes the first id of the `workspace.read`/`activity.read`/`project.read` triple this roadmap
+carries as open (`:854` of the `document.*` record, left open at `:990` of the progress record, named
+as what that list now points at by the `activity.read` record's ordering note at `:1145`). `project.read` stays open behind it and BLOCKED: no
+canonical project read service exists to bind a read tool to, only per-window APIs.
+
+- Canonical service: `WorkspaceControlRoomReadService.read` — the same object the v2 control-room
+  route serves — handed to the builder as `workspace_read_service` (`production_runtime.py:1481`
+  composed once and passed at :1896 beside the route's `workspace_read_v2_service`; preview's :2138
+  canonical service, not its :2124 legacy one). The tool computes nothing: the layout, the formula
+  columns, the early/late dates, float and criticality come from the provider and the published
+  snapshot, and `PROJECT_READ` plus the Limited-WBS narrowing are the service's own
+  (`backend_p0/workspace_read.py:137`); the builder hands the tool the deployment's
+  `project_access` service, so the answer states `membership_grant_available` and `wbs_scope_limited`
+  (`ai_action_workspace_tools.py:594-595`) instead of letting a narrowing read as an empty project.
+- Contract: `ai-action-workspace-read.v1`; three modes (`workspace_layout`, `workspace_view`,
+  `workspace_row`), selectors `activity_id/wbs_id/search/critical/columns/sort/direction/limit/offset`,
+  `limit` default 25 max 100, `offset` max 5000, `search` max 120 characters, at most
+  **12** requested columns. Envelope honesty: `read_model_contract` and `canonical_wbs` say which
+  contract answered, `snapshot_published` and `calculated_row_count` say how many rows actually carry
+  `activity.early_start`, and the **13** register sections every composed provider returns empty are
+  reported with `authoritative: False` rather than as findings (`ai_action_workspace_tools.py:54`);
+  the **6** procurement keys are authoritative only where a register is attached.
+- Refusals are the tool's own codes, asserted by name from the payload path that produced them
+  (`tests/test_ai_action_workspace_tools.py` drives a table of them): `MODE_INVALID`, `SORT_INVALID`,
+  `DIRECTION_INVALID`, `SEARCH_INVALID` / `SEARCH_TOO_LONG`, `CRITICAL_INVALID`, `LIMIT_OUT_OF_RANGE`,
+  `OFFSET_OUT_OF_RANGE`, `COLUMNS_INVALID` / `COLUMNS_TOO_MANY:12`, `PAYLOAD_INVALID:<unknown keys>`,
+  `WRITE_FIELD_UNSUPPORTED:<fields>` for a write-shaped selector, `ACTIVITY_ID_REQUIRED`,
+  `ACTIVITY_ID_NOT_ALLOWED_IN_PAGE_MODE`, `SINGLE_ROW_SELECTORS_CONFLICT:<selectors>`,
+  `COLUMN_NOT_IN_LAYOUT:<columns>` and `PROJECT_REVISION_INVALID`, plus
+  `AI_ACTION_WORKSPACE_TOOL_SCOPE_MISMATCH` / `..._TRANSACTION_CONNECTION_MISMATCH` at the seam and
+  the assertion `WORKSPACE_READ_REFUSAL_UNCLASSIFIED:<error>` a driver escape would land on. The
+  service's own `STALE_WORKSPACE_READ_SCOPE` conflict and a policy `FORBIDDEN` keep their words rather
+  than being flattened into "no rows".
+- Help v26: the same ledger row the Activity Table read quotes — chapter 7 section "Activity Table",
+  topic "Activity Table", corpus index (the ledger's own `printed_page` column) **329**, verdict
+  `MATCH` in `docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv`, topic row 3 of that file.
+  This read is the layout half of that topic: the applied layout, its columns and its rows, with the
+  mutation half (row 4, p. 331, `PARTIAL`) left to `activity.update`. Two ledger rows are deliberately
+  not claimed: the "Add line numbers" row (p. 328) is a client display toggle
+  (`apps/web/src/workspace-view.ts:2918`) that no read model carries, so the assistant answers order by
+  `sort`/`offset` and says nothing about a line number, and grouping is refused by code rather than
+  answered with an ungrouped page.
+- Tests, per leg and never summed, every leg on the merged tree above and each exiting 0 with its own tally read out of the run log: `tests/test_ai_action_workspace_tools.py` **50 passed**;
+  `tests/test_ai_action_tool_registry.py` + `tests/test_ai_action_wbs_read_tools.py` **17 passed**;
+  `tests/architecture/test_production_runtime_workspace_wiring.py` **5 passed** (including the two
+  preview boots, ~50 s);
+  `tests/architecture/test_ai_action_tool_contracts.py` **23 passed**;
+  `tests/test_mcp_server_composition.py` + `tests/test_mcp_http_production_composition.py` **22 passed**;
+  `tests/architecture/test_production_runtime_progress_wiring.py` +
+  `tests/architecture/test_production_runtime_knowledge_wiring.py` **10 passed**;
+  `tests/test_ai_assistant_orchestration.py` + `tests/test_ai_workbench_orchestration.py` +
+  `tests/test_preview_ai_assistant_turn.py` **52 passed** (18 + 34, the same pair the `activity.read`
+  record split); `tests/test_ai_action_progress_tools.py` **68 passed**;
+  `tests/test_ai_action_activity_read_tools.py` **59 passed** — re-run here because this slice touches
+  the same builder and grant path; `tests/test_intelligence_language_engine.py` **291 passed**, which
+  is the 264 the `activity.read` record measured plus this slice's 27, so no id was lost to the merge
+  and none was quietly replaced. One leg (`orchestration`) died mid-run on the first attempt with no
+  summary line at all — an abrupt process death, not a red — and the isolated re-run of those three
+  files is the 52 above; the pair of legs after it in the chain were re-run whole rather than carried.
+  CI runs the combined suite on the merge ref, so the whole-tree gate is not this list.
+- Composition, re-measured on the merged tree by a probe rather than by prose: the connector boots
+  **54** with no workspace id and no activity id (`mcp_server_cli.py:308` passes neither keyword, and
+  `test_the_connector_composes_no_workspace_read_and_says_nothing_about_it` reads that call site);
+  preview advertises **61** through `runtime.ai_tool_names`; production composes **83** by the same
+  arithmetic as the `activity.read` record (82 + this id, the service already being composed for the
+  route). The AST keyword probe prints **36 / 37 / 13**.
+- Engine work, measured the same way as the previous two units: the Workspace section of
+  `tests/test_intelligence_language_engine.py` carries **27** ids over ten languages, and five
+  single-file mutants — each restored byte-for-byte with `git status` clean afterwards — bound what
+  each annotation is responsible for. Two of them found real defects rather than documenting intent:
+  publishing a multi-word alias (`فضای کاری`) handed its part `كاري` to the `workspace_view` concept
+  and stole `working_day` questions, so concepts now publish head words only and
+  `test_the_workspace_alias_does_not_claim_the_persian_working_day` keeps it that way; and naming the
+  empty registers in the tool description made `tool_signature` turn those words into subject claims,
+  which turned «wie ist der fortschritt» from one clear answer into AMBIGUOUS the moment the tool was
+  registered. The third: `_enum_option` matched a shared prefix, so "show the workspace" bound the
+  first alphabetical selector value and answered a column question instead of a page question; it now
+  takes a unique word match first and a unique prefix match second, with **4** ids pinned to the
+  implied-row rule that lets one named activity read its whole workspace row.
+- Docs in the same slice: `ASSISTANT_TOOL_REGISTRY.md` gains the 61st Table E row, the twenty-four-id
+  text, the workspace delivery section with its mutant table, and gap 6's re-measurement (54 / 61 /
+  83 with the AST probe counts); `QODER-CONNECTION.md` gap 5 and `INSTALL-AND-VERIFY.md` say why the
+  connector still registers nothing here. Eleven line citations in these two documents had moved
+  under `main`'s growth and are re-pinned on the merged tree; the anchor sweep prints
+  `checked 61 drift 0 [] from working tree []`, and its
+  bite is re-proven on the same tree by pointing it at `cf5f077dc`, where it reports **drift 9**
+  naming the eight rows the `activity.read` slice re-anchored plus `activity.read` itself.
+- Status: `WIRED_READ`. Open gaps, each with an owner decision behind it: the connector carries no
+  workspace family at all; the field, quality, change and document registers are placeholders in the
+  read model, so "how many claims" is refused rather than answered with a zero; grouping and column
+  registry edits belong to other ids; `tests/knowledge` posts the same 24 Postgres-corpus skips; and
+  the deployed-browser evidence that would raise this row to `LIVE_VERIFIED` is unchanged.
+- Remaining for this line: **4 working days** — `schedule.calculate` + `schedule.compare` (~1.5),
+  `cost.*` (~1), `risk.create` + `risk.update` (~0.75) and `decision.*` (~0.75). `project.read` and
+  `import.*` stay excluded from that count because each waits on a service or an engine this line
+  does not have, not on implementation time.
