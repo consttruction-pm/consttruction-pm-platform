@@ -231,6 +231,15 @@ TOOL_HINTS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     "procurement.bid_compare": ("compare", ("bid", "cost")),
     "procurement.bid_policy_read": ("read", ("bid", "approval")),
     "procurement.bid_read": ("read", ("bid",)),
+    # The progress tools are the read halves of two surfaces that already exist in the
+    # windows, each on its own subject word. ``progress`` stays the actuals an engineer
+    # records - what ``field.log_event`` and the coaching tools write or journal - so an
+    # engineer who asks what the dialog currently says lands on ``progress_state`` and
+    # one who asks for the table lands on ``tracking_view``. Without these two hints a
+    # progress question can only reach the tools that *record* progress. The hint stays
+    # off ``data_date`` on purpose: that day is one field of this row, and the project
+    # already has ``project.data_date.read`` for the sentence that asks for it alone.
+    "progress.read": ("read", ("progress_state",)),
     "project.comparison": ("compare", ("scenario", "baseline", "cost", "project")),
     "project.plan.create": ("create", ("project", "wbs", "calendar")),
     "relationship.create": ("create", ("relationship", "predecessor", "successor", "lag")),
@@ -251,6 +260,11 @@ TOOL_HINTS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     "team.briefing_prepare": ("read", ("progress", "role", "activity")),
     "team.collaboration_roster": ("read", ("role", "resource")),
     "team.task_read": ("read", ("activity", "assignment", "role")),
+    # The tracking view's own float and percent columns come from the tool description
+    # rather than from a hint: ``schedule.critical_path`` and ``schedule.health_summary``
+    # already answer a float question, and a third hint on the same concept would turn
+    # two honest clarifications into three without making any sentence more decidable.
+    "tracking.read": ("read", ("tracking_view",)),
     "wbs.tree": ("read", ("wbs", "project")),
 }
 
@@ -339,6 +353,9 @@ SEGMENT_CONCEPTS: Final[Mapping[str, str]] = {
     "task": "activity",
     "team": "role",
     "training": "progress",
+    # Only ``tracking.read`` carries this segment, so the fallback can name the window
+    # without moving any other command's signature.
+    "tracking": "tracking_view",
     "wbs": "wbs",
     "working": "working_day",
 }

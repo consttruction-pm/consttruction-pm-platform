@@ -646,7 +646,7 @@ def _build_apply_actuals_routes(
     )
 
 
-def _build_update_progress_routes(
+def compose_update_progress_service(
     *,
     activities: ActivityMasterRepository | None,
     settings_repository: ProjectScheduleSettingsRepository | None,
@@ -654,26 +654,24 @@ def _build_update_progress_routes(
     progress_api: P6ActivityProgressAPI | None,
     schedule_facts_provider: Callable[[Any, Any], Any] | None,
     calendar_registry_factory: Callable[[], CalendarResolverRegistry] | None,
-    lifecycle_api: ProjectLifecycleAPI,
-    administration_api: AdministrationAPI | None,
-    audit_recorder: CentralAuditRecorder | None,
-    clock: Clock | None,
     authorization_policy: Any | None = None,
-) -> UpdateProgressHttpRoutes | None:
-    """Mount Update Progress, or not at all.
+    clock: Clock | None = None,
+) -> UpdateProgressService | None:
+    """Build the one Update Progress service this deployment can back, or say it cannot.
 
-    Apply writes activity rows, may write assignment unit rows, moves the data date and
-    records an immutable receipt on one connection, so the family needs the same SQLite
-    connection the Activity Master uses. It also needs the *early dates*, which no activity row
-    carries: :class:`ActivityMaster` has no ``planned_start`` and no ``early_finish`` column, so
-    the window reads them from the published schedule FACT projection the Gantt already uses.
-    Without that provider every candidate row is refused with
-    UPDATE_PROGRESS_SCHEDULE_FACTS_MISSING, which is the honest answer -- the alternative is a
-    dialog that invents a CPM result.
+    This is the family's only construction site: :func:`_build_update_progress_routes` mounts the
+    dialog over it, and a runtime that wants the assistant to answer from the same object calls the
+    same function and hands the result to both. The guard rails are the route's own, unchanged --
+    Apply writes activity rows, may write assignment unit rows, moves the data date and records an
+    immutable receipt on one connection, so the family needs the same SQLite connection the Activity
+    Master uses, and it reads the *early dates* from the published schedule FACT projection because
+    :class:`ActivityMaster` carries no ``planned_start`` or ``early_finish`` column. Without that
+    provider every candidate row is refused with UPDATE_PROGRESS_SCHEDULE_FACTS_MISSING, which is the
+    honest answer -- the alternative is a dialog, or an assistant, that invents a CPM result.
 
-    ``progress_api`` is optional on purpose: a composition without the progress-history stores
-    still has an Activity Master, and the family then writes the rows directly instead of
-    claiming events it cannot append.
+    ``progress_api`` is optional on purpose: a composition without the progress-history stores still
+    has an Activity Master, and the family then writes the rows directly instead of claiming events
+    it cannot append.
     """
 
     if activities is None or settings_repository is None:
@@ -701,19 +699,59 @@ def _build_update_progress_routes(
             return {}
         return facts_from_schedule_data(data)
 
+    return UpdateProgressService(
+        settings=settings_repository,
+        activities=activities,
+        assignments=assignments,
+        progress_api=progress_api,
+        runs=store,
+        facts=_facts,
+        authorization_policy=authorization_policy,
+        clock=None if clock is None else clock.now,
+        connection=connection,
+        day_resolver=_day_resolver,
+    )
+
+
+def _build_update_progress_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    settings_repository: ProjectScheduleSettingsRepository | None,
+    assignments: P6ResourceAssignmentRepository | None,
+    progress_api: P6ActivityProgressAPI | None,
+    schedule_facts_provider: Callable[[Any, Any], Any] | None,
+    calendar_registry_factory: Callable[[], CalendarResolverRegistry] | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+    authorization_policy: Any | None = None,
+) -> UpdateProgressHttpRoutes | None:
+    """Mount Update Progress, or not at all.
+
+    The service comes from :func:`compose_update_progress_service`, the family's only construction
+    site -- the same function a runtime calls when it wants the assistant to read the dialog's own
+    stores. The route needs the service *with* its ``progress_api``, because an Apply appends
+    progress events, so the two are separate instances over one register rather than one shared
+    object: the assistant hands the write-only collaborator away and every read it performs is the
+    same read the dialog answers with. Everything else is the function's own long-standing contract,
+    documented on that helper.
+    """
+
+    service = compose_update_progress_service(
+        activities=activities,
+        settings_repository=settings_repository,
+        assignments=assignments,
+        progress_api=progress_api,
+        schedule_facts_provider=schedule_facts_provider,
+        calendar_registry_factory=calendar_registry_factory,
+        authorization_policy=authorization_policy,
+        clock=clock,
+    )
+    if service is None:
+        return None
     return UpdateProgressHttpRoutes(
-        service=UpdateProgressService(
-            settings=settings_repository,
-            activities=activities,
-            assignments=assignments,
-            progress_api=progress_api,
-            runs=store,
-            facts=_facts,
-            authorization_policy=authorization_policy,
-            clock=None if clock is None else clock.now,
-            connection=connection,
-            day_resolver=_day_resolver,
-        ),
+        service=service,
         sessions=lifecycle_api,
         administration_api=administration_api,
         audit_recorder=audit_recorder,
@@ -1344,6 +1382,38 @@ class _ComposedWebsiteSnapshot:
         )
 
 
+def compose_tracking_read_api(
+    *,
+    activity_master_repository: ActivityMasterRepository | None,
+    schedule_facts_provider: Any | None,
+    authorization_policy: Any,
+    wbs_master_repository: Any | None = None,
+    tracking_resource_assignment_repository: Any | None = None,
+    tracking_resource_repository: Any | None = None,
+) -> TrackingReadAPI | None:
+    """Build the tracking projection the deployment can back, or say it cannot.
+
+    The single construction site, shared by ``/tracking/read`` and the assistant: tracking reads the
+    published schedule FACT projection and persisted assignment facts and never re-runs CPM or money
+    calculations, so a composition without a published projection has no tracking to read.
+    """
+
+    if activity_master_repository is None or schedule_facts_provider is None:
+        return None
+    return TrackingReadAPI(
+        TrackingReadModelService(
+            schedule_facts_provider=schedule_facts_provider,
+            sources=TrackingSources(
+                activity_repository=activity_master_repository,
+                wbs_repository=wbs_master_repository,
+                resource_assignment_repository=tracking_resource_assignment_repository,
+                resource_repository=tracking_resource_repository,
+            ),
+        ),
+        authorization_policy,
+    )
+
+
 def _build_project_website_routes(
     *,
     activities: ActivityMasterRepository | None,
@@ -1642,22 +1712,20 @@ def build_project_lifecycle_wsgi_app(
             or resolved_environment.get("CONSTRUCTION_PM_SCHEDULING_WORKER_TOKEN"),
             snapshot_repository=snapshot_repository,
         )
-    if tracking_read_api is None and activity_master_repository is not None:
+    if tracking_read_api is None:
         # Tracking reads the published schedule FACT projection and persisted
-        # assignment facts; it never re-runs CPM or money calculations.
-        tracking_read_api = TrackingReadAPI(
-            TrackingReadModelService(
-                schedule_facts_provider=PublishedScheduleFactsProvider(
-                    snapshot_repository, provider
-                ),
-                sources=TrackingSources(
-                    activity_repository=activity_master_repository,
-                    wbs_repository=wbs_master_repository,
-                    resource_assignment_repository=tracking_resource_assignment_repository,
-                    resource_repository=tracking_resource_repository,
-                ),
+        # assignment facts; it never re-runs CPM or money calculations. The assistant reads the
+        # same object, so a float or a percent cannot differ between the tracking page and a
+        # answered turn.
+        tracking_read_api = compose_tracking_read_api(
+            activity_master_repository=activity_master_repository,
+            schedule_facts_provider=PublishedScheduleFactsProvider(
+                snapshot_repository, provider
             ),
-            authorization_policy,
+            authorization_policy=authorization_policy,
+            wbs_master_repository=wbs_master_repository,
+            tracking_resource_assignment_repository=tracking_resource_assignment_repository,
+            tracking_resource_repository=tracking_resource_repository,
         )
     if resource_explorer_api is None and (
         tracking_resource_repository is not None

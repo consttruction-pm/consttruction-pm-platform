@@ -134,6 +134,13 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "procurement.bid_compare": "project.read",
     "procurement.bid_policy_read": "project.read",
     "procurement.bid_read": "project.read",
+    # Neither progress tool writes: ``progress.read`` reads the dialog's own row and
+    # run register, ``tracking.read`` projects the tracking view. Each carries the
+    # grant the surface it mirrors applies to a GET - update_progress_routes.py:190
+    # for the Progress window and tracking_read_model.py:488 for the tracking read -
+    # and the assistant tools repeat that check in _checked_scope, so a contract
+    # cannot authorize a call the service itself would refuse.
+    "progress.read": "project.read",
     "project.comparison": "project.read",
     "project.data_date.read": "project.read",
     "project.data_date.update": "project.schedule",
@@ -177,6 +184,7 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "team.briefing_prepare": "project.read",
     "team.collaboration_roster": "project.read",
     "team.task_read": "project.read",
+    "tracking.read": "project.read",
     "wbs.tree": "project.read",
 }
 
