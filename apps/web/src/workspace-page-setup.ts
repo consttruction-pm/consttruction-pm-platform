@@ -260,7 +260,7 @@ export const PAGE_SETUP_PRINT_DEFAULTS: Record<PageSetupPrintKey, boolean> = {
 };
 
 /** The layouts the pane model offers, named here so this module stays free of view imports. */
-export type PageSetupTopLayout = "table-only" | "table-gantt" | "activity-network";
+export type PageSetupTopLayout = "table-only" | "table-gantt" | "activity-network" | "activity-usage-spreadsheet";
 export type PageSetupBottomLayout = "details" | "trace-logic" | "usage-profile" | "usage-spreadsheet" | "none";
 
 /**
@@ -272,6 +272,13 @@ export type PageSetupBottomLayout = "details" | "trace-logic" | "usage-profile" 
  * (`:33667-33670`) and Trace Logic "when displaying Trace Logic in the bottom view of the Activity
  * Network" (`:33674-33675`). The first four follow the same rule against the panes the top view
  * carries: the table trio needs the Activity Table, the Gantt checkbox needs the Gantt Chart.
+ *
+ * DIVERGENCE (documented, not silent): the Spreadsheet rule reads "visible in the bottom view AND the
+ * Gantt Chart is visible in the top view", because v26's Ch.7 also puts the Activity Usage Spreadsheet
+ * in the *top* layout (`:19680`, printed p.37 of 48) - a layout version 26's Print tab text predates.
+ * CUBI keeps the stated rule for the bottom half and additionally offers the mark when the spreadsheet
+ * owns the top pane: the renderer gates that pane on this very mark (`workspace-view.ts`), so without
+ * the extension the top spreadsheet would print with no way to take it off the sheet.
  */
 export function pageSetupPrintAvailability(
   top: PageSetupTopLayout | null,
@@ -284,7 +291,7 @@ export function pageSetupPrintAvailability(
     gridLines: table,
     ganttChart: top === "table-gantt",
     profile: bottom === "usage-profile" && top !== null,
-    spreadsheet: bottom === "usage-spreadsheet" && top === "table-gantt",
+    spreadsheet: top === "activity-usage-spreadsheet" || (bottom === "usage-spreadsheet" && top === "table-gantt"),
     traceLogic: bottom === "trace-logic" && top === "activity-network",
   };
 }
