@@ -219,6 +219,15 @@ TOOL_HINTS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     "document.version": ("read", ("document",)),
     "evm.summary": ("analyze", ("earned_value", "cpi", "spi", "cost", "data_date")),
     "field.log_event": ("create", ("progress", "issue")),
+    # Three siblings on one subject, exactly the document library above: a sentence that
+    # only names the knowledge base is answered with the deliberate three-way clarification
+    # rather than a guessed command, because a card id in prose is not a slot the engine
+    # fills (``_slot_kind`` treats query and question as free text). An engineer who wants
+    # one command types it: the ``/knowledge.ask {...}`` form goes through the command
+    # path, not through this table, and reaches the tool the turn proves.
+    "knowledge.ask": ("read", ("knowledge",)),
+    "knowledge.read": ("read", ("knowledge",)),
+    "knowledge.search": ("read", ("knowledge",)),
     "procurement.bid_compare": ("compare", ("bid", "cost")),
     "procurement.bid_policy_read": ("read", ("bid", "approval")),
     "procurement.bid_read": ("read", ("bid",)),

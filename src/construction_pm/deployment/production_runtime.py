@@ -109,6 +109,7 @@ from ..ai_action_coaching_tools import build_coaching_dependencies
 from ..ai_action_team_tools import build_team_dependencies
 from ..ai_action_document_tools import DocumentToolDependencies
 from ..ai_action_audit_tools import AuditToolDependencies
+from ..ai_action_knowledge_tools import KnowledgeToolDependencies
 from ..coaching_persistence import PostgresCoachingSessionStore
 from ..ai_action_report_intelligence_tools import ReportToolDependencies
 from ..ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
@@ -158,7 +159,10 @@ from ..global_administration import (
 )
 from ..global_administration_http import GlobalAdministrationHttpMiddleware
 from ..knowledge.postgres_store import PostgresKnowledgeStore
-from ..knowledge.runtime import build_knowledge_runtime
+from ..knowledge.runtime import (
+    build_knowledge_runtime,
+    compose_knowledge_services,
+)
 from ..p6_activity_master_api import P6ActivityMasterAPI
 from ..p6_wbs_master_api import P6WBSMasterAPI
 from ..p6_activity_operations import ActivityOperationStore, P6ActivityOperationAPI
@@ -1734,6 +1738,26 @@ class ProductionRuntime:
             project_access=project_access,
         )
 
+        # One corpus, two surfaces. The deterministic knowledge store joins the request
+        # connection without touching it -- its schema arrives from the migration registry,
+        # which is what keeps this out of the CB-15 failure shape -- and the same
+        # KnowledgeAPI is mounted in front of the WSGI application below and read by the
+        # assistant tools, so a card the reviewer publishes over /api/knowledge* is the card
+        # ``knowledge.search`` cites rather than a second retrieval path that can disagree.
+        knowledge_services = compose_knowledge_services(
+            policy=policy,
+            store=PostgresKnowledgeStore(connection, migrate=False),
+            lifecycle_api=lifecycle_api,
+            plan_port=None,
+            clock=lambda: datetime.now(timezone.utc),
+        )
+        ai_knowledge_dependencies = KnowledgeToolDependencies(
+            knowledge_api=knowledge_services.api,
+            authorization_policy=policy,
+            project_access=project_access,
+            clock=lambda: datetime.now(timezone.utc),
+        )
+
         ai_action_runtime = AIActionRuntime(
             store=ai_action_store,
             permission_adapter=ai_permission_adapter,
@@ -1784,6 +1808,7 @@ class ProductionRuntime:
                 teams=ai_team_dependencies,
                 documents=ai_document_dependencies,
                 audit=ai_audit_dependencies,
+                knowledge=ai_knowledge_dependencies,
                 activity_api=activity_api,
                 activity_delete=ActivityDeleteDependencies(
                     activity_repository=activity_repository,
@@ -2257,6 +2282,12 @@ class ProductionRuntime:
             # builds itself, so Schedule Query replays under the stored mode
             # (G57530-01 §4 p. 39).
             time_periods_policy=time_periods_policy,
+            # The General tab's Starting Day of Week reaches the two week-bucketed
+            # reads this composition builds (tracking bar chart/profile, Resource
+            # Explorer periods), so a saved day groups the same week in the served
+            # payload as in the summarizer's spreads (G57535-02 ch. 12 printed p. 5,
+            # ch. 14 printed p. 72).
+            general_settings_policy=general_settings_policy,
             p6_layout_definition_api=P6LayoutDefinitionAPI(layout_repository, policy),
             risk_api=risk_api,
             threshold_api=threshold_api,
@@ -2364,15 +2395,15 @@ class ProductionRuntime:
             operational_endpoints=False,
         )
         # Knowledge and the deterministic assistant read the same durable
-        # database. The store joins the request connection; its schema was
-        # applied by the migration registry.
+        # database: the services composed above carry the store that joins the
+        # request connection, whose schema was applied by the migration registry,
+        # so this mount and the assistant tools cannot answer from two corpora.
         self.api_app = build_knowledge_runtime(
             self.api_app,
             policy=policy,
             lifecycle_api=lifecycle_api,
-            store=PostgresKnowledgeStore(connection, migrate=False),
-            plan_port=None,
             clock=lambda: datetime.now(timezone.utc),
+            services=knowledge_services,
         ).app
         self.api_app = GlobalAdministrationHttpMiddleware(
             self.api_app,

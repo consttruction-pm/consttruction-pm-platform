@@ -68,6 +68,10 @@ from .ai_action_document_tools import (
     DocumentToolDependencies,
     build_document_tools,
 )
+from .ai_action_knowledge_tools import (
+    KnowledgeToolDependencies,
+    build_knowledge_tools,
+)
 from .ai_action_field_tools import (
     build_log_field_event_tool,
 )
@@ -298,6 +302,7 @@ def build_ai_action_tools(
     teams: TeamToolDependencies | None = None,
     documents: DocumentToolDependencies | None = None,
     audit: AuditToolDependencies | None = None,
+    knowledge: KnowledgeToolDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -675,6 +680,17 @@ def build_ai_action_tools(
                 transaction_manager=transaction_manager,
             )
         )
+    if knowledge is not None:
+        # The corpus ids read the same KnowledgeAPI the /api/knowledge* middleware serves,
+        # over the one deterministic retrieval module: the assistant and the Knowledge window
+        # answer from the same published cards, project entries and assistant memory.
+        tools.extend(
+            build_knowledge_tools(
+                dependencies=knowledge,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
 
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")
@@ -705,6 +721,7 @@ __all__ = [
     "DocumentToolDependencies",
     "EarnedValueReadDependencies",
     "FormToolDependencies",
+    "KnowledgeToolDependencies",
     "ResourceAssignmentDependencies",
     "ResourceCapacityReadDependencies",
     "ResourceLevelingReadDependencies",

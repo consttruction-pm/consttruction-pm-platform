@@ -5,7 +5,7 @@ import {
   type AssignmentPeriod,
   type AssignmentRecord,
 } from "./workspace-assignments.js";
-import { loadCalendarCatalogue } from "./workspace-calendars.js";
+import { loadCalendarCatalogue, resolveWeekStartDay, weekStartOffset } from "./workspace-calendars.js";
 import { formatCostValue, formatDisplayDate, formatStoredRate } from "./workspace-formats.js";
 import { DEFAULT_PRESENTATION, type DisplayFormats, type WorkspacePresentation } from "./workspace-presentation.js";
 import type { WorkspaceCalendarMode, WorkspaceCalendarRecord } from "./workspace-model.js";
@@ -661,6 +661,12 @@ type PageState = {
   usageResolutions: Map<string, CapacityResolution>;
   usageRequestToken: number;
   usageTimescale: ResourceUsageTimescale;
+  /**
+   * The Admin Preferences General tab's Starting Day of Week (G57535-02 ch. 12 printed
+   * p. 5 with its Note, ch. 14 printed p. 72). Empty means unread or unset, which keeps
+   * the Monday bucket the usage profile already drew.
+   */
+  weekStartDay: string;
 };
 
 function emptyDraft(): ResourceInput {
@@ -756,6 +762,7 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
     usageResolutions: new Map<string, CapacityResolution>(),
     usageRequestToken: 0,
     usageTimescale: "day",
+    weekStartDay: "",
   };
 
   const say = (en: string, fa: string): string => text(locale, en, fa);
@@ -1127,7 +1134,12 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
     const overallocatedStarts = new Set(
       entries.filter((entry) => entry.status === "overallocated").map((entry) => entry.periodStart),
     );
-    const buckets = groupResourceUsageBuckets(groups, state.usageTimescale, overallocatedStarts);
+    const buckets = groupResourceUsageBuckets(
+      groups,
+      state.usageTimescale,
+      overallocatedStarts,
+      weekStartOffset(state.weekStartDay),
+    );
     const maxDemand = buckets.reduce((highest, bucket) => {
       const value = bucket.demandUnits === null ? 0 : Number(bucket.demandUnits);
       return Number.isFinite(value) && value > highest ? value : highest;
@@ -1266,10 +1278,14 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
     state.usageResolutions.clear();
     state.status = "loading";
     render();
-    const [result, calendarResult] = await Promise.all([
+    const [result, calendarResult, weekStartResult] = await Promise.all([
       loadResourceWorkspace(transport, context),
       loadCalendarCatalogue(transport, context),
+      // The same preferences read the calendar window rotates its weekday columns with,
+      // so the usage profile and the calendar state one stored week rather than two.
+      resolveWeekStartDay(transport, context),
     ]);
+    state.weekStartDay = weekStartResult;
     if (calendarResult.ok) {
       state.calendars = calendarResult.data;
       state.calendarError = null;

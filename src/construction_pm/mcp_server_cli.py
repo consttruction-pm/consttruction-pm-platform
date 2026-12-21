@@ -25,6 +25,9 @@ from .ai_action_risk_tools import build_risk_dependencies
 from .ai_action_team_tools import build_team_dependencies
 from .ai_action_document_tools import DocumentToolDependencies
 from .ai_action_audit_tools import AuditToolDependencies
+from .ai_action_knowledge_tools import KnowledgeToolDependencies
+from .knowledge.runtime import compose_knowledge_services
+from .knowledge.sqlite_store import SqliteKnowledgeStore
 from .ai_action_report_intelligence_tools import ReportToolDependencies
 from .ai_action_runtime import AIActionRuntimeError
 from .ai_action_tool_registry import build_ai_action_tools
@@ -285,6 +288,22 @@ def main() -> None:
         authorization_policy=policy,
         project_access=project_access,
     )
+    # The corpus reads the knowledge base that lives on the connection this connector
+    # was pointed at: the same tables the deployed /api/knowledge* routes serve, migrated
+    # on construction like every other connector store. An installation that has ingested
+    # no documentation still answers, with an empty hit list and an explicit knowledge gap
+    # instead of an invented card. No lifecycle application exists on this surface, so the
+    # creation workflow the services carry refuses a project call outright; none of the
+    # three corpus reads reaches it.
+    connector_knowledge_services = compose_knowledge_services(
+        policy=policy,
+        store=SqliteKnowledgeStore(conn),
+    )
+    connector_knowledge = KnowledgeToolDependencies(
+        knowledge_api=connector_knowledge_services.api,
+        authorization_policy=policy,
+        project_access=project_access,
+    )
 
     tools = build_ai_action_tools(
         idempotency_store=idempotency_store,
@@ -303,6 +322,7 @@ def main() -> None:
         teams=connector_teams,
         documents=connector_documents,
         audit=connector_audit,
+        knowledge=connector_knowledge,
     )
     register_tools_as_capabilities(registry, tools)
 
