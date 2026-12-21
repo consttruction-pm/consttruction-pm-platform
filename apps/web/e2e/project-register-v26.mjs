@@ -105,6 +105,7 @@ const registerState = `(() => {
   return {
     present: Boolean(register),
     loading: register?.getAttribute("aria-busy") === "true",
+    headers: register ? [...register.querySelectorAll("table thead th")].map((th) => (th.textContent || "").trim()) : [],
     count: document.querySelector("[data-project-register-count]")?.textContent?.trim() ?? null,
     statusFilter: document.querySelector("[data-project-status-filter]") ? {
       value: document.querySelector("[data-project-status-filter]").value,
@@ -145,6 +146,16 @@ const registerState = `(() => {
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
   };
 })()`;
+
+/* The register table grew a Source Project column (SC-42, #2632) after these probes were written, so no
+   probe may address a row cell by fixed position again: every column is looked up from the header row the
+   product actually rendered, in either language. A header that goes missing fails the probe loudly instead
+   of silently re-indexing onto the wrong column. */
+function columnOf(headers, en, fa) {
+  const index = headers.findIndex((label) => label === en || label === fa);
+  if (index < 0) throw new Error(`register header missing: expected a column labelled ${en} / ${fa}, got ${JSON.stringify(headers)}`);
+  return index;
+}
 
 async function capture(page, name) {
   const file = `project-register-v26/${name}.png`;
@@ -332,9 +343,10 @@ async function main() {
         initial.projects.every((project) => project.tenant_id === initial.session.tenant_id),
         { tenant: initial.session.tenant_id, tenants: [...new Set(initial.projects.map((project) => project.tenant_id))] });
       const apiById = new Map(initial.projects.map((project) => [project.project_id, project]));
+      const domainCol = columnOf(state.headers, "Business Domain", "حوزهٔ کاری");
       check("prj1-domain-cells", "each row shows its stored Business Domain",
-        state.rows.every((row) => row.cells[2] === (apiById.get(row.id)?.business_domain === "oil_gas" ? "Oil & Gas" : (apiById.get(row.id)?.business_domain ? apiById.get(row.id).business_domain[0].toUpperCase() + apiById.get(row.id).business_domain.slice(1) : "Not classified"))),
-        { rows: state.rows.map((row) => ({ id: row.id, domain: row.domain, cell: row.cells[2] })) });
+        state.rows.every((row) => row.cells[domainCol] === (apiById.get(row.id)?.business_domain === "oil_gas" ? "Oil & Gas" : (apiById.get(row.id)?.business_domain ? apiById.get(row.id).business_domain[0].toUpperCase() + apiById.get(row.id).business_domain.slice(1) : "Not classified"))),
+        { rows: state.rows.map((row) => ({ id: row.id, domain: row.domain, cell: row.cells[domainCol] })) });
       const expectedGroups = [...new Set(initial.projects.map((project) => project.business_domain || "__unclassified__"))].sort();
       check("prj1-tree-groups", "the tree groups the persisted domains",
         JSON.stringify(state.tree.map((group) => group.key).sort()) === JSON.stringify(expectedGroups),
@@ -511,9 +523,10 @@ async function main() {
       await ensureWorkspace(page);
       await openProjectWindow(page);
       let state = await page.evaluate(registerState);
+      const domainCol = columnOf(state.headers, "Business Domain", "حوزهٔ کاری");
       check("prj1-create-tree", "the reloaded tree contains the new Construction group",
         state.tree.some((group) => group.key === "construction" && group.projects.some((project) => project.id === fixtureId)) &&
-          state.rows.some((row) => row.id === fixtureId && row.cells[2] === "Construction"),
+          state.rows.some((row) => row.id === fixtureId && row.cells[domainCol] === "Construction"),
         { groups: state.tree.map((group) => ({ key: group.key, projects: group.projects.map((project) => project.id) })) });
 
       const updated = await api(page, "PATCH", `/api/projects/${fixtureId}`, {
@@ -588,6 +601,8 @@ async function main() {
       })()`);
       await sleep(350);
       let state = await page.evaluate(registerState);
+      const statusCol = columnOf(state.headers, "Status", "وضعیت");
+      const openCol = columnOf(state.headers, "Open", "بازکردن");
       check("prj1-status-filter-rows", "only the planned project remains in the tree and table",
         state.rows.length === plannedCount && state.rows.every((row) => row.id === "preview-nse-02") &&
           state.tree.length === 1 && state.tree[0].projects.every((project) => project.id === "preview-nse-02"),
@@ -595,10 +610,10 @@ async function main() {
       check("prj1-status-filter-count", "the count reports the filtered subset",
         state.count === `${plannedCount} of ${listed.projects.length} projects`, { count: state.count });
       check("prj1-status-filter-cell", "the surviving row shows its stored Planned status",
-        state.rows[0]?.cells[6] === "Planned", { cells: state.rows[0]?.cells });
+        state.rows[0]?.cells[statusCol] === "Planned", { cells: state.rows[0]?.cells, statusCol });
       check("prj1-status-filter-open", "the status column is separate from the Open action",
-        state.rows[0]?.cells[7] === "Open" && state.rows[0]?.openButton === true,
-        { cells: state.rows[0]?.cells, openButton: state.rows[0]?.openButton });
+        openCol > statusCol && state.rows[0]?.cells[openCol] === "Open" && state.rows[0]?.openButton === true,
+        { cells: state.rows[0]?.cells, statusCol, openCol, openButton: state.rows[0]?.openButton });
       check("prj1-status-filter-options", "the filter lists every present status with its count",
         state.statusFilter?.value === "planned" &&
           state.statusFilter.options.some((option) => option.value === "planned" && option.label === `Planned (${plannedCount})`) &&
@@ -645,7 +660,8 @@ async function main() {
       }
       const state = await page.evaluate(registerState);
       check("prj1-rtl", "the Persian workspace is right-to-left", state.dir === "rtl" && state.lang === "fa", { dir: state.dir, lang: state.lang });
-      const labels = [state.tree[0]?.label, ...state.rows.map((row) => row.cells[2])].join(" ");
+      const domainCol = columnOf(state.headers, "Business Domain", "حوزهٔ کاری");
+      const labels = [state.tree[0]?.label, ...state.rows.map((row) => row.cells[domainCol])].join(" ");
       check("prj1-fa-labels", "the tree and rows use Persian domain labels",
         /زیرساخت|صنعتی|انرژی|ساخت‌وساز|نفت و گاز|سایر|طبقه‌بندی‌نشده/.test(labels) && !/Infrastructure|Industrial|Energy|Construction/.test(labels),
         { labels });
