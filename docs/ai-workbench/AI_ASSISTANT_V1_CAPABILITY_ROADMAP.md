@@ -1110,10 +1110,13 @@ the assistant could not reach either object. Both ids are `action="read"` on the
   the account's deployment credentials and not to this slice; `main` carries no branch protection
   (`required_status_checks` answers 404 Branch not protected), so no required check was waived. On the
   earlier merge commit `17a372e99` the same class printed two rows
-  (`Vercel – consttruction-pm-platform-public`, `Vercel – consttruction-pm-platform-web`). The landing
-  head is the merge commit plus this record, and the merge-risk legs above are the local evidence on
-  that tree; the rollup on the pushed landing head, read head-pinned, is the row that closes this
-  bullet, and it joins the same nine jobs.
+  (`Vercel – consttruction-pm-platform-public`, `Vercel – consttruction-pm-platform-web`). On the
+  landing head — the merge commit plus this record — the head-pinned rollup settled at **nine green
+  rows and no red**: `test (3.11)`, `test (3.12)`, `test (3.13)`, `postgres`, the four `typecheck`
+  jobs and `Vercel Preview Comments`. The `Vercel – …` deployment rows are absent from that head's
+  check-run list altogether, which is the account's deployment state arriving and leaving between
+  heads; the red on the earlier heads was measured there and belongs to the credentials, not to
+  python this slice touched.
 - Status: `WIRED_READ`. Remaining gaps, each with its own owner decision: (1) `progress.read` cannot
   exist on the deployed Postgres runtime while the run register stays a SQLite table
   (`update_progress_persistence.py`), so the same sentence is answered on preview and abstained on in
