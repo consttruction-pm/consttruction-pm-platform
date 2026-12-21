@@ -249,8 +249,8 @@ async function topSheetState(page) {
     const tableRows = [...document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]")];
     return {
       splitLayout: split?.getAttribute("data-top-layout") ?? null,
-      // [data-resize-handle] matches the per-column width handles first (workspace-view.ts:4617, "Resize
-      // <label> column"); the top/bottom pane splitter is the table-gantt one at :4622.
+      // [data-resize-handle] matches the per-column width handles first (workspace-view.ts:4647, "Resize
+      // <label> column"); the top/bottom pane splitter is the table-gantt one at :4652.
       splitterLabel: split?.querySelector('[data-resize-handle="table-gantt"]')?.getAttribute("aria-label") ?? null,
       topPresent: Boolean(top),
       topPaneAttr: Boolean(top?.hasAttribute("data-usage-top-pane")),

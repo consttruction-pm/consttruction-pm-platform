@@ -9307,14 +9307,15 @@ header, :6045-6048 the row "Shows or hides the Activity Usage Spreadsheet in the
 *Displays by default? = No*, :6096 the footer). Footers :19639/:19692/:19749 pin those chunks to pp.
 36/37/38.
 
-**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (1002 lines, blob `897a6cd75e8`,
+**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (1002 lines, blob `9423f88ff32`,
 contract `cubi-activity-usage-spreadsheet-top-v26.v1`), seven scenarios against a managed preview the
 harness boots itself (own temporary SQLite, `--reset`, no `CUBI_PREVIEW_URL`, no mocks), plus this
 register row. No product behaviour changes: `git diff --name-only origin/main HEAD` names this harness, the
-register and the comment line in `apps/web/src/workspace-code-dictionary.test.ts`, and the bundle this row
-rebuilds is 6,393,318 bytes - 292 bytes above the 6,393,026 row 84 landed, the difference belonging to
-main's own `7ff6c1bf3` (#2637) rather than to anything here, since no file under `apps/web/src` outside that
-one test comment moves in this delta.
+register and the comment line in `apps/web/src/workspace-code-dictionary.test.ts`, and the bundle the merged
+tree rebuilds is 6,411,897 bytes - 18,871 bytes above the 6,393,026 row 84 landed, every byte of that
+difference belonging to main's own `7ff6c1bf3` (#2637), `953d1c073` (#2645), `a59662677` (#2647) and
+`fd9e6892e` (#2650) rather than to anything here, since no file under `apps/web/src` outside that one test
+comment moves in this delta.
 
 **What the seven scenarios prove**, each recorded in the artifact and each failing the run if its own
 predicate is false. 01 - the window opens on the layout Help prints as the default, `table-gantt`: Ch. 2's
@@ -9342,10 +9343,12 @@ painted pane, the sheet signature matches the bar's byte-for-byte, `reset-family
 defaults, and 0 API writes happen through the rail.
 
 **Gate.** `tsc -p tsconfig.build.json` and `tsc -p tsconfig.test.json` exit 0 (measured on the merged tree
-`0d0d69d2a`; `beae6778e` moves nothing under `apps/web/src` beyond a test comment); `node --test
+`07a655c14`; nothing outside this harness and one test comment moves under `apps/web/src` here); `node --test
 e2e/witness-boot.test.mjs` answers 10 pass / 0 fail / 0 skipped (the harness joins neither `LATE_RELEASE`
 nor `SELF_MANAGED_PREVIEW`: it releases the runtime before it stamps and writes, which is what CB-58's
-census demands); the five esbuild entries build the 6,393,318-byte `main.bundle.js` named above; the 21 page
+census demands); the five esbuild entries build the 6,411,897-byte `main.bundle.js` named above, and the served
+strings still answer `en_p72=3 en_p38=0 fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2
+ceiling=2`; the 21 page
 payloads in this harness parse with 0 failures, each through `new Function` rather than `node --check`;
 `preflight-witness-hooks.mjs` answers 23/23 attribute names, 15/15 `attr=value` pairs, 4/4 command ids and
 2/2 API routes GREEN, with one harmless never-match fallback (`contenteditable="true"`) inside a resolved
@@ -9390,8 +9393,9 @@ assertion was corrected to the measured default, and the whole gate re-ran on th
 
 The second dispatch, run 50748482146 on `0c7d15e3a`, was again the harness: scenario 01 passed and scenario 02
 read `ASSERTION_FAILED: splitter label is Resize Activity ID column`. `topSheetState` had taken the first
-`[data-resize-handle]` under the split, which is a per-column width handle (`workspace-view.ts:4617`), while
-the pane splitter is the `data-resize-handle="table-gantt"` element at :4622 whose label the scenario names.
+`[data-resize-handle]` under the split, which is a per-column width handle (`workspace-view.ts:4647` on the
+merged tree, :4617 before main's `fd9e6892e`), while the pane splitter is the `data-resize-handle="table-gantt"`
+element at :4652 whose label the scenario names.
 The selector is narrowed to that handle and its value, not a remembered string, is what the assertion reads.
 Six dispatches of `line5-browser-witness.yml` between 07:13:09Z and 07:15:33Z ended `cancelled` with no job
 created at all; the workflow pins `cancel-in-progress: false`, so those were explicit cancels, and this line
@@ -9429,12 +9433,16 @@ the pane's own scope select as an unidentified control - the sheet still exposes
 so an id-stamped in-place editor cannot slip past the claim either; the clause lifted from the shipped harness
 answers 8 of 8 clauses, the honest pane and profile pane both yielding 0 editors, an unidentified select, a
 bare input, a named input, an id-carrying contenteditable host and an unflagged textarea each yielding
-exactly 1, and a `contenteditable="false"` host with an id staying out. The seventh dispatch, run 50778136186
-on `e6ac1c1bc`, is that build.
-main also moved twice while this unit was in review
+exactly 1, and a `contenteditable="false"` host with an id staying out. The seventh dispatch, run 50778136186,
+certifies that build.
+main moved four times while this unit was in review
 (`7ff6c1bf3` #2637, `953d1c073` #2645 - the latter re-arming the bottom-pane Activity Usage witness on the
-same field contract, `[data-usage-field-label]` per row), so the branch carries `origin/main` and every cheap
-gate above was re-measured on the merged tree, including the bundle. @ME2@
+same field contract, `[data-usage-field-label]` per row - then `a59662677` #2647 and `fd9e6892e` #2650), so the
+branch carries `origin/main` twice over. The second merge is what moved the resize-handle markup
+(`workspace-view.ts:4617` to :4647 and :4622 to :4652), which is why the harness comment and the citation above
+were re-pinned on the merged tree; `workspace-activity-usage.ts`, where the sheet and its controls are rendered,
+is untouched by all four, so `:123-128`, `:407`, `:422` and `:511-547` still name the same lines. Every cheap
+gate above was re-measured after each merge, including the bundle. @ME2@
 
 ## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
 
