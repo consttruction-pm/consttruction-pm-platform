@@ -353,3 +353,122 @@ def test_data_date_read_does_not_require_approval(
         transaction_manager=transaction_manager,
     )
     assert tool["requires_human_approval"] is False
+
+
+class _PartialSettingsAPI:
+    """Publication API stub that returns a settings payload with option fields omitted.
+
+    `_settings_dto` emits every field, so this shape is unreachable through
+    schedule_publication_api.get_settings today. The rebuild in
+    ai_action_data_date_tools.py used lowercase fallback names ("earliest",
+    "start_float", "project_default", "date_based") that no shipped enum carries, so
+    any partial payload raised ValueError. Help v26 (engineering-v26 pages.txt:32043-32048, printed p. 78 of 187) decides the one
+    behaviourally visible field: an absent relationship-lag entry means Successor.
+    """
+
+    def __init__(self, payload: dict) -> None:
+        self.payload = payload
+        self.saved: ProjectScheduleSettings | None = None
+        self.project_schedule_settings_repository = None
+
+    def get_settings(self, scope, *, auth_context):
+        return self.payload
+
+    def save_settings(self, scope, *, settings, expected_revision, auth_context):
+        self.saved = settings
+        return {
+            "scope": {
+                "tenant_id": scope.tenant_id,
+                "project_id": scope.project_id,
+                "project_revision": scope.project_revision,
+            },
+            "record_revision": expected_revision + 1,
+        }
+
+
+def _settings_payload(schedule_options: dict) -> dict:
+    return {
+        "kind": "project_schedule_settings",
+        "scope": {
+            "tenant_id": TENANT_ID,
+            "project_id": PROJECT_ID,
+            "project_revision": 1,
+        },
+        "record_revision": 3,
+        "mode": AuthoritativeScheduleMode.DATE_BASED.value,
+        "project_calendar": {
+            "calendar_id": "cal-1",
+            "calendar_version": "1",
+            "kind": "working-day",
+            "system": CalendarSystem.GREGORIAN.value,
+        },
+        "project_start": "2024-01-01",
+        "project_finish": "2024-12-31",
+        "schedule_options": schedule_options,
+        "project_leveling_priority": 50,
+    }
+
+
+def _run_update(schedule_options: dict):
+    from construction_pm.scheduling.calendar_context import RelationshipLagCalendar  # noqa: F401
+
+    api = _PartialSettingsAPI(_settings_payload(schedule_options))
+    tool = build_project_data_date_update_tool(
+        data_date_update=DataDateUpdateDependencies(schedule_publication_api=api),
+        idempotency_store=None,
+        transaction_manager=None,
+    )
+    result = tool["execute"](
+        scope=BackendScope(
+            tenant_id=TENANT_ID, project_id=PROJECT_ID, project_revision=1
+        ),
+        auth_context=AuthorizationContext(
+            tenant_id=TENANT_ID,
+            project_id=PROJECT_ID,
+            user_id=USER_ID,
+            roles=frozenset({"planner"}),
+        ),
+        payload={"data_date": "2024-07-01"},
+    )
+    return api, result
+
+
+def test_data_date_update_survives_a_partial_options_payload() -> None:
+    from construction_pm.scheduling.calendar_context import RelationshipLagCalendar
+    from construction_pm.scheduling.schedule_options import (
+        CriticalActivityPathType,
+        OutOfSequenceScheduleType,
+        ScheduleMode,
+        StartToStartLagCalculationType,
+        TotalFloatCalculationType,
+    )
+
+    api, result = _run_update({})
+    assert result["data_date"] == "2024-07-01"
+    options = api.saved.schedule_options
+    assert options.data_date == date(2024, 7, 1)
+    assert options.relationship_lag_calendar is RelationshipLagCalendar.SUCCESSOR
+    assert options.mode is ScheduleMode.EARLIEST
+    assert options.compute_total_float_type is TotalFloatCalculationType.START_FLOAT
+    assert options.critical_activity_path_type is CriticalActivityPathType.CRITICAL_FLOAT
+    assert options.out_of_sequence_schedule_type is OutOfSequenceScheduleType.RETAINED_LOGIC
+    assert (
+        options.start_to_start_lag_calculation_type is StartToStartLagCalculationType.EARLY_START
+    )
+    assert api.saved.mode is AuthoritativeScheduleMode.DATE_BASED
+    assert api.saved.schedule_options is options
+
+
+def test_data_date_update_keeps_a_stored_lag_calendar_choice() -> None:
+    from construction_pm.scheduling.calendar_context import RelationshipLagCalendar
+    from construction_pm.scheduling.schedule_options import CriticalActivityPathType
+
+    api, _result = _run_update(
+        {
+            "relationship_lag_calendar": RelationshipLagCalendar.PROJECT_DEFAULT.value,
+            "critical_activity_path_type": CriticalActivityPathType.LONGEST_PATH.value,
+        }
+    )
+    options = api.saved.schedule_options
+    assert options.relationship_lag_calendar is RelationshipLagCalendar.PROJECT_DEFAULT
+    assert options.critical_activity_path_type is CriticalActivityPathType.LONGEST_PATH
