@@ -216,12 +216,15 @@ async function toolbarGroups(page) {
 }
 
 async function rootState(page) {
-  return page.evaluate(`({
+  // `({...})()` is legal JavaScript and always throws: the parentheses group an object literal, and calling one is
+  // a TypeError, not a value. Run 50721724531 died on exactly that, on the first scenario that reached this
+  // helper — a syntax-only gate cannot see it, so the whole object is wrapped in an arrow instead.
+  return page.evaluate(`(() => ({
     lang: document.documentElement.getAttribute("lang"),
     dir: document.documentElement.getAttribute("dir") ?? getComputedStyle(document.body).direction,
     workspaceDir: getComputedStyle(document.querySelector(".cp-workspace") ?? document.body).direction,
     stored: (() => { try { return localStorage.getItem("cubi:workspace-locale"); } catch { return null; } })(),
-  })()`);
+  }))()`);
 }
 
 function byId(rows) {
