@@ -78,10 +78,17 @@ _COST_COLUMNS: tuple[tuple[str, str], ...] = (
     ("fingerprint", "TEXT"),
 )
 
+# Help's Expenses-tab columns (pages.txt:40240-40244). Nullable, so a row
+# written before this unit reads back as unset rather than as a guess.
+_HELP_COLUMNS: tuple[tuple[str, str], ...] = (
+    ("vendor", "TEXT"),
+    ("auto_compute_actuals", "INTEGER NOT NULL DEFAULT 0"),
+)
+
 _SELECT = (
     "SELECT expense_id,name,category,activity_id,wbs_id,expense_date,"
     "planned_cost,actual_cost,remaining_cost,currency,note,cost_account_id,"
-    "accrual_type,record_revision,project_revision"
+    "accrual_type,record_revision,project_revision,vendor,auto_compute_actuals"
 )
 
 
@@ -164,11 +171,11 @@ def initialize_cost_expense_schema(connection: Any, *, dialect: str) -> None:
             "CREATE TABLE IF NOT EXISTS p6_expense ("
             "tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, "
             "project_revision INTEGER NOT NULL, "
-            + ", ".join(f"{name} {decl}" for name, decl in _BASE_COLUMNS)
+            + ", ".join(f"{name} {decl}" for name, decl in _BASE_COLUMNS + _HELP_COLUMNS)
             + ", PRIMARY KEY (tenant_id, project_id, expense_id))"
         )
         existing = _sqlite_columns(connection, "p6_expense")
-        for name, decl in _COST_COLUMNS:
+        for name, decl in _COST_COLUMNS + _HELP_COLUMNS:
             if name not in existing:
                 # SQLite has no ``ADD COLUMN IF NOT EXISTS``; the PRAGMA above
                 # is the guard so re-running this stays idempotent.
@@ -198,10 +205,10 @@ def initialize_cost_expense_schema(connection: Any, *, dialect: str) -> None:
         "CREATE TABLE IF NOT EXISTS p6_expense ("
         "tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, "
         "project_revision BIGINT NOT NULL, "
-        + ", ".join(f"{name} {decl}" for name, decl in _BASE_COLUMNS)
+        + ", ".join(f"{name} {decl}" for name, decl in _BASE_COLUMNS + _HELP_COLUMNS)
         + ", PRIMARY KEY (tenant_id, project_id, expense_id))"
     )
-    for name, decl in _COST_COLUMNS:
+    for name, decl in _COST_COLUMNS + _HELP_COLUMNS:
         connection.execute(
             f"ALTER TABLE p6_expense ADD COLUMN IF NOT EXISTS {name} {decl}"
         )
@@ -261,6 +268,8 @@ def _row_to_expense(
             note=None if row[10] is None else str(row[10]),
             cost_account_id=None if row[11] is None else str(row[11]),
             accrual_type=None if row[12] is None else str(row[12]),
+            vendor=None if row[15] is None else str(row[15]),
+            auto_compute_actuals=bool(row[16]),
         )
         expense.validate()
     except (TypeError, ValueError, ArithmeticError):
@@ -449,16 +458,18 @@ class P6ExpenseCostStore:
                 "(tenant_id, project_id, project_revision, expense_id, name, category, "
                 "activity_id, wbs_id, expense_date, planned_cost, actual_cost, "
                 "remaining_cost, currency, note, cost_account_id, accrual_type, "
-                "record_revision, idempotency_key, fingerprint) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+                "record_revision, idempotency_key, fingerprint, "
+                "vendor, auto_compute_actuals) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
                 if self.dialect == "sqlite"
                 else
                 "INSERT INTO p6_expense "
                 "(tenant_id, project_id, project_revision, expense_id, name, category, "
                 "activity_id, wbs_id, expense_date, planned_cost, actual_cost, "
                 "remaining_cost, currency, note, cost_account_id, accrual_type, "
-                "record_revision, idempotency_key, fingerprint) "
-                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                "record_revision, idempotency_key, fingerprint, "
+                "vendor, auto_compute_actuals) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                 self._write_tuple(expense, revision=revision, idempotency_key=idempotency_key, fingerprint=fingerprint, record_revision=1),
             )
         except Exception as exc:
@@ -566,6 +577,7 @@ class P6ExpenseCostStore:
             "UPDATE p6_expense SET name=?, category=?, activity_id=?, wbs_id=?, "
             "expense_date=?, planned_cost=?, actual_cost=?, remaining_cost=?, "
             "currency=?, note=?, cost_account_id=?, accrual_type=?, "
+            "vendor=?, auto_compute_actuals=?, "
             "record_revision=?, project_revision=? "
             "WHERE tenant_id=? AND project_id=? AND expense_id=? "
             "AND record_revision=?"
@@ -574,6 +586,7 @@ class P6ExpenseCostStore:
             "UPDATE p6_expense SET name=%s, category=%s, activity_id=%s, wbs_id=%s, "
             "expense_date=%s, planned_cost=%s, actual_cost=%s, remaining_cost=%s, "
             "currency=%s, note=%s, cost_account_id=%s, accrual_type=%s, "
+            "vendor=%s, auto_compute_actuals=%s, "
             "record_revision=%s, project_revision=%s "
             "WHERE tenant_id=%s AND project_id=%s AND expense_id=%s "
             "AND record_revision=%s",
@@ -590,6 +603,8 @@ class P6ExpenseCostStore:
                 expense.note,
                 expense.cost_account_id,
                 expense.accrual_type,
+                expense.vendor,
+                int(expense.auto_compute_actuals),
                 next_revision,
                 revision,
                 expense.tenant_id,
@@ -727,6 +742,8 @@ class P6ExpenseCostStore:
             record_revision,
             idempotency_key,
             fingerprint,
+            expense.vendor,
+            int(expense.auto_compute_actuals),
         )
 
     def _audit(
