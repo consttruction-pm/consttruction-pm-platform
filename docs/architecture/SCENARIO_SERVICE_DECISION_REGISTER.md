@@ -458,8 +458,11 @@ boundary drawn honestly?
   the state machine with pure functions — group-by switch, per-activity marking,
   Select/Clear All, the baseline answer, the `[A-Z]{3}` currency override (DEC-012),
   Merge Changes disabled while nothing is marked (mirroring the server's
-  `SCENARIO_SELECTION_EMPTY`), and the disabled .xer box and Delete/Replace radios
-  carrying their real DEC-003/DEC-004 reasons in both UI languages. Evidence: the two
+  `SCENARIO_SELECTION_EMPTY`), and the after-merging radio group. That last pair moved after
+  this unit was first measured: the .xer box and the Delete/Replace radios were disabled and
+  carried their DEC-003/DEC-004 refusal reasons in both UI languages, and SC-39, SC-40 and SC-38
+  made all three live (`xer_backup`, `after_merging: "delete"`, `after_merging: "replace"`), so
+  the dialog now sends the answer rather than explaining why it cannot. Evidence: the two
   colocated test files, 18 tests (`npx tsx --test src/scenario-merge-dialog.test.ts
   src/scenario-api.test.ts` → **18 passed / 0 failed** on the 2026-12-09 merged tree),
   inside the web suite (**1849 + 16 passed, `tsc` clean**).
@@ -771,6 +774,28 @@ failed** (10 api, 138 view) with `npx tsc --noEmit` clean at the same head.
 **What would settle it.** A product statement that the Projects register's columns are user-variant.
 That moves the divergence out of this unit and into the columns surface, and this line's answer
 shrinks to the batch route plus a column id the dialog can list.
+
+**Page witness (SC-42, 2026-12-21).** The column's value half is now witnessed the way an operator
+sees it, in the served preview, by scenario **S17** of `apps/web/e2e/projects-scenario-e2e.mjs`
+(contract `cubi-scenario-register-mount.v8`): a reflection created through the real row menu in the
+same document — no reload, proven by a window marker set before the create and read after the paint —
+following p.20's procedure through whichever fork it takes, so on this journey the create is carried
+past the Copy Baselines dialog that SC-36's helper drives, because S8 left a real baseline in that
+source by then. The new row
+carries the source's Project ID in the cell, at the index the register's own header names, as a
+`<code>` label with no editor in it, and that label survives a double-click unchanged. Every row that
+names a source is a What-If row, the ordinary rows show the empty field, and the painted cell is
+compared against both routes that answer it: the batch read the column prefetches and the per-row
+read the dialog uses. The notice carry-over is read in the page as well as in the unit test: after the
+column lands, the create's own success sentence is still the same sentence, still inside the register,
+beside at least two filled cells. Landing that witness required two product repairs, both pinned at unit speed in
+`apps/web/src/workspace-view.test.ts`: `refreshProjectRegister` resolves the render record through the
+`#workspace` host its caller's repaint actually belongs to — `renderMainWorkspace` keys the record by
+the node it paints into, so the async column read that lands after the paint used to find no record and
+return silently, which is why the cell only filled on a page reload — and the same repaint now carries
+the register's live operation notice across its `outerHTML` swap, so the sentence that names what the
+create or the merge just did is still on screen when the column arrives. The visibility half of the
+FAQ procedure stays the documented divergence above.
 
 ---
 
