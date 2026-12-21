@@ -996,11 +996,11 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
           ? detailForm(locale, "resources", t(locale, "Add assignment", "افزودن تخصیص"), [
             { name: "resourceId", label: t(locale, "Resource ID", "شناسهٔ منبع"), required: true },
             { name: "roleId", label: t(locale, "Role ID", "شناسهٔ نقش") },
-            { name: "units", label: t(locale, "Budgeted units", "واحد بودجه‌ای"), placeholder: "0" },
+            { name: "units", label: t(locale, ...industrySayArgs("Budgeted units", "واحد بودجه‌ای")), placeholder: "0" },
             { name: "unitsPerTime", label: t(locale, "Units/Time", "واحد در زمان"), placeholder: "8" },
             { name: "unitsPerTimePeriod", label: t(locale, "Time Basis", "مبنای زمان"), options: [...TIME_UNITS] },
             { name: "hoursPerUnitsTimePeriod", label: t(locale, "Hours per Time Period", "ساعت در هر دوره"), placeholder: "8" },
-            { name: "plannedCost", label: t(locale, "Planned cost", "هزینهٔ برنامه‌ای"), placeholder: "0" },
+            { name: "plannedCost", label: t(locale, ...industrySayArgs("Planned cost", "هزینهٔ برنامه‌ای")), placeholder: "0" },
             { name: "currency", label: t(locale, "Currency", "ارز"), placeholder: "USD" },
             { name: "note", label: t(locale, "Note", "یادداشت"), wide: true },
           ])
@@ -1249,7 +1249,7 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
           { name: "name", label: t(locale, "Expense item", "قلم هزینه"), required: true },
           { name: "category", label: t(locale, "Category", "دسته"), required: true, value: "other", options: EXPENSE_CATEGORIES },
           { name: "currency", label: t(locale, "Currency", "ارز"), required: true, value: "USD" },
-          { name: "plannedCost", label: t(locale, "Planned cost", "هزینهٔ برنامه‌ای"), placeholder: "0" },
+          { name: "plannedCost", label: t(locale, ...industrySayArgs("Planned cost", "هزینهٔ برنامه‌ای")), placeholder: "0" },
           { name: "note", label: t(locale, "Note", "یادداشت"), wide: true },
         ])
         : controlBar(locale, [

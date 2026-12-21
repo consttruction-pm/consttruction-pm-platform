@@ -75,7 +75,6 @@ import { contextAddCommands, type ContextAddItem } from "./workspace-context-add
 // window→title table rather than a second list that can drift from it.
 import { WINDOW_TITLES, type DesktopCommand } from "./workspace-desktop-shell.js";
 import {
-import { activeIndustryLabel } from "./workspace-terminology.js";
   DEFAULT_TAB_GROUP_SPLIT,
   MAX_TAB_GROUP_SPLIT,
   MIN_TAB_GROUP_SPLIT,
@@ -106,6 +105,7 @@ import {
 } from "./workspace-wbs-clipboard.js";
 import { anchorPoint, openContextMenu, type ContextMenuItem } from "./workspace-context-menu.js";
 import { buildActivityNetwork, clampNetworkZoom, layoutActivityNetwork, NETWORK_ZOOM_MAX, NETWORK_ZOOM_MIN, readNetworkZoom, renderActivityNetwork, storeNetworkZoom, type ActivityNetworkRenderOptions } from "./workspace-network.js";
+import { activeIndustryLabel } from "./workspace-terminology.js";
 import {
   applyNetworkLayoutFile,
   buildNetworkLayoutFile,

@@ -58,8 +58,10 @@ export const INDUSTRY_TERMINOLOGY_LABELS: Record<
 /**
  * Every caption this tree prints for one of the four printed spellings.
  *
- * Keys are English because that is what the column model and the hand-written `say`/`t` calls carry;
- * the locale catalog then translates the result like any other label. The neutral "Budgeted or
+ * Keys are English because that is what the column model and the hand-written `say`/`t` calls carry.
+ * A locale catalog that holds the caption translates the result; one that holds only the other
+ * industry's spelling leaves the printed English standing (D-615 records which captions ship in
+ * another language at all). The neutral "Budgeted or
  * Planned" pair is included because it is what the pages printed before this module existed, and two
  * of them stand for a column that shows units in one view and cost in another, so they map to the
  * shared first word rather than guessing which of the two the reader means.
@@ -75,6 +77,11 @@ const CANONICAL_INDUSTRY_CAPTIONS: Record<string, IndustryLabelKey> = {
   "Planned Duration": "duration",
   "Budgeted or Planned Duration": "duration",
   "Budgeted or Planned": "budget",
+  // Three real paint sites spell the same caption in a lowercase casing; resolving them
+  // here means the field moves with the industry instead of being silently skipped.
+  "Budgeted units": "units",
+  "Planned cost": "cost",
+  "Budgeted cost": "cost",
 };
 
 export function industryLabelKeyOf(caption: string): IndustryLabelKey | null {

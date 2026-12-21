@@ -77,7 +77,6 @@ import {
   type PortfolioSelectionDialogState,
 } from "./workspace-portfolio.js";
 import {
-import { industrySayArgs } from "./workspace-terminology.js";
   defaultLevelResourcesDraft,
   type LevelResourcesDialogState,
 } from "./workspace-level-resources.js";
@@ -114,6 +113,7 @@ import {
   sortPublishRows,
   type PublishLayoutsDialogState,
 } from "./workspace-publish-layouts.js";
+import { industrySayArgs } from "./workspace-terminology.js";
 import {
   dictionaryRowsForRender,
   describeCodeDictionaryError,
@@ -2879,7 +2879,7 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
           <th>${esc(t(locale, "WBS", "WBS"))}</th><th>${esc(t(locale, "Level", "سطح"))}</th>
           <th>${esc(t(locale, "Baseline activities", "فعالیت‌های مبنا"))}</th>
           <th>${esc(t(locale, "Planned window", "بازهٔ زمانی‌شده"))}</th>
-          <th>${esc(t(locale, "Budgeted cost", "هزینهٔ بودجه‌شده"))}</th>
+          <th>${esc(t(locale, ...industrySayArgs("Budgeted cost", "هزینهٔ بودجه‌شده")))}</th>
           <th>${esc(t(locale, "Currency", "ارز"))}</th>
           <th>${esc(t(locale, "Source", "منبع"))}</th>
           <th>${esc(t(locale, "Summarized At", "زمان خلاصه‌سازی"))}</th>

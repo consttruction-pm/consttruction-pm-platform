@@ -85,6 +85,11 @@ test("the neutral spellings map to the printed column they stand for", () => {
   assert.equal(industryLabelKeyOf("Budgeted or Planned Duration"), "duration");
   // One header carries units in one view and cost in another, so it maps to the shared first word.
   assert.equal(industryLabelKeyOf("Budgeted or Planned"), "budget");
+  // Three paint sites in this tree spell the same caption in a lowercase casing; they resolve too, so a
+  // field is never left on the old vocabulary because its author typed "cost" instead of "Cost".
+  assert.equal(industryLabelKeyOf("Budgeted units"), "units");
+  assert.equal(industryLabelKeyOf("Planned cost"), "cost");
+  assert.equal(industryLabelKeyOf("Budgeted cost"), "cost");
   // A caption the printed page never spells belongs to the surface that owns it.
   for (const caption of [
     "Budgeted Labour Units",
@@ -144,6 +149,21 @@ test("the caption a page prints follows the stored industry in both languages", 
     fa: INDUSTRY_TERMINOLOGY_LABELS.planned.budget.fa,
   });
   assert.equal(activeIndustryLabel("Original Duration"), "Planned Duration");
+  // The assignment form and the summarize-baseline dialog print the lowercase casing; the industry still
+  // moves them, and both halves of the pair arrive from the same printed row.
+  assert.deepEqual(activeIndustryText("Budgeted units", "واحد بودجه‌ای"), {
+    en: "Planned Units",
+    fa: INDUSTRY_TERMINOLOGY_LABELS.planned.units.fa,
+  });
+  assert.deepEqual(activeIndustryText("Budgeted cost", "هزینهٔ بودجه‌شده"), {
+    en: "Planned Cost",
+    fa: INDUSTRY_TERMINOLOGY_LABELS.planned.cost.fa,
+  });
+  setIndustryTerminologySnapshot(budgeted());
+  assert.deepEqual(activeIndustryText("Planned cost", "هزینهٔ برنامه‌ای"), {
+    en: "Budgeted Cost",
+    fa: INDUSTRY_TERMINOLOGY_LABELS.budgeted.cost.fa,
+  });
   clearIndustryTerminologySnapshot();
 });
 

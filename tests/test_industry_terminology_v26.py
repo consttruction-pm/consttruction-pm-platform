@@ -188,6 +188,28 @@ def test_every_printed_caption_surface_reads_the_module(relative: str) -> None:
     assert "industrySayArgs(" in source, relative
 
 
+# Three real paint sites spell the printed caption in a lowercase casing. They resolve through the same
+# table, so the industry moves them too, and no bare literal may come back behind this test (D-615).
+LOWERCASE_SITES = (
+    ("apps/web/src/workspace-activity-details.ts", "Budgeted units", "واحد بودجه‌ای"),
+    ("apps/web/src/workspace-activity-details.ts", "Planned cost", "هزینهٔ برنامه‌ای"),
+    ("apps/web/src/workspace-dialogs.ts", "Budgeted cost", "هزینهٔ بودجه‌شده"),
+)
+
+
+@pytest.mark.parametrize("relative,english,persian", LOWERCASE_SITES)
+def test_a_lowercase_caption_variant_is_painted_through_the_module(
+    relative: str, english: str, persian: str
+) -> None:
+    source = (CHECKOUT_ROOT / relative).read_bytes().decode("utf-8")
+    bare = 't(locale, "%s", "%s")' % (english, persian)
+    wrapped = 't(locale, ...industrySayArgs("%s", "%s"))' % (english, persian)
+    assert bare not in source, (relative, english)
+    assert wrapped in source, (relative, english)
+    module = TERMINOLOGY_MODULE.read_bytes().decode("utf-8")
+    assert '"%s": ' % english in module, english
+
+
 def test_the_shell_reads_the_snapshot_and_applies_the_startup_window() -> None:
     source = (CHECKOUT_ROOT / "apps" / "web" / "src" / "main.ts").read_bytes().decode("utf-8")
     for symbol in (
