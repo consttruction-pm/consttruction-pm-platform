@@ -896,7 +896,9 @@ recorder were hoisted before the tool builder so the route and the tool share on
 code commit `9112a9db5`, docs commit `82b3d9295`. It was gated on three combined trees:
 `90f6517a2` (main `491476007`), `0d9b77fb5` (main `1f850eb93`, #2627 — it touches
 `production_runtime.py` and `preview/runtime.py`, merged without a conflict and re-gated leg by
-leg), and the shipped head `d3964c795` (main `f2064a310`, #2628 + #2629). Main's last delta is
+leg), and the branch tip `d3964c795` (main `f2064a310`, #2628 + #2629), which is the head the last
+gate ran on; the PR's final head was the docs-only `307c6bc78` and `c4cfe31c5` is the squash that
+landed, so no python differs between the gated tip and what is on `main`. Main's last delta is
 16 files under `apps/web/` and `docs/` and no file under `src/` or `tests/` — that is what makes the
 carry honest rather than assumed: legs A and B were re-run on `d3964c795` (**330 passed, 24
 skipped**) — a combined tree, since `merge-tree --write-tree` against main `f2064a310` predicts
@@ -916,7 +918,7 @@ and reading `runtime.ai_tool_names`), the stdio connector (**54** registrations 
 stderr printing 54) and the deployed Postgres runtime (**80** by the registry's declared arithmetic,
 77 + 3, the three ids bound to the one `knowledge_services` object that also serves the HTTP
 surface); both measurements were repeated on `0d9b77fb5` after the second merge, whose python the
-shipped head carries unchanged.
+gated tip carries unchanged.
 
 - Canonical service: `KnowledgeAPI` (`src/construction_pm/knowledge/api.py`) over
   `compose_knowledge_services()` (`src/construction_pm/knowledge/runtime.py`); code path
@@ -955,7 +957,7 @@ shipped head carries unchanged.
   specific register ("search the knowledge base for the critical path" still resolves to
   `schedule.critical_path`).
 - Tests on the gated tree (per leg, not summed — `tests/architecture` is inside leg A and one of its
-  files is inside leg D; legs A and B were then re-run on the shipped head `d3964c795` and gave the
+  files is inside leg D; legs A and B were then re-run on the gated tip `d3964c795` and gave the
   same 73 + 257 with the same 24 skips): A `tests/test_ai_action_knowledge_tools.py` (20 new) +
   `tests/architecture` (53, incl. 3 new) = **73 passed**; B `tests/knowledge` = **257 passed,
   24 skipped**; C the four intelligence suites = **363 passed**; D the document/audit/MCP/route-wiring/
@@ -984,5 +986,130 @@ shipped head carries unchanged.
 - Note on order: `import.*` is still the first §4 id absent and still waits on the whole-project
   import engine (#1799 / G-01 / G-02); scenario work belongs to line 2. This slice took the next
   bounded, unblocked family. The other ids the same open list names — `progress.read`/
-  `tracking.read`, `workspace.read`/`activity.read`/`project.read`, `schedule.calculate`/
-  `schedule.compare`, `cost.*`, `risk.create`/`risk.update`, `decision.*` — stay open.
+  `tracking.read` (closed by the record below, 2026-12-21),
+  `workspace.read`/`activity.read`/`project.read`, `schedule.calculate`/`schedule.compare`,
+  `cost.*`, `risk.create`/`risk.update`, `decision.*` — stay open.
+
+## Delivery record — `progress.read` / `tracking.read` (2026-12-21)
+
+**PR:** #2636 (`feat/ai-assistant-progress-tracking-read-2026-12-21`), branched from main
+`c4cfe31c5` (the `knowledge.*` squash), code commit `cbfc2e8f7`, merged main into the slice as
+`17a372e99` (main `2527aed38`, which carries #2631 ADM-004e, #2634 CB-58 and #2632 SC-42), docs
+commit on the same branch. The only overlap with main was the tracking construction: #2631 added the
+Admin Preferences General tab to the inline `TrackingReadModelService` build inside
+`build_project_lifecycle_wsgi_app`, which this slice had already replaced with
+`compose_tracking_read_api`, so the merge carried `general_settings` *into* the helper and both
+runtimes now pass their own `general_settings_policy` — keeping the assistant off the tab would have
+made it bucket weeks on a default the tracking page no longer uses. Main moved twice more after that
+merge (`2733cdb36` #2633, `32262b5d1` #2638); the delta from the merge-base is 26 files, all under
+`apps/web/` and `docs/` and **no file under `src/` or `tests/`**, which is what makes the gated head
+a real carry rather than an assumed one: every leg ran over python that lands byte-identically.
+
+This takes the `progress.read`/`tracking.read` entry out of the open-families list this roadmap
+carries (line 853 of the `document.*` record) and closes the two questions the Progress window
+answers that the assistant used to abstain on — "what is the data date and the last run" and "what
+does the tracking view say about this activity". Before the slice `build_ai_action_tools` had no
+progress dependency at all: the platform served `/tracking/read` and owned the run register, while
+the assistant could not reach either object. Both ids are `action="read"` on the existing
+`project.read` grant, which the `read` and `write` authorisation bundles already hold
+(`application/authorization.py:192` and `:199`), so the slice adds no permission to any surface.
+
+- Canonical services: `UpdateProgressService` (reached only through `.row` and `.list_runs`) and
+  `TrackingReadAPI`, both built at the family's single construction sites
+  `compose_update_progress_service` / `compose_tracking_read_api`
+  (`src/construction_pm/http/production_composition.py`); code path
+  `src/construction_pm/ai_action_progress_tools.py`. Preview and production bind the *one* tracking
+  object to the page and to the tool, so a week total the assistant quotes is the week total the bar
+  chart shows — pinned in `tests/architecture/test_production_runtime_progress_wiring.py`, which also
+  refuses a second composition and pins that the helpers return `None` for the shapes they cannot
+  back. The assistant's service is composed with `progress_api=None` (the collaborator whose two
+  write paths append a progress event); the HTTP route keeps its real one.
+- What each id does: `progress.read` answers the data date, the last run of the register and the
+  activity's progress rows; `tracking.read` projects the tracking view over `scale`/`group_by`/
+  `sort`/`direction`/`limit`, with the tool's own page bounds, a full page naming itself `truncated`,
+  chart-only sections reported as omitted rather than left out quietly, and any write-shaped field
+  refused by name before either store opens. `tests/test_ai_action_progress_tools.py` counts the
+  service methods a read touches through a wrapper rather than trusting the contract, and re-reads the
+  project after two turns to show the settings revision and every row count unchanged.
+- Three surfaces, measured: the preview composition carries both ids (**58** unique tools read from
+  `runtime.ai_tool_names`, up from 56), the stdio connector carries neither (**54**, unchanged —
+  `mcp_server_cli.main()` passes no `progress` keyword, and the run register it would read is the
+  SQLite table the dialog owns), and the deployed Postgres runtime composes **81** by the registry's
+  arithmetic — 80 plus `tracking.read` alone. This is the first family the *engine* splits rather
+  than the surface: `compose_update_progress_service` returns `None` unless
+  `activities.connection` is a real `sqlite3.Connection`, so `progress.read` is absent from Postgres
+  while `tracking.read` is present. Both numbers and the split are gap 6 of the registry, not a claim
+  made here.
+- Product repairs found by the slice, not workarounds around it:
+  (1) `tracking.read` first returned the live `TrackingRequest` inside its validated payload, and a
+  resolution publishes that payload as the JSON command text the deterministic parser reads, so a
+  Persian sentence about the tracking view ended in `TypeError: Object of type TrackingRequest is not
+  JSON serializable` instead of an answer. The validated payload is plain values now and `execute`
+  rebuilds the request through the same `_tracking_request` helper that validated it; the old shape
+  passed every behavioural assertion the family had, which is how it survived to the routing layer.
+  (2) The preview runtime kept its tracking model inside the `if ai_actions_enabled:` gate, so a boot
+  with `CUBI_AI_ACTIONS_ENABLED` unset served no `/tracking/read`; the model moved out and both
+  compositions share it. (3) The `general_settings` carry described above.
+- Ten-language routing: two new concepts in `intelligence/concepts.py`, `progress_state` and
+  `tracking_view` (the `progress` concept itself predates the slice), plus two `TOOL_HINTS` entries and
+  a `SEGMENT_CONCEPTS` fallback. Twenty
+  sentences (one per supported language per surface) and six bare-word requests resolve to the pair;
+  every one was printed off the engine before being transcribed, because detection can override the
+  caller's language — Turkish needs two markers, Spanish wins only at `spanish >= 2 and spanish >=
+  french`, and a `de`/`fr` base from `knowledge_locales.detect_locale` answers at 0.75 confidence
+  regardless, which is why `takip görünümü göster` and `afficher la vue de suivi` are not in the
+  fixtures. Three single-file mutants, each restored byte-for-byte, say which annotation carries it:
+  deleting the two `_concept` blocks turns **15** of the 30 routing ids red, deleting the tracking
+  hint *and* its segment fallback turns **14** red (either alone turns none, which is why both are
+  kept), and deleting the two `TOOL_HINTS` rows turns **3** red — the Arabic and German progress
+  sentences plus the signature assertion. Two guard tests keep the pair from stealing
+  `document.search`, `audit.read` or a critical-path request that names the schedule, and
+  `test_a_sentence_that_names_both_surfaces_is_answered_by_the_one_it_names` pins the deliberate
+  tracking answer for "search the tracking view for the critical path".
+- Tests on the gated tree (per leg, never summed — `tests/architecture` is inside leg A and
+  `tests/test_ai_action_knowledge_tools.py` is inside leg D). The legs ran on the working tree at
+  `17a372e99` plus this record's own source change (the payload-shape repair) and the routing tests,
+  which the branch's next commit carries, so the tree the gate measured is the tree that lands:
+  A `tests/test_ai_action_progress_tools.py` (68, the file this slice created) +
+  `tests/test_ai_action_tool_registry.py` (8) + `tests/architecture` (60, incl. the 7 new
+  `test_production_runtime_progress_wiring.py`) = **136 passed**; B `tests/knowledge` = **257 passed,
+  24 skipped**; C the four intelligence suites = **394 passed**, of which the language suite collects
+  236 on this tree; D the knowledge/document/audit/MCP-composition/plugin-package batch =
+  **82 passed**; E orchestration + preview assistant turn = **25 passed**; F the five
+  P6-week-start / tracking-model / tracking-route / resource-explorer suites this slice edits through
+  = **162 passed**. All six exits 0. Leg B's 24 skips carry one reason counted from the `-rs` report,
+  `KNOWLEDGE_TEST_POSTGRES_DSN is not configured` (24 of 24), and this host has no server on 5432 or
+  5433; CI carries the Postgres legs and the combined-tree gate.
+- Anchor drift: the registry's `checked 58 drift 0` sweep reads each row's `tool_name` line out of
+  `git show origin/main:<module>` and, for a module that enters `main` with its own slice, falls back
+  to the working tree and names that module in its output. The instrument was validated against a
+  known-positive before its green was believed: planting `#L490 → #L400` in a copy of the registry
+  makes it report `planted 1 stale anchor -> checked 58 drift 1 ['progress.read']`, so "drift 0" on
+  the real file means the rows are pinned, not that the scanner matched nothing. The payload-shape
+  repair moved both anchors (470/636 → 490/649) because the helper it added sits above both builders.
+- CI on the exact head `17a372e99`: `test (3.11)`, `test (3.12)`, `test (3.13)`, `postgres`, all four
+  `typecheck` jobs and the Vercel preview-comments check are SUCCESS. The two `Vercel – …` deployment
+  rows are FAILURE, and `build :: failure` reproduces on main's own head `32262b5d1` with every other
+  job green, so the red belongs to the deployment credentials on this account and not to this slice;
+  `main` carries no branch protection, so no required check was waived.
+- Status: `WIRED_READ`. Remaining gaps, each with its own owner decision: (1) `progress.read` cannot
+  exist on the deployed Postgres runtime while the run register stays a SQLite table
+  (`update_progress_persistence.py`), so the same sentence is answered on preview and abstained on in
+  production — the fix is a Postgres-backed register, not a second writer here; (2) the stdio
+  connector carries neither id, and whether it should is the same surface question the `document.*`
+  and `knowledge.*` rows leave open; (3) a verb-first sentence ("update progress") is still decided by
+  its verb and answered `AMBIGUOUS` with `/activity.update` and `/relationship.update`, identically
+  with and without the pair registered — registry gap 10, whose remedy is an exact-phrase priority in
+  the engine and therefore costs other families' answers; (4) `tests/knowledge` posts the same 24
+  Postgres-corpus skips here as in the previous slice; (5) the deployed-browser evidence that would
+  raise these rows to `LIVE_VERIFIED` is unchanged (Table E gaps 2/7).
+- Docs in the same slice: `ASSISTANT_TOOL_REGISTRY.md` Table E rows for the two ids, the twenty-two-id
+  text, the 54/58/81 counts and their re-measurement, the side-effect paragraph the pair forced
+  (a write path sitting next to a `none` claim), the routing paragraph with its three mutant counts,
+  the JSON-payload defect written up where a reader of that table will meet it, gap 6 rewritten for
+  the engine split and the `project.read` bundle lines, new gap 10, the anchor-drift provenance clause
+  and two new re-derive commands; `QODER-CONNECTION.md` gap 5 (why the connector is still 54);
+  `INSTALL-AND-VERIFY.md` a note that 54 after this slice is correct rather than stale.
+- Note on order: `import.*` is still the first §4 id absent and still waits on the whole-project
+  import engine (#1799 / G-01 / G-02); scenario work belongs to line 2. The next bounded, unblocked
+  family this list now points at is `workspace.read`/`activity.read`/`project.read`.

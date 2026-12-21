@@ -22,6 +22,7 @@ What this suite holds the pair to:
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -912,6 +913,54 @@ def test_the_layout_the_caller_asked_for_is_the_layout_that_was_read() -> None:
         # A name that means "no grouping" is honoured rather than refused.
         assert unit.answer("tracking.read", {"group_by": "none"})["layout"]["group_by"] is None
         assert unit.answer("tracking.read", {"scale": " DAY "})["layout"]["scale"] == "day"
+    finally:
+        unit.close()
+
+
+def test_a_validated_payload_is_the_plain_shape_the_assistant_publishes() -> None:
+    """``/tracking.read {...}`` is JSON text, so a validated payload cannot hold a live object.
+
+    This family's first version returned the canonical ``TrackingRequest`` instance inside the
+    payload that ``validate_payload`` hands back. The language engine turns a resolved command's
+    payload into the structured command text the deterministic parser understands, and
+    ``json.dumps`` raised ``TypeError: Object of type TrackingRequest is not JSON serializable``:
+    a Persian sentence about the tracking view ended its turn in an exception instead of an
+    answer. The request is still built and validated here, because a bad choice has to be refused
+    before any store opens -- what changed is that ``execute`` rebuilds it from the same
+    normalised fields (``_tracking_request``), so no rule is applied twice in two ways.
+    """
+
+    unit = _Unit(tracking_read_api=_tracking_api(count=6))
+    try:
+        for name in PROGRESS_TOOL_NAMES:
+            empty = dict(unit.tools[name].validate_payload({}))
+            assert json.loads(json.dumps(empty, ensure_ascii=False)) == empty, name
+            assert not any(isinstance(value, TrackingRequest) for value in empty.values()), name
+
+        tool = unit.tools["tracking.read"]
+        validated = dict(
+            tool.validate_payload(
+                {
+                    "scale": "DAY",
+                    "sort": "total_float",
+                    "direction": "desc",
+                    "group_by": "wbs",
+                    "limit": 4,
+                }
+            )
+        )
+        published = json.loads(json.dumps(validated, ensure_ascii=False))
+        assert published == validated, "the published form loses nothing the validator settled"
+        ctx = unit.context
+        tool.validate_scope(published, ctx)
+        page = dict(tool.execute(published, _proposal(tool, ctx), "idem-json-roundtrip", ctx))
+        assert page["layout"] == {
+            "scale": "day",
+            "group_by": "wbs",
+            "sort": "total_float",
+            "direction": "desc",
+        }, page["layout"]
+        assert page["limit"] == 4 and page["count"] == 4 and page["truncated"] is True
     finally:
         unit.close()
 

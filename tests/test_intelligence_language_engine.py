@@ -14,6 +14,7 @@ prove exactly that, with sockets patched out.
 """
 from __future__ import annotations
 
+import json
 import re
 import socket
 from pathlib import Path
@@ -918,4 +919,248 @@ def test_the_corpus_does_not_hijack_a_request_about_a_specific_register(
     )
     assert resolution.command is not None, (resolution.code, resolution.reply)
     assert resolution.command.command_name == "schedule.critical_path"
+
+
+# The ten requests for each of the two progress surfaces (#2636, Help "Update Progress"
+# and "Tracking"). One sentence per language, each naming only its own surface, so a
+# resolved answer can only come from the concept pair and not from a shared word. Every
+# sentence and every payload below was printed by the engine over this tree first; the
+# Turkish and French tracking sentences in particular are the wording the detector reads
+# as its own language, which ``takip görünümü göster`` and ``afficher la vue de suivi``
+# are not - the engine answers those as German and Spanish, so they are not used here.
+PROGRESS_STATE_SENTENCES: dict[str, str] = {
+    "fa": "نمایش وضعیت پیشرفت",
+    "en": "show the progress state",
+    "ar": "اعرض حالة التقدم",
+    "tr": "ilerleme durumu göster",
+    "fr": "afficher l'état d'avancement",
+    "de": "Fortschrittsstatus anzeigen",
+    "es": "mostrar el estado del avance",
+    "ru": "показать состояние прогресса",
+    "zh": "显示进度状态",
+    "hi": "प्रगति स्थिति दिखाएँ",
+}
+
+TRACKING_VIEW_SENTENCES: dict[str, str] = {
+    "fa": "نمایش جدول پیگیری",
+    "en": "show the tracking view",
+    "ar": "اعرض لوحة المتابعة",
+    "tr": "bu takip tablosunu göster",
+    "fr": "afficher le tableau de suivi du projet",
+    "de": "Tracking-Ansicht anzeigen",
+    "es": "mostrar la vista de seguimiento",
+    "ru": "показать таблицу отслеживания",
+    "zh": "显示跟踪视图",
+    "hi": "ट्रैकिंग दृश्य दिखाएँ",
+}
+
+# The defaults each tool's own validator fills in, printed rather than assumed.
+PROGRESS_STATE_PAYLOAD = {"runs": 3}
+TRACKING_VIEW_PAYLOAD = {
+    "scale": "week",
+    "group_by": None,
+    "sort": "start",
+    "direction": "asc",
+    "limit": 10,
+}
+
+
+@pytest.fixture(scope="module")
+def progress_tools() -> dict:
+    """The real pair, built by the composition helpers the two runtimes call.
+
+    Routing reads only what a family publishes - id, description, input schema - so the
+    stores behind the services stay empty here. What is not stubbed is the shape: the
+    ``ProgressToolDependencies`` and both tools come from ``build_progress_tools``, so a
+    description or schema change moves this test's answer the same way it moves the
+    assistant's.
+    """
+
+    import sqlite3
+
+    from construction_pm.ai_action_activity_tools import (
+        SQLiteAIActionExecutionIdempotencyStore,
+    )
+    from construction_pm.ai_action_progress_tools import (
+        ProgressToolDependencies,
+        build_progress_tools,
+    )
+    from construction_pm.application.authorization import default_project_policy
+    from construction_pm.backend_p0.transactions import SQLiteTransactionManager
+    from construction_pm.http.production_composition import (
+        compose_tracking_read_api,
+        compose_update_progress_service,
+    )
+
+    class _ConnectionHolder:
+        def __init__(self, connection: sqlite3.Connection) -> None:
+            self.connection = connection
+
+    connection = sqlite3.connect(":memory:")
+    policy = default_project_policy()
+    tools = build_progress_tools(
+        dependencies=ProgressToolDependencies(
+            authorization_policy=policy,
+            update_progress_service=compose_update_progress_service(
+                activities=_ConnectionHolder(connection),
+                settings_repository=object(),
+                assignments=None,
+                progress_api=None,
+                schedule_facts_provider=lambda *_: {},
+                calendar_registry_factory=None,
+                authorization_policy=policy,
+            ),
+            tracking_read_api=compose_tracking_read_api(
+                activity_master_repository=_ConnectionHolder(connection),
+                schedule_facts_provider=lambda *_: {"activities": {}},
+                authorization_policy=policy,
+            ),
+        ),
+        idempotency_store=SQLiteAIActionExecutionIdempotencyStore(connection),
+        transaction_manager=SQLiteTransactionManager(connection),
+    )
+    try:
+        yield {tool.tool_name: tool for tool in tools}
+    finally:
+        connection.close()
+
+
+@pytest.mark.parametrize("code", ASSISTANT_LANGUAGES)
+def test_a_progress_state_request_finds_its_registered_command(
+    code: str, live_tools: dict, progress_tools: dict
+) -> None:
+    registry = {**live_tools, **progress_tools}
+    resolution = resolve_request(
+        PROGRESS_STATE_SENTENCES[code], tools=registry, language=code, today="2026-12-21"
+    )
+    assert resolution.status == "resolved", (code, resolution.code, resolution.reply)
+    assert resolution.command.command_name == "progress.read"
+    assert resolution.language == code
+    assert dict(resolution.command.payload) == PROGRESS_STATE_PAYLOAD
+    # The structured form the deterministic parser understands has to survive a JSON round
+    # trip, which is what a validated payload full of live service objects would not do.
+    assert resolution.command.command_text() == '/progress.read {"runs":3}'
+
+
+@pytest.mark.parametrize("code", ASSISTANT_LANGUAGES)
+def test_a_tracking_view_request_finds_its_registered_command(
+    code: str, live_tools: dict, progress_tools: dict
+) -> None:
+    registry = {**live_tools, **progress_tools}
+    resolution = resolve_request(
+        TRACKING_VIEW_SENTENCES[code], tools=registry, language=code, today="2026-12-21"
+    )
+    assert resolution.status == "resolved", (code, resolution.code, resolution.reply)
+    assert resolution.command.command_name == "tracking.read"
+    assert resolution.language == code
+    assert dict(resolution.command.payload) == TRACKING_VIEW_PAYLOAD
+    assert json.loads(resolution.command.command_text().split(" ", 1)[1]) == TRACKING_VIEW_PAYLOAD
+
+
+def test_the_progress_pair_leaves_the_other_read_families_their_own_requests(
+    live_tools: dict, progress_tools: dict, document_tools: dict, audit_tools: dict
+) -> None:
+    # The pair is the largest addition to the read side this line has made, so the claim that
+    # matters is the negative one: with both ids registered, a document and an audit sentence
+    # still reach the commands that already answered them.
+    registry = {**live_tools, **document_tools, **audit_tools, **progress_tools}
+    for name, sentence in (
+        ("document.search", DOCUMENT_LIBRARY_SENTENCES["en"]),
+        ("audit.read", AUDIT_SENTENCES["en"]),
+    ):
+        resolution = resolve_request(sentence, tools=registry, language="en", today="2026-12-21")
+        assert resolution.status == "resolved", (name, resolution.code, resolution.reply)
+        assert resolution.command.command_name == name, resolution.reply
+
+
+def test_the_progress_pair_leaves_a_critical_path_request_with_the_schedule(
+    live_tools: dict, progress_tools: dict
+) -> None:
+    # ``tracking_view`` sits in the ``schedule`` domain and shares no float or critical wording
+    # with the schedule tools, so a sentence that names only the critical path is unaffected by
+    # the pair being present.
+    registry = {**live_tools, **progress_tools}
+    resolution = resolve_request(
+        "which activities are on the critical path",
+        tools=registry,
+        language="en",
+        today="2026-12-21",
+    )
+    assert resolution.status == "resolved", (resolution.code, resolution.reply)
+    assert resolution.command.command_name == "schedule.critical_path"
+
+
+def test_a_sentence_that_names_both_surfaces_is_answered_by_the_one_it_names(
+    live_tools: dict, progress_tools: dict
+) -> None:
+    # Deliberate, and pinned so the next wording change is a decision rather than a surprise:
+    # an engineer who asks for the tracking view *about* the critical path gets the tracking
+    # page's own float column, because the sentence named the window. The reverse sentence -
+    # no window named - stays with ``schedule.critical_path`` above.
+    registry = {**live_tools, **progress_tools}
+    resolution = resolve_request(
+        "search the tracking view for the critical path",
+        tools=registry,
+        language="en",
+        today="2026-12-21",
+    )
+    assert resolution.status == "resolved", (resolution.code, resolution.reply)
+    assert resolution.command.command_name == "tracking.read"
+
+
+@pytest.mark.parametrize(
+    "code,text,wanted",
+    [
+        ("en", "progress", "progress.read"),
+        ("en", "progress runs", "progress.read"),
+        ("en", "what does the tracking table say", "tracking.read"),
+        ("en", "tracking", "tracking.read"),
+        ("fa", "پیشرفت", "progress.read"),
+        ("fa", "پیگیری", "tracking.read"),
+    ],
+)
+def test_a_bare_surface_word_reaches_the_tool_that_reads_it(
+    code: str, text: str, wanted: str, live_tools: dict, progress_tools: dict
+) -> None:
+    # The shortest requests an engineer types are the window's own name with no verb at all.
+    # On the 17-tool registry these words went elsewhere or nowhere: "progress" answered
+    # ``schedule.health_summary`` and the Persian پیگیری was NO_MATCH, so the sentence had no
+    # command to offer. Measured here, with the pair registered.
+    registry = {**live_tools, **progress_tools}
+    resolution = resolve_request(text, tools=registry, language=code, today="2026-12-21")
+    assert resolution.status == "resolved", (code, text, resolution.code, resolution.reply)
+    assert resolution.command.command_name == wanted
+
+
+def test_the_pair_are_annotated_on_their_own_subject_words(progress_tools: dict) -> None:
+    # Where the routing above comes from: the lexicon has to hand each tool its concept, and the
+    # concepts are what the ten-language tables carry. Deleting the two ``_concept`` entries from
+    # ``intelligence/concepts.py`` turns twelve of these routing tests red - the count the next
+    # reader should expect if this assertion is ever edited to "the hints do this".
+    from construction_pm.intelligence.language import tool_signature
+
+    signatures = {name: tool_signature(tool) for name, tool in progress_tools.items()}
+    assert signatures["progress.read"].concepts >= {"progress_state", "progress"}
+    assert signatures["tracking.read"].concepts >= {"tracking_view"}
+    # Neither tool borrows a write verb from its annotation: ``action`` is what the capability
+    # grant and the approval path read, and a drift to "update" would make a read look like one.
+    for name, signature in signatures.items():
+        assert signature.action == "read", name
+
+
+def test_an_ambiguously_verbed_request_keeps_the_answer_it_had_before_the_pair(
+    live_tools: dict, progress_tools: dict
+) -> None:
+    # Pre-existing, and pinned so it stays visible: "update progress" is decided by the verb, so
+    # the engine offers the two write commands - identically with and without the pair
+    # registered, measured on the 17-tool registry alone. The phrase is the dialog's own name, so
+    # the honest remedy is an exact-phrase priority in the engine, not a new alias here; the gap
+    # is recorded in the registry document rather than quietly answered by renaming the concept.
+    registry = {**live_tools, **progress_tools}
+    resolution = resolve_request(
+        "update progress", tools=registry, language="en", today="2026-12-21"
+    )
+    assert resolution.status == "clarification", (resolution.code, resolution.reply)
+    assert resolution.code == "AMBIGUOUS"
+    assert set(resolution.options) == {"/activity.update", "/relationship.update"}, resolution.options
 

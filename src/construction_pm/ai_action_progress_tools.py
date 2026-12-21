@@ -266,6 +266,26 @@ def _group_by(value: object) -> str | None:
     raise AIActionRuntimeError("PROGRESS_TOOL_GROUP_BY_INVALID")
 
 
+def _tracking_request(payload: Mapping[str, object]) -> TrackingRequest:
+    """The canonical tracking request, normalised and validated from this tool's own fields.
+
+    Called twice on a turn - once by ``validate_payload``, where a bad choice has to be refused
+    before any store opens, and once by ``execute``. The second call is not a second rule: the
+    fields it reads are already the normalised ones, so it answers the same request back.
+    """
+
+    request = TrackingRequest(
+        scale=_choice(payload.get("scale"), field="SCALE", allowed=TRACKING_SCALES, default="week"),
+        group_by=_group_by(payload.get("group_by")),
+        sort=_choice(payload.get("sort"), field="SORT", allowed=TRACKING_SORTS, default="start"),
+        direction=_choice(
+            payload.get("direction"), field="DIRECTION", allowed=TRACKING_DIRECTIONS, default="asc"
+        ),
+    )
+    request.validate()
+    return request
+
+
 def _provenance(
     auth: AuthorizationContext,
     context: AIActionRuntimeContext,
@@ -515,24 +535,17 @@ def build_tracking_read_tool(
 
     def validate_payload(payload: Mapping[str, object]) -> Mapping[str, object]:
         payload = _refuse_unknown_fields(payload, _TRACKING_FIELDS)
-        request = TrackingRequest(
-            scale=_choice(
-                payload.get("scale"), field="SCALE", allowed=TRACKING_SCALES, default="week"
-            ),
-            group_by=_group_by(payload.get("group_by")),
-            sort=_choice(
-                payload.get("sort"), field="SORT", allowed=TRACKING_SORTS, default="start"
-            ),
-            direction=_choice(
-                payload.get("direction"),
-                field="DIRECTION",
-                allowed=TRACKING_DIRECTIONS,
-                default="asc",
-            ),
-        )
-        request.validate()
+        request = _tracking_request(payload)
         return {
-            "request": request,
+            # The validated payload is the shape a resolution publishes (``/tracking.read {...}``)
+            # and the shape a proposal record carries, so it holds plain values only. ``execute``
+            # rebuilds the canonical request from these same fields; both sides go through
+            # ``_tracking_request``, so a field cannot be normalised one way when it is checked and
+            # another when it is read.
+            "scale": request.scale,
+            "group_by": request.group_by,
+            "sort": request.sort,
+            "direction": request.direction,
             "limit": _integer(
                 payload.get("limit"),
                 field="LIMIT",
@@ -555,7 +568,7 @@ def build_tracking_read_tool(
     ) -> Mapping[str, object]:
         auth = _checked_scope(context, dependencies)
         _checked_execution(proposal, context)
-        request = payload["request"]
+        request = _tracking_request(payload)
         limit = int(payload["limit"])
         scope = BackendScope(auth.tenant_id, auth.project_id, _revision(context))
         provenance = _provenance(
