@@ -93,11 +93,13 @@ const SCRIPT = {
 const LATIN_OK = new Set(["WBS", "EPS", "OBS", "OBS…", "Gantt / Charts", "What-If", "PDF", "URL", "CUBI Modern 3D", "—"]);
 
 /**
- * Measured menu-title reach, out of the eight triggers the bar renders (File, Edit, View, Project,
- * Organization, Tools, Admin, Help). These are the resolver's real numbers for the eight titles, not a
- * target: "Admin" has no translation in any catalog, and the German and Chinese tables stop short of
- * "Organization". A locale that drops below its row is a regression in routing; a locale rising above it is
- * a language pack landing, which raises this table and the ledger together.
+ * Measured menu-title reach over the seven triggers this witness actually renders (File, Edit, View, Project,
+ * Organization, Tools, Help - the shell's eighth family, Admin, is role-gated at workspace-desktop-shell.ts:1985
+ * and a planner session is never served it, which scenario 03 asserts). These are the resolver's real numbers for
+ * those seven, not a target: the German and Chinese sentence tables stop short of "Organization", so they sit at 6,
+ * and every catalog locale resolves all seven, so they sit at 7. "Admin" itself has no entry in any catalog, which
+ * is why the row is stated over the rendered bar. A locale that drops below its row is a regression in routing; a
+ * locale rising above it is a language pack landing, which raises this table and the ledger together.
  */
 const MENU_TITLE_FLOOR = { de: 6, zh: 6, ru: 7, fr: 7, ja: 7, ko: 7, ar: 7, tr: 7 };
 
@@ -360,7 +362,15 @@ async function main() {
       await enterWorkspace(page);
       await pinWorkspaceLanguage(page, "en");
       const triggers = await menuTriggers(page);
-      assert(triggers.length >= 8, `the menu bar rendered ${triggers.length} triggers`);
+      // Eight menu families are declared, and the eighth is role-gated: workspace-desktop-shell.ts:1985-1988
+      // pushes `administration` only when the session's server-issued `caps.canAdminister` is true. This witness
+      // signs in as the planner persona, so the expectation is seven named families rather than a floor, and the
+      // gated family is asserted absent: a bar that served `administration` to a planner would be a permission
+      // leak surfacing through a locale test, which is worth more here than a passing count.
+      const expected = persona === "admin" ? 8 : 7;
+      assert(triggers.length === expected, `the menu bar rendered ${triggers.length} triggers for the ${persona} persona, expected ${expected}`);
+      const families = triggers.map((trigger) => trigger.id);
+      assert(!families.includes("administration") || persona === "admin", `the ${persona} persona was served the administration menu`);
       enTriggers = byId(triggers);
       const root = await rootState(page);
       assert(root.dir === "ltr", `English root direction is ${root.dir}`);
