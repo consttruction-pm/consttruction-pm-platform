@@ -670,6 +670,121 @@ surface decision, not a decorative control; it is recorded here instead of half-
 V-1 still governs grading: the choice is not a permission and is evaluated from the stored
 row, never from what `GLOBAL_ADMIN` happens to see.
 
+### D-613 — The Earned Value tab: what an unset cell means, and which call each answer reaches
+
+ch.12 printed p.7 (of 49) walks the administrator to the tab - "2. Click the
+Earned Value tab." - and names its three sections in order: "In the Technique
+for Computing Performance Percent Complete section, select the default
+completion percentage method you want to use for computing earned-value percent
+complete", "In the Technique for Computing ETC section, select the default
+method for computing earned value estimate-to-complete", "In the Earned Value
+Calculation section, choose how you want to calculate earned value." - closing
+with the one sentence that makes the third section measurable: "The current
+dates options use the Start/Finish dates for an activity or resource
+assignment." G57530-01 ch.4 printed p.5 (of 7) carries that procedure word for
+word. ch.14 printed p.57 (of 187) is the tab's own definition: "The Earned
+Value tab enables you to specify default settings for calculating earned
+value.", then five performance techniques, five ETC techniques - including "PF
+=: ... If you choose this option, type a factor in the PF field." - and the
+"When calculating earned value from a baseline use" choice. Printed p.56
+(Duplicates) and p.58 (Edit Cell Borders) carry neither the tab nor the PF
+field, and the Tip's other half - the per-project baseline - is printed on
+p.58. `tests/test_p6_earned_value_defaults_v26.py::test_the_help_pages_this_unit_quotes_carry_its_sentences`
+reads every quoted sentence back from the page whose own footer names it and
+asserts the two neighbours stay empty.
+
+**Defaults, so an answer a caller names still outranks the cell.** Both pages
+call the tab "default settings", and every shipped caller already passes its
+own choice. The stored technique therefore decides only the calls that name
+none (`src/construction_pm/p6_baseline_capture.py:355-371`,
+`src/construction_pm/p6_earned_value_read_model.py:530-536`), which
+`::test_a_caller_that_names_a_method_keeps_its_own_answer` measures against the
+same scenario with the tab moved.
+
+**No page prints a starting value.** Unlike the summarization section on printed
+p.108, which closes its `By calendar` entry with "This option is selected by
+default.", p.57 prints no starting choice for any of the three sections. An
+unset cell therefore stores the three values CUBI measured with the day before
+this module existed - `ACTIVITY_PERCENT_COMPLETE`, `REMAINING_COST`,
+`PLANNED_VALUES_PLANNED_DATES`
+(`src/construction_pm/p6_earned_value_defaults.py:124-126`) - and
+`::test_an_unset_tab_measures_exactly_what_cubi_measured_without_one` compares
+a whole scenario's canonical payload against the same scenario run with no tab
+at all, so "unset" is measured rather than declared.
+
+**PF exists only in the branch that prints a PF field.** p.57 asks for a factor
+under `PF =` and prints nothing about the other four techniques, so the write
+refuses a factor under a technique that has no PF field
+(`ADMIN_EV_PERFORMANCE_FACTOR_UNUSED`) and refuses `PF =` with no factor
+(`ADMIN_EV_PERFORMANCE_FACTOR_REQUIRED`); a factor that is not a positive finite
+number is `INVALID_ADMIN_EARNED_VALUE_FACTOR`, and a refused write changes
+neither the stored row nor the next read.
+
+**Writing is strict, reading is forgiving, and neither rewrites a measurement.**
+The write refuses anything outside the printed lists
+(`UNSUPPORTED_ADMIN_EARNED_VALUE_TECHNIQUE`, `UNSUPPORTED_ADMIN_EARNED_VALUE_MODE`)
+and a field the tab has never had (`UNKNOWN_ADMIN_EARNED_VALUE_FIELD`), naming
+the control with the page's own label, while the row and the read stay exactly
+as they were
+(`::test_the_served_dialog_changes_the_next_served_measurement`). Reading a
+damaged cell is deliberately softer: `from_json`
+(`src/construction_pm/p6_earned_value_defaults.py:324-371`) skips a field it
+cannot take rather than raise, so one bad cell cannot make the whole
+preferences record unreadable, and a technique the tab does not print reads
+back as the unset tab. A value that reaches the engine without passing through
+a cell is another matter: the core's sixth technique `RESOURCE_CURVE`, which
+p.57 leaves out of the dialog while `src/construction_pm/scheduling/evm_source.py`
+keeps it for a WBS setting or an explicit caller, is honoured for a row an
+older vocabulary left behind, and a technique the core cannot measure at all
+falls back to the shipped `ACTIVITY_PERCENT_COMPLETE`
+(`::test_the_performance_section_stamps_a_captured_row_that_named_none`).
+
+**The mode selects the series and the spread window, never a stored bucket.** A
+period bucket's dates are part of the stored fact, so a current-dates answer
+moves the linear spread
+(`src/construction_pm/scheduling/evm_source.py:469-470`, built at `:1201`) and
+changes which series is read
+(`src/construction_pm/p6_earned_value_read_model.py:356-390`), while
+`::test_a_stored_bucket_keeps_its_dates_under_every_answer` shows every stored
+row keeping its dates under all three answers. An incomplete or reversed
+current window falls back to the baseline window rather than inventing dates.
+
+**Held, with its reason:** which baseline a project measures on. The Tip on
+ch.12 printed p.7 defers it - "For each project, earned value is calculated
+using the project baseline or each user's defined primary baseline, depending
+on a preference setting on the Settings tab of Project Details." - and printed
+p.58 states the same as a per-project preference. That is the project Settings
+row's state, not this tab's, so the unit records the boundary instead of
+half-owning it.
+
+Status: implemented. `src/construction_pm/p6_earned_value_defaults.py` (new)
+holds the vocabularies (`:94-123`), the label tables read from p.57
+(`:130-163`), `EarnedValueDefaults` (`:263-432`), the policy and its store
+binder (`:436-465`);
+migration step 69, `admin-earned-value-defaults`
+(`src/construction_pm/deployment/migrations.py:2216-2221`), adds the cell to the
+revision-guarded row (`src/construction_pm/administration_persistence.py:537`,
+validated at `:694`, in the DTO at `:730`, DDL at `:1728` and `:3233`, read by
+both stores at `:1974` and `:3419`); the preferences PUT merges a named group
+over the stored tab and refuses a field the tab does not have
+(`src/construction_pm/http/project_lifecycle_routes.py:7814`, `:7916-7919`,
+`:8472`); both runtimes hand the policy to both surfaces
+(`src/construction_pm/preview/runtime.py:2237`, `:2291`;
+`src/construction_pm/deployment/production_runtime.py:1373`, `:1538`); the
+whole-row rewrites carry the tab
+(`src/construction_pm/administration_application.py:348`, `:726`, `:926`); and
+the dialog ships the section with its notice
+(`apps/web/src/workspace-administration.ts:6073`, `:6123`) drawing its labels
+from the same tables. Witnesses:
+`tests/test_p6_earned_value_defaults_v26.py` (new, 14 legs) beside
+`tests/test_admin_general_options_v26.py`,
+`tests/test_migrations_summarize_store.py`,
+`tests/test_summarize_periods_v26.py` and
+`tests/test_postgres_administration_store.py`. V-1 still governs grading:
+nothing here is a permission, and every effect is evaluated from the stored
+row, not from what the dialog happens to show.
+
+
 ---
 
 ## Unit 5 — Consent Notices

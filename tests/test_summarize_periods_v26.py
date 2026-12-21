@@ -102,6 +102,8 @@ _PG_ROW = (
     "2026-12-05T00:00:00+00:00",
     "preview-admin",
     "{}",
+    # Step 69's Earned Value cell, appended last for the same reason this cell was.
+    "{}",
 )
 
 
@@ -451,8 +453,17 @@ def test_the_postgres_statement_binds_the_section_as_one_cell_before_the_cas() -
     assert "summarize_periods = EXCLUDED.summarize_periods" in statement
     cell = json.loads(params[24])
     assert cell["wbs_interval"] == "week"
+    # The Earned Value tab is named by the same statement's SET list, and its cell
+    # follows this one (ch. 14 printed p. 57).
+    assert "earned_value = EXCLUDED.earned_value" in statement
+    assert json.loads(params[25]) == {
+        "performance_technique": "ACTIVITY_PERCENT_COMPLETE",
+        "etc_technique": "REMAINING_COST",
+        "performance_factor": None,
+        "calculation_mode": "PLANNED_VALUES_PLANNED_DATES",
+    }
     # The optimistic-concurrency value still closes the statement.
-    assert params[25] == 1
+    assert params[26] == 1
 
 
 # ---------------------------------------------------------------------- route
