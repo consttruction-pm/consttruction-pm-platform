@@ -110,6 +110,7 @@ from ..ai_action_team_tools import build_team_dependencies
 from ..ai_action_document_tools import DocumentToolDependencies
 from ..ai_action_audit_tools import AuditToolDependencies
 from ..ai_action_knowledge_tools import KnowledgeToolDependencies
+from ..ai_action_progress_tools import ProgressToolDependencies
 from ..coaching_persistence import PostgresCoachingSessionStore
 from ..ai_action_report_intelligence_tools import ReportToolDependencies
 from ..ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
@@ -185,6 +186,7 @@ from ..p6_baseline_capture import (
     PublishedScheduleCaptureSource,
 )
 from ..p6_baseline_capture_api import P6BaselineCaptureAPI
+from ..p6_baseline_delete import P6BaselineDeleteAPI
 from ..p6_baseline_conversion import P6BaselineConversionService
 from ..p6_baseline_conversion_api import P6BaselineConversionAPI
 from ..p6_baseline_repository import (
@@ -215,7 +217,11 @@ from ..application.project_lifecycle_api import ProjectLifecycleAPI
 from ..backend_p0.models import BackendScope
 from ..backend_p0.workspace_read import WorkspaceControlRoomReadService
 from ..backend_p0.workspace_read_provider import PersistedWorkspaceReadProvider
-from ..http.production_composition import build_project_lifecycle_wsgi_app
+from ..http.production_composition import (
+    build_project_lifecycle_wsgi_app,
+    compose_tracking_read_api,
+    compose_update_progress_service,
+)
 from ..oauth_authorization import OAuthAuthorizationService
 from ..oauth_store import PostgresOAuthStore
 from ..identity_session import (
@@ -1429,6 +1435,18 @@ class ProductionRuntime:
             ),
             policy,
         )
+        # BASE-001 — Help G57535-02 "Delete a baseline" (engineering pages.txt:14921-14929, printed
+        # p.11 of 61; G57529-01 user-guide :7958-7966, printed p.9 of 54) is the one Maintain Baselines
+        # write the deployed registers never had. It reads the same three registers the capture and the
+        # role routes already own, and the composition attaches the summarize store afterwards so the
+        # rollup that cites a deleted snapshot cannot outlive it.
+        p6_baseline_delete_api = P6BaselineDeleteAPI(
+            baseline_repository,
+            baseline_activity_repository,
+            baseline_role_assignment_repository,
+            policy,
+            transaction_manager,
+        )
         # The workspace read projects the newest published snapshot through the
         # single Shared Core evaluator. Without this provider the grid renders
         # persisted inputs only and no date, float or criticality is invented.
@@ -1766,6 +1784,38 @@ class ProductionRuntime:
             project_access=project_access,
             clock=lambda: datetime.now(timezone.utc),
         )
+        # One tracking object for both surfaces: this deployment's /tracking/read is mounted on the
+        # same instance the assistant tool reads, through the composition's own helper, so the
+        # tracking page and an answered turn cannot disagree about a float or a percent.
+        ai_tracking_api = compose_tracking_read_api(
+            activity_master_repository=activity_repository,
+            schedule_facts_provider=published_schedule_facts,
+            authorization_policy=policy,
+            wbs_master_repository=wbs_repository,
+            tracking_resource_assignment_repository=resource_assignment_repository,
+            tracking_resource_repository=resource_repository,
+            general_settings=general_settings_policy,
+        )
+        # The same compose helper the Update Progress route uses. On this Postgres deployment it
+        # returns None, because the family's run register is a SQLite table, so the deployed runtime
+        # composes `tracking.read` and not `progress.read`; the preview runtime, which runs the same
+        # code on SQLite, composes both. Nothing is stubbed to make the count look complete.
+        ai_progress_service = compose_update_progress_service(
+            activities=activity_repository,
+            settings_repository=schedule_settings_repository,
+            assignments=resource_assignment_repository,
+            progress_api=None,
+            schedule_facts_provider=published_schedule_facts,
+            calendar_registry_factory=calendar_registry_factory,
+            authorization_policy=policy,
+        )
+        ai_progress_dependencies = ProgressToolDependencies(
+            authorization_policy=policy,
+            update_progress_service=ai_progress_service,
+            tracking_read_api=ai_tracking_api,
+            project_access=project_access,
+            clock=lambda: datetime.now(timezone.utc),
+        )
 
         ai_action_runtime = AIActionRuntime(
             store=ai_action_store,
@@ -1818,6 +1868,7 @@ class ProductionRuntime:
                 documents=ai_document_dependencies,
                 audit=ai_audit_dependencies,
                 knowledge=ai_knowledge_dependencies,
+                progress=ai_progress_dependencies,
                 activity_api=activity_api,
                 activity_delete=ActivityDeleteDependencies(
                     activity_repository=activity_repository,
@@ -2182,6 +2233,8 @@ class ProductionRuntime:
             activity_progress_history_repository=progress_history_repository,
             activity_progress_transaction_manager=transaction_manager,
             wbs_master_repository=wbs_repository,
+            # The assistant's tracking tool is mounted on this same object.
+            tracking_read_api=ai_tracking_api,
             relationship_master_repository=relationship_repository,
             checkout_lease=checkout_lease,
             workspace_read_v2_service=workspace_read_service,
@@ -2330,6 +2383,7 @@ class ProductionRuntime:
             p6_baseline_api=p6_baseline_api,
             p6_baseline_activity_api=p6_baseline_activity_api,
             p6_baseline_capture_api=baseline_capture_api,
+            p6_baseline_delete_api=p6_baseline_delete_api,
             # Summarize's Project Baseline field can name the current project, and that option has to
             # resolve through the same capture-backed authority as Convert, so a deployed account sees
             # today's budget in both dialogs rather than two readers that can disagree.

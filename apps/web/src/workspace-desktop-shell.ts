@@ -107,7 +107,7 @@ import { workspaceIcon, type WorkspaceIconName } from "./workspace-icons.js";
 import { desktopMenuIcon } from "./workspace-command-icons.js";
 import {
   WORKSPACE_TOOLBAR_GROUPS,
-  WORKSPACE_TOOLBAR_LABELS,
+  workspaceToolbarGroupLabel,
   type WorkspaceToolbarGroup,
 } from "./workspace-toolbars.js";
 import { translateWorkspaceUiText } from "./workspace-localization.js";
@@ -1273,11 +1273,7 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
     ?? (caps.hasClipboard ? undefined : unavailable(REASONS.clipboard, locale));
   const hidden = new Set(state.hiddenToolbarGroups ?? []);
   const separator = (id: string): DesktopMenuItem => ({ id, label: { en: "—", fa: "—" }, separator: true });
-  const toolbarLabel = (group: WorkspaceToolbarGroup): string => {
-    const pack = WORKSPACE_TOOLBAR_LABELS[locale as keyof typeof WORKSPACE_TOOLBAR_LABELS]
-      ?? WORKSPACE_TOOLBAR_LABELS.en;
-    return pack[group];
-  };
+  const toolbarLabel = (group: WorkspaceToolbarGroup): string => workspaceToolbarGroupLabel(locale, group);
   const menus: DesktopMenu[] = [
     {
       id: "workspace",
@@ -2047,9 +2043,7 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
 }
 
 export function toolbarGroupLabel(group: WorkspaceToolbarGroup, locale: string): string {
-  const pack = WORKSPACE_TOOLBAR_LABELS[locale as keyof typeof WORKSPACE_TOOLBAR_LABELS]
-    ?? WORKSPACE_TOOLBAR_LABELS.en;
-  return pack[group];
+  return workspaceToolbarGroupLabel(locale, group);
 }
 
 /**

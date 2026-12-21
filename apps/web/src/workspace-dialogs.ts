@@ -3114,6 +3114,13 @@ export function reportBatchesDialogMarkup(optionsInput: DialogOptions): string {
  * Delete have no column or route behind them (p6_code_repository.py:79-83,
  * :99-100), so the dialog names that limit instead of drawing controls that
  * could not store anything.
+ *
+ * The hierarchy note cites ch. 14 printed p. 72 in both of its halves - the footer-named page
+ * whose "Code Separator:" entry defines the field - because that is the page the Admin Preferences
+ * General tab notice cites for the same clause (workspace-administration.ts:5862). The bare
+ * "p. 38" it carried before was the EPPM section coordinate, and inside this guide page 38 is the
+ * Consent Notice tab; the Persian half cited ch. 12 printed p. 5, so one sentence offered two
+ * numbers. workspace-code-dictionary.test.ts now reads the printed number back from the corpus.
  */
 export function codeDictionaryDialogMarkup(optionsInput: DialogOptions, name: CodeDictionaryDialogName): string {
   const { locale } = optionsInput;
@@ -3196,15 +3203,15 @@ export function codeDictionaryDialogMarkup(optionsInput: DialogOptions, name: Co
       <p class="cp-dialog-note" data-code-dictionary-hierarchy>${esc(t(
         locale,
         (state?.separator ?? "") === ""
-          ? `No code separator is stored on the General tab of Admin Preferences, so every value here is one hierarchy level and no code-tree ceiling binds it. A separator typed there splits a value into levels (Help p. 38) and the Data Limits tab then bounds the levels each of the five code trees may reach (pp. 44-45).`
+          ? `No code separator is stored on the General tab of Admin Preferences, so every value here is one hierarchy level and no code-tree ceiling binds it. A separator typed there splits a value into levels (Help p. 72) and the Data Limits tab then bounds the levels each of the five code trees may reach (pp. 44-45).`
           : codeHierarchy(draft.value, state?.separator ?? "").depth > 1
-            ? `The stored code separator "${state?.separator}" splits this value into ${codeHierarchy(draft.value, state?.separator ?? "").depth} levels (Help p. 38). The Data Limits tab allows ${state?.levelCeiling ?? "the stored"} levels for this code tree, so a value one level deeper is refused by the project service - every session but the platform owner's, which no ceiling binds.`
-            : `The stored code separator "${state?.separator}" is what gives a value its levels (Help p. 38); this one is level 1, and the Data Limits tab allows ${state?.levelCeiling ?? "the stored"} levels for this code tree.`,
+            ? `The stored code separator "${state?.separator}" splits this value into ${codeHierarchy(draft.value, state?.separator ?? "").depth} levels (Help p. 72). The Data Limits tab allows ${state?.levelCeiling ?? "the stored"} levels for this code tree, so a value one level deeper is refused by the project service - every session but the platform owner's, which no ceiling binds.`
+            : `The stored code separator "${state?.separator}" is what gives a value its levels (Help p. 72); this one is level 1, and the Data Limits tab allows ${state?.levelCeiling ?? "the stored"} levels for this code tree.`,
         (state?.separator ?? "") === ""
-          ? "در برگهٔ General of Admin Preferences هیچ جداکنندهٔ کدی ذخیره نشده است، پس هر مقدار اینجا یک سطح سلسله‌مراتب دارد و هیچ سقفی درخت کد را محدود نمی‌کند. جداکننده در همان‌جا یک مقدار را به سطوح می‌شکافد (Help ص ۵) و برگهٔ Data Limits بعد تعداد مجاز سطوح هر یک از پنج درخت کد را تعیین می‌کند (صص ۴۴-۴۵)."
+          ? "در برگهٔ General of Admin Preferences هیچ جداکنندهٔ کدی ذخیره نشده است، پس هر مقدار اینجا یک سطح سلسله‌مراتب دارد و هیچ سقفی درخت کد را محدود نمی‌کند. جداکننده در همان‌جا یک مقدار را به سطوح می‌شکافد (Help ص ۷۲) و برگهٔ Data Limits بعد تعداد مجاز سطوح هر یک از پنج درخت کد را تعیین می‌کند (صص ۴۴-۴۵)."
           : codeHierarchy(draft.value, state?.separator ?? "").depth > 1
-            ? `جداکنندهٔ کد ذخیره‌شده «${state?.separator}» این مقدار را به ${codeHierarchy(draft.value, state?.separator ?? "").depth} سطح می‌شکافد (Help ص ۵). برگهٔ Data Limits برای این درخت کد ${state?.levelCeiling ?? "سقف ذخیره‌شده"} سطح مجاز می‌گذارد، پس مقداری یک سطح عمیق‌تر از سوی سرویس پروژه رد می‌شود — به‌جز نشست مالک سامانه که هیچ سقفی او را محدود نمی‌کند.`
-            : `جداکنندهٔ کد ذخیره‌شده «${state?.separator}» همان چیزی است که به یک مقدار سطح می‌دهد (Help ص ۵)؛ این مقدار در سطح ۱ است و برگهٔ Data Limits برای این درخت کد ${state?.levelCeiling ?? "سقف ذخیره‌شده"} سطح مجاز می‌گذارد.`,
+            ? `جداکنندهٔ کد ذخیره‌شده «${state?.separator}» این مقدار را به ${codeHierarchy(draft.value, state?.separator ?? "").depth} سطح می‌شکافد (Help ص ۷۲). برگهٔ Data Limits برای این درخت کد ${state?.levelCeiling ?? "سقف ذخیره‌شده"} سطح مجاز می‌گذارد، پس مقداری یک سطح عمیق‌تر از سوی سرویس پروژه رد می‌شود — به‌جز نشست مالک سامانه که هیچ سقفی او را محدود نمی‌کند.`
+            : `جداکنندهٔ کد ذخیره‌شده «${state?.separator}» همان چیزی است که به یک مقدار سطح می‌دهد (Help ص ۷۲)؛ این مقدار در سطح ۱ است و برگهٔ Data Limits برای این درخت کد ${state?.levelCeiling ?? "سقف ذخیره‌شده"} سطح مجاز می‌گذارد.`,
       ))}</p>
       <p class="cp-dialog-note" data-code-dictionary-limits>${esc(t(
         locale,

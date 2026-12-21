@@ -2,6 +2,7 @@ import type { ClientError } from "./client.js";
 import type { WorkspaceLocale } from "./workspace-model.js";
 import { translateWorkspaceText } from "./workspace-localization.js";
 import { translateUiString } from "./workspace-ui-translations.js";
+import { translateCatalogString } from "./workspace-locale-catalogs.js";
 
 export type BootstrapLabels = {
   workspaceTitle: string;
@@ -384,7 +385,14 @@ export function getBootstrapLabels(locale: WorkspaceLocale): BootstrapLabels {
   return Object.fromEntries(
     Object.entries(baseline).map(([key, value]) => {
       const packValue = translateWorkspaceText(locale, `bootstrap.${key}`, value);
-      return [key, translateUiString(locale, packValue) ?? packValue];
+      // WS-009: the project picker and the project dialog are part of the command surface that
+      // engineering-v26 Ch.14 bounds ("menus, dialog boxes, and messages"). Before this line the
+      // bootstrap surface consulted only a verified pack and the German/Chinese table, so the six
+      // baseline interface catalogs (ru, fr, ja, ko, ar, tr) rendered this dialog in English even
+      // though 69-71 of its 122 English source strings already had an entry in every one of them.
+      // Order stays pack > built-in Persian > de/zh table > baseline catalog > English source, and
+      // Persian still wins inline because the `fa` baseline is already target text.
+      return [key, translateUiString(locale, packValue) ?? translateCatalogString(locale, packValue) ?? packValue];
     }),
   ) as BootstrapLabels;
 }

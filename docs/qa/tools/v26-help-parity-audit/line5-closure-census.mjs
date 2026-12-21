@@ -73,6 +73,9 @@ const EXPECT = {
       // Both now publish on the CI-judged path, so their pins move from "VERIFIED somehow" to "VERIFIED at this
       // scenario count from a downloaded artifact"; a re-run that changes a count makes this file red.
       "workspace-window-tabs-v26": "12", "activity-multi-select-v26": "9",
+      // WS-009: a new harness rather than a re-score, and the first line-5 row whose evidence is a locale witness.
+      // Pinned at the scenario count the artifact recorded, so a re-run that loses a scenario is this file going red.
+      "command-surface-locale-v26": "12",
     },
     partial: { "monitor-thresholds-v26": "docs/workspace/evidence/monitor-thresholds-v26-2026-12-16" },
     zeroScenario: ["activity-details-behavior-v26", "workspace-visual-acceptance-v26"],

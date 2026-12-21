@@ -8993,3 +8993,286 @@ row-81 and row-82 repairs, not of this row's pair. No platform-owner session was
 held. The living section above the limit does not move: the limit stays 396, the headings of rows 75
 to 82 stay at 8116, 8226, 8328, 8418, 8558, 8632, 8737 and 8803, and this row's heading sits at
 8874 among 83 `## ` headings in 8995 lines.
+
+## 2026-12-21 — the code separator and the five code-tree ceilings are witnessed in the served preview, and a note that cited two different pages for one clause is repaired
+
+**What this row witnesses.** ADM-004d merged with code and unit tests but no browser witness
+(`enterprise/adm-004d-code-separator-ceilings` → `1f850eb93`, #2627; matrix row "Set the maximum number
+of code hierarchy levels (P6 Professional Only)", register printed p. 460, guide pp. 72-73 with the
+ceilings defined on pp. 44-45). This row supplies it on the full-stack preview (`construction_pm.preview`
+booted by the harness with no `CUBI_PREVIEW_URL`, temporary SQLite `--reset`, admin persona, `http://
+127.0.0.1:65450`, no mocks and no fixture standing in for the read model):
+`apps/web/e2e/code-separator-ceilings-v26.mjs` (997 lines, blob `175f22f43ed`, contract
+`cubi-code-separator-ceilings-v26.v1`), six scenarios, 6 of 6 pass, verdict GREEN on the gated head
+`9b824a1ce` and on the fourth-move head `76abf5d8f` (`status=passed scenarios=6 pass=6 fail=0`,
+`gitHead=testedCodeSha=76abf5d8f`, captured 2026-12-21T02:27:16.805Z) on this host, and twice on the
+platform runner so the certification is not host-bound: run 50720670565 answers
+`verdict=GREEN status=passed scenarios=6 pass=6 fail=0 gitHead=5767d8cd5 testedCodeSha=5767d8cd5`
+(`VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=5767d8cd5`, captured
+2026-12-21T03:24:10.763Z) and run 50722880968 answers the same six on the merged SC-43 head -
+`verdict=GREEN status=passed scenarios=6 pass=6 fail=0 gitHead=ac30a8f0c testedCodeSha=ac30a8f0c`,
+`VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=ac30a8f0c`, captured 2026-12-21T03:42:53.905Z,
+run completed `success` at 03:43:54Z after the step echoed
+`CUBI_TESTED_CODE_SHA=ac30a8f0c2b4fa86dcc80e5561f57bad5a28890a`. A third dispatch, run 50725320120,
+tests `1b5721b22` - that merge with this register's own sixth-move re-pin added, which is the head the
+PR carried when the runner finished: `verdict=GREEN status=passed scenarios=6 pass=6 fail=0
+gitHead=1b5721b22 testedCodeSha=1b5721b22` (`VERDICT ok artifacts=1 red=0 fixtures_skipped=0
+expect=1b5721b22`, captured 2026-12-21T04:05:49.756Z, run completed `success`), and a fourth dispatch,
+run 50729122442, tests the merged L3-group-6 tip itself: `verdict=GREEN status=passed scenarios=6
+pass=6 fail=0 gitHead=66741556f testedCodeSha=66741556f` (`VERDICT ok artifacts=1 red=0
+fixtures_skipped=0 expect=66741556f`, captured 2026-12-21T04:36:50.694Z,
+`CUBI_TESTED_CODE_SHA=66741556f70406c947e0242e717906dc231f6ca9`), which certifies the harness, bundle and
+preview runtime as they stood on the seventh move - SC-43's `3868275194d…`. ADM-004f then moved that
+runtime, so the runner dispatched a fifth time on the tip this register is committed to: run
+50733442269 answers `verdict=GREEN status=passed scenarios=6 pass=6 fail=0 gitHead=59b3dd37b
+testedCodeSha=59b3dd37b` for `code-separator-ceilings-v26/witness.json` (`VERDICT ok artifacts=1 red=0
+fixtures_skipped=0 expect=59b3dd37b`, captured 2026-12-21T05:14:01.689Z, `CUBI_TESTED_CODE_SHA=59b3dd37b…`,
+run created 05:12:33Z and completed 05:14:33Z), so the harness, bundle and preview runtime the runner
+drove - including ADM-004f's nine new runtime lines - are the ones that land. #2642 (`784f4bfde`) then
+repaired three harnesses line 2 owns and added a Python boot-contract test, and BASE-001 (`31d5aa09a`)
+moved that runtime again, so the runner dispatched a sixth time on the tip this register lands on: run
+50737939197 answers `verdict=GREEN status=passed scenarios=6 pass=6 fail=0 gitHead=1277dc7e7
+testedCodeSha=1277dc7e7` for `code-separator-ceilings-v26/witness.json` (`VERDICT ok artifacts=1 red=0
+fixtures_skipped=0 expect=1277dc7e7`, captured 2026-12-21T05:49:34.033Z,
+`CUBI_TESTED_CODE_SHA=1277dc7e7ca9f9fe8fef342e267c70457e39f8f8`, run created 05:47:45Z and completed
+05:50:06Z). BASE-001's runtime change then required the seventh dispatch, run 50739312873 on the tip this
+register now lands on: `verdict=GREEN status=passed scenarios=6 pass=6 fail=0 gitHead=9c995c691
+testedCodeSha=9c995c691` (`VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=9c995c691`, captured
+2026-12-21T06:00:43.711Z, `CUBI_TESTED_CODE_SHA=9c995c691d47a1f720130da71a852b55b20fda28`, run created
+05:59:02Z and completed 06:01:11Z). Certified head and landing head are therefore the same commit for
+every path the witness reads - the six earlier dispatches each pinned their own tip - and
+`git diff --name-only 9c995c691 HEAD -- apps/web src` returns nothing, so the bundle the seventh dispatch
+loaded and the preview runtime it drove are the ones that land.
+
+**The one product change.** The dictionary note #2627 ships named one coordinate twice and disagreed
+with itself: the English half printed "(Help p. 38)" and the Persian half "(Help ص ۵)" for the same
+clause about the same field. Corpus chunk 592 is the chunk that defines the field - "Code Separator:
+The character that separates cost account and activity codes to indicate hierarchy levels. You can type
+a new character." - and its only footer reads "Page 72 of 187". Page 38 of that chapter is the Consent
+Notice tab, and the numbered "Click the General tab, then type a new code separator character"
+procedure sits in a different document part at "Page 5 of 49". The same build's Admin Preferences
+General-tab notice already cites ch. 14 printed p. 72 for that clause, so the shipped note contradicted
+its own dialog. All six sites (`apps/web/src/workspace-dialogs.ts:3157-3165`, the file at 4,585
+lines) now print 72, and `workspace-code-dictionary.test.ts` grew a 23rd leg (blob `fc7f469d9af`,
++63 lines) that renders each note branch in both locales, finds the corpus chunk defining the field,
+and fails if the two halves print different pages or if the printed page is not the one that chunk's
+own footer names. Four stale server-side citations on the same path were repaired too
+(`p6_data_limits.py:413-429` for the owner exemption and `:153-164` for the depth error codes, in
+`workspace-code-dictionary.ts`, `workspace-permissions.ts:77` and `main.ts:5109`).
+
+**What the six scenarios prove.** 01: the General tab paints the separator field blank with
+`maxlength=1` under `Revision 0`, and the Data Limits tab paints 13 fields of which the five *Code tree
+maximum levels* (`activityCodeLevels`, `resourceCodeLevels`, `projectCodeLevels`, `assignmentCodeLevels`,
+`roleCodeLevels`) all hold 25 with the placeholder `1-25` - the stored row answers the same five at 25
+under contract `p6-administration-api.v1`, and reading both tabs issues 0 PUTs. 02: one Save stores
+"." and moves the row 0 → 1; a second Save on the Data Limits tab sets `projectCodeLevels=2` and moves
+it 1 → 2 with `activity_code_levels=25`, `role_code_levels=25`, `eps_wbs_levels=50` untouched, so the
+tab travelled whole rather than as one field; `updatedBy=preview-admin`; and the ceiling tab's footer
+prints `Revision 2` without the author, which is what its `limitFormTail()` does while `renderPreferences`
+appends it. 03: the rail's `dict.project-codes` row (family `dictionaries`) opens on the first press,
+the window addresses subject area `PROJECT`, and with an empty draft the note reads "The stored code
+separator "." is what gives a value its levels (Help p. 72); this one is level 1, and the Data Limits
+tab allows 2 levels for this code tree." - one measurement beside the other, on 2 dictionary reads and
+0 POSTs, with the table holding only the two `ACTIVITY`-area codes. 04: with `A.B.C` typed the note
+*stays* on the level-1 sentence while the field already holds `A.B.C`, because the note derives from
+the state draft and `main.ts:5119`/`:5129` write that draft only on submit; the press then paints the
+refusal ("This value's code separator segments pass the level the Data Limits tab allows this code
+tree. Shorten the value or raise the ceiling in Admin Preferences.") on the same frame as the branch
+that says the separator "splits this value into 3 levels (Help p. 72)" and "every session but the
+platform owner's, which no ceiling binds" - 0 POSTs, draft kept, window open, no row listed. 05: the
+ceiling must not bind depth 2, so the form is filled at `A.B` with the Name left blank: the guard stops
+on the field ("Fill every required field before storing the code.", `workspace-code-dictionary.ts:240`),
+sends 0 POSTs, and the note settles on "splits this value into 2 levels (Help p. 72)" - the only stable
+paint of that branch, since the accepted path resets the draft at `main.ts:5154`. The same draft with a
+Name goes out as `{"code_id":"LINE4OK","subject_area":"PROJECT","scope_kind":"GLOBAL","scope_key":"cubi-preview-tenant","values":[{"value_id":"OK","value":"A.B",…}]}`,
+is reported as "Stored the project code LINE4OK. The dictionary read returned it, so it is listed
+above.", lists the cell as `A.B — two levels inside a ceiling of two` under `data-code-value="OK"`, and
+returns the note to level 1. Replaying that exact body one level deeper (`A.B.C`) past the client
+guard answers 400 `PROJECT_CODE_LEVEL_LIMIT_REACHED` with `details={"kind":"project_code_levels",
+"limit":2,"value":3}` on the envelope `[code, retryable, message_key, available_actions, details]`, and
+the table after the refusal still reads `ACTIVITY_STATUS:C,IP,NS`, `DISCIPLINE:CAH,CW,EW,MW,P,PM`,
+`LINE4OK:A.B`. 06: the modal window is closed and reopened (1 press), the separator is blanked, and the
+note becomes "No code separator is stored on the General tab of Admin Preferences, so every value here
+is one hierarchy level and no code-tree ceiling binds it" - still citing "(Help p. 72)" for the
+separator and "pp. 44-45" for the ceilings - while the very `X.Y.Z` body the ceiling refused is now
+accepted (200) and stored as one value; `LINE4OK:A.B` is unchanged and the refused `LINE4DEEP` never
+appears. Ledger: 3 preferences PUTs and 44 reads on `/administration/preferences` (two authored by this
+witness's Save clicks, one by the blanking save, the row landing at revision 3), 3 code POSTs, 7
+dictionary reads, 1 expected 400, 0 other writes, 1 session write (`POST api/projects/preview-rps-01/open`),
+0 page exceptions, 0 console errors, 0 API 5xx.
+
+**Controls, regressions and the gate.** The new unit leg carries three mutation controls on
+`workspace-dialogs.ts`, each collecting all 23 tests and going red for a different reason - English
+half alone moved back to p. 38 (`the two halves print different pages ({"english":["38"],"persian":["72"]})`),
+both halves moved to a page that never names the separator (`cites p. 44 for the separator`), both
+moved to a page no chunk carries (`cites p. 999 for the separator`) - and the file was restored
+byte-identically (blob `8c1002b147d` before and after), with the final leg green 23/23. The witness
+took eight legs, and seven of them were the harness being wrong rather than the product: leg 1
+measured the first busy paint of the dictionary window (`empty sentence: The dictionary has not been
+read from the project service yet`), leg 2 asserted that typing alone moves the note, leg 3 sampled the
+stored notice before the create-then-reread round trip returned, leg 4 carried the capitalised branch-2
+sentence into an assertion about the level-1 branch, leg 5 compared a value cell to the bare value
+although `workspace-dialogs.ts:3087-3091` paints value + " — description" and keeps the id in
+`data-code-value`, leg 7 did not run at all (`PREVIEW_DID_NOT_START: fetch failed`, 0-byte
+`preview-server.log`, while another line's `pytest tests/test_p6_week_start_day_v26.py` and
+`D:/Temp/sc42-witness.py` held the host at 1,625 MB free - that line's processes were left alone and the
+leg was re-run when they finished), and leg 8 is the green one above. Leg 2 also exposed an instrument
+defect worth keeping: `stampWitnessReport` (witness-boot.mjs:74-82) certified the three surviving
+scenarios as `status=passed scenarios=3`, which the CI verdict step would read as GREEN, so the harness
+now records each scenario that did not complete as a failed leg before stamping (legs 3-6 reported
+`scenarios=6 pass=4 fail=2` instead), and `ci-witness-verdict.mjs` refused leg 7's stale file with
+`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. Main moved eleven times under this branch
+(`11c283e80`, `3ea8a896d` / CB-58, `2527aed38` / SC-42, `2733cdb36` / ACT-015, `32262b5d1` / WS-003,
+`0751e1680` / SC-43, `547a4c054` / L3 group 6, `c303e6b3b` / ADM-004f, `784f4bfde` / #2642,
+`31d5aa09a` / BASE-001 #2643, `ec83716bb` / #2636), and the gate
+re-ran on every combined tip that moved a file this row measures; the last is `1277dc7e7` (parents
+`9d72ced9c`, `31d5aa09a`), `HEAD..origin/main` = 0,
+`git status --porcelain` empty in both shapes - the two scratch scripts another line had left under
+`docs/workspace/evidence/` are no longer untracked because #2643 committed them - and the carry is
+proved by blob both ways:
+`witness-boot.test.mjs` `b36489688f4…`, `workspace-window-tabs-v26.mjs` `249b6bfdb14…` and
+`projects-scenario-e2e.mjs` `a3be593b45c…` from main, the harness `175f22f43ed…` from this branch, and
+ACT-015's five touched files (`workspace-usage-spreadsheet-top.test.ts` `d81a3a4d632…`,
+`workspace-usage-spreadsheet-fields.test.ts` `bad6b45db10…`, `workspace-page-setup.test.ts`
+`30b5444f420…`, `workspace-activity-usage.ts` `dba40c061ee…`, `styles.css` `44709493a71…`) present
+identically to main. WS-003 adds nine lines to `main.ts` above this row's repaired citation, which is
+why the three `main.ts` line cites in this row moved +9 (`5109`, `5119`/`5129`, `5154`) while the code
+they describe did not; `main.ts` therefore lands as `134c62f3fe7`, which is neither main's
+`ba192113d15` nor this branch's earlier blob - it is WS-003's nine lines with this row's repaired
+`p6_data_limits.py:413-429` citation still in it once, while WS-003's other six touched files are
+carried byte-equal from main (`workspace-view.ts` `cc12c91b75a…`, `workspace-view.test.ts`
+`322306d1187…`, `workspace-toolbar-rails.test.ts` `4b72190c557…`, `workspace-command-help.ts`
+`44cc8e12a47…`, `workspace-desktop-shell.ts` `afbb6bbc64a…`, `workspace-toolbar-registry.ts`
+`3f709f2b5e0…`) and the two server-side files this row quotes are byte-equal to main too
+(`p6_data_limits.py` `24eaa2fff21…`). SC-43's nine files are Python and docs only, but it changed the
+server the harness talks to, and the preview runtime it boots is carried byte-equal from main
+(`src/construction_pm/preview/runtime.py` `3868275194d…`), which is why the runner dispatched a second
+time on `ac30a8f0c` rather than trusting the `5767d8cd5` artifact. L3 group 6 (`547a4c054`, #2640) is
+Python and docs again - `p6_formula_definition_api.py` minus its dead duplicate, its test, the acceptance
+matrix and one audit file, none of them under `apps/web` - and the branch carries all four byte-equal
+(`p6_formula_definition_api.py` `d373291b414…`, `test_p6_formula_definition_api.py` `78b38c10776…`,
+`fix-log-scenario.md` `2c00d487088…`, the matrix `a56b42394ed…`), which is why the fourth dispatch needed
+only a ninety-one-second witness job (`04:35:49Z` to `04:37:20Z`, run 50729122442 created `04:35:12Z`) to
+re-certify that tip. The seventh move was carried by identity rather than by rerun: between
+`ac30a8f0c` and `66741556f` the client tree does not move at all - `git diff --name-only ac30a8f0c
+66741556f -- apps/web` returns nothing, and the five files that differ are two server files, one audit
+file, one matrix file and this register - and the platform's own `typecheck (apps/web)` and `web` jobs
+passed on `66741556f` as well. The eighth move forbids that shortcut: ADM-004f (`c303e6b3b`, #2641) adds
+293 lines to `apps/web/src/workspace-administration.ts` (`edb502979c0…` at both tips), 309 to its test
+(`487b511ca6a…`) and nine to `src/construction_pm/preview/runtime.py` - the very runtime this harness
+boots, now `8f92487ac54…` where SC-43 had left it at `3868275194d…` - so the whole gate re-ran on
+`e553314ce`, while `main.ts` stayed `134c62f3fe7…` and this row's dialogs, harness and dictionary-test
+blobs did not move at all. That 293-line growth is also what leaves one pointer in this row's own dictionary
+leg stale: the General-tab notice it names as `workspace-administration.ts:5862` prints at `:6113` on the
+merged tree, and row 85, which touches that test file next, re-pins it. The ninth move (#2642,
+`784f4bfde`) is the first to change `apps/web` without changing anything this row measures: it puts
+`activity-details-behavior-v26.mjs`, `activity-gantt-overlays-v26.mjs` and `gantt-bar-styles-v26.mjs` on
+the `ensurePreview` boot path and lands `tests/test_witness_ci_boot_contract.py` (133 lines, four legs
+with four planted mutants, two single-rule mutants and one reverse control over every `-v26.mjs` in the
+tree). None of that is imported by this harness, whose own blob is `175f22f43ed…` on both sides of the
+merge, so the client gate was carried rather than re-run, and it is CI's python legs that read this
+branch's harnesses against the new contract. The tenth move (BASE-001, `31d5aa09a`, #2643) cannot be
+carried at all: it creates `src/construction_pm/p6_baseline_delete.py` (195 lines, `781c4a5b841…`) and
+`tests/test_p6_baseline_delete.py` (650, `2f220c2ad25…`), adds 11 lines to
+`src/construction_pm/preview/runtime.py` - the runtime this harness boots, now `d9cf5d0ee83…` where
+ADM-004f had left `8f92487ac54…` - and retypes three client files this bundle carries
+(`baseline-dialogs.ts` to 688 lines `0ec1114ae2f…`, `baseline-maintain.ts` to 756 `acfcf9cdabf…`,
+`workspace-cost.ts` to 1,599 `6fb5eb73e3d…`), so the whole cheap gate re-ran on the merged tip `1277dc7e7`
+and the runner certified that same tip rather than an ancestor of it. The eleventh move (#2636,
+`ec83716bb`) is the split case: `git diff --name-only 1277dc7e7 9c995c691 -- apps/web` returns 0 paths, so
+the types, the seventeen legs, the five instrument tests and this row's dialogs/dictionary/main.ts blobs
+carry by identity, but its 41 new lines land on `src/construction_pm/preview/runtime.py` - now
+`3c44a4dc577…` - which is the process the harness boots, so the runner dispatched a seventh time instead of
+the gate being reused.
+`workspace-dialogs.ts` lands as `4f0e654abb5`, not as this branch's `8c1002b147d`:
+ACT-015 retypes `activityTopLayout` to the print model's own union in the same file, and the merge keeps
+both - that type change plus this row's six citation sites, which still print 72 on the combined tree and
+zero times p. 38 or ص ۵. `main.ts` holds both sides at once (the repaired `p6_data_limits.py:413-429`
+citation once and SC-42's `repaintWaitingRegisters` three times). CB-58
+also pins the teardown order, and the harness was repaired to it in `5af908c88`: the browser and the
+preview are released before `stampWitnessReport` and the write, in a catch that cannot swallow the
+artifact, so this harness never joined the six-entry `LATE_RELEASE` debt list at
+`witness-boot.test.mjs:335`. `tsc -p tsconfig.build.json` and `tsc -p tsconfig.test.json` exit 0,
+seventeen unit legs (`account-password`, `workspace-code-dictionary`, `workspace-codes`,
+`workspace-dialog-open-state`, `workspace-dialogs`, `workspace-portfolio`, `workspace-summarize`,
+`workspace-permissions`, `workspace-administration`, `workspace-resources`, `resource-usage`,
+`workspace-desktop-shell`, `workspace-view`, `workspace-toolbar-rails`, `workspace-page-setup`, and
+ACT-015's two spreadsheet legs) answer 702 passed / 0 failed / 0 skipped on `e553314ce` and again,
+unchanged, on the tenth merged tip `1277dc7e7` - eight more
+than the 694 that `ac30a8f0c` measured, and all eight are ADM-004f's, since `workspace-administration.test.ts`
+grew from 178 to 186 top-level legs while no other leg in the list changed; BASE-001's own four new legs
+(`workspace-cost.test.ts` 19 → 23 top-level `test(`) sit in a file this seventeen-leg set does not run, which
+is why the count does not move - the five e2e instrument tests
+answer 58 / 0 / 0 on both tips, and the five esbuild entries build a 6,393,026-byte `main.bundle.js`
+(14,751 bytes larger than the 6,378,275 `e553314ce` produced, which is BASE-001's baseline-maintain flow
+entering the bundle)
+carrying "(Help p. 72)" three times, "(Help p. 38)" zero
+times and the Persian half three times as esbuild's ascii escape `(Help \u0635 \u06F7\u06F2)` with the
+retired `(Help ص ۵)` zero times. `preflight-witness-hooks.mjs` on the shipped harness resolves 22/22
+attribute names, 1/1 command ids and 2/2 API routes, and reports 4 "stale" `attr=value` references that
+are deliberate absence probes rather than typos: `input[name="maxLength"]` and
+`button value="shiftUp"`/`value="shiftDown"` are the controls Help's own window has and CUBI's does not
+(the limits note in the same dialog says so, and the leg asserts their count is 0), and `value="admin"`
+is the preview persona button painted by the Python runtime, not by the bundle. `node --check` on the
+harness proves nothing about the strings the page evaluates, so every backticked payload is separately
+compiled with its `${…}` holes replaced (25 payloads, 0 parse failures, and the guard's own negative
+control plants a broken payload and exits 1).
+
+**What production served while this row was written.** Anonymous reads only through `vercel ls`, no
+platform-owner session, no write verb, measured six times. When the row was first written the newest
+production-targeted build was `dpl_6CLaq8KJSXw8uJ2GaKn9pv8aAZb9`
+(`cubi-web-preview-9qn1jolwa-foroughichamshir-7811.vercel.app`), `meta.githubCommitSha` `11c283e80` on
+`main`, created 2026-12-21T00:08:35.601Z and READY at 00:09:58.533Z. Re-read on the fourth-move head, the
+newest `target=production` deployment of the same project was
+`dpl_F5MwewZvgvDPE6N7C7JCkRc19Fyv` (`cubi-web-preview-k6far7rmk-foroughichamshir-7811.vercel.app`,
+branch alias `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`), `meta.githubCommitSha`
+`3ea8a896d` on `main`, created 2026-12-21T01:00:22.921Z and READY at 01:01:15.820Z - production had moved
+to CB-58. Third read, on the WS-003 combined head:
+`dpl_AiLB1zZtpbrN6seA2kgWz3SLBubu` (`cubi-web-preview-lppvc6a5w-foroughichamshir-7811.vercel.app`),
+`meta.githubCommitSha` `32262b5d1` on `main`, created 2026-12-21T02:51:21.872Z and READY at
+02:52:14.445Z, so production had moved again, to WS-003. Fourth read, at 03:40:14Z:
+`dpl_7WwAguFLhfvuwko5rNPgeNHkZrPL`, `meta.githubCommitSha` `0751e1680` (SC-43, #2639) on `main`, created
+03:30:15.444Z and READY at 03:31:09.378Z - fifty-four seconds from create to ready, and production moved
+twice while this row's gate ran. A fifth read, at 05:10:14Z, answers
+`dpl_4srQUam1SgYyukzyFcb8k38si2Bt` (`cubi-web-preview-ch8o74e3t-foroughichamshir-7811.vercel.app`, branch
+alias `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`), `meta.githubCommitSha`
+`c303e6b3b57f53691b0ec49e7227e33bb82f3790` (ADM-004f, #2641) on `main`, created 04:47:35.744Z and READY at
+04:48:29.760Z - the same fifty-four seconds, and production moved a third time while this row's gate ran.
+A sixth read, at 05:57:05.902Z, found it twice more, each READY inside a minute: `dpl_EMqwcpSJk9RPLhGREPHTDPrXJxHc`
+(`cubi-web-preview-bfmd7v49k-foroughichamshir-7811.vercel.app`) carries
+`31d5aa09a30388353f2638e0e318ebb1f11a961f` (BASE-001, #2643), created 05:30:32.059Z and READY 05:31:30.636Z,
+and the newest `target=production` deployment is now `dpl_C5SZvRiwcXTpjFFSNbLqLGerzGJL`
+(`cubi-web-preview-1lm6zok6c-foroughichamshir-7811.vercel.app`) carrying
+`ec83716bbaa5207dd49d0028edbe3d79e9bdf6c8` (the progress/tracking assistant tools, #2636), created
+05:54:07.949Z and READY 05:55:05.539Z. `git merge-base --is-ancestor` against that newest sha answers
+`1f850eb93` (ADM-004d), `3ea8a896d` (CB-58), `2527aed38` (SC-42), `2733cdb36` (ACT-015), `32262b5d1`
+(WS-003), `0751e1680` (SC-43), `547a4c054` (L3 group 6), `c303e6b3b` (ADM-004f), `784f4bfde` (#2642),
+`31d5aa09a` (BASE-001) and `ec83716bb` (#2636) - eleven shas, all in - so production today serves the
+separator field, the five ceilings
+and the depth guard - together with the contradictory "(Help p. 38)" / "(Help ص ۵)" citation this row
+repairs, which reaches production only after this change is merged, built and promoted. Nothing here was
+read from a production session and no production write was attempted.
+
+**What this row does not settle.** The platform-owner exemption is asserted from the code the note
+quotes (`p6_data_limits.py:413-429`) and never witnessed, because no demo persona is the platform owner
+and the owner login is token-gated - holding that session would need a secret, which this line does not
+use. Only the Project Codes tree is walked end to end: the other four ceilings are witnessed as painted
+fields with the same stored measurement, and their own dictionaries (activity, resource, assignment,
+role codes) were not filled here. The bypass legs are the harness replaying the app's own observed body
+past the client guard, which is what proves the service measures the same way; it is not a claim that a
+user can reach the route outside the form. Help's tab naming is still CUBI's own ("General"/"Data Limits"
+as printed by the guide, but the guide's five code ceilings are one tab while CUBI splits the separator
+from them), and the guide's `Max Length`/`Shift Up`/`Shift Down`/`Delete` controls for these dialogs
+remain unimplemented, recorded by the dialog's own limits note rather than by a claim. SC-39
+(`32b5e98f6`), SC-40 (`ca222e015`), the assistant document tools (`42503c5ec`), `audit.read`
+(`feb77b0d2`) and the sc41 tests (`822a80c39`) still have no served-preview browser witness from this
+line, and neither does ACT-015, which landed while this row was open (`2733cdb36`, #2633): line 3's
+`docs/workspace/evidence/line3-act015-top-spreadsheet-2026-12-21/register.md` is a unit register whose
+status stays **WIRED_READ**, so the top-layout display still waits on its browser witness here, as S8
+still does on this host; the next row on this line carries both, and nothing is claimed for them in this
+one. WS-003 (`32262b5d1`, #2638) merged underneath this branch while it was open and added the Help
+Ch.2 Top Layout toolbar family, which is the third route to that same pane. Production carries this
+harness only as a committed test. The living section above the limit does not move: the limit stays
+396, the headings of rows 76 to 83 stay at 8226, 8328, 8418, 8558, 8632, 8737, 8803 and
+8874, and this row's heading sits at 8997 among 84 `## ` headings in
+9278 lines.

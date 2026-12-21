@@ -46,6 +46,7 @@ class P6BaselineRepository(Protocol):
     def upsert(self, baseline: P6Baseline) -> P6Baseline: ...
     def get(self, scope: BackendScope, baseline_id: str) -> P6Baseline | None: ...
     def list(self, scope: BackendScope) -> tuple[P6Baseline, ...]: ...
+    def delete(self, scope: BackendScope, baseline_id: str) -> bool: ...
 
 
 def _from_row(scope: BackendScope, row: tuple[object, ...]) -> P6Baseline:
@@ -139,6 +140,21 @@ class SQLiteP6BaselineRepository:
         ).fetchall()
         return tuple(_from_row(scope, row) for row in rows)
 
+    def delete(self, scope: BackendScope, baseline_id: str) -> bool:
+        # BASE-001 — Help G57535-02 "Delete a baseline" (engineering pages.txt:14921-14929, printed
+        # p.11 of 61; the same procedure is G57529-01 user-guide pages.txt:7958-7966, printed p.9 of
+        # 54). The row is removed outright, matching ``p6_issue_repository.delete``: a baseline has no
+        # inactivation state, and ``get`` already refuses a scope whose revision differs from the
+        # stored one, so a delete cannot reach across a schedule change.
+        current = self.get(scope, baseline_id)
+        if current is None:
+            return False
+        self.connection.execute(
+            "DELETE FROM p6_baseline WHERE tenant_id=? AND project_id=? AND baseline_id=?",
+            (scope.tenant_id, scope.project_id, baseline_id),
+        )
+        return True
+
 
 @dataclass(frozen=True)
 class P6BaselineApplicationService:
@@ -157,6 +173,10 @@ class P6BaselineApplicationService:
     def list(self, scope: BackendScope) -> tuple[P6Baseline, ...]:
         with self.transaction_manager.transaction():
             return self.repository.list(scope)
+
+    def delete(self, scope: BackendScope, baseline_id: str) -> bool:
+        with self.transaction_manager.transaction():
+            return self.repository.delete(scope, baseline_id)
 
 
 class PostgresP6BaselineRepository:
@@ -223,6 +243,20 @@ class PostgresP6BaselineRepository:
             (scope.tenant_id, scope.project_id, scope.project_revision),
         ).fetchall()
         return tuple(_from_row(scope, row) for row in rows)
+
+    def delete(self, scope: BackendScope, baseline_id: str) -> bool:
+        # The same rules the SQLite store enforces, so a deployed PostgreSQL project refuses and
+        # accepts identically to the in-memory one the parity gate runs: ``get`` reads the row at the
+        # caller's revision and raises REVISION_CONFLICT rather than deleting another revision's
+        # baseline.
+        current = self.get(scope, baseline_id)
+        if current is None:
+            return False
+        self.connection.execute(
+            "DELETE FROM p6_baseline WHERE tenant_id=%s AND project_id=%s AND baseline_id=%s",
+            (scope.tenant_id, scope.project_id, baseline_id),
+        )
+        return True
 
 
 __all__ = [
