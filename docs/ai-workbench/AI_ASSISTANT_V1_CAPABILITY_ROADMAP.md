@@ -1480,7 +1480,10 @@ is named rather than bought with a re-gate, and the legs were still re-run on th
   the window and to the assistant (`runtime.comparisons_service is` the dependency bag's service, and its
   `_differences` is the register the reflection route banks into). `ai_action_schedule_tools.py`
   recomputes nothing.
-- Contract: `ai-action-schedule-compare.v1`; four modes (`current`, `latest`, `history`, `run`), all keyed
+- Contract: `ai-schedule-compare.v1` — the literal of `SCHEDULE_COMPARE_CONTRACT_VERSION`
+  (`ai_action_schedule_tools.py:63`), which the envelope stamps at its `contract_version` key; this record
+  first printed `ai-action-schedule-compare.v1`, and the shipped string is the shorter one. Four modes
+  (`current`, `latest`, `history`, `run`), all keyed
   by `reflection_project_id`, so a request that names no reflection is answered with the slot it needs
   rather than a guessed side. `limit`/`offset` page the run list and the rows; `MAX_DIFFERENCE_ROWS` is 40
   and `MAX_RUN_ROWS` 20; `row_count_total` with `truncated` keeps a capped page from reading as the whole
