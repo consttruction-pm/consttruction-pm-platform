@@ -22,7 +22,6 @@ from .p6_baseline_capture import (
 from .p6_baseline_repository import P6Baseline
 from .scheduling.evm_source import (
     EVM_TECHNIQUES,
-    EVM_TECHNIQUE_ACTIVITY_PERCENT_COMPLETE,
 )
 
 P6_BASELINE_CAPTURE_API_VERSION = "p6-baseline-capture-api.v1"
@@ -121,7 +120,9 @@ class P6BaselineCaptureAPI:
         baseline_type: str = "USER_SELECTED",
         notes: str | None = None,
         currency: str | None = None,
-        earned_value_technique: str = EVM_TECHNIQUE_ACTIVITY_PERCENT_COMPLETE,
+        # None is not an answer, it is the absence of one: the Admin, Preferences Earned
+        # Value tab then supplies the technique the rows are stamped with.
+        earned_value_technique: str | None = None,
         contract_version: str = P6_BASELINE_CAPTURE_API_VERSION,
     ) -> dict[str, Any]:
         _require_contract(contract_version)
@@ -134,7 +135,10 @@ class P6BaselineCaptureAPI:
         _require_revision(scope, expected_revision)
         if baseline_type not in BASELINE_CAPTURE_BASELINE_TYPES:
             raise P6BaselineCaptureError("BASELINE_CAPTURE_TYPE_INVALID")
-        if earned_value_technique not in EVM_TECHNIQUES:
+        if (
+            earned_value_technique is not None
+            and earned_value_technique not in EVM_TECHNIQUES
+        ):
             raise P6BaselineCaptureError(
                 "BASELINE_CAPTURE_EARNED_VALUE_TECHNIQUE_INVALID"
             )

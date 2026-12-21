@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+from dataclasses import replace
 from typing import Any, Callable, Mapping
 
 from construction_pm.application.authorization import (
@@ -40,6 +41,7 @@ from construction_pm.p6_baseline_update_api import P6BaselineUpdateAPI
 from construction_pm.p6_baseline_assignment_api import P6BaselineAssignmentAPI
 from construction_pm.p6_baseline_conversion_api import P6BaselineConversionAPI
 from construction_pm.p6_baseline_capture_api import P6BaselineCaptureAPI
+from construction_pm.p6_baseline_delete import P6BaselineDeleteAPI
 from construction_pm.p6_baseline_update import BaselineCurrentActivitySource
 from construction_pm.p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
 from construction_pm.p6_earned_value_period_series_api import (
@@ -1511,6 +1513,10 @@ def build_project_lifecycle_wsgi_app(
     p6_baseline_assignment_api: P6BaselineAssignmentAPI | None = None,
     p6_baseline_conversion_api: P6BaselineConversionAPI | None = None,
     p6_baseline_capture_api: P6BaselineCaptureAPI | None = None,
+    # BASE-001 — Help G57535-02 "Delete a baseline" (engineering pages.txt:14921-14929, printed p.11
+    # of 61). The API is built with the baseline and role registers by the runtime; the summarize
+    # store is attached below because that is the only place this composition has it.
+    p6_baseline_delete_api: P6BaselineDeleteAPI | None = None,
     # Summarize's Project Baseline field (ch. 11 printed p. 11) can name the live project, and the
     # handler reads that choice through the same source Update Baselines uses. Absent composition
     # reports baseline_read: false rather than silently rolling nothing.
@@ -1979,6 +1985,14 @@ def build_project_lifecycle_wsgi_app(
         activities=activity_master_repository,
         wbs=wbs_master_repository,
     )
+    if p6_baseline_delete_api is not None and project_summary_store is not None:
+        # BASE-001 — the delete must clear the Project Baseline register rows the snapshot authored,
+        # so the same store the summarize slice composes here is handed to it rather than a second
+        # connection. A deployment with no summary register keeps the plain API: it deletes the
+        # baseline and its activity windows and reports ``rollup_rows_cleared`` 0.
+        p6_baseline_delete_api = replace(
+            p6_baseline_delete_api, summary_store=project_summary_store
+        )
     routes = ProjectLifecycleHttpRoutes(
         lifecycle_api,
         clock=clock,
@@ -2007,6 +2021,7 @@ def build_project_lifecycle_wsgi_app(
         p6_baseline_assignment_api=p6_baseline_assignment_api,
         p6_baseline_conversion_api=p6_baseline_conversion_api,
         p6_baseline_capture_api=p6_baseline_capture_api,
+        p6_baseline_delete_api=p6_baseline_delete_api,
         p6_baseline_current_source=p6_baseline_current_source,
         p6_earned_value_read_api=p6_earned_value_read_api,
         p6_earned_value_period_api=p6_earned_value_period_api,

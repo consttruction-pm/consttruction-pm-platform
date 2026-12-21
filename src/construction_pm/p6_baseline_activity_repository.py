@@ -115,6 +115,8 @@ class P6BaselineActivityRepository(Protocol):
         self, scope: BackendScope, baseline_id: str
     ) -> tuple[P6BaselineActivity, ...]: ...
 
+    def delete_baseline(self, scope: BackendScope, baseline_id: str) -> int: ...
+
 
 def _validated_batch(
     activities: Iterable[P6BaselineActivity],
@@ -268,6 +270,22 @@ class SQLiteP6BaselineActivityRepository:
             results.append(_from_row(scope, row))
         return tuple(results)
 
+    def delete_baseline(self, scope: BackendScope, baseline_id: str) -> int:
+        # BASE-001 — the snapshot half of Help's "Delete a baseline" (engineering
+        # pages.txt:14921-14929, printed p.11 of 61). ``p6_baseline_activity`` carries a foreign key
+        # to ``p6_baseline``, so these rows go first or the parent delete is refused. ``list`` reads
+        # at the caller's scope and raises REVISION_CONFLICT rather than touching another revision's
+        # snapshot, so a stale delete removes nothing and the caller sees the conflict.
+        rows = self.list(scope, baseline_id)
+        if not rows:
+            return 0
+        self.connection.execute(
+            "DELETE FROM p6_baseline_activity "
+            "WHERE tenant_id=? AND project_id=? AND baseline_id=?",
+            (scope.tenant_id, scope.project_id, baseline_id),
+        )
+        return len(rows)
+
 
 class PostgresP6BaselineActivityRepository:
     def __init__(self, connection: object) -> None:
@@ -354,6 +372,19 @@ class PostgresP6BaselineActivityRepository:
                 raise P6BaselineActivityPersistenceError("REVISION_CONFLICT")
             results.append(_from_row(scope, row))
         return tuple(results)
+
+    def delete_baseline(self, scope: BackendScope, baseline_id: str) -> int:
+        # Identical refusal and ordering rules to the SQLite store, so the deployed register and the
+        # in-memory one answer a delete the same way.
+        rows = self.list(scope, baseline_id)
+        if not rows:
+            return 0
+        self.connection.execute(
+            "DELETE FROM p6_baseline_activity "
+            "WHERE tenant_id=%s AND project_id=%s AND baseline_id=%s",
+            (scope.tenant_id, scope.project_id, baseline_id),
+        )
+        return len(rows)
 
 
 @dataclass(frozen=True)

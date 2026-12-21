@@ -140,6 +140,9 @@ from ..p6_data_limits import (
 from ..p6_time_periods import (
     policy_from_administration_store as time_periods_policy_from_store,
 )
+from ..p6_earned_value_defaults import (
+    policy_from_administration_store as earned_value_policy_from_store,
+)
 from ..administration_application import AdministrationApplicationService
 from ..administration_persistence import PostgresAdministrationStore
 from ..security_profiles import Actor, SecurityProfileService, SecurityProfileStore
@@ -183,6 +186,7 @@ from ..p6_baseline_capture import (
     PublishedScheduleCaptureSource,
 )
 from ..p6_baseline_capture_api import P6BaselineCaptureAPI
+from ..p6_baseline_delete import P6BaselineDeleteAPI
 from ..p6_baseline_conversion import P6BaselineConversionService
 from ..p6_baseline_conversion_api import P6BaselineConversionAPI
 from ..p6_baseline_repository import (
@@ -1370,6 +1374,9 @@ class ProductionRuntime:
             expense_repository,
             PublishedScheduleCaptureSource(published_schedule_facts),
             transaction_manager,
+            # Admin, Preferences, Earned Value tab, read live over the same store the
+            # Administration window writes.
+            defaults_policy=earned_value_policy_from_store(administration_store),
         )
         baseline_capture_api = P6BaselineCaptureAPI(baseline_capture_service, policy)
         p6_baseline_api = P6BaselineAPI(
@@ -1427,6 +1434,18 @@ class ProductionRuntime:
                 current_source=baseline_current_source,
             ),
             policy,
+        )
+        # BASE-001 — Help G57535-02 "Delete a baseline" (engineering pages.txt:14921-14929, printed
+        # p.11 of 61; G57529-01 user-guide :7958-7966, printed p.9 of 54) is the one Maintain Baselines
+        # write the deployed registers never had. It reads the same three registers the capture and the
+        # role routes already own, and the composition attaches the summarize store afterwards so the
+        # rollup that cites a deleted snapshot cannot outlive it.
+        p6_baseline_delete_api = P6BaselineDeleteAPI(
+            baseline_repository,
+            baseline_activity_repository,
+            baseline_role_assignment_repository,
+            policy,
+            transaction_manager,
         )
         # The workspace read projects the newest published snapshot through the
         # single Shared Core evaluator. Without this provider the grid renders
@@ -1532,6 +1551,9 @@ class ProductionRuntime:
             resolver_provider=_evm_resolver,
             wbs_repository=wbs_repository,
             resource_assignments=None,
+            # The tab's ETC section and calculation mode, applied when a caller names no
+            # method, so a saved default reaches the next measurement.
+            defaults_policy=earned_value_policy_from_store(administration_store),
         )
         earned_value_read_api = P6EarnedValueReadModelAPI(
             earned_value_service,
@@ -2364,6 +2386,7 @@ class ProductionRuntime:
             p6_baseline_api=p6_baseline_api,
             p6_baseline_activity_api=p6_baseline_activity_api,
             p6_baseline_capture_api=baseline_capture_api,
+            p6_baseline_delete_api=p6_baseline_delete_api,
             # Summarize's Project Baseline field can name the current project, and that option has to
             # resolve through the same capture-backed authority as Convert, so a deployed account sees
             # today's budget in both dialogs rather than two readers that can disagree.

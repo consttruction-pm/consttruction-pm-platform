@@ -1165,8 +1165,6 @@ def test_an_ambiguously_verbed_request_keeps_the_answer_it_had_before_the_pair(
     assert set(resolution.options) == {"/activity.update", "/relationship.update"}, resolution.options
 
 
-
-
 # --------------------------------------------------------------------------- #
 # The Activity Table: the third activity-shaped surface, and the first read of it.
 # --------------------------------------------------------------------------- #
@@ -1317,3 +1315,4 @@ def test_the_activity_table_is_annotated_on_its_own_subject_words(live_tools: di
     signature = tool_signature(live_tools["activity.read"])
     assert "activity_table" in signature.concepts, signature.concepts
     assert signature.action == "read", "a read must not look like a write to the grant layer"
+

@@ -20,15 +20,19 @@ import {
   createBaselineAssignDialogState,
   createBaselineUpdateDialogState,
   createBaselineHistoryDialogState,
+  createBaselineMaintainDialogState,
   renderBaselineAssignDialog,
   renderBaselineUpdateDialog,
   renderBaselineHistoryDialog,
+  renderBaselineMaintainDialog,
   handleBaselineAssignAction,
   handleBaselineUpdateAction,
   handleBaselineHistoryLoad,
+  handleBaselineMaintainAction,
   type BaselineAssignDialogState,
   type BaselineUpdateDialogState,
   type BaselineHistoryDialogState,
+  type BaselineMaintainDialogState,
 } from "./baseline-dialogs.js";
 
 export const FINANCIAL_PERIOD_API_VERSION = "p6-financial-period-api.v1";
@@ -135,6 +139,7 @@ type CostState = {
   baselineAssignDialog: BaselineAssignDialogState;
   baselineUpdateDialog: BaselineUpdateDialogState;
   baselineHistoryDialog: BaselineHistoryDialogState;
+  baselineMaintainDialog: BaselineMaintainDialogState;
   dataDate: string;
   baselineId: string;
   currency: string;
@@ -838,6 +843,7 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
     baselineAssignDialog: createBaselineAssignDialogState(),
     baselineUpdateDialog: createBaselineUpdateDialogState(),
     baselineHistoryDialog: createBaselineHistoryDialogState(),
+    baselineMaintainDialog: createBaselineMaintainDialogState(),
     dataDate: "",
     baselineId: "",
     currency: "",
@@ -967,7 +973,12 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
     const updateButton = canWrite && state.baselines.length >= 2
       ? `<div class="cp-register-toolbar"><button type="button" data-baseline-dialog-action="open-update" ${state.busy ? "disabled" : ""}>${escapeHtml(t("Update baseline from current schedule", "به‌روزرسانی مبنا از زمان‌بندی جاری"))}</button></div>`
       : "";
-    return `${updateButton}<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(t("Role", "نقش"))}</th><th>${escapeHtml(t("Baseline ID", "شناسه مبنا"))}</th><th>${escapeHtml(t("Name", "نام"))}</th><th>${escapeHtml(t("Assigned At", "زمان انتساب"))}</th><th>${escapeHtml(t("Actions", "عملیات"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    // Help's own command name for the register that deletes: Project > Maintain Baselines. It opens on
+    // the stored list rather than the role table, because a snapshot exists whether or not a role names it.
+    const maintainButton = canWrite
+      ? `<div class="cp-register-toolbar"><button type="button" data-baseline-dialog-action="open-maintain" ${state.busy ? "disabled" : ""}>${escapeHtml(t("Maintain Baselines", "نگهداری مبناها"))}</button></div>`
+      : "";
+    return `${maintainButton}${updateButton}<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(t("Role", "نقش"))}</th><th>${escapeHtml(t("Baseline ID", "شناسه مبنا"))}</th><th>${escapeHtml(t("Name", "نام"))}</th><th>${escapeHtml(t("Assigned At", "زمان انتساب"))}</th><th>${escapeHtml(t("Actions", "عملیات"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
   function renderEarnedValue(): string {
@@ -1105,7 +1116,8 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
       ${state.notice ? `<p class="cp-calendar-notice" data-cost-notice data-state="${state.notice.kind}" role="status">${escapeHtml(state.notice.message)}</p>` : ""}
       ${renderBaselineAssignDialog(locale, state.baselineAssignDialog, state.baselineSummary, state.baselines)}
       ${renderBaselineUpdateDialog(locale, state.baselineUpdateDialog, state.baselines)}
-      ${renderBaselineHistoryDialog(locale, state.baselineHistoryDialog)}`;
+      ${renderBaselineHistoryDialog(locale, state.baselineHistoryDialog)}
+      ${renderBaselineMaintainDialog(locale, state.baselineMaintainDialog, state.baselines, state.baselineSummary)}`;
     const budgetHost = host.querySelector<HTMLElement>("[data-budget-panel]");
     if (budgetHost) {
       mountWorkspaceBudgetPanel(budgetHost, {
@@ -1341,6 +1353,11 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
       render();
       return;
     }
+    if (baselineDialogAction === "open-maintain") {
+      state.baselineMaintainDialog = { ...createBaselineMaintainDialogState(), open: true };
+      render();
+      return;
+    }
     if (baselineDialogAction === "open-history") {
       const role = target.closest<HTMLElement>("[data-role]")?.dataset.role as BaselineRole | undefined;
       if (!role) return;
@@ -1362,6 +1379,35 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
             state.baselineSummary = summaryResult.data;
             state.baselineSummaryStatus = "loaded";
           }
+        }
+        render();
+      })();
+      return;
+    }
+    const maintainDialogAction = target.closest<HTMLElement>("[data-baseline-maintain-action]")?.dataset.baselineMaintainAction;
+    if (maintainDialogAction) {
+      const row = target.closest<HTMLElement>("[data-baseline-id]")?.dataset.baselineId;
+      void (async () => {
+        const before = state.baselineMaintainDialog.receipt;
+        state.baselineMaintainDialog = await handleBaselineMaintainAction(
+          transport,
+          context,
+          state.baselineMaintainDialog,
+          state.baselineSummary,
+          maintainDialogAction,
+          row,
+        );
+        if (state.baselineMaintainDialog.receipt && state.baselineMaintainDialog.receipt !== before) {
+          // The deleted snapshot is gone from three registers, so the list, the role table and the
+          // project revision all come back from the server rather than being patched locally.
+          const deleted = state.baselineMaintainDialog.receipt.baselineId;
+          await reloadAll();
+          state.baselineMaintainDialog = {
+            ...state.baselineMaintainDialog,
+            open: true,
+            receipt: { ...state.baselineMaintainDialog.receipt },
+          };
+          if (state.baselineId === deleted) state.baselineId = state.baselines[0]?.baselineId ?? "";
         }
         render();
       })();

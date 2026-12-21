@@ -560,7 +560,16 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
         "wbs_interval": "month",
         "resource_interval": "month",
     }
-    assert insert_params[25] == 0  # the CAS revision
+    # The Earned Value tab follows the summarization section (ch. 12 printed p. 7,
+    # ch. 14 printed p. 57). This entity never opened it, so the cell holds the three
+    # values CUBI measured with before the tab existed, not an empty object.
+    assert json.loads(insert_params[25]) == {
+        "performance_technique": "ACTIVITY_PERCENT_COMPLETE",
+        "etc_technique": "REMAINING_COST",
+        "performance_factor": None,
+        "calculation_mode": "PLANNED_VALUES_PLANNED_DATES",
+    }
+    assert insert_params[26] == 0  # the CAS revision
     # The row carries one bound value per placeholder; a column added without its
     # placeholder (or the reverse) would fail only against a live Postgres server.
     assert insert_sql.count("%s") == len(insert_params)
@@ -596,6 +605,14 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
                     # read below proves the section comes from the cell and not from defaults.
                     '{"by_calendar": false, "by_financial_period": true,'
                     ' "wbs_interval": "week", "resource_interval": "day"}',
+                    # Step 69's cell closes the SELECT list (ch. 12 printed p. 7 of 49,
+                    # ch. 14 printed p. 57 of 187). This row stores a technique, a factor and
+                    # a mode no default produces, so the read below proves the tab comes from
+                    # the cell rather than from the shipped section.
+                    '{"performance_technique": "FIFTY_FIFTY",'
+                    ' "etc_technique": "USER_PF",'
+                    ' "performance_factor": "1.25",'
+                    ' "calculation_mode": "BASELINE_AT_COMPLETION_CURRENT_DATES"}',
                 )
             ]
         )
@@ -608,6 +625,8 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
     assert "online_help_url, online_help_f1_enabled, industry_type" in select_sql
     assert "revision, updated_at, updated_by" in select_sql
     assert "updated_by, summarize_periods" in " ".join(select_sql.split())
+    # The tab closes the list, which is what keeps every index the readers above rely on.
+    assert "summarize_periods, earned_value" in " ".join(select_sql.split())
     assert (row.code_separator, row.week_start_day, row.default_activity_duration) == (
         "/",
         "saturday",
@@ -638,6 +657,23 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
         "resource_interval": "day",
     }
     assert row.as_dict()["summarize_periods_modes"] == ["financial"]
+    # The Earned Value tab reads its own last cell the same way: 50/50 with a user factor
+    # and the At-Completion mode are none of them a default (ch. 14 printed p. 57).
+    assert row.earned_value.as_dict() == {
+        "performance_technique": "FIFTY_FIFTY",
+        "etc_technique": "USER_PF",
+        "performance_factor": "1.25",
+        "calculation_mode": "BASELINE_AT_COMPLETION_CURRENT_DATES",
+    }
+    assert row.as_dict()["earned_value"] == row.earned_value.as_dict()
+    assert (
+        row.as_dict()["earned_value_labels"]
+        == {
+            "performance_technique": "50/50% Complete",
+            "etc_technique": "PF =",
+            "calculation_mode": "The baseline's At Completion values and current dates",
+        }
+    )
 
 
 # -- the default duration reaches the activities it is meant for ----------

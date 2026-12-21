@@ -1,0 +1,133 @@
+"""A harness that only health-checks a port nobody owns can never certify in CI.
+
+`.github/workflows/line5-browser-witness.yml` builds the bundle, exports `CUBI_TESTED_CODE_SHA` and runs
+`node e2e/<harness>` with `CUBI_PREVIEW_URL` unset; it deliberately does not start a preview server, because
+the boot lives in `apps/web/e2e/witness-boot.mjs` so a developer's own preview is still attachable. A harness
+that resolves its target as `process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4197"` and then only calls
+`waitForHttp` therefore dies before its first scenario on the runner while working perfectly on a workstation
+where something is listening on 4197.
+
+That is exactly what happened to `gantt-bar-styles-v26` twice: runs 50727983823 and 50728070969 on head
+`0751e1680732e74ecf960082e4843ae5957b80fc` printed
+
+    CUBI_TESTED_CODE_SHA=0751e1680732e74ecf960082e4843ae5957b80fc
+    Error: PREVIEW_DID_NOT_START: fetch failed
+        at waitForHttp (file:///.../apps/web/e2e/preview-e2e.mjs:1818:9)
+        at async main (file:///.../apps/web/e2e/gantt-bar-styles-v26.mjs:193:18)
+    harness_exit=1
+
+and produced no artifact, while `activity-scale-v26` (run 50727566303) and `activity-wbs-collapse-v26`
+(run 50727208310) - same workflow, same head, same lane - certified green because they go through
+`ensurePreview`. Two identical failures on the same head are deterministic, not flake.
+
+These tests pin the four properties that make a harness CI-certifiable, per harness, so the class of defect
+cannot be re-landed silently. Every rule is exercised by a planted mutant: a guard that cannot fail certifies
+nothing.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+E2E = ROOT / "apps" / "web" / "e2e"
+
+# Harnesses line 2 has to certify in CI for the transferred activity/Gantt rows. The three repaired here
+# (gantt-bar-styles, activity-gantt-overlays, activity-details-behavior) plus the exemplars that already
+# certify, so a later edit cannot quietly drop them off the boot path.
+CI_CERTIFIABLE = [
+    "gantt-bar-styles-v26",
+    "activity-gantt-overlays-v26",
+    "activity-details-behavior-v26",
+    "activity-scale-v26",
+    "activity-wbs-collapse-v26",
+    "activity-relationships-v26",
+    "activity-usage-v26",
+    "gantt-calendar-nonworking-toggle-v26",
+    "gantt-calendar-exceptions-v26",
+]
+
+OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")
+HARDCODED_TARGET = re.compile(r'CUBI_PREVIEW_URL\s*(?:\|\||\?)\s*[^;\n]*"http://127\.0\.0\.1:\d+"')
+STAMPS_GATE_FIELD = re.compile(r"stampWitnessReport\(|report\.status\s*=")
+WRITES_JUDGED_COPY = re.compile(
+    r'writeFileSync\(\s*join\(\s*outDir\s*,\s*[^)\n]*\.json|copyFileSync\([^;\n]*outDir[^;\n]*\.json'
+)
+
+
+def violations(source: str) -> list[str]:
+    """Every way this harness can be unwitnessable by the CI job that runs it."""
+
+    found: list[str] = []
+    if "preview/health" in source and not OWN_PREVIEW.search(source):
+        found.append("waits_for_a_preview_it_never_boots")
+    if HARDCODED_TARGET.search(source):
+        found.append("falls_back_to_a_hardcoded_port")
+    if "writeReport" in source or "witness-report.json" in source or ".json\"" in source:
+        if not STAMPS_GATE_FIELD.search(source):
+            found.append("report_never_stamped")
+        if not WRITES_JUDGED_COPY.search(source):
+            found.append("artifact_copy_never_reaches_apps/web/e2e/artifacts")
+    return found
+
+
+def _read(name: str) -> str:
+    path = E2E / f"{name}.mjs"
+    assert path.is_file(), path
+    return path.read_text(encoding="utf-8")
+
+
+def test_each_ci_witnessed_harness_is_bootable_and_stampable() -> None:
+    broken = {name: violations(_read(name)) for name in CI_CERTIFIABLE}
+    assert {n: v for n, v in broken.items() if v} == {}, broken
+
+
+def test_the_guard_refuses_each_planted_regression() -> None:
+    """Each rule has to fire on its own mutant, otherwise the green suite above is vacuous."""
+
+    base = _read("gantt-bar-styles-v26")
+    mutants = {
+        "waits_for_a_preview_it_never_boots": base.replace(
+            "const witness = await ensurePreview(baseUrl, log);", ""
+        ),
+        "falls_back_to_a_hardcoded_port": base.replace(
+            'let baseUrl = process.env.CUBI_PREVIEW_URL || "";',
+            'let baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4197";',
+        ),
+        "report_never_stamped": base.replace("stampWitnessReport(report, scenarios);", "report.selfReported = true;"),
+        "artifact_copy_never_reaches_apps/web/e2e/artifacts": base.replace(
+            'writeFileSync(join(outDir, "gantt-bar-styles-v26.json"), json);',
+            'writeFileSync(join(evidenceDir, "only-in-tree.json"), json);',
+        ),
+    }
+    for expected, mutant in mutants.items():
+        assert mutant != base, f"mutant {expected} changed nothing"
+        assert expected in violations(mutant), f"guard stayed silent on {expected}"
+        assert violations(base) == [], "the unmutated harness itself is not clean"
+
+
+def test_the_mutants_do_not_all_fire_together() -> None:
+    """One mutant must trip exactly its own rule, so a rule cannot be passing off another's detection."""
+
+    base = _read("gantt-bar-styles-v26")
+    singles = {
+        "waits_for_a_preview_it_never_boots": base.replace(
+            "const witness = await ensurePreview(baseUrl, log);", ""
+        ),
+        "report_never_stamped": base.replace("stampWitnessReport(report, scenarios);", "report.selfReported = true;"),
+    }
+    for expected, mutant in singles.items():
+        assert violations(mutant) == [expected], violations(mutant)
+
+
+def test_the_guard_names_a_file_that_is_not_on_the_boot_path() -> None:
+    """Negative control in the other direction: a harness outside the list that still hardcodes a port must
+    be refused by the same predicate, proving the rule is about the code and not about the allowlist."""
+
+    offenders = [
+        name
+        for name in sorted(p.stem for p in E2E.glob("*-v26.mjs"))
+        if name not in CI_CERTIFIABLE and violations(_read(name))
+    ]
+    assert offenders, "the predicate never fires on any harness in the tree, so it detects nothing"

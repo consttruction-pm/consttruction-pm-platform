@@ -168,6 +168,9 @@ from construction_pm.p6_data_limits import (
 from construction_pm.p6_time_periods import (
     policy_from_administration_store as time_periods_policy_from_store,
 )
+from construction_pm.p6_earned_value_defaults import (
+    policy_from_administration_store as earned_value_policy_from_store,
+)
 from construction_pm.resource_security import resource_security_from_connection
 from construction_pm.http.production_composition import (
     build_project_lifecycle_wsgi_app,
@@ -360,6 +363,7 @@ from construction_pm.p6_baseline_capture import (
 from construction_pm.p6_baseline_capture_api import P6BaselineCaptureAPI
 from construction_pm.p6_baseline_conversion import P6BaselineConversionService
 from construction_pm.p6_baseline_conversion_api import P6BaselineConversionAPI
+from construction_pm.p6_baseline_delete import P6BaselineDeleteAPI
 from construction_pm.p6_baseline_repository import (
     P6BaselineApplicationService,
     SQLiteP6BaselineRepository,
@@ -2232,10 +2236,22 @@ def open_preview_runtime(
         expense_repository=repositories.expenses,
         schedule_source=PublishedScheduleCaptureSource(facts_provider),
         transaction_manager=repositories.transaction_manager,
+        # Admin, Preferences, Earned Value tab: the technique a capture with no answer
+        # stamps, read live over the row the Administration window writes.
+        defaults_policy=earned_value_policy_from_store(repositories.administration),
     )
     baseline_capture_api = P6BaselineCaptureAPI(
         baseline_capture_service,
         policy,
+    )
+    # BASE-001 — Project > Maintain Baselines > Delete. Composition hands this API the same summary
+    # register the preview's Summarize slice writes, so a deleted snapshot cannot stay listed there.
+    baseline_delete_api = P6BaselineDeleteAPI(
+        repositories.baselines,
+        repositories.baseline_activities,
+        repositories.baseline_assignments,
+        policy,
+        repositories.transaction_manager,
     )
 
     def _evm_resolver(scope: BackendScope) -> WorkingTimeResolver:
@@ -2283,6 +2299,9 @@ def open_preview_runtime(
         # EVM therefore measures at activity level; assignments remain
         # authoritative for the resource histogram and loading views.
         resource_assignments=None,
+        # The same tab's ETC section and calculation mode, read at measurement time, so a
+        # saved default reaches the next read without a restart.
+        defaults_policy=earned_value_policy_from_store(repositories.administration),
     )
     earned_value_read_api = P6EarnedValueReadModelAPI(
         earned_value_service,
@@ -3100,6 +3119,7 @@ def open_preview_runtime(
         p6_baseline_assignment_api=baseline_assignment_api,
         p6_baseline_conversion_api=baseline_conversion_api,
         p6_baseline_capture_api=baseline_capture_api,
+        p6_baseline_delete_api=baseline_delete_api,
         # Help's "current project" answer in Tools > Summarize (ch. 11 printed p. 11 of 31, register
         # p. 433) has to roll the project as it durably stands, which is what the capture service reads
         # as "new project information" — so the preview wires the same reader production wires

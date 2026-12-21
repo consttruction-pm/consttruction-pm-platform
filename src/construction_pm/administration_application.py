@@ -339,6 +339,13 @@ class AdministrationApplicationService:
                 online_help_url=current.online_help_url,
                 online_help_f1_enabled=current.online_help_f1_enabled,
                 industry_type=current.industry_type,
+                # The two sections this rebuild had no field for. It writes the Exception
+                # Site List only, so dropping them stored a row whose summarization intervals
+                # and Earned Value techniques went back to the printed defaults behind the
+                # administrator's back (ch. 11 printed p. 9 of 31, ch. 14 printed p. 57 of 187
+                # and p. 108 of 187). Same carry rule the two rebuilds above it follow.
+                summarize_periods=current.summarize_periods,
+                earned_value=current.earned_value,
             ),
             expected_revision=expected_revision,
             context=context,
@@ -713,6 +720,10 @@ class AdministrationApplicationService:
                 # four fields would reset the intervals to the printed default behind the
                 # administrator's back (ch. 11 printed p. 9 of 31, ch. 14 printed p. 108 of 187).
                 summarize_periods=current.summarize_periods,
+                # The Earned Value tab is carried for the same reason: choosing a display
+                # currency or renaming a WBS category is not an answer to how earned value
+                # is computed (ch. 12 printed p. 7, ch. 14 printed p. 57).
+                earned_value=current.earned_value,
             ),
             expected_revision=expected_revision,
             context=context,
@@ -909,6 +920,10 @@ class AdministrationApplicationService:
                 # four fields would reset the intervals to the printed default behind the
                 # administrator's back (ch. 11 printed p. 9 of 31, ch. 14 printed p. 108 of 187).
                 summarize_periods=current.summarize_periods,
+                # The Earned Value tab is carried for the same reason: choosing a display
+                # currency or renaming a WBS category is not an answer to how earned value
+                # is computed (ch. 12 printed p. 7, ch. 14 printed p. 57).
+                earned_value=current.earned_value,
             ),
             expected_revision=expected_revision,
             context=context,
