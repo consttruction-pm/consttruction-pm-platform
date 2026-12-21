@@ -1,5 +1,6 @@
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import { bindRegisterContextMenus } from "./workspace-register-context-menu.js";
+import { industrySayArgs } from "./workspace-terminology.js";
 
 export const COST_API_VERSION = "p6-cost-api.v1";
 export const EXPENSE_CATEGORIES = ["labor", "material", "equipment", "subcontract", "overhead", "other"] as const;
@@ -602,7 +603,7 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
         : "—";
       return `<tr data-expense-row data-expense-id="${escapeHtml(item.expenseId)}" tabindex="0" role="button" aria-selected="${active}" class="${active ? "is-selected" : ""}"><td><strong>${escapeHtml(item.expenseId)}</strong></td><td>${escapeHtml(item.name)}</td><td>${escapeHtml(item.category)}</td><td>${escapeHtml(item.activityId ? activityLabel(item.activityId) : "—")}</td><td>${escapeHtml(item.costAccountId ? accountLabel(item.costAccountId) : "—")}</td><td>${escapeHtml(item.expenseDate ?? "—")}</td><td>${escapeHtml(item.plannedCost ?? "—")}</td><td>${escapeHtml(item.actualCost ?? "—")}</td><td>${escapeHtml(item.remainingCost ?? "—")}</td><td>${escapeHtml(item.currency)}</td><td>${escapeHtml(item.atCompletionCost ?? "—")}</td><td>${escapeHtml(item.vendor ?? "—")}</td><td>${escapeHtml(item.autoComputeActuals ? say("Yes", "بله") : say("No", "خیر"))}</td><td class="cp-register-actions">${actions}</td></tr>`;
     }).join("");
-    return `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Expense ID", "شناسه هزینه"))}</th><th>${escapeHtml(say("Expense Item", "شرح هزینه"))}</th><th>${escapeHtml(say("Category", "دسته"))}</th><th>${escapeHtml(say("Activity", "فعالیت"))}</th><th>${escapeHtml(say("Cost Account", "حساب هزینه"))}</th><th>${escapeHtml(say("Expense Date", "تاریخ هزینه"))}</th><th>${escapeHtml(say("Planned Cost", "هزینه برنامه‌ای"))}</th><th>${escapeHtml(say("Actual Cost", "هزینه واقعی"))}</th><th>${escapeHtml(say("Remaining Cost", "هزینه باقی‌مانده"))}</th><th>${escapeHtml(say("Currency", "ارز"))}</th><th>${escapeHtml(say("At Completion Cost", "هزینهٔ پایان کار"))}</th><th>${escapeHtml(say("Vendor", "فروشنده"))}</th><th>${escapeHtml(say("Auto Compute Actuals", "محاسبهٔ خودکار واقعی"))}</th><th>${escapeHtml(say("Actions", "عملیات"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    return `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Expense ID", "شناسه هزینه"))}</th><th>${escapeHtml(say("Expense Item", "شرح هزینه"))}</th><th>${escapeHtml(say("Category", "دسته"))}</th><th>${escapeHtml(say("Activity", "فعالیت"))}</th><th>${escapeHtml(say("Cost Account", "حساب هزینه"))}</th><th>${escapeHtml(say("Expense Date", "تاریخ هزینه"))}</th><th>${escapeHtml(say(...industrySayArgs("Planned Cost", "هزینه برنامه‌ای")))}</th><th>${escapeHtml(say("Actual Cost", "هزینه واقعی"))}</th><th>${escapeHtml(say("Remaining Cost", "هزینه باقی‌مانده"))}</th><th>${escapeHtml(say("Currency", "ارز"))}</th><th>${escapeHtml(say("At Completion Cost", "هزینهٔ پایان کار"))}</th><th>${escapeHtml(say("Vendor", "فروشنده"))}</th><th>${escapeHtml(say("Auto Compute Actuals", "محاسبهٔ خودکار واقعی"))}</th><th>${escapeHtml(say("Actions", "عملیات"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
   function selectOptions(
@@ -632,7 +633,7 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
       <label>${escapeHtml(say("Cost Account", "حساب هزینه"))}<select name="cost-account-id">${selectOptions(draft.costAccountId ?? "", state.accounts.map((item) => ({ id: item.accountId, label: `${item.accountId} ${item.name}` })), say("No cost account", "بدون حساب هزینه"))}</select></label>
       <label>${escapeHtml(say("Expense Date", "تاریخ هزینه"))}<input name="expense-date" type="date" value="${escapeHtml(draft.expenseDate ?? "")}"></label>
       <label>${escapeHtml(say("Accrual Type", "نوع تعهد"))}<select name="accrual-type"><option value=""${draft.accrualType === null ? " selected" : ""}>${escapeHtml(say("Not set", "تعیین‌نشده"))}</option>${EXPENSE_ACCRUAL_TYPES.map((type) => `<option value="${type}"${draft.accrualType === type ? " selected" : ""}>${escapeHtml(say(type === "START" ? "Start of Activity" : type === "END" ? "End of Activity" : "Uniform over Activity", type === "START" ? "شروع فعالیت" : type === "END" ? "پایان فعالیت" : "یکنواخت در فعالیت"))}</option>`).join("")}</select></label>
-      <label>${escapeHtml(say("Planned Cost", "هزینه برنامه‌ای"))}<input name="planned-cost" inputmode="decimal" value="${escapeHtml(draft.plannedCost ?? "")}"></label>
+      <label>${escapeHtml(say(...industrySayArgs("Planned Cost", "هزینه برنامه‌ای")))}<input name="planned-cost" inputmode="decimal" value="${escapeHtml(draft.plannedCost ?? "")}"></label>
       <label>${escapeHtml(say("Actual Cost", "هزینه واقعی"))}<input name="actual-cost" inputmode="decimal" value="${escapeHtml(draft.actualCost ?? "")}"></label>
       <label>${escapeHtml(say("Remaining Cost", "هزینه باقی‌مانده"))}<input name="remaining-cost" inputmode="decimal" value="${escapeHtml(draft.remainingCost ?? "")}"></label>
       <label>${escapeHtml(say("Currency", "ارز"))}<input name="currency" value="${escapeHtml(draft.currency)}" maxlength="3" required></label>
@@ -660,7 +661,7 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
       ${row(say("Cost Account", "حساب هزینه"), item.costAccountId ? accountLabel(item.costAccountId) : null)}
       ${row(say("Expense Date", "تاریخ هزینه"), item.expenseDate)}
       ${row(say("Accrual Type", "نوع تعهد"), item.accrualType)}
-      ${row(say("Planned Cost", "هزینه برنامه‌ای"), item.plannedCost)}
+      ${row(say(...industrySayArgs("Planned Cost", "هزینه برنامه‌ای")), item.plannedCost)}
       ${row(say("Actual Cost", "هزینه واقعی"), item.actualCost)}
       ${row(say("Remaining Cost", "هزینه باقی‌مانده"), item.remainingCost)}
       ${row(say("Currency", "ارز"), item.currency)}

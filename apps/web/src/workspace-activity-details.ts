@@ -63,6 +63,7 @@ import type {
 } from "./workspace-model.js";
 import { translateWorkspaceUiText } from "./workspace-localization.js";
 import { anchorPoint, openContextMenu } from "./workspace-context-menu.js";
+import { industrySayArgs } from "./workspace-terminology.js";
 
 export const ACTIVITY_DETAILS_STORAGE_KEY = "cubi:activity-details-tab";
 
@@ -214,10 +215,10 @@ export function activityDetailsContextCommands(tab: string | null): Array<{ comm
 export function renderColumnChooserBody(locale: string, tab: DetailColumnTab, selected: readonly string[]): string {
   const chosen = new Set(selected);
   const options = DETAIL_TAB_COLUMNS[tab]
-    .map((column) => `<li><label><input type="checkbox" data-column-option="${column.id}"${chosen.has(column.id) ? " checked" : ""}> ${esc(t(locale, column.en, column.fa))}</label></li>`)
+    .map((column) => `<li><label><input type="checkbox" data-column-option="${column.id}"${chosen.has(column.id) ? " checked" : ""}> ${esc(t(locale, ...industrySayArgs(column.en, column.fa)))}</label></li>`)
     .join("");
   const title = DETAIL_COLUMN_COMMANDS[tab].label;
-  return `<h3 id="cp-details-columns-title">${esc(t(locale, title.en, title.fa))}</h3>
+  return `<h3 id="cp-details-columns-title">${esc(t(locale, ...industrySayArgs(title.en, title.fa)))}</h3>
     <ul class="cp-detail-columns">${options}</ul>
     <footer>
       <button type="button" class="cp-detail-action" data-columns-default>${esc(t(locale, "Default", "پیش‌فرض"))}</button>
@@ -694,7 +695,7 @@ function relationshipRows(
       ? t(locale, "Each relationship row above carries its own Remove, which asks before unlinking the dependency.", "هر سطر رابطه در بالا دکمهٔ حذف خود را دارد که پیش از قطع وابستگی تأیید می‌خواهد.")
       : t(locale, "No relationship is loaded for this activity, so there is nothing to remove.", "هیچ رابطه‌ای برای این فعالیت بارگذاری نشده است؛ چیزی برای حذف نیست.");
   return `<div class="cp-detail-table-wrap"><table class="cp-detail-table"><thead><tr>
-    ${columns.map((column) => `<th>${esc(t(locale, column.en, column.fa))}</th>`).join("")}
+    ${columns.map((column) => `<th>${esc(t(locale, ...industrySayArgs(column.en, column.fa)))}</th>`).join("")}
     <th>${esc(t(locale, "Action", "کنش"))}</th>
   </tr></thead><tbody>${body}</tbody></table></div>
   ${controlBar(locale, `${disabledControl(locale, t(locale, "Assign", "تخصیص"), t(locale, "Relationship editing is available from the Relationships view; this details pane is read-only.", "ویرایش روابط از نمای روابط در دسترس است؛ این پنل فقط‌خواندنی است."))}${disabledControl(locale, t(locale, "Remove", "حذف"), removeReason)}`)}`;
@@ -776,7 +777,7 @@ function activityWbsLabel(input: ActivityDetailsInput, activity: WorkspaceActivi
 
 function constraintTypeLabel(locale: string, value: string): string {
   const label = CONSTRAINT_TYPE_LABELS[value as keyof typeof CONSTRAINT_TYPE_LABELS];
-  return label ? t(locale, label.en, label.fa) : value;
+  return label ? t(locale, ...industrySayArgs(label.en, label.fa)) : value;
 }
 
 function storedConstraintsMarkup(
@@ -838,7 +839,7 @@ const SUSPEND_RESUME_MESSAGES: Record<string, { en: string; fa: string }> = {
 
 function suspendResumeFailureText(locale: string, code: string): string {
   const known = SUSPEND_RESUME_MESSAGES[code];
-  return known ? t(locale, known.en, known.fa) : code;
+  return known ? t(locale, ...industrySayArgs(known.en, known.fa)) : code;
 }
 
 function suspendResumeMarkup(
@@ -961,7 +962,7 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
         )}`)}
         ${section(t(locale, "Constraints", "محدودیت‌ها"), `${constraintsNotice ?? storedConstraintsMarkup(locale, storedConstraints, input.canWrite === true && activity !== null)}`)}
         ${section(t(locale, "Units and Costs", "واحدها و هزینه‌ها"), `<div class="cp-detail-grid">
-          ${field(locale, t(locale, "Budgeted or Planned", "بودجه‌ای یا برنامه‌ای"), item("budgeted_units", "planned_units", "budgeted_labor_units"))}
+          ${field(locale, t(locale, ...industrySayArgs("Budgeted or Planned", "بودجه‌ای یا برنامه‌ای")), item("budgeted_units", "planned_units", "budgeted_labor_units"))}
           ${field(locale, t(locale, "Actual", "واقعی"), item("actual_units", "actual_labor_units"))}
           ${field(locale, t(locale, "Remaining", "باقی‌مانده"), item("remaining_units", "remaining_labor_units"))}
           ${field(locale, t(locale, "At Complete", "در پایان"), item("at_complete_units", "at_completion_units"))}
@@ -986,7 +987,7 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
         ]);
       const table = data.status === "loaded"
         ? gridTable(locale,
-          [t(locale, "Resource", "منبع"), t(locale, "Role", "نقش"), t(locale, "Units/Time", "واحد در زمان"), t(locale, "Budgeted Units", "واحد بودجه‌ای"), t(locale, "Actual Units", "واحد واقعی"), t(locale, "Remaining Units", "واحد باقی‌مانده"), t(locale, "Cost", "هزینه")],
+          [t(locale, "Resource", "منبع"), t(locale, "Role", "نقش"), t(locale, "Units/Time", "واحد در زمان"), t(locale, ...industrySayArgs("Budgeted Units", "واحد بودجه‌ای")), t(locale, "Actual Units", "واحد واقعی"), t(locale, "Remaining Units", "واحد باقی‌مانده"), t(locale, "Cost", "هزینه")],
           rows,
           t(locale, "No resource assignments are stored for this activity.", "هیچ تخصیص منبعی برای این فعالیت ذخیره نشده است."))
         : loadNotice(locale, data, t(locale, "Resource assignments have not been read for this activity yet.", "تخصیص‌های منبع هنوز برای این فعالیت خوانده نشده‌اند."));
@@ -995,11 +996,11 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
           ? detailForm(locale, "resources", t(locale, "Add assignment", "افزودن تخصیص"), [
             { name: "resourceId", label: t(locale, "Resource ID", "شناسهٔ منبع"), required: true },
             { name: "roleId", label: t(locale, "Role ID", "شناسهٔ نقش") },
-            { name: "units", label: t(locale, "Budgeted units", "واحد بودجه‌ای"), placeholder: "0" },
+            { name: "units", label: t(locale, ...industrySayArgs("Budgeted units", "واحد بودجه‌ای")), placeholder: "0" },
             { name: "unitsPerTime", label: t(locale, "Units/Time", "واحد در زمان"), placeholder: "8" },
             { name: "unitsPerTimePeriod", label: t(locale, "Time Basis", "مبنای زمان"), options: [...TIME_UNITS] },
             { name: "hoursPerUnitsTimePeriod", label: t(locale, "Hours per Time Period", "ساعت در هر دوره"), placeholder: "8" },
-            { name: "plannedCost", label: t(locale, "Planned cost", "هزینهٔ برنامه‌ای"), placeholder: "0" },
+            { name: "plannedCost", label: t(locale, ...industrySayArgs("Planned cost", "هزینهٔ برنامه‌ای")), placeholder: "0" },
             { name: "currency", label: t(locale, "Currency", "ارز"), placeholder: "USD" },
             { name: "note", label: t(locale, "Note", "یادداشت"), wide: true },
           ])
@@ -1161,7 +1162,7 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
         });
       const table = data.status === "loaded"
         ? gridTable(locale,
-          columns.map((column) => t(locale, column.en, column.fa)),
+          columns.map((column) => t(locale, ...industrySayArgs(column.en, column.fa))),
           rows,
           t(locale, "No steps are stored for this activity.", "هیچ گامی برای این فعالیت ذخیره نشده است."))
         : loadNotice(locale, data, t(locale, "Activity steps have not been read yet.", "گام‌های فعالیت هنوز خوانده نشده‌اند."));
@@ -1238,7 +1239,7 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
         });
       const table = data.status === "loaded"
         ? gridTable(locale,
-          columns.map((column) => t(locale, column.en, column.fa)),
+          columns.map((column) => t(locale, ...industrySayArgs(column.en, column.fa))),
           rows,
           t(locale, "No expense records are stored for this activity.", "هیچ رکورد هزینه‌ای برای این فعالیت ذخیره نشده است."))
         : loadNotice(locale, data, t(locale, "Activity expenses have not been read yet.", "هزینه‌های فعالیت هنوز خوانده نشده‌اند."));
@@ -1248,7 +1249,7 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
           { name: "name", label: t(locale, "Expense item", "قلم هزینه"), required: true },
           { name: "category", label: t(locale, "Category", "دسته"), required: true, value: "other", options: EXPENSE_CATEGORIES },
           { name: "currency", label: t(locale, "Currency", "ارز"), required: true, value: "USD" },
-          { name: "plannedCost", label: t(locale, "Planned cost", "هزینهٔ برنامه‌ای"), placeholder: "0" },
+          { name: "plannedCost", label: t(locale, ...industrySayArgs("Planned cost", "هزینهٔ برنامه‌ای")), placeholder: "0" },
           { name: "note", label: t(locale, "Note", "یادداشت"), wide: true },
           { name: "vendor", label: t(locale, "Vendor", "فروشنده") },
         ])
@@ -1295,7 +1296,7 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
         dateRow(t(locale, "Late", "دیرترین"), ["late_start"], ["late_finish"]),
         dateRow(t(locale, "Baseline", "مبنا"), ["baseline_start"], ["baseline_finish"]),
       ];
-      const headers = [t(locale, "Value", "مقدار"), t(locale, "Budgeted or Planned", "بودجه‌ای یا برنامه‌ای"), t(locale, "Actual", "واقعی"), t(locale, "Remaining", "باقی‌مانده"), t(locale, "% Complete", "درصد پیشرفت"), t(locale, "At Completion", "در پایان"), t(locale, "Complete Variance", "واریانس پایان")];
+      const headers = [t(locale, "Value", "مقدار"), t(locale, ...industrySayArgs("Budgeted or Planned", "بودجه‌ای یا برنامه‌ای")), t(locale, "Actual", "واقعی"), t(locale, "Remaining", "باقی‌مانده"), t(locale, "% Complete", "درصد پیشرفت"), t(locale, "At Completion", "در پایان"), t(locale, "Complete Variance", "واریانس پایان")];
       const viewButton = (id: "units" | "cost" | "dates", label: string): string =>
         `<button type="button" class="cp-detail-action${id === "dates" ? " is-active" : ""}" data-summary-view="${id}" aria-pressed="${id === "dates" ? "true" : "false"}">${esc(label)}</button>`;
       return `<div class="cp-detail-actions" role="group" aria-label="${esc(t(locale, "Summary display", "نمایش خلاصه"))}">
@@ -2375,7 +2376,7 @@ export function enhanceActivityDetails(
         if (!saved.ok) {
           const known = SUSPEND_RESUME_MESSAGES[saved.error.code];
           if (known) {
-            message(form, t(locale, known.en, known.fa), true);
+            message(form, t(locale, ...industrySayArgs(known.en, known.fa)), true);
             if (submit) submit.disabled = false;
             return;
           }
@@ -2725,7 +2726,7 @@ export function enhanceActivityDetails(
       direction: locale === "fa" ? "rtl" : "ltr",
       items: activityDetailsContextCommands(tab).map((item) => ({
         command: item.command,
-        label: t(locale, item.label.en, item.label.fa),
+        label: t(locale, ...industrySayArgs(item.label.en, item.label.fa)),
         icon: item.icon,
       })),
       onCommand: (command) => {

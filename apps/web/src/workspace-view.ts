@@ -105,6 +105,7 @@ import {
 } from "./workspace-wbs-clipboard.js";
 import { anchorPoint, openContextMenu, type ContextMenuItem } from "./workspace-context-menu.js";
 import { buildActivityNetwork, clampNetworkZoom, layoutActivityNetwork, NETWORK_ZOOM_MAX, NETWORK_ZOOM_MIN, readNetworkZoom, renderActivityNetwork, storeNetworkZoom, type ActivityNetworkRenderOptions } from "./workspace-network.js";
+import { activeIndustryLabel } from "./workspace-terminology.js";
 import {
   applyNetworkLayoutFile,
   buildNetworkLayoutFile,
@@ -4644,7 +4645,7 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
                   ${renderActivityExportDialog(activityCounts, t, state)}
                   <div class="cp-table-wrap">
                     <table role="grid" aria-label="${escapeAttribute(t.activities)}" aria-multiselectable="true" style="width:${activityTableWidth}px">
-                      <thead><tr role="row">${lineNumbers ? `<th role="columnheader" scope="col" class="cp-p6-line-number">#</th>` : ""}${printColumns.columns.map((column) => `<th role="columnheader" scope="col" tabindex="-1" data-column-id="${escapeAttribute(column.id)}" data-column-type="${column.dataType}" data-column-alignment="${column.alignment}" data-column-pinned="${column.pinned}" data-column-frozen="${column.frozen}" class="cp-p6-column${printColumns.printOnlyIds.has(column.id) ? " cp-print-only-column" : ""}${column.pinned ? " is-pinned" : ""}${column.frozen ? " is-frozen" : ""}" style="width:${column.width}px;text-align:${column.alignment}${stickyOffsets.has(column.id) ? `;--cp-p6-sticky-offset:${stickyOffsets.get(column.id)}px` : ""}"><span class="cp-p6-column-label">${escapeHtml(localizeWorkspaceLabel(state.locale, column.label))}${column.formula ? `<span aria-label="${escapeAttribute(t.formulaColumn)}">ƒx</span>` : ""}</span><span class="cp-p6-column-resize" data-column-resize="${escapeAttribute(column.id)}" role="separator" aria-orientation="vertical" aria-label="${escapeAttribute(uiText(state.locale, `Resize ${localizeWorkspaceLabel(state.locale, column.label)} column`, `تغییر عرض ستون ${localizeWorkspaceLabel(state.locale, column.label)}`))}" aria-valuemin="${MIN_COLUMN_WIDTH}" aria-valuemax="${MAX_COLUMN_WIDTH}" aria-valuenow="${column.width}" tabindex="0" data-resize-handle="column"></span></th>`).join("")}<th role="columnheader" scope="col" class="cp-logic-column">${escapeHtml(t.predecessorsColumn)}</th><th role="columnheader" scope="col" class="cp-actions-column"></th></tr></thead>
+                      <thead><tr role="row">${lineNumbers ? `<th role="columnheader" scope="col" class="cp-p6-line-number">#</th>` : ""}${printColumns.columns.map((column) => `<th role="columnheader" scope="col" tabindex="-1" data-column-id="${escapeAttribute(column.id)}" data-column-type="${column.dataType}" data-column-alignment="${column.alignment}" data-column-pinned="${column.pinned}" data-column-frozen="${column.frozen}" class="cp-p6-column${printColumns.printOnlyIds.has(column.id) ? " cp-print-only-column" : ""}${column.pinned ? " is-pinned" : ""}${column.frozen ? " is-frozen" : ""}" style="width:${column.width}px;text-align:${column.alignment}${stickyOffsets.has(column.id) ? `;--cp-p6-sticky-offset:${stickyOffsets.get(column.id)}px` : ""}"><span class="cp-p6-column-label">${escapeHtml(localizeWorkspaceLabel(state.locale, activeIndustryLabel(column.label)))}${column.formula ? `<span aria-label="${escapeAttribute(t.formulaColumn)}">ƒx</span>` : ""}</span><span class="cp-p6-column-resize" data-column-resize="${escapeAttribute(column.id)}" role="separator" aria-orientation="vertical" aria-label="${escapeAttribute(uiText(state.locale, `Resize ${localizeWorkspaceLabel(state.locale, activeIndustryLabel(column.label))} column`, `تغییر عرض ستون ${localizeWorkspaceLabel(state.locale, activeIndustryLabel(column.label))}`))}" aria-valuemin="${MIN_COLUMN_WIDTH}" aria-valuemax="${MAX_COLUMN_WIDTH}" aria-valuenow="${column.width}" tabindex="0" data-resize-handle="column"></span></th>`).join("")}<th role="columnheader" scope="col" class="cp-logic-column">${escapeHtml(t.predecessorsColumn)}</th><th role="columnheader" scope="col" class="cp-actions-column"></th></tr></thead>
                       <tbody>${displayRows.length ? activityRowMarkup : `<tr role="row"><td role="gridcell" colspan="${Math.max(1, printColumns.columns.length + 2 + (lineNumbers ? 1 : 0))}">${escapeHtml(state.activities.length ? t.noMatchingActivities : t.noActivities)}</td></tr>`}</tbody>
                     </table>
                   </div>
@@ -6161,7 +6162,7 @@ function renderActivityFilterSort(
       .filter((column) => column.id !== "wbs")
       .map((column) => {
         const selected = sort?.columnId === column.id ? " selected" : "";
-        return `<option value="${escapeAttribute(column.id)}"${selected}>${escapeHtml(localizeWorkspaceLabel(state.locale, column.label))}</option>`;
+        return `<option value="${escapeAttribute(column.id)}"${selected}>${escapeHtml(localizeWorkspaceLabel(state.locale, activeIndustryLabel(column.label)))}</option>`;
       }),
   ].join("");
   // Select All covers the whole current scope, including branches that are
@@ -8057,7 +8058,7 @@ function renderActivityDetailsPanel(
   /** Field caption from the same canonical metadata: layout label, then registry display name. */
   const detailLabel = (key: string): string => {
     const column = state.columns.find((item) => item.id === key || item.id === `activity.${key}`);
-    if (column) return localizeWorkspaceLabel(state.locale, column.label);
+    if (column) return localizeWorkspaceLabel(state.locale, activeIndustryLabel(column.label));
     const field = state.p6FieldRegistry?.fields.find((item) => item.field_id === key || item.field_id === `activity.${key}`);
     if (field) return localizeWorkspaceLabel(state.locale, field.display_name);
     return key.replaceAll("_", " ");
@@ -8095,7 +8096,7 @@ function renderActivityDetailsPanel(
         const raw = activity.cells?.[column.id];
         return raw === undefined || raw === null || raw === ""
           ? ""
-          : field(localizeWorkspaceLabel(state.locale, column.label), detailText(column.id, raw));
+          : field(localizeWorkspaceLabel(state.locale, activeIndustryLabel(column.label)), detailText(column.id, raw));
       }).filter(Boolean);
       return `<div class="cp-activity-detail-fields">${coreFields.join("")}${mapped.join("")}</div>`;
     }

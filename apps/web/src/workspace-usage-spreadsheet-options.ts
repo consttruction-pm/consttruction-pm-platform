@@ -39,6 +39,7 @@
  * a Help quotation.
  */
 import type { ContextMenuItem } from "./workspace-context-menu.js";
+import { industrySayArgs } from "./workspace-terminology.js";
 
 export type ActivityUsageFieldId =
   | "budgeted_units"
@@ -194,7 +195,7 @@ export function activityUsageFieldDefinition(id: string): ActivityUsageFieldDefi
 
 export function activityUsageFieldLabel(id: ActivityUsageFieldId, locale: string): string {
   const field = activityUsageFieldDefinition(id);
-  return field ? text(locale, field.label.en, field.label.fa) : id;
+  return field ? text(locale, ...industrySayArgs(field.label.en, field.label.fa)) : id;
 }
 
 export function activityUsageSectionLabel(section: ActivityUsageFieldSection, locale: string): string {
@@ -529,7 +530,7 @@ function fieldRow(
   definition: ActivityUsageFieldDefinition,
   attributes: { selected: boolean; disabled?: boolean; reason?: string },
 ): string {
-  const label = text(locale, definition.label.en, definition.label.fa);
+  const label = text(locale, ...industrySayArgs(definition.label.en, definition.label.fa));
   const disabled = attributes.disabled === true;
   return `<button type="button" role="option" aria-selected="${attributes.selected}" data-usage-field-row="${esc(
     definition.id,

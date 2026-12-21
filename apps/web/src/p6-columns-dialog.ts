@@ -18,6 +18,7 @@ import {
   normalizeLayout,
 } from "./p6-field-layout-foundation.js";
 import { translateWorkspaceUiText } from "./workspace-localization.js";
+import { activeIndustryLabel } from "./workspace-terminology.js";
 
 export type P6ColumnsDraft = {
   registry: FieldRegistry;
@@ -108,7 +109,11 @@ export function availableSubjects(draft: P6ColumnsDraft): readonly string[] {
 
 export function columnTitle(draft: P6ColumnsDraft, column: ColumnPresentation): string {
   const field = draft.registry.fields.find((item) => item.field_id === column.field_id);
-  return column.label ?? field?.display_name ?? column.field_id;
+  // An operator's own title is printed exactly as they wrote it; only the field's default
+  // name follows the industry, because that name is one of the captions the printed table
+  // spells (ch. 12 printed p. 9, D-615).
+  if (column.label) return column.label;
+  return activeIndustryLabel(field?.display_name ?? column.field_id);
 }
 
 export function defaultColumnTitle(draft: P6ColumnsDraft, column: ColumnPresentation): string {

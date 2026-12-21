@@ -194,6 +194,10 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "team.task_read": "project.read",
     "tracking.read": "project.read",
     "wbs.tree": "project.read",
+    # ``workspace.read`` delegates to WorkspaceControlRoomReadService.read, which enforces
+    # Permission.PROJECT_READ itself (backend_p0/workspace_read.py:137) and narrows the payload
+    # for a Limited-WBS grant on the way out (:152). The Gateway grant is that same permission.
+    "workspace.read": "project.read",
 }
 
 

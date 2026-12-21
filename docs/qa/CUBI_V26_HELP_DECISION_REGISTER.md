@@ -537,7 +537,8 @@ from the restricted-session tests named above, not from what `GLOBAL_ADMIN` can 
 
 The owner's queue for this line named ID lengths, Online Help URL, Industry Type and
 abbreviations. Before writing code, the parallel Administration line was listed again
-(`git log` in `C:/Users/SAAM FF/Documents/GitHub/cubi-eng-admin`), and three of those rows
+through its commits (`git log` there; the `cubi-eng-admin` working copy is no longer on
+this host, while the commits it produced are named below and live on the shared remote), and three of those rows
 turn out to be taken there, so none of them is implemented a second time here:
 
 - **`9dc5fed84` — ID Lengths tab.** Read against this line's copy of the corpus:
@@ -909,6 +910,86 @@ is at :34227-34239. No live-browser witness was run.
 
 ---
 
+### D-615 — What the Industry tab's choice changes on screen, and what it does not
+
+**What the page prints.** G57535-02 ch. 12 printed p. 9
+(`docs/reference/help/engineering-v26/pages.txt:25486-25497`) prints one table whose middle column is the
+whole mandate, under the heading "Industry Types" and the column titles "Industry Type", "Industry
+Terminology Examples" and "Default startup window in P6 Professional". Each row wraps across two printed
+lines: "Engineering and Construction" carries "Budgeted Units Budgeted Cost" and "Activities window"
+(`:25490`) with "Original Duration" on the next (`:25491`); "Government, Aerospace, and" carries "Planned
+Units Planned Cost Planned" and "Projects window" (`:25492`) with "Duration" on the next (`:25493`);
+"High-Technology, Manufacturing" carries the same planned column and "Projects window" (`:25494-25495`);
+"Utilities, Oil, and Gas" carries the budgeted column but "Projects window" (`:25496-25497`). The
+Administration Guide prints the procedure on printed p. 17 (`…/pages.txt:1481-1487`, whose footer at
+`:1488` reads "Page 17 of 25") and the same table on the page that follows (`…/pages.txt:1508-1520`,
+register page 463; the footer at `:1545` reads "Page 18 of 25"); there the third row is
+spelled "High-Technology, Manufacturing," / "and Others" (`:1517-1518`), which is the spelling CUBI's
+stored enum `high_technology_manufacturing_others` follows. Ch. 14 printed p. 91
+(`docs/reference/help/engineering-v26/pages.txt:33345-33357`) is the tab's own field definition.
+
+**The decision.** The four stored industries and their two effects were settled in D-612; what was left
+open was the consequence. The server now derives the printed spellings into the preferences read as
+`industry_labels` (one dict per row, keyed units/cost/duration) and the client prints them, so the
+captions the row ties to the choice follow it instead of sitting on one neutral wording. The read is the
+authority for the English half: `INDUSTRY_TERMINOLOGY_LABELS` in
+`src/construction_pm/administration_persistence.py` is mirrored, not re-derived, by
+`apps/web/src/workspace-terminology.ts`, and a wording change there fails
+`tests/test_industry_terminology_v26.py::test_the_client_module_spells_the_printed_captions`.
+
+**Where the page is silent, and the conservative path it leaves.**
+
+- The pages print no caption for a header that carries units in one view and cost in another. CUBI already
+  spelled that header "Budgeted or Planned", so the sweep maps it to the industry's first word
+  ("Budgeted" / "Planned") rather than guessing which of the two columns the reader means.
+- The pages are English. Where a surface already prints the industry's own English spelling, its own
+  Persian wording is kept, because two Persian registers for the same caption ship in this tree
+  ("هزینه برنامه‌ای" at `apps/web/src/workspace-assignments.ts:210`, "هزینهٔ برنامه‌ریزی‌شده" at
+  `apps/web/src/workspace-dialogs.ts:2688`) and nothing on p. 9 chooses between them. Where the industry
+  changes the English, the Persian comes from the same row of this table, so a caption never arrives
+  half-moved.
+- The Columns dialog keeps an operator's retyped title exactly as written. No printed page says a name an
+  administrator renamed should be renamed again by the industry, so `columnTitle()` resolves only the
+  field's default name (`apps/web/src/p6-columns-dialog.ts:110-116`).
+- The default startup window arrives on an asynchronous read, after the shell has already picked its
+  window. It is applied once, and only for a session that has no module address and no remembered window
+  of its own and has not since navigated (`industryStartupMenuWhenUnremembered`). That is the narrowest
+  reading of the Note printed above that table on p. 18 — "the new industry setting is immediately
+  effective for new users. However, the change will not take effect for users who have logged in since it
+  was last set" (`docs/reference/help/administration-v26/pages.txt:1502-1504`): a reader who is already in a
+  window keeps it. The administrator who made the change sees it in their own session at once, because the
+  preferences write returns the row and the shell re-reads it.
+- "The industry type determines the terminology and default calculation settings that display in P6
+  Professional" (ch. 12 printed p. 9, `…/engineering-v26/pages.txt:25501-25503`, and the same sentence at
+  `…/administration-v26/pages.txt:1483-1485`) and "terminology and default settings for calculations"
+  (ch. 14 printed p. 91) are the only calculation sentences the pages print, and ch. 14's four per-industry
+  sentences (`:33350-33357`) differ from one another only in the industry they name. No table anywhere
+  spells a calculation default per industry, so nothing is derived for it: D-612's two-value effect set
+  stands, and this row records the clause as unspelled rather than inventing settings the corpus never
+  names.
+- Three surfaces spell a printed caption in a lowercase casing rather than the table's: "Budgeted units"
+  in the assignment form (`apps/web/src/workspace-activity-details.ts:999`), "Planned cost" in the same
+  sheet's assignment and expense forms (`:1003`, `:1252`) and "Budgeted cost" in the summarize-baseline
+  dialog header (`apps/web/src/workspace-dialogs.ts:2882`). The pages print one spelling, not two, so the
+  map resolves the casing this tree ships instead of skipping it, and
+  `tests/test_industry_terminology_v26.py::test_a_lowercase_caption_variant_is_painted_through_the_module`
+  refuses a bare literal coming back.
+- The corpus is English and CUBI's Persian comes from this table, so no printed page says what an
+  industry-spelled caption should read in the tree's other languages. Fifteen catalog entries key on one of
+  these captions, and every one of them is the duration caption ("Original Duration" / "Original duration"):
+  five in `apps/web/src/workspace-locale-catalogs.ts:1038,1069,1100,1131,1162`, three in
+  `apps/web/src/workspace-ui-translations.ts:317,394,612`, one each in `workspace-turkish-catalog.ts:217` and
+  in the six `workspace-arabic-ui.ts:157`, `workspace-french-ui.ts:153`, `workspace-russian-ui.ts:153`,
+  `workspace-turkish-ui.ts:154`, `workspace-korean-ui.ts:157`, `workspace-japanese-ui.ts:157` catalogs.
+  Inventing six translations per language for a vocabulary the pages never localize is the larger invention,
+  so the sweep leaves them: a caption the industry moves resolves through the module, and where a catalog has
+  no entry for the moved spelling the surface prints the industry's own English rather than a translation of
+  the other industry's wording. The units and cost captions have no catalog entries at all, so they already
+  printed the module's pair for every non-Persian locale.
+- The sample route (`apps/web/src/workspace-visual-demo.ts`) prints illustrative tables whose literals its
+  own suite pins at `apps/web/src/workspace-visual-demo.test.ts:205,220`. The printed procedure names the P6
+  windows, not this demonstration surface, so it is deliberately outside the sweep.
+
 ## Unit 5 — Consent Notices
 
 ### D-501 — What are the consent types? (was: an inference)
@@ -1132,6 +1213,210 @@ ch.12 printed pp.21, 22, 23, 24 repeat: "You must have the Add/Edit/Delete Finan
 Period Calendars global privilege to add or edit data in the Financial Periods dialog
 box." Implemented as `global.add_edit_delete_financial_period_calendars` behind
 `AdministrationAPI.security_write_allowed`.
+
+---
+
+## هشت ردیف «نیازمند تصمیم مالک» — تصمیم‌گیری از Help v26 (2026-12-21)
+
+دستور مالک: این هشت ردیف بر مبنای Help v26 حل می‌شوند، نه با انتظار برای تصمیم مالک؛ فقط
+جایی که Help روشن پاسخ نمی‌دهد یا با واقعیت استقرار در تضاد است، سؤال باز می‌ماند. این بخش
+همان حل‌ها را با نقل‌قول و شمارهٔ صفحهٔ چاپی ثبت می‌کند و از صف کار فنی جداست.
+
+| ردیف (خط ماتریس) | پاسخ Help | تصمیم | کار بعدی | سؤال باز برای مالک |
+| --- | --- | --- | --- | --- |
+| RPT-001 (98) | دارد | print/preview و aggregateها الزام Help‌اند؛ زمان‌بندی درون‌برنامه‌ای الزام نیست | RPT-001b/c (خط گزارش‌دهی) | نه |
+| REF-002 (109) | دارد | سطح دسترسی ماژول باید بر privilege پیشی بگیرد | مالکیت اجرا: خط ۲ | نه |
+| REF-003 (110) | دارد | انتخاب OBS در زمان ساخت reflection لازم است | مالکیت اجرا: خط ۲ | نه |
+| TRK-003 (126) | — | تصمیم مالک ندارد؛ سقفش شاهد مرورگر خط ۱ است | شاهد خط ۱ | نه |
+| PUB-001 (129) | دارد/تعارض | Graphics و Reports tabs الزام Help‌اند؛ Publish Directory با مدل استقرار می‌جنگد | PUB-001b/c + یک سؤال مالک | بله (فقط publish directory) |
+| ADM-004 (130) | — | تصمیم Help لازم نیست؛ فقط شاهد مرورگر | کلیک مالک (نام‌گذاری‌شده) | نه |
+| ADM-005 (131) | دارد | D1، D2، D3، D5، D6 با Help بسته شد؛ D4 سکوت Help است با مسیر محافظه‌کارانه | ADM-005b (notebook notes) | فقط اولویت D3 |
+| ADM-006 (132) | دارد | جاروب اصطلاحات الزام Help است، نه تصمیم مالک | ADM-006c | نه |
+
+### D-700 — ADM-005 D1: "launch" یعنی محصول نشانی را باز می‌کند؛ ربطی به اجرای برنامه بیرونی ندارد
+
+ch.12 printed p.4 of 49 (`engineering-v26/pages.txt:24735-24737`): "You can create a list of
+websites that users can launch from user defined fields (UDFs), projects websites, and Notebook
+topics, by double clicking on the website and selecting Launch." ch.14 printed p.62 of 187
+(`:31250`) adds "Checkbox: Marked websites are launchable by users." Help names the observable
+result — the marked site becomes openable — and says nothing about a process being spawned. A
+browser-served deployment satisfies that sentence with the shell's own navigation call
+(`window.open(url, "_blank", "noopener,noreferrer")`, the same call `apps/web/src/main.ts:3616`
+uses for Help itself). **D1 is closed by Help.** The coupling this row recorded to TOOLS-003's row
+113 is dropped: that row launches an administrator-defined *executable* ("Tools > Launch
+Application"), which a web application cannot start without a native handler; the two rows share
+the word "launch", not the requirement, so they no longer move together.
+
+### D-701 — ADM-005 D2: "sortable" describes the list's display, not the stored order
+
+ch.14 printed p.62 of 187 (`:31251-31252`): "Site list: Displays a sortable list of sites you want
+to allow users to be able to launch. You can edit a website in this list by double clicking on it."
+Help asks for a sortable *display* and for in-place edit; it never says the sorted order is the
+stored order, and the write path is a whole-list replace, so a header click cannot rewrite the
+register. **D2 is closed by Help exactly as built** — no owner decision.
+
+### D-702 — ADM-005 D3: Notebook topics are stored objects, and Help prints both halves
+
+The dictionary is Help's own admin surface: ch.12 printed p.17 of 49 (`:25471-25472`) says "Use
+notebooks to set up general categories for activity, project, EPS, and WBS notes. You can assign
+notebooks in any project.", and p.18 of 49 (`:25486-25487`) "Mark the checkbox in the appropriate
+column to make the new notebook available in EPS, Project, WBS, or Activity views." The note body
+is stored too: ch.6 printed p.67 of 68 (`:14313-14315`) walks "Display Activity Details, then click the
+Notebook tab." after "Select the activity to which you want to assign a note." So the third surface
+of the clickable-website sentence is a persisted note under a persisted topic.
+
+Product state measured on this tree: the **topic dictionary exists server-side** —
+`src/construction_pm/administration_persistence.py:240` carries `notebook_topic` in the category
+kinds, `:311-312` its code and label, `:361-365` the four per-view booleans (`eps`, `project`,
+`wbs`, `activity`) — consumed by `apps/web/src/workspace-administration.ts` and witnessed by
+`tests/test_admin_categories_v26.py`. The **note object does not**: no table stores an activity,
+project, WBS or EPS note under a topic (the only `note` column in the expense DDL,
+`src/construction_pm/p6_expense_repository.py:69`, belongs to a different object), and
+`apps/web/src/workspace-activity-details.ts:1568` states the read model keeps notes browser-local.
+
+**D3 is therefore closed by Help as a requirement, and reopened only as a scheduling question.**
+The behaviour is not the owner's to invent; the work is a bounded unit — call it ADM-005b — that
+stores a notebook note per subject with its topic, then lets the launch gesture bind on that
+surface. What remains for the owner is priority, not semantics: whether ADM-005b is funded before
+the rest of the line-3 queue. ADM-005's matrix status is unchanged by this entry: it stays
+`WIRED_WRITE`, because the gesture still reaches two of Help's three surfaces.
+
+### D-703 — ADM-005 D4 and D6: server owns availability, and %20 is Help's own encoding
+
+D4 (who decides a site is launchable) is Help-silent about mechanism, and the conservative reading
+stands and is recorded as such: the browser decides only a token's shape, and every verdict comes
+from the server, failing closed. D5 and D6 are Help-explicit. D5 — p.4 of 49 (`:24738-24739`) and
+p.62 of 187 (`:31248-31249`) both print "For any text field in edit mode, users can right click on
+the website, then choose to either launch or copy the site." with no condition on the copy verb, so
+copy is offered independently of launchability exactly as built. D6 — p.62 of 187
+(`:31256`) prints "Website paths cannot contain spaces. You can include %20 in a path to represent
+a space.", so the stored value is kept raw in both directions, as the route comment says. **No
+owner decision remains on D4-D6.**
+
+### D-704 — ADM-006 D-612: the terminology sweep is a Help requirement, not a surface decision
+
+ch.12 printed p.9 of 49 (`:25018-25020`): "The industry type determines the terminology and default
+calculation settings that display in P6 Professional." The same page's table (`:25026-25035`)
+prints the mapping it means — Engineering and Construction and Utilities, Oil, and Gas take "Budgeted
+Units Budgeted Cost" plus "Original Duration"; Government, Aerospace, and Defense and
+High-Technology, Manufacturing take "Planned Units Planned Cost Planned" plus "Duration" — and the
+column "Default startup window in P6 Professional" splits Activities window from Projects window.
+p.10 of 49 (`:25070-25079`) repeats the table, and the Note at `:25060-25063` fixes *when* a change
+applies: "the new industry setting is immediately effective for new users. However, the change will
+not take effect for users who have logged in since it was last set."
+
+D-612 held this as "a real surface decision, not a decorative control". Help removes the decision:
+the labels are the requirement. What remains is engineering, registered as unit **ADM-006c**:
+consume the stored `industry_terminology` (`budgeted` or `planned`) in the activity surfaces that
+today print one neutral "Budgeted or Planned" string
+(`apps/web/src/workspace-activity-details.ts:964`, `:1297`), consume `industry_startup_window` in
+the window the shell opens, and obey the Note's per-user effectiveness rather than a global switch.
+ADM-006 stays `WIRED_WRITE`, and its acceptance clause keeps naming the un-consumed half; this
+entry changes only who decides — Help, not the owner.
+
+### D-705 — ADM-004: no Help question, one named click step
+
+Nothing in ADM-004's residual is a Help ambiguity: ch.12 printed pp.3-9 and ch.14's field
+definitions supply every field, range and behaviour the row claims, and ADM-004b-g closed the
+sub-items one tab at a time. The only unclosed half is the witness kind: no ADM-004 unit walked the
+dialog in a browser. The exact step, for the owner's own session: **Administration rail → Admin
+Preferences → open the Data Limits, ID Lengths, Time Periods, Online Help and Earned Value tabs in
+a served preview, change one field in each, Save, reload, and confirm the value returns.** Until
+that walk exists the row stays `WIRED_WRITE` and the audit records "Not VERIFIED".
+
+### D-706 — PUB-001: Graphics and Reports tabs are Help requirements; the publish directory genuinely conflicts
+
+The procedure closes with two tabs this build does not offer. ch.10 printed p.3 of 5
+(`:22839-22841`): "Click the Graphics tab and specify which activity or tracking layouts to include
+as graphical reports in the Web site." and "Click the Reports tab and specify which reports to
+include in the Web site." ch.14 printed p.85 of 187 (`:32411-32415`) defines the first: "Include in
+project web site: Mark to include the activity and tracking layouts on the project Web site. Activity
+Layouts: Specify the activity layouts you want to include on the project Web site. Tracking
+Layouts: Specify the tracking layouts you want to include on the project Web site." **Help answers
+this part outright**, so the two residuals become bounded units — PUB-001b (Graphics tab: the
+project's stored activity and tracking layouts published as graphical reports, per layout an include
+flag) and PUB-001c (Reports tab: which stored reports the site carries) — and the row's own text
+already states the window says so. The per-element scheme customizer is a PUB-001d item with the
+same basis (ch.10 names Edit Scheme, p.2 of 5).
+
+One item is a real conflict, and it is the only owner question this row keeps. ch.10 printed p.2 of
+5 (`:22821-22822`) says "In the Publish Directory field, type the full path for the folder in which
+you want to save the project's Web site files", and ch.14 printed p.62's neighbour defines it as
+"The local or network location of the open's project's HTML directory." (`:31951`). A served
+browser product has no operator-visible filesystem of the client's, so CUBI's choice — a
+CUBI-managed site name retrieved from the product's own route — diverges from Help's *letter*
+while keeping its purpose. Per the divergence rule this stays a proposal, not a decision: the row
+keeps `WIRED_WRITE` with the divergence named, and the owner's answer is which of the two the
+product ships (a client-visible folder path implies a desktop/agent capability the deployment does
+not have).
+
+### D-707 — RPT-001: print and aggregates are in Help, and in-app report scheduling is not
+
+Three of the four items the cell lists as absent are Help requirements, and one is not.
+
+Print and preview are explicit. Reporting Guide printed p.1 of 42 (`reporting-guide-v26/pages.txt:214`):
+"You can preview and print reports and you can save reports as text or HTML files." p.4 of 42
+(`:330`), inside "Run a report" steps: "Choose Print Preview, then click OK." p.5 of 42 (`:387`, `:389`): "To preview the report before printing it, choose Print Preview." and
+"To print the report, choose Directly to Printer." The Notes field is part of the output: p.6 of 42
+(`:414-415`) "In the Notes field, you can type report comments. The comments you enter are printed".
+The guide's own contents page lists "Print a report" (p.8), "Print a report batch", "Print features"
+(p.39), "Print a layout or window data" (p.40) and "Select a specific printer to print a layout"
+(p.41) — five print topics, so the absence is a gap of substance, not of wording.
+
+Aggregates are explicit too. p.27 of 42 (`:1538-1539`): "To divide the interval totals by automatic
+increments, based on the date interval selected, in the Averaging section, mark the Calculate
+Average checkbox."; p.33 of 42 (`:1865-1868`): "You can also specify how you want to see summary
+data reported across the timescale; for example, you can select to display data for each timescale
+interval, or period totals only."
+
+Scheduled and recurring report runs are the exception, and Help settles them *against* the row's
+framing. A case-insensitive census of `reporting-guide-v26/pages.txt` answers **0** hits for
+"schedul", and ch.1 of the Engineering Guide printed p.3 of 3 (`:1305-1307`) explains why:
+"Job Services – Jobs cannot be scheduled. However, the user can use the Windows scheduler to invoke
+the command-line interface to import, export, and run batch reports." In v26 the scheduling lives
+outside the product, driven by an operator's scheduler against a command-line interface; the
+Reports window itself offers no recurrence control. **So "no scheduled/recurring runs" is not a
+parity gap and must not be scored as one**; the parity items this row leaves are the three units
+RPT-001b (run output to print preview / printer / file), RPT-001c (time-distribution summary and
+averaging) and RPT-001d (the report's Notes field), all owned by the reporting line. RPT-001's
+status stays `WIRED_WRITE` and its requirement cell keeps naming what the head lacks; what this
+entry corrects is *which* of those the Help requires.
+
+### D-708 — TRK-003: no owner decision exists on this row
+
+The Resource Explorer row's only unclosed item is the witness kind, and it belongs to line 1: its
+2026-12-13 unit landed the surface on PR #2427 with a nine-scenario browser witness, and line 3's
+re-measurement on this tree counted coordinates and test inventory rather than re-running that
+walk. Nothing on the row is ambiguous in Help, so nothing is referred. The row stays
+`WIRED_WRITE`; `VERIFIED` requires line 1's walk on this head, which is not this line's to claim.
+
+### D-709 — REF-002: Help is explicit, and the gap is an access *level*, so it moves on line 2
+
+The note under the owner/designation steps, ch.6 printed p.24 of 61
+(`engineering-v26/pages.txt:15626-15628`): "Regardless of security privilege settings, users with
+Contributor module access (assigned using P6) can not add, delete, or edit WBS elements and they
+can not add or delete activities or delete resource assignments." ch.14 printed p.153 of 187
+(`:35910-35911`) treats the same plane as a precondition alongside privileges rather than as a
+synonym for them: "An Activity Owner who has Contributor module access, the appropriate OBS project
+access, and security privileges (assigned in P6) can use P6 to update the activity." Help's answer
+is therefore unambiguous: a module access *level* must exist and must override the security profile.
+The product has the plane (`MODULE_KEYS`, `user_module_access`, `set_module_access`,
+`effective_module_access`, and the `MODULE_ACCESS_DENIED` refusal code) but the grant is a boolean
+per module, and the word "contributor" appears nowhere in the security files. **No owner decision is
+needed; the row stays MISSING and the implementation is line 2's.**
+
+### D-710 — REF-003: "appropriate OBS" means the creator chooses it at creation
+
+ch.6 printed p.24 of 61 (`:15621`) prints the step "Create the Reflection project, assigning it to
+the appropriate OBS." The same page explains what the assignment is for (`:15613-15617`): if an
+activity owner "is granted OBS access to the source project, their changes will be incorporated
+into the active project without the review opportunity that a Reflection project provides." So the
+reflection's OBS is the control that decides who may review, and Help's sentence requires the
+creator to *assign* one. **Help answers the shape: creation must offer an OBS selection** — a
+persisted, validated node chosen for the reflection, with an unknown or cyclic node refused — and
+silent only about which node is appropriate for a given enterprise, which is operator judgment at
+runtime and never was an owner decision. The row's `WIRED_WRITE` stands (creation copies the
+source's node, so no choice is offered), and implementation is line 2's.
 
 ---
 
