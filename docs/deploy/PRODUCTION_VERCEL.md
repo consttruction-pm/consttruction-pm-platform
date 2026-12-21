@@ -9269,10 +9269,145 @@ remain unimplemented, recorded by the dialog's own limits note rather than by a 
 line, and neither does ACT-015, which landed while this row was open (`2733cdb36`, #2633): line 3's
 `docs/workspace/evidence/line3-act015-top-spreadsheet-2026-12-21/register.md` is a unit register whose
 status stays **WIRED_READ**, so the top-layout display still waits on its browser witness here, as S8
-still does on this host; the next row on this line carries both, and nothing is claimed for them in this
+still does on this host; rows 85 and 86 on this line carry them, and nothing is claimed for them in this
 one. WS-003 (`32262b5d1`, #2638) merged underneath this branch while it was open and added the Help
 Ch.2 Top Layout toolbar family, which is the third route to that same pane. Production carries this
 harness only as a committed test. The living section above the limit does not move: the limit stays
 396, the headings of rows 76 to 83 stay at 8226, 8328, 8418, 8558, 8632, 8737, 8803 and
 8874, and this row's heading sits at 8997 among 84 `## ` headings in
 9278 lines.
+
+## 2026-12-21 — the Activity Usage Spreadsheet top layout is witnessed through the bar and the Top Layout toolbar
+
+**What this row witnesses.** ACT-015 (`2733cdb36`, #2633) shipped the top-half Activity Usage
+Spreadsheet and its two spreadsheet test files, but line 3's evidence for it is a unit register
+(`docs/workspace/evidence/line3-act015-top-spreadsheet-2026-12-21/register.md`) whose status stays
+**WIRED_READ** - no served-preview browser witness. WS-003 (`32262b5d1`, #2638) then shipped the Help
+Ch. 2 Top Layout toolbar, Help's *third* route to the same pane. Neither existing harness covers it:
+`activity-usage-v26.mjs` (564 lines, 11 scenarios) drives the Layout Options dialog
+(`data-layout-options-open` at :155, `data-layout-options-dialog` at :157, close at :320, :338, :347) and
+prints 0 hits for `data-top-layout` and 0 for `top.usage-spreadsheet`/`cp-usage-top`, so it walks the
+bottom views only; and 0 of the checkout's other 119 `apps/web/e2e/*-v26.mjs` harnesses name
+`top.usage-spreadsheet` or `cp-usage-top` at all, so the rail route lived only in
+`workspace-desktop-shell.test.ts:1451-1455`, which asserts the menu entry exists without painting it. The
+pane's markup is one `cp-usage-top` literal each in `workspace-activity-usage.ts` and `workspace-view.ts`,
+routed by `main.ts:4216`.
+
+**Help authority**, all grepped in `docs/reference/help/engineering-v26/pages.txt`: ch. 7 printed p. 37 of
+48 (:19680 "Display the Activity Usage Spreadsheet in the top or bottom layout", :19685-19688 the
+two-pane definition - left Activity Table, right timescaled spreadsheet), printed p. 38 of 48 (:19716 "You
+cannot change the data in the Activity Usage Spreadsheet", :19734-19738 the three routes - View menu,
+Layout Options bar, Top Layout toolbar), and ch. 2 printed p. 79 of 93 (:6005 the "Top Layout Toolbar"
+header, :6045-6048 the row "Shows or hides the Activity Usage Spreadsheet in the top layout" with
+*Displays by default? = No*, :6096 the footer). Footers :19639/:19692/:19749 pin those chunks to pp.
+36/37/38.
+
+**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (914 lines, blob `19da0069aaf`,
+contract `cubi-activity-usage-spreadsheet-top-v26.v1`), seven scenarios against a managed preview the
+harness boots itself (own temporary SQLite, `--reset`, no `CUBI_PREVIEW_URL`, no mocks), plus this
+register row. No product file changes: `git diff --name-only 2adf26403 HEAD` names this harness and
+`docs/deploy/PRODUCTION_VERCEL.md` only, and the bundle stays the 6,393,026 bytes row 84 landed with.
+
+**What the seven scenarios prove**, each recorded in the artifact and each failing the run if its own
+predicate is false. 01 - the window opens table-only, the pane is absent, and the bar lists seven top
+layouts with Help's bottom-only entries disabled, each one's title citing the page Help names (pp. 27, 29
+and 40 of 48). 02 - the entry becomes enabled once the project stores
+periods, and choosing it paints `#cp-usage-top` with `data-usage-pane="top"`, `cp-usage-top-heading`, the
+splitter label, period columns and row totals. 03 - View > Show on Top reaches the identical layout
+because both routes read one command table. 04 - the sheet carries no editable control and an emptied
+table says so instead of blaming the stored data (printed p. 38). 05 - Page Setup offers the Spreadsheet
+mark while the sheet is paned on top and the mark drives the pane's print inclusion. 06 - the layout
+survives a reload, reverting returns the window to the table, and the whole walk wrote nothing outside
+its own seeded rows (0 non-session writes). 07 - the third route: `top.usage-spreadsheet` is absent from
+the default rail exactly as *Displays by default? = No* prints, `aria-checked="false"` in the family's Add
+or Remove Buttons menu, adding it routes to `view.top-usage-spreadsheet`, `aria-pressed` mirrors the
+painted pane, the sheet signature matches the bar's byte-for-byte, `reset-family` returns the rail to its
+defaults, and 0 API writes happen through the rail.
+
+**Gate.** `tsc -p tsconfig.build.json` and `tsc -p tsconfig.test.json` exit 0; `node --test
+e2e/witness-boot.test.mjs` answers 10 pass / 0 fail / 0 skipped (the harness joins neither `LATE_RELEASE`
+nor `SELF_MANAGED_PREVIEW`: it releases the runtime before it stamps and writes, which is what CB-58's
+census demands); the five esbuild entries build the unchanged 6,393,026-byte `main.bundle.js`; the 21 page
+payloads in this harness parse with 0 failures, each through `new Function` rather than `node --check`;
+`preflight-witness-hooks.mjs` answers 23/23 attribute names, 14/14 `attr=value` pairs, 4/4 command ids and
+2/2 API routes GREEN, with one harmless never-match fallback (`contenteditable="true"`) inside a resolved
+OR selector; and #2642's boot contract, re-implemented as a node predicate over the harness itself, answers
+`violations=none` with three planted mutants each firing exactly its own rule
+(`waits_for_a_preview_it_never_boots`, `falls_back_to_a_hardcoded_port`, `report_never_stamped`) and a
+reverse control naming 22 harnesses the predicate still refuses. `src/workspace-code-dictionary.test.ts`
+still answers 23 pass / 0 fail / 0 skipped after this row re-pins its own stale citation: the comment there
+pointed at `workspace-administration.ts:5862`, which is a blank line on the current tree because ADM-004f
+(`c303e6b3b`) pushed the General-tab notice down; the English note is at :6113 and the Persian twin at :6114.
+
+**One instrument limit found on the way, and what it cost.** The first draft selected the open toolbar
+menu with `[data-tool-menu="add-remove"]`, and the preflight called that pair stale. It is not stale in
+the product: `workspace-toolbar-view.ts:530` paints it with `menu.setAttribute("data-tool-menu", kind)`
+from the `MenuKind` union at :207, with call sites at :853, :890 and :1188, so no literal
+`data-tool-menu="add-remove"` exists in any source for the preflight's corpus match to find. The harness
+now anchors on `.cp-tool-menu[data-tool-menu]` and asserts `menu.dataset.toolMenu === "add-remove"` at
+runtime, which is the stronger form - it reads what the served DOM actually carries instead of trusting a
+string - and the preflight goes GREEN without any rule being loosened. The blind spot itself stays real and
+is not papered over here: line 2's shipped `apps/web/e2e/toolbar-rails-v26.mjs:237` uses the literal pair,
+and running the preflight against the merged tree returns the same
+`STALE: data-tool-menu="add-remove"` for it (1 of 37 pairs). That harness is untouched by this row; the
+instrument's `classifyPair` recognises a literal and an interpolated
+`data-tool-menu="${` but not a `setAttribute`-painted value.
+
+**CI witness.** @ME@
+
+## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
+
+**What this row witnesses.** Row 84 recorded that S8 of `apps/web/e2e/projects-scenario-e2e.mjs` (3,407
+lines, contract `cubi-scenario-register-mount.v8`) still had no served-preview witness from this line, and
+the reason was host capacity, not a red: 21 scenarios over a booted full-stack preview plus Chrome do not
+fit this 2-core 7.9 GB machine while another line's gate is running. The row is that witness taken on the
+runner instead, against main exactly as row 84 landed it.
+
+**Help authority**, grepped in the same corpus: "Under Prior to merging, mark the appropriate check box"
+at :15533, whose chunk ends at the footer "Page 22 of 61" (:15554); the Copy Baselines instruction "mark
+checkbox(s) in the Copy column of the Copy Baselines dialog box and click OK" at :15422-15423, printed p.
+20 of 61 (footer :15450); the glossary entry "Prior to merging:" at :33880, printed p. 113 of 187 (footer
+:33896); and the "Copy Baselines dialog box" topic at :30098, printed p. 40 of 187 (footer :30135).
+
+**The run.** `line5-browser-witness.yml` run 50743336110, dispatched with
+`harness=projects-scenario-e2e.mjs` and `sha=2adf26403319c076ef2591ca1fc331c3ac8d7c4b`, plan and witness
+jobs both `completed success`, run created 2026-12-21T06:29:35Z and updated 06:33:53Z, witness step
+06:32:41.611Z - 06:33:49.656Z. The gate line reads `FILE projects-scenario-e2e/projects-scenario-evidence.json
+verdict=GREEN status=passed scenarios=21 pass=21 fail=0 gitHead=2adf26403 testedCodeSha=2adf26403
+capturedAt=2026-12-21T06:32:52.621Z` and the summary `VERDICT ok artifacts=1 red=0 fixtures_skipped=0
+expect=2adf26403`. Nothing was skipped on the way: S8 sits between S5b and S9 and its two successors take
+its output, so a skip would have turned S9's asserted 409 into an unexplained API failure and the verdict
+gate would have read RED instead.
+
+**What S8 proves.** Marking the Prior-to-merging box during the merge leaves a real baseline in the
+*source* project, measured rather than assumed: the baseline list for `preview-rps-01` is empty before the
+merge (`namesBefore: []`) and carries exactly `Riverside Pump Station Upgrade - B1` after it, with
+`baseline_id: "B1"`, `baseline_type: "USER_SELECTED"`, `source_revision: 7`, `created_at`
+`2026-12-21T06:33:08.993585+00:00` and the note `Prior to merging reflection preview-rps-01-R2 into
+preview-rps-01 (G57535-02 p.22)` - the citation of the printed page quoted in the paragraph above is the
+product's own text. The staged row it merges is `E2E-SCENARIO-COST` / `A100` at planned cost `1200.00` with
+`detected_currencies: ["USD"]`.
+
+**What S8b proves.** The Copy Baselines dialog paints the three Help columns - "Project Name / Baseline
+Name", "Project Baseline", "Copy" - with the project-baseline checkbox `checked: false` *and*
+`disabled: true` beside the label "Project Baseline (read-only)", the copy checkbox enabled, the counter at
+"0 of 50 baselines marked" (so `maxCopy` reaches the page as 50), and the read-only note "The Project
+Baseline column is read-only here. Choose which baseline is the project baseline in the Assign Baselines
+dialog box." Marking `B1` and pressing OK copies that baseline into the new reflection
+`preview-rps-01-R3` - `copiedNames` and `sourceNamesAfter` both name it - and the page says so: "Reflection
+created: Riverside Pump Station Upgrade - Reflection 3 (preview-rps-01-R3)."
+
+**Controls in the same artifact.** `exceptions`, `consoleErrors` and `apiFailures` are all empty and
+`appsWebStatusAtCapture` is `[]`, so the run booted from a clean tree; the two API failures that did occur
+are tagged before the gate reads them (`expectedApiFailures`): S9's 409 `SCENARIO_ALREADY_MERGED` on
+`/api/projects/preview-rps-01-R2/scenario/merge/preview` - "A reflection merges once" - and S7's 403 on
+`/api/projects/CUBI-DAM-001/scenario/reflections`. S9 also re-reads the baseline S8 created
+(`baselineNames: ["Riverside Pump Station Upgrade - B1"]`) with `journalRows: 1`, `appliedMerges: 1` and the
+source duration `12`. The `sharedReference` fixture was staged by `apps/web/e2e/stage-shared-reference.py`
+on `CUBI-DAM-001`, not mocked.
+
+**Limits.** This row certifies `2adf26403`, which is everything through row 84; it says nothing about the
+harness this PR adds, and row 85's own dispatch is what certifies that. It claims the served-preview witness
+for S8, S8b and the 19 other scenarios of this harness only - SC-39, SC-40, the assistant document tools and
+`audit.read` still have no browser witness from this line. Screenshot bodies stay in the CI artifact and are
+not committed.
