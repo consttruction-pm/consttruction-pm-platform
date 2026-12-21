@@ -196,15 +196,23 @@ async function main() {
     apiFailures,
   };
 
+  let first, second, third, fourth, fifth;
   try {
     cells.push({ viewport: "1366x768", locale: "en", direction: "ltr", role: "planner" });
-    await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
-    await sleep(300);
-    await loginAs(page, "Planner");
-    const initial = await readSelection(page);
-    assert(initial.ids.length >= 6, `expected at least six activity rows, got ${initial.ids.length}`);
-    assert(initial.multiSelectable === "true", `grid aria-multiselectable is ${initial.multiSelectable}`);
-    const [first, second, third, fourth, fifth] = initial.ids;
+    // CB-58: the precondition walk is a named scenario of its own. Login and the first grid read ran outside any
+    // scenario, so a preview that never came up produced an artifact with zero scenarios — which
+    // ci-witness-verdict.mjs reports as status=no_scenarios, a run that names no failure rather than a red
+    // witness. Now the same throw is recorded as scenario 00 failing.
+    await scenario("00", "the served preview logs a planner in and paints a multi-selectable activity grid", async () => {
+      await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
+      await sleep(300);
+      await loginAs(page, "Planner");
+      const initial = await readSelection(page);
+      assert(initial.ids.length >= 6, `expected at least six activity rows, got ${initial.ids.length}`);
+      assert(initial.multiSelectable === "true", `grid aria-multiselectable is ${initial.multiSelectable}`);
+      [first, second, third, fourth, fifth] = initial.ids;
+      return { rows: initial.ids.length, multiSelectable: initial.multiSelectable };
+    });
 
     await scenario("01", "a plain click selects exactly one row", async () => {
       await clickRow(page, `[data-activity-id="${first}"]`);

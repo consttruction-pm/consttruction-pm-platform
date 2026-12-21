@@ -1,0 +1,33 @@
+PASS session-classic-layout
+  captured toolbars-v26/menu-view-1366x768-en.png
+PASS view-menu-detail
+PASS every-menu-opens-in-viewport
+  captured toolbars-v26/menu-edit-select-all.png
+PASS command-edit-select-all
+PASS command-edit-link
+PASS command-view-collapse-to
+  captured toolbars-v26/menu-edit-unlink.png
+PASS command-edit-unlink
+PASS layout-selector-survives-reload
+  captured toolbars-v26/activities-1280x720-en.png
+  PASS 1280x720 en: 8 menus (approved-eight), toolbar 10 families, nav 48px, context 40px
+PASS cell-1280x720-en
+  captured toolbars-v26/activities-1366x768-en.png
+  PASS 1366x768 en: 8 menus (approved-eight), toolbar 10 families, nav 48px, context 40px
+PASS cell-1366x768-en
+  captured toolbars-v26/activities-1920x1080-en.png
+  PASS 1920x1080 en: 8 menus (approved-eight), toolbar 10 families, nav 48px, context 40px
+PASS cell-1920x1080-en
+  captured toolbars-v26/activities-1280x720-fa.png
+  PASS 1280x720 fa: 8 menus (approved-eight), toolbar 10 families, nav 48px, context 40px
+PASS cell-1280x720-fa
+  captured toolbars-v26/activities-1366x768-fa.png
+  PASS 1366x768 fa: 8 menus (approved-eight), toolbar 10 families, nav 48px, context 40px
+PASS cell-1366x768-fa
+  captured toolbars-v26/activities-1920x1080-fa.png
+  PASS 1920x1080 fa: 8 menus (approved-eight), toolbar 10 families, nav 48px, context 40px
+PASS cell-1920x1080-fa
+PASS clean-runtime
+
+PASS 6 toolbar cells, 15 scenarios at 4dd84a996d38d58e0f1d176bbd9aadb70712afe2
+Evidence: /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/toolbars-v26-ci-50697644153/report.json

@@ -30,8 +30,9 @@
 //
 // Self-test (never let this instrument be always-green):
 //   CB53_SYNC_CONTROL=1 node scenario-register-row-sync.mjs --artifacts=<dir> --register=<tsv> --head=<sha> --run=<id>
-//     # plants four falsifications in a scratch copy of the inputs (foreign gitHead, a hidden failed scenario,
-//     # a truncated row, a zero-scenario artifact) and requires each to be refused. With --only the control
+//     # plants six falsifications in a scratch copy of the inputs (foreign gitHead, a hidden failed scenario, a
+//     # truncated row, a zero-scenario artifact, runtime noise in a clean-looking report, and a note column that
+//     # would stack a third "Previously:" level) and requires each to be refused. With --only the control
 //     # falsifies a named harness's artifact, so the flag cannot be used to dodge it.
 //
 // Exit: 0 = rows written (or proposed, without --apply) and consistent; 1 = a refusal; 2 = unusable input.
@@ -65,6 +66,11 @@ const HARNESS = [
   // the witness stamp in the same unit, so their rows are re-scored from CI artifacts like every row above.
   "toolbar-rails-v26",
   "context-menus-v26",
+  // CB-58: WS-004 and WS-006 leave the hand-written-log vocabulary with this unit. `workspace-window-tabs-v26`
+  // is converted to the shared boot and the CI artifact path here; `activity-multi-select-v26` was converted by
+  // CB-50 and its row has been cited from an isolated local log ever since, so both are re-scored from artifacts.
+  "workspace-window-tabs-v26",
+  "activity-multi-select-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 
@@ -147,6 +153,17 @@ function readRegister(file) {
   return { raw, eol, lines, trailing: lines[lines.length - 1] === "" };
 }
 
+// Exactly one level of "Previously:" is the whole point of the column: it names the claim this witness replaced.
+// Left unbounded it stacks a chain inside a chain at every re-score — a row re-scored by CB-55 and again by CB-58
+// would carry three, and a note nobody reads stops being evidence. What is dropped is named as history rather than
+// repeated, because the full chain lives in git.
+function chainHistory(note) {
+  const parts = note.split(" Previously: ");
+  if (!parts[0].trim()) return "";
+  const dropped = parts.length > 2 ? " (older notes: the history of this file)" : "";
+  return " Previously: " + parts[0].trim() + dropped;
+}
+
 function buildRow(existing, name, v, head, run) {
   const status = v.clean ? "VERIFIED" : "PARTIAL";
   const evidence = `github-actions run ${run} (line5-browser-witness)`;
@@ -155,7 +172,7 @@ function buildRow(existing, name, v, head, run) {
   // older batch had produced it. The evidence column (run id) and the head are what identify the witness.
   const witnessed = `Scenario conversion witnessed in CI on ${head.slice(0, 9)}: ${v.total} scenarios, ${v.pass} pass / ${v.fail} fail${v.finishedAt ? " (" + v.finishedAt + ")" : ""}; ids ${ids || "none"}.`;
   const redNote = v.clean ? "" : " Red because " + v.problems.join("; ") + (ALLOW_RED ? `; owner-accepted reason: ${ALLOW_RED}` : "");
-  const previous = existing[9] ? " Previously: " + existing[9] : "";
+  const previous = chainHistory(existing[9] ?? "");
   return [
     name,
     status,
@@ -227,9 +244,19 @@ if (CONTROL) {
   const short = truncated.lines.slice(1).some((l) => l && l.split("\t").length !== COLUMNS.length);
   console.log("CONTROL truncated_row caught=" + short);
   if (short) caught++;
+  // The sixth falsification is aimed at this file's own note column rather than at a report: feed buildRow a note
+  // that already stacks two superseded claims and require the row it writes to carry exactly one, with the older
+  // ones named as history. A sync that quietly appends a level per unit turns the register into a paragraph no
+  // reviewer reads, which is the drift the column exists to prevent.
+  const deep = "oldest claim. Previously: middle claim. Previously: newer claim.";
+  const chainRow = buildRow([TARGETS[0], "VERIFIED", "1", "0", "1+0-1", "old", "1/1", "1/1", "old-root", deep, ""], TARGETS[0], verdictOf(TARGETS[0], JSON.parse(readFileSync(picked.get(TARGETS[0]), "utf8")), HEAD), HEAD, RUN);
+  const levels = (chainRow[9].match(/ Previously: /g) || []).length;
+  const chained = levels === 1 && /history of this file/.test(chainRow[9]) && chainRow[9].includes("oldest claim.");
+  console.log("CONTROL nested_history caught=" + chained + " levels=" + levels);
+  if (chained) caught++;
   rmSync(scratch, { recursive: true, force: true });
-  console.log(caught === mutants.length + 1 ? "CONTROL PASS: all " + (mutants.length + 1) + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (mutants.length + 1 - caught));
-  process.exit(caught === mutants.length + 1 ? 0 : 1);
+  console.log(caught === mutants.length + 2 ? "CONTROL PASS: all " + (mutants.length + 2) + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (mutants.length + 2 - caught));
+  process.exit(caught === mutants.length + 2 ? 0 : 1);
 }
 
 for (const r of rows) {
