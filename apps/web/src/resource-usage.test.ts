@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { AssignmentPeriod, AssignmentRecord } from "./workspace-assignments.js";
+import { weekStartOffset } from "./workspace-calendars.js";
 import {
   buildResourceUsage,
   groupResourceUsageBuckets,
@@ -250,6 +251,93 @@ test("usage buckets group stored period starts by day, Monday week and calendar 
   });
   assert.equal(resourceUsageBucketBounds("2026-13-01", "month"), null);
   assert.equal(resourceUsageBucketBounds("not-a-date", "week"), null);
+});
+
+test("the stored starting day moves only the week boundary a usage bucket carries", () => {
+  // 2026-09-30 is a Wednesday. It sits in the week starting Saturday 2026-09-26, in the
+  // one starting Sunday 2026-09-27, and in Monday's 2026-09-28 - the seven-day span and
+  // its length stay the same, which is all the General tab's field claims to change.
+  assert.deepEqual(resourceUsageBucketBounds("2026-09-30", "week", weekStartOffset("saturday")), {
+    start: "2026-09-26",
+    end: "2026-10-02",
+  });
+  assert.deepEqual(resourceUsageBucketBounds("2026-09-30", "week", weekStartOffset("sunday")), {
+    start: "2026-09-27",
+    end: "2026-10-03",
+  });
+  assert.deepEqual(resourceUsageBucketBounds("2026-09-30", "week", weekStartOffset("monday")), {
+    start: "2026-09-28",
+    end: "2026-10-04",
+  });
+  // The window's own derivation returns zero for a blank, unread or unprintable day, so
+  // an unset tab reproduces the Monday bucket the pinned test above measures.
+  assert.equal(weekStartOffset(""), 0);
+  assert.equal(weekStartOffset(undefined), 0);
+  assert.equal(weekStartOffset("funday"), 0);
+  assert.deepEqual(
+    resourceUsageBucketBounds("2026-09-30", "week", weekStartOffset("funday")),
+    resourceUsageBucketBounds("2026-09-30", "week"),
+  );
+  // A day and a month carry no week boundary, so the stored day changes neither.
+  for (const offset of [0, weekStartOffset("saturday"), weekStartOffset("sunday")]) {
+    assert.deepEqual(resourceUsageBucketBounds("2026-09-30", "day", offset), {
+      start: "2026-09-30",
+      end: "2026-09-30",
+    });
+    assert.deepEqual(resourceUsageBucketBounds("2026-09-30", "month", offset), {
+      start: "2026-09-01",
+      end: "2026-09-30",
+    });
+  }
+  // Every stored start stays inside the bucket it is grouped into, whatever the boundary,
+  // which is the property a rotated label must never break.
+  // Every stored start stays inside the bucket it is grouped into, every one is counted
+  // exactly once and the amounts stay the same, whatever the boundary - the number of
+  // buckets itself may grow (Tuesday and Wednesday split when Wednesday starts the week),
+  // which is what a different boundary means, not a lost period.
+  const groups = groupResourceUsagePeriods(
+    [
+      period({ periodStart: "2026-09-29", units: "12", cost: "960" }),
+      period({ periodStart: "2026-09-30", units: "4", cost: "320" }),
+      period({ periodStart: "2026-10-16", units: "0.5", cost: "40.25" }),
+    ],
+    "RPS-CIVIL-CREW",
+  );
+  const expectedBuckets: Record<string, number> = {
+    "": 2,
+    monday: 2,
+    saturday: 2,
+    sunday: 2,
+    wednesday: 3,
+  };
+  for (const day of Object.keys(expectedBuckets)) {
+    const buckets = groupResourceUsageBuckets(groups, "week", new Set(), weekStartOffset(day));
+    assert.deepEqual(
+      buckets.map((bucket) => [bucket.bucketStart, bucket.bucketEnd]),
+      buckets.map((bucket) => {
+        const span = new Date(`${bucket.bucketStart}T00:00:00Z`);
+        span.setUTCDate(span.getUTCDate() + 6);
+        return [bucket.bucketStart, span.toISOString().slice(0, 10)];
+      }),
+      `${day}: every bucket spans exactly seven days`,
+    );
+    assert.equal(buckets.length, expectedBuckets[day], day);
+    assert.deepEqual(
+      buckets.flatMap((bucket) => bucket.periodStarts).sort(),
+      ["2026-09-29", "2026-09-30", "2026-10-16"],
+      day,
+    );
+    for (const bucket of buckets) {
+      for (const start of bucket.periodStarts) {
+        assert.ok(bucket.bucketStart <= start && start <= bucket.bucketEnd, `${day} ${start}`);
+      }
+    }
+    assert.equal(
+      buckets.reduce((sum, bucket) => sum + Number(bucket.demandUnits ?? 0), 0),
+      16.5,
+      day,
+    );
+  }
 });
 
 test("usage buckets sum stored values exactly and keep overallocated period counts", () => {

@@ -53,6 +53,7 @@ from .application.authorization import (
     Permission,
 )
 from .backend_p0.models import BackendScope
+from .p6_general_settings import P6GeneralSettingsPolicy, settings_or_defaults
 from .p6_resource_assignment_repository import (
     P6ResourceAssignmentPeriodRepository,
     P6ResourceAssignmentRepository,
@@ -464,7 +465,21 @@ def _rollup(elements: Sequence[Mapping[str, object]]) -> dict[str, object]:
     }
 
 
-def _bucket_for(raw: str, scale: str) -> str | None:
+def _bucket_for(
+    raw: str,
+    scale: str,
+    week_bucket_start: Callable[[date], date] | None = None,
+) -> str | None:
+    """One stored period start as the bucket label the request's scale asks for.
+
+    ``week_bucket_start`` is the Admin Preferences General tab's Starting Day of Week
+    (G57535-02 ch. 12 printed p. 5 with its Note, repeated at G57530-01 §4 printed p. 3,
+    defined at ch. 14 printed p. 72: "The first day
+    of the week for global, project, and resource calendars"). A period's own date is
+    never moved; only the boundary that groups it is the stored one, and a service
+    built without the tab keeps opening weekly buckets on Monday.
+    """
+
     try:
         parsed = date.fromisoformat(raw[:10])
     except (TypeError, ValueError):
@@ -472,7 +487,12 @@ def _bucket_for(raw: str, scale: str) -> str | None:
     if scale == "day":
         return parsed.isoformat()
     if scale == "week":
-        return (parsed - timedelta(days=parsed.weekday())).isoformat()
+        start = (
+            week_bucket_start(parsed)
+            if week_bucket_start is not None
+            else parsed - timedelta(days=parsed.weekday())
+        )
+        return start.isoformat()
     return parsed.replace(day=1).isoformat()
 
 
@@ -538,8 +558,15 @@ def _rows_pass(
 class ResourceExplorerService:
     """Shapes the explorer payload for one project scope."""
 
-    def __init__(self, sources: ResourceExplorerSources) -> None:
+    def __init__(
+        self,
+        sources: ResourceExplorerSources,
+        general_settings: P6GeneralSettingsPolicy | None = None,
+    ) -> None:
         self.sources = sources
+        # The Admin Preferences General tab, read live per payload so a saved starting day
+        # reaches the next open without a restart. A service built without it keeps Monday.
+        self.general_settings = general_settings
 
     def build(
         self,
@@ -550,10 +577,17 @@ class ResourceExplorerService:
     ) -> dict[str, object]:
         request.validate()
         warnings: list[dict[str, object]] = []
+        # One read of the tab per payload, the way the code write reads it per write: the
+        # same stored cell both the Administration window and the summarizer follow.
+        week_bucket_start = settings_or_defaults(
+            self.general_settings, scope.tenant_id, scope.project_id
+        ).week_bucket_start
         if request.view == "resource":
-            payload = self._resource_view(scope, request, resource_access, warnings)
+            payload = self._resource_view(
+                scope, request, resource_access, warnings, week_bucket_start
+            )
         else:
-            payload = self._role_view(scope, request, warnings)
+            payload = self._role_view(scope, request, warnings, week_bucket_start)
         payload["warnings"] = warnings
         payload["contract_version"] = RESOURCE_EXPLORER_VERSION
         payload["scope"] = {
@@ -572,6 +606,7 @@ class ResourceExplorerService:
         request: ResourceExplorerRequest,
         resource_access: ResourceAccess | None,
         warnings: list[dict[str, object]],
+        week_bucket_start: Callable[[date], date] | None = None,
     ) -> dict[str, object]:
         master_source = self.sources.resource_repository
         master: list[Any] = []
@@ -595,7 +630,9 @@ class ResourceExplorerService:
         if request.resource_filter == "customize" and not request.filter_rows:
             warnings.append({"code": "RESOURCE_EXPLORER_FILTER_ROWS_EMPTY"})
 
-        accumulators, period_basis = self._aggregate(scope, assignments, ids, request)
+        accumulators, period_basis = self._aggregate(
+            scope, assignments, ids, request, week_bucket_start
+        )
         levels = self._levels(master_by_id)
         elements: list[dict[str, object]] = []
         for resource_id in ids:
@@ -715,7 +752,11 @@ class ResourceExplorerService:
     # ----------------------------------------------------------------- by role
 
     def _role_view(
-        self, scope: BackendScope, request: ResourceExplorerRequest, warnings: list[dict[str, object]]
+        self,
+        scope: BackendScope,
+        request: ResourceExplorerRequest,
+        warnings: list[dict[str, object]],
+        week_bucket_start: Callable[[date], date] | None = None,
     ) -> dict[str, object]:
         role_source = self.sources.role_repository
         roles: list[Any] = []
@@ -747,7 +788,7 @@ class ResourceExplorerService:
                 role_id = role_of_assignment.get(str(value.assignment_id))
                 if role_id is None:
                     continue
-                bucket = _bucket_for(str(value.period_start), request.scale)
+                bucket = _bucket_for(str(value.period_start), request.scale, week_bucket_start)
                 if bucket is None:
                     continue
                 accumulators.setdefault(role_id, _Accumulator()).add_period(
@@ -861,8 +902,13 @@ class ResourceExplorerService:
         assignments: Sequence[Any],
         ids: Sequence[str],
         request: ResourceExplorerRequest,
+        week_bucket_start: Callable[[date], date] | None = None,
     ) -> tuple[dict[str, _Accumulator], str]:
-        """Assignment totals plus the time-phased buckets the profile draws."""
+        """Assignment totals plus the time-phased buckets the profile draws.
+
+        The bucket boundary is the caller's one read of the General tab, so the resource
+        profile and the role view group a period start onto the same week.
+        """
 
         wanted = set(ids)
         accumulators: dict[str, _Accumulator] = {}
@@ -882,7 +928,7 @@ class ResourceExplorerService:
         for value in period_repository.list(scope):
             if str(value.assignment_id) not in kept:
                 continue
-            bucket = _bucket_for(str(value.period_start), request.scale)
+            bucket = _bucket_for(str(value.period_start), request.scale, week_bucket_start)
             if bucket is None:
                 continue
             accumulators.setdefault(str(value.resource_id), _Accumulator()).add_period(

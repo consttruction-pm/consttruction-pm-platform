@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
+import { ADMIN_API_VERSION } from "./workspace-administration.js";
 import type { AssignmentRecord } from "./workspace-assignments.js";
 import { DEFAULT_PRESENTATION, normalizeFormats } from "./workspace-presentation.js";
 import {
@@ -201,6 +202,25 @@ function assignmentDto(assignmentValue: Record<string, unknown> = ASSIGNMENT_DTO
     kind: "resource_assignment",
     scope: { tenant_id: "t1", project_id: "project-1", project_revision: 4 },
     assignment: assignmentValue,
+  };
+}
+
+/**
+ * The Admin Preferences row the usage panel reads for the General tab's Starting Day of
+ * Week (G57535-02 ch. 12 printed p. 5). Blank is the state an unset tab leaves, which is
+ * what every test below uses so its buckets stay the Monday ones already pinned.
+ */
+function preferencesDto(overrides: Record<string, unknown> = {}) {
+  return {
+    contract_version: ADMIN_API_VERSION,
+    currency: "USD",
+    unit_of_measure: "day",
+    date_display: "gregorian",
+    decimal_places: 2,
+    fiscal_year_start_month: 1,
+    week_start_day: "",
+    revision: 3,
+    ...overrides,
   };
 }
 
@@ -606,6 +626,7 @@ function resourceWorkspaceTransport(calendars: unknown) {
     },
     [RESOURCES_PATH]: { ok: true, data: resourceList(master()) },
     "/api/projects/project-1/p6/calendars": { ok: true, data: calendars },
+    "/api/projects/project-1/administration/preferences": { ok: true, data: preferencesDto() },
   });
 }
 
@@ -679,6 +700,7 @@ test("the Usage tab compares stored assignment Units/Time with the service-resol
       },
       [RESOURCES_PATH]: { ok: true, data: resourceList(master()) },
       "/api/projects/project-1/p6/calendars": { ok: true, data: calendarCatalogue() },
+      "/api/projects/project-1/administration/preferences": { ok: true, data: preferencesDto() },
       "/api/projects/project-1/p6/resource-assignment-periods": {
         ok: true,
         data: {
@@ -789,6 +811,7 @@ test("the usage chart groups stored periods by the selected display timescale wi
       },
       [RESOURCES_PATH]: { ok: true, data: resourceList(master()) },
       "/api/projects/project-1/p6/calendars": { ok: true, data: calendarCatalogue() },
+      "/api/projects/project-1/administration/preferences": { ok: true, data: preferencesDto() },
       "/api/projects/project-1/p6/resource-assignment-periods": {
         ok: true,
         data: { contract_version: "p6-resource-read-api.v1", periods },
@@ -866,6 +889,124 @@ test("the usage chart groups stored periods by the selected display timescale wi
 
   change("fortnight");
   assert.match(host.innerHTML, /data-resource-usage-chart data-timescale="day"/);
+});
+
+test("a stored starting day rotates the usage week buckets without moving a stored period", async () => {
+  const periods = [
+    { period_start: "2026-09-29", units: "12", cost: "960" },
+    { period_start: "2026-09-30", units: "12", cost: "960" },
+    { period_start: "2026-10-16", units: "4", cost: "320" },
+  ].map((period) => ({
+    contract_version: "p6-resource-read-api.v1",
+    kind: "resource_assignment_period",
+    scope: { tenant_id: "t1", project_id: "project-1", project_revision: 4 },
+    period: {
+      assignment_id: "AS-1",
+      activity_id: "A100",
+      resource_id: "RPS-CIVIL-CREW",
+      ...period,
+    },
+  }));
+  const mount = async (weekStartDay: string) => {
+    const { host, clickRow, clickTab, change } = mountHost();
+    const transport = transportWith(
+      {
+        "/api/projects/project-1/p6/resource-assignments": {
+          ok: true,
+          data: {
+            contract_version: "p6-resource-read-api.v1",
+            assignments: [assignmentDto({
+              ...ASSIGNMENT_DTO,
+              units_per_time: "12",
+              units_per_time_period: "day",
+              hours_per_units_time_period: "8",
+            })],
+          },
+        },
+        "/api/projects/project-1/p6/resource-capacities": {
+          ok: true,
+          data: { contract_version: "p6-resource-capacity-read-api.v1", capacities: [] },
+        },
+        "/api/projects/project-1/p6/resource-rates": {
+          ok: true,
+          data: { contract_version: "p6-resource-rate-read-api.v1", rates: [] },
+        },
+        [RESOURCES_PATH]: { ok: true, data: resourceList(master()) },
+        "/api/projects/project-1/p6/calendars": { ok: true, data: calendarCatalogue() },
+        "/api/projects/project-1/administration/preferences": {
+          ok: true,
+          data: preferencesDto({ week_start_day: weekStartDay }),
+        },
+        "/api/projects/project-1/p6/resource-assignment-periods": {
+          ok: true,
+          data: { contract_version: "p6-resource-read-api.v1", periods },
+        },
+      },
+      [],
+      {
+        "/api/projects/project-1/p6/resource-capacities/RPS-CIVIL-CREW/resolve": (request) => {
+          const period = (request as { period: string }).period;
+          return {
+            ok: true,
+            data: {
+              contract_version: "p6-resource-capacity-read-api.v1",
+              kind: "resource_capacity_value",
+              period,
+              capacity: period === "2026-09-30" ? "8" : "20",
+              basis: "day",
+              identity: "segment-1",
+              source: "preview-fixture:RPS-rev7-capacity-1",
+              status: "RESOLVED",
+            },
+          };
+        },
+      },
+    );
+    mountWorkspaceResourcesPage(host as unknown as HTMLElement, {
+      transport,
+      context: CONTEXT,
+      locale: "en",
+    });
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+    await flush();
+    clickRow("RPS-CIVIL-CREW");
+    clickTab("usage");
+    await flush();
+    await flush();
+    await flush();
+    change("week");
+    const bars = [...host.innerHTML.matchAll(
+      /data-resource-usage-bar data-bucket-start="([^"]+)" data-bucket-end="([^"]+)" data-demand="([^"]+)" data-periods="(\d+)"/g,
+    )].map((match) => [match[1], match[2], match[3], match[4]]);
+    const stored = [...host.innerHTML.matchAll(/data-period-start="([^"]+)"/g)].map((match) => match[1]);
+    return { bars, stored };
+  };
+
+  // ch. 12 printed p. 5 with its Note: the stored day is the week the calendars follow,
+  // so the usage profile groups on it too. 2026-09-26 is the Saturday that carries both
+  // the Tuesday and the Wednesday start; 2026-10-10 is the next Saturday carrying Friday's.
+  assert.deepEqual((await mount("saturday")).bars, [
+    ["2026-09-26", "2026-10-02", "24", "2"],
+    ["2026-10-10", "2026-10-16", "4", "1"],
+  ]);
+  // An unset tab moves nothing, which is the state the field's own text leaves it in.
+  assert.deepEqual((await mount("")).bars, [
+    ["2026-09-28", "2026-10-04", "24", "2"],
+    ["2026-10-12", "2026-10-18", "4", "1"],
+  ]);
+  // A day the field would not print is not a week: the window keeps Monday rather than
+  // guessing a boundary no administrator chose.
+  assert.deepEqual((await mount("funday")).bars, (await mount("")).bars);
+
+  const rotated = await mount("saturday");
+  // The rotation relabels seven days, it never re-dates a stored period, and the same
+  // stored rows carry the same amounts under either boundary.
+  assert.deepEqual(rotated.stored, ["2026-09-29", "2026-09-30", "2026-10-16"]);
+  assert.deepEqual(
+    rotated.bars.map((bar) => bar[2]),
+    (await mount("")).bars.map((bar) => bar[2]),
+  );
+  assert.equal(rotated.bars.reduce((sum, bar) => sum + Number(bar[3]), 0), 3);
 });
 
 const RATE_INPUT: ResourceRateInput = {
@@ -987,6 +1128,7 @@ test("the Rates tab renders an effective-dated change form next to the stored fa
       },
       [RESOURCES_PATH]: { ok: true, data: resourceList(master()) },
       "/api/projects/project-1/p6/calendars": { ok: true, data: calendarCatalogue() },
+      "/api/projects/project-1/administration/preferences": { ok: true, data: preferencesDto() },
     }),
     context: CONTEXT,
     locale: "en",
@@ -1030,6 +1172,7 @@ test("the Dates tab reorders effective dates without moving the stored day", asy
     },
     [RESOURCES_PATH]: { ok: true, data: resourceList(master()) },
     "/api/projects/project-1/p6/calendars": { ok: true, data: calendarCatalogue() },
+    "/api/projects/project-1/administration/preferences": { ok: true, data: preferencesDto() },
   });
 
   const preferred = mountHost();
