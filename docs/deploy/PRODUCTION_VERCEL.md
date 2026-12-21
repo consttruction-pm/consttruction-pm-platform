@@ -9588,6 +9588,21 @@ splitter; and the two limits carried from the thirteenth green are unchanged - p
 wait fails, so the run cannot say whether the post-reload open needed one press or two, and the averaging
 dialog stays outside this harness.
 
+main moved a seventh time while that verdict was being written, and the landing guard is what caught it: the
+first run of the landing script read `HEAD..origin/main = 1` and refused to merge, because `45020586c` (#2670)
+had arrived after the head the checks graded. `git show --stat 45020586c` is one file,
+`apps/web/e2e/relationships-v26.mjs`, plus 68 lines - a foreign harness, which is why the merge `4476a91a4`
+needs no fifteenth dispatch: `git diff --name-only f7801c985 45020586c -- apps/web/src src/construction_pm
+apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` names 0 paths, the harness blob stays `ede986539ff` at
+1053 lines and 57,715 bytes, and the fourteenth green therefore describes the tree this merge lands. Scoping
+that assert to the witness's own read set is what makes the sentence checkable instead of rhetorical: a
+whole-`apps/web` comparison would have counted #2670's harness as stale certification and forced a dispatch that
+could not have taught the witness anything. The two instruments whose input did move were re-measured and the
+rest were not, because no bundled source moved: the boot contract answers `violations=none` with its three
+planted mutants each firing their own rule and the reverse control still refusing 17 harnesses, and
+`node --test e2e/witness-boot.test.mjs` answers 10 pass / 0 fail / 0 skipped. `git diff --name-only origin/main
+HEAD` still names exactly the three paths this unit owns.
+
 ## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
 
 **What this row witnesses.** Row 84 recorded that S8 of `apps/web/e2e/projects-scenario-e2e.mjs` (3,407
