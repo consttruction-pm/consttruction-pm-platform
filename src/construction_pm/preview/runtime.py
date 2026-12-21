@@ -2725,6 +2725,10 @@ def open_preview_runtime(
                     transaction_manager=repositories.transaction_manager,
                     project_access=project_access,
                     activity_api=activity_api,
+                    # The preview assistant reads the canonical v2 control room (composed at
+                    # line 2137), the same snapshot the preview browser's workspace renders. The
+                    # legacy v1 service at line 2123 is deliberately not handed to the tool.
+                    workspace_read_service=workspace_v2_service,
                     activity_delete=ActivityDeleteDependencies(
                         activity_repository=repositories.activities,
                         wbs_repository=repositories.wbs,

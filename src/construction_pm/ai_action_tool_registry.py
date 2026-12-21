@@ -77,6 +77,8 @@ from .ai_action_progress_tools import (
     ProgressToolDependencies,
     build_progress_tools,
 )
+from .ai_action_workspace_tools import build_workspace_read_tool
+from .backend_p0.workspace_read import WorkspaceControlRoomReadService
 from .ai_action_field_tools import (
     build_log_field_event_tool,
 )
@@ -319,6 +321,12 @@ def build_ai_action_tools(
     audit: AuditToolDependencies | None = None,
     knowledge: KnowledgeToolDependencies | None = None,
     progress: ProgressToolDependencies | None = None,
+    # The composed Workspace Control Room read service - the same object the browser's
+    # ``GET /api/v2/workspace/control-room/read`` answers from. Surfaces that do not build the
+    # canonical WBS provider leave this ``None``: the legacy v1 provider would answer the same
+    # tool from a display mapping with no canonical WBS behind it, and a silent v1/v2 split
+    # between surfaces is worse than the tool being absent.
+    workspace_read_service: WorkspaceControlRoomReadService | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -349,6 +357,16 @@ def build_ai_action_tools(
                 activity_api=activity_api,
                 idempotency_store=idempotency_store,
                 transaction_manager=transaction_manager,
+            )
+        )
+
+    if workspace_read_service is not None:
+        tools.append(
+            build_workspace_read_tool(
+                workspace_service=workspace_read_service,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+                project_access=project_access,
             )
         )
 
