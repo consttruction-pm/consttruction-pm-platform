@@ -116,6 +116,15 @@ other conservative path and is recorded here for the owner to choose.
   on CI. Commit `b6699f9ee` moves the import to the owning module; no product code changed. From this unit
   on the line's typecheck gate is `node ./node_modules/typescript/bin/tsc --noEmit` in `apps/web` (CI's
   config) in addition to the build config.
+- Second main move while CI settled: `origin/main` went `11c283e80` -> `3ea8a896d` (#2634, CB-58 - CI-witness
+  WS-002..WS-006 harnesses and re-pin the line-5 census), merged here at `e239e4cc2`. The sole conflict was the
+  matrix's §2.1 head again, resolved as the union of the two 2026-12-21 rows (each re-checked at 5 pipes).
+  `git diff --name-only 11c283e80 origin/main` over `apps/web/src`, `docs/qa/tools/v26-help-parity-audit` and
+  `docs/workspace/evidence/v26-keyboard-parity-2026-12-01` names exactly four files - `line5-closure-census.mjs`,
+  `scenario-artifact-shape-probe.mjs`, `scenario-contract-parity.mjs`, `scenario-register-row-sync.mjs` - none of
+  them product source, a parity ledger, or one of the three gate scripts, so the ten combined-tree legs carry.
+  Re-proved on `e239e4cc2`: default-config `tsc --noEmit` exit 0, the three parity `--check` gates exit 0, and
+  `workspace-usage-spreadsheet-top.test.ts` tests 12 / pass 12 / fail 0.
 
 ## Residual
 
