@@ -8439,6 +8439,23 @@ class ProjectLifecycleHttpRoutes:
                                         occurred_at=now,
                                     )
                                 )
+                            if method == "POST" and parts == ["consent", "email"]:
+                                # ch.12 printed p.3: "To email users who have rejected or
+                                # not responded to a consent notice click Email." The verb
+                                # records the request; no mail transport exists, so the
+                                # receipt says delivered false rather than implying a send.
+                                return _admin_reply(
+                                    self._administration_api.consent_email_request(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        consent_type=str(
+                                            payload.get("consent_type", "")
+                                        ),
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
                             if method == "POST" and parts == ["consent", "forget"]:
                                 wanted = payload.get("consent_type")
                                 return _admin_reply(
