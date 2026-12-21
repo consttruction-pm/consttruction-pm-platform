@@ -286,7 +286,16 @@ async function topSheetState(page) {
       tableVisibleIds: tableRows.map((row) => row.dataset.activityId),
       editable: [...(top?.querySelectorAll('input, textarea, select, [contenteditable="true"], [data-activity-edit]') ?? [])].map((node) => ({
         tag: node.tagName.toLowerCase(),
-        attr: node.dataset.usageMetric ? "data-usage-metric" : node.dataset.usageScope ? "data-usage-scope" : node.getAttribute("name") || node.id || null,
+        // Identity comes from hasAttribute, not from a truthiness read: the pane paints
+        // data-usage-metric / data-usage-scope as valueless flags (workspace-activity-usage.ts:407, :422)
+        // and keeps the chosen value on the surface element, so dataset.usageScope is "" and a
+        // truthiness test would report the pane's own scope select as an unidentified control.
+        attr: node.hasAttribute("data-usage-metric") ? "data-usage-metric"
+          : node.hasAttribute("data-usage-scope") ? "data-usage-scope"
+          : node.getAttribute("name") || node.id || null,
+        // Recorded apart from attr because a contenteditable host can carry an id, and an id-stamped
+        // in-place editor must not slip past the read-only claim as "identified".
+        ce: (node.getAttribute("contenteditable") || "").toLowerCase() === "true",
       })),
       cellCount: (top?.querySelectorAll("[data-usage-cell]") ?? []).length,
       storageKeys: Object.keys(localStorage).filter((key) => /top-layout|topLayout/.test(key)),
@@ -760,7 +769,7 @@ async function main() {
     await scenario("04", "the top sheet carries no editable control, and an emptied table says so instead of blaming the stored data", async () => {
       const state = await topSheetState(page);
       assert(state.topPresent, "the top pane vanished before the read-only leg ran");
-      const editors = state.editable.filter((node) => node.tag === "input" || node.tag === "textarea" || node.attr === null);
+      const editors = state.editable.filter((node) => node.tag === "input" || node.tag === "textarea" || node.ce || node.attr === null);
       assert(editors.length === 0, `the top sheet exposes ${editors.length} editable control(s): ${JSON.stringify(editors.slice(0, 4))}`);
       assert(state.editable.every((node) => node.attr === "data-usage-metric" || node.attr === "data-usage-scope"), `the pane's controls are ${JSON.stringify(state.editable)}`);
       assert(state.cellCount > 0, "the sheet painted no value cells, so the read-only claim would be vacuous");
