@@ -9017,7 +9017,11 @@ run completed `success` at 03:43:54Z after the step echoed
 tests `1b5721b22` - that merge with this register's own sixth-move re-pin added, which is the head the
 PR carried when the runner finished: `verdict=GREEN status=passed scenarios=6 pass=6 fail=0
 gitHead=1b5721b22 testedCodeSha=1b5721b22` (`VERDICT ok artifacts=1 red=0 fixtures_skipped=0
-expect=1b5721b22`, captured 2026-12-21T04:05:49.756Z, run completed `success`), so the harness, bundle
+expect=1b5721b22`, captured 2026-12-21T04:05:49.756Z, run completed `success`), and a fourth dispatch,
+run 50729122442, tests the merged L3-group-6 tip itself: `verdict=GREEN status=passed scenarios=6
+pass=6 fail=0 gitHead=66741556f testedCodeSha=66741556f` (`VERDICT ok artifacts=1 red=0
+fixtures_skipped=0 expect=66741556f`, captured 2026-12-21T04:36:50.694Z,
+`CUBI_TESTED_CODE_SHA=66741556f70406c947e0242e717906dc231f6ca9`), so the harness, bundle
 and preview runtime the runner drove are the ones that land.
 
 **The one product change.** The dictionary note #2627 ships named one coordinate twice and disagreed
@@ -9097,11 +9101,11 @@ defect worth keeping: `stampWitnessReport` (witness-boot.mjs:74-82) certified th
 scenarios as `status=passed scenarios=3`, which the CI verdict step would read as GREEN, so the harness
 now records each scenario that did not complete as a failed leg before stamping (legs 3-6 reported
 `scenarios=6 pass=4 fail=2` instead), and `ci-witness-verdict.mjs` refused leg 7's stale file with
-`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. Main moved six times under this branch
+`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. Main moved seven times under this branch
 (`11c283e80`, `3ea8a896d` / CB-58, `2527aed38` / SC-42, `2733cdb36` / ACT-015, `32262b5d1` / WS-003,
-`0751e1680` / SC-43), and the gate ran on every combined tip; the last is `ac30a8f0c` (parents
-`1fe020533`, `0751e1680`), `HEAD..origin/main` = 0, porcelain 0, and the carry is proved by blob both
-ways:
+`0751e1680` / SC-43, `547a4c054` / L3 group 6), and the gate ran on every combined tip; the last is
+`66741556f` (parents `55deae88f`, `547a4c054`), `HEAD..origin/main` = 0, porcelain 0, and the carry is
+proved by blob both ways:
 `witness-boot.test.mjs` `b36489688f4…`, `workspace-window-tabs-v26.mjs` `249b6bfdb14…` and
 `projects-scenario-e2e.mjs` `a3be593b45c…` from main, the harness `175f22f43ed…` from this branch, and
 ACT-015's five touched files (`workspace-usage-spreadsheet-top.test.ts` `d81a3a4d632…`,
@@ -9119,7 +9123,17 @@ carried byte-equal from main (`workspace-view.ts` `cc12c91b75a…`, `workspace-v
 (`p6_data_limits.py` `24eaa2fff21…`). SC-43's nine files are Python and docs only, but it changed the
 server the harness talks to, and the preview runtime it boots is carried byte-equal from main
 (`src/construction_pm/preview/runtime.py` `3868275194d…`), which is why the runner dispatched a second
-time on `ac30a8f0c` rather than trusting the `5767d8cd5` artifact.
+time on `ac30a8f0c` rather than trusting the `5767d8cd5` artifact. L3 group 6 (`547a4c054`, #2640) is
+Python and docs again - `p6_formula_definition_api.py` minus its dead duplicate, its test, the acceptance
+matrix and one audit file, none of them under `apps/web` - and the branch carries all four byte-equal
+(`p6_formula_definition_api.py` `d373291b414…`, `test_p6_formula_definition_api.py` `78b38c10776…`,
+`fix-log-scenario.md` `2c00d487088…`, the matrix `a56b42394ed…`), which is why the fourth dispatch needed
+only a ninety-one-second witness job (`04:35:49Z` to `04:37:20Z`, run 50729122442 created `04:35:12Z`) to
+re-certify the tip that lands. Between `ac30a8f0c`, where the numbers
+below were measured, and `66741556f` the client tree does not move at all: `git diff --name-only
+ac30a8f0c 66741556f -- apps/web` returns nothing, and the five files that differ are two server files, one
+audit file, one matrix file and this register. The platform's own `typecheck (apps/web)` and `web` jobs
+also ran on `66741556f` and passed, so the seventh move is measured by identity rather than by a rerun.
 `workspace-dialogs.ts` lands as `4f0e654abb5`, not as this branch's `8c1002b147d`:
 ACT-015 retypes `activityTopLayout` to the print model's own union in the same file, and the merge keeps
 both - that type change plus this row's six citation sites, which still print 72 on the combined tree and
@@ -9191,4 +9205,4 @@ Ch.2 Top Layout toolbar family, which is the third route to that same pane. Prod
 harness only as a committed test. The living section above the limit does not move: the limit stays
 396, the headings of rows 76 to 83 stay at 8226, 8328, 8418, 8558, 8632, 8737, 8803 and
 8874, and this row's heading sits at 8997 among 84 `## ` headings in
-9194 lines.
+9208 lines.
