@@ -98,3 +98,69 @@ OFFENDER graphite text: Projects .cp-window-tabs css=rgb(237, 244, 251) painted=
          seven mutants to ten (C1-C3 attack the chip paper) and each mutant still turns only its own
          named contract red. Scenarios 06-11 remain unexecuted until a run gets past 05.
 
+
+run 50808445839  head 6aa5977bf  started 2026-12-21T13:13:13Z  conclusion failure
+  PASS 00. the served page boots on Classic and the picker offers exactly the six registry skins
+  PASS 01. the View menu carries the six skins and marks the active one three ways
+  PASS 02. each skin is reachable from the View menu and leaves the documented token triple
+  PASS 03. switching skins changes tokens only: planted DOM identity survives the walk
+  PASS 04. the served stylesheet carries a palette block for exactly the five layered skins
+  PASS 05. every skin keeps its served text at WCAG AA against the surface it paints on
+OFFENDER graphite UI: selected-row-boundary css=rgb(0, 0, 0) painted=#4cc8d8@#d8f3f6=1.71/1surfaces min 3
+  FAIL 06. boundaries, icons and the active tab clear 3:1 on every skin
+  Error: ASSERTION_FAILED: graphite UI: 1 of 4 below the floor -> selected-row-boundary css=rgb(0, 0, 0) painted=#4cc8d8@#d8f3f6=1.71/1surfaces min 3
+  FILE workspace-theme-contrast-v26/report.json verdict=RED status=failed scenarios=7 pass=6 fail=1 gitHead=6aa5977bf testedCodeSha=6aa5977bf capturedAt=2026-12-21T13:15:36.265Z problems=[status=failed; scenarios_not_passing fail=1]
+  cause: the chip repair worked — scenario 05 passed on all six skins for the first time in this
+         unit, and the walk reached 06, which no earlier run had executed. The new offender is the
+         same miss from a third direction. #4cc8d8 is graphite's --skin-selection-outline, which
+         apps/web/styles.css:173 puts on every tr.is-selected; #d8f3f6 is that skin's
+         --skin-row-selected (rgba(76,200,216,.22)) laid over the Table Style dialog's paper, which
+         the workbench block paints on the table element itself at :6221 — nearer to the row than any
+         layered surface, and the wrap around it was already re-papered at :9329 while the table was
+         left behind. The pair the run printed recomputes to exactly 1.71:1 from the shipped tokens,
+         and the same arithmetic predicts midnight at 1.67:1, so the ring had not been paired with
+         the paper it is drawn across.
+  action: product repair again with no threshold, floor, object list or scenario moved. The layered
+         section takes the ring in the same pairing the cells already use,
+         outline-color: var(--cp-p6-text-color, var(--skin-selection-outline, var(--cp-blue))), and
+         nests the skin surface under the dialog colour for the table element so the branch where
+         nobody opened the dialog has real paper underneath it. The stylesheet suite gains its fourth
+         pairing contract, "the selection ring pairs with the paper the Table Style dialog paints",
+         which grades both branches for all six skins and keeps a tripwire that refuses the contract
+         if the unpaired accent ever stops being the offender; 25 tests pass. The witness now measures
+         the second branch live instead of by arithmetic: scenario 06 reads the boundary a second time
+         with --cp-p6-bg-color/--cp-p6-text-color taken off the root and restored, and refuses the run
+         if the strip leaves the root recoloured. The arithmetic gate grew from 107 to 124 reference
+         cases (this run's 1.71:1 and the midnight 1.67:1 recomputed from the shipped tokens, the
+         nesting idiom, and both branches per layered skin). The mutation gate grew from ten mutants
+         to fourteen: R1 drops the pairing, R2 deletes the rule, R4 un-nests the paper, and R3 keeps
+         both tokens but swaps their order — the mutant only a resolving test can see, which is caught
+         at 1.71:1 rather than by a grep. Scenarios 07-11 remain unexecuted until a run gets past 06.
+
+
+legs 50808356995 (typecheck apps/web) + 50808357206 (web)  head 6aa5977bf  conclusion failure
+  not ok 1929 - the two stylesheet copies stay byte-identical across the migration
+  not ok 2084 - workspace CSS copies are identical for preview and published assets
+  # fail 2  # pass 2992
+  cause: this one is the unit's miss, not the product's. apps/web/styles.css has a second copy at
+         apps/web/public/styles.css for the published assets, and the two repository tests above pin
+         them to the same bytes. All three CSS commits here (020dca0f0, c5a52dbc9, 6aa5977bf) edited
+         only the served copy, so the mirror fell 5 303 bytes behind. Every local gate stayed green
+         through three pushes because every gate in this unit reads apps/web/styles.css, and the
+         witness leg could not see it either: apps/web/index.html and app.html link ./styles.css,
+         which is the served copy the preview mounts. Two red legs, one cause.
+  action: apps/web/public/styles.css is now a byte-for-byte copy of the served sheet (578 083 bytes,
+         sha256 63fe3e8773620edc1224ea1c84c1ca08817e2d91ea69076f0b13cabbf9b8c547, 11 732 CRLF lines,
+         no bare LF - the same endings the sheet carries in this checkout). The arithmetic gate
+         compares the two files as its first stylesheet case, checked against the pre-repair mirror
+         so it is known to be able to fail (FAIL the published stylesheet is the served one,
+         ARITH 124/125 failures=1); with the copy restored it is ARITH 125/125. Locally the three
+         affected suites now run together: 42 tests, 42 pass. No product rule, floor or threshold was
+         touched, and the ring repair itself is unchanged - the comment inside it was reworded so it
+         no longer credits run 50808445839 with a midnight measurement it never took (the scenario
+         asserts per skin and threw on graphite, so midnight's 1.67:1 is arithmetic over the shipped
+         tokens and is labelled derived, not measured, wherever it appears).
+  also: the same read-back found a decoration in the harness: scenario 06 measured the un-presented
+         ring into `ringless` and logged it, but `offenderLines`/`reportFailures` were still handed
+         `objects`, so that branch could never fail the run. Both helpers now receive `measured`,
+         which is why the floor assert covers the second branch in CI rather than only in arithmetic.

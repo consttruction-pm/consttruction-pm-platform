@@ -27,7 +27,9 @@ readable on the surface it actually sits on. Twelve scenarios in
 | 11 | the chosen skin survives a reload and Classic leaves no surface attribute |
 
 The scenario wrapper stops the run at the first failed scenario, so a witness reports the scenarios
-it reached: every CI run in `verdicts.txt` below executed 00-05 and records `scenarios=6`.
+it reached: the first five CI runs in `verdicts.txt` below executed 00-05 and record `scenarios=6`, and
+the sixth reached 06 and records `scenarios=7 pass=6 fail=1`. Inside a scenario the same rule holds per
+skin, which is why graphite was the only skin measured in scenario 06.
 
 ## Why the register row needed re-measuring
 
@@ -37,9 +39,9 @@ paints `#111` ink for a white bar, and the two met in the browser, not in the fi
 now walks the served DOM (`getComputedStyle`) and grades each sampled element against the worst
 surface in its own paint chain, so a repaint that forgets its ink goes red.
 
-Five CI runs have been dispatched so far, and each one is a real verdict rather than a step:
+Six CI runs have been dispatched so far, and each one is a real verdict rather than a step:
 
-`verdicts.txt` carries them, five in all. The short version: run 50775368243 failed on the instrument (the
+`verdicts.txt` carries them, six in all. The short version: run 50775368243 failed on the instrument (the
 sweep sampled fewer pairs than its own floor assumed, so the floor was taken from the measured
 page instead of an assumed one); run 50777725978 failed on the product but named only `CUBI<1.26`,
 which is not an actionable diagnosis, so the harness was made to report element, container, CSS
@@ -50,6 +52,10 @@ the same class on graphite — `Activities .cp-window-tabs … =1.25` and
 `Activity Details #cp-details … =1.03`; and run 50797296728, with those paired too, proved that
 repair and surfaced the mirror image of the miss — the label ink now correct, still sitting on the
 chip's own light paper, `Projects .cp-window-tabs css=rgb(237, 244, 251) painted=#edf4fb@#edf1f6=1.02`.
+Run 50808445839 proved that third repair too, executed scenario 06 for the first time, and named the next
+member of the same family: `graphite UI: selected-row-boundary css=rgb(0, 0, 0) painted=#4cc8d8@#d8f3f6=1.71`
+against a 3:1 floor. The scenario asserts per skin and threw on graphite, so midnight was never graded live;
+the same arithmetic over its own declared tokens puts its ring at 1.67:1.
 
 ## The product repair
 
@@ -106,20 +112,50 @@ label's `--skin-text` `#edf4fb` measures 15.17:1, where the same muted ink on th
 against every paired ink rather than trusting the one the browser happened to sample. No threshold
 moved: the fix is again in the rule that wrote the miss.
 
+## The fourth repair: a ring drawn across somebody else's table
+
+Scenario 06 measures the UI objects — the selected-row boundary, a toolbar icon, the titlebar caption, the
+active tab — against the 3:1 floor of WCAG 1.4.11 rather than the 4.5:1 text floor. Run 50808445839 executed
+it for the first time and reported `graphite UI: selected-row-boundary css=rgb(0, 0, 0) painted=#4cc8d8@#d8f3f6=1.71/1surfaces min 3`.
+`#4cc8d8` is graphite's `--skin-selection-outline`, which `apps/web/styles.css:173` gives to every
+`tr.is-selected`; `#d8f3f6` is that skin's `--skin-row-selected` (`rgba(76, 200, 216, .22)`) composited over
+the paper the Table Style dialog owns, which the workbench block paints on the `<table>` element itself at
+`:6221` with a literal white fallback. That paper is nearer to the row than any layered surface, and the
+layered section had already re-papered the wrap around the table at `:9329` and the cells inside it at
+`:8944` while leaving the table behind. So a dark skin was drawing its own accent across a user's light
+table — the
+same miss as the first three repairs, read from the side where the *signal* is the thing left unpaired.
+
+The layered section takes the ring in the pairing the cells already use,
+`outline-color: var(--cp-p6-text-color, var(--skin-selection-outline, var(--cp-blue)))`, so the ring becomes
+the ink the dialog pairs with its own paper, and nests the skin surface under the dialog colour on the table
+so the branch where nobody opened the dialog has real paper under it. Both branches are then graded for all
+six skins, and scenario 06 stops measuring only the branch the served page happens to be in: it reads the
+boundary a second time with `--cp-p6-bg-color` / `--cp-p6-text-color` taken off the root, puts them back,
+refuses the run if the strip leaves the root recoloured, and grades that unpresented ring too. Nothing moved
+in the floors, the object list or the scenario set; the repair is in the rules that wrote the miss.
+
 ## Gates that ran before the witness was re-dispatched
 
-- `npx tsx --test apps/web/src/workspace-contrast.test.ts` — 24 tests, 24 pass, including the three
+- `npx tsx --test apps/web/src/workspace-contrast.test.ts` — 25 tests, 25 pass, including the four
   contracts this unit added: "the layered titlebar paints its ink with its paper", "a layered surface
-  re-inks the workbench text it covers" and "the layered tab strip repaints the chrome the served sweep
-  measured". The second one carries its own negative control: it re-measures the displaced workbench ink
+  re-inks the workbench text it covers", "the layered tab strip repaints the chrome the served sweep
+  measured" and "the selection ring pairs with the paper the Table Style dialog paints". The second one
+  carries its own negative control: it re-measures the displaced workbench ink
   on graphite and midnight and requires it to fail AA, so the pairing is pinned to the defect and not to
   whichever colour happens to be in the file. The third is the cascade half of the same claim: for both
   the chip and the close glyph it requires the layered rule to beat the classic rule it displaces — by
   specificity, or by equal weight plus later document order — and then grades the chip's own ink against
-  that skin's `--skin-sunken`, so a rule that exists in the sheet but loses the cascade cannot pass.
-- Ten planted mutants, all in `scripts/ws010-ink-mutants.mjs`, run against the sheet as it stands in
-  this commit (`sha256 d96e86bb5c76d9b6a6c76a137b5e1501aaa44852118712eb0410dd56bd9ab1b6`). Each one
-  turns exactly one of the three contracts red and each fails for its own stated reason:
+  that skin's `--skin-sunken`, so a rule that exists in the sheet but loses the cascade cannot pass. The
+  fourth is the same cascade argument for the ring and the table under it, then grades both branches the
+  repair can produce: the dialog open, where the ring resolves to the dialog's own ink through the root
+  style, and the dialog never opened, where it falls back to the accent over the skin's paper. It carries
+  the same kind of tripwire: for every skin whose own paper is dark it requires the accent alone on the
+  dialog paper to stay *below* 3:1, so this row cannot pass on a skin the rule was never rescuing.
+- Fourteen planted mutants, all in `scripts/ws010-ink-mutants.mjs`, run against the sheet as it stands in
+  this commit (`sha256 63fe3e8773620edc1224ea1c84c1ca08817e2d91ea69076f0b13cabbf9b8c547`, with
+  `apps/web/public/styles.css` copied from it byte for byte). Each one
+  turns exactly one of the four contracts red and each fails for its own stated reason:
   `T1` dropping the titlebar `color` line gives *a titlebar that repaints its paper must repaint its
   ink, found nothing*; `T2` forcing `#111` gives the same assert on the value (`found #111`); `T3`
   darkening one skin's `--skin-titlebar-text` gives the arithmetic
@@ -129,21 +165,48 @@ moved: the fix is again in the rule that wrote the miss.
   classic hex back under the chip (`the tab chip's effective paper is #edf1f6, not a skin surface`),
   `C2` deletes the layered chip rule so the workbench paint wins the cascade
   (`window tab chip: … leaves the workbench ink (found nothing)`), and `C3` gives the close glyph its
-  own light patch again (`the close glyph paints its own paper again: #edf1f6`).
+  own light patch again (`the close glyph paints its own paper again: #edf1f6`). The four ring mutants
+  are the interesting pair of the set: `R1` drops the pairing (`the ring must take the table's own ink
+  and keep the accent as its fallback, found var(--skin-selection-outline, var(--cp-blue))`), `R2`
+  deletes the rule so the workbench ring wins (`no layered rule for … tbody tr.is-selected`), `R4`
+  un-nests the table paper, and `R3` — the one this instrument exists for — keeps **both** tokens and
+  only swaps their order, so a grep for either name still finds the repair while the product is back to
+  what CI measured: `graphite: the ring #4cc8d8 on the selected band #d8f3f6 is 1.71:1, needs 3:1`.
   The first version of this instrument reported green for P1-P4 and was wrong: its needle was
   CRLF-normalised twice, so no mutant was ever planted and the "red" it caught was the untouched file.
   It now refuses to trust a verdict until the sheet's bytes have actually moved (`NOT_PLANTED`), and it
   measures the sheet's own line endings instead of typing them, which is why the numbers above come from
   a re-run and not from the first one.
-- `scripts/ws010-colour-check.mjs` — 107/107 reference cases, including the six titlebar cases derived
+- `scripts/ws010-colour-check.mjs` — 125/125 reference cases, including the six titlebar cases derived
   from the shipped stylesheet, the `1.26` the browser measured before the first repair, the `1.25` and
   `1.03` it measured before the second, the `1.02` it measured before the third, one presence case per
   paired ink and per re-papered rule, and 60 ink/paper cases read out of the five skin palettes for
   `--skin-chrome`, `--skin-surface` and `--skin-sunken`; plus the planted
   disagreement that the sheet's hex notation is not what `getComputedStyle` returns (the gate
-  normalises it first).
+  normalises it first). The fourth repair adds 17 more: the `1.71` this run printed, recomputed from the
+  two colours it printed with it, one case per shape the repair depends on (the ring takes
+  `--cp-p6-text-color`, keeps `--skin-selection-outline` as its fallback, the grid table nests
+  `--skin-surface` under the dialog colour, that nesting is the sheet's own idiom for a table
+  presentation in at least three rules, and the wrap under the grid still paints a skin paper), and both
+  branches per layered skin. Midnight's `1.67` is in that list too but labelled `derived, not measured`,
+  because the run threw on graphite before it reached that skin — the case pins the arithmetic, it does
+  not witness a browser.
 - `scripts/ws010-run-eval-bodies.mjs` — 18 `page.evaluate` bodies parsed and executed against stub
-  DOMs, 0 runtime errors, 5/5 planted defects caught.
+  DOMs, 0 runtime errors, 5/5 planted defects caught. The fake host now answers the eight style
+  properties this harness reads and its element `style` is a declaration that stores rather than a bag of
+  empty strings, because scenario 06 writes the Table Style variables off the root and puts them back:
+  under the old stub the body parsed but died on `root.style.getPropertyValue is not a function`, which
+  is exactly the class of defect a syntax-only check cannot see.
+- `apps/web/public/styles.css` — the sheet has a second copy for the published assets, and two repository
+  tests (`workspace-modal-register-css.test.ts`, `workspace-presentation-css.test.ts`) pin the two to the
+  same bytes. Three pushes of this unit edited only the served copy, so `web` and `typecheck (apps/web)`
+  were both red on PR #2651 for one shared cause while every local gate stayed green: the unit's gates all
+  read `apps/web/styles.css`, and the witness leg could not see the drift either because the preview serves
+  that copy. The mirror is now a byte-for-byte copy of the served sheet (578 083 bytes, `sha256 63fe3e87…`,
+  11 732 CRLF lines and no bare LF, which is what the sheet itself uses), and the arithmetic gate compares
+  the two files before it grades anything. Its negative control was run against the pre-repair mirror and
+  reports `FAIL the published stylesheet is the served one, byte for byte` / `ARITH 124/125 … failures=1`,
+  so the case is known to be able to go red rather than only known to be green.
 
 ## Scripts here
 
@@ -151,6 +214,8 @@ moved: the fix is again in the rule that wrote the miss.
   out of `apps/web/e2e/`, so it needs no browser and no server.
 - `ws010-run-eval-bodies.mjs` — static+executive check of every in-page callback in the harness;
   takes the harness path as its argument.
-- `ws010-ink-mutants.mjs` — the ten pairing mutants above. It resolves the repo from its own
+- `ws010-ink-mutants.mjs` — the fourteen pairing mutants above. It resolves the repo from its own
   location, edits `apps/web/styles.css` for the length of one run, and restores it byte-identically;
-  do not run it beside another job that touches the stylesheet.
+  do not run it beside another job that touches the stylesheet. The four ring needles are lifted out of
+  the shipped bytes rather than retyped here, because the block carries an explanatory comment and a
+  hand-copied needle would report a mutant that does not exist.

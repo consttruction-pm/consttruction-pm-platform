@@ -10,7 +10,9 @@
  * colour walk. Two things had to change for the theme harness to be measurable locally:
  *
  *  1. the style object has to expose backgroundColor, backgroundImage, outlineColor, fontSize, fontWeight, opacity,
- *     visibility and getPropertyValue(), because those are the calls the sweep and the token read make; and
+ *     visibility and getPropertyValue(), because those are the calls the sweep and the token read make; and the
+ *     element's *own* style has to be a declaration that stores, not a bag of empty strings, because scenario 06
+ *     writes the Table Style variables off the root and puts them back; and
  *  2. the harness composes its ancestor walker out of a shared string (BACKDROP_CHAIN) that the extraction can only
  *     see as an interpolation. Stubbed, the body legitimately throws "chain is not defined" - the same class the
  *     compile gate documents for structural interpolations. So the prelude is read back out of the harness source and
@@ -34,6 +36,18 @@ function preludeFor(file) {
   const match = /const BACKDROP_CHAIN = `([\s\S]*?)\n`;/.exec(text);
   if (!match) return "";
   return Function(`return \`${match[1]}\``)();
+}
+
+/** A CSSStyleDeclaration that actually stores what it is told, so a body that plants a token and puts it
+ *  back is exercised rather than merely parsed: scenario 06 strips --cp-p6-bg-color/--cp-p6-text-color off
+ *  the root to measure the branch an operator who never opened the Table Style dialog sees. */
+function declaration() {
+  const store = new Map();
+  return {
+    getPropertyValue: (name) => store.get(String(name)) ?? "",
+    setProperty: (name, value) => { store.set(String(name), String(value)); },
+    removeProperty: (name) => { const had = store.get(String(name)) ?? ""; store.delete(String(name)); return had; },
+  };
 }
 
 function permissive() {
@@ -68,7 +82,7 @@ function fakeDocument() {
   const root = {
     nodeType: 1,
     dataset: new Proxy({}, { get: () => "", has: () => true, set: () => true }),
-    style: new Proxy({}, { get: () => "", has: () => true, set: () => true }),
+    style: new Proxy(declaration(), { get: (t, k) => (k in t ? t[k] : ""), has: () => true, set: () => true }),
     classList: { contains: () => false, add: () => {}, remove: () => {}, toggle: () => false, length: 0 },
     childNodes: [{ nodeType: 3, textContent: "label text" }],
     children: [],

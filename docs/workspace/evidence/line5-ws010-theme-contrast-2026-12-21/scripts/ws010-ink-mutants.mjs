@@ -1,9 +1,12 @@
 /**
- * Negative controls for the three WS-010 contrast contracts (the repairs runs 50782596960,
- * 50786253354 and 50797296728 asked for). T1-T3 attack "the layered titlebar paints its ink with its
- * paper", P1-P4 attack "a layered surface re-inks the workbench text it covers", and C1-C3 attack
+ * Negative controls for the four WS-010 contrast contracts (the repairs runs 50782596960,
+ * 50786253354, 50797296728 and 50808445839 asked for). T1-T3 attack "the layered titlebar paints its ink with its
+ * paper", P1-P4 attack "a layered surface re-inks the workbench text it covers", C1-C3 attack
  * "the layered tab strip repaints the chrome the served sweep measured" — the pairing the served
- * graphite page caught on its own, with a light chip nobody had re-papered under a re-inked label.
+ * graphite page caught on its own, with a light chip nobody had re-papered under a re-inked label —
+ * and R1-R4 attack "the selection ring pairs with the paper the Table Style dialog paints", the ring
+ * the same page measured at 1.71:1 once the chip was fixed. R3 is the one that says the *order* of the
+ * fallback chain is the product: it keeps both tokens, so a grep-shaped test would stay green.
  * Every mutant removes or light-chrome-ifies exactly one pairing, and the gate is that the named test
  * goes RED while every other test stays put. The sheet is restored byte-identically and the script
  * proves it by sha256, so a green run afterwards means something. No browser and no server: the
@@ -47,7 +50,32 @@ const LAYERED = 'html[data-cubi-theme-surface="layered"]';
 const INK_TEST = "a layered surface re-inks the workbench text it covers";
 const BAR_TEST = "the layered titlebar paints its ink with its paper";
 const CHIP_TEST = "the layered tab strip repaints the chrome the served sweep measured";
+const RING_TEST = "the selection ring pairs with the paper the Table Style dialog paints";
+// The ring block is lifted out of the shipped bytes rather than retyped here: a needle copied from
+// the commit message is one reworded comment away from the exact failure this instrument exists to
+// catch, and an anchor that matches nothing reports a mutant that never existed.
+const ringBlock = (text) => {
+  const head = NL(`${LAYERED} .cp-p6 #cp-activity-grid tbody tr.is-selected {`);
+  const start = text.indexOf(head);
+  if (start < 0) return "";
+  const stop = text.indexOf(NL("}"), start);
+  return stop < 0 ? "" : text.slice(start, stop + NL("}").length);
+};
+const RING_RULE = ringBlock(original.toString("latin1"));
+const RING_DECL = "outline-color: var(--cp-p6-text-color, var(--skin-selection-outline, var(--cp-blue)));";
+const TABLE_RULE = NL(`${LAYERED} .cp-p6 #cp-activity-grid table {
+  background: var(--cp-p6-bg-color, var(--skin-surface, #ffffff));
+}`);
 const mutants = [
+  ["R1 the ring ignores the presentation and paints the accent", RING_RULE,
+    RING_RULE.replace(RING_DECL, "outline-color: var(--skin-selection-outline, var(--cp-blue));"), RING_TEST],
+  // The block is already in the file's own endings: NL() again here would turn every CRLF into
+  // CR-CRLF and the needle would match nothing, which is the trap this file's header describes.
+  ["R2 the ring pairing is gone and the workbench ring wins", RING_RULE + EOL, "", RING_TEST],
+  ["R3 the ring keeps the accent and only borrows the ink as a fallback", RING_RULE,
+    RING_RULE.replace(RING_DECL, "outline-color: var(--skin-selection-outline, var(--cp-p6-text-color, var(--cp-blue)));"), RING_TEST],
+  ["R4 the grid paper stops nesting the skin surface", TABLE_RULE,
+    TABLE_RULE.replace("var(--cp-p6-bg-color, var(--skin-surface, #ffffff))", "var(--cp-p6-bg-color, #ffffff)"), RING_TEST],
   ["C1 the tab chip keeps the classic chrome the run measured", NL(`${LAYERED} .cp-p6 .cp-window-tab {
   border-color: var(--skin-border);
   background: var(--skin-sunken);

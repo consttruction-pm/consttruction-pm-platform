@@ -80,7 +80,15 @@ check("an empty chain still has the white canvas", flatten("rgb(0, 0, 0)", []).r
 // #111111 on the modern bar at 1.26:1, because `.cp-p6 .cp-titlebar` carries the workbench ink and the layered rule
 // replaced only the background. These cases hold the repair to the arithmetic that justified it: white clears AA on
 // every stop of every declared bar, and the ink that shipped before the repair does not.
-const sheet = readFileSync(path.join(repo, "apps/web/styles.css"), "utf8");
+// Every case below reads `apps/web/styles.css`, which is the copy the preview serves and therefore the copy the
+// witness measures. The published asset is `apps/web/public/styles.css`, and the repo pins the two to the same
+// bytes twice over (`workspace-modal-register-css.test.ts`, `workspace-presentation-css.test.ts`). Those two legs
+// were red for the three pushes before this case existed, because every gate in this unit reads the served copy:
+// a repair that lives only there never reaches a user. So the mirror is compared byte for byte first.
+const served = readFileSync(path.join(repo, "apps/web/styles.css"));
+check("the published stylesheet is the served one, byte for byte",
+  served.equals(readFileSync(path.join(repo, "apps/web/public/styles.css"))), true);
+const sheet = served.toString("utf8");
 // `gradientStops` reads what `getComputedStyle` returns, and a browser answers every colour in `rgb()` form. The
 // sheet writes hex, so the gate normalises the same way before handing the value over — otherwise the gradient
 // collapses to no stops and every pair below is graded against the white canvas.
@@ -153,6 +161,47 @@ for (const skin of ["modern", "graphite", "arctic", "copper", "midnight"]) {
       check(`${skin} ${label} clears AA on ${paper}`, Math.round(ratio * 100) / 100 >= 4.5, true);
     }
   }
+}
+
+// The fourth CI red (run 50808445839) is the same class of miss read from a third direction: the tab chip is
+// paper, the label is ink, and the selected-row ring is a signal drawn over somebody else's paper. CI measured
+// graphite's ring at #4cc8d8 on #d8f3f6 = 1.71:1 (scenario 06) and threw there, because the scenario asserts per
+// skin, so midnight never reached the browser; the case below derives midnight's 1.67:1 from the shipped tokens
+// instead of from the run, and the contract in workspace-contrast.test.ts grades every skin for that reason.
+// The band under the ring is
+// the Table Style dialog's paper, which the workbench block falls back to literal white, so the sheet now pairs
+// the ring with the dialog's own ink and nests the skin surface under the dialog paper for the branch where no
+// presentation exists. Both branches are graded below, per skin, from the tokens the shipped sheet declares.
+const bandFallback = toComputed(/\.cp-p6 tr\.is-selected \{ background: var\(--skin-row-selected,\s*([^)]*)\);/.exec(sheet)?.[1] ?? "#eef4fb");
+const ringRule = /html\[data-cubi-theme-surface="layered"\] \.cp-p6 #cp-activity-grid tbody tr\.is-selected \{([\s\S]*?)\}/.exec(sheet)?.[1] ?? "";
+check("the shipped ring rule takes the table's own ink", /outline-color:\s*var\(--cp-p6-text-color/.test(ringRule), true);
+check("the shipped ring rule keeps the skin accent as its fallback", /var\(--skin-selection-outline/.test(ringRule), true);
+check("the grid table nests the skin surface under the dialog colour",
+  /html\[data-cubi-theme-surface="layered"\] \.cp-p6 #cp-activity-grid table \{\s*\n\s*background: var\(--cp-p6-bg-color, var\(--skin-surface, #ffffff\)\);/.test(sheet), true);
+check("the same nesting is the sheet's established idiom for a table presentation",
+  (sheet.match(/background: var\(--cp-p6-bg-color, var\(--skin-surface/g) ?? []).length >= 3, true);
+check("the wrap under the grid already painted a skin surface",
+  /html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-table-wrap \{ background: var\(--skin-surface\);/.test(sheet), true);
+// The number that makes the diagnosis reproducible, recomputed from the colours the run printed, plus the
+// same arithmetic applied to the skin the run never reached. The second case has no witness behind it: it is
+// derived, and it is labelled derived so a later reader does not mistake it for a CI measurement.
+const graphiteTint = token(blocks.get("graphite"), "skin-row-selected");
+check("CI measured the accent ring on the dialog paper (graphite)",
+  Math.round(flatten(token(blocks.get("graphite"), "skin-selection-outline"), [{ bg: graphiteTint, image: "none" }]).ratio * 100) / 100, 1.71, 0.02);
+const midnightTint = token(blocks.get("midnight"), "skin-row-selected");
+check("derived, not measured: midnight's own tokens give the same miss at 1.67:1",
+  Math.round(flatten(token(blocks.get("midnight"), "skin-selection-outline"), [{ bg: midnightTint, image: "none" }]).ratio * 100) / 100, 1.67, 0.02);
+for (const skin of ["modern", "graphite", "arctic", "copper", "midnight"]) {
+  const block = blocks.get(skin) ?? "";
+  const tint = token(block, "skin-row-selected") || bandFallback;
+  // Branch A: a table presentation exists, so the ring is the dialog's ink on the dialog's paper.
+  const bandOnDialog = flatten("rgb(36, 54, 75)", [{ bg: tint, image: "none" }]);
+  check(`${skin} dialog ink clears 3:1 on the selected band`, Math.round(bandOnDialog.ratio * 100) / 100 >= 3, true);
+  // Branch B: no presentation, so the grid paints the skin surface and the accent returns on top of it.
+  const surface = token(block, "skin-surface");
+  const accent = token(block, "skin-selection-outline");
+  const bandOnSkin = flatten(accent, [{ bg: tint, image: "none" }, { bg: surface, image: "none" }]);
+  check(`${skin} accent clears 3:1 on the skin's own band`, Math.round(bandOnSkin.ratio * 100) / 100 >= 3, true);
 }
 
 // Planted disagreement: the same call with a value the reference set does not support must be reported as a failure.
