@@ -435,7 +435,8 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
     # ch. 14 printed p. 108: the URL field "is populated with the version hosted by
     # Oracle" and the F1 checkbox "is not selected by default". Step 41 puts the pair
     # after the JSON tabs, step 42 the Industry choice after the pair, and step 56 the
-    # summarization section after that, which is why the CAS parameter is 25th here.
+    # summarization section after that and step 69 the Earned Value tab after it, which
+    # is why the CAS parameter is 26th here.
     assert rekey_params[18] == ONLINE_HELP_DEFAULT_URL
     assert rekey_params[19] == 0  # online_help_f1_enabled
     # Step 42 appends the Industry-tab choice after the Help pair; no row has chosen
@@ -450,7 +451,13 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
         "wbs_interval": "month",
         "resource_interval": "month",
     }
-    assert rekey_params[25] == 0  # expected_revision
+    assert json.loads(rekey_params[25]) == {
+        "performance_technique": "ACTIVITY_PERCENT_COMPLETE",
+        "etc_technique": "REMAINING_COST",
+        "performance_factor": None,
+        "calculation_mode": "PLANNED_VALUES_PLANNED_DATES",
+    }
+    assert rekey_params[26] == 0  # expected_revision
 
 
 def test_update_currency_stale_revision_is_a_conflict() -> None:
@@ -560,6 +567,7 @@ def test_write_preferences_sends_the_tab_as_one_json_cell() -> None:
     assert blob["hours_per_day"] == 10 and blob["use_assigned_calendar_hours"] is False
     assert blob["abbreviation_month"] == "mo"
     assert "owner_exempt" not in blob  # the tab converts, it does not gate (D-44)
-    assert params[25] == 1  # the CAS still closes the statement, after steps 41-42 and 53
+    assert params[26] == 1  # the CAS still closes the statement, after steps 41-42, 53, 56
+    # and 69
     assert stored.time_periods.hours_per_day == 10
     assert stored.time_periods.use_assigned_calendar_hours is False
