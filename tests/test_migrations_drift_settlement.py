@@ -159,8 +159,8 @@ def test_the_register_holds_its_slot_behind_the_job_service_head() -> None:
     assert PRODUCTION_STEPS[63].version == 64
     assert PRODUCTION_STEPS[63].name == "drift-settlement-register"
     assert PRODUCTION_STEPS[63].revision == 1
-    assert PRODUCTION_STEPS[-1].version == 68
-    assert PRODUCTION_STEPS[-1].name == "project-website-publisher"
+    assert PRODUCTION_STEPS[-1].version == 69
+    assert PRODUCTION_STEPS[-1].name == "admin-earned-value-defaults"
     assert [step.version for step in PRODUCTION_STEPS] == list(range(1, len(PRODUCTION_STEPS) + 1))
     assert PRODUCTION_STEPS[63].revision == 1
 
@@ -491,7 +491,7 @@ def test_a_real_boot_creates_the_register_the_writer_binds_to() -> None:
 
         # Recorded now, so the next boot must not touch it: the register is a step like every other.
         assert apply_migrations(connection).applied == ()
-        assert PRODUCTION_STEPS[-1].name == "project-website-publisher"
+        assert PRODUCTION_STEPS[-1].name == "admin-earned-value-defaults"
     finally:
         connection.close()
         admin.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')

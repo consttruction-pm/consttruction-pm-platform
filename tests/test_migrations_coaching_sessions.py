@@ -208,6 +208,7 @@ def test_a_database_recorded_through_step_53_applies_the_coaching_step_and_what_
         66,
         67,
         68,
+        69,
     ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
@@ -225,6 +226,7 @@ def test_a_database_recorded_through_step_53_applies_the_coaching_step_and_what_
         "status-update-register",
         "job-service-register",
         "project-website-publisher",
+        "admin-earned-value-defaults",
     ]
     assert not report.failed
     assert report.drift is None, report.drift

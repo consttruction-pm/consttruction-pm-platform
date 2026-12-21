@@ -40,6 +40,28 @@ EVM_PV_METHOD_LINEAR_WORKING_DAYS = "LINEAR_WORKING_DAYS_ACTIVITY_BUDGET"
 EVM_PV_METHOD_PERIOD_BUCKET = "PERIOD_BUCKET_PV"
 EVM_PV_METHOD_RESOURCE_CURVE = "RESOURCE_CURVE_PV"
 EVM_PV_METHOD_MIXED = "MIXED_PLANNED_VALUE_METHODS"
+# The two labels a current-dates mode earns. A row with no progressed window keeps the
+# planned label above it, so the read never claims a window it did not use.
+EVM_PV_METHOD_LINEAR_WORKING_DAYS_CURRENT = (
+    "LINEAR_WORKING_DAYS_ACTIVITY_BUDGET_CURRENT_DATES"
+)
+EVM_PV_METHOD_AT_COMPLETION_CURRENT = "BASELINE_AT_COMPLETION_CURRENT_DATES"
+
+# The three answers Admin, Preferences, Earned Value prints (ch. 14 printed p. 57). The
+# administration record repeats these literals rather than importing this package; the
+# equality is pinned by tests/test_p6_earned_value_defaults_v26.py.
+EVM_CALCULATION_MODE_PLANNED_PLANNED_DATES = "PLANNED_VALUES_PLANNED_DATES"
+EVM_CALCULATION_MODE_PLANNED_CURRENT_DATES = "PLANNED_VALUES_CURRENT_DATES"
+EVM_CALCULATION_MODE_AT_COMPLETION_CURRENT_DATES = (
+    "BASELINE_AT_COMPLETION_CURRENT_DATES"
+)
+EVM_CALCULATION_MODES = frozenset(
+    {
+        EVM_CALCULATION_MODE_PLANNED_PLANNED_DATES,
+        EVM_CALCULATION_MODE_PLANNED_CURRENT_DATES,
+        EVM_CALCULATION_MODE_AT_COMPLETION_CURRENT_DATES,
+    }
+)
 
 EVM_TECHNIQUE_ACTIVITY_PERCENT_COMPLETE = "ACTIVITY_PERCENT_COMPLETE"
 EVM_TECHNIQUE_CUSTOM_PERCENT_COMPLETE = "CUSTOM_PERCENT_COMPLETE"
@@ -441,6 +463,11 @@ class EarnedValueActivitySource:
     currency: str
     earned_value_technique: str
     planned_value_method: str = EVM_PV_METHOD_LINEAR_WORKING_DAYS
+    # The window the planned-value spread actually ran on. It equals the two fields above
+    # unless the stored Earned Value mode asked for current dates and this activity has a
+    # progressed window, so a reader can tell the two apart without re-deriving them.
+    spread_start: date | None = None
+    spread_finish: date | None = None
     assignments: tuple[EarnedValueAssignmentSource, ...] = ()
 
     def to_payload(self) -> dict[str, object]:
@@ -459,6 +486,12 @@ class EarnedValueActivitySource:
             "currency": self.currency,
             "earned_value_technique": self.earned_value_technique,
             "planned_value_method": self.planned_value_method,
+            "spread_start": (
+                None if self.spread_start is None else self.spread_start.isoformat()
+            ),
+            "spread_finish": (
+                None if self.spread_finish is None else self.spread_finish.isoformat()
+            ),
             "assignments": [item.to_payload() for item in self.assignments],
         }
 
@@ -495,6 +528,9 @@ class EarnedValueSourceResult:
     wbs_rollups: tuple[EarnedValueWBSRollup, ...]
     earned_value: EarnedValueResult
     cost_adjustments: tuple[EarnedValueCostAdjustment, ...] = ()
+    # Which of the three Earned Value-tab answers produced these numbers, so a reader
+    # can tell a stored mode from the shipped one without reading the row again.
+    calculation_mode: str = EVM_CALCULATION_MODE_PLANNED_PLANNED_DATES
 
     def canonical_payload(self) -> dict[str, object]:
         return {
@@ -504,6 +540,7 @@ class EarnedValueSourceResult:
             "pv_method": self.pv_method,
             "activities": [item.to_payload() for item in self.activities],
             "wbs_rollups": [item.to_payload() for item in self.wbs_rollups],
+            "calculation_mode": self.calculation_mode,
             "cost_adjustments": [
                 {
                     "wbs_id": item.wbs_id,
@@ -516,6 +553,29 @@ class EarnedValueSourceResult:
             ],
             "earned_value": self.earned_value.canonical_snapshot(),
         }
+
+
+@dataclass(frozen=True)
+class EarnedValueCurrentWindow:
+    """One activity's own progressed window, for the current-dates modes.
+
+    G57530-01 printed p. 5: "The current dates options use the Start/Finish dates for
+    an activity or resource assignment." CUBI stores those dates on the activity, not on
+    the baseline row, so the caller that reads both hands them to the core here. A row the
+    caller gives no window for is measured on its baseline window rather than dropped:
+    the tab is a default, not a filter.
+    """
+
+    activity_id: str
+    start: date
+    finish: date
+
+    def __post_init__(self) -> None:
+        _identifier(self.activity_id, "EVM_CURRENT_WINDOW_ACTIVITY_ID_REQUIRED")
+        _calendar_date(self.start, "EVM_CURRENT_WINDOW_START_INVALID")
+        _calendar_date(self.finish, "EVM_CURRENT_WINDOW_FINISH_INVALID")
+        if self.finish < self.start:
+            raise EarnedValueSourceError("EVM_CURRENT_WINDOW_ORDER_INVALID")
 
 
 def _planned_percent(
@@ -540,6 +600,27 @@ def _planned_percent(
         return Decimal("0")
     elapsed_days = resolver.working_days_between(planned_start, measured_date) + 1
     return Decimal(elapsed_days) / Decimal(total_days) * Decimal("100")
+
+
+def _spread_window(
+    activity: BaselineValueActivity,
+    current_windows: Mapping[str, EarnedValueCurrentWindow],
+    calculation_mode: str,
+) -> tuple[date, date, bool]:
+    """Which window this row's planned value spreads across, and whether it moved.
+
+    The planned-planned mode is the shipped behaviour and returns the baseline window
+    untouched; the two current-dates modes ask for the activity's own dates and fall back
+    to the baseline window when the caller has none (an activity whose progress has not
+    produced a start and a finish yet).
+    """
+
+    if calculation_mode == EVM_CALCULATION_MODE_PLANNED_PLANNED_DATES:
+        return activity.planned_start, activity.planned_finish, False
+    window = current_windows.get(activity.activity_id)
+    if window is None:
+        return activity.planned_start, activity.planned_finish, False
+    return window.start, window.finish, True
 
 
 def _wbs_chain(activity: BaselineValueActivity) -> tuple[str, ...]:
@@ -975,6 +1056,8 @@ def select_earned_value_sources(
     pv_buckets: Iterable[EarnedValuePVBucket] = (),
     pv_curves: Iterable[EarnedValuePVCurve] = (),
     assignments: Iterable[EarnedValueAssignment] = (),
+    calculation_mode: str = EVM_CALCULATION_MODE_PLANNED_PLANNED_DATES,
+    current_windows: Iterable[EarnedValueCurrentWindow] = (),
 ) -> EarnedValueSourceResult:
     """Resolve one baseline/status-date measurement and run the EVM identities."""
 
@@ -983,6 +1066,18 @@ def select_earned_value_sources(
     _identifier(currency, "EVM_CURRENCY_REQUIRED")
     if not isinstance(resolver, WorkingTimeResolver):
         raise EarnedValueSourceError("EVM_WORKING_TIME_RESOLVER_REQUIRED")
+    if calculation_mode not in EVM_CALCULATION_MODES:
+        raise EarnedValueSourceError("EVM_CALCULATION_MODE_INVALID")
+    window_rows = tuple(current_windows)
+    current_windows_by_id: dict[str, EarnedValueCurrentWindow] = {}
+    for window in window_rows:
+        if not isinstance(window, EarnedValueCurrentWindow):
+            raise EarnedValueSourceError("EVM_CURRENT_WINDOW_INVALID")
+        if window.activity_id in current_windows_by_id:
+            raise EarnedValueSourceError(
+                f"EVM_DUPLICATE_CURRENT_WINDOW:{window.activity_id}"
+            )
+        current_windows_by_id[window.activity_id] = window
 
     activities = _validate_baseline_rows(
         baseline_activities,
@@ -1023,7 +1118,24 @@ def select_earned_value_sources(
         )
         buckets = buckets_by_activity.get(activity.activity_id)
         curve = curves_by_activity.get(activity.activity_id)
-        if curve is not None:
+        window_start, window_finish, on_current_dates = _spread_window(
+            activity, current_windows_by_id, calculation_mode
+        )
+        # "Baseline At-Completion values" reads the row's budget, not its period series:
+        # CUBI prices a baseline row as one budgeted amount, so this mode ignores a bucket
+        # or curve series and spreads the budget, which is what separates it from
+        # "planned values with current dates" on a row that has a series. Stored buckets
+        # are never re-dated: a bucket's start and end are part of the stored fact.
+        if calculation_mode == EVM_CALCULATION_MODE_AT_COMPLETION_CURRENT_DATES:
+            planned_percent = _planned_percent(
+                window_start,
+                window_finish,
+                data_date,
+                resolver,
+            )
+            planned_value = activity.budgeted_cost * planned_percent / Decimal("100")
+            planned_value_method = EVM_PV_METHOD_AT_COMPLETION_CURRENT
+        elif curve is not None:
             planned_percent = _curve_planned_percent(
                 curve, activity, data_date, resolver
             )
@@ -1031,13 +1143,17 @@ def select_earned_value_sources(
             planned_value_method = EVM_PV_METHOD_RESOURCE_CURVE
         elif buckets is None:
             planned_percent = _planned_percent(
-                activity.planned_start,
-                activity.planned_finish,
+                window_start,
+                window_finish,
                 data_date,
                 resolver,
             )
             planned_value = activity.budgeted_cost * planned_percent / Decimal("100")
-            planned_value_method = EVM_PV_METHOD_LINEAR_WORKING_DAYS
+            planned_value_method = (
+                EVM_PV_METHOD_LINEAR_WORKING_DAYS_CURRENT
+                if on_current_dates
+                else EVM_PV_METHOD_LINEAR_WORKING_DAYS
+            )
         else:
             planned_value = _bucket_planned_value(buckets, data_date)
             planned_percent = (
@@ -1082,6 +1198,8 @@ def select_earned_value_sources(
             wbs_id=activity.wbs_id,
             planned_start=activity.planned_start,
             planned_finish=activity.planned_finish,
+            spread_start=window_start,
+            spread_finish=window_finish,
             planned_percent=planned_percent,
             earned_percent=earned_percent,
             planned_value=planned_value,
@@ -1184,6 +1302,7 @@ def select_earned_value_sources(
         wbs_rollups=wbs_rollups,
         earned_value=earned_value,
         cost_adjustments=adjustments,
+        calculation_mode=calculation_mode,
     )
 
 
@@ -1201,7 +1320,14 @@ __all__ = [
     "EarnedValueSourceResult",
     "EarnedValueTechniqueOverride",
     "EarnedValueWBSMilestone",
+    "EarnedValueCurrentWindow",
     "EarnedValueWBSRollup",
+    "EVM_CALCULATION_MODES",
+    "EVM_CALCULATION_MODE_AT_COMPLETION_CURRENT_DATES",
+    "EVM_CALCULATION_MODE_PLANNED_CURRENT_DATES",
+    "EVM_CALCULATION_MODE_PLANNED_PLANNED_DATES",
+    "EVM_PV_METHOD_AT_COMPLETION_CURRENT",
+    "EVM_PV_METHOD_LINEAR_WORKING_DAYS_CURRENT",
     "EVM_PV_METHOD_LINEAR_WORKING_DAYS",
     "EVM_PV_METHOD_MIXED",
     "EVM_PV_METHOD_PERIOD_BUCKET",
