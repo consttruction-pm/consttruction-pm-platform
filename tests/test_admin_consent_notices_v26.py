@@ -1508,3 +1508,42 @@ def test_the_field_help_pages_name_the_controls_cubi_ships() -> None:
     ):
         assert f'say("{printed}"' in client, printed
 
+
+def test_the_email_button_passes_the_grid_failure_through(tmp_path) -> None:
+    """An unreadable acceptance tab is the answer Email gives, not an empty audience.
+
+    ch.12 printed p.3 makes the button act on the rows of that tab, so when the tab
+    cannot be read the verb has no audience to name. It composes the very grid the GET
+    returns and hands its failure back untouched: same status, same code, and no receipt
+    keys. The guard is what this test breaks - without it the read failure is indexed
+    for rows outside the verb's own try and the operator gets a crash instead of the
+    refusal the tab itself shows.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        read_status, read_body = _http(
+            runtime,
+            "GET",
+            f"{_ADMIN_BASE}/consent/acceptance?consent_type=cookies",
+            cookie=admin.session_id,
+        )
+        assert read_status == 400, read_body[:400]
+        status, body = _http(
+            runtime,
+            "POST",
+            f"{_ADMIN_BASE}/consent/email",
+            body={"consent_type": "cookies"},
+            cookie=admin.session_id,
+        )
+        assert status == read_status, (status, body[:400])
+        refused = json.loads(body)
+        assert refused["code"] == json.loads(read_body)["code"] == (
+            "INVALID_ADMIN_CONSENT_TYPE"
+        ), (refused, read_body[:300])
+        for key in ("recipients", "delivered", "transport", "recipient_ids"):
+            assert key not in refused, key
+    finally:
+        runtime.close()
+
