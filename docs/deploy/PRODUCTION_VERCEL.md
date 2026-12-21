@@ -9307,7 +9307,7 @@ header, :6045-6048 the row "Shows or hides the Activity Usage Spreadsheet in the
 *Displays by default? = No*, :6096 the footer). Footers :19639/:19692/:19749 pin those chunks to pp.
 36/37/38.
 
-**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (993 lines, blob `1ce468ac67e`,
+**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (1002 lines, blob `897a6cd75e8`,
 contract `cubi-activity-usage-spreadsheet-top-v26.v1`), seven scenarios against a managed preview the
 harness boots itself (own temporary SQLite, `--reset`, no `CUBI_PREVIEW_URL`, no mocks), plus this
 register row. No product behaviour changes: `git diff --name-only origin/main HEAD` names this harness, the
@@ -9341,7 +9341,8 @@ or Remove Buttons menu, adding it routes to `view.top-usage-spreadsheet`, `aria-
 painted pane, the sheet signature matches the bar's byte-for-byte, `reset-family` returns the rail to its
 defaults, and 0 API writes happen through the rail.
 
-**Gate.** `tsc -p tsconfig.build.json` and `tsc -p tsconfig.test.json` exit 0; `node --test
+**Gate.** `tsc -p tsconfig.build.json` and `tsc -p tsconfig.test.json` exit 0 (measured on the merged tree
+`0d0d69d2a`; `beae6778e` moves nothing under `apps/web/src` beyond a test comment); `node --test
 e2e/witness-boot.test.mjs` answers 10 pass / 0 fail / 0 skipped (the harness joins neither `LATE_RELEASE`
 nor `SELF_MANAGED_PREVIEW`: it releases the runtime before it stamps and writes, which is what CB-58's
 census demands); the five esbuild entries build the 6,393,318-byte `main.bundle.js` named above; the 21 page
@@ -9351,7 +9352,10 @@ payloads in this harness parse with 0 failures, each through `new Function` rath
 OR selector; and #2642's boot contract, re-implemented as a node predicate over the harness itself, answers
 `violations=none` with three planted mutants each firing exactly its own rule
 (`waits_for_a_preview_it_never_boots`, `falls_back_to_a_hardcoded_port`, `report_never_stamped`) and a
-reverse control naming 22 harnesses the predicate still refuses. `src/workspace-code-dictionary.test.ts`
+reverse control naming 22 harnesses the predicate still refuses; and the new sheet oracle is lifted out of the
+harness and driven with synthetic states, answering 7 of 7 clauses - the honest activity x field shape passes
+while an owner missing from the table, a reversed field order, a dropped field row, a wrong rowspan and an
+unauthorised empty table read each trip their own clause. `src/workspace-code-dictionary.test.ts`
 still answers 23 pass / 0 fail / 0 skipped after this row re-pins its own stale citation: the comment there
 pointed at `workspace-administration.ts:5862`, which is a blank line on the current tree because ADM-004f
 (`c303e6b3b`) pushed the General-tab notice down; the English note is at :6113 and the Persian twin at :6114.
@@ -9411,9 +9415,24 @@ explicit allow-empty only where a scenario collapses the table on purpose), and 
 half to carry rows before it reads the pane - hardening, not the cause: run 50750235661 had already read 14
 table rows at the same instant, so the [] was never a repaint race, and the first draft of this row said it
 was. The fifth dispatch, run 50775013245 on `17a36d139`, is the timing-only build - it carries the waits and the
-refusal but not the property-name fix, so its own verdict line settles which of the two explanations was right.
-main also moved twice while this unit was in
-review (`7ff6c1bf3` #2637, `953d1c073` #2645 - the latter re-arming the bottom-pane Activity Usage witness on the
+refusal but not the property-name fix, and it answered `verdict=RED status=failed scenarios=7 pass=1 fail=6
+gitHead=17a36d139 testedCodeSha=17a36d139 capturedAt=2026-12-21T10:05:28.858Z` with all six failures naming the
+same `[]` oracle message. Repainting was therefore never the cause: the red is deterministic and belongs to the
+property name, which is what `beae6778e` fixes. The sixth dispatch, run 50776349757 on `beae6778e`, answers
+`verdict=RED status=failed scenarios=7 pass=3 fail=4 gitHead=beae6778e testedCodeSha=beae6778e
+capturedAt=2026-12-21T10:08:57.548Z`: the owner oracle holds and the four remaining failures are one clause of
+the reader, `the top sheet exposes 1 editable control(s): [{"tag":"select","attr":null}]`. `renderControls`
+paints `data-usage-metric` and `data-usage-scope` as valueless flags (`workspace-activity-usage.ts:407`,
+`:422`) and keeps the chosen value on the surface element, so a truthiness test on `dataset.usageScope` reads
+the pane's own scope select as an unidentified control - the sheet still exposes no editor, which is what Help
+:19716 claims. `e6ac1c1bc` takes identity from `hasAttribute` and records `contenteditable` apart from `attr`
+so an id-stamped in-place editor cannot slip past the claim either; the clause lifted from the shipped harness
+answers 8 of 8 clauses, the honest pane and profile pane both yielding 0 editors, an unidentified select, a
+bare input, a named input, an id-carrying contenteditable host and an unflagged textarea each yielding
+exactly 1, and a `contenteditable="false"` host with an id staying out. The seventh dispatch, run 50778136186
+on `e6ac1c1bc`, is that build.
+main also moved twice while this unit was in review
+(`7ff6c1bf3` #2637, `953d1c073` #2645 - the latter re-arming the bottom-pane Activity Usage witness on the
 same field contract, `[data-usage-field-label]` per row), so the branch carries `origin/main` and every cheap
 gate above was re-measured on the merged tree, including the bundle. @ME2@
 
