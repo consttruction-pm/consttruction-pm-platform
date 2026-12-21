@@ -105,6 +105,7 @@ const registerState = `(() => {
   return {
     present: Boolean(register),
     loading: register?.getAttribute("aria-busy") === "true",
+    headers: [...document.querySelectorAll("[data-project-register] table thead th")].map((th) => (th.textContent || "").trim()),
     count: document.querySelector("[data-project-register-count]")?.textContent?.trim() ?? null,
     statusFilter: document.querySelector("[data-project-status-filter]") ? {
       value: document.querySelector("[data-project-status-filter]").value,
@@ -332,9 +333,12 @@ async function main() {
         initial.projects.every((project) => project.tenant_id === initial.session.tenant_id),
         { tenant: initial.session.tenant_id, tenants: [...new Set(initial.projects.map((project) => project.tenant_id))] });
       const apiById = new Map(initial.projects.map((project) => [project.project_id, project]));
+      /* SC-13 inserted the read-only Source Project column at index 2 (DEC-015); the domain cell is
+         resolved from the rendered header labels instead of a fixed index so the check follows the table. */
+      const domainIndex = state.headers.indexOf("Business Domain") >= 0 ? state.headers.indexOf("Business Domain") : state.headers.indexOf("حوزهٔ کاری");
       check("prj1-domain-cells", "each row shows its stored Business Domain",
-        state.rows.every((row) => row.cells[2] === (apiById.get(row.id)?.business_domain === "oil_gas" ? "Oil & Gas" : (apiById.get(row.id)?.business_domain ? apiById.get(row.id).business_domain[0].toUpperCase() + apiById.get(row.id).business_domain.slice(1) : "Not classified"))),
-        { rows: state.rows.map((row) => ({ id: row.id, domain: row.domain, cell: row.cells[2] })) });
+        domainIndex >= 0 && state.rows.every((row) => row.cells[domainIndex] === (apiById.get(row.id)?.business_domain === "oil_gas" ? "Oil & Gas" : (apiById.get(row.id)?.business_domain ? apiById.get(row.id).business_domain[0].toUpperCase() + apiById.get(row.id).business_domain.slice(1) : "Not classified"))),
+        { headers: state.headers, domainIndex, rows: state.rows.map((row) => ({ id: row.id, domain: row.domain, cell: row.cells[domainIndex] })) });
       const expectedGroups = [...new Set(initial.projects.map((project) => project.business_domain || "__unclassified__"))].sort();
       check("prj1-tree-groups", "the tree groups the persisted domains",
         JSON.stringify(state.tree.map((group) => group.key).sort()) === JSON.stringify(expectedGroups),
@@ -511,10 +515,12 @@ async function main() {
       await ensureWorkspace(page);
       await openProjectWindow(page);
       let state = await page.evaluate(registerState);
+      const createDomainIndex = state.headers.indexOf("Business Domain") >= 0 ? state.headers.indexOf("Business Domain") : state.headers.indexOf("حوزهٔ کاری");
       check("prj1-create-tree", "the reloaded tree contains the new Construction group",
-        state.tree.some((group) => group.key === "construction" && group.projects.some((project) => project.id === fixtureId)) &&
-          state.rows.some((row) => row.id === fixtureId && row.cells[2] === "Construction"),
-        { groups: state.tree.map((group) => ({ key: group.key, projects: group.projects.map((project) => project.id) })) });
+        createDomainIndex >= 0 &&
+          state.tree.some((group) => group.key === "construction" && group.projects.some((project) => project.id === fixtureId)) &&
+          state.rows.some((row) => row.id === fixtureId && row.cells[createDomainIndex] === "Construction"),
+        { headers: state.headers, createDomainIndex, groups: state.tree.map((group) => ({ key: group.key, projects: group.projects.map((project) => project.id) })) });
 
       const updated = await api(page, "PATCH", `/api/projects/${fixtureId}`, {
         name: `E2E Domain Project ${stamp}`,
@@ -594,11 +600,13 @@ async function main() {
         { rows: state.rows.map((row) => row.id), tree: state.tree });
       check("prj1-status-filter-count", "the count reports the filtered subset",
         state.count === `${plannedCount} of ${listed.projects.length} projects`, { count: state.count });
+      const statusIndex = state.headers.indexOf("Status") >= 0 ? state.headers.indexOf("Status") : state.headers.indexOf("وضعیت");
+      const openIndex = state.headers.indexOf("Open") >= 0 ? state.headers.indexOf("Open") : state.headers.indexOf("بازکردن");
       check("prj1-status-filter-cell", "the surviving row shows its stored Planned status",
-        state.rows[0]?.cells[6] === "Planned", { cells: state.rows[0]?.cells });
+        statusIndex >= 0 && state.rows[0]?.cells[statusIndex] === "Planned", { headers: state.headers, statusIndex, cells: state.rows[0]?.cells });
       check("prj1-status-filter-open", "the status column is separate from the Open action",
-        state.rows[0]?.cells[7] === "Open" && state.rows[0]?.openButton === true,
-        { cells: state.rows[0]?.cells, openButton: state.rows[0]?.openButton });
+        openIndex >= 0 && statusIndex >= 0 && openIndex !== statusIndex && state.rows[0]?.cells[openIndex] === "Open" && state.rows[0]?.openButton === true,
+        { headers: state.headers, statusIndex, openIndex, cells: state.rows[0]?.cells, openButton: state.rows[0]?.openButton });
       check("prj1-status-filter-options", "the filter lists every present status with its count",
         state.statusFilter?.value === "planned" &&
           state.statusFilter.options.some((option) => option.value === "planned" && option.label === `Planned (${plannedCount})`) &&
@@ -645,7 +653,8 @@ async function main() {
       }
       const state = await page.evaluate(registerState);
       check("prj1-rtl", "the Persian workspace is right-to-left", state.dir === "rtl" && state.lang === "fa", { dir: state.dir, lang: state.lang });
-      const labels = [state.tree[0]?.label, ...state.rows.map((row) => row.cells[2])].join(" ");
+      const faDomainIndex = state.headers.indexOf("Business Domain") >= 0 ? state.headers.indexOf("Business Domain") : state.headers.indexOf("حوزهٔ کاری");
+      const labels = [state.tree[0]?.label, ...state.rows.map((row) => row.cells[faDomainIndex])].join(" ");
       check("prj1-fa-labels", "the tree and rows use Persian domain labels",
         /زیرساخت|صنعتی|انرژی|ساخت‌وساز|نفت و گاز|سایر|طبقه‌بندی‌نشده/.test(labels) && !/Infrastructure|Industrial|Energy|Construction/.test(labels),
         { labels });
