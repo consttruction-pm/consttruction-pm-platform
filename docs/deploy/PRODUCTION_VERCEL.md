@@ -9493,6 +9493,20 @@ presses once and waits once on the untouched predicate, a page that answers only
 in exactly two presses, and a bar that never opens still throws after three presses with the full 20 s budget
 and the diagnostics inside the label, so the retry cannot turn a stuck bar green.
 
+main moved three more times after that green - `0e7d56b4d` (#2652), `3b1b45fd3` (#2654) and `368a3d174`
+(#2655) - and `30771b442` carries them in this branch's fourth merge of main. Measured from the merge base,
+`git diff --name-only b8499f619 368a3d174 -- apps/web/src src` is empty: the three PRs are two documentation
+moves plus one new harness, `apps/web/e2e/schedule-settings-v26.mjs`. Nothing inside the witness's read set -
+the bundled source, the server, this harness - moved, so the green on `98fe08cfe` describes the tree this merge
+lands and no twelfth dispatch was needed; the landing proof asserts exactly that path set rather than all of
+`apps/web`, so a foreign harness arriving from main cannot read as stale certification. The instruments whose
+inputs did move were re-measured on the merged tree: `tests/test_witness_ci_boot_contract.py` is untouched -
+its `CI_CERTIFIABLE` still names 14 harnesses, matched line for line against this scratch's copy - and the
+boot predicate re-answers `violations=none` for this harness with its three planted mutants each firing its own
+rule, while the reverse control stays at **17** refused harnesses because the new schedule harness boots its
+own preview and so is not itself an offender. After the merge `git diff --name-only origin/main HEAD` names
+exactly the three paths this unit owns.
+
 ## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
 
 **What this row witnesses.** Row 84 recorded that S8 of `apps/web/e2e/projects-scenario-e2e.mjs` (3,407
