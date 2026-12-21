@@ -993,17 +993,25 @@ gated tip carries unchanged.
 ## Delivery record — `progress.read` / `tracking.read` (2026-12-21)
 
 **PR:** #2636 (`feat/ai-assistant-progress-tracking-read-2026-12-21`), branched from main
-`c4cfe31c5` (the `knowledge.*` squash), code commit `cbfc2e8f7`, merged main into the slice as
-`17a372e99` (main `2527aed38`, which carries #2631 ADM-004e, #2634 CB-58 and #2632 SC-42), docs
-commit on the same branch. The only overlap with main was the tracking construction: #2631 added the
+`c4cfe31c5` (the `knowledge.*` squash), code commit `cbfc2e8f7`, then two merges of `main` into the
+slice — `17a372e99` (main `2527aed38`, which carries #2631 ADM-004e, #2634 CB-58 and #2632 SC-42) and
+`45c02e3fd` (main `0751e1680`, which carries SC-43) — and the evidence commit that carries this
+record. The first merge's only overlap with main was the tracking construction: #2631 added the
 Admin Preferences General tab to the inline `TrackingReadModelService` build inside
 `build_project_lifecycle_wsgi_app`, which this slice had already replaced with
 `compose_tracking_read_api`, so the merge carried `general_settings` *into* the helper and both
 runtimes now pass their own `general_settings_policy` — keeping the assistant off the tab would have
-made it bucket weeks on a default the tracking page no longer uses. Main moved twice more after that
-merge (`2733cdb36` #2633, `32262b5d1` #2638); the delta from the merge-base is 26 files, all under
-`apps/web/` and `docs/` and **no file under `src/` or `tests/`**, which is what makes the gated head
-a real carry rather than an assumed one: every leg ran over python that lands byte-identically.
+made it bucket weeks on a default the tracking page no longer uses. Main then moved three more times
+(`2733cdb36` #2633, `32262b5d1` #2638, `0751e1680` #2639). The first two are 26 files under
+`apps/web/` and `docs/` and no file under `src/` or `tests/`. The third is not: SC-43's
+`scenario.read_reflection` edits `ai_action_tool_registry.py`, `intelligence/language/lexicon.py`,
+`preview/runtime.py` and `qoder_capability_registration.py`, the four files this slice also edits, so
+the slice merged it (`45c02e3fd`) rather than land beside it. The python merged without a conflict —
+1588 files compile, and the `scenario_read` keyword arrives next to the `progress` keyword — and the
+one overlap was the registry's gap-6 sentence, where both families had re-measured the composition
+counts after their own work; the resolution keeps SC-43's measurement as written and adds this
+slice's, stating the preview figure for both trees. The merge-risk legs were then re-run on the
+merged tree (below), and CI runs the whole combined suite on the landing head.
 
 This takes the `progress.read`/`tracking.read` entry out of the open-families list this roadmap
 carries (line 853 of the `document.*` record) and closes the two questions the Progress window
@@ -1032,10 +1040,12 @@ the assistant could not reach either object. Both ids are `action="read"` on the
   service methods a read touches through a wrapper rather than trusting the contract, and re-reads the
   project after two turns to show the settings revision and every row count unchanged.
 - Three surfaces, measured: the preview composition carries both ids (**58** unique tools read from
-  `runtime.ai_tool_names`, up from 56), the stdio connector carries neither (**54**, unchanged —
+  `runtime.ai_tool_names` on the pair's own tree, **59** on the merged tree that also carries
+  SC-43's `scenario.read_reflection`), the stdio connector carries neither (**54**, unchanged —
   `mcp_server_cli.main()` passes no `progress` keyword, and the run register it would read is the
   SQLite table the dialog owns), and the deployed Postgres runtime composes **81** by the registry's
-  arithmetic — 80 plus `tracking.read` alone. This is the first family the *engine* splits rather
+  arithmetic — 80 plus `tracking.read` alone, unchanged by SC-43 because no composition outside the
+  preview passes `scenario_read`. This is the first family the *engine* splits rather
   than the surface: `compose_update_progress_service` returns `None` unless
   `activities.connection` is a real `sqlite3.Connection`, so `progress.read` is absent from Postgres
   while `tracking.read` is present. Both numbers and the split are gap 6 of the registry, not a claim
@@ -1079,19 +1089,31 @@ the assistant could not reach either object. Both ids are `action="read"` on the
   P6-week-start / tracking-model / tracking-route / resource-explorer suites this slice edits through
   = **162 passed**. All six exits 0. Leg B's 24 skips carry one reason counted from the `-rs` report,
   `KNOWLEDGE_TEST_POSTGRES_DSN is not configured` (24 of 24), and this host has no server on 5432 or
-  5433; CI carries the Postgres legs and the combined-tree gate.
-- Anchor drift: the registry's `checked 58 drift 0` sweep reads each row's `tool_name` line out of
+  5433; CI carries the Postgres legs and the combined-tree gate. After merging #2639 the merge-risk
+  legs were re-run on that tree and each returned the same tally it had on the pair's own tree —
+  A′ **136 passed**, C′ **394 passed**, D′ **82 passed**, E′ **25 passed** — together with SC-43's own
+  suite, `tests/test_ai_action_scenario_read_tools.py`, at **15 passed** on the merged tree. Legs B
+  and F were not re-run: none of the four files #2639 edits is imported by `tests/knowledge` or by
+  the five P6/tracking suites, and CI runs the whole combined suite on the landing head.
+- Anchor drift: the registry's `checked 59 drift 0` sweep reads each row's `tool_name` line out of
   `git show origin/main:<module>` and, for a module that enters `main` with its own slice, falls back
   to the working tree and names that module in its output. The instrument was validated against a
   known-positive before its green was believed: planting `#L490 → #L400` in a copy of the registry
-  makes it report `planted 1 stale anchor -> checked 58 drift 1 ['progress.read']`, so "drift 0" on
-  the real file means the rows are pinned, not that the scanner matched nothing. The payload-shape
-  repair moved both anchors (470/636 → 490/649) because the helper it added sits above both builders.
-- CI on the exact head `17a372e99`: `test (3.11)`, `test (3.12)`, `test (3.13)`, `postgres`, all four
-  `typecheck` jobs and the Vercel preview-comments check are SUCCESS. The two `Vercel – …` deployment
-  rows are FAILURE, and `build :: failure` reproduces on main's own head `32262b5d1` with every other
-  job green, so the red belongs to the deployment credentials on this account and not to this slice;
-  `main` carries no branch protection, so no required check was waived.
+  makes it report `planted 1 stale anchor -> checked 59 drift 1 ['progress.read']`, so "drift 0" on
+  the real file means the rows are pinned, not that the scanner matched nothing. Both runs were made
+  on the merged tree, where the 59th row is SC-43's. The payload-shape repair moved both anchors
+  (470/636 → 490/649) because the helper it added sits above both builders.
+- CI: on the payload-repair head `db85c8989` the rollup settled at eight green rows — `test (3.11)`,
+  `test (3.12)`, `test (3.13)`, `postgres`, the four `typecheck` jobs — and one red, the deployment
+  class `Vercel – cubi-web-preview`. `build :: failure` reproduces on main's own head `32262b5d1`
+  (measured over `…/commits/32262b5d1/check-runs`, every other job green there), so the red belongs to
+  the account's deployment credentials and not to this slice; `main` carries no branch protection
+  (`required_status_checks` answers 404 Branch not protected), so no required check was waived. On the
+  earlier merge commit `17a372e99` the same class printed two rows
+  (`Vercel – consttruction-pm-platform-public`, `Vercel – consttruction-pm-platform-web`). The landing
+  head is the merge commit plus this record, and the merge-risk legs above are the local evidence on
+  that tree; the rollup on the pushed landing head, read head-pinned, is the row that closes this
+  bullet, and it joins the same nine jobs.
 - Status: `WIRED_READ`. Remaining gaps, each with its own owner decision: (1) `progress.read` cannot
   exist on the deployed Postgres runtime while the run register stays a SQLite table
   (`update_progress_persistence.py`), so the same sentence is answered on preview and abstained on in

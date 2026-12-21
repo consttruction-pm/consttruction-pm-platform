@@ -257,7 +257,8 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    keyword, because the connector has no lifecycle app to share a tracking object with and the run
    register it would read is the SQLite table the dialog owns. The
    [registry's gap 6](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md)
-   carries the three-surface arithmetic this produced (connector 54, preview 58, production 81). Of the 47 registered
+   carries the three-surface arithmetic this produced (connector 54, preview 58 on the pair's own tree
+   and 59 counting SC-43's `scenario.read_reflection`, production 81). Of the 47 registered
    before those reads, a `write`-level member discovers 44 — `form_publish`, `form_update` and
    `form_workflow` are withheld by the grant check — and a `read`-level member discovers 40; the
    seven new reads were not re-measured through the per-account authorizer, and raise those counts
