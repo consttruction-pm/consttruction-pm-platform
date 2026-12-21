@@ -121,9 +121,12 @@ const usageState = `(() => {
     grandTotal: document.querySelector("[data-usage-grand-total]")?.dataset.value ?? null,
     fieldSummary: document.querySelector("[data-usage-fields-summary]")?.textContent?.trim() ?? null,
     fieldNotes: [...document.querySelectorAll("[data-usage-field-state]")].map((node) => node.dataset.usageFieldState + ":" + (node.textContent || "").trim()),
-    metricSelect: Boolean(document.querySelector("select[data-usage-metric]")),
-    fieldsButton: Boolean(document.querySelector("[data-usage-fields-open]")),
-    optionsButton: Boolean(document.querySelector("[data-usage-options-open]")),
+    metricSelect: Boolean(surface?.querySelector("select[data-usage-metric]")),
+    // Scoped to the surface on purpose: the Layout Options dialog keeps its markup after it closes, and that
+    // markup carries its own Spreadsheet Fields/Options rows whenever the spreadsheet layout was current when
+    // the dialog was drawn (workspace-view.ts:8166). A document-wide probe reports a chooser the user cannot see.
+    fieldsButton: Boolean(surface?.querySelector("[data-usage-fields-open]")),
+    optionsButton: Boolean(surface?.querySelector("[data-usage-options-open]")),
     fieldsStorage: (() => {
       const key = Object.keys(localStorage).find((item) => item.startsWith("cubi:workspace:activity-usage-fields:"));
       return key ? { key, value: localStorage.getItem(key) } : null;
@@ -610,7 +613,14 @@ async function main() {
       let state = await page.evaluate(usageState);
       assert(state.metric === "units" && state.scope === "all", `prefs ${state.metric}/${state.scope}`);
       assert(state.metricSelect, "the profile is missing the Data tab's Units/Cost control");
-      assert(!state.fieldsButton, "the profile offered the spreadsheet-only field chooser");
+      assert(!state.fieldsButton, "the profile surface offered the spreadsheet-only field chooser");
+      // The closed Layout Options dialog keeps the spreadsheet rows it rendered for the previous layout
+      // (workspace-view.ts:8166), so a document-wide probe can report a chooser the user cannot reach.
+      // Witness the reachable count rather than the markup count: that is the property the row claims.
+      const reachable = await page.evaluate(
+        `(() => { const rows = [...document.querySelectorAll("[data-usage-fields-open]")]; return { rows: rows.length, reachable: rows.filter((row) => row.offsetParent !== null).length, inLayoutDialog: document.querySelector("[data-layout-options-dialog] [data-usage-fields-open]") !== null }; })()`,
+      );
+      assert(reachable.reachable === 0, `a field chooser stayed reachable in the profile view ${JSON.stringify(reachable)}`);
       assert(JSON.stringify(state.bars.map((bar) => [bar.period, bar.value])) === JSON.stringify([
         ["2026-10-01", "11"],
         ["2026-11-01", "4"],
@@ -649,7 +659,7 @@ async function main() {
         "profile back to units",
       );
       await sleep(250);
-      return { bars: state.bars, summary: state.summary };
+      return { bars: state.bars, summary: state.summary, chooserProbe: reachable };
     });
 
     await scenario("07", "Refresh reads a newly stored period without writing anything else", async () => {
