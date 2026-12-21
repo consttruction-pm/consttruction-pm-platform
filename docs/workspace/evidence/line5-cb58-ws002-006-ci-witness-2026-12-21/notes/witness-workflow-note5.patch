@@ -1,0 +1,22 @@
+diff --git a/.github/workflows/line5-browser-witness.yml b/.github/workflows/line5-browser-witness.yml
+index fe2a45822..186197a1b 100644
+--- a/.github/workflows/line5-browser-witness.yml
++++ b/.github/workflows/line5-browser-witness.yml
+@@ -38,6 +38,17 @@ name: Line 5 browser witness (full-stack preview)
+ #   4. The judging instrument is copied out of the dispatched ref before the pin, so a head that predates
+ #      ci-witness-verdict.mjs can still be witnessed, and never by a copy of the tool that rode along in the code
+ #      being measured.
++#   5. Dispatches onto one ref must be strictly serial, and a batch that must not be cancelled by anyone else's
++#      dispatch has to choose its ref, not just its sha. `group` keys on `github.ref` and
++#      `cancel-in-progress: false` protects only the run that is already EXECUTING: a run still queued in the same
++#      group is cancelled the moment a newer dispatch arrives, and a cancelled run uploads no artifact, so it cannot
++#      attest a register row. Measured 2026-12-21: five dispatches inside one minute left runs 50748373258,
++#      50748394243, 50748420965 and 50748438568 `cancelled` with no job ever created, while 50748354990 finished
++#      GREEN; in the following serial round 50749647379 was cancelled 11 s after its own dispatch by a dispatch from
++#      another actor in the same group, so serial discipline prevents self-cancellation only. CB-58b therefore
++#      dispatches its re-attestation from the line's own branch ref with `sha=` pinned to main's tip: the plan job
++#      fetches that sha and tests the artifact against it, so the tested commit stays a main-reachable one while the
++#      queue slot belongs to this line alone.
+ 
+ permissions:
+   contents: read

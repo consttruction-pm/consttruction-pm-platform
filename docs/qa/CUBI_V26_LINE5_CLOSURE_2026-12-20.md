@@ -181,12 +181,16 @@ moved main under it, so they are collected here against the tree they were last 
 | #2618 | CB-56 | `8caa0cb77` | `b7a7111e2` | `1ce9f87df` | `acf2fe3ff075` = `b7a7111e2^{tree}` | 3/3 |
 | #2622 | CB-56's landing line | `95b47ee8a` | `288b0b359` | `822a80c39` | `630bb5610fba` = `288b0b359^{tree}` | 1/1 |
 | #2634 | CB-58 | `05e2ac3a5` | `3ea8a896d` | `11c283e80` | `ad5b31f4bd26` = `3ea8a896d^{tree}` | 28/28 |
+| #2637 | WS-009 | `6ff880e77` | `7ff6c1bf3` | `2adf26403` | `e5bf644089d2` = `7ff6c1bf3^{tree}` | 46/46 |
 
 CB-58's row was written when its own proof ran and is re-derived here rather than quoted: `git merge-tree --write-tree
 11c283e80 05e2ac3a5` returns `ad5b31f4bd26`, which is the tree `3ea8a896d` landed with, and the squash touches exactly
-the 28 paths that PR carried. WS-009's row (#2637) cannot be added by the PR it describes — the proof is taken after
-the merge — so it joins this table in the reachability addendum that follows, which is also where CB-58's
-main-reachable artifacts are collected.
+the 28 paths that PR carried. WS-009's row (#2637) could not be added by the PR it describes — the proof is taken after
+the merge — so it joins this table here, measured in this checkout: `git merge-tree --write-tree 2adf26403 6ff880e77`
+returns `e5bf644089d2`, which is the tree `7ff6c1bf3` landed with, the squash moves exactly 46 paths, and all 46 of
+those paths carry the same blob at `7ff6c1bf3` and at `6ff880e77`. The same re-derivation is what CB-58b is for on the
+evidence side: #2637 landed, `--verify` still printed `LAND PROOF RED 2 claim(s) failed`, because PR #2645 merged
+between prepare and verify and `--verify` judges `refs/remotes/origin/main`'s tip rather than the PR's own squash.
 
 `squash-landing-proof.mjs --prepare` runs while the checks are still on the branch that opened the PR, and the other
 lines merge continuously: by the time #2622 was accepted, main had moved 31 paths (`#2621`, `#2620`, `#2623`), so
@@ -211,6 +215,41 @@ transfer put line 3's remaining command-bar and tools work here, so the sequence
 proof written into the journal needs its own merge, and
 its merge needs its own proof, so the sequence has no last element: the next unit that touches line 5 reports its
 proof with the row it moves, and the census — not this table — is the guard that makes an unreported move loud.
+
+## CB-58b/CB-58c — the witness heads have to be on main, and dispatches have to be serial
+
+Two defects came out of landing #2637, and both are about the evidence rather than the product.
+
+**Dispatch seriality.** `line5-browser-witness.yml` groups on `concurrency.group:
+line5-browser-witness-${{ github.ref }}` with `cancel-in-progress: false`. That setting protects the run that is
+already *executing*; it does not protect a run that is still queued, and GitHub cancels a queued run in the same
+group the moment a newer dispatch arrives. A cancelled run uploads no artifact, so it cannot attest a row — the
+dispatch is not merely delayed, it is destroyed. Measured on 2026-12-21: five dispatches issued inside one minute
+left runs 50748373258, 50748394243, 50748420965 and 50748438568 `cancelled` with no job ever created, while
+50748354990 finished GREEN; in the serial round that followed, 50749647379 was cancelled 11 s after its own dispatch
+by a dispatch from a different actor in the same group, so serial discipline protects a batch from *itself* only.
+The round-2 and round-3 sweeps therefore dispatch strictly one harness at a time — dispatch, poll to terminal,
+check the artifact, then the next — and they dispatch on this line's own branch ref rather than `main`, which puts
+them in their own concurrency group. The tested commit does not change: `sha=` still pins the main tip and the plan
+job fetches that sha (`git fetch --no-tags --depth=1 origin "+$PIN_SHA:refs/ci-witness-pin"`), which is the whole
+purpose of input 3 in that file. `notes/witness-workflow-note5.patch` in the CB-58 bundle carries the same text as
+an in-file review note; it is not applied here because this line's token has scopes
+`'gist', 'read:org', 'repo'` and GitHub refuses an OAuth App without `workflow` scope any push that touches
+`.github/workflows/`.
+
+**Head reachability.** The register names a witness as `github-actions run <id> (line5-browser-witness)`, and the
+report inside that run records `gitHead == testedCodeSha == <head>`. `witness-head-reachability.mjs` now asks
+whether that head is a commit anyone else can obtain, i.e. an ancestor of `refs/remotes/origin/main`, and refuses a
+row whose head is absent from the object database or off main. Run over the register as it stands it prints
+`ci_rows=15 on_main=2 unreachable=13`: only `wbs-hierarchy-v26` (`2f6d441b7`) and `wbs-status-milestones-v26`
+(`257b56d27`) rest on commits that are on main. The other thirteen name PR heads — `4dd84a996` for the five CB-58
+rows, `911e67f80` for WS-009, `94bb52f2c` for the five CB-53 rows, `cac67b4aa` for `wbs-cut-copy-paste-v26`,
+`4b9181e1c` for `launcher-reference-project` — and under this repo's squash-merge workflow a PR head is *never* an
+ancestor of main, so the branches carrying them can be deleted and the objects with them. That is not a claim that
+the witness did not happen; the artifacts prove it did. It is a claim that the witness cannot be re-run, re-judged
+or tree-compared by anyone who clones main, which is what a closure is supposed to survive. The fix is not to
+rewrite the claims: it is to re-witness each row on a head that is on main, which is what these sweeps do, and to
+keep this instrument as the guard so a row drifting back to an unreachable head is loud.
 
 ## The witness envelope line 5 leaves behind
 
