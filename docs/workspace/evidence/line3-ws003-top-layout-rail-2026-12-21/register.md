@@ -63,7 +63,7 @@ the same field the Gantt header control writes (`main.ts:7364`).
 - `node --import tsx --test` in `apps/web`, per file: `workspace-toolbar-rails.test.ts` 23/23 (six new
   cases: Help row order, default visibility, one pressed pane, disabled reasons, dispatcher reachability, and
   a drift guard that parses the Chromium harness's `RIGHT_FAMILIES` against the registry),
-  `workspace-view.test.ts` 144/144 (rail paint: `top.gantt` pressed by default, `top.usage-spreadsheet`
+  `workspace-view.test.ts` 145/145 (rail paint: `top.gantt` pressed by default, `top.usage-spreadsheet`
   absent, every `top.*` button disabled with a reason outside the Activities window),
   `workspace-command-help.test.ts` 4/4, `workspace-toolbars.test.ts` 4/4,
   `workspace-shortcut-catalogue.test.ts` 4/4, `workspace-usage-spreadsheet-top.test.ts` 12/12,
@@ -80,7 +80,11 @@ the same field the Gantt header control writes (`main.ts:7364`).
   `line` value against the shell source, then mutated one row, got `--check` exit 1, and restored the file
   byte-identically (sha256 `c2dc93e0fc111b3d` before and after) with `--check` green again.
 - Citation sweep: `:7318` → `main.ts:7364`, `main.ts:5809` → `:5855`, `workspace-desktop-shell.ts:859` →
-  `:863`, `workspace-view.ts:482` → `:481`, each asserted present exactly once after the merge.
+  `:863`, `workspace-view.ts:482` → `:481`, each asserted present exactly once after the merge. The first two
+  moved with main `2733cdb36`; the third moved with this unit's own union insertion and the fourth was an
+  off-by-one, not main's doing.
+- After the citation sweep landed, the two suites whose sources it touched and the CI typecheck were re-run on
+  that head: rails 23/23, view 145/145, `tsc --noEmit` exit 0.
 
 ## Witness note
 
