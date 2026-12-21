@@ -9211,6 +9211,26 @@ html[data-cubi-theme-surface="layered"] .cp-window-tabs {
   background: var(--skin-chrome);
 }
 html[data-cubi-theme-surface="layered"] .cp-window-tab { border-radius: 8px 8px 0 0; }
+/* Run 50797296728 measured graphite's tab text at rgb(237,244,251) sitting on #edf1f6 — 1.02:1.
+   The rail was re-papered by the rule above, but the chips inside it were not: the workbench block
+   gives ".cp-p6 .cp-window-tab" its own #edf1f6 background (line 7746) and
+   ".cp-p6 .cp-window-tab-item .cp-window-tab-close" the same one (line 8105), so the label ink the
+   next rules pair to the rail landed on a light chip nobody re-papered. Re-inking a surface without
+   re-papering it is the same miss seen from the other side, and the strip was the one place this
+   section had both halves half-done. The chip's paper is the skin's sunken surface; the close glyph
+   becomes transparent so it reads on the chip it sits in rather than on a patch of classic chrome. */
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-window-tab {
+  border-color: var(--skin-border);
+  background: var(--skin-sunken);
+  color: var(--skin-muted);
+}
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-window-tab:hover {
+  background: var(--skin-surface);
+  color: var(--skin-text);
+}
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-window-tab-item .cp-window-tab-close {
+  background: transparent;
+}
 /* Run 50786253354 measured the tab label's own ink at rgb(17,17,17) painted on graphite
    #1a2736 — 1.25:1 against the 4.5:1 text floor. The ink is not the layered section's: the
    classic engineering workbench block sets ".cp-p6 .cp-window-tab-label" to #111 for white

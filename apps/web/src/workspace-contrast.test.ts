@@ -595,8 +595,9 @@ test("the layered titlebar paints its ink with its paper", () => {
  */
 test("a layered surface re-inks the workbench text it covers", () => {
   const pairings = [
-    { name: "window tab label", layered: /^html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-window-tab-label$/, workbench: /^\.cp-p6 \.cp-window-tab-label$/, papers: ["--skin-chrome", "--skin-surface"] },
-    { name: "window tab close", layered: /^html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-window-tab-close$/, workbench: /^\.cp-window-tab-close$/, papers: ["--skin-chrome", "--skin-surface"] },
+    { name: "window tab chip", layered: /^html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-window-tab$/, workbench: /^\.cp-p6 \.cp-window-tab$/, papers: ["--skin-sunken"] },
+    { name: "window tab label", layered: /^html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-window-tab-label$/, workbench: /^\.cp-p6 \.cp-window-tab-label$/, papers: ["--skin-chrome", "--skin-surface", "--skin-sunken"] },
+    { name: "window tab close", layered: /^html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-window-tab-close$/, workbench: /^\.cp-window-tab-close$/, papers: ["--skin-chrome", "--skin-surface", "--skin-sunken"] },
     { name: "details head", layered: /^html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-details-head h2$/, workbench: /^\.cp-p6 \.cp-details-head h2$/, papers: ["--skin-chrome", "--skin-surface"] },
     { name: "activity details heading", layered: /^html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-activity-details-heading h2$/, workbench: /^\.cp-p6 \.cp-activity-details-heading h2$/, papers: ["--skin-chrome"] },
     { name: "activity details note", layered: /^html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-activity-details-heading span$/, workbench: /^\.cp-p6 \.cp-activity-details-heading span$/, papers: ["--skin-chrome"] },
@@ -631,6 +632,56 @@ test("a layered surface re-inks the workbench text it covers", () => {
         .map((stop) => contrastRatio(oldInk!, stop)));
       assert.ok(worst < AA_TEXT,
         `${skin}: ${pair.name} workbench ink ${hex(oldInk)} already clears AA at ${worst.toFixed(2)}:1 — this row is not the defect the run reported`);
+    }
+  }
+});
+
+/**
+ * The pairing above is arithmetic; this is the half that says the arithmetic runs at all. CI run
+ * 50797296728 measured graphite's tab text on `#edf1f6` — a chrome the layered section never
+ * declares — because the workbench block paints that colour on the tab chip (line 7738) and on the
+ * close glyph (line 8105), and re-inking a label does not move the surface under it. So each chip
+ * rule is checked as a cascade question: the layered selector must exist, must beat the classic
+ * selector that paints the light chrome, and must answer with a skin token rather than a literal.
+ */
+test("the layered tab strip repaints the chrome the served sweep measured", () => {
+  const blocks = cssBlocks(css);
+  const indexOf = (selector: string) => blocks.findIndex((block) =>
+    block.selector.split(",").map((part) => part.trim()).includes(selector));
+  const wins = (layered: string, classic: string) => {
+    const [a, b] = [indexOf(layered), indexOf(classic)];
+    assert.ok(a >= 0, `no layered rule for ${layered} — the paper the pairing measures never paints`);
+    assert.ok(b >= 0, `${classic} was expected to still carry the classic paint this rule displaces`);
+    const weight = compareSpecificity(layered, classic);
+    assert.ok(weight > 0 || (weight === 0 && a > b),
+      `${layered} does not beat ${classic} (weight ${weight}, order ${a} vs ${b}) — the classic chrome wins the cascade`);
+  };
+  const LAYERED_TAB = 'html[data-cubi-theme-surface="layered"] .cp-p6 .cp-window-tab';
+  wins(LAYERED_TAB, ".cp-p6 .cp-window-tab");
+  wins('html[data-cubi-theme-surface="layered"] .cp-p6 .cp-window-tab-item .cp-window-tab-close',
+    ".cp-p6 .cp-window-tab-item .cp-window-tab-close");
+
+  const chipPaper = effectiveDeclaration(css, /\.cp-p6 \.cp-window-tab$/, "background");
+  assert.ok(chipPaper && /--skin-/.test(chipPaper.value),
+    `the tab chip's effective paper is ${chipPaper?.value ?? "nothing"}, not a skin surface (${chipPaper?.selector ?? "no rule"})`);
+  // The glyph reads on the chip it sits in; a second painted patch would put it back on classic chrome.
+  const closePaper = effectiveDeclaration(css, /\.cp-window-tab-close$/, "background");
+  assert.ok(closePaper && closePaper.value.trim() === "transparent",
+    `the close glyph paints its own paper again: ${closePaper?.value ?? "nothing"}`);
+
+  for (const skin of WORKSPACE_THEME_IDS.filter((name) => name !== DEFAULT_SKIN)) {
+    const palette = palettes.get(skin)!;
+    const stops = backdrops(palette, "--skin-sunken", surfaceOf(skin));
+    assert.ok(stops.length, `${skin}: --skin-sunken resolves to no paint stop`);
+    const chipInk = effectiveDeclaration(css, /\.cp-p6 \.cp-window-tab$/, "color");
+    assert.ok(chipInk && /--skin-/.test(chipInk.value),
+      `the tab chip's effective ink is ${chipInk?.value ?? "nothing"}, not a skin ink`);
+    for (const stop of stops) {
+      const ink = resolveValue(chipInk!.value, palette, surfaceOf(skin));
+      assert.ok(ink, `${skin}: ${chipInk!.value} does not resolve to a colour`);
+      const ratio = contrastRatio(ink!, stop);
+      assert.ok(ratio >= AA_TEXT,
+        `${skin}: tab chip ink ${hex(ink)} on chip ${hex(stop)} is ${ratio.toFixed(2)}:1, needs ${AA_TEXT}:1`);
     }
   }
 });

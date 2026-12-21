@@ -37,17 +37,19 @@ paints `#111` ink for a white bar, and the two met in the browser, not in the fi
 now walks the served DOM (`getComputedStyle`) and grades each sampled element against the worst
 surface in its own paint chain, so a repaint that forgets its ink goes red.
 
-Four CI runs were needed to get there, and each one is a real verdict rather than a step:
+Five CI runs have been dispatched so far, and each one is a real verdict rather than a step:
 
-`verdicts.txt` carries them. The short version: run 50775368243 failed on the instrument (the
+`verdicts.txt` carries them, five in all. The short version: run 50775368243 failed on the instrument (the
 sweep sampled fewer pairs than its own floor assumed, so the floor was taken from the measured
 page instead of an assumed one); run 50777725978 failed on the product but named only `CUBI<1.26`,
 which is not an actionable diagnosis, so the harness was made to report element, container, CSS
 colour, painted ink and painted paper for every graded pair; run 50782596960 then named it —
-`CUBI .cp-titlebar css=rgb(17, 17, 17) painted=#111111@#0f2747=1.26/2surfaces min 3`; and run
+`CUBI .cp-titlebar css=rgb(17, 17, 17) painted=#111111@#0f2747=1.26/2surfaces min 3`; run
 50786253354, with that repaired, proved the repair (modern cleared) and surfaced two more rules of
 the same class on graphite — `Activities .cp-window-tabs … =1.25` and
-`Activity Details #cp-details … =1.03`.
+`Activity Details #cp-details … =1.03`; and run 50797296728, with those paired too, proved that
+repair and surfaced the mirror image of the miss — the label ink now correct, still sitting on the
+chip's own light paper, `Projects .cp-window-tabs css=rgb(237, 244, 251) painted=#edf4fb@#edf1f6=1.02`.
 
 ## The product repair
 
@@ -83,32 +85,61 @@ re-inked glyph cannot become white-on-white on hover. No threshold, floor, sampl
 was changed in this step: 43 of the 45 pairs that run already passed, and the two that failed were
 repaired where they were written.
 
+## The third repair: a re-inked label on a paper nobody re-papered
+
+Run 50797296728 proved the second repair — both of its graphite offenders cleared — and then reported
+`Projects .cp-window-tabs … painted=#edf4fb@#edf1f6=1.02`. `#edf4fb` is graphite's `--skin-text`, the
+ink that repair put on `.cp-p6 .cp-window-tab-label`; `#edf1f6` is not a layered surface at all. It is
+the chip's own background, which the same unscoped workbench block writes at `apps/web/styles.css:7746`
+and repeats on the close glyph at `:8105`. `html[data-cubi-theme-surface="layered"] .cp-window-tabs`
+(`:9210`) re-papers the rail, and `… .cp-window-tab.is-active` (`:9251`) re-papers the selected tab, so
+the strip had been re-papered everywhere except under the text this unit had just re-inked — which is
+why one tab in the strip measured readable and another measured 1.02:1.
+
+The section now carries the missing half: the layered chip paints `border-color: var(--skin-border)`,
+`background: var(--skin-sunken)` and `color: var(--skin-muted)`, its hover takes `--skin-surface` with
+`--skin-text`, and `.cp-p6 .cp-window-tab-item .cp-window-tab-close` becomes `background: transparent`
+so the glyph reads on the chip it sits in rather than on a second patch of classic chrome. Graphite's
+`--skin-sunken` is `#121e2c`: the chip's own ink `--skin-muted` `#a9bbcd` measures 8.56:1 on it and the
+label's `--skin-text` `#edf4fb` measures 15.17:1, where the same muted ink on the classic
+`#edf1f6` chip measured 1.73:1. The arithmetic gate below checks every layered skin's `--skin-sunken`
+against every paired ink rather than trusting the one the browser happened to sample. No threshold
+moved: the fix is again in the rule that wrote the miss.
+
 ## Gates that ran before the witness was re-dispatched
 
-- `npx tsx --test apps/web/src/workspace-contrast.test.ts` — 23 tests, 23 pass, including the new
-  contracts "the layered titlebar paints its ink with its paper" and "a layered surface re-inks the
-  workbench text it covers". The second one carries its own negative control: it re-measures the
-  displaced workbench ink on graphite and midnight and requires it to fail AA, so the pairing is
-  pinned to the defect and not to whichever colour happens to be in the file.
-- Seven planted mutants, all in `scripts/ws010-ink-mutants.mjs`, run against the sheet as it stands in
-  this commit (`sha256 29e1e87ecb5e3734f1165b34fa7520223b89f13ca2b68346b5c4adfd9c4af7e8`). Each one
-  turns exactly one of the two contracts red — the run prints `pass 22 | fail 1` for every mutant,
-  `pass 23 | fail 0` for the control and for the restored file — and each fails for its own stated
-  reason:
+- `npx tsx --test apps/web/src/workspace-contrast.test.ts` — 24 tests, 24 pass, including the three
+  contracts this unit added: "the layered titlebar paints its ink with its paper", "a layered surface
+  re-inks the workbench text it covers" and "the layered tab strip repaints the chrome the served sweep
+  measured". The second one carries its own negative control: it re-measures the displaced workbench ink
+  on graphite and midnight and requires it to fail AA, so the pairing is pinned to the defect and not to
+  whichever colour happens to be in the file. The third is the cascade half of the same claim: for both
+  the chip and the close glyph it requires the layered rule to beat the classic rule it displaces — by
+  specificity, or by equal weight plus later document order — and then grades the chip's own ink against
+  that skin's `--skin-sunken`, so a rule that exists in the sheet but loses the cascade cannot pass.
+- Ten planted mutants, all in `scripts/ws010-ink-mutants.mjs`, run against the sheet as it stands in
+  this commit (`sha256 d96e86bb5c76d9b6a6c76a137b5e1501aaa44852118712eb0410dd56bd9ab1b6`). Each one
+  turns exactly one of the three contracts red and each fails for its own stated reason:
   `T1` dropping the titlebar `color` line gives *a titlebar that repaints its paper must repaint its
   ink, found nothing*; `T2` forcing `#111` gives the same assert on the value (`found #111`); `T3`
   darkening one skin's `--skin-titlebar-text` gives the arithmetic
   `modern: titlebar ink #3a4a5f on bar #1b4473 is 1.10:1, needs 4.5:1`. `P1`/`P2` delete the tab-label
   and details-head pairings (`found nothing`), `P3` replaces the activity-note pairing with the
-  workbench hex (`found #68798d`), `P4` re-points the tab-close pairing at `#5b6878`.
+  workbench hex (`found #68798d`), `P4` re-points the tab-close pairing at `#5b6878`. `C1` puts the
+  classic hex back under the chip (`the tab chip's effective paper is #edf1f6, not a skin surface`),
+  `C2` deletes the layered chip rule so the workbench paint wins the cascade
+  (`window tab chip: … leaves the workbench ink (found nothing)`), and `C3` gives the close glyph its
+  own light patch again (`the close glyph paints its own paper again: #edf1f6`).
   The first version of this instrument reported green for P1-P4 and was wrong: its needle was
   CRLF-normalised twice, so no mutant was ever planted and the "red" it caught was the untouched file.
-  It now refuses to trust a verdict until the sheet's bytes have actually moved (`NOT_PLANTED`), which
-  is why the numbers above come from the re-run and not the first one.
-- `scripts/ws010-colour-check.mjs` — 84/84 reference cases, including the six titlebar cases derived
-  from the shipped stylesheet, the `1.26` the browser measured before the first repair, the `1.25`
-  and `1.03` it measured before the second, one presence case per paired selector, and 40 ink/paper
-  cases read out of the five skin palettes for `--skin-chrome` and `--skin-surface`; plus the planted
+  It now refuses to trust a verdict until the sheet's bytes have actually moved (`NOT_PLANTED`), and it
+  measures the sheet's own line endings instead of typing them, which is why the numbers above come from
+  a re-run and not from the first one.
+- `scripts/ws010-colour-check.mjs` — 107/107 reference cases, including the six titlebar cases derived
+  from the shipped stylesheet, the `1.26` the browser measured before the first repair, the `1.25` and
+  `1.03` it measured before the second, the `1.02` it measured before the third, one presence case per
+  paired ink and per re-papered rule, and 60 ink/paper cases read out of the five skin palettes for
+  `--skin-chrome`, `--skin-surface` and `--skin-sunken`; plus the planted
   disagreement that the sheet's hex notation is not what `getComputedStyle` returns (the gate
   normalises it first).
 - `scripts/ws010-run-eval-bodies.mjs` — 18 `page.evaluate` bodies parsed and executed against stub
@@ -120,6 +151,6 @@ repaired where they were written.
   out of `apps/web/e2e/`, so it needs no browser and no server.
 - `ws010-run-eval-bodies.mjs` — static+executive check of every in-page callback in the harness;
   takes the harness path as its argument.
-- `ws010-ink-mutants.mjs` — the seven pairing mutants above. It resolves the repo from its own
+- `ws010-ink-mutants.mjs` — the ten pairing mutants above. It resolves the repo from its own
   location, edits `apps/web/styles.css` for the length of one run, and restores it byte-identically;
   do not run it beside another job that touches the stylesheet.

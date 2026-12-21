@@ -1,11 +1,13 @@
 /**
- * Negative controls for the two WS-010 ink-pairing contracts (the repairs runs 50782596960 and
- * 50786253354 asked for). T1-T3 attack "the layered titlebar paints its ink with its paper" and
- * P1-P4 attack "a layered surface re-inks the workbench text it covers"; every mutant removes or
- * light-chrome-ifies exactly one pairing, and the gate is that the named test goes RED while every
- * other test stays put. The sheet is restored byte-identically and the script proves it by sha256,
- * so a green run afterwards means something. No browser and no server: the pairings live in the
- * stylesheet, so the stylesheet is the subject.
+ * Negative controls for the three WS-010 contrast contracts (the repairs runs 50782596960,
+ * 50786253354 and 50797296728 asked for). T1-T3 attack "the layered titlebar paints its ink with its
+ * paper", P1-P4 attack "a layered surface re-inks the workbench text it covers", and C1-C3 attack
+ * "the layered tab strip repaints the chrome the served sweep measured" — the pairing the served
+ * graphite page caught on its own, with a light chip nobody had re-papered under a re-inked label.
+ * Every mutant removes or light-chrome-ifies exactly one pairing, and the gate is that the named test
+ * goes RED while every other test stays put. The sheet is restored byte-identically and the script
+ * proves it by sha256, so a green run afterwards means something. No browser and no server: the
+ * pairings live in the stylesheet, so the stylesheet is the subject.
  *
  * Written after a first version of this instrument reported green for all four P mutants and was
  * wrong: its needle was CRLF-normalised a second time, so no mutant was ever planted and the test
@@ -44,7 +46,28 @@ const run = () =>
 const LAYERED = 'html[data-cubi-theme-surface="layered"]';
 const INK_TEST = "a layered surface re-inks the workbench text it covers";
 const BAR_TEST = "the layered titlebar paints its ink with its paper";
+const CHIP_TEST = "the layered tab strip repaints the chrome the served sweep measured";
 const mutants = [
+  ["C1 the tab chip keeps the classic chrome the run measured", NL(`${LAYERED} .cp-p6 .cp-window-tab {
+  border-color: var(--skin-border);
+  background: var(--skin-sunken);
+  color: var(--skin-muted);
+}`), NL(`${LAYERED} .cp-p6 .cp-window-tab {
+  border-color: var(--skin-border);
+  background: #edf1f6;
+  color: var(--skin-muted);
+}`), CHIP_TEST],
+  ["C2 the tab chip rule is gone and the classic paint wins", NL(`${LAYERED} .cp-p6 .cp-window-tab {
+  border-color: var(--skin-border);
+  background: var(--skin-sunken);
+  color: var(--skin-muted);
+}
+`), "", CHIP_TEST],
+  ["C3 the close glyph repaints its own light patch", NL(`${LAYERED} .cp-p6 .cp-window-tab-item .cp-window-tab-close {
+  background: transparent;
+}`), NL(`${LAYERED} .cp-p6 .cp-window-tab-item .cp-window-tab-close {
+  background: #edf1f6;
+}`), CHIP_TEST],
   ["P1 the tab label keeps the workbench ink", NL(`${LAYERED} .cp-p6 .cp-window-tab-label {
   color: var(--skin-text);
 }`), "", INK_TEST],

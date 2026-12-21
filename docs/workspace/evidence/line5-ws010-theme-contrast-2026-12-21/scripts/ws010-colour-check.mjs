@@ -120,13 +120,23 @@ check("the shipped tab close rule pairs an ink", /color:\s*var\(--skin-/.test(pa
 check("the shipped details head rule pairs an ink", /color:\s*var\(--skin-/.test(pairedInk(".cp-p6 .cp-details-head h2")), true);
 check("the shipped activity heading rule pairs an ink", /color:\s*var\(--skin-/.test(pairedInk(".cp-p6 .cp-activity-details-heading h2")), true);
 check("the shipped activity note rule pairs an ink", /color:\s*var\(--skin-/.test(pairedInk(".cp-p6 .cp-activity-details-heading span")), true);
+// The third CI red (run 50797296728) is the same miss read from the other side: the label ink had been
+// paired to the skin, but the chip it sits on kept the workbench block's own #edf1f6 (styles.css:7746), so
+// graphite painted #edf4fb text on a #edf1f6 patch — the 1.02:1 below, recomputed from the two colours the
+// run printed. Re-inking a surface nobody re-papered is not a repair, so the sheet has to re-paper the chip
+// and stop the close glyph from painting a second patch of classic chrome inside it.
+check("CI measured the light chip under a re-inked label",
+  Math.round(flatten("rgb(237, 244, 251)", [{ bg: "rgb(237, 241, 246)", image: "none" }]).ratio * 100) / 100, 1.02, 0.02);
+check("the shipped chip rule re-papers the chip", /background:\s*var\(--skin-/.test(pairedInk(".cp-p6 .cp-window-tab")), true);
+check("the shipped close rule stops painting its own patch",
+  /background:\s*transparent/.test(pairedInk(".cp-p6 .cp-window-tab-item .cp-window-tab-close")), true);
 // The two numbers the run printed, recomputed from the colours it printed with them.
 check("CI measured the unpaired tab ink on graphite", Math.round(flatten("rgb(17, 17, 17)", [{ bg: "rgb(26, 39, 54)", image: "none" }]).ratio * 100) / 100, 1.25, 0.02);
 check("CI measured the unpaired details ink on graphite", Math.round(flatten("rgb(31, 45, 61)", [{ bg: "rgb(32, 47, 64)", image: "none" }]).ratio * 100) / 100, 1.03, 0.02);
 for (const skin of ["modern", "graphite", "arctic", "copper", "midnight"]) {
   const block = blocks.get(skin) ?? "";
   const inks = [["tab label", "--skin-text"], ["close glyph", "--skin-muted"], ["details head", "--skin-text"], ["activity note", "--skin-muted"]];
-  const papers = ["--skin-chrome", "--skin-surface"];
+  const papers = ["--skin-chrome", "--skin-surface", "--skin-sunken"];
   for (const [label, name] of inks) {
     const ink = token(block, name);
     if (!ink) {

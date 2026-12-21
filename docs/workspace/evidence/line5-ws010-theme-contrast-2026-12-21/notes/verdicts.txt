@@ -65,3 +65,36 @@ OFFENDER graphite text: Activity Details #cp-details css=rgb(31, 45, 61) painted
          skins with a negative control that re-measures the displaced workbench ink. Thresholds
          untouched again; 43 of 45 graded pairs already passed, so no rule was widened.
          Scenarios 06-11 still have not executed in any run, for the same first-failure reason.
+
+run 50797296728  head c5a52dbc9  started 2026-12-21T12:08:55Z  conclusion failure
+  PASS 00. the served page boots on Classic and the picker offers exactly the six registry skins
+  PASS 01. the View menu carries the six skins and marks the active one three ways
+  PASS 02. each skin is reachable from the View menu and leaves the documented token triple
+  PASS 03. switching skins changes tokens only: planted DOM identity survives the walk
+  PASS 04. the served stylesheet carries a palette block for exactly the five layered skins
+OFFENDER graphite text: Projects .cp-window-tabs css=rgb(237, 244, 251) painted=#edf4fb@#edf1f6=1.02/1surfaces min 4.5
+  FAIL 05. every skin keeps its served text at WCAG AA against the surface it paints on
+  Error: ASSERTION_FAILED: graphite text: 1 of 45 below the floor -> Projects .cp-window-tabs css=rgb(237, 244, 251) painted=#edf4fb@#edf1f6=1.02/1surfaces min 4.5
+  FILE workspace-theme-contrast-v26/report.json verdict=RED status=failed scenarios=6 pass=5 fail=1 gitHead=c5a52dbc9 testedCodeSha=c5a52dbc9 capturedAt=2026-12-21T12:31:41.286Z problems=[status=failed; scenarios_not_passing fail=1]
+  cause: the previous repair was half a pairing, and this run is the half it left. Both graphite
+         offenders of run 50786253354 cleared their floor, so the re-inked label works; the sweep then
+         measured that label where it actually paints. #edf4fb is graphite's --skin-text, which the
+         repair puts on .cp-p6 .cp-window-tab-label, and #edf1f6 is not the layered rail at all — it
+         is the chip's own background, set by the unscoped workbench block at apps/web/styles.css:7746
+         and again on the close glyph at :8105. The rail re-papering at :9210 covers .cp-window-tabs,
+         not the chips inside it, and the active tab is re-papered separately at :9251, which is why
+         the section had one tab readable and the other at 1.02:1. Re-inking a surface nobody
+         re-papered is the same miss seen from the other side.
+  action: product repair, again with no threshold, floor, sample list or scenario moved. The layered
+         section re-papers the chip with --skin-sunken, keeps its hover on --skin-surface/--skin-text,
+         and makes .cp-p6 .cp-window-tab-item .cp-window-tab-close transparent so the glyph reads on
+         the chip it sits in instead of on a second patch of classic chrome. The stylesheet suite
+         gains its third pairing contract, "the layered tab strip repaints the chrome the served sweep
+         measured", which also proves the layered rules win the cascade against the classic rules they
+         displace (specificity, or equal weight plus later document order) rather than merely existing
+         in the file; 24 tests pass. The arithmetic gate grew from 84 to 107 reference cases — this
+         run's 1.02:1 recomputed from the colours it printed, one presence case per re-papered rule,
+         and --skin-sunken added as a third paper for every paired ink. The mutation gate grew from
+         seven mutants to ten (C1-C3 attack the chip paper) and each mutant still turns only its own
+         named contract red. Scenarios 06-11 remain unexecuted until a run gets past 05.
+
