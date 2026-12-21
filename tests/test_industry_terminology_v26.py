@@ -222,6 +222,23 @@ def test_the_shell_reads_the_snapshot_and_applies_the_startup_window() -> None:
         assert symbol in source, symbol
 
 
+def test_a_project_switch_forgets_the_industry_before_it_rereads() -> None:
+    """D-615: a second project must not inherit the first one's captions."""
+
+    source = (CHECKOUT_ROOT / "apps" / "web" / "src" / "main.ts").read_bytes().decode("utf-8")
+    reset = "activeCodeLimits = {};"
+    clear = "clearIndustryTerminologySnapshot();"
+    reread = "void loadActiveOnlineHelpPreference("
+    assert source.count(reset) == 1, source.count(reset)
+    assert source.count(clear) == 1, source.count(clear)
+    at_reset = source.index(reset)
+    at_clear = source.index(clear, at_reset)
+    at_reread = source.index(reread, at_clear)
+    # The clear has to sit inside this one block: after the caches are dropped, before the row that
+    # carries the new industry is read again.
+    assert at_reread - at_clear <= 120, at_reread - at_clear
+
+
 def test_the_columns_dialog_keeps_an_operators_own_title() -> None:
     """D-615: the dialog's default name follows the industry, a retyped title stays as written."""
 

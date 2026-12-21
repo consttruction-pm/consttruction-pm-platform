@@ -11,6 +11,7 @@ import {
   industryColumnText,
   industryLabel,
   industryLabelKeyOf,
+  industrySayArgs,
   industryServerLabels,
   industrySnapshotFromPreferences,
   industryStartupMenu,
@@ -164,6 +165,26 @@ test("the caption a page prints follows the stored industry in both languages", 
     en: "Budgeted Cost",
     fa: INDUSTRY_TERMINOLOGY_LABELS.budgeted.cost.fa,
   });
+  clearIndustryTerminologySnapshot();
+});
+
+test("the pair every paint site spreads is the pair that gets printed", () => {
+  // Thirty-plus caption sites never call activeIndustryText; they spread industrySayArgs into
+  // say/t/text/uiText. A table that resolves when read directly and not through the spread paints
+  // nothing, so the spread itself is the guard this unit's surfaces depend on (D-615).
+  setIndustryTerminologySnapshot(budgeted());
+  assert.deepEqual(industrySayArgs("Budgeted or Planned Cost", "هزینهٔ بودجه‌ای"), [
+    "Budgeted Cost",
+    INDUSTRY_TERMINOLOGY_LABELS.budgeted.cost.fa,
+  ]);
+  setIndustryTerminologySnapshot(planned());
+  assert.deepEqual(industrySayArgs("Planned cost", "هزینهٔ برنامه‌ای"), [
+    "Planned Cost",
+    INDUSTRY_TERMINOLOGY_LABELS.planned.cost.fa,
+  ]);
+  // The optional project argument selects that project's stored row, exactly as the direct read does,
+  // so a caption rendered for another project is not painted with this one's vocabulary.
+  assert.deepEqual(industrySayArgs("Budgeted Units", "واحد بودجه", "P2"), ["Budgeted Units", "واحد بودجه"]);
   clearIndustryTerminologySnapshot();
 });
 
