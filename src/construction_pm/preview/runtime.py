@@ -360,6 +360,7 @@ from construction_pm.p6_baseline_capture import (
 from construction_pm.p6_baseline_capture_api import P6BaselineCaptureAPI
 from construction_pm.p6_baseline_conversion import P6BaselineConversionService
 from construction_pm.p6_baseline_conversion_api import P6BaselineConversionAPI
+from construction_pm.p6_baseline_delete import P6BaselineDeleteAPI
 from construction_pm.p6_baseline_repository import (
     P6BaselineApplicationService,
     SQLiteP6BaselineRepository,
@@ -2240,6 +2241,15 @@ def open_preview_runtime(
         baseline_capture_service,
         policy,
     )
+    # BASE-001 — Project > Maintain Baselines > Delete. Composition hands this API the same summary
+    # register the preview's Summarize slice writes, so a deleted snapshot cannot stay listed there.
+    baseline_delete_api = P6BaselineDeleteAPI(
+        repositories.baselines,
+        repositories.baseline_activities,
+        repositories.baseline_assignments,
+        policy,
+        repositories.transaction_manager,
+    )
 
     def _evm_resolver(scope: BackendScope) -> WorkingTimeResolver:
         """Resolve the persisted project calendar for this EVM measurement."""
@@ -3067,6 +3077,7 @@ def open_preview_runtime(
         p6_baseline_assignment_api=baseline_assignment_api,
         p6_baseline_conversion_api=baseline_conversion_api,
         p6_baseline_capture_api=baseline_capture_api,
+        p6_baseline_delete_api=baseline_delete_api,
         # Help's "current project" answer in Tools > Summarize (ch. 11 printed p. 11 of 31, register
         # p. 433) has to roll the project as it durably stands, which is what the capture service reads
         # as "new project information" — so the preview wires the same reader production wires
