@@ -485,7 +485,14 @@ async function main() {
       assert(view.fieldSummary === "Fields: Budgeted or Planned Cost, Budgeted or Planned Units", `field summary ${view.fieldSummary}`);
 
       // A field with no stored value must be offered and then shown honestly: rows, dashes, no invented zero.
+      // A single click only highlights the row (workspace-usage-spreadsheet-options.ts:646-649); the field
+      // reaches Selected Options through Add (:660-663). Walking the click alone must not move it.
       await page.click('[data-usage-field-available] [data-usage-field-row="remaining_units"]');
+      await page.waitFor(`document.querySelector('[data-usage-field-available] [data-usage-field-row="remaining_units"]')?.getAttribute("aria-selected") === "true"`, "the click highlighted the available row");
+      await sleep(200);
+      const highlighted = await page.evaluate(usageState);
+      assert(!highlighted.fieldsDialog?.chosen.some((row) => row.field === "remaining_units"), `a single click moved the field ${JSON.stringify(highlighted.fieldsDialog?.chosen)}`);
+      await page.click("[data-usage-field-add]");
       await page.waitFor(`document.querySelector('[data-usage-field-selected] [data-usage-field-row="remaining_units"]') !== null`, "Add moved the field into Selected Options");
       await sleep(200);
       await page.click("[data-usage-fields-apply]");
@@ -497,6 +504,21 @@ async function main() {
       assert(remaining.every((row) => row.total === "" && row.cells.every((cell) => cell.value === "" && cell.text === "—")), `an empty field carried a value ${JSON.stringify(remaining)}`);
       assert(view.fieldNotes.some((note) => /^empty:.*Remaining \(Early\) Units/.test(note)), `empty-field note ${JSON.stringify(view.fieldNotes)}`);
       assert(!view.fieldNotes.some((note) => /\b0\b/.test(note)), `an empty field announced a zero ${JSON.stringify(view.fieldNotes)}`);
+
+      // The other half of the same verb: a double-click moves a row in and out without any button (:651-656),
+      // and until Apply nothing about the painted spreadsheet changes.
+      await page.evaluate(`(() => { const row = document.querySelector('[data-usage-field-available] [data-usage-field-row="remaining_cost"]'); if (!row) return "missing"; row.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true })); return "sent"; })()`);
+      await page.waitFor(`document.querySelector('[data-usage-field-selected] [data-usage-field-row="remaining_cost"]') !== null`, "the double-click moved the field in");
+      await sleep(200);
+      let moved = await page.evaluate(usageState);
+      assert(moved.fieldsDialog?.chosen.map((row) => row.field).includes("remaining_cost") === true, `double-click in failed ${JSON.stringify(moved.fieldsDialog?.chosen)}`);
+      assert(JSON.stringify(moved.fields) === JSON.stringify(["budgeted_cost", "budgeted_units", "remaining_units"]), `an un-applied draft repaint changed the grid to ${moved.fields}`);
+      await page.evaluate(`(() => { const row = document.querySelector('[data-usage-field-selected] [data-usage-field-row="remaining_cost"]'); if (!row) return "missing"; row.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true })); return "sent"; })()`);
+      await page.waitFor(`document.querySelector('[data-usage-field-selected] [data-usage-field-row="remaining_cost"]') === null && document.querySelector('[data-usage-field-available] [data-usage-field-row="remaining_cost"]') !== null`, "the double-click moved the field back");
+      await sleep(200);
+      moved = await page.evaluate(usageState);
+      assert(!moved.fieldsDialog?.chosen.some((row) => row.field === "remaining_cost"), `double-click out left the field chosen ${JSON.stringify(moved.fieldsDialog?.chosen)}`);
+      assert(moved.fieldsDialog?.available.some((row) => row.field === "remaining_cost" && !row.disabled) === true, `the returned field is not offered again ${JSON.stringify(moved.fieldsDialog?.available)}`);
 
       // The refusal control: an empty selection is rejected with Help's own message and repaints nothing.
       await page.click("[data-usage-field-remove-all]");
