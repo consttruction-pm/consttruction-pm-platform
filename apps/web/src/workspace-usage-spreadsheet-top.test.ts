@@ -252,8 +252,8 @@ test("the Layout Options bar offers Show on Top and names Help's rule for the re
     html,
     /<option value="activity-usage-spreadsheet" selected title="Help Ch\.7 p\.37 of 48: display the Activity Usage Spreadsheet in the top or bottom layout of the Activities window\.">Activity Usage Spreadsheet<\/option>/,
   );
-  // Version 26 reaches the other four views only through Show on Bottom, so they stay disabled here -
-  // labelled and explained rather than silent placeholders.
+  // Version 26 reaches the other three usage views only through Show on Bottom, so they stay disabled
+  // here - labelled and explained rather than silent placeholders.
   assert.match(
     html,
     /<option value="activity-usage-profile" disabled title="Help Ch\.7 p\.27 of 48: the Activity Usage Profile is displayed with View, Show on Bottom\.">Activity Usage Profile<\/option>/,
@@ -264,7 +264,7 @@ test("the Layout Options bar offers Show on Top and names Help's rule for the re
   );
   assert.match(
     html,
-    /<option value="resource-usage-profile" disabled title="Help Ch\.7 p\.23 of 48: the Resource Usage Profile is displayed with View, Show on Bottom\.">Resource Usage Profile<\/option>/,
+    /<option value="resource-usage-profile" disabled title="Help Ch\.7 p\.29 of 48: in the Activities window the Resource Usage Profile is available only in the bottom layout\.">Resource Usage Profile<\/option>/,
   );
   assert.match(html, /Version 26 puts only the Activity Usage Spreadsheet in the top layout \(Ch\.7 printed p\.37 of 48\)/);
 
@@ -276,7 +276,7 @@ test("the Layout Options bar offers Show on Top and names Help's rule for the re
   // Persian labels and reasons come from the same uiText table as everything else.
   const fa = renderTop(seededState("fa"), { activityUsage: loadedSource }, memoryStorage({ "cubi:workspace:top-layout:tenant-1:project-1:schedule": "activity-usage-spreadsheet" }));
   assert.match(fa, /<option value="activity-usage-spreadsheet" selected title="راهنمای فصل ۷، ص ۳۷ از ۴۸[^"]*">صفحه‌گستردهٔ مصرف فعالیت<\/option>/);
-  assert.match(fa, /<option value="resource-usage-profile" disabled title="راهنمای فصل ۷، ص ۲۳ از ۴۸[^"]*">نیم‌رخ مصرف منبع<\/option>/);
+  assert.match(fa, /<option value="resource-usage-profile" disabled title="راهنمای فصل ۷، ص ۲۹ از ۴۸[^"]*">نیم‌رخ مصرف منبع<\/option>/);
 });
 
 // -------------------------------------------------------------------------- one repaint seam
