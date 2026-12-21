@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from decimal import Decimal, InvalidOperation
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Callable, Mapping
 
 from .ai_action_boundary import AIActionProposal, AIToolPermissionAdapter
@@ -15,10 +15,17 @@ from .ai_action_runtime import (
     PostgresAIActionRuntimeStore,
     SQLiteAIActionRuntimeStore,
 )
-from .application.authorization import AuthorizationContext, AuthorizationPolicy
+from .application.authorization import (
+    AuthorizationContext,
+    AuthorizationError,
+    AuthorizationPolicy,
+)
 from .backend_p0.idempotency import fingerprint
 from .backend_p0.models import BackendScope
-from .p6_activity_master_api import P6ActivityMasterAPI
+from .p6_activity_master_api import (
+    P6_ACTIVITY_MASTER_API_VERSION,
+    P6ActivityMasterAPI,
+)
 from .p6_activity_operations import (
     CASCADE_DEPENDENCY_KEYS,
     ActivityOperationStore,
@@ -27,6 +34,7 @@ from .p6_activity_operations import (
 from .project_checkout import ProjectCheckoutLease
 from .activity_master_repository import (
     ActivityMaster,
+    ActivityPersistenceError,
     ActivityMasterRepository,
     PostgresActivityMasterRepository,
     SQLiteActivityMasterRepository,
@@ -944,14 +952,611 @@ def build_activity_delete_runtime(
     )
 
 
+ACTIVITY_READ_TOOL_CONTRACT_VERSION = "ai-action-activity-read.v1"
+# The Activity Table is not paginated by the assistant's own caprice: the API's ``list``
+# returns every activity the caller may see, so an unbounded read would hand the whole
+# table to a model that answers one sentence. These bounds belong to this tool.
+ACTIVITY_READ_DEFAULT_LIMIT = 25
+ACTIVITY_READ_MAX_LIMIT = 100
+ACTIVITY_READ_MAX_OFFSET = 5000
+ACTIVITY_READ_SEARCH_MAX_CHARS = 120
+ACTIVITY_READ_SORTS = (
+    "activity_id",
+    "name",
+    "duration_value",
+    "percent_complete",
+    "planned_finish",
+    "actual_start",
+    "remaining_duration",
+    "status",
+    "wbs_id",
+)
+ACTIVITY_READ_DIRECTIONS = ("asc", "desc")
+# The Help's own Activity Table vocabulary: Status holds the three Activity.Status
+# values and Status Code the six Activity.StatusCode values, so a filter names one of
+# them or is refused. Chapter 8 "Activity Table", printed page 4 of 37 of G57529-01:
+# "Use the Activity Table to view the open project's activity information in table
+# format. … You can also filter, sort, and group the Activity Table."
+ACTIVITY_READ_STATUSES = ("not started", "in progress", "completed")
+ACTIVITY_READ_STATUS_CODES = (
+    "planned",
+    "active",
+    "inactive",
+    "what-if",
+    "requested",
+    "template",
+)
+# Fields a caller might hand this tool meaning "set this". They belong to
+# ``activity.update``; naming them separately keeps a read from quietly looking like a
+# write that did nothing.
+ACTIVITY_READ_WRITE_FIELDS = frozenset(
+    {
+        "duration_value",
+        "duration_unit",
+        "duration_type",
+        "actual_start",
+        "actual_finish",
+        "remaining_duration",
+        "remaining_start",
+        "percent_complete",
+        "percent_complete_type",
+        "planned_finish",
+        "expected_finish",
+        "suspend_date",
+        "resume_date",
+        "original_duration",
+        "leveling_priority",
+        "cost_account_id",
+        "primary_resource_id",
+        "short_name",
+        "name",
+        "activity_type",
+    }
+)
+ACTIVITY_READ_PAGE_FIELDS = frozenset(
+    {"wbs_id", "status", "status_code", "search", "sort", "direction", "limit", "offset"}
+)
+ACTIVITY_READ_FILTERS = ("wbs_id", "status", "status_code", "search")
+ACTIVITY_READ_PAGE_KNOBS = ("sort", "direction", "limit", "offset")
+# One table of defaults, so the rule that forgives an untouched knob below cannot drift
+# away from the defaults the normaliser actually applies.
+ACTIVITY_READ_DEFAULTS: dict[str, object] = {
+    "sort": "activity_id",
+    "direction": "asc",
+    "limit": ACTIVITY_READ_DEFAULT_LIMIT,
+    "offset": 0,
+}
+ACTIVITY_READ_SELECTORS = ("activity_id",) + tuple(sorted(ACTIVITY_READ_PAGE_FIELDS))
+
+
+def _read_text(value: object, *, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise AIActionRuntimeError(f"AI_ACTION_ACTIVITY_READ_{field.upper()}_INVALID")
+    return value.strip()
+
+
+def _optional_text(value: object, *, field: str, max_chars: int | None = None) -> str | None:
+    if value is None:
+        return None
+    text = _read_text(value, field=field)
+    if max_chars is not None and len(text) > max_chars:
+        raise AIActionRuntimeError(f"AI_ACTION_ACTIVITY_READ_{field.upper()}_INVALID")
+    return text
+
+
+def _fold_choice(value: object, *, field: str, allowed: tuple[str, ...]) -> str | None:
+    """One of ``allowed``, folded through separators, or ``None`` for "any"."""
+
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        raise AIActionRuntimeError(f"AI_ACTION_ACTIVITY_READ_{field.upper()}_INVALID")
+    exact = value.strip().lower()
+    if exact in allowed:
+        return exact
+    folded = " ".join(exact.replace("_", " ").replace("-", " ").split())
+    # The canonical spelling, not the folded one: ``activity_id`` is a sort key and a
+    # request that says "activity id" must still reach it, while "what if" must reach the
+    # hyphenated ``what-if`` the status-code enum actually spells.
+    for candidate in allowed:
+        if candidate == folded or candidate.replace("_", " ").replace("-", " ") == folded:
+            return candidate
+    raise AIActionRuntimeError(f"AI_ACTION_ACTIVITY_READ_{field.upper()}_INVALID")
+
+
+def _read_choice(value: object, *, field: str, allowed: tuple[str, ...], default: str) -> str:
+    if value is None:
+        return default
+    folded = _fold_choice(value, field=field, allowed=allowed)
+    assert folded is not None
+    return folded
+
+
+def _read_index(value: object, *, field: str, default: int, maximum: int, minimum: int = 0) -> int:
+    if value is None:
+        return default
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int)
+        or not minimum <= value <= maximum
+    ):
+        raise AIActionRuntimeError(f"AI_ACTION_ACTIVITY_READ_{field.upper()}_INVALID")
+    return value
+
+
+def _normalise_read_payload(payload: Mapping[str, object]) -> dict[str, object]:
+    """Validate the request into the flat, JSON-safe shape ``execute`` replays.
+
+    Runs twice on a turn - once in ``validate_payload``, where a bad choice must be refused
+    before any store opens, and once in ``execute`` over fields that are already normalised -
+    so it answers the same request back rather than re-deciding it.
+    """
+
+    if not isinstance(payload, Mapping):
+        raise AIActionRuntimeError("AI_ACTION_ACTIVITY_READ_PAYLOAD_INVALID")
+    unknown = sorted(set(payload) - set(ACTIVITY_READ_SELECTORS))
+    if unknown:
+        write_shaped = sorted(set(unknown) & ACTIVITY_READ_WRITE_FIELDS)
+        if write_shaped:
+            raise AIActionRuntimeError(
+                "AI_ACTION_ACTIVITY_READ_WRITE_FIELD_UNSUPPORTED:" + ",".join(write_shaped)
+            )
+        raise AIActionRuntimeError(
+            "AI_ACTION_ACTIVITY_READ_PAYLOAD_INVALID:" + ",".join(unknown)
+        )
+    activity_id = _optional_text(payload.get("activity_id"), field="ACTIVITY_ID")
+    if activity_id is None:
+        return {
+            "activity_id": None,
+            "wbs_id": _optional_text(payload.get("wbs_id"), field="WBS_ID"),
+            "status": _fold_choice(payload.get("status"), field="STATUS", allowed=ACTIVITY_READ_STATUSES),
+            "status_code": _fold_choice(
+                payload.get("status_code"), field="STATUS_CODE", allowed=ACTIVITY_READ_STATUS_CODES
+            ),
+            "search": _optional_text(
+                payload.get("search"), field="SEARCH", max_chars=ACTIVITY_READ_SEARCH_MAX_CHARS
+            ),
+            "sort": _read_choice(
+                payload.get("sort"), field="SORT", allowed=ACTIVITY_READ_SORTS, default="activity_id"
+            ),
+            "direction": _read_choice(
+                payload.get("direction"),
+                field="DIRECTION",
+                allowed=ACTIVITY_READ_DIRECTIONS,
+                default="asc",
+            ),
+            "limit": _read_index(
+                payload.get("limit"), field="LIMIT", default=ACTIVITY_READ_DEFAULT_LIMIT,
+                maximum=ACTIVITY_READ_MAX_LIMIT, minimum=1,
+            ),
+            "offset": _read_index(
+                payload.get("offset"), field="OFFSET", default=0, maximum=ACTIVITY_READ_MAX_OFFSET
+            ),
+        }
+    # One named activity is the Activity Details window; a filter beside it is a
+    # contradiction the assistant should hear stated, not silently narrowed. A page knob
+    # left at its own default is not a request, though: the resolver hands a ``sort`` to
+    # every activity sentence it can reach, and refusing "read activity A-100" for that
+    # would turn a plain lookup into a clarification.
+    mixed = [key for key in ACTIVITY_READ_FILTERS if payload.get(key) is not None]
+    mixed += [
+        key
+        for key in ACTIVITY_READ_PAGE_KNOBS
+        if payload.get(key) is not None and payload.get(key) != ACTIVITY_READ_DEFAULTS[key]
+    ]
+    mixed = sorted(mixed)
+    if mixed:
+        raise AIActionRuntimeError(
+            "AI_ACTION_ACTIVITY_READ_SINGLE_ACTIVITY_SELECTORS_CONFLICT:" + ",".join(mixed)
+        )
+    return {"activity_id": activity_id}
+
+
+def _row_value(row: Mapping[str, object], field: str) -> object:
+    activity = row.get("activity")
+    if not isinstance(activity, Mapping):
+        raise AssertionError("ACTIVITY_READ_ROW_SHAPE_INVALID")
+    return activity.get(field)
+
+
+def _sort_pair(row: Mapping[str, object], field: str) -> tuple[int, float | str]:
+    """``(missing, value)`` over the row's own stored value, numeric where the field is a number."""
+
+    value = _row_value(row, field)
+    if value is None:
+        return (1, "")
+    if field in ("duration_value", "percent_complete", "remaining_duration"):
+        try:
+            return (0, float(str(value)))
+        except ValueError:
+            return (1, "")
+    return (0, str(value).casefold())
+
+
+def _ordered_rows(rows: list[dict], *, sort: str, direction: str) -> list[dict]:
+    """Deterministic order: ties always fall back to the activity id, blanks always last."""
+
+    rows.sort(key=lambda row: str(_row_value(row, "activity_id") or "").casefold())
+    if sort != "activity_id":
+        present = [row for row in rows if _sort_pair(row, sort)[0] == 0]
+        missing = [row for row in rows if _sort_pair(row, sort)[0] == 1]
+        present.sort(
+            key=lambda row: _sort_pair(row, sort),
+            reverse=direction == "desc",
+        )
+        return present + missing
+    return rows if direction == "asc" else list(reversed(rows))
+
+
+def _matches_filters(
+    row: Mapping[str, object],
+    *,
+    wbs_id: str | None,
+    status: str | None,
+    status_code: str | None,
+    search: str | None,
+) -> bool:
+    if wbs_id is not None and str(_row_value(row, "wbs_id") or "") != wbs_id:
+        return False
+    if status is not None and str(_row_value(row, "status") or "").strip().lower() != status:
+        return False
+    if (
+        status_code is not None
+        and str(_row_value(row, "status_code") or "").strip().lower().replace(" ", "-")
+        != status_code
+    ):
+        return False
+    if search is not None:
+        needle = search.casefold()
+        haystack = " ".join(
+            str(_row_value(row, field) or "")
+            for field in ("activity_id", "name", "short_name")
+        ).casefold()
+        if needle not in haystack:
+            return False
+    return True
+
+
+def _read_revision(context: AIActionRuntimeContext) -> int:
+    raw = context.project_revision_id
+    if isinstance(raw, bool) or not isinstance(raw, (int, str)):
+        raise AIActionRuntimeError("AI_ACTION_ACTIVITY_READ_PROJECT_REVISION_INVALID")
+    text = str(raw)
+    try:
+        number = int(text, 10)
+    except ValueError as exc:
+        raise AIActionRuntimeError("AI_ACTION_ACTIVITY_READ_PROJECT_REVISION_INVALID") from exc
+    # Canonical, not merely parseable: ``07`` and ``+7`` parse as seven and this call
+    # selects rows on the revision, so a token that needs padding is not the revision the
+    # runtime says the caller holds.
+    if number < 0 or str(number) != text:
+        raise AIActionRuntimeError("AI_ACTION_ACTIVITY_READ_PROJECT_REVISION_INVALID")
+    return number
+
+
+def _read_refusal(exc: Exception) -> dict[str, object]:
+    if isinstance(exc, AuthorizationError):
+        return {
+            "category": "authorization",
+            "code": "ACTIVITY_TOOL_NOT_AUTHORIZED_BY_SERVICE",
+            "service_message": str(exc),
+            "retryable": False,
+        }
+    if isinstance(exc, ActivityPersistenceError):
+        # The store's own words: REVISION_CONFLICT on a single read, and the WBS
+        # assignment checks on either path.
+        return {
+            "category": "activity_master",
+            "code": str(exc) or "ACTIVITY_MASTER_READ_FAILED",
+            "retryable": False,
+        }
+    # Closed set, as in the progress family: anything else is an infrastructure failure
+    # and reaches the runtime, which records the real cause, rather than this tool
+    # dressing a driver error up as an empty table.
+    raise AssertionError(f"ACTIVITY_READ_REFUSAL_UNCLASSIFIED:{type(exc).__name__}")
+
+
+def build_activity_read_tool(
+    *,
+    activity_api: P6ActivityMasterAPI,
+    idempotency_store: AIActionExecutionIdempotencyStore,
+    transaction_manager: object,
+    project_access: object | None = None,
+    clock: Callable[[], datetime] | None = None,
+) -> AIActionToolDefinition:
+    """Build a read tool over the authoritative Activity Master rows of one project.
+
+    The tool delegates to ``P6ActivityMasterAPI.get`` and ``.list`` and to nothing else, so
+    the grant those methods enforce - ``project.read`` plus the Limited WBS Read narrowing -
+    is the boundary the answer comes from. The API's ``list`` is unbounded, so the page bound
+    is this tool's own job.
+
+    ``project_access`` is the membership-row service the session was authenticated against.
+    The runtime context carries roles and account type but never the branch the project owner
+    selected, and the API narrows only what its ``AuthorizationContext`` says: without this
+    hydration an assistant read would answer from every branch while the same account's
+    Activity Table in the browser shows one. ``None`` leaves the decision to the role tokens
+    alone, which is what a surface with no membership store gets, and the envelope records
+    which of the two the answer came from.
+    """
+    connection = getattr(transaction_manager, "connection", None)
+    repository_connection = getattr(activity_api.repository, "connection", None)
+    idempotency_connection = getattr(idempotency_store, "connection", None)
+    if (
+        connection is None
+        or repository_connection is not connection
+        or idempotency_connection is not connection
+    ):
+        raise AIActionRuntimeError("AI_ACTION_ACTIVITY_TOOL_TRANSACTION_CONNECTION_MISMATCH")
+    read_clock = clock or (lambda: datetime.now(timezone.utc))
+
+    def validate_payload(payload: Mapping[str, object]) -> Mapping[str, object]:
+        return _normalise_read_payload(payload)
+
+    def validate_scope(
+        payload: Mapping[str, object], context: AIActionRuntimeContext
+    ) -> None:
+        # No precondition to check before the read: a project with no activities is an
+        # empty table, which is an answer, and the store refuses a revision it cannot
+        # honour on its own terms.
+        return None
+
+    def execute(
+        payload: Mapping[str, object],
+        proposal: AIActionProposal,
+        idempotency_key: str,
+        context: AIActionRuntimeContext,
+    ) -> Mapping[str, object]:
+        if (
+            proposal.tenant_id != context.tenant_id
+            or proposal.project_id != context.project_id
+            or proposal.project_revision_id != context.project_revision_id
+            or proposal.requested_by != context.subject_id
+        ):
+            raise AIActionRuntimeError("AI_ACTION_ACTIVITY_TOOL_SCOPE_MISMATCH")
+        request = _normalise_read_payload(payload)
+        revision = _read_revision(context)
+        scope = BackendScope(context.tenant_id, context.project_id, revision)
+        auth = AuthorizationContext(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            user_id=context.subject_id,
+            roles=context.roles,
+            account_type=context.account_type,
+        )
+        # The membership row, not the model, decides which branches this caller may see.
+        # ``grant_for`` answers ``None`` for an account with no row, which leaves the
+        # role-token authority exactly where the policy already put it.
+        grant = (
+            None
+            if project_access is None
+            else project_access.grant_for(
+                context.tenant_id, context.project_id, context.subject_id
+            )
+        )
+        if project_access is not None:
+            auth = auth.with_grant(grant)
+        provenance = {
+            "service": "P6ActivityMasterAPI",
+            "service_contract": P6_ACTIVITY_MASTER_API_VERSION,
+            "tools_contract": ACTIVITY_READ_TOOL_CONTRACT_VERSION,
+            "tenant_id": auth.tenant_id,
+            "project_id": auth.project_id,
+            "actor_id": auth.user_id,
+            "caller_project_revision_id": context.project_revision_id,
+            # Which boundary the answer actually came from, stated rather than assumed: a
+            # surface with no membership service decides on role tokens alone, and the
+            # reader of this envelope can see that the branch grant was never applied.
+            "membership_grant_available": project_access is not None,
+            "wbs_scope_limited": auth.wbs_scope_limited,
+            # Measured on the two statements, not assumed: ``list`` selects on the scope's
+            # revision (``activity_master_repository.py:632``) while ``get`` selects on the
+            # id alone and then compares (same module, line 623). The two therefore say no
+            # to a stale revision differently, and the envelope carries the stated revision
+            # so a reader can tell an empty page from a conflict.
+            "revision_scoped_stores": ["activity_master"],
+            "idempotency_key": idempotency_key,
+            "read_at": read_clock().isoformat(),
+        }
+        envelope_base = {
+            "contract_version": ACTIVITY_READ_TOOL_CONTRACT_VERSION,
+            "status": "read",
+            "scope": {"tenant_id": auth.tenant_id, "project_id": auth.project_id},
+            "stated_project_revision": revision,
+            "provenance": provenance,
+        }
+        try:
+            if request["activity_id"] is not None:
+                activity_id = str(request["activity_id"])
+                row = activity_api.get(scope, activity_id, auth_context=auth)
+                found = row is not None
+                return {
+                    **envelope_base,
+                    "kind": "activity_row",
+                    "mode": "single",
+                    "requested_activity_id": activity_id,
+                    "found": found,
+                    "rows": [] if row is None else [row],
+                    "count": 0 if row is None else 1,
+                    # The API cannot tell a missing id from one on a branch this caller
+                    # may not see, by design: a read must not become a probe. The tool
+                    # says which two things the answer covers instead of guessing.
+                    "not_found_reason": (
+                        None
+                        if found
+                        else "no_such_activity_or_hidden_by_limited_wbs_read"
+                    ),
+                    "refusal": None,
+                }
+            rows = [dict(row) for row in activity_api.list(scope, auth_context=auth)]
+            filtered = [
+                row
+                for row in rows
+                if _matches_filters(
+                    row,
+                    wbs_id=request["wbs_id"],  # type: ignore[arg-type]
+                    status=request["status"],  # type: ignore[arg-type]
+                    status_code=request["status_code"],  # type: ignore[arg-type]
+                    search=request["search"],  # type: ignore[arg-type]
+                )
+            ]
+            ordered = _ordered_rows(filtered, sort=str(request["sort"]), direction=str(request["direction"]))
+            limit = int(str(request["limit"]))
+            offset = int(str(request["offset"]))
+            page = ordered[offset : offset + limit]
+            return {
+                **envelope_base,
+                "kind": "activity_page",
+                "mode": "page",
+                "layout": {
+                    "sort": request["sort"],
+                    "direction": request["direction"],
+                    "offset": offset,
+                    "limit": limit,
+                    "filters": {
+                        "wbs_id": request["wbs_id"],
+                        "status": request["status"],
+                        "status_code": request["status_code"],
+                        "search": request["search"],
+                    },
+                },
+                "rows": page,
+                "count": len(page),
+                # The filter's real population beside the bounded slice, so a short page
+                # is never read as the whole table.
+                "matched_activity_count": len(ordered),
+                "project_activity_count": len(rows),
+                "truncated": offset + len(page) < len(ordered),
+                "refusal": None,
+            }
+        except (AuthorizationError, ActivityPersistenceError) as exc:
+            return {
+                **envelope_base,
+                "kind": "activity_row" if request["activity_id"] is not None else "activity_page",
+                "mode": "single" if request["activity_id"] is not None else "page",
+                "rows": [],
+                "count": 0,
+                "found": False if request["activity_id"] is not None else None,
+                "refusal": _read_refusal(exc),
+            }
+
+    return AIActionToolDefinition(
+        tool_name="activity.read",
+        action="read",
+        resource_domain="activities",
+        requires_human_approval=False,
+        validate_payload=validate_payload,
+        validate_scope=validate_scope,
+        execute=execute,
+        description=(
+            "Read the project's activities as the Activity Table holds them: one bounded, sorted, "
+            "filtered page of Activity Master rows, or one activity's whole row when activity_id is "
+            "given. Filters are a WBS id, Status, Status Code and a quick search over id, name and "
+            "short name; sorting is over the stored value, blanks last, ties by activity id. "
+            "Limited WBS Read applies: a hidden activity is indistinguishable from a missing one. "
+            "Needs the project read grant; it never writes and it does not group by WBS."
+        ),
+        input_schema={
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "activity_id": {"type": "string", "minLength": 1},
+                "wbs_id": {"type": "string", "minLength": 1},
+                "status": {"type": "string", "enum": list(ACTIVITY_READ_STATUSES)},
+                "status_code": {"type": "string", "enum": list(ACTIVITY_READ_STATUS_CODES)},
+                "search": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": ACTIVITY_READ_SEARCH_MAX_CHARS,
+                },
+                "sort": {"type": "string", "enum": list(ACTIVITY_READ_SORTS)},
+                "direction": {"type": "string", "enum": list(ACTIVITY_READ_DIRECTIONS)},
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": ACTIVITY_READ_MAX_LIMIT,
+                },
+                "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": ACTIVITY_READ_MAX_OFFSET,
+                },
+            },
+        },
+    )
+
+
+def build_activity_read_runtime(
+    *,
+    activity_master_repository: ActivityMasterRepository,
+    authorization_policy: AuthorizationPolicy,
+    permission_adapter: AIToolPermissionAdapter,
+    transaction_manager: object,
+    clock: Callable[[], datetime] | None = None,
+    checkout_lease: ProjectCheckoutLease | None = None,
+    wbs_repository: WBSMasterRepository | None = None,
+    project_access: object | None = None,
+) -> AIActionRuntime:
+    """Compose the activity read over the same Activity Master API the writes use.
+
+    Unlike the create runtime this one accepts a repository whose ``connection`` is not a
+    ``sqlite3.Connection``: the read issues no DDL and writes no row, so the storage-adapter
+    split that forces the write side onto one engine does not apply to it. That is why the
+    deployed Postgres runtime gains ``activity.read`` where it cannot gain ``progress.read``.
+    """
+    connection = getattr(transaction_manager, "connection", None)
+    repository_connection = getattr(activity_master_repository, "connection", None)
+    if connection is None or repository_connection is not connection:
+        raise AIActionRuntimeError("AI_ACTION_ACTIVITY_TOOL_TRANSACTION_CONNECTION_MISMATCH")
+
+    if isinstance(activity_master_repository, SQLiteActivityMasterRepository):
+        runtime_store = SQLiteAIActionRuntimeStore(connection)
+        idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
+    elif isinstance(activity_master_repository, PostgresActivityMasterRepository):
+        runtime_store = PostgresAIActionRuntimeStore(connection)
+        idempotency_store = PostgresAIActionExecutionIdempotencyStore(connection)
+    else:
+        raise AIActionRuntimeError("AI_ACTION_ACTIVITY_TOOL_STORAGE_ADAPTER_UNSUPPORTED")
+
+    tool = build_activity_read_tool(
+        activity_api=P6ActivityMasterAPI(
+            activity_master_repository,
+            authorization_policy,
+            checkout_lease=checkout_lease,
+            wbs_repository=wbs_repository,
+        ),
+        idempotency_store=idempotency_store,
+        transaction_manager=transaction_manager,
+        project_access=project_access,
+    )
+    return AIActionRuntime(
+        store=runtime_store,
+        permission_adapter=permission_adapter,
+        audit_sink=runtime_store,
+        tools=(tool,),
+        clock=clock,
+        transaction_manager=transaction_manager,
+    )
+
+
 __all__ = [
     "AIActionExecutionIdempotencyStore",
     "SQLiteAIActionExecutionIdempotencyStore",
     "PostgresAIActionExecutionIdempotencyStore",
+    "ACTIVITY_READ_DEFAULT_LIMIT",
+    "ACTIVITY_READ_DEFAULTS",
+    "ACTIVITY_READ_MAX_LIMIT",
+    "ACTIVITY_READ_MAX_OFFSET",
+    "ACTIVITY_READ_SORTS",
+    "ACTIVITY_READ_STATUSES",
+    "ACTIVITY_READ_STATUS_CODES",
+    "ACTIVITY_READ_TOOL_CONTRACT_VERSION",
     "build_activity_create_tool",
     "build_activity_create_runtime",
     "build_activity_update_tool",
     "build_activity_update_runtime",
     "build_activity_delete_tool",
     "build_activity_delete_runtime",
+    "build_activity_read_tool",
+    "build_activity_read_runtime",
 ]

@@ -293,7 +293,7 @@ def synthetic_tools() -> dict:
 
 @pytest.fixture(scope="module")
 def live_tools(tmp_path_factory):
-    """The real 17-tool registry, built once for this module."""
+    """The real 18-tool registry, built once for this module."""
     from test_ai_action_tool_registry import setup as registry_setup
 
     # ``setup`` is a fixture in the stage-1 registry test; its body is reused here so the
@@ -1163,4 +1163,156 @@ def test_an_ambiguously_verbed_request_keeps_the_answer_it_had_before_the_pair(
     assert resolution.status == "clarification", (resolution.code, resolution.reply)
     assert resolution.code == "AMBIGUOUS"
     assert set(resolution.options) == {"/activity.update", "/relationship.update"}, resolution.options
+
+
+# --------------------------------------------------------------------------- #
+# The Activity Table: the third activity-shaped surface, and the first read of it.
+# --------------------------------------------------------------------------- #
+
+
+ACTIVITY_TABLE_SENTENCES = {
+    "fa": "جدول فعالیت‌ها را نشان بده",
+    "en": "show the activity table",
+    "ar": "اعرض جدول الأنشطة",
+    "tr": "aktivite tablosundaki satırları göster",
+    "fr": "affiche le tableau des activités",
+    "de": "die Vorgangsliste anzeigen",
+    "es": "muestrar la tabla de actividades",
+    "ru": "показать таблицу мероприятий",
+    "zh": "显示活动表",
+    "hi": "गतिविधि तालिका दिखाएँ",
+}
+
+# Transcribed from the engine over the tree that registers ``activity.read``, not designed here:
+# the tool publishes its defaults, so an unfiltered request asks for the first page in the
+# table's own order.
+ACTIVITY_TABLE_PAYLOAD = {
+    "activity_id": None,
+    "wbs_id": None,
+    "status": None,
+    "status_code": None,
+    "search": None,
+    "sort": "activity_id",
+    "direction": "asc",
+    "limit": 25,
+    "offset": 0,
+}
+
+
+@pytest.mark.parametrize("code", ASSISTANT_LANGUAGES)
+def test_an_activity_table_request_finds_its_registered_command(code: str, live_tools: dict) -> None:
+    resolution = resolve_request(
+        ACTIVITY_TABLE_SENTENCES[code], tools=live_tools, language=code, today="2026-12-21"
+    )
+    assert resolution.status == "resolved", (code, resolution.code, resolution.reply)
+    assert resolution.command.command_name == "activity.read"
+    assert resolution.language == code
+    assert dict(resolution.command.payload) == ACTIVITY_TABLE_PAYLOAD
+
+
+@pytest.mark.parametrize("code", ASSISTANT_LANGUAGES)
+def test_the_activity_table_answer_survives_the_parsers_json_round_trip(
+    code: str, live_tools: dict
+) -> None:
+    # The command text is handed to the deterministic parser as text, so the payload the
+    # engine built has to be the payload the parser reads back.
+    resolution = resolve_request(
+        ACTIVITY_TABLE_SENTENCES[code], tools=live_tools, language=code, today="2026-12-21"
+    )
+    text = resolution.command.command_text()
+    assert text.startswith("/activity.read ")
+    assert json.loads(text.split(" ", 1)[1]) == ACTIVITY_TABLE_PAYLOAD
+
+
+@pytest.mark.parametrize(
+    "text,wanted_status",
+    [
+        # The status enum is a phrase, and the resolver meets a phrase only with the phrase: an
+        # incidental English preposition inside an unfiltered request must not claim it.
+        ("which activities are in progress", "in progress"),
+        ("list the activities in the activity table", None),
+        ("show the activities table sorted by duration", None),
+    ],
+)
+def test_a_status_phrase_filters_the_table_and_a_bare_word_does_not(
+    text: str, wanted_status: str | None, live_tools: dict
+) -> None:
+    resolution = resolve_request(text, tools=live_tools, language="en", today="2026-12-21")
+    assert resolution.status == "resolved", (text, resolution.code, resolution.reply)
+    assert resolution.command.command_name == "activity.read"
+    payload = dict(resolution.command.payload)
+    assert payload["status"] == wanted_status, text
+    if wanted_status is None and text.startswith("show the activities table sorted"):
+        assert payload["sort"] == "duration_value"
+
+
+def test_a_named_activity_reaches_the_single_row_form(live_tools: dict) -> None:
+    resolution = resolve_request(
+        "activity A-1000", tools=live_tools, language="en", today="2026-12-21"
+    )
+    assert resolution.status == "resolved", (resolution.code, resolution.reply)
+    assert resolution.command.command_name == "activity.read"
+    # The trimmed payload, not the defaults padded back on: the tool states its own defaults
+    # when it reads, and the engine does not invent knobs the engineer did not ask for.
+    assert dict(resolution.command.payload) == {"activity_id": "A-1000"}
+
+
+def test_the_activity_table_read_leaves_a_critical_path_question_with_the_schedule(
+    live_tools: dict
+) -> None:
+    # End-to-end half of the same guard: on today's scoring the fuzzy ``ليست`` hit does not win a
+    # command, so the question stays with the schedule tool. Pinned so a scoring change that lets
+    # it through is a decision someone made, not a surprise. The alias-level control below this
+    # test is the one that fails when ``لیست فعالیت‌ها`` is added back.
+    for language, sentence in (
+        ("fa", "مسیر بحرانی چیست"),
+        ("en", "which activities are on the critical path"),
+    ):
+        resolution = resolve_request(
+            sentence, tools=live_tools, language=language, today="2026-12-21"
+        )
+        assert resolution.status == "resolved", (language, resolution.code, resolution.reply)
+        assert resolution.command.command_name == "schedule.critical_path", (
+            language,
+            resolution.command.command_name,
+        )
+
+
+def test_the_copula_does_not_reach_the_activity_table_through_a_fuzzy_alias() -> None:
+    # The layer where the hazard is measurable. ``لیست فعالیت‌ها`` is kept out of the concept
+    # because a multi-word alias is indexed whole *and* by its parts, and the folded part ``ليست``
+    # is one edit from the folded copula ``چيست``. With that alias present this same call returns
+    # a second hit - ``activity_table``, inexact - which is what makes the omission testable
+    # without waiting on the resolver's scoring. Verified as a mutant: re-adding the alias turns
+    # this test red and leaves the two routing tests above green.
+    hits = concept_hits(tokens("مسیر بحرانی چیست"), language="fa")
+    assert [(hit.concept_id, hit.matched_term, hit.exact) for hit in hits] == [
+        ("critical_path", "مسير بحراني", True)
+    ]
+    assert "activity_table" not in {hit.concept_id for hit in hits}
+
+
+def test_a_persian_status_phrase_is_not_bound_yet(live_tools: dict) -> None:
+    # Measured, not hoped for: the enum values the tool publishes are the API's English tokens, and
+    # the resolver has no per-language spelling of them, so a Persian filter sentence reads the
+    # whole first page instead of the filtered one. The answer is still a correct unfiltered read;
+    # the gap costs the filter. Recorded in the registry document as the engine-side item.
+    resolution = resolve_request(
+        "فعالیت‌های در حال انجام را نشان بده", tools=live_tools, language="fa", today="2026-12-21"
+    )
+    assert resolution.status == "resolved", (resolution.code, resolution.reply)
+    assert resolution.command.command_name == "activity.read"
+    assert dict(resolution.command.payload)["status"] is None
+
+
+def test_the_activity_table_is_annotated_on_its_own_subject_words(live_tools: dict) -> None:
+    # Where the routing above comes from. Dropping the ``activity_table`` concept from
+    # ``intelligence/concepts.py`` turns the ten language ids of the first test above red; dropping
+    # only the hint leaves them green, because the concept alone still reaches the tool - so the
+    # hint is tested as a signature, not as the reason a sentence resolves.
+    from construction_pm.intelligence.language import tool_signature
+
+    signature = tool_signature(live_tools["activity.read"])
+    assert "activity_table" in signature.concepts, signature.concepts
+    assert signature.action == "read", "a read must not look like a write to the grant layer"
 

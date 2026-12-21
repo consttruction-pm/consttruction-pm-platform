@@ -69,7 +69,10 @@ Anonymous sessions therefore discover nothing and invoke nothing, which is the o
 An install that still reports **54** after the Update Progress / Tracking slice (2026-12-21) is
 correct, not stale: the connector composes neither the Update Progress service nor a tracking read
 model, so `progress.read` and `tracking.read` are absent from this surface by design and are verified
-on the preview composition instead. The three-surface arithmetic is gap 6 of
+on the preview composition instead. The Activity Table read (2026-12-21, same day) leaves it at **54**
+for the same kind of reason — no `activity_api` reaches `build_ai_action_tools` on this surface, so no
+activity id is published here and the read is verified on the preview composition (60 capabilities) and
+by its own family suite. The three-surface arithmetic is gap 6 of
 [ASSISTANT_TOOL_REGISTRY.md](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md).
 
 Re-run with:
