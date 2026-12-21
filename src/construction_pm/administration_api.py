@@ -844,6 +844,60 @@ class AdministrationAPI:
         except Exception as exc:
             return self.service.error_dto(exc)
 
+    def consent_email_request(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        """Email on the Status of User Acceptance tab: recorded, not delivered.
+
+        The audience is the rows the tab itself paints whose Status is Rejected
+        or Not Responded - ch.12 printed p.3, "To email users who have rejected or
+        not responded to a consent notice click Email" - so this composes that grid
+        instead of deriving the list a second way, then hands its names to the
+        service. The counts travel with the receipt because they are the numbers
+        the administrator had on screen when they clicked, and ``delivered`` stays
+        false: there is no mail transport in this product, which is what ledger
+        row 113 "Enter email settings" is about.
+        """
+
+        grid = self.consent_acceptance_grid(
+            tenant_id=tenant_id,
+            project_id=project_id,
+            consent_type=consent_type,
+            context=context,
+        )
+        if "rows" not in grid:
+            return grid
+        audience = tuple(
+            str(row["user_id"])
+            for row in grid["rows"]
+            if row["status"] in ("rejected", CONSENT_STATUS_UNRESPONDED)
+        )
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                **self.service.email_consent_notice(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    consent_type=consent_type,
+                    recipients=audience,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                ),
+                "rejected": grid["counts"].get("rejected", 0),
+                "not_responded": grid["counts"].get(CONSENT_STATUS_UNRESPONDED, 0),
+                "directory_available": grid["directory_available"],
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
     def consent_status(
         self,
         *,

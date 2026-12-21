@@ -726,6 +726,16 @@ export type AdministrationPageOptions = {
    * keeps the values it read when the project opened.
    */
   onPreferencesSaved?: (preferences: AdminPreferences) => void;
+  /**
+   * Prints the window the tab is in.
+   *
+   * ch.12 printed p.3 puts Print on the Status of User Acceptance tab, and
+   * everywhere else CUBI prints through the browser's own dialog
+   * (apps/web/src/enterprise/pages/records.ts:240, apps/web/src/main.ts:3635).
+   * The seam is the window call itself, so a runtime that has no window
+   * reports that instead of painting a button that does nothing.
+   */
+  print?: () => void;
 };
 
 function text(locale: string, en: string, fa: string): string {
@@ -2472,6 +2482,55 @@ export async function forgetAllConsentAcceptance(
       consentType: String(result.data.consent_type ?? consentType),
       resetUsers:
         typeof result.data.reset_users === "number" ? result.data.reset_users : 0,
+    },
+  };
+}
+
+export type ConsentEmailReceipt = {
+  consentType: string;
+  recipients: number;
+  rejected: number;
+  notResponded: number;
+  delivered: boolean;
+  transport: string;
+};
+
+/**
+ * Email on the Status of User Acceptance tab (ch.12 printed p.3).
+ *
+ * The server answers with the audience it recorded - the users this tab was
+ * showing as Rejected or Not Responded - and with delivered false, because
+ * there is no mail transport in this product. The client repeats that; nothing
+ * here claims a send.
+ */
+export async function emailConsentNoticeAudience(
+  transport: ApiTransport,
+  context: ProjectContext,
+  consentType: string,
+  idempotencyKey?: string,
+): Promise<ApiResult<ConsentEmailReceipt>> {
+  if (!transport.post) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    adminPath(context, "/consent/email"),
+    { consent_type: consentType },
+    context,
+    idempotencyKey,
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data) || result.data.contract_version !== ADMIN_API_VERSION) {
+    return localError("INVALID_ADMIN_CONSENT_EMAIL");
+  }
+  return {
+    ok: true,
+    data: {
+      consentType: String(result.data.consent_type ?? consentType),
+      recipients:
+        typeof result.data.recipients === "number" ? result.data.recipients : 0,
+      rejected: typeof result.data.rejected === "number" ? result.data.rejected : 0,
+      notResponded:
+        typeof result.data.not_responded === "number" ? result.data.not_responded : 0,
+      delivered: result.data.delivered === true,
+      transport: String(result.data.transport ?? ""),
     },
   };
 }
@@ -6972,9 +7031,10 @@ export function mountWorkspaceAdministrationPage(
    * Admin, Consent Notices, Status of User Acceptance tab (ch.12 printed p.3).
    *
    * ch.14 printed p.168 names the columns — Personal Name, Status, Modified Date,
-   * User Email Address and Office Phone — and the one command the server owns,
-   * Forget All User Acceptance, which sets this type back to Not Responded for
-   * every user. Email and Print act on that list in the desktop client.
+   * User Email Address and Office Phone — and three commands. Forget All User
+   * Acceptance and Email are writes this server owns; Email records the audience
+   * the tab is showing rather than delivering anything, because no mail
+   * transport exists. Print is the window's own dialog over this very table.
    */
   function renderConsentStatus(): string {
     if (state.consentAcceptanceError) {
@@ -7003,11 +7063,18 @@ export function mountWorkspaceAdministrationPage(
       (status) =>
         `<span data-admin-consent-count="${status}">${escapeHtml(consentStatusText(say, status))}: ${grid.counts[status] ?? 0}</span>`,
     ).join(" ");
-    // p.168: the command belongs to the type the tab is showing, so it is the one
-    // thing that resets, and no other type loses its answers.
+    // p.168: Forget All belongs to the type the tab is showing, so it is the one
+    // thing that resets, and no other type loses its answers. p.3 adds Email, which
+    // addresses the rows that are not Accepted; it is a write, so it keeps the same
+    // ceiling. Print is the list itself and every viewer of the tab has it.
     const forget = canAdmin
-      ? `<div class="cp-calendar-panel-actions"><button type="button" data-admin-consent-forget-all="${escapeHtml(grid.consentType)}" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Forget All User Acceptance", "فراموش کردن پذیرش همهٔ کاربران"))}</button></div>`
+      ? `<button type="button" data-admin-consent-forget-all="${escapeHtml(grid.consentType)}" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Forget All User Acceptance", "فراموش کردن پذیرش همهٔ کاربران"))}</button>`
       : "";
+    const email = canAdmin
+      ? `<button type="button" data-admin-consent-email="${escapeHtml(grid.consentType)}" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Email", "ایمیل"))}</button>`
+      : "";
+    const printButton = `<button type="button" data-admin-consent-print="${escapeHtml(grid.consentType)}">${escapeHtml(say("Print", "چاپ"))}</button>`;
+    const commands = `<div class="cp-calendar-panel-actions">${forget}${email}${printButton}</div>`;
     const table = grid.rows.length
       ? `<div class="cp-table-scroll"><table class="cp-register-table"><thead><tr><th>${escapeHtml(say("Personal Name", "نام شخصی"))}</th><th>${escapeHtml(say("Status", "وضعیت"))}</th><th>${escapeHtml(say("Modified Date", "تاریخ تغییر"))}</th><th>${escapeHtml(say("User Email Address", "پست الکترونیکی کاربر"))}</th><th>${escapeHtml(say("Office Phone", "تلفن محل کار"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<div class="cp-calendar-empty" data-admin-consent-acceptance-empty>${escapeHtml(
@@ -7024,7 +7091,7 @@ export function mountWorkspaceAdministrationPage(
             "ثبت کاربران در دسترس نیست، پس فقط کاربرانی که پاسخ داده‌اند فهرست می‌شوند و نام، پست و تلفن آن‌ها خالی می‌ماند.",
           ),
         )}</p>`;
-    return `${chooser}<p class="cp-register-notice" data-admin-consent-acceptance-counts>${counts}</p>${forget}${fallback}${table}`;
+    return `${chooser}<p class="cp-register-notice" data-admin-consent-acceptance-counts>${counts}</p>${commands}${fallback}${table}`;
   }
 
   function renderPeriods(): string {
@@ -7550,6 +7617,70 @@ export function mountWorkspaceAdministrationPage(
         );
         await reloadCurrencies();
       })();
+      return;
+    }
+    const consentEmail = target.closest<HTMLElement>(
+      "[data-admin-consent-email]",
+    )?.dataset.adminConsentEmail;
+    if (consentEmail && canAdmin) {
+      // ch.12 printed p.3: "To email users who have rejected or not responded to
+      // a consent notice click Email." The button names an audience; the record of
+      // it is what the platform can honestly do without a mail transport.
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await emailConsentNoticeAudience(transport, context, consentEmail);
+        state.busy = false;
+        if (!result.ok) {
+          notice(
+            "error",
+            `${say("The e-mail request was not recorded", "درخواست ایمیل ثبت نشد")} — ${consentFailure(say, result.error.code)}`,
+          );
+          await showConsentAcceptance(consentEmail);
+          render();
+          return;
+        }
+        notice(
+          "ok",
+          say(
+            `E-mail request recorded for ${result.data.recipients} user(s) who had rejected or not responded to this notice (p. 3); nothing was sent, because this product has no mail transport.`,
+            `درخواست ایمیل برای ${result.data.recipients} کاربر که این اعلام رضایت را رد کرده یا پاسخ نداده‌اند ثبت شد (ص ۳); هیچ پیامی فرستاده نشد، زیرا این محصول فرستندهٔ ایمیل ندارد.`,
+          ),
+        );
+        render();
+      })();
+      return;
+    }
+    const consentPrint = target.closest<HTMLElement>(
+      "[data-admin-consent-print]",
+    )?.dataset.adminConsentPrint;
+    if (consentPrint) {
+      // ch.12 printed p.3 gives the button; the desktop client printed the window,
+      // and so does CUBI everywhere else. What is on the page is the list itself.
+      const view = (globalThis as { window?: { print?: () => void } }).window;
+      const printWindow = view?.print;
+      const run =
+        options.print ?? (typeof printWindow === "function" ? () => printWindow() : null);
+      if (!run) {
+        notice(
+          "error",
+          say(
+            "This window cannot open a print dialog.",
+            "این پنجره نمی‌تواند پنجرهٔ چاپ را باز کند.",
+          ),
+        );
+        render();
+        return;
+      }
+      run();
+      notice(
+        "ok",
+        say(
+          "The acceptance list was handed to the print dialog (p. 168).",
+          "فهرست پذیرش به پنجرهٔ چاپ سپرده شد (ص ۱۶۸).",
+        ),
+      );
+      render();
       return;
     }
     const consentForget = target.closest<HTMLElement>(
