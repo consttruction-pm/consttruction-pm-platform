@@ -66,6 +66,12 @@ no CUBI variables, and speaks real JSON-RPC to the child:
 Anonymous sessions therefore discover nothing and invoke nothing, which is the owner's
 "هیچ دسترسی ناشناس یا مشترک مجاز نیست" requirement, tested rather than asserted.
 
+An install that still reports **54** after the Update Progress / Tracking slice (2026-12-21) is
+correct, not stale: the connector composes neither the Update Progress service nor a tracking read
+model, so `progress.read` and `tracking.read` are absent from this surface by design and are verified
+on the preview composition instead. The three-surface arithmetic is gap 6 of
+[ASSISTANT_TOOL_REGISTRY.md](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md).
+
 Re-run with:
 
 ```
