@@ -340,6 +340,23 @@ async function main() {
     await scenario("04b", "شبکهٔ ماه برای تقویم جلالی همان ماه جلالی را با تاریخ‌های ISO می‌سازد", async () => {
       await selectCalendar(page, newId);
       await selectTab(page, "month");
+      /* The month grid opens on the current Jalali month; walk it to Aban 1405 (2026-10-23 .. 2026-11-21) with
+         the grid's own prev/next controls so the scenario is not tied to the wall-clock month it runs in (it
+         was written in Aban 1405 and failed on 2026-12-21 when the grid opened on Azar). */
+      for (let step = 0; step < 24; step += 1) {
+        const probe = await page.evaluate(calendarState);
+        const first = probe.monthDays[0]?.date ?? "";
+        if (first === "2026-10-23") break;
+        const direction = first > "2026-10-23" ? "prev" : "next";
+        const stepped = await page.evaluate(`(() => {
+          const button = document.querySelector('[data-calendar-month-nav="${direction}"]');
+          if (!button) return false;
+          button.click();
+          return true;
+        })()`);
+        assert(stepped, "month navigation control is missing");
+        await sleep(250);
+      }
       const state = await page.evaluate(calendarState);
       assert(state.monthTitle, "month title is missing");
       assert(/۱۴۰۵|1405/.test(state.monthTitle), `Jalali year missing from ${state.monthTitle}`);
