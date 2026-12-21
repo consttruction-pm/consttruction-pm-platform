@@ -155,3 +155,40 @@ def test_formula_audit_tied_timestamps_preserve_insertion_order() -> None:
     )
     # Identical timestamps must not fall back to random event-ID ordering.
     assert [event.formula_version for event in events] == ["1.0", "2.0"]
+
+
+def _top_level_definition_names(source: str) -> list[str]:
+    import ast
+
+    tree = ast.parse(source)
+    return [
+        node.name
+        for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+    ]
+
+
+def test_shipped_module_defines_each_name_once() -> None:
+    """One merge left a second byte-identical `_audit_dto` behind; Python kept the last.
+
+    The duplicate was invisible to every behaviour test, so the guard is
+    structural: parse the shipped file and refuse any name defined twice.
+    """
+
+    import construction_pm.p6_formula_definition_api as module
+
+    path = module.__file__
+    assert path, path
+    source = open(path, encoding="utf-8").read()
+    names = _top_level_definition_names(source)
+    assert len(names) == len(set(names)), [n for n in names if names.count(n) > 1]
+
+
+def test_the_structure_guard_refuses_a_planted_duplicate() -> None:
+    """Negative control: the guard above is only worth writing if it can fail."""
+
+    names = _top_level_definition_names(
+        "def _audit_dto(event):\n    return {}\n\n\ndef _audit_dto(event):\n    return {}\n"
+    )
+    assert names == ["_audit_dto", "_audit_dto"]
+    assert len(names) != len(set(names))
