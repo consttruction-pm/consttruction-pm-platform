@@ -9302,7 +9302,7 @@ header, :6045-6048 the row "Shows or hides the Activity Usage Spreadsheet in the
 *Displays by default? = No*, :6096 the footer). Footers :19639/:19692/:19749 pin those chunks to pp.
 36/37/38.
 
-**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (919 lines, blob `a2dae7d2a94`,
+**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (921 lines, blob `3040b049113`,
 contract `cubi-activity-usage-spreadsheet-top-v26.v1`), seven scenarios against a managed preview the
 harness boots itself (own temporary SQLite, `--reset`, no `CUBI_PREVIEW_URL`, no mocks), plus this
 register row. No product behaviour changes: `git diff --name-only 2adf26403 HEAD` names this harness, the
