@@ -41,10 +41,10 @@ paints `#111` ink for a white bar, and the two met in the browser, not in the fi
 now walks the served DOM (`getComputedStyle`) and grades each sampled element against the worst
 surface in its own paint chain, so a repaint that forgets its ink goes red.
 
-Ten CI dispatches have run on this harness so far, nine of them witnesses, and each one is a real verdict rather
+Eleven CI dispatches have run on this harness so far, ten of them witnesses, and each one is a real verdict rather
 than a step:
 
-`verdicts.txt` carries them, nine in all. The short version: run 50775368243 failed on the instrument (the
+`verdicts.txt` carries them, ten in all. The short version: run 50775368243 failed on the instrument (the
 sweep sampled fewer pairs than its own floor assumed, so the floor was taken from the measured
 page instead of an assumed one); run 50777725978 failed on the product but named only `CUBI<1.26`,
 which is not an actionable diagnosis, so the harness was made to report element, container, CSS
@@ -407,9 +407,10 @@ VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=d3a43dfdf
 ```
 
 Both jobs succeeded (`plan`, `witness (workspace-theme-contrast-v26.mjs)`); the artifact
-`workspace-theme-contrast-v26.mjs-witness-ci-50917893445` is 4 713 023 bytes over 11 screenshots, the preview
-server log and the harness log; `exceptions=0 consoleErrors=0 apiFailures=0`. Nine dispatches in total, eight
-witnesses and one refused at `plan` for a missing `.mjs` suffix.
+`workspace-theme-contrast-v26.mjs-witness-ci-50917893445` is 4 713 023 bytes over 10 screenshots, the preview
+server log and the harness log; `exceptions=0 consoleErrors=0 apiFailures=0`. Ten dispatches in total at that point, nine
+witnesses and one refused at `plan` for a missing `.mjs` suffix; run 50926476782, recorded below, is the
+eleventh and the one that grades the tree this unit lands as.
 
 The claim this row makes rests on two numbers from that artifact rather than on the local arithmetic. The reload
 sweep that stopped the previous run graded 30 text pairs on graphite after reload with `offenders=[]`, and its
@@ -422,6 +423,36 @@ text sweeps now each measure 45 pairs at the same min 5.14, while the six UI swe
 The white field box (`#5f6b7a` on `#fff`, 5.44:1) stays the one premise of the sixth repair that is arithmetic
 only, because the served identity strip renders the transparent variant; it is graded in the test file, and the
 next skin sweep that samples a non-identity empty field closes it the same way this one did.
+
+## The witness that grades the tree that lands - run 50926476782, GREEN
+
+```
+FILE workspace-theme-contrast-v26/report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0
+     gitHead=832486240 testedCodeSha=832486240 capturedAt=2026-12-21T23:37:45.205Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=832486240
+```
+
+The green run above certified `d3a43dfdf`, a commit inside the PR. `origin/main` then moved to `1650b36a8`
+(TOOLS-004, another line-5 unit), and taking that into this branch carried seven `apps/web` paths - among them
+`workspace-activity-details.ts`, the file that renders `#cp-details`, which is where the sixth repair's
+empty-state placeholder paints. From that moment the run that closed the unit described a DOM the PR no longer
+ships, so the harness was dispatched again on the merge commit `832486240` rather than the row being promoted on
+the older certificate.
+
+The merged tree paints what the first green tree painted: 45 text pairs per skin at min 5.14 with `offenders=[]`
+on all six skins, UI minima 4.16 / 9.90 / 9.03 / 6.07 / 7.93 / 7.98 against the 3.0 floor, and the reload sweep at
+30 pairs over the same eight containers, the repaired placeholder still reading
+`css=rgb(95, 107, 122) painted=#5f6b7a@#f7f9fc=5.14/1surfaces min 4.5`. Another line's expense and job-service
+panels therefore move nothing in this row's paint, which is the finding, not a formality: the promotion rests on
+the merged head, and `832486240` is a merge commit, so landing #2651 with a merge - not a squash - leaves the
+witnessed head an ancestor of `main` by id. Docs-only commits sit above it, proven empty under `apps/`, `src/`,
+`tests/` and `shared/`.
+
+Every local gate was re-measured on that merged tree before the dispatch spent a queue slot:
+`workspace-contrast.test.ts` 26/26, `ws010-colour-check.mjs` `ARITH 495/495 failures=0`, `ws010-ink-mutants.mjs`
+`RESTORED exit=0 sha=true`, `ws010-run-eval-bodies.mjs` 20 bodies / 0 runtime errors / 6 of 6 plants caught,
+`ws010-alias-control.mjs` `RESTORED sha-equal=true (2ef8b80102ba)`, the published sheet byte-equal at 579 552 B,
+and `line5-closure-census.mjs` `GREEN` at `register=82 rows, line-5 verified=15`.
 
 ## Scripts here
 

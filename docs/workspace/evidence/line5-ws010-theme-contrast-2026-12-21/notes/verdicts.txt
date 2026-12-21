@@ -294,7 +294,7 @@ run 50917893445  head d3a43dfdf  captured 2026-12-21T22:48:10.019Z  GREEN witnes
        scenarios=12 pass=12 fail=0 gitHead=d3a43dfdf testedCodeSha=d3a43dfdf
        capturedAt=2026-12-21T22:48:10.019Z
   Artifact: workspace-theme-contrast-v26.mjs-witness-ci-50917893445 (4 713 023 bytes,
-  11 screenshots, preview-server.log, harness log). jobs plan + witness both success;
+  10 screenshots, preview-server.log, harness log). jobs plan + witness both success;
   run concluded success at 2026-12-21T22:48:49Z. exceptions=0 consoleErrors=0 apiFailures=0.
   evidence: the reload sweep that failed run 50911258153 now records 30 text pairs on
          graphite-after-reload, min 5.14, offenders=[], containers=.cp-titlebar,
@@ -314,3 +314,38 @@ run 50917893445  head d3a43dfdf  captured 2026-12-21T22:48:10.019Z  GREEN witnes
   census: ten dispatches, nine witnesses, one refused at plan. Scenario 11 reaches its
          assert on the first pass, so all 12 scenarios have now executed green on a main-
          reachable head (d24190270 merged origin/main into this branch before d3a43dfdf).
+
+run 50926476782  head 832486240  captured 2026-12-21T23:37:45.205Z  GREEN witness
+  VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=832486240
+  FILE workspace-theme-contrast-v26/report.json verdict=GREEN status=passed
+       scenarios=12 pass=12 fail=0 gitHead=832486240 testedCodeSha=832486240
+       capturedAt=2026-12-21T23:37:45.205Z
+  Artifact: workspace-theme-contrast-v26.mjs-witness-ci-50926476782 (4 713 048 bytes,
+  10 screenshots, preview-server.log, harness log). jobs plan + witness both success.
+  exceptions=0 consoleErrors=0 apiFailures=0.
+  why a second green run was owed: main moved to 1650b36a8 (TOOLS-004) after the first
+         one, and taking it into this branch brought seven apps/web paths with it -
+         job-services-api.ts, job-services-api.test.ts, workspace-job-services.ts,
+         workspace-expenses.ts, workspace-expenses.test.ts, workspace-activity-details.ts
+         and workspace-activity-details.test.ts. The last one is the file that renders
+         #cp-details, which is where the sixth repair's placeholder lives, so the DOM run
+         50917893445 graded was no longer the DOM this PR ships. A witness is only worth
+         what its head is worth: the row is promoted on the merged tree, not on a head
+         that the merge left behind.
+  evidence: the merged tree paints exactly what the first green run painted - 45 text
+         pairs per skin at min 5.14 with offenders=[] on all six skins, UI minima
+         4.16 / 9.90 / 9.03 / 6.07 / 7.93 / 7.98 against the 3.0 floor, and the reload
+         sweep at 30 pairs over the same eight containers, the repaired placeholder still
+         printed as "Not available #cp-details on <span.cp-detail-value.is-empty>
+         css=rgb(95, 107, 122) painted=#5f6b7a@#f7f9fc=5.14/1surfaces min 4.5". Another
+         line's expense and job-service panels therefore move nothing in this row's paint.
+  gates: re-measured on 832486240 after the merge - workspace-contrast.test.ts 26/26,
+         ws010-colour-check.mjs ARITH 495/495 failures=0, ws010-ink-mutants.mjs RESTORED
+         exit=0 sha=true, ws010-run-eval-bodies.mjs 20 bodies / 0 runtime errors / 6 of 6
+         plants caught, ws010-alias-control.mjs RESTORED sha-equal=true (2ef8b80102ba) and
+         17 named FAILs per plant, apps/web/public/styles.css byte-equal at 579 552 B,
+         line5-closure-census.mjs GREEN at register=82 rows / line-5 verified=15.
+  census: eleven dispatches, ten witnesses, one refused at plan. 832486240 is a merge
+         commit, so merging #2651 (not squashing it) leaves the witnessed head an ancestor
+         of main by id; docs-only commits sit above it, proven empty under apps/, src/,
+         tests/ and shared/.

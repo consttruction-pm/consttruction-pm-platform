@@ -3555,16 +3555,16 @@ with `LINE5_CENSUS_CONTROL=1` refusing all six plants. `scenario-register-row-sy
 row out of the downloaded artifact rather than from the prose above, with `CB53_SYNC_CONTROL=1` refusing all six of
 its plants.
 
-**The witness.** Ten dispatches, nine of them witnesses, and `notes/verdicts.txt` carries all nine: 50775368243
+**The witness.** Eleven dispatches, ten of them witnesses, and `notes/verdicts.txt` carries all ten: 50775368243
 (the harness's own floor, not the product), 50777725978 (`CUBI<1.26` — undiagnosable, so offender reporting became
 element-shaped), 50782596960 (the titlebar named), 50786253354 (titlebar proved, two more rules of the same class),
 50797296728 (the chip's mirror image), 50808445839 (scenario 06's first run, the ring), 50822151805 (ring proved,
 scenario 07's first run, the token-text read), 50911258153 (painted read proved, 08/09/10's first run, the
-placeholder) and 50917893445 GREEN 12/12. The tenth, 50917104253, was refused at `plan` with
+placeholder) and 50917893445 GREEN 12/12, that being the tenth dispatch. The ninth, 50917104253, was refused at `plan` with
 `HARNESS_NOT_ON_TARGET`: the workflow tests the `harness` input verbatim against `apps/web/e2e/<input>`, so the
 suffix is part of the name. It is recorded rather than erased so a red line in the Actions history cannot be
 mistaken for a failed witness. The green artifact
-(`workspace-theme-contrast-v26.mjs-witness-ci-50917893445`, 4,713,023 bytes, 11 screenshots) records 45 text pairs
+(`workspace-theme-contrast-v26.mjs-witness-ci-50917893445`, 4,713,023 bytes, 10 screenshots) records 45 text pairs
 per skin at min 5.14 with `offenders=[]`, UI minima 4.16 / 9.90 / 9.03 / 6.07 / 7.93 / 7.98 against the 3.0 floor,
 and the reload sweep at 30 pairs over eight containers including
 `Not available #cp-details on <span.cp-detail-value.is-empty> css=rgb(95, 107, 122) painted=#5f6b7a@#f7f9fc=5.14/1surfaces min 4.5`
@@ -3577,9 +3577,5 @@ identity strip renders the transparent variant, so the browser never samples tha
 capped set of visible pairs per skin, not every element on screen. The icon registry's completeness stays with
 `workspace-icons.test.ts`, which this harness does not drive: the browser grades icon *contrast*, not the
 catalogue. Matrix line 40 moves WIRED_WRITE → VERIFIED because that row named the six-skin re-capture as its only
-gap, and the register row is VERIFIED because the sync tool read it off the artifact. The witnessed head is a
-commit inside this PR, so a squash merge leaves it unreachable from `main` by id: `d3a43dfdf` is graded by the
-run, and the commits on top of it are documentation only — `git diff --name-only d3a43dfdf..HEAD` for this branch
-lists `docs/` paths and nothing under `apps/` or `src/`, which is the check that makes the served bytes the landed
-bytes. Landing is recorded here once PR #2651 merges.
+gap, and the register row is VERIFIED because the sync tool read it off the artifact. The witnessed head moved once, and why it moved is part of this record. The first green run graded `d3a43dfdf`, a commit inside this PR. Merging `origin/main` at `1650b36a8` then took seven `apps/web` paths into the branch, one of them `workspace-activity-details.ts` — the surface the sixth repair's empty-state placeholder paints on — so the DOM the run had graded was no longer the DOM that would land. The harness was re-dispatched on that merge commit `832486240`: run 50926476782 answers `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=832486240` at `verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=832486240 testedCodeSha=832486240 capturedAt=2026-12-21T23:37:45.205Z`, and the artifact `workspace-theme-contrast-v26.mjs-witness-ci-50926476782` (4,713,048 bytes, 10 screenshots) repeats the first green run's paint exactly — 45 text pairs per skin at min 5.14 with `offenders=[]`, UI minima 4.16 / 9.90 / 9.03 / 6.07 / 7.93 / 7.98 against the 3.0 floor, and the reload sweep's 30 pairs over eight containers carrying `painted=#5f6b7a@#f7f9fc=5.14` for the repaired placeholder. Every gate in the paragraph above was re-run on that merged tree, and the census still prints `GREEN`. `832486240` is a merge commit, so landing #2651 with a merge makes it an ancestor of `main` by id rather than only by bytes, and `git diff --name-only 832486240..HEAD` for this branch lists `docs/` paths and nothing under `apps/`, `src/`, `tests/` or `shared/` — which is the check that makes the served bytes the landed bytes. Landing is recorded here once PR #2651 merges.
 
