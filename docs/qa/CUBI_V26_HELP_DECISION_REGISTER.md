@@ -811,8 +811,8 @@ scoped to the modes the stored section marks (`modes_replaced` at
 again, and the earlier mode's rows survive. Removal is therefore a command the
 operator states —
 `DELETE /api/projects/<project_id>/p6/summarize/spreads`
-(`src/construction_pm/http/project_lifecycle_routes.py:1100` handler,
-`:1116-1131` verb gate, `:1231-1291` branch) — and never a side effect of a run
+(`src/construction_pm/http/project_lifecycle_routes.py:1107` handler,
+`:1131-1138` verb gate, `:1238-1298` branch) — and never a side effect of a run
 or of clearing a checkbox. Turning the sentence into an automatic cleanup would
 have the dialog delete rows the page says the product leaves standing.
 
@@ -844,13 +844,13 @@ any previously calculated summary values."
 describes that roll. So `remove_periods` reads the state row for a
 compare-and-set and writes it back exactly as it was, the way `replace_periods`
 already leaves it (`src/construction_pm/summarize_persistence.py:468`, SQLite
-store method `:1002`, Postgres twin
-`src/construction_pm/summarize_postgres.py:484`): a deletion that erased rows a
+store method `:1006`, Postgres twin
+`src/construction_pm/summarize_postgres.py:500`): a deletion that erased rows a
 roll never wrote must not redate that roll, and it must not quietly succeed
 against a screen the operator has since changed. `expected_revision` is
 optional — the page prints no confirmation step, so naming no revision deletes —
 while a stale one answers `SUMMARIZE_REVISION_CONFLICT` at 409 with every row
-standing (`src/construction_pm/http/project_lifecycle_routes.py:1256-1265`).
+standing (`src/construction_pm/http/project_lifecycle_routes.py:1269-1272`).
 
 **Removing a mode the register does not hold is an empty success.** Help prints
 no error for it and no warning, and the command is idempotent by construction:
@@ -864,7 +864,7 @@ non-divergences.** Page 6's third bullet says that with no financial period
 calendars the option is selectable "but data will not be summarized by financial
 period", which is what the code does: the mode drops out of what the run
 overwrites, so an earlier dictionary's spreads survive untouched
-(`src/construction_pm/summarize.py:586-590`), and the run reports
+(`src/construction_pm/summarize.py:586-592`), and the run reports
 `financial-periods-not-defined` (`:102`, emitted `:592`) instead of inventing a
 bucket. A day outside a dictionary that does exist is counted
 (`uncovered_days` at `:702`) and named (`financial-periods-out-of-range` at
@@ -873,7 +873,7 @@ away keep what they stored before (`:596-604`) — the same rule the per-mode
 delete obeys. The audit record of one granted removal is the single row
 `summarize.spreads.removed` naming modes, rows_removed, rows_per_mode,
 standing_per_mode and record_revision
-(`src/construction_pm/http/project_lifecycle_routes.py:1268-1282`).
+(`src/construction_pm/http/project_lifecycle_routes.py:1275-1289`).
 
 **Held, with its reason:** no "remove all spreads" control, no
 per-activity/per-resource split, and no undo. p.6 prints one sentence and no
@@ -887,10 +887,10 @@ reports `SUMMARIZE_TRANSPORT_DELETE_UNAVAILABLE`
 gone.
 
 Status: implemented. The route branch
-(`src/construction_pm/http/project_lifecycle_routes.py:1231-1291`), the payload
+(`src/construction_pm/http/project_lifecycle_routes.py:1238-1298`), the payload
 contract (`src/construction_pm/summarize.py:1031-1066`), the mode binding and
 the two store twins (`src/construction_pm/summarize_persistence.py:446-465`,
-`:468`, `:1002`; `src/construction_pm/summarize_postgres.py:484`), and the
+`:468`, `:1006`; `src/construction_pm/summarize_postgres.py:500`), and the
 dialog's removal table (`apps/web/src/workspace-summarize.ts:977`, `:997`,
 `:1219`; `apps/web/src/workspace-dialogs.ts:2803-2839`, `:2999`;
 `apps/web/src/main.ts:5717-5767`) are this unit's. Witnesses:
