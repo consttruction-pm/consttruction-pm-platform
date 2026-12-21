@@ -9002,7 +9002,7 @@ of code hierarchy levels (P6 Professional Only)", register printed p. 460, guide
 ceilings defined on pp. 44-45). This row supplies it on the full-stack preview (`construction_pm.preview`
 booted by the harness with no `CUBI_PREVIEW_URL`, temporary SQLite `--reset`, admin persona, `http://
 127.0.0.1:65450`, no mocks and no fixture standing in for the read model):
-`apps/web/e2e/code-separator-ceilings-v26.mjs` (988 lines, blob `6803ef23625`, contract
+`apps/web/e2e/code-separator-ceilings-v26.mjs` (997 lines, blob `175f22f43ed`, contract
 `cubi-code-separator-ceilings-v26.v1`), six scenarios, 6 of 6 pass, verdict GREEN on head `27223189b`
 (`status=passed scenarios=6 pass=6 fail=0`, `gitHead=testedCodeSha=27223189b`).
 

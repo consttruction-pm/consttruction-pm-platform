@@ -943,6 +943,16 @@ async function main() {
   } catch (error) {
     threw = error;
   } finally {
+    // Release before the write, the way CB-58 pins it: a preview stopped after the artifact is serialised can
+    // keep the runner's port while the stamp certifies only the survivors. The release is caught here rather
+    // than left to throw, because the artifact is the more valuable half of a red run.
+    let releaseFailure = null;
+    try {
+      if (chrome?.stop) await chrome.stop();
+      if (witness?.stop) await witness.stop();
+    } catch (error) {
+      releaseFailure = error;
+    }
     if (report) {
       // A leg that threw never records itself, and stampWitnessReport (witness-boot.mjs:74-82)
       // would then certify the surviving three as `status=passed scenarios=3`. The CI verdict step
@@ -974,8 +984,7 @@ async function main() {
       writeFileSync(join(outDir, "witness.json"), JSON.stringify(report, null, 2));
       log(`\nreport: ${join(outDir, "witness.json")}`);
     }
-    if (chrome?.stop) await chrome.stop();
-    if (witness?.stop) await witness.stop();
+    if (releaseFailure) log(`release: ${String(releaseFailure?.message ?? releaseFailure)}`);
   }
   if (threw) {
     log(`FAILED: ${threw?.stack ?? threw}`);
