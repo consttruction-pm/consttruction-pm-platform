@@ -9272,7 +9272,11 @@ status stays **WIRED_READ**, so the top-layout display still waits on its browse
 still does on this host; rows 85 and 86 on this line carry them, and nothing is claimed for them in this
 one. WS-003 (`32262b5d1`, #2638) merged underneath this branch while it was open and added the Help
 Ch.2 Top Layout toolbar family, which is the third route to that same pane. Production carries this
-harness only as a committed test. The living section above the limit does not move: the limit stays
+harness only as a committed test, and the promotion read of this line confirms the landing moved the served
+code: `dpl_4qqA4jmyZSbyFX7MG9fXnQvijF1A` = `2adf26403` (created 06:26:52.734Z, READY 06:27:51.390Z) was
+production when row 85 was drafted, and the 09:53Z read finds production advanced to
+`dpl_FJ6fF6ACNkumHWcz3BheHpve3SEf` = `7ff6c1bf3` (READY 07:23:39.581Z), while main's tip `953d1c073` has no
+production row in that same read - its delta is one e2e harness, so nothing served changes. The living section above the limit does not move: the limit stays
 396, the headings of rows 76 to 83 stay at 8226, 8328, 8418, 8558, 8632, 8737, 8803 and
 8874, and this row's heading sits at 8997 among 84 `## ` headings in
 9278 lines.
@@ -9284,10 +9288,11 @@ Spreadsheet and its two spreadsheet test files, but line 3's evidence for it is 
 (`docs/workspace/evidence/line3-act015-top-spreadsheet-2026-12-21/register.md`) whose status stays
 **WIRED_READ** - no served-preview browser witness. WS-003 (`32262b5d1`, #2638) then shipped the Help
 Ch. 2 Top Layout toolbar, Help's *third* route to the same pane. Neither existing harness covers it:
-`activity-usage-v26.mjs` (564 lines, 11 scenarios) drives the Layout Options dialog
-(`data-layout-options-open` at :155, `data-layout-options-dialog` at :157, close at :320, :338, :347) and
+`activity-usage-v26.mjs` - 794 lines and 11 scenarios after main's own `953d1c073` (#2645) re-armed it on the
+field contract - drives the Layout Options dialog
+(`data-layout-options-open` at :197, `data-layout-options-dialog` at :199, close at :362 and :380) and
 prints 0 hits for `data-top-layout` and 0 for `top.usage-spreadsheet`/`cp-usage-top`, so it walks the
-bottom views only; and 0 of the checkout's other 119 `apps/web/e2e/*-v26.mjs` harnesses name
+bottom views only; and 0 of the checkout's other 120 `apps/web/e2e/*-v26.mjs` harnesses name
 `top.usage-spreadsheet` or `cp-usage-top` at all, so the rail route lived only in
 `workspace-desktop-shell.test.ts:1451-1455`, which asserts the menu entry exists without painting it. The
 pane's markup is one `cp-usage-top` literal each in `workspace-activity-usage.ts` and `workspace-view.ts`,
@@ -9302,25 +9307,30 @@ header, :6045-6048 the row "Shows or hides the Activity Usage Spreadsheet in the
 *Displays by default? = No*, :6096 the footer). Footers :19639/:19692/:19749 pin those chunks to pp.
 36/37/38.
 
-**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (921 lines, blob `3040b049113`,
+**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (991 lines, blob `c4b0fc1ecea`,
 contract `cubi-activity-usage-spreadsheet-top-v26.v1`), seven scenarios against a managed preview the
 harness boots itself (own temporary SQLite, `--reset`, no `CUBI_PREVIEW_URL`, no mocks), plus this
-register row. No product behaviour changes: `git diff --name-only 2adf26403 HEAD` names this harness, the
-register and the comment line in `apps/web/src/workspace-code-dictionary.test.ts`, and the bundle stays the
-6,393,026 bytes row 84 landed with.
+register row. No product behaviour changes: `git diff --name-only origin/main HEAD` names this harness, the
+register and the comment line in `apps/web/src/workspace-code-dictionary.test.ts`, and the bundle this row
+rebuilds is 6,393,318 bytes - 292 bytes above the 6,393,026 row 84 landed, the difference belonging to
+main's own `7ff6c1bf3` (#2637) rather than to anything here, since no file under `apps/web/src` outside that
+one test comment moves in this delta.
 
 **What the seven scenarios prove**, each recorded in the artifact and each failing the run if its own
 predicate is false. 01 - the window opens on the layout Help prints as the default, `table-gantt`: Ch. 2's
 Top Layout Toolbar table gives *Displays by default? = Yes* to both the table row
 ("Shows or hides the table view in the top layout", pages.txt:6012-6014) and the Gantt row (:6015-6017),
-inside the chunk whose footer reads "Page 78 of 93" (:6034), and `workspace-desktop-shell.ts:1581` falls
+inside the chunk whose footer reads "Page 78 of 93" (:6034), and `workspace-desktop-shell.ts:1577` falls
 back to `"table-gantt"` when nothing is stored. The same scenario shows `#cp-usage-top` absent, 0 stored
 assignment periods and 0 non-session writes from merely reading the window, then opens the bar and asserts
 its `[data-top-layout]` select carries exactly the seven `TOP_VALUES` entries in order, with the three
 bottom-only ones disabled and each title citing the page Help names (pp. 27, 29 and 40 of 48) while the
 spreadsheet entry cites p. 37 and is still disabled because no periods exist. 02 - the entry becomes enabled once the project stores
 periods, and choosing it paints `#cp-usage-top` with `data-usage-pane="top"`, `cp-usage-top-heading`, the
-splitter label, period columns and row totals. 03 - View > Show on Top reaches the identical layout
+splitter label, period columns and row totals, in the shape Help and the renderer define: one
+`<tr data-usage-row>` per activity per selected field, the activity owner cell carrying
+`rowspan = field count`, and the activity set being exactly the table-visible activities that own a stored
+period (`workspace-activity-usage.ts:123-128` and :511-547). 03 - View > Show on Top reaches the identical layout
 because both routes read one command table. 04 - the sheet carries no editable control and an emptied
 table says so instead of blaming the stored data (printed p. 38). 05 - Page Setup offers the Spreadsheet
 mark while the sheet is paned on top and the mark drives the pane's print inclusion. 06 - the layout
@@ -9334,9 +9344,9 @@ defaults, and 0 API writes happen through the rail.
 **Gate.** `tsc -p tsconfig.build.json` and `tsc -p tsconfig.test.json` exit 0; `node --test
 e2e/witness-boot.test.mjs` answers 10 pass / 0 fail / 0 skipped (the harness joins neither `LATE_RELEASE`
 nor `SELF_MANAGED_PREVIEW`: it releases the runtime before it stamps and writes, which is what CB-58's
-census demands); the five esbuild entries build the unchanged 6,393,026-byte `main.bundle.js`; the 21 page
+census demands); the five esbuild entries build the 6,393,318-byte `main.bundle.js` named above; the 21 page
 payloads in this harness parse with 0 failures, each through `new Function` rather than `node --check`;
-`preflight-witness-hooks.mjs` answers 23/23 attribute names, 14/14 `attr=value` pairs, 4/4 command ids and
+`preflight-witness-hooks.mjs` answers 23/23 attribute names, 15/15 `attr=value` pairs, 4/4 command ids and
 2/2 API routes GREEN, with one harmless never-match fallback (`contenteditable="true"`) inside a resolved
 OR selector; and #2642's boot contract, re-implemented as a node predicate over the harness itself, answers
 `violations=none` with three planted mutants each firing exactly its own rule
@@ -9370,9 +9380,35 @@ scenarios_not_passing fail=7]` with `VERDICT refused red=1 of 1 reports (fixture
 `table-gantt` - `ASSERTION_FAILED: initial top layout is table-gantt` - after which the abort guard recorded
 scenarios 02-07 as `did not run` carrying that same error instead of quietly shrinking the count the gate
 reads. The product is the one that matches Help: Ch. 2 prints *Displays by default? = Yes* for both the table
-row (pages.txt:6012-6014) and the Gantt row (:6015-6017), and `workspace-desktop-shell.ts:1581` defaults to
+row (pages.txt:6012-6014) and the Gantt row (:6015-6017), and `workspace-desktop-shell.ts:1577` defaults to
 `"table-gantt"`; the draft's "opens table-only" was an invented precondition that no Help page supports. The
-assertion was corrected to the measured default, and the whole gate re-ran on the repaired harness. @ME2@
+assertion was corrected to the measured default, and the whole gate re-ran on the repaired harness.
+
+The second dispatch, run 50748482146 on `0c7d15e3a`, was again the harness: scenario 01 passed and scenario 02
+read `ASSERTION_FAILED: splitter label is Resize Activity ID column`. `topSheetState` had taken the first
+`[data-resize-handle]` under the split, which is a per-column width handle (`workspace-view.ts:4617`), while
+the pane splitter is the `data-resize-handle="table-gantt"` element at :4622 whose label the scenario names.
+The selector is narrowed to that handle and its value, not a remembered string, is what the assertion reads.
+Six dispatches of `line5-browser-witness.yml` between 07:13:09Z and 07:15:33Z ended `cancelled` with no job
+created at all; the workflow pins `cancel-in-progress: false`, so those were explicit cancels, and this line
+cannot name their actor because those run rows expose no jobs, `inputs.harness` reads back null on this API
+shape and `run_started_actor` is null - the line re-dispatched instead of chasing them. The third dispatch,
+run 50750235661 on `6e3e9f864`, got past the splitter and failed on row order:
+`sheet order ["A130","A130","A160","A160","A170","A170"] vs table ["A100","A110","A210",...14 ids]`. The
+harness had asserted one sheet row per table row. The renderer paints one row per activity per selected
+field, with the activity owner cell carrying rowspan = the field count (`workspace-activity-usage.ts:511-547`),
+and the sheet's activity set is the table-visible owners of stored periods (:123-128, Help Ch. 7 :19685-19688)
+- three seeded activities x two default fields is exactly the six rows the product painted, so the product
+matched Help for the third time and `assertSheetMirrorsTable` replaced four row-count comparisons. The fourth
+dispatch, run 50773307653 on `31dacf09e`, proved the new oracle was not vacuous and exposed a reader race:
+`the bar route: sheet activities ["A130","A160","A170"] vs table-visible owners of stored periods []` - the
+sheet read correctly while `#cp-activity-grid tbody tr[data-activity-id]` had come back empty a moment after
+the layout repaint. The harness now waits for the table half to carry rows before it reads the pane, and the
+helper refuses to grade an empty table unless the scenario collapsed it on purpose, so a reader race fails
+loudly instead of silently matching a zero-row sheet. main also moved twice while this unit was in review
+(`7ff6c1bf3` #2637, `953d1c073` #2645 - the latter re-arming the bottom-pane Activity Usage witness on the
+same field contract, `[data-usage-field-label]` per row), so the branch carries `origin/main` and every cheap
+gate above was re-measured on the merged tree, including the bundle. @ME2@
 
 ## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
 

@@ -446,7 +446,13 @@ function sheetActivityOrder(state) {
  * CI witness run 50750235661 was red precisely because this harness compared the pair-expanded rows
  * ["A130","A130","A160","A160","A170","A170"] against the table's 14 unique ids.
  */
-function assertSheetMirrorsTable(state, label) {
+function assertSheetMirrorsTable(state, label, options = {}) {
+  // CI witness run 50773307653 read the table half as [] a moment after the layout repaint, which would have
+  // made the order oracle compare against nothing. An empty table is only a legitimate expectation where the
+  // scenario collapsed it on purpose, so every other caller has to prove the reader saw rows.
+  if (state.tableVisibleIds.length === 0 && options.allowEmptyTable !== true) {
+    assert(false, `${label}: the reader saw no [data-activity-id] table rows, so the visible-owners oracle would be vacuous`);
+  }
   const wanted = state.tableVisibleIds.filter((id) => SEEDED_ACTIVITY_IDS.includes(id));
   assert(
     JSON.stringify(sheetActivityOrder(state)) === JSON.stringify(wanted),
@@ -647,7 +653,7 @@ async function main() {
       const before = await topSheetState(page);
       // Help Ch.2 prints "Displays by default? Yes" for BOTH the table row (pages.txt:6012-6014) and the
       // Gantt chart row (:6015-6017), inside the chunk whose footer reads "Page 78 of 93" (:6034), and
-      // workspace-desktop-shell.ts:1581 falls back to "table-gantt" when nothing is stored. CI run
+      // workspace-desktop-shell.ts:1577 falls back to "table-gantt" when nothing is stored. CI run
       // 50746784774 measured that default on the served preview; an earlier draft asserted "table-only"
       // here, which is a harness error against a product that matches Help.
       assert(before.splitLayout === "table-gantt", `initial top layout is ${String(before.splitLayout)}`);
@@ -703,6 +709,7 @@ async function main() {
       assert(sheet && !sheet.disabled, "the spreadsheet entry stayed disabled once the project stores periods");
       await page.setSelect("[data-top-layout]", "activity-usage-spreadsheet");
       await page.waitFor('document.querySelector(".cp-p6-split[data-top-layout]")?.dataset.topLayout === "activity-usage-spreadsheet"', "top layout repaint");
+      await page.waitFor('document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]").length > 0', "the table half repaints its rows under the sheet");
       await sleep(1200);
       barState = await topSheetState(page);
       await closeLayoutOptions(page);
@@ -775,7 +782,7 @@ async function main() {
       const collapseVia = await setTableCollapse(page, true);
       await sleep(600);
       const collapsed = await topSheetState(page);
-      assertSheetMirrorsTable(collapsed, "the collapsed table");
+      assertSheetMirrorsTable(collapsed, "the collapsed table", { allowEmptyTable: true });
       let emptyCause = null;
       if (collapsed.tableVisibleIds.length === 0) {
         assert(collapsed.emptyText.length > 0, "an emptied table left the top half with no explanation at all");
@@ -837,6 +844,7 @@ async function main() {
     await scenario("06", "the layout survives a reload, reverting returns the window to the table, and the whole walk wrote nothing but the seed", async () => {
       const keys = (await topSheetState(page)).storageKeys;
       await page.reload("#cp-usage-top", "reload keeps the chosen top layout");
+      await page.waitFor('document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]").length > 0', "reload repaints the table rows");
       await sleep(1000);
       const reloaded = await topSheetState(page);
       assert(reloaded.splitLayout === "activity-usage-spreadsheet", `after reload the layout is ${String(reloaded.splitLayout)}`);
