@@ -581,6 +581,61 @@ test("the layered titlebar paints its ink with its paper", () => {
 });
 
 /**
+ * The classic engineering workbench block ("Classic engineering workbench theme", line 8407) writes
+ * its inks unscoped, so every layered skin inherits them; the layered section is what re-pairs them.
+ * CI run 50786253354 measured what a missed pairing looks like: the window tab label at
+ * rgb(17,17,17) on graphite's #1a2736 — 1.25:1 — and the Activity Details head at #1f2d3d on
+ * graphite's #202f40 — 1.03:1. Both are text the served-page sweep reads, and both were invisible.
+ *
+ * The contract is the pairing rather than the colour: where a layered rule moves a surface onto a
+ * skin token, the text sitting on that surface moves onto a skin token too, and clears AA against
+ * every stop the element actually paints on. The last loop is the negative control — it re-measures
+ * the workbench ink the pairing replaced and requires it to fail, so deleting a pairing cannot turn
+ * this test green by leaving an ink that was never a problem.
+ */
+test("a layered surface re-inks the workbench text it covers", () => {
+  const pairings = [
+    { name: "window tab label", layered: /^html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-window-tab-label$/, workbench: /^\.cp-p6 \.cp-window-tab-label$/, papers: ["--skin-chrome", "--skin-surface"] },
+    { name: "window tab close", layered: /^html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-window-tab-close$/, workbench: /^\.cp-window-tab-close$/, papers: ["--skin-chrome", "--skin-surface"] },
+    { name: "details head", layered: /^html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-details-head h2$/, workbench: /^\.cp-p6 \.cp-details-head h2$/, papers: ["--skin-chrome", "--skin-surface"] },
+    { name: "activity details heading", layered: /^html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-activity-details-heading h2$/, workbench: /^\.cp-p6 \.cp-activity-details-heading h2$/, papers: ["--skin-chrome"] },
+    { name: "activity details note", layered: /^html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-activity-details-heading span$/, workbench: /^\.cp-p6 \.cp-activity-details-heading span$/, papers: ["--skin-chrome"] },
+  ] as const;
+  const darkSkins = ["graphite", "midnight"];
+  for (const pair of pairings) {
+    const ink = effectiveDeclaration(css, pair.layered, "color");
+    assert.ok(ink && /--skin-/.test(ink.value),
+      `${pair.name}: the layered section paints a skin surface under this text but leaves the workbench ink (found ${ink?.value ?? "nothing"})`);
+    for (const skin of WORKSPACE_THEME_IDS.filter((name) => name !== DEFAULT_SKIN)) {
+      const palette = palettes.get(skin)!;
+      const resolved = resolveValue(ink!.value, palette, surfaceOf(skin));
+      assert.ok(resolved, `${pair.name}/${skin}: ${ink!.value} does not resolve to a colour`);
+      for (const paper of pair.papers) {
+        const stops = backdrops(palette, paper, surfaceOf(skin));
+        assert.ok(stops.length, `${pair.name}/${skin}: ${paper} resolves to no paint stop`);
+        for (const stop of stops) {
+          const ratio = contrastRatio(resolved!, stop);
+          assert.ok(ratio >= AA_TEXT,
+            `${skin}: ${pair.name} ink ${hex(resolved)} on ${paper} ${hex(stop)} is ${ratio.toFixed(2)}:1, needs ${AA_TEXT}:1`);
+        }
+      }
+    }
+    // Negative control: the ink this pairing displaces is the one CI measured, and it fails.
+    const displaced = effectiveDeclaration(css, pair.workbench, "color");
+    const oldInk = displaced ? parseColor(displaced.value) : null;
+    assert.ok(oldInk, `${pair.name}: no unscoped workbench ink to displace, so the pairing proves nothing`);
+    for (const skin of darkSkins) {
+      const palette = palettes.get(skin)!;
+      const worst = Math.min(...pair.papers
+        .flatMap((paper) => backdrops(palette, paper, surfaceOf(skin)))
+        .map((stop) => contrastRatio(oldInk!, stop)));
+      assert.ok(worst < AA_TEXT,
+        `${skin}: ${pair.name} workbench ink ${hex(oldInk)} already clears AA at ${worst.toFixed(2)}:1 — this row is not the defect the run reported`);
+    }
+  }
+});
+
+/**
  * Colour arithmetic cannot catch a rule that never runs. The P6-fidelity stripe rule and
  * the filter band used to carry equal weight, and the later one won: the live engine scan
  * measured the classic filter band as the plain stripe. This is the cascade half of the

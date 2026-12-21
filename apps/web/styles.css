@@ -9142,7 +9142,8 @@ html[data-cubi-theme-surface="layered"] .cp-titlebar {
      the ink behind, which CI measured as the brand wordmark at #111111 on #0f2747 —
      1.26:1 against a 3:1 floor (run 50782596960, modern). White clears 4.5:1 against
      both stops of all six --skin-titlebar gradients; the weakest pair is #ffffff on
-     the teal top stop at 6.07:1, so the token is #ffffff everywhere and each skin
+     arctic's top stop at 6.07:1 (classic 8.19, copper 7.93, midnight 7.98, graphite
+     9.03, modern 9.90), so the token is #ffffff everywhere and each skin
      still states its own ink rather than inheriting the workbench one. */
   color: var(--skin-titlebar-text, #fff);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18);
@@ -9210,6 +9211,23 @@ html[data-cubi-theme-surface="layered"] .cp-window-tabs {
   background: var(--skin-chrome);
 }
 html[data-cubi-theme-surface="layered"] .cp-window-tab { border-radius: 8px 8px 0 0; }
+/* Run 50786253354 measured the tab label's own ink at rgb(17,17,17) painted on graphite
+   #1a2736 — 1.25:1 against the 4.5:1 text floor. The ink is not the layered section's: the
+   classic engineering workbench block sets ".cp-p6 .cp-window-tab-label" to #111 for white
+   chrome (line 8468) and is unscoped, so it reaches every skin. Every rule in this section
+   that paints a surface pairs its ink, and the label was the one text it re-papered without
+   re-inking. The close glyph is the same miss; its hover keeps the section's own tint rather
+   than the block's #e8edf4, which would have turned a re-inked glyph white-on-white. */
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-window-tab-label {
+  color: var(--skin-text);
+}
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-window-tab-close {
+  color: var(--skin-muted);
+}
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-window-tab-close:hover {
+  background: var(--skin-hover);
+  color: var(--skin-accent-strong);
+}
 html[data-cubi-theme-surface="layered"] .cp-window-tab.is-active {
   border-color: var(--skin-border);
   background: var(--skin-surface);
@@ -9380,6 +9398,20 @@ html[data-cubi-theme-surface="layered"] .cp-p6 .cp-details-tabs button {
   border-radius: 6px 6px 0 0;
   color: var(--skin-muted);
   transition: background .12s ease, color .12s ease;
+}
+/* The same run's second offender: "Activity Details" painted #1f2d3d on graphite's
+   #202f40 chrome — 1.03:1. Above, the section gives this head a skin chrome surface; the
+   head's ink still came from the unscoped workbench rules ".cp-p6 .cp-details-head h2"
+   (#1f2d3d, line 6501) and ".cp-p6 .cp-activity-details-heading h2/span/small" (#173d68,
+   #68798d, lines 8113-8114), all three written for white pane headers. The tabs directly
+   below this rule already pair their ink; the heading did not. */
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-details-head h2,
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-activity-details-heading h2 {
+  color: var(--skin-text);
+}
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-activity-details-heading span,
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-activity-details-heading small {
+  color: var(--skin-muted);
 }
 html[data-cubi-theme-surface="layered"] .cp-p6 .cp-activity-detail-tabs button:hover,
 html[data-cubi-theme-surface="layered"] .cp-p6 .cp-details-tabs button:hover {

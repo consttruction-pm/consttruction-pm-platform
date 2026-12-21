@@ -100,6 +100,51 @@ const layeredRule = /html\[data-cubi-theme-surface="layered"\] \.cp-titlebar \{(
 check("the shipped layered titlebar rule paints its own ink", /color:\s*var\(--skin-titlebar-text/.test(layeredRule?.[1] ?? ""), true);
 check("every layered skin declares the ink it paints", (sheet.match(/--skin-titlebar-text:/g) ?? []).length >= 5, true);
 
+// The second CI red (run 50786253354) was the same miss on two other surfaces: the window tab label kept the
+// classic workbench ink #111111 on graphite's #1a2736 (measured 1.25:1) and the Activity Details head kept
+// #1f2d3d on graphite's #202f40 (measured 1.03:1). The cases below read the palettes out of the shipped sheet,
+// so a repair that only passes in the unit test's own copy of the colours is caught here too.
+const blocks = new Map([...sheet.matchAll(/html\[data-cubi-theme="([^"]+)"\] \{([\s\S]*?)\}/g)].map((match) => [match[1], match[2]]));
+const token = (block, name) => {
+  const found = new RegExp(name + ":\\s*([^;]+);").exec(block ?? "");
+  return found ? toComputed(found[1].trim()) : "";
+};
+check("every layered skin carries a palette block", ["modern", "graphite", "arctic", "copper", "midnight"]
+  .filter((name) => !blocks.has(name)).join(","), "");
+const pairedInk = (selector) => {
+  const rule = new RegExp("html\\[data-cubi-theme-surface=\"layered\"\\] " + selector.replace(/[.*+?^${}()|[\]\\]/g, (c) => "\\" + c) + "[^{}]*\\{([^}]*)\\}").exec(sheet);
+  return rule?.[1] ?? "";
+};
+check("the shipped tab label rule pairs an ink", /color:\s*var\(--skin-/.test(pairedInk(".cp-p6 .cp-window-tab-label")), true);
+check("the shipped tab close rule pairs an ink", /color:\s*var\(--skin-/.test(pairedInk(".cp-p6 .cp-window-tab-close")), true);
+check("the shipped details head rule pairs an ink", /color:\s*var\(--skin-/.test(pairedInk(".cp-p6 .cp-details-head h2")), true);
+check("the shipped activity heading rule pairs an ink", /color:\s*var\(--skin-/.test(pairedInk(".cp-p6 .cp-activity-details-heading h2")), true);
+check("the shipped activity note rule pairs an ink", /color:\s*var\(--skin-/.test(pairedInk(".cp-p6 .cp-activity-details-heading span")), true);
+// The two numbers the run printed, recomputed from the colours it printed with them.
+check("CI measured the unpaired tab ink on graphite", Math.round(flatten("rgb(17, 17, 17)", [{ bg: "rgb(26, 39, 54)", image: "none" }]).ratio * 100) / 100, 1.25, 0.02);
+check("CI measured the unpaired details ink on graphite", Math.round(flatten("rgb(31, 45, 61)", [{ bg: "rgb(32, 47, 64)", image: "none" }]).ratio * 100) / 100, 1.03, 0.02);
+for (const skin of ["modern", "graphite", "arctic", "copper", "midnight"]) {
+  const block = blocks.get(skin) ?? "";
+  const inks = [["tab label", "--skin-text"], ["close glyph", "--skin-muted"], ["details head", "--skin-text"], ["activity note", "--skin-muted"]];
+  const papers = ["--skin-chrome", "--skin-surface"];
+  for (const [label, name] of inks) {
+    const ink = token(block, name);
+    if (!ink) {
+      check(skin + " " + label + " reads a declared ink", name + ":undeclared", name + ":declared");
+      continue;
+    }
+    for (const paper of papers) {
+      const stop = token(block, paper);
+      if (!stop) {
+        check(skin + " " + label + " sits on a declared paper", paper + ":undeclared", paper + ":declared");
+        continue;
+      }
+      const ratio = flatten(ink, [{ bg: stop, image: "none" }]).ratio;
+      check(`${skin} ${label} clears AA on ${paper}`, Math.round(ratio * 100) / 100 >= 4.5, true);
+    }
+  }
+}
+
 // Planted disagreement: the same call with a value the reference set does not support must be reported as a failure.
 check("PLANT 21:1 typed as 12:1 is refused", contrastRatio(rgb("rgb(0, 0, 0)"), rgb("rgb(255, 255, 255)")) === 12, false);
 check("PLANT gradient collapse is refused", surfacesFromChain(chain).length === 1, false);
