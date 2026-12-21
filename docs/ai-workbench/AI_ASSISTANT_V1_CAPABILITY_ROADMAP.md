@@ -537,7 +537,7 @@ merged 2026-12-16 05:19:25Z. Tested head `b860e7258` (this unit + main `586d860c
   through step 61 (2026-12-18), then `compliance` and the `checker` the risk tools read
   through step 63 (2026-12-18, recorded under `check_compliance` above) — one
   `ProjectCheckerService` object, composed over the deployment's own connection, is handed to
-  `build_risk_dependencies` (`src/construction_pm/deployment/production_runtime.py:1648`), so
+  `build_risk_dependencies` (`src/construction_pm/deployment/production_runtime.py:1650`), so
   `risk.identify` no longer takes the `RISK_CHECKER_SERVICE_NOT_COMPOSED` branch on that backend.
   The proof is the composition seam itself — `tests/test_ai_action_compliance_tools.py` builds the
   dependencies over a proxy that raises on any statement; no live test yet reads a deployed
@@ -1177,7 +1177,7 @@ so the slice adds no permission to any surface.
 - Canonical service: `P6ActivityMasterAPI` — `.list` for the `activity_page` mode and `.get` for
   `activity_row` — the same object the Activity Table surface and the three mutation tools use, built
   once per runtime and now handed to the registry as `activity_api`
-  (`production_runtime.py:1511`, `preview/runtime.py:2588`). The tool composes no second repository and
+  (`production_runtime.py:1513`, `preview/runtime.py:2616`). The tool composes no second repository and
   issues no SQL: the rows, the filter and the sort are the service's own.
 - Contract: `ai-action-activity-read.v1`; selectors `activity_id` plus
   `wbs_id/status/status_code/search/sort/direction/limit/offset`; `limit` default 25 and max 100,
@@ -1272,8 +1272,8 @@ so the slice adds no permission to any surface.
 - Docs in the same slice: `ASSISTANT_TOOL_REGISTRY.md` gains the 60th Table E row, the twenty-three-id
   text, the family clause, the side-effect paragraph this read forced, the routing table with its five
   mutant counts, the grant-semantics paragraph, gap 6's re-measurement with the new anchors
-  (`build_ai_action_tools(` at `production_runtime.py:1840` on the tree this record lands on, `ai_tracking_api`
-  at `:1806`, `_make_executor`'s proposal construction at `qoder_capability_registration.py:326` — all three had
+  (`build_ai_action_tools(` at `production_runtime.py:1861` on the tree this record lands on, `ai_tracking_api`
+  at `:1808`, `_make_executor`'s proposal construction at `qoder_capability_registration.py:333` — all three had
   drifted and are re-pinned here, again by the `workspace.read` slice below), eight re-anchored rows for the modules this slice grew, and a drift
   command that now takes `REF` so a row can be proven against the landing head before it reaches
   `main`; `QODER-CONNECTION.md` gap 5 and `INSTALL-AND-VERIFY.md` say why the connector staying at 54
@@ -1300,8 +1300,12 @@ so the slice adds no permission to any surface.
 
 **PR:** #2661 (`feat/ai-assistant-workspace-read-2026-12-21`), branched from `a59662677` — this
 line's `activity.read` squash on `main`. Code commit `6d35ab51d` (12 files, 2362 insertions,
-3 deletions), registry-tables commit `95c13c41f`, the record commit that carries this section, and
-two merges of `main`. The first (`36b1f65a4` onto `d598b5828` — SCH-003's relationship-lag work,
+3 deletions), registry-tables commit `95c13c41f`, the citation re-pin `571ba9ce3`, the record commits
+`0520ed64a`, `9cbbb788e` and `220003c14`, the held-counts head `f853ebc0d`, and
+two merges of `main`. The landing squash is `3ce10ff3f6bef4e04a9b5df20bea019ff54c6976`, and the
+landing is proved rather than narrated: `git merge-tree --write-tree f853ebc0d 3ce10ff3f^` predicts
+tree `70f9f15ee269d03ca73d0c722e020eb2d2f78322` and `git rev-parse 3ce10ff3f^{tree}` prints the
+identical oid, so `main` carries exactly what the certified head held. The first merge (`36b1f65a4` onto `d598b5828` — SCH-003's relationship-lag work,
 WS-009, ACT-015 and ADM-004g's summarization-spread removal) auto-merged with no conflict: its
 only edit to the two runtimes is SCH-003's `P6RelationshipLagAPI` composition (+17 production,
 +15 preview lines, none of them at an assistant call site), so no capability id moves — the
@@ -1321,8 +1325,8 @@ delta from `d598b5828` is **3** `apps/web/e2e/*-v26.mjs` files — no `src/`, no
 and zero intersection with this slice's 16 paths, none of which is executed by any leg that ran on
 this PR — so those three commits are a pure carry and are named here instead of bought with another
 head. #2656 is the one whose shape matters: it edits both runtimes and `ai_action_data_date_tools.py`,
-but its two runtime edits are single lines replaced in place (`production_runtime.py:1452`,
-`preview/runtime.py:2258`), so not one prose citation moves, while the fourteen lines it adds above
+but its two runtime edits are single lines replaced in place (`production_runtime.py:1454`,
+`preview/runtime.py:2264`), so not one prose citation moves, while the fourteen lines it adds above
 the data-date builder push exactly one Table anchor from `ai_action_data_date_tools.py:275` to
 `:289`, re-pinned in the same slice. Every number below is measured on the tree of that second merge.
 
@@ -1332,7 +1336,7 @@ as what that list now points at by the `activity.read` record's ordering note at
 canonical project read service exists to bind a read tool to, only per-window APIs.
 
 - Canonical service: `WorkspaceControlRoomReadService.read` — the same object the v2 control-room
-  route serves — handed to the builder as `workspace_read_service` (`production_runtime.py:1481`
+  route serves — handed to the builder as `workspace_read_service` (`production_runtime.py:1483`
   composed once and passed at :1896 beside the route's `workspace_read_v2_service`; preview's :2138
   canonical service, not its :2124 legacy one). The tool computes nothing: the layout, the formula
   columns, the early/late dates, float and criticality come from the provider and the published
@@ -1366,7 +1370,8 @@ canonical project read service exists to bind a read tool to, only per-window AP
   This read is the layout half of that topic: the applied layout, its columns and its rows, with the
   mutation half (data row 91, p. 331, `PARTIAL`) left to `activity.update`. Two ledger rows are deliberately
   not claimed: the "Add line numbers" row (data row 89, p. 328, `MATCH`) is a client display toggle
-  (`apps/web/src/workspace-view.ts:2918`) that no read model carries, so the assistant answers order by
+  (`apps/web/src/workspace-view.ts:2919`, one line below where this record first pinned it — the `gantt`
+  parameter took the line when the merged tree grew one above it) that no read model carries, so the assistant answers order by
   `sort`/`offset` and says nothing about a line number, and grouping is refused by code rather than
   answered with an ungrouped page.
 - Tests, per leg and never summed, every leg **re-run on the second merged tree** (`6c5e7cbaf`, whose
@@ -1427,9 +1432,13 @@ canonical project read service exists to bind a read tool to, only per-window AP
   these two documents had moved under the first merge and are re-pinned on that tree, and the second
   merge moves exactly one more Table anchor (`ai_action_data_date_tools.py:275` → `:289`, #2656's
   fourteen added lines above that builder) while shifting no prose citation, because its edits to
-  `production_runtime.py:1452`, `preview/runtime.py:2258` and `apps/web/src/workspace-view.ts:4094` are
-  single lines replaced in place; the client citation this record makes (`workspace-view.ts:2918`, the
-  line-numbers toggle) is re-read on the merged tree and still names the same construct. After both
+  `production_runtime.py:1454`, `preview/runtime.py:2264` and `apps/web/src/workspace-view.ts:4094` are
+  single lines replaced in place; the client citation this record makes is `workspace-view.ts:2919`, the
+  line-numbers toggle, which the merged tree pushed one line below the `:2918` this section first wrote
+  (`:2918` is now the `gantt` parameter beside it — re-read on the blob, not guessed). The two runtime
+  coordinates in that clause, `:1454` and `:2264`, are the values after the `schedule.compare` slice's own
+  insertions above them; the `+2`/`+6` shift is recorded there rather than left to silently renumber this
+  sentence a third time. After both
   re-pins the anchor sweep prints `checked 61 drift 0 [] from working tree
   ['ai_action_workspace_tools.py']` — that last list is the instrument saying it read this slice's new
   module from the landing blob because `origin/main` does not carry it yet — and its
@@ -1446,3 +1455,102 @@ canonical project read service exists to bind a read tool to, only per-window AP
   `cost.*` (~1), `risk.create` + `risk.update` (~0.75) and `decision.*` (~0.75). `project.read` and
   `import.*` stay excluded from that count because each waits on a service or an engine this line
   does not have, not on implementation time.
+
+## Delivery record — `schedule.compare` (2026-12-21)
+
+**PR:** #2673 (`feat/ai-assistant-schedule-compare-2026-12-21`), branched from `3ce10ff3f` — this line's
+`workspace.read` squash on `main`. Code commit `fb4cda791` (13 files, 2678 insertions, 39 deletions), the
+record commit that carries this section, and one merge of `main` (`bf0421d08` onto `29c2cdeb5` — ADM-004i's
+consent-tab buttons, REL-001's lag-calendar e2e supplement, and line 3's help-decision rows from #2663).
+The merge resolved nothing by hand and that is measured, not asserted: `git merge-tree --write-tree
+origin/main HEAD` predicted `a97d8f85b4ddc3a71b3e8f13368531df77096439` and `git rev-parse HEAD^{tree}` on
+the merge commit prints the identical oid. The twelve files `main` gained above this base touch none of
+this slice's thirteen paths — the five python ones are `administration_api.py`,
+`administration_application.py`, `administration_persistence.py`, `http/project_lifecycle_routes.py` and
+`tests/test_admin_consent_notices_v26.py`, and none of them is a module or a test any leg below
+collects — so the carry
+is named rather than bought with a re-gate, and the legs were still re-run on the merged tree.
+
+- Canonical service: `ComparisonsService` — the object the v2 Comparisons window's
+  `/api/projects/<id>/p6/comparisons` routes are mounted on. The unit's falsifiable claim is that there is
+  exactly one of them: `compose_comparisons_service` (`http/production_composition.py:1021`) is the only
+  place in `src/` where `ComparisonsService(` is constructed, and
+  `tests/architecture/test_production_runtime_schedule_wiring.py` proves it by parsing every module's AST
+  for the constructor rather than grepping a pattern, then proves the preview hands the *same* object to
+  the window and to the assistant (`runtime.comparisons_service is` the dependency bag's service, and its
+  `_differences` is the register the reflection route banks into). `ai_action_schedule_tools.py`
+  recomputes nothing.
+- Contract: `ai-action-schedule-compare.v1`; four modes (`current`, `latest`, `history`, `run`), all keyed
+  by `reflection_project_id`, so a request that names no reflection is answered with the slot it needs
+  rather than a guessed side. `limit`/`offset` page the run list and the rows; `MAX_DIFFERENCE_ROWS` is 40
+  and `MAX_RUN_ROWS` 20; `row_count_total` with `truncated` keeps a capped page from reading as the whole
+  grid; `coverage` carries `compared_domains`, `incomparable` and `not_compared` so an empty list is never
+  "nothing differs"; `provenance` passes the engine's own `captured_at` and
+  `source_moved_after_reflection` stamp through instead of the tool's clock.
+- Permission and effect: `project.read`, `read` → `none`, no worker token, no proposal. Nine write-shaped
+  words (`record`, `save`, `persist`, `apply`, `merge`, `delete`, `update`, `edit`, `write`) are refused by
+  name rather than served the read, and the engine's refusal codes are translated rather than swallowed:
+  `COMPARISONS_RUN_NOT_FOUND` is retryable only in `mode=latest`, where it honestly means nothing has been
+  banked yet, and the same code from `mode=run` names an id that will never exist.
+- Composition re-measured on the merged tree, three ways, the same instruments gap 6 uses: the stdio
+  connector boots **54** (it passes no `schedule_compare` keyword, so the id is absent and nothing claims
+  otherwise), the preview boots **62** with `schedule.compare` in `runtime.ai_tool_names` and no duplicate,
+  production stays **83**. The third figure is unchanged because this family splits by *store*, not by
+  surface: the deployed Activity Master is the request-scoped Postgres proxy, `compose_comparisons_service`
+  answers `None` for it, and the runtime then hands the builder `None`, so the window routes and the
+  assistant id are absent together rather than one of them half-mounted (`production_runtime.py:1843`,
+  `:1851`). The AST keyword probe prints **37 / 38 / 13** (36 and 37 before this keyword, 13 unchanged),
+  and the Table E names tuple prints **23** ids. `schedule.compare` is therefore the mirror image of
+  `project.comparison`: the connector composes that one and not this one, the preview composes this one
+  and not that one.
+- Routing, in ten languages: 33 ids in `tests/test_intelligence_language_engine.py` and 17 in
+  `tests/test_ai_action_schedule_tools.py`, the latter run against the *booted* 62-id catalog because the
+  20-id registry fixture carries no `procurement.bid_compare`, and every bid-vs-grid control that had been
+  written against the fixture was moved once that was measured. The concept and the tool hint are both
+  required, which is what the mutant table in the registry section shows: the hint row dropped and the
+  concept removed each turn the same 9 of 10 routing ids red, and only the joint mutant stops
+  `tool_signature` from still claiming the concept. The first vocabulary published two aliases — Persian
+  `جدول مقایسه` and English "comparison grid" — that indexed the bare word "comparison" and let a bid
+  question reach this read; both were dropped rather than the collision widened, and
+  `test_the_dropped_persian_comparison_alias_does_not_claim_the_grid` fails if either returns.
+- Tests, per leg and never summed, each re-run on the merged tree (`bf0421d08`, whose `HEAD^{tree}` equals
+  the predicted `a97d8f85b…`): A `tests/architecture/test_ai_action_tool_contracts.py` +
+  `tests/test_ai_action_tool_registry.py` + `tests/architecture/test_production_runtime_route_wiring.py` =
+  **50 passed in 38.55s (24 contract ids + 8 registry ids + 18 route-wiring ids)**; B `tests/test_intelligence_language_engine.py` = **325 passed in 230.49s**; C
+  `tests/test_ai_action_schedule_tools.py` = **52 passed in 47.47s**; D
+  `tests/architecture/test_production_runtime_schedule_wiring.py` = **10 passed in 58.17s**. The four together are
+  this slice's touched set; `tests/knowledge` still posts its 24 Postgres-corpus skips for legs that run it.
+- Negative controls, each restored byte-for-byte: the preview `schedule_compare` keyword deleted turns
+  **27** ids red across the three schedule suites, including
+  `test_no_mapping_outlives_a_tool_the_product_composes`, and `preview/runtime.py` returned to the hash it
+  had before the edit (`494d18a31142ce392b061eb6c8cb9a11c7a1f03625923d5ca175be76d75d417f`); the three
+  language mutants are the routing table above; and the anchor sweep run against `origin/main` reads 61 rows
+  out of shipped blobs and falls back to this branch for exactly one, which is the new module.
+- Docs in the same slice: `ASSISTANT_TOOL_REGISTRY.md` gains the 62nd Table E row, the family-section
+  lead, the WIRED_READ paragraph rewritten for the store split, the "Comparisons window read" section with
+  its five-mutant table and its two selectors, gap 6's re-measurement and gap 11; `QODER-CONNECTION.md`
+  gap 6 says why the connector staying at 54 is correct and names the mirror-image `project.comparison`
+  claim; the roadmap gains this section and the `workspace.read` squash retrofit below. Eleven source
+  coordinates moved under this slice's insertions and are re-pinned across the three documents
+  (`production_runtime.py` 1452→1454, 1481→1483, 1511→1513, 1648→1650, 1719→1721, 1767→1769, 1806→1808,
+  1840→1861; `preview/runtime.py` 2258→2264, 2588→2616; `qoder_capability_registration.py` 326→333), each
+  located by matching the cited line and its two lines above against the old blob rather than by counting
+  hunk lines — the bare text repeats, so `authorization_policy=policy,` has three homes in the deployed
+  runtime and a digit-only search pins the citation into the wrong call. One citation was simply wrong
+  rather than moved: the `workspace.read` record's `workspace-view.ts:2918` for the line-numbers toggle
+  names that file's `gantt` parameter on `origin/main` and on the workspace squash alike; the toggle is
+  `:2919`.
+- Status: `WIRED_READ`. Open gaps, each with an owner decision behind it: (1) the connector carries no
+  `schedule.compare`, so a Qoder session cannot ask for the grid even though the contracts exist — the
+  same surface question the `progress.*`, `document.*`, `knowledge.*`, `activity.read` and `workspace.read`
+  rows leave open; (2) the window's own knobs (`group_by`, the column registry, an unbounded page) are
+  refused by code, so "group the differences by WBS" is a refusal rather than an ungrouped table, and
+  closing it needs the service to return groups; (3) `mode=history` lists runs by identity only — payload
+  bodies are deliberately not included, which is what `provenance.payload_bodies_included` says; (4) the
+  engine's own `merge` of a reflection is a different permission and a different id, so this read never
+  writes; (5) the deployed-browser evidence that would raise the row to `LIVE_VERIFIED` is unchanged.
+- Remaining for this line: **3.25 working days** — `schedule.calculate` (~0.75, the write half of the pair
+  this record delivers and the only one of the two that needs a worker token and the production-only
+  `SchedulingJobAPI`), `cost.*` (~1), `risk.create` + `risk.update` (~0.75) and `decision.*` (~0.75) — four
+  figures that sum to the one this bullet opens with. `project.read` and `import.*` stay excluded: each waits
+  on a service or an engine this line does not have, not on implementation time.
