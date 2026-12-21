@@ -9592,7 +9592,7 @@ main moved a seventh time while that verdict was being written, and the landing 
 first run of the landing script read `HEAD..origin/main = 1` and refused to merge, because `45020586c` (#2670)
 had arrived after the head the checks graded. `git show --stat 45020586c` is one file,
 `apps/web/e2e/relationships-v26.mjs`, plus 68 lines - a foreign harness, which is why the merge `4476a91a4`
-needs no fifteenth dispatch: `git diff --name-only f7801c985 45020586c -- apps/web/src src/construction_pm
+needed no fifteenth dispatch of its own: `git diff --name-only f7801c985 45020586c -- apps/web/src src/construction_pm
 apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` names 0 paths, the harness blob stays `ede986539ff` at
 1053 lines and 57,715 bytes, and the fourteenth green therefore describes the tree this merge lands. Scoping
 that assert to the witness's own read set is what makes the sentence checkable instead of rhetorical: a
