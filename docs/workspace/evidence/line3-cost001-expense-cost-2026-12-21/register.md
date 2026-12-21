@@ -7,8 +7,9 @@ then `origin/main 45020586c` folded in as `f3cd359f1`, then `origin/main 29c2cde
 `5d530af6f`. Every gate number below was measured on `0272ece1b`; the Second fold and Third fold
 paragraphs say which legs carry from that head by blob identity and which were re-run on each fold.
 `561507f85` is the repair CI's `postgres` leg forced, and it is why the python figures after it are
-re-measured. The documentation re-pin that follows the third fold is the last commit, so CI certifies
-a head differing from `5d530af6f` by the two documentation paths and nothing else.
+re-measured. Every commit after `5d530af6f` is documentation: `git diff --name-only 5d530af6f
+origin/feat/line3-cost001-expense-cost` lists this register and the matrix row and nothing else, so
+whatever head CI certifies, the code it certified is byte-identical to the gated fold head.
 This unit ships what the COST-001 clause kept as absent:
 Help's four Expenses-tab cost columns and the flag that makes one of them follow the activity.
 
