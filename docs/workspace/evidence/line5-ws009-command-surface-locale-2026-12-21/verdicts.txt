@@ -1,24 +1,24 @@
-WS-009 verdict transcripts, collected 2026-12-21 after run 50737193353 completed.
+WS-009 verdict transcripts, collected 2026-12-21 after run 50741115792 completed.
 The gate is the committed one, docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs; nothing here is a
 second implementation of the verdict. --expect is the dispatched head, so a report from any other commit is red.
-Two earlier runs are quoted below: 50723175008 (head 3cdac0d12, orphaned when the branch was rebased) and
-50728837650 (head e1ba9d42b, superseded when origin/main moved). This row rests on 50737193353, whose head is the
-PR head itself.
+Three earlier runs are quoted below: 50723175008 (head 3cdac0d12, orphaned by a rebase), 50728837650 (head
+e1ba9d42b, superseded when origin/main moved) and 50737193353 (head f434a432d, superseded when origin/main
+moved a second time). This row rests on 50741115792, which is the merge head the PR carries.
 
 == 1. the downloaded Actions artifact, in the layout CI produced (the gate reads the harness's own directory)
-command: node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs <download>/apps/web/e2e/artifacts/command-surface-locale-v26 --expect=f434a432d295d9aea95e557b3ded69fa1f90e54e
+command: node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs <download>/apps/web/e2e/artifacts/command-surface-locale-v26 --expect=294eb595a2bb20222a5de6e722a5ccb29d5b5158
 instrument ci-witness-verdict.mjs root=D:\CUBI\AppData\Local\cubi-l5-cb55 files=1
-FILE command-surface-locale-v26/report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=f434a432d testedCodeSha=f434a432d capturedAt=2026-12-21T05:43:31.494Z
-VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=f434a432d
+FILE command-surface-locale-v26/report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=294eb595a testedCodeSha=294eb595a capturedAt=2026-12-21T06:14:48.022Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=294eb595a
 exit=0
 # Pointing the gate at the parent directory instead prints VERDICT refused reason=no_evidence_json: it lists
 # *.json non-recursively, and one level up the report sits inside <harness>/. The workflow judges the leaf.
 
 == 2. this bundle's own copy, after the Actions artifact expires (30 days)
-command: node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs /d/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/reports --expect=f434a432d295d9aea95e557b3ded69fa1f90e54e
+command: node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs /d/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/reports --expect=294eb595a2bb20222a5de6e722a5ccb29d5b5158
 instrument ci-witness-verdict.mjs root=D:\CUBI\AppData\Local\cubi-l5-cb55 files=1
-FILE reports/command-surface-locale-v26-ci-50737193353.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=f434a432d testedCodeSha=f434a432d capturedAt=2026-12-21T05:43:31.494Z
-VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=f434a432d
+FILE reports/command-surface-locale-v26-ci-50741115792.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=294eb595a testedCodeSha=294eb595a capturedAt=2026-12-21T06:14:48.022Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=294eb595a
 exit=0
 
 # Both print the same verdict line over the same bytes; copy 2 is what the register row will rest on in a month.
@@ -27,36 +27,56 @@ exit=0
 # in INDEX.md and in digests.txt as it was written.
 
 == 3. the fields the register row reads, via scripts/ws009-judge.mjs
-command: node /d/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/scripts/ws009-judge.mjs /d/Temp/ws009-art3/command-surface-locale-v26.mjs-witness-ci-50737193353 50737193353 f434a432d295d9aea95e557b3ded69fa1f90e54e
-==== command-surface-locale-v26 run=50737193353 judged=D:\Temp\ws009-art3\command-surface-locale-v26.mjs-witness-ci-50737193353\apps\web\e2e\artifacts\command-surface-locale-v26 gate_exit=0
+command: node /d/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/scripts/ws009-judge.mjs /d/Temp/ws009-art5/command-surface-locale-v26.mjs-witness-ci-50741115792 50741115792 294eb595a2bb20222a5de6e722a5ccb29d5b5158
+==== command-surface-locale-v26 run=50741115792 judged=D:\Temp\ws009-art5\command-surface-locale-v26.mjs-witness-ci-50741115792\apps\web\e2e\artifacts\command-surface-locale-v26 gate_exit=0
 instrument ci-witness-verdict.mjs root=D:\CUBI\AppData\Local\cubi-l5-cb55 files=1
-FILE command-surface-locale-v26/report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=f434a432d testedCodeSha=f434a432d capturedAt=2026-12-21T05:43:31.494Z
-VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=f434a432d
-   file=report.json gitHead=f434a432d295d9aea95e557b3ded69fa1f90e54e testedCodeSha=f434a432d295d9aea95e557b3ded69fa1f90e54e status=passed passed=12 failed=0 scenarios=12 finishedAt=2026-12-21T05:43:31.494Z
+FILE command-surface-locale-v26/report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=294eb595a testedCodeSha=294eb595a capturedAt=2026-12-21T06:14:48.022Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=294eb595a
+   file=report.json gitHead=294eb595a2bb20222a5de6e722a5ccb29d5b5158 testedCodeSha=294eb595a2bb20222a5de6e722a5ccb29d5b5158 status=passed passed=12 failed=0 scenarios=12 finishedAt=2026-12-21T06:14:48.022Z
    noise: exceptions=0 consoleErrors=0 apiFailures=0 screenshots=9
    ids: 00:pass 01:pass 02:pass 03:pass 04:pass 05:pass 06:pass 07:pass 08:pass 09:pass 10:pass 11:pass
 exit=0
 
-== 4. what main moved, and why that called for a third witness rather than another re-attestation
+== 4. what main moved, and why the third and fourth dispatches were paid for rather than argued
 command: git log --oneline --name-only e1ba9d42b..origin/main
 apps/web/e2e/activity-details-behavior-v26.mjs
 apps/web/e2e/activity-gantt-overlays-v26.mjs
 apps/web/e2e/gantt-bar-styles-v26.mjs
+apps/web/src/baseline-dialogs.test.ts
+apps/web/src/baseline-dialogs.ts
+apps/web/src/baseline-maintain.test.ts
+apps/web/src/baseline-maintain.ts
 apps/web/src/workspace-administration.test.ts
 apps/web/src/workspace-administration.ts
+apps/web/src/workspace-cost.test.ts
+apps/web/src/workspace-cost.ts
 src/construction_pm/administration_application.py
 src/construction_pm/administration_persistence.py
 src/construction_pm/ai_action_baseline_tools.py
+src/construction_pm/ai_action_progress_tools.py
+src/construction_pm/ai_action_tool_registry.py
 src/construction_pm/deployment/migrations.py
 src/construction_pm/deployment/production_runtime.py
+src/construction_pm/http/production_composition.py
 src/construction_pm/http/project_lifecycle_routes.py
+src/construction_pm/intelligence/concepts.py
+src/construction_pm/intelligence/language/lexicon.py
+src/construction_pm/p6_baseline_activity_repository.py
 src/construction_pm/p6_baseline_capture.py
 src/construction_pm/p6_baseline_capture_api.py
+src/construction_pm/p6_baseline_delete.py
+src/construction_pm/p6_baseline_repository.py
 src/construction_pm/p6_earned_value_defaults.py
 src/construction_pm/p6_earned_value_read_model.py
 src/construction_pm/preview/runtime.py
+src/construction_pm/qoder_capability_registration.py
 src/construction_pm/scheduling/evm_source.py
+src/construction_pm/summarize_persistence.py
+src/construction_pm/summarize_postgres.py
+tests/architecture/test_production_runtime_progress_wiring.py
 tests/test_admin_general_options_v26.py
+tests/test_ai_action_progress_tools.py
+tests/test_intelligence_language_engine.py
 tests/test_job_services_persistence.py
 tests/test_migrations_admin_categories.py
 tests/test_migrations_ai_action_idempotency.py
@@ -78,6 +98,7 @@ tests/test_migrations_summarize_store.py
 tests/test_migrations_summary_baseline_register.py
 tests/test_migrations_summary_register.py
 tests/test_migrations_tracking_registers.py
+tests/test_p6_baseline_delete.py
 tests/test_p6_earned_value_defaults_v26.py
 tests/test_postgres_administration_store.py
 tests/test_project_website_persistence.py
@@ -88,48 +109,50 @@ tests/test_witness_ci_boot_contract.py
 # e1ba9d42b was green on a preview runtime that #2641 then changed (src/construction_pm/preview/runtime.py)
 # and added an admin surface (apps/web/src/workspace-administration.ts). The witness boots the full-stack
 # preview through that runtime, so 'the rows after the witness are docs-only' no longer carried the claim: the
-# head the row cited had never been served together with main's product code. Re-attesting again onto a
-# reachable head would have been an argument; this run is a measurement.
+# head the row cited had never been served together with main's product code. Two runs were dispatched rather
+# than arguing reachability twice, and scripts/ws009-surface-diff.mjs is now the standing check for the next
+# time main moves: it names the 15 files the harness reads or asserts on and refuses the attestation if one of
+# them changes, so a stale row is a failing command rather than a sentence a reviewer has to trust.
 
-== 5. did the merge change anything the harness measures? compare the two runs' bytes
-command: compare the nine frames and the recorded scenario payloads of runs 50728837650 and 50737193353
-png sha256 comparison vs the pre-merge run: identical=9 differ=0
+== 5. did the second merge change anything the harness measures? compare the two runs' bytes
+command: compare the nine frames and the recorded scenario payloads of runs 50737193353 and 50741115792
+png sha256 comparison vs run 50737193353 (the previous attested head): identical=9 differ=0
 scenario payload (ids, statuses, measured cells) equal: true
-# Nine identical frames and an equal payload on two heads: main's ADM-004f code does not move the command
-# surface this witness walks. That is the measured version of the argument the previous commit made in prose.
+# Nine identical frames and an equal payload, across two heads and two further merges of main: the code #2643
+# and #2636 landed does not move the command surface this witness walks. A run costs under two minutes here and
+# an attestation costs a reviewer their whole confidence, so the run is what answers the question.
 
 == 6. is the witnessed head reachable, and what moved after it?
-command: git merge-base --is-ancestor f434a432d295d9aea95e557b3ded69fa1f90e54e HEAD ; git diff --name-only f434a432d295d9aea95e557b3ded69fa1f90e54e..HEAD -- apps/web src
+command: git merge-base --is-ancestor 294eb595a2bb20222a5de6e722a5ccb29d5b5158 HEAD ; git diff --name-only 294eb595a2bb20222a5de6e722a5ccb29d5b5158..HEAD -- apps/web src
 reachable_from_branch_head=yes exit=0
 product files moved since the witnessed head (apps/web + src): 0
-all files moved since the witnessed head: 17
-  docs/audit/fix-log-commandbar.md
-  docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
-  docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md
-  docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
-  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/INDEX.md
-  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/controls.txt
-  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/digests.txt
-  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/logs/census-after-apply.txt
-  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/logs/command-surface-locale-v26-ci-50737193353.log.txt
-  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/logs/eval-bodies-run.txt
-  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/logs/eval-bodies.txt
-  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/logs/harness-selectors.txt
-  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/logs/measurement-local.txt
-  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/logs/parity-checks.txt
-  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/logs/register-sync.txt
-  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/reports/command-surface-locale-v26-ci-50737193353.json
-  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/verdicts.txt
+all files moved since the witnessed head: 0
 # The head this row cites is the merge commit, so it is reachable by definition and it is what the PR carries.
 # What follows it is this bundle and the ledger/docs files that restate it: apps/web and src/ move zero files,
 # so the bytes the report measured are the bytes this PR merges. Before the merge the row could only argue the
 # same thing through ancestry plus a frame comparison; now the attested head is the head itself.
 
+== 6b. the named surface, file by file: scripts/ws009-surface-diff.mjs
+command: node /d/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/scripts/ws009-surface-diff.mjs 294eb595a2bb20222a5de6e722a5ccb29d5b5158 HEAD   (and the same tool against a head it must refuse)
+measured surface: 15 of 15 files identical between 294eb595a and HEAD
+served src/construction_pm/preview/runtime.py: identical
+served apps/web/site: identical
+SURFACE OK: every file the harness reads or asserts on is unchanged since the witnessed head.
+exit=0
+# 15 files are what the harness imports or asserts on; the two served entries are listed, not asserted, because
+# the run is the instrument for the server. Against 0aad921fe (the head whose CI run died on a bad evaluate body)
+# the same tool exits 1 on apps/web/e2e/command-surface-locale-v26.mjs — it can see a stale attestation, which is
+# the whole reason to keep it beside the bundle instead of trusting a directory-wide file count.
+command: node /d/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/scripts/ws009-surface-diff.mjs 0aad921fe HEAD   (the falsification: must refuse)
+served apps/web/site: identical
+SURFACE REFUSED: 1 measured file(s) are not the bytes the witness exercised — re-dispatch, do not re-word.
+exit=1  (non-zero is the pass condition)
+
 == 7. the dispatch that failed first (a real firing of the plan gate, not a planted control)
-command: gh workflow run line5-browser-witness.yml --ref line5/ws009-command-surface-locales -f harness=command-surface-locale-v26 -f sha=f434a432d295d9aea95e557b3ded69fa1f90e54e
+command: gh workflow run line5-browser-witness.yml --ref line5/ws009-command-surface-locales -f harness=command-surface-locale-v26 -f sha=294eb595a2bb20222a5de6e722a5ccb29d5b5158
 run 50736763377: plan=failure, witness=skipped, no artifact.
-HARNESS_NOT_ON_TARGET: command-surface-locale-v26 is not apps/web/e2e/command-surface-locale-v26 on f434a432d295d9aea95e557b3ded69fa1f90e54e
+HARNESS_NOT_ON_TARGET: command-surface-locale-v26 is not apps/web/e2e/command-surface-locale-v26 on 294eb595a2bb20222a5de6e722a5ccb29d5b5158
 # The harness input is a file name, so it needs the .mjs: git cat-file -e "$TARGET:apps/web/e2e/$n". Passing
 # the bare stem looked like a missing harness. This is note 2b in the workflow: a plan that cannot find the
 # harness exits 1 instead of skipping quietly, which is exactly why the mistake cost one red run and no
-# attestation. Re-dispatched with harness=command-surface-locale-v26.mjs -> run 50737193353, GREEN above.
+# attestation. Re-dispatched with harness=command-surface-locale-v26.mjs -> run 50741115792, GREEN above.

@@ -1,19 +1,19 @@
-# selector-suite guard on f434a432d295d9aea95e557b3ded69fa1f90e54e at 2026-12-21T05:50:43Z
+# selector-suite guard on 294eb595a2bb20222a5de6e722a5ccb29d5b5158 at 2026-12-21T06:18:59Z
 # why: the first WS-009 witness died on a selector that no local check could parse; this suite is the committed cousin of that failure class
 # command: npx tsx --test apps/web/e2e/harness-selectors.test.mjs
-✔ the login harness only selects ids the served tree defines (4.0052ms)
-✔ the renamed sign-in control is really gone from the tree (2.3214ms)
-✔ the Apply Actuals harness only selects hooks the shipped window paints (8.4539ms)
-✔ the apply-actuals hook scan can fail, and the shipped vocabularies it depends on are the server's (1.5787ms)
-✔ no harness concatenates a marker onto a selector without a combinator (212.5604ms)
-✔ the assistant witness only selects ids the served tree defines (3.7295ms)
-✔ the assistant witness id scan goes red on a renamed panel (2.6119ms)
-✔ every command the assistant witness types is one the shipped schema accepts (132.8357ms)
-✔ the command scan reads driver lines, not the prose that describes them (1.8434ms)
-✔ the command contract scan fires on the payload mistake it exists to catch (241.7304ms)
-✔ no witness harness asks page.evaluate for an arrow it never calls (365.3806ms)
-✔ no witness harness hands page.waitFor an arrow it never calls (144.192ms)
-✔ the un-invoked scan is not vacuous: it reads the bug it was written for (2.6075ms)
+✔ the login harness only selects ids the served tree defines (3.7855ms)
+✔ the renamed sign-in control is really gone from the tree (2.0912ms)
+✔ the Apply Actuals harness only selects hooks the shipped window paints (5.2026ms)
+✔ the apply-actuals hook scan can fail, and the shipped vocabularies it depends on are the server's (2.2039ms)
+✔ no harness concatenates a marker onto a selector without a combinator (390.0506ms)
+✔ the assistant witness only selects ids the served tree defines (4.323ms)
+✔ the assistant witness id scan goes red on a renamed panel (3.0721ms)
+✔ every command the assistant witness types is one the shipped schema accepts (160.6546ms)
+✔ the command scan reads driver lines, not the prose that describes them (1.2646ms)
+✔ the command contract scan fires on the payload mistake it exists to catch (380.1835ms)
+✔ no witness harness asks page.evaluate for an arrow it never calls (346.0138ms)
+✔ no witness harness hands page.waitFor an arrow it never calls (179.5721ms)
+✔ the un-invoked scan is not vacuous: it reads the bug it was written for (2.635ms)
 ℹ tests 13
 ℹ suites 0
 ℹ pass 13
@@ -21,4 +21,4 @@
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 16764.0506
+ℹ duration_ms 12484.6186

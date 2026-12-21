@@ -14,8 +14,8 @@ CONTROL PASS: all 6 planted falsifications were refused
 exit=0
 
 == 2. scenario-register-row-sync.mjs — the row this unit wrote (6 falsifications)
-command: CB53_SYNC_CONTROL=1 node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=<download> --register=<pre-apply copy> --head=f434a432d295d9aea95e557b3ded69fa1f90e54e --run=50737193353 --only=command-surface-locale-v26
-CONTROL foreign_gitHead caught=true problems=1 first=gitHead 111111111111 is not the witnessed head f434a432d295
+command: CB53_SYNC_CONTROL=1 node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=<download> --register=<pre-apply copy> --head=294eb595a2bb20222a5de6e722a5ccb29d5b5158 --run=50741115792 --only=command-surface-locale-v26
+CONTROL foreign_gitHead caught=true problems=1 first=gitHead 111111111111 is not the witnessed head 294eb595a2bb
 CONTROL hidden_failed_scenario caught=true problems=3 first=declared passed=12 disagrees with the scenario list (11)
 CONTROL zero_scenarios caught=true problems=1 first=the artifact records zero scenarios, which is the shape this unit clos
 CONTROL clean_runtime_broken caught=true problems=1 first=exceptions carries 1 entries
@@ -25,17 +25,17 @@ CONTROL PASS: all 6 planted falsifications were refused
 exit=0
 
 == 3. the committed CI verdict gate over a deliberately wrong expectation (must refuse)
-# the head this row cited one attestation ago is the natural wrong expectation: the report names f434a432d295d9aea95e557b3ded69fa1f90e54e and
+# the head this row cited one attestation ago is the natural wrong expectation: the report names 294eb595a2bb20222a5de6e722a5ccb29d5b5158 and
 # nothing else, so a stale head must not read as a witness for the merged tree
-command: node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs /d/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/reports --expect=e1ba9d42be66ea96de6c3aed88f92032a188fed8
+command: node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs /d/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/reports --expect=f434a432d295d9aea95e557b3ded69fa1f90e54e
 instrument ci-witness-verdict.mjs root=D:\CUBI\AppData\Local\cubi-l5-cb55 files=1
-FILE reports/command-surface-locale-v26-ci-50737193353.json verdict=RED status=passed scenarios=12 pass=12 fail=0 gitHead=f434a432d testedCodeSha=f434a432d capturedAt=2026-12-21T05:43:31.494Z problems=[gitHead_not_tested_ref head=f434a432d expect=e1ba9d42b]
+FILE reports/command-surface-locale-v26-ci-50741115792.json verdict=RED status=passed scenarios=12 pass=12 fail=0 gitHead=294eb595a testedCodeSha=294eb595a capturedAt=2026-12-21T06:14:48.022Z problems=[gitHead_not_tested_ref head=294eb595a expect=f434a432d]
 VERDICT refused red=1 of 1 reports (fixtures_skipped=0)
 exit=1  (non-zero is the pass condition: the report is only attested for the head it names)
 
 == 4. ws009-check-eval-bodies.mjs — the compile gate, nine harnesses already witnessed green (logs/eval-bodies.txt)
 command: node scripts/ws009-check-eval-bodies.mjs apps/web/e2e/<harness>.mjs   (one per harness; tee'd)
-# WS-009 compile gate on head f434a432d295d9aea95e557b3ded69fa1f90e54e at 2026-12-21T05:50:43Z
+# WS-009 compile gate on head 294eb595a2bb20222a5de6e722a5ccb29d5b5158 at 2026-12-21T06:18:59Z
 # command: node scripts/ws009-check-eval-bodies.mjs apps/web/e2e/<harness>.mjs   (one per harness, tee'd here)
 # why: the CI witness is the only place these bodies execute, so a body that cannot parse costs a serialised
 #      witness slot that nothing on this host would have shown (run 50712871813).
@@ -114,22 +114,22 @@ compile gate on the same file: D:/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace
 
 == 7. apps/web/e2e/harness-selectors.test.mjs — the committed selector guard (13 rules, this harness included)
 command: npx tsx --test apps/web/e2e/harness-selectors.test.mjs   (tee'd into logs/harness-selectors.txt)
-# selector-suite guard on f434a432d295d9aea95e557b3ded69fa1f90e54e at 2026-12-21T05:50:43Z
+# selector-suite guard on 294eb595a2bb20222a5de6e722a5ccb29d5b5158 at 2026-12-21T06:18:59Z
 # why: the first WS-009 witness died on a selector that no local check could parse; this suite is the committed cousin of that failure class
 # command: npx tsx --test apps/web/e2e/harness-selectors.test.mjs
-✔ the login harness only selects ids the served tree defines (4.0052ms)
-✔ the renamed sign-in control is really gone from the tree (2.3214ms)
-✔ the Apply Actuals harness only selects hooks the shipped window paints (8.4539ms)
-✔ the apply-actuals hook scan can fail, and the shipped vocabularies it depends on are the server's (1.5787ms)
-✔ no harness concatenates a marker onto a selector without a combinator (212.5604ms)
-✔ the assistant witness only selects ids the served tree defines (3.7295ms)
-✔ the assistant witness id scan goes red on a renamed panel (2.6119ms)
-✔ every command the assistant witness types is one the shipped schema accepts (132.8357ms)
-✔ the command scan reads driver lines, not the prose that describes them (1.8434ms)
-✔ the command contract scan fires on the payload mistake it exists to catch (241.7304ms)
-✔ no witness harness asks page.evaluate for an arrow it never calls (365.3806ms)
-✔ no witness harness hands page.waitFor an arrow it never calls (144.192ms)
-✔ the un-invoked scan is not vacuous: it reads the bug it was written for (2.6075ms)
+✔ the login harness only selects ids the served tree defines (3.7855ms)
+✔ the renamed sign-in control is really gone from the tree (2.0912ms)
+✔ the Apply Actuals harness only selects hooks the shipped window paints (5.2026ms)
+✔ the apply-actuals hook scan can fail, and the shipped vocabularies it depends on are the server's (2.2039ms)
+✔ no harness concatenates a marker onto a selector without a combinator (390.0506ms)
+✔ the assistant witness only selects ids the served tree defines (4.323ms)
+✔ the assistant witness id scan goes red on a renamed panel (3.0721ms)
+✔ every command the assistant witness types is one the shipped schema accepts (160.6546ms)
+✔ the command scan reads driver lines, not the prose that describes them (1.2646ms)
+✔ the command contract scan fires on the payload mistake it exists to catch (380.1835ms)
+✔ no witness harness asks page.evaluate for an arrow it never calls (346.0138ms)
+✔ no witness harness hands page.waitFor an arrow it never calls (179.5721ms)
+✔ the un-invoked scan is not vacuous: it reads the bug it was written for (2.635ms)
 ℹ tests 13
 ℹ suites 0
 ℹ pass 13
@@ -137,9 +137,9 @@ command: npx tsx --test apps/web/e2e/harness-selectors.test.mjs   (tee'd into lo
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 16764.0506
+ℹ duration_ms 12484.6186
 
-== 8. a control that fired in the wild, not a planted one: the dispatch that preceded run 50737193353
+== 8. a control that fired in the wild, not a planted one: the dispatch that preceded the first merge witness, run 50737193353
 command: gh workflow run line5-browser-witness.yml --ref line5/ws009-command-surface-locales -f harness=command-surface-locale-v26 -f sha=f434a432d295d9aea95e557b3ded69fa1f90e54e
 run 50736763377: plan=failure, witness=skipped, no artifact. The plan step tests the harness input with
        git cat-file -e <target>:apps/web/e2e/<name>, and <name> is a file name: the missing .mjs turned a
@@ -147,7 +147,19 @@ run 50736763377: plan=failure, witness=skipped, no artifact. The plan step tests
        the mirror image (a plan that finds nothing and finishes green). Both directions cost one red run and no
        attestation, which is the point: the gate refused instead of witnessing an empty directory.
 command: the corrected dispatch, harness=command-surface-locale-v26.mjs
-run 50737193353: plan=success, witness (command-surface-locale-v26.mjs)=success, artifact command-surface-locale-v26.mjs-witness-ci-50737193353 (3120541 bytes).
+run 50737193353: plan=success, witness (command-surface-locale-v26.mjs)=success, artifact ...-ci-50737193353 (3120541 bytes).
+The second merge dispatch, run 50741115792 over 294eb595a2bb20222a5de6e722a5ccb29d5b5158, was issued with the corrected input and needed no repair:
+plan=success, witness (command-surface-locale-v26.mjs)=success, artifact command-surface-locale-v26.mjs-witness-ci-50741115792 (3120570 bytes).
+
+== 9. ws009-surface-diff.mjs — the named-surface gate against a head it must refuse (must refuse)
+command: node /d/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/scripts/ws009-surface-diff.mjs 0aad921fe HEAD
+# the pass case is verdicts.txt section 6b; this is the fail case, because a gate that only ever prints OK is
+# not evidence of anything. 0aad921fe is the head whose CI run died on a bad evaluate body, and the harness file
+# differs there, so the tool must exit non-zero rather than call the row current.
+served src/construction_pm/preview/runtime.py: MOVED (the run, not this list, is the evidence)
+served apps/web/site: identical
+SURFACE REFUSED: 1 measured file(s) are not the bytes the witness exercised — re-dispatch, do not re-word.
+exit=1  (non-zero is the pass condition)
 
 # 1 and 2 are the ledgers' own gates; 3 is the committed verdict contract; 4-6 are the two pre-dispatch gates
 # this unit added; 7 predates it and is quoted because run 50712871813's SyntaxError is the same class of defect

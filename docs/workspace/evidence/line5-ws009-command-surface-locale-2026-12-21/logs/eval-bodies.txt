@@ -1,4 +1,4 @@
-# WS-009 compile gate on head f434a432d295d9aea95e557b3ded69fa1f90e54e at 2026-12-21T05:50:43Z
+# WS-009 compile gate on head 294eb595a2bb20222a5de6e722a5ccb29d5b5158 at 2026-12-21T06:18:59Z
 # command: node scripts/ws009-check-eval-bodies.mjs apps/web/e2e/<harness>.mjs   (one per harness, tee'd here)
 # why: the CI witness is the only place these bodies execute, so a body that cannot parse costs a serialised
 #      witness slot that nothing on this host would have shown (run 50712871813).

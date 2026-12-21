@@ -3400,7 +3400,7 @@ host and leave every digest describing a file it no longer matches.
 **Scope.** Item 2 of the owner's 2026-12-20 transfer (22 rows ≈ 19.3 working days), matrix line 39, 1.5 working days.
 Line 5 owns the witness; line 3 keeps the matrix, so every ledger touch here is §2.1 append-only on this row's lines
 plus the census re-pin in the same PR. Branch `line5/ws009-command-surface-locales`, witnessed head
-`f434a432d295d9aea95e557b3ded69fa1f90e54e` over main `784f4bfde`, PR #2637. The branch was rebased once before merge, because line 3's group 6 landed first, and then merged main again when `#2641` and `#2642` landed; the witness below is the one dispatched on that merge head, which is the head the PR carries.
+`294eb595a2bb20222a5de6e722a5ccb29d5b5158` over main `ec83716bb`, PR #2637. The branch was rebased once before merge, because line 3's group 6 landed first, and then merged main twice — `#2641`/`#2642` into `f434a432d` and `#2643`/`#2636` into `294eb595a`; the witness below is the one dispatched on the second merge head, which is the head the PR carries.
 
 **What changed.** Two routing defects, one new measurement suite, one new CI-attested harness, and no status promotion:
 
@@ -3423,7 +3423,7 @@ plus the census re-pin in the same PR. Branch `line5/ws009-command-surface-local
   `scan-shortcut-catalogue.mjs`, because the shell edit moved `DESKTOP_SHORTCUTS` and that catalogue is the one parity
   gate CI enforces.
 
-**The witnesses.** Four dispatches, three red, and every red was the harness's fault rather than the product's. Run
+**The witnesses.** Eight dispatches, four green, and every red was the harness's fault rather than the product's. Run
 50712871813 (`14176f7ee`) died on a nested-quote selector inside a template literal — a `SyntaxError` that CI reported
 and nothing on this host could, because no local build serves this app. Run 50716737548 (`2a2c72ade`) reached scenario
 03 and refused: the expectation was 8 menu triggers, where the product serves the preview planner persona 7, because
@@ -3434,17 +3434,21 @@ to a non-admin. Run 50721724531 (`0aad921fe`) then died at the same scenario wit
 not a function`, from a shared helper whose body was `({...})()` — parentheses group an object literal, so calling it
 throws, and no syntax error exists anywhere for a compile gate to find.
 
-Run **50737193353** on `f434a432d` is the witness: 12 scenarios, 12 pass / 0 fail, `exceptions=0
-consoleErrors=0 apiFailures=0`, 9 screenshots, finished `2026-12-21T04:34:26.423Z`. It is the
-third green run of this harness. 50723175008 on `3cdac0d12` read GREEN and was orphaned when the branch was rebased
+Run **50741115792** on `294eb595a` is the witness: 12 scenarios, 12 pass / 0 fail, `exceptions=0
+consoleErrors=0 apiFailures=0`, 9 screenshots, finished `2026-12-21T06:14:48.022Z`. It is the
+fourth green run of this harness. 50723175008 on `3cdac0d12` read GREEN and was orphaned when the branch was rebased
 onto `547a4c054`; 50728837650 on `e1ba9d42b` read GREEN and was superseded when `#2641` landed a change to
-`src/construction_pm/preview/runtime.py`, the runtime this workflow boots to serve the page. The second re-dispatch was
-paid for rather than argued: `e1ba9d42b` had never been served with main's product code, so the prose that had
-justified skipping a run no longer applied to the tree being merged. All nine PNGs and every recorded scenario payload
-are byte-identical across the three runs (`verdicts.txt` §5), which is the measurement that says the moves changed a
-commit id and not the behaviour. The committed gate judges the downloaded artifact
+`src/construction_pm/preview/runtime.py`, the runtime this workflow boots to serve the page; 50737193353 on
+`f434a432d` read GREEN and was superseded when `origin/main` moved a second time. Neither re-dispatch was argued
+from the run before it: `e1ba9d42b` had never been served with main's product code, and the same sentence was true of
+the merge that followed, so the prose that had justified skipping a run no longer applied to the tree being merged
+either. The durable form of that check is `scripts/ws009-surface-diff.mjs`, which names the 15 files this harness
+imports or asserts on and refuses a stale row; it passes `294eb595a` against `f434a432d` and against `HEAD`, and the
+same tool against `0aad921fe` exits 1 (`controls.txt` §9). All nine PNGs and every recorded scenario payload are
+byte-identical across the runs this bundle compares (`verdicts.txt` §5), which is the measurement that says main's
+moves changed a commit id and not the behaviour. The committed gate judges the downloaded artifact
 and this bundle's copy identically (`FILE command-surface-locale-v26/report.json verdict=GREEN status=passed
-scenarios=12 pass=12 fail=0 gitHead=f434a432d testedCodeSha=f434a432d`, `VERDICT ok artifacts=1 red=0`), and
+scenarios=12 pass=12 fail=0 gitHead=294eb595a testedCodeSha=294eb595a`, `VERDICT ok artifacts=1 red=0`), and
 `--expect` is the dispatched head, so a report from any other commit is refused — which is the third control in
 `controls.txt` rather than an assumption.
 
@@ -3476,8 +3480,11 @@ than decorative. `CB53_SYNC_CONTROL=1` → 6/6 refused.
 locales still fall back to English for most command labels (120-142 of 351 shell labels, the six catalog locales
 139-142 and German and Chinese 120 and 121 through the shared sentence table), which is the documented contract and the
 split report's language-pack dependency. WS-009 stays WIRED_WRITE and matrix line 39 is not promoted on this run. The
-witnessed head is a commit inside the PR that a squash-merge leaves unreachable from `main`: it is the merge of main into the branch, which is also the branch head at the time of writing, so the row names the tree the PR carries rather than an ancestor of it. The apps/web files that merged in (three other harnesses and `workspace-administration.ts`) are not in this harness's import or measurement path, and the run proves the rest of the question instead of asserting it: identical frames and an identical scenario payload against the pre-merge run. The durable proof is the artifact
-copy in the bundle, re-judgeable with `ci-witness-verdict.mjs <BUNDLE>/reports --expect=f434a432d…`. One instrument
+witnessed head is a commit inside the PR that a squash-merge leaves unreachable from `main`: it is the merge of main into the branch, which is also the branch head at the time of writing, so the row names the tree the PR carries rather than an ancestor of it. The apps/web files that merged in (three other harnesses, `workspace-administration.ts`, and #2643/#2636's tool and
+matrix work) are not in this harness's import or measurement path — that is now a named comparison rather than an
+impression — and the run proves the rest of the question instead of asserting it: identical frames and an identical
+scenario payload against the pre-merge run. The durable proof is the artifact
+copy in the bundle, re-judgeable with `ci-witness-verdict.mjs <BUNDLE>/reports --expect=294eb595a…`. One instrument
 choice is handed over rather than taken unilaterally: `harness-selectors.test.mjs` already refuses an un-invoked arrow
 in `page.evaluate`, but nothing in CI compiles or executes the *bodies* of those calls, which is what cost two witness
 slots — the bundle's two gates are that check, and the day they belong in `apps/web/e2e` is the day line 5 next owns

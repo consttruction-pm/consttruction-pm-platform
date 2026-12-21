@@ -103,11 +103,14 @@ one of them except the two the file names by reason (`—` and `OBS…`); the ot
 shell labels — the six catalog locales 139-142, German and Chinese 120 and 121, because those two route through the
 shared sentence table rather than a catalog — 44-53 of 195 toolbar commands and 4-5 of 26 register commands. Floors are
 absolute (measured minus three, minus one on the 26-label register surface) so a locale losing reachability turns the
-suite red instead of shipping quietly. 15/15 with `apps/web/src/bootstrap-labels.test.ts` on `f434a432d`.
+suite red instead of shipping quietly. 15/15 with `apps/web/src/bootstrap-labels.test.ts` on `294eb595a`.
 
 WS-009 is also the first unit whose witness had to be re-dispatched after going red — three times, and all three
-failures were the harness's own rather than the product's. After that it was re-run twice on green heads because the
-branch and `main` moved under it, which is the cost of a witness that names a commit id:
+failures were the harness's own rather than the product's. After that it was re-run three more times on green heads
+because the branch and `main` moved under it, and one further dispatch (50736763377) died on the input rather than the
+harness: `harness=command-surface-locale-v26` without `.mjs`, which the plan step reads as a harness that is not on
+the target. That is the cost of a witness that names a commit id, and the reason each move below was measured rather
+than argued:
 
 | run | head | verdict | what it proved |
 | --- | --- | --- | --- |
@@ -116,7 +119,8 @@ branch and `main` moved under it, which is the cost of a witness that names a co
 | 50721724531 | `0aad921fe` | RED 4 / 3 pass / 1 fail | a shared helper handed `page.evaluate` the body `({...})()`, which is valid JavaScript that calls an object literal — a `TypeError`, with no syntax error anywhere for a compile gate to find |
 | 50723175008 | `3cdac0d12` | GREEN 12 / 12 pass / 0 fail | the catalog locales reach the served DOM, Persian mirrors the shell, Turkish paints the rail band from its own catalog, and the census scenario fails if a locale loses the reachability it claims — **superseded by the next row** |
 | 50728837650 | `e1ba9d42b` | GREEN 12 / 12 pass / 0 fail | the same witness on the head the PR carried after the rebase onto `547a4c054`, which run 50723175008 had made unreachable — an attestation the ledger cannot rest on. All nine screenshots and the measured cells are byte-identical to that run's, so the rebase moved the commit id and not the behaviour — **superseded by the next row** |
-| 50737193353 | `f434a432d` | GREEN 12 / 12 pass / 0 fail | the witness over `origin/main` merged into the branch. `#2641` had changed `src/construction_pm/preview/runtime.py` — the runtime this workflow boots to serve the page — and added an admin surface, so re-attesting `e1ba9d42b` onto a newer head would have been an argument about code that had never been served together. The run is the measurement: identical nine frames and an identical scenario payload to 50728837650 (`verdicts.txt` §5), and the row now names the PR head itself instead of an ancestor of it |
+| 50737193353 | `f434a432d` | GREEN 12 / 12 pass / 0 fail | the first witness over `origin/main` merged into the branch. `#2641` had changed `src/construction_pm/preview/runtime.py` — the runtime this workflow boots to serve the page — and added an admin surface, so re-attesting `e1ba9d42b` onto a newer head would have been an argument about code that had never been served together. The run is the measurement: identical nine frames and an identical scenario payload to 50728837650 (`verdicts.txt` §5) — **superseded by the next row** |
+| 50741115792 | `294eb595a` | GREEN 12 / 12 pass / 0 fail | `origin/main` moved a second time (#2643, #2636) and the branch merged it, which is the head the PR carries. The same comparison, the same result: nine frames and the scenario payload byte-identical to 50737193353. `scripts/ws009-surface-diff.mjs` now turns the "nothing the harness measures moved" sentence into a command — 15 of 15 measured files identical between the two merge heads, `SURFACE OK`, and an exit 1 against `0aad921fe` |
 
 Two of those classes are now caught before a dispatch burns a serialised witness slot. `ws009-check-eval-bodies.mjs`
 extracts and compiles every literal `page.evaluate` body of a harness (12 bodies / 0 syntax errors here, plus nine
@@ -143,12 +147,13 @@ also changed here: a row with no prior claim is written as "New harness witnesse
 attestation a "Scenario conversion" sends a reviewer looking for a superseded claim that never existed. The rebase
 moved that attestation, so the row was rewritten from the pending state rather than patched: the pending row was
 restored in a scratch copy, the tool proposed from the new artifact (`head=e1ba9d42b run=50728837650`, `refusals=0`),
-`--apply` wrote it, and the census went GREEN over it with its control mode still refusing 6/6. The merge of main moved
-it a second time, and that one was a genuine re-score rather than a first attestation: the input was the committed
-register, and `chainHistory` did what it is for — the note now reads "Scenario conversion witnessed in CI on f434a432d
-… Previously: New harness witnessed in CI on e1ba9d42b …", one level deep, and `logs/register-sync.txt` shows the
-proposal, the write, the 6 controls, and a check that the other 80 rows did not move. The census stayed GREEN across
-both, because re-attestation moves a head and a run id, not a count. Bundle:
+`--apply` wrote it, and the census went GREEN over it with its control mode still refusing 6/6. The two merges of main moved
+it again, and each one was a genuine re-score rather than a first attestation: the input was the committed register, and
+`chainHistory` did what it is for — the note now reads "Scenario conversion witnessed in CI on 294eb595a … Previously:
+Scenario conversion witnessed in CI on f434a432d …", one level deep, with the older claims dropped by the cap rather
+than hand-pruned, and `logs/register-sync.txt` shows the proposal, the write, the 6 controls, and a check that the
+rows this unit does not own did not move. The census stayed GREEN across all of it, because re-attestation moves a head
+and a run id, not a count. Bundle:
 `docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/` carries the report, the harness log, both gate
 transcripts, the measurement log, `verdicts.txt`, `controls.txt` and sha256 digests, so the claim survives the 30-day
 Actions retention and re-judges from its own copy.

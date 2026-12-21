@@ -1,4 +1,4 @@
-# WS-009 fake-DOM execution gate on head f434a432d295d9aea95e557b3ded69fa1f90e54e at 2026-12-21T05:50:43Z
+# WS-009 fake-DOM execution gate on head 294eb595a2bb20222a5de6e722a5ccb29d5b5158 at 2026-12-21T06:18:59Z
 # command: node scripts/ws009-run-eval-bodies.mjs apps/web/e2e/command-surface-locale-v26.mjs
 # why: run 50721724531 died on a body that compiled cleanly — page.evaluate with the body ({...})(), which is a
 #      TypeError and not a syntax error, so the compile gate above cannot see that class at all.
