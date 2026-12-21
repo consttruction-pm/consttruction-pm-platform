@@ -204,6 +204,15 @@ export type WorkspaceRelationshipRow = {
   lagValue: string;
   lagUnit: string;
   recordRevision: number;
+  /**
+   * The per-relationship lag-calendar override (Help Schedule Options, engineering
+   * pages.txt:32641-32646) as the Logic panel last read it. Left undefined when the
+   * row has never been fetched, which renders as "Follow the project option" rather
+   * than a stored choice the panel cannot prove.
+   */
+  lagCalendarOption?: string | null;
+  lagCalendarId?: string | null;
+  lagCalendarVersion?: string | null;
 };
 
 /** Read-only result facts returned by the authoritative shared scheduling service. */

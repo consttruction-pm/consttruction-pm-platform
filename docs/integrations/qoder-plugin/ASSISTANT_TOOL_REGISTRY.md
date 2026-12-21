@@ -17,10 +17,13 @@ Status vocabulary is defined in [CAPABILITY-STATUS.md](file:///D:/CUBI/Documents
 | Field | Value |
 |---|---|
 | Branch | Tables A–C from `feat/qoder-oauth-pkce-identity`; Table E and the composition counts from `main` |
-| Evidence commit | `feeb37d8fa351e2858af0414d13a3b99db283544` (PR #2547 squash) for Table E and the three composition counts. The `document.*` and `audit.read` rows and the updated 51/53/77 counts were re-derived on 2026-12-20 over the document-library and audit-history slices; the three `knowledge.*` rows and the 54/56/80 counts were re-derived the same day over the knowledge-corpus slice; the `progress.read` and `tracking.read` rows and the 54/58/81 counts were re-derived on 2026-12-21 over the progress/tracking slice, and the preview figure was re-measured on the merged tree that also carries SC-43's `scenario.read_reflection` row (**59**, connector still 54, production still 81). Re-derive with the commands at the end — the rows are only as current as that run. |
+| Evidence commit | `feeb37d8fa351e2858af0414d13a3b99db283544` (PR #2547 squash) for Table E and the three composition counts. The `document.*` and `audit.read` rows and the updated 51/53/77 counts were re-derived on 2026-12-20 over the document-library and audit-history slices; the three `knowledge.*` rows and the 54/56/80 counts were re-derived the same day over the knowledge-corpus slice; the `progress.read` and `tracking.read` rows and the 54/58/81 counts were re-derived on 2026-12-21 over the progress/tracking slice, and the preview figure was re-measured on the merged tree that also carries SC-43's `scenario.read_reflection` row (**59**, connector still 54, production still 81); the `activity.read` row and the 54/60/82 counts were re-derived on 2026-12-21 over the Activity Table slice, on the tree that merges `origin/main` into it. Re-derive with the commands at the end — the rows are only as current as that run. |
 | Mission baseline | `24710e9add5eeccb225b171ef79a4fefd26f0bce` |
-| Recorded | 2026-12-10 for Tables A–C, 2026-12-18 for the capability families and the compositions, 2026-12-20 for the Work Products and Documents family, `audit.read` and the knowledge corpus family, 2026-12-21 for `progress.read` and `tracking.read` |
-| Line anchors | Every one of the 59 Table D and Table E rows names the line that carries its `tool_name`, verified against the blob on `main` (`git show origin/main:src/construction_pm/<module>`), not against any working tree: the `file:///` paths below point into the main local clone of this repository on `D:`, which sits on its own checkout and can therefore show a different line for the same module. This sweep re-anchored 21 rows whose line had drifted away from their tool (17 in Table D, the 2 `compliance.*` and 2 `team.*` rows that PR #2547's own commits moved) and gave the 7 module-only rows a line, then added the 5 measured ids no table listed. The three `document.*` rows and `audit.read` were added 2026-12-20 and enter `origin/main` with their slices; the three `knowledge.*` rows were measured the same day against the blob that carries them (`ai_action_knowledge_tools.py`, lines 377, 455 and 569), and that module also enters `origin/main` with this slice. The two progress rows are anchored the same way and their module enters `origin/main` with this slice, so until it lands the drift command below reads them from the working tree — the blob that lands — and names the module in its own output; the payload-shape repair moved those two anchors from 470 and 636 to 490 and 649, because the helper it added sits above both builders. The 59th row is SC-43's `scenario.read_reflection`, which arrived on `main` with #2639 and anchors to the blob the same way; the sweep that printed `checked 59 drift 0` ran on the merged tree. |
+| Recorded | 2026-12-10 for Tables A–C, 2026-12-18 for the capability families and the compositions, 2026-12-20 for the Work Products and Documents family, `audit.read` and the knowledge corpus family, 2026-12-21 for `progress.read`, `tracking.read` and `activity.read` |
+| Line anchors | Every one of the 60 Table D and Table E rows names the line that carries its `tool_name`, verified against the blob on `main` (`git show origin/main:src/construction_pm/<module>`), not against any working tree: the `file:///` paths below point into the main local clone of this repository on `D:`, which sits on its own checkout and can therefore show a different line for the same module. This sweep re-anchored 21 rows whose line had drifted away from their tool (17 in Table D, the 2 `compliance.*` and 2 `team.*` rows that PR #2547's own commits moved) and gave the 7 module-only rows a line, then added the 5 measured ids no table listed. The three `document.*` rows and `audit.read` were added 2026-12-20 and enter `origin/main` with their slices; the three `knowledge.*` rows were measured the same day against the blob that carries them (`ai_action_knowledge_tools.py`, lines 377, 455 and 569), and that module also enters `origin/main` with this slice. The two progress rows are anchored the same way and their module enters `origin/main` with this slice, so until it lands the drift command below reads them from the working tree — the blob that lands — and names the module in its own output; the payload-shape repair moved those two anchors from 470 and 636 to 490 and 649, because the helper it added sits above both builders. The 59th row is SC-43's `scenario.read_reflection`, which arrived on `main` with #2639 and anchors to the blob the same way; the sweep that printed `checked 59 drift 0` ran on the merged tree. The 60th row is this slice's `activity.read` (`ai_action_activity_tools.py:1444`), and because its tool enters `main` with this slice the sweep below was run against the merged tree, where it prints `checked 60 drift 0`; against
+`origin/main` it reports nine rows — `activity.read` itself plus the eight moved anchors, and the
+"actual" line it prints for each of those eight is exactly the number this row replaced, which is the
+honest reading of a slice that has not landed yet. Growing those two modules also moved eight rows that were already on `main`, all re-anchored from the merged blob in the same run: `activity.create` 364 → 372, `activity.update` 613 → 621, `activity.delete` 856 → 864, `wbs.tree` 596 → 619, `resource.capacity` 704 → 727, `resource.leveling` 801 → 824, `resource.check_availability` 1435 → 1458, `schedule.health_summary` 1127 → 1150. |
 
 | Derivation | Contracts read from the built registry (`build_ai_action_tools` → `register_tools_as_capabilities` → `CapabilityRegistry.snapshot()`), not from this file. The connector's 54 registrations were re-measured by booting `mcp_server_cli.main()` in-process (its own stderr line prints the same number); they are still 54 after the progress pair, because the connector composes neither service and publishes neither id. The preview and deployed sets are derived from the dependencies each composition passes to `build_ai_action_tools`, which is what decides them. Re-run the commands at the end before quoting any row. |
 
@@ -183,9 +186,9 @@ is what made a write look side-effect-free.
 
 | Tool ID | Permission | Verb → side effect | Approval | Source module | Status |
 |---|---|---|---|---|---|
-| `activity.create` | `project.write` | `create` → `write` | human | [ai_action_activity_tools.py:364](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_activity_tools.py#L364) | WIRED_WRITE |
-| `activity.update` | `project.write` | `update` → `write` | human | [...:613](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_activity_tools.py#L613) | WIRED_WRITE |
-| `activity.delete` | `project.write` | `delete` → `destructive` | human | [...:856](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_activity_tools.py#L856) | WIRED_WRITE |
+| `activity.create` | `project.write` | `create` → `write` | human | [ai_action_activity_tools.py:372](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_activity_tools.py#L372) | WIRED_WRITE |
+| `activity.update` | `project.write` | `update` → `write` | human | [...:621](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_activity_tools.py#L621) | WIRED_WRITE |
+| `activity.delete` | `project.write` | `delete` → `destructive` | human | [...:864](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_activity_tools.py#L864) | WIRED_WRITE |
 | `activity.calendar.assign` | `project.schedule` | `update` → `write` | human | [ai_action_calendar_tools.py:144](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_calendar_tools.py#L144) | WIRED_WRITE |
 | `baseline.capture` | `project.write` | `create` → `write` | human | [ai_action_baseline_tools.py:187](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_baseline_tools.py#L187) | WIRED_WRITE |
 | `baseline.variance` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:502](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L502) | WIRED_READ |
@@ -212,14 +215,14 @@ is what made a write look side-effect-free.
 | `relationship.update` | `project.write` | `update` → `write` | human | [...:509](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_relationship_tools.py#L509) | WIRED_WRITE |
 | `relationship.delete` | `project.write` | `delete` → `destructive` | human | [...:656](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_relationship_tools.py#L656) | WIRED_WRITE |
 | `resource.assignment.create` | `project.write` | `create` → `write` | human | [ai_action_resource_tools.py:254](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_resource_tools.py#L254) | WIRED_WRITE |
-| `resource.capacity` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:704](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L704) | WIRED_READ |
-| `resource.check_availability` | `project.write` | `read` → `none` | none | [ai_action_read_tools.py:1435](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L1435) | WIRED_READ |
-| `resource.leveling` | `project.schedule` | `read` → `none` | none | [ai_action_read_tools.py:801](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L801) | WIRED_READ |
+| `resource.capacity` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:727](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L727) | WIRED_READ |
+| `resource.check_availability` | `project.write` | `read` → `none` | none | [ai_action_read_tools.py:1458](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L1458) | WIRED_READ |
+| `resource.leveling` | `project.schedule` | `read` → `none` | none | [ai_action_read_tools.py:824](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L824) | WIRED_READ |
 | `scenario.read_reflection` | `project.read` | `read` → `none` | none | [ai_action_scenario_read_tools.py:303](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_scenario_read_tools.py#L303) | WIRED_READ |
 | `scenario.simulate_impact` | `project.write` | `create` → `write` | human | [ai_action_scenario_tools.py:872](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_scenario_tools.py#L872) | WIRED_WRITE |
 | `schedule.critical_path` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:383](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L383) | WIRED_READ |
-| `schedule.health_summary` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:1127](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L1127) | WIRED_READ |
-| `wbs.tree` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:596](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L596) | WIRED_READ |
+| `schedule.health_summary` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:1150](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L1150) | WIRED_READ |
+| `wbs.tree` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:619](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L619) | WIRED_READ |
 
 Five rows came from this sweep's re-derivation rather than the original Table D list:
 `change.draft_request`, `field.log_event`, `resource.check_availability`,
@@ -269,7 +272,7 @@ this host; the in-process transport test is what the gates run.
 
 ## Table E — the capability families added after the report surface
 
-These twenty-two ids are what the Native Assistant roadmap delivered after §5: the Project Checker
+These twenty-three ids are what the Native Assistant roadmap delivered after §5: the Project Checker
 read, the canonical risk register, the coaching surface, the procurement comparison, the team
 coordination slice, the Work Products and Documents library family added 2026-12-20
 (`document.search`, `document.read`, `document.version` — #2125 §4 and gap G-10), the central
@@ -279,7 +282,10 @@ of the roadmap's open-families list, which the `document.*` delivery record carr
 `AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md:853`, and the CUBI-owned-knowledge rule of #2125's safety
 section) and the Update Progress / Tracking read pair added 2026-12-21 (`progress.read`,
 `tracking.read` — the `progress.read`/`tracking.read` entry of that same open list, carried at
-`AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md:853` and named as the next bounded, unblocked family at :988). Every cell is
+`AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md:853` and named as the next bounded, unblocked family at :988)
+and the Activity Table read added the next day (`activity.read` — the `workspace.read`/
+`activity.read`/`project.read` entry of that open list, carried at :854 and left open at :990 until
+this row closed it). Every cell is
 derived from the objects the stdio connector registers — permission
 from `CANONICAL_CAPABILITY_PERMISSIONS`, verb from the tool definition, side effect and approval mode
 from the `CapabilityContract` — not from a hand-kept list, which is what made the previous sweep
@@ -291,7 +297,11 @@ measured the same way on 2026-12-20 (connector 51 registrations, preview 53), an
 same number, preview **56** with all three ids present in `runtime.ai_tool_names`). The permission
 column below is the canonical map's value for the same id. Rows are `WIRED_READ`: the contracts are composed
 and executed in-process against real stores; the twenty ids that preceded the pair compose on the
-deployed Postgres runtime too (gap 6). The pair is the first Table E family the engine splits:
+deployed Postgres runtime too (gap 6), and `activity.read` joins them rather than following the
+pair's split — the same `P6ActivityMasterAPI` object the activity write tools and the deployed
+Activity Table surface use is what production hands `build_ai_action_tools`
+([production_runtime.py:1495](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1495)),
+so no store stands between the read and that backend. The pair is the first Table E family the engine splits:
 `tracking.read` composes on Postgres, `progress.read` does not, because the family's run register is
 a SQLite table (`update_progress_persistence.py`, and `compose_update_progress_service` returning
 `None` for any non-SQLite `activities.connection`), and neither id reaches the connector, which
@@ -357,6 +367,7 @@ the corpus is a publication-registry decision.
 | `knowledge.ask` | `knowledge.read` | `read` → `none` | none | [:569](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_knowledge_tools.py#L569) | WIRED_READ |
 | `progress.read` | `project.read` | `read` → `none` | none | [ai_action_progress_tools.py:490](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_progress_tools.py#L490) | WIRED_READ |
 | `tracking.read` | `project.read` | `read` → `none` | none | [:649](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_progress_tools.py#L649) | WIRED_READ |
+| `activity.read` | `project.read` | `read` → `none` | none | [ai_action_activity_tools.py:1444](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_activity_tools.py#L1444) | WIRED_READ |
 
 `team.collaboration_roster` is listed with the other two because the roadmap row it implements
 (`coordinate_team_tasks`) asks for the roster as part of the summary; it reads the project's own
@@ -402,6 +413,50 @@ trips the payload through `json` and executes the result; reverting the return s
 turns **12** ids red (the JSON test, all ten tracking languages, and the both-surfaces guard) while the
 layout test stays green — the old code passed every behavioural assertion the family had, which is
 exactly how the defect survived to the routing layer.
+
+The Activity Table row is the first read of an existing window rather than a new projection, so it
+answers through the surface's own service: `P6ActivityMasterAPI.list` for `activity_page` (filter,
+sort, bounded `offset`/`limit`, `layout`) and `.get` for `activity_row` (a named `activity_id`, with
+`found` and `not_found_reason` = `no_such_activity_or_hidden_by_limited_wbs_read` distinguishing an
+absent row from a scoped one). It writes nothing, and the family suite proves the shape rather than
+trusting it: `count` is the returned page, `matched_activity_count` the filtered set before the page,
+`project_activity_count` every row the project holds, and `truncated` only when a further row exists.
+Every refusal is the tool's own code and is asserted by name — `AI_ACTION_ACTIVITY_READ_{PAYLOAD,
+LIMIT,OFFSET,SORT,DIRECTION,STATUS,STATUS_CODE,SEARCH,WBS_ID,ACTIVITY_ID,PROJECT_REVISION}_INVALID`,
+`AI_ACTION_ACTIVITY_TOOL_SCOPE_MISMATCH`, and the storage/transaction guards — and a payload naming a
+write field is refused as `AI_ACTION_ACTIVITY_READ_WRITE_FIELD_UNSUPPORTED` before the store is read.
+`tests/test_ai_action_activity_read_tools.py` carries **59** ids, `tests/test_ai_action_wbs_read_tools.py`
+**9**.
+
+That slice also closed a real authorization defect on the neighbouring `wbs.tree` row, which is why
+both suites grew together. The Gateway's own `_checked_scope` built its `AuthorizationContext` without
+`account_type`, so a migrated Pro User carrying a stale `project_admin` role token was served the whole
+WBS tree, while the same user through the web surface is refused: `application/authorization.py:473`
+decides on the account type, not on the token. `build_wbs_tree_tool` and `build_activity_read_tool` now
+take the `ProjectAccessService` and hydrate the grant (`grant_for` → `with_grant`) before either service
+is asked, both runtimes pass it, and `test_a_migrated_pro_user_is_refused_where_the_role_token_alone_used
+_to_decide` shows the refusal arriving as the runtime wrapper `AI_ACTION_EXECUTION_OUTCOME_UNCERTAIN`
+whose `__cause__` is the `AuthorizationError` for `permission=project.read` — on the hydrated surface and
+the bare one. The tree also says when no membership service reached it (`membership_grant_available`),
+so a composition gap cannot read as a grant.
+
+Reaching the new id is engine work again, and the numbers below are the measured ones. The activity-table
+section of `tests/test_intelligence_language_engine.py` is **28** ids over ten languages plus the guards,
+green on the merged tree, and five single-file mutants bound what each annotation is responsible for —
+each restored byte-for-byte, `git status` clean afterwards:
+
+| Mutant | Result on the 28 ids | What it proves |
+|---|---|---|
+| `activity_table` concept id renamed away | **8** red | the concept carries those eight sentences |
+| `TOOL_HINTS` row for `activity.read` dropped | **9** red | the hint carries nine, and its joint mutant with the rename is also **9**, so the concept's eight sit inside that nine rather than adding to it |
+| hint dropped **and** concept renamed | **9** red | removing both routes removes no more than the hint alone |
+| the dropped Persian alias `لیست فعالیت‌ها` re-added | **1** red | the copula guard is load-bearing, not decorative |
+| the multi-word enum guard loosened to word matching | **1** red | a bare preposition cannot claim the status `in progress` |
+
+The one alias left out of `concepts.py` is that fourth row written down: the folded copula `چیست` is one
+edit from the folded `لیست`, so the alias would publish a word that a plain "what is the critical path"
+question nearly matches. The Persian status phrase (`در حال انجام`) is not bound yet either, and the
+suite says so with `test_a_persian_status_phrase_is_not_bound_yet` instead of leaving the gap implied.
 
 ## Cross-cutting invariants (proven once, apply to all Tables A and A′ contracts)
 
@@ -486,9 +541,10 @@ exactly how the defect survived to the routing layer.
    `build_progress_tools` registers an id only over the object it was handed; SC-43 does not move it,
    since no composition outside the preview passes `scenario_read`. The row's anchor is the
    `build_ai_action_tools(` call at
-   [production_runtime.py:1801](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1801)
-   on this slice's head (1751 on the knowledge slice, and the `ai_tracking_api` compose the row leans on
-   sits at :1768). This is the first family the *engine* splits rather than the surface, and it is
+   [production_runtime.py:1824](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1824)
+   on this slice's head (1751 on the knowledge slice and 1801 on the progress slice; other lines' work
+   landed above it since, and the `ai_tracking_api` compose the row leans on now sits at :1790 rather
+   than :1768 for the same reason). This is the first family the *engine* splits rather than the surface, and it is
    pinned by `tests/architecture/test_production_runtime_progress_wiring.py`: the same tracking object
    is bound to `/tracking/read` and to the assistant on both runtimes, and the composition helpers
    return `None` for the shapes they cannot back. The deployed
@@ -524,7 +580,27 @@ exactly how the defect survived to the routing layer.
    ([authorization.py:207](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/application/authorization.py#L207)),
    so the arithmetic carries to 51 of 54 with the withheld set unchanged; a `read`-level member also
    holds `knowledge.read` (line 194 of the same table), so the corpus is not the surface where the
-   levels differ.
+   levels differ. Re-measured on 2026-12-21 after the Activity Table read, on the tree that merges
+   `origin/main` into this slice: the connector still boots **54** (in-process, its stderr printing 54,
+   and the activity ids absent from the set it registers), because
+   [mcp_server_cli.py:308](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L308)
+   hands `build_ai_action_tools` no `activity_api` keyword — its thirteen keywords are the ones the AST
+   probe below lists — so neither the activity family nor the grant hydration this slice added is
+   composed there (the connector does build a
+   `project_access` object, but only hands it to `ReportToolDependencies`); the preview composes
+   **60** (booted with `CUBI_AI_ACTIONS_ENABLED=1` and counted from `runtime.ai_tool_names`, which holds
+   `activity.read` beside `activity.create/update/delete`, `activity.calendar.assign`, `wbs.tree` and
+   `scenario.read_reflection` — 59 before this id, so this slice adds exactly one capability there);
+   production composes **82** by the same arithmetic — 81 plus `activity.read`, whose `activity_api`
+   dependency that composition already builds at :1495 for the mutation tools, and the `project_access`
+   keyword this slice added is the same object its routes use. The AST dependency probe over the three
+   call sites prints **35** keywords on production, **36** on preview and **13** on the connector, which
+   is what the two figures above are made of. `activity.read` therefore behaves like `tracking.read`
+   (present on preview and production, absent from the connector) rather than like `progress.read`.
+   Both new claims are pinned by `tests/test_ai_action_activity_read_tools.py`
+   (`test_the_read_is_registered_only_where_the_activity_api_reaches`, which also asserts the builder
+   raises `AI_ACTION_TOOL_REGISTRY_EMPTY` when no dependency reaches it) and by the
+   MCP composition suites the CI legs run.
 7. **Table D rows are Unit-and-registration evidence only.** The schedule tools execute through the
    runtime calling convention in their own test modules; none has been invoked through a connector or
    clicked inside Qoder Desktop, so none can be `LIVE_VERIFIED`. The seven `report.*` rows are the
@@ -533,7 +609,9 @@ exactly how the defect survived to the routing layer.
    they are `WIRED_READ`/`WIRED_WRITE` rather than `LIVE_VERIFIED`.
 8. **Approval on the connector path is the host's consent, not CUBI's proposal workflow.**
    `_make_executor` in
-   [qoder_capability_registration.py:223](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/qoder_capability_registration.py#L223)
+   [qoder_capability_registration.py:322](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/qoder_capability_registration.py#L322)
+   (the `AIActionProposal` construction; the `def` itself is :294 on this head and :290 on the
+   merge-base, where this citation read 223 and had already drifted)
    builds an `AIActionProposal` from the principal and calls `tool.execute` immediately; the Gateway
    validates `approval_mode == "human"` at registration time only
    ([ai_gateway.py:257](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_gateway.py#L257)).
@@ -584,12 +662,23 @@ PYTHONPATH=src py -3 -m pytest tests/test_mcp_server_composition.py -q
 # Table E: the capability families, straight from the modules that build them
 # (five delivered 2026-12-16/18, the Work Products and Documents family and audit.read added 2026-12-20,
 # the knowledge corpus family the same day, the progress pair 2026-12-21).
+# The Activity Table read is not in this one-liner: ai_action_activity_tools.py publishes no
+# *_TOOL_NAMES tuple (its tools are built one by one, and __all__ lists the builders), so
+# `activity.read` is pinned by the boot counts and the anchor sweep below, not by a names list.
 PYTHONPATH=src py -3 -c "from construction_pm.ai_action_compliance_tools import COMPLIANCE_TOOL_NAMES as a; from construction_pm.ai_action_risk_tools import RISK_TOOL_NAMES as r; from construction_pm.ai_action_coaching_tools import COACHING_TOOL_NAMES as c; from construction_pm.ai_action_bid_tools import BID_TOOL_NAMES as b; from construction_pm.ai_action_team_tools import TEAM_TOOL_NAMES as t; from construction_pm.ai_action_document_tools import DOCUMENT_TOOL_NAMES as d; from construction_pm.ai_action_audit_tools import AUDIT_TOOL_NAMES as u; from construction_pm.ai_action_knowledge_tools import KNOWLEDGE_TOOL_NAMES as k; from construction_pm.ai_action_progress_tools import PROGRESS_TOOL_NAMES as p; ids=sorted([*a,*r,*c,*b,*t,*d,*u,*k,*p]); print(len(ids)); print(ids)"
 
 # The progress pair's routing, and the JSON shape its resolution publishes (30 ids on 2026-12-21;
 # the same file's -k selector is what the three mutant counts in Table E's prose were taken from).
 PYTHONPATH=src py -3 -m pytest tests/test_intelligence_language_engine.py -k "progress_state_request or tracking_view_request or bare_surface or both_surfaces or progress_pair or annotated_on_their_own or critical_path_request_with_the_schedule" -q
 PYTHONPATH=src py -3 -m pytest tests/test_ai_action_progress_tools.py -k "validated_payload_is_the_plain_shape or layout_the_caller_asked_for" -q
+
+# The Activity Table read's routing: 28 ids on 2026-12-21, and the five single-file mutants that bound
+# them (concepts.py id renamed 8 red; lexicon.py TOOL_HINTS row dropped 9 red; hint dropped AND concept
+# renamed 9 red; the deliberately dropped Persian alias re-added 1 red; resolver.py multi-word enum
+# guard loosened to word matching 1 red). Each mutant restores its file byte-for-byte and the tree is
+# clean afterwards, which is what makes the counts attributable to one file each.
+PYTHONPATH=src py -3 -m pytest tests/test_intelligence_language_engine.py -k "activity_table or copula or persian_status or status_phrase or named_activity" -q
+PYTHONPATH=src py -3 -m pytest tests/test_ai_action_activity_read_tools.py tests/test_ai_action_wbs_read_tools.py -q
 
 # The connector's registration total from the gateway the connector itself builds: 47 at `feeb37d8f`,
 # 50 measured 2026-12-20 after the document family, 51 after audit.read, 54 after the knowledge family
@@ -622,9 +711,12 @@ for name, path in (('production','deployment/production_runtime.py'),('preview',
 # evidence only while its line is, and this is what a sweep that forgets to re-anchor cannot pass: it
 # exits 1 and names each stale id (21 of them did the first time it ran against the shipped head).
 # A module that enters main with its own slice is absent from origin/main until that merge; those rows
-# are then read from the working tree, which is the blob that lands, and the note below says which.
+# are then read from the working tree, which is the blob that lands, and the note above says which.
+# A row whose tool enters main with its slice needs the whole module from the landing head, so the run
+# before the merge sets REF=HEAD (this slice printed 'checked 60 drift 0' that way and 'drift 9' against
+# origin/main, naming the eight anchors its two modules moved plus activity.read itself).
 PYTHONPATH=src py -3 -X utf8 -c "
-import re, subprocess, sys, pathlib
+import re, os, subprocess, sys, pathlib
 rows=[]; sec=''
 for ln in open('docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md', encoding='utf-8'):
     sec = ln if ln.startswith('#') else sec
@@ -633,13 +725,13 @@ for ln in open('docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md', enco
 cache={}; local=[]
 def src(m):
     if m not in cache:
-        out = subprocess.run(['git','show','origin/main:src/construction_pm/'+m],capture_output=True,text=True,encoding='utf-8').stdout
+        out = subprocess.run(['git','show',os.environ.get('REF','origin/main')+':src/construction_pm/'+m],capture_output=True,text=True,encoding='utf-8').stdout
         if not out:
             out = pathlib.Path('src/construction_pm/'+m).read_text(encoding='utf-8'); local.append(m)
         cache[m]=out.replace('\r\n','\n').split('\n')
     return cache[m]
 bad=[t for t,m,n in rows if not any('tool_name=\"%s\"'%t in l or '\"tool_name\": \"%s\"'%t in l for l in src(m)[int(n)-1:int(n)+1])]
-print('checked',len(rows),'drift',len(bad),bad,'from working tree',sorted(set(local))); sys.exit(1 if bad or len(rows)<58 else 0)
+print('checked',len(rows),'drift',len(bad),bad,'from working tree',sorted(set(local))); sys.exit(1 if bad or len(rows)<60 else 0)
 "
 
 # Coordination derivations and the three coordination tools, including the planted-drift control.

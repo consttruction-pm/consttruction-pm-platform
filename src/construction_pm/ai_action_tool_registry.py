@@ -17,6 +17,7 @@ from .ai_action_activity_tools import (
     AIActionExecutionIdempotencyStore,
     build_activity_create_tool,
     build_activity_delete_tool,
+    build_activity_read_tool,
     build_activity_update_tool,
 )
 from .ai_action_baseline_tools import build_baseline_capture_tool
@@ -279,6 +280,11 @@ def build_ai_action_tools(
     idempotency_store: AIActionExecutionIdempotencyStore,
     transaction_manager: object,
     activity_api: P6ActivityMasterAPI | None = None,
+    # The membership-row service, held by the surfaces that know who owns which WBS branch.
+    # The two reads that walk the structure - ``activity.read`` and ``wbs.tree`` - hydrate
+    # their ``AuthorizationContext`` from it, because a runtime context carries roles and an
+    # account type but never the branch grant the project owner selected.
+    project_access: object | None = None,
     activity_delete: ActivityDeleteDependencies | None = None,
     relationship_api: P6RelationshipAPI | None = None,
     baseline_capture_api: P6BaselineCaptureAPI | None = None,
@@ -323,6 +329,14 @@ def build_ai_action_tools(
     tools: list[AIActionToolDefinition] = []
 
     if activity_api is not None:
+        tools.append(
+            build_activity_read_tool(
+                activity_api=activity_api,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+                project_access=project_access,
+            )
+        )
         tools.append(
             build_activity_create_tool(
                 activity_api=activity_api,
@@ -505,6 +519,7 @@ def build_ai_action_tools(
                 wbs_read=wbs_read,
                 idempotency_store=idempotency_store,
                 transaction_manager=transaction_manager,
+                project_access=project_access,
             )
         )
 

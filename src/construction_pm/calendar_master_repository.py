@@ -317,6 +317,36 @@ class SQLiteCalendarAssignmentRepository:
                 self.connection.commit()
         return stored
 
+    def delete_relationship_lag(self, scope: BackendScope, relationship_id: str, *, expected_revision: int) -> bool:
+        """Remove one relationship's lag-calendar override so it follows the project option again."""
+        scope.validate()
+        if not isinstance(relationship_id, str) or not relationship_id.strip():
+            raise CalendarPersistenceError("INVALID_RELATIONSHIP_LAG_ASSIGNMENT")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 1:
+            raise CalendarPersistenceError("INVALID_EXPECTED_REVISION")
+        was_in_transaction = self.connection.in_transaction
+        row = self.connection.execute(
+            "SELECT record_revision,project_revision FROM relationship_lag_calendar_assignment "
+            "WHERE tenant_id=? AND project_id=? AND relationship_id=?",
+            (scope.tenant_id, scope.project_id, relationship_id.strip()),
+        ).fetchone()
+        if row is None:
+            return False
+        if int(row[1]) != scope.project_revision or int(row[0]) != expected_revision:
+            raise CalendarPersistenceError("REVISION_CONFLICT")
+        cursor = self.connection.execute(
+            "DELETE FROM relationship_lag_calendar_assignment "
+            "WHERE tenant_id=? AND project_id=? AND relationship_id=? AND record_revision=?",
+            (scope.tenant_id, scope.project_id, relationship_id.strip(), expected_revision),
+        )
+        if cursor.rowcount != 1:
+            if not was_in_transaction:
+                self.connection.rollback()
+            raise CalendarPersistenceError("REVISION_CONFLICT")
+        if not was_in_transaction:
+            self.connection.commit()
+        return True
+
     def get_activity(self, scope: BackendScope, activity_id: str) -> ActivityCalendarAssignmentMaster | None:
         scope.validate()
         row = self.connection.execute(
@@ -595,3 +625,28 @@ class PostgresCalendarAssignmentRepository(PostgresCalendarAssignmentRepositoryR
             assignment.scope, assignment.relationship_id, assignment.option,
             assignment.calendar_id, assignment.calendar_version, revision
         )
+
+    def delete_relationship_lag(self, scope: BackendScope, relationship_id: str, *, expected_revision: int) -> bool:
+        """Postgres twin of the SQLite override removal, row-locked and revision guarded."""
+        scope.validate()
+        if not isinstance(relationship_id, str) or not relationship_id.strip():
+            raise CalendarPersistenceError("INVALID_RELATIONSHIP_LAG_ASSIGNMENT")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 1:
+            raise CalendarPersistenceError("INVALID_EXPECTED_REVISION")
+        row = self.connection.execute(
+            "SELECT record_revision,project_revision FROM relationship_lag_calendar_assignment "
+            "WHERE tenant_id=%s AND project_id=%s AND relationship_id=%s FOR UPDATE",
+            (scope.tenant_id, scope.project_id, relationship_id.strip()),
+        ).fetchone()
+        if row is None:
+            return False
+        if int(row[1]) != scope.project_revision or int(row[0]) != expected_revision:
+            raise CalendarPersistenceError("REVISION_CONFLICT")
+        cursor = self.connection.execute(
+            "DELETE FROM relationship_lag_calendar_assignment "
+            "WHERE tenant_id=%s AND project_id=%s AND relationship_id=%s AND record_revision=%s",
+            (scope.tenant_id, scope.project_id, relationship_id.strip(), expected_revision),
+        )
+        if cursor.rowcount != 1:
+            raise CalendarPersistenceError("REVISION_CONFLICT")
+        return True
