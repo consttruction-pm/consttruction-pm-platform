@@ -1,7 +1,10 @@
 # Unit 10 (SCH-003b) - an unselected lag calendar means Successor
 
-Date: 2026-12-21. Line 3 (Help v26 audit and coverage matrix). Branch `feat/line3-sch003b-lag-default-successor`, measured
-head `fd9e6892e4fc`. This unit closes the deviation unit 9 recorded as "carried as its own unit".
+Date: 2026-12-21. Line 3 (Help v26 audit and coverage matrix). Branch `feat/line3-sch003b-lag-default-successor`.
+`fd9e6892e4fc` is the `origin/main` commit this branch started from (`f5ed58458^`): the Tests and Non-vacuity legs
+below ran on that base with this unit's diff applied, and the Help-basis code is the tree of the unit's code commit
+`f5ed58458` plus its docs-only follow-up `fa7b49956`, which are the commits CI verifies. This unit closes the
+deviation unit 9 recorded as "carried as its own unit".
 
 ## Help v26 basis
 
@@ -58,7 +61,7 @@ because the day-based resolver treats the two options differently: `src/construc
 - Read path untouched: `src/construction_pm/scheduling/calendar_resolution.py:111` still lets a per-relationship assignment override the
   project-wide option.
 
-## Tests on `fd9e6892e4fc`
+## Tests with the unit's diff over `fd9e6892e4fc`
 
 | Leg | Result |
 |---|---|
@@ -82,6 +85,9 @@ Gate legs are whole scopes, not samples:
 | C | unit-9 lag legs, calendar repository, activity operations, production route wiring | 87 passed in 29.07s |
 
 COMPILE_GATE files=13 bad=0 []
+
+The same six files answer `161 passed in 82.14s (0:01:22)` on the current branch head after the then-latest
+`origin/main` was folded in (a merge commit, no code change), so the tree CI checks is the tested tree.
 
 ### The numeric witness
 
