@@ -2,8 +2,10 @@
 
 Date: 2026-12-21. Line 3 (Help v26 audit and coverage matrix). Branch `feat/line3-cost001-expense-cost`,
 based on `faad0fe6a` (the landed unit 10), with `origin/main f7801c985` folded in as `0272ece1b`
-because ADM-004h's industry captions landed on the same Expenses header line this unit extends.
-Every gate number below was measured on that merged head, which is the head the PR carries.
+because ADM-004h's industry captions landed on the same Expenses header line this unit extends,
+and then `origin/main 45020586c` folded in as `f3cd359f1`. Every gate number below was measured
+on `0272ece1b`; the Second fold paragraph states which legs that makes carry by blob identity to
+`f3cd359f1`, the head the PR now carries, and which three were re-run on it.
 This unit ships what the COST-001 clause kept as absent:
 Help's four Expenses-tab cost columns and the flag that makes one of them follow the activity.
 
@@ -174,6 +176,19 @@ The two typecheck legs report no tallies - `npx tsc --noEmit` and
 matters for this unit's own test edit: `tsx --test` never typechecks, and the payload
 assertion in `apps/web/src/workspace-expenses.test.ts` only compiled after the `unknown`
 reads were replaced.
+
+**Second fold** - `origin/main` moved again, to `45020586c` (REL-001's e2e scenario supplement,
+#2670), while this unit's gates ran, so it is folded in as `f3cd359f1`. What that fold moved is
+measured rather than assumed: `D:/Temp/line3-cost001/prove_fold2_carry.py` compares two
+`git ls-tree -r` dumps (`810a25a1b` against `f3cd359f1`) as path -> blob-OID dicts and reports
+`paths_moved=1 paths_removed=0`; the one moved path is `apps/web/e2e/relationships-v26.mjs`.
+No `.py` file and no file under `apps/web/src/` changed, so the python gate, both `tsc` legs,
+`TARGETED`, `ALL_CLIENT`, `PREVIEW` and `WITNESS` carry by blob identity, and only the three
+legs that read `apps/web/e2e/` were re-run on the new head:
+`D:/Temp/line3-cost001/run_fold2_legs.sh`, log `gate-client-fold2.log`, 15:03:04-15:06:17 -
+HARNESS 13 passed, RAM 3 passed, NAV 14 passed, each leg `fail 0` and `exit=0`
+(`SUMMARY2 HARNESS=1 RAM=1 NAV=1`). So the client figures above hold unchanged on `f3cd359f1`,
+and no python number in this register needed re-measurement for it.
 
 **Mutation** - `D:/Temp/line3-cost001/run_mutants.py`, log `gate-mutants.log`: **6/6 killed, all
 six product files restored** (`VERDICT mutants_killed=6/6 restored_all=True`), run 14:16:49-14:20:22
