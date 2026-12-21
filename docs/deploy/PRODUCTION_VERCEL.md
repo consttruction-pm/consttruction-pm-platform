@@ -9003,8 +9003,8 @@ ceilings defined on pp. 44-45). This row supplies it on the full-stack preview (
 booted by the harness with no `CUBI_PREVIEW_URL`, temporary SQLite `--reset`, admin persona, `http://
 127.0.0.1:65450`, no mocks and no fixture standing in for the read model):
 `apps/web/e2e/code-separator-ceilings-v26.mjs` (997 lines, blob `175f22f43ed`, contract
-`cubi-code-separator-ceilings-v26.v1`), six scenarios, 6 of 6 pass, verdict GREEN on head `27223189b`
-(`status=passed scenarios=6 pass=6 fail=0`, `gitHead=testedCodeSha=27223189b`).
+`cubi-code-separator-ceilings-v26.v1`), six scenarios, 6 of 6 pass, verdict GREEN on the gated head
+`9b824a1ce` (`status=passed scenarios=6 pass=6 fail=0`, `gitHead=testedCodeSha=9b824a1ce`).
 
 **The one product change.** The dictionary note #2627 ships named one coordinate twice and disagreed
 with itself: the English half printed "(Help p. 38)" and the Persian half "(Help ص ۵)" for the same
@@ -9083,16 +9083,25 @@ defect worth keeping: `stampWitnessReport` (witness-boot.mjs:74-82) certified th
 scenarios as `status=passed scenarios=3`, which the CI verdict step would read as GREEN, so the harness
 now records each scenario that did not complete as a failed leg before stamping (legs 3-6 reported
 `scenarios=6 pass=4 fail=2` instead), and `ci-witness-verdict.mjs` refused leg 7's stale file with
-`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. On the combined tree - `5bb120a3e`
-(parents `3988952cf`, `11c283e80`) with the harness repairs on top, `HEAD..origin/main` = 0, porcelain 0,
-and the carry proved by blob both ways: `workspace-administration.ts` `9873e4871c…` and
-`preview/runtime.py` `198d27dc6d…` from main, `workspace-dialogs.ts` `8c1002b147d…` and the harness from
-this branch - `tsc -p tsconfig.build.json` and `tsc -p tsconfig.test.json` exit 0, twelve unit legs
-(`account-password`, `workspace-code-dictionary`, `workspace-codes`, `workspace-dialog-open-state`,
+`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. Main moved three times under this branch
+(`11c283e80`, `3ea8a896d` / CB-58, `2527aed38` / SC-42), and the gate ran on the last combined tip -
+`9b824a1ce` (parents `5af908c88`, `2527aed38`), `HEAD..origin/main` = 0, porcelain 0, and the carry
+proved by blob both ways: `witness-boot.test.mjs` `b36489688f4…`, `workspace-window-tabs-v26.mjs`
+`249b6bfdb14…`, `workspace-view.ts` `c35261131fe…`, `workspace-view.test.ts` `bb5effa504c…` and
+`projects-scenario-e2e.mjs` `a3be593b45c…` from main, `workspace-dialogs.ts` `8c1002b147d…` and the
+harness from this branch, with `main.ts` holding both sides at once (the repaired
+`p6_data_limits.py:413-429` citation once and SC-42's `repaintWaitingRegisters` three times). CB-58
+also pins the teardown order, and the harness was repaired to it in `5af908c88`: the browser and the
+preview are released before `stampWitnessReport` and the write, in a catch that cannot swallow the
+artifact, so this harness never joined the six-entry `LATE_RELEASE` debt list at
+`witness-boot.test.mjs:335`. `tsc -p tsconfig.build.json` and `tsc -p tsconfig.test.json` exit 0,
+thirteen unit legs (`account-password`, `workspace-code-dictionary`, `workspace-codes`,
+`workspace-dialog-open-state`,
 `workspace-dialogs`, `workspace-portfolio`, `workspace-summarize`, `workspace-permissions`,
-`workspace-administration`, `workspace-resources`, `resource-usage`, `workspace-desktop-shell`) answer
-466 passed / 0 failed / 0 skipped, the four e2e instrument tests answer 48 / 0 / 0, and the five esbuild
-entries build a 6,345,671-byte `main.bundle.js` carrying "(Help p. 72)" three times, "(Help p. 38)" zero
+`workspace-administration`, `workspace-resources`, `resource-usage`, `workspace-desktop-shell`, and
+SC-42's `workspace-view`) answer 611 passed / 0 failed / 0 skipped, the five e2e instrument tests
+answer 58 / 0 / 0, and the five esbuild entries build a 6,346,826-byte `main.bundle.js`
+carrying "(Help p. 72)" three times, "(Help p. 38)" zero
 times and the Persian half three times as esbuild's ascii escape `(Help \u0635 \u06F7\u06F2)` with the
 retired `(Help ص ۵)` zero times. `preflight-witness-hooks.mjs` on the shipped harness resolves 22/22
 attribute names, 1/1 command ids and 2/2 API routes, and reports 4 "stale" `attr=value` references that
@@ -9131,4 +9140,4 @@ browser witness from this line, S8 is still not completed on this host, and prod
 harness only as a committed test. The living section above the limit does not move: the limit stays
 396, the headings of rows 76 to 83 stay at 8226, 8328, 8418, 8558, 8632, 8737, 8803 and
 8874, and this row's heading sits at 8997 among 84 `## ` headings in
-9134 lines.
+9143 lines.
