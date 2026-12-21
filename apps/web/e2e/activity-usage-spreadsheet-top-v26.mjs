@@ -263,16 +263,24 @@ async function topSheetState(page) {
       headings,
       headingIds: headings.map((heading) => heading.id).filter(Boolean),
       view: surface?.dataset.usageView ?? null,
+      // The selected-field order the grid must follow, read off the painted surface rather than remembered.
+      usageFields: (surface?.dataset.usageFields ?? "").split(" ").filter(Boolean),
       status: top?.querySelector("[data-usage-status]")?.dataset.usageStatus ?? null,
       emptyText: (top?.querySelector("[data-usage-empty]")?.textContent ?? "").trim(),
       periods: [...(top?.querySelectorAll("[data-usage-period]") ?? [])].map((cell) => cell.dataset.usagePeriod),
       rows: [...(top?.querySelectorAll("[data-usage-row]") ?? [])].map((row) => ({
         activityId: row.dataset.activityId,
+        fieldId: row.dataset.usageField ?? null,
         cells: [...row.querySelectorAll("[data-usage-cell]")].map((cell) => ({
           period: cell.dataset.periodStart,
           value: cell.dataset.value,
         })),
         total: row.dataset.usageRowTotal ?? null,
+      })),
+      // One <th data-usage-activity> per activity, carrying rowspan = the selected field count (:533-536).
+      activityHeaders: [...(top?.querySelectorAll("[data-usage-activity]") ?? [])].map((head) => ({
+        id: head.dataset.usageActivity,
+        rowspan: head.getAttribute("rowspan"),
       })),
       grandTotal: top?.querySelector("[data-usage-grand-total]")?.dataset.value ?? null,
       tableVisibleIds: tableRows.map((row) => row.dataset.activityId),
@@ -415,9 +423,62 @@ function sheetSignature(state) {
     view: state.view,
     headings: state.headingIds,
     periods: state.periods,
-    rows: state.rows.map((row) => [row.activityId, row.total, row.cells.map((cell) => cell.period + ":" + cell.value).join(" ")]),
+    rows: state.rows.map((row) => [row.activityId, row.fieldId, row.total, row.cells.map((cell) => cell.period + ":" + cell.value).join(" ")]),
+    fields: state.usageFields,
     grandTotal: state.grandTotal,
   });
+}
+
+/** Activities whose seeded periods give them a row once the table leaves them visible. */
+const SEEDED_ACTIVITY_IDS = [...new Set(PERIODS.map((period) => period.activityId))];
+
+/** The activities the sheet paints, in first-appearance order, one entry per activity. */
+function sheetActivityOrder(state) {
+  return [...new Set(state.rows.map((row) => row.activityId))];
+}
+
+/**
+ * The Help Ch.7 shape of the top sheet, asserted instead of a one-row-per-table-row guess.
+ * workspace-activity-usage.ts:123-128 records that "in the top layout the spreadsheet shows the activities
+ * the Activity Table leaves visible (Help Ch.7 :19685-19688)", and :511-547 paints each of those activities
+ * with one <tr data-usage-row> per selected field in Selected Options order, the activity owner cell carrying
+ * rowspan = the field count. So the sheet is (table-visible ∩ owners-of-stored-periods) x selected fields -
+ * CI witness run 50750235661 was red precisely because this harness compared the pair-expanded rows
+ * ["A130","A130","A160","A160","A170","A170"] against the table's 14 unique ids.
+ */
+function assertSheetMirrorsTable(state, label) {
+  const wanted = state.tableVisibleIds.filter((id) => SEEDED_ACTIVITY_IDS.includes(id));
+  assert(
+    JSON.stringify(sheetActivityOrder(state)) === JSON.stringify(wanted),
+    `${label}: sheet activities ${JSON.stringify(sheetActivityOrder(state))} vs table-visible owners of stored periods ${JSON.stringify(wanted)}`,
+  );
+  assert(state.usageFields.length > 0, `${label}: the painted surface carries no data-usage-fields list`);
+  const groups = new Map();
+  for (const row of state.rows) {
+    const seq = groups.get(row.activityId) ?? [];
+    seq.push(row.fieldId);
+    groups.set(row.activityId, seq);
+  }
+  for (const [activityId, fieldSeq] of groups) {
+    assert(
+      JSON.stringify(fieldSeq) === JSON.stringify(state.usageFields),
+      `${label}: ${activityId} paints the field rows ${JSON.stringify(fieldSeq)} instead of the selected order ${JSON.stringify(state.usageFields)}`,
+    );
+  }
+  assert(
+    state.rows.length === wanted.length * state.usageFields.length,
+    `${label}: ${state.rows.length} rows for ${wanted.length} activities x ${state.usageFields.length} fields`,
+  );
+  assert(
+    JSON.stringify(state.activityHeaders.map((head) => head.id)) === JSON.stringify(wanted),
+    `${label}: activity header cells ${JSON.stringify(state.activityHeaders.map((head) => head.id))} vs ${JSON.stringify(wanted)}`,
+  );
+  if (state.usageFields.length > 1) {
+    assert(
+      state.activityHeaders.every((head) => head.rowspan === String(state.usageFields.length)),
+      `${label}: header rowspans ${JSON.stringify(state.activityHeaders.map((head) => head.rowspan))} while ${state.usageFields.length} fields are selected`,
+    );
+  }
 }
 
 /** The table's hide/show control, from whichever of the two surfaces the build paints. */
@@ -654,13 +715,14 @@ async function main() {
       assert(barState.splitterLabel === "Resize table and Activity Usage Spreadsheet", `splitter label is ${String(barState.splitterLabel)}`);
       assert(JSON.stringify(barState.periods) === JSON.stringify(["2026-10-01", "2026-11-01", "2026-12-01"]), `period columns ${JSON.stringify(barState.periods)}`);
       assert(barState.rows.length > 0, "the top sheet painted no rows although periods are stored");
-      assert(JSON.stringify(barState.tableVisibleIds.slice(0, barState.rows.length)) === JSON.stringify(barState.rows.map((row) => row.activityId)), `sheet order ${JSON.stringify(barState.rows.map((row) => row.activityId))} vs table ${JSON.stringify(barState.tableVisibleIds)}`);
+      assertSheetMirrorsTable(barState, "the bar route");
       await capture(page, "02-top-sheet-from-the-bar");
       return {
         seeded: seeded.length,
         layout: barState.splitLayout,
         cells: barState.cellCount,
-        rows: barState.rows.map((row) => [row.activityId, row.cells.length, row.total]),
+        rows: barState.rows.map((row) => [row.activityId, row.fieldId, row.cells.length, row.total]),
+        fields: barState.usageFields,
         grandTotal: barState.grandTotal,
         headings: barState.headingIds,
       };
@@ -713,7 +775,7 @@ async function main() {
       const collapseVia = await setTableCollapse(page, true);
       await sleep(600);
       const collapsed = await topSheetState(page);
-      assert(collapsed.rows.map((row) => row.activityId).join(",") === collapsed.tableVisibleIds.join(","), `the sheet shows ${JSON.stringify(collapsed.rows.map((row) => row.activityId))} while the table shows ${JSON.stringify(collapsed.tableVisibleIds)}`);
+      assertSheetMirrorsTable(collapsed, "the collapsed table");
       let emptyCause = null;
       if (collapsed.tableVisibleIds.length === 0) {
         assert(collapsed.emptyText.length > 0, "an emptied table left the top half with no explanation at all");
@@ -727,7 +789,7 @@ async function main() {
       await sleep(900);
       const restored = await topSheetState(page);
       assert(restored.tableVisibleIds.length === tableBefore, `expanding returned ${restored.tableVisibleIds.length} of ${tableBefore} rows`);
-      assert(restored.rows.length === restored.tableVisibleIds.length, "the sheet did not follow the table back");
+      assertSheetMirrorsTable(restored, "the expanded table");
       return {
         editable: state.editable.map((node) => node.attr),
         cells: state.cellCount,
@@ -778,7 +840,7 @@ async function main() {
       await sleep(1000);
       const reloaded = await topSheetState(page);
       assert(reloaded.splitLayout === "activity-usage-spreadsheet", `after reload the layout is ${String(reloaded.splitLayout)}`);
-      assert(reloaded.rows.length === reloaded.tableVisibleIds.length, "the reloaded sheet no longer mirrors the table");
+      assertSheetMirrorsTable(reloaded, "after reload");
       await openLayoutOptions(page);
       await page.setSelect("[data-top-layout]", "table-only");
       await page.waitFor('document.querySelector(".cp-p6-split[data-top-layout]")?.dataset.topLayout === "table-only"', "final revert");
