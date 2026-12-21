@@ -9,6 +9,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Protocol
 
 from .backend_p0.models import MAX_SAFE_REVISION
+from .p6_expense_cost import ExpenseCosts, resolve_expense_costs
 
 EXPENSE_CATEGORIES = ("labor", "material", "equipment", "subcontract", "overhead", "other")
 
@@ -133,6 +134,9 @@ class Expense:
     actual_amount: Decimal | None = None
     remaining_amount: Decimal | None = None
     note: str | None = None
+    # Help's Expenses tab names both (pages.txt:40240-40244).
+    vendor: str | None = None
+    auto_compute_actuals: bool = False
 
     def validate(self) -> None:
         for value, code in (
@@ -165,6 +169,10 @@ class Expense:
                     raise CostPersistenceError("INVALID_EXPENSE_AMOUNT")
                 if value != value.quantize(Decimal("0.01")):
                     raise CostPersistenceError("INVALID_EXPENSE_AMOUNT")
+        if self.vendor is not None and (not isinstance(self.vendor, str) or not self.vendor.strip()):
+            raise CostPersistenceError("INVALID_EXPENSE_VENDOR")
+        if not isinstance(self.auto_compute_actuals, bool):
+            raise CostPersistenceError("INVALID_EXPENSE_AUTO_COMPUTE_ACTUALS")
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -189,7 +197,33 @@ class Expense:
             if self.remaining_amount is None
             else money_text(self.remaining_amount),
             "note": self.note,
+            "vendor": self.vendor,
+            "auto_compute_actuals": self.auto_compute_actuals,
         }
+
+    @property
+    def costs(self) -> ExpenseCosts:
+        """Help's remaining/at-completion arithmetic over this record's stored amounts."""
+
+        return resolve_expense_costs(
+            planned_cost=self.planned_amount,
+            actual_cost=self.actual_amount,
+            remaining_cost=self.remaining_amount,
+            auto_compute_actuals=self.auto_compute_actuals,
+        )
+
+    def with_costs_resolved(self) -> "Expense":
+        """Return this record with Help's remaining formula filled in, never overwritten.
+
+        The Cost API calls this at its write boundary, so a blank Remaining Cost on
+        the editor becomes "Budgeted or Planned Cost - Actual Cost"
+        (pages.txt:40234-40236) while a typed value stays the user's own.
+        """
+
+        costs = self.costs
+        if costs.remaining_cost == self.remaining_amount:
+            return self
+        return replace(self, remaining_amount=costs.remaining_cost)
 
 
 @dataclass(frozen=True)
@@ -915,6 +949,8 @@ class SQLiteCostStore:
             actual_amount=amount("actual_amount"),
             remaining_amount=amount("remaining_amount"),
             note=data.get("note"),
+            vendor=data.get("vendor"),
+            auto_compute_actuals=bool(data.get("auto_compute_actuals", False)),
         )
 
 
