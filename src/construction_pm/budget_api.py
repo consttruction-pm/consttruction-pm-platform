@@ -2,20 +2,29 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from .api_errors import APIError
 from .application.authorization import AuthorizationContext
-from .budget_application import BudgetApplicationService, CurrencyBudgetSummary
+from .budget_application import (
+    BudgetApplicationService,
+    CurrencyBudgetSummary,
+    SpendingPlanMonth,
+)
 from .budget_persistence import (
     BudgetAuditEvent,
     BudgetChange,
     BudgetLine,
     FundingSource,
+    SpendingPlanEntry,
     StoredBudgetChange,
     StoredBudgetLine,
     StoredFundingSource,
     money_text,
+    parse_budget_amount,
+    parse_spending_plan_month,
+    spending_plan_window,
 )
 
 BUDGET_API_VERSION = "p6-budget-api.v1"
@@ -300,6 +309,134 @@ class BudgetAPI:
             return _error(self.service.error_dto(exc))
 
 
+    def spending_plan(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        project_start_date: str | None,
+        currency: str,
+    ) -> dict[str, Any]:
+        """The Spending Plan tab as one read: Help's window plus the stored cells."""
+        try:
+            months = self.service.spending_plan(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                context=context,
+                project_start_date=project_start_date,
+                currency=currency,
+            )
+            window = spending_plan_window(project_start_date)
+            return {
+                "contract_version": BUDGET_API_VERSION,
+                "currency": currency,
+                "project_start_date": project_start_date,
+                "window": {
+                    "first_month": window[0],
+                    "last_month": window[-1],
+                    "month_count": len(window),
+                },
+                "months": [_spending(item) for item in months],
+            }
+        except Exception as exc:
+            return _error(self.service.error_dto(exc))
+
+    def put_spending(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        currency: str,
+        month: str,
+        spending_amount: object,
+        benefit_amount: object,
+        expected_revision: int,
+        project_start_date: str | None,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+        reason: str = "",
+    ) -> dict[str, Any]:
+        try:
+            return _spending(
+                self.service.set_spending(
+                    entry=SpendingPlanEntry(
+                        tenant_id=tenant_id,
+                        project_id=project_id,
+                        currency=currency,
+                        month=parse_spending_plan_month(month),
+                        spending_amount=parse_budget_amount(
+                            spending_amount, code="INVALID_SPENDING_PLAN_AMOUNT"
+                        ),
+                        benefit_amount=(
+                            Decimal("0.00")
+                            if benefit_amount in (None, "")
+                            else parse_budget_amount(
+                                benefit_amount, code="INVALID_BENEFIT_PLAN_AMOUNT"
+                            )
+                        ),
+                    ),
+                    expected_revision=expected_revision,
+                    project_start_date=project_start_date,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                    audit_reason=reason,
+                )
+            )
+        except Exception as exc:
+            return _error(self.service.error_dto(exc))
+
+    def spending_history(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        currency: str,
+        month: str,
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": BUDGET_API_VERSION,
+                "currency": currency,
+                "month": parse_spending_plan_month(month),
+                "events": [
+                    _event(item)
+                    for item in self.service.spending_history(
+                        tenant_id=tenant_id,
+                        project_id=project_id,
+                        currency=currency,
+                        month=month,
+                        context=context,
+                    )
+                ],
+            }
+        except Exception as exc:
+            return _error(self.service.error_dto(exc))
+
+
+def _spending(row: SpendingPlanMonth) -> dict[str, Any]:
+    return {
+        "contract_version": BUDGET_API_VERSION,
+        "month": row.month,
+        "spending_amount": None if row.spending_amount is None else money_text(row.spending_amount),
+        "benefit_amount": None if row.benefit_amount is None else money_text(row.benefit_amount),
+        "revision": row.revision,
+    }
+
+
+def _money_or_null(value: Decimal | None) -> str | None:
+    """Help's tally fields travel as ``null``, never as ``"0.00"``.
+
+    ``0.00`` is a figure the tab could have produced from real rows; ``null`` says the field has
+    no operand here, which is the state of every tally column of a project that is not an EPS
+    node. The client renders the difference and the matrix row names it.
+    """
+    return None if value is None else money_text(value)
+
+
 def _line(stored: StoredBudgetLine) -> dict[str, Any]:
     return {
         "contract_version": BUDGET_API_VERSION,
@@ -347,6 +484,15 @@ def _summary(row: CurrencyBudgetSummary) -> dict[str, Any]:
         "pending_changes": money_text(row.pending_changes),
         "funding": money_text(row.funding),
         "funding_balance": money_text(row.funding_balance),
+        "total_spending_plan": money_text(row.total_spending_plan),
+        "total_benefit_plan": money_text(row.total_benefit_plan),
+        "current_variance": money_text(row.current_variance),
+        "distributed_current_budget": _money_or_null(row.distributed_current_budget),
+        "unallocated_budget": _money_or_null(row.unallocated_budget),
+        "total_spending_plan_tally": _money_or_null(row.total_spending_plan_tally),
+        "undistributed_current_variance": _money_or_null(row.undistributed_current_variance),
+        "total_benefit_plan_tally": _money_or_null(row.total_benefit_plan_tally),
+        "benefit_variance": _money_or_null(row.benefit_variance),
     }
 
 

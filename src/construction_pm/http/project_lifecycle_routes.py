@@ -6116,6 +6116,64 @@ class ProjectLifecycleHttpRoutes:
                                     occurred_at=now,
                                     audit_reason=str(payload.get("reason") or ""),
                                 ))
+                            if parts == ["spending-plan"] and method in {"GET", "PUT"}:
+                                # The Spending Plan tab is dated from the project start date, so
+                                # the window is read from the project record rather than sent by
+                                # the client: "The date range spans three months before a project
+                                # starts to four years after the project start date."
+                                try:
+                                    spending_start = self._api.get_project(
+                                        session_id, context.project_id, now=now
+                                    ).start_date
+                                except ProjectLifecycleError as exc:
+                                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                                        return self._error(
+                                            403,
+                                            _stable_error_code(exc, "AUTHORIZATION_DENIED"),
+                                            "error.authorization.denied",
+                                        )
+                                    raise
+                                spending_currency = query.get("currency") or str(
+                                    payload.get("currency", "")
+                                )
+                                if method == "GET":
+                                    return _budget_reply(self._budget_api.spending_plan(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                        project_start_date=spending_start,
+                                        currency=spending_currency,
+                                    ))
+                                expected = payload.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(expected, int):
+                                    raise ValueError("INVALID_EXPECTED_BUDGET_REVISION")
+                                return _budget_reply(self._budget_api.put_spending(
+                                    tenant_id=context.tenant_id,
+                                    project_id=context.project_id,
+                                    currency=spending_currency,
+                                    month=str(payload.get("month", "")),
+                                    spending_amount=payload.get("spending_amount"),
+                                    benefit_amount=payload.get("benefit_amount"),
+                                    expected_revision=expected,
+                                    project_start_date=spending_start,
+                                    context=auth,
+                                    actor_id=session.user_id,
+                                    occurred_at=now,
+                                    reason=str(payload.get("reason") or ""),
+                                ))
+                            if (
+                                method == "GET"
+                                and len(parts) == 4
+                                and parts[0] == "spending-plan"
+                                and parts[3] == "history"
+                            ):
+                                return _budget_reply(self._budget_api.spending_history(
+                                    tenant_id=context.tenant_id,
+                                    project_id=context.project_id,
+                                    currency=parts[1],
+                                    month=parts[2],
+                                    context=auth,
+                                ))
                             if method == "GET" and parts == ["summary"]:
                                 return _budget_reply(self._budget_api.summary(
                                     tenant_id=context.tenant_id,

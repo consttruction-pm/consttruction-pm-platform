@@ -114,6 +114,10 @@ def test_preview_budget_persists_lines_changes_funding_and_summary(tmp_path: Pat
         assert status == 200, body[:300]
         assert json.loads(body)["currencies"] == [
             {
+                # The preview summary carries Help's Budget Summary equations now
+                # (pages.txt:39668-39682). No spending plan is typed in this scenario, so the
+                # spending plan sums to 0.00 and Current Variance equals the whole current
+                # budget; the tally family stays null, which is the shape of unit 14's residual.
                 "currency": "USD",
                 "original_budget": "1000.00",
                 "approved_changes": "-100.00",
@@ -121,6 +125,15 @@ def test_preview_budget_persists_lines_changes_funding_and_summary(tmp_path: Pat
                 "pending_changes": "0.00",
                 "funding": "400.00",
                 "funding_balance": "500.00",
+                "total_spending_plan": "0.00",
+                "total_benefit_plan": "0.00",
+                "current_variance": "900.00",
+                "distributed_current_budget": None,
+                "unallocated_budget": None,
+                "total_spending_plan_tally": None,
+                "undistributed_current_variance": None,
+                "total_benefit_plan_tally": None,
+                "benefit_variance": None,
             }
         ]
 

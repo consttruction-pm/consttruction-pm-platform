@@ -23,10 +23,28 @@ from .budget_persistence import (
     BudgetRevisionConflict,
     BudgetStore,
     FundingSource,
+    SpendingPlanEntry,
     StoredBudgetChange,
     StoredBudgetLine,
     StoredFundingSource,
+    spending_plan_window,
 )
+
+
+@dataclass(frozen=True)
+class SpendingPlanMonth:
+    """One column of the Spending Plan tab, read back as Help's grid shows it.
+
+    ``revision`` 0 means the cell was never typed, which Help renders as a blank column rather
+    than a zero; the two are the same to every sum on the tab (:39676, :39681), but they are not
+    the same to the reader, so the distinction is carried to the client instead of being
+    collapsed here.
+    """
+
+    month: str
+    spending_amount: Decimal | None
+    benefit_amount: Decimal | None
+    revision: int
 
 
 class BudgetAuthorizationError(ValueError):
@@ -35,6 +53,34 @@ class BudgetAuthorizationError(ValueError):
 
 @dataclass(frozen=True)
 class CurrencyBudgetSummary:
+    """The Budget Summary tab of Project Details, per currency.
+
+    ``pages.txt:39663-39682`` (printed p. 13 of 79) lists the tab's fields and states each as one
+    equation over the Budget Log and Spending Plan tabs. Five of them are arithmetic on rows this
+    store holds, so they are computed here:
+
+    * Current Budget - "Original budget plus approved budgets" (:39668).
+    * Current Variance - "Current budget minus the total spending plan" (:39673).
+    * Total Spending Plan - "Sum of the monthly spending plan" (:39676).
+    * Total Benefit Plan - "Sum of the monthly benefit plan" (:39681).
+    * Proposed Budget - the original plus approved and pending, kept as the two separate sums
+      ``approved_changes`` and ``pending_changes`` (:39649).
+
+    The remaining four are ``None``, and the reason is one fact: every one of them is stated
+    against a *tally*, and Help defines a tally as the rollup of the projects below a selected
+    EPS node - "Spending Plan Tally: When an EPS node is selected, this field contains summarized
+    spending information from the projects below it" (:42226-42227). CUBI has no EPS hierarchy to
+    summarize: "CUBI replaces the P6 EPS classification with a Business Domain. It is a persisted
+    project attribute, so the Projects register groups real records rather than deriving a
+    hierarchy from names" (``application/project_lifecycle.py:87-91``). So ``distributed_current_budget``
+    (:39670, "Sum of current budget values" of the nodes below), ``unallocated_budget`` (:39669),
+    ``total_spending_plan_tally`` (:39678) and the two fields derived from a tally -
+    ``undistributed_current_variance`` (:39677) and ``benefit_variance`` (:42234-42235), together
+    with ``total_benefit_plan_tally`` (:39682) - are reported as null rather than as zero. Zero
+    would be a figure the tab never had: it would read as "nothing is unallocated" on a project
+    whose children were simply never summed.
+    """
+
     currency: str
     original_budget: Decimal
     approved_changes: Decimal
@@ -42,6 +88,15 @@ class CurrencyBudgetSummary:
     pending_changes: Decimal
     funding: Decimal
     funding_balance: Decimal
+    total_spending_plan: Decimal = Decimal("0.00")
+    total_benefit_plan: Decimal = Decimal("0.00")
+    current_variance: Decimal = Decimal("0.00")
+    distributed_current_budget: Decimal | None = None
+    unallocated_budget: Decimal | None = None
+    total_spending_plan_tally: Decimal | None = None
+    undistributed_current_variance: Decimal | None = None
+    total_benefit_plan_tally: Decimal | None = None
+    benefit_variance: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -143,9 +198,25 @@ class BudgetApplicationService:
                 },
             )
             bucket["funding"] += funding.funding.amount
+        spending: dict[str, dict[str, Decimal]] = {}
+        for stored in self.store.list_spending(tenant_id, project_id):
+            totals = spending.setdefault(
+                stored.entry.currency, {"spending": Decimal("0"), "benefit": Decimal("0")}
+            )
+            totals["spending"] += stored.entry.spending_amount
+            totals["benefit"] += stored.entry.benefit_amount
         rows = []
-        for currency in sorted(grouped):
-            bucket = grouped[currency]
+        for currency in sorted(set(grouped) | set(spending)):
+            bucket = grouped.get(
+                currency,
+                {
+                    "original": Decimal("0"),
+                    "approved": Decimal("0"),
+                    "pending": Decimal("0"),
+                    "funding": Decimal("0"),
+                },
+            )
+            totals = spending.get(currency, {"spending": Decimal("0"), "benefit": Decimal("0")})
             current = bucket["original"] + bucket["approved"]
             rows.append(
                 CurrencyBudgetSummary(
@@ -156,9 +227,114 @@ class BudgetApplicationService:
                     pending_changes=bucket["pending"],
                     funding=bucket["funding"],
                     funding_balance=current - bucket["funding"],
+                    # "Total Spending Plan: Sum of the monthly spending plan" and
+                    # "Current Variance: Current budget minus the total spending plan"
+                    # (pages.txt:39676 and :39673). Both are sums of stored cells, so a project
+                    # with no spending plan typed reads 0.00 and a zero variance, which is what
+                    # an empty tab adds up to.
+                    total_spending_plan=totals["spending"],
+                    total_benefit_plan=totals["benefit"],
+                    current_variance=current - totals["spending"],
                 )
             )
         return tuple(rows)
+
+    # -- spending plan ----------------------------------------------------
+    def spending_plan(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+        project_start_date: str | None,
+        currency: str,
+    ) -> tuple[SpendingPlanMonth, ...]:
+        """Help's fifty-two monthly columns, filled with what is stored.
+
+        The grid is returned even when nothing has been typed, because the tab is defined by its
+        columns - "Date: Shows spending information by month for the project" (:42223) - and a
+        client that has to invent the columns cannot show the range Help anchors on the project
+        start date.
+        """
+        self._check(context, tenant_id, project_id, Permission.PROJECT_READ)
+        months = spending_plan_window(project_start_date)
+        stored = {
+            stored.entry.month: stored
+            for stored in self.store.list_spending(tenant_id, project_id, currency=currency)
+        }
+        return tuple(
+            (
+                SpendingPlanMonth(
+                    month=month,
+                    spending_amount=stored[month].entry.spending_amount,
+                    benefit_amount=stored[month].entry.benefit_amount,
+                    revision=stored[month].revision,
+                )
+                if month in stored
+                else SpendingPlanMonth(
+                    month=month, spending_amount=None, benefit_amount=None, revision=0
+                )
+            )
+            for month in months
+        )
+
+    def set_spending(
+        self,
+        *,
+        entry: SpendingPlanEntry,
+        expected_revision: int,
+        project_start_date: str | None,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+        audit_reason: str = "",
+    ) -> SpendingPlanMonth:
+        """Type one monthly cell pair of the tab, inside Help's window only.
+
+        Two bounds come from Help rather than from preference. The month has to be one of the
+        tab's columns (:42223-42224), and the currency has to be one this project already spends
+        in - the tab records "monthly spending of budgeted funds" (:14373-14375), so a plan in a
+        currency no budget line or funding source carries would be a figure with nothing to be
+        spent against.
+        """
+        self._authorize_write(entry.tenant_id, entry.project_id, context, actor_id)
+        months = spending_plan_window(project_start_date)
+        if entry.month not in months:
+            raise ValueError("SPENDING_PLAN_MONTH_OUTSIDE_HELP_WINDOW")
+        known = {
+            stored.line.currency for stored in self.store.list_lines(entry.tenant_id, entry.project_id)
+        } | {
+            funding.funding.currency for funding in self.store.list_funding(entry.tenant_id, entry.project_id)
+        }
+        if entry.currency not in known:
+            raise ValueError("SPENDING_PLAN_CURRENCY_UNKNOWN")
+        with self.transaction_manager.transaction():
+            stored = self.store.put_spending(
+                entry,
+                expected_revision=expected_revision,
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+                audit_reason=audit_reason,
+            )
+        return SpendingPlanMonth(
+            month=stored.entry.month,
+            spending_amount=stored.entry.spending_amount,
+            benefit_amount=stored.entry.benefit_amount,
+            revision=stored.revision,
+        )
+
+    def spending_history(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        currency: str,
+        month: str,
+        context: AuthorizationContext,
+    ) -> tuple[BudgetAuditEvent, ...]:
+        self._check(context, tenant_id, project_id, Permission.PROJECT_READ)
+        return self.store.spending_history(tenant_id, project_id, currency, month)
+
 
     # -- writes -----------------------------------------------------------
     def create_line(

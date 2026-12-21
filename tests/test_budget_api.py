@@ -132,6 +132,10 @@ def test_line_lifecycle_serialises_money_history_and_summary(api) -> None:
     assert history["events"][0]["occurred_at"] == NOW.isoformat()
 
     summary = api.summary(tenant_id="T-1", project_id="P-1", context=context())
+    # Unit 14 widened this envelope deliberately: the Budget Summary tab's equations are now
+    # serialized (pages.txt:39668-39682), and the five fields Help states against an EPS tally
+    # read null rather than 0.00, because CUBI groups projects by Business Domain instead of an
+    # EPS hierarchy (application/project_lifecycle.py:87-91).
     assert summary["currencies"] == [
         {
             "currency": "USD",
@@ -141,6 +145,15 @@ def test_line_lifecycle_serialises_money_history_and_summary(api) -> None:
             "pending_changes": "0.00",
             "funding": "0.00",
             "funding_balance": "900.00",
+            "total_spending_plan": "0.00",
+            "total_benefit_plan": "0.00",
+            "current_variance": "900.00",
+            "distributed_current_budget": None,
+            "unallocated_budget": None,
+            "total_spending_plan_tally": None,
+            "undistributed_current_variance": None,
+            "total_benefit_plan_tally": None,
+            "benefit_variance": None,
         }
     ]
 
