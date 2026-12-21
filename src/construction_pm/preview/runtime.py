@@ -2690,6 +2690,7 @@ def open_preview_runtime(
                 *build_ai_action_tools(
                     idempotency_store=idempotency_store,
                     transaction_manager=repositories.transaction_manager,
+                    project_access=project_access,
                     activity_api=activity_api,
                     activity_delete=ActivityDeleteDependencies(
                         activity_repository=repositories.activities,

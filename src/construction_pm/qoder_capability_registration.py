@@ -50,6 +50,10 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "activity.calendar.assign": "project.schedule",
     "activity.create": "project.write",
     "activity.delete": "project.write",
+    # The activity read reaches the project through P6ActivityMasterAPI.get/.list, which
+    # check PROJECT_READ themselves, so the Gateway grant is the same permission and not a
+    # second, looser one.
+    "activity.read": "project.read",
     "activity.update": "project.write",
     # The audit history tool reads the central audit register through the canonical
     # CentralAuditAPI, whose list_project checks PROJECT_READ itself.
