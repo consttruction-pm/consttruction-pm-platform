@@ -6,8 +6,17 @@
  * from its own output is caught by the planted disagreement.
  */
 import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const file = "D:/CUBI/AppData/Local/cubi-l5-cb55/apps/web/e2e/workspace-theme-contrast-v26.mjs";
+// Resolved from this file's own location, not from a checkout directory name: the same gate has to read the same
+// harness whether it runs in the line's main clone or in a worktree cut for another unit.
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
+const file = process.argv[2] ?? path.join(repo, "apps/web/e2e/workspace-theme-contrast-v26.mjs");
+if (!path.resolve(file).startsWith(repo + path.sep)) {
+  console.log("ARITH REFUSED: " + file + " is outside " + repo);
+  process.exit(2);
+}
 const text = readFileSync(file, "utf8");
 const start = text.indexOf("function parseCssColor");
 const end = text.indexOf("/* ---------------------------------------------------------------- page-side collectors");
