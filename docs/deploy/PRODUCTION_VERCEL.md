@@ -9299,7 +9299,9 @@ bottom views only; and 0 of the checkout's other 120 `apps/web/e2e/*-v26.mjs` ha
 `top.usage-spreadsheet` or `cp-usage-top` at all, so the rail route lived only in
 `workspace-desktop-shell.test.ts:1451-1455`, which asserts the menu entry exists without painting it. The
 pane's markup is one `cp-usage-top` literal each in `workspace-activity-usage.ts` and `workspace-view.ts`,
-routed by `main.ts:4216`.
+routed by `main.ts:4271` (`case "view.top-usage-spreadsheet"`; the drafted number `:4216` was an
+off-by-53 mis-citation found in this row's own sweep - at `98fe08cfe` that statement was already at `:4269`, and
+the fifth merge moved it two lines).
 
 **Help authority**, all grepped in `docs/reference/help/engineering-v26/pages.txt`: ch. 7 printed p. 37 of
 48 (:19680 "Display the Activity Usage Spreadsheet in the top or bottom layout", :19685-19688 the
@@ -9324,7 +9326,7 @@ comment moves in this delta.
 predicate is false. 01 - the window opens on the layout Help prints as the default, `table-gantt`: Ch. 2's
 Top Layout Toolbar table gives *Displays by default? = Yes* to both the table row
 ("Shows or hides the table view in the top layout", pages.txt:6012-6014) and the Gantt row (:6015-6017),
-inside the chunk whose footer reads "Page 78 of 93" (:6034), and `workspace-desktop-shell.ts:1577` falls
+inside the chunk whose footer reads "Page 78 of 93" (:6034), and `workspace-desktop-shell.ts:1578` falls
 back to `"table-gantt"` when nothing is stored. The same scenario shows `#cp-usage-top` absent, 0 stored
 assignment periods and 0 non-session writes from merely reading the window, then opens the bar and asserts
 its `[data-top-layout]` select carries exactly the seven `TOP_VALUES` entries in order, with the three
@@ -9392,7 +9394,7 @@ scenarios_not_passing fail=7]` with `VERDICT refused red=1 of 1 reports (fixture
 `table-gantt` - `ASSERTION_FAILED: initial top layout is table-gantt` - after which the abort guard recorded
 scenarios 02-07 as `did not run` carrying that same error instead of quietly shrinking the count the gate
 reads. The product is the one that matches Help: Ch. 2 prints *Displays by default? = Yes* for both the table
-row (pages.txt:6012-6014) and the Gantt row (:6015-6017), and `workspace-desktop-shell.ts:1577` defaults to
+row (pages.txt:6012-6014) and the Gantt row (:6015-6017), and `workspace-desktop-shell.ts:1578` defaults to
 `"table-gantt"`; the draft's "opens table-only" was an invented precondition that no Help page supports. The
 assertion was corrected to the measured default, and the whole gate re-ran on the repaired harness.
 
@@ -9442,11 +9444,11 @@ exactly 1, and a `contenteditable="false"` host with an id staying out. The seve
 `e6ac1c1bc`, answers `verdict=RED status=failed scenarios=7 pass=4 fail=3 gitHead=e6ac1c1bc
 testedCodeSha=e6ac1c1bc capturedAt=2026-12-21T10:34:03.640Z`: scenarios 01 to 04 are green and the last three
 fail together on `Page Setup's Options panel has no Spreadsheet mark`. That is the third reader mistake in the
-same direction. `pageSetupPrintFieldName` (`workspace-dialogs.ts:1656-1657`, used at :1713) gives each mark a
-`name` and no `id`, and paints a hidden `value="off"` input before the checkbox (:1719-1721), which is why the
-product reads its own dialog with `input[type="checkbox"][name=...]` (:2030); the harness asked for
+same direction. `pageSetupPrintFieldName` (`workspace-dialogs.ts:1658-1659`, used at :1715) gives each mark a
+`name` and no `id`, and paints a hidden `value="off"` input before the checkbox (:1721-1723), which is why the
+product reads its own dialog with `input[type="checkbox"][name=...]` (:2032); the harness asked for
 `#pageSetupPrintSpreadsheet`, got null, and reported every mark absent. `d824fa89a` reads and sets the marks
-with that selector, adds the `data-page-setup-print-unavailable` refusal (:1716), and requires the four sibling
+with that selector, adds the `data-page-setup-print-unavailable` refusal (:1720), and requires the four sibling
 marks to resolve too, so a reader that merely stops crashing on one key cannot pass. The eighth dispatch, run
 50779800937 on the merged tree `8734b97c7`, reproduced the same three failures
 (`pass=4 fail=3 gitHead=8734b97c7 testedCodeSha=8734b97c7 capturedAt=2026-12-21T10:40:40.777Z`) - the red
@@ -9512,6 +9514,32 @@ exactly the three paths this unit owns. What this row leaves for the next browse
 what #2652 names as uncovered on its own artifact: the Spreadsheet Options averaging dialog - *Calculate
 Average*, *Divide Interval Totals By*, *Base on Hours Per Timeperiod*, *Unit of Measure* - which no harness
 exercises yet, so ACT-015 stays at WIRED_READ in line 3's matrix until both artifacts are read together.
+
+main moved a fifth time before this row could land. `d598b5828` (#2648, ADM-004g manual removal of
+summarization spreads) is the first merge that moves this witness's own read set - `apps/web/src/main.ts`,
+`workspace-desktop-shell.ts`, `workspace-dialogs.ts`, `workspace-summarize.ts` and five `src/construction_pm`
+files - so the green on `98fe08cfe` no longer described the landing tree, and a thirteenth read was spent
+instead of carrying a stale one. The branch takes it in `958605274` and the twelfth dispatch, run 50793857167,
+re-grades that merged head with `verdict=GREEN status=passed scenarios=7 pass=7 fail=0 gitHead=958605274
+testedCodeSha=958605274 capturedAt=2026-12-21T11:52:23.913Z` and `VERDICT ok artifacts=1 red=0
+fixtures_skipped=0`: #2648's new enterprise dialog does not disturb the walk, and the re-press repair holds a
+second time on a moved source tree. Because the inputs moved, every cheap gate was re-measured on the merged
+tree rather than carried: both `tsc` configs exit 0, the five entries build a 6,420,024-byte `main.bundle.js`
+(8,127 bytes above the fourth-merge figure, all of it #2648's own markup, since this PR still changes no
+bundled source but one test comment), the same verifier answers
+`en_p72=3 en_p38=0 fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2 ceiling=2`, the 25 payloads
+parse, the preflight stays GREEN on 23/23 names, 16/16 pairs, 4/4 commands and 2/2 routes, `node --test
+e2e/witness-boot.test.mjs` answers 10 pass / 0 fail / 0 skipped, and the three lifted controls stay at 7 of 7,
+8 of 8 and 10 of 10. The move also shifted three cited statements, re-pinned on the merged tree in
+`workspace-dialogs.ts` (`:1656-1657` to `:1658-1659`, `:1713` to `:1715`, `:1716-1719` to `:1717-1720`,
+`:1719-1721` to `:1721-1723`, `:2030` to `:2032`), in `workspace-desktop-shell.ts` (`:1577` to `:1578`) and the
+View > Show on Top route in `main.ts`, where the sweep also corrects a drafted mis-citation: that `case` was at
+`:4269` on `98fe08cfe`, not `:4216`, and sits at `:4271` now. The six files this row cites that #2648 does not
+touch - `workspace-view.ts`, `workspace-activity-usage.ts`, `workspace-administration.ts`,
+`workspace-toolbar-view.ts`, `workspace-desktop-shell.test.ts`, plus the two sibling harnesses - are proven
+unchanged by an empty `git diff --name-only 98fe08cfe HEAD --` over exactly those paths, so their line numbers
+stand unmodified. The re-pin changes this harness's comments, hence its blob, so the thirteenth dispatch
+certifies the blob this PR lands: @ME3@
 
 ## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
 

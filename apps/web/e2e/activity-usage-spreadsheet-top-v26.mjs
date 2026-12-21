@@ -401,10 +401,10 @@ async function printMarks(page) {
     const dialog = document.querySelector('dialog[data-desktop-dialog="page-setup"]');
     const panel = dialog?.querySelector('[data-page-setup-panel="options"]');
     const box = (key) => {
-      // Mirrors the product's own reader (workspace-dialogs.ts:2030): the marks carry a name, not an id, and
+      // Mirrors the product's own reader (workspace-dialogs.ts:2032): the marks carry a name, not an id, and
       // each key paints a hidden "off" companion before the checkbox, so an unfiltered [name=] query would
       // grade the hidden input. The label carries data-page-setup-print-unavailable when the view has no such
-      // pane (:1716-1719), which is the "greyed out" state Help's Page Setup row describes.
+      // pane (:1717-1720), which is the "greyed out" state Help's Page Setup row describes.
       const input = dialog?.querySelector('input[type="checkbox"][name="pageSetupPrint' + key[0].toUpperCase() + key.slice(1) + '"]');
       if (!input) return null;
       const label = input.closest("label");
@@ -454,7 +454,7 @@ async function openPageSetup(page) {
 }
 
 async function setPrintMark(page, key, want) {
-  // Same selector the product uses for its own read-back (workspace-dialogs.ts:2030): name, not id, and the
+  // Same selector the product uses for its own read-back (workspace-dialogs.ts:2032): name, not id, and the
   // checkbox rather than the hidden "off" companion that precedes it. The name is resolved here so the page
   // receives one literal selector string, the shape every other payload in this harness ships.
   const name = `pageSetupPrint${key[0].toUpperCase()}${key.slice(1)}`;
