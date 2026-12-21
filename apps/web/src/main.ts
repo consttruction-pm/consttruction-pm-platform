@@ -219,10 +219,12 @@ import {
   type PortfolioSelectionDialogState,
 } from "./workspace-portfolio.js";
 import {
+  buildSummarizeRemovalBody,
   buildSummarizeRunBody,
   defaultSummarizeDraft,
   defaultSummarizeState,
   loadSummarizeCatalogue,
+  removeSummarizeSpreads,
   runSummarize,
   summarizeDraftIssues,
   summarizeScopeOfCommand,
@@ -5708,6 +5710,62 @@ function renderApp(
         // SUMMARIZE_STORE_UNAVAILABLE, a privilege denial) and no result, so the dialog
         // reports the failure instead of a run that did not happen.
         store({ busy: false, result: null, runError: error instanceof Error ? error.message : "SUMMARIZE_RUN_FAILED" });
+      }
+      summarizeReopen();
+      return;
+    }
+    if (action === "remove") {
+      // Ch. 11 printed p. 10: after a cleared box the rows "are not removed; you must remove them
+      // manually". This is that step, and it is the only half of the sentence the run cannot do —
+      // the POST's own delete is scoped to the modes the stored section marks. Like the run, the
+      // receipt is reported first and then the register is re-read, so the table under it is what the
+      // store holds rather than what the dialog computed from the answer.
+      const modes = payload.removeModes ?? [];
+      if (!current.catalogue) {
+        store({ draft, busy: false, removalError: current.error ?? "SUMMARIZE_CATALOGUE_UNAVAILABLE" });
+        return;
+      }
+      if (modes.length === 0) {
+        // Refused here for the reason the server refuses it: an unnamed removal would have to read as
+        // "every mode", and neither the page nor the register says that.
+        store({ draft, busy: false, removal: null, removalError: "SUMMARIZE_REMOVAL_MODES_REQUIRED" });
+        return;
+      }
+      store({ draft, busy: true, error: null, removal: null, removalError: null });
+      try {
+        const removal = await removeSummarizeSpreads(
+          aiTransport,
+          state.context,
+          buildSummarizeRemovalBody(modes, current.catalogue),
+        );
+        let catalogueAfter = current.catalogue;
+        let readError: string | null = null;
+        try {
+          catalogueAfter = await loadSummarizeCatalogue(aiTransport, state.context);
+        } catch (error) {
+          readError = error instanceof Error ? error.message : "SUMMARIZE_CATALOGUE_UNAVAILABLE";
+        }
+        summarizeState = {
+          ...current,
+          draft,
+          catalogue: catalogueAfter,
+          busy: false,
+          error: readError,
+          loaded: true,
+          result: null,
+          runError: null,
+          removal,
+          removalError: null,
+        };
+      } catch (error) {
+        // A refused removal deleted nothing, so the rows stay on screen and the stable code
+        // (SUMMARIZE_REVISION_CONFLICT, PRIVILEGE_DENIED, a privilege the profile lacks) is the
+        // statement of why.
+        store({
+          busy: false,
+          removal: null,
+          removalError: error instanceof Error ? error.message : "SUMMARIZE_REMOVAL_FAILED",
+        });
       }
       summarizeReopen();
       return;

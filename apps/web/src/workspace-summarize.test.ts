@@ -6,6 +6,9 @@ import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import {
   SUMMARIZE_BASELINE_NOTE_TEXT,
   SUMMARIZE_CONTRACT,
+  SUMMARIZE_REMOVAL_RESULT_KIND,
+  SUMMARIZE_RESULT_KIND,
+  buildSummarizeRemovalBody,
   buildSummarizeRunBody,
   defaultSummarizeDraft,
   defaultSummarizeState,
@@ -13,9 +16,12 @@ import {
   parseSummarizeBaselineField,
   parseSummarizeCatalogue,
   parseSummarizePeriodsView,
+  parseSummarizeRemovalResult,
   parseSummarizeRunResult,
   readSummarizeAction,
   readSummarizeForm,
+  readSummarizeRemovalModes,
+  removeSummarizeSpreads,
   runSummarize,
   summarizeBaselineFieldText,
   summarizeBaselineNotes,
@@ -26,7 +32,9 @@ import {
   summarizeNodeRows,
   summarizePeriodNotes,
   summarizePeriodOutcome,
+  summarizeReadResult,
   summarizeScopeOfCommand,
+  summarizeStoredModes,
   type SummarizeCatalogue,
 } from "./workspace-summarize.js";
 import { summarizeDialogMarkup, type DialogOptions } from "./workspace-dialogs.js";
@@ -363,6 +371,9 @@ test("the form reads the three controls and keeps the opened scope when the radi
   assert.equal(readSummarizeAction("reload"), "reload");
   assert.equal(readSummarizeAction("scope"), "scope");
   assert.equal(readSummarizeAction("close"), "close");
+  // Ch. 11 printed p. 10's manual step is its own action; a button this module does not print, or a
+  // value typed into one, is never a write.
+  assert.equal(readSummarizeAction("remove"), "remove");
   assert.equal(readSummarizeAction(null), "close");
   assert.equal(readSummarizeAction("teleport"), "close");
 });
@@ -479,6 +490,10 @@ function fakeTransport(responses: Array<ApiResult<unknown>>): { transport: ApiTr
       },
       async post<TRequest, TResponse>(path: string, request: TRequest): Promise<ApiResult<TResponse>> {
         calls.push(`POST ${path} ${JSON.stringify(request)}`);
+        return next() as ApiResult<TResponse>;
+      },
+      async delete<TRequest, TResponse>(path: string, request: TRequest): Promise<ApiResult<TResponse>> {
+        calls.push(`DELETE ${path} ${JSON.stringify(request)}`);
         return next() as ApiResult<TResponse>;
       },
     } as unknown as ApiTransport,
@@ -1214,5 +1229,209 @@ test("the dialog states the field's choice, the stored baseline rows, and which 
   assert.match(printed(fa, 'data-summarize-baseline-outcome="P-1"', "div"), /^ردیف‌های مبنا ذخیره‌شده: 3\. منبع: پروژهٔ فعلی\./);
   const faRow = /<tr data-summarize-baseline-row="0">([\s\S]*?)<\/tr>/.exec(fa)?.[1] ?? "";
   assert.match(faRow, /<td>مبنای انتساب‌یافته — BL-2026-06<\/td>/);
+});
+
+/**
+ * The manual removal ch. 11 printed p. 10 asks for: "the previously existing summary activity and
+ * resource spreads are not removed; you must remove them manually". The three tests below are the
+ * dialog's half of that sentence - which boxes it offers, what it sends, and what it reports back -
+ * over the shape `project_lifecycle_routes._handle_summarize` answers on DELETE.
+ */
+const removalAnswer = {
+  contract_version: SUMMARIZE_CONTRACT,
+  kind: SUMMARIZE_REMOVAL_RESULT_KIND,
+  project_id: "P-1",
+  modes_removed: ["calendar"],
+  rows_removed: 4,
+  rows_per_mode: { calendar: 4 },
+  standing_per_mode: { financial: 2 },
+  record_revision: 7,
+};
+
+/** A form read of the kind the shell hands over: `getAll` is what a ticked checkbox group answers. */
+function removalForm(modes: string[], action = "remove") {
+  return {
+    get: (name: string) => (name === "summarizeAction" ? action : modes[0] ?? null),
+    getAll: (name: string) => (name === "summarizeRemoveMode" ? modes : []),
+  };
+}
+
+test("the removal names its modes in the register's order and refuses to guess them", () => {
+  assert.deepEqual(readSummarizeRemovalModes(removalForm(["financial", "calendar"])), [
+    "calendar",
+    "financial",
+  ], "tick order is not the receipt's order");
+  // A mode the register does not know is dropped here as well as refused server-side, so a tampered
+  // form cannot widen what the delete is about.
+  assert.deepEqual(readSummarizeRemovalModes(removalForm(["weekly", "calendar"])), ["calendar"]);
+  assert.deepEqual(readSummarizeRemovalModes({ get: () => null, getAll: () => [] }), []);
+  // A host that can only `get` still sees the first box rather than none.
+  assert.deepEqual(
+    readSummarizeRemovalModes({ get: (name: string) => (name === "summarizeRemoveMode" ? "financial" : null) }),
+    ["financial"],
+  );
+});
+
+test("the boxes offered are the modes the register holds rows for", () => {
+  const catalogue = parsedCatalogue();
+  assert.deepEqual(summarizeStoredModes(catalogue), ["calendar", "financial"]);
+  assert.deepEqual(summarizeStoredModes({ ...catalogue, spreads: [] }), []);
+  assert.deepEqual(
+    summarizeStoredModes({
+      ...catalogue,
+      spreads: [{ ...catalogue.spreads[0], mode: "financial" }, ...catalogue.spreads.slice(1)],
+    }),
+    ["financial"],
+  );
+  assert.deepEqual(summarizeStoredModes(null), []);
+});
+
+test("the removal body carries the revision the catalogue read held", () => {
+  const catalogue = parsedCatalogue();
+  assert.deepEqual(buildSummarizeRemovalBody(["financial", "calendar"], catalogue), {
+    contract_version: SUMMARIZE_CONTRACT,
+    modes: ["calendar", "financial"],
+    expected_revision: 7,
+  });
+  // An unnamed removal would have to mean "every mode", which the page never says: the client refuses
+  // it before the request exists, exactly as the route does.
+  assert.throws(() => buildSummarizeRemovalBody([], catalogue), /SUMMARIZE_REMOVAL_MODES_REQUIRED/);
+  assert.deepEqual(buildSummarizeRemovalBody(["calendar", "weekly"], catalogue).modes, ["calendar"]);
+  // A register that stated no revision sends none, so the store's guard stays optional rather than
+  // comparing against a number the dialog invented.
+  assert.equal(
+    buildSummarizeRemovalBody(["calendar"], {
+      ...catalogue,
+      project: { ...catalogue.project, recordRevision: null },
+    }).expected_revision,
+    null,
+  );
+});
+
+test("the removal is the catalogue route with /spreads on it, DELETEd", async () => {
+  const catalogue = parsedCatalogue();
+  const body = buildSummarizeRemovalBody(["calendar"], catalogue);
+  const removed = fakeTransport([{ ok: true, data: removalAnswer }]);
+  const removal = await removeSummarizeSpreads(removed.transport, context, body);
+  assert.deepEqual(removed.calls, [
+    `DELETE /api/projects/${context.project_id}/p6/summarize/spreads ${JSON.stringify(body)}`,
+  ]);
+  assert.equal(removal.projectId, "P-1");
+  assert.deepEqual(removal.modesRemoved, ["calendar"]);
+  assert.equal(removal.rowsRemoved, 4);
+  assert.deepEqual(removal.rowsPerMode, { calendar: 4 });
+  assert.deepEqual(removal.standingPerMode, { financial: 2 });
+  assert.equal(removal.recordRevision, 7);
+
+  const denied = fakeTransport([
+    { ok: false, error: { code: "PRIVILEGE_DENIED", retryable: false, message_key: "error.privilege.denied", available_actions: [] } },
+  ]);
+  await assert.rejects(() => removeSummarizeSpreads(denied.transport, context, body), /PRIVILEGE_DENIED/);
+  const stale = fakeTransport([
+    { ok: false, error: { code: "SUMMARIZE_REVISION_CONFLICT", retryable: false, message_key: "error.revision.conflict", available_actions: [] } },
+  ]);
+  await assert.rejects(() => removeSummarizeSpreads(stale.transport, context, body), /SUMMARIZE_REVISION_CONFLICT/);
+
+  // An answer that is not a removal receipt is refused, not read as one: a run's numbers would otherwise
+  // be reported under the removal's own line.
+  const wrongKind = fakeTransport([{ ok: true, data: { ...removalAnswer, kind: SUMMARIZE_RESULT_KIND } }]);
+  await assert.rejects(() => removeSummarizeSpreads(wrongKind.transport, context, body), /SUMMARIZE_CONTRACT_MISMATCH/);
+  assert.throws(() => parseSummarizeRemovalResult({ ...removalAnswer, contract_version: "p6-summarize.v2" }), /SUMMARIZE_CONTRACT_MISMATCH/);
+
+  // A transport without DELETE cannot perform the manual step, and must not answer it with a POST that
+  // would roll values instead of removing rows.
+  const postOnly = {
+    get: async () => ({ ok: true, data: removalAnswer }),
+    post: async () => ({ ok: true, data: runAnswer }),
+  } as unknown as ApiTransport;
+  await assert.rejects(() => removeSummarizeSpreads(postOnly, context, body), /SUMMARIZE_TRANSPORT_DELETE_UNAVAILABLE/);
+});
+
+test("a fresh read clears the last removal, and the state carries it until then", () => {
+  const base = defaultSummarizeState();
+  assert.equal(base.removal, null);
+  assert.equal(base.removalError, null);
+  const carried = {
+    ...base,
+    catalogue: parsedCatalogue(),
+    loaded: true,
+    removal: parseSummarizeRemovalResult(removalAnswer),
+  };
+  assert.equal(carried.removal?.rowsRemoved, 4);
+  const reread = summarizeReadResult(carried, "open_projects", { ok: true, catalogue: parsedCatalogue() });
+  assert.equal(reread.removal, null, "a receipt from an earlier visit is not this visit's answer");
+  assert.equal(reread.removalError, null);
+});
+
+test("the spreads table carries the manual removal the page asks for", () => {
+  const catalogue = parsedCatalogue();
+  const opened = summarizeDialogMarkup(
+    dialogOptions({ summarize: { ...defaultSummarizeState(), catalogue, loaded: true } }),
+  );
+  assert.match(opened, /data-summarize-removal-modes/);
+  assert.match(opened, /<input type="checkbox" name="summarizeRemoveMode" value="calendar"/);
+  assert.match(opened, /<input type="checkbox" name="summarizeRemoveMode" value="financial"/);
+  assert.match(opened, /name="summarizeAction" value="remove" data-summarize-remove>/);
+  assert.match(
+    printed(opened, "data-summarize-removal-rule"),
+    /Clearing a box on the Options tab does not delete the rows it already wrote/,
+  );
+
+  // Nothing stored, nothing offered: a box for an empty mode would only be able to report zero.
+  const empty = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: { ...defaultSummarizeState(), catalogue: { ...catalogue, spreads: [] }, loaded: true },
+    }),
+  );
+  assert.match(empty, /data-summarize-removal-none/);
+  assert.doesNotMatch(empty, /data-summarize-remove"/);
+  assert.doesNotMatch(empty, /name="summarizeRemoveMode"/);
+
+  // The receipt prints the register's counts, including the modes it left standing.
+  const receipt = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue,
+        loaded: true,
+        removal: parseSummarizeRemovalResult(removalAnswer),
+      },
+    }),
+  );
+  assert.equal(
+    printed(receipt, "data-summarize-removal-result"),
+    "Removed 4 row(s) — By calendar: 4. Standing after the removal: By financial period: 2.",
+  );
+
+  const fa = summarizeDialogMarkup(
+    dialogOptions({
+      locale: "fa",
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue,
+        loaded: true,
+        removal: parseSummarizeRemovalResult(removalAnswer),
+      },
+    }),
+  );
+  assert.match(printed(fa, "data-summarize-removal-result"), /^4 ردیف حذف شد — بر اساس تقویم: 4/);
+  assert.match(printed(fa, "data-summarize-removal-rule"), /باب ۱۱، ص ۱۰/);
+  assert.match(fa, /حذف spreadهای انتخاب‌شده/);
+
+  // A refused removal states the server's code and keeps the rows on screen: it deleted nothing.
+  const refused = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: { ...defaultSummarizeState(), catalogue, loaded: true, removalError: "PRIVILEGE_DENIED" },
+    }),
+  );
+  assert.equal(printed(refused, "data-summarize-removal-error"), "PRIVILEGE_DENIED");
+  assert.match(refused, /data-summarize-spread-table/);
+
+  // While the host is working, the boxes and the button are disabled rather than clickable twice.
+  const busy = summarizeDialogMarkup(
+    dialogOptions({ summarize: { ...defaultSummarizeState(), catalogue, loaded: true, busy: true } }),
+  );
+  assert.match(busy, /data-summarize-remove-mode="calendar" disabled/);
+  assert.match(busy, /data-summarize-remove disabled>/);
 });
 

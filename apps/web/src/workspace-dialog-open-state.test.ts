@@ -317,6 +317,10 @@ const summarizeVisit = (): SummarizeDialogState => ({
   loaded: true,
   result: SUMMARIZE_RESULT,
   runError: "SUMMARIZE_PARTIAL_FAILURE",
+  // The visit's manual removal travels with the run outcome: a dialog reopened after a removal that
+  // belongs to an earlier visit must not show it as this one's answer.
+  removal: null,
+  removalError: null,
 });
 
 const LAYOUT_ROWS: PublishLayoutRow[] = [
