@@ -303,3 +303,27 @@ def test_error_dto_maps_failures_to_stable_categories() -> None:
     assert error.category.value == "authorization"
     error = ThresholdApplicationService.error_dto(ValueError("INVALID_THRESHOLD_NAME"))
     assert error.category.value == "validation"
+
+
+def test_monitor_reads_the_bound_itself_as_a_breach(parts) -> None:
+    """Help's algorithm is <= / >=, so a value on the bound is a breach, not a clear reading."""
+    service, metrics, writer = parts
+    create(service)
+    metrics.values = [Decimal("100")]
+    breached = monitor(service)
+    assert breached.run.level == "warning" and breached.run.generated_issue_id is None
+    assert breached.run.observed_value == Decimal("100")
+
+
+def test_monitor_identifies_an_issue_for_a_band_free_breach(parts) -> None:
+    """With no deviation levels - the only shape Help defines - a breach identifies an issue."""
+    service, metrics, writer = parts
+    create(service, warning_level=None, issue_level=None)
+    metrics.values = [Decimal("100")]
+    first = monitor(service)
+    assert first.run.level == "issue" and first.run.generated_issue_id == "THR-TH-1-R1"
+    assert len(writer.issues) == 1
+    metrics.values = [Decimal("500")]
+    second = monitor(service)
+    assert second.run.level == "issue" and second.run.generated_issue_id is None
+    assert len(writer.issues) == 1, "a continuing breach must not raise a second issue"

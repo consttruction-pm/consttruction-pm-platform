@@ -269,7 +269,22 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    composes no published snapshot register, so the early and late dates, float and criticality this read
    exists to answer would come back unavailable on every row. The new architecture wiring test
    (`tests/architecture/test_production_runtime_workspace_wiring.py`) pins that absence by reading the
-   call site's keywords rather than letting this sentence stand alone. Of the 47 registered
+   call site's keywords rather than letting this sentence stand alone. The Comparisons window read
+   (`schedule.compare`, also 2026-12-21) is absent from the connector for the identical reason and moves the
+   preview alone to **62**, leaving this figure at **54** and production at **83**: `mcp_server_cli.py:308`
+   hands `build_ai_action_tools` no `schedule_compare`, because the connector composes no scenario-lifecycle
+   app, and that app is what resolves the reflection side of a comparison
+   (`test_the_connector_composes_no_comparison_read_and_says_nothing_about_it` reads the keywords instead of
+   trusting this). Production is the second half of the same story and the reason the figure does not move:
+   the deployed runtime calls the window's own `compose_comparisons_service` at
+   `deployment/production_runtime.py:1843`, that helper answers `None` for a Postgres Activity Master, and so
+   neither the `/p6/comparisons` routes nor the assistant id mounts there — `schedule.compare` splits by
+   store like `progress.read`, not by surface like `tracking.read`. The two comparison reads are mirror
+   images on top of that: `project.comparison` is composed by the connector alone
+   (`mcp_server_cli.py:311`, the one place `ProjectComparisonService(` appears in a composition), and
+   `schedule.compare` by preview alone, so no surface today offers both and a Qoder prompt still cannot ask
+   for the window's grid.
+   Of the 47 registered
    before those reads, a `write`-level member discovers 44 — `form_publish`, `form_update` and
    `form_workflow` are withheld by the grant check — and a `read`-level member discovers 40; the
    seven new reads were not re-measured through the per-account authorizer, and raise those counts
