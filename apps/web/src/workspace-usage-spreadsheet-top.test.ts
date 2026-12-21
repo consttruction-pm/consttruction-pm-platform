@@ -23,8 +23,10 @@ import {
   renderUsageSurfaces,
   storeWorkspaceTopLayout,
   topLayoutForCommand,
-  type ActivityUsageSource,
 } from "./workspace-view.js";
+// CI's `npm run typecheck` uses the default tsconfig, which typechecks the test files too;
+// `ActivityUsageSource` is exported by its owning module, not re-exported through workspace-view.ts.
+import type { ActivityUsageSource } from "./workspace-activity-usage.js";
 import {
   ACTIVITY_USAGE_SPREADSHEET_OPTIONS_DEFAULTS,
   activityUsageScopedKey,
