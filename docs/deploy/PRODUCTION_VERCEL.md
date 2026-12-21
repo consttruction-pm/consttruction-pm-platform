@@ -9004,8 +9004,11 @@ booted by the harness with no `CUBI_PREVIEW_URL`, temporary SQLite `--reset`, ad
 127.0.0.1:65450`, no mocks and no fixture standing in for the read model):
 `apps/web/e2e/code-separator-ceilings-v26.mjs` (997 lines, blob `175f22f43ed`, contract
 `cubi-code-separator-ceilings-v26.v1`), six scenarios, 6 of 6 pass, verdict GREEN on the gated head
-`9b824a1ce` and again on the final gated head `76abf5d8f` (`status=passed scenarios=6 pass=6 fail=0`,
-`gitHead=testedCodeSha=76abf5d8f`, captured 2026-12-21T02:27:16.805Z).
+`9b824a1ce`, on the fourth-move head `76abf5d8f` (`status=passed scenarios=6 pass=6 fail=0`,
+`gitHead=testedCodeSha=76abf5d8f`, captured 2026-12-21T02:27:16.805Z) and on the head that lands: the
+platform runner answers `verdict=GREEN status=passed scenarios=6 pass=6 fail=0
+gitHead=5767d8cd5 testedCodeSha=5767d8cd5` (`VERDICT ok artifacts=1 red=0 expect=5767d8cd5`, run
+50720670565, captured 2026-12-21T03:24:10.763Z).
 
 **The one product change.** The dictionary note #2627 ships named one coordinate twice and disagreed
 with itself: the English half printed "(Help p. 38)" and the Persian half "(Help ص ۵)" for the same
@@ -9021,7 +9024,7 @@ lines) now print 72, and `workspace-code-dictionary.test.ts` grew a 23rd leg (bl
 and fails if the two halves print different pages or if the printed page is not the one that chunk's
 own footer names. Four stale server-side citations on the same path were repaired too
 (`p6_data_limits.py:413-429` for the owner exemption and `:153-164` for the depth error codes, in
-`workspace-code-dictionary.ts`, `workspace-permissions.ts:77` and `main.ts:5100`).
+`workspace-code-dictionary.ts`, `workspace-permissions.ts:77` and `main.ts:5109`).
 
 **What the six scenarios prove.** 01: the General tab paints the separator field blank with
 `maxlength=1` under `Revision 0`, and the Data Limits tab paints 13 fields of which the five *Code tree
@@ -9084,16 +9087,26 @@ defect worth keeping: `stampWitnessReport` (witness-boot.mjs:74-82) certified th
 scenarios as `status=passed scenarios=3`, which the CI verdict step would read as GREEN, so the harness
 now records each scenario that did not complete as a failed leg before stamping (legs 3-6 reported
 `scenarios=6 pass=4 fail=2` instead), and `ci-witness-verdict.mjs` refused leg 7's stale file with
-`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. Main moved four times under this branch
-(`11c283e80`, `3ea8a896d` / CB-58, `2527aed38` / SC-42, `2733cdb36` / ACT-015), and the gate ran on every
-combined tip; the last is `76abf5d8f` (parents `d1e61e477`, `2733cdb36`), `HEAD..origin/main` = 0,
-porcelain 0, and the carry is proved by blob both ways: `witness-boot.test.mjs` `b36489688f4…`,
-`workspace-window-tabs-v26.mjs` `249b6bfdb14…`, `workspace-view.ts` `c35261131fe…`,
-`workspace-view.test.ts` `bb5effa504c…` and `projects-scenario-e2e.mjs` `a3be593b45c…` from main, the
-harness `175f22f43ed…` from this branch, and ACT-015's five touched files (`workspace-usage-spreadsheet-top.test.ts`
-`d81a3a4d632…`, `workspace-usage-spreadsheet-fields.test.ts` `bad6b45db10…`, `workspace-page-setup.test.ts`
+`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. Main moved five times under this branch
+(`11c283e80`, `3ea8a896d` / CB-58, `2527aed38` / SC-42, `2733cdb36` / ACT-015, `32262b5d1` / WS-003), and
+the gate ran on every combined tip; the last is `5767d8cd5` (parents `4a610b649`, `32262b5d1`),
+`HEAD..origin/main` = 0, porcelain 0, and the carry is proved by blob both ways:
+`witness-boot.test.mjs` `b36489688f4…`, `workspace-window-tabs-v26.mjs` `249b6bfdb14…` and
+`projects-scenario-e2e.mjs` `a3be593b45c…` from main, the harness `175f22f43ed…` from this branch, and
+ACT-015's five touched files (`workspace-usage-spreadsheet-top.test.ts` `d81a3a4d632…`,
+`workspace-usage-spreadsheet-fields.test.ts` `bad6b45db10…`, `workspace-page-setup.test.ts`
 `30b5444f420…`, `workspace-activity-usage.ts` `dba40c061ee…`, `styles.css` `44709493a71…`) present
-identically to main. `workspace-dialogs.ts` lands as `4f0e654abb5`, not as this branch's `8c1002b147d`:
+identically to main. WS-003 adds nine lines to `main.ts` above this row's repaired citation, which is
+why the three `main.ts` line cites in this row moved +9 (`5109`, `5119`/`5129`, `5154`) while the code
+they describe did not; `main.ts` therefore lands as `134c62f3fe7`, which is neither main's
+`ba192113d15` nor this branch's earlier blob - it is WS-003's nine lines with this row's repaired
+`p6_data_limits.py:413-429` citation still in it once, while WS-003's other six touched files are
+carried byte-equal from main (`workspace-view.ts` `cc12c91b75a…`, `workspace-view.test.ts`
+`322306d1187…`, `workspace-toolbar-rails.test.ts` `4b72190c557…`, `workspace-command-help.ts`
+`44cc8e12a47…`, `workspace-desktop-shell.ts` `afbb6bbc64a…`, `workspace-toolbar-registry.ts`
+`3f709f2b5e0…`) and the two server-side files this row quotes are byte-equal to main too
+(`p6_data_limits.py` `24eaa2fff21…`).
+`workspace-dialogs.ts` lands as `4f0e654abb5`, not as this branch's `8c1002b147d`:
 ACT-015 retypes `activityTopLayout` to the print model's own union in the same file, and the merge keeps
 both - that type change plus this row's six citation sites, which still print 72 on the combined tree and
 zero times p. 38 or ص ۵. `main.ts` holds both sides at once (the repaired `p6_data_limits.py:413-429`
@@ -9102,12 +9115,12 @@ also pins the teardown order, and the harness was repaired to it in `5af908c88`:
 preview are released before `stampWitnessReport` and the write, in a catch that cannot swallow the
 artifact, so this harness never joined the six-entry `LATE_RELEASE` debt list at
 `witness-boot.test.mjs:335`. `tsc -p tsconfig.build.json` and `tsc -p tsconfig.test.json` exit 0,
-sixteen unit legs (`account-password`, `workspace-code-dictionary`, `workspace-codes`,
+seventeen unit legs (`account-password`, `workspace-code-dictionary`, `workspace-codes`,
 `workspace-dialog-open-state`, `workspace-dialogs`, `workspace-portfolio`, `workspace-summarize`,
 `workspace-permissions`, `workspace-administration`, `workspace-resources`, `resource-usage`,
-`workspace-desktop-shell`, `workspace-view`, `workspace-page-setup`, and ACT-015's two spreadsheet legs)
-answer 671 passed / 0 failed / 0 skipped, the five e2e instrument tests
-answer 58 / 0 / 0, and the five esbuild entries build a 6,357,992-byte `main.bundle.js`
+`workspace-desktop-shell`, `workspace-view`, `workspace-toolbar-rails`, `workspace-page-setup`, and
+ACT-015's two spreadsheet legs) answer 694 passed / 0 failed / 0 skipped, the five e2e instrument tests
+answer 58 / 0 / 0, and the five esbuild entries build a 6,364,277-byte `main.bundle.js`
 carrying "(Help p. 72)" three times, "(Help p. 38)" zero
 times and the Persian half three times as esbuild's ascii escape `(Help \u0635 \u06F7\u06F2)` with the
 retired `(Help ص ۵)` zero times. `preflight-witness-hooks.mjs` on the shipped harness resolves 22/22
@@ -9121,16 +9134,20 @@ compiled with its `${…}` holes replaced (25 payloads, 0 parse failures, and th
 control plants a broken payload and exits 1).
 
 **What production served while this row was written.** Anonymous reads only through `vercel ls`, no
-platform-owner session, no write verb, measured twice. When the row was first written the newest
+platform-owner session, no write verb, measured three times. When the row was first written the newest
 production-targeted build was `dpl_6CLaq8KJSXw8uJ2GaKn9pv8aAZb9`
 (`cubi-web-preview-9qn1jolwa-foroughichamshir-7811.vercel.app`), `meta.githubCommitSha` `11c283e80` on
-`main`, created 2026-12-21T00:08:35.601Z and READY at 00:09:58.533Z. Re-read on the gated head, the
-newest `target=production` deployment of the same project is
+`main`, created 2026-12-21T00:08:35.601Z and READY at 00:09:58.533Z. Re-read on the fourth-move head, the
+newest `target=production` deployment of the same project was
 `dpl_F5MwewZvgvDPE6N7C7JCkRc19Fyv` (`cubi-web-preview-k6far7rmk-foroughichamshir-7811.vercel.app`,
 branch alias `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`), `meta.githubCommitSha`
-`3ea8a896d` on `main`, created 2026-12-21T01:00:22.921Z and READY at 01:01:15.820Z - production moved to
-CB-58 while this row was open. `git merge-base --is-ancestor` against that sha answers `1f850eb93`
-(ADM-004d) in and `2527aed38` (SC-42) plus `2733cdb36` (ACT-015) out, so production today serves the
+`3ea8a896d` on `main`, created 2026-12-21T01:00:22.921Z and READY at 01:01:15.820Z - production had moved
+to CB-58. Third read, on the head that lands:
+`dpl_AiLB1zZtpbrN6seA2kgWz3SLBubu` (`cubi-web-preview-lppvc6a5w-foroughichamshir-7811.vercel.app`),
+`meta.githubCommitSha` `32262b5d1` on `main`, created 2026-12-21T02:51:21.872Z and READY at
+02:52:14.445Z, so production moved again, to WS-003, while this row was being gated.
+`git merge-base --is-ancestor` against that sha answers `1f850eb93` (ADM-004d), `3ea8a896d` (CB-58),
+`2527aed38` (SC-42), `2733cdb36` (ACT-015) and `32262b5d1` (WS-003) all in, so production today serves the
 separator field, the five ceilings and the depth guard - together with the contradictory
 "(Help p. 38)" / "(Help ص ۵)" citation this row repairs, which reaches production only after this change
 is merged, built and promoted. Nothing here was read from a production session and no production write
@@ -9152,7 +9169,10 @@ remain unimplemented, recorded by the dialog's own limits note rather than by a 
 line, and neither does ACT-015, which landed while this row was open (`2733cdb36`, #2633): line 3's
 `docs/workspace/evidence/line3-act015-top-spreadsheet-2026-12-21/register.md` is a unit register whose
 status stays **WIRED_READ**, so the top-layout display still waits on its browser witness here, as S8
-still does on this host. Production carries this harness only as a committed test. The living section above the limit does not move: the limit stays
+still does on this host; the next row on this line carries both, and nothing is claimed for them in this
+one. WS-003 (`32262b5d1`, #2638) merged underneath this branch while it was open and added the Help
+Ch.2 Top Layout toolbar family, which is the third route to that same pane. Production carries this
+harness only as a committed test. The living section above the limit does not move: the limit stays
 396, the headings of rows 76 to 83 stay at 8226, 8328, 8418, 8558, 8632, 8737, 8803 and
 8874, and this row's heading sits at 8997 among 84 `## ` headings in
-9158 lines.
+9178 lines.
