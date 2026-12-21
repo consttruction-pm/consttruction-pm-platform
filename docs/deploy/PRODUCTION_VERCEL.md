@@ -9603,6 +9603,26 @@ planted mutants each firing their own rule and the reverse control still refusin
 `node --test e2e/witness-boot.test.mjs` answers 10 pass / 0 fail / 0 skipped. `git diff --name-only origin/main
 HEAD` still names exactly the three paths this unit owns.
 
+main moved an eighth time before the landing guard could be satisfied, and this move is not the seventh one
+wearing a different hat: #2671 (`29c2cdeb5`, ADM-004i's consent-tab Email and Print buttons) changes 11 files
+and +937 lines, and the scoped comparison `git diff --name-only 45020586c 29c2cdeb5 -- apps/web/src
+src/construction_pm apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` names 6 paths, one of which -
+`apps/web/src/workspace-administration.ts` - is a module the served preview really imports. That is provable
+rather than asserted: rebuilding the five entries on the merged tree takes `main.bundle.js` from 6,427,310 to
+**6,431,697** bytes (+4,387, none of it this unit) while every row 84 citation count holds -
+`en_p72=3 en_p38=0 fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2 ceiling=2`. A bundled module
+moved inside the witness's own read set, so the fourteenth dispatch's head no longer describes the tree this
+PR lands, and the sentence "no fifteenth dispatch was spent" cannot be repeated here. The branch therefore
+takes `b93a5b577` and the witness is re-run on it; the landing is gated on that green rather than argued out
+of it. The cheap instruments were re-measured on the merged tree and all agree with the seventh-merge
+figures: `npm run typecheck` exit 0, `npm run build` exit 0, this harness's 22 page payloads parse with 0
+failures, the boot contract answers `violations=none` with its reverse control still refusing 17 harnesses,
+`node --test e2e/witness-boot.test.mjs` 10 pass / 0 fail / 0 skipped, `e2e/harness-selectors.test.mjs` 13 pass
+and `e2e/witness-control.test.mjs` 18 pass, and the harness blob is unchanged at `ede986539ff`, 1053 lines,
+57,715 bytes - the merge moved main's code under it, not the instrument. `git diff --name-only origin/main
+HEAD` still names exactly the three paths this unit owns: this harness, `workspace-code-dictionary.test.ts`,
+and this register.
+
 ## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
 
 **What this row witnesses.** Row 84 recorded that S8 of `apps/web/e2e/projects-scenario-e2e.mjs` (3,407
