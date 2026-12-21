@@ -76,6 +76,10 @@ const HARNESS = [
   // register row missing for a listed harness is a refusal (line ~208) rather than a silent no-op. The row's
   // VERIFIED status still comes only from the downloaded CI artifact, never from the row being typed up front.
   "command-surface-locale-v26",
+  // WS-010: the six-skin served contrast walk, which line 3 had only ever scored from a local scan that the
+  // files it walks had since moved past. New row, same rule as WS-009: the row is created empty and this sync
+  // writes its status and counters out of the downloaded artifact, so the VERIFIED claim is the artifact's.
+  "workspace-theme-contrast-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 

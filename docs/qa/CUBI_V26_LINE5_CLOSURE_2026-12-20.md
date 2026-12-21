@@ -169,6 +169,51 @@ surface contributes only 26 labels because the registers keep their command labe
 catalogue is coupled to the shell in a fourth way worth knowing before another line edits `DESKTOP_SHORTCUTS`: the
 27-row gate and this harness both read the menu-trigger count, so a shell change re-pins both.
 
+## WS-010 (2026-12-22): the walk that owned no paper, and six colours the model had been grading green
+
+The next item of the owner's 2026-12-20 transfer is WS-010 — "CUBI theme and state-color semantics", matrix line
+40, 1.5 working days in the approved split. Line 3's
+2026-12-19 audit had left exactly one thing between the row and VERIFIED: "no current-head browser session was
+affordable on this host: measured free RAM 1.83 GB against the served-app walk's ~2.6 GB floor, so the live
+six-skin re-capture is owed and the 2026-12-07 capture is stale for these files." The CI leg pays that debt, and a
+served browser turns out to disagree with the static model in six places.
+
+| run | head | verdict | what it proved |
+| --- | --- | --- | --- |
+| 50775368243 | `f94693d42` | RED 6 / 5 pass / 1 fail | the instrument, not the product: the sweep sampled fewer pairs than the harness's own floor assumed, so the floor was retaken from the measured page |
+| 50777725978 | `abe2a9ab1` | RED 6 / 5 pass / 1 fail | a real product miss that printed only `CUBI<1.26` - not a diagnosis, which is why every graded pair now reports element, container, CSS colour, painted ink and painted paper |
+| 50782596960 | `3fde6dc8e` | RED 6 / 5 pass / 1 fail | the same miss named: `CUBI .cp-titlebar css=rgb(17, 17, 17) painted=#111111@#0f2747=1.26/2surfaces min 3` - the layered bar replaced its background and kept the inherited ink |
+| 50786253354 | `020dca0f0` | RED 6 / 5 pass / 1 fail | the titlebar repair held (modern cleared) and two more rules of the same class appeared on graphite: `.cp-window-tabs ... =1.25` and `#cp-details ... =1.03` |
+| 50797296728 | `c5a52dbc9` | RED 6 / 5 pass / 1 fail | those pairings held and the mirror image surfaced - correct label ink on the chip's own light paper: `Projects .cp-window-tabs css=rgb(237, 244, 251) painted=#edf4fb@#edf1f6=1.02` |
+| 50808445839 | `6aa5977bf` | RED 7 / 6 pass / 1 fail | the chip repair held, scenario 06 ran for the first time, and it named the next family member: `graphite UI: selected-row-boundary ... #4cc8d8@#d8f3f6=1.71` against a 3:1 floor. It throws on graphite, so midnight stayed ungraded live; the same arithmetic over its own tokens gives 1.67 |
+| 50822151805 | `70e117b07` | RED 8 / 7 pass / 1 fail | the ring repair held on both branches and all six skins, scenario 07 ran for the first time, and the run went red on the instrument: `classic: --cp-ui-critical="#c0392b" is not a painted colour (unparseable_ink:#c0392b)` - the harness was grading authored token text. Reading that properly found the fifth product miss: `--cp-warning` painting text at 4.18:1 under a comment calling it AA, and 1.33:1 from the critical bar tone |
+| 50911258153 | `d24190270` | RED 12 / 11 pass / 1 fail | the painted read fixed, 00-10 green with 07 complete at last, then `dark skin text Not available=2.88 below 4.5` - not a dark skin: the Activity Details empty-state placeholder paints no background of its own, so it sits on the identity strip's `#f7f9fc` on all six skins |
+| 50917104253 | `d3a43dfdf` | refused at `plan`, no browser started | `HARNESS_NOT_ON_TARGET` - the `harness` input is matched verbatim against `apps/web/e2e/<input>`, so it needs its `.mjs`. Recorded so a red line in Actions is not read as a failed witness |
+| 50917893445 | `d3a43dfdf` | GREEN 12 / 12 pass / 0 fail | all six skins, both sweeps, and the reload: 45 text pairs per skin at min 5.14 with `offenders=[]`, UI floors 4.16 / 9.90 / 9.03 / 6.07 / 7.93 / 7.98 against the 3.0 floor, the reload sweep 30 pairs over eight containers, and the repaired placeholder itself printed as `painted=#5f6b7a@#f7f9fc=5.14` |
+
+
+Five of the six repairs are pairings the stylesheet gets by reading a token; the sixth is a token value the run
+itself had measured (`#5f6b7a`, the detail-label ink scenario 05 cleared at 5.14:1 on the failing paper). Each one
+arrives with the instrument that keeps it: `apps/web/src/workspace-contrast.test.ts` at 26 tests, five of them this
+unit's pairing contracts, each carrying its own negative control (a displaced workbench ink that must still fail
+AA, a cascade that must beat the rule it displaces, a ring whose accent-only form must stay below 3:1 on every
+dark skin, a placeholder that must stay 1.6:1 apart from the value ink). `ws010-colour-check.mjs` grades 495
+reference cases out of the shipped sheet, and `ws010-ink-mutants.mjs` plants twenty-one — including `E3`, which
+breaks no ratio at all and is caught only by the separation. Nothing was relaxed to reach green: no floor,
+threshold, token list, container list or sampling cap moved.
+
+Two lessons are now instrument-side rather than note-side. A red run must name every miss in its sweep, because a
+serialised witness queue makes one-colour-per-dispatch unaffordable: scenario 11 asserts on the whole offender
+list, and the samples carry tag, id and classes. And a local host must be able to name an element — `ws010-run-eval-bodies.mjs`
+went red on its own fake node (`el.tagName` undefined), which is a host gap, not a harness defect.
+
+WS-010 moves to VERIFIED. Unlike WS-009, the row had one owed measurement rather than an unwired half, and the
+register row `workspace-theme-contrast-v26` is written from the artifact by `scenario-register-row-sync.mjs` rather
+than typed. What the row still does not claim: the placeholder over the white field box (5.44:1) is arithmetic,
+because the served identity strip renders the transparent variant; the walk samples a capped set of visible pairs
+per skin, not every element; and the icon registry's completeness stays with `workspace-icons.test.ts`, which the
+harness does not drive — the browser grades icon *contrast* only.
+
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge

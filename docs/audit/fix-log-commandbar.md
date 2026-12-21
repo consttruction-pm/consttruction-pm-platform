@@ -3495,3 +3495,91 @@ in `page.evaluate`, but nothing in CI compiles or executes the *bodies* of those
 slots — the bundle's two gates are that check, and the day they belong in `apps/web/e2e` is the day line 5 next owns
 that suite.
 
+## WS-010 — the served browser disagreed with the stylesheet in six places, and each miss owned a different paper (2026-12-22)
+
+**Scope.** The next item of the owner's 2026-12-20 transfer (22 rows ≈ 19.3 working days), matrix line 40,
+1.5 working days, disposition "re-measure": line 3 had reported the row as suspected breakage that did not
+reproduce and left it WIRED_WRITE because "no current-head browser session was affordable on this host: measured
+free RAM 1.83 GB against the served-app walk's ~2.6 GB floor, so the live six-skin re-capture is owed". That
+re-capture is this unit. Line 5 owns the witness; line 3 keeps the matrix, so every matrix touch here is a §2.1
+append plus this row's own status cell, with the register row and the census re-pin in the same PR. Branch
+`line5/ws010-theme-contrast`, witnessed head `d3a43dfdfc5b451b0742776f27fbdb29670c8623` over the merge of main at
+`d24190270`, PR #2651, artifact run `50917893445`.
+
+**What changed.** Six product pairings, one instrument that could not read a colour, and a promotion that rests on
+an artifact rather than an argument:
+
+- `apps/web/styles.css` — the layered titlebar painted `--skin-titlebar` and kept the inherited `#111` (1.26:1, run
+  50782596960); the re-papered chrome kept workbench ink on its own labels; the tab chip painted `#edf4fb` ink on
+  its own `#edf1f6` sunken paper (1.02:1); the selection ring paired with the accent while the Table Style dialog
+  painted the paper beneath it (1.71:1, and 1.67:1 on midnight, which that run never reached live); `--cp-warning`
+  shipped an amber its own comment called AA while painting text at 4.18:1 and standing 1.33:1 from the critical
+  bar tone; and the Activity Details empty-state placeholder sat at 2.88:1 because
+  `.cp-detail-identity-field .cp-detail-value` strips the white box (`background: transparent`) and hands the text
+  the identity strip's `#f7f9fc` — on all six skins, which is why the failure message's "dark skin" was wrong. The
+  repairs pair each ink with the paper the browser paints it on; the last one runs through a single token,
+  `--cp-ui-detail-empty: #5f6b7a`, declared once in the shared `:root` UI block (`styles.css:3875`) and read by
+  both empty-state rules (`:4256`, `:6557`) — a colour the same witness had already measured at 5.14:1 on exactly
+  that paper, because it is the detail-label ink.
+- `apps/web/public/styles.css` — the published copy is re-taken from the served sheet byte for byte rather than
+  edited in parallel. Three earlier pushes of this unit left the mirror behind and turned `web` and
+  `typecheck (apps/web)` red while every local gate stayed green: the unit's gates all read `apps/web/styles.css`,
+  and the preview serves that copy, so neither the gates nor the witness could see the drift. Both files now stand
+  at 579,552 bytes, `sha256 2ef8b80102ba9f51a082afa5abf415470160eb7b22a5f0b167aecc7a4eb8c473`, and the arithmetic
+  gate compares the two before it grades anything.
+- `apps/web/e2e/workspace-theme-contrast-v26.mjs` — the harness walks the served DOM and grades the paint the
+  browser makes instead of the text the sheet types: `getComputedStyle` for ink, the ancestor chain for paper, and
+  the resolved token rather than its authored form (run 50822151805's `unparseable_ink:#c0392b` refusal is what
+  demanded that). Scenario 11, the reload sweep that closed the unit, now runs the offender machinery scenarios
+  05-07 already used and asserts on the whole list, and every sample carries its element (tag, id, first two
+  classes) so one red run names every miss in the sweep instead of costing one serialised slot per colour.
+- `apps/web/src/workspace-contrast.test.ts` — 21 tests to 26, five of them this unit's pairing contracts, each
+  with a control that keeps it honest: the displaced workbench ink must still fail AA on graphite and midnight, a
+  layered rule must beat the classic rule it displaces by specificity or by later order, the ring's accent-only
+  form must stay *below* 3:1 on every skin whose paper is dark, and the placeholder must stay 1.6:1 from the value
+  ink `#1f2d3d` while staying lighter than it, so no future repair can clear the row by inking an empty state like
+  data.
+
+**Measured on the witnessed head, before any dispatch spent a queue slot.**
+`npx tsx --test src/workspace-contrast.test.ts` 26/26. `ws010-colour-check.mjs` `ARITH 495/495 reference cases
+pass; failures=0` — the sixth repair adds 47: both papers and the value ink read out of the shipped sheet, both
+rules required to *read* the token rather than a copy of it, and the 2.88 / 3.04 / 2.62 ratios CI printed
+re-derived from the colours the run itself named. `ws010-ink-mutants.mjs` 21/21 GREEN `restored=byte-identical`,
+then `RESTORED exit=0 sha=true`; `E3` is the mutant that breaks no ratio anywhere and is caught only by the
+separation. `ws010-run-eval-bodies.mjs` 18 bodies, 0 runtime errors, 6/6 planted defects caught — and it went red
+on its own host first, because the fake node answered no `el.tagName`; a host that cannot name an element is a bad
+host, so the node gained `tagName`/`id` plus a control that fails if it stops answering. `ws010-alias-control.mjs`
+fires both plants with 17 named FAILs each and returns the sheet `sha-equal=true`.
+`line5-closure-census.mjs` prints `register=82 rows, line-5 verified=15 partial=1 zero-scenario=2` and `GREEN`,
+with `LINE5_CENSUS_CONTROL=1` refusing all six plants. `scenario-register-row-sync.mjs` wrote this unit's register
+row out of the downloaded artifact rather than from the prose above, with `CB53_SYNC_CONTROL=1` refusing all six of
+its plants.
+
+**The witness.** Ten dispatches, nine of them witnesses, and `notes/verdicts.txt` carries all nine: 50775368243
+(the harness's own floor, not the product), 50777725978 (`CUBI<1.26` — undiagnosable, so offender reporting became
+element-shaped), 50782596960 (the titlebar named), 50786253354 (titlebar proved, two more rules of the same class),
+50797296728 (the chip's mirror image), 50808445839 (scenario 06's first run, the ring), 50822151805 (ring proved,
+scenario 07's first run, the token-text read), 50911258153 (painted read proved, 08/09/10's first run, the
+placeholder) and 50917893445 GREEN 12/12. The tenth, 50917104253, was refused at `plan` with
+`HARNESS_NOT_ON_TARGET`: the workflow tests the `harness` input verbatim against `apps/web/e2e/<input>`, so the
+suffix is part of the name. It is recorded rather than erased so a red line in the Actions history cannot be
+mistaken for a failed witness. The green artifact
+(`workspace-theme-contrast-v26.mjs-witness-ci-50917893445`, 4,713,023 bytes, 11 screenshots) records 45 text pairs
+per skin at min 5.14 with `offenders=[]`, UI minima 4.16 / 9.90 / 9.03 / 6.07 / 7.93 / 7.98 against the 3.0 floor,
+and the reload sweep at 30 pairs over eight containers including
+`Not available #cp-details on <span.cp-detail-value.is-empty> css=rgb(95, 107, 122) painted=#5f6b7a@#f7f9fc=5.14/1surfaces min 4.5`
+— the same element, paper and floor the red run had measured at 2.88.
+
+**What this does not claim.** Nothing was loosened to get green: no floor, threshold, token list, container list or
+sampling cap moved, and the new ink is graded against the same 4.5:1 the failing sample was graded at. One premise
+of the sixth repair stays arithmetic — the same placeholder over the white field box, 5.44:1 — because the served
+identity strip renders the transparent variant, so the browser never samples that combination. The walk samples a
+capped set of visible pairs per skin, not every element on screen. The icon registry's completeness stays with
+`workspace-icons.test.ts`, which this harness does not drive: the browser grades icon *contrast*, not the
+catalogue. Matrix line 40 moves WIRED_WRITE → VERIFIED because that row named the six-skin re-capture as its only
+gap, and the register row is VERIFIED because the sync tool read it off the artifact. The witnessed head is a
+commit inside this PR, so a squash merge leaves it unreachable from `main` by id: `d3a43dfdf` is graded by the
+run, and the commits on top of it are documentation only — `git diff --name-only d3a43dfdf..HEAD` for this branch
+lists `docs/` paths and nothing under `apps/` or `src/`, which is the check that makes the served bytes the landed
+bytes. Landing is recorded here once PR #2651 merges.
+
