@@ -7,14 +7,16 @@ days; after that, everything the register claim rests on must still be readable 
 
 Witnessed head (the pushed WS-009 branch head, `line5/ws009-command-surface-locales`):
 
-    294eb595a2bb20222a5de6e722a5ccb29d5b5158
+    911e67f804c9037bee8a4e2aee2d1e2eca94905e
 
-Three earlier runs are named in this bundle and none is the one the row cites. Run 50723175008 witnessed
+Four earlier runs are named in this bundle and none is the one the row cites. Run 50723175008 witnessed
 `3cdac0d12`; the branch was then rebased onto `547a4c054`, because line 3's group 6 merged first, and that commit
 stopped being reachable. Run 50728837650 witnessed `e1ba9d42b`; `origin/main` then moved (#2641 changed
 `src/construction_pm/preview/runtime.py` and added an admin surface, #2642 gave three other harnesses the CI boot
 path) and the merge of it, `f434a432d`, was witnessed by run 50737193353. `origin/main` then moved a second time
-(#2643, #2636) and the merge of that, `294eb595a`, is the head this row cites and the head the PR carries.
+(#2643, #2636) and the merge of that, `294eb595a`, was witnessed by run 50741115792. `origin/main` moved a third
+time (#2644, #2635 — #2635 changed `apps/web/src/main.ts`, a module the workflow builds into the page) and the
+merge of that, `911e67f80`, is the head this row cites and the head the PR carries.
 
 Each merge was witnessed rather than argued from the head before it. `e1ba9d42b` was served by a preview runtime that
 #2641 then changed, so "every commit after the witness touches docs only" had stopped carrying the claim that this
@@ -30,8 +32,8 @@ same tool is run against a head it must refuse in `controls.txt` §9, and agains
 
 | path | what it is |
 | --- | --- |
-| `reports/command-surface-locale-v26-ci-50741115792.json` | the report the verdict gate judged inside CI, byte-for-byte as downloaded |
-| `logs/command-surface-locale-v26-ci-50741115792.log.txt` | the harness stdout the workflow teed beside the artifact (boot, page, teardown lines) |
+| `reports/command-surface-locale-v26-ci-50744663156.json` | the report the verdict gate judged inside CI, byte-for-byte as downloaded |
+| `logs/command-surface-locale-v26-ci-50744663156.log.txt` | the harness stdout the workflow teed beside the artifact (boot, page, teardown lines) |
 | `logs/measurement-local.txt` | `npx tsx --test src/command-surface-locale-coverage.test.ts src/bootstrap-labels.test.ts` on the witnessed head — 15/15 and the per-locale counts the matrix now quotes |
 | `logs/harness-selectors.txt` | the committed selector guard, 13/13 on the witnessed head (its rule against an un-invoked `page.evaluate` arrow is the cousin of the defect that cost run 50721724531) |
 | `logs/eval-bodies.txt` | `scripts/ws009-check-eval-bodies.mjs` over this harness and nine CI-green controls, before dispatch |
@@ -40,9 +42,10 @@ same tool is run against a head it must refuse in `controls.txt` §9, and agains
 | `logs/census-before-repin.txt` | `line5-closure-census.mjs` plain and in control mode before the WS-009 re-pin — `register=80 rows, line-5 verified=13`, 6/6 falsifications refused |
 | `logs/census-pin-live.txt` | the census with the pin and the pending row in place but no artifact — 5 refusals, `exit=1`, which is what proves the pin is live |
 | `logs/census-after-apply.txt` | the census after the row was written from the artifact — `register=81 rows, line-5 verified=14`, GREEN, plus 6/6 falsifications |
+| `logs/surface-after-commit.txt` | `scripts/ws009-surface-diff.mjs 911e67f80 HEAD`, re-run once the ledger commits are on the branch — the reading a reviewer gets of the tree they are merging, rather than a self-comparison |
 | `logs/register-sync.txt` | `scenario-register-row-sync.mjs` replayed against a pre-apply copy of the register, and its 6 control falsifications |
 | `shots/*.png` | the nine frames the harness wrote inside CI, hashed in `digests.txt` so they survive the run |
-| `verdicts.txt` | `ci-witness-verdict.mjs --expect=294eb595a…` over the downloaded directory and over this bundle's own `reports/`, the named-surface gate against the previous witnessed head, and the frame-and-payload comparison against run 50737193353 |
+| `verdicts.txt` | `ci-witness-verdict.mjs --expect=911e67f80…` over the downloaded directory and over this bundle's own `reports/`, the named-surface gate's real firing against the previous witnessed head, and the frame-and-payload comparison against run 50741115792 |
 | `controls.txt` | the instrument self-tests: census (6 falsifications), register sync (6), the verdict gate against a wrong `--expect`, both evaluate-body gates, the selector guard, and the named-surface gate against a head it must refuse |
 | `digests.txt` | sha256 + byte count of every file in this directory (31 files, `digest verify ok=31 bad=0 of 31`), over the bytes git stores: `-text` paths raw, the rest LF-normalised, recorded per line in a `mode=` column and proven against three blobs already in the committed tree |
 | `scripts/ws009-judge.mjs` | run the committed gate over a downloaded artifact directory and print the fields the register row reads |
@@ -57,7 +60,8 @@ same tool is run against a head it must refuse in `controls.txt` §9, and agains
 
 | harness | run | report | scenarios | pass / fail | register row |
 | --- | --- | --- | --- | --- | --- |
-| `command-surface-locale-v26` | 50741115792 | `report.json` | 12 | 12 / 0 | VERIFIED, 12+0-12 — witnessed on the head the PR carries |
+| `command-surface-locale-v26` | 50744663156 | `report.json` | 12 | 12 / 0 | VERIFIED, 12+0-12 — witnessed on the head the PR carries |
+| `command-surface-locale-v26` | 50741115792 | `report.json` | 12 | 12 / 0 | the same witness on `294eb595a`, superseded when `origin/main` moved a third time |
 | `command-surface-locale-v26` | 50737193353 | `report.json` | 12 | 12 / 0 | the same witness on `f434a432d`, superseded when `origin/main` moved a second time |
 | `command-surface-locale-v26` | 50728837650 | `report.json` | 12 | 12 / 0 | the same witness on `e1ba9d42b`, superseded when `origin/main` moved |
 | `command-surface-locale-v26` | 50723175008 | `report.json` | 12 | 12 / 0 | the same witness on `3cdac0d12`, superseded by the rebase |
@@ -97,19 +101,19 @@ where the resolver used to return 0.
 
 From the repository root, with this directory checked out as `<BUNDLE>`:
 
-    node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs <BUNDLE>/reports --expect=294eb595a2bb20222a5de6e722a5ccb29d5b5158
+    node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs <BUNDLE>/reports --expect=911e67f804c9037bee8a4e2aee2d1e2eca94905e
 
 The gate judges the copied reports directly; it does not need the run to still exist. Note that it lists `*.json`
 non-recursively, so a downloaded artifact is judged at `apps/web/e2e/artifacts/<harness>/`, not at its parent — the
 parent prints `VERDICT refused reason=no_evidence_json`, which is recorded in `verdicts.txt` rather than tidied away.
 To re-derive the register row from a copied artifact, point `scenario-register-row-sync.mjs` at a directory laid out as
-the CI one is (`<harness>/report.json`) with `--head=294eb595a…` and the matching `--run`.
+the CI one is (`<harness>/report.json`) with `--head=911e67f80…` and the matching `--run`.
 
 `digests.txt` is sha256 over these files, so a host that rewrites line endings would invalidate it; the directory
 carries a `.gitattributes` marking `*.json`, `*.txt` and `*.png` `-text` for exactly that reason (the repository sets
 `core.autocrlf=true`). Re-hash a copy and compare the `sha256=` field that names it:
 
-    sha256sum reports/command-surface-locale-v26-ci-50741115792.json
+    sha256sum reports/command-surface-locale-v26-ci-50744663156.json
 
 ## What this bundle does not claim
 
@@ -120,7 +124,7 @@ non-Persian locales still resolve 120-142 of 351 shell labels (the six interface
 Chinese 120 and 121, since they route through the shared sentence table rather than a catalog) and fall back to English
 for the rest, which is the documented contract. The witnessed head is also a commit inside the PR that a squash-merge leaves
 unreachable from `main`. It is the merge commit itself, so the attested tree is exactly the tree the PR carries, and
-the three superseded heads this bundle names are recorded with their run ids rather than deleted; what survives the
+the four superseded heads this bundle names are recorded with their run ids rather than deleted; what survives the
 retention window is the artifact copy here plus its digest, which is why the bundle is committed in the same PR as the
 row it supports.
 

@@ -11,7 +11,13 @@
  * The second group may move — and when it does, the answer is not an argument, it is the run: the two witnesses'
  * screenshots and recorded scenario payloads either agree or they do not (verdicts.txt section 5).
  *
- * Exit 1 if a MEASURED file differs. Exit 0 otherwise, with the SERVED movement printed for the record.
+ * Exit 1 if a MEASURED file differs or if the BUILT tree differs. Exit 0 otherwise, with the SERVED movement printed
+ * for the record.
+ *
+ * The BUILT tier exists because of #2635: it changed apps/web/src/main.ts, which is neither imported by the harness nor
+ * named above, and the workflow runs `npm run build` before it boots the preview, so that commit is in the DOM the
+ * witness walks. A list of the files someone thought about is not a surface; this tier is the directory the page is
+ * composed from.
  */
 import { execFileSync } from "node:child_process";
 
@@ -41,6 +47,9 @@ const SERVED = [
   "src/construction_pm/preview/runtime.py", // the process that serves the page the harness drives
   "apps/web/site", // the locale catalog files the resolver loads, whole directory
 ];
+
+/** What `npm run build` composes into the page the browser renders. Any change here is a different DOM. */
+const BUILT = ["apps/web/src", "apps/web/public"];
 
 const [base = "", other = "HEAD"] = process.argv.slice(2);
 if (!base) {
@@ -78,8 +87,20 @@ for (const path of SERVED) {
   console.log(`served ${path}: ${a === b ? "identical" : "MOVED (the run, not this list, is the evidence)"}`);
 }
 
-if (differ) {
-  console.log(`SURFACE REFUSED: ${differ} measured file(s) are not the bytes the witness exercised — re-dispatch, do not re-word.`);
+const built = [];
+for (const path of BUILT) {
+  const out = execFileSync("git", ["diff", "--name-only", base, other, "--", path], { encoding: "utf8" })
+    .split("\n").filter(Boolean);
+  built.push(...out);
+}
+console.log(`built surface: ${built.length} file(s) under ${BUILT.join(", ")} differ between ${base.slice(0, 9)} and ${other}`);
+for (const f of built.slice(0, 12)) console.log(`  built  ${f}`);
+if (built.length > 12) console.log(`  built  … ${built.length - 12} more`);
+
+if (differ || built.length) {
+  const why = [differ ? `${differ} measured file(s) are not the bytes the witness exercised` : null,
+    built.length ? `${built.length} built module(s) changed what the page is composed from` : null].filter(Boolean).join("; ");
+  console.log(`SURFACE REFUSED: ${why} — re-dispatch, do not re-word.`);
   process.exit(1);
 }
-console.log("SURFACE OK: every file the harness reads or asserts on is unchanged since the witnessed head.");
+console.log("SURFACE OK: every file the harness reads or asserts on, and every module the served page is built from, is unchanged since the witnessed head.");

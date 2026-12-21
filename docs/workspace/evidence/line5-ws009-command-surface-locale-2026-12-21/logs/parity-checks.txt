@@ -1,4 +1,4 @@
-# WS-009 parity gates on head 294eb595a2bb20222a5de6e722a5ccb29d5b5158 at 2026-12-21T06:18:59Z
+# WS-009 parity gates on head 911e67f804c9037bee8a4e2aee2d1e2eca94905e at 2026-12-21T06:45:20Z
 
 == scan-shortcut-catalogue.mjs --check
 CHECK OK: 27 shortcut rows match DESKTOP_SHORTCUTS.

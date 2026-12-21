@@ -1,5 +1,5 @@
 line5-closure-census.mjs after scenario-register-row-sync.mjs --apply rewrote the command-surface-locale-v26 row
-onto the merged head 294eb595a2bb20222a5de6e722a5ccb29d5b5158 (run 50741115792).
+onto the merged head 911e67f804c9037bee8a4e2aee2d1e2eca94905e (run 50744663156).
 The register expectation is unchanged from the pre-merge pin: 81 rows, 14 line-5 verified, because a re-attestation
 moves a head and a run id, not a count. A census that went red on a re-attestation would mean the row changed
 class, which would be its own claim to write down.

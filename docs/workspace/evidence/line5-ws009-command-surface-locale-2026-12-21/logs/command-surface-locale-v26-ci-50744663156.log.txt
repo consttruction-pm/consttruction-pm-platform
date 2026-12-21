@@ -1,5 +1,5 @@
 witness: no CUBI_PREVIEW_URL, booting a managed preview on a free port with its own temp database
-witness: preview ready at http://127.0.0.1:35025 (log /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/preview-server.log)
+witness: preview ready at http://127.0.0.1:34459 (log /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/preview-server.log)
 
 [00] the preview serves a workspace whose language control offers every declared locale
   captured command-surface-locale-v26/00-picker-en.png
