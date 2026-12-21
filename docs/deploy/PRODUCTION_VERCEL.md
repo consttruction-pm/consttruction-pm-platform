@@ -9004,11 +9004,17 @@ booted by the harness with no `CUBI_PREVIEW_URL`, temporary SQLite `--reset`, ad
 127.0.0.1:65450`, no mocks and no fixture standing in for the read model):
 `apps/web/e2e/code-separator-ceilings-v26.mjs` (997 lines, blob `175f22f43ed`, contract
 `cubi-code-separator-ceilings-v26.v1`), six scenarios, 6 of 6 pass, verdict GREEN on the gated head
-`9b824a1ce`, on the fourth-move head `76abf5d8f` (`status=passed scenarios=6 pass=6 fail=0`,
-`gitHead=testedCodeSha=76abf5d8f`, captured 2026-12-21T02:27:16.805Z) and on the head that lands: the
-platform runner answers `verdict=GREEN status=passed scenarios=6 pass=6 fail=0
-gitHead=5767d8cd5 testedCodeSha=5767d8cd5` (`VERDICT ok artifacts=1 red=0 expect=5767d8cd5`, run
-50720670565, captured 2026-12-21T03:24:10.763Z).
+`9b824a1ce` and on the fourth-move head `76abf5d8f` (`status=passed scenarios=6 pass=6 fail=0`,
+`gitHead=testedCodeSha=76abf5d8f`, captured 2026-12-21T02:27:16.805Z) on this host, and twice on the
+platform runner so the certification is not host-bound: run 50720670565 answers
+`verdict=GREEN status=passed scenarios=6 pass=6 fail=0 gitHead=5767d8cd5 testedCodeSha=5767d8cd5`
+(`VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=5767d8cd5`, captured
+2026-12-21T03:24:10.763Z) and run 50722880968 answers the same six on the code head that lands -
+`verdict=GREEN status=passed scenarios=6 pass=6 fail=0 gitHead=ac30a8f0c testedCodeSha=ac30a8f0c`,
+`VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=ac30a8f0c`, captured 2026-12-21T03:42:53.905Z,
+run completed `success` at 03:43:54Z after the step echoed
+`CUBI_TESTED_CODE_SHA=ac30a8f0c2b4fa86dcc80e5561f57bad5a28890a`. Nothing under `apps/` or `src/` moves
+after that code head; the only later commits touch this file.
 
 **The one product change.** The dictionary note #2627 ships named one coordinate twice and disagreed
 with itself: the English half printed "(Help p. 38)" and the Persian half "(Help ص ۵)" for the same
@@ -9087,10 +9093,11 @@ defect worth keeping: `stampWitnessReport` (witness-boot.mjs:74-82) certified th
 scenarios as `status=passed scenarios=3`, which the CI verdict step would read as GREEN, so the harness
 now records each scenario that did not complete as a failed leg before stamping (legs 3-6 reported
 `scenarios=6 pass=4 fail=2` instead), and `ci-witness-verdict.mjs` refused leg 7's stale file with
-`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. Main moved five times under this branch
-(`11c283e80`, `3ea8a896d` / CB-58, `2527aed38` / SC-42, `2733cdb36` / ACT-015, `32262b5d1` / WS-003), and
-the gate ran on every combined tip; the last is `5767d8cd5` (parents `4a610b649`, `32262b5d1`),
-`HEAD..origin/main` = 0, porcelain 0, and the carry is proved by blob both ways:
+`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. Main moved six times under this branch
+(`11c283e80`, `3ea8a896d` / CB-58, `2527aed38` / SC-42, `2733cdb36` / ACT-015, `32262b5d1` / WS-003,
+`0751e1680` / SC-43), and the gate ran on every combined tip; the last is `ac30a8f0c` (parents
+`1fe020533`, `0751e1680`), `HEAD..origin/main` = 0, porcelain 0, and the carry is proved by blob both
+ways:
 `witness-boot.test.mjs` `b36489688f4…`, `workspace-window-tabs-v26.mjs` `249b6bfdb14…` and
 `projects-scenario-e2e.mjs` `a3be593b45c…` from main, the harness `175f22f43ed…` from this branch, and
 ACT-015's five touched files (`workspace-usage-spreadsheet-top.test.ts` `d81a3a4d632…`,
@@ -9105,7 +9112,10 @@ carried byte-equal from main (`workspace-view.ts` `cc12c91b75a…`, `workspace-v
 `322306d1187…`, `workspace-toolbar-rails.test.ts` `4b72190c557…`, `workspace-command-help.ts`
 `44cc8e12a47…`, `workspace-desktop-shell.ts` `afbb6bbc64a…`, `workspace-toolbar-registry.ts`
 `3f709f2b5e0…`) and the two server-side files this row quotes are byte-equal to main too
-(`p6_data_limits.py` `24eaa2fff21…`).
+(`p6_data_limits.py` `24eaa2fff21…`). SC-43's nine files are Python and docs only, but it changed the
+server the harness talks to, and the preview runtime it boots is carried byte-equal from main
+(`src/construction_pm/preview/runtime.py` `3868275194d…`), which is why the runner dispatched a second
+time on `ac30a8f0c` rather than trusting the `5767d8cd5` artifact.
 `workspace-dialogs.ts` lands as `4f0e654abb5`, not as this branch's `8c1002b147d`:
 ACT-015 retypes `activityTopLayout` to the print model's own union in the same file, and the merge keeps
 both - that type change plus this row's six citation sites, which still print 72 on the combined tree and
@@ -9134,7 +9144,7 @@ compiled with its `${…}` holes replaced (25 payloads, 0 parse failures, and th
 control plants a broken payload and exits 1).
 
 **What production served while this row was written.** Anonymous reads only through `vercel ls`, no
-platform-owner session, no write verb, measured three times. When the row was first written the newest
+platform-owner session, no write verb, measured four times. When the row was first written the newest
 production-targeted build was `dpl_6CLaq8KJSXw8uJ2GaKn9pv8aAZb9`
 (`cubi-web-preview-9qn1jolwa-foroughichamshir-7811.vercel.app`), `meta.githubCommitSha` `11c283e80` on
 `main`, created 2026-12-21T00:08:35.601Z and READY at 00:09:58.533Z. Re-read on the fourth-move head, the
@@ -9142,16 +9152,18 @@ newest `target=production` deployment of the same project was
 `dpl_F5MwewZvgvDPE6N7C7JCkRc19Fyv` (`cubi-web-preview-k6far7rmk-foroughichamshir-7811.vercel.app`,
 branch alias `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`), `meta.githubCommitSha`
 `3ea8a896d` on `main`, created 2026-12-21T01:00:22.921Z and READY at 01:01:15.820Z - production had moved
-to CB-58. Third read, on the head that lands:
+to CB-58. Third read, on the WS-003 combined head:
 `dpl_AiLB1zZtpbrN6seA2kgWz3SLBubu` (`cubi-web-preview-lppvc6a5w-foroughichamshir-7811.vercel.app`),
 `meta.githubCommitSha` `32262b5d1` on `main`, created 2026-12-21T02:51:21.872Z and READY at
-02:52:14.445Z, so production moved again, to WS-003, while this row was being gated.
-`git merge-base --is-ancestor` against that sha answers `1f850eb93` (ADM-004d), `3ea8a896d` (CB-58),
-`2527aed38` (SC-42), `2733cdb36` (ACT-015) and `32262b5d1` (WS-003) all in, so production today serves the
-separator field, the five ceilings and the depth guard - together with the contradictory
-"(Help p. 38)" / "(Help ص ۵)" citation this row repairs, which reaches production only after this change
-is merged, built and promoted. Nothing here was read from a production session and no production write
-was attempted.
+02:52:14.445Z, so production had moved again, to WS-003. Fourth read, at 03:40:14Z:
+`dpl_7WwAguFLhfvuwko5rNPgeNHkZrPL`, `meta.githubCommitSha` `0751e1680` (SC-43, #2639) on `main`, created
+03:30:15.444Z and READY at 03:31:09.378Z - fifty-four seconds from create to ready, and production moved
+twice while this row's gate ran. `git merge-base --is-ancestor` against that newest sha answers
+`1f850eb93` (ADM-004d), `3ea8a896d` (CB-58), `2527aed38` (SC-42), `2733cdb36` (ACT-015), `32262b5d1`
+(WS-003) and `0751e1680` (SC-43) all in, so production today serves the separator field, the five ceilings
+and the depth guard - together with the contradictory "(Help p. 38)" / "(Help ص ۵)" citation this row
+repairs, which reaches production only after this change is merged, built and promoted. Nothing here was
+read from a production session and no production write was attempted.
 
 **What this row does not settle.** The platform-owner exemption is asserted from the code the note
 quotes (`p6_data_limits.py:413-429`) and never witnessed, because no demo persona is the platform owner
@@ -9175,4 +9187,4 @@ Ch.2 Top Layout toolbar family, which is the third route to that same pane. Prod
 harness only as a committed test. The living section above the limit does not move: the limit stays
 396, the headings of rows 76 to 83 stay at 8226, 8328, 8418, 8558, 8632, 8737, 8803 and
 8874, and this row's heading sits at 8997 among 84 `## ` headings in
-9178 lines.
+9190 lines.
