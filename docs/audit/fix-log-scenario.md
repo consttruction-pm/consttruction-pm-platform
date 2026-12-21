@@ -3141,10 +3141,13 @@ English label. The probe now reads the locale off the header it located and comp
 label `projectStatusLabel` gives in that locale — an exact match in either language, so the fix
 tightens the pin rather than widening it. The re-dispatched run is the record this row cites:
 Actions run `50717655411`, `harness=projects-scenario-e2e.mjs sha=32262b5d1… ref_hint=main`, dispatched
-2026-12-21 so the journey runs on the merged tree rather than on a PR head a squash makes unreachable. Its
-`FILE … verdict=… testedCodeSha=…` line belongs in this paragraph once the gate has read the artifact; the
-row's claims above are unchanged by that number, which is why SC-42 merged on its unit and client evidence and
-on S1–S16's earlier green rather than waiting on it.
+2026-12-21 so the journey runs on the merged tree rather than on a PR head a squash makes unreachable. The gate has read that artifact:
+`FILE projects-scenario-e2e/projects-scenario-evidence.json verdict=GREEN status=passed scenarios=21 pass=21
+fail=0 gitHead=32262b5d1 testedCodeSha=32262b5d1 capturedAt=2026-12-21T03:30:01.762Z`, `VERDICT ok
+artifacts=1 red=0 fixtures_skipped=0 expect=32262b5d1`, `WITNESS_ACCEPTABLE`, `harness_exit=0`, on
+`target_commit=32262b5d1119d654304c5e94a2b33e62fd1148e5`. That closes the witness this row owed and changes no
+claim above it: SC-42 merged on its unit and client evidence and on S1–S16's earlier green, and the twenty-one
+journey scenarios now also have a CI artifact on a merged head behind them.
 
 ### SC-43 — the assistant reads a reflection the way the dialog reads it, and writes nothing (ai, 2026-12-21)
 
