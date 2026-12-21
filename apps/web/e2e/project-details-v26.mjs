@@ -740,7 +740,18 @@ async function main() {
       let state = await readPanel(page);
       assert(state.obs === "Dana Whitfield", `viewer OBS ${state.obs}`);
       assert(state.obsNode === "OBS-CIVIL", `viewer responsibility structure ${state.obsNode}`);
-      assert(state.levelingDisabled, "viewer leveling input must be disabled");
+      /* #2303 lets every entitled profile READ the schedule settings (get_settings minimum PROJECT_READ), so
+         the viewer sees the stored leveling priority instead of a disabled control; the write half must still
+         be refused by the server and surfaced with the permission message. */
+      assert(state.leveling === String(knownSchedule?.project_leveling_priority ?? 42), `viewer leveling priority reads ${state.leveling}`);
+      await page.setInput("[data-project-leveling-input]", "55");
+      await page.click("[data-project-leveling-save]");
+      await page.waitFor(
+        `document.querySelector("[data-project-leveling-status]")?.dataset.state === "error"`,
+        "viewer leveling rejection",
+        15000,
+      );
+      state = await readPanel(page);
       assert(/permission/.test(state.levelingStatus), `viewer leveling reason ${state.levelingStatus}`);
 
       await page.setInput('[data-project-settings-form] [name="obs_responsible_manager"]', "Viewer attempt");
