@@ -137,6 +137,24 @@ INDUSTRY_EFFECTS = {
     "high_technology_manufacturing_others": ("planned", "projects"),
     "utilities_oil_gas": ("budgeted", "projects"),
 }
+# The first column of that same p. 9 table, split into the three labels it prints. Two rows
+# read "Budgeted Units Budgeted Cost Original Duration" and two read "Planned Units Planned
+# Cost Planned Duration", so the spellings are keyed on the derived terminology and not on the
+# industry: utilities_oil_gas is budgeted although its window is Projects. This is the whole
+# terminology vocabulary of the printed page; a caption the page never prints for a field is
+# left to the surface that owns it, and nothing here renames a stored field (D-612, D-615).
+INDUSTRY_TERMINOLOGY_LABELS = {
+    "budgeted": {
+        "units": "Budgeted Units",
+        "cost": "Budgeted Cost",
+        "duration": "Original Duration",
+    },
+    "planned": {
+        "units": "Planned Units",
+        "cost": "Planned Cost",
+        "duration": "Planned Duration",
+    },
+}
 
 # ch.12 printed p.5: "type a default activity duration in minutes, hours, days,
 # weeks, months, or years" — the six units the product already spells m, h, d, w,
@@ -744,6 +762,12 @@ class AdministrationPreferences:
             # Derived, never stored: p. 9 prints exactly these two effects for each choice.
             "industry_terminology": effects[0] if effects else None,
             "industry_startup_window": effects[1] if effects else None,
+            # Derived, never stored: the three spellings the same printed column lists for that
+            # terminology, so a page can print the one the choice names instead of a caption that
+            # could mean either of them. Null while no industry is set, exactly like the pair.
+            "industry_labels": (
+                INDUSTRY_TERMINOLOGY_LABELS.get(effects[0]) if effects else None
+            ),
             "revision": self.revision,
             "updated_at": self.updated_at,
             "updated_by": self.updated_by,
