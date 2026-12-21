@@ -49,6 +49,7 @@ from construction_pm.p6_resource_assignment_repository import (
 )
 from construction_pm.wbs_master_repository import SQLiteWBSMasterRepository, WBSMaster, WBSParentKind
 from construction_pm.p6_resource_read_api import P6ResourceReadAPI
+from construction_pm.p6_relationship_lag_api import P6RelationshipLagAPI
 from construction_pm.p6_resource_spread_repository import (
     P6ResourceSpreadApplicationService,
     SQLiteP6ResourceSpreadRepository,
@@ -295,6 +296,17 @@ def _fixture(tmp_path, *, role: str = "project_admin", fail_context_write: bool 
         activity_master_repository=activity_repo,
         wbs_master_repository=wbs_repo,
         relationship_master_repository=relationship_repo,
+        # SCH-003 — the witness below writes the per-relationship lag-calendar
+        # override through the shipped editor route, so the fixture composes the
+        # same API the production runtime does.
+        p6_relationship_lag_api=P6RelationshipLagAPI(
+            assignment_repository=calendar_assignments,
+            authorization_policy=policy,
+            relationship_repository=relationship_repo,
+            calendar_repository=calendar_repo,
+            calendar_snapshot_repository=calendar_snapshots,
+            settings_repository=settings_repo,
+        ),
         schedule_snapshot_publication_api=snapshot_api,
         clock=type("Clock", (), {"now": lambda self: now})(),
         resource_read_api=resource_read_api,
@@ -3393,3 +3405,179 @@ def test_a_reader_opens_the_schedule_settings_page_it_is_shown(tmp_path):
     assert fixture["settings_repo"].get(fixture["scope"]) is None
     fixture["connection"].close()
 
+
+
+# --- SCH-003 witness: the editor's stored override reaches the shared core -----
+
+
+LAG_PATH = "/api/projects/p1/p6/relationships/REL-1/lag-calendar"
+
+
+def _lag_project(directory, *, lag: str = "4"):
+    """Build the two-activity project whose calendars make the policy observable.
+
+    A-1 works on CAL-A (Monday-Thursday), B-1 on the project calendar
+    (Monday-Friday), and the logic link carries four days of lag. Help's
+    "Calendar for scheduling Relationship Lag" field (engineering v26
+    pages.txt:32641-32646) is what decides which calendar measures those four
+    days, so the published successor start date is the observable answer.
+    """
+    directory.mkdir(parents=True, exist_ok=True)
+    fixture = _fixture(directory)
+    app = fixture["app"]
+    _create_activity(app, "A-1")
+    _create_activity(app, "B-1", duration="1")
+    fixture["calendar_assignments"].save_activity(
+        ActivityCalendarAssignmentMaster(fixture["scope"], "A-1", "CAL-A", "1")
+    )
+    status, body = _request(
+        app,
+        "POST",
+        "/api/projects/p1/p6/relationships",
+        {
+            "relationship_id": "REL-1",
+            "predecessor_id": "A-1",
+            "successor_id": "B-1",
+            "relationship_type": "FS",
+            "lag_value": lag,
+            "lag_unit": DurationUnit.WORKING_DAY.value,
+        },
+    )
+    assert status == "200 OK", body
+    status, body = _save_settings(app)
+    assert status == "201 Created", body
+    return fixture
+
+
+def _published_successor_start(fixture):
+    """Publish and read the answer back through the product's own schedule query."""
+    app = fixture["app"]
+    status, published = _request(
+        app,
+        "POST",
+        "/api/projects/p1/p6/schedule/snapshots",
+        {"contract_version": "p6-schedule-snapshot-api.v1", "timezone": "UTC"},
+    )
+    assert status == "201 Created", published
+    status, result = _request(
+        app,
+        "POST",
+        "/api/v1/schedule/query",
+        {
+            "contract_version": "schedule-query.v1",
+            "query_id": "Q-LAG",
+            "scope": {"tenant_id": "t1", "project_id": "p1", "project_revision": 2},
+            "requested_by": "u1",
+            "query_text": "show schedule",
+            "kind": "fact",
+            "language": "en",
+            "constraints": {"snapshot_id": published["snapshot_id"]},
+        },
+    )
+    assert status == "200 OK", result
+    activities = {item["id"]: item for item in result["data"]["activities"]} if isinstance(
+        result["data"]["activities"], list
+    ) else result["data"]["activities"]
+    snapshot = fixture["snapshot_repo"].get(
+        fixture["scope"], published["snapshot_id"]
+    )
+    payload = json.loads(snapshot.canonical_payload)
+    return activities["B-1"]["start"], payload["relationship_lag_calendar_assignments"]
+
+
+def test_lag_override_written_through_the_editor_route_moves_the_published_successor(tmp_path):
+    from construction_pm.p6_relationship_lag_api import P6_RELATIONSHIP_LAG_API_VERSION
+
+    untouched = _lag_project(tmp_path / "lag-none")
+    baseline, rows = _published_successor_start(untouched)
+    # Nothing was stored, so the project-wide option answers and the register is empty.
+    assert rows == []
+
+    overridden = _lag_project(tmp_path / "lag-predecessor")
+    status, stored = _request(
+        overridden["app"],
+        "POST",
+        LAG_PATH,
+        {
+            "contract_version": P6_RELATIONSHIP_LAG_API_VERSION,
+            "option": "PREDECESSOR_ACTIVITY_CALENDAR",
+        },
+    )
+    assert status == "200 OK", stored
+    assert stored["kind"] == "p6_relationship_lag_calendar"
+    assert stored["assignment"]["record_revision"] == 1
+    moved, rows = _published_successor_start(overridden)
+    assert rows == [
+        {
+            "calendar": None,
+            "option": "PREDECESSOR_ACTIVITY_CALENDAR",
+            "predecessor_id": "A-1",
+            "relationship_id": "REL-1",
+            "successor_id": "B-1",
+        }
+    ]
+    # The lag runs over the predecessor's Monday-Thursday calendar, where Friday
+    # is a non-working day, so the same 4-day lag consumes one extra calendar day
+    # and the published successor start moves out by exactly that day.
+    assert baseline == "2026-10-28"
+    assert moved == "2026-10-29"
+
+    cleared = _lag_project(tmp_path / "lag-cleared")
+    status, stored = _request(
+        cleared["app"],
+        "POST",
+        LAG_PATH,
+        {"option": "PREDECESSOR_ACTIVITY_CALENDAR"},
+    )
+    assert status == "200 OK", stored
+    status, read = _request(cleared["app"], "GET", LAG_PATH)
+    assert status == "200 OK", read
+    assert read["assignment"]["assignment"]["option"] == "PREDECESSOR_ACTIVITY_CALENDAR"
+    status, receipt = _request(
+        cleared["app"], "DELETE", LAG_PATH, {"expected_revision": 1}
+    )
+    assert status == "200 OK", receipt
+    assert receipt["deleted"] is True
+    status, read = _request(cleared["app"], "GET", LAG_PATH)
+    assert read["assignment"] is None
+    restored, rows = _published_successor_start(cleared)
+    assert restored == baseline
+    assert rows == []
+
+
+def test_editor_stored_lag_calendar_reference_wins_over_the_policy_option(tmp_path):
+    from construction_pm.p6_relationship_lag_api import P6_RELATIONSHIP_LAG_API_VERSION
+
+    fixture = _lag_project(tmp_path / "lag-reference")
+    status, stored = _request(
+        fixture["app"],
+        "POST",
+        LAG_PATH,
+        {
+            "contract_version": P6_RELATIONSHIP_LAG_API_VERSION,
+            "option": "SUCCESSOR_ACTIVITY_CALENDAR",
+            "calendar_id": "CAL-A",
+            "calendar_version": "1",
+        },
+    )
+    assert status == "200 OK", stored
+    assert stored["assignment"]["calendar_id"] == "CAL-A"
+    moved, rows = _published_successor_start(fixture)
+    # The stored reference decides the lag, not the policy word: the row carries
+    # the exact calendar version the editor wrote, and the successor start moves
+    # out the same single day the Monday-Thursday calendar costs.
+    assert rows == [
+        {
+            "calendar": {
+                "calendar_id": "CAL-A",
+                "calendar_version": "1",
+                "kind": "working-day",
+                "system": "gregorian",
+            },
+            "option": "SUCCESSOR_ACTIVITY_CALENDAR",
+            "predecessor_id": "A-1",
+            "relationship_id": "REL-1",
+            "successor_id": "B-1",
+        }
+    ]
+    assert moved == "2026-10-29"
