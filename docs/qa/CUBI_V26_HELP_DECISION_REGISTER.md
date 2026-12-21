@@ -670,7 +670,7 @@ surface decision, not a decorative control; it is recorded here instead of half-
 V-1 still governs grading: the choice is not a permission and is evaluated from the stored
 row, never from what `GLOBAL_ADMIN` happens to see.
 
-### D-613 - The Earned Value tab: what an unset cell means, and which call each answer reaches
+### D-613 — The Earned Value tab: what an unset cell means, and which call each answer reaches
 
 ch.12 printed p.7 (of 49) walks the administrator to the tab - "2. Click the
 Earned Value tab." - and names its three sections in order: "In the Technique
@@ -769,7 +769,7 @@ both stores at `:1974` and `:3419`); the preferences PUT merges a named group
 over the stored tab and refuses a field the tab does not have
 (`src/construction_pm/http/project_lifecycle_routes.py:7814`, `:7916-7919`,
 `:8472`); both runtimes hand the policy to both surfaces
-(`src/construction_pm/preview/runtime.py:2234`, `:2288`;
+(`src/construction_pm/preview/runtime.py:2237`, `:2291`;
 `src/construction_pm/deployment/production_runtime.py:1373`, `:1538`); the
 whole-row rewrites carry the tab
 (`src/construction_pm/administration_application.py:348`, `:726`, `:926`); and
