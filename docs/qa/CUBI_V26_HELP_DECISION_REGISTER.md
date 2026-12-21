@@ -811,8 +811,8 @@ scoped to the modes the stored section marks (`modes_replaced` at
 again, and the earlier mode's rows survive. Removal is therefore a command the
 operator states —
 `DELETE /api/projects/<project_id>/p6/summarize/spreads`
-(`src/construction_pm/http/project_lifecycle_routes.py:1107` handler,
-`:1131-1138` verb gate, `:1238-1298` branch) — and never a side effect of a run
+(`src/construction_pm/http/project_lifecycle_routes.py:1114` handler,
+`:1138-1143` verb gate, `:1245-1305` branch) — and never a side effect of a run
 or of clearing a checkbox. Turning the sentence into an automatic cleanup would
 have the dialog delete rows the page says the product leaves standing.
 
@@ -850,7 +850,7 @@ roll never wrote must not redate that roll, and it must not quietly succeed
 against a screen the operator has since changed. `expected_revision` is
 optional — the page prints no confirmation step, so naming no revision deletes —
 while a stale one answers `SUMMARIZE_REVISION_CONFLICT` at 409 with every row
-standing (`src/construction_pm/http/project_lifecycle_routes.py:1269-1272`).
+standing (`src/construction_pm/http/project_lifecycle_routes.py:1277-1278`).
 
 **Removing a mode the register does not hold is an empty success.** Help prints
 no error for it and no warning, and the command is idempotent by construction:
@@ -873,7 +873,7 @@ away keep what they stored before (`:596-604`) — the same rule the per-mode
 delete obeys. The audit record of one granted removal is the single row
 `summarize.spreads.removed` naming modes, rows_removed, rows_per_mode,
 standing_per_mode and record_revision
-(`src/construction_pm/http/project_lifecycle_routes.py:1275-1289`).
+(`src/construction_pm/http/project_lifecycle_routes.py:1282-1296`).
 
 **Held, with its reason:** no "remove all spreads" control, no
 per-activity/per-resource split, and no undo. p.6 prints one sentence and no
@@ -887,13 +887,13 @@ reports `SUMMARIZE_TRANSPORT_DELETE_UNAVAILABLE`
 gone.
 
 Status: implemented. The route branch
-(`src/construction_pm/http/project_lifecycle_routes.py:1238-1298`), the payload
+(`src/construction_pm/http/project_lifecycle_routes.py:1245-1305`), the payload
 contract (`src/construction_pm/summarize.py:1031-1066`), the mode binding and
 the two store twins (`src/construction_pm/summarize_persistence.py:446-465`,
 `:468`, `:1006`; `src/construction_pm/summarize_postgres.py:500`), and the
 dialog's removal table (`apps/web/src/workspace-summarize.ts:977`, `:997`,
 `:1219`; `apps/web/src/workspace-dialogs.ts:2803-2839`, `:2999`;
-`apps/web/src/main.ts:5717-5767`) are this unit's. Witnesses:
+`apps/web/src/main.ts:5771-5826`) are this unit's. Witnesses:
 `tests/test_summarize_spread_removal_v26.py` (new, 18 legs, including the
 four-stage walk that runs with both boxes marked, clears `By calendar`, runs
 again, sees the calendar-era rows stand, removes them by name and reads the

@@ -94,6 +94,15 @@ REQUIRED_COMPOSITION_KEYWORDS = {
     # formats). The Postgres mapping registry repository, application service
     # and API all existed but the API was never passed to the composition.
     "p6_interchange_api": "interchange import/export (Help G57535-02 XER/XML/MPX)",
+    # Help G57535-02 gives every relationship lag one of four calendars to run
+    # against (Schedule Options, "Calendar for scheduling Relationship Lag";
+    # engineering pages.txt:32043-32048) and the platform has persisted a
+    # per-relationship override since SCH-002. Until the editor API reached the
+    # router the rows were only writable in the preview runtime, so the deployed
+    # app answered ROUTE_NOT_FOUND for the whole lag-calendar sub-route.
+    "p6_relationship_lag_api": (
+        "per-relationship lag-calendar override (Help Schedule Options)"
+    ),
 }
 
 # Router guard attribute -> composition keyword when the two names differ.
@@ -767,4 +776,38 @@ def test_the_drift_settlement_family_is_mounted_additively() -> None:
     assert '"/api/deployment/catalog"' in family_text, "the catalog path is not a constant of this family"
     assert family_text.count("is_platform_owner(") == 1, (
         "one owner gate must serve both doors: %d calls" % family_text.count("is_platform_owner(")
+    )
+
+
+def test_the_relationship_lag_calendar_editor_is_composed_in_both_runtimes() -> None:
+    """SCH-003: Help's lag policy is editable in the deployed app and in the preview.
+
+    Two halves matter. The keyword must reach the router or the sub-route answers
+    ``ROUTE_NOT_FOUND``, and each editor must be handed the relationship, calendar
+    and schedule-settings repositories: an editor composed without them happily
+    stores a calendar reference that the snapshot composer later refuses at
+    schedule time, which turns an edit into a failed run.
+    """
+
+    preview = ROOT / "src" / "construction_pm" / "preview" / "runtime.py"
+    for source, name in ((RUNTIME, "p6_relationship_lag_api"), (preview, "relationship_lag_api")):
+        built = _assigned_call(source, name, "P6RelationshipLagAPI")
+        arguments = {keyword.arg for keyword in built.keywords if keyword.arg}
+        for dependency in (
+            "assignment_repository",
+            "authorization_policy",
+            "relationship_repository",
+            "calendar_repository",
+            "calendar_snapshot_repository",
+            "settings_repository",
+        ):
+            assert dependency in arguments, f"{source.name} builds the editor without {dependency}"
+    for source, name in ((RUNTIME, "p6_relationship_lag_api"), (preview, "relationship_lag_api")):
+        passed = _called_keywords(source, "build_project_lifecycle_wsgi_app")
+        assert "p6_relationship_lag_api" in passed, f"{source.name} does not mount the editor"
+        value = passed["p6_relationship_lag_api"]
+        assert isinstance(value, ast.Name) and value.id == name, ast.dump(value)
+    composition = _called_keywords(COMPOSITION, "ProjectLifecycleHttpRoutes")
+    assert isinstance(composition.get("p6_relationship_lag_api"), ast.Name), (
+        "the builder must forward the editor to the router, not drop it"
     )

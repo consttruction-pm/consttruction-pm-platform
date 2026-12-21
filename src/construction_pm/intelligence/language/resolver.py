@@ -372,12 +372,25 @@ def _enum_option(options: Sequence[object], request: _Request) -> object | None:
     """The enum value the request wrote, matched without inventing a new spelling."""
 
     spellings = {str(option): fold_term(str(option)) for option in options}
+    written = " " + fold_term(request.text) + " "
     for form in request.forms:
         folded = fold_term(form)
         if len(folded) < 2:
             continue
         for option, spelling in sorted(spellings.items()):
-            if folded == spelling or folded in spelling.split() or spelling in folded.split():
+            words = spelling.split()
+            if folded == spelling:
+                return option
+            # A phrase is only met by the phrase. "list the activities in the activity
+            # table" contains the word "in", and letting one incidental preposition claim
+            # the status "in progress" turns a request for the whole table into a
+            # filtered one; "which activities are in progress" still says the phrase and
+            # still filters.
+            if len(words) > 1:
+                if " " + spelling + " " in written:
+                    return option
+                continue
+            if folded in words or spelling in folded.split():
                 return option
     for form in request.forms:
         folded = fold_term(form)

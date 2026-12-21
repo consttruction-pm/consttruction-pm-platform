@@ -277,6 +277,11 @@ from ..p6_obs_repository import P6OBSNode
 from ..p6_cost_account_repository import P6CostAccount
 from ..p6_activity_period_actual_api import P6ActivityPeriodActualAPI, P6_ACTIVITY_PERIOD_ACTUAL_API_VERSION
 from ..p6_relationship_api import P6RelationshipAPI, P6_RELATIONSHIP_API_VERSION
+from ..p6_relationship_lag_api import (
+    P6RelationshipLagAPI,
+    P6_RELATIONSHIP_LAG_API_VERSION,
+    RelationshipLagApiError,
+)
 from ..p6_constraint_api import P6ConstraintAPI, P6_CONSTRAINT_API_VERSION
 from ..p6_activity_master_api import P6ActivityMasterAPI, P6_ACTIVITY_MASTER_API_VERSION
 from ..p6_activity_operations import (
@@ -565,6 +570,7 @@ class ProjectLifecycleHttpRoutes:
         p6_wbs_master_api: P6WBSMasterAPI | None = None,
         p6_schedule_snapshot_api: P6ScheduleSnapshotPublicationAPI | None = None,
         p6_relationship_api: P6RelationshipAPI | None = None,
+        p6_relationship_lag_api: P6RelationshipLagAPI | None = None,
         p6_constraint_api: P6ConstraintAPI | None = None,
         p6_role_api: P6RoleAPI | None = None,
         p6_role_details_api: P6RoleDetailsAPI | None = None,
@@ -652,6 +658,7 @@ class ProjectLifecycleHttpRoutes:
         self._project_summary_store = project_summary_store
         self._p6_schedule_snapshot_api = p6_schedule_snapshot_api
         self._p6_relationship_api = p6_relationship_api
+        self._p6_relationship_lag_api = p6_relationship_lag_api
         self._p6_constraint_api = p6_constraint_api
         self._p6_role_api = p6_role_api
         self._p6_role_details_api = p6_role_details_api
@@ -4999,6 +5006,23 @@ class ProjectLifecycleHttpRoutes:
                     if method == "GET" and not parts:
                         result = self._p6_relationship_api.list(scope, auth_context=auth)
                         return self._json(200, {"contract_version": P6_RELATIONSHIP_API_VERSION, "relationships": list(result)})
+                    if (
+                        method == "GET"
+                        and len(parts) == 1
+                        and parts[0] == "lag-calendar"
+                        and self._p6_relationship_lag_api is not None
+                    ):
+                        # The whole override register in one read, so the Logic panel can
+                        # show which relationships differ from Help's project-wide field
+                        # without a request per row. A relationship literally named
+                        # "lag-calendar" is unreachable here, the same reserved-segment
+                        # rule every other p6 sub-route already relies on.
+                        return self._json(200, {
+                            "contract_version": P6_RELATIONSHIP_LAG_API_VERSION,
+                            "assignments": list(
+                                self._p6_relationship_lag_api.list(scope, auth_context=auth)
+                            ),
+                        })
                     if method == "DELETE" and len(parts) == 1 and parts[0]:
                         expected_revision = payload.get("expected_revision")
                         if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 1:
@@ -5045,8 +5069,81 @@ class ProjectLifecycleHttpRoutes:
                             record_revision=expected_revision,
                         )
                         return self._json(200, self._p6_relationship_api.update(relationship, expected_revision=expected_revision, auth_context=auth))
+                    if len(parts) == 2 and parts[0] and parts[1] == "lag-calendar":
+                        # SCH-003 — the per-relationship override of Help's
+                        # "Calendar for scheduling Relationship Lag" field
+                        # (engineering pages.txt:32641-32646, printed p. 78 of 187
+                        # on the General tab of the Schedule Options dialog, and
+                        # the same field's procedure and note at pages.txt:16474-
+                        # 16483, printed p. 34 of 61). Help describes the
+                        # project-wide selector only; the override grammar is the
+                        # documented divergence and reuses Help's vocabulary.
+                        if self._p6_relationship_lag_api is None:
+                            return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+                        if method == "GET":
+                            result = self._p6_relationship_lag_api.get(scope, parts[0], auth_context=auth)
+                            return self._json(200, {
+                                "contract_version": P6_RELATIONSHIP_LAG_API_VERSION,
+                                "relationship_id": parts[0],
+                                "assignment": result,
+                            })
+                        payload_keys = set(payload) - {
+                            "contract_version", "option", "calendar_id",
+                            "calendar_version", "expected_revision",
+                        }
+                        if payload_keys:
+                            raise ValueError("unexpected lag-calendar field")
+                        expected_revision = payload.get("expected_revision")
+                        if method == "POST":
+                            result = self._p6_relationship_lag_api.save(
+                                scope,
+                                parts[0],
+                                payload.get("option"),
+                                calendar_id=payload.get("calendar_id"),
+                                calendar_version=payload.get("calendar_version"),
+                                expected_revision=expected_revision,
+                                auth_context=auth,
+                            )
+                            self._record_audit(
+                                tenant_id=context.tenant_id,
+                                project_id=context.project_id,
+                                actor_user_id=session.user_id,
+                                action="relationship.lag_calendar",
+                                entity_kind="relationship",
+                                entity_id=parts[0],
+                                detail={
+                                    "relationship_id": parts[0],
+                                    "option": result["assignment"]["option"],
+                                    "calendar_id": result["assignment"]["calendar_id"] or "",
+                                    "calendar_version": result["assignment"]["calendar_version"] or "",
+                                    "record_revision": result["assignment"]["record_revision"],
+                                },
+                            )
+                            return self._json(200, result)
+                        if method == "DELETE":
+                            if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 1:
+                                raise ValueError("expected_revision required")
+                            result = self._p6_relationship_lag_api.clear(
+                                scope, parts[0], expected_revision=expected_revision, auth_context=auth
+                            )
+                            self._record_audit(
+                                tenant_id=context.tenant_id,
+                                project_id=context.project_id,
+                                actor_user_id=session.user_id,
+                                action="relationship.lag_calendar.clear",
+                                entity_kind="relationship",
+                                entity_id=parts[0],
+                                detail={
+                                    "relationship_id": parts[0],
+                                    "deleted": bool(result.get("deleted")),
+                                },
+                            )
+                            return self._json(200, result)
+                        return self._error(405, "P6_RELATIONSHIP_LAG_METHOD_UNSUPPORTED", "error.request.invalid")
                 except AuthorizationError as exc:
                     return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                except RelationshipLagApiError as exc:
+                    return self._relationship_lag_error(exc)
                 except RelationshipPersistenceError as exc:
                     if method == "DELETE" and str(exc) == "RELATIONSHIP_NOT_FOUND":
                         return self._error(404, _stable_error_code(exc, "P6_RELATIONSHIP_NOT_FOUND"), "error.p6.relationship.not_found")
@@ -12912,6 +13009,26 @@ class ProjectLifecycleHttpRoutes:
         } or code.startswith("BASELINE_ACTIVE_CANNOT_DELETE:"):
             return cls._error(409, code, "error.p6.baseline.conflict")
         return cls._error(400, code, "error.p6.baseline.invalid")
+
+    @classmethod
+    def _relationship_lag_error(
+        cls, exc: RelationshipLagApiError
+    ) -> tuple[int, dict[str, str], bytes]:
+        """The lag-calendar editor's refusals.
+
+        A 404 means the row the editor points at does not exist; a 409 means the
+        register moved under the editor, which is the same answer every other
+        revision-guarded p6 write gives. Everything else is a bad request.
+        """
+
+        code = str(exc)
+        if code == "RELATIONSHIP_LAG_RELATIONSHIP_NOT_FOUND" or code.startswith(
+            ("RELATIONSHIP_LAG_CALENDAR_NOT_FOUND:", "RELATIONSHIP_LAG_CALENDAR_SNAPSHOT_NOT_FOUND:")
+        ):
+            return cls._error(404, code, "error.p6.relationship.not_found")
+        if code == "RELATIONSHIP_LAG_STALE_REVISION":
+            return cls._error(409, code, "error.revision.conflict")
+        return cls._error(400, code, "error.request.invalid")
 
     @classmethod
     def _baseline_role_error(
