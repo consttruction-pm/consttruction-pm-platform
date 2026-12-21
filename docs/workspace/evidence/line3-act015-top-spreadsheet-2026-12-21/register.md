@@ -95,8 +95,10 @@ other conservative path and is recorded here for the owner to choose.
 ## Residual
 
 - Help `:19738`'s Top Layout toolbar button: CUBI's tool rails carry a `bottom-layout` group only
-  (`workspace-toolbar-registry.ts:42`), and adding a rail family changes the toolbar parity ledger,
-  which is WS-003's scope. The other two routes are wired, so the display is reachable.
+  (`workspace-toolbar-registry.ts:42`), and a rail family is WS-003's audit surface rather than a
+  one-line add: it breaks the seventeen-family pin at `workspace-toolbar-rails.test.ts:78-80` and regenerates
+  `docs/qa/tools/v26-help-parity-audit/cubi-command-register.tsv`. The Help-row parity ledger itself only
+  moves when a Help row or verdict changes. The other two routes are wired, so the display is reachable.
 - No browser witness on this unit: the pane's geometry comes from the same `.cp-p6-split` grid the
   Activity Network half was witnessed on, and the host has one writable line; the assertions above are
   the unit's evidence.
