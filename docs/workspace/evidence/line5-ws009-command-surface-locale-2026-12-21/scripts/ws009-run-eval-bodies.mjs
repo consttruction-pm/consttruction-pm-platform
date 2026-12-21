@@ -17,7 +17,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
 
-const { evalBodies } = await import(new URL("./ws009-check-eval-bodies.mjs", import.meta.url).href);
+const { evalBodies, compileBody, compileEntry } = await import(new URL("./ws009-check-eval-bodies.mjs", import.meta.url).href);
 
 const files = process.argv.slice(2);
 if (!files.length) {
@@ -213,6 +213,9 @@ function buildContext() {
     innerHeight: 900,
     devicePixelRatio: 1,
     console: { log: () => {}, warn: () => {}, error: () => {} },
+    // Not a browser global: the extraction in the compile gate stands an interpolation in for a value, and one of its
+    // stub shapes is this identifier. Binding it keeps a structural interpolation from reading as a missing global.
+    _ws009stub: permissiveValue,
     Event: function Event() { return permissiveValue; },
     CustomEvent: function CustomEvent() { return permissiveValue; },
     MouseEvent: function MouseEvent() { return permissiveValue; },
@@ -250,6 +253,15 @@ async function runBody(body) {
   }
 }
 
+/** Run the stub shape the compile gate accepted, so both gates ask about the same text. */
+async function runEntry(entry) {
+  const variants = entry.variants ?? [entry.body];
+  const compileError = compileEntry(entry);
+  if (compileError) return `SYNTAX ${compileError}`;
+  const chosen = variants.find((body) => !compileBody(body));
+  return runBody(chosen);
+}
+
 const PLANTED = [
   ["object literal called", "({ lang: document.documentElement.getAttribute('lang') })()"],
   ["missing global", "cubiNotDefinedAnywhere.read()"],
@@ -267,11 +279,11 @@ for (const file of files) {
   for (const entry of entries) {
     if (entry.skipped !== undefined) continue;
     fileRan += 1;
-    const error = await runBody(entry.body);
+    const error = await runEntry(entry);
     if (!error) continue;
     failed += 1;
     fileFailed += 1;
-    console.log(`${file} line ${entry.line}: RUNTIME ${error}`);
+    console.log(`${file} line ${entry.line}: ${error.startsWith("SYNTAX") ? "SYNTAX" : "RUNTIME"} ${error.replace(/^SYNTAX /, "")}`);
     console.log("   " + entry.body.split("\n").map((l) => l.trim()).filter(Boolean)[0]?.slice(0, 140));
   }
   executed += fileRan;
