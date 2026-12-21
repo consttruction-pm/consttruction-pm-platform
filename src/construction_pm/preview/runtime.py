@@ -2255,7 +2255,7 @@ def open_preview_runtime(
         repositories.transaction_manager,
     )
     # SCH-003 — the per-relationship lag-calendar editor writes the rows the snapshot composer
-    # reads (engineering pages.txt:32641-32646 names the four policies; the per-relationship
+    # reads (engineering pages.txt:32043-32048 names the four policies; the per-relationship
     # grammar is the documented divergence). Same registers, same lease, same calendar master
     # the preview already serves, so an edited override survives into the next published snapshot.
     relationship_lag_api = P6RelationshipLagAPI(

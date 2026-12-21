@@ -1,9 +1,9 @@
 """SCH-003 — the lag-calendar editor's HTTP face, driven through the real WSGI app.
 
 Help's Schedule Options dialog offers one project-wide "Calendar for scheduling
-Relationship Lag" selector with four policies (engineering v26 pages.txt:32641-32646,
+Relationship Lag" selector with four policies (engineering v26 pages.txt:32043-32048,
 printed p. 78 of 187, with the same field's procedure and note at
-:16474-16483, printed p. 34 of 61). The workspace reaches the
+:16179-16188, printed p. 34 of 61). The workspace reaches the
 per-relationship override
 through the relationship sub-route, so this file pins what that route answers: the
 round trip, the status each refusal earns, who may call it, and what the audit row

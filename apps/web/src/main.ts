@@ -468,7 +468,7 @@ const layoutHistoryStore = new Map<string, LayoutHistoryState>();
 /** One transport for activity-scoped detail reads; never rebuilt per render. */
 /**
  * Stamp which relationships carry a lag-calendar override (Help Schedule Options,
- * engineering pages.txt:32641-32646, applied per relationship).
+ * engineering pages.txt:32043-32048, applied per relationship).
  *
  * The register read is advisory: a deployment without the editor answers with no
  * rows, and the panel then shows the project-wide answer for every row — which is
