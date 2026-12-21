@@ -9676,3 +9676,21 @@ the only QA tools in the 80-file delta are `line5-closure-census.mjs` and `scena
 it does not extend the certification to the whole served bundle: `main.ts`, `workspace-model.ts` and
 `workspace-view.ts` moved in those two PRs, so the shell this harness boots is not the shell run 50743336110
 graded. Row 86 therefore still certifies `2adf26403` only, and the S8 leg on current main needs its own dispatch.
+
+That dispatch has now been made and read, and it closes the gap in that last sentence. Run 50829182646,
+`gh workflow run line5-browser-witness.yml --ref main -f sha=45020586c968166daa731c578989fa533c7edd8b -f
+harness=projects-scenario-e2e.mjs`, answers `verdict=GREEN status=passed scenarios=21 pass=21 fail=0
+gitHead=45020586c testedCodeSha=45020586c capturedAt=2026-12-21T15:08:14.925Z` with `VERDICT ok artifacts=1
+red=0 fixtures_skipped=0`, and its per-scenario gate lines name PASS on all of S1 through S9 including **S8**
+("the Prior-to-merging baseline box leaves a real baseline…") and **S8b** ("the Copy Baselines dialog lists the
+source's baselines…") - plan job 18 s (15:06:16Z to 15:06:34Z), witness job 2 m 24 s (15:06:53Z to 15:09:17Z).
+`45020586c` is main's tip at the moment row 85's fourteenth green was in hand, so this run grades the shell that
+ships, not a superseded one, and the one degree of freedom left - that row 85 lands on top of it - is measured
+rather than assumed: `git diff --name-only 45020586c HEAD -- apps/web/src src/construction_pm
+apps/web/e2e/projects-scenario-e2e.mjs` names exactly `apps/web/src/workspace-code-dictionary.test.ts`, a file
+the served bundle does not import (the only mention of it anywhere in `apps/web/src` is a comment at
+`workspace-dialogs.ts:3124`, and no `from "./workspace-code-dictionary.test"` exists), while
+`src/construction_pm` names 0 changed paths and the harness itself is untouched. So the served code S8 walked is
+byte-identical to the served code row 85 merges onto, and SC-39 and SC-40 now carry a green on current main too,
+not only on `2adf26403`. What remains unwitnessed on this line is unchanged: the assistant document tools
+(`42503c5ec`, #2615), `audit.read` (`feb77b0d2`, #2621), SC-41's deletion tests (`822a80c39`, Python-only today).
