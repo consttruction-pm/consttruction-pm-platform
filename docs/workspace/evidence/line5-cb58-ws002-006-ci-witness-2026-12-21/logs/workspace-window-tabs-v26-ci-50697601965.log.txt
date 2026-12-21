@@ -1,0 +1,55 @@
+witness: no CUBI_PREVIEW_URL, booting a managed preview on a free port with its own temp database
+witness: preview ready at http://127.0.0.1:46269 (log /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/preview-server.log)
+
+[00] the served preview logs an administrator in and mounts a tabbed workspace
+  captured workspace-window-tabs-v26/00-logged-in-shell.png
+  PASS 00. the served preview logs an administrator in and mounts a tabbed workspace
+
+[01] the default tab set has one active tab and no duplicates
+  captured workspace-window-tabs-v26/01-default-tabs.png
+  PASS 01. the default tab set has one active tab and no duplicates
+
+[02] re-opening the active window does not duplicate its tab
+  captured workspace-window-tabs-v26/02-no-duplicate.png
+  PASS 02. re-opening the active window does not duplicate its tab
+
+[03] clicking a tab switches the active window without reordering
+  captured workspace-window-tabs-v26/03-switch.png
+  PASS 03. clicking a tab switches the active window without reordering
+
+[04] opening a third window appends a tab and closing a non-active tab keeps the active one
+  captured workspace-window-tabs-v26/04-close-inactive.png
+  PASS 04. opening a third window appends a tab and closing a non-active tab keeps the active one
+
+[05] keyboard reorder moves a tab and survives a full reload
+  captured workspace-window-tabs-v26/05-keyboard-reorder.png
+  PASS 05. keyboard reorder moves a tab and survives a full reload
+
+[06] pointer drag reorder moves the first tab onto the second
+  captured workspace-window-tabs-v26/06-pointer-reorder.png
+  PASS 06. pointer drag reorder moves the first tab onto the second
+
+[07] unsaved edits mark only the active tab and closing it asks before discarding
+  captured workspace-window-tabs-v26/07-dirty-confirm-cancel.png
+  captured workspace-window-tabs-v26/07-dirty-confirm-accept.png
+  PASS 07. unsaved edits mark only the active tab and closing it asks before discarding
+
+[08] the last open window has no close control
+  captured workspace-window-tabs-v26/08-last-window.png
+  PASS 08. the last open window has no close control
+
+[09] tab set, order and active window are restored after a full reload
+  captured workspace-window-tabs-v26/09-reload-restored.png
+  PASS 09. tab set, order and active window are restored after a full reload
+
+[10] Persian right-to-left tabs fit 1280x720 without overflow
+  captured workspace-window-tabs-v26/10-persian-rtl-1280.png
+  PASS 10. Persian right-to-left tabs fit 1280x720 without overflow
+
+[11] no schedule write is issued while tabs are managed
+  PASS 11. no schedule write is issued while tabs are managed
+
+Witness artifact (CI-judged): /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/workspace-window-tabs-v26/report.json
+Evidence: /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/workspace-window-tabs-v26-ci-50697601965/workspace-window-tabs-v26.json
+Screenshots: 12
+Exceptions: 0, console errors: 0, 5xx: 0
