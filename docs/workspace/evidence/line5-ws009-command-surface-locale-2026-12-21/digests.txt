@@ -19,6 +19,7 @@ file logs/harness-selectors.txt sha256=148f0940a37181a9842d80afff8b8972cf084711a
 file logs/measurement-local.txt sha256=a4d2055710847a408c5809d8945b2a475c4499a0f57679704e6604757675195c bytes=2042 mode=raw
 file logs/parity-checks.txt sha256=2437576559f764ee9486fcf8b0723bb5ad3d3f483801ca052583b2758ed9f3fb bytes=532 mode=raw
 file logs/register-sync.txt sha256=adcd44fbb71fea94b8248147867f6913f88e8ff8a36ed55c75f5e7cd9292a427 bytes=4380 mode=raw
+file logs/surface-after-commit.txt sha256=420309860faa1e732437b5ea42c4c7be78983d1ed708f74b3047320c04de817a bytes=955 mode=raw
 file reports/command-surface-locale-v26-ci-50744663156.json sha256=7b8ae4b66c24d44ff7e3202e53a68d78f1e29cd38996c32e1bac1c358b2ac3b8 bytes=6816 mode=raw
 file scripts/ws009-bundle.mjs sha256=4593ffdfe4eb13d620dd0bc0bf9c21b47e40bd775bf5beb6312a5aad94b69dc1 bytes=2857 mode=lf-normalised
 file scripts/ws009-check-eval-bodies.mjs sha256=e285efb0100e5ef5606a48d4f6402d6129798e259150a81a771868cd7e2e4777 bytes=8553 mode=lf-normalised
