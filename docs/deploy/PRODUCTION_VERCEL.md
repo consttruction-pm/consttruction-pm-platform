@@ -9312,7 +9312,10 @@ header, :6045-6048 the row "Shows or hides the Activity Usage Spreadsheet in the
 *Displays by default? = No*, :6096 the footer). Footers :19639/:19692/:19749 pin those chunks to pp.
 36/37/38.
 
-**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (1054 lines, blob `5436d6106d0`,
+**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (1053 newline-terminated lines; blob
+`5436d6106d0` at install, `f2d68a8891e` from the tenth repair to the fourth merge, `4c58a2e697e` on the certified
+head after the citation re-pin - the two figures the draft carried, 1054 lines and 25 payloads, were row 84's
+template numbers and both are corrected here from a recount of this file, not from the previous row),
 contract `cubi-activity-usage-spreadsheet-top-v26.v1`), seven scenarios against a managed preview the
 harness boots itself (own temporary SQLite, `--reset`, no `CUBI_PREVIEW_URL`, no mocks), plus this
 register row. No product behaviour changes: `git diff --name-only origin/main HEAD` names this harness, the
@@ -9482,7 +9485,7 @@ scratch boot contract's reverse control, which drops from 22 refused harnesses t
 grew by exactly those five names. Every cheap gate above was re-measured on the final head `98fe08cfe`: both
 `tsc` configs exit 0, the five entries rebuild the same 6,411,897-byte `main.bundle.js` with the same
 `en_p72=3 en_p38=0 fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2 ceiling=2` answers, the
-harness's 25 payloads parse through `new Function` with 0 failures, the preflight still answers 23/23 names,
+harness's 22 payloads parse through `new Function` with 0 failures, the preflight still answers 23/23 names,
 16/16 pairs, 4/4 commands and 2/2 routes, `node --test e2e/witness-boot.test.mjs` answers 10 pass / 0 fail /
 0 skipped, and both lifted controls stay at 7 of 7 and 8 of 8. A tenth dispatch, run 50785445399, was cancelled
 by this line while still queued because its head `694f07d16` was superseded by the citation re-pin - certifying
@@ -9518,7 +9521,7 @@ exercises yet, so ACT-015 stays at WIRED_READ in line 3's matrix until both arti
 main moved a fifth time before this row could land. `d598b5828` (#2648, ADM-004g manual removal of
 summarization spreads) is the first merge that moves this witness's own read set - `apps/web/src/main.ts`,
 `workspace-desktop-shell.ts`, `workspace-dialogs.ts`, `workspace-summarize.ts` and five `src/construction_pm`
-files - so the green on `98fe08cfe` no longer described the landing tree, and a thirteenth read was spent
+files - so the green on `98fe08cfe` no longer described the landing tree, and a twelfth read was spent
 instead of carrying a stale one. The branch takes it in `958605274` and the twelfth dispatch, run 50793857167,
 re-grades that merged head with `verdict=GREEN status=passed scenarios=7 pass=7 fail=0 gitHead=958605274
 testedCodeSha=958605274 capturedAt=2026-12-21T11:52:23.913Z` and `VERDICT ok artifacts=1 red=0
@@ -9527,8 +9530,9 @@ second time on a moved source tree. Because the inputs moved, every cheap gate w
 tree rather than carried: both `tsc` configs exit 0, the five entries build a 6,420,024-byte `main.bundle.js`
 (8,127 bytes above the fourth-merge figure, all of it #2648's own markup, since this PR still changes no
 bundled source but one test comment), the same verifier answers
-`en_p72=3 en_p38=0 fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2 ceiling=2`, the 25 payloads
-parse, the preflight stays GREEN on 23/23 names, 16/16 pairs, 4/4 commands and 2/2 routes, `node --test
+`en_p72=3 en_p38=0 fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2 ceiling=2`, the 22 payloads
+parse (re-measured on the re-pinned blob `4c58a2e697e`, with an independent scanner agreeing on both the 22 and
+the 1053 lines), the preflight stays GREEN on 23/23 names, 16/16 pairs, 4/4 commands and 2/2 routes, `node --test
 e2e/witness-boot.test.mjs` answers 10 pass / 0 fail / 0 skipped, and the three lifted controls stay at 7 of 7,
 8 of 8 and 10 of 10. The move also shifted three cited statements, re-pinned on the merged tree in
 `workspace-dialogs.ts` (`:1656-1657` to `:1658-1659`, `:1713` to `:1715`, `:1716-1719` to `:1717-1720`,
@@ -9539,7 +9543,13 @@ touch - `workspace-view.ts`, `workspace-activity-usage.ts`, `workspace-administr
 `workspace-toolbar-view.ts`, `workspace-desktop-shell.test.ts`, plus the two sibling harnesses - are proven
 unchanged by an empty `git diff --name-only 98fe08cfe HEAD --` over exactly those paths, so their line numbers
 stand unmodified. The re-pin changes this harness's comments, hence its blob, so the thirteenth dispatch
-certifies the blob this PR lands: @ME3@
+certifies the blob this PR lands: run 50795800641, dispatched on `64679025d` with
+`harness=activity-usage-spreadsheet-top-v26.mjs`, answers `verdict=GREEN status=passed scenarios=7 pass=7
+fail=0 gitHead=64679025d testedCodeSha=64679025d capturedAt=2026-12-21T12:09:10.681Z` with `VERDICT ok
+artifacts=1 red=0 fixtures_skipped=0` and PASS on ids 01-07 - the certified head, the PR head and blob
+`4c58a2e697e` are one thing. Two limits ride along with that green and neither is patched over: the run still
+cannot say whether the post-reload open needed one press or two, because the harness records presses only when a
+wait fails, and the Spreadsheet Options averaging dialog named above stays outside this harness.
 
 ## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
 
