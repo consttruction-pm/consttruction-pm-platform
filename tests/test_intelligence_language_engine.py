@@ -1462,3 +1462,381 @@ def test_the_workspace_is_annotated_on_its_own_subject_words(live_tools: dict) -
     # concepts belongs to a tool that answers them, and this one refuses them as placeholders.
     for stolen in ("progress", "change_order", "document", "report"):
         assert stolen not in signature.concepts, stolen
+
+
+# --------------------------------------------------------------------------- #
+# The Comparisons window: the fourth schedule-shaped surface, and the read of it.
+# --------------------------------------------------------------------------- #
+
+# One sentence per language, each naming only the difference grid and the reflection it is
+# keyed by. Transcribed off the engine over the shipped registry, not translated by hand —
+# which is why the Arabic answer arrives in Persian: the detector reads «اعرض جدول الفرق لـ»
+# as Persian (its own measured profile), and the reply language follows the detector rather
+# than the caller. The routing is what this unit publishes; the mislabel is the engine's
+# known behaviour, pinned here so a change to it is a decision someone made.
+DIFFERENCE_SENTENCES: dict[str, str] = {
+    "fa": "جدول اختلاف بازتاب RPS-01 را نشان بده",
+    "en": "show the schedule difference grid for RPS-01",
+    "ar": "اعرض جدول الفرق لـ RPS-01",
+    "tr": "RPS-01 plan farkını göster",
+    "fr": "afficher le tableau de différence de RPS-01",
+    "de": "die Differenztabelle von RPS-01 anzeigen",
+    "es": "mostrar la tabla de diferencia de RPS-01",
+    "ru": "таблица различий RPS-01",
+    "zh": "显示 RPS-01 的差异表",
+    "hi": "RPS-01 का अंतर तालिका दिखाएँ",
+}
+
+DIFFERENCE_ANSWER_LANGUAGE = {"ar": "fa"}
+
+# The tool states its own default mode, so a request that names no mode asks for the live
+# look and nothing else. No ``group_by`` — the phrase test below shows the resolver does not
+# bind that knob yet — and no run id, which only ``mode=run`` takes and the tool refuses
+# without.
+DIFFERENCE_PAYLOAD = {"mode": "current", "reflection_project_id": "RPS-01"}
+
+
+@pytest.mark.parametrize("code", ASSISTANT_LANGUAGES)
+def test_a_schedule_difference_request_finds_its_registered_command(
+    code: str, live_tools: dict
+) -> None:
+    resolution = resolve_request(
+        DIFFERENCE_SENTENCES[code], tools=live_tools, language=code, today="2026-12-21"
+    )
+    assert resolution.status == "resolved", (code, resolution.code, resolution.reply)
+    assert resolution.command.command_name == "schedule.compare"
+    assert resolution.language == DIFFERENCE_ANSWER_LANGUAGE.get(code, code), (
+        code,
+        resolution.language,
+    )
+    assert dict(resolution.command.payload) == DIFFERENCE_PAYLOAD
+
+
+@pytest.mark.parametrize("code", ASSISTANT_LANGUAGES)
+def test_the_difference_answer_survives_the_parsers_json_round_trip(
+    code: str, live_tools: dict
+) -> None:
+    resolution = resolve_request(
+        DIFFERENCE_SENTENCES[code], tools=live_tools, language=code, today="2026-12-21"
+    )
+    text = resolution.command.command_text()
+    assert text.startswith("/schedule.compare ")
+    assert json.loads(text.split(" ", 1)[1]) == DIFFERENCE_PAYLOAD
+
+
+@pytest.mark.parametrize(
+    "code,text",
+    [
+        ("en", "show the schedule difference grid"),
+        ("en", "difference grid"),
+        ("fa", "جدول اختلاف را نشان بده"),
+        ("zh", "显示差异表"),
+        ("de", "die Differenztabelle anzeigen"),
+    ],
+)
+def test_a_difference_request_without_a_reflection_names_the_slot_it_needs(
+    code: str, text: str, live_tools: dict
+) -> None:
+    # Every mode of this read is keyed by one reflection, and the request did not say which.
+    # Naming the command and the single missing slot is the honest answer; picking a reflection
+    # would turn a question into a finding the engineer never asked about.
+    resolution = resolve_request(text, tools=live_tools, language=code, today="2026-12-21")
+    assert resolution.status == "clarification", (text, resolution.status, resolution.reply)
+    assert resolution.code == "MISSING_PARAMETERS", (text, resolution.code, resolution.reply)
+    assert "schedule.compare" in resolution.reply, text
+    assert "reflection_project_id" in resolution.reply, text
+
+
+def test_the_history_word_binds_the_history_mode(live_tools: dict) -> None:
+    # The one enum value the engine can bind from prose in English: the window's own History
+    # label, and the recorded runs are what that mode reads.
+    resolution = resolve_request(
+        "difference history of RPS-01", tools=live_tools, language="en", today="2026-12-21"
+    )
+    assert resolution.status == "resolved", (resolution.code, resolution.reply)
+    assert resolution.command.command_name == "schedule.compare"
+    assert dict(resolution.command.payload) == {
+        "mode": "history",
+        "reflection_project_id": "RPS-01",
+    }
+
+
+def test_a_run_named_without_an_id_refuses_by_code_instead_of_guessing(
+    live_tools: dict
+) -> None:
+    # "run 7" is a row the engineer counts on screen, not the id the run was banked under. The
+    # resolver binds the mode the sentence names and leaves the id alone; the validator then
+    # refuses by name, so the refusal says which slot is missing instead of reading out an
+    # arbitrary banked run. The code is the tool's own, reached through the tool's validator.
+    resolution = resolve_request(
+        "the difference rows of run 7 for RPS-01", tools=live_tools, language="en",
+        today="2026-12-21",
+    )
+    assert resolution.status == "clarification", (resolution.status, resolution.reply)
+    assert resolution.code == "INVALID_PARAMETER", (resolution.code, resolution.reply)
+    assert "AI_ACTION_SCHEDULE_COMPARE_RUN_ID_REQUIRED" in resolution.reply, resolution.reply
+    assert "schedule.compare" in resolution.reply, resolution.reply
+
+
+def test_the_group_by_knob_is_not_bound_by_a_phrase(live_tools: dict) -> None:
+    # Measured, not assumed: the grouping values come from the engine's own catalogue at read
+    # time, and the intent engine holds no per-language spelling of them, so a sentence that
+    # asks for the grid "grouped by WBS" still gets the ungrouped grid. The answer is correct;
+    # the gap costs the grouping, and it is recorded as a registry gap rather than papered over
+    # by binding ``group_by`` from a word that also names the WBS tree command.
+    resolution = resolve_request(
+        "show the difference grid of RPS-01 grouped by WBS", tools=live_tools, language="en",
+        today="2026-12-21",
+    )
+    assert resolution.status == "resolved", (resolution.code, resolution.reply)
+    assert resolution.command.command_name == "schedule.compare"
+    payload = dict(resolution.command.payload)
+    assert "group_by" not in payload, payload
+    assert payload == DIFFERENCE_PAYLOAD
+
+
+def _difference_winners(live_tools: dict) -> dict[str, str]:
+    """What each of the ten languages reaches, by command name or by refusal code."""
+    winners = {}
+    for code, sentence in DIFFERENCE_SENTENCES.items():
+        resolution = resolve_request(
+            sentence, tools=live_tools, language=code, today="2026-12-21"
+        )
+        winners[code] = (
+            resolution.command.command_name
+            if resolution.command is not None
+            else resolution.code
+        )
+    return winners
+
+
+def _rebuild_lexicon_caches(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Re-derive every index the lexicon builds from the concept table at import time.
+
+    ``lexicon._TERM_ENTRIES`` (:554), ``_TERM_PARTS`` (:575), ``_HAN_TERMS`` (:581),
+    ``_FUZZY_ALPHABET`` (:607) and ``_ALPHABET_BY_LANGUAGE`` (:628) are module-level and
+    frozen: patching the concept table without them changes nothing the resolver reads, and
+    a mutant that changes nothing is a mutant that lies.
+    """
+
+    from construction_pm.intelligence.language import lexicon
+
+    monkeypatch.setattr(lexicon, "_TERM_ENTRIES", lexicon._build_term_index())
+    monkeypatch.setattr(lexicon, "_TERM_PARTS", lexicon._build_part_index())
+    monkeypatch.setattr(
+        lexicon,
+        "_HAN_TERMS",
+        tuple(
+            sorted(
+                (
+                    (spelling, entries)
+                    for spelling, entries in lexicon._TERM_ENTRIES.items()
+                    if " " not in spelling
+                    and len(spelling) >= 2
+                    and lexicon._HAN_PATTERN.search(spelling)
+                ),
+                key=lambda item: (-len(item[0]), item[0]),
+            )
+        ),
+    )
+    monkeypatch.setattr(
+        lexicon,
+        "_FUZZY_ALPHABET",
+        tuple(
+            sorted(
+                {
+                    *lexicon._TERM_ENTRIES,
+                    *lexicon._TERM_PARTS,
+                    *lexicon._ALL_ACTION_TERMS,
+                }
+            )
+        ),
+    )
+    monkeypatch.setattr(lexicon, "_ALPHABET_BY_LANGUAGE", lexicon._alphabet_by_language())
+
+
+def _unpublish_difference(
+    monkeypatch: pytest.MonkeyPatch, *, concept: bool, hint: bool
+) -> None:
+    """Take the two annotations this unit publishes off the built lexicon."""
+
+    from construction_pm.intelligence import concepts as concept_table
+    from construction_pm.intelligence.language import lexicon
+
+    if concept:
+        table = {
+            spelling: tuple(e for e in entries if e[0] != "schedule_difference")
+            for spelling, entries in concept_table._TERM_INDEX.items()
+        }
+        monkeypatch.setattr(concept_table, "_TERM_INDEX", {k: v for k, v in table.items() if v})
+        monkeypatch.setattr(
+            concept_table,
+            "ENGINEERING_CONCEPTS",
+            tuple(
+                c for c in concept_table.ENGINEERING_CONCEPTS
+                if c.concept_id != "schedule_difference"
+            ),
+        )
+        monkeypatch.setattr(
+            concept_table,
+            "_CONCEPTS_BY_ID",
+            {
+                k: v for k, v in concept_table._CONCEPTS_BY_ID.items()
+                if k != "schedule_difference"
+            },
+        )
+    if hint:
+        monkeypatch.setattr(
+            lexicon,
+            "TOOL_HINTS",
+            {k: v for k, v in lexicon.TOOL_HINTS.items() if k != "schedule.compare"},
+        )
+    _rebuild_lexicon_caches(monkeypatch)
+
+
+def test_both_annotations_carry_the_difference_routing(
+    live_tools: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Neither half of the annotation is decoration here, and the counts differ per language,
+    # which is why both mutants are run rather than one. Measured on this fixture (the shipped
+    # 20-id registry):
+    #   * hint row gone  -> 9 ids red: eight AMBIGUOUS, Russian NO_MATCH (its phrase is a part
+    #     hit only, so the row is what carries it);
+    #   * concept gone   -> the same 9 ids red, but answering a *different family*: fa/en/ar
+    #     resolve schedule.health_summary and fr/es/ru resolve activity.read from the shared
+    #     window noun — a silently wrong answer, which is the reason the spellings are exact;
+    #   * both gone      -> identical to the concept alone, and only then does the tool
+    #     signature stop claiming the concept (the hint row names it).
+    # Hindi survives all three: its phrase is exact and its verb sits in the id segment, so the
+    # joint mutant is 9 ids, not 10. Every figure below is printed, none is quoted from a
+    # previous unit.
+    published = _difference_winners(live_tools)
+    assert set(published.values()) == {"schedule.compare"}, published
+
+    _unpublish_difference(monkeypatch, concept=False, hint=True)
+    without_hint = _difference_winners(live_tools)
+    assert [c for c, w in without_hint.items() if w == "schedule.compare"] == ["hi"], without_hint
+    assert without_hint["ru"] == "NO_MATCH", without_hint
+    assert {without_hint[c] for c in ("fa", "en", "ar", "tr", "fr", "de", "es", "zh")} == {
+        "AMBIGUOUS"
+    }, without_hint
+    monkeypatch.undo()
+
+    _unpublish_difference(monkeypatch, concept=True, hint=False)
+    without_concept = _difference_winners(live_tools)
+    assert [c for c, w in without_concept.items() if w == "schedule.compare"] == ["hi"], (
+        without_concept
+    )
+    assert [without_concept[c] for c in ("fa", "en", "ar")] == ["schedule.health_summary"] * 3, (
+        without_concept
+    )
+    assert [without_concept[c] for c in ("fr", "es", "ru")] == ["activity.read"] * 3, (
+        without_concept
+    )
+    monkeypatch.undo()
+
+    _unpublish_difference(monkeypatch, concept=True, hint=True)
+    from construction_pm.intelligence.language import tool_signature
+
+    signature = tool_signature(live_tools["schedule.compare"])
+    assert "schedule_difference" not in signature.concepts, signature.concepts
+    assert _difference_winners(live_tools) == without_concept
+    monkeypatch.undo()
+
+    # The restore is part of the proof: a module-level cache that outlived the patch would
+    # leave this test reading a lexicon no later test can trust.
+    assert _difference_winners(live_tools) == published
+    assert "schedule_difference" in tool_signature(live_tools["schedule.compare"]).concepts
+
+
+def test_the_difference_concept_shares_no_phrase_with_another_concept() -> None:
+    # The parts index is where an alias reaches sentences nobody wrote: every word of a
+    # multi-word spelling is indexed beside the phrase (``lexicon._build_part_index``, :557).
+    # So a *phrase* of this concept must belong to this concept alone, and the words it shares
+    # have to be the generic window nouns the other table-shaped concepts already live on — the
+    # set is named, not counted, so the next shared word is a decision and not a surprise.
+    from construction_pm.intelligence.language import lexicon
+
+    claimed: dict[str, set[str]] = {}
+    for index in (lexicon._TERM_ENTRIES, lexicon._TERM_PARTS):
+        for spelling, entries in index.items():
+            for concept_id, _language, _exact in entries:
+                claimed.setdefault(spelling, set()).add(concept_id)
+    mine = {spelling for spelling, owners in claimed.items() if "schedule_difference" in owners}
+    assert mine, "the concept publishes nothing, which is why the routing above would be red"
+    shared = sorted(spelling for spelling in mine if claimed[spelling] != {"schedule_difference"})
+    assert not [spelling for spelling in shared if " " in spelling], shared
+    assert set(shared) == {
+        "schedule", "tabla", "tableau", "tablosu", "таблица", "तालिका", "جدول",
+    }, shared
+    assert claimed["schedule"] == {"schedule_difference", "spi"}, claimed["schedule"]
+
+
+def test_the_shared_window_noun_reaches_the_grid_only_as_a_second_word() -> None:
+    # The behavioural half of the same fact: «جدول» alone is an inexact hit for this concept
+    # and for three others, so it cannot decide between them; «جدول اختلاف» is exact, and the
+    # two tokens are what the resolver's AMBIGUITY_MARGIN needs. Without that margin this
+    # assertion is the only thing that keeps a bare window word off the grid.
+    bare = concept_hits(tokens("جدول"), language="fa")
+    assert [h for h in bare if h.concept_id == "schedule_difference" and h.exact] == []
+    assert {h.concept_id for h in bare} == {
+        "activity_table", "schedule_difference", "spi", "tracking_view"
+    }, [(h.concept_id, h.exact) for h in bare]
+    phrase = concept_hits(tokens("جدول اختلاف"), language="fa")
+    assert [
+        (h.concept_id, h.matched_term, h.exact) for h in phrase if h.concept_id == "schedule_difference"
+    ] == [("schedule_difference", "جدول اختلاف", True)], [(h.concept_id, h.exact) for h in phrase]
+
+
+def test_the_dropped_persian_comparison_alias_does_not_claim_the_grid(
+    live_tools: dict,
+) -> None:
+    # ``جدول مقایسه`` was published on this concept first and is deliberately gone. A multi-word
+    # alias publishes ``مقایسه`` ("comparison", the generic verb noun) to the whole lexicon, and
+    # with it present the Persian bid question «مقایسه پیشنهادهای خرید» reached schedule.compare
+    # and asked for a reflection id where the booted catalog offered procurement.bid_compare.
+    # Re-adding the spelling turns this red; the request that names the grid's own subject word
+    # still resolves, which is what the alias was for.
+    resolution = resolve_request(
+        "جدول مقایسه را نشان بده", tools=live_tools, language="fa", today="2026-12-21"
+    )
+    assert resolution.status == "resolved", (resolution.code, resolution.reply)
+    assert resolution.command.command_name == "schedule.health_summary", resolution.command
+    named = resolve_request(
+        "جدول مقایسه بازتاب RPS-01", tools=live_tools, language="fa", today="2026-12-21"
+    )
+    assert named.status == "resolved", (named.code, named.reply)
+    assert named.command.command_name == "schedule.compare", named.command
+    assert dict(named.command.payload) == DIFFERENCE_PAYLOAD
+
+
+def test_the_difference_read_leaves_other_questions_with_their_own_tools(
+    live_tools: dict,
+) -> None:
+    # Six sentences the difference vocabulary sits next to, each measured before and after the
+    # concept was published. None of them moved: the concept is exact-phrase shaped, and the
+    # grid does not claim the schedule, the table, the workspace or the critical path.
+    for language, sentence, wanted in (
+        ("en", "what is the critical path", "schedule.critical_path"),
+        ("en", "show the schedule", "schedule.health_summary"),
+        ("de", "wie ist der fortschritt", "schedule.health_summary"),
+        ("en", "activity A-1000", "activity.read"),
+        ("en", "read the activity table", "activity.read"),
+        ("en", "show the workspace", "workspace.read"),
+    ):
+        resolution = resolve_request(
+            sentence, tools=live_tools, language=language, today="2026-12-21"
+        )
+        assert resolution.status == "resolved", (language, resolution.code, resolution.reply)
+        assert resolution.command.command_name == wanted, (
+            language,
+            resolution.command.command_name,
+        )
+
+
+def test_the_difference_is_annotated_on_its_own_subject_words(live_tools: dict) -> None:
+    from construction_pm.intelligence.language import tool_signature
+
+    signature = tool_signature(live_tools["schedule.compare"])
+    assert "schedule_difference" in signature.concepts, signature.concepts
+    assert signature.action == "read", "a read must not look like a write to the grant layer"
