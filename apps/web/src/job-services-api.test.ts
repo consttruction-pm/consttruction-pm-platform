@@ -21,6 +21,7 @@ import {
   JOB_SERVICES_API_VERSION,
   JOB_SERVICE_EDITABLE_FIELDS,
   JOB_SERVICE_TYPES,
+  JOB_SERVICE_TYPE_WORDS,
   addJobService,
   assignJobServiceTargets,
   deleteJobService,
@@ -1468,9 +1469,39 @@ test("the window's own labels for a recorded run refusal name the corpus sentenc
   assert.match(jobServiceRunRefusalMeaning("JOB_SERVICE_NO_TARGETS") ?? "", /Ch\.11 step 7/);
   assert.match(jobServiceRunRefusalMeaning("JOB_SERVICE_BATCH_REPORT_REQUIRED") ?? "", /Batch Report/);
   assert.match(jobServiceRunRefusalMeaning("JOB_SERVICE_EXPORT_TARGET_REQUIRED") ?? "", /Export To/);
+  // What the composed executor records now that legs run: a type with no reachable engine is named in
+  // Ch.14's own words, and an unauthenticated tick says so rather than showing a generic failure.
+  assert.match(
+    jobServiceRunRefusalMeaning("JOB_SERVICE_ENGINE_UNAVAILABLE:batch_reports") ?? "",
+    /Batch Reports.*Ch\.11 note/s,
+  );
+  assert.match(
+    jobServiceRunRefusalMeaning("JOB_SERVICE_ENGINE_UNAVAILABLE:apply_actuals") ?? "",
+    /Apply Actuals/,
+    "a mounted family must not be reported through the slug the register stores",
+  );
+  assert.match(jobServiceRunRefusalMeaning("JOB_SERVICE_LEG_SESSION_REQUIRED") ?? "", /Ch\.14/);
+  assert.match(jobServiceRunRefusalMeaning("JOB_SERVICE_LEG_ROUTE_UNAVAILABLE") ?? "", /does not serve/);
+  assert.match(jobServiceRunRefusalMeaning("JOB_SERVICE_LOG_SINK_UNSET") ?? "", /job log root/);
+  assert.match(jobServiceRunRefusalMeaning("JOB_SERVICE_LOG_PATH_ESCAPE") ?? "", /outside the deployment/);
+  // The prefix arm must not swallow the bare code it also matches.
+  assert.match(jobServiceRunRefusalMeaning("JOB_SERVICE_ENGINE_UNAVAILABLE") ?? "", /this service type/);
   // An unlisted reason is passed through: inventing a sentence for a code nobody printed is worse.
   assert.equal(jobServiceRunRefusalMeaning("JOB_SERVICE_SOMETHING_ELSE"), "JOB_SERVICE_SOMETHING_ELSE");
   assert.equal(jobServiceRunRefusalMeaning(""), null);
+});
+
+test("every service type the catalogue offers has the words Ch.14 prints for it", () => {
+  // The refusal table reads this map, so a slug added to JOB_SERVICE_TYPES without its label would
+  // show an operator a snake_case identifier in Last Run Detail.
+  assert.deepEqual(JOB_SERVICE_TYPES.map((type) => JOB_SERVICE_TYPE_WORDS[type] ?? ""), [
+    "Apply Actuals",
+    "Batch Reports",
+    "Export",
+    "Schedule",
+    "Summarize",
+  ]);
+  assert.deepEqual(Object.keys(JOB_SERVICE_TYPE_WORDS), [...JOB_SERVICE_TYPES]);
 });
 
 // --------------------------------------------------------------------------- the path

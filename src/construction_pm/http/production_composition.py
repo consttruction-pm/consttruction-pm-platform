@@ -234,6 +234,7 @@ from construction_pm.p6_financial_period_repository import (
 )
 # TOOLS-004: Tools ▸ Job Services. The dictionary, its service and its register on both engines;
 # the Postgres relation arrives through migrations.py step 67, so only the SQLite branch creates it.
+from construction_pm.http.job_service_legs import build_job_service_dispatcher
 from construction_pm.http.job_services_routes import JobServicesHttpRoutes
 from construction_pm.job_services import JobServiceService
 from construction_pm.job_services_persistence import (
@@ -1165,6 +1166,9 @@ def _build_job_services_routes(
     authorization_policy: AuthorizationPolicy | None,
     audit_recorder: CentralAuditRecorder | None,
     clock: Clock | None,
+    apply_actuals_routes: Any = None,
+    lifecycle_routes: Any = None,
+    environment: Mapping[str, str] | None = None,
 ) -> JobServicesHttpRoutes | None:
     """Mount Tools ▸ Job Services on whichever authoritative store the deployment runs on.
 
@@ -1177,19 +1181,31 @@ def _build_job_services_routes(
     store, and the PostgreSQL branch creates nothing, because boot has to stay DDL-free and
     migrations.py step 67 owns ``p6_job_service``.
 
-    No dispatcher is injected here, and that is the deployed behaviour rather than a gap in it. Help
-    puts execution on a component this deployment does not have -- "The Job Service Server component
-    must be installed to use the Job Services feature. Also, using the Job Services feature requires
-    the appropriate level of security. If a job does not run as scheduled, check with your system
-    administrator" (Ch.11 lines 23560-23562) -- and CUBI has no job-service server, no EPS
-    enumeration to expand a
-    node target into its projects, and no session-free ``AuthorizationContext`` with which to run a
-    batch report as the job's Application User. ``JobServiceService.run_now`` therefore records the
-    attempt as "refused" in Last Run Status with
-    ``JOB_SERVICE_SERVER_COMPONENT_NOT_INSTALLED`` in Last Run Detail — "The Last Run Status field
-    shows a status message from the last job run" (Ch.11 line 23589) is where the reference product's
-    own dialog says so — and keeps the Next Run slot. A deployment that installs an executor passes it
-    as ``dispatcher=`` and gets the same date bookkeeping with a real outcome.
+    The executor is the one from :mod:`construction_pm.http.job_service_legs`, composed against the
+    route families this very function is given: Apply Actuals posts to the same
+    ``POST /api/projects/<id>/p6/apply-actuals/run`` the dialog uses, and Summarize posts to the
+    ``POST /api/projects/<id>/p6/summarize`` the Summary Service dialog uses. That is the whole point
+    of the seam -- a tick acquires no authority the operator's window does not show, because the
+    session lookup, the module gate and the audit entry are the same code a click travels. A row whose
+    type has no reachable engine here is refused by name, and the reasons are in that module's
+    docstring: Schedule needs the ``snapshot_id`` a scheduling pass publishes, and Batch Reports and
+    Export need an output location this deployment does not have.
+
+    Help puts execution on a component this deployment does not install -- "The Job Service Server
+    component must be installed to use the Job Services feature. Also, using the Job Services feature
+    requires the appropriate level of security. If a job does not run as scheduled, check with your
+    system administrator" (Ch.11 lines 23560-23562) -- and it puts the run under a stored login,
+    "Application User Login Name: Lists the login name for the user running the job" (Ch.14 line
+    32793). CUBI has neither an EPS enumeration to expand a node target nor a credential for a stored
+    login, so a served tick runs as the caller of the tick and the divergence travels in the parity
+    register. ``requires_principal`` therefore stays true: an anonymous tick is refused rather than
+    run unowned, and the row's Last Run Status says which.
+
+    ``CUBI_JOB_LOG_ROOT`` is what makes Ch.11's "You can mark the Log to File checkbox to send log
+    information on the current job to a file you specify" (lines 23592-23593) real: the root belongs to
+    the deployment, and :class:`JobFileLogSink` confines every row's path beneath it. With the
+    variable unset the run still happens and the row records ``JOB_SERVICE_LOG_SINK_UNSET``, because a
+    log nobody can point at is not a log.
 
     ``administration_api`` is not optional either: without it the profile matrix cannot be asked, and
     a window that paints Add and then writes without the box checked is the worse failure.
@@ -1208,10 +1224,17 @@ def _build_job_services_routes(
         register = SqliteJobServiceRegister(connection)  # type: ignore[arg-type]
     else:
         register = PostgresJobServiceRegister(connection)
+    environment = os.environ if environment is None else environment
+    log_root = str(environment.get("CUBI_JOB_LOG_ROOT", "")).strip() or None
     return JobServicesHttpRoutes(
         service=JobServiceService(
             register=register,
             clock=None if clock is None else clock.now,
+            dispatcher=build_job_service_dispatcher(
+                apply_actuals_routes=apply_actuals_routes,
+                lifecycle_routes=lifecycle_routes,
+                log_root=log_root,
+            ),
         ),
         sessions=lifecycle_api,
         administration_api=administration_api,
@@ -2109,7 +2132,9 @@ def build_project_lifecycle_wsgi_app(
         clock=clock,
     )
     # TOOLS-004: Tools ▸ Job Services. The tenant's service dictionary, gated by the Administer Job
-    # Services access level, with the two dates Help's Job Details tab reports.
+    # Services access level, with the two dates Help's Job Details tab reports. The executor is composed
+    # against the two route families already mounted in this deployment, so a scheduled run reaches the
+    # project's own engine through the same handler the operator's click reaches.
     job_services_routes = _build_job_services_routes(
         activities=activity_master_repository,
         lifecycle_api=lifecycle_api,
@@ -2117,6 +2142,9 @@ def build_project_lifecycle_wsgi_app(
         authorization_policy=authorization_policy,
         audit_recorder=central_audit_recorder,
         clock=clock,
+        apply_actuals_routes=apply_actuals_routes,
+        lifecycle_routes=routes,
+        environment=environment,
     )
     # PUB-001: Tools ▸ Publish ▸ Project Web Site. The publisher renders stored project records
     # into a static HTML site kept with its publication and retrieved from its own route.

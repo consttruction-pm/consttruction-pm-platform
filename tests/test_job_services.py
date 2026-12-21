@@ -44,6 +44,7 @@ from construction_pm.job_services import (
     InMemoryJobServiceRegister,
     JobService,
     JobServiceError,
+    JobServiceRunContext,
     JobServiceRunResult,
     JobServiceService,
     JobServiceTarget,
@@ -780,7 +781,7 @@ def test_only_enabled_rows_with_a_passed_slot_are_due() -> None:
 
 
 def test_a_run_through_a_bound_dispatcher_writes_both_dates_and_the_detail() -> None:
-    svc, register = service(dispatcher=lambda job, projects: JobServiceRunResult("ok", "3 jobs"))
+    svc, register = service(dispatcher=lambda job, projects, run_as: JobServiceRunResult("ok", "3 jobs"))
     row = add(svc)
     assigned = svc.assign(
         "T1", row.job_num, add=[{"kind": "project", "node_id": "p-a"}], remove=[], revision=1
@@ -826,7 +827,7 @@ def test_every_documented_run_refusal_is_the_one_the_service_actually_reports(co
 def test_a_service_with_nothing_on_the_job_options_list_refuses_its_run() -> None:
     # "Use the Job Options tab to list the projects/EPS nodes you want to run the job service for."
     # (line 32814)
-    svc, register = service(dispatcher=lambda job, projects: JobServiceRunResult("ok", "ran"))
+    svc, register = service(dispatcher=lambda job, projects, run_as: JobServiceRunResult("ok", "ran"))
     row = add(svc)
     result = svc.run_now("T1", row.job_num)
     assert (result["state"], result["detail"]) == ("refused", "JOB_SERVICE_NO_TARGETS")
@@ -836,7 +837,7 @@ def test_a_service_with_nothing_on_the_job_options_list_refuses_its_run() -> Non
 def test_a_batch_reports_service_refuses_its_run_until_the_batch_report_is_named() -> None:
     # "You must select a batch report to properly add the Batch Reports job service." (line 32822)
     # Ch.11 reaches that field after the Assign step, so the row saves and the run is what refuses.
-    svc, register = service(dispatcher=lambda job, projects: JobServiceRunResult("ok", "ran"))
+    svc, register = service(dispatcher=lambda job, projects, run_as: JobServiceRunResult("ok", "ran"))
     row = add(svc, service_type="batch_reports", job_name="Batch")
     assigned = svc.assign(
         "T1", row.job_num, add=[{"kind": "project", "node_id": "p-a"}], remove=[], revision=1
@@ -854,7 +855,7 @@ def test_a_batch_reports_service_refuses_its_run_until_the_batch_report_is_named
 def test_an_export_service_refuses_its_run_until_it_has_a_destination() -> None:
     # "Export To: (For Export only) Click to specify the name and location for the export file."
     # (line 32826)
-    svc, _register = service(dispatcher=lambda job, projects: JobServiceRunResult("ok", "ran"))
+    svc, _register = service(dispatcher=lambda job, projects, run_as: JobServiceRunResult("ok", "ran"))
     row = add(svc, service_type="export", job_name="Export")
     assigned = svc.assign(
         "T1", row.job_num, add=[{"kind": "project", "node_id": "p-a"}], remove=[], revision=1
@@ -886,7 +887,7 @@ def test_a_refused_run_moves_the_row_forward_once_and_keeps_its_options() -> Non
 def test_the_run_targets_are_the_assigned_projects_with_eps_nodes_expanded_once() -> None:
     asked: list[tuple[str, ...]] = []
 
-    def dispatcher(job, projects):
+    def dispatcher(job, projects, run_as):
         asked.append(tuple(projects))
         return JobServiceRunResult("ok", "ran")
 
@@ -908,7 +909,7 @@ def test_the_run_targets_are_the_assigned_projects_with_eps_nodes_expanded_once(
 
 
 def test_an_executor_that_answers_with_something_else_is_a_deployment_bug_not_a_run() -> None:
-    svc, register = service(dispatcher=lambda job, projects: {"state": "ok"})
+    svc, register = service(dispatcher=lambda job, projects, run_as: {"state": "ok"})
     row = add(svc)
     svc.assign(
         "T1", row.job_num, add=[{"kind": "project", "node_id": "p-a"}], remove=[], revision=1
@@ -925,7 +926,7 @@ def test_run_due_walks_every_due_row_and_counts_both_outcomes() -> None:
     clock = {"now": TODAY}
     svc, _register = service(
         clock=lambda: clock["now"],
-        dispatcher=lambda job, projects: JobServiceRunResult("ok", "ran"),
+        dispatcher=lambda job, projects, run_as: JobServiceRunResult("ok", "ran"),
     )
     good = add(svc, job_name="Good", weekday=MONDAY)
     svc.assign(
@@ -946,6 +947,96 @@ def test_run_due_on_an_empty_dictionary_answers_zeroes_rather_than_failing() -> 
     tally = svc.run_due("T1")
     assert (tally["checked"], tally["ran"], tally["refused"]) == (0, 0, 0)
     assert tally["results"] == []
+
+
+# -- who a run happens as --------------------------------------------------
+
+
+def principal_dispatcher(result: JobServiceRunResult = JobServiceRunResult("ok", "ran")):
+    """A stand-in for the real legs: calls a route family, so it needs a principal to authorize."""
+
+    class NeedsPrincipal:
+        requires_principal = True
+
+        def __init__(self) -> None:
+            self.calls: list[tuple[JobServiceRunContext, ...]] = []
+
+        def __call__(self, job, projects, run_as):
+            self.calls.append(run_as)
+            return result
+
+    return NeedsPrincipal()
+
+
+def test_a_principalless_tick_on_a_principal_needing_executor_is_the_missing_server_component() -> None:
+    # "The Job Service Server component must be installed to use the Job Services feature … If a job
+    # does not run as scheduled, check with your system administrator" (lines 23560-23562). CUBI has
+    # no such component, so a scheduled tick with nobody behind it is recorded as that, not as a run.
+    dispatcher = principal_dispatcher()
+    svc, register = service(dispatcher=dispatcher)
+    row = add(svc)
+    svc.assign(
+        "T1", row.job_num, add=[{"kind": "project", "node_id": "p-a"}], remove=[], revision=1
+    )
+    out = svc.run_now("T1", row.job_num)
+    assert out["state"] == "refused"
+    assert out["detail"] == "JOB_SERVICE_SERVER_COMPONENT_NOT_INSTALLED"
+    assert dispatcher.calls == [], "the refusal happens before any engine is reached"
+    stored = register.get("T1", row.job_num)
+    assert stored.last_run_status == "refused"
+    assert stored.last_run_detail == "JOB_SERVICE_SERVER_COMPONENT_NOT_INSTALLED"
+
+
+def test_the_same_row_on_the_same_executor_is_a_run_once_a_caller_exists() -> None:
+    dispatcher = principal_dispatcher()
+    svc, _register = service(dispatcher=dispatcher)
+    row = add(svc)
+    svc.assign(
+        "T1", row.job_num, add=[{"kind": "project", "node_id": "p-a"}], remove=[], revision=1
+    )
+    out = svc.run_now("T1", row.job_num, context=JobServiceRunContext(session_id="s-9"))
+    assert out["state"] == "ok"
+    assert dispatcher.calls[0].session_id == "s-9"
+    assert out["record"]["last_run_status"] == LAST_RUN_OK
+
+
+def test_an_executor_that_can_run_without_one_is_not_refused_for_the_lack_of_a_principal() -> None:
+    # A deployment that installs a real job-service server can supply the row's own login. It says so
+    # with requires_principal=False and gets its legs called from a cron tick, which is the whole
+    # difference between this refusal and a permanent dead end.
+    called: list[JobServiceRunContext] = []
+
+    def dispatcher(job, projects, run_as):
+        called.append(run_as)
+        return JobServiceRunResult("ok", "ran")
+
+    dispatcher.requires_principal = False  # type: ignore[attr-defined]
+    svc, _register = service(dispatcher=dispatcher)
+    row = add(svc)
+    svc.assign(
+        "T1", row.job_num, add=[{"kind": "project", "node_id": "p-a"}], remove=[], revision=1
+    )
+    assert svc.run_now("T1", row.job_num)["state"] == "ok"
+    assert called and called[0].anonymous and called[0].tenant_id == "T1"
+
+
+def test_run_due_hands_the_same_principal_to_every_row_it_ticks() -> None:
+    clock = {"now": TODAY}
+    dispatcher = principal_dispatcher()
+    svc, _register = service(
+        clock=lambda: clock["now"], dispatcher=dispatcher, eps_children=lambda tenant, node: ["p-a"]
+    )
+    first = add(svc, job_name="First", weekday=MONDAY)
+    svc.assign("T1", first.job_num, add=[{"kind": "project", "node_id": "p-a"}], remove=[], revision=1)
+    second = add(svc, job_name="Second", weekday=WEDNESDAY)
+    svc.assign("T1", second.job_num, add=[{"kind": "project", "node_id": "p-a"}], remove=[], revision=1)
+    clock["now"] = TODAY + timedelta(days=8)
+    tally = svc.run_due("T1", context=JobServiceRunContext(session_id="s-9", actor_user_id="u-9"))
+    assert tally["ran"] == 2, tally
+    assert [ctx.session_id for ctx in dispatcher.calls] == ["s-9", "s-9"]
+    assert [ctx.actor_user_id for ctx in dispatcher.calls] == ["u-9", "u-9"]
+
+
 
 
 # -- the Job Details tab reads -------------------------------------------
