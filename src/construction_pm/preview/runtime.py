@@ -77,6 +77,7 @@ from construction_pm.ai_action_team_tools import build_team_dependencies
 from construction_pm.ai_action_document_tools import DocumentToolDependencies
 from construction_pm.ai_action_audit_tools import AuditToolDependencies
 from construction_pm.ai_action_knowledge_tools import KnowledgeToolDependencies
+from construction_pm.ai_action_progress_tools import ProgressToolDependencies
 from construction_pm.knowledge.runtime import compose_knowledge_services
 from construction_pm.knowledge.sqlite_store import SqliteKnowledgeStore
 from construction_pm.ai_action_report_intelligence_tools import ReportToolDependencies
@@ -173,6 +174,8 @@ from construction_pm.p6_earned_value_defaults import (
 from construction_pm.resource_security import resource_security_from_connection
 from construction_pm.http.production_composition import (
     build_project_lifecycle_wsgi_app,
+    compose_tracking_read_api,
+    compose_update_progress_service,
 )
 from construction_pm.http.project_lifecycle_routes import Clock
 from construction_pm.http.wsgi import ProjectLifecycleWsgiApp
@@ -2565,6 +2568,19 @@ def open_preview_runtime(
         plan_port=knowledge_plan_port,
         clock=PreviewClock().now,
     )
+    # The tracking read model is composed outside the assistant gate for the same reason the
+    # corpus is: /tracking/read mounts this object whether or not the assistant is on, and the
+    # ``tracking.read`` tool below binds the very same instance. One projection, two surfaces --
+    # a percent, a float or a data date cannot differ between the page and an answered turn.
+    preview_tracking_api = compose_tracking_read_api(
+        activity_master_repository=repositories.activities,
+        schedule_facts_provider=facts_provider,
+        authorization_policy=policy,
+        wbs_master_repository=repositories.wbs,
+        tracking_resource_assignment_repository=repositories.resource_assignments,
+        tracking_resource_repository=repositories.resources,
+        general_settings=general_settings_policy,
+    )
     if ai_actions_enabled:
         action_store = SQLiteAIActionRuntimeStore(connection)
         idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
@@ -2674,6 +2690,28 @@ def open_preview_runtime(
         ai_knowledge_dependencies = KnowledgeToolDependencies(
             knowledge_api=knowledge_services.api,
             authorization_policy=policy,
+            project_access=project_access,
+            clock=PreviewClock().now,
+        )
+        # Progress reads the same settings repository and the same immutable run register over the
+        # same connection, through the same compose helper the dialog's route uses. The one
+        # deliberate difference is ``progress_api=None``: that collaborator exists only so Apply can
+        # append a progress event (update_progress_api.py:475 and :684, both write paths), and the
+        # assistant never calls plan or run, so every read the tool performs is byte-identical to
+        # what the dialog's own service answers from the same stores.
+        ai_progress_service = compose_update_progress_service(
+            activities=repositories.activities,
+            settings_repository=repositories.settings,
+            assignments=repositories.resource_assignments,
+            progress_api=None,
+            schedule_facts_provider=facts_provider,
+            calendar_registry_factory=lambda: build_calendar_registry(connection),
+            authorization_policy=policy,
+        )
+        ai_progress_dependencies = ProgressToolDependencies(
+            authorization_policy=policy,
+            update_progress_service=ai_progress_service,
+            tracking_read_api=preview_tracking_api,
             project_access=project_access,
             clock=PreviewClock().now,
         )
@@ -2820,6 +2858,7 @@ def open_preview_runtime(
                     documents=ai_document_dependencies,
                     audit=ai_audit_dependencies,
                     knowledge=ai_knowledge_dependencies,
+                    progress=ai_progress_dependencies,
                 ),
                 project_plan_tool,
             ),
@@ -3014,6 +3053,8 @@ def open_preview_runtime(
         activity_operation_api=activity_operation_api,
         activity_progress_history_repository=repositories.progress_history,
         activity_progress_transaction_manager=repositories.transaction_manager,
+        # One tracking object for both surfaces: the route below and the assistant tool above.
+        tracking_read_api=preview_tracking_api,
         wbs_master_repository=repositories.wbs,
         tracking_resource_assignment_repository=repositories.resource_assignments,
         tracking_resource_repository=repositories.resources,

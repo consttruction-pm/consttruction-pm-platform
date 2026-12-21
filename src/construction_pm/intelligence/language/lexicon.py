@@ -231,6 +231,18 @@ TOOL_HINTS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     "procurement.bid_compare": ("compare", ("bid", "cost")),
     "procurement.bid_policy_read": ("read", ("bid", "approval")),
     "procurement.bid_read": ("read", ("bid",)),
+    # The progress tools are the read halves of two surfaces that already exist in the
+    # windows, each on its own subject word. ``progress`` stays the actuals an engineer
+    # records - what ``field.log_event`` and the coaching tools write or journal - so an
+    # engineer who asks what the dialog currently says lands on ``progress_state`` and
+    # one who asks for the table lands on ``tracking_view``. How much each half of the
+    # annotation carries was measured, not assumed: deleting the two ``_concept`` entries
+    # turns twelve of the family's routing tests red, while deleting both hints changes
+    # only the Arabic and German progress sentences, because the description words reach
+    # the same alias index by another path. The hint stays off ``data_date`` on purpose:
+    # that day is one field of this row, and the project already has
+    # ``project.data_date.read`` for the sentence that asks for it alone.
+    "progress.read": ("read", ("progress_state",)),
     "project.comparison": ("compare", ("scenario", "baseline", "cost", "project")),
     "project.plan.create": ("create", ("project", "wbs", "calendar")),
     "relationship.create": ("create", ("relationship", "predecessor", "successor", "lag")),
@@ -254,6 +266,14 @@ TOOL_HINTS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     "team.briefing_prepare": ("read", ("progress", "role", "activity")),
     "team.collaboration_roster": ("read", ("role", "resource")),
     "team.task_read": ("read", ("activity", "assignment", "role")),
+    # The tracking view's own subject word comes from two places at once - this hint and the
+    # ``tracking`` segment fallback below - which is why deleting either one alone leaves every
+    # sentence where it was. Deleting both is the measured control: a bare "tracking" then answers
+    # NO_MATCH and "what does the tracking table say" turns into an ambiguity between the pair. The
+    # float and percent columns deliberately are not hinted here: ``schedule.critical_path`` and
+    # ``schedule.health_summary`` already answer a float question, and a third hint on the same
+    # concept would turn two honest clarifications into three without deciding anything.
+    "tracking.read": ("read", ("tracking_view",)),
     "wbs.tree": ("read", ("wbs", "project")),
 }
 
@@ -342,6 +362,11 @@ SEGMENT_CONCEPTS: Final[Mapping[str, str]] = {
     "task": "activity",
     "team": "role",
     "training": "progress",
+    # Only ``tracking.read`` carries this segment. It repeats the hint above on purpose: the two
+    # cover each other, so removing one leaves the family's sentences untouched and removing both
+    # is what makes a bare "tracking" unanswerable - which ``test_a_bare_surface_word_reaches_the_tool_that_reads_it``
+    # then pins. No other command's signature moves, because no other tool is named tracking.
+    "tracking": "tracking_view",
     "wbs": "wbs",
     "working": "working_day",
 }

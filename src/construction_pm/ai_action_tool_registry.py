@@ -72,6 +72,10 @@ from .ai_action_knowledge_tools import (
     KnowledgeToolDependencies,
     build_knowledge_tools,
 )
+from .ai_action_progress_tools import (
+    ProgressToolDependencies,
+    build_progress_tools,
+)
 from .ai_action_field_tools import (
     build_log_field_event_tool,
 )
@@ -308,6 +312,7 @@ def build_ai_action_tools(
     documents: DocumentToolDependencies | None = None,
     audit: AuditToolDependencies | None = None,
     knowledge: KnowledgeToolDependencies | None = None,
+    progress: ProgressToolDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -701,6 +706,19 @@ def build_ai_action_tools(
         tools.extend(
             build_knowledge_tools(
                 dependencies=knowledge,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+    if progress is not None:
+        # The two ids are built only over the canonical object this deployment composed:
+        # the same UpdateProgressService that mounts /p6/update-progress and the same
+        # TrackingReadAPI that mounts /tracking/read. A surface without one of them does not
+        # get a tool that can only refuse, which is how the schedule family already behaves
+        # on the connector.
+        tools.extend(
+            build_progress_tools(
+                dependencies=progress,
                 idempotency_store=idempotency_store,
                 transaction_manager=transaction_manager,
             )

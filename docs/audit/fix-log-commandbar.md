@@ -3393,3 +3393,105 @@ against the files they name (`digest verify ok=10 bad=0 of 10`), and the directo
 (`*.json -text`, `*.txt -text`) so the repository's `core.autocrlf=true` cannot rewrite the judged bytes on another
 host and leave every digest describing a file it no longer matches.
 
+---
+
+## WS-009 — the matrix said "eight-language coverage" and nothing had ever counted it; three witnesses died before one lived (2026-12-21)
+
+**Scope.** Item 2 of the owner's 2026-12-20 transfer (22 rows ≈ 19.3 working days), matrix line 39, 1.5 working days.
+Line 5 owns the witness; line 3 keeps the matrix, so every ledger touch here is §2.1 append-only on this row's lines
+plus the census re-pin in the same PR. Branch `line5/ws009-command-surface-locales`, witnessed head
+`911e67f804c9037bee8a4e2aee2d1e2eca94905e` over main `2adf26403`, PR #2637. The branch was rebased once before merge, because line 3's group 6 landed first, and then merged main three times — `#2641`/`#2642` into `f434a432d`, `#2643`/`#2636` into `294eb595a` and `#2644`/`#2635` into `911e67f80`; the witness below is the one dispatched on the third merge head, which is the head the PR carries.
+
+**What changed.** Two routing defects, one new measurement suite, one new CI-attested harness, and no status promotion:
+
+- `apps/web/src/bootstrap-labels.ts:383` — `getBootstrapLabels` looked for `bootstrap.*` keys in a pack that ships
+  none and returned the English baseline verbatim. The resolver now walks pack → shared sentence table → interface
+  catalog → English, and the launch dialog renders 69-71 of its 122 labels per catalog locale instead of 0.
+- `apps/web/src/workspace-toolbars.ts:52` — `workspaceToolbarGroupLabel` returned the English row on every miss, and
+  every Turkish rail family is a miss. The miss now falls through `translateWorkspaceUiText`, and
+  `workspace-desktop-shell.ts` asks that function per group instead of indexing the English table. Turkish names 9 of
+  the 11 rail families.
+- `apps/web/src/command-surface-locale-coverage.test.ts` (new) — the count the row never had, lifted from the shipped
+  modules rather than a fixture list, with absolute floors (measured minus three; minus one on the 26-label register
+  surface) so losing reachability is a red suite rather than a quiet regression.
+- `apps/web/e2e/command-surface-locale-v26.mjs` (new) — 12 scenarios on the served DOM: language control offers every
+  declared locale, the picker's English baseline, the shipped Russian catalog, the menu bar per persona, Persian
+  mirroring plus direction, every View-menu item in Persian, the Turkish rail band, Arabic mirroring, the per-locale
+  census, no raw key or `undefined` in any offered locale, the locale surviving a reload, and an exact return to the
+  recorded English baseline.
+- `docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv` — regenerated with
+  `scan-shortcut-catalogue.mjs`, because the shell edit moved `DESKTOP_SHORTCUTS` and that catalogue is the one parity
+  gate CI enforces.
+
+**The witnesses.** Nine dispatches, five green, and every red was the harness's fault rather than the product's. Run
+50712871813 (`14176f7ee`) died on a nested-quote selector inside a template literal — a `SyntaxError` that CI reported
+and nothing on this host could, because no local build serves this app. Run 50716737548 (`2a2c72ade`) reached scenario
+03 and refused: the expectation was 8 menu triggers, where the product serves the preview planner persona 7, because
+`workspace-desktop-shell.ts:1985-1988` pushes administration only on the server-issued `caps.canAdminister`. The fix is
+an exact per-persona expectation plus an assertion that the absent family is administration, which is a stronger claim
+than the one it replaced: it now fails if the preview is ever served the admin menu, and fails if administration leaks
+to a non-admin. Run 50721724531 (`0aad921fe`) then died at the same scenario with `TypeError: {(intermediate value)…} is
+not a function`, from a shared helper whose body was `({...})()` — parentheses group an object literal, so calling it
+throws, and no syntax error exists anywhere for a compile gate to find.
+
+Run **50744663156** on `911e67f80` is the witness: 12 scenarios, 12 pass / 0 fail, `exceptions=0
+consoleErrors=0 apiFailures=0`, 9 screenshots, finished `2026-12-21T06:40:54.476Z`. It is the
+fifth green run of this harness. 50723175008 on `3cdac0d12` read GREEN and was orphaned when the branch was rebased
+onto `547a4c054`; 50728837650 on `e1ba9d42b` read GREEN and was superseded when `#2641` landed a change to
+`src/construction_pm/preview/runtime.py`, the runtime this workflow boots to serve the page; 50737193353 on
+`f434a432d` read GREEN and was superseded when `origin/main` moved a second time; 50741115792 on `294eb595a` read
+GREEN and was superseded when it moved a third time, and that third one is the case the instrument was built for. Neither re-dispatch was argued
+from the run before it: `e1ba9d42b` had never been served with main's product code, and the same sentence was true of
+the merge that followed, so the prose that had justified skipping a run no longer applied to the tree being merged
+either. The durable form of that check is `scripts/ws009-surface-diff.mjs`, which names the 15 files this harness
+imports or asserts on, every module `npm run build` composes into the served page, and the two served entries; it
+passes `294eb595a` against `f434a432d` on the measured tier and then refused it against `911e67f80` on five built
+modules (`apps/web/src/main.ts`, `workspace-code-dictionary.ts`, `workspace-code-dictionary.test.ts`,
+`workspace-dialogs.ts`, `workspace-permissions.ts` — `verdicts.txt` §6b). That refusal is what dispatched this run,
+and the same tool against `0aad921fe` still exits 1 (`controls.txt` §9). The built tier went in because of #2635: the
+file list alone would have called the row current against a different page. All nine PNGs and every recorded scenario payload are
+byte-identical across the runs this bundle compares (`verdicts.txt` §5), which is the measurement that says main's
+moves changed a commit id and not the behaviour. The committed gate judges the downloaded artifact
+and this bundle's copy identically (`FILE command-surface-locale-v26/report.json verdict=GREEN status=passed
+scenarios=12 pass=12 fail=0 gitHead=911e67f80 testedCodeSha=911e67f80`, `VERDICT ok artifacts=1 red=0`), and
+`--expect` is the dispatched head, so a report from any other commit is refused — which is the third control in
+`controls.txt` rather than an assumption.
+
+**Instruments.** Each gate was run against its own falsification, because a gate that cannot fail turns an unmeasured
+claim into a measured-looking one. `npx tsx --test src/command-surface-locale-coverage.test.ts
+src/bootstrap-labels.test.ts` → 15/15 pass; `npx tsx --test apps/web/e2e/harness-selectors.test.mjs` → 13/13;
+`scan-shortcut-catalogue.mjs --check` → CHECK OK 27 rows; `build-toolbar-parity.mjs --check` → 139 rows;
+`build-help-coverage-matrix.mjs --check` → 974 topics. Two pre-dispatch gates were added for the two failure classes
+above. `ws009-check-eval-bodies.mjs` extracts and compiles every literal `page.evaluate` body — this harness reports
+`evaluate bodies=12 syntaxErrors=0 nonLiteralArgs=0`, and nine harnesses already witnessed green
+in CI are listed beside it as controls, because it produced a false red on a green harness twice
+over: first on `toolbar-rails-v26`, where an interpolation inside a quoted selector was stubbed
+into a double-quoted string, then on `wbs-hierarchy-v26`, whose `${cond ? "" : `body: …`}` first
+truncated the capture at the inner backtick and then parsed as a quoted token in an object
+literal. An interpolation is now stubbed three ways and counted as an error only when every shape
+fails to parse, and the planted file — three valid shapes, two broken outer bodies, one called
+object literal — is what says the three shapes did not simply mute the gate.
+`ws009-run-eval-bodies.mjs` executes those bodies against a fake
+DOM: 3/3 planted mutants caught, `evaluate bodies=12 nonLiteralArgs=0 runtimeErrors=0` on the witnessed harness, `210
+bodies … runtimeErrors=0` across all nine CI-green harnesses run together, and on
+the harness as it stood at `0aad921fe` it prints the exact CI failure — line 219 `RUNTIME TypeError: {(intermediate
+value)…} is not a function`, `runtimeErrors=1`, `exit=1` — while the compile gate over the same file says it is fine.
+The ledger gates moved too: `LINE5_CENSUS_CONTROL=1` → 6/6 refused with the plain census at `register=81 rows,
+line-5 verified=14 partial=1 zero-scenario=2` and `GREEN`, and the same census in the five hours before the artifact
+landed printed 5 `RED` lines and `exit=1` against the pending row, which is what makes that pin demonstrably live rather
+than decorative. `CB53_SYNC_CONTROL=1` → 6/6 refused.
+
+**What this does not claim.** The witness attests locale *routing* on one head, not coverage: the eight non-Persian
+locales still fall back to English for most command labels (120-142 of 351 shell labels, the six catalog locales
+139-142 and German and Chinese 120 and 121 through the shared sentence table), which is the documented contract and the
+split report's language-pack dependency. WS-009 stays WIRED_WRITE and matrix line 39 is not promoted on this run. The
+witnessed head is a commit inside the PR that a squash-merge leaves unreachable from `main`: it is the merge of main into the branch, which is also the branch head at the time of writing, so the row names the tree the PR carries rather than an ancestor of it. The apps/web files that merged in (three other harnesses, `workspace-administration.ts`, and #2643/#2636's tool and
+matrix work) are not in this harness's import or measurement path — that is now a named comparison rather than an
+impression — and the run proves the rest of the question instead of asserting it: identical frames and an identical
+scenario payload against the pre-merge run. The durable proof is the artifact
+copy in the bundle, re-judgeable with `ci-witness-verdict.mjs <BUNDLE>/reports --expect=911e67f80…`. One instrument
+choice is handed over rather than taken unilaterally: `harness-selectors.test.mjs` already refuses an un-invoked arrow
+in `page.evaluate`, but nothing in CI compiles or executes the *bodies* of those calls, which is what cost two witness
+slots — the bundle's two gates are that check, and the day they belong in `apps/web/e2e` is the day line 5 next owns
+that suite.
+

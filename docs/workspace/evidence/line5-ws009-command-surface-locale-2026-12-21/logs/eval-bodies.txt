@@ -1,0 +1,21 @@
+# WS-009 compile gate on head 911e67f804c9037bee8a4e2aee2d1e2eca94905e at 2026-12-21T06:45:20Z
+# command: node scripts/ws009-check-eval-bodies.mjs apps/web/e2e/<harness>.mjs   (one per harness, tee'd here)
+# why: the CI witness is the only place these bodies execute, so a body that cannot parse costs a serialised
+#      witness slot that nothing on this host would have shown (run 50712871813).
+# controls are harnesses already witnessed GREEN in CI, so an error line here is the instrument defect, not the
+#      harness — this gate said that about toolbar-rails-v26 and twice about wbs-hierarchy-v26, and was wrong all
+#      three times. Nine controls now, not six: the two extra ones exercise the other stub shapes.
+# the fixture is the other half: a gate that reads zero on everything cannot see a defect either.
+apps/web/e2e/command-surface-locale-v26.mjs: evaluate bodies=12 syntaxErrors=0 nonLiteralArgs=0
+apps/web/e2e/toolbar-rails-v26.mjs: evaluate bodies=75 syntaxErrors=0 nonLiteralArgs=0
+apps/web/e2e/context-menus-v26.mjs: evaluate bodies=33 syntaxErrors=0 nonLiteralArgs=30
+apps/web/e2e/toolbars-v26.mjs: evaluate bodies=24 syntaxErrors=0 nonLiteralArgs=1
+apps/web/e2e/gantt-options-v26.mjs: evaluate bodies=8 syntaxErrors=0 nonLiteralArgs=1
+apps/web/e2e/activity-details-v26.mjs: evaluate bodies=29 syntaxErrors=0 nonLiteralArgs=1
+apps/web/e2e/wbs-hierarchy-v26.mjs: evaluate bodies=18 syntaxErrors=0 nonLiteralArgs=5
+apps/web/e2e/activity-multi-select-v26.mjs: evaluate bodies=5 syntaxErrors=0 nonLiteralArgs=1
+apps/web/e2e/workspace-window-tabs-v26.mjs: evaluate bodies=6 syntaxErrors=0 nonLiteralArgs=22
+-- scripts/ws009-nested-cases.mjs: 3 valid interpolation shapes, 2 broken outer bodies, 1 called object literal
+line 35: SYNTAX Invalid or unexpected token / Invalid or unexpected token / all 3 stub shapes failed
+line 45: SYNTAX Unexpected token ')' / Unexpected end of input / all 3 stub shapes failed
+D:/CUBI/AppData/Local/cubi-l5-cb55/docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/scripts/ws009-nested-cases.mjs: evaluate bodies=6 syntaxErrors=2 nonLiteralArgs=0

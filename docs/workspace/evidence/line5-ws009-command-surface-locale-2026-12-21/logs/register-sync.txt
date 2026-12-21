@@ -1,0 +1,40 @@
+scenario-register-row-sync.mjs over run 50744663156's artifact, head 911e67f804c9037bee8a4e2aee2d1e2eca94905e, --only=command-surface-locale-v26.
+Input: the register exactly as committed after the previous attestation (row 33 VERIFIED on e1ba9d42b / run
+50728837650). No column of the final row was typed from memory.
+
+== 1. the proposal (no --apply)
+command: node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=<download> --register=<the committed register> --head=911e67f804c9037bee8a4e2aee2d1e2eca94905e --run=50744663156 --only=command-surface-locale-v26
+ROW command-surface-locale-v26 line=33 status=VERIFIED scenarios=12+0-12 evidence=github-actions run 50744663156 (line5-browser-witness) source=command-surface-locale-v26\report.json
+    command-surface-locale-v26	VERIFIED	12	0	12+0-12	github-actions run 50744663156 (line5-browser-witness)	12/12	12/12	verified-ci-witness	Scenario conversion witnessed in CI on 911e67f80: 12 scenarios, 12 pass / 0 fail (2026-12-21T06:40:54.476Z); ids 00,01,02,03,04,05,06,07,+4. Previously: Scenario conversion witnessed in CI on 294eb595a: 12 scenarios, 12 pass / 0 fail (2026-12-21T06:14:48.022Z); ids 00,01,02,03,04,05,06,07,+4.	
+harnesses=1 (only) rows_ready=1 refusals=0 register=D:/Temp/ws009-register-merge-target.tsv head=911e67f80 run=50744663156
+PROPOSED only - pass --apply to write 1 rows
+GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head
+exit=0
+
+== 2. the write (this is the command that produced the committed row)
+command: node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=<download> --register=<the same copy> --head=911e67f804c9037bee8a4e2aee2d1e2eca94905e --run=50744663156 --only=command-surface-locale-v26 --apply
+ROW command-surface-locale-v26 line=33 status=VERIFIED scenarios=12+0-12 evidence=github-actions run 50744663156 (line5-browser-witness) source=command-surface-locale-v26\report.json
+    command-surface-locale-v26	VERIFIED	12	0	12+0-12	github-actions run 50744663156 (line5-browser-witness)	12/12	12/12	verified-ci-witness	Scenario conversion witnessed in CI on 911e67f80: 12 scenarios, 12 pass / 0 fail (2026-12-21T06:40:54.476Z); ids 00,01,02,03,04,05,06,07,+4. Previously: Scenario conversion witnessed in CI on 294eb595a: 12 scenarios, 12 pass / 0 fail (2026-12-21T06:14:48.022Z); ids 00,01,02,03,04,05,06,07,+4.	
+harnesses=1 (only) rows_ready=1 refusals=0 register=D:/Temp/ws009-register-merge-target.tsv head=911e67f80 run=50744663156
+APPLIED 1 rows to D:/Temp/ws009-register-merge-target.tsv (written)
+GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head
+exit=0
+# The verb moved from 'New harness' to 'Scenario conversion' because a prior claim now exists, and the note
+# carries exactly one 'Previously:' level: the tool caps the chain rather than stacking attestation on
+# attestation. Diff against the live register shows only this row.
+other 80 rows untouched
+
+== 3. the control falsifications (6)
+command: CB53_SYNC_CONTROL=1 node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=<download> --register=<the committed register> --head=911e67f804c9037bee8a4e2aee2d1e2eca94905e --run=50744663156 --only=command-surface-locale-v26
+CONTROL foreign_gitHead caught=true problems=1 first=gitHead 111111111111 is not the witnessed head 911e67f804c9
+CONTROL hidden_failed_scenario caught=true problems=3 first=declared passed=12 disagrees with the scenario list (11)
+CONTROL zero_scenarios caught=true problems=1 first=the artifact records zero scenarios, which is the shape this unit clos
+CONTROL clean_runtime_broken caught=true problems=1 first=exceptions carries 1 entries
+CONTROL truncated_row caught=true
+CONTROL nested_history caught=true levels=1
+CONTROL PASS: all 6 planted falsifications were refused
+exit=0
+
+== the register line as it will be committed (tab-separated) --
+33: command-surface-locale-v26	VERIFIED	12	0	12+0-12	github-actions run 50744663156 (line5-browser-witness)	12/12	12/12	verified-ci-witness	Scenario conversion witnessed in CI on 911e67f80: 12 scenarios, 12 pass / 0 fail (2026-12-21T06:40:54.476Z); ids 00,01,02,03,04,05,06,07,+4. Previously: Scenario conversion witnessed in CI on 294eb595a: 12 scenarios, 12 pass / 0 fail (2026-12-21T06:14:48.022Z); ids 00,01,02,03,04,05,06,07,+4.	
+columns=11
