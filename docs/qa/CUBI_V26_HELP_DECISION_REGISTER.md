@@ -899,9 +899,12 @@ four-stage walk that runs with both boxes marked, clears `By calendar`, runs
 again, sees the calendar-era rows stand, removes them by name and reads the
 register back) beside the six removal legs in
 `apps/web/src/workspace-summarize.test.ts` and the reopened-visit fixture in
-`apps/web/src/workspace-dialog-open-state.test.ts`. Help-topic ledger row 30
-stands with MATCH on this basis, and the ADM-004 §2.1 row of 2026-12-21 records
-the same closure. No live-browser witness was run.
+`apps/web/src/workspace-dialog-open-state.test.ts`. Help-topic ledger rows 30 and 35 - the ch. 12 and ch. 11 entries for the same page, which
+carried the identical two reasons - stand with MATCH on this basis, and the ADM-004 §2.1 row
+of 2026-12-21 records the same closure. The ch. 11 entry carried two corpus coordinates this
+unit proved wrong and repaired: it cited pages.txt:23424-23446 for a section step that is at
+:23861 with its Note at :23899-23906, and pages.txt:33585-33634 for the ch. 14 field list that
+is at :34227-34239. No live-browser witness was run.
 
 
 ---
