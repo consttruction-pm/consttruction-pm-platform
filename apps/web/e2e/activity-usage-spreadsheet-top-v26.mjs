@@ -580,9 +580,14 @@ async function main() {
     await sleep(1400);
     await setLanguage(page, "en");
 
-    await scenario("01", "the window opens table-only and the bar lists seven top layouts with Help's bottom-only entries disabled", async () => {
+    await scenario("01", "the window opens on Help's default table-and-Gantt top layout and the bar lists seven top layouts with Help's bottom-only entries disabled", async () => {
       const before = await topSheetState(page);
-      assert(before.splitLayout === "table-only", `initial top layout is ${String(before.splitLayout)}`);
+      // Help Ch.2 prints "Displays by default? Yes" for BOTH the table row (pages.txt:6012-6014) and the
+      // Gantt chart row (:6015-6017), inside the chunk whose footer reads "Page 78 of 93" (:6034), and
+      // workspace-desktop-shell.ts:1581 falls back to "table-gantt" when nothing is stored. CI run
+      // 50746784774 measured that default on the served preview; an earlier draft asserted "table-only"
+      // here, which is a harness error against a product that matches Help.
+      assert(before.splitLayout === "table-gantt", `initial top layout is ${String(before.splitLayout)}`);
       assert(before.topPresent === false, "the top usage pane is painted before the layout is chosen");
       assert((await storedPeriods(page)).length === 0, "the reset preview already stores assignment periods");
       const dataWrites = apiWrites.filter((entry) => !entry.url.endsWith("/open"));

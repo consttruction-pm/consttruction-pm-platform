@@ -9302,16 +9302,23 @@ header, :6045-6048 the row "Shows or hides the Activity Usage Spreadsheet in the
 *Displays by default? = No*, :6096 the footer). Footers :19639/:19692/:19749 pin those chunks to pp.
 36/37/38.
 
-**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (914 lines, blob `19da0069aaf`,
+**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (919 lines, blob `a2dae7d2a94`,
 contract `cubi-activity-usage-spreadsheet-top-v26.v1`), seven scenarios against a managed preview the
 harness boots itself (own temporary SQLite, `--reset`, no `CUBI_PREVIEW_URL`, no mocks), plus this
-register row. No product file changes: `git diff --name-only 2adf26403 HEAD` names this harness and
-`docs/deploy/PRODUCTION_VERCEL.md` only, and the bundle stays the 6,393,026 bytes row 84 landed with.
+register row. No product behaviour changes: `git diff --name-only 2adf26403 HEAD` names this harness, the
+register and the comment line in `apps/web/src/workspace-code-dictionary.test.ts`, and the bundle stays the
+6,393,026 bytes row 84 landed with.
 
 **What the seven scenarios prove**, each recorded in the artifact and each failing the run if its own
-predicate is false. 01 - the window opens table-only, the pane is absent, and the bar lists seven top
-layouts with Help's bottom-only entries disabled, each one's title citing the page Help names (pp. 27, 29
-and 40 of 48). 02 - the entry becomes enabled once the project stores
+predicate is false. 01 - the window opens on the layout Help prints as the default, `table-gantt`: Ch. 2's
+Top Layout Toolbar table gives *Displays by default? = Yes* to both the table row
+("Shows or hides the table view in the top layout", pages.txt:6012-6014) and the Gantt row (:6015-6017),
+inside the chunk whose footer reads "Page 78 of 93" (:6034), and `workspace-desktop-shell.ts:1581` falls
+back to `"table-gantt"` when nothing is stored. The same scenario shows `#cp-usage-top` absent, 0 stored
+assignment periods and 0 non-session writes from merely reading the window, then opens the bar and asserts
+its `[data-top-layout]` select carries exactly the seven `TOP_VALUES` entries in order, with the three
+bottom-only ones disabled and each title citing the page Help names (pp. 27, 29 and 40 of 48) while the
+spreadsheet entry cites p. 37 and is still disabled because no periods exist. 02 - the entry becomes enabled once the project stores
 periods, and choosing it paints `#cp-usage-top` with `data-usage-pane="top"`, `cp-usage-top-heading`, the
 splitter label, period columns and row totals. 03 - View > Show on Top reaches the identical layout
 because both routes read one command table. 04 - the sheet carries no editable control and an emptied
@@ -9353,7 +9360,19 @@ and running the preflight against the merged tree returns the same
 instrument's `classifyPair` recognises a literal and an interpolated
 `data-tool-menu="${` but not a `setAttribute`-painted value.
 
-**CI witness.** @ME@
+**CI witness.** The first dispatch, run 50746784774 on `b652b71d6`, was a real red, and it belonged to the
+harness rather than the product. The witness step exported `CUBI_TESTED_CODE_SHA=b652b71d665210e5b5d1a2235bbfc1727fe7b626`,
+the preview booted on a free port with its own temp database, and the gate line read
+`FILE activity-usage-spreadsheet-top-v26/witness.json verdict=RED status=failed scenarios=7 pass=0 fail=7
+gitHead=b652b71d6 testedCodeSha=b652b71d6 capturedAt=2026-12-21T06:56:42.788Z problems=[status=failed;
+scenarios_not_passing fail=7]` with `VERDICT refused red=1 of 1 reports (fixtures_skipped=0)`. Only scenario
+01 actually ran: its precondition asserted `splitLayout === "table-only"`, and the served page opened
+`table-gantt` - `ASSERTION_FAILED: initial top layout is table-gantt` - after which the abort guard recorded
+scenarios 02-07 as `did not run` carrying that same error instead of quietly shrinking the count the gate
+reads. The product is the one that matches Help: Ch. 2 prints *Displays by default? = Yes* for both the table
+row (pages.txt:6012-6014) and the Gantt row (:6015-6017), and `workspace-desktop-shell.ts:1581` defaults to
+`"table-gantt"`; the draft's "opens table-only" was an invented precondition that no Help page supports. The
+assertion was corrected to the measured default, and the whole gate re-ran on the repaired harness. @ME2@
 
 ## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
 
