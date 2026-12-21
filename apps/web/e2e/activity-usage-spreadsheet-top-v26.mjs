@@ -364,14 +364,20 @@ async function printMarks(page) {
   return pageEval(page, `(() => {
     const dialog = document.querySelector('dialog[data-desktop-dialog="page-setup"]');
     const panel = dialog?.querySelector('[data-page-setup-panel="options"]');
-    const box = (id) => {
-      const input = dialog?.querySelector("#" + id);
+    const box = (key) => {
+      // Mirrors the product's own reader (workspace-dialogs.ts:2030): the marks carry a name, not an id, and
+      // each key paints a hidden "off" companion before the checkbox, so an unfiltered [name=] query would
+      // grade the hidden input. The label carries data-page-setup-print-unavailable when the view has no such
+      // pane (:1716-1719), which is the "greyed out" state Help's Page Setup row describes.
+      const input = dialog?.querySelector('input[type="checkbox"][name="pageSetupPrint' + key[0].toUpperCase() + key.slice(1) + '"]');
       if (!input) return null;
-      const note = input.closest("label")?.querySelector(".cp-dialog-availability-note");
+      const label = input.closest("label");
+      const note = label?.querySelector(".cp-dialog-availability-note");
       return {
         present: true,
         checked: Boolean(input.checked),
         disabled: Boolean(input.disabled),
+        unavailable: Boolean(label?.hasAttribute("data-page-setup-print-unavailable")),
         note: (note?.textContent ?? "").trim(),
       };
     };
@@ -383,11 +389,11 @@ async function printMarks(page) {
     }
     return {
       panelHidden: panel ? panel.hasAttribute("hidden") : null,
-      activityTable: box("pageSetupPrintActivityTable"),
-      ganttChart: box("pageSetupPrintGanttChart"),
-      profile: box("pageSetupPrintProfile"),
-      spreadsheet: box("pageSetupPrintSpreadsheet"),
-      traceLogic: box("pageSetupPrintTraceLogic"),
+      activityTable: box("activityTable"),
+      ganttChart: box("ganttChart"),
+      profile: box("profile"),
+      spreadsheet: box("spreadsheet"),
+      traceLogic: box("traceLogic"),
       hasApply: Boolean(dialog?.querySelector("[data-page-setup-apply]")),
       stored,
     };
@@ -411,16 +417,20 @@ async function openPageSetup(page) {
   await sleep(700);
 }
 
-async function setPrintMark(page, id, want) {
+async function setPrintMark(page, key, want) {
+  // Same selector the product uses for its own read-back (workspace-dialogs.ts:2030): name, not id, and the
+  // checkbox rather than the hidden "off" companion that precedes it. The name is resolved here so the page
+  // receives one literal selector string, the shape every other payload in this harness ships.
+  const name = `pageSetupPrint${key[0].toUpperCase()}${key.slice(1)}`;
   const result = await pageEval(page, `(() => {
     const dialog = document.querySelector('dialog[data-desktop-dialog="page-setup"]');
-    const input = dialog?.querySelector("#" + ${JSON.stringify(id)});
+    const input = dialog?.querySelector('input[type="checkbox"][name=${JSON.stringify(name)}]');
     if (!input) return "missing";
     if (input.disabled) return "disabled";
     if (input.checked !== ${JSON.stringify(want)}) input.click();
     return input.checked ? "on" : "off";
   })()`);
-  assert(result === (want ? "on" : "off"), `${id} could not be set to ${String(want)}: ${result}`);
+  assert(result === (want ? "on" : "off"), `${name} could not be set to ${String(want)}: ${result}`);
   await clickVisible(page, "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]", "Page Setup apply");
   await sleep(600);
 }
@@ -826,15 +836,20 @@ async function main() {
       const marks = await printMarks(page);
       assert(marks.spreadsheet?.present, "Page Setup's Options panel has no Spreadsheet mark");
       assert(marks.spreadsheet.disabled === false, `the Spreadsheet mark is greyed out while the sheet is the top pane (${JSON.stringify(marks.spreadsheet)})`);
+      assert(marks.spreadsheet.unavailable === false, `the Options row says the sheet is not in the current view (${JSON.stringify(marks.spreadsheet)})`);
+      // Non-vacuity: the name-based lookup has to resolve every sibling mark too, or "found the
+      // spreadsheet box" would only prove the reader stopped crashing on one key.
+      assert(marks.activityTable?.present && marks.ganttChart?.present && marks.profile?.present && marks.traceLogic?.present,
+        `the Options panel is missing sibling marks: ${JSON.stringify({ table: marks.activityTable, gantt: marks.ganttChart, profile: marks.profile, trace: marks.traceLogic })}`);
       const writesBefore = apiWrites.length;
 
-      await setPrintMark(page, "pageSetupPrintSpreadsheet", false);
+      await setPrintMark(page, "spreadsheet", false);
       const off = await topSheetState(page);
       assert(off.topPrintInclude === "off", `unmarked sheet prints with data-print-include=${String(off.topPrintInclude)}`);
       const storedOff = await printMarks(page);
       assert(storedOff.spreadsheet.checked === false, "the mark came back checked after the apply");
 
-      await setPrintMark(page, "pageSetupPrintSpreadsheet", true);
+      await setPrintMark(page, "spreadsheet", true);
       const on = await topSheetState(page);
       assert(on.topPrintInclude === null, `marked sheet still carries data-print-include=${String(on.topPrintInclude)}`);
       assert(apiWrites.length === writesBefore, `the mark round trip issued ${apiWrites.length - writesBefore} API write(s)`);
