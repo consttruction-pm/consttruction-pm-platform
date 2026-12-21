@@ -41,6 +41,9 @@ from construction_pm.ai_action_read_tools import (
 from construction_pm.ai_action_scenario_tools import (
     ScenarioSimulationDependencies,
 )
+from construction_pm.ai_action_scenario_read_tools import (
+    ScenarioReadDependencies,
+)
 from construction_pm.field_operations import (
     FieldOperationService,
     SQLiteFieldOperationRepository,
@@ -2392,6 +2395,27 @@ def open_preview_runtime(
         clock=PreviewClock().now,
         audit=central_audit_recorder,
     )
+    # Built here rather than where the HTTP boundary wraps it, because the assistant's
+    # reflection reads (:mod:`construction_pm.ai_action_scenario_read_tools`) answer from
+    # ``menu_state`` and ``merge_history`` and have to be served by the same object the
+    # dialog merges with: two instances would be two authorities over one journal. The
+    # constructor only stores these references and builds the two P6 boundaries over
+    # them, so the move changes no behaviour.
+    scenario_merge = ScenarioMergeService(
+        lifecycle=lifecycle_api,
+        scenarios=scenario_store,
+        differences=scenario_differences,
+        activities=repositories.activities,
+        relationships=repositories.relationships,
+        wbs=repositories.wbs,
+        baselines=repositories.baselines,
+        transactions=repositories.transaction_manager,
+        policy=policy,
+        checkout_lease=checkout_lease,
+        baseline_capture=baseline_capture_api,
+        clock=PreviewClock().now,
+        audit=central_audit_recorder,
+    )
     change_claim_repository = SQLiteChangeClaimRepository(connection)
     change_claim_api = ChangeClaimAPI(
         service=ChangeClaimService(change_claim_repository),
@@ -2672,6 +2696,14 @@ def open_preview_runtime(
                         settings_repository=repositories.settings,
                         relationship_api=relationship_api,
                         calendar_assignment=calendar_assignment_api,
+                    ),
+                    # The reflection reads go through the same service objects the dialog
+                    # is wrapped with, so the assistant and the register cannot disagree
+                    # about a blocker or about which difference run is the stored one.
+                    scenario_read=ScenarioReadDependencies(
+                        scenario_service=scenario_service,
+                        merge=scenario_merge,
+                        difference=scenario_differences,
                     ),
                     baseline_variance=BaselineVarianceReadDependencies(
                         baseline_update_api=baseline_update_api,
@@ -3260,21 +3292,6 @@ def open_preview_runtime(
     # scenario services unimportable in that order, so the composition seam — the only
     # place they are used — takes them lazily, the way ``_date_based_mode`` does.
     from construction_pm.http.scenario_routes import ScenarioHttpMiddleware
-    scenario_merge = ScenarioMergeService(
-        lifecycle=lifecycle_api,
-        scenarios=scenario_store,
-        differences=scenario_differences,
-        activities=repositories.activities,
-        relationships=repositories.relationships,
-        wbs=repositories.wbs,
-        baselines=repositories.baselines,
-        transactions=repositories.transaction_manager,
-        policy=policy,
-        checkout_lease=checkout_lease,
-        baseline_capture=baseline_capture_api,
-        clock=PreviewClock().now,
-        audit=central_audit_recorder,
-    )
     app = ScenarioHttpMiddleware(
         app,
         scenarios=scenario_service,
