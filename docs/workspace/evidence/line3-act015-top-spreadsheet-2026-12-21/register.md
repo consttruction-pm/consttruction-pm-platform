@@ -128,11 +128,8 @@ other conservative path and is recorded here for the owner to choose.
 
 ## Residual
 
-- Help `:19738`'s Top Layout toolbar button: CUBI's tool rails carry a `bottom-layout` group only
-  (`workspace-toolbar-registry.ts:42`), and a rail family is WS-003's audit surface rather than a
-  one-line add: it breaks the seventeen-family pin at `workspace-toolbar-rails.test.ts:78-80` and regenerates
-  `docs/qa/tools/v26-help-parity-audit/cubi-command-register.tsv`. The Help-row parity ledger itself only
-  moves when a Help row or verdict changes. The other two routes are wired, so the display is reachable.
+- Help `:19738`'s Top Layout toolbar button: CLOSED by WS-003 on 2026-12-21 `feat/line3-ws003-top-layout-rail` — see `docs/workspace/evidence/line3-ws003-top-layout-rail-2026-12-21/register.md`. What this unit recorded as
+  the cost of a rail family is what that unit paid: the `top-layout` family now sits after `bottom-layout`, the seventeen-family pin became eighteen in the rails test and the Chromium harness, `cubi-command-register.tsv` regenerated to 133 commands / 24 families, and `Help v26 Ch.2 :6045-6048` supplies the fourth Show-on-Top row this register called a divergence — so the divergence is now corroborated by Ch.2's own table rather than resting on Ch.7 :19734's three rows alone. The other two routes are wired, so the display is reachable.
 - No browser witness on this unit: the pane's geometry comes from the same `.cp-p6-split` grid the
   Activity Network half was witnessed on, and the host has one writable line; the assertions above are
   the unit's evidence.

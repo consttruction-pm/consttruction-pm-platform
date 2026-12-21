@@ -2375,7 +2375,7 @@ test("the right rail leads with one Add command menu and never repeats left navi
   assert.match(rail, /data-tool-family="project-tools"/);
   assert.match(rail, /data-tool-family="schedule"/);
   // WS-003: the rail paints the pane the view resolved — readWorkspaceTopLayout defaults to table + Gantt
-  // (workspace-view.ts:482) — so the checked icon cannot drift from what the split actually shows.
+  // (workspace-view.ts:481) — so the checked icon cannot drift from what the split actually shows.
   assert.match(rail, /data-tool-family="top-layout"/);
   assert.match(rail, /<button[^>]*data-tool-command-id="top\.gantt"[^>]*aria-pressed="true"/);
   assert.doesNotMatch(rail, /<button[^>]*data-tool-command-id="top\.table"[^>]*aria-pressed="true"/);

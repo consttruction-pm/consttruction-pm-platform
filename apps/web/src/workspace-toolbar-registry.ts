@@ -74,7 +74,7 @@ export type ToolbarCapabilities = {
   groupByWbs: boolean;
   canAdminister: boolean;
   canOpenFieldChooser: boolean;
-  /** Stored assignment periods, the same fact the View menu's Show-on-Top rows read (main.ts:5809). */
+  /** Stored assignment periods, the same fact the View menu's Show-on-Top rows read (main.ts:5855). */
   hasAssignmentPeriods?: boolean;
 };
 
@@ -186,7 +186,7 @@ const R = {
   wbsGroup: reason("Group the activity table by WBS to use hierarchy commands", "برای فرمان‌های سلسله‌مراتب، جدول فعالیت را بر اساس WBS گروه‌بندی کنید"),
   multi: reason("Select at least two activities to unlink", "برای قطع پیوند، دست‌کم دو فعالیت را انتخاب کنید"),
   relationships: reason("This project has no persisted relationships", "این پروژه رابطهٔ ذخیره‌شده‌ای ندارد"),
-  // Same wording the View menu row ships (workspace-desktop-shell.ts:859), so the rail and the menu
+  // Same wording the View menu row ships (workspace-desktop-shell.ts:863), so the rail and the menu
   // cannot describe the missing data differently.
   assignmentPeriods: reason("This project stores no assignment periods to show", "این پروژه دورهٔ تخصیصی برای نمایش ذخیره نکرده است"),
   noActivities: reason("Load activities in the Activities window first", "ابتدا فعالیت‌ها را در پنجرهٔ فعالیت‌ها بارگذاری کنید"),
