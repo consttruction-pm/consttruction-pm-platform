@@ -27,8 +27,9 @@ readable on the surface it actually sits on. Twelve scenarios in
 | 11 | the chosen skin survives a reload and Classic leaves no surface attribute |
 
 The scenario wrapper stops the run at the first failed scenario, so a witness reports the scenarios
-it reached: the first five CI runs in `verdicts.txt` below executed 00-05 and record `scenarios=6`, and
-the sixth reached 06 and records `scenarios=7 pass=6 fail=1`. Inside a scenario the same rule holds per
+it reached: the first five CI runs in `verdicts.txt` below executed 00-05 and record `scenarios=6`, the
+sixth reached 06 and records `scenarios=7 pass=6 fail=1`, and the seventh reached 07 and records
+`scenarios=8 pass=7 fail=1`. Inside a scenario the same rule holds per
 skin, which is why graphite was the only skin measured in scenario 06.
 
 ## Why the register row needed re-measuring
@@ -39,9 +40,9 @@ paints `#111` ink for a white bar, and the two met in the browser, not in the fi
 now walks the served DOM (`getComputedStyle`) and grades each sampled element against the worst
 surface in its own paint chain, so a repaint that forgets its ink goes red.
 
-Six CI runs have been dispatched so far, and each one is a real verdict rather than a step:
+Seven CI runs have been dispatched so far, and each one is a real verdict rather than a step:
 
-`verdicts.txt` carries them, six in all. The short version: run 50775368243 failed on the instrument (the
+`verdicts.txt` carries them, seven in all. The short version: run 50775368243 failed on the instrument (the
 sweep sampled fewer pairs than its own floor assumed, so the floor was taken from the measured
 page instead of an assumed one); run 50777725978 failed on the product but named only `CUBI<1.26`,
 which is not an actionable diagnosis, so the harness was made to report element, container, CSS
@@ -55,7 +56,11 @@ chip's own light paper, `Projects .cp-window-tabs css=rgb(237, 244, 251) painted
 Run 50808445839 proved that third repair too, executed scenario 06 for the first time, and named the next
 member of the same family: `graphite UI: selected-row-boundary css=rgb(0, 0, 0) painted=#4cc8d8@#d8f3f6=1.71`
 against a 3:1 floor. The scenario asserts per skin and threw on graphite, so midnight was never graded live;
-the same arithmetic over its own declared tokens puts its ring at 1.67:1.
+the same arithmetic over its own declared tokens puts its ring at 1.67:1. Run 50822151805 proved that fourth
+repair too, executed scenario 07 for the first time, and then red on a line that blamed the sheet for
+something the sheet does correctly: `classic: --cp-ui-critical="#c0392b" is not a painted colour
+(unparseable_ink:#c0392b)`. That one is the instrument's miss, and reading it properly is what turned up a
+product miss of the same family the first four runs had been finding.
 
 ## The product repair
 
@@ -135,6 +140,72 @@ boundary a second time with `--cp-p6-bg-color` / `--cp-p6-text-color` taken off 
 refuses the run if the strip leaves the root recoloured, and grades that unpresented ring too. Nothing moved
 in the floors, the object list or the scenario set; the repair is in the rules that wrote the miss.
 
+## The fifth repair: an instrument that could not read the colour it was grading
+
+Run 50822151805 (head `70e117b07`, 2026-12-21T14:27:07Z) passed 00-06, reached scenario 07 for the first
+time, and failed with `ASSERTION_FAILED: classic: --cp-ui-critical="#c0392b" is not a painted colour
+(unparseable_ink:#c0392b)`. Nothing is wrong with `#c0392b`: it is what the sheet types for that token, and
+the browser paints it as `rgb(192, 57, 43)`. The scenario had been reading tokens through
+`getComputedStyle(root).getPropertyValue("--name")`, which answers with the **authored** text, and feeding
+that into the parser written for the **computed** grammar — the `rgb()`/`rgba()` form every computed property
+arrives in. A hex literal is the form all ten signal tokens are written in, so all sixty grades this scenario
+makes (ten tokens over six skins) were guaranteed to be wrong in the same direction. The run did not measure
+the palette; it measured its own reader.
+
+The fix reads both halves and refuses to let one stand for the other:
+
+- The used value is now read where the sheet uses it. `signalTokens()` appends a probe `<span>` inside
+  `.cp-app-shell`, sets `probe.style.color = "var(--name)"`, and takes `getComputedStyle(probe).color` —
+  that is substitution, not transcription. The baseline comes from a name nobody declares
+  (`var(--ws010-token-that-does-not-exist)`), so "this token carries no colour here" is decided by comparing
+  against a real miss instead of a guessed sentinel: `painted === unresolved` means unresolved.
+- The authored text is still flattened arithmetically, the painted value is graded against the skin's own
+  chain, and the two are then required to **agree**: a disagreement over 0.02 goes red naming both readings.
+  A row that passes therefore carries a paint and a proof of the paint, and the report line shows both
+  (`#c0392b→rgb(192, 57, 43)`).
+- The floors moved nowhere. The split that decides 3:1 versus 4.5:1 got *stricter*, which is the only reason
+  the run had anything to find: `workspace-contrast.test.ts` used to grade `--cp-warning` in a 3:1 bucket of
+  its own (`SIGNAL_3_TEXT_BORDER`, now deleted) and did not grade `--cp-ui-primary-strong` at all. Both are
+  now in `SIGNAL_45_TEXT`, because the token is painted as text — `.cp-schedule-population[...]` sets
+  `color: var(--cp-warning)` at `apps/web/styles.css:2512` — and the stricter of a token's duties is the one
+  that governs it, even though the same token is also the 3px card stripe at `:1402`. The harness states the
+  same two lists token for token, and the arithmetic gate pins the list against both files.
+
+Grading the amber at the floor the sheet claims for it found the product miss. The root block
+(`apps/web/styles.css:20-28`) says these three values "are set to clear WCAG 2.1 AA against the light skins",
+and `#A87100` did not: **4.18:1** on white (classic, modern, arctic) and 4.11:1 on copper's `#fffdfa`, against
+the 4.5:1 text floor. The dark skins inherited the same value under their own lifting blocks and were worse
+still — 3.62:1 on graphite's `#1a2736`, 3.76:1 on midnight's `#10243a`. So the amber moved the way the block
+already moves its two siblings: root `#8A5C00` (5.81:1 on white, 5.73:1 on copper), graphite
+`--cp-warning:#f8d69b` at `:9067` (10.87:1) and midnight `--cp-warning:#ffe0ae` at `:9117` (12.37:1), the
+darker paper taking the shade a step higher. Classic, modern and arctic need no skin value because the root
+value clears their paper, and the gate now fails if any skin drops below its floor.
+
+One constraint fought the repair back: the amber is also a *bar tone*, and `:root[data-bar-tone="amber"]`
+repaints `--cp-ui-critical` to `#d99a00` at `:4330` — the warning's own hue. A warning that only differs from
+that tone by name is not a signal, so the separation is graded, not asserted in prose: warning against the
+amber bar tone must stay at 1.6:1 or better on every skin, which is what rejected the first mid-amber tried
+for the dark skins (1.33:1 apart) and what mutant `W4` below re-plants.
+
+Every number in this section is arithmetic over the shipped tokens, labelled `derived, not measured` in the
+gate: run 50822151805 never reached the arithmetic, because the parser refused the token first. No floor,
+threshold, token list or product rule was relaxed to make the run green; one token list was tightened, and the
+product was changed to satisfy it.
+
+Because the painted read rests on an assumption no live browser can see — that a token's authored text and its
+substituted value denote one colour — the static half is pinned too. Two cases per token per skin require the
+declaration characters to be a literal hex, and require the literal and the substituted value to score
+identically. They had to be written against the raw text: `token()` in the gate normalises through
+`toComputed()`, so it hands back `rgb(...)` for a hex and for an alias alike and cannot tell a literal from
+`var(--cp-blue)`. That mistake is on the record — the first version reported `ARITH 328/388 … failures=60`,
+sixty cases red because the premise check was reading a normaliser. A scratch negative control then planted
+`--cp-ui-bar: var(--cp-blue)` in the real sheet, and separately a colour keyword the walk cannot name
+(`--skin-…: slate`): each plant took the gate to `exit=1` with 17 named `FAIL` lines — including
+`classic --cp-ui-bar is typed as a literal colour` and `… typed and substituted name one colour` — and the
+sheet came back byte-identical (`RESTORED sha-equal=true`). An alias cannot pass this gate silently.
+
+
+
 ## Gates that ran before the witness was re-dispatched
 
 - `npx tsx --test apps/web/src/workspace-contrast.test.ts` — 25 tests, 25 pass, including the four
@@ -151,9 +222,15 @@ in the floors, the object list or the scenario set; the repair is in the rules t
   repair can produce: the dialog open, where the ring resolves to the dialog's own ink through the root
   style, and the dialog never opened, where it falls back to the accent over the skin's paper. It carries
   the same kind of tripwire: for every skin whose own paper is dark it requires the accent alone on the
-  dialog paper to stay *below* 3:1, so this row cannot pass on a skin the rule was never rescuing.
-- Fourteen planted mutants, all in `scripts/ws010-ink-mutants.mjs`, run against the sheet as it stands in
-  this commit (`sha256 63fe3e8773620edc1224ea1c84c1ca08817e2d91ea69076f0b13cabbf9b8c547`, with
+  dialog paper to stay *below* 3:1, so this row cannot pass on a skin the rule was never rescuing. The fifth
+  repair changes no test count and adds no new `test()` here: it moves `--cp-warning` and
+  `--cp-ui-primary-strong` into `SIGNAL_45_TEXT` and deletes the one-token 3:1 bucket that had been excusing
+  the amber, and the "status signals stay visible on light and dark skins alike" row is what mutants W1-W4
+  below turn red. The docblock above that list now names what each token is painted *with* and where
+  (`styles.css:3938`, `:4050`, `:3941`, `:4291`, `:4724`, `:1402`, `:2512`), so the split can be argued from
+  the sheet rather than from the test.
+- Eighteen planted mutants, all in `scripts/ws010-ink-mutants.mjs`, run against the sheet as it stands in
+  this commit (`sha256 60b7606061a3d4eb7c6eda13308a739c84f9d66fa078fa2c2eff57085bea3f7f`, 578 718 bytes, with
   `apps/web/public/styles.css` copied from it byte for byte). Each one
   turns exactly one of the four contracts red and each fails for its own stated reason:
   `T1` dropping the titlebar `color` line gives *a titlebar that repaints its paper must repaint its
@@ -172,31 +249,66 @@ in the floors, the object list or the scenario set; the repair is in the rules t
   un-nests the table paper, and `R3` — the one this instrument exists for — keeps **both** tokens and
   only swaps their order, so a grep for either name still finds the repair while the product is back to
   what CI measured: `graphite: the ring #4cc8d8 on the selected band #d8f3f6 is 1.71:1, needs 3:1`.
+  The fifth repair adds the four amber mutants, and they are the ones that answer "did the stricter list do
+  any work": `W1` puts the root back to `#A87100` and takes
+  *status signals stay visible on light and dark skins alike* red on the value the sheet's own comment names;
+  `W2` and `W3` delete the graphite and midnight lifts, so the inherited amber falls to the 3.62 and 3.76
+  measured above; `W4` is the interesting one — it substitutes a graphite amber that clears AA comfortably and
+  sits 1.33:1 from the amber bar tone, and the run it belongs to is
+  *the alternate bar tones change the signal without erasing the warning*, so a token that is bright enough but
+  no longer tellable apart from the tone cannot ride the contrast floor into green. The run reports all
+  eighteen `GREEN … restored=byte-identical`, then `RESTORED exit=0 sha=true` over `pass 25 | fail 0`, then
+  `PAIRING MUTANTS ALL CAUGHT`.
   The first version of this instrument reported green for P1-P4 and was wrong: its needle was
   CRLF-normalised twice, so no mutant was ever planted and the "red" it caught was the untouched file.
   It now refuses to trust a verdict until the sheet's bytes have actually moved (`NOT_PLANTED`), and it
   measures the sheet's own line endings instead of typing them, which is why the numbers above come from
   a re-run and not from the first one.
-- `scripts/ws010-colour-check.mjs` — 125/125 reference cases, including the six titlebar cases derived
+- `scripts/ws010-colour-check.mjs` — 448/448 reference cases (`ARITH 448/448 reference cases pass;
+  failures=0`). The 125 that were already here cover the six titlebar cases derived
   from the shipped stylesheet, the `1.26` the browser measured before the first repair, the `1.25` and
   `1.03` it measured before the second, the `1.02` it measured before the third, one presence case per
   paired ink and per re-papered rule, and 60 ink/paper cases read out of the five skin palettes for
   `--skin-chrome`, `--skin-surface` and `--skin-sunken`; plus the planted
   disagreement that the sheet's hex notation is not what `getComputedStyle` returns (the gate
-  normalises it first). The fourth repair adds 17 more: the `1.71` this run printed, recomputed from the
+  normalises it first). The fourth repair's 17 sit inside that count: the `1.71` this run printed, recomputed from the
   two colours it printed with it, one case per shape the repair depends on (the ring takes
   `--cp-p6-text-color`, keeps `--skin-selection-outline` as its fallback, the grid table nests
   `--skin-surface` under the dialog colour, that nesting is the sheet's own idiom for a table
   presentation in at least three rules, and the wrap under the grid still paints a skin paper), and both
   branches per layered skin. Midnight's `1.67` is in that list too but labelled `derived, not measured`,
   because the run threw on graphite before it reached that skin — the case pins the arithmetic, it does
-  not witness a browser.
+  not witness a browser. The fifth repair adds 323, counted where they are written so the number can be
+  audited rather than trusted: ten grammar cases that pin the parser to CSS Colour Level 4's own expansion
+  rules (`#c0392b` *is* `rgb(192, 57, 43)`, three-digit hashes repeat, four- and eight-digit hashes carry
+  alpha, a six-digit hash stays opaque, authored and substituted score identically) and to what it must
+  *refuse* instead of guess (an unresolvable `var()`, a wrong-length hash, a colour keyword, and the case that
+  keeps `gradientStops` honest about only ever seeing substituted values); 306 cases that grade the same ten
+  signal tokens over the same chain scenario 07 builds for all six skins, five per token — declared, typed as
+  a literal colour, typed and substituted name one colour, resolves for the walk, clears its floor — plus one
+  per skin for the warning against the amber bar tone; six for the amber itself (the derived 4.18 / 3.62 /
+  3.76 recomputed from the value the old comment named, the shipped root clearing 4.5:1, and the graphite and
+  midnight lifts present as declarations); and one planted alias that must not read as authored text.
 - `scripts/ws010-run-eval-bodies.mjs` — 18 `page.evaluate` bodies parsed and executed against stub
-  DOMs, 0 runtime errors, 5/5 planted defects caught. The fake host now answers the eight style
+  DOMs, 0 runtime errors, 6/6 planted defects caught, plus a positive control that fails the run if the fake
+  probe *cannot* round trip a colour (a host so permissive it answers anything would otherwise certify the
+  scenario 07 read while making it meaningless). The fake host now answers the eight style
   properties this harness reads and its element `style` is a declaration that stores rather than a bag of
   empty strings, because scenario 06 writes the Table Style variables off the root and puts them back:
   under the old stub the body parsed but died on `root.style.getPropertyValue is not a function`, which
-  is exactly the class of defect a syntax-only check cannot see.
+  is exactly the class of defect a syntax-only check cannot see. The insertion API came the same way — the
+  scenario 07 probe calls `shell.appendChild(...)`, and the stub refused it; the element factory now hands
+  back a node with its own declaration, because a `createElement` that returns the shell it is appended to
+  would let the write and the read answer each other without any CSS in between. `getClientRects` was added
+  for a harness that is not this one: the script takes any path, and `openMenu()` in
+  `apps/web/e2e/calendars-usage-v26.mjs` filters visible buttons through it. Two things that check should be
+  told, because both were surprises. Element insertion is modelled; colour *substitution* deliberately is not,
+  so this gate proves a body runs, never that a paint is right — that is what CI is for. And the extractor
+  that lifts the bodies is shared with the WS-009 runner and tracks quotes naively without skipping comments:
+  an apostrophe inside a comment in an evaluate body makes the next `${…}` interpolate as a bare stub token and
+  the harness dies on `ReferenceError: stub is not defined` in a line nobody wrote. The comment above
+  `signalTokens()` is worded to avoid that, which is a fact about the instrument worth knowing before anyone
+  adds a sentence to it.
 - `apps/web/public/styles.css` — the sheet has a second copy for the published assets, and two repository
   tests (`workspace-modal-register-css.test.ts`, `workspace-presentation-css.test.ts`) pin the two to the
   same bytes. Three pushes of this unit edited only the served copy, so `web` and `typecheck (apps/web)`
@@ -206,16 +318,26 @@ in the floors, the object list or the scenario set; the repair is in the rules t
   11 732 CRLF lines and no bare LF, which is what the sheet itself uses), and the arithmetic gate compares
   the two files before it grades anything. Its negative control was run against the pre-repair mirror and
   reports `FAIL the published stylesheet is the served one, byte for byte` / `ARITH 124/125 … failures=1`,
-  so the case is known to be able to go red rather than only known to be green.
+  so the case is known to be able to go red rather than only known to be green. The same drift was one edit
+  away in the fifth repair, which is why the copy is made from the served file rather than typed: the amber
+  moved in `apps/web/styles.css` first, and the pair now stands at 578 718 bytes each,
+  `sha256 60b7606061a3d4eb7c6eda13308a739c84f9d66fa078fa2c2eff57085bea3f7f`, with
+  `cmp` reporting no difference and the gate's first stylesheet case green.
 
 ## Scripts here
 
 - `ws010-colour-check.mjs` — arithmetic gate for the helpers the live walk uses; reads the harness
-  out of `apps/web/e2e/`, so it needs no browser and no server.
+  out of `apps/web/e2e/`, so it needs no browser and no server. Its first stylesheet case compares
+  `apps/web/styles.css` to `apps/web/public/styles.css` before any ratio is graded, because a gate that reads
+  only the served copy stayed green through three pushes of the mirror's drift.
 - `ws010-run-eval-bodies.mjs` — static+executive check of every in-page callback in the harness;
   takes the harness path as its argument.
-- `ws010-ink-mutants.mjs` — the fourteen pairing mutants above. It resolves the repo from its own
+- `ws010-ink-mutants.mjs` — the eighteen pairing mutants above. It resolves the repo from its own
   location, edits `apps/web/styles.css` for the length of one run, and restores it byte-identically;
   do not run it beside another job that touches the stylesheet. The four ring needles are lifted out of
   the shipped bytes rather than retyped here, because the block carries an explanatory comment and a
   hand-copied needle would report a mutant that does not exist.
+- `ws010-alias-control.mjs` — the two plants that show the painted read can actually go red: an aliased
+  bar token and a colour keyword, each lifted from the shipped declaration rather than typed, each expected to
+  take the gate to 17 named failures and leave the sheet byte-identical (`RESTORED sha-equal=true`,
+  `NEGATIVE CONTROLS FIRED`). Same warning as the mutant runner: it writes the stylesheet for one run.

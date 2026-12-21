@@ -1,12 +1,14 @@
 /**
- * Negative controls for the four WS-010 contrast contracts (the repairs runs 50782596960,
- * 50786253354, 50797296728 and 50808445839 asked for). T1-T3 attack "the layered titlebar paints its ink with its
+ * Negative controls for the five WS-010 contrast contracts (the repairs runs 50782596960,
+ * 50786253354, 50797296728, 50808445839 and 50822151805 asked for). T1-T3 attack "the layered titlebar paints its ink with its
  * paper", P1-P4 attack "a layered surface re-inks the workbench text it covers", C1-C3 attack
  * "the layered tab strip repaints the chrome the served sweep measured" — the pairing the served
  * graphite page caught on its own, with a light chip nobody had re-papered under a re-inked label —
- * and R1-R4 attack "the selection ring pairs with the paper the Table Style dialog paints", the ring
- * the same page measured at 1.71:1 once the chip was fixed. R3 is the one that says the *order* of the
- * fallback chain is the product: it keeps both tokens, so a grep-shaped test would stay green.
+ * R1-R4 attack "the selection ring pairs with the paper the Table Style dialog paints", the ring
+ * the same page measured at 1.71:1 once the chip was fixed, and W1-W4 attack the warning amber that
+ * run 50822151805 reached. R3 is the one that says the *order* of the fallback chain is the product: it keeps
+ * both tokens, so a grep-shaped test would stay green. W4 is the same lesson from the other side: it keeps every
+ * AA ratio and breaks only the separation the Bars dialog depends on.
  * Every mutant removes or light-chrome-ifies exactly one pairing, and the gate is that the named test
  * goes RED while every other test stays put. The sheet is restored byte-identically and the script
  * proves it by sha256, so a green run afterwards means something. No browser and no server: the
@@ -51,6 +53,8 @@ const INK_TEST = "a layered surface re-inks the workbench text it covers";
 const BAR_TEST = "the layered titlebar paints its ink with its paper";
 const CHIP_TEST = "the layered tab strip repaints the chrome the served sweep measured";
 const RING_TEST = "the selection ring pairs with the paper the Table Style dialog paints";
+const SIGNAL_TEST = "status signals stay visible on light and dark skins alike";
+const BAR_TONE_TEST = "the alternate bar tones change the signal without erasing the warning";
 // The ring block is lifted out of the shipped bytes rather than retyped here: a needle copied from
 // the commit message is one reworded comment away from the exact failure this instrument exists to
 // catch, and an anchor that matches nothing reports a mutant that never existed.
@@ -121,6 +125,17 @@ ${LAYERED} .cp-p6 .cp-activity-details-heading small {
   ["T3 one skin states an ink too dark for its own bar", NL(`  --skin-titlebar: linear-gradient(180deg, #1b4473, #0f2747);
   --skin-titlebar-text: #ffffff;`), NL(`  --skin-titlebar: linear-gradient(180deg, #1b4473, #0f2747);
   --skin-titlebar-text: #3a4a5f;`), BAR_TEST],
+  // The fifth repair is a token value, not a rule, so its mutants move values. W1 is the shipped amber the root
+  // block claimed was AA while painting text at 4.18:1; W2 and W3 drop one dark skin's lift each, which is the
+  // family the previous four runs kept finding. W4 is the one that looks safe on every reading the first three
+  // attack: #f0b45c clears 4.5:1 on graphite at 8.21:1, and only fails because the Bars dialog can repaint the
+  // critical bar to its own amber (#d99a00 at styles.css:4330), where the two signals are 1.33:1 apart.
+  ["W1 the root amber goes back to the value that failed its own comment", "  --cp-warning: #8A5C00;",
+    "  --cp-warning: #A87100;", SIGNAL_TEST],
+  ["W2 graphite stops lifting the warning amber", " --cp-warning:#f8d69b;", "", SIGNAL_TEST],
+  ["W3 midnight stops lifting the warning amber", " --cp-warning:#ffe0ae;", "", SIGNAL_TEST],
+  ["W4 a graphite amber that clears AA and collides with the amber bar tone", "--cp-warning:#f8d69b;",
+    "--cp-warning:#f0b45c;", BAR_TONE_TEST],
 ];
 
 const tally = (out) => (out.stdout || "").split(/\r?\n/).filter((l) => /# (pass|fail)|ℹ (pass|fail)/.test(l)).join(" | ");

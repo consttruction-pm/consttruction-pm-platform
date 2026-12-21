@@ -204,8 +204,96 @@ for (const skin of ["modern", "graphite", "arctic", "copper", "midnight"]) {
   check(`${skin} accent clears 3:1 on the skin's own band`, Math.round(bandOnSkin.ratio * 100) / 100 >= 3, true);
 }
 
+/* ---------------------------------------------------------------- the fifth repair, and the instrument gap -------------------------- */
+
+// Run 50822151805 passed scenarios 00-06 and died on 07 with `classic: --cp-ui-critical="#c0392b" is not a painted
+// colour (unparseable_ink:#c0392b)`. That was the instrument, not the product: `getComputedStyle(root)
+// .getPropertyValue("--token")` answers with the token's *authored* text, so hex reaches the walk while every
+// computed property arrives as rgb(). The parser now reads both, and the cases below pin the equivalence to CSS
+// Colour Level 4's own expansion rules rather than to whatever the parser returns.
+check("hex #c0392b is the rgb the browser paints", [parseCssColor("#c0392b")?.red, parseCssColor("#c0392b")?.green,
+  parseCssColor("#c0392b")?.blue].join(","), "192,57,43");
+check("an authored hex equals its substituted form",
+  contrastRatio(parseCssColor("#c0392b"), rgb("rgb(255, 255, 255)")),
+  contrastRatio(rgb("rgb(192, 57, 43)"), rgb("rgb(255, 255, 255)")), 0.0001);
+check("the three-digit hash repeats its digits", [parseCssColor("#abc")?.red, parseCssColor("#abc")?.green,
+  parseCssColor("#abc")?.blue].join(","), "170,187,204");
+check("a four-digit hash carries alpha", parseCssColor("#f0a3")?.alpha, 51 / 255, 0.001);
+check("an eight-digit hash carries alpha", parseCssColor("#1b447380")?.alpha, 128 / 255, 0.001);
+check("a six-digit hash stays opaque", parseCssColor("#1b4473")?.alpha, 1, 0.0001);
+// The parser is deliberately not a CSS resolver: what it cannot name it refuses, so a token that never became a
+// colour still stops the walk instead of being guessed.
+check("an unresolvable var() stays an error", flatten("var(--skin-text)", chain).error !== undefined, true);
+check("a wrong-length hash stays an error", flatten("#12345", chain).error !== undefined, true);
+check("a colour keyword stays an error", flatten("white", chain).error !== undefined, true);
+// `gradientStops` still reads only rgb() because it is fed `background-image`, which the browser always substitutes.
+check("a gradient written in hex still has no stops", gradientStops("linear-gradient(180deg, #1b4473, #0f2747)").length, 0);
+
+// Scenario 07 is the only place the walk grades tokens, so the gate grades the same tokens over the same chain the
+// page builds (`--skin-surface` over `--skin-bg`), from the shipped sheet, for all six skins. The floors come from
+// what the sheet paints with each token - fills, glyphs and 3px stripes at 3:1, message and status text at 4.5:1 -
+// and the split is written out in the harness and in workspace-contrast.test.ts, which agree token for token.
+const rootBlock = /:root \{([\s\S]*?)\n\}/.exec(sheet)?.[1] ?? "";
+const signal = (skin, name) => token(blocks.get(skin) ?? "", name) || token(rootBlock, name) || token(sheet, name);
+const SC07_UI = ["cp-ui-bar", "cp-ui-milestone", "cp-ui-critical", "cp-ui-summary", "cp-ui-primary"];
+const SC07_TEXT = ["cp-success", "cp-warning", "cp-error", "cp-ui-status", "cp-ui-primary-strong"];
+// `token()` above hands back a *normalised* value, because the rest of the gate feeds it to the same arithmetic the
+// browser runs on substituted colours. That is the wrong shape for the premise check below, which has to see what the
+// sheet actually typed: a normaliser cannot tell a literal from an alias, and an alias is the one thing that would
+// split the authored text from the painted value silently. So this reads the declaration characters.
+const typed = (block, name) => {
+  const found = new RegExp(name + ":\\s*([^;]+);").exec(block ?? "");
+  return found ? found[1].trim() : "";
+};
+const typedSignal = (skin, name) => typed(blocks.get(skin) ?? "", name) || typed(rootBlock, name) || typed(sheet, name);
+for (const skin of ["classic", "modern", "graphite", "arctic", "copper", "midnight"]) {
+  const block = blocks.get(skin) ?? "";
+  const chain07 = [{ bg: token(block, "skin-surface") || signal(skin, "skin-surface"), image: "none" },
+    { bg: token(block, "skin-bg") || signal(skin, "skin-bg"), image: "none" }];
+  for (const name of [...SC07_UI, ...SC07_TEXT]) {
+    const authored = signal(skin, name);
+    check(`${skin} --${name} is declared`, authored.length > 0, true);
+    // The premise under scenario 07's painted read. The harness now grades the *used* value off a probe inside the
+    // shell and requires it to agree with this authored text; the two can only be held to agreeing while the sheet
+    // authors a literal colour. A token that aliases to another token, or reaches for a keyword this walk cannot
+    // name, would split the readings somewhere no static gate looks - so the static half is checked here.
+    const literal = typedSignal(skin, name);
+    check(`${skin} --${name} is typed as a literal colour`, /^#[0-9a-f]{3,8}$/i.test(literal), true);
+    // And the two readings agree on arithmetic here exactly as they have to agree in the browser: the characters the
+    // sheet typed and the colour the walk grades are one colour, not two that happen to look alike in the report.
+    check(`${skin} --${name} typed and substituted name one colour`,
+      Boolean(parseCssColor(literal)) && contrastRatio(parseCssColor(literal), parseCssColor(authored)) === 1, true);
+    const flat = flatten(authored, chain07);
+    check(`${skin} --${name} resolves for the walk`, flat.error === undefined, true);
+    const floor = SC07_UI.includes(name) ? 3 : 4.5;
+    check(`${skin} --${name} clears ${floor}:1 ${SC07_UI.includes(name) ? "as a signal" : "as text"}`,
+      Math.round((flat.ratio ?? 0) * 100) / 100 >= floor, true);
+  }
+  // A signal that is only tellable apart from its neighbour by its name is not a signal. The amber bar tone is the
+  // hardest case: it repaints `--cp-ui-critical` to #d99a00, the warning's own hue, so the two have to stay apart by
+  // brightness. This is the constraint that rejected the first mid-amber tried for the dark skins (1.33:1 apart).
+  const amberTone = parseCssColor(token(/:root\[data-bar-tone="amber"\] \{([\s\S]*?)\}/.exec(sheet)?.[1] ?? "", "cp-ui-critical"));
+  check(`${skin} warning stays tellable from the amber bar tone`,
+    contrastRatio(parseCssColor(signal(skin, "cp-warning")), amberTone) >= 1.6, true);
+}
+// What the sheet shipped before this repair, recomputed from the value its own comment named. Not a CI measurement:
+// run 50822151805 never reached the arithmetic because the parser refused the token first.
+const lightChain = [{ bg: "#ffffff", image: "none" }];
+check("derived, not measured: #A87100 was 4.18:1 as text on white",
+  Math.round(flatten("#A87100", lightChain).ratio * 100) / 100, 4.18, 0.02);
+check("derived, not measured: the same amber on graphite was 3.62:1",
+  Math.round(flatten("#A87100", [{ bg: "#1a2736", image: "none" }]).ratio * 100) / 100, 3.62, 0.02);
+check("derived, not measured: the same amber on midnight was 3.76:1",
+  Math.round(flatten("#A87100", [{ bg: "#10243a", image: "none" }]).ratio * 100) / 100, 3.76, 0.02);
+check("the shipped root amber clears the AA floor it claims", flatten(signal("classic", "cp-warning"), lightChain).ratio >= 4.5, true);
+for (const skin of ["graphite", "midnight"]) {
+  check(`${skin} lifts the warning amber the way its block lifts its two siblings`,
+    /--cp-warning:\s*#[0-9a-f]{6};/.test(blocks.get(skin) ?? ""), true);
+}
+
 // Planted disagreement: the same call with a value the reference set does not support must be reported as a failure.
 check("PLANT 21:1 typed as 12:1 is refused", contrastRatio(rgb("rgb(0, 0, 0)"), rgb("rgb(255, 255, 255)")) === 12, false);
 check("PLANT gradient collapse is refused", surfacesFromChain(chain).length === 1, false);
+check("PLANT an aliased token is refused as authored text", /^#[0-9a-f]{3,8}$/i.test("var(--cp-blue)"), false);
 console.log(`ARITH ${pass}/${pass + fail} reference cases pass; failures=${fail}`);
 process.exit(fail ? 1 : 0);

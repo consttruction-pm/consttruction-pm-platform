@@ -111,14 +111,39 @@ async function capture(page, name) {
 }
 
 /* ------------------------------------------------------------------ WCAG arithmetic -------------------------
- * Mirrors the published 2.1 definition, on colours that have already been resolved by the browser, so no var(),
+ * Mirrors the published 2.1 definition, on colours the browser has already resolved, so no var(),
  * no color-mix() and no gradient survives into these inputs - which is exactly the part a stylesheet model cannot
  * promise. workspace-contrast.test.ts:40 pins the same arithmetic against authored strings; the two agree on the
  * formula and differ on what they feed it.
+ *
+ * One case is narrower than the sentence above: a *custom property* is not a used value. `getPropertyValue`
+ * returns the token's own text, so the nine signal colours and the table presentation colours reach these
+ * helpers exactly as the sheet authors them - `--cp-ui-critical: #c0392b` at apps/web/styles.css:3858. That is
+ * why hex belongs to this parser; see the note on parseCssColor.
  * ------------------------------------------------------------------------- */
 
+/**
+ * Accepts the substituted form (`rgb()`/`rgba()`, which is what every computed *property* value is) and the
+ * authored form (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, which is what every computed *token* value is).
+ * Run 50822151805 died on the difference - `classic: --cp-ui-critical="#c0392b" is not a painted colour
+ * (unparseable_ink:#c0392b)` - after seven scenarios had passed, because scenario 07 is the only one that
+ * grades tokens rather than painted properties. Expansion follows CSS Colour Level 4. Nothing else is
+ * accepted: `var(--x)`, a length, a name, an empty string and a wrong-length hash stay errors, so a token
+ * that is genuinely not a colour still fails the walk instead of being guessed at.
+ */
 function parseCssColor(raw) {
-  const match = /^\s*rgba?\(([^)]+)\)\s*$/i.exec(String(raw ?? ""));
+  const text = String(raw ?? "").trim();
+  const hash = /^#([0-9a-f]+)$/i.exec(text);
+  if (hash) {
+    const digits = hash[1];
+    if (![3, 4, 6, 8].includes(digits.length)) return null;
+    const wide = digits.length >= 6;
+    const channel = (index) => parseInt(wide ? digits.slice(index * 2, index * 2 + 2) : digits[index].repeat(2), 16);
+    const alphaText = digits.length === 8 ? digits.slice(6, 8) : digits.length === 4 ? digits[3].repeat(2) : "";
+    const alpha = alphaText ? parseInt(alphaText, 16) / 255 : 1;
+    return { red: channel(0), green: channel(1), blue: channel(2), alpha };
+  }
+  const match = /^\s*rgba?\(([^)]+)\)\s*$/i.exec(text);
   if (!match) return null;
   const parts = match[1].split(/[,/\s]+/).map((bit) => bit.trim()).filter(Boolean);
   if (parts.length < 3) return null;
@@ -363,7 +388,21 @@ async function uiObjects(page, options = {}) {
   })()`);
 }
 
-/** The status tokens as the skin leaves them on documentElement - substituted, resolved, painted. */
+/**
+ * The status tokens the skin leaves on documentElement, read two ways.
+ *
+ * `tokens` is `getPropertyValue` on each custom property, which answers with the token's *authored* text - a
+ * substituted chain of tokens, but not a used value: `--cp-ui-primary-strong` is re-declared by both dark skins
+ * (`apps/web/styles.css:9067`, `:9117`) and the text that carries it is graded below. A token list that stopped at
+ * the graphic half (`--cp-ui-primary`: a 15px toolbar glyph at `:3938`, a dialog button fill at `:4050`, a nav
+ * glyph at `:4588`) would leave the readable half ungraded.
+ *
+ * `painted` is the same token pushed through a real CSS declaration (`probe.style.color = "var(--token)"`) and
+ * read back off a computed *property*, which is where the browser does substitute. That is the colour a user
+ * sees, so it is the colour the scenario grades; the authored text is kept for the report, and the two are
+ * required to agree, which is what stops a token that aliases to another, or resolves to nothing, from being
+ * graded as the colour its name promises.
+ */
 const SIGNAL_TOKENS = [
   "--cp-ui-critical",
   "--cp-ui-summary",
@@ -371,6 +410,7 @@ const SIGNAL_TOKENS = [
   "--cp-ui-milestone",
   "--cp-ui-status",
   "--cp-ui-primary",
+  "--cp-ui-primary-strong",
   "--cp-success",
   "--cp-warning",
   "--cp-error",
@@ -381,8 +421,27 @@ async function signalTokens(page) {
     const cs = getComputedStyle(document.documentElement);
     const tokens = {};
     for (const name of ${JSON.stringify(SIGNAL_TOKENS)}) tokens[name] = (cs.getPropertyValue(name) || "").trim();
+    // The used value, read where the sheet uses it. A probe span inside the shell inherits the ink the shell
+    // carries, and a declaration that cannot resolve falls back to that ink, so the baseline is a call on a token
+    // nobody declares rather than a guess: painted === unresolved means the name carries no colour here.
+    const shell = document.querySelector(".cp-app-shell") ?? document.body;
+    const probe = document.createElement("span");
+    shell.appendChild(probe);
+    const style = probe.style;
+    const read = () => getComputedStyle(probe).color;
+    style.color = "var(--ws010-token-that-does-not-exist)";
+    const unresolved = read();
+    const painted = {};
+    for (const name of ${JSON.stringify(SIGNAL_TOKENS)}) {
+      style.color = "var(" + name + ")";
+      const value = read();
+      painted[name] = { value, resolves: value !== unresolved };
+    }
+    probe.remove();
     return {
       tokens,
+      painted,
+      unresolved,
       skinSurface: (cs.getPropertyValue("--skin-surface") || "").trim(),
       skinBg: (cs.getPropertyValue("--skin-bg") || "").trim(),
       shellChain: chain(document.querySelector(".cp-app-shell") ?? document.body),
@@ -742,6 +801,12 @@ async function main() {
           `the presentation strip left the root recoloured: ${JSON.stringify(declared)} -> ${JSON.stringify(restored)}`);
         const measured = [...objects, ...ringless].filter((row) => !row.error);
         assert(measured.length >= 4, `only ${measured.length} UI objects resolved on ${skin}: ${[...objects, ...ringless].map((row) => `${row.name}=${row.error ?? row.ratio}`).join(", ")}`);
+        // The count above cannot tell a fifth reading that resolved from one that errored and was dropped, and a
+        // second branch that is always dropped is the decoration this scenario was written to remove. So the
+        // un-presented ring is required by name, with its error quoted if it is missing.
+        const ringRow = ringless.find((row) => row.name === "selected-ring-unpresented");
+        assert(ringRow && ringRow.error === undefined,
+          `the un-presented ring did not resolve on ${skin}: ${ringRow ? ringRow.error : "the stripped read returned no boundary"}`);
         // Both readings are graded, not just logged: a branch that is measured and then left out of the
         // assert is decoration. `measured` already dropped anything that failed to resolve, and the count
         // above is what stops a silent collapse back to the four objects the walk had before.
@@ -763,8 +828,18 @@ async function main() {
 
     // 07 - the status vocabulary: visible on light and dark alike, tellable apart, and actually skin-aware.
     await scenario("07", "status signals stay visible and distinct on light and dark skins", async () => {
-      const UI_ONLY = ["--cp-ui-bar", "--cp-ui-milestone", "--cp-ui-critical", "--cp-ui-summary"];
-      const TEXT_BEARING = ["--cp-success", "--cp-warning", "--cp-error", "--cp-ui-status", "--cp-ui-primary"];
+      // The floor each token answers to comes from what the sheet paints with it, not from its name. The census:
+      // `--cp-ui-bar`, `--cp-ui-milestone`, `--cp-ui-summary` and `--cp-ui-critical` reach a bar fill; `--cp-ui-primary`
+      // reaches a 15px icon glyph (`apps/web/styles.css:3938`), a dialog button fill (`:4050`) and a nav glyph (`:4588`)
+      // and never a run of text - where the sheet wants the primary hue as text it takes `--cp-ui-primary-strong`
+      // (`:3941`, `:4291`, `:4724`, re-declared by both dark skins at `:9067`/`:9117`), which is graded at the text
+      // floor below. Those five are non-text objects, so WCAG 1.4.11 sets their floor at 3:1.
+      // `--cp-success`, `--cp-warning`, `--cp-error` and `--cp-ui-status` are `color:` values on message and status
+      // text - the feedback line at `:7126`, the shortfall/difference pair at `:2511`/`:2512`, the state ink at
+      // `:3960` and `:5176` - at body sizes, so they answer to 4.5:1. The amber is also the 3px card stripe at
+      // `:1402`, which is the stricter of its two duties and why it stays here rather than joining the UI list.
+      const UI_ONLY = ["--cp-ui-bar", "--cp-ui-milestone", "--cp-ui-critical", "--cp-ui-summary", "--cp-ui-primary"];
+      const TEXT_BEARING = ["--cp-success", "--cp-warning", "--cp-error", "--cp-ui-status", "--cp-ui-primary-strong"];
       const perSkin = [];
       const classicHex = {};
       for (const skin of SKINS) {
@@ -777,10 +852,31 @@ async function main() {
         const rows = [];
         for (const [name, raw] of Object.entries(read.tokens)) {
           assert(raw.length > 0, `${skin}: ${name} is not declared on documentElement`);
-          const flat = flatten(raw, surface);
-          assert(!flat.error, `${skin}: ${name}="${raw}" is not a painted colour (${flat.error})`);
+          const paint = read.painted[name];
+          // Grade the colour the browser actually paints. The authored text is measured too, and the two must agree:
+          // that is what stops a token which aliases, or resolves to nothing at this surface, from being graded as
+          // the colour its name promises.
+          assert(paint.resolves, `${skin}: ${name}="${raw}" paints nothing - var(${name}) on the shell leaves ${paint.value}, the same ink a token that does not exist leaves`);
+          const authored = flatten(raw, surface);
+          assert(!authored.error, `${skin}: ${name}="${raw}" is not a painted colour (${authored.error})`);
+          const flat = flatten(paint.value, surface);
+          assert(!flat.error, `${skin}: ${name} resolves to ${paint.value}, which this harness cannot parse (${flat.error})`);
+          assert(Math.abs(flat.ratio - authored.ratio) < 0.02, `${skin}: ${name} reads ${authored.ratio.toFixed(2)}:1 from its authored text "${raw}" but ${flat.ratio.toFixed(2)}:1 as painted ${paint.value} - the token and its substitution disagree`);
           const min = UI_ONLY.includes(name) ? AA_LARGE_OR_UI : AA_TEXT;
-          rows.push({ name, raw, ratio: Number(flat.ratio.toFixed(2)), min, ok: flat.ratio >= min, hex: `${Math.round(flat.ink.red)},${Math.round(flat.ink.green)},${Math.round(flat.ink.blue)}` });
+          rows.push({
+            name,
+            raw,
+            // Same shape the DOM rows take (gradeText / gradeEdge), so describePair names the pixel: the authored
+            // token text as `color`, the composited ink and its worst paper as `ink`/`paper`.
+            color: `${raw}→${paint.value}`,
+            ratio: Number(flat.ratio.toFixed(2)),
+            min,
+            ok: flat.ratio >= min,
+            ink: hex(flat.ink),
+            paper: hex(flat.paper),
+            surfaces: flat.surfaces,
+            hex: `${Math.round(flat.ink.red)},${Math.round(flat.ink.green)},${Math.round(flat.ink.blue)}`,
+          });
         }
         const problems = reportFailures(`${skin} signals`, rows);
         const hexes = rows.map((row) => row.hex);

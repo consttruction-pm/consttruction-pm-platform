@@ -198,10 +198,15 @@ function backdropsOf(palette: Record<string, string>, token: string, skin: strin
  * deliberately faint layers -- `--cp-ui-node`, `--cp-ui-nonwork`, `--cp-ui-selected`
  * and the row stripes -- are excluded: they are background shading whose boundary
  * comes from a border, and WCAG 1.4.11 does not grade incidental decoration.
+ *
+ * `--cp-ui-primary` is in the 3:1 list because that is what the sheet paints with it: a 15px toolbar glyph
+ * (styles.css:3938), a dialog button fill (:4050), a nav glyph and a focus outline. The same hue as *text* is a
+ * different token, `--cp-ui-primary-strong` (:3941, :4291, :4724), and it is graded at the text floor below.
+ * `--cp-warning` sits in the text list even though it is also the 3px card stripe at :1402, because the stricter
+ * of a token's two duties is the one that governs it.
  */
 const SIGNAL_3TO1 = ["--cp-ui-critical", "--cp-ui-summary", "--cp-ui-bar", "--cp-ui-milestone", "--cp-ui-primary"];
-const SIGNAL_45_TEXT = ["--cp-ui-status", "--cp-success", "--cp-error"];
-const SIGNAL_3_TEXT_BORDER = ["--cp-warning"];
+const SIGNAL_45_TEXT = ["--cp-ui-status", "--cp-success", "--cp-error", "--cp-warning", "--cp-ui-primary-strong"];
 
 test("status signals stay visible on light and dark skins alike", () => {
   for (const skin of WORKSPACE_THEME_IDS) {
@@ -220,12 +225,6 @@ test("status signals stay visible on light and dark skins alike", () => {
       const ratio = contrastRatio(color!, surface);
       assert.ok(ratio >= AA_TEXT,
         `${skin}: ${token} ${hex(color)} as text on ${hex(surface)} is ${ratio.toFixed(2)}:1, needs ${AA_TEXT}:1`);
-    }
-    for (const token of SIGNAL_3_TEXT_BORDER) {
-      const color = resolveToken(palette, token, surface);
-      const ratio = contrastRatio(color!, surface);
-      assert.ok(ratio >= AA_LARGE_OR_UI,
-        `${skin}: ${token} ${hex(color)} on ${hex(surface)} is ${ratio.toFixed(2)}:1, needs ${AA_LARGE_OR_UI}:1`);
     }
   }
 });

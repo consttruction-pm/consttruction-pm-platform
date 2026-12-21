@@ -16,7 +16,13 @@
  *  2. the harness composes its ancestor walker out of a shared string (BACKDROP_CHAIN) that the extraction can only
  *     see as an interpolation. Stubbed, the body legitimately throws "chain is not defined" - the same class the
  *     compile gate documents for structural interpolations. So the prelude is read back out of the harness source and
- *     prepended, which makes the executed text the text the browser would really run.
+ *     prepended, which makes the executed text the text the browser would really run; and
+ *  3. scenario 07 pushes each signal token through a probe it appends to the shell, so the host needs element
+ *     insertion (createElement/appendChild/remove) and a declaration that stores a dotted assignment
+ *     (`probe.style.color = "var(--x)"`) and hands the same text back off getComputedStyle. What it deliberately does
+ *     NOT model is substitution: this host has no cascade, so it cannot answer what a var() *becomes*. That is the
+ *     exact thing the served browser answers, and the reason the read exists in the harness rather than here;
+ *     locally the gate proves the body runs against a DOM that supports the insertion, nothing more.
  *
  * The negative control below proves the prelude is doing that work and is not a global that hides a missing helper.
  */
@@ -40,14 +46,25 @@ function preludeFor(file) {
 
 /** A CSSStyleDeclaration that actually stores what it is told, so a body that plants a token and puts it
  *  back is exercised rather than merely parsed: scenario 06 strips --cp-p6-bg-color/--cp-p6-text-color off
- *  the root to measure the branch an operator who never opened the Table Style dialog sees. */
+ *  the root to measure the branch an operator who never opened the Table Style dialog sees. Both call forms
+ *  are stored - setProperty() for the token write above and the dotted form scenario 07 uses for its probe -
+ *  because a real declaration keeps one cascade regardless of which door the value came in by. */
 function declaration() {
   const store = new Map();
-  return {
+  const api = {
     getPropertyValue: (name) => store.get(String(name)) ?? "",
     setProperty: (name, value) => { store.set(String(name), String(value)); },
     removeProperty: (name) => { const had = store.get(String(name)) ?? ""; store.delete(String(name)); return had; },
+    /** Read back by getComputedStyle below, so a body that writes a declaration on an element and reads the
+     *  computed style of that same element sees what it wrote. No harness body calls it - a real declaration has
+     *  no such method - and the value stays the authored text, because this host substitutes nothing. */
+    _stored: (name) => store.get(String(name)) ?? "",
   };
+  return new Proxy(api, {
+    get: (target, key) => (key in target ? target[key] : store.get(String(key)) ?? ""),
+    set: (target, key, value) => { store.set(String(key), String(value)); return true; },
+    has: () => true,
+  });
 }
 
 function permissive() {
@@ -79,10 +96,13 @@ function storage() {
 /** A node that behaves like one element in a chain of elements, not like a self-parenting cycle. */
 function fakeDocument() {
   const permissiveValue = permissive();
-  const root = {
+  // A factory, because scenario 07 builds a node and appends it: createElement has to hand back something with its
+  // own declaration, not the shell it is being inserted into, or the write and the read cannot be told apart.
+  let root;
+  const makeNode = () => ({
     nodeType: 1,
     dataset: new Proxy({}, { get: () => "", has: () => true, set: () => true }),
-    style: new Proxy(declaration(), { get: (t, k) => (k in t ? t[k] : ""), has: () => true, set: () => true }),
+    style: declaration(),
     classList: { contains: () => false, add: () => {}, remove: () => {}, toggle: () => false, length: 0 },
     childNodes: [{ nodeType: 3, textContent: "label text" }],
     children: [],
@@ -113,8 +133,18 @@ function fakeDocument() {
     querySelectorAll: () => [root, root],
     closest: () => root,
     matches: () => false,
+    appendChild: (node) => node,
+    append: () => {},
+    prepend: () => {},
+    insertBefore: (node) => node,
+    removeChild: (node) => node,
+    remove: () => {},
     getBoundingClientRect: () => ({ top: 40, left: 20, bottom: 64, right: 140, width: 120, height: 24 }),
-  };
+    // An element that occupies space answers one client rect. openMenu() in the calendar-usage harness keeps the
+    // buttons whose getClientRects() is non-empty, so a node that cannot answer it would look invisible here.
+    getClientRects: () => [{ top: 40, left: 20, bottom: 64, right: 140, width: 120, height: 24 }],
+  });
+  root = makeNode();
   // parentElement terminates at documentElement instead of pointing at itself, so the ancestor walker runs a chain.
   const body = Object.assign({}, root, { parentElement: root, nodeType: 1 });
   const documentElement = Object.assign({}, root, { parentElement: null });
@@ -127,14 +157,16 @@ function fakeDocument() {
     querySelector: () => body,
     querySelectorAll: () => [body, body],
     getElementById: () => body,
-    createElement: () => body,
+    createElement: () => makeNode(),
     createTextNode: () => body,
     dispatchEvent: () => true,
     addEventListener: () => {},
   };
-  const styles = () => ({
+  const styles = (element) => ({
     direction: "ltr",
-    color: "rgb(23, 32, 45)",
+    // An element that was handed a declaration keeps it: the probe read in scenario 07 is a write followed by a
+    // computed read, and answering the inherited colour every time would hide both the write and the removal.
+    color: element?.style?._stored?.("color") || "rgb(23, 32, 45)",
     backgroundColor: "rgba(255, 255, 255, 0)",
     backgroundImage: "linear-gradient(180deg, rgb(53, 75, 96), rgb(23, 35, 49))",
     outlineColor: "rgb(76, 200, 216)",
@@ -273,6 +305,11 @@ const PLANTED = [
   ["undefined property call", "document.querySelector('.nope').notAThing.oops()", true],
   ["style method missing", "getComputedStyle(document.body).notAStyleMethod('--x')", true],
   ["chain helper without its prelude", "(() => ({ back: chain(document.body) }))()", false],
+  // The insertion door this host had to gain for scenario 07 is gated in both directions: an API that is not there
+  // must throw, and the write-then-read the scenario depends on must actually return what it was given. A host that
+  // swallowed every method would pass the first and fail the second, and a gate that only checks the first proves
+  // nothing about the body it is guarding.
+  ["insertion api missing", "document.body.appendChildNotReal(document.createElement('span'))", true],
 ];
 let caught = 0;
 for (const [tag, body, withPrelude] of PLANTED) {
@@ -282,6 +319,15 @@ for (const [tag, body, withPrelude] of PLANTED) {
 }
 console.log(`CONTROL PASS: ${caught}/${PLANTED.length} planted runtime defects were caught`);
 if (caught !== PLANTED.length) process.exit(1);
+
+const probeBody = "(() => { const shell = document.querySelector('.cp-app-shell'); const probe = document.createElement('span');"
+  + " shell.appendChild(probe); probe.style.color = 'var(--cp-warning)';"
+  + " const got = getComputedStyle(probe).color; const base = getComputedStyle(probe).backgroundColor;"
+  + " probe.remove(); if (got !== 'var(--cp-warning)') throw new Error('the declaration was lost: ' + got);"
+  + " if (!base) throw new Error('the computed read stopped answering'); return got; })()";
+const probeError = await runBody(probeBody, "");
+console.log(`CONTROL probe write/read caught=${Boolean(probeError)} first=${probeError || "none"} (must be none)`);
+if (probeError) process.exit(1);
 
 console.log(`TOTAL evaluate bodies=${ran} runtimeErrors=${failed}`);
 process.exit(failed ? 1 : 0);

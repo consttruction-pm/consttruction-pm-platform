@@ -20,9 +20,12 @@
   /* Status/KPI colors are semantic and must not be confused with brand accents.
      The three values carry text and 3px status stripes, so they are set to clear
      WCAG 2.1 AA against the light skins and stay separated from the amber bar
-     tone the Bars dialog offers. workspace-contrast.test.ts measures this. */
+     tone the Bars dialog offers. workspace-contrast.test.ts measures this. #A87100 carried
+     text at 4.18:1 on white - under the AA floor this block claims - so the amber is set to
+     #8A5C00 at 5.81:1, and each dark skin lifts it the way its block already lifts the
+     critical path, the bars, the milestone diamond, the status ink and the two siblings. */
   --cp-success: #1B6E45;
-  --cp-warning: #A87100;
+  --cp-warning: #8A5C00;
   --cp-error: #A93226;
   --cp-info: var(--cubi-engineering-blue);
 
@@ -9057,9 +9060,11 @@ html[data-cubi-theme="graphite"] {
   --skin-status-hover-border:rgba(76,200,216,.65); --skin-status-active-border:rgba(76,200,216,.55); --skin-status-muted-bg:#233548; --skin-toolbar-active-border:rgba(76,200,216,.42); --skin-chip-hover-border:rgba(76,200,216,.55); --skin-gantt-selected:rgba(76,200,216,.16);
   /* The shared status palette is tuned for white chrome; on a graphite surface
      the critical path, the bars, the milestone diamond and the primary action all
-     fall below 3:1. These lift each signal back onto the dark skin. */
+     fall below 3:1. These lift each signal back onto the dark skin. The amber needs it for a
+     different reason: it clears 3:1 here but 3.62:1 as text, against the 4.5:1 the root block
+     claims for it, so it comes up to the light end of its own hue. */
   --cp-ui-critical:#e8734f; --cp-ui-bar:#6ba7e8; --cp-ui-milestone:#cfe0ee; --cp-ui-status:#c9d6e2;
-  --cp-ui-primary:#3573c4; --cp-ui-primary-strong:#8fb9ea; --cp-success:#4fd69a; --cp-error:#ff8a80;
+  --cp-ui-primary:#3573c4; --cp-ui-primary-strong:#8fb9ea; --cp-success:#4fd69a; --cp-error:#ff8a80; --cp-warning:#f8d69b;
   --skin-selection-outline:#4cc8d8;
 }
 
@@ -9106,9 +9111,10 @@ html[data-cubi-theme="midnight"] {
   --skin-rail-selected-shadow:inset 0 0 0 1px rgba(104,186,255,.3),var(--skin-shadow-raised); --skin-details-bg:linear-gradient(180deg,#193751,var(--skin-surface) 28%); --skin-backdrop:rgba(2,9,18,.76);
   --skin-status-hover-border:rgba(104,186,255,.65); --skin-status-active-border:rgba(104,186,255,.55); --skin-status-muted-bg:#1a344e; --skin-toolbar-active-border:rgba(104,186,255,.4); --skin-chip-hover-border:rgba(104,186,255,.55); --skin-gantt-selected:rgba(104,186,255,.16);
   /* Same reason as graphite: the shared status palette is tuned for white chrome,
-     so each signal is lifted here instead of dimming the whole dark skin. */
+     so each signal is lifted here instead of dimming the whole dark skin. The amber is lifted
+     for the reason graphite states above, and a shade higher again on this darker paper. */
   --cp-ui-critical:#ff7a6e; --cp-ui-bar:#7fb2f0; --cp-ui-milestone:#cfe6ff; --cp-ui-status:#cfe0f0;
-  --cp-ui-primary:#3573c4; --cp-ui-primary-strong:#93c0ee; --cp-success:#56e0a4; --cp-error:#ff9d94;
+  --cp-ui-primary:#3573c4; --cp-ui-primary-strong:#93c0ee; --cp-success:#56e0a4; --cp-error:#ff9d94; --cp-warning:#ffe0ae;
   --skin-selection-outline:#68baff;
 }
 

@@ -164,3 +164,59 @@ legs 50808356995 (typecheck apps/web) + 50808357206 (web)  head 6aa5977bf  concl
          ring into `ringless` and logged it, but `offenderLines`/`reportFailures` were still handed
          `objects`, so that branch could never fail the run. Both helpers now receive `measured`,
          which is why the floor assert covers the second branch in CI rather than only in arithmetic.
+
+
+run 50822151805  head 70e117b07  started 2026-12-21T14:27:07Z  conclusion failure
+  (dispatched from the serialised line5-browser-witness ref; the run's own head_sha is f7801c985, the main tip
+   it was started against, while the checkout the harness measured and the verdict pinned on is 70e117b07)
+  PASS 00. the served page boots on Classic and the picker offers exactly the six registry skins
+  PASS 01. the View menu carries the six skins and marks the active one three ways
+  PASS 02. each skin is reachable from the View menu and leaves the documented token triple
+  PASS 03. switching skins changes tokens only: planted DOM identity survives the walk
+  PASS 04. the served stylesheet carries a palette block for exactly the five layered skins
+  PASS 05. every skin keeps its served text at WCAG AA against the surface it paints on
+  PASS 06. boundaries, icons and the active tab clear 3:1 on every skin
+  FAIL 07. status signals stay visible and distinct on light and dark skins
+  Error: ASSERTION_FAILED: classic: --cp-ui-critical="#c0392b" is not a painted colour (unparseable_ink:#c0392b)
+  FILE workspace-theme-contrast-v26/report.json verdict=RED status=failed scenarios=8 pass=7 fail=1 gitHead=70e117b07 testedCodeSha=70e117b07 capturedAt=2026-12-21T14:31:02.762Z problems=[status=failed; scenarios_not_passing fail=1]
+  cause: the ring repair worked — scenario 06 passed on all six skins, both branches, for the first time,
+         and the walk reached 07, which no earlier run had executed. The offender this time is the
+         instrument, not the sheet. #c0392b is exactly what apps/web/styles.css types for --cp-ui-critical,
+         and the browser paints it as rgb(192, 57, 43); the scenario read tokens through
+         getComputedStyle(root).getPropertyValue("--name"), which answers with the authored text, and handed
+         that to the parser written for the computed grammar. Every one of the ten signal tokens is a hex
+         literal, so all sixty grades the scenario makes were doomed the same way and the failure would have
+         reappeared on skin two after skin one. Nothing was measured about the palette.
+  action: the scenario now reads the used value where the sheet uses it (a probe span appended inside
+         .cp-app-shell, style.color = var(--name), getComputedStyle(probe).color back), decides "unresolved"
+         by comparing against a token nobody declares rather than a sentinel, keeps the arithmetic over the
+         authored text, and requires the two to agree within 0.02 before it reports a ratio. The row prints
+         both halves (#c0392b→rgb(192, 57, 43)). No floor, threshold, token list or scenario moved to make
+         the run pass; the token split in workspace-contrast.test.ts was made stricter instead, which is what
+         turned the next finding into a failure: --cp-warning was graded at 3:1 from its own one-token bucket,
+         and it is painted as text (.cp-schedule-population[data-schedule-population=difference] sets
+         color: var(--cp-warning) at apps/web/styles.css:2512), so it belongs with --cp-ui-status,
+         --cp-success and --cp-error at 4.5:1 and the 3px stripe duty at :1402 cannot excuse it. Graded at
+         the floor the sheet's own comment claims, the shipped amber #A87100 is 4.18:1 on white (4.11 on
+         copper's #fffdfa), 3.62:1 on graphite's #1a2736 and 3.76:1 on midnight's #10243a - under AA on all
+         six skins. The product takes the repair its own dark-skin blocks already use for the siblings:
+         root #8A5C00 (5.81 on white, 5.73 on copper), graphite #f8d69b at :9067 (10.87) and midnight
+         #ffe0ae at :9117 (12.37), and :root[data-bar-tone=amber] --cp-ui-critical:#d99a00 at :4330 has to
+         stay tellable apart from it, which is the constraint that rejected the first mid-amber (1.33:1
+         apart) and is now graded, not commented. Every ratio quoted is arithmetic over the shipped tokens;
+         this run never reached the arithmetic, so none of them is a browser measurement.
+  also: the painted read rests on an assumption a live browser cannot see - that authored text and
+         substituted value name one colour - so the static half is pinned in ws010-colour-check.mjs: each
+         token per skin must be typed as a literal hash and the hash and the substituted colour must score
+         identically. Written against token() the first time, those cases reported ARITH 328/388 failures=60
+         because token() normalises through toComputed() and cannot tell a literal from an alias; the raw
+         readers fixed the premise check rather than the expectation. scripts/ws010-alias-control.mjs then
+         plants an aliased bar token and a colour keyword in the real sheet - each taken from the shipped
+         declaration, each refused unless the bytes move - and both come back ARITH 431/448 failures=17 with
+         the two premise cases named, RESTORED sha-equal=true, NEGATIVE CONTROLS FIRED. The gate went 125 to
+         448 reference cases, the suite is 25/25, the mutation gate is 18/18 with the four amber mutants, and
+         apps/web/public/styles.css was re-taken from the served sheet (both 578 718 bytes,
+         sha256 60b7606061a3d4eb7c6eda13308a739c84f9d66fa078fa2c2eff57085bea3f7f) because the mirror is the one
+         failure mode this unit has already shipped three times. Scenarios 08-11 remain unexecuted until a run
+         gets past 07.
+
