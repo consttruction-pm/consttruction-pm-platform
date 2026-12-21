@@ -537,7 +537,7 @@ merged 2026-12-16 05:19:25Z. Tested head `b860e7258` (this unit + main `586d860c
   through step 61 (2026-12-18), then `compliance` and the `checker` the risk tools read
   through step 63 (2026-12-18, recorded under `check_compliance` above) — one
   `ProjectCheckerService` object, composed over the deployment's own connection, is handed to
-  `build_risk_dependencies` (`src/construction_pm/deployment/production_runtime.py:1632`), so
+  `build_risk_dependencies` (`src/construction_pm/deployment/production_runtime.py:1648`), so
   `risk.identify` no longer takes the `RISK_CHECKER_SERVICE_NOT_COMPOSED` branch on that backend.
   The proof is the composition seam itself — `tests/test_ai_action_compliance_tools.py` builds the
   dependencies over a proxy that raises on any statement; no live test yet reads a deployed
@@ -1177,7 +1177,7 @@ so the slice adds no permission to any surface.
 - Canonical service: `P6ActivityMasterAPI` — `.list` for the `activity_page` mode and `.get` for
   `activity_row` — the same object the Activity Table surface and the three mutation tools use, built
   once per runtime and now handed to the registry as `activity_api`
-  (`production_runtime.py:1495`, `preview/runtime.py:2574`). The tool composes no second repository and
+  (`production_runtime.py:1511`, `preview/runtime.py:2588`). The tool composes no second repository and
   issues no SQL: the rows, the filter and the sort are the service's own.
 - Contract: `ai-action-activity-read.v1`; selectors `activity_id` plus
   `wbs_id/status/status_code/search/sort/direction/limit/offset`; `limit` default 25 and max 100,
@@ -1272,9 +1272,9 @@ so the slice adds no permission to any surface.
 - Docs in the same slice: `ASSISTANT_TOOL_REGISTRY.md` gains the 60th Table E row, the twenty-three-id
   text, the family clause, the side-effect paragraph this read forced, the routing table with its five
   mutant counts, the grant-semantics paragraph, gap 6's re-measurement with the new anchors
-  (`build_ai_action_tools(` at `production_runtime.py:1824`, `ai_tracking_api` at `:1790`,
-  `_make_executor`'s proposal construction at `qoder_capability_registration.py:322` — all three had
-  drifted and are re-pinned here), eight re-anchored rows for the modules this slice grew, and a drift
+  (`build_ai_action_tools(` at `production_runtime.py:1840` on the tree this record lands on, `ai_tracking_api`
+  at `:1806`, `_make_executor`'s proposal construction at `qoder_capability_registration.py:326` — all three had
+  drifted and are re-pinned here, again by the `workspace.read` slice below), eight re-anchored rows for the modules this slice grew, and a drift
   command that now takes `REF` so a row can be proven against the landing head before it reaches
   `main`; `QODER-CONNECTION.md` gap 5 and `INSTALL-AND-VERIFY.md` say why the connector staying at 54
   is correct. The anchor sweep on the merged tree prints `checked 60 drift 0`, and the same command
