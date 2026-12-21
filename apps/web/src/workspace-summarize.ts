@@ -29,6 +29,13 @@ import type { ApiTransport, ProjectContext } from "./client.js";
 export const SUMMARIZE_CONTRACT = "p6-summarize.v1";
 export const SUMMARIZE_CATALOGUE_KIND = "summarize_catalogue";
 export const SUMMARIZE_RESULT_KIND = "summarize_run_result";
+/**
+ * The answer of the manual removal (`DELETE .../p6/summarize/spreads`), whose own `kind` mirrors
+ * `SUMMARIZE_REMOVAL_RESULT_KIND` in `summarize.py`. Ch. 11 printed p. 10 makes this a step the
+ * operator performs ("you must remove them manually"), so it is a separate result rather than a
+ * flavour of a run: a run writes and redates the register, a removal deletes rows and says it did not.
+ */
+export const SUMMARIZE_REMOVAL_RESULT_KIND = "summarize_spread_removal";
 
 /** Help's two fly-out choices (pages.txt:2180-2181) = `summarize.SUMMARIZE_SCOPES`. */
 export type SummarizeScope = "open_projects" | "all_projects";
@@ -45,6 +52,13 @@ export const SUMMARIZE_PERIOD_MODE_LABELS: Record<string, { en: string; fa: stri
   calendar: { en: "By calendar", fa: "بر اساس تقویم" },
   financial: { en: "By financial period", fa: "بر اساس دورهٔ مالی" },
 };
+
+/**
+ * The two modes in the order the Options tab prints them, and the set a removal may name —
+ * `summarize_persistence.SUMMARIZE_PERIOD_MODES`. Anything outside it is dropped by
+ * {@link readSummarizeRemovalModes} rather than sent, because the server refuses it too.
+ */
+export const SUMMARIZE_PERIOD_MODE_ORDER: readonly string[] = ["calendar", "financial"];
 
 /**
  * The stable note codes `summarize.py` attaches to a run (`SUMMARIZE_NOTE_*`), each said in the
@@ -351,6 +365,22 @@ export type SummarizeRunResult = {
   errors: SummarizeRunError[];
 };
 
+/**
+ * What one manual removal reports, in the register's own words: which modes the operator named, how
+ * many rows each lost, which rows still stand, and the revision the compare-and-set read. `null`
+ * counts mean the answer stated none, which the dialog shows as "not stated" rather than as zero.
+ */
+export type SummarizeRemovalResult = {
+  contractVersion: string;
+  kind: string;
+  projectId: string | null;
+  modesRemoved: string[];
+  rowsRemoved: number | null;
+  rowsPerMode: Record<string, number>;
+  standingPerMode: Record<string, number>;
+  recordRevision: number | null;
+};
+
 export type SummarizeDraft = {
   scope: SummarizeScope;
   /** The "Summarize to WBS Level" control, kept as typed so a bad value is refused, not coerced. */
@@ -367,20 +397,27 @@ export type SummarizeDialogState = {
   loaded: boolean;
   result: SummarizeRunResult | null;
   runError: string | null;
+  /** The last manual removal and why it failed, kept apart from the run's own outcome (ch. 11 p. 10). */
+  removal: SummarizeRemovalResult | null;
+  removalError: string | null;
 };
 
 /**
  * What the dialog can tell the host it did. `run` POSTs the roll-up, `reload`
  * re-reads the catalogue, `scope` is Help's fly-out choice moved inside the
- * dialog, and `close` dismisses the dialog with the draft kept for the next open.
+ * dialog, `remove` is ch. 11 printed p. 10's manual step — it DELETEs the named modes'
+ * spreads and writes no roll-up — and `close` dismisses the dialog with the draft kept
+ * for the next open.
  * A ceiling change is not an action of its own: the field is read with whichever
  * button submits the form.
  */
-export type SummarizeAction = "scope" | "reload" | "run" | "close";
+export type SummarizeAction = "scope" | "reload" | "run" | "remove" | "close";
 
 export type SummarizeActionPayload = {
   draft?: SummarizeDraft;
   scope?: SummarizeScope;
+  /** The modes the removal's checkboxes named; empty means the operator checked nothing. */
+  removeModes?: string[];
 };
 
 export type SummarizeIssue = { field: string; message: string };
@@ -865,6 +902,8 @@ export function defaultSummarizeState(scope?: SummarizeScope | null): SummarizeD
     loaded: false,
     result: null,
     runError: null,
+    removal: null,
+    removalError: null,
   };
 }
 
@@ -874,15 +913,16 @@ export function defaultSummarizeState(scope?: SummarizeScope | null): SummarizeD
  * Same split as Level Resources: Help's Summarize row (pages.txt:3729) and its `Alt-T,Z`
  * binding (:2179) document a dialog the operator configures and runs, so the draft's choices
  * stay - the shell's own `close` handler keeps them for the next open on purpose - while
- * `result` and `runError` are the outcome of one particular roll-up. Reopening the window after
- * that run belongs to an earlier visit must not show its numbers as the current answer.
+ * `result` and `runError` are the outcome of one particular roll-up, and `removal` and
+ * `removalError` of one particular manual removal. Reopening the window after either belongs to an
+ * earlier visit must not show its numbers as the current answer.
  */
 export function summarizeReadResult(
   previous: SummarizeDialogState,
   requestedScope: SummarizeScope,
   outcome: { ok: true; catalogue: SummarizeCatalogue | null } | { ok: false; error: string },
 ): SummarizeDialogState {
-  const cleared = { ...previous, result: null, runError: null, busy: false };
+  const cleared = { ...previous, result: null, runError: null, removal: null, removalError: null, busy: false };
   return outcome.ok
     ? {
         ...cleared,
@@ -922,8 +962,45 @@ export function readSummarizeForm(
 
 export function readSummarizeAction(value: FormDataEntryValue | null): SummarizeAction {
   const text = typeof value === "string" ? value.trim() : "";
-  if (text === "run" || text === "reload" || text === "scope") return text;
+  if (text === "run" || text === "reload" || text === "scope" || text === "remove") return text;
   return "close";
+}
+
+/**
+ * The modes a form's removal checkboxes named, in the register's own order.
+ *
+ * `getAll` because a checkbox group is the one multi-valued control here; a shell fake that can only
+ * `get` sees the first checked mode, which is the conservative reading rather than none. A mode the
+ * register does not know is dropped here as well as refused by the server, so a tampered form cannot
+ * turn the removal into a request for something else.
+ */
+export function readSummarizeRemovalModes(data: {
+  getAll?: (name: string) => FormDataEntryValue[];
+  get?: (name: string) => FormDataEntryValue | null;
+}): string[] {
+  const values =
+    typeof data.getAll === "function"
+      ? data.getAll("summarizeRemoveMode")
+      : [data.get?.("summarizeRemoveMode") ?? ""].filter((value) => value !== "");
+  const picked = values
+    .map((value) => (typeof value === "string" ? value.trim() : ""))
+    .filter((value) => SUMMARIZE_PERIOD_MODE_ORDER.includes(value));
+  return SUMMARIZE_PERIOD_MODE_ORDER.filter((mode) => picked.includes(mode));
+}
+
+/** The modes the stored spreads actually hold, in the order the tab prints them (ch. 11 p. 9).
+ *
+ * The removal's checkbox list is built from this, so the dialog offers a box only for a mode the
+ * register can answer rows for. A mode with no rows has nothing to remove, and offering it would put
+ * a control on screen whose click can only report zero.
+ */
+export function summarizeStoredModes(catalogue: SummarizeCatalogue | null): string[] {
+  const present = new Set(
+    (catalogue?.spreads ?? [])
+      .map((row) => (typeof row.mode === "string" ? row.mode.trim() : ""))
+      .filter((mode) => mode !== ""),
+  );
+  return SUMMARIZE_PERIOD_MODE_ORDER.filter((mode) => present.has(mode));
 }
 
 /**
@@ -1080,4 +1157,76 @@ export async function runSummarize(
   );
   if (!result.ok) throw new Error(result.error.code);
   return parseSummarizeRunResult(result.data);
+}
+
+/**
+ * The removal body: the modes the checkboxes named, plus the register revision the catalogue read
+ * carried. No empty list is ever sent — the server refuses one, and a client that sent it would be
+ * asking to clear every spread the project holds, which is not what ch. 11 printed p. 10 describes.
+ */
+export function buildSummarizeRemovalBody(
+  modes: readonly string[],
+  catalogue: SummarizeCatalogue | null,
+): Record<string, unknown> {
+  const selected = SUMMARIZE_PERIOD_MODE_ORDER.filter((mode) => modes.includes(mode));
+  if (selected.length === 0) throw new Error("SUMMARIZE_REMOVAL_MODES_REQUIRED");
+  const revision = catalogue?.project.recordRevision;
+  return {
+    contract_version: SUMMARIZE_CONTRACT,
+    modes: selected,
+    expected_revision: revision === null || revision === undefined ? null : revision,
+  };
+}
+
+/** Parse the removal answer, refusing a body that is not one. */
+export function parseSummarizeRemovalResult(raw: unknown): SummarizeRemovalResult {
+  if (!isRecord(raw) || raw.contract_version !== SUMMARIZE_CONTRACT) {
+    throw new Error("SUMMARIZE_CONTRACT_MISMATCH");
+  }
+  if (raw.kind !== SUMMARIZE_REMOVAL_RESULT_KIND) {
+    throw new Error("SUMMARIZE_CONTRACT_MISMATCH");
+  }
+  return {
+    contractVersion: SUMMARIZE_CONTRACT,
+    kind: SUMMARIZE_REMOVAL_RESULT_KIND,
+    projectId: asStringOrNull(raw.project_id),
+    modesRemoved: asStringList(raw.modes_removed),
+    rowsRemoved: asIntOrNull(raw.rows_removed),
+    rowsPerMode: asCountMap(raw.rows_per_mode),
+    standingPerMode: asCountMap(raw.standing_per_mode),
+    recordRevision: asIntOrNull(raw.record_revision),
+  };
+}
+
+/** The counts the register states per mode; a non-integer entry is dropped, not guessed at zero. */
+function asCountMap(value: unknown): Record<string, number> {
+  if (!isRecord(value)) return {};
+  const counts: Record<string, number> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    const count = asIntOrNull(entry);
+    if (count !== null) counts[key] = count;
+  }
+  return counts;
+}
+
+/**
+ * Ch. 11 printed p. 10's manual step, DELETEd against the same route the dialog reads.
+ *
+ * A refused removal throws the server's stable code (`SUMMARIZE_REVISION_CONFLICT`,
+ * `PRIVILEGE_DENIED`, `SUMMARIZE_PERIOD_MODE_INVALID`), the same shape a refused run keeps, and a
+ * transport with no DELETE verb says so rather than falling back to a POST that would roll values.
+ */
+export async function removeSummarizeSpreads(
+  transport: ApiTransport,
+  context: ProjectContext,
+  body: Record<string, unknown>,
+): Promise<SummarizeRemovalResult> {
+  if (typeof transport.delete !== "function") throw new Error("SUMMARIZE_TRANSPORT_DELETE_UNAVAILABLE");
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    `${summarizePath(context)}/spreads`,
+    body,
+    context,
+  );
+  if (!result.ok) throw new Error(result.error.code);
+  return parseSummarizeRemovalResult(result.data);
 }

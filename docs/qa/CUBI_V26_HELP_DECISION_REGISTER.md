@@ -784,6 +784,128 @@ from the same tables. Witnesses:
 nothing here is a permission, and every effect is evaluated from the stored
 row, not from what the dialog happens to show.
 
+### D-614 — "you must remove them manually": the removal verb, its gate, and its register rule
+
+**What the page asks for, and what it leaves open.** G57530-01 "Set global
+summarization options (P6 Professional Only)" printed p.6 of 7 closes its Note
+with the bullet that opened this row's gap: "If you summarize projects with the
+'By calendar' option selected, then clear the checkbox and summarize projects
+again, the previously existing summary activity and resource spreads are not
+removed; you must remove them manually."
+(`docs/reference/help/administration-v26/pages.txt:2163-2165`) The same Note is
+G57535-02 ch.11 printed p.10 of 31
+(`docs/reference/help/engineering-v26/pages.txt:23902-23904`) and ch.12 printed
+p.8 of 49 (`:25437-25439`), and the four controls it qualifies are labelled from ch.14
+printed p.108 of 187 (`:34227-34239`), where "By calendar: … This option is
+selected by default." Help prints no dialog, no command, no privilege and no
+revision rule for the removal, so every choice below is the narrowest one that
+closes the sentence without inventing an interface the pages do not describe.
+`tests/test_summarize_spread_removal_v26.py::test_the_pages_that_owe_this_unit_carry_their_sentences`
+reads each quoted sentence back from the page whose own footer names it and
+asserts the neighbouring pages stay empty of it.
+
+**The run cannot do this, so removal is its own verb.** The roll's own delete is
+scoped to the modes the stored section marks (`modes_replaced` at
+`src/construction_pm/summarize_persistence.py:416` through `apply_period_rows` at
+`:421`), which is precisely what "are not removed" predicts: clear a box, run
+again, and the earlier mode's rows survive. Removal is therefore a command the
+operator states —
+`DELETE /api/projects/<project_id>/p6/summarize/spreads`
+(`src/construction_pm/http/project_lifecycle_routes.py:1114` handler,
+`:1138-1143` verb gate, `:1245-1305` branch) — and never a side effect of a run
+or of clearing a checkbox. Turning the sentence into an automatic cleanup would
+have the dialog delete rows the page says the product leaves standing.
+
+**Modes are mandatory, and every refusal happens before anything is deleted.**
+`summarize_removal_from_payload` (`src/construction_pm/summarize.py:1031-1066`)
+knows exactly three keys: `contract_version`, `modes`, `expected_revision`. An
+absent or empty selection is `SUMMARIZE_REMOVAL_MODES_REQUIRED` rather than a
+silent "both", a mode outside the two the page prints is
+`SUMMARIZE_PERIOD_MODE_INVALID`, a key the contract does not know is
+`SUMMARIZE_REQUEST_UNKNOWN_FIELDS`, and each answers 400 with the register
+untouched (`src/construction_pm/http/project_lifecycle_routes.py:1243-1254`) —
+because this command deletes, it takes no default and infers no intent.
+
+**The privilege is the box the page already needs.**
+`src/construction_pm/privilege_gates.py:586-591` maps every write method under
+`/p6/summarize`, DELETE included, to `project.summarize_projects` — the
+"Summarize Projects option" whose G57535-02 page is 488 (`:307`, quoted at
+`:581-585`) — so the removal rides the privilege the operator already needs to
+run the summarization, asks for nothing Help does not print, and a profile
+without the box is refused before the register is opened
+(`::test_a_profile_without_the_box_is_refused_and_keeps_every_row`).
+
+**A removal edits rows and leaves the register's account alone.** Ch.11 printed
+p.9 of 31 attributes the writing to the roll — "When you roll up data, P6
+Professional saves the new summary values to the project database, overwriting
+any previously calculated summary values."
+(`docs/reference/help/engineering-v26/pages.txt:23838-23841`) — and CUBI's
+`project_summarize_state` row, "Last Summarized On" and `record_revision`,
+describes that roll. So `remove_periods` reads the state row for a
+compare-and-set and writes it back exactly as it was, the way `replace_periods`
+already leaves it (`src/construction_pm/summarize_persistence.py:468`, SQLite
+store method `:1006`, Postgres twin
+`src/construction_pm/summarize_postgres.py:500`): a deletion that erased rows a
+roll never wrote must not redate that roll, and it must not quietly succeed
+against a screen the operator has since changed. `expected_revision` is
+optional — the page prints no confirmation step, so naming no revision deletes —
+while a stale one answers `SUMMARIZE_REVISION_CONFLICT` at 409 with every row
+standing (`src/construction_pm/http/project_lifecycle_routes.py:1277-1278`).
+
+**Removing a mode the register does not hold is an empty success.** Help prints
+no error for it and no warning, and the command is idempotent by construction:
+the receipt answers with the rows that went and the rows that stand
+(`kind: summarize_spread_removal`, `src/construction_pm/summarize.py:64`), so a
+second removal of the same mode reports zero removed and the same standing
+count, and the surviving modes are never recomputed or rewritten.
+
+**The row's two older claims are confirmed, not fixed, and are recorded as
+non-divergences.** Page 6's third bullet says that with no financial period
+calendars the option is selectable "but data will not be summarized by financial
+period", which is what the code does: the mode drops out of what the run
+overwrites, so an earlier dictionary's spreads survive untouched
+(`src/construction_pm/summarize.py:586-592`), and the run reports
+`financial-periods-not-defined` (`:102`, emitted `:592`) instead of inventing a
+bucket. A day outside a dictionary that does exist is counted
+(`uncovered_days` at `:702`) and named (`financial-periods-out-of-range` at
+`:103`, emitted `:761`), and the nodes a WBS ceiling or a starting WBS narrows
+away keep what they stored before (`:596-604`) — the same rule the per-mode
+delete obeys. The audit record of one granted removal is the single row
+`summarize.spreads.removed` naming modes, rows_removed, rows_per_mode,
+standing_per_mode and record_revision
+(`src/construction_pm/http/project_lifecycle_routes.py:1282-1296`).
+
+**Held, with its reason:** no "remove all spreads" control, no
+per-activity/per-resource split, and no undo. p.6 prints one sentence and no
+interface, so the modes the operator names are the only scope the unit claims;
+the dialog offers the removal only for modes the register actually holds
+(`summarizeStoredModes` at `apps/web/src/workspace-summarize.ts:997`), because
+offering an empty deletion is a dead button; a re-run through Tools > Summarize
+is the only recovery the pages imply; and a transport that cannot send DELETE
+reports `SUMMARIZE_TRANSPORT_DELETE_UNAVAILABLE`
+(`apps/web/src/workspace-summarize.ts:1224`) rather than pretending the rows are
+gone.
+
+Status: implemented. The route branch
+(`src/construction_pm/http/project_lifecycle_routes.py:1245-1305`), the payload
+contract (`src/construction_pm/summarize.py:1031-1066`), the mode binding and
+the two store twins (`src/construction_pm/summarize_persistence.py:446-465`,
+`:468`, `:1006`; `src/construction_pm/summarize_postgres.py:500`), and the
+dialog's removal table (`apps/web/src/workspace-summarize.ts:977`, `:997`,
+`:1219`; `apps/web/src/workspace-dialogs.ts:2803-2839`, `:2999`;
+`apps/web/src/main.ts:5771-5826`) are this unit's. Witnesses:
+`tests/test_summarize_spread_removal_v26.py` (new, 18 legs, including the
+four-stage walk that runs with both boxes marked, clears `By calendar`, runs
+again, sees the calendar-era rows stand, removes them by name and reads the
+register back) beside the six removal legs in
+`apps/web/src/workspace-summarize.test.ts` and the reopened-visit fixture in
+`apps/web/src/workspace-dialog-open-state.test.ts`. Help-topic ledger rows 30 and 35 - the ch. 12 and ch. 11 entries for the same page, which
+carried the identical two reasons - stand with MATCH on this basis, and the ADM-004 §2.1 row
+of 2026-12-21 records the same closure. The ch. 11 entry carried two corpus coordinates this
+unit proved wrong and repaired: it cited pages.txt:23424-23446 for a section step that is at
+:23861 with its Note at :23899-23906, and pages.txt:33585-33634 for the ch. 14 field list that
+is at :34227-34239. No live-browser witness was run.
+
 
 ---
 

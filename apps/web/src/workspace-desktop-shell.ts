@@ -87,6 +87,7 @@ import {
   defaultSummarizeDraft,
   readSummarizeAction,
   readSummarizeForm,
+  readSummarizeRemovalModes,
   type SummarizeAction,
   type SummarizeActionPayload,
   type SummarizeDialogState,
@@ -4456,9 +4457,11 @@ function bindHost(host: HTMLElement): void {
     // Tools > Summarize owns the summarize contract, not the layout patch: Run
     // rolls the values up and saves them through the POST (Help's "saves the new
     // summary values to the project database", pages.txt:23396-23420), Reload
-    // re-reads the catalogue, and the scope radio and "Summarize to WBS Level"
-    // field report the control the user just moved so the reopened dialog shows
-    // the choice that was made rather than the one the catalogue opened with.
+    // re-reads the catalogue, Remove DELETEs the spread rows a cleared box left
+    // standing (ch. 11 printed p. 10, "you must remove them manually"), and the
+    // scope radio and "Summarize to WBS Level" field report the control the user
+    // just moved so the reopened dialog shows the choice that was made rather than
+    // the one the catalogue opened with.
     if (dialogName === "summarize") {
       const previous = runtime?.state.summarize ?? null;
       const draft = readSummarizeForm(
@@ -4468,6 +4471,10 @@ function bindHost(host: HTMLElement): void {
       runtime?.handlers.onSummarize?.(readSummarizeAction(data.get("summarizeAction")), {
         draft,
         scope: draft.scope,
+        // The removal's checkboxes travel with the action that needs them. Reading them here, rather
+        // than in the host, keeps the form's own control names inside the shell that owns the DOM: an
+        // unchecked box is simply absent from FormData, which is what "not selected" means.
+        removeModes: readSummarizeRemovalModes(data),
       });
       return;
     }

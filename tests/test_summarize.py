@@ -546,6 +546,8 @@ def _fixture(
     baseline: bool = False,
     assignment_read: bool = True,
     connection: sqlite3.Connection | None = None,
+    administration_api: object | None = None,
+    audit_recorder: object | None = None,
 ):
     owns_connection = connection is None
     if owns_connection:
@@ -591,6 +593,14 @@ def _fixture(
                 admin_store, policy, SQLiteTransactionManager(connection)
             )
         )
+    if administration_api is not None:
+        # A witness that needs the matrix's answer, not the real one: the deployment's own
+        # ``mutation_gate`` is what refuses a profile that lacks the box, so replacing it is how the
+        # refusal is exercised over the route rather than asserted about a rule. The caller's object is
+        # normally a thin holder over the API built just above, so the reads stay the deployment's own.
+        extra["administration_api"] = administration_api
+    if audit_recorder is not None:
+        extra["central_audit_recorder"] = audit_recorder
     if financial:
         # Ch. 11 printed p. 9's financial mode is bounded to "the range of financial periods defined
         # in the Financial Periods dictionary", so the dictionary arrives through its own API.
