@@ -96,7 +96,8 @@ other conservative path and is recorded here for the owner to choose.
   workspace-toolbar-rails 17, resource-usage 9, workspace-layout-settings 7, workspace-tracking-layouts
   45, workspace-publish-layouts 10, ui-layout 10, p6-layout-persistence-adapter 5,
   p6-field-layout-foundation 5.
-- `tsc -p tsconfig.build.json --noEmit`: clean.
+- `tsc -p tsconfig.build.json --noEmit`: clean. `npm run typecheck` (`tsc --noEmit` on the default
+  config, which includes the test files) initially failed on this unit; see the CI clause below.
 - Parity gates `--check`: shortcut catalogue "CHECK OK: 27 shortcut rows match DESKTOP_SHORTCUTS";
   toolbar parity "139 Help rows, 139 verdicts"; coverage matrix "974 Help topics".
 - Re-gated on the combined tree after `origin/main` moved to `11c283e80` (#2631, which grows `resource-usage`
@@ -106,6 +107,15 @@ other conservative path and is recorded here for the owner to choose.
   workspace-administration 178, workspace-shortcut-catalogue 4 - every leg exit 0; `tsc
   -p tsconfig.build.json --noEmit` exit 0; the three parity `--check` gates exit 0 again. The only merge
   conflict was this matrix's §2.1 head, resolved as the union of both 2026-12-21 rows.
+- CI red, then fixed: the `web` job's `npm run typecheck` (which is `tsc --noEmit` on
+  `apps/web/tsconfig.json`, the config that typechecks test files) rejected
+  `workspace-usage-spreadsheet-top.test.ts:26` with `TS2459: Module './workspace-view.js' declares
+  'ActivityUsageSource' locally, but it is not exported` - `workspace-view.ts:136` imports that type from
+  `workspace-activity-usage.ts:38` without re-exporting it. The unit's local gate had only run
+  `tsc -p tsconfig.build.json --noEmit`, which excludes the tests, so the head read green locally and red
+  on CI. Commit `b6699f9ee` moves the import to the owning module; no product code changed. From this unit
+  on the line's typecheck gate is `node ./node_modules/typescript/bin/tsc --noEmit` in `apps/web` (CI's
+  config) in addition to the build config.
 
 ## Residual
 
