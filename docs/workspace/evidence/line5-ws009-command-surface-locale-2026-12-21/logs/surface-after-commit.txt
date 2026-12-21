@@ -1,0 +1,11 @@
+# ws009-surface-diff.mjs over the committed branch head, not over the commit being written
+# command: node docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/scripts/ws009-surface-diff.mjs 911e67f804c9037bee8a4e2aee2d1e2eca94905e HEAD
+# why: the same command inside verdicts.txt §6b compares the witnessed head with itself, because the ledger
+#      commits did not exist yet. This is the reading a reviewer gets: HEAD is the tree the PR merges, and the
+#      attestation survives every commit after it that touches neither tier.
+measured surface: 15 of 15 files identical between 911e67f80 and HEAD
+served src/construction_pm/preview/runtime.py: identical
+served apps/web/site: identical
+built surface: 0 file(s) under apps/web/src, apps/web/public differ between 911e67f80 and HEAD
+SURFACE OK: every file the harness reads or asserts on, and every module the served page is built from, is unchanged since the witnessed head.
+exit=0

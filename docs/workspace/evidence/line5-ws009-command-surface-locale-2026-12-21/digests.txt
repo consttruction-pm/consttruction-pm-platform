@@ -1,0 +1,40 @@
+# the two artifacts as Actions produced them, hashed before the copy was made (the copy below must match)
+report command-surface-locale-v26 run=50744663156 as=report.json sha256=7b8ae4b66c24d44ff7e3202e53a68d78f1e29cd38996c32e1bac1c358b2ac3b8 bytes=6816
+log command-surface-locale-v26 run=50744663156 sha256=077a8b24af89032ec28ad8b7320fc18c745aeae9e8bfaf27429fe0e83bffe16b bytes=3822
+
+# every file in this bundle. sha256 and byte count are over the bytes git stores: the repository sets
+# core.autocrlf=true, and the .gitattributes beside this file marks *.json, *.txt and *.png -text so those are
+# byte-exact in both forms, while *.mjs and *.md are stored LF and are hashed LF-normalised (mode column).
+# A host that rewrites line endings on a -text artifact invalidates its own hash rather than quietly changing it.
+file .gitattributes sha256=9038d0ae7ac0f5568fd821d47b49ba8a582e00168a9e1a936d2a1ce4b0812bd8 bytes=632 mode=lf-normalised
+file INDEX.md sha256=245cbf50f727753ea31c1f2fbb241603115b83d116592263f4a3982a46284da8 bytes=14722 mode=lf-normalised
+file controls.txt sha256=160766a799e4c8ae8f1db5dad352f237267b4293b2e6e44e68860a6743442e6f bytes=14887 mode=raw
+file logs/census-after-apply.txt sha256=15326bd4ddec56ff181f3ae09934566e681deb518d748abca190bc3e524a3fb1 bytes=2072 mode=raw
+file logs/census-before-repin.txt sha256=4d0ed40c036fdbf8f342c89052ea9b2e5bc6ab2d74a58a790ea9e3d51c950779 bytes=1606 mode=raw
+file logs/census-pin-live.txt sha256=bed590e86997e6ff3db5b753dc9db28197b2d2719fb3e522890bd59ca411404f bytes=1023 mode=raw
+file logs/command-surface-locale-v26-ci-50744663156.log.txt sha256=077a8b24af89032ec28ad8b7320fc18c745aeae9e8bfaf27429fe0e83bffe16b bytes=3822 mode=raw
+file logs/eval-bodies-run.txt sha256=04c126f7d93447aef3eeb22442bc58c2d59e009c40723f1385c5070635ee4935 bytes=3782 mode=raw
+file logs/eval-bodies.txt sha256=a53b40155dd2a32b87e8ee989cb20e57423f7ff77a918510a6a20c69855778e4 bytes=2117 mode=raw
+file logs/harness-selectors.txt sha256=148f0940a37181a9842d80afff8b8972cf084711a2e3913836f0f850c10b4944 bytes=1517 mode=raw
+file logs/measurement-local.txt sha256=a4d2055710847a408c5809d8945b2a475c4499a0f57679704e6604757675195c bytes=2042 mode=raw
+file logs/parity-checks.txt sha256=2437576559f764ee9486fcf8b0723bb5ad3d3f483801ca052583b2758ed9f3fb bytes=532 mode=raw
+file logs/register-sync.txt sha256=adcd44fbb71fea94b8248147867f6913f88e8ff8a36ed55c75f5e7cd9292a427 bytes=4380 mode=raw
+file logs/surface-after-commit.txt sha256=420309860faa1e732437b5ea42c4c7be78983d1ed708f74b3047320c04de817a bytes=955 mode=raw
+file reports/command-surface-locale-v26-ci-50744663156.json sha256=7b8ae4b66c24d44ff7e3202e53a68d78f1e29cd38996c32e1bac1c358b2ac3b8 bytes=6816 mode=raw
+file scripts/ws009-bundle.mjs sha256=4593ffdfe4eb13d620dd0bc0bf9c21b47e40bd775bf5beb6312a5aad94b69dc1 bytes=2857 mode=lf-normalised
+file scripts/ws009-check-eval-bodies.mjs sha256=e285efb0100e5ef5606a48d4f6402d6129798e259150a81a771868cd7e2e4777 bytes=8553 mode=lf-normalised
+file scripts/ws009-judge.mjs sha256=31ee925e21f04123219e7fc376f9a3d11fbe9e0d817e40df22b0397e14ad4536 bytes=2524 mode=lf-normalised
+file scripts/ws009-nested-cases.mjs sha256=5b81c4436aa8cb042b3b0925ea84c403d4bb573571f89973cfd630141da8e11f bytes=2061 mode=lf-normalised
+file scripts/ws009-prefix-harness.mjs sha256=74a4b9987b68883890d79220574d7ea2aba303f4ccbb77d12932f64d43df194e bytes=28333 mode=lf-normalised
+file scripts/ws009-run-eval-bodies.mjs sha256=ed6796d92c44f583e886352b58f4e3efb3d8e02c8b00188d856a4d7fbff74fa6 bytes=12152 mode=lf-normalised
+file scripts/ws009-surface-diff.mjs sha256=f7bb90e87da075b591a4b12376b32a19b7227e29b000fffba2f98b83d35cb85c bytes=5699 mode=lf-normalised
+file shots/00-picker-en.png sha256=a87b5684855f9c4b0a963c5004ca5dd4f06105077c1341e108401cbfb409f995 bytes=63549 mode=raw
+file shots/01-picker-ru.png sha256=f4a99d779ee36f94c8352ff6832234680f744e11c4c7ba9652fc2b1ed325afa8 bytes=66634 mode=raw
+file shots/02-workspace-en.png sha256=93ce6af209cbd74d78c939094e27514b03b025c3e07dff6483b91d9d9d5bad08 bytes=209486 mode=raw
+file shots/03-menubar-fa.png sha256=537d0bc2688b332ad75bce6b2bf7c28a0424796a616f0ac83a3ee30357e214ab bytes=206870 mode=raw
+file shots/04-toolbar-rail-tr.png sha256=f27fa80f2964536d0dda8d680e176acad8d0936757aaa6789f184cb1824e03be bytes=211105 mode=raw
+file shots/05-menubar-ar.png sha256=e31e29da13f7f16fa84966fa179bbfd3ca4803184419702442b2f40b88e054fd bytes=206944 mode=raw
+file shots/06-census-locale.png sha256=f27fa80f2964536d0dda8d680e176acad8d0936757aaa6789f184cb1824e03be bytes=211105 mode=raw
+file shots/07-after-reload-ru.png sha256=0b5985caf6540cbbd84dacda4b1c289984dc3221e40da5c19aed6a7933d71ae9 bytes=220171 mode=raw
+file shots/08-back-to-en.png sha256=93ce6af209cbd74d78c939094e27514b03b025c3e07dff6483b91d9d9d5bad08 bytes=209486 mode=raw
+file verdicts.txt sha256=f11c77e020c000d6e6f11faf251418518bd97cc343dd9d11783ff651776e2318 bytes=13607 mode=raw
