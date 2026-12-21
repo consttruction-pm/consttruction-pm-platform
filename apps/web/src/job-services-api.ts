@@ -82,6 +82,20 @@ export const JOB_SERVICE_TYPES: readonly JobServiceType[] = Object.freeze([
   "summarize",
 ]);
 
+/**
+ * The five slugs in the words Ch.14 prints beside them: "Specifies the job type: Apply Actuals, Batch
+ * Reports, Export, Schedule, or Summarize" (engineering-v26 pages.txt:32839-32840). A refusal from the
+ * dispatcher names the slug it could not serve, and the panel has to say it back the way the reference
+ * dialog spells it rather than showing an operator a snake_case identifier.
+ */
+export const JOB_SERVICE_TYPE_WORDS: Readonly<Record<string, string>> = Object.freeze({
+  apply_actuals: "Apply Actuals",
+  batch_reports: "Batch Reports",
+  export: "Export",
+  schedule: "Schedule",
+  summarize: "Summarize",
+});
+
 export const JOB_SERVICE_STATUSES: readonly JobServiceStatus[] = Object.freeze([
   "enabled",
   "disabled",
@@ -148,6 +162,11 @@ export type JobServiceErrorCode =
   | "JOB_SERVICE_BATCH_REPORT_REQUIRED"
   | "JOB_SERVICE_EXPORT_TARGET_REQUIRED"
   | "JOB_SERVICE_SERVER_COMPONENT_NOT_INSTALLED"
+  // what the composed executor records when the engine, the principal or the log root is missing
+  | "JOB_SERVICE_LEG_SESSION_REQUIRED"
+  | "JOB_SERVICE_LEG_ROUTE_UNAVAILABLE"
+  | "JOB_SERVICE_LOG_SINK_UNSET"
+  | "JOB_SERVICE_LOG_PATH_ESCAPE"
   // the boundary's refusals, which the window labels rather than retries
   | "PRIVILEGE_DENIED"
   | "MODULE_ACCESS_DENIED"
@@ -988,11 +1007,15 @@ export async function deleteJobService(
 /**
  * The deployment's own server tick.
  *
- * Ch.11 gives the schedule to the Job Service Server rather than to the dialog, and this deployment has
- * no such component, so the run each due job takes is recorded as a refusal with
- * `JOB_SERVICE_SERVER_COMPONENT_NOT_INSTALLED` in Last Run Detail. This call is how an operator (or a
- * scheduled task) sees that plainly; the window offers no Run Now button because the reference product
- * does not have one either.
+ * Ch.11 gives the schedule to the Job Service Server rather than to the dialog — "The Job Service
+ * Server component must be installed to use the Job Services feature" (pages.txt:23560-23561) — and this
+ * deployment installs no such daemon, so the register is ticked by this call instead. What a tick then
+ * does depends on the row's type: Apply Actuals and Summarize are run by the project's own engine,
+ * through the same `POST /p6/apply-actuals/run` and `POST /p6/summarize` the operator's dialog posts to,
+ * and the other three record a refusal that names them because no engine is reachable for them here. A
+ * tick with no authenticated session behind it is refused rather than run unowned, so what the Job
+ * Details tab reports is the register's own answer, not the window's guess. The window offers no Run Now
+ * button because the reference product does not have one either.
  */
 export async function runDueJobServices(
   transport: ApiTransport,
@@ -1031,6 +1054,25 @@ export function jobServiceRunRefusalMeaning(detail: string): string | null {
   }
   if (detail === "JOB_SERVICE_SERVER_COMPONENT_NOT_INSTALLED") {
     return "The Job Service Server component is not installed in this deployment (Ch.11 note).";
+  }
+  // What a composed deployment can record instead, now that the legs run through the project's own
+  // routes: an engine that is not reachable, a tick nobody authenticated, a log with nowhere to go.
+  if (detail === "JOB_SERVICE_LEG_SESSION_REQUIRED") {
+    return "The tick that ran this job carried no authenticated session, so the service refused to run unowned (Ch.14, Application User Login Name).";
+  }
+  if (detail === "JOB_SERVICE_LEG_ROUTE_UNAVAILABLE") {
+    return "The job was asked of a route family this deployment does not serve, so no engine accepted the work.";
+  }
+  if (detail === "JOB_SERVICE_LOG_SINK_UNSET") {
+    return "The job ran, and Log to File had nowhere to write: this deployment set no job log root (Ch.11 Log to File).";
+  }
+  if (detail === "JOB_SERVICE_LOG_PATH_ESCAPE") {
+    return "The row's Log File Name points outside the deployment's job log root, so the log was refused (Ch.11 Log to File).";
+  }
+  const engine = /^JOB_SERVICE_ENGINE_UNAVAILABLE(?::([a-z_]+))?$/.exec(detail);
+  if (engine) {
+    const words = JOB_SERVICE_TYPE_WORDS[engine[1] ?? ""] ?? engine[1] ?? "this service type";
+    return `No engine is reachable for ${words} in this deployment, so the row records the refusal instead of a run (Ch.11 note).`;
   }
   return detail.length > 0 ? detail : null;
 }

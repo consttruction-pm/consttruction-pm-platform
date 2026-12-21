@@ -278,7 +278,7 @@ def test_a_service_running_on_the_sqlite_register_round_trips_every_write(
     svc = JobServiceService(
         register,
         clock=lambda: TODAY,
-        dispatcher=lambda job, projects: JobServiceRunResult("ok", f"ran {len(projects)}"),
+        dispatcher=lambda job, projects, run_as: JobServiceRunResult("ok", f"ran {len(projects)}"),
     )
     row = svc.add("T1", job_name="Weekly", service_type="schedule", run_job="every_week",
                   weekday=0, run_time="02:00", timezone_name="UTC")
@@ -507,7 +507,7 @@ def test_a_live_postgres_database_holds_the_row_the_service_wrote(pg_connection)
     svc = JobServiceService(
         register,
         clock=lambda: TODAY,
-        dispatcher=lambda job, projects: JobServiceRunResult("ok", f"ran {len(projects)}"),
+        dispatcher=lambda job, projects, run_as: JobServiceRunResult("ok", f"ran {len(projects)}"),
     )
     row = svc.add(
         tenant, job_name="Live weekly", service_type="schedule", run_job="every_week",
