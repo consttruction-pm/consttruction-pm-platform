@@ -9028,8 +9028,11 @@ runtime, so the runner dispatched a fifth time on the tip this register is commi
 testedCodeSha=59b3dd37b` for `code-separator-ceilings-v26/witness.json` (`VERDICT ok artifacts=1 red=0
 fixtures_skipped=0 expect=59b3dd37b`, captured 2026-12-21T05:14:01.689Z, `CUBI_TESTED_CODE_SHA=59b3dd37b…`,
 run created 05:12:33Z and completed 05:14:33Z), so the harness, bundle and preview runtime the runner
-drove - including ADM-004f's nine new runtime lines - are the ones that land. Only this register's own
-line numbers move after `59b3dd37b`.
+drove - including ADM-004f's nine new runtime lines - are the ones that land. The only commits after
+`59b3dd37b` are this register's own line-number re-pins and `784f4bfde` (#2642), which repairs three
+harnesses line 2 owns and adds a Python boot-contract test: `git diff --name-only 59b3dd37b HEAD --
+apps/web/src src/construction_pm apps/web/e2e/code-separator-ceilings-v26.mjs` returns nothing, so the
+bundle the fifth dispatch loaded and the harness it drove are byte-identical on the landing tip.
 
 **The one product change.** The dictionary note #2627 ships named one coordinate twice and disagreed
 with itself: the English half printed "(Help p. 38)" and the Persian half "(Help ص ۵)" for the same
@@ -9108,10 +9111,11 @@ defect worth keeping: `stampWitnessReport` (witness-boot.mjs:74-82) certified th
 scenarios as `status=passed scenarios=3`, which the CI verdict step would read as GREEN, so the harness
 now records each scenario that did not complete as a failed leg before stamping (legs 3-6 reported
 `scenarios=6 pass=4 fail=2` instead), and `ci-witness-verdict.mjs` refused leg 7's stale file with
-`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. Main moved eight times under this branch
+`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. Main moved nine times under this branch
 (`11c283e80`, `3ea8a896d` / CB-58, `2527aed38` / SC-42, `2733cdb36` / ACT-015, `32262b5d1` / WS-003,
-`0751e1680` / SC-43, `547a4c054` / L3 group 6, `c303e6b3b` / ADM-004f), and the gate ran on every
-combined tip; the last is `e553314ce` (parents `9baefcfb8`, `c303e6b3b`), `HEAD..origin/main` = 0,
+`0751e1680` / SC-43, `547a4c054` / L3 group 6, `c303e6b3b` / ADM-004f, `784f4bfde` / #2642), and the gate
+re-ran on every combined tip that moved a file this row measures; the last is `c4d999bb6` (parents
+`ad65aa5cc`, `784f4bfde`), `HEAD..origin/main` = 0,
 `git status --porcelain --untracked-files=no` empty - the only untracked paths are two scratch scripts
 another line left under `docs/workspace/evidence/`, untouched here - and the carry is
 proved by blob both ways:
@@ -9149,7 +9153,14 @@ boots, now `8f92487ac54…` where SC-43 had left it at `3868275194d…` - so the
 `e553314ce`, while `main.ts` stayed `134c62f3fe7…` and this row's dialogs, harness and dictionary-test
 blobs did not move at all. That 293-line growth is also what leaves one pointer in this row's own dictionary
 leg stale: the General-tab notice it names as `workspace-administration.ts:5862` prints at `:6113` on the
-merged tree, and row 85, which touches that test file next, re-pins it.
+merged tree, and row 85, which touches that test file next, re-pins it. The ninth move (#2642,
+`784f4bfde`) is the first to change `apps/web` without changing anything this row measures: it puts
+`activity-details-behavior-v26.mjs`, `activity-gantt-overlays-v26.mjs` and `gantt-bar-styles-v26.mjs` on
+the `ensurePreview` boot path and lands `tests/test_witness_ci_boot_contract.py` (133 lines, four legs
+with four planted mutants, two single-rule mutants and one reverse control over every `-v26.mjs` in the
+tree). None of that is imported by this harness, whose own blob is `175f22f43ed…` on both sides of the
+merge, so the client gate was carried rather than re-run, and it is CI's python legs that read this
+branch's harnesses against the new contract.
 `workspace-dialogs.ts` lands as `4f0e654abb5`, not as this branch's `8c1002b147d`:
 ACT-015 retypes `activityTopLayout` to the print model's own union in the same file, and the merge keeps
 both - that type change plus this row's six citation sites, which still print 72 on the combined tree and
@@ -9229,4 +9240,4 @@ Ch.2 Top Layout toolbar family, which is the third route to that same pane. Prod
 harness only as a committed test. The living section above the limit does not move: the limit stays
 396, the headings of rows 76 to 83 stay at 8226, 8328, 8418, 8558, 8632, 8737, 8803 and
 8874, and this row's heading sits at 8997 among 84 `## ` headings in
-9232 lines.
+9243 lines.
