@@ -1306,8 +1306,12 @@ WS-009, ACT-015 and ADM-004g's summarization-spread removal) auto-merged with no
 only edit to the two runtimes is SCH-003's `P6RelationshipLagAPI` composition (+17 production,
 +15 preview lines, none of them at an assistant call site), so no capability id moves — the
 composition probe re-run on that tree prints the same **36 / 37 / 13** keyword counts and the
-preview still advertises **61** — but it does push the cited lines down by sixteen and fourteen,
-which is the whole reason for the re-pin commit that follows.
+preview still advertises **61** — but it does push the cited lines down, which is the whole reason for
+the re-pin commit that follows. The shift is hunk arithmetic rather than a guess: production's +17/−0
+arrives at `:175`, `:1451` and `:2406`, so every anchor between the second and third (the re-pinned
+`:1495`→`:1511`, `:1703`→`:1719`, `:1751`→`:1767`, `:1824`→`:1840` and this slice's own `:1481`) moves
+by sixteen, while preview's +15/−0 arrives
+at `:430`, `:2257` and `:3137`, so its `:2124`/`:2138` move by one and its `:2588`/`:2723` by fourteen.
 
 The second merge (`6c5e7cbaf` onto `faad0fe6a`, SCH-003b #2656) resolved nothing by hand, and that
 is measured rather than asserted: `git merge-tree --write-tree origin/main HEAD` predicted
@@ -1367,8 +1371,10 @@ canonical project read service exists to bind a read tool to, only per-window AP
   answered with an ungrouped page.
 - Tests, per leg and never summed, every leg **re-run on the second merged tree** (`6c5e7cbaf`, whose
   `HEAD^{tree}` equals the predicted `8a5896df2…`) and each exiting 0 with its tally read out of that
-  run's progress records, cross-checked against pytest's own summary lines for three legs (68 / 52 /
-  291): `tests/test_ai_action_workspace_tools.py` **50 passed**;
+  run's progress records — the log carries no `N passed` line because the chain runs pytest under
+  `-q -q` — with every sampled figure re-derived independently by `--collect-only -q`, which prints
+  **50** for the workspace module, **8 + 9** for the registry pair, **68**, **59**, **10** and **291**:
+  `tests/test_ai_action_workspace_tools.py` **50 passed**;
   `tests/test_ai_action_tool_registry.py` + `tests/test_ai_action_wbs_read_tools.py` **17 passed**;
   `tests/architecture/test_production_runtime_workspace_wiring.py` **5 passed** (including the two
   preview boots, ~50 s);
@@ -1376,7 +1382,7 @@ canonical project read service exists to bind a read tool to, only per-window AP
   `tests/test_mcp_server_composition.py` + `tests/test_mcp_http_production_composition.py` **22 passed**;
   `tests/architecture/test_production_runtime_progress_wiring.py` +
   `tests/architecture/test_production_runtime_knowledge_wiring.py` **10 passed**;
-  `tests/test_ai_action_data_date_tools.py` **37 passed** — the incoming commit's own assistant-module
+  `tests/test_ai_action_data_date_tools.py` **10 passed** — the incoming commit's own assistant-module
   suite, listed rather than trusted because #2656 edits the module whose Table anchor this slice
   re-pins, so the re-pin and that module have to be true of one tree;
   `tests/test_ai_assistant_orchestration.py` + `tests/test_ai_workbench_orchestration.py` +
