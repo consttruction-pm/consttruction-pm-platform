@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from pathlib import Path
 from datetime import datetime, timezone
 
 import pytest
@@ -1146,3 +1147,403 @@ def test_forget_all_and_the_user_withdrawal_over_http(tmp_path) -> None:
         assert json.loads(body)["status"] == CONSENT_STATUS_UNRESPONDED
     finally:
         runtime.close()
+
+# ------------------------------------ the Email button of that tab (ch.12 printed p.3)
+
+
+def test_the_email_button_records_the_audience_it_names() -> None:
+    """ch.12 printed p.3: "To email users who have rejected or not responded to
+    a consent notice click Email."
+
+    The page names the button and its audience and says nothing about what the
+    platform then does, so the platform's answer is the record of the request: which
+    notice type, which administrator, how many users the tab was naming. Delivery
+    would need the mail settings the register has no row for (row 113).
+    """
+
+    store = _store()
+    _save(store, _notice())
+    recorded = store.record_consent_email_request(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        consent_type="login_page",
+        actor_id="admin-1",
+        occurred_at=NOW,
+        recipients=("u-1", "u-2", "u-3"),
+    )
+    assert recorded == 3
+    emails = [
+        event
+        for event in store.audit_history(TENANT, PROJECT)
+        if event.action == "email"
+    ]
+    assert [
+        (event.entity_kind, event.entity_id, event.actor_id, event.revision, event.details)
+        for event in emails
+    ] == [("consent_notice", "login_page", "admin-1", 1, "3")]
+    # Recording a request moves nobody's status: the tab still reads the same rows.
+    assert dict(
+        (user, status)
+        for user, status, _ in store.list_user_consent_status(
+            TENANT, PROJECT, "login_page"
+        )
+    ) == {}
+
+
+def test_emailing_the_audience_is_an_admin_action_claiming_no_delivery() -> None:
+    service, _ = _service_store()
+    service.save_consent_notice(
+        _notice(),
+        expected_revision=0,
+        context=_admin(),
+        actor_id="admin-1",
+        occurred_at=NOW,
+    )
+    service.record_consent_answer(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        consent_type="login_page",
+        decision="rejected",
+        context=_member("u-1"),
+        occurred_at=NOW,
+    )
+    with pytest.raises(AdministrationAuthorizationError):
+        service.email_consent_notice(
+            tenant_id=TENANT,
+            project_id=PROJECT,
+            consent_type="login_page",
+            recipients=("u-1",),
+            context=_member("u-1"),
+            actor_id="u-1",
+            occurred_at=NOW,
+        )
+    with pytest.raises(AdministrationAuthorizationError):
+        service.email_consent_notice(
+            tenant_id=TENANT,
+            project_id=PROJECT,
+            consent_type="login_page",
+            recipients=("u-1",),
+            context=_admin("admin-2"),
+            actor_id="admin-1",
+            occurred_at=NOW,
+        )
+    with pytest.raises(AdministrationPersistenceError):
+        service.email_consent_notice(
+            tenant_id=TENANT,
+            project_id=PROJECT,
+            consent_type="not_a_printed_type",
+            recipients=("u-1",),
+            context=_admin(),
+            actor_id="admin-1",
+            occurred_at=NOW,
+        )
+    receipt = service.email_consent_notice(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        consent_type="login_page",
+        # The same user named twice, and a blank, are one recipient.
+        recipients=("u-1", "u-1", ""),
+        context=_admin(),
+        actor_id="admin-1",
+        occurred_at=NOW,
+    )
+    assert receipt == {
+        "emailed": False,
+        "delivered": False,
+        "transport": "none",
+        "consent_type": "login_page",
+        "label": CONSENT_TYPE_LABELS["login_page"],
+        "recipients": 1,
+        "recipient_ids": ["u-1"],
+    }
+
+
+def test_the_postgres_email_twin_writes_one_audit_row_and_no_commit() -> None:
+    connection = FakeConnection(Result())
+    named = PostgresAdministrationStore(connection).record_consent_email_request(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        consent_type="download_data",
+        actor_id="admin-1",
+        occurred_at=NOW,
+        recipients=("u-1", "u-2"),
+    )
+    assert named == 2
+    assert len(connection.calls) == 1
+    sql, params = connection.calls[0]
+    assert "INSERT INTO project_administration_audit" in sql
+    assert "?" not in sql and sql.count("%s") == 9
+    assert params[:5] == (TENANT, PROJECT, "consent_notice", "download_data", "email")
+    assert params[-1] == "2"
+    assert "commit" not in "".join(sql for sql, _ in connection.calls).lower()
+
+
+def test_the_email_button_over_http_addresses_the_rows_the_tab_shows(tmp_path) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        viewer = runtime.sessions.create(DEMO_USERS_BY_ROLE["viewer"])
+        _http(
+            runtime,
+            "PUT",
+            f"{_ADMIN_BASE}/consent/download_data",
+            body={
+                "message": "Exporting leaves P6 with your data.",
+                "is_enabled": True,
+                "expected_revision": 0,
+            },
+            cookie=admin.session_id,
+        )
+        _http(
+            runtime,
+            "POST",
+            f"{_ADMIN_BASE}/consent/answer",
+            body={"consent_type": "download_data", "decision": "rejected"},
+            cookie=viewer.session_id,
+        )
+        _http(
+            runtime,
+            "POST",
+            f"{_ADMIN_BASE}/consent/answer",
+            body={"consent_type": "download_data", "decision": "accepted"},
+            cookie=admin.session_id,
+        )
+        # A member may not even record the request.
+        status, body = _http(
+            runtime,
+            "POST",
+            f"{_ADMIN_BASE}/consent/email",
+            body={"consent_type": "download_data"},
+            cookie=viewer.session_id,
+        )
+        assert status == 403, body[:300]
+        status, body = _http(
+            runtime,
+            "POST",
+            f"{_ADMIN_BASE}/consent/email",
+            body={"consent_type": "download_data"},
+            cookie=admin.session_id,
+        )
+        assert status == 200, body[:300]
+        receipt = json.loads(body)
+        assert receipt["delivered"] is False
+        assert receipt["emailed"] is False
+        assert receipt["transport"] == "none"
+        status, body = _http(
+            runtime,
+            "GET",
+            f"{_ADMIN_BASE}/consent/acceptance?consent_type=download_data",
+            cookie=admin.session_id,
+        )
+        grid = json.loads(body)
+        # The audience is the tab's own rows, so the receipt and the screen agree.
+        assert receipt["rejected"] == grid["counts"]["rejected"] == 1
+        assert receipt["recipients"] == (
+            grid["counts"]["rejected"]
+            + grid["counts"][CONSENT_STATUS_UNRESPONDED]
+        )
+        assert DEMO_USERS_BY_ROLE["viewer"].user_id in receipt["recipient_ids"]
+        # The user who Accepted is not in the audience the page names.
+        assert DEMO_USERS_BY_ROLE["admin"].user_id not in receipt["recipient_ids"]
+    finally:
+        runtime.close()
+
+# ------------------------- the pages this file quotes, addressed by their own footers
+
+
+ADMINISTRATION_CORPUS = (
+    Path(__file__).resolve().parents[1] / "docs" / "reference" / "help"
+    / "administration-v26" / "pages.txt"
+)
+ENGINEERING_CORPUS = (
+    Path(__file__).resolve().parents[1] / "docs" / "reference" / "help"
+    / "engineering-v26" / "pages.txt"
+)
+CLIENT_SOURCE = (
+    Path(__file__).resolve().parents[1] / "apps" / "web" / "src"
+    / "workspace-administration.ts"
+)
+
+# The two procedure steps that open each tab, and the three bullets of the audit page.
+CONFIGURING_STEP = "3. Click the Consent Notice tab."
+AUDITING_STEP = "3. Click the Status of User Acceptance tab."
+EMAIL_BULLET = (
+    "To email users who have rejected or not responded to a consent notice click Email."
+)
+PRINT_BULLET = (
+    "To print a list of all users and their consent status click Print."
+)
+FORGET_BULLET = (
+    "To reset all users status of this consent notice type, click Forget All User Acceptance."
+)
+
+# The field-help sentences the shipped controls are labelled from.
+CONSENT_FIELD_PAGE = "Consent Type: Select the type of consent notice to configure."
+CONSENT_FIELD_SENTENCES = (
+    "Enable consent notice: Click to enable the consent notice.",
+    "Consent Message Editor",
+    "Add resources: Enables you",
+    "Add users: Enables you",
+    "Download data: Enables you",
+    "Login page: Enables you",
+    "Visualizer login: Enables you",
+)
+ACCEPTANCE_FIELD_PAGE = "Print: Prints the user acceptance grid."
+ACCEPTANCE_FIELD_SENTENCES = (
+    "Personal Name: The name of the user.",
+    "Status: Shows whether the user has Accepted, Rejected, or Not Responded to this consent notice type.",
+    "Modified Date: Shows the date that the user Accepted or Rejected this consent notice type.",
+    "User Email Address: The email address for the user.",
+    "Office Phone: The phone number for the user.",
+    "Email: Enables you to send an email to the selected users who have rejected this consent notice type.",
+    "Forget All User Acceptance: Sets the acceptance status for all users to Not Responded for this consent notice type.",
+)
+
+
+def _pages(path: Path) -> list[str]:
+    """The document's pages, whitespace-normalised so a wrapped sentence compares whole."""
+
+    return [
+        " ".join(chunk.split())
+        for chunk in path.read_bytes().decode("utf-8", errors="replace").split("\f")
+    ]
+
+
+def _the_only_page(pages: list[str], sentence: str) -> int:
+    """The one page of this guide that prints the sentence, or a failure naming the others."""
+
+    hits = [index for index, page in enumerate(pages, 1) if sentence in page]
+    assert len(hits) == 1, f"{sentence[:52]!r} is on {len(hits)} pages: {hits}"
+    return hits[0]
+
+
+def test_the_two_procedure_pages_carry_their_own_sentences() -> None:
+    """ch.12 printed p.2 configures and printed p.3 audits; neither borrows the other.
+
+    G57530-01 numbers this chapter from one, so the two consent topics are printed pp. 2-3 of
+    3, and G57535-02 repeats them on ch. 12 printed pp. 2-3 of 49. The page address is the
+    footer the page itself prints. Email, Print and Forget All are on the audit page alone -
+    the configuring page never names them - which is why the Email button belongs to the
+    Status of User Acceptance tab rather than to the notice being written.
+    """
+
+    assert ADMINISTRATION_CORPUS.exists(), ADMINISTRATION_CORPUS
+    assert ENGINEERING_CORPUS.exists(), ENGINEERING_CORPUS
+    admin = _pages(ADMINISTRATION_CORPUS)
+    engineering = _pages(ENGINEERING_CORPUS)
+
+    configure = _the_only_page(admin, CONFIGURING_STEP)
+    auditing = _the_only_page(admin, AUDITING_STEP)
+    assert auditing == configure + 1, (configure, auditing)
+    assert "Page 2 of 3" in admin[configure - 1], admin[configure - 1][-90:]
+    assert "Page 3 of 3" in admin[auditing - 1], admin[auditing - 1][-90:]
+    for step in (
+        "4. Select a consent type from the list.",
+        "Select Enable Consent Notice to allow the notice to be shown to users of the selected consent type.",
+        "5. Continue to configure consent notices for other consent types.",
+    ):
+        assert step in admin[configure - 1], step
+    for sentence in (
+        EMAIL_BULLET,
+        PRINT_BULLET,
+        FORGET_BULLET,
+        "4. Select a consent notice type from the list.",
+    ):
+        assert sentence in admin[auditing - 1], sentence
+        assert sentence not in admin[configure - 1], sentence
+
+    eng_configure = _the_only_page(engineering, CONFIGURING_STEP)
+    eng_auditing = _the_only_page(engineering, AUDITING_STEP)
+    assert eng_auditing == eng_configure + 1, (eng_configure, eng_auditing)
+    assert "Chapter 12" in engineering[eng_configure - 1]
+    assert "Chapter 12" in engineering[eng_auditing - 1]
+    assert "Page 2 of 49" in engineering[eng_configure - 1]
+    assert "Page 3 of 49" in engineering[eng_auditing - 1]
+    for sentence in (EMAIL_BULLET, PRINT_BULLET, FORGET_BULLET):
+        assert sentence in engineering[eng_auditing - 1], sentence
+        assert sentence not in engineering[eng_configure - 1], sentence
+
+
+def test_the_field_help_pages_name_the_controls_cubi_ships() -> None:
+    """ch.14 printed p.38 is the Consent Notice tab, printed p.168 the acceptance tab.
+
+    The two field-help pages are where the five consent types, the five grid columns and the
+    three commands are labelled, so they are the wording the client has to match. Two of the
+    sentences are the reason both ledger rows stay PARTIAL rather than MATCH: p. 38 names a
+    Consent Message Editor for text CUBI stores plain, and p. 168 says Email acts on 'the
+    selected users' where this tab offers no row selection.
+    """
+
+    engineering = _pages(ENGINEERING_CORPUS)
+    fields = _the_only_page(engineering, CONSENT_FIELD_PAGE)
+    assert "Chapter 14" in engineering[fields - 1]
+    assert "Page 38 of 187" in engineering[fields - 1], engineering[fields - 1][-90:]
+    for sentence in (CONSENT_FIELD_PAGE,) + CONSENT_FIELD_SENTENCES:
+        assert sentence in engineering[fields - 1], sentence
+    assert [CONSENT_TYPE_LABELS[t] for t in CONSENT_TYPES] == [
+        "Add resources",
+        "Add users",
+        "Download data",
+        "Login page",
+        "Visualizer login",
+    ], CONSENT_TYPE_LABELS
+
+    grid = _the_only_page(engineering, ACCEPTANCE_FIELD_PAGE)
+    assert grid != fields, (grid, fields)
+    assert "Chapter 14" in engineering[grid - 1]
+    assert "Page 168 of 187" in engineering[grid - 1], engineering[grid - 1][-90:]
+    for sentence in (ACCEPTANCE_FIELD_PAGE,) + ACCEPTANCE_FIELD_SENTENCES:
+        assert sentence in engineering[grid - 1], sentence
+
+    client = CLIENT_SOURCE.read_bytes().decode("utf-8")
+    for printed in (
+        "Personal Name",
+        "Status",
+        "Modified Date",
+        "User Email Address",
+        "Office Phone",
+        "Consent Message",
+        "Enable Consent Notice",
+        "Forget All User Acceptance",
+    ):
+        assert f'say("{printed}"' in client, printed
+
+
+def test_the_email_button_passes_the_grid_failure_through(tmp_path) -> None:
+    """An unreadable acceptance tab is the answer Email gives, not an empty audience.
+
+    ch.12 printed p.3 makes the button act on the rows of that tab, so when the tab
+    cannot be read the verb has no audience to name. It composes the very grid the GET
+    returns and hands its failure back untouched: same status, same code, and no receipt
+    keys. The guard is what this test breaks - without it the read failure is indexed
+    for rows outside the verb's own try and the operator gets a crash instead of the
+    refusal the tab itself shows.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        read_status, read_body = _http(
+            runtime,
+            "GET",
+            f"{_ADMIN_BASE}/consent/acceptance?consent_type=cookies",
+            cookie=admin.session_id,
+        )
+        assert read_status == 400, read_body[:400]
+        status, body = _http(
+            runtime,
+            "POST",
+            f"{_ADMIN_BASE}/consent/email",
+            body={"consent_type": "cookies"},
+            cookie=admin.session_id,
+        )
+        assert status == read_status, (status, body[:400])
+        refused = json.loads(body)
+        assert refused["code"] == json.loads(read_body)["code"] == (
+            "INVALID_ADMIN_CONSENT_TYPE"
+        ), (refused, read_body[:300])
+        for key in ("recipients", "delivered", "transport", "recipient_ids"):
+            assert key not in refused, key
+    finally:
+        runtime.close()
+

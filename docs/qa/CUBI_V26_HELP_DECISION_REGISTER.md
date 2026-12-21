@@ -1164,6 +1164,70 @@ tells the tab which of the two cases it is showing.
 
 Evidence: `::test_the_acceptance_grid_joins_the_users_it_must_show`.
 
+### D-510 — What does the Email button leave behind, and what does Print do offline?
+
+Help answer — ch.12 printed p.3, whose own footer is "Page 3 of 3" (G57530-01;
+G57535-02 repeats it on ch.12 printed p.3 of 49, and ch.14 printed p.168 of 187 labels
+the same three commands):
+
+> "To email users who have rejected or not responded to a consent notice click Email."
+> "To print a list of all users and their consent status click Print."
+
+and from the field page:
+
+> "Email: Enables you to send an email to the selected users who have rejected this
+consent notice type."
+
+The two pages name the button and its audience but nowhere define what a send is in the
+data, and this product has no mail transport at all - register row 113 "Enter email
+settings" is a GAP - so D-505's "the administration surface sends nothing" had to
+become a concrete record rather than a refusal.
+
+Decision: **Email records, and says so.** The verb writes one `project_administration_
+audit` row in the shape Forget All already uses (`record_consent_email_request`,
+src/construction_pm/administration_persistence.py:1507 Protocol, SQLite :3198, Postgres
+:4663 - entity_kind `consent_notice`, entity_id the type, action `email`, details the
+audience size) and answers `emailed: false, delivered: false, transport: "none"`, which
+is the convention status_update.py:1242 already keeps for Send Email (`"delivered":
+False` at :1269). A receipt that claimed a send would be the product inventing an
+action it does not have; a silent no-op would be the button Help prints not existing.
+The client states the refusal in its own notice, so the administrator reads the same
+truth the record holds.
+
+Decision: **Print is the window, not a write.** D-507 ruled Print has no endpoint and
+this unit kept it: the button hands the table the tab already painted to the host's own
+print dialog (`options.print`, else `window.print` - the two places CUBI prints today,
+apps/web/src/enterprise/pages/records.ts:240 and apps/web/src/main.ts:3635), and a
+runtime with neither repaints with "This window cannot open a print dialog."
+(apps/web/src/workspace-administration.ts:738, :7076, :7655-7685). A dead button is the
+one answer the operator cannot act on.
+
+Decision: **the audience is derived, not recomputed.** `AdministrationApi.
+consent_email_request` (src/construction_pm/administration_api.py:847-900) composes the
+grid the GET returns and emails exactly the rows it paints as Rejected or Not Responded,
+never Accepted, and hands a failed read straight back as the answer - so the receipt and
+the screen cannot disagree. Where the pages differ, ch.14 printed p.168's "the selected
+users" is the field describing a default selection and ch.12 printed p.3 is the
+procedure giving the button its purpose; D-505 already ranked them, and this tab offers
+no row selection, so the audience is the whole not-Accepted list of the page.
+
+Two clauses stay unsatisfied and are recorded rather than worked around: p.38 of ch.14
+names a Consent Message Editor for text CUBI stores plain (D-507 keeps it as entered),
+and no action outside the Administration read - login, add resource, add user, download
+data, Visualizer - blocks on a stored answer yet. That is why both consent rows of the
+ledger are PARTIAL and not MATCH.
+
+Evidence: `tests/test_admin_consent_notices_v26.py::test_the_email_button_records_the_
+audience_it_names`, `::test_the_email_button_over_http_addresses_the_rows_the_tab_shows`,
+`::test_the_email_button_passes_the_grid_failure_through`, and in
+`apps/web/src/workspace-administration.test.ts` "a member gets Print on the acceptance
+tab but not the write commands" and "a window that cannot print says so instead of
+looking idle". Twelve shipped guards broken one at a time on this tree, each file
+restored byte-identically after its leg: eleven reddened on the first pass, and the
+twelfth - deleting the grid-failure pass-through - stayed green, which is how the
+pass-through leg came to exist and why a green mutant is treated as a hole in the tests
+rather than as a spare line of code.
+
 ---
 
 ## Unit 4 — Financial Periods and its calendar (inferences re-checked against Help)
@@ -1213,6 +1277,210 @@ ch.12 printed pp.21, 22, 23, 24 repeat: "You must have the Add/Edit/Delete Finan
 Period Calendars global privilege to add or edit data in the Financial Periods dialog
 box." Implemented as `global.add_edit_delete_financial_period_calendars` behind
 `AdministrationAPI.security_write_allowed`.
+
+---
+
+## هشت ردیف «نیازمند تصمیم مالک» — تصمیم‌گیری از Help v26 (2026-12-21)
+
+دستور مالک: این هشت ردیف بر مبنای Help v26 حل می‌شوند، نه با انتظار برای تصمیم مالک؛ فقط
+جایی که Help روشن پاسخ نمی‌دهد یا با واقعیت استقرار در تضاد است، سؤال باز می‌ماند. این بخش
+همان حل‌ها را با نقل‌قول و شمارهٔ صفحهٔ چاپی ثبت می‌کند و از صف کار فنی جداست.
+
+| ردیف (خط ماتریس) | پاسخ Help | تصمیم | کار بعدی | سؤال باز برای مالک |
+| --- | --- | --- | --- | --- |
+| RPT-001 (98) | دارد | print/preview و aggregateها الزام Help‌اند؛ زمان‌بندی درون‌برنامه‌ای الزام نیست | RPT-001b/c (خط گزارش‌دهی) | نه |
+| REF-002 (109) | دارد | سطح دسترسی ماژول باید بر privilege پیشی بگیرد | مالکیت اجرا: خط ۲ | نه |
+| REF-003 (110) | دارد | انتخاب OBS در زمان ساخت reflection لازم است | مالکیت اجرا: خط ۲ | نه |
+| TRK-003 (126) | — | تصمیم مالک ندارد؛ سقفش شاهد مرورگر خط ۱ است | شاهد خط ۱ | نه |
+| PUB-001 (129) | دارد/تعارض | Graphics و Reports tabs الزام Help‌اند؛ Publish Directory با مدل استقرار می‌جنگد | PUB-001b/c + یک سؤال مالک | بله (فقط publish directory) |
+| ADM-004 (130) | — | تصمیم Help لازم نیست؛ فقط شاهد مرورگر | کلیک مالک (نام‌گذاری‌شده) | نه |
+| ADM-005 (131) | دارد | D1، D2، D3، D5، D6 با Help بسته شد؛ D4 سکوت Help است با مسیر محافظه‌کارانه | ADM-005b (notebook notes) | فقط اولویت D3 |
+| ADM-006 (132) | دارد | جاروب اصطلاحات الزام Help است، نه تصمیم مالک | ADM-006c | نه |
+
+### D-700 — ADM-005 D1: "launch" یعنی محصول نشانی را باز می‌کند؛ ربطی به اجرای برنامه بیرونی ندارد
+
+ch.12 printed p.4 of 49 (`engineering-v26/pages.txt:24735-24737`): "You can create a list of
+websites that users can launch from user defined fields (UDFs), projects websites, and Notebook
+topics, by double clicking on the website and selecting Launch." ch.14 printed p.62 of 187
+(`:31250`) adds "Checkbox: Marked websites are launchable by users." Help names the observable
+result — the marked site becomes openable — and says nothing about a process being spawned. A
+browser-served deployment satisfies that sentence with the shell's own navigation call
+(`window.open(url, "_blank", "noopener,noreferrer")`, the same call `apps/web/src/main.ts:3616`
+uses for Help itself). **D1 is closed by Help.** The coupling this row recorded to TOOLS-003's row
+113 is dropped: that row launches an administrator-defined *executable* ("Tools > Launch
+Application"), which a web application cannot start without a native handler; the two rows share
+the word "launch", not the requirement, so they no longer move together.
+
+### D-701 — ADM-005 D2: "sortable" describes the list's display, not the stored order
+
+ch.14 printed p.62 of 187 (`:31251-31252`): "Site list: Displays a sortable list of sites you want
+to allow users to be able to launch. You can edit a website in this list by double clicking on it."
+Help asks for a sortable *display* and for in-place edit; it never says the sorted order is the
+stored order, and the write path is a whole-list replace, so a header click cannot rewrite the
+register. **D2 is closed by Help exactly as built** — no owner decision.
+
+### D-702 — ADM-005 D3: Notebook topics are stored objects, and Help prints both halves
+
+The dictionary is Help's own admin surface: ch.12 printed p.17 of 49 (`:25471-25472`) says "Use
+notebooks to set up general categories for activity, project, EPS, and WBS notes. You can assign
+notebooks in any project.", and p.18 of 49 (`:25486-25487`) "Mark the checkbox in the appropriate
+column to make the new notebook available in EPS, Project, WBS, or Activity views." The note body
+is stored too: ch.6 printed p.67 of 68 (`:14313-14315`) walks "Display Activity Details, then click the
+Notebook tab." after "Select the activity to which you want to assign a note." So the third surface
+of the clickable-website sentence is a persisted note under a persisted topic.
+
+Product state measured on this tree: the **topic dictionary exists server-side** —
+`src/construction_pm/administration_persistence.py:240` carries `notebook_topic` in the category
+kinds, `:311-312` its code and label, `:361-365` the four per-view booleans (`eps`, `project`,
+`wbs`, `activity`) — consumed by `apps/web/src/workspace-administration.ts` and witnessed by
+`tests/test_admin_categories_v26.py`. The **note object does not**: no table stores an activity,
+project, WBS or EPS note under a topic (the only `note` column in the expense DDL,
+`src/construction_pm/p6_expense_repository.py:69`, belongs to a different object), and
+`apps/web/src/workspace-activity-details.ts:1568` states the read model keeps notes browser-local.
+
+**D3 is therefore closed by Help as a requirement, and reopened only as a scheduling question.**
+The behaviour is not the owner's to invent; the work is a bounded unit — call it ADM-005b — that
+stores a notebook note per subject with its topic, then lets the launch gesture bind on that
+surface. What remains for the owner is priority, not semantics: whether ADM-005b is funded before
+the rest of the line-3 queue. ADM-005's matrix status is unchanged by this entry: it stays
+`WIRED_WRITE`, because the gesture still reaches two of Help's three surfaces.
+
+### D-703 — ADM-005 D4 and D6: server owns availability, and %20 is Help's own encoding
+
+D4 (who decides a site is launchable) is Help-silent about mechanism, and the conservative reading
+stands and is recorded as such: the browser decides only a token's shape, and every verdict comes
+from the server, failing closed. D5 and D6 are Help-explicit. D5 — p.4 of 49 (`:24738-24739`) and
+p.62 of 187 (`:31248-31249`) both print "For any text field in edit mode, users can right click on
+the website, then choose to either launch or copy the site." with no condition on the copy verb, so
+copy is offered independently of launchability exactly as built. D6 — p.62 of 187
+(`:31256`) prints "Website paths cannot contain spaces. You can include %20 in a path to represent
+a space.", so the stored value is kept raw in both directions, as the route comment says. **No
+owner decision remains on D4-D6.**
+
+### D-704 — ADM-006 D-612: the terminology sweep is a Help requirement, not a surface decision
+
+ch.12 printed p.9 of 49 (`:25018-25020`): "The industry type determines the terminology and default
+calculation settings that display in P6 Professional." The same page's table (`:25026-25035`)
+prints the mapping it means — Engineering and Construction and Utilities, Oil, and Gas take "Budgeted
+Units Budgeted Cost" plus "Original Duration"; Government, Aerospace, and Defense and
+High-Technology, Manufacturing take "Planned Units Planned Cost Planned" plus "Duration" — and the
+column "Default startup window in P6 Professional" splits Activities window from Projects window.
+p.10 of 49 (`:25070-25079`) repeats the table, and the Note at `:25060-25063` fixes *when* a change
+applies: "the new industry setting is immediately effective for new users. However, the change will
+not take effect for users who have logged in since it was last set."
+
+D-612 held this as "a real surface decision, not a decorative control". Help removes the decision:
+the labels are the requirement. What remains is engineering, registered as unit **ADM-006c**:
+consume the stored `industry_terminology` (`budgeted` or `planned`) in the activity surfaces that
+today print one neutral "Budgeted or Planned" string
+(`apps/web/src/workspace-activity-details.ts:964`, `:1297`), consume `industry_startup_window` in
+the window the shell opens, and obey the Note's per-user effectiveness rather than a global switch.
+ADM-006 stays `WIRED_WRITE`, and its acceptance clause keeps naming the un-consumed half; this
+entry changes only who decides — Help, not the owner.
+
+### D-705 — ADM-004: no Help question, one named click step
+
+Nothing in ADM-004's residual is a Help ambiguity: ch.12 printed pp.3-9 and ch.14's field
+definitions supply every field, range and behaviour the row claims, and ADM-004b-g closed the
+sub-items one tab at a time. The only unclosed half is the witness kind: no ADM-004 unit walked the
+dialog in a browser. The exact step, for the owner's own session: **Administration rail → Admin
+Preferences → open the Data Limits, ID Lengths, Time Periods, Online Help and Earned Value tabs in
+a served preview, change one field in each, Save, reload, and confirm the value returns.** Until
+that walk exists the row stays `WIRED_WRITE` and the audit records "Not VERIFIED".
+
+### D-706 — PUB-001: Graphics and Reports tabs are Help requirements; the publish directory genuinely conflicts
+
+The procedure closes with two tabs this build does not offer. ch.10 printed p.3 of 5
+(`:22839-22841`): "Click the Graphics tab and specify which activity or tracking layouts to include
+as graphical reports in the Web site." and "Click the Reports tab and specify which reports to
+include in the Web site." ch.14 printed p.85 of 187 (`:32411-32415`) defines the first: "Include in
+project web site: Mark to include the activity and tracking layouts on the project Web site. Activity
+Layouts: Specify the activity layouts you want to include on the project Web site. Tracking
+Layouts: Specify the tracking layouts you want to include on the project Web site." **Help answers
+this part outright**, so the two residuals become bounded units — PUB-001b (Graphics tab: the
+project's stored activity and tracking layouts published as graphical reports, per layout an include
+flag) and PUB-001c (Reports tab: which stored reports the site carries) — and the row's own text
+already states the window says so. The per-element scheme customizer is a PUB-001d item with the
+same basis (ch.10 names Edit Scheme, p.2 of 5).
+
+One item is a real conflict, and it is the only owner question this row keeps. ch.10 printed p.2 of
+5 (`:22821-22822`) says "In the Publish Directory field, type the full path for the folder in which
+you want to save the project's Web site files", and ch.14 printed p.62's neighbour defines it as
+"The local or network location of the open's project's HTML directory." (`:31951`). A served
+browser product has no operator-visible filesystem of the client's, so CUBI's choice — a
+CUBI-managed site name retrieved from the product's own route — diverges from Help's *letter*
+while keeping its purpose. Per the divergence rule this stays a proposal, not a decision: the row
+keeps `WIRED_WRITE` with the divergence named, and the owner's answer is which of the two the
+product ships (a client-visible folder path implies a desktop/agent capability the deployment does
+not have).
+
+### D-707 — RPT-001: print and aggregates are in Help, and in-app report scheduling is not
+
+Three of the four items the cell lists as absent are Help requirements, and one is not.
+
+Print and preview are explicit. Reporting Guide printed p.1 of 42 (`reporting-guide-v26/pages.txt:214`):
+"You can preview and print reports and you can save reports as text or HTML files." p.4 of 42
+(`:330`), inside "Run a report" steps: "Choose Print Preview, then click OK." p.5 of 42 (`:387`, `:389`): "To preview the report before printing it, choose Print Preview." and
+"To print the report, choose Directly to Printer." The Notes field is part of the output: p.6 of 42
+(`:414-415`) "In the Notes field, you can type report comments. The comments you enter are printed".
+The guide's own contents page lists "Print a report" (p.8), "Print a report batch", "Print features"
+(p.39), "Print a layout or window data" (p.40) and "Select a specific printer to print a layout"
+(p.41) — five print topics, so the absence is a gap of substance, not of wording.
+
+Aggregates are explicit too. p.27 of 42 (`:1538-1539`): "To divide the interval totals by automatic
+increments, based on the date interval selected, in the Averaging section, mark the Calculate
+Average checkbox."; p.33 of 42 (`:1865-1868`): "You can also specify how you want to see summary
+data reported across the timescale; for example, you can select to display data for each timescale
+interval, or period totals only."
+
+Scheduled and recurring report runs are the exception, and Help settles them *against* the row's
+framing. A case-insensitive census of `reporting-guide-v26/pages.txt` answers **0** hits for
+"schedul", and ch.1 of the Engineering Guide printed p.3 of 3 (`:1305-1307`) explains why:
+"Job Services – Jobs cannot be scheduled. However, the user can use the Windows scheduler to invoke
+the command-line interface to import, export, and run batch reports." In v26 the scheduling lives
+outside the product, driven by an operator's scheduler against a command-line interface; the
+Reports window itself offers no recurrence control. **So "no scheduled/recurring runs" is not a
+parity gap and must not be scored as one**; the parity items this row leaves are the three units
+RPT-001b (run output to print preview / printer / file), RPT-001c (time-distribution summary and
+averaging) and RPT-001d (the report's Notes field), all owned by the reporting line. RPT-001's
+status stays `WIRED_WRITE` and its requirement cell keeps naming what the head lacks; what this
+entry corrects is *which* of those the Help requires.
+
+### D-708 — TRK-003: no owner decision exists on this row
+
+The Resource Explorer row's only unclosed item is the witness kind, and it belongs to line 1: its
+2026-12-13 unit landed the surface on PR #2427 with a nine-scenario browser witness, and line 3's
+re-measurement on this tree counted coordinates and test inventory rather than re-running that
+walk. Nothing on the row is ambiguous in Help, so nothing is referred. The row stays
+`WIRED_WRITE`; `VERIFIED` requires line 1's walk on this head, which is not this line's to claim.
+
+### D-709 — REF-002: Help is explicit, and the gap is an access *level*, so it moves on line 2
+
+The note under the owner/designation steps, ch.6 printed p.24 of 61
+(`engineering-v26/pages.txt:15626-15628`): "Regardless of security privilege settings, users with
+Contributor module access (assigned using P6) can not add, delete, or edit WBS elements and they
+can not add or delete activities or delete resource assignments." ch.14 printed p.153 of 187
+(`:35910-35911`) treats the same plane as a precondition alongside privileges rather than as a
+synonym for them: "An Activity Owner who has Contributor module access, the appropriate OBS project
+access, and security privileges (assigned in P6) can use P6 to update the activity." Help's answer
+is therefore unambiguous: a module access *level* must exist and must override the security profile.
+The product has the plane (`MODULE_KEYS`, `user_module_access`, `set_module_access`,
+`effective_module_access`, and the `MODULE_ACCESS_DENIED` refusal code) but the grant is a boolean
+per module, and the word "contributor" appears nowhere in the security files. **No owner decision is
+needed; the row stays MISSING and the implementation is line 2's.**
+
+### D-710 — REF-003: "appropriate OBS" means the creator chooses it at creation
+
+ch.6 printed p.24 of 61 (`:15621`) prints the step "Create the Reflection project, assigning it to
+the appropriate OBS." The same page explains what the assignment is for (`:15613-15617`): if an
+activity owner "is granted OBS access to the source project, their changes will be incorporated
+into the active project without the review opportunity that a Reflection project provides." So the
+reflection's OBS is the control that decides who may review, and Help's sentence requires the
+creator to *assign* one. **Help answers the shape: creation must offer an OBS selection** — a
+persisted, validated node chosen for the reflection, with an unknown or cyclic node refused — and
+silent only about which node is appropriate for a given enterprise, which is operator judgment at
+runtime and never was an owner decision. The row's `WIRED_WRITE` stands (creation copies the
+source's node, so no choice is offered), and implementation is line 2's.
 
 ---
 
