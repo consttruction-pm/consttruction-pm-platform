@@ -11,6 +11,7 @@
     "data_date",
     "currency",
     "pv_method",
+    "calculation_mode",
     "activities",
     "wbs_rollups",
     "cost_adjustments",
@@ -24,6 +25,7 @@
     "data_date": {"type": "string", "format": "date"},
     "currency": {"type": "string", "minLength": 1},
     "pv_method": {"type": "string", "minLength": 1},
+    "calculation_mode": {"type": "string", "minLength": 1, "description": "Which Earned Value Calculation answer measured this result: the Admin Preferences tab of ch. 14 printed p. 57 - the baseline's At Completion values and current dates, budgeted or planned values with planned dates, or budgeted or planned values with current dates."},
     "activities": {
       "type": "array",
       "items": {"$ref": "#/$defs/activity"}
@@ -132,6 +134,8 @@
         "currency",
         "earned_value_technique",
         "planned_value_method",
+        "spread_start",
+        "spread_finish",
         "assignments"
       ],
       "properties": {
@@ -149,6 +153,8 @@
         "currency": {"type": "string", "minLength": 1},
         "earned_value_technique": {"type": "string", "minLength": 1},
         "planned_value_method": {"type": "string", "minLength": 1},
+        "spread_start": {"type": ["string", "null"], "format": "date", "description": "The window this activity's planned-value spread really ran on. It equals planned_start and planned_finish unless the stored Earned Value Calculation answer asked for current dates and the activity has a progressed window - ch. 14 printed p. 57."},
+        "spread_finish": {"type": ["string", "null"], "format": "date", "description": "The window this activity's planned-value spread really ran on. It equals planned_start and planned_finish unless the stored Earned Value Calculation answer asked for current dates and the activity has a progressed window - ch. 14 printed p. 57."},
         "assignments": {
           "type": "array",
           "items": {"$ref": "#/$defs/assignment"}
