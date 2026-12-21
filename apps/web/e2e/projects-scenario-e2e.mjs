@@ -172,6 +172,12 @@ const sourceColumnState = `(() => {
   const indexOf = (english, persian) => headers.findIndex((header) => header === english || header === persian);
   const headerIndex = indexOf("Source Project", "\u067e\u0631\u0648\u0698\u0647\u0654 \u0645\u0628\u062f\u0623");
   const statusIndex = indexOf("Status", "\u0648\u0636\u0639\u06cc\u062a");
+  // Which locale this register is painted in is read from the header the probe just located, not
+  // assumed from the probe's own history: the status label is asserted against that locale's exact
+  // string, so a screen that drifted to the other language fails with the header list rather than
+  // silently passing a substring match.
+  const statusHeader = statusIndex >= 0 ? headers[statusIndex] : null;
+  const locale = statusHeader === "Status" ? "en" : statusHeader === "\u0648\u0636\u0639\u06cc\u062a" ? "fa" : null;
   const cells = rows.map((row) => {
     const link = row.querySelector("[data-project-source-link]");
     const empty = row.querySelector("[data-project-source-link-empty]");
@@ -192,7 +198,7 @@ const sourceColumnState = `(() => {
       editable: cell ? [...cell.querySelectorAll("*")].some((el) => el.isContentEditable) : false,
     };
   });
-  return { headers, headerIndex, statusIndex, cells, rowCount: rows.length };
+  return { headers, headerIndex, statusIndex, locale, cells, rowCount: rows.length };
 })()`;
 
 const menuState = `(() => {
@@ -287,6 +293,13 @@ const SHARED_READ_ONLY_REASON = "Shared reference projects are read-only and can
 // code this click produced. Matching on both locales is what keeps S16 runnable in Persian.
 // ---------------------------------------------------------------------------
 const CREATE_NOTICE_HEADS = ["Reflection created", "بازتاب ساخته شد"];
+/**
+ * The register's status cell, in the two locales the product paints it in — copied from
+ * `projectStatusLabel` in workspace-view.ts (the `what_if` case) the way POST_MERGE_HEAD copies its
+ * source, so the probe names the label instead of guessing at a substring. S17 runs after S16 pinned
+ * the workspace to Persian, which is exactly the case an English-only read would have missed.
+ */
+const WHAT_IF_LABEL = { en: "What-If", fa: "فرضی" };
 // The same command's refusals, in both locales (main.ts paints each of these itself). A helper that
 // recognized only success would sit out its whole timeout on a page that had answered honestly.
 const REFUSE_NOTICE_HEADS = [
@@ -3216,9 +3229,13 @@ async function main() {
       assert(linked.length >= 2, `only ${linked.length} row(s) name a source: ${JSON.stringify(linked.map((cell) => cell.id))}`);
       assert(linked.every((cell) => cell.text === "preview-rps-01"),
         `a row names a source the register did not reflect: ${JSON.stringify(linked.map((cell) => [cell.id, cell.text]))}`);
-      assert(mine.status && mine.status.includes("What-If"), `the new row's status cell: ${JSON.stringify(mine.status)}`);
-      assert(linked.every((cell) => cell.status && cell.status.includes("What-If")),
-        `a Source Project cell on a row that is not a reflection: ${JSON.stringify(linked.filter((cell) => !cell.status || !cell.status.includes("What-If")).map((cell) => [cell.id, cell.status]))}`);
+      // S16 leaves the workspace Persian, so the status label is read in the locale the register is
+      // actually painted in and compared exactly — the label the product's own status table gives.
+      assert(column.locale, `the register's status header names neither locale: ${JSON.stringify(column.headers)}`);
+      const whatIf = WHAT_IF_LABEL[column.locale];
+      assert(mine.status === whatIf, `the new row's status cell is ${JSON.stringify(mine.status)}, not the ${column.locale} label ${JSON.stringify(whatIf)}`);
+      assert(linked.every((cell) => cell.status === whatIf),
+        `a Source Project cell on a row that is not a reflection: ${JSON.stringify(linked.filter((cell) => cell.status !== whatIf).map((cell) => [cell.id, cell.status]))}`);
       const ordinary = column.cells.filter((cell) => ["preview-nse-02", "CUBI-REF-001", "preview-rps-01"].includes(cell.id));
       assert(ordinary.length === 3 && ordinary.every((cell) => cell.kind === "empty" && cell.cellIndex === column.headerIndex),
         `an ordinary row is not showing the empty field: ${JSON.stringify(ordinary)}`);
@@ -3286,6 +3303,8 @@ async function main() {
       return {
         sourceProjectId: "preview-rps-01",
         createFork: create.fork,
+        registerLocale: column.locale,
+        whatIfLabel: whatIf,
         baselinesMarked: create.marks.length,
         noticeSurvivedRepaint: true,
         noticeState: heldAfter.state,

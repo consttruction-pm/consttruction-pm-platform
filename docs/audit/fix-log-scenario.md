@@ -3125,4 +3125,8 @@ keeps for the whole session — the same vacuity SC-36's helper was written to a
 is now the only way S17 creates. The repair routes the create through `clickCreateReflection`, asserts
 the success sentence that helper returns, and reads that same sentence back after the column repaint
 inside the register, which turns the notice carry-over from a unit-test-only claim into a page fact.
-The re-dispatched run is the record this row cites.
+Run 50704048392 then got all the way through the cell and failed on `the new row's status cell:
+"فرضی"`: S17 follows S16, which pins the workspace to Persian, and the status assertion named the
+English label. The probe now reads the locale off the header it located and compares the cell to the
+label `projectStatusLabel` gives in that locale — an exact match in either language, so the fix
+tightens the pin rather than widening it. The re-dispatched run is the record this row cites.
