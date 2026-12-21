@@ -1,4 +1,4 @@
-import { FetchApiTransport, type ProjectContext } from "./client.js";
+import { FetchApiTransport, type ApiTransport, type ProjectContext } from "./client.js";
 import {
   ActivityOperationJournal,
   runActivityOperation,
@@ -10,6 +10,13 @@ import {
   loadP6LayoutRevisions,
   loadP6Presentation,
 } from "./p6-api.js";
+import {
+  applyRelationshipLagRegister,
+  clearRelationshipLag,
+  loadRelationshipLagRegister,
+  relationshipLagCopy,
+  saveRelationshipLag,
+} from "./relationship-lag.js";
 import type { LayoutDefinition } from "./p6-field-layout-foundation.js";
 import { openP6ColumnsDialog } from "./p6-columns-dialog.js";
 import { ProjectBootstrap, type ProjectBootstrapState } from "./project-bootstrap.js";
@@ -459,6 +466,24 @@ type LayoutHistoryState = {
 
 const layoutHistoryStore = new Map<string, LayoutHistoryState>();
 /** One transport for activity-scoped detail reads; never rebuilt per render. */
+/**
+ * Stamp which relationships carry a lag-calendar override (Help Schedule Options,
+ * engineering pages.txt:32641-32646, applied per relationship).
+ *
+ * The register read is advisory: a deployment without the editor answers with no
+ * rows, and the panel then shows the project-wide answer for every row — which is
+ * exactly what the register means by "no override".
+ */
+async function hydrateRelationshipLagRegister(
+  nextState: WorkspaceState,
+  transport: ApiTransport,
+): Promise<WorkspaceState> {
+  if (!nextState.relationships.length) return nextState;
+  const register = await loadRelationshipLagRegister(transport, nextState.context.project_id, nextState.context);
+  if (!register.size) return nextState;
+  return { ...nextState, relationships: applyRelationshipLagRegister(nextState.relationships, register) };
+}
+
 let detailsTransport: FetchApiTransport | null = null;
 function getDetailsTransport(): FetchApiTransport {
   detailsTransport ??= new FetchApiTransport(window.location.origin);
@@ -2703,6 +2728,31 @@ function renderApp(
     const currentStatus = container.querySelector<HTMLElement>(".cp-app-status");
     if (currentStatus) currentStatus.dataset.relationshipError = message;
   };
+  /**
+   * The lag editor's own line in the Logic panel. Server refusals keep their code in
+   * `data-relationship-lag` so a test can tell a stale revision from a deleted
+   * relationship instead of reading one generic failure paragraph.
+   */
+  const reportRelationshipLag = (
+    result: { ok: boolean; code?: string },
+    success: { en: string; fa: string } = { en: "", fa: "" },
+  ): void => {
+    const copy = result.ok ? success : relationshipLagCopy(result.code ?? "RELATIONSHIP_LAG_FAILED");
+    const message = translateWorkspaceUiText(state.locale, copy.en, copy.fa);
+    const panel = container.querySelector<HTMLElement>("#cp-logic");
+    if (panel) {
+      let notice = panel.querySelector<HTMLElement>("[data-relationship-notice]");
+      if (!notice) {
+        notice = document.createElement("p");
+        notice.dataset.relationshipNotice = "true";
+        panel.prepend(notice);
+      }
+      notice.setAttribute("role", result.ok ? "status" : "alert");
+      notice.textContent = message;
+    }
+    const currentStatus = container.querySelector<HTMLElement>(".cp-app-status");
+    if (currentStatus) currentStatus.dataset.relationshipLag = result.ok ? "saved" : (result.code ?? "failed");
+  };
   const refreshWorkspaceAfterWbsMutation = async (selectedWbsId: string | null): Promise<void> => {
     const refreshed = await new WorkspaceReadClient(aiTransport).load(state.context, {
       locale: state.locale,
@@ -2710,7 +2760,10 @@ function renderApp(
       primaryCalendarId: activeProjectSummary?.project_id === state.context.project_id ? activeProjectSummary.primary_calendar_id ?? null : null,
     });
     if (!refreshed.ok) throw new Error(refreshed.error.code);
-    let nextState = await loadP6Presentation(refreshed.data, aiTransport, state.context);
+    let nextState = await hydrateRelationshipLagRegister(
+      await loadP6Presentation(refreshed.data, aiTransport, state.context),
+      aiTransport,
+    );
     // The re-read is a data refresh, not a navigation: keep the window the
     // user is working in open instead of falling back to the default menu, and
     // keep the group, sort and filter the operator chose for it.
@@ -7105,6 +7158,42 @@ function renderApp(
         reportRelationshipError(error);
       }
     },
+    onRelationshipLagSave: async (relationshipId, draft) => {
+      try {
+        const result = await saveRelationshipLag(
+          aiTransport, state.context.project_id, relationshipId, draft, state.context,
+        );
+        if (!result.ok) {
+          reportRelationshipLag(result);
+          return;
+        }
+        await refreshWorkspaceAfterWbsMutation(state.selectedWbsId);
+        reportRelationshipLag(result, {
+          en: "Lag calendar saved. The next schedule uses it for this relationship.",
+          fa: "تقویم وقفه ذخیره شد. زمان‌بندی بعدی آن را برای این رابطه به کار می‌گیرد.",
+        });
+      } catch (error) {
+        reportRelationshipError(error);
+      }
+    },
+    onRelationshipLagClear: async (relationshipId) => {
+      try {
+        const result = await clearRelationshipLag(
+          aiTransport, state.context.project_id, relationshipId, state.context,
+        );
+        if (!result.ok) {
+          reportRelationshipLag(result);
+          return;
+        }
+        await refreshWorkspaceAfterWbsMutation(state.selectedWbsId);
+        reportRelationshipLag(result, {
+          en: "Override removed. This relationship follows the project option again.",
+          fa: "جایگزینی برداشته شد. این رابطه دوباره از گزینهٔ کل پروژه پیروی می‌کند.",
+        });
+      } catch (error) {
+        reportRelationshipError(error);
+      }
+    },
     onActivityEdit: async (activityId) => {
       const panel = container.querySelector<HTMLElement>("#cp-activity-grid");
       if (!panel) return;
@@ -7899,7 +7988,10 @@ function renderApp(
           primaryCalendarId: activeProjectSummary?.project_id === state.context.project_id ? activeProjectSummary.primary_calendar_id ?? null : null,
         });
         if (!refreshed.ok) return;
-        const nextState = await loadP6Presentation(refreshed.data, aiTransport, state.context);
+        const nextState = await hydrateRelationshipLagRegister(
+          await loadP6Presentation(refreshed.data, aiTransport, state.context),
+          aiTransport,
+        );
         // Progress writes refresh the data; the Activities criteria the operator set stay put, exactly as
         // in `refreshWorkspaceAfterWbsMutation` (engineering pages.txt:24287-24291).
         const live = currentWorkspaceState ?? state;
@@ -9148,8 +9240,10 @@ async function boot(): Promise<void> {
     sessionApi,
     syncRuntime,
     workspaceReadClient,
-    p6PresentationLoader: (state, context) =>
-      loadP6Presentation(state, new FetchApiTransport(window.location.origin), context),
+    p6PresentationLoader: async (state, context) => {
+      const transport = new FetchApiTransport(window.location.origin);
+      return hydrateRelationshipLagRegister(await loadP6Presentation(state, transport, context), transport);
+    },
     preferredProjectIdForUser: (userId) => readWorkspaceProjectPreference(userId),
     defaultProjectIdForUser: (userId) => readDefaultProject(userId),
     projectTabsForUser: (userId) => readProjectTabs(userId),

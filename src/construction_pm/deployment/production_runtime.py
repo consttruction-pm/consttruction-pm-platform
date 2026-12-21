@@ -171,6 +171,7 @@ from ..p6_wbs_master_api import P6WBSMasterAPI
 from ..p6_activity_operations import ActivityOperationStore, P6ActivityOperationAPI
 from ..p6_relationship_api import P6RelationshipAPI
 from ..p6_constraint_api import P6ConstraintAPI
+from ..p6_relationship_lag_api import P6RelationshipLagAPI
 from ..p6_baseline_activity_api import P6BaselineActivityAPI
 from ..p6_baseline_activity_repository import PostgresP6BaselineActivityRepository
 from ..p6_baseline_api import P6BaselineAPI
@@ -1442,6 +1443,21 @@ class ProductionRuntime:
             policy,
             transaction_manager,
         )
+        # SCH-003 — Tools > Schedule > Options names one project-wide lag calendar
+        # (engineering pages.txt:32641-32646), and the shared core reads a stored
+        # per-relationship override through the snapshot composer. The rows were
+        # writable only by import; this API is the editor that writes them through
+        # the same registers the composer reads, so a stored value can never be one
+        # the next schedule run would refuse.
+        p6_relationship_lag_api = P6RelationshipLagAPI(
+            assignment_repository=calendar_assignment_repository,
+            authorization_policy=policy,
+            relationship_repository=relationship_repository,
+            calendar_repository=calendar_master_repository,
+            calendar_snapshot_repository=calendar_snapshot_repository,
+            settings_repository=schedule_settings_repository,
+            checkout_lease=checkout_lease,
+        )
         # The workspace read projects the newest published snapshot through the
         # single Shared Core evaluator. Without this provider the grid renders
         # persisted inputs only and no date, float or criticality is invented.
@@ -2344,6 +2360,7 @@ class ProductionRuntime:
             p6_baseline_activity_api=p6_baseline_activity_api,
             p6_baseline_capture_api=baseline_capture_api,
             p6_baseline_delete_api=p6_baseline_delete_api,
+            p6_relationship_lag_api=p6_relationship_lag_api,
             # Summarize's Project Baseline field can name the current project, and that option has to
             # resolve through the same capture-backed authority as Convert, so a deployed account sees
             # today's budget in both dialogs rather than two readers that can disagree.

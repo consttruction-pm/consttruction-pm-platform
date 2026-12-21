@@ -64,6 +64,7 @@ from construction_pm.p6_resource_read_api import P6ResourceReadAPI
 from construction_pm.p6_resource_spread_api import P6ResourceSpreadAPI
 from construction_pm.p6_resource_write_api import P6ResourceWriteAPI
 from construction_pm.p6_relationship_api import P6RelationshipAPI
+from construction_pm.p6_relationship_lag_api import P6RelationshipLagAPI
 from construction_pm.p6_constraint_api import P6ConstraintAPI
 from construction_pm.constraint_master_repository import ConstraintMasterRepository
 from construction_pm.p6_role_api import P6RoleAPI
@@ -1441,6 +1442,11 @@ def build_project_lifecycle_wsgi_app(
     # of 61). The API is built with the baseline and role registers by the runtime; the summarize
     # store is attached below because that is the only place this composition has it.
     p6_baseline_delete_api: P6BaselineDeleteAPI | None = None,
+    # SCH-003 — per-relationship lag-calendar editor. Help's dialog only offers the project-wide
+    # selector (engineering pages.txt:32043-32048); the platform already persists per-relationship
+    # rows and the shared core already consumes them, so the runtime builds this API next to the
+    # relationship register and the route refuses when it is absent.
+    p6_relationship_lag_api: P6RelationshipLagAPI | None = None,
     # Summarize's Project Baseline field (ch. 11 printed p. 11) can name the live project, and the
     # handler reads that choice through the same source Update Baselines uses. Absent composition
     # reports baseline_read: false rather than silently rolling nothing.
@@ -1927,6 +1933,7 @@ def build_project_lifecycle_wsgi_app(
         p6_wbs_master_api=wbs_master_api,
         workspace_read_v2_service=workspace_read_v2_service,
         p6_relationship_api=relationship_api,
+        p6_relationship_lag_api=p6_relationship_lag_api,
         p6_constraint_api=constraint_api,
         p6_schedule_snapshot_api=schedule_snapshot_publication_api,
         p6_field_registry_api=p6_field_registry_api,
