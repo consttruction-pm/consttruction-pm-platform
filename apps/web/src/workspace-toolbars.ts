@@ -1,4 +1,5 @@
 import type { WorkspaceLocale } from "./workspace-model.js";
+import { translateWorkspaceUiText } from "./workspace-localization.js";
 import { readStoredValue, writeStoredValue, type PreferenceStorage } from "./workspace-preferences.js";
 
 /**
@@ -38,6 +39,28 @@ export const WORKSPACE_TOOLBAR_LABELS: Readonly<Record<WorkspaceLocale, Readonly
 
 export function isWorkspaceToolbarGroup(value: string): value is WorkspaceToolbarGroup {
   return (WORKSPACE_TOOLBAR_GROUPS as readonly string[]).includes(value);
+}
+
+/**
+ * WS-009: one toolbar family name in one locale. Nine locales carry these names
+ * inline; Turkish does not, and any locale that has no inline pack used to render
+ * the whole rail band in English because the lookup fell back to the English pack
+ * as a block. Falling back name by name instead lets the shipped baseline interface
+ * catalog translate each family, the same route the menu bar and the toolbar buttons
+ * already take. English remains the last resort, so no raw key can surface.
+ */
+export function workspaceToolbarGroupLabel(
+  locale: WorkspaceLocale,
+  group: WorkspaceToolbarGroup,
+): string {
+  const packs: Readonly<Record<string, Readonly<Record<WorkspaceToolbarGroup, string>>>> = WORKSPACE_TOOLBAR_LABELS;
+  const inline = packs[locale]?.[group];
+  if (inline) return inline;
+  return translateWorkspaceUiText(
+    locale,
+    WORKSPACE_TOOLBAR_LABELS.en[group],
+    WORKSPACE_TOOLBAR_LABELS.fa[group],
+  );
 }
 
 export function toolbarVisibilityStorageKey(userId: string): string {
