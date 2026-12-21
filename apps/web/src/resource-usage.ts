@@ -262,17 +262,30 @@ function isoText(value: Date): string {
   return value.toISOString().slice(0, 10);
 }
 
-/** Inclusive first/last day of the bucket that contains a stored period start. */
+/**
+ * Inclusive first/last day of the bucket that contains a stored period start.
+ *
+ * `weekStartOffset` is how many of this window's Monday-based weekdays precede the
+ * Admin Preferences Starting Day of Week, which is what workspace-calendars'
+ * `weekStartOffset(day)` returns for the stored name. Zero — an unread tab, a refused
+ * read, or a day the field would not print — keeps the Monday bucket this module
+ * already produced. The setting moves which seven days share one label; a period's own
+ * date is never re-dated, and whether a day is a working day stays the calendar's
+ * weekday set, which a rotation cannot change.
+ */
 export function resourceUsageBucketBounds(
   periodStart: string,
   timescale: ResourceUsageTimescale,
+  weekStartOffset = 0,
 ): { start: string; end: string } | null {
   const date = isoDate(periodStart);
   if (!date) return null;
   if (timescale === "day") return { start: periodStart, end: periodStart };
   if (timescale === "week") {
     const start = new Date(date);
-    start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
+    start.setUTCDate(
+      start.getUTCDate() - (((start.getUTCDay() + 6) % 7) - weekStartOffset + 7) % 7,
+    );
     const end = new Date(start);
     end.setUTCDate(end.getUTCDate() + 6);
     return { start: isoText(start), end: isoText(end) };
@@ -292,6 +305,7 @@ export function groupResourceUsageBuckets(
   groups: readonly ResourceUsageGroup[],
   timescale: ResourceUsageTimescale,
   overallocatedStarts: ReadonlySet<string> = new Set(),
+  weekStartOffset = 0,
 ): ResourceUsageBucket[] {
   const byBucket = new Map<string, {
     bucketStart: string;
@@ -303,7 +317,7 @@ export function groupResourceUsageBuckets(
     overallocated: number;
   }>();
   for (const group of groups) {
-    const bounds = resourceUsageBucketBounds(group.periodStart, timescale);
+    const bounds = resourceUsageBucketBounds(group.periodStart, timescale, weekStartOffset);
     const bucketStart = bounds?.start ?? group.periodStart;
     const bucketEnd = bounds?.end ?? group.periodStart;
     const key = `${bucketStart}|${bucketEnd}`;
