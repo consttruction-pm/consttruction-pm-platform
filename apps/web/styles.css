@@ -3864,6 +3864,15 @@ a.cp-submenu-item:hover,a.cp-submenu-item:focus-visible{color:var(--cubi-enginee
   --cp-ui-milestone: #1f2937;
   --cp-ui-node: #fff3b0;
   --cp-ui-status: #2b3440;
+  /* Ink for a detail field that holds nothing ("Not available"). It gets its own token because the
+     placeholder never owns its paper: an ordinary field paints the white box declared below it at
+     :4246 and the identity variant strips that box away (:4260) to sit on the strip's #f7f9fc (:6556).
+     Both papers are light on every skin, so the pairing is one value, not a per-skin lift the way
+     --cp-warning needed. CI run 50911258153 measured the placeholder at 2.88:1 on the strip: the two
+     greys that carried it (#97a1ae, #8a95a3) reached 2.62:1 and 3.04:1 on the white field. #5f6b7a
+     measures 5.14:1 on the strip and 5.44:1 on the field, and stays half the weight of a real value.
+     workspace-contrast.test.ts measures this. */
+  --cp-ui-detail-empty: #5f6b7a;
   --cp-bar-height: 16px;
   --cp-chrome-radius: 6px;
 }
@@ -4244,7 +4253,7 @@ a.cp-submenu-item:hover,a.cp-submenu-item:focus-visible{color:var(--cubi-enginee
 .cp-detail-field { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .cp-detail-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .03em; color: #6a7686; }
 .cp-detail-value { min-height: 22px; padding: 2px 6px; border: 1px solid var(--cp-ui-grid); border-radius: 3px; background: #fff; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-detail-value.is-empty { color: #97a1ae; font-style: italic; }
+.cp-detail-value.is-empty { color: var(--cp-ui-detail-empty); font-style: italic; }
 .cp-detail-section + .cp-detail-section { margin-top: 10px; }
 .cp-detail-section h3 { margin: 4px 0 4px; font-size: 11.5px; color: #44536a; }
 .cp-detail-table { width: 100%; border-collapse: collapse; font-size: 11.5px; background: #fff; }
@@ -6545,7 +6554,7 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 .cp-p6 .cp-detail-field { display: grid; grid-template-columns: minmax(88px, 34%) minmax(0, 1fr); gap: 6px; align-items: baseline; padding: 1px 0; border-bottom: 1px dotted #e3e8ee; }
 .cp-p6 .cp-detail-label { color: #5f6b7a; font-size: 9px; }
 .cp-p6 .cp-detail-value { color: #1f2d3d; font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-p6 .cp-detail-value.is-empty { color: #8a95a3; }
+.cp-p6 .cp-detail-value.is-empty { color: var(--cp-ui-detail-empty); }
 .cp-p6 .cp-detail-table { width: 100%; border-collapse: collapse; font-size: 9.5px; background: #fff; }
 .cp-p6 .cp-detail-table th,
 .cp-p6 .cp-detail-table td { padding: 2px 5px; border: 1px solid #d9e0e7; text-align: start; white-space: nowrap; }

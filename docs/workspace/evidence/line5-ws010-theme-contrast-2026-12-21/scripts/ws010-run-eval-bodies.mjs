@@ -101,6 +101,11 @@ function fakeDocument() {
   let root;
   const makeNode = () => ({
     nodeType: 1,
+    // The sweep names the element it graded, so the host has to be an element with a name to give: every real
+    // element carries a tagName and an (empty unless set) id, and a node that cannot answer is a host gap, not
+    // the harness's defect.
+    tagName: "span",
+    id: "",
     dataset: new Proxy({}, { get: () => "", has: () => true, set: () => true }),
     style: declaration(),
     classList: { contains: () => false, add: () => {}, remove: () => {}, toggle: () => false, length: 0 },
@@ -328,6 +333,14 @@ const probeBody = "(() => { const shell = document.querySelector('.cp-app-shell'
 const probeError = await runBody(probeBody, "");
 console.log(`CONTROL probe write/read caught=${Boolean(probeError)} first=${probeError || "none"} (must be none)`);
 if (probeError) process.exit(1);
+
+// The same one-sided gate for the descriptor the sweep now records: an element has to be nameable here, or the
+// offender line the harness builds would read "on <undefined>" on a red run.
+const nameError = await runBody("(() => { const el = document.querySelector('.cp-app-shell');"
+  + " const sel = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + '.' + el.className.trim().split(' ')[0];"
+  + " if (!/^span\\./.test(sel)) throw new Error('the host hands back no element identity: ' + sel); return sel; })()", "");
+console.log(`CONTROL element identity caught=${Boolean(nameError)} first=${nameError || "none"} (must be none)`);
+if (nameError) process.exit(1);
 
 console.log(`TOTAL evaluate bodies=${ran} runtimeErrors=${failed}`);
 process.exit(failed ? 1 : 0);

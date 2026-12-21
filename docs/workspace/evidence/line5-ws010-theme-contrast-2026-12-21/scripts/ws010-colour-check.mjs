@@ -291,6 +291,55 @@ for (const skin of ["graphite", "midnight"]) {
     /--cp-warning:\s*#[0-9a-f]{6};/.test(blocks.get(skin) ?? ""), true);
 }
 
+/* ---------------------------------------------------------------- the sixth repair: the placeholder ink -------------------------- */
+
+// Run 50911258153 cleared 00-10 and died on 11 with `dark skin text Not available=2.88 below 4.5`. The wording
+// pointed the next fix at the dark skins; the arithmetic sent it back to the sheet. The element owns no paper: an
+// ordinary field paints the white box (.cp-detail-value) and the identity variant strips that box away
+// (.cp-detail-identity-field .cp-detail-value { background: transparent }) so it sits on the strip's own
+// #f7f9fc (.cp-p6 .cp-detail-identity). Both papers are light in every skin, which is why the repair is one
+// root token rather than the per-skin lift the warning amber needed.
+const fieldPaper = /(^|\n)\.cp-detail-value \{[^}]*background:\s*(#[0-9a-f]{3,8});/.exec(sheet)?.[2] ?? "";
+const stripPaper = /(^|\n)\.cp-p6 \.cp-detail-identity \{[^}]*background:\s*(#[0-9a-f]{3,8});/.exec(sheet)?.[2] ?? "";
+const placeholderInk = typed(sheet, "cp-ui-detail-empty");
+const emptyRuleInk = /\.cp-p6 \.cp-detail-value\.is-empty \{\s*color:\s*([^;]+);/.exec(sheet)?.[1] ?? "";
+const plainRuleInk = /(^|\n)\.cp-detail-value\.is-empty \{\s*color:\s*([^;]+);/.exec(sheet)?.[2] ?? "";
+const valueInk = /(^|\n)\.cp-p6 \.cp-detail-value \{\s*color:\s*(#[0-9a-f]{3,8});/.exec(sheet)?.[2] ?? "";
+check("the field box still paints its own paper", fieldPaper.toLowerCase(), "#fff");
+check("the identity strip still paints its own paper", stripPaper.toLowerCase(), "#f7f9fc");
+check("the value ink the placeholder has to stay apart from", valueInk.toLowerCase(), "#1f2d3d");
+check("the placeholder token is typed as a literal colour", /^#[0-9a-f]{3,8}$/i.test(placeholderInk), true);
+check("the p6 empty rule reads the token, not a copy of it", /--cp-ui-detail-empty/.test(emptyRuleInk), true);
+check("the plain empty rule reads the token too", /--cp-ui-detail-empty/.test(plainRuleInk), true);
+// What the run measured, recomputed from the two colours it printed. The scenario name blamed graphite; the pair
+// is skin-independent, which is the whole reason this section grades light papers on all six skins.
+check("run 50911258153 measured #8a95a3 on the strip at 2.88:1",
+  Math.round(flatten("#8a95a3", [{ bg: "#f7f9fc", image: "none" }]).ratio * 100) / 100, 2.88, 0.01);
+check("the same grey on the field box was 3.04:1",
+  Math.round(flatten("#8a95a3", [{ bg: "#ffffff", image: "none" }]).ratio * 100) / 100, 3.04, 0.01);
+check("and the other rule's grey was 2.62:1",
+  Math.round(flatten("#97a1ae", [{ bg: "#ffffff", image: "none" }]).ratio * 100) / 100, 2.62, 0.01);
+for (const skin of ["classic", "modern", "graphite", "arctic", "copper", "midnight"]) {
+  const ink = signal(skin, "cp-ui-detail-empty");
+  check(`${skin} --cp-ui-detail-empty resolves`, parseCssColor(ink) !== null, true);
+  check(`${skin} --cp-ui-detail-empty is the shipped token, not a skin override`,
+    Boolean(parseCssColor(ink)) && contrastRatio(parseCssColor(ink), parseCssColor(placeholderInk)) === 1, true);
+  check(`${skin} placeholder clears AA on the field box`,
+    flatten(ink, [{ bg: fieldPaper, image: "none" }]).ratio >= 4.5, true);
+  check(`${skin} placeholder clears AA on the identity strip`,
+    flatten(ink, [{ bg: stripPaper, image: "none" }]).ratio >= 4.5, true);
+  // A placeholder that reads exactly like data is the other way to fail this pair, and a repair that darkened the
+  // grey to the value ink to clear the floor would pass every ratio above.
+  check(`${skin} placeholder stays tellable from a real value`,
+    contrastRatio(parseCssColor(ink), parseCssColor(valueInk)) >= 1.6, true);
+  check(`${skin} placeholder stays lighter than a real value`,
+    relativeLuminance(parseCssColor(ink)) > relativeLuminance(parseCssColor(valueInk)), true);
+}
+check("PLANT the grey CI measured is refused as AA text",
+  flatten("#8a95a3", [{ bg: "#f7f9fc", image: "none" }]).ratio >= 4.5, false);
+check("PLANT a placeholder inked like a value is refused as tellable",
+  contrastRatio(parseCssColor("#1f2d3d"), parseCssColor(valueInk)) >= 1.6, false);
+
 // Planted disagreement: the same call with a value the reference set does not support must be reported as a failure.
 check("PLANT 21:1 typed as 12:1 is refused", contrastRatio(rgb("rgb(0, 0, 0)"), rgb("rgb(255, 255, 255)")) === 12, false);
 check("PLANT gradient collapse is refused", surfacesFromChain(chain).length === 1, false);

@@ -1,12 +1,14 @@
 /**
- * Negative controls for the five WS-010 contrast contracts (the repairs runs 50782596960,
- * 50786253354, 50797296728, 50808445839 and 50822151805 asked for). T1-T3 attack "the layered titlebar paints its ink with its
+ * Negative controls for the six WS-010 contrast contracts (the repairs runs 50782596960,
+ * 50786253354, 50797296728, 50808445839, 50822151805 and 50911258153 asked for). T1-T3 attack "the layered titlebar paints its ink with its
  * paper", P1-P4 attack "a layered surface re-inks the workbench text it covers", C1-C3 attack
  * "the layered tab strip repaints the chrome the served sweep measured" — the pairing the served
  * graphite page caught on its own, with a light chip nobody had re-papered under a re-inked label —
  * R1-R4 attack "the selection ring pairs with the paper the Table Style dialog paints", the ring
- * the same page measured at 1.71:1 once the chip was fixed, and W1-W4 attack the warning amber that
- * run 50822151805 reached. R3 is the one that says the *order* of the fallback chain is the product: it keeps
+ * the same page measured at 1.71:1 once the chip was fixed, W1-W4 attack the warning amber that
+ * run 50822151805 reached, and E1-E3 attack the empty-state placeholder that run 50911258153 measured at
+ * 2.88:1 on the identity strip. E3 is that family's W4: it breaks no ratio and only the separation.
+ * R3 is the one that says the *order* of the fallback chain is the product: it keeps
  * both tokens, so a grep-shaped test would stay green. W4 is the same lesson from the other side: it keeps every
  * AA ratio and breaks only the separation the Bars dialog depends on.
  * Every mutant removes or light-chrome-ifies exactly one pairing, and the gate is that the named test
@@ -55,6 +57,7 @@ const CHIP_TEST = "the layered tab strip repaints the chrome the served sweep me
 const RING_TEST = "the selection ring pairs with the paper the Table Style dialog paints";
 const SIGNAL_TEST = "status signals stay visible on light and dark skins alike";
 const BAR_TONE_TEST = "the alternate bar tones change the signal without erasing the warning";
+const PLACEHOLDER_TEST = "the empty-state placeholder clears AA on both papers it lands on";
 // The ring block is lifted out of the shipped bytes rather than retyped here: a needle copied from
 // the commit message is one reworded comment away from the exact failure this instrument exists to
 // catch, and an anchor that matches nothing reports a mutant that never existed.
@@ -136,6 +139,16 @@ ${LAYERED} .cp-p6 .cp-activity-details-heading small {
   ["W3 midnight stops lifting the warning amber", " --cp-warning:#ffe0ae;", "", SIGNAL_TEST],
   ["W4 a graphite amber that clears AA and collides with the amber bar tone", "--cp-warning:#f8d69b;",
     "--cp-warning:#f0b45c;", BAR_TONE_TEST],
+  // The sixth repair is the placeholder ink CI measured at 2.88:1 (run 50911258153). E1 puts the measured grey
+  // back, E2 lets one of the two rules keep a copy of it instead of the token, and E3 is the mutant that stays
+  // green on every ratio in the file: an ink darkened until it equals a real value clears AA comfortably and
+  // stops being a placeholder, which is only visible if something measures the separation.
+  ["E1 the placeholder goes back to the grey CI measured", "  --cp-ui-detail-empty: #5f6b7a;",
+    "  --cp-ui-detail-empty: #8a95a3;", PLACEHOLDER_TEST],
+  ["E2 the p6 empty rule keeps its own copy of the grey", ".cp-p6 .cp-detail-value.is-empty { color: var(--cp-ui-detail-empty); }",
+    ".cp-p6 .cp-detail-value.is-empty { color: #8a95a3; }", PLACEHOLDER_TEST],
+  ["E3 the placeholder is inked like a value", "  --cp-ui-detail-empty: #5f6b7a;",
+    "  --cp-ui-detail-empty: #1f2d3d;", PLACEHOLDER_TEST],
 ];
 
 const tally = (out) => (out.stdout || "").split(/\r?\n/).filter((l) => /# (pass|fail)|ℹ (pass|fail)/.test(l)).join(" | ");

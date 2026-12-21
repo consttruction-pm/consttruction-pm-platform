@@ -333,6 +333,11 @@ async function sweepText(page, limit = 8) {
         out.push({
           container,
           sample: text.slice(0, 34),
+          // Which element carried the text, not just which panel it was inside: a sweep that reports
+          // "Not available in #cp-details" cannot be repaired without opening devtools on a served preview.
+          sel: el.tagName.toLowerCase() + (el.id ? "#" + el.id : "")
+            + (typeof el.className === "string" && el.className.trim()
+              ? "." + el.className.trim().split(" ").filter(Boolean).slice(0, 2).join(".") : ""),
           color: cs.color,
           backdrop: chain(el),
           fontSize: parseFloat(cs.fontSize),
@@ -529,7 +534,7 @@ function sameTriple(state, skin) {
 /** One graded pair, written the way an operator would look it up: where it is, what ink, what paper. */
 function describePair(row) {
   const who = row.name ?? row.sample ?? row.container ?? "-";
-  const where = row.container ? `${row.container} ` : "";
+  const where = `${row.container ? `${row.container} ` : ""}${row.sel ? `on <${row.sel}> ` : ""}`;
   const colours = row.ratio === undefined
     ? `css=${row.color ?? row.foreground ?? "-"} error=${row.error ?? "-"}`
     : `css=${row.color ?? row.foreground ?? "-"} painted=${row.ink}@${row.paper}=${row.ratio}${row.surfaces ? `/${row.surfaces}surfaces` : ""}`;
@@ -985,9 +990,28 @@ async function main() {
       const marked = (await skinState(page)).menuRows.filter((row) => row.checked === "true").map((row) => row.id);
       await closeMenus(page);
       assert(marked.join() === "view.theme-graphite", `after reload the menu marks ${marked.join(",")}`);
+      // Run 50911258153 died here with `dark skin text Not available=2.88 below 4.5`: no element, no ink, no
+      // paper, and the artifact stored only the count, so the next fix would have been a guess. It was not even a
+      // dark-skin miss - the placeholder sits on the identity strip's own #f7f9fc, which every skin paints - and
+      // the wording hid that. Same lesson scenario 05 learned: name the pair, list every offender, record the
+      // lowest ones whether the scenario passed or not.
       const sweep = (await sweepText(page, 6)).filter((sample) => !sample.missing).map(gradeText);
+      assert(sweep.length >= 12, `the reload sweep measured only ${sweep.length} text pairs on graphite`);
       const worstDark = sweep.reduce((best, row) => (row.ratio < best.ratio ? row : best), sweep[0]);
-      assert(worstDark.ok, `dark skin text ${worstDark.sample}=${worstDark.ratio} below ${worstDark.min}`);
+      const offenders = offenderLines("graphite text after reload", sweep);
+      const problems = reportFailures("graphite text after reload", sweep);
+      const lowest = [...sweep].sort((a, b) => a.ratio - b.ratio).slice(0, 3).map(describePair);
+      paintLog.push({
+        skin: "graphite-after-reload",
+        kind: "text",
+        pairs: sweep.length,
+        min: Number(worstDark.ratio.toFixed(2)),
+        worst: worstDark.sample,
+        lowest,
+        offenders,
+        containers: [...new Set(sweep.map((row) => row.container))],
+      });
+      assert(!problems, problems || "measured");
       await chooseSkinViaMenu(page, "classic");
       const cleared = await skinState(page);
       assert(cleared.surface === null, `Classic still carries data-cubi-theme-surface=${cleared.surface}`);

@@ -28,8 +28,9 @@ readable on the surface it actually sits on. Twelve scenarios in
 
 The scenario wrapper stops the run at the first failed scenario, so a witness reports the scenarios
 it reached: the first five CI runs in `verdicts.txt` below executed 00-05 and record `scenarios=6`, the
-sixth reached 06 and records `scenarios=7 pass=6 fail=1`, and the seventh reached 07 and records
-`scenarios=8 pass=7 fail=1`. Inside a scenario the same rule holds per
+sixth reached 06 and records `scenarios=7 pass=6 fail=1`, the seventh reached 07 and records
+`scenarios=8 pass=7 fail=1`, and the eighth got past 07 for the first time — `scenarios=12 pass=11 fail=1`
+on the scenario that had never executed. Inside a scenario the same rule holds per
 skin, which is why graphite was the only skin measured in scenario 06.
 
 ## Why the register row needed re-measuring
@@ -40,9 +41,9 @@ paints `#111` ink for a white bar, and the two met in the browser, not in the fi
 now walks the served DOM (`getComputedStyle`) and grades each sampled element against the worst
 surface in its own paint chain, so a repaint that forgets its ink goes red.
 
-Seven CI runs have been dispatched so far, and each one is a real verdict rather than a step:
+Eight CI runs have been dispatched so far, and each one is a real verdict rather than a step:
 
-`verdicts.txt` carries them, seven in all. The short version: run 50775368243 failed on the instrument (the
+`verdicts.txt` carries them, eight in all. The short version: run 50775368243 failed on the instrument (the
 sweep sampled fewer pairs than its own floor assumed, so the floor was taken from the measured
 page instead of an assumed one); run 50777725978 failed on the product but named only `CUBI<1.26`,
 which is not an actionable diagnosis, so the harness was made to report element, container, CSS
@@ -60,7 +61,10 @@ the same arithmetic over its own declared tokens puts its ring at 1.67:1. Run 50
 repair too, executed scenario 07 for the first time, and then red on a line that blamed the sheet for
 something the sheet does correctly: `classic: --cp-ui-critical="#c0392b" is not a painted colour
 (unparseable_ink:#c0392b)`. That one is the instrument's miss, and reading it properly is what turned up a
-product miss of the same family the first four runs had been finding.
+product miss of the same family the first four runs had been finding. Run 50911258153 proved that fifth repair
+too — scenario 07 executed and passed with the painted read — got through 08, 09 and 10 for the first time, and
+then stopped on 11 with `dark skin text Not available=2.88 below 4.5`, a number that was not about a dark skin
+and a message that named no element, which is what the sixth repair is about.
 
 ## The product repair
 
@@ -206,12 +210,52 @@ sheet came back byte-identical (`RESTORED sha-equal=true`). An alias cannot pass
 
 
 
+## The sixth repair: a placeholder that owned no paper
+
+Run 50911258153 was the first witness to get past the fifth repair's parser: scenarios 00–10 all passed,
+including 07 with its authored-versus-painted cross-check, and the run died on 11 with
+`dark skin text Not available=2.88 below 4.5`. The wording pointed at the dark skins and the number pointed
+somewhere else. "Not available" is the empty-state placeholder in Activity Details
+(`workspace-activity-details.ts:1798`, `:416`), and the element never paints a background of its own:
+`.cp-detail-value` carries the white box (`styles.css:4255`) and `.cp-detail-identity-field .cp-detail-value`
+strips it away (`:4269`), so the placeholder lands on the identity strip's `#f7f9fc` (`:6565`) — light paper on
+all six skins. The ink the sheet had there, `#8a95a3` (the rule now at `:6557`), measures 2.88:1 on that strip and 3.04:1 on
+the white field, and the unscoped rule's `#97a1ae` (now `:4256`) 2.62:1 on white. It is a plain AA miss on small italic
+text, and the reason scenarios 00–10 never saw it is that the details panel only renders a placeholder for a
+field with no value, which the reload in scenario 11 is what puts on screen.
+
+Because the paper is light in every skin, the repair is one token rather than the per-skin lift
+`--cp-warning` needed: `--cp-ui-detail-empty: #5f6b7a`, declared in the sheet's shared `:root` UI block
+(`:3875`) and read by both empty-state rules (`:4256`, `:6557`). The value is not arithmetic-only. This same run
+measured it: scenario 05's paintLog records `#5f6b7a@#f7f9fc=5.14` as the worst text pair on all six skins,
+because that is what the detail labels already use. So the pairing the repair installs is a colour the served
+browser had already cleared on the paper the failing sample actually sits on; the white field's 5.44:1 is
+arithmetic until the next sweep reaches it. The placeholder also stays a *placeholder* — 2.78:1 apart from the
+real value ink `#1f2d3d` and lighter than it, both graded in `workspace-contrast.test.ts` and in the gate, so a
+future repair that inks the empty state like data cannot pass either.
+
+The instrument was the other half of the fix. Scenario 11 asserted on its own worst pair and printed a text
+snippet, a ratio and a floor; scenarios 05–07 already run the offender machinery, and 11 now does too:
+`offenderLines` and `reportFailures` over every graded pair, a `paintLog` record with the three lowest pairs and
+the containers reached, and an assertion on the whole offender list instead of the single worst. To make an
+offender line actionable it has to say *which element*, so the sweep samples now carry the tag, id and first two
+classes, and `describePair` prints them: `Not available #cp-details on <span.cp-detail-value.is-empty>
+css=rgb(138, 149, 163) painted=#8a95a3@#f7f9fc=2.88/1surfaces min 4.5`. One red run now names every miss in the
+sweep, which matters when each run costs a serialised witness slot on a queue this line shares with itself.
+
+Nothing was relaxed to get green: no floor, threshold, container list or sampling cap moved, the sweep gained a
+strictness tripwire of its own (`the reload sweep measured only N text pairs on graphite`), and the repair adds
+a colour that has to beat the same 4.5:1 the failing sample was graded at.
+
+
+
 ## Gates that ran before the witness was re-dispatched
 
-- `npx tsx --test apps/web/src/workspace-contrast.test.ts` — 25 tests, 25 pass, including the four
+- `npx tsx --test apps/web/src/workspace-contrast.test.ts` — 26 tests, 26 pass, including the five
   contracts this unit added: "the layered titlebar paints its ink with its paper", "a layered surface
   re-inks the workbench text it covers", "the layered tab strip repaints the chrome the served sweep
-  measured" and "the selection ring pairs with the paper the Table Style dialog paints". The second one
+  measured", "the selection ring pairs with the paper the Table Style dialog paints" and "the empty-state
+  placeholder clears AA on both papers it lands on". The second one
   carries its own negative control: it re-measures the displaced workbench ink
   on graphite and midnight and requires it to fail AA, so the pairing is pinned to the defect and not to
   whichever colour happens to be in the file. The third is the cascade half of the same claim: for both
@@ -228,11 +272,16 @@ sheet came back byte-identical (`RESTORED sha-equal=true`). An alias cannot pass
   the amber, and the "status signals stay visible on light and dark skins alike" row is what mutants W1-W4
   below turn red. The docblock above that list now names what each token is painted *with* and where
   (`styles.css:3938`, `:4050`, `:3941`, `:4291`, `:4724`, `:1402`, `:2512`), so the split can be argued from
-  the sheet rather than from the test.
-- Eighteen planted mutants, all in `scripts/ws010-ink-mutants.mjs`, run against the sheet as it stands in
-  this commit (`sha256 60b7606061a3d4eb7c6eda13308a739c84f9d66fa078fa2c2eff57085bea3f7f`, 578 718 bytes, with
+  the sheet rather than from the test. The sixth repair adds the fifth row above: it reads the two papers out of
+  the shipped sheet (`.cp-detail-value`'s `#fff`, `.cp-p6 .cp-detail-identity`'s `#f7f9fc`) and the value ink out
+  of `.cp-p6 .cp-detail-value`, requires both empty-state rules to *read the token* rather than keep a copy of a
+  colour, grades the resolved token over each paper on every skin, and keeps the placeholder a placeholder —
+  1.6:1 from the value ink and lighter than it — so the row cannot be satisfied by darkening the grey until the
+  empty state is indistinguishable from data.
+- Twenty-one planted mutants, all in `scripts/ws010-ink-mutants.mjs`, run against the sheet as it stands in
+  this commit (`sha256 2ef8b80102ba9f51a082afa5abf415470160eb7b22a5f0b167aecc7a4eb8c473`, 579 552 bytes, with
   `apps/web/public/styles.css` copied from it byte for byte). Each one
-  turns exactly one of the four contracts red and each fails for its own stated reason:
+  turns exactly one of the contracts red and each fails for its own stated reason:
   `T1` dropping the titlebar `color` line gives *a titlebar that repaints its paper must repaint its
   ink, found nothing*; `T2` forcing `#111` gives the same assert on the value (`found #111`); `T3`
   darkening one skin's `--skin-titlebar-text` gives the arithmetic
@@ -256,15 +305,20 @@ sheet came back byte-identical (`RESTORED sha-equal=true`). An alias cannot pass
   measured above; `W4` is the interesting one — it substitutes a graphite amber that clears AA comfortably and
   sits 1.33:1 from the amber bar tone, and the run it belongs to is
   *the alternate bar tones change the signal without erasing the warning*, so a token that is bright enough but
-  no longer tellable apart from the tone cannot ride the contrast floor into green. The run reports all
-  eighteen `GREEN … restored=byte-identical`, then `RESTORED exit=0 sha=true` over `pass 25 | fail 0`, then
+  no longer tellable apart from the tone cannot ride the contrast floor into green. The sixth repair adds
+  `E1`-`E3`: `E1` puts the grey CI measured back in the token and the placeholder row falls on the paper the run
+  named, `E2` gives `.cp-p6 .cp-detail-value.is-empty` its own copy of `#8a95a3` so the token read is what breaks
+  (no ratio moves, only the pairing), and `E3` is this family's `W4` — it inks the placeholder exactly like a
+  real value, which clears AA on both papers with room to spare and is refused only by the separation clause:
+  `classic: placeholder #1f2d3d sits 1.00:1 from the value ink #1f2d3d, needs 1.6:1`. The run reports all
+  twenty-one `GREEN … restored=byte-identical`, then `RESTORED exit=0 sha=true` over `pass 26 | fail 0`, then
   `PAIRING MUTANTS ALL CAUGHT`.
   The first version of this instrument reported green for P1-P4 and was wrong: its needle was
   CRLF-normalised twice, so no mutant was ever planted and the "red" it caught was the untouched file.
   It now refuses to trust a verdict until the sheet's bytes have actually moved (`NOT_PLANTED`), and it
   measures the sheet's own line endings instead of typing them, which is why the numbers above come from
   a re-run and not from the first one.
-- `scripts/ws010-colour-check.mjs` — 448/448 reference cases (`ARITH 448/448 reference cases pass;
+- `scripts/ws010-colour-check.mjs` — 495/495 reference cases (`ARITH 495/495 reference cases pass;
   failures=0`). The 125 that were already here cover the six titlebar cases derived
   from the shipped stylesheet, the `1.26` the browser measured before the first repair, the `1.25` and
   `1.03` it measured before the second, the `1.02` it measured before the third, one presence case per
@@ -288,11 +342,22 @@ sheet came back byte-identical (`RESTORED sha-equal=true`). An alias cannot pass
   a literal colour, typed and substituted name one colour, resolves for the walk, clears its floor — plus one
   per skin for the warning against the amber bar tone; six for the amber itself (the derived 4.18 / 3.62 /
   3.76 recomputed from the value the old comment named, the shipped root clearing 4.5:1, and the graphite and
-  midnight lifts present as declarations); and one planted alias that must not read as authored text.
+  midnight lifts present as declarations); and one planted alias that must not read as authored text. The sixth
+  repair adds 47 more, again all read out of the shipped file rather than typed into the gate: three that pin the
+  two papers and the value ink to the declarations they came from (`.cp-detail-value`'s `#fff`,
+  `.cp-p6 .cp-detail-identity`'s `#f7f9fc`, `.cp-p6 .cp-detail-value`'s `#1f2d3d`), three that require the token
+  to be a literal hash and *both* empty-state rules to read it instead of carrying a copy, three that re-derive
+  what CI measured (2.88 on the strip, 3.04 and 2.62 on the field) from the colours the run printed, six per skin
+  for the placeholder (resolves, is not overridden by the skin, clears 4.5:1 on each paper, stays 1.6:1 from a
+  real value, stays lighter than one), and two planted refusals — `#8a95a3` must not read as AA text and a
+  placeholder inked exactly like a value must not read as tellable.
 - `scripts/ws010-run-eval-bodies.mjs` — 18 `page.evaluate` bodies parsed and executed against stub
-  DOMs, 0 runtime errors, 6/6 planted defects caught, plus a positive control that fails the run if the fake
-  probe *cannot* round trip a colour (a host so permissive it answers anything would otherwise certify the
-  scenario 07 read while making it meaningless). The fake host now answers the eight style
+  DOMs, 0 runtime errors, 6/6 planted defects caught, plus two positive controls that fail the run if the fake
+  host *cannot* do what a body needs (a host so permissive it answers anything would otherwise certify the
+  scenario 07 read while making it meaningless): one round trips a planted colour through an inserted probe, and
+  one asks a node for its tag, id and first class, which is the descriptor the sweep records since the sixth
+  repair. That second control exists because the gate went red on its own host first — `el.tagName` was
+  undefined on the fake node — and a host that cannot name an element is a bad host, not a bad harness. The fake host now answers the eight style
   properties this harness reads and its element `style` is a declaration that stores rather than a bag of
   empty strings, because scenario 06 writes the Table Style variables off the root and puts them back:
   under the old stub the body parsed but died on `root.style.getPropertyValue is not a function`, which
@@ -320,9 +385,13 @@ sheet came back byte-identical (`RESTORED sha-equal=true`). An alias cannot pass
   reports `FAIL the published stylesheet is the served one, byte for byte` / `ARITH 124/125 … failures=1`,
   so the case is known to be able to go red rather than only known to be green. The same drift was one edit
   away in the fifth repair, which is why the copy is made from the served file rather than typed: the amber
-  moved in `apps/web/styles.css` first, and the pair now stands at 578 718 bytes each,
+  moved in `apps/web/styles.css` first, and the pair then stood at 578 718 bytes each,
   `sha256 60b7606061a3d4eb7c6eda13308a739c84f9d66fa078fa2c2eff57085bea3f7f`, with
-  `cmp` reporting no difference and the gate's first stylesheet case green.
+  `cmp` reporting no difference and the gate's first stylesheet case green. The sixth repair moves the served
+  sheet again (the token plus the two rules that read it), so the copy was re-taken the same way: both files are
+  579 552 bytes at `sha256 2ef8b80102ba9f51a082afa5abf415470160eb7b22a5f0b167aecc7a4eb8c473`, and the mutation
+  gate — which rewrites the served sheet and must restore it — ended `restored=byte-identical` with the mirror
+  still equal, which is the same check `cmp` gives without needing a second tool.
 
 ## Scripts here
 
@@ -332,7 +401,7 @@ sheet came back byte-identical (`RESTORED sha-equal=true`). An alias cannot pass
   only the served copy stayed green through three pushes of the mirror's drift.
 - `ws010-run-eval-bodies.mjs` — static+executive check of every in-page callback in the harness;
   takes the harness path as its argument.
-- `ws010-ink-mutants.mjs` — the eighteen pairing mutants above. It resolves the repo from its own
+- `ws010-ink-mutants.mjs` — the twenty-one pairing mutants above. It resolves the repo from its own
   location, edits `apps/web/styles.css` for the length of one run, and restores it byte-identically;
   do not run it beside another job that touches the stylesheet. The four ring needles are lifted out of
   the shipped bytes rather than retyped here, because the block carries an explanatory comment and a

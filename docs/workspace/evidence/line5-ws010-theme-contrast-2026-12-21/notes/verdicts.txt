@@ -220,3 +220,58 @@ run 50822151805  head 70e117b07  started 2026-12-21T14:27:07Z  conclusion failur
          failure mode this unit has already shipped three times. Scenarios 08-11 remain unexecuted until a run
          gets past 07.
 
+
+
+run 50911258153  head d24190270  captured 2026-12-21T22:14:38.303Z  conclusion failure
+  (the fifth repair's re-run: the verdict gate accepted the artifact because gitHead = testedCodeSha =
+   d24190270, so the sheet the browser measured is the sheet this branch shipped)
+  PASS 00. the served page boots on Classic and the picker offers exactly the six registry skins
+  PASS 01. the View menu carries the six skins and marks the active one three ways
+  PASS 02. each skin is reachable from the View menu and leaves the documented token triple
+  PASS 03. switching skins changes tokens only: planted DOM identity survives the walk
+  PASS 04. the served stylesheet carries a palette block for exactly the registry skins
+  PASS 05. every skin keeps its served text at WCAG AA against the surfaces it paints (45 pairs, min 5.14)
+  PASS 06. boundaries, icons and the active tab clear 3:1 on every skin (min 4.16)
+  PASS 07. status signals stay visible and distinct on light and dark skins - the scenario the fifth
+         repair was written for, and the first time it ever executed past its own parser
+  PASS 08. bar state survives without colour: kind, shape and title text
+  PASS 09. the picker and the menu share one state, and the menu-wins seam holds
+  PASS 10. every skin label is localized under fa and tr falls back to the English registry
+  FAIL 11. the chosen skin survives a reload and Classic leaves no surface attribute
+         Error: ASSERTION_FAILED: dark skin text Not available=2.88 below 4.5
+  cause: not a dark skin. The string is the empty-state placeholder in Activity Details
+         (apps/web/src/workspace-activity-details.ts:1798 identityCell, :416 field), and the element
+         owns no paper: .cp-detail-value paints the white box at styles.css:4246 while
+         .cp-detail-identity-field .cp-detail-value strips it (:4260), so the placeholder sits on the
+         identity strip's own #f7f9fc (:6556) on every skin. The ink the sheet carried there was
+         #8a95a3 (.cp-p6 .cp-detail-value.is-empty, :6548), 2.88:1 on that paper and 3.04:1 on the
+         white field; the unscoped rule (:4247) was #97a1ae, 2.62:1 on white. Every line number in this
+         paragraph is the sheet as run 50911258153 measured it; the repair lands them at :4255, :4269,
+         :6565, :6557 and :4256. The assert also said
+         "dark skin" because the scenario only reached the sweep after switching to graphite, and it
+         printed neither element nor colours, which is the diagnosability lesson this unit has already
+         paid for twice (run 50777725978 named only "CUBI<1.26", run 50822151805 stopped at a parser
+         error). Scenarios 00-10 never sampled the string because the details panel only renders it for
+         a field with no value, and scenario 05's sweep runs before any reload.
+  action: two changes, one product and one instrument, no floor moved.
+         Product: --cp-ui-detail-empty: #5f6b7a is declared once in the sheet's shared :root UI block
+         (:3875) and read by both empty-state rules (:4256, :6557). The value is not a guess and not
+         arithmetic-only: this same run's scenario 05 measured #5f6b7a on #f7f9fc at 5.14:1 on all six
+         skins (it is the detail-label ink), so the pairing is a browser measurement on the paper the
+         failing sample actually lands on; the field box's #fff is graded in the gates at 5.44:1 until
+         the next served sweep confirms it. The placeholder stays a step lighter than a real value
+         (#1f2d3d), graded at 2.78:1 apart rather than asserted in prose.
+         Instrument: scenario 11 now runs the same offender machinery scenarios 05-07 use -
+         offenderLines, reportFailures, and a paintLog record with the three lowest pairs and the
+         container list - and the sweep samples carry the element itself (tag, id, first two classes)
+         so an offender line reads "Not available #cp-details on <span.cp-detail-value.is-empty>
+         css=… painted=…@…=… min 4.5" instead of a bare count. It asserts on the full offender list
+         rather than on the single worst pair, so one red run names every miss in that sweep and the
+         next fix is not a sequence of single-colour round trips through a serialised witness queue.
+  also: ws010-run-eval-bodies.mjs needed the host to be an element with a name: the descriptor the
+         sweep records reads el.tagName, which the fake node did not carry, so the local gate went red
+         on a host gap and the fake node gained tagName/id plus a positive control that fails if the
+         host stops answering. ws010-colour-check.mjs carries the repair's premises: the two papers and
+         the value ink are read out of the shipped sheet, the token must stay a literal hash, both
+         rules must read the token rather than a copy of it, and the grey CI measured is re-derived at
+         2.88/3.04/2.62 with a planted case that requires #8a95a3 to be refused as AA text.

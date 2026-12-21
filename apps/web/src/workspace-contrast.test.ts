@@ -539,6 +539,56 @@ test("the filter ladder owns its paper and its ink, and the paper rule steps asi
 });
 
 /**
+ * CI run 50911258153 reached scenario 11, reloaded into graphite and measured the italic "Not available"
+ * placeholder at 2.88:1. Nothing to do with a dark skin: the element owns no paper. An ordinary field paints the
+ * white box at :4246, and the identity variant strips that box (`background: transparent`, :4260) to sit on the
+ * strip's own #f7f9fc (:6556) - light paper on all six skins. The greys that carried the placeholder reached
+ * 2.62:1 (#97a1ae) and 3.04:1 (#8a95a3) on the field, and 2.88:1 on the strip, so the ink is a token now and it
+ * is graded here against both papers the shipped sheet paints under it. It stays a step lighter than a real
+ * value, because a placeholder that reads like data is a different defect.
+ */
+const PLACEHOLDER_RULES: Array<[string, RegExp]> = [
+  ["p6 details", /^\.cp-p6 \.cp-detail-value\.is-empty$/],
+  ["plain details", /^\.cp-detail-value\.is-empty$/],
+];
+const PLACEHOLDER_PAPERS: Array<[string, RegExp]> = [
+  ["the field box", /^\.cp-detail-value$/],
+  ["the identity strip", /^\.cp-p6 \.cp-detail-identity$/],
+];
+
+test("the empty-state placeholder clears AA on both papers it lands on", () => {
+  for (const [label, selector] of PLACEHOLDER_RULES) {
+    const ink = effectiveDeclaration(css, selector, "color");
+    assert.ok(ink && /--cp-ui-detail-empty/.test(ink.value),
+      `${label}: the placeholder must read the paired token, found ${ink ? ink.value : "nothing"}`);
+  }
+  for (const skin of WORKSPACE_THEME_IDS) {
+    const surface = surfaceOf(skin);
+    const declared = resolveToken(palettes.get(skin)!, "--cp-ui-detail-empty", surface);
+    assert.ok(declared, `${skin}: --cp-ui-detail-empty resolves to nothing`);
+    assert.ok(/^#[0-9a-f]{3,8}$/i.test(palettes.get(skin)!["--cp-ui-detail-empty"].trim()),
+      `${skin}: the placeholder token must stay a literal colour, found ${palettes.get(skin)!["--cp-ui-detail-empty"]}`);
+    for (const [label, selector] of PLACEHOLDER_PAPERS) {
+      const paper = effectiveDeclaration(css, selector, "background");
+      const rgb = paper ? parseColor(paper.value) : null;
+      assert.ok(rgb, `${skin} ${label}: no literal paper to grade against, found ${paper?.value ?? "nothing"}`);
+      const ratio = contrastRatio(declared!, rgb!);
+      assert.ok(ratio >= AA_TEXT,
+        `${skin}: placeholder ${hex(declared)} on ${label} ${hex(rgb)} is ${ratio.toFixed(2)}:1, needs ${AA_TEXT}:1`);
+    }
+    // Tellability, the other direction: the placeholder has to stay visibly a placeholder against the value ink
+    // (.cp-p6 .cp-detail-value) or the repair would have erased the state it was grading.
+    const valueInk = effectiveDeclaration(css, /^\.cp-p6 \.cp-detail-value$/, "color");
+    const value = valueInk ? parseColor(valueInk.value) : null;
+    assert.ok(value, `the real value ink is unreadable: ${valueInk?.value ?? "nothing"}`);
+    assert.ok(contrastRatio(declared!, value!) >= 1.6,
+      `${skin}: placeholder ${hex(declared)} sits ${contrastRatio(declared!, value!).toFixed(2)}:1 from the value ink ${hex(value)}, needs 1.6:1`);
+    assert.ok(relativeLuminance(declared!) > relativeLuminance(value!),
+      `${skin}: the placeholder must read lighter than a value, ${hex(declared)} vs ${hex(value)}`);
+  }
+});
+
+/**
  * The layered skins repaint the titlebar with the skin's own bar, and a repaint that
  * carries no ink of its own inherits the workbench's: CI measured the wordmark as
  * #111111 on #0f2747, 1.26:1, on modern (run 50782596960). Both halves are pinned --
