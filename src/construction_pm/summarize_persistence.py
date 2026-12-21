@@ -443,6 +443,72 @@ def apply_period_rows(
     )
 
 
+def bind_removal_modes(modes: Iterable[str]) -> list[str]:
+    """The modes one manual removal names, validated by the write's own rule.
+
+    Ch. 11 printed p. 10 ends "the previously existing summary activity and resource spreads are
+    not removed" with "you must remove them manually", and the spreads it means are the ones the
+    box the administrator just cleared used to write. An empty list is therefore refused rather
+    than read as "every mode": a click aimed at the calendar rows must not be able to erase the
+    financial ones, and a caller that means both has to name both.
+    """
+
+    selected: list[str] = []
+    for mode in modes:
+        text = _text(mode)
+        if text not in SUMMARIZE_PERIOD_MODES:
+            raise ProjectSummaryError("INVALID_PERIOD_MODE", text)
+        if text not in selected:
+            selected.append(text)
+    if not selected:
+        raise ProjectSummaryError("PERIOD_MODES_REQUIRED")
+    return selected
+
+
+def remove_period_rows(
+    execute: Callable[[str, Iterable[Any]], Any],
+    *,
+    placeholder: str,
+    tenant_id: str,
+    project_id: str,
+    modes: Iterable[str],
+) -> dict[str, Any]:
+    """Delete the named modes' stored spreads and report what stands afterwards.
+
+    Each mode is counted before it is deleted because the receipt is the only evidence the operator
+    gets: Help gives no dialog to compare against, so "removed" has to say how many rows went and
+    how many of the other mode's rows stayed. A mode the register holds nothing for is a success
+    with zero rows rather than an error — the manual step is idempotent, and a second click that
+    arrives after the first already cleared the rows must report that plainly instead of failing.
+    """
+
+    selected = bind_removal_modes(modes)
+    removed: dict[str, int] = {}
+    for mode in selected:
+        counted = execute(
+            "SELECT COUNT(*) FROM project_summary_periods"
+            f" WHERE tenant_id={placeholder} AND project_id={placeholder} AND mode={placeholder}",
+            (tenant_id, project_id, mode),
+        ).fetchone()
+        removed[mode] = 0 if counted is None else int(counted[0])
+        execute(
+            "DELETE FROM project_summary_periods"
+            f" WHERE tenant_id={placeholder} AND project_id={placeholder} AND mode={placeholder}",
+            (tenant_id, project_id, mode),
+        )
+    standing = execute(
+        "SELECT mode, COUNT(*) FROM project_summary_periods"
+        f" WHERE tenant_id={placeholder} AND project_id={placeholder} GROUP BY mode",
+        (tenant_id, project_id),
+    ).fetchall()
+    return {
+        "rows_removed": sum(removed.values()),
+        "modes_removed": list(selected),
+        "rows_per_mode": removed,
+        "standing_per_mode": {str(row[0]): int(row[1]) for row in standing},
+    }
+
+
 def _day_or_none(value: Any) -> str | None:
     """A rolled date as canonical ISO text; an absent date stays absent.
 
@@ -640,6 +706,15 @@ class ProjectSummaryStore(Protocol):
         modes: Iterable[str],
         rows: Iterable[Mapping[str, Any]],
         summarized_at: Any,
+    ) -> dict[str, Any]: ...  # pragma: no cover
+
+    def remove_periods(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        modes: Iterable[str],
+        expected_revision: int | None = None,
     ) -> dict[str, Any]: ...  # pragma: no cover
 
     def list_periods(
@@ -928,6 +1003,49 @@ class SQLiteProjectSummaryStore(ProjectSummaryStore):
                 summarized_at=summarized_at,
             )
 
+    def remove_periods(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        modes: Iterable[str],
+        expected_revision: int | None = None,
+    ) -> dict[str, Any]:
+        """Delete the named modes' stored spreads — ch. 11 printed p. 10's manual removal.
+
+        The state row is read for a compare-and-set and then left exactly as it was, the way
+        ``replace_periods`` leaves it: "Last Summarized On" and ``record_revision`` describe the roll
+        that "saves the new summary values to the project database" (ch. 11 printed p. 9 of 31), and a
+        removal that erased rows a roll never wrote would otherwise redate that register or, worse,
+        answer a stale read with a silent success. The
+        guard is still worth having: a caller who read the register at revision 3 and is told the
+        revision moved has seen a run it did not see, and its checkbox may now name rows that are
+        fresh rather than orphaned.
+
+        ``modes`` is required and is validated before anything is deleted, so an empty selection
+        refuses with ``PERIOD_MODES_REQUIRED`` instead of clearing the project's whole spread register.
+        """
+
+        _require_scope(tenant_id=tenant_id, project_id=project_id)
+        selected = bind_removal_modes(modes)
+        state = self.connection.execute(
+            "SELECT record_revision FROM project_summarize_state "
+            "WHERE tenant_id=? AND project_id=?",
+            (tenant_id, project_id),
+        ).fetchone()
+        revision = 0 if state is None else int(state[0])
+        if expected_revision is not None and revision != int(expected_revision):
+            raise ProjectSummaryError("SUMMARIZE_REVISION_CONFLICT")
+        with self.connection:
+            result = remove_period_rows(
+                self.connection.execute,
+                placeholder="?",
+                tenant_id=tenant_id,
+                project_id=project_id,
+                modes=selected,
+            )
+        return {**result, "record_revision": revision}
+
     def list_rows(self, *, tenant_id: str, project_id: str) -> tuple[dict[str, Any], ...]:
         _require_scope(tenant_id=tenant_id, project_id=project_id)
         rows = self.connection.execute(
@@ -1071,6 +1189,8 @@ __all__ = [
     "apply_period_rows",
     "bind_baseline_rows",
     "bind_period_rows",
+    "bind_removal_modes",
     "build_project_summary_store",
+    "remove_period_rows",
     "write_period_rows",
 ]

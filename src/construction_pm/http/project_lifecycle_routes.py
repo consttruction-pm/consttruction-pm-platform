@@ -309,9 +309,11 @@ from ..summarize_persistence import PERIOD_VIEW_LIMIT, ProjectSummaryError
 from ..summarize import (
     SUMMARIZE_CONTRACT,
     SUMMARIZE_FIELDS,
+    SUMMARIZE_REMOVAL_RESULT_KIND,
     SUMMARIZE_RESULT_KIND,
     build_summarize_catalogue,
     summarize_project,
+    summarize_removal_from_payload,
     summarize_request_from_payload,
 )
 from ..p6_schedule_snapshot_publication_api import (
@@ -1127,12 +1129,19 @@ class ProjectLifecycleHttpRoutes:
 
         prefix = "/p6/summarize"
         project_id = path[len("/api/projects/"):].split(prefix, 1)[0].rstrip("/")
-        suffix = path[len("/api/projects/") + len(project_id) + len(prefix):]
+        suffix = path[len("/api/projects/") + len(project_id) + len(prefix):].strip("/")
         if not project_id:
             return self._error(400, "SUMMARIZE_REQUEST_INVALID", "error.request.invalid")
-        if suffix.strip("/"):
+        # One sub-route, and it is the half of ch. 11 printed p. 10 the run cannot do: the spreads a
+        # cleared box leaves standing "are not removed; you must remove them manually". Anything else
+        # under the prefix is still the 405 it was before this route existed.
+        removal = suffix == "spreads"
+        if suffix and not removal:
             return self._error(405, "SUMMARIZE_ROUTE_NOT_FOUND", "error.route.not_found")
-        if method not in {"GET", "POST"}:
+        if removal:
+            if method != "DELETE":
+                return self._error(405, "SUMMARIZE_METHOD_NOT_ALLOWED", "error.request.invalid")
+        elif method not in {"GET", "POST"}:
             return self._error(405, "SUMMARIZE_METHOD_NOT_ALLOWED", "error.request.invalid")
         try:
             project_context = self._api.open_project(session_id, project_id, now=now).context
@@ -1232,6 +1241,68 @@ class ProjectLifecycleHttpRoutes:
             )
             catalogue["store_available"] = store is not None
             return self._json(200, catalogue)
+
+        if removal:
+            # "you must remove them manually" (ch. 11 printed p. 10). The run cannot do this: its own
+            # delete is scoped to the modes the stored section marks, so the cleared box's rows are
+            # unreachable from POST. Here the operator states the modes, and the receipt counts what
+            # went and what stands.
+            if store is None:
+                return self._error(503, "SUMMARIZE_STORE_UNAVAILABLE", "error.summarize.unavailable")
+            try:
+                removal_payload = json.loads(body.decode("utf-8") or "{}") if body else {}
+                request = summarize_removal_from_payload(removal_payload)
+            except UnicodeDecodeError:
+                return self._error(400, "SUMMARIZE_REQUEST_INVALID", "error.request.invalid")
+            except ValueError as exc:
+                code = str(exc)
+                known = {
+                    "SUMMARIZE_CONTRACT_VERSION_UNSUPPORTED",
+                    "SUMMARIZE_PERIOD_MODE_INVALID",
+                    "SUMMARIZE_REMOVAL_MODES_REQUIRED",
+                    "SUMMARIZE_REQUEST_INVALID",
+                    "SUMMARIZE_REQUEST_UNKNOWN_FIELDS",
+                }
+                return self._error(
+                    400, code if code in known else "SUMMARIZE_REQUEST_INVALID", "error.request.invalid"
+                )
+            try:
+                receipt = store.remove_periods(
+                    tenant_id=project_context.tenant_id,
+                    project_id=project_context.project_id,
+                    modes=request["modes"],
+                    expected_revision=request["expected_revision"],
+                )
+            except ProjectSummaryError as exc:
+                if exc.code == "SUMMARIZE_REVISION_CONFLICT":
+                    return self._error(409, exc.code, "error.revision.conflict")
+                return self._error(400, exc.code, "error.request.invalid")
+            except (TypeError, KeyError):
+                return self._error(500, "INTERNAL_ERROR", "error.internal")
+            self._record_audit(
+                tenant_id=project_context.tenant_id,
+                project_id=project_context.project_id,
+                actor_user_id=session.user_id,
+                action="summarize.spreads.removed",
+                entity_kind="summary_spreads",
+                entity_id=project_context.project_id,
+                detail={
+                    "modes": list(receipt["modes_removed"]),
+                    "rows_removed": int(receipt["rows_removed"]),
+                    "rows_per_mode": dict(receipt["rows_per_mode"]),
+                    "standing_per_mode": dict(receipt["standing_per_mode"]),
+                    "record_revision": int(receipt["record_revision"]),
+                },
+            )
+            return self._json(
+                200,
+                {
+                    "contract_version": SUMMARIZE_CONTRACT,
+                    "kind": SUMMARIZE_REMOVAL_RESULT_KIND,
+                    "project_id": project_context.project_id,
+                    **receipt,
+                },
+            )
 
         try:
             payload = json.loads(body.decode("utf-8") or "{}") if body else {}

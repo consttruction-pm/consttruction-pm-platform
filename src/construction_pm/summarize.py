@@ -50,6 +50,7 @@ from construction_pm.p6_summarize_periods import (
     SUMMARIZE_PERIOD_LABELS,
     SUMMARIZE_PERIOD_MODE_CALENDAR,
     SUMMARIZE_PERIOD_MODE_FINANCIAL,
+    SUMMARIZE_PERIOD_MODES,
     SummarizePeriods,
 )
 from construction_pm.summarize_persistence import ProjectSummaryError
@@ -57,6 +58,10 @@ from construction_pm.summarize_persistence import ProjectSummaryError
 SUMMARIZE_CONTRACT = "p6-summarize.v1"
 SUMMARIZE_CATALOGUE_KIND = "summarize_catalogue"
 SUMMARIZE_RESULT_KIND = "summarize_run_result"
+# The receipt ch. 11 printed p. 10's manual removal answers with. It is a separate kind from the run
+# result because it reports a deletion, not a roll: no scope, no per-project outcome, and a count of
+# rows that went rather than rows that were written.
+SUMMARIZE_REMOVAL_RESULT_KIND = "summarize_spread_removal"
 
 # Help's two fly-out choices (pages.txt:2180-2181). The P6 Professional database's third choice,
 # "summary-only projects", is published as unavailable instead of being folded into all_projects.
@@ -1023,6 +1028,44 @@ def summarize_request_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]
     }
 
 
+def summarize_removal_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate the dialog's removal body into the modes it names and the revision it read.
+
+    Ch. 11 printed p. 10 leaves the cleared box's spreads standing and says "you must remove them
+    manually", without naming a control. The conservative reading this contract implements is the
+    narrowest one that closes the sentence: the operator states which modes to clear, so an empty or
+    absent list is refused rather than taken as "both", and ``expected_revision`` is the register
+    revision the catalogue read carried — a run that moved it since means the rows on screen are not
+    the rows being deleted. Unknown keys are refused exactly as the run refuses them, because this
+    command deletes.
+    """
+
+    if not isinstance(payload, Mapping):
+        raise ValueError("SUMMARIZE_REQUEST_INVALID")
+    allowed = {"contract_version", "modes", "expected_revision"}
+    if set(payload) - allowed:
+        raise ValueError("SUMMARIZE_REQUEST_UNKNOWN_FIELDS")
+    contract = payload.get("contract_version")
+    if contract is not None and _text(contract) != SUMMARIZE_CONTRACT:
+        raise ValueError("SUMMARIZE_CONTRACT_VERSION_UNSUPPORTED")
+    modes = payload.get("modes")
+    if not isinstance(modes, list) or any(_text(item) is None for item in modes):
+        raise ValueError("SUMMARIZE_REQUEST_INVALID")
+    selected: list[str] = []
+    for item in modes:
+        text = str(_text(item))
+        if text not in SUMMARIZE_PERIOD_MODES:
+            raise ValueError("SUMMARIZE_PERIOD_MODE_INVALID")
+        if text not in selected:
+            selected.append(text)
+    if not selected:
+        raise ValueError("SUMMARIZE_REMOVAL_MODES_REQUIRED")
+    revision = payload.get("expected_revision")
+    if revision is not None and (isinstance(revision, bool) or not isinstance(revision, int)):
+        raise ValueError("SUMMARIZE_REQUEST_INVALID")
+    return {"modes": selected, "expected_revision": revision}
+
+
 def _baseline_field_block(
     baseline_read: bool, baseline_source: Mapping[str, Any] | None
 ) -> dict[str, Any]:
@@ -1132,6 +1175,7 @@ __all__ = [
     "SUMMARIZE_NOTE_FINANCIAL_PERIODS_UNCOVERED",
     "SUMMARIZE_NOTE_NO_TIMEPHASED_ROWS",
     "SUMMARIZE_NOTE_PROJECT_BASELINE_UNASSIGNED",
+    "SUMMARIZE_REMOVAL_RESULT_KIND",
     "SUMMARIZE_RESULT_KIND",
     "SUMMARIZE_SCOPES",
     "build_summarize_catalogue",
@@ -1139,5 +1183,6 @@ __all__ = [
     "rollup_periods",
     "rollup_project",
     "summarize_project",
+    "summarize_removal_from_payload",
     "summarize_request_from_payload",
 ]
