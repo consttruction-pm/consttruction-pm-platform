@@ -430,7 +430,7 @@ function sheetSignature(state) {
 }
 
 /** Activities whose seeded periods give them a row once the table leaves them visible. */
-const SEEDED_ACTIVITY_IDS = [...new Set(PERIODS.map((period) => period.activityId))];
+const SEEDED_ACTIVITY_IDS = [...new Set(PERIODS.map((period) => period.activity_id))];
 
 /** The activities the sheet paints, in first-appearance order, one entry per activity. */
 function sheetActivityOrder(state) {
@@ -447,9 +447,11 @@ function sheetActivityOrder(state) {
  * ["A130","A130","A160","A160","A170","A170"] against the table's 14 unique ids.
  */
 function assertSheetMirrorsTable(state, label, options = {}) {
-  // CI witness run 50773307653 read the table half as [] a moment after the layout repaint, which would have
-  // made the order oracle compare against nothing. An empty table is only a legitimate expectation where the
-  // scenario collapsed it on purpose, so every other caller has to prove the reader saw rows.
+  // CI witness run 50773307653 reported the sheet activities against an empty owner list, and lifting this helper
+  // out to drive it with synthetic states shows why: the helper was reading period.activityId while the seeded
+  // rows carry activity_id, so SEEDED_ACTIVITY_IDS was [undefined]. A property-name slip in the oracle silently
+  // grades a correct sheet as wrong, so the helper now also refuses to run against an empty table read unless the
+  // scenario collapsed it on purpose, and the honest shape is a passing case in that control.
   if (state.tableVisibleIds.length === 0 && options.allowEmptyTable !== true) {
     assert(false, `${label}: the reader saw no [data-activity-id] table rows, so the visible-owners oracle would be vacuous`);
   }

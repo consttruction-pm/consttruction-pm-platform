@@ -9307,7 +9307,7 @@ header, :6045-6048 the row "Shows or hides the Activity Usage Spreadsheet in the
 *Displays by default? = No*, :6096 the footer). Footers :19639/:19692/:19749 pin those chunks to pp.
 36/37/38.
 
-**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (991 lines, blob `c4b0fc1ecea`,
+**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (993 lines, blob `1ce468ac67e`,
 contract `cubi-activity-usage-spreadsheet-top-v26.v1`), seven scenarios against a managed preview the
 harness boots itself (own temporary SQLite, `--reset`, no `CUBI_PREVIEW_URL`, no mocks), plus this
 register row. No product behaviour changes: `git diff --name-only origin/main HEAD` names this harness, the
@@ -9400,13 +9400,20 @@ field, with the activity owner cell carrying rowspan = the field count (`workspa
 and the sheet's activity set is the table-visible owners of stored periods (:123-128, Help Ch. 7 :19685-19688)
 - three seeded activities x two default fields is exactly the six rows the product painted, so the product
 matched Help for the third time and `assertSheetMirrorsTable` replaced four row-count comparisons. The fourth
-dispatch, run 50773307653 on `31dacf09e`, proved the new oracle was not vacuous and exposed a reader race:
-`the bar route: sheet activities ["A130","A160","A170"] vs table-visible owners of stored periods []` - the
-sheet read correctly while `#cp-activity-grid tbody tr[data-activity-id]` had come back empty a moment after
-the layout repaint. The harness now waits for the table half to carry rows before it reads the pane, and the
-helper refuses to grade an empty table unless the scenario collapsed it on purpose, so a reader race fails
-loudly instead of silently matching a zero-row sheet. main also moved twice while this unit was in review
-(`7ff6c1bf3` #2637, `953d1c073` #2645 - the latter re-arming the bottom-pane Activity Usage witness on the
+dispatch, run 50773307653 on `31dacf09e`, produced `the bar route: sheet activities ["A130","A160","A170"] vs
+table-visible owners of stored periods []` - and lifting the new helper out of the harness to drive it with
+synthetic states (one honest shape plus five mutants, each required to trip its own clause) found the cause in
+four lines: the helper read `period.activityId` while the seeded rows carry `activity_id`, so
+`SEEDED_ACTIVITY_IDS` was `[undefined]` and the owner list could only ever be empty. The control now answers
+7 of 7 clauses, the honest case passing and every mutant red, which is the proof that the oracle discriminates
+rather than merely fires. An empty table read stays a refusal rather than a silent match (the helper takes an
+explicit allow-empty only where a scenario collapses the table on purpose), and the harness waits for the table
+half to carry rows before it reads the pane - hardening, not the cause: run 50750235661 had already read 14
+table rows at the same instant, so the [] was never a repaint race, and the first draft of this row said it
+was. The fifth dispatch, run 50775013245 on `17a36d139`, is the timing-only build - it carries the waits and the
+refusal but not the property-name fix, so its own verdict line settles which of the two explanations was right.
+main also moved twice while this unit was in
+review (`7ff6c1bf3` #2637, `953d1c073` #2645 - the latter re-arming the bottom-pane Activity Usage witness on the
 same field contract, `[data-usage-field-label]` per row), so the branch carries `origin/main` and every cheap
 gate above was re-measured on the merged tree, including the bundle. @ME2@
 
@@ -9465,4 +9472,7 @@ on `CUBI-DAM-001`, not mocked.
 harness this PR adds, and row 85's own dispatch is what certifies that. It claims the served-preview witness
 for S8, S8b and the 19 other scenarios of this harness only - SC-39, SC-40, the assistant document tools and
 `audit.read` still have no browser witness from this line. Screenshot bodies stay in the CI artifact and are
-not committed.
+not committed. The carry read of 09:58Z keeps the certification where it was: main moved twice more
+(`7ff6c1bf3`, `953d1c073`) and `git diff --name-only 2adf26403 origin/main` names neither
+`apps/web/e2e/projects-scenario-e2e.mjs` nor any baseline source, so the walked code is byte-identical to what
+run 50743336110 graded; only `scenario-register-row-sync.mjs`, a QA tool this harness never imports, moved.
