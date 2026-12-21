@@ -141,7 +141,7 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     # Neither progress tool writes: ``progress.read`` reads the dialog's own row and
     # run register, ``tracking.read`` projects the tracking view. Each carries the
     # grant the surface it mirrors applies to a GET - update_progress_routes.py:190
-    # for the Progress window and tracking_read_model.py:488 for the tracking read -
+    # for the Progress window and tracking_read_model.py:526 for the tracking read -
     # and the assistant tools repeat that check in _checked_scope, so a contract
     # cannot authorize a call the service itself would refuse.
     "progress.read": "project.read",

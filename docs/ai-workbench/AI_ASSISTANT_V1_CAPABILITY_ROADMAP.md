@@ -1143,3 +1143,155 @@ the assistant could not reach either object. Both ids are `action="read"` on the
 - Note on order: `import.*` is still the first §4 id absent and still waits on the whole-project
   import engine (#1799 / G-01 / G-02); scenario work belongs to line 2. The next bounded, unblocked
   family this list now points at is `workspace.read`/`activity.read`/`project.read`.
+
+
+## Delivery record — `activity.read` (2026-12-21)
+
+**PR:** #2647 (`feat/ai-assistant-activity-read-2026-12-21`), branched from `cf5f077dc` — this line's
+certified head on #2636, whose content reached `main` as the squash `ec83716bb` — code commit
+`6f7ff51ce` (13 files, 2209 insertions, 11 deletions), one merge of `main` into the slice
+(`e86c923d5`, main `2adf26403`, which carries this line's own #2636 squash (`ec83716bb`) and,
+above it, #2635 ADM-004d, #2644, #2643 BASE-001, #2642, #2641 ADM-004f, #2640, #2639 SC-43 and
+#2638 WS-003), the registry-tables commit (`5e5efeb5e`), and the evidence
+commit that carries this record. `main` moved twice more while the slice was open (#2637 WS-009 and
+#2645 ACT-015, `953d1c073`); measured from the merge-base with `git diff --name-only 2adf26403
+origin/main`, those two are 47 files and **none** of them is under `src/` or `tests/` — they are
+`apps/web/` and `docs/` — so the python legs below were measured against the same code the combined
+tree runs and were not re-run for a delta that touches no python. The two conflicts that merge did
+produce were both append-at-the-same-tail: `intelligence/concepts.py` (main's `progress_state` /
+`tracking_view` concepts above this slice's `activity_table`) and the language-engine suite (main's
+progress section above this slice's Activity Table section). The resolution keeps both sides in that
+order and drops only the markers — no construct from either side was resurrected, and the merged tree
+re-ran the whole pair of files green rather than trusting the textual merge.
+
+This takes the `activity.read` id out of the open-families list this roadmap carries (`:854` of the
+`document.*` record, left open at `:990` of the progress record) and closes the question the Activity
+Table answers that the assistant could only abstain on: "what rows does the table hold for this
+project, filtered and sorted the way the engineer set them", and "what does the table say about this
+one activity". Before the slice `build_ai_action_tools` had no read over the activity master at all —
+the mutation tools were registered when an `activity_api` arrived, and nothing could ask the same
+object for a row. `activity.read` is `action="read"` on the existing `project.read` grant, which the
+`read` and `write` authorisation bundles already hold (`application/authorization.py:192` and `:199`),
+so the slice adds no permission to any surface.
+
+- Canonical service: `P6ActivityMasterAPI` — `.list` for the `activity_page` mode and `.get` for
+  `activity_row` — the same object the Activity Table surface and the three mutation tools use, built
+  once per runtime and now handed to the registry as `activity_api`
+  (`production_runtime.py:1495`, `preview/runtime.py:2574`). The tool composes no second repository and
+  issues no SQL: the rows, the filter and the sort are the service's own.
+- Contract: `ai-action-activity-read.v1`; selectors `activity_id` plus
+  `wbs_id/status/status_code/search/sort/direction/limit/offset`; `limit` default 25 and max 100,
+  `offset` max 5000, `search` max 120 characters; sorts are the nine stored fields
+  (`activity_id, name, duration_value, percent_complete, planned_finish, actual_start,
+  remaining_duration, status, wbs_id`); `status` holds the Help's three words and `status_code` the
+  six stored codes. Envelope counts are separated on purpose — `count` is the page,
+  `matched_activity_count` the filtered set, `project_activity_count` every row the project holds, and
+  `truncated` only when a further row exists — because a page of 25 out of 140 is not an empty table.
+- Help v26: chapter 7 "Customizing Activity Layouts", topic **Activity Table**, corpus page index 329 (the
+  ledger's own column, not a footer page), verdict `MATCH` in `docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv`. The next row of
+  that ledger ("Change activity information in the Activity Table", that ledger's page index 331) is `PARTIAL` and
+  stays with `activity.update`; this slice reads only. Layout, grouping and the column registry are
+  named as out of scope in the tool itself — `test_a_grouped_answer_is_refused_because_the_service_returns_no_groups`
+  refuses them by code rather than answering a grouped request with an ungrouped one.
+- The authorization defect this slice closed, and the only behaviour change outside the new id: the
+  Gateway's context carried `roles` but not `account_type`, so `application/authorization.py:473` —
+  which refuses a migrated Pro User with no membership row *even while the session still holds a legacy
+  `project_admin` token* — was unreachable from the assistant. `wbs.tree` therefore served the whole
+  WBS tree to a user the web surface refuses. `build_wbs_tree_tool` and `build_activity_read_tool` now
+  take the `ProjectAccessService`, call `grant_for(tenant, project, subject)` and hydrate the context
+  with `with_grant` before either service is asked, both runtimes pass the object, and
+  `test_a_migrated_pro_user_is_refused_where_the_role_token_alone_used_to_decide` pins the refusal on
+  the hydrated and the bare surface alike — arriving as the runtime wrapper
+  `AI_ACTION_EXECUTION_OUTCOME_UNCERTAIN` whose `__cause__` is the `AuthorizationError` for
+  `permission=project.read`, with the same user served at a real `write` grant. `wbs.tree` also answers
+  with `membership_grant_available`, so "no membership service reached this tool" cannot be read as
+  "the caller has the whole tree". Grant geometry is pinned where it is decided: a limited grant shows
+  its named branch and everything below it but not the branch above
+  (`project_collaboration.py:81-113`), an activity with no WBS assignment stays visible on every path
+  (`p6_activity_master_api.py:208`), and an API built without its WBS repository narrows to the named
+  roots alone (`p6_activity_master_api.py:123`, which is what
+  `test_an_api_without_the_wbs_repository_narrows_to_the_named_branch_alone` says the assistant will
+  see on that composition).
+- Refusals are the tool's own codes, asserted by name:
+  `AI_ACTION_ACTIVITY_READ_{PAYLOAD,ACTIVITY_ID,WBS_ID,STATUS,STATUS_CODE,SEARCH,SORT,DIRECTION,LIMIT,
+  OFFSET,PROJECT_REVISION}_INVALID`, `AI_ACTION_ACTIVITY_READ_WRITE_FIELD_UNSUPPORTED` for the twenty
+  fields that belong to `activity.update`, `AI_ACTION_ACTIVITY_TOOL_SCOPE_MISMATCH`,
+  `..._TRANSACTION_CONNECTION_MISMATCH`, `..._STORAGE_ADAPTER_UNSUPPORTED`, and
+  `AI_ACTION_TOOL_REGISTRY_EMPTY` from the builder when no dependency reaches it. A driver failure is
+  classified against a closed set and never dressed up as an empty table, and a policy refusal keeps the
+  service's own words instead of being flattened into "no rows".
+- Tests, per leg and never summed: `tests/test_ai_action_activity_read_tools.py` **59 passed**;
+  `tests/test_ai_action_wbs_read_tools.py` + `tests/test_ai_action_tool_registry.py` **17 passed**;
+  `tests/test_intelligence_language_engine.py` **264 passed**;
+  `tests/architecture/test_ai_action_tool_contracts.py` **23 passed**;
+  `tests/test_mcp_server_composition.py` + `tests/test_mcp_http_production_composition.py` **22 passed**;
+  `tests/architecture/test_production_runtime_progress_wiring.py` +
+  `tests/architecture/test_production_runtime_knowledge_wiring.py` **10 passed**;
+  `tests/test_ai_assistant_orchestration.py` **18 passed**;
+  `tests/test_ai_workbench_orchestration.py` + `tests/test_preview_ai_assistant_turn.py` **34 passed**;
+  `tests/test_ai_action_progress_tools.py` **68 passed**. All on the merged tree above. CI carries the
+  whole combined suite, and the squash is gated on the head it lands: the pre-merge watch prints that
+  head's rollup as `pending/success/failure` rows and stops on any red, and `--match-head-commit` pins
+  the merge to it, so the number this record can quote is the number the merge actually saw.
+- Reachability is engine work again, measured the same way the progress pair was. The Activity Table
+  section of `tests/test_intelligence_language_engine.py` is **28** ids (ten languages, the JSON
+  round trip, the named-row form, the status-phrase filter, the both-surfaces guard, the copula guard,
+  the unbound-Persian-phrase gap and the signature assertion), green on the merged tree, and five
+  single-file mutants bound what each annotation is responsible for — each restored byte-for-byte and
+  `git status` clean afterwards:
+
+  | Mutant | Reds on the 28 ids |
+  |---|---|
+  | `activity_table` concept id renamed away | **8** |
+  | `TOOL_HINTS` row for `activity.read` dropped | **9** |
+  | hint dropped **and** concept renamed | **9** |
+  | the dropped Persian alias `لیست فعالیت‌ها` re-added | **1** |
+  | resolver multi-word enum guard loosened to word matching | **1** |
+
+  The joint mutant equals the hint mutant, which is what "the concept's eight sit inside the hint's
+  nine" means and why neither row is decoration. The enum guard is pinned by exactly one id, and that
+  is the honest size of the bug it prevents: "list the activities **in** the activity table" used to
+  match the word `in` inside the option `in progress` and answer a filtered table for an unfiltered
+  request, while "which activities are in progress" still says the phrase and still filters.
+- One alias was deliberately not added, and the reason is measured rather than stylistic: `لیست فعالیت‌ها`
+  publishes the bare word `لیست` to the fuzzy alphabet (multi-word aliases are indexed whole *and* by
+  parts), and the folded copula `چیست` is **one** edit from the folded `ليست`. With the alias present,
+  `concept_hits(tokens("مسیر بحرانی چیست"), language="fa")` answers `critical_path` exact *and*
+  `activity_table` inexact where the kept spellings answer only `critical_path`; today's scoring stops
+  that reaching a command, and the fourth mutant row above is what keeps the claim on the record.
+  `فهرست فعالیت‌ها` carries the same meaning with a head word no question particle comes near.
+- Composition re-measured on the merged tree, the same three ways as gap 6: the stdio connector boots
+  **54** (in-process, its stderr printing 54, no activity id among them) because
+  `mcp_server_cli.py:308` passes no `activity_api` keyword; the preview composes **60** (booted with
+  `CUBI_AI_ACTIONS_ENABLED=1`, `activity.read` in `runtime.ai_tool_names` beside the three activity
+  mutations, `wbs.tree` and `scenario.read_reflection`); production composes **82** by the dependency
+  arithmetic, since the `activity_api` it hands the builder is the Postgres-backed object above and
+  `progress.read` remains the one id the engine splits. The AST probe over the three call sites prints
+  **35 / 36 / 13** keywords. `activity.read` therefore behaves like `tracking.read`, not like
+  `progress.read`: composed on preview and production, absent from the connector.
+- Docs in the same slice: `ASSISTANT_TOOL_REGISTRY.md` gains the 60th Table E row, the twenty-three-id
+  text, the family clause, the side-effect paragraph this read forced, the routing table with its five
+  mutant counts, the grant-semantics paragraph, gap 6's re-measurement with the new anchors
+  (`build_ai_action_tools(` at `production_runtime.py:1824`, `ai_tracking_api` at `:1790`,
+  `_make_executor`'s proposal construction at `qoder_capability_registration.py:322` — all three had
+  drifted and are re-pinned here), eight re-anchored rows for the modules this slice grew, and a drift
+  command that now takes `REF` so a row can be proven against the landing head before it reaches
+  `main`; `QODER-CONNECTION.md` gap 5 and `INSTALL-AND-VERIFY.md` say why the connector staying at 54
+  is correct. The anchor sweep on the merged tree prints `checked 60 drift 0`, and the same command
+  with `REF=origin/main` prints nine stale rows and exits 1 — the instrument still bites, so the green
+  is a measurement and not an empty scan.
+- Status: `WIRED_READ`. Remaining gaps, each with its own owner decision: (1) the Persian status phrase
+  (`در حال انجام`) is not bound to the `in progress` filter yet — the suite names the gap with
+  `test_a_persian_status_phrase_is_not_bound_yet` rather than leaving it implied, and binding it costs
+  an alias-per-locale pass the engine does not have; (2) the connector carries no activity family at
+  all, so a Qoder session cannot ask for the table even though the contracts exist — the same surface
+  question the `progress.*` and `document.*` rows leave open; (3) grouping and the column registry are
+  refused, so "group by WBS" is answered with a refusal code instead of an ungrouped table, and closing
+  it needs the service to return groups; (4) `tests/knowledge` posts the same 24 Postgres-corpus skips
+  as the previous slices; (5) the deployed-browser evidence that would raise this row to
+  `LIVE_VERIFIED` is unchanged (Table E gaps 2/7).
+- Note on order: the open list this record leaned on still names `workspace.read` as the next bounded
+  id, with `project.read` behind it and blocked on the same thing the surface audit found — no
+  canonical project read service exists to bind a read tool to, only per-window APIs. `import.*`
+  remains the first §4 id absent and still waits on the whole-project import engine (#1799 / G-01 /
+  G-02); scenario work belongs to line 2.

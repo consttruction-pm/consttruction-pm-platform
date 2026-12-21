@@ -937,7 +937,8 @@ def test_an_api_without_the_wbs_repository_narrows_to_the_named_branch_alone() -
     # roots, so a grant on ``WBS-1`` no longer carries ``WBS-1.1`` or ``WBS-1.2`` down with it.
     # That is a surface-wiring difference in what the deployment handed the API, not a second rule
     # about who may read what; both real surfaces do wire it, so neither of them reads this way
-    # (``production_runtime.py:1481``, ``preview/runtime.py:2511``).
+    # (``production_runtime.py:1495``, ``preview/runtime.py:2574`` — the assistant's own preview
+    # construction, inside ``if ai_actions_enabled:`` above the ``build_ai_action_tools`` call).
     exact = _Unit(
         wbs_repository=False,
         project_access=_Access(
