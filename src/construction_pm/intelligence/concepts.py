@@ -918,6 +918,39 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
         ("गतिविधि तालिका", "गतिविधियों की सूची", "गतिविधियाँ दिखाएँ"),
         en=("activity table", "activities table", "activity list", "list activities"),
     ),
+    # The Workspace is the screen an engineer is looking at when they ask about a *column* or
+    # about what the grid calculated, and neither belongs to ``activity_table``: the stored row
+    # and the applied layout are different objects, and the early/late dates, float and
+    # criticality exist only in the published snapshot the grid projects. The Persian words are
+    # the ones the product's own Persian pages already use for this screen (110 occurrences
+    # across ``apps/web/public/fa``), not a new coinage.
+    #
+    # Each language publishes its head word, not the full phrase. ``_build_part_index`` indexes
+    # every word of a multi-word spelling, so the measured cost of writing «فضای کاری»,
+    # «espace de travail» or «कार्य स्थान» is that «كاري», «travail» and «कार्य» start naming this
+    # concept too: the request «با مدت ۵ روز کاری بساز» reported a workspace it never mentioned,
+    # because «كاري» already belongs to ``working_day``. A sweep of the built index over these
+    # spellings shows each published word claimed by no other concept, and a request that writes
+    # the full phrase still reaches the concept through its head word.
+    _concept(
+        "workspace_view",
+        "schedule",
+        "Workspace",
+        "The Workspace control room as it renders: the activity layout with its applied columns "
+        "and formula columns, the page of rows that layout shows, and the cells the published "
+        "schedule snapshot calculates for an activity - early and late dates, total and free "
+        "float, and the critical flag.",
+        ("فضای", "چیدمان"),
+        ("مساحة",),
+        ("çalışma alanı",),
+        ("espace",),
+        ("arbeitsbereich", "arbeitsbereichsansicht"),
+        ("espacio",),
+        ("рабочая область",),
+        ("工作区",),
+        ("कार्यस्थान",),
+        en=("workspace",),
+    ),
 )
 
 

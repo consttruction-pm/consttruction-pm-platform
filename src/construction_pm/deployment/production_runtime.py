@@ -1873,6 +1873,11 @@ class ProductionRuntime:
                 knowledge=ai_knowledge_dependencies,
                 progress=ai_progress_dependencies,
                 activity_api=activity_api,
+                # ``workspace.read`` answers from the same canonical read model the browser's
+                # control-room route serves (``workspace_read_service`` is composed at line 1465
+                # of this function), including the early/late dates, float and criticality the
+                # published schedule snapshot projects.
+                workspace_read_service=workspace_read_service,
                 activity_delete=ActivityDeleteDependencies(
                     activity_repository=activity_repository,
                     wbs_repository=wbs_repository,
