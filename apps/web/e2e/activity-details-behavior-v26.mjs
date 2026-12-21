@@ -22,8 +22,9 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4228";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-26";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const outDir = join(artifactsDir, "activity-details-behavior-v26");
@@ -142,6 +143,11 @@ async function panelText(page, tab) {
 }
 
 async function main() {
+  /* CI runs this harness with CUBI_PREVIEW_URL unset and never starts a server of its own, so the
+     target has to be resolved through the shared boot helper: attach when the environment names a
+     preview, otherwise boot a managed one on a free port with its own temp database. */
+  const witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
 
@@ -175,6 +181,13 @@ async function main() {
     consoleErrors,
     apiFailures,
   };
+
+  function writeReport() {
+    stampWitnessReport(report, scenarios);
+    const json = JSON.stringify(report, null, 2);
+    writeFileSync(join(evidenceDir, "activity-details-behavior-v26.json"), json);
+    writeFileSync(join(outDir, "activity-details-behavior-v26.json"), json);
+  }
 
   try {
     await setViewport(page, 1440, 900);
@@ -523,13 +536,14 @@ async function main() {
     assert(report.apiFailures.length === 0, `api failures: ${JSON.stringify(report.apiFailures)}`);
     report.finishedAt = new Date().toISOString();
     report.summary = { passed: scenarios.length, failed: 0, screenshots: screenshots.length };
-    writeFileSync(join(evidenceDir, "activity-details-behavior-v26.json"), JSON.stringify(report, null, 2));
+    writeReport();
     log(`\nALL ${scenarios.length} SCENARIOS PASS · ${screenshots.length} screenshots · known gaps: ${knownGaps.length}`);
   } finally {
     if (scenarios.some((item) => item.status === "fail")) {
       report.finishedAt = new Date().toISOString();
-      writeFileSync(join(evidenceDir, "activity-details-behavior-v26.json"), JSON.stringify(report, null, 2));
+      writeReport();
     }
+    if (witness) await witness.stop();
     /* launchChrome returns { child, userDataDir, cdp, stop } and has no close method, so the line this
        replaced ("await chrome.close?.()") was a silent no-op: the browser process and both CDP sockets
        stayed open, the Node event loop never drained, and a run whose own report says every scenario
