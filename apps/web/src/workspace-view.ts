@@ -4515,9 +4515,18 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
         groupByWbs: state.activityGroupBy === "wbs",
         canAdminister: options.canAdminister === true,
         canOpenFieldChooser: Boolean(state.p6Layout && state.p6FieldRegistry),
+        // WS-003 — Help :6045-6048 lists the top Activity Usage Spreadsheet as a stored-facts surface, so the
+        // rail reads availability through the same helper the View menu's Show-on-Top rows use (:442) instead
+        // of recomputing what "has assignment periods" means.
+        hasAssignmentPeriods: isWorkspaceTopLayoutAvailable("activity-usage-spreadsheet", state, options.activityUsage),
       },
       detailsVisible,
       ganttVisible: state.visiblePanels.gantt,
+      // WS-003 — the Top Layout family needs the resolved pane, not the stored key: `topLayout` already drops a
+      // saved network or usage sheet when its facts are missing (:476). Outside the schedule window it is left
+      // unset so a disabled icon cannot read as checked.
+      activityTopLayout: state.activeMenu === "schedule" ? topLayout : undefined,
+      ganttRelationships: state.showGanttRelationships,
       lineNumbers,
     },
     translate: (english, persian) => uiText(state.locale, english, persian),

@@ -8,6 +8,7 @@ import {
   TOOLBAR_FAMILIES,
   TOOLBAR_FAMILY_IDS,
   toolbarCommand,
+  toolbarCommandActive,
   toolbarCommandDisabledReason,
   toolbarCommandsForFamily,
   type ToolbarContext,
@@ -40,7 +41,7 @@ import { WORKSPACE_NAVIGATION } from "./workspace-navigation.js";
 
 const RIGHT_FAMILIES = [
   "project-tools", "assign", "edit", "layout", "print", "action",
-  "administrator", "bottom-layout", "display", "find", "dictionaries", "publish",
+  "administrator", "bottom-layout", "top-layout", "display", "find", "dictionaries", "publish",
   "standard-reports", "tools", "activity", "critical-check", "schedule",
 ] as const;
 
@@ -75,10 +76,10 @@ function context(overrides: Partial<ToolbarContext> = {}): ToolbarContext {
   };
 }
 
-test("the right rail registers the seventeen Version 26 toolbar families", () => {
+test("the right rail registers the eighteen Version 26 toolbar families", () => {
   const right = TOOLBAR_FAMILIES.filter((family) => family.rail === "right");
   assert.deepEqual(right.map((family) => family.id), RIGHT_FAMILIES);
-  assert.equal(right.length, 17);
+  assert.equal(right.length, 18);
   for (const family of right) {
     assert.ok(family.label.en.trim(), `${family.id} needs an English label`);
     assert.ok(family.label.fa.trim(), `${family.id} needs a Persian label`);
@@ -107,7 +108,7 @@ test("defaults include every registry family and every command", () => {
   assert.equal(config.locked, false);
   assert.deepEqual(config.families.map((family) => family.id), [...TOOLBAR_FAMILY_IDS]);
   assert.equal(familiesForRail(config, "left").length, 6);
-  assert.equal(familiesForRail(config, "right").length, 17);
+  assert.equal(familiesForRail(config, "right").length, 18);
   for (const family of config.families) {
     assert.equal(family.visible, true);
     assert.equal(family.style, "icon");
@@ -508,7 +509,8 @@ test("rendering exposes both rails, every family and its Add or Remove control",
   };
   const markup = renderToolbarRails(container as HTMLElement, session);
   assert.equal((markup.left.match(/data-tool-family="/g) ?? []).length, 6);
-  assert.equal((markup.right.match(/data-tool-family="/g) ?? []).length, 17);
+  assert.equal((markup.right.match(/data-tool-family="/g) ?? []).length, 18);
+  assert.match(markup.right, /data-tool-family="top-layout"/);
   assert.match(markup.right, /data-tool-family="critical-check"/);
   assert.match(markup.right, /data-tool-family="schedule"/);
   assert.doesNotMatch(markup.right, /data-tool-family="enterprise"/, "the Engineering rail has no Enterprise environment family");
@@ -559,5 +561,171 @@ test("rendering exposes both rails, every family and its Add or Remove control",
     (markup.right.concat(markup.left).match(/data-tool-command-id="[a-z.]*currencies"/g) ?? []).length,
     1,
     "one Currencies row in the rail",
+  );
+});
+
+// WS-003 — Help v26 Ch.2 "Top Layout Toolbar": engineering-v26 pages.txt:6005-6080, printed pp.78-79 of 93
+// (the page footers that close the range sit at :6034 and :6096). The family follows the Bottom Layout toolbar
+// because the corpus prints "Bottom Layout Toolbar" (:4240, printed p.49 of 93) before it.
+const TOP_LAYOUT_ROWS = ["top.table", "top.gantt", "top.network", "top.relationships", "top.usage-spreadsheet"];
+
+test("the Top Layout family registers Help's five schedule-window rows in table order", () => {
+  const family = TOOLBAR_FAMILIES.find((item) => item.id === "top-layout");
+  assert.ok(family, "the registry has no Top Layout family");
+  assert.equal(family.rail, "right");
+  assert.ok(family.label.fa.trim(), "the rail label needs Help's Persian wording");
+  const ids = TOOLBAR_FAMILIES.map((item) => item.id);
+  assert.equal(
+    ids.indexOf("top-layout"),
+    ids.indexOf("bottom-layout") + 1,
+    "the two layout families keep the corpus order on the rail",
+  );
+  assert.deepEqual(toolbarCommandsForFamily("top-layout").map((command) => command.id), TOP_LAYOUT_ROWS);
+});
+
+test("Help's \"Displays by default?\" column drives the first-run Top Layout buttons", () => {
+  const family = defaultToolbarConfig().families.find((item) => item.id === "top-layout");
+  assert.ok(family, "the first-run configuration omits the Top Layout family");
+  const visible = new Map(family.buttons.map((button) => [button.id, button.visible]));
+  // :6012, :6015, :6018 and :6040 each print "Yes"; only the Activity Usage Spreadsheet row prints
+  // "Displays by default? No" (:6045-6048), so it stays hidden until the user customizes the toolbar.
+  for (const id of ["top.table", "top.gantt", "top.network", "top.relationships"]) {
+    assert.equal(visible.get(id), true, `${id} is a default-visible Help row`);
+  }
+  assert.equal(visible.get("top.usage-spreadsheet"), false, "Help hides the Activity Usage Spreadsheet row");
+});
+
+test("exactly one Top Layout button reads pressed for the resolved pane", () => {
+  const rows: Array<{ layout: NonNullable<ToolbarContext["activityTopLayout"]>; pressed: string }> = [
+    { layout: "table-only", pressed: "top.table" },
+    { layout: "table-gantt", pressed: "top.gantt" },
+    { layout: "activity-network", pressed: "top.network" },
+    { layout: "activity-usage-spreadsheet", pressed: "top.usage-spreadsheet" },
+  ];
+  const capabilities = { ...context().capabilities, hasAssignmentPeriods: true };
+  const PANE_ROWS = ["top.table", "top.gantt", "top.network", "top.usage-spreadsheet"];
+  for (const row of rows) {
+    const ctx = context({ capabilities, activityTopLayout: row.layout, ganttRelationships: true });
+    const active = PANE_ROWS.filter((id) => {
+      const command = toolbarCommand(id);
+      assert.ok(command, `${id} is missing from the registry`);
+      return toolbarCommandActive(command, ctx);
+    });
+    // The four pane rows are mutually exclusive by construction; Relationship Lines is excluded because Help
+    // makes it a presentation toggle inside the Gantt pane (:6040-6042), so it stays pressed alongside one.
+    assert.deepEqual(active, [row.pressed], `${row.layout} must check one Top Layout pane, not ${active.join(",")}`);
+  }
+  const unset = context({ capabilities });
+  assert.deepEqual(
+    PANE_ROWS.filter((id) => toolbarCommandActive(toolbarCommand(id)!, unset)),
+    [],
+    "a window without a resolved top pane must leave the four pane rows unchecked",
+  );
+  // Relationship Lines is the odd row: it is not a pane, so it follows the painted Gantt rather than
+  // the stored layout, and Help's default is shown (the field defaults to true at workspace-model.ts:359).
+  const paneOnly = context({ capabilities, activityTopLayout: "table-gantt", ganttRelationships: true });
+  const hidden = context({ capabilities, activityTopLayout: "table-gantt", ganttRelationships: false });
+  const relationships = toolbarCommand("top.relationships");
+  assert.ok(relationships);
+  assert.equal(toolbarCommandActive(relationships, paneOnly), true, "lines shown by default read as active");
+  assert.equal(toolbarCommandActive(relationships, hidden), false, "the button must uncheck when the Gantt hides lines");
+  assert.equal(
+    toolbarCommandActive(relationships, context()),
+    true,
+    "showGanttRelationships defaults to true (workspace-model.ts:359), so an unset context reads pressed",
+  );
+  assert.equal(
+    toolbarCommandActive(relationships, context({ activeWindow: "project", ganttRelationships: true })),
+    false,
+    "only the Activities window paints the Gantt, so the line toggle reads unchecked elsewhere",
+  );
+
+  // Pressed is painted, not only computed: the rail's aria-pressed mirrors the predicate.
+  const markup = renderToolbarRails({} as HTMLElement, {
+    config: defaultToolbarConfig(),
+    context: paneOnly,
+    translate: (english: string) => english,
+    onChange: () => {},
+    direction: "ltr" as const,
+  });
+  assert.match(
+    markup.right,
+    /<button[^>]*data-tool-command-id="top\.gantt"[^>]*aria-pressed="true"/,
+    "the rail does not paint the resolved top pane",
+  );
+  assert.doesNotMatch(
+    markup.right,
+    /<button[^>]*data-tool-command-id="top\.table"[^>]*aria-pressed="true"/,
+    "two Top Layout buttons read pressed at once",
+  );
+});
+
+test("a Top Layout button that cannot act explains why", () => {
+  for (const id of TOP_LAYOUT_ROWS) {
+    const command = toolbarCommand(id);
+    assert.ok(command, `${id} is missing from the registry`);
+    for (const activeWindow of ["project", "resources", "progress", "settings", "reports"] as const) {
+      assert.ok(
+        toolbarCommandDisabledReason(command, context({ activeWindow })),
+        `${command.id} is enabled in ${activeWindow}, where the top pane does not exist`,
+      );
+    }
+  }
+  // Inside the Activities window the missing facts each get their own reason, mirroring
+  // isWorkspaceTopLayoutAvailable (workspace-view.ts:433-443) instead of inventing a second rule.
+  const empty = context({
+    capabilities: { ...context().capabilities, hasActivities: false, hasRelationships: false, hasAssignmentPeriods: false },
+  });
+  const network = toolbarCommand("top.network");
+  const relationships = toolbarCommand("top.relationships");
+  const usage = toolbarCommand("top.usage-spreadsheet");
+  const table = toolbarCommand("top.table");
+  assert.ok(network && relationships && usage && table);
+  assert.equal(toolbarCommandDisabledReason(network, empty)?.en, "Load activities in the Activities window first");
+  const relationshipsOnly = context({ capabilities: { ...context().capabilities, hasRelationships: false } });
+  assert.equal(
+    toolbarCommandDisabledReason(network, relationshipsOnly)?.en,
+    "This project has no persisted relationships",
+  );
+  assert.ok(toolbarCommandDisabledReason(relationships, empty));
+  assert.equal(toolbarCommandDisabledReason(usage, empty)?.en, "This project stores no assignment periods to show");
+  assert.equal(
+    toolbarCommandDisabledReason(table, empty),
+    null,
+    "the table pane needs no stored facts, so it stays available (Help :6012-6014)",
+  );
+});
+
+test("the rail-only Relationship Lines command reaches the dispatcher that paints the Gantt", async () => {
+  const { readFileSync } = await import("node:fs");
+  const main = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
+  const shell = readFileSync(new URL("./workspace-desktop-shell.ts", import.meta.url), "utf8");
+  const command = toolbarCommand("top.relationships");
+  assert.ok(command);
+  assert.deepEqual(command.target, { kind: "command", command: "view.toggle-relationship-lines" });
+  // Help prints "None" for this icon's menu command (:6040-6042), so the rail is the only surface that offers
+  // it. If the union member or the case disappears, the button becomes decorative without any test noticing.
+  assert.match(
+    shell,
+    /\| "view\.toggle-relationship-lines"/,
+    "the desktop command union omits the rail-only command, so the shell would drop it",
+  );
+  assert.match(
+    main,
+    /case "view\.toggle-relationship-lines":[\s\S]{0,700}setGanttRelationshipsVisible\(state, !state\.showGanttRelationships\)/,
+    "the dispatcher must flip the same state the Gantt header control writes",
+  );
+});
+
+test("the browser witness and the registry name the same right rail", async () => {
+  const { readFileSync } = await import("node:fs");
+  const harness = readFileSync(new URL("../e2e/toolbar-rails-v26.mjs", import.meta.url), "utf8");
+  const block = harness.match(/const RIGHT_FAMILIES = \[([\s\S]*?)\];/);
+  assert.ok(block, "the witness no longer declares RIGHT_FAMILIES");
+  const listed = (block[1].match(/"([^"]+)"/g) ?? []).map((name) => name.slice(1, -1));
+  assert.deepEqual(
+    listed,
+    TOOLBAR_FAMILIES.filter((family) => family.rail === "right").map((family) => family.id),
+    "the Chromium witness checks a stale rail, so a missing family would pass there and fail here",
   );
 });
