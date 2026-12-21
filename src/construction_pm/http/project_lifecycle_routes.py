@@ -5072,10 +5072,10 @@ class ProjectLifecycleHttpRoutes:
                     if len(parts) == 2 and parts[0] and parts[1] == "lag-calendar":
                         # SCH-003 — the per-relationship override of Help's
                         # "Calendar for scheduling Relationship Lag" field
-                        # (engineering pages.txt:32641-32646, printed p. 78 of 187
+                        # (engineering pages.txt:32043-32048, printed p. 78 of 187
                         # on the General tab of the Schedule Options dialog, and
-                        # the same field's procedure and note at pages.txt:16474-
-                        # 16483, printed p. 34 of 61). Help describes the
+                        # the same field's procedure and note at pages.txt:16179-
+                        # 16188, printed p. 34 of 61). Help describes the
                         # project-wide selector only; the override grammar is the
                         # documented divergence and reuses Help's vocabulary.
                         if self._p6_relationship_lag_api is None:

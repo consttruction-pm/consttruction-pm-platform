@@ -871,3 +871,95 @@ def test_persisted_relationship_lag_assignment_overrides_project_default():
         relationship_lag_resolvers=resolvers,
     )
     assert result.early_activities["B"].start == date(2026, 9, 24)
+
+
+def _lag_snapshot(option=None):
+    """A and B on different calendars, with a successor holiday inside the lag.
+
+    Help v26 (engineering-v26 pages.txt:32043-32048, printed p. 78 of 187) makes the unselected field mean the Successor Activity Calendar, so the
+    successor calendar's Wednesday has to sit inside the 3-working-day lag for the
+    unselected field and an explicit Project Default to disagree by a day.
+    """
+    project = CalendarReference("project", "1")
+    predecessor = CalendarReference("pred", "1")
+    successor = CalendarReference("succ", "1")
+    options = (
+        ScheduleOptions()
+        if option is None
+        else ScheduleOptions(relationship_lag_calendar=option)
+    )
+    return AuthoritativeScheduleInput(
+        snapshot_id="snap-lag-default",
+        tenant_id="tenant-1",
+        project_id="project-1",
+        project_revision=1,
+        mode=AuthoritativeScheduleMode.DATE_BASED,
+        project_calendar=project,
+        activities=(Activity("A", 1), Activity("B", 1)),
+        relationships=(Relationship("A", "B", RelationshipType.FS, lag=3),),
+        activity_calendar_assignments=(
+            ActivityCalendarAssignment("A", predecessor),
+            ActivityCalendarAssignment("B", successor),
+        ),
+        schedule_options=options,
+        project_start=date(2026, 9, 21),
+    )
+
+
+def _lag_registry():
+    return CalendarResolverRegistry(
+        day_resolvers={
+            "project@1": WorkingTimeResolver(WorkingCalendar()),
+            "pred@1": WorkingTimeResolver(WorkingCalendar()),
+            "succ@1": WorkingTimeResolver(
+                WorkingCalendar(holidays=frozenset({date(2026, 9, 23)}))
+            ),
+        }
+    )
+
+
+def test_unselected_lag_calendar_resolves_to_the_successor_activity_calendar():
+    registry = _lag_registry()
+    resolved = resolve_relationship_lag_resolvers(_lag_snapshot(), registry)
+    assert resolved[("A", "B")] is registry.resolve(CalendarReference("succ", "1"))
+    assert resolved[("A", "B")] is not registry.resolve(CalendarReference("project", "1"))
+
+
+def test_unselected_lag_calendar_changes_the_published_successor_start():
+    """Numeric witness that the default is a behaviour, not a label.
+
+    Measured on this tree: A works Mon 2026-09-21 for one day on the predecessor
+    calendar, B works on the successor calendar that loses Wed 2026-09-23, and the
+    FS lag is three working days. Only Successor-based lag conversion skips that
+    Wednesday twice over, which is exactly Help's unselected meaning.
+    """
+
+    def successor_start(snapshot):
+        return schedule(
+            snapshot.activities,
+            snapshot.relationships,
+            snapshot.project_start,
+            WorkingTimeResolver(WorkingCalendar()),
+            options=snapshot.schedule_options,
+            relationship_lag_resolvers=resolve_relationship_lag_resolvers(
+                snapshot, _lag_registry()
+            ),
+        ).early_activities["B"].start
+
+    assert successor_start(_lag_snapshot()) == date(2026, 9, 28)
+    assert (
+        successor_start(_lag_snapshot(RelationshipLagCalendar.SUCCESSOR))
+        == date(2026, 9, 28)
+    )
+    assert (
+        successor_start(_lag_snapshot(RelationshipLagCalendar.PROJECT_DEFAULT))
+        == date(2026, 9, 25)
+    )
+    assert (
+        successor_start(_lag_snapshot(RelationshipLagCalendar.PREDECESSOR))
+        == date(2026, 9, 25)
+    )
+    assert (
+        successor_start(_lag_snapshot(RelationshipLagCalendar.TWENTY_FOUR_HOUR))
+        == date(2026, 9, 25)
+    )

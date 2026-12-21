@@ -4091,7 +4091,7 @@ export type WorkspaceRendererOptions = {
   onRelationshipDelete?: (relationshipId: string, recordRevision: number) => void | Promise<void>;
   /**
    * Help's Schedule Options field "Calendar for scheduling Relationship Lag"
-   * (engineering pages.txt:32641-32646) applied to one relationship. The empty
+   * (engineering pages.txt:32043-32048) applied to one relationship. The empty
    * option means no override, which is the state the project-wide field decides.
    */
   onRelationshipLagSave?: (relationshipId: string, draft: { option: string; calendarId: string; calendarVersion: string }) => void | Promise<void>;
