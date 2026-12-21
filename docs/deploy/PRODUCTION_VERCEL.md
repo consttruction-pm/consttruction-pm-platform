@@ -9576,8 +9576,17 @@ the merge: the harness's shell-default comment still read `workspace-desktop-she
 that statement to `:1578`, so the fifth-merge re-pin shifted the register's copy of the cite and missed the
 harness's, and `af039f2d1` fixes both it and the code-dictionary test's `workspace-administration.ts:6113`,
 which #2660 moves to `:6128`. That re-pin touches comment text only - no selector, predicate or assertion - but
-it changes the harness blob to `ede986539ff`, so the fourteenth dispatch is what certifies the landed blob:
-@ME4@
+it changes the merged blob to `ede986539ff`, so the fourteenth dispatch is what certifies the landed blob: run
+50823250470, dispatched on `952b6560f` with `harness=activity-usage-spreadsheet-top-v26.mjs`, answers
+`verdict=GREEN status=passed scenarios=7 pass=7 fail=0 gitHead=952b6560f testedCodeSha=952b6560f
+capturedAt=2026-12-21T14:34:44.080Z` with `VERDICT ok artifacts=1 red=0 fixtures_skipped=0` and PASS on ids
+01-07 - plan job 21 s (14:32:59Z to 14:33:20Z) and the witness job 1 m 45 s (14:33:41Z to 14:35:26Z). Two
+facts are worth stating rather than leaving to be inferred: #2660 makes the
+painted captions follow the stored industry, and the run still grades scenario 02's literal
+`Resize table and Activity Usage Spreadsheet` green, so the seeded project's industry does not retitle the
+splitter; and the two limits carried from the thirteenth green are unchanged - presses are recorded only when a
+wait fails, so the run cannot say whether the post-reload open needed one press or two, and the averaging
+dialog stays outside this harness.
 
 ## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
 
