@@ -164,6 +164,9 @@ from construction_pm.p6_data_limits import (
 from construction_pm.p6_time_periods import (
     policy_from_administration_store as time_periods_policy_from_store,
 )
+from construction_pm.p6_earned_value_defaults import (
+    policy_from_administration_store as earned_value_policy_from_store,
+)
 from construction_pm.resource_security import resource_security_from_connection
 from construction_pm.http.production_composition import (
     build_project_lifecycle_wsgi_app,
@@ -2226,6 +2229,9 @@ def open_preview_runtime(
         expense_repository=repositories.expenses,
         schedule_source=PublishedScheduleCaptureSource(facts_provider),
         transaction_manager=repositories.transaction_manager,
+        # Admin, Preferences, Earned Value tab: the technique a capture with no answer
+        # stamps, read live over the row the Administration window writes.
+        defaults_policy=earned_value_policy_from_store(repositories.administration),
     )
     baseline_capture_api = P6BaselineCaptureAPI(
         baseline_capture_service,
@@ -2277,6 +2283,9 @@ def open_preview_runtime(
         # EVM therefore measures at activity level; assignments remain
         # authoritative for the resource histogram and loading views.
         resource_assignments=None,
+        # The same tab's ETC section and calculation mode, read at measurement time, so a
+        # saved default reaches the next read without a restart.
+        defaults_policy=earned_value_policy_from_store(repositories.administration),
     )
     earned_value_read_api = P6EarnedValueReadModelAPI(
         earned_value_service,

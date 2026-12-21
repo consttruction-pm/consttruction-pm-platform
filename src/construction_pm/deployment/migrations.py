@@ -1262,6 +1262,33 @@ def _initialize_summarize_periods(connection: Any) -> None:
             raise
 
 
+def _initialize_earned_value_defaults(connection: Any) -> None:
+    """Give a deployed preferences row the Earned Value tab's three sections.
+
+    G57535-02 ch. 12 printed p. 7 of 49 tells the administrator to "Click the Earned
+    Value tab" and choose the Technique for Computing Performance Percent Complete, the
+    Technique for Computing ETC and the Earned Value Calculation, and ch. 14 printed
+    p. 57 of 187 defines each option ("The Earned Value tab enables you to specify default
+    settings for calculating earned value"). No recorded step creates a column for the tab,
+    and a recorded step is never replayed, so a deployed database would answer
+    ``/administration/preferences`` with a missing-column error. Same shape as step 53:
+    additive, idempotent, no data loss. The cell arrives empty because
+    ``EarnedValueDefaults.from_json`` reads an empty cell as the unset tab - Activity
+    Percent Complete, ETC = remaining cost for activity, planned values with planned dates -
+    which are the values the shipped read model already measured with, so the step itself
+    moves no number.
+    """
+
+    try:
+        connection.execute(
+            "ALTER TABLE project_administration_preferences"
+            " ADD COLUMN IF NOT EXISTS earned_value TEXT NOT NULL DEFAULT '{}'"
+        )
+    except Exception as error:
+        if "already exists" not in str(error).lower():
+            raise
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -2185,6 +2212,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "project-website-publisher",
         1,
         _initialize_project_website_register,
+    ),
+    MigrationStep(
+        69,
+        "admin-earned-value-defaults",
+        1,
+        _initialize_earned_value_defaults,
     ),
 )
 

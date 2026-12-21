@@ -33,6 +33,10 @@ from .p6_baseline_activity_repository import (
     P6BaselineActivityRepository,
 )
 from .p6_baseline_repository import P6Baseline, P6BaselineRepository
+from .p6_earned_value_defaults import (
+    P6EarnedValueDefaultsPolicy,
+    stored_defaults,
+)
 from .scheduling.evm_source import (
     EVM_TECHNIQUES,
     EVM_TECHNIQUE_ACTIVITY_PERCENT_COMPLETE,
@@ -223,7 +227,10 @@ class P6BaselineCaptureRequest:
     baseline_type: str = "USER_SELECTED"
     notes: str | None = None
     currency: str | None = None
-    earned_value_technique: str = EVM_TECHNIQUE_ACTIVITY_PERCENT_COMPLETE
+    # None means nobody answered, which is the case the Admin, Preferences Earned Value
+    # tab exists for: the stored technique is stamped (ch. 12 printed p. 7, ch. 14 printed
+    # p. 57). Naming one here is the lower-level answer the tab sits under.
+    earned_value_technique: str | None = None
 
     def validate(self) -> None:
         _identifier(self.baseline_id, "BASELINE_CAPTURE_ID_INVALID")
@@ -234,7 +241,10 @@ class P6BaselineCaptureRequest:
             raise P6BaselineCaptureError("BASELINE_CAPTURE_NOTES_INVALID")
         if self.currency is not None:
             _identifier(self.currency, "BASELINE_CAPTURE_CURRENCY_INVALID")
-        if self.earned_value_technique not in EVM_TECHNIQUES:
+        if (
+            self.earned_value_technique is not None
+            and self.earned_value_technique not in EVM_TECHNIQUES
+        ):
             raise P6BaselineCaptureError(
                 "BASELINE_CAPTURE_EARNED_VALUE_TECHNIQUE_INVALID"
             )
@@ -332,11 +342,33 @@ class P6BaselineCaptureService:
     schedule_source: BaselineCaptureScheduleSource
     transaction_manager: object
     clock: Callable[[], str] | None = None
+    # The Admin, Preferences Earned Value tab, read live over the same preferences row the
+    # Administration window writes. None keeps the technique CUBI stamped before the tab
+    # existed, which is also what an unset tab stores.
+    defaults_policy: P6EarnedValueDefaultsPolicy | None = None
 
     def _now(self) -> str:
         if self.clock is not None:
             return self.clock()
         return datetime.now().astimezone().isoformat()
+
+    def _tab_technique(self, scope: BackendScope) -> str:
+        """The technique the captured rows earn when the caller named none.
+
+        Ch. 14 printed p. 57: "The Earned Value tab enables you to specify default settings
+        for calculating earned value." The tab offers five answers and CUBI's core knows a
+        sixth (the resource-curve earning, reachable only from a WBS setting or an explicit
+        caller), so the stored value is checked against the core's vocabulary before it is
+        stamped; one the core cannot measure falls back to Activity Percent Complete, the
+        value the shipped capture used.
+        """
+
+        stored = stored_defaults(
+            self.defaults_policy, scope.tenant_id, scope.project_id
+        )
+        if stored.performance_technique in EVM_TECHNIQUES:
+            return stored.performance_technique
+        return EVM_TECHNIQUE_ACTIVITY_PERCENT_COMPLETE
 
     def _resolve_currency(
         self, requested: str | None, detected: tuple[str, ...]
@@ -458,7 +490,7 @@ class P6BaselineCaptureService:
                 schedule,
                 baseline_id=baseline_id,
                 requested_currency=None,
-                earned_value_technique=EVM_TECHNIQUE_ACTIVITY_PERCENT_COMPLETE,
+                earned_value_technique=self._tab_technique(scope),
             )
         except P6BaselineCaptureError as exc:
             if not str(exc).startswith("BASELINE_CAPTURE_CURRENCY_"):
@@ -477,9 +509,7 @@ class P6BaselineCaptureService:
                     schedule,
                     baseline_id=baseline_id,
                     requested_currency=stored,
-                    earned_value_technique=(
-                        EVM_TECHNIQUE_ACTIVITY_PERCENT_COMPLETE
-                    ),
+                    earned_value_technique=self._tab_technique(scope),
                 )
             except P6BaselineCaptureError:
                 return ()
@@ -517,13 +547,18 @@ class P6BaselineCaptureService:
                 "BASELINE_CAPTURE_SCHEDULE_SNAPSHOT_MISSING"
             )
         schedule.validate()
+        technique = request.earned_value_technique
+        if technique is None:
+            # Read outside the transaction: it is a preferences read, not one of the rows
+            # the capture has to write atomically.
+            technique = self._tab_technique(scope)
         with self.transaction_manager.transaction():
             stored_rows, currency, excluded, rollup = self._assemble_rows(
                 scope,
                 schedule,
                 baseline_id=request.baseline_id,
                 requested_currency=request.currency,
-                earned_value_technique=request.earned_value_technique,
+                earned_value_technique=technique,
             )
 
             metadata = P6Baseline(
