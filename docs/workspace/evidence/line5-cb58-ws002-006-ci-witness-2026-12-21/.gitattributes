@@ -1,0 +1,5 @@
+# The reports and logs below are the byte-for-byte copies the CI verdict gate judged, and digests.txt is their
+# sha256. With core.autocrlf=true a plain checkout would rewrite their line endings and make every digest disagree
+# with the file it describes, so these paths are excluded from line-ending conversion rather than re-hashed per host.
+*.json -text
+*.txt -text
