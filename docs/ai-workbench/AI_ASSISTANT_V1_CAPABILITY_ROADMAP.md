@@ -1300,15 +1300,27 @@ so the slice adds no permission to any surface.
 
 **PR:** #2661 (`feat/ai-assistant-workspace-read-2026-12-21`), branched from `a59662677` — this
 line's `activity.read` squash on `main`. Code commit `6d35ab51d` (12 files, 2362 insertions,
-3 deletions), registry-tables commit `95c13c41f`, one merge of `main` (`36b1f65a4` onto `d598b5828` —
-SCH-003's relationship-lag work, WS-009, ACT-015 and ADM-004g's summarization-spread removal), which
-auto-merged with no conflict: its
+3 deletions), registry-tables commit `95c13c41f`, the record commit that carries this section, and
+two merges of `main`. The first (`36b1f65a4` onto `d598b5828` — SCH-003's relationship-lag work,
+WS-009, ACT-015 and ADM-004g's summarization-spread removal) auto-merged with no conflict: its
 only edit to the two runtimes is SCH-003's `P6RelationshipLagAPI` composition (+17 production,
 +15 preview lines, none of them at an assistant call site), so no capability id moves — the
-composition probe re-run on this merged tree prints the same **36 / 37 / 13** keyword counts and
-the preview still advertises **61** — but it does push the cited lines down by sixteen and
-fourteen, which is the whole reason for the re-pin commit that follows and the evidence commit
-carrying this record after that.
+composition probe re-run on that tree prints the same **36 / 37 / 13** keyword counts and the
+preview still advertises **61** — but it does push the cited lines down by sixteen and fourteen,
+which is the whole reason for the re-pin commit that follows.
+
+The second merge (`6c5e7cbaf` onto `faad0fe6a`, SCH-003b #2656) resolved nothing by hand, and that
+is measured rather than asserted: `git merge-tree --write-tree origin/main HEAD` predicted
+`8a5896df2229524e1fb4bb43f364c61b445e0c2c` and `git rev-parse HEAD^{tree}` on the merge commit
+prints the identical oid. `main` had also moved twice before it, by #2657/#2658/#2662 whose whole
+delta from `d598b5828` is **3** `apps/web/e2e/*-v26.mjs` files — no `src/`, no `tests/`, no `.py`,
+and zero intersection with this slice's 16 paths, none of which is executed by any leg that ran on
+this PR — so those three commits are a pure carry and are named here instead of bought with another
+head. #2656 is the one whose shape matters: it edits both runtimes and `ai_action_data_date_tools.py`,
+but its two runtime edits are single lines replaced in place (`production_runtime.py:1452`,
+`preview/runtime.py:2258`), so not one prose citation moves, while the fourteen lines it adds above
+the data-date builder push exactly one Table anchor from `ai_action_data_date_tools.py:275` to
+`:289`, re-pinned in the same slice. Every number below is measured on the tree of that second merge.
 
 This closes the first id of the `workspace.read`/`activity.read`/`project.read` triple this roadmap
 carries as open (`:854` of the `document.*` record, left open at `:990` of the progress record, named
@@ -1345,14 +1357,18 @@ canonical project read service exists to bind a read tool to, only per-window AP
   than being flattened into "no rows".
 - Help v26: the same ledger row the Activity Table read quotes — chapter 7 section "Activity Table",
   topic "Activity Table", corpus index (the ledger's own `printed_page` column) **329**, verdict
-  `MATCH` in `docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv`, topic row 3 of that file.
+  `MATCH` in `docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv`, data row **90** of that file
+  (header excluded).
   This read is the layout half of that topic: the applied layout, its columns and its rows, with the
-  mutation half (row 4, p. 331, `PARTIAL`) left to `activity.update`. Two ledger rows are deliberately
-  not claimed: the "Add line numbers" row (p. 328) is a client display toggle
+  mutation half (data row 91, p. 331, `PARTIAL`) left to `activity.update`. Two ledger rows are deliberately
+  not claimed: the "Add line numbers" row (data row 89, p. 328, `MATCH`) is a client display toggle
   (`apps/web/src/workspace-view.ts:2918`) that no read model carries, so the assistant answers order by
   `sort`/`offset` and says nothing about a line number, and grouping is refused by code rather than
   answered with an ungrouped page.
-- Tests, per leg and never summed, every leg on the merged tree above and each exiting 0 with its own tally read out of the run log: `tests/test_ai_action_workspace_tools.py` **50 passed**;
+- Tests, per leg and never summed, every leg **re-run on the second merged tree** (`6c5e7cbaf`, whose
+  `HEAD^{tree}` equals the predicted `8a5896df2…`) and each exiting 0 with its tally read out of that
+  run's progress records, cross-checked against pytest's own summary lines for three legs (68 / 52 /
+  291): `tests/test_ai_action_workspace_tools.py` **50 passed**;
   `tests/test_ai_action_tool_registry.py` + `tests/test_ai_action_wbs_read_tools.py` **17 passed**;
   `tests/architecture/test_production_runtime_workspace_wiring.py` **5 passed** (including the two
   preview boots, ~50 s);
@@ -1360,22 +1376,30 @@ canonical project read service exists to bind a read tool to, only per-window AP
   `tests/test_mcp_server_composition.py` + `tests/test_mcp_http_production_composition.py` **22 passed**;
   `tests/architecture/test_production_runtime_progress_wiring.py` +
   `tests/architecture/test_production_runtime_knowledge_wiring.py` **10 passed**;
+  `tests/test_ai_action_data_date_tools.py` **37 passed** — the incoming commit's own assistant-module
+  suite, listed rather than trusted because #2656 edits the module whose Table anchor this slice
+  re-pins, so the re-pin and that module have to be true of one tree;
   `tests/test_ai_assistant_orchestration.py` + `tests/test_ai_workbench_orchestration.py` +
   `tests/test_preview_ai_assistant_turn.py` **52 passed** (18 + 34, the same pair the `activity.read`
   record split); `tests/test_ai_action_progress_tools.py` **68 passed**;
   `tests/test_ai_action_activity_read_tools.py` **59 passed** — re-run here because this slice touches
   the same builder and grant path; `tests/test_intelligence_language_engine.py` **291 passed**, which
-  is the 264 the `activity.read` record measured plus this slice's 27, so no id was lost to the merge
-  and none was quietly replaced. One leg (`orchestration`) died mid-run on the first attempt with no
+  is the 264 the `activity.read` record measured plus this slice's 27, so no id was lost to either
+  merge and none was quietly replaced. All ten legs shared with the first merged tree printed the same
+  count twice, which is the measurement behind "this merge moved no assistant behaviour" instead of an
+  assertion of it. One leg (`orchestration`) died mid-run on the first tree's first attempt with no
   summary line at all — an abrupt process death, not a red — and the isolated re-run of those three
-  files is the 52 above; the pair of legs after it in the chain were re-run whole rather than carried.
+  files is the 52 above; the pair of legs after it in that chain were re-run whole rather than carried.
   CI runs the combined suite on the merge ref, so the whole-tree gate is not this list.
-- Composition, re-measured on the merged tree by a probe rather than by prose: the connector boots
-  **54** with no workspace id and no activity id (`mcp_server_cli.py:308` passes neither keyword, and
+- Composition, re-measured on the second merged tree by a probe rather than by prose: the connector
+  boots **54** with no workspace id and no activity id (`mcp_server_cli.py:308` passes neither keyword, and
   `test_the_connector_composes_no_workspace_read_and_says_nothing_about_it` reads that call site);
   preview advertises **61** through `runtime.ai_tool_names`; production composes **83** by the same
   arithmetic as the `activity.read` record (82 + this id, the service already being composed for the
-  route). The AST keyword probe prints **36 / 37 / 13**.
+  route). The AST keyword probe prints **36 / 37 / 13**. Those three totals survived #2656 for a
+  measured reason, not an assumed one: `git diff d598b5828 faad0fe6a -- src/construction_pm` adds and
+  removes **zero** `tool_name=` occurrences and touches `ai_action_tool_registry.py` not at all, so the
+  composed set is unchanged, and the preview figure was booted again rather than carried.
 - Engine work, measured the same way as the previous two units: the Workspace section of
   `tests/test_intelligence_language_engine.py` carries **27** ids over ten languages, and five
   single-file mutants — each restored byte-for-byte with `git status` clean afterwards — bound what
@@ -1389,14 +1413,24 @@ canonical project read service exists to bind a read tool to, only per-window AP
   first alphabetical selector value and answered a column question instead of a page question; it now
   takes a unique word match first and a unique prefix match second, with **4** ids pinned to the
   implied-row rule that lets one named activity read its whole workspace row.
-- Docs in the same slice: `ASSISTANT_TOOL_REGISTRY.md` gains the 61st Table E row, the twenty-four-id
-  text, the workspace delivery section with its mutant table, and gap 6's re-measurement (54 / 61 /
-  83 with the AST probe counts); `QODER-CONNECTION.md` gap 5 and `INSTALL-AND-VERIFY.md` say why the
-  connector still registers nothing here. Eleven line citations in these two documents had moved
-  under `main`'s growth and are re-pinned on the merged tree; the anchor sweep prints
-  `checked 61 drift 0 [] from working tree []`, and its
-  bite is re-proven on the same tree by pointing it at `cf5f077dc`, where it reports **drift 9**
-  naming the eight rows the `activity.read` slice re-anchored plus `activity.read` itself.
+- Docs in the same slice: `ASSISTANT_TOOL_REGISTRY.md` gains the 61st Table E row, the twenty-six-id
+  lead (the sentence enumerated twenty-four after the progress pair and the two reads since were
+  appended without it), the workspace delivery section with its mutant table, and gap 6's
+  re-measurement (54 / 61 / 83 with the AST probe counts); `QODER-CONNECTION.md` gap 5 and
+  `INSTALL-AND-VERIFY.md` say why the connector still registers nothing here. Eleven line citations in
+  these two documents had moved under the first merge and are re-pinned on that tree, and the second
+  merge moves exactly one more Table anchor (`ai_action_data_date_tools.py:275` → `:289`, #2656's
+  fourteen added lines above that builder) while shifting no prose citation, because its edits to
+  `production_runtime.py:1452`, `preview/runtime.py:2258` and `apps/web/src/workspace-view.ts:4094` are
+  single lines replaced in place; the client citation this record makes (`workspace-view.ts:2918`, the
+  line-numbers toggle) is re-read on the merged tree and still names the same construct. After both
+  re-pins the anchor sweep prints `checked 61 drift 0 [] from working tree
+  ['ai_action_workspace_tools.py']` — that last list is the instrument saying it read this slice's new
+  module from the landing blob because `origin/main` does not carry it yet — and its
+  bite is re-proven on the same tree by pointing it at `cf5f077dc`, where it reports **drift 10**
+  naming the eight rows the `activity.read` slice re-anchored, `activity.read` itself, and the
+  `project.data_date.update` row this merge moved, and at
+  `d598b5828`, where it reports `drift 1 ['project.data_date.update']` and exits 1.
 - Status: `WIRED_READ`. Open gaps, each with an owner decision behind it: the connector carries no
   workspace family at all; the field, quality, change and document registers are placeholders in the
   read model, so "how many claims" is refused rather than answered with a zero; grouping and column
