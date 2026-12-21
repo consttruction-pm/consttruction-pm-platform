@@ -1110,13 +1110,18 @@ the assistant could not reach either object. Both ids are `action="read"` on the
   the account's deployment credentials and not to this slice; `main` carries no branch protection
   (`required_status_checks` answers 404 Branch not protected), so no required check was waived. On the
   earlier merge commit `17a372e99` the same class printed two rows
-  (`Vercel – consttruction-pm-platform-public`, `Vercel – consttruction-pm-platform-web`). On the
-  landing head — the merge commit plus this record — the head-pinned rollup settled at **nine green
-  rows and no red**: `test (3.11)`, `test (3.12)`, `test (3.13)`, `postgres`, the four `typecheck`
-  jobs and `Vercel Preview Comments`. The `Vercel – …` deployment rows are absent from that head's
-  check-run list altogether, which is the account's deployment state arriving and leaving between
-  heads; the red on the earlier heads was measured there and belongs to the credentials, not to
-  python this slice touched.
+  (`Vercel – consttruction-pm-platform-public`, `Vercel – consttruction-pm-platform-web`). On
+  `8bf1c9744` — the second merge commit plus this record's first form — the head-pinned rollup
+  settled at **nine green rows and no red**: those eight rows plus `Vercel Preview Comments`. The
+  watch was re-run on `cdc53f458`, the CI rewrite that follows it, and settled at **eight green rows
+  and no red** — the same three `test` jobs, `postgres` and the four `typecheck` jobs, with
+  `Vercel Preview Comments` not reported on that head either. Neither of those two heads lists a
+  `Vercel – …` deployment row at all, which is the
+  account's deployment state arriving and leaving between heads; the red on the earlier heads was
+  measured there and belongs to the credentials, not to python this slice touched. The squash is
+  gated on the head it lands, which after `cdc53f458` can only be a commit to this document: the
+  pre-merge watch prints that head's rollup and stops on any red row, and `--match-head-commit` pins
+  the merge to it.
 - Status: `WIRED_READ`. Remaining gaps, each with its own owner decision: (1) `progress.read` cannot
   exist on the deployed Postgres runtime while the run register stays a SQLite table
   (`update_progress_persistence.py`), so the same sentence is answered on preview and abstained on in
