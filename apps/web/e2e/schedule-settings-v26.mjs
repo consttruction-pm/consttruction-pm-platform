@@ -278,7 +278,7 @@ async function main() {
     writes,
   };
 
-  const original = { max_float_paths: null, min_float: null, data_date: null };
+  const original = { max_float_paths: null, min_float: null, data_date: null, options: null };
 
   try {
     await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -306,6 +306,7 @@ async function main() {
       original.max_float_paths = form.max_float_paths;
       original.min_float = form.min_float;
       original.data_date = form.data_date;
+      original.options = stored.schedule_options ?? {};
       await capture(page, "01-schedule-settings-form");
       return { revision: form.revision, option_controls: form.option_controls, schema_fields: schemaKeys.length,
         calendar_selected: form.calendar_selected, priority: form.priority };
@@ -423,20 +424,20 @@ async function main() {
 
     await scenario("07", "Restoring the original typed options leaves the stored record intact", async () => {
       if (original.max_float_paths !== null) {
-        await page.setInput('[data-option="maximum_multiple_float_paths"]', String(original.max_float_paths));
+        await page.setInput('[data-option="maximum_multiple_float_paths"]', String(original.options?.maximum_multiple_float_paths ?? original.max_float_paths));
       }
       if (original.min_float !== null) {
-        await page.setInput('[data-option="min_float_to_preserve"]', String(original.min_float));
+        await page.setInput('[data-option="min_float_to_preserve"]', String(original.options?.min_float_to_preserve ?? original.min_float));
       }
       if (original.data_date !== null) {
-        await page.setInput('[data-option="data_date"]', String(original.data_date));
+        await page.setInput('[data-option="data_date"]', String(original.options?.data_date ?? original.data_date));
       }
       const status = await submitSettings(page);
       assert(status === "Settings saved.", `restore status was ${JSON.stringify(status)}`);
       const stored = await getSettings(page);
-      assert(String(stored.schedule_options.maximum_multiple_float_paths) === String(original.max_float_paths) &&
-        String(stored.schedule_options.min_float_to_preserve) === String(original.min_float) &&
-        String(stored.schedule_options.data_date) === String(original.data_date),
+      assert(String(stored.schedule_options.maximum_multiple_float_paths) === String(original.options?.maximum_multiple_float_paths ?? original.max_float_paths) &&
+        String(stored.schedule_options.min_float_to_preserve) === String(original.options?.min_float_to_preserve ?? original.min_float) &&
+        String(stored.schedule_options.data_date) === String(original.options?.data_date ?? original.data_date),
         `restored options read back as ${JSON.stringify(stored.schedule_options)}`);
       return { max_float_paths: stored.schedule_options.maximum_multiple_float_paths,
         min_float: stored.schedule_options.min_float_to_preserve, data_date: stored.schedule_options.data_date };
