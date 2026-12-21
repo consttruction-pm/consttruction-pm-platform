@@ -215,6 +215,7 @@ is what made a write look side-effect-free.
 | `resource.capacity` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:704](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L704) | WIRED_READ |
 | `resource.check_availability` | `project.write` | `read` → `none` | none | [ai_action_read_tools.py:1435](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L1435) | WIRED_READ |
 | `resource.leveling` | `project.schedule` | `read` → `none` | none | [ai_action_read_tools.py:801](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L801) | WIRED_READ |
+| `scenario.read_reflection` | `project.read` | `read` → `none` | none | [ai_action_scenario_read_tools.py:303](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_scenario_read_tools.py#L303) | WIRED_READ |
 | `scenario.simulate_impact` | `project.write` | `create` → `write` | human | [ai_action_scenario_tools.py:872](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_scenario_tools.py#L872) | WIRED_WRITE |
 | `schedule.critical_path` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:383](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L383) | WIRED_READ |
 | `schedule.health_summary` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:1127](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L1127) | WIRED_READ |
@@ -421,7 +422,14 @@ and meeting actions are not capabilities of this deployment, and a payload namin
    bound to the one `knowledge_services` composition that also serves `/api/knowledge*`, the row's
    anchor being the `build_ai_action_tools(` call at
    [production_runtime.py:1751](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1751)
-   on this slice's head; it was 1727 on the merge-base and the 1703 this row carried had drifted). The deployed
+   on this slice's head; it was 1727 on the merge-base and the 1703 this row carried had drifted). Re-measured on
+   2026-12-21 after SC-43: the preview composes **57** — measured by booting `open_preview_runtime` and
+   counting `runtime.ai_tool_names`, which holds `scenario.read_reflection`; the same tree counts **56**
+   with that one id removed, so this unit adds exactly one capability and leaves the previous figure
+   standing. The connector and production counts do not move, because `build_ai_action_tools` registers
+   the read only when a `scenario_read` dependency is passed and no composition outside
+   [preview/runtime.py](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/preview/runtime.py)
+   passes one — the same shape gap 6 records for `scenario.simulate_impact`. The deployed
    absences this row used to name are closed: `procurement.*` arrived with migration step 62 and
    `compliance.*` with step 63 (2026-12-18), because each gained a Postgres store that holds the
    connection without touching a statement while the request proxy is still unbuilt — the same CB-15
@@ -429,8 +437,8 @@ and meeting actions are not capabilities of this deployment, and a payload namin
    `RISK_CHECKER_SERVICE_NOT_COMPOSED` branch on that backend. What remains asymmetric is which
    families each surface carries, not whether the deployment can answer them: a Form Builder tool is
    reachable from Qoder but not from the CUBI chatroom preview, and a schedule tool is the other way
-   round; `project.comparison` is connector-only, and `project.plan.create` and
-   `scenario.simulate_impact` are preview-only. The `document.*` family, `audit.read` and the
+   round; `project.comparison` is connector-only, and `project.plan.create`,
+   `scenario.simulate_impact` and `scenario.read_reflection` are preview-only. The `document.*` family, `audit.read` and the
    `knowledge.*` family are the exception on both sides: they are composed by preview, connector and
    production alike. This is
    reported, not fixed: which surface each composition should carry is an owner decision, and wiring

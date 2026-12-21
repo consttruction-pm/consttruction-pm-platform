@@ -85,6 +85,16 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   "bottom.usage-profile": "ENG-WS-USAGE-PROFILE",
   "bottom.usage-spreadsheet": "ENG-WS-USAGE-PROFILE",
 
+  // Top panes (WS-003). Help Ch.2's "Top Layout Toolbar" table (engineering-v26 pages.txt:6005-6080, printed
+  // pp.78-79 of 93) names the panes but is a toolbar reference, not a command topic, so each rail button cites
+  // the same topic its pane's own command cites: the table, Gantt and network views, the relationship-line
+  // topic, and the usage surface the bottom spreadsheet already uses.
+  "top.table": "ENG-WS-ACTIVITY-TABLE",
+  "top.gantt": "ENG-WS-GANTT",
+  "top.network": "ENG-WS-NETWORK",
+  "top.relationships": "ENG-WS-GANTT-RELATIONSHIPS",
+  "top.usage-spreadsheet": "ENG-WS-USAGE-PROFILE",
+
   // Critical path and scheduling.
   "critical.collapse-all": "ENG-WS-CRITICAL-PATH",
   "critical.expand-all": "ENG-WS-CRITICAL-PATH",
