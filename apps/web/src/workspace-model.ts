@@ -206,7 +206,7 @@ export type WorkspaceRelationshipRow = {
   recordRevision: number;
   /**
    * The per-relationship lag-calendar override (Help Schedule Options, engineering
-   * pages.txt:32641-32646) as the Logic panel last read it. Left undefined when the
+   * pages.txt:32043-32048) as the Logic panel last read it. Left undefined when the
    * row has never been fetched, which renders as "Follow the project option" rather
    * than a stored choice the panel cannot prove.
    */

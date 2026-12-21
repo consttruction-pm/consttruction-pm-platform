@@ -560,9 +560,11 @@ test("the shell hands the window the separator it read, not one it invents", () 
   );
   // A ceiling that moved has to repaint, exactly as an abbreviation that moved does.
   assert.match(main, /const codeHierarchyChanged = activeCodeHierarchyProjectId !== projectId/);
+  // ADM-004h appended a further clause for the stored industry, so the pattern names all three
+  // fields this read carries instead of demanding the last one sit against the closing brace.
   assert.match(
     main,
-    /&& !abbrevChanged\s+&& !codeHierarchyChanged\s*\n\s*\) \{/,
+    /&& !abbrevChanged\s+&& !codeHierarchyChanged\s+&& !industryChanged\s*\n\s*\) \{/,
     "the loader's early return obeys the new fields, so a saved separator reaches the open window",
   );
   // The dialog state is refreshed from that cache before every render.
@@ -574,12 +576,16 @@ test("the shell hands the window the separator it read, not one it invents", () 
     /validateNewCode\(draft, current\.dictionary, current\.subjectArea, \{[\s\S]{0,240}?separator: current\.separator \?\? activeCodeSeparator,[\s\S]{0,140}?ceiling: current\.levelCeiling \?\? null,[\s\S]{0,140}?ownerExempt: isPlatformOwner\(activeWorkspaceRoles\),/,
     "the form refuses against the stored pair and the exempt session",
   );
-  // Switching projects drops the cache instead of reusing the previous project's row.
+  // Switching projects drops the cache instead of reusing the previous project's row. The block is
+  // matched on its statements: ADM-004h writes its rationale between them, and a comment must never
+  // be the reason a guard passes or fails. Comments stripped, the measured gaps are 46, 35 and 80.
+  const resetBlock = main.replace(/^[ \t]*\/\/.*$/gm, "");
   assert.match(
-    main,
-    /activeCodeHierarchyProjectId = null;[\s\S]{0,60}activeCodeSeparator = "";[\s\S]{0,60}activeCodeLimits = \{\};[\s\S]{0,80}void loadActiveOnlineHelpPreference\(/,
+    resetBlock,
+    /activeCodeHierarchyProjectId = null;[\s\S]{0,60}activeCodeSeparator = "";[\s\S]{0,60}activeCodeLimits = \{\};[\s\S]{0,100}void loadActiveOnlineHelpPreference\(/,
     "a project switch re-reads rather than inheriting",
   );
+  // The clear itself is pinned by position in the industry suite, not by this budget.
   assert.match(main, /isPlatformOwner,/, "the exemption predicate is imported, not re-derived");
 });
 

@@ -2255,7 +2255,7 @@ def open_preview_runtime(
         repositories.transaction_manager,
     )
     # SCH-003 — the per-relationship lag-calendar editor writes the rows the snapshot composer
-    # reads (engineering pages.txt:32641-32646 names the four policies; the per-relationship
+    # reads (engineering pages.txt:32043-32048 names the four policies; the per-relationship
     # grammar is the documented divergence). Same registers, same lease, same calendar master
     # the preview already serves, so an edited override survives into the next published snapshot.
     relationship_lag_api = P6RelationshipLagAPI(
@@ -2725,6 +2725,10 @@ def open_preview_runtime(
                     transaction_manager=repositories.transaction_manager,
                     project_access=project_access,
                     activity_api=activity_api,
+                    # The preview assistant reads the canonical v2 control room (composed at
+                    # line 2137), the same snapshot the preview browser's workspace renders. The
+                    # legacy v1 service at line 2123 is deliberately not handed to the tool.
+                    workspace_read_service=workspace_v2_service,
                     activity_delete=ActivityDeleteDependencies(
                         activity_repository=repositories.activities,
                         wbs_repository=repositories.wbs,

@@ -1449,7 +1449,7 @@ class ProductionRuntime:
             transaction_manager,
         )
         # SCH-003 — Tools > Schedule > Options names one project-wide lag calendar
-        # (engineering pages.txt:32641-32646), and the shared core reads a stored
+        # (engineering pages.txt:32043-32048), and the shared core reads a stored
         # per-relationship override through the snapshot composer. The rows were
         # writable only by import; this API is the editor that writes them through
         # the same registers the composer reads, so a stored value can never be one
@@ -1889,6 +1889,11 @@ class ProductionRuntime:
                 knowledge=ai_knowledge_dependencies,
                 progress=ai_progress_dependencies,
                 activity_api=activity_api,
+                # ``workspace.read`` answers from the same canonical read model the browser's
+                # control-room route serves (``workspace_read_service`` is composed at line 1465
+                # of this function), including the early/late dates, float and criticality the
+                # published schedule snapshot projects.
+                workspace_read_service=workspace_read_service,
                 activity_delete=ActivityDeleteDependencies(
                     activity_repository=activity_repository,
                     wbs_repository=wbs_repository,

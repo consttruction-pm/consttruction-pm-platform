@@ -65,6 +65,7 @@ async function scenario(id, name, body) {
     const details = (await body()) ?? {};
     scenarios.push({ id, name, status: "pass", at: new Date().toISOString(), durationMs: Date.now() - started, details });
     log(`  PASS ${id}. ${name}`);
+    return details;
   } catch (error) {
     scenarios.push({ id, name, status: "fail", at: new Date().toISOString(), durationMs: Date.now() - started, error: String(error?.message ?? error) });
     log(`  FAIL ${id}. ${name}: ${error?.message ?? error}`);
@@ -121,16 +122,33 @@ async function loginAs(page, label) {
 
 async function openSchedule(page) {
   await page.evaluate(`(() => { document.querySelector("[data-context-menu-portal]")?.remove(); })()`);
-  const clicked = await page.evaluate(`(() => {
-    const buttons = [...document.querySelectorAll('[data-menu="schedule"]')];
-    const button = buttons.find((entry) => entry.getClientRects().length > 0) ?? buttons[0];
-    if (!button) return false;
-    button.click();
-    return true;
-  })()`);
-  assert(clicked, "Schedule navigation button is missing");
-  await page.waitForSelector("[data-schedule-settings-form]", "schedule settings form", 20000);
-  await sleep(500);
+  const clickMenu = async () => {
+    const clicked = await page.evaluate(`(() => {
+      const buttons = [...document.querySelectorAll('[data-menu="schedule"]')];
+      const button = buttons.find((entry) => entry.getClientRects().length > 0) ?? buttons[0];
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`);
+    assert(clicked, "Schedule navigation button is missing");
+  };
+  /* A language switch re-renders the workspace asynchronously and can land after the click, restoring the
+     default Activities window; wait for the form to be VISIBLE (not merely present in the DOM) and click again
+     when a late render overtook the first activation. */
+  const visibleExpr = `(() => {
+    const form = document.querySelector("[data-schedule-settings-form]");
+    if (!form) return false;
+    const rect = form.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  })()`;
+  await clickMenu();
+  try {
+    await page.waitFor(visibleExpr, "visible schedule settings form", 15000);
+  } catch {
+    await clickMenu();
+    await page.waitFor(visibleExpr, "visible schedule settings form after second click", 15000);
+  }
+  await sleep(300);
 }
 
 async function setLanguage(page, locale) {
@@ -447,6 +465,7 @@ async function main() {
       await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
       await sleep(400);
       await setLanguage(page, "fa");
+      await sleep(1200);
       await openSchedule(page);
       const layout = await page.evaluate(`(() => {
         const form = document.querySelector("[data-schedule-settings-form]");

@@ -90,7 +90,12 @@ class ScheduleOptions:
     start_to_start_lag_calculation_type: StartToStartLagCalculationType = (
         StartToStartLagCalculationType.EARLY_START
     )
-    relationship_lag_calendar: RelationshipLagCalendar = RelationshipLagCalendar.PROJECT_DEFAULT
+    # Help v26 "Calendar for scheduling Relationship Lag" (engineering-v26 pages.txt:32043-32048, printed p. 78 of 187): "If you do not select a calendar, Successor Activity Calendar is used to calculate lag."
+    # The time-aware engine already resolves unset this way
+    # (scheduling/calendar_context.py:402, proven by
+    # tests/scheduling/test_time_schedule.py:644), so the day-based default was
+    # the only site that read Help's unselected field as the project calendar.
+    relationship_lag_calendar: RelationshipLagCalendar = RelationshipLagCalendar.SUCCESSOR
     use_expected_finish_dates: bool = False
     recalculate_resource_costs: bool = False
     calculate_float_based_on_finish_date: bool = False

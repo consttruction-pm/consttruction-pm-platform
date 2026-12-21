@@ -1217,3 +1217,33 @@ def test_materializer_rejects_invalid_original_duration(value):
     )
     with pytest.raises(SnapshotMaterializationError, match="INVALID_ACTIVITY_ORIGINAL_DURATION"):
         materialize_schedule_snapshot(tampered, CalendarResolverRegistry())
+
+
+def test_snapshot_payload_without_a_lag_calendar_key_follows_help_v26():
+    """An omitted key is Help's unselected field, not a silent project calendar.
+
+    Help v26 (engineering-v26 pages.txt:32043-32048, printed p. 78 of 187); the materializer used to fall back to PROJECT_DEFAULT, which
+    calendar_context.py:163 resolves to the project calendar.
+    """
+    from construction_pm.schedule_snapshot_materializer import (
+        parse_schedule_options_payload,
+    )
+    from construction_pm.scheduling.calendar_context import RelationshipLagCalendar
+
+    assert (
+        parse_schedule_options_payload({}).relationship_lag_calendar
+        is RelationshipLagCalendar.SUCCESSOR
+    )
+    for value, expected in (
+        ("SUCCESSOR_ACTIVITY_CALENDAR", RelationshipLagCalendar.SUCCESSOR),
+        ("PREDECESSOR_ACTIVITY_CALENDAR", RelationshipLagCalendar.PREDECESSOR),
+        ("24_HOUR_CALENDAR", RelationshipLagCalendar.TWENTY_FOUR_HOUR),
+        ("PROJECT_DEFAULT_CALENDAR", RelationshipLagCalendar.PROJECT_DEFAULT),
+    ):
+        assert (
+            parse_schedule_options_payload({"relationship_lag_calendar": value})
+            .relationship_lag_calendar
+            is expected
+        ), value
+    with pytest.raises(SnapshotMaterializationError, match="INVALID_SCHEDULE_OPTIONS"):
+        parse_schedule_options_payload({"relationship_lag_calendar": "project_default"})
