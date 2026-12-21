@@ -17,6 +17,7 @@ from .ai_action_activity_tools import (
     AIActionExecutionIdempotencyStore,
     build_activity_create_tool,
     build_activity_delete_tool,
+    build_activity_read_tool,
     build_activity_update_tool,
 )
 from .ai_action_baseline_tools import build_baseline_capture_tool
@@ -76,6 +77,8 @@ from .ai_action_progress_tools import (
     ProgressToolDependencies,
     build_progress_tools,
 )
+from .ai_action_workspace_tools import build_workspace_read_tool
+from .backend_p0.workspace_read import WorkspaceControlRoomReadService
 from .ai_action_field_tools import (
     build_log_field_event_tool,
 )
@@ -279,6 +282,11 @@ def build_ai_action_tools(
     idempotency_store: AIActionExecutionIdempotencyStore,
     transaction_manager: object,
     activity_api: P6ActivityMasterAPI | None = None,
+    # The membership-row service, held by the surfaces that know who owns which WBS branch.
+    # The two reads that walk the structure - ``activity.read`` and ``wbs.tree`` - hydrate
+    # their ``AuthorizationContext`` from it, because a runtime context carries roles and an
+    # account type but never the branch grant the project owner selected.
+    project_access: object | None = None,
     activity_delete: ActivityDeleteDependencies | None = None,
     relationship_api: P6RelationshipAPI | None = None,
     baseline_capture_api: P6BaselineCaptureAPI | None = None,
@@ -313,6 +321,12 @@ def build_ai_action_tools(
     audit: AuditToolDependencies | None = None,
     knowledge: KnowledgeToolDependencies | None = None,
     progress: ProgressToolDependencies | None = None,
+    # The composed Workspace Control Room read service - the same object the browser's
+    # ``GET /api/v2/workspace/control-room/read`` answers from. Surfaces that do not build the
+    # canonical WBS provider leave this ``None``: the legacy v1 provider would answer the same
+    # tool from a display mapping with no canonical WBS behind it, and a silent v1/v2 split
+    # between surfaces is worse than the tool being absent.
+    workspace_read_service: WorkspaceControlRoomReadService | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -323,6 +337,14 @@ def build_ai_action_tools(
     tools: list[AIActionToolDefinition] = []
 
     if activity_api is not None:
+        tools.append(
+            build_activity_read_tool(
+                activity_api=activity_api,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+                project_access=project_access,
+            )
+        )
         tools.append(
             build_activity_create_tool(
                 activity_api=activity_api,
@@ -335,6 +357,16 @@ def build_ai_action_tools(
                 activity_api=activity_api,
                 idempotency_store=idempotency_store,
                 transaction_manager=transaction_manager,
+            )
+        )
+
+    if workspace_read_service is not None:
+        tools.append(
+            build_workspace_read_tool(
+                workspace_service=workspace_read_service,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+                project_access=project_access,
             )
         )
 
@@ -505,6 +537,7 @@ def build_ai_action_tools(
                 wbs_read=wbs_read,
                 idempotency_store=idempotency_store,
                 transaction_manager=transaction_manager,
+                project_access=project_access,
             )
         )
 

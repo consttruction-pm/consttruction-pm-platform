@@ -372,20 +372,62 @@ def _enum_option(options: Sequence[object], request: _Request) -> object | None:
     """The enum value the request wrote, matched without inventing a new spelling."""
 
     spellings = {str(option): fold_term(str(option)) for option in options}
+    written = " " + fold_term(request.text) + " "
     for form in request.forms:
         folded = fold_term(form)
         if len(folded) < 2:
             continue
         for option, spelling in sorted(spellings.items()):
-            if folded == spelling or folded in spelling.split() or spelling in folded.split():
+            words = spelling.split()
+            if folded == spelling:
                 return option
+            # A phrase is only met by the phrase. "list the activities in the activity
+            # table" contains the word "in", and letting one incidental preposition claim
+            # the status "in progress" turns a request for the whole table into a
+            # filtered one; "which activities are in progress" still says the phrase and
+            # still filters.
+            if len(words) > 1:
+                if " " + spelling + " " in written:
+                    return option
+                continue
+            if folded in words or spelling in folded.split():
+                return option
+    # An enum value written with a separator - ``duration_value``, ``workspace_layout`` - is a
+    # phrase for matching purposes, and a request word claims it in two distinct ways. A word the
+    # value is spelled with decides first; a shared prefix only decides when no other value starts
+    # the same way. Without that order "show the workspace" bound ``workspace_layout`` - the
+    # alphabetically first of the three values that start with the word the request did write -
+    # and answered the column question instead of the page the tool shows by default, while
+    # "sorted by duration" lost ``duration_value`` to ``remaining_duration``, which contains the
+    # same word but spells it differently.
+    def claimed_by(folded: str, *, by_word: bool) -> list[object]:
+        hits: list[object] = []
+        for option, spelling in sorted(spellings.items()):
+            words = spelling.replace("_", " ").split()
+            if by_word:
+                if folded in words:
+                    hits.append(option)
+            elif spelling.startswith(folded) or folded.startswith(spelling):
+                hits.append(option)
+        return hits
+
+    for form in request.forms:
+        folded = fold_term(form)
+        # Four letters, in both passes. The word pass would otherwise read the preposition of
+        # "list the activities in the activity table" as the word of the status value
+        # "in progress" and filter a request for the whole table.
+        if len(folded) < 4:
+            continue
+        claimed = claimed_by(folded, by_word=True)
+        if len(claimed) == 1:
+            return claimed[0]
     for form in request.forms:
         folded = fold_term(form)
         if len(folded) < 4:
             continue
-        for option, spelling in sorted(spellings.items()):
-            if spelling.startswith(folded) or folded.startswith(spelling):
-                return option
+        claimed = claimed_by(folded, by_word=False)
+        if len(claimed) == 1:
+            return claimed[0]
     return None
 
 

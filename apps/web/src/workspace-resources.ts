@@ -33,6 +33,7 @@ import {
   storeProfileOptions,
   type ProfileOptions,
 } from "./workspace-profile-options.js";
+import { industrySayArgs } from "./workspace-terminology.js";
 
 export const RESOURCE_API_VERSION = "p6-resource-api.v1";
 export const RESOURCE_CAPACITY_READ_API_VERSION = "p6-resource-capacity-read-api.v1";
@@ -817,7 +818,7 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
         : `<strong>${escapeHtml(row.resourceId)}</strong><br><span>${escapeHtml(say("No master record", "بدون رکورد مستر"))}</span>`}</span></div>`;
       return `<tr data-resource-row data-resource-id="${escapeHtml(row.resourceId)}" tabindex="0" role="button" aria-selected="${active}" class="${active ? "is-selected" : ""}"><td>${tree}</td><td>${escapeHtml(row.resourceType ? typeLabel(row.resourceType) : "—")}</td><td>${row.assignments.length}</td><td>${escapeHtml(row.budgetedUnits ?? "—")}</td><td>${escapeHtml(money(row.plannedCost))}</td><td>${escapeHtml(money(row.actualCost))}</td><td>${escapeHtml(row.latestMaxUnits ?? "—")}</td><td>${row.rates.length}</td></tr>`;
     }).join("");
-    return `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Resource", "منبع"))}</th><th>${escapeHtml(say("Type", "نوع"))}</th><th>${escapeHtml(say("Assignments", "تخصیص‌ها"))}</th><th>${escapeHtml(say("Budgeted Units", "واحد بودجه"))}</th><th>${escapeHtml(say("Planned Cost", "هزینه برنامه‌ای"))}</th><th>${escapeHtml(say("Actual Cost", "هزینه واقعی"))}</th><th>${escapeHtml(say("Latest Max Units", "آخرین حداکثر واحد"))}</th><th>${escapeHtml(say("Rates", "نرخ‌ها"))}</th></tr></thead><tbody>${body}</tbody></table></div>`;
+    return `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Resource", "منبع"))}</th><th>${escapeHtml(say("Type", "نوع"))}</th><th>${escapeHtml(say("Assignments", "تخصیص‌ها"))}</th><th>${escapeHtml(say(...industrySayArgs("Budgeted Units", "واحد بودجه")))}</th><th>${escapeHtml(say(...industrySayArgs("Planned Cost", "هزینه برنامه‌ای")))}</th><th>${escapeHtml(say("Actual Cost", "هزینه واقعی"))}</th><th>${escapeHtml(say("Latest Max Units", "آخرین حداکثر واحد"))}</th><th>${escapeHtml(say("Rates", "نرخ‌ها"))}</th></tr></thead><tbody>${body}</tbody></table></div>`;
   }
 
   function field(label: string, value: string | null): string {
@@ -915,8 +916,8 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
     const master = row.master;
     const aggregates = `
       ${field(say("Assignments", "تخصیص‌ها"), String(row.assignments.length))}
-      ${field(say("Budgeted Units", "واحد بودجه"), row.budgetedUnits)}
-      ${field(say("Planned Cost", "هزینه برنامه‌ای"), money(row.plannedCost))}
+      ${field(say(...industrySayArgs("Budgeted Units", "واحد بودجه")), row.budgetedUnits)}
+      ${field(say(...industrySayArgs("Planned Cost", "هزینه برنامه‌ای")), money(row.plannedCost))}
       ${field(say("Actual Cost", "هزینه واقعی"), money(row.actualCost))}
       ${field(say("Latest Max Units", "آخرین حداکثر واحد"), row.latestMaxUnits)}
       ${field(say("Capacity Effective From", "اعتبار ظرفیت از"), row.latestEffectiveFrom === null ? null : day(row.latestEffectiveFrom))}
@@ -955,7 +956,7 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
       return `<section class="cp-calendar-editor-panel" data-resource-panel="assignments"><div class="cp-calendar-empty">${escapeHtml(say("No assignment is stored for this resource.", "هیچ تخصیصی برای این منبع ذخیره نشده است."))}</div></section>`;
     }
     const rows = row.assignments.map((item) => `<tr><td>${escapeHtml(item.assignmentId)}</td><td>${escapeHtml(item.activityId)}</td><td>${escapeHtml(item.roleId ?? "—")}</td><td>${escapeHtml(item.units ?? "—")}</td><td>${escapeHtml(item.unit ?? "—")}</td><td>${escapeHtml(money(item.plannedCost))}</td><td>${escapeHtml(money(item.actualCost))}</td><td>${escapeHtml(item.isDriving === null ? "—" : item.isDriving ? say("Yes", "بله") : say("No", "خیر"))}</td></tr>`).join("");
-    return `<section class="cp-calendar-editor-panel" data-resource-panel="assignments"><div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Assignment", "تخصیص"))}</th><th>${escapeHtml(say("Activity", "فعالیت"))}</th><th>${escapeHtml(say("Role", "نقش"))}</th><th>${escapeHtml(say("Budgeted Units", "واحد بودجه"))}</th><th>${escapeHtml(say("Unit", "واحد"))}</th><th>${escapeHtml(say("Planned Cost", "هزینه برنامه‌ای"))}</th><th>${escapeHtml(say("Actual Cost", "هزینه واقعی"))}</th><th>${escapeHtml(say("Driving", "تعیین‌کننده"))}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+    return `<section class="cp-calendar-editor-panel" data-resource-panel="assignments"><div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Assignment", "تخصیص"))}</th><th>${escapeHtml(say("Activity", "فعالیت"))}</th><th>${escapeHtml(say("Role", "نقش"))}</th><th>${escapeHtml(say(...industrySayArgs("Budgeted Units", "واحد بودجه")))}</th><th>${escapeHtml(say("Unit", "واحد"))}</th><th>${escapeHtml(say(...industrySayArgs("Planned Cost", "هزینه برنامه‌ای")))}</th><th>${escapeHtml(say("Actual Cost", "هزینه واقعی"))}</th><th>${escapeHtml(say("Driving", "تعیین‌کننده"))}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
   }
 
   function renderCapacity(row: ResourceRow): string {

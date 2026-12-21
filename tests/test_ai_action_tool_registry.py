@@ -46,6 +46,10 @@ from construction_pm.backend_p0.authoritative_schedule_query import (
 )
 from construction_pm.backend_p0.models import BackendScope
 from construction_pm.backend_p0.transactions import SQLiteTransactionManager
+from construction_pm.backend_p0.workspace_read import (
+    InMemoryWorkspaceReadProvider,
+    WorkspaceControlRoomReadService,
+)
 from construction_pm.calendar_master_repository import (
     CalendarMaster,
     SQLiteCalendarAssignmentRepository,
@@ -135,6 +139,8 @@ EXPECTED_TOOLS = {
     "activity.create",
     "activity.update",
     "activity.delete",
+    "activity.read",
+    "workspace.read",
     "activity.calendar.assign",
     "relationship.create",
     "relationship.update",
@@ -287,6 +293,14 @@ def setup(tmp_path):
         idempotency_store=SQLiteAIActionExecutionIdempotencyStore(conn),
         transaction_manager=transaction_manager,
         activity_api=P6ActivityMasterAPI(activity_repository, policy),
+        # ``workspace.read`` is composed here so the language engine routes over the command the
+        # assistant is actually handed. The provider is empty on purpose: this fixture exists to
+        # publish tool ids, schemas and descriptions, and an unseeded control room is a real
+        # answer (``WORKSPACE_READ_NOT_FOUND``), not a stub pretending to be one. The read's
+        # behaviour over a validated snapshot is proven in tests/test_ai_action_workspace_tools.py.
+        workspace_read_service=WorkspaceControlRoomReadService(
+            InMemoryWorkspaceReadProvider({}), policy
+        ),
         activity_delete=ActivityDeleteDependencies(
             activity_repository=activity_repository,
             wbs_repository=wbs_repository,
@@ -455,7 +469,7 @@ def test_registry_registers_every_stage_1_5_tool(setup) -> None:
 
 def test_registry_carries_reads_and_mutations_apart(setup) -> None:
     tools = setup["runtime"].tools
-    for read in ("evm.summary", "schedule.critical_path", "schedule.health_summary", "baseline.variance", "wbs.tree", "resource.capacity", "resource.check_availability", "resource.leveling"):
+    for read in ("evm.summary", "schedule.critical_path", "schedule.health_summary", "baseline.variance", "wbs.tree", "resource.capacity", "resource.check_availability", "resource.leveling", "activity.read"):
         assert tools[read].requires_human_approval is False
         assert tools[read].action == "read"
     for mutation in ("activity.create", "activity.delete", "baseline.capture", "resource.assignment.create"):

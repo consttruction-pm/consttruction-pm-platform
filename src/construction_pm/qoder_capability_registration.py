@@ -50,6 +50,10 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "activity.calendar.assign": "project.schedule",
     "activity.create": "project.write",
     "activity.delete": "project.write",
+    # The activity read reaches the project through P6ActivityMasterAPI.get/.list, which
+    # check PROJECT_READ themselves, so the Gateway grant is the same permission and not a
+    # second, looser one.
+    "activity.read": "project.read",
     "activity.update": "project.write",
     # The audit history tool reads the central audit register through the canonical
     # CentralAuditAPI, whose list_project checks PROJECT_READ itself.
@@ -137,7 +141,7 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     # Neither progress tool writes: ``progress.read`` reads the dialog's own row and
     # run register, ``tracking.read`` projects the tracking view. Each carries the
     # grant the surface it mirrors applies to a GET - update_progress_routes.py:190
-    # for the Progress window and tracking_read_model.py:488 for the tracking read -
+    # for the Progress window and tracking_read_model.py:526 for the tracking read -
     # and the assistant tools repeat that check in _checked_scope, so a contract
     # cannot authorize a call the service itself would refuse.
     "progress.read": "project.read",
@@ -190,6 +194,10 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "team.task_read": "project.read",
     "tracking.read": "project.read",
     "wbs.tree": "project.read",
+    # ``workspace.read`` delegates to WorkspaceControlRoomReadService.read, which enforces
+    # Permission.PROJECT_READ itself (backend_p0/workspace_read.py:137) and narrows the payload
+    # for a Limited-WBS grant on the way out (:152). The Gateway grant is that same permission.
+    "workspace.read": "project.read",
 }
 
 

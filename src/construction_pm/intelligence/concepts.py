@@ -886,6 +886,71 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
         ("ट्रैकिंग दृश्य", "ट्रैकिंग तालिका", "गतिविधि ट्रैकिंग"),
         en=("tracking view", "tracking table", "activity tracking", "tracking overview"),
     ),
+    # The Activity Table is the third activity-shaped surface, and the generic ``activity``
+    # concept above already belongs to the tools that write a row, assign it a calendar or
+    # bind it to a resource. A sentence that asks to *see* the table therefore needs its own
+    # subject words, the same way the two progress surfaces got theirs.
+    #
+    # One natural Persian spelling is deliberately absent: ``لیست فعالیت‌ها``. A multi-word alias is
+    # indexed whole *and* by its parts, so that alias publishes the bare word ``لیست`` to the fuzzy
+    # alphabet, and the folded copula ``چیست`` ("is") is **one** edit from the folded ``لیست``
+    # (U+0686 against U+0644, the rest identical). Measured on this tree: with the alias present,
+    # ``concept_hits(tokens("مسیر بحرانی چیست"), language="fa")`` answers
+    # ``critical_path`` exact *and* ``activity_table`` inexact, where the kept spellings answer only
+    # ``critical_path``. ``tests/test_intelligence_language_engine.py`` pins that pair. Whether the
+    # extra hit reaches a command is the resolver's scoring, and today it does not; the alias stays
+    # out because ``فهرست فعالیت‌ها`` carries the same meaning with a head word no question
+    # particle comes near, so nothing is lost by refusing the exposure.
+    _concept(
+        "activity_table",
+        "schedule",
+        "Activity Table",
+        "The Activity Table's own rows: the project's activities with their stored values, "
+        "read as a filtered, sorted, bounded list, or one activity read whole.",
+        ("جدول فعالیت‌ها", "فهرست فعالیت‌ها", "اکتیویتی‌ها"),
+        ("جدول الأنشطة", "قائمة الأنشطة", "عرض الأنشطة"),
+        ("aktivite tablosu", "aktivite listesi", "aktiviteleri listele"),
+        ("tableau des activités", "liste des activités", "afficher les activités"),
+        ("vorgangstabelle", "aktivitätstabelle", "vorgangsliste"),
+        ("tabla de actividades", "lista de actividades", "ver actividades"),
+        ("таблица мероприятий", "список мероприятий", "показать мероприятия"),
+        ("活动表", "活动列表", "显示活动"),
+        ("गतिविधि तालिका", "गतिविधियों की सूची", "गतिविधियाँ दिखाएँ"),
+        en=("activity table", "activities table", "activity list", "list activities"),
+    ),
+    # The Workspace is the screen an engineer is looking at when they ask about a *column* or
+    # about what the grid calculated, and neither belongs to ``activity_table``: the stored row
+    # and the applied layout are different objects, and the early/late dates, float and
+    # criticality exist only in the published snapshot the grid projects. The Persian words are
+    # the ones the product's own Persian pages already use for this screen (110 occurrences
+    # across ``apps/web/public/fa``), not a new coinage.
+    #
+    # Each language publishes its head word, not the full phrase. ``_build_part_index`` indexes
+    # every word of a multi-word spelling, so the measured cost of writing «فضای کاری»,
+    # «espace de travail» or «कार्य स्थान» is that «كاري», «travail» and «कार्य» start naming this
+    # concept too: the request «با مدت ۵ روز کاری بساز» reported a workspace it never mentioned,
+    # because «كاري» already belongs to ``working_day``. A sweep of the built index over these
+    # spellings shows each published word claimed by no other concept, and a request that writes
+    # the full phrase still reaches the concept through its head word.
+    _concept(
+        "workspace_view",
+        "schedule",
+        "Workspace",
+        "The Workspace control room as it renders: the activity layout with its applied columns "
+        "and formula columns, the page of rows that layout shows, and the cells the published "
+        "schedule snapshot calculates for an activity - early and late dates, total and free "
+        "float, and the critical flag.",
+        ("فضای", "چیدمان"),
+        ("مساحة",),
+        ("çalışma alanı",),
+        ("espace",),
+        ("arbeitsbereich", "arbeitsbereichsansicht"),
+        ("espacio",),
+        ("рабочая область",),
+        ("工作区",),
+        ("कार्यस्थान",),
+        en=("workspace",),
+    ),
 )
 
 

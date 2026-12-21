@@ -1216,6 +1216,27 @@ def _budget_line(
     )
 
 
+
+def _relationship_lag_calendar(raw: object) -> RelationshipLagCalendar:
+    """Map the vendor's "Calendar for scheduling Relationship Lag" label.
+
+    Help v26 "Calendar for scheduling Relationship Lag" (engineering-v26 pages.txt:32043-32048, printed p. 78 of 187): "If you do not select a calendar, Successor Activity Calendar is used to calculate lag."
+    So an absent, blank, or unrecognised label resolves to SUCCESSOR rather than to a
+    calendar the vendor never named. Only an explicit "Project Default" label keeps
+    the project calendar, which is a choice rather than an unset field.
+    """
+    text = str(raw or "").strip().casefold()
+    if text.startswith("predecessor"):
+        return RelationshipLagCalendar.PREDECESSOR
+    if text.startswith("successor"):
+        return RelationshipLagCalendar.SUCCESSOR
+    if "24" in text:
+        return RelationshipLagCalendar.TWENTY_FOUR_HOUR
+    if text.startswith("project default") or text.startswith("project_default"):
+        return RelationshipLagCalendar.PROJECT_DEFAULT
+    return RelationshipLagCalendar.SUCCESSOR
+
+
 def _save_schedule_settings(
     repositories: ReferenceRepositorySet,
     scope: BackendScope,
@@ -1240,11 +1261,8 @@ def _save_schedule_settings(
         multiple_float_paths_enabled=bool(options_row.get("calculate_multiple_float_paths")),
         maximum_multiple_float_paths=int(options_row.get("float_path_count") or 0),
         out_of_sequence_schedule_type=OutOfSequenceScheduleType.RETAINED_LOGIC,
-        relationship_lag_calendar=(
-            RelationshipLagCalendar.PREDECESSOR
-            if str(options_row.get("calendar_for_relationship_lag", "")).lower()
-            .startswith("predecessor")
-            else RelationshipLagCalendar.PROJECT_DEFAULT
+        relationship_lag_calendar=_relationship_lag_calendar(
+            options_row.get("calendar_for_relationship_lag")
         ),
         use_expected_finish_dates=bool(options_row.get("use_expected_finish_dates")),
     )

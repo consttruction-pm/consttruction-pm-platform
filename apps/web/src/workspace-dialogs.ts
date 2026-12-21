@@ -99,9 +99,11 @@ import {
   summarizeBaselineOutcome,
   summarizeBaselineSourceText,
   SUMMARIZE_PERIOD_MODE_LABELS,
+  SUMMARIZE_PERIOD_MODE_ORDER,
   SUMMARIZE_BASELINE_NOTE_TEXT,
   SUMMARIZE_SPREAD_METRIC_LABELS,
   SUMMARIZE_SUBJECT_KIND_LABELS,
+  summarizeStoredModes,
   type SummarizeDialogState,
   type SummarizeNodeRow,
   type SummarizePeriodsView,
@@ -111,6 +113,7 @@ import {
   sortPublishRows,
   type PublishLayoutsDialogState,
 } from "./workspace-publish-layouts.js";
+import { industrySayArgs } from "./workspace-terminology.js";
 import {
   dictionaryRowsForRender,
   describeCodeDictionaryError,
@@ -2682,7 +2685,7 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
     ? `<table class="cp-dialog-table" data-summarize-node-table><thead><tr>
         <th>${esc(t(locale, "WBS Code", "کد WBS"))}</th><th>${esc(t(locale, "WBS Name", "نام WBS"))}</th><th>${esc(t(locale, "Level", "سطح"))}</th>
         <th>${esc(t(locale, "Units", "واحدها"))}</th><th>${esc(t(locale, "Actual Units", "واحدهای واقعی"))}</th><th>${esc(t(locale, "Remaining Units", "واحدهای باقیمانده"))}</th>
-        <th>${esc(t(locale, "Planned Cost", "هزینهٔ برنامه‌ریزی‌شده"))}</th><th>${esc(t(locale, "Actual Cost", "هزینهٔ واقعی"))}</th><th>${esc(t(locale, "Remaining Cost", "هزینهٔ باقیمانده"))}</th>
+        <th>${esc(t(locale, ...industrySayArgs("Planned Cost", "هزینهٔ برنامه‌ریزی‌شده")))}</th><th>${esc(t(locale, "Actual Cost", "هزینهٔ واقعی"))}</th><th>${esc(t(locale, "Remaining Cost", "هزینهٔ باقیمانده"))}</th>
         <th>${esc(t(locale, "Currency", "ارز"))}</th><th>${esc(t(locale, "Summarized At", "زمان خلاصه‌سازی"))}</th>
       </tr></thead><tbody>${nodeRows}</tbody></table>`
     : state?.loaded
@@ -2792,8 +2795,51 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
           ),
         )}</p>`
       : `<p class="cp-dialog-note" data-summarize-spreads-loading>${esc(t(locale, "Reading the stored spreads…", "در حال خواندن spreadهای ذخیره‌شده…"))}</p>`;
-  const periodsState = summarizePeriodsStateText(catalogue?.periods ?? null);
-  const periodsRule = summarizePeriodsRuleText(catalogue?.periods ?? null);
+  /**
+   * Ch. 11 printed p. 10's manual step, as the control that step names. The boxes are the modes the
+   * register holds rows for — a mode with no rows has nothing to remove, so it is not offered — and the
+   * Options-tab marks are untouched, because re-marking them belongs to Admin, Preferences. The counts
+   * under the button are the removal receipt's own, not a subtraction this dialog performed.
+   */
+  const removalModes = summarizeStoredModes(catalogue);
+  const removal = state?.removal ?? null;
+  const sayCounts = (counts: Record<string, number>) =>
+    Object.entries(counts)
+      .map(([mode, count]) => `${sayMode(mode)}: ${count}`)
+      .join(", ") || t(locale, "none standing", "هیچ‌کدام باقی نمانده");
+  const removalBody = !catalogue?.storeAvailable
+    ? ""
+    : `${removalModes.length
+        ? `<div class="cp-dialog-row" data-summarize-removal-modes><span>${esc(t(locale, "Remove the stored spreads of:", "حذف spreadهای ذخیره‌شدهٔ:"))}</span>${removalModes
+            .map(
+              (mode) =>
+                `<label><input type="checkbox" name="summarizeRemoveMode" value="${esc(mode)}" data-summarize-remove-mode="${esc(mode)}"${busy ? " disabled" : ""} /> ${esc(sayMode(mode))}</label>`,
+            )
+            .join("")}</div>`
+        : `<p class="cp-dialog-note" data-summarize-removal-none>${esc(
+            t(locale, "The register holds no spread rows to remove.", "دفترچه هیچ ردیف spread برای حذف ندارد."),
+          )}</p>`
+      }
+      <p class="cp-dialog-note" data-summarize-removal-rule>${esc(
+        t(
+          locale,
+          "Clearing a box on the Options tab does not delete the rows it already wrote; this removes only the modes named here, and leaves the marks and the summary values above standing (ch. 11 p. 10).",
+          "با برداشتن یک گزینه در تب Options، ردیف‌های نوشته‌شدهٔ قبلی حذف نمی‌شوند؛ این کار فقط شیوه‌های اعلام‌شده اینجا را حذف می‌کند و علامت‌ها و مقادیر خلاصهٔ بالا را سر جایشان می‌گذارد (باب ۱۱، ص ۱۰).",
+        ),
+      )}</p>
+      ${removal
+        ? `<p class="cp-dialog-note" data-summarize-removal-result>${esc(
+            t(
+              locale,
+              `Removed ${removal.rowsRemoved ?? 0} row(s) — ${sayCounts(removal.rowsPerMode)}. Standing after the removal: ${sayCounts(removal.standingPerMode)}.`,
+              `${removal.rowsRemoved ?? 0} ردیف حذف شد — ${sayCounts(removal.rowsPerMode)}. باقی‌مانده پس از حذف: ${sayCounts(removal.standingPerMode)}.`,
+            ),
+          )}</p>`
+        : ""}
+      ${state?.removalError
+        ? `<p class="cp-dialog-error" data-summarize-removal-error>${esc(state.removalError)}</p>`
+        : ""}`;
+  const periodsState = summarizePeriodsStateText(catalogue?.periods ?? null);  const periodsRule = summarizePeriodsRuleText(catalogue?.periods ?? null);
   /**
    * The Project Baseline field (ch. 11 printed p. 11 of 31, register p. 434) and the baseline half of
    * the last roll. The field's two answers are stated in the register's own vocabulary, and a node the
@@ -2833,7 +2879,7 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
           <th>${esc(t(locale, "WBS", "WBS"))}</th><th>${esc(t(locale, "Level", "سطح"))}</th>
           <th>${esc(t(locale, "Baseline activities", "فعالیت‌های مبنا"))}</th>
           <th>${esc(t(locale, "Planned window", "بازهٔ زمانی‌شده"))}</th>
-          <th>${esc(t(locale, "Budgeted cost", "هزینهٔ بودجه‌شده"))}</th>
+          <th>${esc(t(locale, ...industrySayArgs("Budgeted cost", "هزینهٔ بودجه‌شده")))}</th>
           <th>${esc(t(locale, "Currency", "ارز"))}</th>
           <th>${esc(t(locale, "Source", "منبع"))}</th>
           <th>${esc(t(locale, "Summarized At", "زمان خلاصه‌سازی"))}</th>
@@ -2939,6 +2985,7 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
       <fieldset class="cp-dialog-group" data-summarize-spreads>
         <legend>${esc(t(locale, "Resource spreads stored by period", "spreadهای منابع ذخیره‌شده به تفکیک دوره"))}</legend>
         ${spreadBody}
+        ${removalBody}
       </fieldset>
       <fieldset class="cp-dialog-group" data-summarize-fields>
         <legend>${esc(t(locale, "Help behaviours", "رفتارهای Help"))}</legend>
@@ -2949,6 +2996,9 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
       <div class="cp-dialog-buttons">
         <button type="submit" class="cp-dialog-primary" name="summarizeAction" value="run" data-summarize-run${canRun ? "" : " disabled"}>${esc(t(locale, "Run", "اجرا"))}</button>
         <button type="submit" name="summarizeAction" value="reload" data-summarize-reload${busy ? " disabled" : ""}>${esc(t(locale, "Reload catalogue", "بازخوانی دفترچه"))}</button>
+        ${removalModes.length && !storeMissing
+          ? `<button type="submit" name="summarizeAction" value="remove" data-summarize-remove${busy ? " disabled" : ""}>${esc(t(locale, "Remove selected spreads", "حذف spreadهای انتخاب‌شده"))}</button>`
+          : ""}
       </div>
       ${resultBody}
       ${state?.busy ? `<p class="cp-dialog-note" data-summarize-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`,

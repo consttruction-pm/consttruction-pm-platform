@@ -21,6 +21,7 @@ import {
   type WorkspacePresentation,
 } from "./workspace-presentation.js";
 import type { WorkspaceCalendarMode } from "./workspace-model.js";
+import { industrySayArgs } from "./workspace-terminology.js";
 
 export const ASSIGNMENT_READ_API_VERSION = "p6-resource-read-api.v1";
 export const ASSIGNMENT_WRITE_API_VERSION = "p6-resource-write-api.v1";
@@ -1230,7 +1231,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
         const collapsed = state.collapsed.has(`${state.groupBy}:${group.key}`);
         const totals = [
           `${say("Units", "واحد")}: ${group.totals.units ?? "—"}`,
-          `${say("Planned Cost", "هزینه برنامه‌ای")}: ${costText(group.totals.plannedCost)}`,
+          `${say(...industrySayArgs("Planned Cost", "هزینه برنامه‌ای"))}: ${costText(group.totals.plannedCost)}`,
           `${say("Actual Cost", "هزینه واقعی")}: ${costText(group.totals.actualCost)}`,
         ].join(" · ");
         const groupRow = `<tr class="cp-assignment-group-row" data-assignment-group-row="${escapeHtml(group.key)}"><td colspan="${columns.length}"><button type="button" class="cp-assignment-group-toggle" data-assignment-group-toggle="${escapeHtml(group.key)}" aria-expanded="${!collapsed}">${collapsed ? "▸" : "▾"}</button> <strong>${escapeHtml(group.label)}</strong> <span data-assignment-group-count>(${group.rows.length})</span> <span class="cp-assignment-group-totals" data-assignment-group-totals>${escapeHtml(totals)}</span></td></tr>`;
@@ -1297,12 +1298,12 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       <label>${escapeHtml(say("Activity", "فعالیت"))}<select name="activity-id" required>${activityOptions(draft.activityId)}</select></label>
       <label>${escapeHtml(say("Resource", "منبع"))}<select name="resource-id" required>${resourceOptions(draft.resourceId)}</select></label>
       <label>${escapeHtml(say("Role", "نقش"))}<input name="role-id" value="${escapeHtml(draft.roleId ?? "")}" list="cp-assignment-roles"></label>
-      <label>${escapeHtml(say("Budgeted Units", "واحد بودجه"))}<input name="units" value="${escapeHtml(draft.units ?? "")}" inputmode="decimal"></label>
+      <label>${escapeHtml(say(...industrySayArgs("Budgeted Units", "واحد بودجه")))}<input name="units" value="${escapeHtml(draft.units ?? "")}" inputmode="decimal"></label>
       <label>${escapeHtml(say("Unit", "واحد"))}<input name="unit" value="${escapeHtml(draft.unit ?? "")}"></label>
       <label>${escapeHtml(say("Units / Time", "واحد / زمان"))}<input name="units-per-time" value="${escapeHtml(draft.unitsPerTime ?? "")}" inputmode="decimal"></label>
       <label>${escapeHtml(say("Time Basis", "مبنای زمان"))}<select name="units-per-time-period"><option value="">${escapeHtml(say("Not set", "تنظیم نشده"))}</option>${TIME_UNITS.map((basis) => `<option value="${basis}"${draft.unitsPerTimePeriod === basis ? " selected" : ""}>${escapeHtml(say(RATE_BASIS_LABELS[basis][0], RATE_BASIS_LABELS[basis][1]))}</option>`).join("")}</select></label>
       <label>${escapeHtml(say("Hours / Time Period", "ساعت / دوره زمان"))}<input name="hours-per-units-time-period" value="${escapeHtml(draft.hoursPerUnitsTimePeriod ?? "")}" inputmode="decimal"></label>
-      <label>${escapeHtml(say("Planned Cost", "هزینه برنامه‌ای"))}<input name="planned-cost" value="${escapeHtml(draft.plannedCost ?? "")}" inputmode="decimal"></label>
+      <label>${escapeHtml(say(...industrySayArgs("Planned Cost", "هزینه برنامه‌ای")))}<input name="planned-cost" value="${escapeHtml(draft.plannedCost ?? "")}" inputmode="decimal"></label>
       <label>${escapeHtml(say("Currency", "ارز"))}<input name="currency" value="${escapeHtml(draft.currency ?? "")}"></label>
       <label>${escapeHtml(say("Calendar", "تقویم"))}<select name="calendar"><option value="">${escapeHtml(say("Project default", "پیش‌فرض پروژه"))}</option>${state.calendars.map((calendar) => {
         const value = `${calendar.calendarId}|${calendar.calendarVersion}`;
@@ -1327,10 +1328,10 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       ${row(say("Activity", "فعالیت"), activityLabel(item.activityId))}
       ${row(say("Resource", "منبع"), item.resourceId)}
       ${row(say("Role", "نقش"), item.roleId)}
-      ${row(say("Budgeted Units", "واحد بودجه"), item.units)}
+      ${row(say(...industrySayArgs("Budgeted Units", "واحد بودجه")), item.units)}
       ${row(say("Actual Units", "واحد واقعی"), item.actualUnits)}
       ${row(say("Remaining Units", "واحد باقی‌مانده"), item.remainingUnits)}
-      ${row(say("Planned Cost", "هزینه برنامه‌ای"), money(item.plannedCost))}
+      ${row(say(...industrySayArgs("Planned Cost", "هزینه برنامه‌ای")), money(item.plannedCost))}
       ${row(say("Actual Cost", "هزینه واقعی"), money(item.actualCost))}
       ${row(say("Remaining Cost", "هزینه باقی‌مانده"), money(item.remainingCost))}
       ${row(say("Units / Time", "واحد / زمان"), formatAssignedRate(item, rateFormats()))}
@@ -1398,7 +1399,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
           "این خانه ورودیٔ دوره نیست: یک عدد بنویسید و در صورت نیاز با h، d، w، mo، q یا yr.",
         );
     const table = periods.length
-      ? `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Period Start", "شروع دوره"))}</th><th>${escapeHtml(say("Planned Units", "واحدهای برنامه‌ای"))}</th><th>${escapeHtml(say("Remaining (Early) Units", "واحدهای باقی‌مانده (زودرس)"))}</th><th>${escapeHtml(say("Cost", "هزینه"))}</th><th>${escapeHtml(say("Source", "منبع"))}</th><th>${escapeHtml(say("Bucket", "دوره"))}</th></tr></thead><tbody>${periods.map((period) => {
+      ? `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Period Start", "شروع دوره"))}</th><th>${escapeHtml(say(...industrySayArgs("Planned Units", "واحدهای برنامه‌ای")))}</th><th>${escapeHtml(say("Remaining (Early) Units", "واحدهای باقی‌مانده (زودرس)"))}</th><th>${escapeHtml(say("Cost", "هزینه"))}</th><th>${escapeHtml(say("Source", "منبع"))}</th><th>${escapeHtml(say("Bucket", "دوره"))}</th></tr></thead><tbody>${periods.map((period) => {
         const own = period.origin === null || period.origin.toUpperCase() === "MANUAL";
         return `<tr data-assignment-period-row data-period-start="${escapeHtml(period.periodStart)}" data-bucket-origin="${escapeHtml(period.origin ?? "IMPORTED")}"${editable ? "" : " data-bucket-editable=\"false\""}><td>${escapeHtml(day(period.periodStart))}</td><td>${escapeHtml(period.units)}</td><td>${unitCell(period.remainingUnits)}</td><td>${escapeHtml(costText(period.cost))}</td><td>${escapeHtml(say(own ? "Manual" : "Imported", own ? "دستی" : "واردشده"))}</td><td class="cp-assignment-period-actions"><button type="button" data-assignment-action="period-edit" data-period-start="${escapeHtml(period.periodStart)}"${editable ? "" : " disabled"}>${escapeHtml(say("Edit", "ویرایش"))}</button><button type="button" data-assignment-action="period-delete" data-period-start="${escapeHtml(period.periodStart)}"${editable && own ? "" : " disabled"} title="${escapeHtml(say("Only a bucket you entered can be deleted here.", "فقط دوره‌ای را می‌توانید اینجا حذف کنید که خودتان وارد کرده‌اید."))}">${escapeHtml(say("Delete", "حذف"))}</button></td></tr>`;
       }).join("")}<tr class="cp-assignment-group-row" data-assignment-period-totals><td>${escapeHtml(say("Total", "جمع"))}</td><td>${escapeHtml(addDecimalText(periods.map((period) => period.units)) ?? "—")}</td><td>${escapeHtml(addDecimalText(periods.map((period) => period.remainingUnits)) ?? "—")}</td><td>${escapeHtml(costText(addDecimalText(periods.map((period) => period.cost))))}</td><td></td><td></td></tr></tbody></table></div>`
@@ -1409,7 +1410,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       ${table}
       <form data-assignment-period-form class="cp-assignment-period-fields">
         <label>${escapeHtml(say("Period Start", "شروع دوره"))}<input type="date" name="period-start" value="${escapeHtml(draft.periodStart)}" required></label>
-        <label>${escapeHtml(say("Planned Units", "واحدهای برنامه‌ای"))}<input name="period-units" value="${escapeHtml(draft.units)}" inputmode="decimal" placeholder="${escapeHtml(say("8, 1d, 3h", "8، 1d، 3h"))}"${editable ? "" : " disabled"} required></label>
+        <label>${escapeHtml(say(...industrySayArgs("Planned Units", "واحدهای برنامه‌ای")))}<input name="period-units" value="${escapeHtml(draft.units)}" inputmode="decimal" placeholder="${escapeHtml(say("8, 1d, 3h", "8، 1d، 3h"))}"${editable ? "" : " disabled"} required></label>
         <label>${escapeHtml(say("Remaining (Early) Units", "واحدهای باقی‌مانده (زودرس)"))}<input name="period-remaining-units" value="${escapeHtml(preview.remaining ?? draft.remainingUnits)}" inputmode="decimal"${editable ? "" : " disabled"}${preview.remaining !== null && !draft.remainingUnits.trim() ? " data-bucket-linked=\"true\"" : ""}></label>
         <label>${escapeHtml(say("Cost", "هزینه"))}<input name="period-cost" value="${escapeHtml(draft.cost)}" inputmode="decimal"${editable ? "" : " disabled"}></label>
         <label>${escapeHtml(say("Timescale", "مقیاس زمانی"))}${timescaleSelect("period-timescale", draft.timescale)}</label>

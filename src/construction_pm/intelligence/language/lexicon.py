@@ -204,6 +204,7 @@ TOOL_HINTS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     "activity.calendar.assign": ("assign", ("activity", "calendar", "resource")),
     "activity.create": ("create", ("activity", "duration", "wbs")),
     "activity.delete": ("delete", ("activity",)),
+    "activity.read": ("read", ("activity", "activity_table")),
     "activity.update": ("update", ("activity", "duration", "constraint", "wbs", "schedule_delay")),
     "baseline.capture": ("create", ("baseline", "earned_value", "cost")),
     "baseline.variance": ("analyze", ("baseline", "earned_value", "cost", "progress")),
@@ -275,6 +276,12 @@ TOOL_HINTS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # concept would turn two honest clarifications into three without deciding anything.
     "tracking.read": ("read", ("tracking_view",)),
     "wbs.tree": ("read", ("wbs", "project")),
+    # One subject word, not two. ``activity.read`` owns ``activity_table`` because that
+    # sentence asks for stored rows; this one asks what the grid is configured to show and what
+    # it calculated, which is the ``workspace_view`` concept. The word is also reachable through
+    # the description fallback, so the measured control for this row is the joint mutant - hint
+    # removed *and* concept removed - which is what the routing suite asserts.
+    "workspace.read": ("read", ("workspace_view",)),
 }
 
 # Fallback for a registered tool that carries no hint above: a tool-id segment or

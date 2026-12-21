@@ -258,7 +258,18 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    register it would read is the SQLite table the dialog owns. The
    [registry's gap 6](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md)
    carries the three-surface arithmetic this produced (connector 54, preview 58 on the pair's own tree
-   and 59 counting SC-43's `scenario.read_reflection`, production 81). Of the 47 registered
+   and 59 counting SC-43's `scenario.read_reflection`, production 81). The Activity Table read
+   (`activity.read`, added 2026-12-21) is absent from the connector for the same reason and for the same
+   price: `mcp_server_cli.py:308` passes no `activity_api` keyword, so the whole activity family —
+   including the mutations the connector has never carried — is composed on preview and production only.
+   That slice moved the other two figures to **60** and **82** while leaving this one at **54**, which is
+   what the registry's gap 6 re-measurement records. The Workspace control room read (`workspace.read`,
+   also 2026-12-21) is absent for the same kind of reason and moves the other two to **61** and **83**:
+   `mcp_server_cli.py:308` hands `build_ai_action_tools` no `workspace_read_service`, because the connector
+   composes no published snapshot register, so the early and late dates, float and criticality this read
+   exists to answer would come back unavailable on every row. The new architecture wiring test
+   (`tests/architecture/test_production_runtime_workspace_wiring.py`) pins that absence by reading the
+   call site's keywords rather than letting this sentence stand alone. Of the 47 registered
    before those reads, a `write`-level member discovers 44 — `form_publish`, `form_update` and
    `form_workflow` are withheld by the grant check — and a `read`-level member discovers 40; the
    seven new reads were not re-measured through the per-account authorizer, and raise those counts

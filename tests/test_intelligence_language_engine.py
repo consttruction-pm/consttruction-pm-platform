@@ -293,7 +293,7 @@ def synthetic_tools() -> dict:
 
 @pytest.fixture(scope="module")
 def live_tools(tmp_path_factory):
-    """The real 17-tool registry, built once for this module."""
+    """The real 18-tool registry, built once for this module."""
     from test_ai_action_tool_registry import setup as registry_setup
 
     # ``setup`` is a fixture in the stage-1 registry test; its body is reused here so the
@@ -1164,3 +1164,301 @@ def test_an_ambiguously_verbed_request_keeps_the_answer_it_had_before_the_pair(
     assert resolution.code == "AMBIGUOUS"
     assert set(resolution.options) == {"/activity.update", "/relationship.update"}, resolution.options
 
+
+# --------------------------------------------------------------------------- #
+# The Activity Table: the third activity-shaped surface, and the first read of it.
+# --------------------------------------------------------------------------- #
+
+
+ACTIVITY_TABLE_SENTENCES = {
+    "fa": "جدول فعالیت‌ها را نشان بده",
+    "en": "show the activity table",
+    "ar": "اعرض جدول الأنشطة",
+    "tr": "aktivite tablosundaki satırları göster",
+    "fr": "affiche le tableau des activités",
+    "de": "die Vorgangsliste anzeigen",
+    "es": "muestrar la tabla de actividades",
+    "ru": "показать таблицу мероприятий",
+    "zh": "显示活动表",
+    "hi": "गतिविधि तालिका दिखाएँ",
+}
+
+# Transcribed from the engine over the tree that registers ``activity.read``, not designed here:
+# the tool publishes its defaults, so an unfiltered request asks for the first page in the
+# table's own order.
+ACTIVITY_TABLE_PAYLOAD = {
+    "activity_id": None,
+    "wbs_id": None,
+    "status": None,
+    "status_code": None,
+    "search": None,
+    "sort": "activity_id",
+    "direction": "asc",
+    "limit": 25,
+    "offset": 0,
+}
+
+
+@pytest.mark.parametrize("code", ASSISTANT_LANGUAGES)
+def test_an_activity_table_request_finds_its_registered_command(code: str, live_tools: dict) -> None:
+    resolution = resolve_request(
+        ACTIVITY_TABLE_SENTENCES[code], tools=live_tools, language=code, today="2026-12-21"
+    )
+    assert resolution.status == "resolved", (code, resolution.code, resolution.reply)
+    assert resolution.command.command_name == "activity.read"
+    assert resolution.language == code
+    assert dict(resolution.command.payload) == ACTIVITY_TABLE_PAYLOAD
+
+
+@pytest.mark.parametrize("code", ASSISTANT_LANGUAGES)
+def test_the_activity_table_answer_survives_the_parsers_json_round_trip(
+    code: str, live_tools: dict
+) -> None:
+    # The command text is handed to the deterministic parser as text, so the payload the
+    # engine built has to be the payload the parser reads back.
+    resolution = resolve_request(
+        ACTIVITY_TABLE_SENTENCES[code], tools=live_tools, language=code, today="2026-12-21"
+    )
+    text = resolution.command.command_text()
+    assert text.startswith("/activity.read ")
+    assert json.loads(text.split(" ", 1)[1]) == ACTIVITY_TABLE_PAYLOAD
+
+
+@pytest.mark.parametrize(
+    "text,wanted_status",
+    [
+        # The status enum is a phrase, and the resolver meets a phrase only with the phrase: an
+        # incidental English preposition inside an unfiltered request must not claim it.
+        ("which activities are in progress", "in progress"),
+        ("list the activities in the activity table", None),
+        ("show the activities table sorted by duration", None),
+    ],
+)
+def test_a_status_phrase_filters_the_table_and_a_bare_word_does_not(
+    text: str, wanted_status: str | None, live_tools: dict
+) -> None:
+    resolution = resolve_request(text, tools=live_tools, language="en", today="2026-12-21")
+    assert resolution.status == "resolved", (text, resolution.code, resolution.reply)
+    assert resolution.command.command_name == "activity.read"
+    payload = dict(resolution.command.payload)
+    assert payload["status"] == wanted_status, text
+    if wanted_status is None and text.startswith("show the activities table sorted"):
+        assert payload["sort"] == "duration_value"
+
+
+def test_a_named_activity_reaches_the_single_row_form(live_tools: dict) -> None:
+    resolution = resolve_request(
+        "activity A-1000", tools=live_tools, language="en", today="2026-12-21"
+    )
+    assert resolution.status == "resolved", (resolution.code, resolution.reply)
+    assert resolution.command.command_name == "activity.read"
+    # The trimmed payload, not the defaults padded back on: the tool states its own defaults
+    # when it reads, and the engine does not invent knobs the engineer did not ask for.
+    assert dict(resolution.command.payload) == {"activity_id": "A-1000"}
+
+
+def test_the_activity_table_read_leaves_a_critical_path_question_with_the_schedule(
+    live_tools: dict
+) -> None:
+    # End-to-end half of the same guard: on today's scoring the fuzzy ``ليست`` hit does not win a
+    # command, so the question stays with the schedule tool. Pinned so a scoring change that lets
+    # it through is a decision someone made, not a surprise. The alias-level control below this
+    # test is the one that fails when ``لیست فعالیت‌ها`` is added back.
+    for language, sentence in (
+        ("fa", "مسیر بحرانی چیست"),
+        ("en", "which activities are on the critical path"),
+    ):
+        resolution = resolve_request(
+            sentence, tools=live_tools, language=language, today="2026-12-21"
+        )
+        assert resolution.status == "resolved", (language, resolution.code, resolution.reply)
+        assert resolution.command.command_name == "schedule.critical_path", (
+            language,
+            resolution.command.command_name,
+        )
+
+
+def test_the_copula_does_not_reach_the_activity_table_through_a_fuzzy_alias() -> None:
+    # The layer where the hazard is measurable. ``لیست فعالیت‌ها`` is kept out of the concept
+    # because a multi-word alias is indexed whole *and* by its parts, and the folded part ``ليست``
+    # is one edit from the folded copula ``چيست``. With that alias present this same call returns
+    # a second hit - ``activity_table``, inexact - which is what makes the omission testable
+    # without waiting on the resolver's scoring. Verified as a mutant: re-adding the alias turns
+    # this test red and leaves the two routing tests above green.
+    hits = concept_hits(tokens("مسیر بحرانی چیست"), language="fa")
+    assert [(hit.concept_id, hit.matched_term, hit.exact) for hit in hits] == [
+        ("critical_path", "مسير بحراني", True)
+    ]
+    assert "activity_table" not in {hit.concept_id for hit in hits}
+
+
+def test_a_persian_status_phrase_is_not_bound_yet(live_tools: dict) -> None:
+    # Measured, not hoped for: the enum values the tool publishes are the API's English tokens, and
+    # the resolver has no per-language spelling of them, so a Persian filter sentence reads the
+    # whole first page instead of the filtered one. The answer is still a correct unfiltered read;
+    # the gap costs the filter. Recorded in the registry document as the engine-side item.
+    resolution = resolve_request(
+        "فعالیت‌های در حال انجام را نشان بده", tools=live_tools, language="fa", today="2026-12-21"
+    )
+    assert resolution.status == "resolved", (resolution.code, resolution.reply)
+    assert resolution.command.command_name == "activity.read"
+    assert dict(resolution.command.payload)["status"] is None
+
+
+def test_the_activity_table_is_annotated_on_its_own_subject_words(live_tools: dict) -> None:
+    # Where the routing above comes from. Dropping the ``activity_table`` concept from
+    # ``intelligence/concepts.py`` turns the ten language ids of the first test above red; dropping
+    # only the hint leaves them green, because the concept alone still reaches the tool - so the
+    # hint is tested as a signature, not as the reason a sentence resolves.
+    from construction_pm.intelligence.language import tool_signature
+
+    signature = tool_signature(live_tools["activity.read"])
+    assert "activity_table" in signature.concepts, signature.concepts
+    assert signature.action == "read", "a read must not look like a write to the grant layer"
+
+
+# --------------------------------------------------------------------------
+# The Workspace control room read (``workspace.read``)
+# --------------------------------------------------------------------------
+
+WORKSPACE_SENTENCES: dict[str, str] = {
+    "fa": "فضای کاری را نشان بده",
+    "en": "show the workspace",
+    "ar": "اعرض مساحة العمل",
+    "tr": "çalışma alanını göster",
+    "fr": "afficher l'espace de travail",
+    "de": "zeige den arbeitsbereich",
+    "es": "mostrar el espacio de trabajo",
+    "ru": "показать рабочую область",
+    "zh": "显示工作区",
+    "hi": "कार्यस्थान दिखाएँ",
+}
+
+# Transcribed from the engine over the tree that registers ``workspace.read``. The request names
+# no selector, so the page the tool itself defaults to is what binds - the layout columns are a
+# different question, and the resolver may not answer one with the other.
+WORKSPACE_PAGE_PAYLOAD = {
+    "mode": "workspace_view",
+    "activity_id": None,
+    "wbs_id": None,
+    "search": None,
+    "critical": None,
+    "columns": None,
+    "sort": "activity.id",
+    "direction": "asc",
+    "limit": 25,
+    "offset": 0,
+}
+
+
+@pytest.mark.parametrize("code", ASSISTANT_LANGUAGES)
+def test_a_workspace_request_finds_its_registered_command(code: str, live_tools: dict) -> None:
+    resolution = resolve_request(
+        WORKSPACE_SENTENCES[code], tools=live_tools, language=code, today="2026-12-21"
+    )
+    assert resolution.status == "resolved", (code, resolution.code, resolution.reply)
+    assert resolution.command.command_name == "workspace.read"
+    assert resolution.language == code
+    assert dict(resolution.command.payload) == WORKSPACE_PAGE_PAYLOAD
+
+
+@pytest.mark.parametrize("code", ASSISTANT_LANGUAGES)
+def test_the_workspace_answer_survives_the_parsers_json_round_trip(
+    code: str, live_tools: dict
+) -> None:
+    resolution = resolve_request(
+        WORKSPACE_SENTENCES[code], tools=live_tools, language=code, today="2026-12-21"
+    )
+    text = resolution.command.command_text()
+    assert text.startswith("/workspace.read ")
+    assert json.loads(text.split(" ", 1)[1]) == WORKSPACE_PAGE_PAYLOAD
+
+
+def test_a_shared_prefix_does_not_choose_the_workspace_selector(live_tools: dict) -> None:
+    # "workspace" is the first word of all three selector values. The old scoring returned the
+    # alphabetically first of them, so a request that named the screen got the column layout
+    # instead of the page it asked for; only a word that distinguishes one value may bind it.
+    bare = resolve_request(
+        "show the workspace", tools=live_tools, language="en", today="2026-12-21"
+    )
+    assert dict(bare.command.payload)["mode"] == "workspace_view"
+    named = resolve_request(
+        "show the workspace layout", tools=live_tools, language="en", today="2026-12-21"
+    )
+    assert dict(named.command.payload)["mode"] == "workspace_layout"
+    # The same rule holds where the distinguishing word is the one the request leads with.
+    rows = resolve_request(
+        "the workspace row of activity A-1000", tools=live_tools, language="en", today="2026-12-21"
+    )
+    assert rows.status == "resolved", (rows.code, rows.reply)
+    assert dict(rows.command.payload) == {"mode": "workspace_row", "activity_id": "A-1000"}
+
+
+@pytest.mark.parametrize(
+    "code,text",
+    [
+        ("en", "the workspace row of activity A-1000"),
+        ("fa", "فعالیت A-1000 را در فضای کاری نشان بده"),
+        ("de", "die Workspace-Zeile von Aktivität A-1000"),
+    ],
+)
+def test_naming_one_activity_in_the_workspace_reads_its_row(
+    code: str, text: str, live_tools: dict
+) -> None:
+    # The row selector is stated by the activity reference, not only by the word "row": a
+    # Persian engineer writes «در فضای کاری» and one id, and the tool's own contract turns that
+    # into the single row rather than a refusal or a page that drops the reference.
+    resolution = resolve_request(text, tools=live_tools, language=code, today="2026-12-21")
+    assert resolution.status == "resolved", (code, resolution.code, resolution.reply)
+    assert resolution.command.command_name == "workspace.read"
+    assert dict(resolution.command.payload) == {"mode": "workspace_row", "activity_id": "A-1000"}
+
+
+def test_the_workspace_read_leaves_other_questions_with_their_own_tools(
+    live_tools: dict,
+) -> None:
+    # Three sentences the workspace vocabulary sits next to, each measured before and after the
+    # concept was published. The progress question used to become AMBIGUOUS because the tool's
+    # description named the field register and "field" folds onto the progress concept.
+    for language, sentence, wanted in (
+        ("de", "wie ist der fortschritt", "schedule.health_summary"),
+        ("fa", "مسیر بحرانی چیست", "schedule.critical_path"),
+        ("en", "activity A-1000", "activity.read"),
+    ):
+        resolution = resolve_request(
+            sentence, tools=live_tools, language=language, today="2026-12-21"
+        )
+        assert resolution.status == "resolved", (language, resolution.code, resolution.reply)
+        assert resolution.command.command_name == wanted, (
+            language,
+            resolution.command.command_name,
+        )
+
+
+def test_the_workspace_alias_does_not_claim_the_persian_working_day() -> None:
+    # The layer where the alias hazard is measurable, and the control for publishing a head word
+    # instead of the phrase: «فضای کاری» is indexed whole and by its parts, and the part «كاري»
+    # already belongs to ``working_day``. With the phrase published, this same call returns a
+    # second, inexact hit for a request that never mentions the workspace.
+    hits = concept_hits(tokens("فعالیت A-1000 به نام بتن‌ریزی با مدت ۵ روز کاری بساز"), language="fa")
+    assert "workspace_view" not in {hit.concept_id for hit in hits}
+    assert {hit.concept_id for hit in hits if hit.concept_id == "working_day"} == {"working_day"}
+    # And the head word still reaches the concept, which is why the routing above works. «کاری»
+    # goes on naming ``working_day`` and nothing else: the leak ran only one way.
+    assert {h.concept_id for h in concept_hits(tokens("فضای کاری"), language="fa")} == {
+        "workspace_view",
+        "working_day",
+    }
+    assert {h.concept_id for h in concept_hits(tokens("کاری"), language="fa")} == {"working_day"}
+
+
+def test_the_workspace_is_annotated_on_its_own_subject_words(live_tools: dict) -> None:
+    from construction_pm.intelligence.language import tool_signature
+
+    signature = tool_signature(live_tools["workspace.read"])
+    assert "workspace_view" in signature.concepts, signature.concepts
+    assert signature.action == "read", "a read must not look like a write to the grant layer"
+    # A read that disclaims the other registers must not claim them either: each of these
+    # concepts belongs to a tool that answers them, and this one refuses them as placeholders.
+    for stolen in ("progress", "change_order", "document", "report"):
+        assert stolen not in signature.concepts, stolen
