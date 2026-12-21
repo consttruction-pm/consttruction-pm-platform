@@ -5,7 +5,7 @@ Input: the register exactly as committed after the previous attestation (row 33 
 == 1. the proposal (no --apply)
 command: node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=<download> --register=<the committed register> --head=f434a432d295d9aea95e557b3ded69fa1f90e54e --run=50737193353 --only=command-surface-locale-v26
 ROW command-surface-locale-v26 line=33 status=VERIFIED scenarios=12+0-12 evidence=github-actions run 50737193353 (line5-browser-witness) source=command-surface-locale-v26\report.json
-    command-surface-locale-v26	VERIFIED	12	0	12+0-12	github-actions run 50737193353 (line5-browser-witness)	12/12	12/12	verified-ci-witness	Scenario conversion witnessed in CI on f434a432d: 12 scenarios, 12 pass / 0 fail (2026-12-21T05:43:31.494Z); ids 00,01,02,03,04,05,06,07,+4. Previously: New harness witnessed in CI on e1ba9d42b: 12 scenarios, 12 pass / 0 fail (2026-12-21T04:34:26.423Z); ids 00,01,02,03,04,05,06,07,+4.	
+    command-surface-locale-v26	VERIFIED	12	0	12+0-12	github-actions run 50737193353 (line5-browser-witness)	12/12	12/12	verified-ci-witness	Scenario conversion witnessed in CI on f434a432d: 12 scenarios, 12 pass / 0 fail (2026-12-21T05:43:31.494Z); ids 00,01,02,03,04,05,06,07,+4. Previously: Scenario conversion witnessed in CI on f434a432d: 12 scenarios, 12 pass / 0 fail (2026-12-21T05:43:31.494Z); ids 00,01,02,03,04,05,06,07,+4.	
 harnesses=1 (only) rows_ready=1 refusals=0 register=D:/Temp/ws009-register-merge-target.tsv head=f434a432d run=50737193353
 PROPOSED only - pass --apply to write 1 rows
 GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head
@@ -14,7 +14,7 @@ exit=0
 == 2. the write (this is the command that produced the committed row)
 command: node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=<download> --register=<the same copy> --head=f434a432d295d9aea95e557b3ded69fa1f90e54e --run=50737193353 --only=command-surface-locale-v26 --apply
 ROW command-surface-locale-v26 line=33 status=VERIFIED scenarios=12+0-12 evidence=github-actions run 50737193353 (line5-browser-witness) source=command-surface-locale-v26\report.json
-    command-surface-locale-v26	VERIFIED	12	0	12+0-12	github-actions run 50737193353 (line5-browser-witness)	12/12	12/12	verified-ci-witness	Scenario conversion witnessed in CI on f434a432d: 12 scenarios, 12 pass / 0 fail (2026-12-21T05:43:31.494Z); ids 00,01,02,03,04,05,06,07,+4. Previously: New harness witnessed in CI on e1ba9d42b: 12 scenarios, 12 pass / 0 fail (2026-12-21T04:34:26.423Z); ids 00,01,02,03,04,05,06,07,+4.	
+    command-surface-locale-v26	VERIFIED	12	0	12+0-12	github-actions run 50737193353 (line5-browser-witness)	12/12	12/12	verified-ci-witness	Scenario conversion witnessed in CI on f434a432d: 12 scenarios, 12 pass / 0 fail (2026-12-21T05:43:31.494Z); ids 00,01,02,03,04,05,06,07,+4. Previously: Scenario conversion witnessed in CI on f434a432d: 12 scenarios, 12 pass / 0 fail (2026-12-21T05:43:31.494Z); ids 00,01,02,03,04,05,06,07,+4.	
 harnesses=1 (only) rows_ready=1 refusals=0 register=D:/Temp/ws009-register-merge-target.tsv head=f434a432d run=50737193353
 APPLIED 1 rows to D:/Temp/ws009-register-merge-target.tsv (written)
 GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head

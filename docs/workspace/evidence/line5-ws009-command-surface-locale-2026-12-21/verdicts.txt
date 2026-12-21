@@ -102,7 +102,24 @@ scenario payload (ids, statuses, measured cells) equal: true
 command: git merge-base --is-ancestor f434a432d295d9aea95e557b3ded69fa1f90e54e HEAD ; git diff --name-only f434a432d295d9aea95e557b3ded69fa1f90e54e..HEAD -- apps/web src
 reachable_from_branch_head=yes exit=0
 product files moved since the witnessed head (apps/web + src): 0
-all files moved since the witnessed head: 0
+all files moved since the witnessed head: 17
+  docs/audit/fix-log-commandbar.md
+  docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
+  docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md
+  docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/INDEX.md
+  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/controls.txt
+  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/digests.txt
+  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/logs/census-after-apply.txt
+  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/logs/command-surface-locale-v26-ci-50737193353.log.txt
+  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/logs/eval-bodies-run.txt
+  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/logs/eval-bodies.txt
+  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/logs/harness-selectors.txt
+  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/logs/measurement-local.txt
+  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/logs/parity-checks.txt
+  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/logs/register-sync.txt
+  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/reports/command-surface-locale-v26-ci-50737193353.json
+  docs/workspace/evidence/line5-ws009-command-surface-locale-2026-12-21/verdicts.txt
 # The head this row cites is the merge commit, so it is reachable by definition and it is what the PR carries.
 # What follows it is this bundle and the ledger/docs files that restate it: apps/web and src/ move zero files,
 # so the bytes the report measured are the bytes this PR merges. Before the merge the row could only argue the

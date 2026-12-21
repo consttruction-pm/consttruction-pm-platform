@@ -7,7 +7,7 @@ log command-surface-locale-v26 run=50737193353 sha256=c65ed8acb5bc935e59cb61fc8b
 # byte-exact in both forms, while *.mjs and *.md are stored LF and are hashed LF-normalised (mode column).
 # A host that rewrites line endings on a -text artifact invalidates its own hash rather than quietly changing it.
 file .gitattributes sha256=9038d0ae7ac0f5568fd821d47b49ba8a582e00168a9e1a936d2a1ce4b0812bd8 bytes=632 mode=lf-normalised
-file INDEX.md sha256=c791358b07015d4f03d163d7234038ad396c5de90187ed4cfd6013ba79d31919 bytes=11962 mode=lf-normalised
+file INDEX.md sha256=4550fe9577e88a248a668c2b085babacbd8984602cb6fc9926f7959e961006a3 bytes=12984 mode=lf-normalised
 file controls.txt sha256=7a8c56782adc2ab407a7481132e74e4ece12728722ade9759a6856f34c99c741 bytes=13457 mode=raw
 file logs/census-after-apply.txt sha256=9bbe7cb432c546d755b840dec0b1ae79498c57c7579296008a7c7ebda5d006e0 bytes=2072 mode=raw
 file logs/census-before-repin.txt sha256=4d0ed40c036fdbf8f342c89052ea9b2e5bc6ab2d74a58a790ea9e3d51c950779 bytes=1606 mode=raw
@@ -18,7 +18,7 @@ file logs/eval-bodies.txt sha256=dcc2b433294f7fe4c881fc68d9d52a9cd595c9aa3d66982
 file logs/harness-selectors.txt sha256=f1744c392d460a1bdbb20b4c75df77f155736633d9a0aa592f74320d2519c5c7 bytes=1516 mode=raw
 file logs/measurement-local.txt sha256=63f63d8974bc920081b3a649a515f0007a962ec0a55e32b40b48c046b215f476 bytes=2047 mode=raw
 file logs/parity-checks.txt sha256=53ceae8fbec80279ed9ba6d6333cc9365a738342b2e4ce6a4d144c9391388e7c bytes=407 mode=raw
-file logs/register-sync.txt sha256=edc811c831690c17a7f2453c685bff21f32f98a7f46418123f3f23886203be25 bytes=4356 mode=raw
+file logs/register-sync.txt sha256=c84084561fe1a7f3f2718f52ea0c199fb34fc19c2d4e02b57d5522693df8c58e bytes=4372 mode=raw
 file reports/command-surface-locale-v26-ci-50737193353.json sha256=298be94f32102dcf3c2dccb65d874c1ad276b4eda49013108dac45f994e4080b bytes=6816 mode=raw
 file scripts/ws009-bundle.mjs sha256=4593ffdfe4eb13d620dd0bc0bf9c21b47e40bd775bf5beb6312a5aad94b69dc1 bytes=2857 mode=lf-normalised
 file scripts/ws009-check-eval-bodies.mjs sha256=e285efb0100e5ef5606a48d4f6402d6129798e259150a81a771868cd7e2e4777 bytes=8553 mode=lf-normalised
@@ -35,4 +35,4 @@ file shots/05-menubar-ar.png sha256=e31e29da13f7f16fa84966fa179bbfd3ca4803184419
 file shots/06-census-locale.png sha256=f27fa80f2964536d0dda8d680e176acad8d0936757aaa6789f184cb1824e03be bytes=211105 mode=raw
 file shots/07-after-reload-ru.png sha256=0b5985caf6540cbbd84dacda4b1c289984dc3221e40da5c19aed6a7933d71ae9 bytes=220171 mode=raw
 file shots/08-back-to-en.png sha256=93ce6af209cbd74d78c939094e27514b03b025c3e07dff6483b91d9d9d5bad08 bytes=209486 mode=raw
-file verdicts.txt sha256=a185ccac8f87b99a814e299f8560e40d9e2dd2f5b6de2a09bf9d6c5c74f9b41c bytes=8652 mode=raw
+file verdicts.txt sha256=26301072b9a91959795b9c5939ab834d6d26a78b99f8386acacb591ad9d8b9cb bytes=10132 mode=raw
