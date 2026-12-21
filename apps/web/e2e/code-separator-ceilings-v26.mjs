@@ -860,6 +860,13 @@ async function main() {
     });
 
     await scenario("06", "blanking the separator returns every value to one level on both sides, and only the witness's own rows moved", async () => {
+      // The window the previous scenarios refused and filled is still modal, and an open dialog
+      // covers the rail with its backdrop: the leg-6 probe saw dict.project-codes present, enabled,
+      // 34x34 at (1404, 491) and never owning its own press point for six seconds. Close it first so
+      // the reopen is a real second visit, which is also what resets draft, notice and refusal
+      // (dictionaryReadResult, workspace-code-dictionary.ts:112-123).
+      const closed = await closeCodeDictionaryWindow(page);
+      assert(closed, "the Project Codes window was not open to close at the start of the last scenario");
       await openAdministration(page);
       await openAdminTab(page, "preferences");
       await page.setInput('[data-administration-page] input[name="admin-code-separator"]', "");
