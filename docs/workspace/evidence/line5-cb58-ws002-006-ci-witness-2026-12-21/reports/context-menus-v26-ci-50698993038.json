@@ -1,0 +1,5231 @@
+{
+  "contract": "cubi-context-menus-v26.v1",
+  "baseUrl": "http://127.0.0.1:38299",
+  "gitHead": "4dd84a996d38d58e0f1d176bbd9aadb70712afe2",
+  "testedCodeSha": "4dd84a996d38d58e0f1d176bbd9aadb70712afe2",
+  "checks": [
+    {
+      "name": "table row menu opens at the pointer (en-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "table-activity",
+        "requested": {
+          "x": 426,
+          "y": 318
+        },
+        "rect": {
+          "left": 428,
+          "top": 320,
+          "right": 672,
+          "bottom": 794,
+          "width": 244,
+          "height": 474
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "clientWidth": 1440,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 426,
+          "y": 318
+        }
+      },
+      "at": "2026-12-21T00:14:36.055Z"
+    },
+    {
+      "name": "table row menu is the activity menu (en-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "table-activity",
+        "commands": [
+          "details",
+          "edit.cut",
+          "edit.copy",
+          "edit.paste",
+          "edit.fill-down",
+          "add",
+          "edit.delete",
+          "edit.dissolve",
+          "edit.renumber",
+          "edit.export-excel",
+          "edit.assign",
+          "link",
+          "columns",
+          "line-numbers",
+          "font-row",
+          "filters",
+          "group-sort",
+          "expand-all",
+          "collapse-all",
+          "collapse-to"
+        ]
+      },
+      "at": "2026-12-21T00:14:36.056Z"
+    },
+    {
+      "name": "disabled commands keep a localized reason (en-1440)",
+      "ok": true,
+      "detail": {
+        "disabledWithReason": [
+          "edit.paste",
+          "edit.fill-down",
+          "edit.dissolve",
+          "edit.renumber"
+        ]
+      },
+      "at": "2026-12-21T00:14:36.056Z"
+    },
+    {
+      "name": "write-role commands are enabled for a planner with a selected row (en-1440)",
+      "ok": true,
+      "detail": {
+        "commands": [
+          "details",
+          "edit.cut",
+          "edit.copy",
+          "edit.paste",
+          "edit.fill-down",
+          "add",
+          "edit.delete",
+          "edit.dissolve",
+          "edit.renumber",
+          "edit.export-excel",
+          "edit.assign",
+          "link",
+          "columns",
+          "line-numbers",
+          "font-row",
+          "filters",
+          "group-sort",
+          "expand-all",
+          "collapse-all",
+          "collapse-to"
+        ]
+      },
+      "at": "2026-12-21T00:14:36.056Z"
+    },
+    {
+      "name": "menu visual metrics match v26 (en-1440)",
+      "ok": true,
+      "detail": {
+        "itemHeight": 22,
+        "font": "Tahoma, Arial, sans-serif",
+        "border": "rgb(127, 157, 185)"
+      },
+      "at": "2026-12-21T00:14:36.056Z"
+    },
+    {
+      "name": "scrolling the grid does not dismiss the menu (en-1440)",
+      "ok": true,
+      "detail": {},
+      "at": "2026-12-21T00:14:36.327Z"
+    },
+    {
+      "name": "Escape dismisses the menu (en-1440)",
+      "ok": true,
+      "detail": {},
+      "at": "2026-12-21T00:14:36.413Z"
+    },
+    {
+      "name": "table cell menu opens at the pointer (en-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "table-activity",
+        "requested": {
+          "x": 99,
+          "y": 277
+        },
+        "rect": {
+          "left": 101,
+          "top": 279,
+          "right": 345,
+          "bottom": 753,
+          "width": 244,
+          "height": 474
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "clientWidth": 1440,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 99,
+          "y": 277
+        }
+      },
+      "at": "2026-12-21T00:14:36.671Z"
+    },
+    {
+      "name": "table cell keeps the activity menu (en-1440)",
+      "ok": true,
+      "detail": {},
+      "at": "2026-12-21T00:14:36.671Z"
+    },
+    {
+      "name": "column header menu opens at the pointer (en-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "table-header",
+        "requested": {
+          "x": 93,
+          "y": 247
+        },
+        "rect": {
+          "left": 95,
+          "top": 249,
+          "right": 339,
+          "bottom": 474,
+          "width": 244,
+          "height": 225
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "clientWidth": 1440,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 93,
+          "y": 247
+        }
+      },
+      "at": "2026-12-21T00:14:36.874Z"
+    },
+    {
+      "name": "column header menu exposes Columns and sorting (en-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "table-header",
+        "commands": [
+          "columns",
+          "sort-asc",
+          "sort-desc",
+          "hide-column",
+          "line-numbers",
+          "font-row",
+          "reset-column-widths",
+          "filters",
+          "group-sort"
+        ]
+      },
+      "at": "2026-12-21T00:14:36.874Z"
+    },
+    {
+      "name": "Columns opens the real Columns dialog (en-1440)",
+      "ok": true,
+      "detail": {
+        "open": true,
+        "available": 4,
+        "selected": 20
+      },
+      "at": "2026-12-21T00:14:37.581Z"
+    },
+    {
+      "name": "table empty-area menu opens at the pointer (en-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "table-empty",
+        "requested": {
+          "x": 690,
+          "y": 620
+        },
+        "rect": {
+          "left": 692,
+          "top": 276,
+          "right": 936,
+          "bottom": 618,
+          "width": 244,
+          "height": 342
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "clientWidth": 1440,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 690,
+          "y": 620
+        }
+      },
+      "at": "2026-12-21T00:14:38.191Z"
+    },
+    {
+      "name": "table empty-area menu exposes Add and Layout Options (en-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "table-empty",
+        "commands": [
+          "add",
+          "edit.paste",
+          "columns",
+          "line-numbers",
+          "font-row",
+          "filters",
+          "group-sort",
+          "expand-all",
+          "collapse-all",
+          "collapse-to",
+          "layout-options",
+          "reset-table-split",
+          "reset-details-split",
+          "reset-column-widths"
+        ]
+      },
+      "at": "2026-12-21T00:14:38.191Z"
+    },
+    {
+      "name": "WBS band menu is the WBS menu (en-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "table-wbs",
+        "commands": [
+          "collapse-wbs",
+          "collapse-to",
+          "wbs-add-activity",
+          "wbs-details",
+          "group-wbs",
+          "layout-options"
+        ]
+      },
+      "at": "2026-12-21T00:14:38.627Z"
+    },
+    {
+      "name": "Shift+F10 opens the menu and focuses the first command (en-1440)",
+      "ok": true,
+      "detail": {
+        "menu": {
+          "kind": "table-activity",
+          "requested": {
+            "x": 73,
+            "y": 294
+          },
+          "dir": "ltr",
+          "parentIsBody": true,
+          "position": "fixed",
+          "rect": {
+            "left": 75,
+            "top": 296,
+            "right": 319,
+            "bottom": 770,
+            "width": 244,
+            "height": 474
+          },
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "clientWidth": 1440,
+            "dpr": 1,
+            "scale": 1
+          },
+          "items": [
+            {
+              "command": "details",
+              "label": "Activity Details",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.cut",
+              "label": "Cut",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.copy",
+              "label": "Copy",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.paste",
+              "label": "Paste",
+              "disabled": true,
+              "checked": false,
+              "reason": "Copy or cut an activity first; the clipboard is empty."
+            },
+            {
+              "command": "edit.fill-down",
+              "label": "Fill Down",
+              "disabled": true,
+              "checked": false,
+              "reason": "Fill Down needs editable table cells; CUBI edits each activity in Activity Details."
+            },
+            {
+              "command": "add",
+              "label": "Add",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.delete",
+              "label": "Delete",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.dissolve",
+              "label": "Dissolve",
+              "disabled": true,
+              "checked": false,
+              "reason": "Dissolve needs an activity with a predecessor; this row has none."
+            },
+            {
+              "command": "edit.renumber",
+              "label": "Renumber Activity IDs",
+              "disabled": true,
+              "checked": false,
+              "reason": "Activity identifiers are assigned by the project service; bulk renumbering has no server contract."
+            },
+            {
+              "command": "edit.export-excel",
+              "label": "Export to Excel",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.assign",
+              "label": "Assign",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "link",
+              "label": "Link Activities",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "columns",
+              "label": "Columns…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "line-numbers",
+              "label": "Line Numbers",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "font-row",
+              "label": "Table Font and Row…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "filters",
+              "label": "Filters…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "group-sort",
+              "label": "Group and Sort…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "expand-all",
+              "label": "Expand All",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "collapse-all",
+              "label": "Collapse All",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "collapse-to",
+              "label": "Collapse To…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            }
+          ],
+          "itemHeight": 22,
+          "fontFamily": "Tahoma, Arial, sans-serif",
+          "borderColor": "rgb(127, 157, 185)",
+          "focused": "details"
+        }
+      },
+      "at": "2026-12-21T00:14:38.873Z"
+    },
+    {
+      "name": "dismissal: Escape closes the pointer menu and returns focus to the activity row (en-1440)",
+      "ok": true,
+      "detail": {
+        "rowId": "A100",
+        "afterRowEscape": {
+          "tag": "TR",
+          "id": "",
+          "className": "is-selected",
+          "activityId": "A100",
+          "ganttActivityId": null,
+          "columnId": null,
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      },
+      "at": "2026-12-21T00:14:39.269Z"
+    },
+    {
+      "name": "dismissal: an outside click closes the menu without focusing a command (en-1440)",
+      "ok": true,
+      "detail": {
+        "reopened": true,
+        "outside": {
+          "x": 91,
+          "y": 648,
+          "width": 71,
+          "height": 14
+        },
+        "afterOutside": {
+          "tag": "BODY",
+          "id": "",
+          "className": "",
+          "activityId": null,
+          "ganttActivityId": null,
+          "columnId": null,
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      },
+      "at": "2026-12-21T00:14:39.578Z"
+    },
+    {
+      "name": "dismissal: Escape returns focus to the row that opened the menu from the keyboard (en-1440)",
+      "ok": true,
+      "detail": {
+        "focusedRow": "A100",
+        "afterKeyboardEscape": {
+          "tag": "TR",
+          "id": "",
+          "className": "is-selected",
+          "activityId": "A100",
+          "ganttActivityId": null,
+          "columnId": null,
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      },
+      "at": "2026-12-21T00:14:39.821Z"
+    },
+    {
+      "name": "dismissal: Escape returns focus to the column header (en-1440)",
+      "ok": true,
+      "detail": {
+        "headerColumn": "activity.id",
+        "afterHeaderEscape": {
+          "tag": "TH",
+          "id": "",
+          "className": "cp-p6-column",
+          "activityId": null,
+          "ganttActivityId": null,
+          "columnId": "activity.id",
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      },
+      "at": "2026-12-21T00:14:40.007Z"
+    },
+    {
+      "name": "dismissal: Escape returns focus to the Gantt timescale (en-1440)",
+      "ok": true,
+      "detail": {
+        "afterAxisEscape": {
+          "tag": "DIV",
+          "id": "",
+          "className": "cp-gantt-axis",
+          "activityId": null,
+          "ganttActivityId": null,
+          "columnId": null,
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      },
+      "at": "2026-12-21T00:14:40.192Z"
+    },
+    {
+      "name": "no artificial command strip remains and the body has one row (en-1440)",
+      "ok": true,
+      "detail": {
+        "strip": 0,
+        "bodyRows": "701px",
+        "actions": 7
+      },
+      "at": "2026-12-21T00:14:40.194Z"
+    },
+    {
+      "name": "Add Activity toolbar button opens the real create form (en-1440)",
+      "ok": true,
+      "detail": {
+        "drawer": true,
+        "focused": "activity_id"
+      },
+      "at": "2026-12-21T00:14:40.526Z"
+    },
+    {
+      "name": "Columns toolbar button opens the real Columns dialog (en-1440)",
+      "ok": true,
+      "detail": {},
+      "at": "2026-12-21T00:14:40.987Z"
+    },
+    {
+      "name": "Layout Options toolbar button opens the real Timescale dialog (en-1440)",
+      "ok": true,
+      "detail": {},
+      "at": "2026-12-21T00:14:41.298Z"
+    },
+    {
+      "name": "the filter state lives in the real filter toolbar (en-1440)",
+      "ok": true,
+      "detail": {
+        "text": "Filter activities: All Activities",
+        "filterIds": "",
+        "mode": "replace"
+      },
+      "at": "2026-12-21T00:14:41.412Z"
+    },
+    {
+      "name": "Gantt bar menu opens at the pointer (en-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "gantt-activity",
+        "requested": {
+          "x": 728,
+          "y": 312
+        },
+        "rect": {
+          "left": 730,
+          "top": 314,
+          "right": 974,
+          "bottom": 626,
+          "width": 244,
+          "height": 312
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "clientWidth": 1440,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 728,
+          "y": 312
+        }
+      },
+      "at": "2026-12-21T00:14:41.620Z"
+    },
+    {
+      "name": "Gantt bar menu is bar-specific (en-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "gantt-activity",
+        "commands": [
+          "details",
+          "add",
+          "link",
+          "edit.assign",
+          "bars",
+          "font-row",
+          "filters",
+          "group-sort",
+          "relationships",
+          "expand-all",
+          "collapse-all",
+          "collapse-to"
+        ]
+      },
+      "at": "2026-12-21T00:14:41.620Z"
+    },
+    {
+      "name": "relationship menu exposes edit/delete only for relationships (en-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "gantt-link",
+        "commands": [
+          "relationship-edit",
+          "relationship-delete",
+          "relationship-predecessor",
+          "relationship-successor"
+        ]
+      },
+      "at": "2026-12-21T00:14:41.922Z"
+    },
+    {
+      "name": "timescale header has its own menu (en-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "gantt-timescale",
+        "commands": [
+          "layout-options",
+          "scale-day",
+          "scale-week",
+          "scale-month",
+          "scale-quarter",
+          "scale-year",
+          "view.zoom-in",
+          "view.zoom-out",
+          "relationships"
+        ]
+      },
+      "at": "2026-12-21T00:14:42.198Z"
+    },
+    {
+      "name": "Gantt WBS summary has a WBS menu (en-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "gantt-wbs",
+        "commands": [
+          "collapse-wbs",
+          "collapse-to",
+          "wbs-add-activity",
+          "wbs-details",
+          "group-wbs",
+          "layout-options"
+        ]
+      },
+      "at": "2026-12-21T00:14:42.391Z"
+    },
+    {
+      "name": "Activity Details menu opens at the pointer (en-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "activity-details",
+        "requested": {
+          "x": 86,
+          "y": 702
+        },
+        "rect": {
+          "left": 88,
+          "top": 704,
+          "right": 332,
+          "bottom": 732,
+          "width": 244,
+          "height": 28
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "clientWidth": 1440,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 86,
+          "y": 702
+        }
+      },
+      "at": "2026-12-21T00:14:42.577Z"
+    },
+    {
+      "name": "Activity Details menu offers Customize Activity Details (en-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "activity-details",
+        "commands": [
+          "customize-details"
+        ]
+      },
+      "at": "2026-12-21T00:14:42.577Z"
+    },
+    {
+      "name": "Customize Activity Details dialog exposes the full v26 control set (en-1440)",
+      "ok": true,
+      "detail": {
+        "open": true,
+        "title": "Customize Activity Details",
+        "available": 0,
+        "display": 17,
+        "hasAdd": true,
+        "hasAddAll": true,
+        "hasRemove": true,
+        "hasRemoveAll": true,
+        "hasUp": true,
+        "hasDown": true,
+        "hasDefault": true,
+        "hasApply": true,
+        "hasCancel": true,
+        "dir": "ltr"
+      },
+      "at": "2026-12-21T00:14:42.949Z"
+    },
+    {
+      "name": "Customize removes the selected tab into Available (en-1440)",
+      "ok": true,
+      "detail": {
+        "displayId": "calendar",
+        "afterRemove": {
+          "available": 1,
+          "display": 16
+        }
+      },
+      "at": "2026-12-21T00:14:43.211Z"
+    },
+    {
+      "name": "Customize adds the selected available tab back (en-1440)",
+      "ok": true,
+      "detail": {
+        "readdedId": "calendar",
+        "afterRemove": {
+          "available": 1,
+          "display": 16
+        },
+        "afterAdd": {
+          "available": 0,
+          "display": 17
+        }
+      },
+      "at": "2026-12-21T00:14:43.378Z"
+    },
+    {
+      "name": "Apply writes the tab order to the live details pane (en-1440)",
+      "ok": true,
+      "detail": {
+        "before": {
+          "tabs": [
+            "general",
+            "status",
+            "resources",
+            "predecessors",
+            "successors",
+            "relationships",
+            "codes",
+            "notebook",
+            "steps",
+            "wps-docs",
+            "expenses",
+            "issues",
+            "risks",
+            "summary",
+            "udfs",
+            "update-history",
+            "calendar"
+          ]
+        },
+        "afterApply": {
+          "tabs": [
+            "general",
+            "status",
+            "resources",
+            "predecessors",
+            "successors",
+            "relationships",
+            "codes",
+            "notebook",
+            "steps",
+            "wps-docs",
+            "expenses",
+            "issues",
+            "risks",
+            "summary",
+            "udfs",
+            "update-history"
+          ],
+          "dialogOpen": true
+        },
+        "displayId": "calendar"
+      },
+      "at": "2026-12-21T00:14:43.739Z"
+    },
+    {
+      "name": "Customize Activity Details persists across reload (en-1440)",
+      "ok": true,
+      "detail": {
+        "persisted": [
+          "general",
+          "status",
+          "resources",
+          "predecessors",
+          "successors",
+          "relationships",
+          "codes",
+          "notebook",
+          "steps",
+          "wps-docs",
+          "expenses",
+          "issues",
+          "risks",
+          "summary",
+          "udfs",
+          "update-history"
+        ],
+        "removed": "calendar"
+      },
+      "at": "2026-12-21T00:14:45.785Z"
+    },
+    {
+      "name": "menu flips and clamps at the bottom-right edge (en-1440)",
+      "ok": true,
+      "detail": {
+        "menu": {
+          "kind": "table-wbs",
+          "requested": {
+            "x": 718,
+            "y": 596
+          },
+          "dir": "ltr",
+          "parentIsBody": true,
+          "position": "fixed",
+          "rect": {
+            "left": 720,
+            "top": 598,
+            "right": 964,
+            "bottom": 757,
+            "width": 244,
+            "height": 159
+          },
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "clientWidth": 1440,
+            "dpr": 1,
+            "scale": 1
+          },
+          "items": [
+            {
+              "command": "collapse-wbs",
+              "label": "Collapse This Branch",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "collapse-to",
+              "label": "Collapse To…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "wbs-add-activity",
+              "label": "Add Activity in This WBS",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "wbs-details",
+              "label": "WBS Details",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "group-wbs",
+              "label": "Group by WBS",
+              "disabled": false,
+              "checked": true,
+              "reason": ""
+            },
+            {
+              "command": "layout-options",
+              "label": "Layout Options…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            }
+          ],
+          "itemHeight": 22,
+          "fontFamily": "Tahoma, Arial, sans-serif",
+          "borderColor": "rgb(127, 157, 185)",
+          "focused": null
+        },
+        "point": {
+          "x": 718,
+          "y": 596
+        }
+      },
+      "at": "2026-12-21T00:14:47.902Z"
+    },
+    {
+      "name": "table row menu opens at the pointer (en-1280)",
+      "ok": true,
+      "detail": {
+        "kind": "table-activity",
+        "requested": {
+          "x": 386,
+          "y": 324
+        },
+        "rect": {
+          "left": 388,
+          "top": 322,
+          "right": 632,
+          "bottom": 796,
+          "width": 244,
+          "height": 474
+        },
+        "viewport": {
+          "width": 1280,
+          "height": 800,
+          "clientWidth": 1280,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 386,
+          "y": 324
+        }
+      },
+      "at": "2026-12-21T00:14:48.444Z"
+    },
+    {
+      "name": "table row menu is the activity menu (en-1280)",
+      "ok": true,
+      "detail": {
+        "kind": "table-activity",
+        "commands": [
+          "details",
+          "edit.cut",
+          "edit.copy",
+          "edit.paste",
+          "edit.fill-down",
+          "add",
+          "edit.delete",
+          "edit.dissolve",
+          "edit.renumber",
+          "edit.export-excel",
+          "edit.assign",
+          "link",
+          "columns",
+          "line-numbers",
+          "font-row",
+          "filters",
+          "group-sort",
+          "expand-all",
+          "collapse-all",
+          "collapse-to"
+        ]
+      },
+      "at": "2026-12-21T00:14:48.444Z"
+    },
+    {
+      "name": "disabled commands keep a localized reason (en-1280)",
+      "ok": true,
+      "detail": {
+        "disabledWithReason": [
+          "edit.paste",
+          "edit.fill-down",
+          "edit.dissolve",
+          "edit.renumber"
+        ]
+      },
+      "at": "2026-12-21T00:14:48.444Z"
+    },
+    {
+      "name": "write-role commands are enabled for a planner with a selected row (en-1280)",
+      "ok": true,
+      "detail": {
+        "commands": [
+          "details",
+          "edit.cut",
+          "edit.copy",
+          "edit.paste",
+          "edit.fill-down",
+          "add",
+          "edit.delete",
+          "edit.dissolve",
+          "edit.renumber",
+          "edit.export-excel",
+          "edit.assign",
+          "link",
+          "columns",
+          "line-numbers",
+          "font-row",
+          "filters",
+          "group-sort",
+          "expand-all",
+          "collapse-all",
+          "collapse-to"
+        ]
+      },
+      "at": "2026-12-21T00:14:48.444Z"
+    },
+    {
+      "name": "menu visual metrics match v26 (en-1280)",
+      "ok": true,
+      "detail": {
+        "itemHeight": 22,
+        "font": "Tahoma, Arial, sans-serif",
+        "border": "rgb(127, 157, 185)"
+      },
+      "at": "2026-12-21T00:14:48.444Z"
+    },
+    {
+      "name": "scrolling the grid does not dismiss the menu (en-1280)",
+      "ok": true,
+      "detail": {},
+      "at": "2026-12-21T00:14:48.677Z"
+    },
+    {
+      "name": "Escape dismisses the menu (en-1280)",
+      "ok": true,
+      "detail": {},
+      "at": "2026-12-21T00:14:48.763Z"
+    },
+    {
+      "name": "table cell menu opens at the pointer (en-1280)",
+      "ok": true,
+      "detail": {
+        "kind": "table-activity",
+        "requested": {
+          "x": 95,
+          "y": 283
+        },
+        "rect": {
+          "left": 97,
+          "top": 285,
+          "right": 341,
+          "bottom": 759,
+          "width": 244,
+          "height": 474
+        },
+        "viewport": {
+          "width": 1280,
+          "height": 800,
+          "clientWidth": 1280,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 95,
+          "y": 283
+        }
+      },
+      "at": "2026-12-21T00:14:49.094Z"
+    },
+    {
+      "name": "table cell keeps the activity menu (en-1280)",
+      "ok": true,
+      "detail": {},
+      "at": "2026-12-21T00:14:49.094Z"
+    },
+    {
+      "name": "column header menu opens at the pointer (en-1280)",
+      "ok": true,
+      "detail": {
+        "kind": "table-header",
+        "requested": {
+          "x": 89,
+          "y": 250
+        },
+        "rect": {
+          "left": 91,
+          "top": 252,
+          "right": 335,
+          "bottom": 477,
+          "width": 244,
+          "height": 225
+        },
+        "viewport": {
+          "width": 1280,
+          "height": 800,
+          "clientWidth": 1280,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 89,
+          "y": 250
+        }
+      },
+      "at": "2026-12-21T00:14:49.297Z"
+    },
+    {
+      "name": "column header menu exposes Columns and sorting (en-1280)",
+      "ok": true,
+      "detail": {
+        "kind": "table-header",
+        "commands": [
+          "columns",
+          "sort-asc",
+          "sort-desc",
+          "hide-column",
+          "line-numbers",
+          "font-row",
+          "reset-column-widths",
+          "filters",
+          "group-sort"
+        ]
+      },
+      "at": "2026-12-21T00:14:49.298Z"
+    },
+    {
+      "name": "Columns opens the real Columns dialog (en-1280)",
+      "ok": true,
+      "detail": {
+        "open": true,
+        "available": 4,
+        "selected": 20
+      },
+      "at": "2026-12-21T00:14:49.986Z"
+    },
+    {
+      "name": "table empty-area menu opens at the pointer (en-1280)",
+      "ok": true,
+      "detail": {
+        "kind": "table-empty",
+        "requested": {
+          "x": 614,
+          "y": 550
+        },
+        "rect": {
+          "left": 616,
+          "top": 206,
+          "right": 860,
+          "bottom": 548,
+          "width": 244,
+          "height": 342
+        },
+        "viewport": {
+          "width": 1280,
+          "height": 800,
+          "clientWidth": 1280,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 614,
+          "y": 550
+        }
+      },
+      "at": "2026-12-21T00:14:50.579Z"
+    },
+    {
+      "name": "table empty-area menu exposes Add and Layout Options (en-1280)",
+      "ok": true,
+      "detail": {
+        "kind": "table-empty",
+        "commands": [
+          "add",
+          "edit.paste",
+          "columns",
+          "line-numbers",
+          "font-row",
+          "filters",
+          "group-sort",
+          "expand-all",
+          "collapse-all",
+          "collapse-to",
+          "layout-options",
+          "reset-table-split",
+          "reset-details-split",
+          "reset-column-widths"
+        ]
+      },
+      "at": "2026-12-21T00:14:50.579Z"
+    },
+    {
+      "name": "WBS band menu is the WBS menu (en-1280)",
+      "ok": true,
+      "detail": {
+        "kind": "table-wbs",
+        "commands": [
+          "collapse-wbs",
+          "collapse-to",
+          "wbs-add-activity",
+          "wbs-details",
+          "group-wbs",
+          "layout-options"
+        ]
+      },
+      "at": "2026-12-21T00:14:51.029Z"
+    },
+    {
+      "name": "Shift+F10 opens the menu and focuses the first command (en-1280)",
+      "ok": true,
+      "detail": {
+        "menu": {
+          "kind": "table-activity",
+          "requested": {
+            "x": 73,
+            "y": 300
+          },
+          "dir": "ltr",
+          "parentIsBody": true,
+          "position": "fixed",
+          "rect": {
+            "left": 75,
+            "top": 302,
+            "right": 319,
+            "bottom": 776,
+            "width": 244,
+            "height": 474
+          },
+          "viewport": {
+            "width": 1280,
+            "height": 800,
+            "clientWidth": 1280,
+            "dpr": 1,
+            "scale": 1
+          },
+          "items": [
+            {
+              "command": "details",
+              "label": "Activity Details",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.cut",
+              "label": "Cut",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.copy",
+              "label": "Copy",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.paste",
+              "label": "Paste",
+              "disabled": true,
+              "checked": false,
+              "reason": "Copy or cut an activity first; the clipboard is empty."
+            },
+            {
+              "command": "edit.fill-down",
+              "label": "Fill Down",
+              "disabled": true,
+              "checked": false,
+              "reason": "Fill Down needs editable table cells; CUBI edits each activity in Activity Details."
+            },
+            {
+              "command": "add",
+              "label": "Add",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.delete",
+              "label": "Delete",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.dissolve",
+              "label": "Dissolve",
+              "disabled": true,
+              "checked": false,
+              "reason": "Dissolve needs an activity with a predecessor; this row has none."
+            },
+            {
+              "command": "edit.renumber",
+              "label": "Renumber Activity IDs",
+              "disabled": true,
+              "checked": false,
+              "reason": "Activity identifiers are assigned by the project service; bulk renumbering has no server contract."
+            },
+            {
+              "command": "edit.export-excel",
+              "label": "Export to Excel",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.assign",
+              "label": "Assign",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "link",
+              "label": "Link Activities",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "columns",
+              "label": "Columns…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "line-numbers",
+              "label": "Line Numbers",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "font-row",
+              "label": "Table Font and Row…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "filters",
+              "label": "Filters…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "group-sort",
+              "label": "Group and Sort…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "expand-all",
+              "label": "Expand All",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "collapse-all",
+              "label": "Collapse All",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "collapse-to",
+              "label": "Collapse To…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            }
+          ],
+          "itemHeight": 22,
+          "fontFamily": "Tahoma, Arial, sans-serif",
+          "borderColor": "rgb(127, 157, 185)",
+          "focused": "details"
+        }
+      },
+      "at": "2026-12-21T00:14:51.272Z"
+    },
+    {
+      "name": "Gantt bar menu opens at the pointer (en-1280)",
+      "ok": true,
+      "detail": {
+        "kind": "gantt-activity",
+        "requested": {
+          "x": 648,
+          "y": 292
+        },
+        "rect": {
+          "left": 650,
+          "top": 294,
+          "right": 894,
+          "bottom": 606,
+          "width": 244,
+          "height": 312
+        },
+        "viewport": {
+          "width": 1280,
+          "height": 800,
+          "clientWidth": 1280,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 648,
+          "y": 292
+        }
+      },
+      "at": "2026-12-21T00:14:51.612Z"
+    },
+    {
+      "name": "Gantt bar menu is bar-specific (en-1280)",
+      "ok": true,
+      "detail": {
+        "kind": "gantt-activity",
+        "commands": [
+          "details",
+          "add",
+          "link",
+          "edit.assign",
+          "bars",
+          "font-row",
+          "filters",
+          "group-sort",
+          "relationships",
+          "expand-all",
+          "collapse-all",
+          "collapse-to"
+        ]
+      },
+      "at": "2026-12-21T00:14:51.612Z"
+    },
+    {
+      "name": "relationship menu exposes edit/delete only for relationships (en-1280)",
+      "ok": true,
+      "detail": {
+        "kind": "gantt-link",
+        "commands": [
+          "relationship-edit",
+          "relationship-delete",
+          "relationship-predecessor",
+          "relationship-successor"
+        ]
+      },
+      "at": "2026-12-21T00:14:51.906Z"
+    },
+    {
+      "name": "timescale header has its own menu (en-1280)",
+      "ok": true,
+      "detail": {
+        "kind": "gantt-timescale",
+        "commands": [
+          "layout-options",
+          "scale-day",
+          "scale-week",
+          "scale-month",
+          "scale-quarter",
+          "scale-year",
+          "view.zoom-in",
+          "view.zoom-out",
+          "relationships"
+        ]
+      },
+      "at": "2026-12-21T00:14:52.172Z"
+    },
+    {
+      "name": "Gantt WBS summary has a WBS menu (en-1280)",
+      "ok": true,
+      "detail": {
+        "kind": "gantt-wbs",
+        "commands": [
+          "collapse-wbs",
+          "collapse-to",
+          "wbs-add-activity",
+          "wbs-details",
+          "group-wbs",
+          "layout-options"
+        ]
+      },
+      "at": "2026-12-21T00:14:52.356Z"
+    },
+    {
+      "name": "menu flips and clamps at the bottom-right edge (en-1280)",
+      "ok": true,
+      "detail": {
+        "menu": {
+          "kind": "table-activity",
+          "requested": {
+            "x": 638,
+            "y": 526
+          },
+          "dir": "ltr",
+          "parentIsBody": true,
+          "position": "fixed",
+          "rect": {
+            "left": 640,
+            "top": 50,
+            "right": 884,
+            "bottom": 524,
+            "width": 244,
+            "height": 474
+          },
+          "viewport": {
+            "width": 1280,
+            "height": 800,
+            "clientWidth": 1280,
+            "dpr": 1,
+            "scale": 1
+          },
+          "items": [
+            {
+              "command": "details",
+              "label": "Activity Details",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.cut",
+              "label": "Cut",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.copy",
+              "label": "Copy",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.paste",
+              "label": "Paste",
+              "disabled": true,
+              "checked": false,
+              "reason": "Copy or cut an activity first; the clipboard is empty."
+            },
+            {
+              "command": "edit.fill-down",
+              "label": "Fill Down",
+              "disabled": true,
+              "checked": false,
+              "reason": "Fill Down needs editable table cells; CUBI edits each activity in Activity Details."
+            },
+            {
+              "command": "add",
+              "label": "Add",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.delete",
+              "label": "Delete",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.dissolve",
+              "label": "Dissolve",
+              "disabled": true,
+              "checked": false,
+              "reason": "Help's Dissolve deletes the selected activity and rejoins its predecessor to its successors; the server engine ships but its route is unreachable, so CUBI cannot run it yet."
+            },
+            {
+              "command": "edit.renumber",
+              "label": "Renumber Activity IDs",
+              "disabled": true,
+              "checked": false,
+              "reason": "Activity identifiers are assigned by the project service; bulk renumbering has no server contract."
+            },
+            {
+              "command": "edit.export-excel",
+              "label": "Export to Excel",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.assign",
+              "label": "Assign",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "link",
+              "label": "Link Activities",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "columns",
+              "label": "Columns…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "line-numbers",
+              "label": "Line Numbers",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "font-row",
+              "label": "Table Font and Row…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "filters",
+              "label": "Filters…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "group-sort",
+              "label": "Group and Sort…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "expand-all",
+              "label": "Expand All",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "collapse-all",
+              "label": "Collapse All",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "collapse-to",
+              "label": "Collapse To…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            }
+          ],
+          "itemHeight": 22,
+          "fontFamily": "Tahoma, Arial, sans-serif",
+          "borderColor": "rgb(127, 157, 185)",
+          "focused": null
+        },
+        "point": {
+          "x": 638,
+          "y": 526
+        }
+      },
+      "at": "2026-12-21T00:14:52.644Z"
+    },
+    {
+      "name": "table row menu opens at the pointer (en-1920)",
+      "ok": true,
+      "detail": {
+        "kind": "table-activity",
+        "requested": {
+          "x": 546,
+          "y": 318
+        },
+        "rect": {
+          "left": 548,
+          "top": 320,
+          "right": 792,
+          "bottom": 794,
+          "width": 244,
+          "height": 474
+        },
+        "viewport": {
+          "width": 1920,
+          "height": 1080,
+          "clientWidth": 1920,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 546,
+          "y": 318
+        }
+      },
+      "at": "2026-12-21T00:14:53.138Z"
+    },
+    {
+      "name": "table row menu is the activity menu (en-1920)",
+      "ok": true,
+      "detail": {
+        "kind": "table-activity",
+        "commands": [
+          "details",
+          "edit.cut",
+          "edit.copy",
+          "edit.paste",
+          "edit.fill-down",
+          "add",
+          "edit.delete",
+          "edit.dissolve",
+          "edit.renumber",
+          "edit.export-excel",
+          "edit.assign",
+          "link",
+          "columns",
+          "line-numbers",
+          "font-row",
+          "filters",
+          "group-sort",
+          "expand-all",
+          "collapse-all",
+          "collapse-to"
+        ]
+      },
+      "at": "2026-12-21T00:14:53.138Z"
+    },
+    {
+      "name": "disabled commands keep a localized reason (en-1920)",
+      "ok": true,
+      "detail": {
+        "disabledWithReason": [
+          "edit.paste",
+          "edit.fill-down",
+          "edit.dissolve",
+          "edit.renumber"
+        ]
+      },
+      "at": "2026-12-21T00:14:53.138Z"
+    },
+    {
+      "name": "write-role commands are enabled for a planner with a selected row (en-1920)",
+      "ok": true,
+      "detail": {
+        "commands": [
+          "details",
+          "edit.cut",
+          "edit.copy",
+          "edit.paste",
+          "edit.fill-down",
+          "add",
+          "edit.delete",
+          "edit.dissolve",
+          "edit.renumber",
+          "edit.export-excel",
+          "edit.assign",
+          "link",
+          "columns",
+          "line-numbers",
+          "font-row",
+          "filters",
+          "group-sort",
+          "expand-all",
+          "collapse-all",
+          "collapse-to"
+        ]
+      },
+      "at": "2026-12-21T00:14:53.138Z"
+    },
+    {
+      "name": "menu visual metrics match v26 (en-1920)",
+      "ok": true,
+      "detail": {
+        "itemHeight": 22,
+        "font": "Tahoma, Arial, sans-serif",
+        "border": "rgb(127, 157, 185)"
+      },
+      "at": "2026-12-21T00:14:53.138Z"
+    },
+    {
+      "name": "scrolling the grid does not dismiss the menu (en-1920)",
+      "ok": true,
+      "detail": {},
+      "at": "2026-12-21T00:14:53.358Z"
+    },
+    {
+      "name": "Escape dismisses the menu (en-1920)",
+      "ok": true,
+      "detail": {},
+      "at": "2026-12-21T00:14:53.443Z"
+    },
+    {
+      "name": "table cell menu opens at the pointer (en-1920)",
+      "ok": true,
+      "detail": {
+        "kind": "table-activity",
+        "requested": {
+          "x": 111,
+          "y": 317
+        },
+        "rect": {
+          "left": 113,
+          "top": 319,
+          "right": 357,
+          "bottom": 793,
+          "width": 244,
+          "height": 474
+        },
+        "viewport": {
+          "width": 1920,
+          "height": 1080,
+          "clientWidth": 1920,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 111,
+          "y": 317
+        }
+      },
+      "at": "2026-12-21T00:14:53.715Z"
+    },
+    {
+      "name": "table cell keeps the activity menu (en-1920)",
+      "ok": true,
+      "detail": {},
+      "at": "2026-12-21T00:14:53.715Z"
+    },
+    {
+      "name": "column header menu opens at the pointer (en-1920)",
+      "ok": true,
+      "detail": {
+        "kind": "table-header",
+        "requested": {
+          "x": 105,
+          "y": 247
+        },
+        "rect": {
+          "left": 107,
+          "top": 249,
+          "right": 351,
+          "bottom": 474,
+          "width": 244,
+          "height": 225
+        },
+        "viewport": {
+          "width": 1920,
+          "height": 1080,
+          "clientWidth": 1920,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 105,
+          "y": 247
+        }
+      },
+      "at": "2026-12-21T00:14:53.924Z"
+    },
+    {
+      "name": "column header menu exposes Columns and sorting (en-1920)",
+      "ok": true,
+      "detail": {
+        "kind": "table-header",
+        "commands": [
+          "columns",
+          "sort-asc",
+          "sort-desc",
+          "hide-column",
+          "line-numbers",
+          "font-row",
+          "reset-column-widths",
+          "filters",
+          "group-sort"
+        ]
+      },
+      "at": "2026-12-21T00:14:53.924Z"
+    },
+    {
+      "name": "Columns opens the real Columns dialog (en-1920)",
+      "ok": true,
+      "detail": {
+        "open": true,
+        "available": 4,
+        "selected": 20
+      },
+      "at": "2026-12-21T00:14:54.595Z"
+    },
+    {
+      "name": "table empty-area menu opens at the pointer (en-1920)",
+      "ok": true,
+      "detail": {
+        "kind": "table-empty",
+        "requested": {
+          "x": 918,
+          "y": 746
+        },
+        "rect": {
+          "left": 920,
+          "top": 402,
+          "right": 1164,
+          "bottom": 744,
+          "width": 244,
+          "height": 342
+        },
+        "viewport": {
+          "width": 1920,
+          "height": 1080,
+          "clientWidth": 1920,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 918,
+          "y": 746
+        }
+      },
+      "at": "2026-12-21T00:14:54.942Z"
+    },
+    {
+      "name": "table empty-area menu exposes Add and Layout Options (en-1920)",
+      "ok": true,
+      "detail": {
+        "kind": "table-empty",
+        "commands": [
+          "add",
+          "edit.paste",
+          "columns",
+          "line-numbers",
+          "font-row",
+          "filters",
+          "group-sort",
+          "expand-all",
+          "collapse-all",
+          "collapse-to",
+          "layout-options",
+          "reset-table-split",
+          "reset-details-split",
+          "reset-column-widths"
+        ]
+      },
+      "at": "2026-12-21T00:14:54.942Z"
+    },
+    {
+      "name": "WBS band menu is the WBS menu (en-1920)",
+      "ok": true,
+      "detail": {
+        "kind": "table-wbs",
+        "commands": [
+          "collapse-wbs",
+          "collapse-to",
+          "wbs-add-activity",
+          "wbs-details",
+          "group-wbs",
+          "layout-options"
+        ]
+      },
+      "at": "2026-12-21T00:14:55.128Z"
+    },
+    {
+      "name": "Shift+F10 opens the menu and focuses the first command (en-1920)",
+      "ok": true,
+      "detail": {
+        "menu": {
+          "kind": "table-activity",
+          "requested": {
+            "x": 73,
+            "y": 318
+          },
+          "dir": "ltr",
+          "parentIsBody": true,
+          "position": "fixed",
+          "rect": {
+            "left": 75,
+            "top": 320,
+            "right": 319,
+            "bottom": 794,
+            "width": 244,
+            "height": 474
+          },
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "clientWidth": 1920,
+            "dpr": 1,
+            "scale": 1
+          },
+          "items": [
+            {
+              "command": "details",
+              "label": "Activity Details",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.cut",
+              "label": "Cut",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.copy",
+              "label": "Copy",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.paste",
+              "label": "Paste",
+              "disabled": true,
+              "checked": false,
+              "reason": "Copy or cut an activity first; the clipboard is empty."
+            },
+            {
+              "command": "edit.fill-down",
+              "label": "Fill Down",
+              "disabled": true,
+              "checked": false,
+              "reason": "Fill Down needs editable table cells; CUBI edits each activity in Activity Details."
+            },
+            {
+              "command": "add",
+              "label": "Add",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.delete",
+              "label": "Delete",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.dissolve",
+              "label": "Dissolve",
+              "disabled": true,
+              "checked": false,
+              "reason": "Dissolve needs an activity with a predecessor; this row has none."
+            },
+            {
+              "command": "edit.renumber",
+              "label": "Renumber Activity IDs",
+              "disabled": true,
+              "checked": false,
+              "reason": "Activity identifiers are assigned by the project service; bulk renumbering has no server contract."
+            },
+            {
+              "command": "edit.export-excel",
+              "label": "Export to Excel",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.assign",
+              "label": "Assign",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "link",
+              "label": "Link Activities",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "columns",
+              "label": "Columns…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "line-numbers",
+              "label": "Line Numbers",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "font-row",
+              "label": "Table Font and Row…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "filters",
+              "label": "Filters…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "group-sort",
+              "label": "Group and Sort…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "expand-all",
+              "label": "Expand All",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "collapse-all",
+              "label": "Collapse All",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "collapse-to",
+              "label": "Collapse To…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            }
+          ],
+          "itemHeight": 22,
+          "fontFamily": "Tahoma, Arial, sans-serif",
+          "borderColor": "rgb(127, 157, 185)",
+          "focused": "details"
+        }
+      },
+      "at": "2026-12-21T00:14:55.365Z"
+    },
+    {
+      "name": "Gantt bar menu opens at the pointer (en-1920)",
+      "ok": true,
+      "detail": {
+        "kind": "gantt-activity",
+        "requested": {
+          "x": 968,
+          "y": 312
+        },
+        "rect": {
+          "left": 970,
+          "top": 314,
+          "right": 1214,
+          "bottom": 626,
+          "width": 244,
+          "height": 312
+        },
+        "viewport": {
+          "width": 1920,
+          "height": 1080,
+          "clientWidth": 1920,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 968,
+          "y": 312
+        }
+      },
+      "at": "2026-12-21T00:14:55.658Z"
+    },
+    {
+      "name": "Gantt bar menu is bar-specific (en-1920)",
+      "ok": true,
+      "detail": {
+        "kind": "gantt-activity",
+        "commands": [
+          "details",
+          "add",
+          "link",
+          "edit.assign",
+          "bars",
+          "font-row",
+          "filters",
+          "group-sort",
+          "relationships",
+          "expand-all",
+          "collapse-all",
+          "collapse-to"
+        ]
+      },
+      "at": "2026-12-21T00:14:55.659Z"
+    },
+    {
+      "name": "relationship menu exposes edit/delete only for relationships (en-1920)",
+      "ok": true,
+      "detail": {
+        "kind": "gantt-link",
+        "commands": [
+          "relationship-edit",
+          "relationship-delete",
+          "relationship-predecessor",
+          "relationship-successor"
+        ]
+      },
+      "at": "2026-12-21T00:14:55.972Z"
+    },
+    {
+      "name": "Gantt empty-area menu opens at the pointer (en-1920)",
+      "ok": true,
+      "detail": {
+        "kind": "gantt-empty",
+        "requested": {
+          "x": 1853,
+          "y": 744
+        },
+        "rect": {
+          "left": 1607,
+          "top": 378,
+          "right": 1851,
+          "bottom": 742,
+          "width": 244,
+          "height": 364
+        },
+        "viewport": {
+          "width": 1920,
+          "height": 1080,
+          "clientWidth": 1920,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 1853,
+          "y": 744
+        }
+      },
+      "at": "2026-12-21T00:14:56.263Z"
+    },
+    {
+      "name": "Gantt empty-area menu exposes timescale and bar styles (en-1920)",
+      "ok": true,
+      "detail": {
+        "kind": "gantt-empty",
+        "commands": [
+          "scale-day",
+          "scale-week",
+          "scale-month",
+          "scale-quarter",
+          "scale-year",
+          "view.zoom-in",
+          "view.zoom-out",
+          "layout-options",
+          "bars",
+          "font-row",
+          "user-preferences",
+          "relationships",
+          "reset-table-split",
+          "reset-details-split",
+          "reset-column-widths"
+        ]
+      },
+      "at": "2026-12-21T00:14:56.263Z"
+    },
+    {
+      "name": "timescale header has its own menu (en-1920)",
+      "ok": true,
+      "detail": {
+        "kind": "gantt-timescale",
+        "commands": [
+          "layout-options",
+          "scale-day",
+          "scale-week",
+          "scale-month",
+          "scale-quarter",
+          "scale-year",
+          "view.zoom-in",
+          "view.zoom-out",
+          "relationships"
+        ]
+      },
+      "at": "2026-12-21T00:14:56.544Z"
+    },
+    {
+      "name": "Gantt WBS summary has a WBS menu (en-1920)",
+      "ok": true,
+      "detail": {
+        "kind": "gantt-wbs",
+        "commands": [
+          "collapse-wbs",
+          "collapse-to",
+          "wbs-add-activity",
+          "wbs-details",
+          "group-wbs",
+          "layout-options"
+        ]
+      },
+      "at": "2026-12-21T00:14:56.728Z"
+    },
+    {
+      "name": "language switch to Persian is real (fa-1440)",
+      "ok": true,
+      "detail": {},
+      "at": "2026-12-21T00:14:57.546Z"
+    },
+    {
+      "name": "RTL table menu opens at the pointer (fa-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "table-activity",
+        "requested": {
+          "x": 1084,
+          "y": 323
+        },
+        "rect": {
+          "left": 1086,
+          "top": 325,
+          "right": 1330,
+          "bottom": 799,
+          "width": 244,
+          "height": 474
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "clientWidth": 1440,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 1084,
+          "y": 323
+        }
+      },
+      "at": "2026-12-21T00:14:57.774Z"
+    },
+    {
+      "name": "RTL menu carries dir=rtl and Persian labels (fa-1440)",
+      "ok": true,
+      "detail": {
+        "dir": "rtl",
+        "first": "جزئیات فعالیت"
+      },
+      "at": "2026-12-21T00:14:57.774Z"
+    },
+    {
+      "name": "dismissal: Escape closes the pointer menu and returns focus to the activity row (fa-1440)",
+      "ok": true,
+      "detail": {
+        "rowId": "A100",
+        "afterRowEscape": {
+          "tag": "TR",
+          "id": "",
+          "className": "is-selected",
+          "activityId": "A100",
+          "ganttActivityId": null,
+          "columnId": null,
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      },
+      "at": "2026-12-21T00:14:58.290Z"
+    },
+    {
+      "name": "dismissal: an outside click closes the menu without focusing a command (fa-1440)",
+      "ok": true,
+      "detail": {
+        "reopened": true,
+        "outside": {
+          "x": 1353,
+          "y": 648,
+          "width": 63,
+          "height": 14
+        },
+        "afterOutside": {
+          "tag": "BODY",
+          "id": "",
+          "className": "",
+          "activityId": null,
+          "ganttActivityId": null,
+          "columnId": null,
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      },
+      "at": "2026-12-21T00:14:58.624Z"
+    },
+    {
+      "name": "dismissal: Escape returns focus to the row that opened the menu from the keyboard (fa-1440)",
+      "ok": true,
+      "detail": {
+        "focusedRow": "A100",
+        "afterKeyboardEscape": {
+          "tag": "TR",
+          "id": "",
+          "className": "is-selected",
+          "activityId": "A100",
+          "ganttActivityId": null,
+          "columnId": null,
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      },
+      "at": "2026-12-21T00:14:58.867Z"
+    },
+    {
+      "name": "dismissal: Escape returns focus to the column header (fa-1440)",
+      "ok": true,
+      "detail": {
+        "headerColumn": "activity.id",
+        "afterHeaderEscape": {
+          "tag": "TH",
+          "id": "",
+          "className": "cp-p6-column",
+          "activityId": null,
+          "ganttActivityId": null,
+          "columnId": "activity.id",
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      },
+      "at": "2026-12-21T00:14:59.059Z"
+    },
+    {
+      "name": "dismissal: Escape returns focus to the Gantt timescale (fa-1440)",
+      "ok": true,
+      "detail": {
+        "afterAxisEscape": {
+          "tag": "DIV",
+          "id": "",
+          "className": "cp-gantt-axis",
+          "activityId": null,
+          "ganttActivityId": null,
+          "columnId": null,
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      },
+      "at": "2026-12-21T00:14:59.244Z"
+    },
+    {
+      "name": "Activity Details menu opens at the pointer (fa-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "activity-details",
+        "requested": {
+          "x": 1377,
+          "y": 702
+        },
+        "rect": {
+          "left": 1131,
+          "top": 704,
+          "right": 1375,
+          "bottom": 732,
+          "width": 244,
+          "height": 28
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "clientWidth": 1440,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 1377,
+          "y": 702
+        }
+      },
+      "at": "2026-12-21T00:14:59.344Z"
+    },
+    {
+      "name": "Activity Details menu offers Customize Activity Details (fa-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "activity-details",
+        "commands": [
+          "customize-details"
+        ]
+      },
+      "at": "2026-12-21T00:14:59.344Z"
+    },
+    {
+      "name": "Customize Activity Details dialog exposes the full v26 control set (fa-1440)",
+      "ok": true,
+      "detail": {
+        "open": true,
+        "title": "تنظیم جزئیات فعالیت",
+        "available": 1,
+        "display": 16,
+        "hasAdd": true,
+        "hasAddAll": true,
+        "hasRemove": true,
+        "hasRemoveAll": true,
+        "hasUp": true,
+        "hasDown": true,
+        "hasDefault": true,
+        "hasApply": true,
+        "hasCancel": true,
+        "dir": "rtl"
+      },
+      "at": "2026-12-21T00:14:59.708Z"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "cm-01",
+      "name": "table row menu opens at the pointer (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:36.055Z",
+      "details": {
+        "kind": "table-activity",
+        "requested": {
+          "x": 426,
+          "y": 318
+        },
+        "rect": {
+          "left": 428,
+          "top": 320,
+          "right": 672,
+          "bottom": 794,
+          "width": 244,
+          "height": 474
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "clientWidth": 1440,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 426,
+          "y": 318
+        }
+      }
+    },
+    {
+      "id": "cm-02",
+      "name": "table row menu is the activity menu (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:36.056Z",
+      "details": {
+        "kind": "table-activity",
+        "commands": [
+          "details",
+          "edit.cut",
+          "edit.copy",
+          "edit.paste",
+          "edit.fill-down",
+          "add",
+          "edit.delete",
+          "edit.dissolve",
+          "edit.renumber",
+          "edit.export-excel",
+          "edit.assign",
+          "link",
+          "columns",
+          "line-numbers",
+          "font-row",
+          "filters",
+          "group-sort",
+          "expand-all",
+          "collapse-all",
+          "collapse-to"
+        ]
+      }
+    },
+    {
+      "id": "cm-03",
+      "name": "disabled commands keep a localized reason (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:36.056Z",
+      "details": {
+        "disabledWithReason": [
+          "edit.paste",
+          "edit.fill-down",
+          "edit.dissolve",
+          "edit.renumber"
+        ]
+      }
+    },
+    {
+      "id": "cm-04",
+      "name": "write-role commands are enabled for a planner with a selected row (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:36.056Z",
+      "details": {
+        "commands": [
+          "details",
+          "edit.cut",
+          "edit.copy",
+          "edit.paste",
+          "edit.fill-down",
+          "add",
+          "edit.delete",
+          "edit.dissolve",
+          "edit.renumber",
+          "edit.export-excel",
+          "edit.assign",
+          "link",
+          "columns",
+          "line-numbers",
+          "font-row",
+          "filters",
+          "group-sort",
+          "expand-all",
+          "collapse-all",
+          "collapse-to"
+        ]
+      }
+    },
+    {
+      "id": "cm-05",
+      "name": "menu visual metrics match v26 (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:36.056Z",
+      "details": {
+        "itemHeight": 22,
+        "font": "Tahoma, Arial, sans-serif",
+        "border": "rgb(127, 157, 185)"
+      }
+    },
+    {
+      "id": "cm-06",
+      "name": "scrolling the grid does not dismiss the menu (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:36.327Z",
+      "details": {}
+    },
+    {
+      "id": "cm-07",
+      "name": "Escape dismisses the menu (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:36.413Z",
+      "details": {}
+    },
+    {
+      "id": "cm-08",
+      "name": "table cell menu opens at the pointer (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:36.671Z",
+      "details": {
+        "kind": "table-activity",
+        "requested": {
+          "x": 99,
+          "y": 277
+        },
+        "rect": {
+          "left": 101,
+          "top": 279,
+          "right": 345,
+          "bottom": 753,
+          "width": 244,
+          "height": 474
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "clientWidth": 1440,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 99,
+          "y": 277
+        }
+      }
+    },
+    {
+      "id": "cm-09",
+      "name": "table cell keeps the activity menu (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:36.671Z",
+      "details": {}
+    },
+    {
+      "id": "cm-10",
+      "name": "column header menu opens at the pointer (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:36.874Z",
+      "details": {
+        "kind": "table-header",
+        "requested": {
+          "x": 93,
+          "y": 247
+        },
+        "rect": {
+          "left": 95,
+          "top": 249,
+          "right": 339,
+          "bottom": 474,
+          "width": 244,
+          "height": 225
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "clientWidth": 1440,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 93,
+          "y": 247
+        }
+      }
+    },
+    {
+      "id": "cm-11",
+      "name": "column header menu exposes Columns and sorting (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:36.874Z",
+      "details": {
+        "kind": "table-header",
+        "commands": [
+          "columns",
+          "sort-asc",
+          "sort-desc",
+          "hide-column",
+          "line-numbers",
+          "font-row",
+          "reset-column-widths",
+          "filters",
+          "group-sort"
+        ]
+      }
+    },
+    {
+      "id": "cm-12",
+      "name": "Columns opens the real Columns dialog (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:37.581Z",
+      "details": {
+        "open": true,
+        "available": 4,
+        "selected": 20
+      }
+    },
+    {
+      "id": "cm-13",
+      "name": "table empty-area menu opens at the pointer (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:38.191Z",
+      "details": {
+        "kind": "table-empty",
+        "requested": {
+          "x": 690,
+          "y": 620
+        },
+        "rect": {
+          "left": 692,
+          "top": 276,
+          "right": 936,
+          "bottom": 618,
+          "width": 244,
+          "height": 342
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "clientWidth": 1440,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 690,
+          "y": 620
+        }
+      }
+    },
+    {
+      "id": "cm-14",
+      "name": "table empty-area menu exposes Add and Layout Options (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:38.191Z",
+      "details": {
+        "kind": "table-empty",
+        "commands": [
+          "add",
+          "edit.paste",
+          "columns",
+          "line-numbers",
+          "font-row",
+          "filters",
+          "group-sort",
+          "expand-all",
+          "collapse-all",
+          "collapse-to",
+          "layout-options",
+          "reset-table-split",
+          "reset-details-split",
+          "reset-column-widths"
+        ]
+      }
+    },
+    {
+      "id": "cm-15",
+      "name": "WBS band menu is the WBS menu (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:38.627Z",
+      "details": {
+        "kind": "table-wbs",
+        "commands": [
+          "collapse-wbs",
+          "collapse-to",
+          "wbs-add-activity",
+          "wbs-details",
+          "group-wbs",
+          "layout-options"
+        ]
+      }
+    },
+    {
+      "id": "cm-16",
+      "name": "Shift+F10 opens the menu and focuses the first command (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:38.873Z",
+      "details": {
+        "menu": {
+          "kind": "table-activity",
+          "requested": {
+            "x": 73,
+            "y": 294
+          },
+          "dir": "ltr",
+          "parentIsBody": true,
+          "position": "fixed",
+          "rect": {
+            "left": 75,
+            "top": 296,
+            "right": 319,
+            "bottom": 770,
+            "width": 244,
+            "height": 474
+          },
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "clientWidth": 1440,
+            "dpr": 1,
+            "scale": 1
+          },
+          "items": [
+            {
+              "command": "details",
+              "label": "Activity Details",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.cut",
+              "label": "Cut",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.copy",
+              "label": "Copy",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.paste",
+              "label": "Paste",
+              "disabled": true,
+              "checked": false,
+              "reason": "Copy or cut an activity first; the clipboard is empty."
+            },
+            {
+              "command": "edit.fill-down",
+              "label": "Fill Down",
+              "disabled": true,
+              "checked": false,
+              "reason": "Fill Down needs editable table cells; CUBI edits each activity in Activity Details."
+            },
+            {
+              "command": "add",
+              "label": "Add",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.delete",
+              "label": "Delete",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.dissolve",
+              "label": "Dissolve",
+              "disabled": true,
+              "checked": false,
+              "reason": "Dissolve needs an activity with a predecessor; this row has none."
+            },
+            {
+              "command": "edit.renumber",
+              "label": "Renumber Activity IDs",
+              "disabled": true,
+              "checked": false,
+              "reason": "Activity identifiers are assigned by the project service; bulk renumbering has no server contract."
+            },
+            {
+              "command": "edit.export-excel",
+              "label": "Export to Excel",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.assign",
+              "label": "Assign",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "link",
+              "label": "Link Activities",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "columns",
+              "label": "Columns…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "line-numbers",
+              "label": "Line Numbers",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "font-row",
+              "label": "Table Font and Row…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "filters",
+              "label": "Filters…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "group-sort",
+              "label": "Group and Sort…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "expand-all",
+              "label": "Expand All",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "collapse-all",
+              "label": "Collapse All",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "collapse-to",
+              "label": "Collapse To…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            }
+          ],
+          "itemHeight": 22,
+          "fontFamily": "Tahoma, Arial, sans-serif",
+          "borderColor": "rgb(127, 157, 185)",
+          "focused": "details"
+        }
+      }
+    },
+    {
+      "id": "cm-17",
+      "name": "dismissal: Escape closes the pointer menu and returns focus to the activity row (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:39.269Z",
+      "details": {
+        "rowId": "A100",
+        "afterRowEscape": {
+          "tag": "TR",
+          "id": "",
+          "className": "is-selected",
+          "activityId": "A100",
+          "ganttActivityId": null,
+          "columnId": null,
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      }
+    },
+    {
+      "id": "cm-18",
+      "name": "dismissal: an outside click closes the menu without focusing a command (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:39.578Z",
+      "details": {
+        "reopened": true,
+        "outside": {
+          "x": 91,
+          "y": 648,
+          "width": 71,
+          "height": 14
+        },
+        "afterOutside": {
+          "tag": "BODY",
+          "id": "",
+          "className": "",
+          "activityId": null,
+          "ganttActivityId": null,
+          "columnId": null,
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      }
+    },
+    {
+      "id": "cm-19",
+      "name": "dismissal: Escape returns focus to the row that opened the menu from the keyboard (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:39.821Z",
+      "details": {
+        "focusedRow": "A100",
+        "afterKeyboardEscape": {
+          "tag": "TR",
+          "id": "",
+          "className": "is-selected",
+          "activityId": "A100",
+          "ganttActivityId": null,
+          "columnId": null,
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      }
+    },
+    {
+      "id": "cm-20",
+      "name": "dismissal: Escape returns focus to the column header (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:40.007Z",
+      "details": {
+        "headerColumn": "activity.id",
+        "afterHeaderEscape": {
+          "tag": "TH",
+          "id": "",
+          "className": "cp-p6-column",
+          "activityId": null,
+          "ganttActivityId": null,
+          "columnId": "activity.id",
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      }
+    },
+    {
+      "id": "cm-21",
+      "name": "dismissal: Escape returns focus to the Gantt timescale (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:40.192Z",
+      "details": {
+        "afterAxisEscape": {
+          "tag": "DIV",
+          "id": "",
+          "className": "cp-gantt-axis",
+          "activityId": null,
+          "ganttActivityId": null,
+          "columnId": null,
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      }
+    },
+    {
+      "id": "cm-22",
+      "name": "no artificial command strip remains and the body has one row (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:40.194Z",
+      "details": {
+        "strip": 0,
+        "bodyRows": "701px",
+        "actions": 7
+      }
+    },
+    {
+      "id": "cm-23",
+      "name": "Add Activity toolbar button opens the real create form (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:40.526Z",
+      "details": {
+        "drawer": true,
+        "focused": "activity_id"
+      }
+    },
+    {
+      "id": "cm-24",
+      "name": "Columns toolbar button opens the real Columns dialog (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:40.987Z",
+      "details": {}
+    },
+    {
+      "id": "cm-25",
+      "name": "Layout Options toolbar button opens the real Timescale dialog (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:41.298Z",
+      "details": {}
+    },
+    {
+      "id": "cm-26",
+      "name": "the filter state lives in the real filter toolbar (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:41.412Z",
+      "details": {
+        "text": "Filter activities: All Activities",
+        "filterIds": "",
+        "mode": "replace"
+      }
+    },
+    {
+      "id": "cm-27",
+      "name": "Gantt bar menu opens at the pointer (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:41.620Z",
+      "details": {
+        "kind": "gantt-activity",
+        "requested": {
+          "x": 728,
+          "y": 312
+        },
+        "rect": {
+          "left": 730,
+          "top": 314,
+          "right": 974,
+          "bottom": 626,
+          "width": 244,
+          "height": 312
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "clientWidth": 1440,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 728,
+          "y": 312
+        }
+      }
+    },
+    {
+      "id": "cm-28",
+      "name": "Gantt bar menu is bar-specific (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:41.620Z",
+      "details": {
+        "kind": "gantt-activity",
+        "commands": [
+          "details",
+          "add",
+          "link",
+          "edit.assign",
+          "bars",
+          "font-row",
+          "filters",
+          "group-sort",
+          "relationships",
+          "expand-all",
+          "collapse-all",
+          "collapse-to"
+        ]
+      }
+    },
+    {
+      "id": "cm-29",
+      "name": "relationship menu exposes edit/delete only for relationships (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:41.922Z",
+      "details": {
+        "kind": "gantt-link",
+        "commands": [
+          "relationship-edit",
+          "relationship-delete",
+          "relationship-predecessor",
+          "relationship-successor"
+        ]
+      }
+    },
+    {
+      "id": "cm-30",
+      "name": "timescale header has its own menu (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:42.198Z",
+      "details": {
+        "kind": "gantt-timescale",
+        "commands": [
+          "layout-options",
+          "scale-day",
+          "scale-week",
+          "scale-month",
+          "scale-quarter",
+          "scale-year",
+          "view.zoom-in",
+          "view.zoom-out",
+          "relationships"
+        ]
+      }
+    },
+    {
+      "id": "cm-31",
+      "name": "Gantt WBS summary has a WBS menu (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:42.391Z",
+      "details": {
+        "kind": "gantt-wbs",
+        "commands": [
+          "collapse-wbs",
+          "collapse-to",
+          "wbs-add-activity",
+          "wbs-details",
+          "group-wbs",
+          "layout-options"
+        ]
+      }
+    },
+    {
+      "id": "cm-32",
+      "name": "Activity Details menu opens at the pointer (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:42.577Z",
+      "details": {
+        "kind": "activity-details",
+        "requested": {
+          "x": 86,
+          "y": 702
+        },
+        "rect": {
+          "left": 88,
+          "top": 704,
+          "right": 332,
+          "bottom": 732,
+          "width": 244,
+          "height": 28
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "clientWidth": 1440,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 86,
+          "y": 702
+        }
+      }
+    },
+    {
+      "id": "cm-33",
+      "name": "Activity Details menu offers Customize Activity Details (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:42.577Z",
+      "details": {
+        "kind": "activity-details",
+        "commands": [
+          "customize-details"
+        ]
+      }
+    },
+    {
+      "id": "cm-34",
+      "name": "Customize Activity Details dialog exposes the full v26 control set (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:42.949Z",
+      "details": {
+        "open": true,
+        "title": "Customize Activity Details",
+        "available": 0,
+        "display": 17,
+        "hasAdd": true,
+        "hasAddAll": true,
+        "hasRemove": true,
+        "hasRemoveAll": true,
+        "hasUp": true,
+        "hasDown": true,
+        "hasDefault": true,
+        "hasApply": true,
+        "hasCancel": true,
+        "dir": "ltr"
+      }
+    },
+    {
+      "id": "cm-35",
+      "name": "Customize removes the selected tab into Available (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:43.211Z",
+      "details": {
+        "displayId": "calendar",
+        "afterRemove": {
+          "available": 1,
+          "display": 16
+        }
+      }
+    },
+    {
+      "id": "cm-36",
+      "name": "Customize adds the selected available tab back (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:43.378Z",
+      "details": {
+        "readdedId": "calendar",
+        "afterRemove": {
+          "available": 1,
+          "display": 16
+        },
+        "afterAdd": {
+          "available": 0,
+          "display": 17
+        }
+      }
+    },
+    {
+      "id": "cm-37",
+      "name": "Apply writes the tab order to the live details pane (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:43.739Z",
+      "details": {
+        "before": {
+          "tabs": [
+            "general",
+            "status",
+            "resources",
+            "predecessors",
+            "successors",
+            "relationships",
+            "codes",
+            "notebook",
+            "steps",
+            "wps-docs",
+            "expenses",
+            "issues",
+            "risks",
+            "summary",
+            "udfs",
+            "update-history",
+            "calendar"
+          ]
+        },
+        "afterApply": {
+          "tabs": [
+            "general",
+            "status",
+            "resources",
+            "predecessors",
+            "successors",
+            "relationships",
+            "codes",
+            "notebook",
+            "steps",
+            "wps-docs",
+            "expenses",
+            "issues",
+            "risks",
+            "summary",
+            "udfs",
+            "update-history"
+          ],
+          "dialogOpen": true
+        },
+        "displayId": "calendar"
+      }
+    },
+    {
+      "id": "cm-38",
+      "name": "Customize Activity Details persists across reload (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:45.785Z",
+      "details": {
+        "persisted": [
+          "general",
+          "status",
+          "resources",
+          "predecessors",
+          "successors",
+          "relationships",
+          "codes",
+          "notebook",
+          "steps",
+          "wps-docs",
+          "expenses",
+          "issues",
+          "risks",
+          "summary",
+          "udfs",
+          "update-history"
+        ],
+        "removed": "calendar"
+      }
+    },
+    {
+      "id": "cm-39",
+      "name": "menu flips and clamps at the bottom-right edge (en-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:47.902Z",
+      "details": {
+        "menu": {
+          "kind": "table-wbs",
+          "requested": {
+            "x": 718,
+            "y": 596
+          },
+          "dir": "ltr",
+          "parentIsBody": true,
+          "position": "fixed",
+          "rect": {
+            "left": 720,
+            "top": 598,
+            "right": 964,
+            "bottom": 757,
+            "width": 244,
+            "height": 159
+          },
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "clientWidth": 1440,
+            "dpr": 1,
+            "scale": 1
+          },
+          "items": [
+            {
+              "command": "collapse-wbs",
+              "label": "Collapse This Branch",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "collapse-to",
+              "label": "Collapse To…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "wbs-add-activity",
+              "label": "Add Activity in This WBS",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "wbs-details",
+              "label": "WBS Details",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "group-wbs",
+              "label": "Group by WBS",
+              "disabled": false,
+              "checked": true,
+              "reason": ""
+            },
+            {
+              "command": "layout-options",
+              "label": "Layout Options…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            }
+          ],
+          "itemHeight": 22,
+          "fontFamily": "Tahoma, Arial, sans-serif",
+          "borderColor": "rgb(127, 157, 185)",
+          "focused": null
+        },
+        "point": {
+          "x": 718,
+          "y": 596
+        }
+      }
+    },
+    {
+      "id": "cm-40",
+      "name": "table row menu opens at the pointer (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:48.444Z",
+      "details": {
+        "kind": "table-activity",
+        "requested": {
+          "x": 386,
+          "y": 324
+        },
+        "rect": {
+          "left": 388,
+          "top": 322,
+          "right": 632,
+          "bottom": 796,
+          "width": 244,
+          "height": 474
+        },
+        "viewport": {
+          "width": 1280,
+          "height": 800,
+          "clientWidth": 1280,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 386,
+          "y": 324
+        }
+      }
+    },
+    {
+      "id": "cm-41",
+      "name": "table row menu is the activity menu (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:48.444Z",
+      "details": {
+        "kind": "table-activity",
+        "commands": [
+          "details",
+          "edit.cut",
+          "edit.copy",
+          "edit.paste",
+          "edit.fill-down",
+          "add",
+          "edit.delete",
+          "edit.dissolve",
+          "edit.renumber",
+          "edit.export-excel",
+          "edit.assign",
+          "link",
+          "columns",
+          "line-numbers",
+          "font-row",
+          "filters",
+          "group-sort",
+          "expand-all",
+          "collapse-all",
+          "collapse-to"
+        ]
+      }
+    },
+    {
+      "id": "cm-42",
+      "name": "disabled commands keep a localized reason (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:48.444Z",
+      "details": {
+        "disabledWithReason": [
+          "edit.paste",
+          "edit.fill-down",
+          "edit.dissolve",
+          "edit.renumber"
+        ]
+      }
+    },
+    {
+      "id": "cm-43",
+      "name": "write-role commands are enabled for a planner with a selected row (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:48.444Z",
+      "details": {
+        "commands": [
+          "details",
+          "edit.cut",
+          "edit.copy",
+          "edit.paste",
+          "edit.fill-down",
+          "add",
+          "edit.delete",
+          "edit.dissolve",
+          "edit.renumber",
+          "edit.export-excel",
+          "edit.assign",
+          "link",
+          "columns",
+          "line-numbers",
+          "font-row",
+          "filters",
+          "group-sort",
+          "expand-all",
+          "collapse-all",
+          "collapse-to"
+        ]
+      }
+    },
+    {
+      "id": "cm-44",
+      "name": "menu visual metrics match v26 (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:48.444Z",
+      "details": {
+        "itemHeight": 22,
+        "font": "Tahoma, Arial, sans-serif",
+        "border": "rgb(127, 157, 185)"
+      }
+    },
+    {
+      "id": "cm-45",
+      "name": "scrolling the grid does not dismiss the menu (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:48.677Z",
+      "details": {}
+    },
+    {
+      "id": "cm-46",
+      "name": "Escape dismisses the menu (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:48.763Z",
+      "details": {}
+    },
+    {
+      "id": "cm-47",
+      "name": "table cell menu opens at the pointer (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:49.094Z",
+      "details": {
+        "kind": "table-activity",
+        "requested": {
+          "x": 95,
+          "y": 283
+        },
+        "rect": {
+          "left": 97,
+          "top": 285,
+          "right": 341,
+          "bottom": 759,
+          "width": 244,
+          "height": 474
+        },
+        "viewport": {
+          "width": 1280,
+          "height": 800,
+          "clientWidth": 1280,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 95,
+          "y": 283
+        }
+      }
+    },
+    {
+      "id": "cm-48",
+      "name": "table cell keeps the activity menu (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:49.094Z",
+      "details": {}
+    },
+    {
+      "id": "cm-49",
+      "name": "column header menu opens at the pointer (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:49.297Z",
+      "details": {
+        "kind": "table-header",
+        "requested": {
+          "x": 89,
+          "y": 250
+        },
+        "rect": {
+          "left": 91,
+          "top": 252,
+          "right": 335,
+          "bottom": 477,
+          "width": 244,
+          "height": 225
+        },
+        "viewport": {
+          "width": 1280,
+          "height": 800,
+          "clientWidth": 1280,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 89,
+          "y": 250
+        }
+      }
+    },
+    {
+      "id": "cm-50",
+      "name": "column header menu exposes Columns and sorting (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:49.298Z",
+      "details": {
+        "kind": "table-header",
+        "commands": [
+          "columns",
+          "sort-asc",
+          "sort-desc",
+          "hide-column",
+          "line-numbers",
+          "font-row",
+          "reset-column-widths",
+          "filters",
+          "group-sort"
+        ]
+      }
+    },
+    {
+      "id": "cm-51",
+      "name": "Columns opens the real Columns dialog (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:49.986Z",
+      "details": {
+        "open": true,
+        "available": 4,
+        "selected": 20
+      }
+    },
+    {
+      "id": "cm-52",
+      "name": "table empty-area menu opens at the pointer (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:50.579Z",
+      "details": {
+        "kind": "table-empty",
+        "requested": {
+          "x": 614,
+          "y": 550
+        },
+        "rect": {
+          "left": 616,
+          "top": 206,
+          "right": 860,
+          "bottom": 548,
+          "width": 244,
+          "height": 342
+        },
+        "viewport": {
+          "width": 1280,
+          "height": 800,
+          "clientWidth": 1280,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 614,
+          "y": 550
+        }
+      }
+    },
+    {
+      "id": "cm-53",
+      "name": "table empty-area menu exposes Add and Layout Options (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:50.579Z",
+      "details": {
+        "kind": "table-empty",
+        "commands": [
+          "add",
+          "edit.paste",
+          "columns",
+          "line-numbers",
+          "font-row",
+          "filters",
+          "group-sort",
+          "expand-all",
+          "collapse-all",
+          "collapse-to",
+          "layout-options",
+          "reset-table-split",
+          "reset-details-split",
+          "reset-column-widths"
+        ]
+      }
+    },
+    {
+      "id": "cm-54",
+      "name": "WBS band menu is the WBS menu (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:51.029Z",
+      "details": {
+        "kind": "table-wbs",
+        "commands": [
+          "collapse-wbs",
+          "collapse-to",
+          "wbs-add-activity",
+          "wbs-details",
+          "group-wbs",
+          "layout-options"
+        ]
+      }
+    },
+    {
+      "id": "cm-55",
+      "name": "Shift+F10 opens the menu and focuses the first command (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:51.272Z",
+      "details": {
+        "menu": {
+          "kind": "table-activity",
+          "requested": {
+            "x": 73,
+            "y": 300
+          },
+          "dir": "ltr",
+          "parentIsBody": true,
+          "position": "fixed",
+          "rect": {
+            "left": 75,
+            "top": 302,
+            "right": 319,
+            "bottom": 776,
+            "width": 244,
+            "height": 474
+          },
+          "viewport": {
+            "width": 1280,
+            "height": 800,
+            "clientWidth": 1280,
+            "dpr": 1,
+            "scale": 1
+          },
+          "items": [
+            {
+              "command": "details",
+              "label": "Activity Details",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.cut",
+              "label": "Cut",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.copy",
+              "label": "Copy",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.paste",
+              "label": "Paste",
+              "disabled": true,
+              "checked": false,
+              "reason": "Copy or cut an activity first; the clipboard is empty."
+            },
+            {
+              "command": "edit.fill-down",
+              "label": "Fill Down",
+              "disabled": true,
+              "checked": false,
+              "reason": "Fill Down needs editable table cells; CUBI edits each activity in Activity Details."
+            },
+            {
+              "command": "add",
+              "label": "Add",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.delete",
+              "label": "Delete",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.dissolve",
+              "label": "Dissolve",
+              "disabled": true,
+              "checked": false,
+              "reason": "Dissolve needs an activity with a predecessor; this row has none."
+            },
+            {
+              "command": "edit.renumber",
+              "label": "Renumber Activity IDs",
+              "disabled": true,
+              "checked": false,
+              "reason": "Activity identifiers are assigned by the project service; bulk renumbering has no server contract."
+            },
+            {
+              "command": "edit.export-excel",
+              "label": "Export to Excel",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.assign",
+              "label": "Assign",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "link",
+              "label": "Link Activities",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "columns",
+              "label": "Columns…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "line-numbers",
+              "label": "Line Numbers",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "font-row",
+              "label": "Table Font and Row…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "filters",
+              "label": "Filters…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "group-sort",
+              "label": "Group and Sort…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "expand-all",
+              "label": "Expand All",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "collapse-all",
+              "label": "Collapse All",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "collapse-to",
+              "label": "Collapse To…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            }
+          ],
+          "itemHeight": 22,
+          "fontFamily": "Tahoma, Arial, sans-serif",
+          "borderColor": "rgb(127, 157, 185)",
+          "focused": "details"
+        }
+      }
+    },
+    {
+      "id": "cm-56",
+      "name": "Gantt bar menu opens at the pointer (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:51.612Z",
+      "details": {
+        "kind": "gantt-activity",
+        "requested": {
+          "x": 648,
+          "y": 292
+        },
+        "rect": {
+          "left": 650,
+          "top": 294,
+          "right": 894,
+          "bottom": 606,
+          "width": 244,
+          "height": 312
+        },
+        "viewport": {
+          "width": 1280,
+          "height": 800,
+          "clientWidth": 1280,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 648,
+          "y": 292
+        }
+      }
+    },
+    {
+      "id": "cm-57",
+      "name": "Gantt bar menu is bar-specific (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:51.612Z",
+      "details": {
+        "kind": "gantt-activity",
+        "commands": [
+          "details",
+          "add",
+          "link",
+          "edit.assign",
+          "bars",
+          "font-row",
+          "filters",
+          "group-sort",
+          "relationships",
+          "expand-all",
+          "collapse-all",
+          "collapse-to"
+        ]
+      }
+    },
+    {
+      "id": "cm-58",
+      "name": "relationship menu exposes edit/delete only for relationships (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:51.906Z",
+      "details": {
+        "kind": "gantt-link",
+        "commands": [
+          "relationship-edit",
+          "relationship-delete",
+          "relationship-predecessor",
+          "relationship-successor"
+        ]
+      }
+    },
+    {
+      "id": "cm-59",
+      "name": "timescale header has its own menu (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:52.172Z",
+      "details": {
+        "kind": "gantt-timescale",
+        "commands": [
+          "layout-options",
+          "scale-day",
+          "scale-week",
+          "scale-month",
+          "scale-quarter",
+          "scale-year",
+          "view.zoom-in",
+          "view.zoom-out",
+          "relationships"
+        ]
+      }
+    },
+    {
+      "id": "cm-60",
+      "name": "Gantt WBS summary has a WBS menu (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:52.356Z",
+      "details": {
+        "kind": "gantt-wbs",
+        "commands": [
+          "collapse-wbs",
+          "collapse-to",
+          "wbs-add-activity",
+          "wbs-details",
+          "group-wbs",
+          "layout-options"
+        ]
+      }
+    },
+    {
+      "id": "cm-61",
+      "name": "menu flips and clamps at the bottom-right edge (en-1280)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:52.644Z",
+      "details": {
+        "menu": {
+          "kind": "table-activity",
+          "requested": {
+            "x": 638,
+            "y": 526
+          },
+          "dir": "ltr",
+          "parentIsBody": true,
+          "position": "fixed",
+          "rect": {
+            "left": 640,
+            "top": 50,
+            "right": 884,
+            "bottom": 524,
+            "width": 244,
+            "height": 474
+          },
+          "viewport": {
+            "width": 1280,
+            "height": 800,
+            "clientWidth": 1280,
+            "dpr": 1,
+            "scale": 1
+          },
+          "items": [
+            {
+              "command": "details",
+              "label": "Activity Details",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.cut",
+              "label": "Cut",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.copy",
+              "label": "Copy",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.paste",
+              "label": "Paste",
+              "disabled": true,
+              "checked": false,
+              "reason": "Copy or cut an activity first; the clipboard is empty."
+            },
+            {
+              "command": "edit.fill-down",
+              "label": "Fill Down",
+              "disabled": true,
+              "checked": false,
+              "reason": "Fill Down needs editable table cells; CUBI edits each activity in Activity Details."
+            },
+            {
+              "command": "add",
+              "label": "Add",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.delete",
+              "label": "Delete",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.dissolve",
+              "label": "Dissolve",
+              "disabled": true,
+              "checked": false,
+              "reason": "Help's Dissolve deletes the selected activity and rejoins its predecessor to its successors; the server engine ships but its route is unreachable, so CUBI cannot run it yet."
+            },
+            {
+              "command": "edit.renumber",
+              "label": "Renumber Activity IDs",
+              "disabled": true,
+              "checked": false,
+              "reason": "Activity identifiers are assigned by the project service; bulk renumbering has no server contract."
+            },
+            {
+              "command": "edit.export-excel",
+              "label": "Export to Excel",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.assign",
+              "label": "Assign",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "link",
+              "label": "Link Activities",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "columns",
+              "label": "Columns…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "line-numbers",
+              "label": "Line Numbers",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "font-row",
+              "label": "Table Font and Row…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "filters",
+              "label": "Filters…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "group-sort",
+              "label": "Group and Sort…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "expand-all",
+              "label": "Expand All",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "collapse-all",
+              "label": "Collapse All",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "collapse-to",
+              "label": "Collapse To…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            }
+          ],
+          "itemHeight": 22,
+          "fontFamily": "Tahoma, Arial, sans-serif",
+          "borderColor": "rgb(127, 157, 185)",
+          "focused": null
+        },
+        "point": {
+          "x": 638,
+          "y": 526
+        }
+      }
+    },
+    {
+      "id": "cm-62",
+      "name": "table row menu opens at the pointer (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:53.138Z",
+      "details": {
+        "kind": "table-activity",
+        "requested": {
+          "x": 546,
+          "y": 318
+        },
+        "rect": {
+          "left": 548,
+          "top": 320,
+          "right": 792,
+          "bottom": 794,
+          "width": 244,
+          "height": 474
+        },
+        "viewport": {
+          "width": 1920,
+          "height": 1080,
+          "clientWidth": 1920,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 546,
+          "y": 318
+        }
+      }
+    },
+    {
+      "id": "cm-63",
+      "name": "table row menu is the activity menu (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:53.138Z",
+      "details": {
+        "kind": "table-activity",
+        "commands": [
+          "details",
+          "edit.cut",
+          "edit.copy",
+          "edit.paste",
+          "edit.fill-down",
+          "add",
+          "edit.delete",
+          "edit.dissolve",
+          "edit.renumber",
+          "edit.export-excel",
+          "edit.assign",
+          "link",
+          "columns",
+          "line-numbers",
+          "font-row",
+          "filters",
+          "group-sort",
+          "expand-all",
+          "collapse-all",
+          "collapse-to"
+        ]
+      }
+    },
+    {
+      "id": "cm-64",
+      "name": "disabled commands keep a localized reason (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:53.138Z",
+      "details": {
+        "disabledWithReason": [
+          "edit.paste",
+          "edit.fill-down",
+          "edit.dissolve",
+          "edit.renumber"
+        ]
+      }
+    },
+    {
+      "id": "cm-65",
+      "name": "write-role commands are enabled for a planner with a selected row (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:53.138Z",
+      "details": {
+        "commands": [
+          "details",
+          "edit.cut",
+          "edit.copy",
+          "edit.paste",
+          "edit.fill-down",
+          "add",
+          "edit.delete",
+          "edit.dissolve",
+          "edit.renumber",
+          "edit.export-excel",
+          "edit.assign",
+          "link",
+          "columns",
+          "line-numbers",
+          "font-row",
+          "filters",
+          "group-sort",
+          "expand-all",
+          "collapse-all",
+          "collapse-to"
+        ]
+      }
+    },
+    {
+      "id": "cm-66",
+      "name": "menu visual metrics match v26 (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:53.138Z",
+      "details": {
+        "itemHeight": 22,
+        "font": "Tahoma, Arial, sans-serif",
+        "border": "rgb(127, 157, 185)"
+      }
+    },
+    {
+      "id": "cm-67",
+      "name": "scrolling the grid does not dismiss the menu (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:53.358Z",
+      "details": {}
+    },
+    {
+      "id": "cm-68",
+      "name": "Escape dismisses the menu (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:53.443Z",
+      "details": {}
+    },
+    {
+      "id": "cm-69",
+      "name": "table cell menu opens at the pointer (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:53.715Z",
+      "details": {
+        "kind": "table-activity",
+        "requested": {
+          "x": 111,
+          "y": 317
+        },
+        "rect": {
+          "left": 113,
+          "top": 319,
+          "right": 357,
+          "bottom": 793,
+          "width": 244,
+          "height": 474
+        },
+        "viewport": {
+          "width": 1920,
+          "height": 1080,
+          "clientWidth": 1920,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 111,
+          "y": 317
+        }
+      }
+    },
+    {
+      "id": "cm-70",
+      "name": "table cell keeps the activity menu (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:53.715Z",
+      "details": {}
+    },
+    {
+      "id": "cm-71",
+      "name": "column header menu opens at the pointer (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:53.924Z",
+      "details": {
+        "kind": "table-header",
+        "requested": {
+          "x": 105,
+          "y": 247
+        },
+        "rect": {
+          "left": 107,
+          "top": 249,
+          "right": 351,
+          "bottom": 474,
+          "width": 244,
+          "height": 225
+        },
+        "viewport": {
+          "width": 1920,
+          "height": 1080,
+          "clientWidth": 1920,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 105,
+          "y": 247
+        }
+      }
+    },
+    {
+      "id": "cm-72",
+      "name": "column header menu exposes Columns and sorting (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:53.924Z",
+      "details": {
+        "kind": "table-header",
+        "commands": [
+          "columns",
+          "sort-asc",
+          "sort-desc",
+          "hide-column",
+          "line-numbers",
+          "font-row",
+          "reset-column-widths",
+          "filters",
+          "group-sort"
+        ]
+      }
+    },
+    {
+      "id": "cm-73",
+      "name": "Columns opens the real Columns dialog (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:54.595Z",
+      "details": {
+        "open": true,
+        "available": 4,
+        "selected": 20
+      }
+    },
+    {
+      "id": "cm-74",
+      "name": "table empty-area menu opens at the pointer (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:54.942Z",
+      "details": {
+        "kind": "table-empty",
+        "requested": {
+          "x": 918,
+          "y": 746
+        },
+        "rect": {
+          "left": 920,
+          "top": 402,
+          "right": 1164,
+          "bottom": 744,
+          "width": 244,
+          "height": 342
+        },
+        "viewport": {
+          "width": 1920,
+          "height": 1080,
+          "clientWidth": 1920,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 918,
+          "y": 746
+        }
+      }
+    },
+    {
+      "id": "cm-75",
+      "name": "table empty-area menu exposes Add and Layout Options (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:54.942Z",
+      "details": {
+        "kind": "table-empty",
+        "commands": [
+          "add",
+          "edit.paste",
+          "columns",
+          "line-numbers",
+          "font-row",
+          "filters",
+          "group-sort",
+          "expand-all",
+          "collapse-all",
+          "collapse-to",
+          "layout-options",
+          "reset-table-split",
+          "reset-details-split",
+          "reset-column-widths"
+        ]
+      }
+    },
+    {
+      "id": "cm-76",
+      "name": "WBS band menu is the WBS menu (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:55.128Z",
+      "details": {
+        "kind": "table-wbs",
+        "commands": [
+          "collapse-wbs",
+          "collapse-to",
+          "wbs-add-activity",
+          "wbs-details",
+          "group-wbs",
+          "layout-options"
+        ]
+      }
+    },
+    {
+      "id": "cm-77",
+      "name": "Shift+F10 opens the menu and focuses the first command (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:55.365Z",
+      "details": {
+        "menu": {
+          "kind": "table-activity",
+          "requested": {
+            "x": 73,
+            "y": 318
+          },
+          "dir": "ltr",
+          "parentIsBody": true,
+          "position": "fixed",
+          "rect": {
+            "left": 75,
+            "top": 320,
+            "right": 319,
+            "bottom": 794,
+            "width": 244,
+            "height": 474
+          },
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "clientWidth": 1920,
+            "dpr": 1,
+            "scale": 1
+          },
+          "items": [
+            {
+              "command": "details",
+              "label": "Activity Details",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.cut",
+              "label": "Cut",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.copy",
+              "label": "Copy",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.paste",
+              "label": "Paste",
+              "disabled": true,
+              "checked": false,
+              "reason": "Copy or cut an activity first; the clipboard is empty."
+            },
+            {
+              "command": "edit.fill-down",
+              "label": "Fill Down",
+              "disabled": true,
+              "checked": false,
+              "reason": "Fill Down needs editable table cells; CUBI edits each activity in Activity Details."
+            },
+            {
+              "command": "add",
+              "label": "Add",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.delete",
+              "label": "Delete",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.dissolve",
+              "label": "Dissolve",
+              "disabled": true,
+              "checked": false,
+              "reason": "Dissolve needs an activity with a predecessor; this row has none."
+            },
+            {
+              "command": "edit.renumber",
+              "label": "Renumber Activity IDs",
+              "disabled": true,
+              "checked": false,
+              "reason": "Activity identifiers are assigned by the project service; bulk renumbering has no server contract."
+            },
+            {
+              "command": "edit.export-excel",
+              "label": "Export to Excel",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "edit.assign",
+              "label": "Assign",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "link",
+              "label": "Link Activities",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "columns",
+              "label": "Columns…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "line-numbers",
+              "label": "Line Numbers",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "font-row",
+              "label": "Table Font and Row…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "filters",
+              "label": "Filters…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "group-sort",
+              "label": "Group and Sort…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "expand-all",
+              "label": "Expand All",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "collapse-all",
+              "label": "Collapse All",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            },
+            {
+              "command": "collapse-to",
+              "label": "Collapse To…",
+              "disabled": false,
+              "checked": false,
+              "reason": ""
+            }
+          ],
+          "itemHeight": 22,
+          "fontFamily": "Tahoma, Arial, sans-serif",
+          "borderColor": "rgb(127, 157, 185)",
+          "focused": "details"
+        }
+      }
+    },
+    {
+      "id": "cm-78",
+      "name": "Gantt bar menu opens at the pointer (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:55.658Z",
+      "details": {
+        "kind": "gantt-activity",
+        "requested": {
+          "x": 968,
+          "y": 312
+        },
+        "rect": {
+          "left": 970,
+          "top": 314,
+          "right": 1214,
+          "bottom": 626,
+          "width": 244,
+          "height": 312
+        },
+        "viewport": {
+          "width": 1920,
+          "height": 1080,
+          "clientWidth": 1920,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 968,
+          "y": 312
+        }
+      }
+    },
+    {
+      "id": "cm-79",
+      "name": "Gantt bar menu is bar-specific (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:55.659Z",
+      "details": {
+        "kind": "gantt-activity",
+        "commands": [
+          "details",
+          "add",
+          "link",
+          "edit.assign",
+          "bars",
+          "font-row",
+          "filters",
+          "group-sort",
+          "relationships",
+          "expand-all",
+          "collapse-all",
+          "collapse-to"
+        ]
+      }
+    },
+    {
+      "id": "cm-80",
+      "name": "relationship menu exposes edit/delete only for relationships (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:55.972Z",
+      "details": {
+        "kind": "gantt-link",
+        "commands": [
+          "relationship-edit",
+          "relationship-delete",
+          "relationship-predecessor",
+          "relationship-successor"
+        ]
+      }
+    },
+    {
+      "id": "cm-81",
+      "name": "Gantt empty-area menu opens at the pointer (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:56.263Z",
+      "details": {
+        "kind": "gantt-empty",
+        "requested": {
+          "x": 1853,
+          "y": 744
+        },
+        "rect": {
+          "left": 1607,
+          "top": 378,
+          "right": 1851,
+          "bottom": 742,
+          "width": 244,
+          "height": 364
+        },
+        "viewport": {
+          "width": 1920,
+          "height": 1080,
+          "clientWidth": 1920,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 1853,
+          "y": 744
+        }
+      }
+    },
+    {
+      "id": "cm-82",
+      "name": "Gantt empty-area menu exposes timescale and bar styles (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:56.263Z",
+      "details": {
+        "kind": "gantt-empty",
+        "commands": [
+          "scale-day",
+          "scale-week",
+          "scale-month",
+          "scale-quarter",
+          "scale-year",
+          "view.zoom-in",
+          "view.zoom-out",
+          "layout-options",
+          "bars",
+          "font-row",
+          "user-preferences",
+          "relationships",
+          "reset-table-split",
+          "reset-details-split",
+          "reset-column-widths"
+        ]
+      }
+    },
+    {
+      "id": "cm-83",
+      "name": "timescale header has its own menu (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:56.544Z",
+      "details": {
+        "kind": "gantt-timescale",
+        "commands": [
+          "layout-options",
+          "scale-day",
+          "scale-week",
+          "scale-month",
+          "scale-quarter",
+          "scale-year",
+          "view.zoom-in",
+          "view.zoom-out",
+          "relationships"
+        ]
+      }
+    },
+    {
+      "id": "cm-84",
+      "name": "Gantt WBS summary has a WBS menu (en-1920)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:56.728Z",
+      "details": {
+        "kind": "gantt-wbs",
+        "commands": [
+          "collapse-wbs",
+          "collapse-to",
+          "wbs-add-activity",
+          "wbs-details",
+          "group-wbs",
+          "layout-options"
+        ]
+      }
+    },
+    {
+      "id": "cm-85",
+      "name": "language switch to Persian is real (fa-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:57.546Z",
+      "details": {}
+    },
+    {
+      "id": "cm-86",
+      "name": "RTL table menu opens at the pointer (fa-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:57.774Z",
+      "details": {
+        "kind": "table-activity",
+        "requested": {
+          "x": 1084,
+          "y": 323
+        },
+        "rect": {
+          "left": 1086,
+          "top": 325,
+          "right": 1330,
+          "bottom": 799,
+          "width": 244,
+          "height": 474
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "clientWidth": 1440,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 1084,
+          "y": 323
+        }
+      }
+    },
+    {
+      "id": "cm-87",
+      "name": "RTL menu carries dir=rtl and Persian labels (fa-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:57.774Z",
+      "details": {
+        "dir": "rtl",
+        "first": "جزئیات فعالیت"
+      }
+    },
+    {
+      "id": "cm-88",
+      "name": "dismissal: Escape closes the pointer menu and returns focus to the activity row (fa-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:58.290Z",
+      "details": {
+        "rowId": "A100",
+        "afterRowEscape": {
+          "tag": "TR",
+          "id": "",
+          "className": "is-selected",
+          "activityId": "A100",
+          "ganttActivityId": null,
+          "columnId": null,
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      }
+    },
+    {
+      "id": "cm-89",
+      "name": "dismissal: an outside click closes the menu without focusing a command (fa-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:58.624Z",
+      "details": {
+        "reopened": true,
+        "outside": {
+          "x": 1353,
+          "y": 648,
+          "width": 63,
+          "height": 14
+        },
+        "afterOutside": {
+          "tag": "BODY",
+          "id": "",
+          "className": "",
+          "activityId": null,
+          "ganttActivityId": null,
+          "columnId": null,
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      }
+    },
+    {
+      "id": "cm-90",
+      "name": "dismissal: Escape returns focus to the row that opened the menu from the keyboard (fa-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:58.867Z",
+      "details": {
+        "focusedRow": "A100",
+        "afterKeyboardEscape": {
+          "tag": "TR",
+          "id": "",
+          "className": "is-selected",
+          "activityId": "A100",
+          "ganttActivityId": null,
+          "columnId": null,
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      }
+    },
+    {
+      "id": "cm-91",
+      "name": "dismissal: Escape returns focus to the column header (fa-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:59.059Z",
+      "details": {
+        "headerColumn": "activity.id",
+        "afterHeaderEscape": {
+          "tag": "TH",
+          "id": "",
+          "className": "cp-p6-column",
+          "activityId": null,
+          "ganttActivityId": null,
+          "columnId": "activity.id",
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      }
+    },
+    {
+      "id": "cm-92",
+      "name": "dismissal: Escape returns focus to the Gantt timescale (fa-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:59.244Z",
+      "details": {
+        "afterAxisEscape": {
+          "tag": "DIV",
+          "id": "",
+          "className": "cp-gantt-axis",
+          "activityId": null,
+          "ganttActivityId": null,
+          "columnId": null,
+          "wbsRow": null,
+          "ganttWbsId": null,
+          "menuCommand": null
+        }
+      }
+    },
+    {
+      "id": "cm-93",
+      "name": "Activity Details menu opens at the pointer (fa-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:59.344Z",
+      "details": {
+        "kind": "activity-details",
+        "requested": {
+          "x": 1377,
+          "y": 702
+        },
+        "rect": {
+          "left": 1131,
+          "top": 704,
+          "right": 1375,
+          "bottom": 732,
+          "width": 244,
+          "height": 28
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "clientWidth": 1440,
+          "dpr": 1,
+          "scale": 1
+        },
+        "point": {
+          "x": 1377,
+          "y": 702
+        }
+      }
+    },
+    {
+      "id": "cm-94",
+      "name": "Activity Details menu offers Customize Activity Details (fa-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:59.344Z",
+      "details": {
+        "kind": "activity-details",
+        "commands": [
+          "customize-details"
+        ]
+      }
+    },
+    {
+      "id": "cm-95",
+      "name": "Customize Activity Details dialog exposes the full v26 control set (fa-1440)",
+      "status": "pass",
+      "at": "2026-12-21T00:14:59.708Z",
+      "details": {
+        "open": true,
+        "title": "تنظیم جزئیات فعالیت",
+        "available": 1,
+        "display": 16,
+        "hasAdd": true,
+        "hasAddAll": true,
+        "hasRemove": true,
+        "hasRemoveAll": true,
+        "hasUp": true,
+        "hasDown": true,
+        "hasDefault": true,
+        "hasApply": true,
+        "hasCancel": true,
+        "dir": "rtl"
+      }
+    }
+  ],
+  "screenshots": [],
+  "build": {
+    "git_head": "4dd84a996d38d58e0f1d176bbd9aadb70712afe2",
+    "base_url": "http://127.0.0.1:38299"
+  },
+  "finishedAt": "2026-12-21T00:15:00.584Z",
+  "capturedAt": "2026-12-21T00:15:00.584Z",
+  "status": "passed",
+  "passed": 95,
+  "failed": 0
+}

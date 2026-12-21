@@ -3313,3 +3313,79 @@ proof, so the sequence has no last element — and a table that grows a row per 
 closure file states this, names `288b0b359` as the tip it was verified on rather than as a permanent pin, and hands the
 guard role to the census: any later unit that moves a line-5 row re-pins its totals, and its PR's own landing proof is
 reported with that unit.
+
+## CB-58 — WS-004 and WS-006 leave the hand-written log, and the parity control learns to invert a real comparison (2026-12-21)
+
+**Scope.** The owner transferred 22 of line 3's open rows to line 5 on 2026-12-20 (≈19.3 working days; report
+`D:\Temp\l3-audit-20261220\REPORT-l3-split-2026-12-20.md`, read-only). Item 1 of that share is the browser/CI witness
+half of WS-002…WS-006, and its acceptance is the three-part rule the owner set: harness run + `ci-witness-verdict.mjs`
+over the artifact + the register row. This unit is that item. Branch
+`line5/cb58-ws002-006-ci-witness-2026-12-21`, code head `4dd84a996d38d58e0f1d176bbd9aadb70712afe2` over main
+`c4cfe31c5`.
+
+**What changed.** `apps/web/e2e/workspace-window-tabs-v26.mjs` was converted to the shared boot — `ensurePreview` for
+the target, `stampWitnessReport` for the artifact, the CI-judged `apps/web/e2e/artifacts/workspace-window-tabs-v26/report.json`
+plus a durable `docs/workspace/evidence/` copy — and it releases the witness before the runtime so teardown cannot
+strand either. Its walk had no recorded precondition: the checks simply ran, so an unreachable preview looked like a
+harness bug rather than a refused witness; scenario 00 now states the login-and-mount precondition and
+`if (!scenarios.length)` records a failure instead of publishing an empty green. `apps/web/e2e/activity-multi-select-v26.mjs`
+had the same gap plus five row handles declared inside the walk; the handles are hoisted and its precondition is a
+scenario too. `apps/web/e2e/witness-boot.test.mjs` grew the magic-port clause (with a prose exemption for
+`CUBI_PREVIEW_URL=` and an `insideAString()` filter so a comment cannot launder an address), the boot-shape rules, the
+recorder rule and a pinned late-release debt list. The three instruments were repaired as described below.
+
+**Five CI witnesses on one head.** `.github/workflows/line5-browser-witness.yml` dispatched the harnesses against
+`4dd84a996…` and the committed gate judged each downloaded artifact:
+
+```
+run 50697601965  FILE workspace-window-tabs-v26/report.json            verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=4dd84a996 testedCodeSha=4dd84a996
+run 50697601965  FILE activity-multi-select-v26/report.json            verdict=GREEN status=passed scenarios=9  pass=9  fail=0 gitHead=4dd84a996 testedCodeSha=4dd84a996
+run 50697644153  FILE toolbars-v26/report.json                         verdict=GREEN status=passed scenarios=15 pass=15 fail=0 gitHead=4dd84a996 testedCodeSha=4dd84a996
+run 50698983191  FILE toolbar-rails-v26/evidence.json                  verdict=GREEN status=passed scenarios=28 pass=28 fail=0 gitHead=4dd84a996 testedCodeSha=4dd84a996
+run 50698993038  FILE context-menus-v26/context-menus-v26.json         verdict=GREEN status=passed scenarios=95 pass=95 fail=0 gitHead=4dd84a996 testedCodeSha=4dd84a996
+```
+
+Each answers `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=4dd84a996` with empty
+`exceptions`/`consoleErrors`/`apiFailures`. Rails and menus were re-witnessed because CB-58 edits the shared boot they
+run through, and their previous citations named `8cff18092`, which no longer contains that edit.
+
+**A control that planted what the gate could not see.** `scenario-contract-parity.mjs`'s `inverted_operator` mutant
+searched the whole `record(...)` call for a comparison and took the first hit — which in `toolbars-v26` is inside the
+failure *message*, not the condition. The gate therefore scored an unchanged harness as a caught mutant: the control was
+green for a falsification that never existed. The search is now restricted to `predicate(site.args)` — which stops at
+the first top-level comma for the same reason the gate does — it guards `=>` and `<<`, and when a mirrored observation
+holds no comparison the loop moves to the next one rather than giving up, so a harness like `context-menus-v26` plants
+two mutants instead of three. Result: `CONTROL PASS: all 29 planted mutants (deleted observation, inverted comparison,
+broken page body) were caught across 10 harnesses`.
+
+**The register's note column had no ceiling.** `scenario-register-row-sync.mjs` appended a `Previously:` level per
+re-score, so a row re-scored by CB-55 and again by CB-58 would carry three levels — evidence nobody reads. `chainHistory()`
+now keeps exactly one superseded claim and names the rest as history, and the control plants a three-level note to prove
+it: `CONTROL PASS: all 6 planted falsifications were refused`. The five rows were rewritten only by that sync reading the
+downloaded artifacts (`--apply --only=…` per run), never by hand, and the census re-pinned in the same PR to thirteen
+artifact-scored rows.
+
+**What was deliberately not done.** No WS row was promoted to VERIFIED: `4dd84a996` is a PR-head commit a squash-merge
+leaves unreachable from `main`, so a VERIFIED from its artifact would cite a tree no later reviewer can check out. §2.1
+of the window matrix records the five witnesses and the stale local-log pointers in WS-002…WS-006 are restamped with run
+ids, with no status word moved — including WS-003's "Baselines disabled", where rail-23's `captureLabel="Capture
+baseline", baselineReadModel=true` is handed to the audit line as a narrowing candidate rather than edited from line 5.
+The owner's rule that no row turns VERIFIED merely to green a matrix is the same rule read from the other side.
+
+**Findings handed to the owner, not fixed unilaterally.** `apps/web/e2e/witness-boot.test.mjs` is referenced by no
+workflow and not by `apps/web/package.json`'s `test` script, so the guard that pins the boot contract does not run in CI
+— the one-line change is to add it to that script, and it belongs to whoever owns that file's test wiring. Two
+other-line harnesses (`admin-time-abbreviations-v26`, `help-online-preference-v26`) publish one directory above the path
+the CI verdict step judges, so their witnesses are unjudgeable as shipped. Six harnesses outside line 5 release the
+runtime after writing their artifact; that debt is pinned in `witness-boot.test.mjs` by name so the day one of them is
+converted is loud.
+
+**Measured on the branch.** `node apps/web/e2e/witness-boot.test.mjs` → 10 tests / 10 pass / 0 fail;
+`LINE5_CENSUS_CONTROL=1 node …/line5-closure-census.mjs` → `CONTROL PASS: all 6 planted falsifications were refused`,
+and the plain run → `register=80 rows, line-5 verified=13 partial=1 zero-scenario=2` with `GREEN: …`;
+`CB53_SYNC_CONTROL=1` → 6/6; `CB53_PARITY_CONTROL=1` → 29/29 across 10 harnesses;
+`build-help-coverage-matrix.mjs --check` → 974 topics; `build-toolbar-parity.mjs --check` → 139 rows;
+`node D:/Temp/cb58-judge.mjs` re-ran the committed gate over the downloaded reports. The bundle
+`docs/workspace/evidence/line5-cb58-ws002-006-ci-witness-2026-12-21/` re-judges green from its own copies
+(`VERDICT ok artifacts=5 red=0`), which is the point of committing them.
+
