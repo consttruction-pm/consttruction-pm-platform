@@ -96,9 +96,12 @@ def test_remaining_cost_fills_from_help_subtraction_only_when_absent():
     assert resolved_remaining_cost(
         planned_cost=Decimal("1000.00"), actual_cost=Decimal("400.25"), remaining_cost=None
     ) == Decimal("599.75")
+    # A blank actual is an unknown, not a zero: writing planned here would put a
+    # number into a stored column the user never filled, and the live Postgres
+    # acceptance row asserts NULL for exactly this expense.
     assert resolved_remaining_cost(
         planned_cost=Decimal("1000.00"), actual_cost=None, remaining_cost=None
-    ) == Decimal("1000.00")
+    ) is None
     # The same Help bullet ends "To change an expense's remaining cost,
     # double-click it", so a value the user entered is never recomputed away.
     assert resolved_remaining_cost(

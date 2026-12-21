@@ -86,14 +86,20 @@ def resolved_remaining_cost(
     A supplied remaining value is a user override and is returned untouched,
     because the same Help bullet ends "To change an expense's remaining cost,
     double-click it". The formula only fills a value that was never given, and
-    it needs a planned figure to work from; without one nothing is invented.
+    it needs both of its operands to work from: with no planned figure, or with
+    no actual figure yet recorded, the subtraction has no second term and
+    nothing is invented. Reading a blank actual as zero would also contradict
+    :func:`resolved_at_completion_cost`, which treats a missing half as unknown,
+    and it would write a number into a stored column the user left empty - the
+    live Postgres acceptance row asserts `remaining_cost IS NULL` for exactly
+    that expense (`tests/integration/test_cubi_database_operationalization_postgres_live.py`).
     """
 
     if remaining_cost is not None:
         return remaining_cost
-    if planned_cost is None:
+    if planned_cost is None or actual_cost is None:
         return None
-    return planned_cost - Decimal("0") if actual_cost is None else planned_cost - actual_cost
+    return planned_cost - actual_cost
 
 
 def resolved_at_completion_cost(
