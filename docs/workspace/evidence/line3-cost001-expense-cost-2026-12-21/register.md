@@ -1,7 +1,10 @@
 # Unit 11 (COST-001) - Help's expense cost identities, vendor and auto-computed actuals
 
 Date: 2026-12-21. Line 3 (Help v26 audit and coverage matrix). Branch `feat/line3-cost001-expense-cost`,
-based on `faad0fe6a` (the landed unit 10). This unit ships what the COST-001 clause kept as absent:
+based on `faad0fe6a` (the landed unit 10), with `origin/main f7801c985` folded in as `0272ece1b`
+because ADM-004h's industry captions landed on the same Expenses header line this unit extends.
+Every gate number below was measured on that merged head, which is the head the PR carries.
+This unit ships what the COST-001 clause kept as absent:
 Help's four Expenses-tab cost columns and the flag that makes one of them follow the activity.
 
 ## Help v26 basis
@@ -103,3 +106,87 @@ read model summed the stored pair.
 
 ## Gates
 
+Every number below was read out of a log this unit wrote, with the time it was measured. All
+times are UTC on 2026-12-21.
+
+**Broad python gate** - `D:/Temp/line3-cost001/run_gate_py.sh`, log
+`D:/Temp/line3-cost001/gate-py.log`, on the merged head from 14:20:34 to 14:55:08
+(`GATE_PY rc=0 parts=4 total=99`). The scope is derived, not hand-picked: `grep -ln "p6_expense\|cost_expense_store\|cost_persistence\|earned_value\|p6_field_registry\|expense" tests/*.py`
+selects 99 files here and selected 98 before the fold - the extra file is
+`tests/test_industry_terminology_v26.py`, which ADM-004h brought onto main and which names the
+expense surfaces. Four chunks of 30/30/30/9 are an exact partition: the per-chunk file counts sum
+to the declared total of 99, every file runs once, no chunk overlaps another.
+
+| Chunk | Files | Result | Wall |
+|---|---|---|---|
+| 1 (1-30) | 30 | 770 passed | 1134.36s |
+| 2 (31-60) | 30 | 291 passed, 1 skipped | 89.91s |
+| 3 (61-90) | 30 | 567 passed, 4 skipped | 736.91s |
+| 4 (91-99) | 9 | 159 passed, 2 skipped | 91.21s |
+
+Aggregate: **1787 passed, 7 skipped, 0 failed**. The 7 skips have one named cause, read off the
+sources rather than counted: the module-scoped `postgres_dsn` fixture skips with
+`P6_TEST_POSTGRES_DSN is not configured` - one test in `tests/test_p6_earned_value_period_series_postgres.py`,
+four in `tests/test_p6_postgres_persistence.py`, two in `tests/test_threshold_postgres_store.py`.
+Per-chunk counts are not comparable with the pre-fold run below, because the ninth file landing in
+the last chunk moved every alphabetical boundary; the aggregate and the partition are what carry.
+
+The same gate ran on the pre-fold head `5e7b931aa` from 12:57:27 to 13:36:07
+(`D:/Temp/line3-cost001/gate-py-prefold.log`, 98 files in 30/30/30/8, aggregate 1736 passed /
+7 skipped / 0 failed after the re-run described here).
+
+One leg was red on the first pass and that red is recorded rather than hidden: chunk 2 at
+13:19:26 reported `1 failed, 300 passed, 1 skipped` on
+`tests/test_p6_activity_read_model.py::test_activity_read_model_maps_authoritative_sources_without_calculation`
+with `AttributeError: 'types.SimpleNamespace' object has no attribute 'costs'`. The read model
+publishes `at_completion_cost` from `P6Expense.costs` (`p6_expense_repository.py:53-62`), which
+is a derived property on the real row type; the test's hand-built namespace predated the
+columns and could not carry it. Only this one test feeds non-empty expense rows to the activity
+read model (`tests/test_p6_activity_read_model.py:12` is the only non-empty `list_expenses` fake
+there; the sibling `tests/test_p6_activity_read_model_api.py:19` and `:37` return `()`),
+so the fix was to make the fake a real `P6Expense` - it cannot drift from the contract again -
+and to assert the three published keys, including Help's rule that an unknown half leaves
+at-completion unknown (`e-1` actual is absent, so `at_completion_cost is None`; `e-2` sums to
+`"20.50"`). Chunk 2 was re-run alone with the same scope derivation and the same chunk index
+(`run_gate_py_chunk2.sh`, log `gate-py-chunk2-retry.log`, 13:30:01-13:32:46): 301 passed,
+1 skipped. Chunks 1, 3 and 4 were green on their first pass and were not re-run. On the merged head
+that repair holds: chunk 2 passed on its first pass (291 passed, 1 skipped in 89.91s), so the
+1787 / 7 / 0 figure above is one uninterrupted run over the head the PR carries, not a composite.
+
+**Targeted python** - `tests/test_p6_expense_cost_rules.py` plus the extended
+`tests/test_cost_api.py`: **24 passed in 17.41s** (20 + 4).
+
+**Citation instrument** - `D:/Temp/line3-cost001/verify_register.py`, run on the merged head at
+14:55:10-14:55:12, re-reads this register's
+11 Help quotes, 4 printed-page footers and 10 code cites from the corpus (`latin-1`) and from
+the source files: `HELP quotes=11 footers=4 code=10`, `REGISTER verbatim_gaps=0`,
+`VERDICT bad=0`. The instrument carries three planted negatives and reports all three:
+`CONTROLS planted_quote=1/1 planted_footer=1 planted_code=1/1`.
+
+**Client** - `D:/Temp/line3-cost001/run_client_legs.sh`, log `gate-client.log`, run on the merged
+head `0272ece1b` from 13:59:32 to 14:16:46. Nine legs, every one `exit=0`
+(`SUMMARY TSC=0 TSC_TEST=0 TARGETED=0 ALL_CLIENT=0 PREVIEW=0 HARNESS=0 WITNESS=0 RAM=0 NAV=0`).
+The two typecheck legs report no tallies - `npx tsc --noEmit` and
+`npx tsc -p tsconfig.test.json` are verdicts, not runners; the seven runner legs total
+**3110 passed, 0 failed, 0 skipped**: `TARGETED` 51 (this unit's two files),
+`ALL_CLIENT` 2995 (all 225 `src/*.test.ts` files), `PREVIEW` 16,
+`HARNESS` 13, `WITNESS` 18, `RAM` 3, `NAV` 14. The `tsconfig.test.json` leg is the one that
+matters for this unit's own test edit: `tsx --test` never typechecks, and the payload
+assertion in `apps/web/src/workspace-expenses.test.ts` only compiled after the `unknown`
+reads were replaced.
+
+**Mutation** - `D:/Temp/line3-cost001/run_mutants.py`, log `gate-mutants.log`: **6/6 killed, all
+six product files restored** (`VERDICT mutants_killed=6/6 restored_all=True`), run 14:16:49-14:20:22
+on the merged head. Each mutant rewrites one rule this unit ships and the suite must go red on it:
+M1 stored remaining is ignored, M2 an unknown half reads as zero, M3 half-even instead of half-up,
+M4 the flag is not consulted in earned value, M5 the vendor pair never reaches the row, M6
+at-completion cost becomes an editable column. The same six definitions ran on the pre-fold head at
+13:37:21-13:40:48 (`gate-mutants-prefold.log`) with the same verdict, so the fold changed no
+behaviour these mutants probe. The script rewrites product files between runs, which is why this
+stage and the python gate run strictly sequentially and never overlap.
+
+**Live browser** - no walk was taken, and none is claimed. `VERIFIED` on this window is the stamp
+that requires a browser witness; this unit deliberately leaves COST-001 at `WIRED_WRITE`, so the
+client evidence is the 225-file `src/*.test.ts` suite and `preview-server.test.mjs`, which render
+the Expenses register and the activity-details editor against the shipped read models. Naming the
+missing witness here is the point: the row's status must not read as stronger than what was run.
