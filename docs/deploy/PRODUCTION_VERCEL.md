@@ -8993,3 +8993,142 @@ row-81 and row-82 repairs, not of this row's pair. No platform-owner session was
 held. The living section above the limit does not move: the limit stays 396, the headings of rows 75
 to 82 stay at 8116, 8226, 8328, 8418, 8558, 8632, 8737 and 8803, and this row's heading sits at
 8874 among 83 `## ` headings in 8995 lines.
+
+## 2026-12-21 — the code separator and the five code-tree ceilings are witnessed in the served preview, and a note that cited two different pages for one clause is repaired
+
+**What this row witnesses.** ADM-004d merged with code and unit tests but no browser witness
+(`enterprise/adm-004d-code-separator-ceilings` → `1f850eb93`, #2627; matrix row "Set the maximum number
+of code hierarchy levels (P6 Professional Only)", register printed p. 460, guide pp. 72-73 with the
+ceilings defined on pp. 44-45). This row supplies it on the full-stack preview (`construction_pm.preview`
+booted by the harness with no `CUBI_PREVIEW_URL`, temporary SQLite `--reset`, admin persona, `http://
+127.0.0.1:65450`, no mocks and no fixture standing in for the read model):
+`apps/web/e2e/code-separator-ceilings-v26.mjs` (988 lines, blob `6803ef23625`, contract
+`cubi-code-separator-ceilings-v26.v1`), six scenarios, 6 of 6 pass, verdict GREEN on head `27223189b`
+(`status=passed scenarios=6 pass=6 fail=0`, `gitHead=testedCodeSha=27223189b`).
+
+**The one product change.** The dictionary note #2627 ships named one coordinate twice and disagreed
+with itself: the English half printed "(Help p. 38)" and the Persian half "(Help ص ۵)" for the same
+clause about the same field. Corpus chunk 592 is the chunk that defines the field - "Code Separator:
+The character that separates cost account and activity codes to indicate hierarchy levels. You can type
+a new character." - and its only footer reads "Page 72 of 187". Page 38 of that chapter is the Consent
+Notice tab, and the numbered "Click the General tab, then type a new code separator character"
+procedure sits in a different document part at "Page 5 of 49". The same build's Admin Preferences
+General-tab notice already cites ch. 14 printed p. 72 for that clause, so the shipped note contradicted
+its own dialog. All six sites (`apps/web/src/workspace-dialogs.ts:3148-3156`, the file staying 4,583
+lines) now print 72, and `workspace-code-dictionary.test.ts` grew a 23rd leg (blob `fc7f469d9af`,
++64 lines) that renders each note branch in both locales, finds the corpus chunk defining the field,
+and fails if the two halves print different pages or if the printed page is not the one that chunk's
+own footer names. Four stale server-side citations on the same path were repaired too
+(`p6_data_limits.py:413-429` for the owner exemption and `:153-164` for the depth error codes, in
+`workspace-code-dictionary.ts`, `workspace-permissions.ts:77` and `main.ts:5060`).
+
+**What the six scenarios prove.** 01: the General tab paints the separator field blank with
+`maxlength=1` under `Revision 0`, and the Data Limits tab paints 13 fields of which the five *Code tree
+maximum levels* (`activityCodeLevels`, `resourceCodeLevels`, `projectCodeLevels`, `assignmentCodeLevels`,
+`roleCodeLevels`) all hold 25 with the placeholder `1-25` - the stored row answers the same five at 25
+under contract `p6-administration-api.v1`, and reading both tabs issues 0 PUTs. 02: one Save stores
+"." and moves the row 0 → 1; a second Save on the Data Limits tab sets `projectCodeLevels=2` and moves
+it 1 → 2 with `activity_code_levels=25`, `role_code_levels=25`, `eps_wbs_levels=50` untouched, so the
+tab travelled whole rather than as one field; `updatedBy=preview-admin`; and the ceiling tab's footer
+prints `Revision 2` without the author, which is what its `limitFormTail()` does while `renderPreferences`
+appends it. 03: the rail's `dict.project-codes` row (family `dictionaries`) opens on the first press,
+the window addresses subject area `PROJECT`, and with an empty draft the note reads "The stored code
+separator "." is what gives a value its levels (Help p. 72); this one is level 1, and the Data Limits
+tab allows 2 levels for this code tree." - one measurement beside the other, on 2 dictionary reads and
+0 POSTs, with the table holding only the two `ACTIVITY`-area codes. 04: with `A.B.C` typed the note
+*stays* on the level-1 sentence while the field already holds `A.B.C`, because the note derives from
+the state draft and `main.ts:5070`/`:5080` write that draft only on submit; the press then paints the
+refusal ("This value's code separator segments pass the level the Data Limits tab allows this code
+tree. Shorten the value or raise the ceiling in Admin Preferences.") on the same frame as the branch
+that says the separator "splits this value into 3 levels (Help p. 72)" and "every session but the
+platform owner's, which no ceiling binds" - 0 POSTs, draft kept, window open, no row listed. 05: the
+ceiling must not bind depth 2, so the form is filled at `A.B` with the Name left blank: the guard stops
+on the field ("Fill every required field before storing the code.", `workspace-code-dictionary.ts:240`),
+sends 0 POSTs, and the note settles on "splits this value into 2 levels (Help p. 72)" - the only stable
+paint of that branch, since the accepted path resets the draft at `main.ts:5105`. The same draft with a
+Name goes out as `{"code_id":"LINE4OK","subject_area":"PROJECT","scope_kind":"GLOBAL","scope_key":"cubi-preview-tenant","values":[{"value_id":"OK","value":"A.B",…}]}`,
+is reported as "Stored the project code LINE4OK. The dictionary read returned it, so it is listed
+above.", lists the cell as `A.B — two levels inside a ceiling of two` under `data-code-value="OK"`, and
+returns the note to level 1. Replaying that exact body one level deeper (`A.B.C`) past the client
+guard answers 400 `PROJECT_CODE_LEVEL_LIMIT_REACHED` with `details={"kind":"project_code_levels",
+"limit":2,"value":3}` on the envelope `[code, retryable, message_key, available_actions, details]`, and
+the table after the refusal still reads `ACTIVITY_STATUS:C,IP,NS`, `DISCIPLINE:CAH,CW,EW,MW,P,PM`,
+`LINE4OK:A.B`. 06: the modal window is closed and reopened (1 press), the separator is blanked, and the
+note becomes "No code separator is stored on the General tab of Admin Preferences, so every value here
+is one hierarchy level and no code-tree ceiling binds it" - still citing "(Help p. 72)" for the
+separator and "pp. 44-45" for the ceilings - while the very `X.Y.Z` body the ceiling refused is now
+accepted (200) and stored as one value; `LINE4OK:A.B` is unchanged and the refused `LINE4DEEP` never
+appears. Ledger: 3 preferences PUTs and 44 reads on `/administration/preferences` (two authored by this
+witness's Save clicks, one by the blanking save, the row landing at revision 3), 3 code POSTs, 7
+dictionary reads, 1 expected 400, 0 other writes, 1 session write (`POST api/projects/preview-rps-01/open`),
+0 page exceptions, 0 console errors, 0 API 5xx.
+
+**Controls, regressions and the gate.** The new unit leg carries three mutation controls on
+`workspace-dialogs.ts`, each collecting all 23 tests and going red for a different reason - English
+half alone moved back to p. 38 (`the two halves print different pages ({"english":["38"],"persian":["72"]})`),
+both halves moved to a page that never names the separator (`cites p. 44 for the separator`), both
+moved to a page no chunk carries (`cites p. 999 for the separator`) - and the file was restored
+byte-identically (blob `8c1002b147d` before and after), with the final leg green 23/23. The witness
+took eight legs, and seven of them were the harness being wrong rather than the product: leg 1
+measured the first busy paint of the dictionary window (`empty sentence: The dictionary has not been
+read from the project service yet`), leg 2 asserted that typing alone moves the note, leg 3 sampled the
+stored notice before the create-then-reread round trip returned, leg 4 carried the capitalised branch-2
+sentence into an assertion about the level-1 branch, leg 5 compared a value cell to the bare value
+although `workspace-dialogs.ts:3085-3089` paints value + " — description" and keeps the id in
+`data-code-value`, leg 7 did not run at all (`PREVIEW_DID_NOT_START: fetch failed`, 0-byte
+`preview-server.log`, while another line's `pytest tests/test_p6_week_start_day_v26.py` and
+`D:/Temp/sc42-witness.py` held the host at 1,625 MB free - that line's processes were left alone and the
+leg was re-run when they finished), and leg 8 is the green one above. Leg 2 also exposed an instrument
+defect worth keeping: `stampWitnessReport` (witness-boot.mjs:74-82) certified the three surviving
+scenarios as `status=passed scenarios=3`, which the CI verdict step would read as GREEN, so the harness
+now records each scenario that did not complete as a failed leg before stamping (legs 3-6 reported
+`scenarios=6 pass=4 fail=2` instead), and `ci-witness-verdict.mjs` refused leg 7's stale file with
+`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. On the combined tree - `5bb120a3e`
+(parents `3988952cf`, `11c283e80`) with the harness repairs on top, `HEAD..origin/main` = 0, porcelain 0,
+and the carry proved by blob both ways: `workspace-administration.ts` `9873e4871c…` and
+`preview/runtime.py` `198d27dc6d…` from main, `workspace-dialogs.ts` `8c1002b147d…` and the harness from
+this branch - `tsc -p tsconfig.build.json` and `tsc -p tsconfig.test.json` exit 0, twelve unit legs
+(`account-password`, `workspace-code-dictionary`, `workspace-codes`, `workspace-dialog-open-state`,
+`workspace-dialogs`, `workspace-portfolio`, `workspace-summarize`, `workspace-permissions`,
+`workspace-administration`, `workspace-resources`, `resource-usage`, `workspace-desktop-shell`) answer
+466 passed / 0 failed / 0 skipped, the four e2e instrument tests answer 48 / 0 / 0, and the five esbuild
+entries build a 6,345,671-byte `main.bundle.js` carrying "(Help p. 72)" three times, "(Help p. 38)" zero
+times and the Persian half three times as esbuild's ascii escape `(Help \u0635 \u06F7\u06F2)` with the
+retired `(Help ص ۵)` zero times. `preflight-witness-hooks.mjs` on the shipped harness resolves 22/22
+attribute names, 1/1 command ids and 2/2 API routes, and reports 4 "stale" `attr=value` references that
+are deliberate absence probes rather than typos: `input[name="maxLength"]` and
+`button value="shiftUp"`/`value="shiftDown"` are the controls Help's own window has and CUBI's does not
+(the limits note in the same dialog says so, and the leg asserts their count is 0), and `value="admin"`
+is the preview persona button painted by the Python runtime, not by the bundle. `node --check` on the
+harness proves nothing about the strings the page evaluates, so every backticked payload is separately
+compiled with its `${…}` holes replaced (25 payloads, 0 parse failures, and the guard's own negative
+control plants a broken payload and exits 1).
+
+**What production served while this row was written.** Anonymous reads only through `vercel ls`, no
+platform-owner session, no write verb. The newest production-targeted build is
+`dpl_6CLaq8KJSXw8uJ2GaKn9pv8aAZb9` (`cubi-web-preview-9qn1jolwa-foroughichamshir-7811.vercel.app`),
+`meta.githubCommitSha` `11c283e80` on `main`, created 2026-12-21T00:08:35.601Z and READY at
+00:09:58.533Z; `git merge-base --is-ancestor` answers that `1f850eb93` (ADM-004d) is in it, so
+production today serves the separator field, the five ceilings and the depth guard - together with the
+contradictory "(Help p. 38)" / "(Help ص ۵)" citation this row repairs, which reaches production only
+after this change is merged, built and promoted. Nothing here was read from a production session and no
+production write was attempted.
+
+**What this row does not settle.** The platform-owner exemption is asserted from the code the note
+quotes (`p6_data_limits.py:413-429`) and never witnessed, because no demo persona is the platform owner
+and the owner login is token-gated - holding that session would need a secret, which this line does not
+use. Only the Project Codes tree is walked end to end: the other four ceilings are witnessed as painted
+fields with the same stored measurement, and their own dictionaries (activity, resource, assignment,
+role codes) were not filled here. The bypass legs are the harness replaying the app's own observed body
+past the client guard, which is what proves the service measures the same way; it is not a claim that a
+user can reach the route outside the form. Help's tab naming is still CUBI's own ("General"/"Data Limits"
+as printed by the guide, but the guide's five code ceilings are one tab while CUBI splits the separator
+from them), and the guide's `Max Length`/`Shift Up`/`Shift Down`/`Delete` controls for these dialogs
+remain unimplemented, recorded by the dialog's own limits note rather than by a claim. SC-39
+(`32b5e98f6`), SC-40 (`ca222e015`), the assistant document tools (`42503c5ec`), `audit.read`
+(`feb77b0d2`), the sc41 tests (`822a80c39`) and ACT-015 (`116c29d98`) still have no served-preview
+browser witness from this line, S8 is still not completed on this host, and production carries this
+harness only as a committed test. The living section above the limit does not move: the limit stays
+396, the headings of rows 76 to 83 stay at 8226, 8328, 8418, 8558, 8632, 8737, 8803 and
+8874, and this row's heading sits at 8997 among 84 `## ` headings in
+9134 lines.
