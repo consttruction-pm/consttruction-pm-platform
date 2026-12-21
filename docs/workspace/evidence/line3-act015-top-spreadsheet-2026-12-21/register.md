@@ -1,0 +1,102 @@
+# ACT-015 Activity Usage Spreadsheet in the top layout — unit register
+
+- Date: 2026-12-21
+- Branch: `feat/line3-act015-top-layout`. Code commits `a2e346155` (the unit) and `6f83d2ee5` (the printed-page
+  correction below), cut on `origin/main` `f2064a310`.
+- Matrix row: ACT-015 (line 56); status stays **WIRED_READ**; the row's "top-layout display is unwired"
+  gap is closed. Remaining on the row: bucket editing, field Edit Title, Financial Period Value fields,
+  and the Top Layout toolbar button.
+
+## Help authority
+
+Corpus: `docs/reference/help/engineering-v26/pages.txt` (P6 Professional V26, G57535-02). Printed pages
+are the footer that closes each cited range.
+
+- Ch.7 "The Activity Usage Spreadsheet", printed p.37 of 48, `:19673-19692`: "Display the Activity Usage
+  Spreadsheet in the top or bottom layout of the Activities window" (`:19680`) and "The Activity Usage
+  Spreadsheet is split into two panes. The left pane displays the Activity Table, including all the
+  columns, grouping, sorting, and filtering options defined for the Activity Table. The right pane
+  displays timescaled spreadsheet data for each activity" (`:19685-19688`).
+- Ch.7 "Display the Activity Usage Spreadsheet", printed pp.37-38 of 48, `:19732-19738`: three routes —
+  View ▸ Show on Top/Show on Bottom (`:19734`), the Layout Options bar (`:19735-19736`), and a Top Layout
+  / Bottom Layout toolbar button (`:19738`).
+- Ch.7 "Customize Activity Usage Spreadsheet columns", printed p.38 of 48, `:19740-19742`: the left pane's
+  columns are the Activity Table's own View ▸ Columns dialog (ACT-001), not a second chooser.
+- Ch.7 "You cannot change the data in the Activity Usage Spreadsheet", printed p.38 of 48, `:19716`: the
+  top half stays read-only like the bottom one.
+- Bottom-only views, printed pp.27, 29 and 40 of 48: `:19109-19110` (Activity Usage Profile, "Choose View,
+  Show on Bottom, Activity Usage Profile"), `:19233-19234` (Resource Usage Profile, "The Resource Usage
+  Profile is available only in the bottom layout of the Activities window") and `:19835-19836` (Resource
+  Usage Spreadsheet, "In the Activities window, the Resource Usage Spreadsheet is available only in the
+  bottom layout") — the reason the other three usage views of the Layout Options bar stay disabled.
+- Ch.14 Page Setup, printed pp.173-174 of 187, `:33651-33652` and `:33667-33670`: the Print checkboxes
+  follow "the current view displayed"; the Spreadsheet mark is stated for the bottom-paned sheet.
+
+## What ships
+
+- `apps/web/src/workspace-view.ts`: `WorkspaceTopLayout` gains `activity-usage-spreadsheet`, with
+  `WORKSPACE_TOP_LAYOUTS`, `isWorkspaceTopLayoutAvailable(layout, state, usageSource)` and
+  `readWorkspaceTopLayout(state, usageSource)` sharing one availability rule (stored periods), and
+  `topLayoutForCommand(command)` as the single View-command→layout table; `renderTopUsageSurface` +
+  `renderTopUsageSpreadsheet` paint the third column of the split (pane head, splitter label, print
+  mark); `renderUsageSurfaces` repaints both halves from one seam after any field/option/scope change;
+  the Layout Options bar's four entries are localized and carry Help's own reason.
+- `apps/web/src/workspace-activity-usage.ts`: `ActivityUsageRenderOptions.pane` (unique heading id per
+  pane, `data-usage-pane`) and `rowsEmptyNote`, used by both empty states so the top half can name the
+  real cause (table filter) instead of claiming the project stores nothing.
+- `apps/web/src/workspace-desktop-shell.ts` + `workspace-command-icons.ts`: the View ▸ Show on Top row
+  `view.top-usage-spreadsheet` (checked state, `no assignment periods` / `Activities window` reasons) and
+  its `table` glyph.
+- `apps/web/src/main.ts`: the Show on Top command routes through `topLayoutForCommand` + the same gate.
+- `apps/web/src/workspace-page-setup.ts` / `workspace-dialogs.ts`: `PageSetupTopLayout` widened and the
+  Spreadsheet mark offered for the top-paned sheet; `activityTopLayout` now shares one union.
+- `apps/web/styles.css` and `apps/web/public/styles.css`: the top-pane rules beside the Activity Network
+  precedent; the two stylesheets stay byte-identical (`identical: true 572737 572737`).
+- `docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv`: regenerated twice —
+  only the `line` column moves (+15 for the new View row, then +2 for the two `workspace-desktop-shell.ts`
+  lines that share the Page Setup union — both sit above `DESKTOP_SHORTCUTS`), proven against the previous
+  file with a planted-mismatch control.
+- Corrected mid-unit: the disabled Resource Usage Profile entry's Help reason now cites `:19233-19234`
+  ("The Resource Usage Profile is available only in the bottom layout of the Activities window", printed
+  p.29 of 48) instead of the `:19504` how-to step (printed p.34), and the bar's note counts the three
+  disabled usage views rather than four. The option title, its Persian twin, the note in both languages and
+  the test regexes moved together; `topLayoutForCommand`'s doc now states that `:19734` lists three Show on
+  Top rows and the spreadsheet arrives from `:19735-19736` + `:19680`.
+
+## Divergence (documented, not silent)
+
+Help's Print-tab sentence (`:33667-33670`) gates the Spreadsheet checkbox on the bottom-paned sheet
+*and* a visible Gantt, because that text predates the top layout carrying the sheet. CUBI keeps the
+stated rule for the bottom half and additionally offers the mark when the spreadsheet owns the top
+pane; without it the top sheet would print with no way to take it off the sheet. The alternative —
+leaving the checkbox unavailable and the top sheet always printing on the shipped default — is the
+other conservative path and is recorded here for the owner to choose.
+
+## Verification
+
+- New: `apps/web/src/workspace-usage-spreadsheet-top.test.ts` — 12 tests, 12 pass: availability matrix,
+  per-tenant/project/window persistence and junk/absent-source fallback, the split markup and unique
+  heading ids, both halves at once, table order/filter mirroring (periods deliberately out of order),
+  both empty-state notes in English and Persian, the Layout Options bar's four entries plus the disabled
+  state without periods, the shared repaint seam, the Show-on-Top command table, the Page Setup mark.
+- Extended: `workspace-desktop-shell.test.ts` (87/87) with the View ▸ Show on Top row, and
+  `workspace-page-setup.test.ts` (24/24) with the top-paned availability rule.
+- Carried: `workspace-usage-spreadsheet-fields.test.ts` (23/23) now pins the shipped
+  `data-usage-pane="bottom"` attribute; `workspace-activity-usage.test.ts` 14/14.
+- Regression sweep, all green: workspace-view 144, workspace-network 7, workspace-shortcut-catalogue 4,
+  workspace-shortcut-preferences 7, workspace-layout-selector 26, workspace-toolbars 4,
+  workspace-toolbar-rails 17, resource-usage 9, workspace-layout-settings 7, workspace-tracking-layouts
+  45, workspace-publish-layouts 10, ui-layout 10, p6-layout-persistence-adapter 5,
+  p6-field-layout-foundation 5.
+- `tsc -p tsconfig.build.json --noEmit`: clean.
+- Parity gates `--check`: shortcut catalogue "CHECK OK: 27 shortcut rows match DESKTOP_SHORTCUTS";
+  toolbar parity "139 Help rows, 139 verdicts"; coverage matrix "974 Help topics".
+
+## Residual
+
+- Help `:19738`'s Top Layout toolbar button: CUBI's tool rails carry a `bottom-layout` group only
+  (`workspace-toolbar-registry.ts:42`), and adding a rail family changes the toolbar parity ledger,
+  which is WS-003's scope. The other two routes are wired, so the display is reachable.
+- No browser witness on this unit: the pane's geometry comes from the same `.cp-p6-split` grid the
+  Activity Network half was witnessed on, and the host has one writable line; the assertions above are
+  the unit's evidence.
