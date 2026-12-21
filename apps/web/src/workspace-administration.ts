@@ -3,6 +3,10 @@ import {
   loadResourceDictionary,
   type ResourceDictionaryEntry,
 } from "./resource-dictionary.js";
+import {
+  industryServerLabels,
+  type IndustryLabelKey,
+} from "./workspace-terminology.js";
 
 /**
  * Project administration client.
@@ -497,6 +501,14 @@ export type AdminPreferences = {
   /** Derived by the server from the same printed table; null while no industry is set. */
   industryTerminology: string | null;
   industryStartupWindow: string | null;
+  /**
+   * The server's own English spelling of the printed terminology column, keyed units/cost/duration.
+   *
+   * Read, never stored: `as_dict()` derives it from `INDUSTRY_EFFECTS` in
+   * `src/construction_pm/administration_persistence.py`, so the page prints what the read says instead
+   * of keeping a second copy of the printed table (D-615).
+   */
+  industryLabels: Partial<Record<IndustryLabelKey, string>> | null;
   revision: number;
   updatedAt: string | null;
   updatedBy: string | null;
@@ -1004,6 +1016,9 @@ export function parsePreferences(value: unknown): AdminPreferences {
       typeof value.industry_startup_window === "string"
         ? value.industry_startup_window
         : null,
+    // The server spells the printed column; a key it does not send stays absent so the client falls
+    // back to its own table rather than printing an empty caption.
+    industryLabels: industryServerLabels(value.industry_labels),
     revision: integer(value.revision, "INVALID_ADMIN_PREFERENCES"),
     updatedAt: typeof value.updated_at === "string" ? value.updated_at : null,
     updatedBy: typeof value.updated_by === "string" ? value.updated_by : null,
