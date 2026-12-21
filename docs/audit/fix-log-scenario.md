@@ -3114,3 +3114,15 @@ empty marker, every linked row is a What-If row, and the painted cell equals bot
 reload happened. S17 can only pass on the repaired repaint, which is why it is the witness this row
 owes SC-13 rather than a screenshot of it. The journey runs in Actions on the exact head
 (`harness=projects-scenario-e2e.mjs`), so the record names the merged tree.
+
+**First dispatch, and what it taught.** Run 50697002554 pinned the head correctly
+(`gitHead=883547718 testedCodeSha=883547718`) and passed S1–S16 while S17 timed out on
+`the new reflection row in the register`. That was the probe's bug, not the product's: S17 clicked
+`scenario.create-reflection` and then waited for a row, but by then S8 has left a real baseline in
+`preview-rps-01`, so p.20's procedure takes its second documented answer and opens the Copy Baselines
+dialog. The wait that should have caught the create also passed instantly on the notice the register
+keeps for the whole session — the same vacuity SC-36's helper was written to avoid, and the reason it
+is now the only way S17 creates. The repair routes the create through `clickCreateReflection`, asserts
+the success sentence that helper returns, and reads that same sentence back after the column repaint
+inside the register, which turns the notice carry-over from a unit-test-only claim into a page fact.
+The re-dispatched run is the record this row cites.

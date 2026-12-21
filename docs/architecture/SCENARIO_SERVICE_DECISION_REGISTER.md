@@ -779,11 +779,16 @@ shrinks to the batch route plus a column id the dialog can list.
 sees it, in the served preview, by scenario **S17** of `apps/web/e2e/projects-scenario-e2e.mjs`
 (contract `cubi-scenario-register-mount.v8`): a reflection created through the real row menu in the
 same document — no reload, proven by a window marker set before the create and read after the paint —
+following p.20's procedure through whichever fork it takes, so on this journey the create is carried
+past the Copy Baselines dialog that SC-36's helper drives, because S8 left a real baseline in that
+source by then. The new row
 carries the source's Project ID in the cell, at the index the register's own header names, as a
 `<code>` label with no editor in it, and that label survives a double-click unchanged. Every row that
 names a source is a What-If row, the ordinary rows show the empty field, and the painted cell is
 compared against both routes that answer it: the batch read the column prefetches and the per-row
-read the dialog uses. Landing that witness required two product repairs, both pinned at unit speed in
+read the dialog uses. The notice carry-over is read in the page as well as in the unit test: after the
+column lands, the create's own success sentence is still the same sentence, still inside the register,
+beside at least two filled cells. Landing that witness required two product repairs, both pinned at unit speed in
 `apps/web/src/workspace-view.test.ts`: `refreshProjectRegister` resolves the render record through the
 `#workspace` host its caller's repaint actually belongs to — `renderMainWorkspace` keys the record by
 the node it paints into, so the async column read that lands after the paint used to find no record and

@@ -3156,7 +3156,9 @@ async function main() {
       // read out of the live page here: a reflection row carries the source's Project ID in a
       // field that is read-only, an ordinary row carries nothing, and the value is the service's
       // answer twice over — the batch read the column uses and the per-row read the merge dialog
-      // uses (DEC-015).
+      // uses (DEC-015). The create comes from Help's own procedure, so it also witnesses that the
+      // column fills whichever of its two documented answers the source's baselines produce: a dialog
+      // dismissed with OK, or no dialog at all when the source has nothing to copy.
       await page.evaluate(`(() => {
         // If the probe reloaded the page, this is gone. Its survival at the end is the proof that
         // the cell filled from the create's own re-read (main.ts's prefetchScenarioSourceLinks
@@ -3166,12 +3168,16 @@ async function main() {
       })()`);
       const before = await page.evaluate(registerState);
       await openRowMenu(page, "preview-rps-01");
-      await clickMenuItem(page, "scenario.create-reflection");
-      await page.waitFor(
-        `Boolean(document.querySelector('[data-scenario-operation-notice][data-state="ok"]'))`,
-        "register operation notice",
-        20000,
-      );
+      // Help's procedure for this click has two documented answers (SC-36 quotes it above), and
+      // whichever applies is driven here rather than assumed: by now S8 has left a real baseline in
+      // this source, so the click answers with the Copy Baselines dialog before any row exists.
+      // Going through SC-36's helper is what keeps S17 the journey an operator takes; clicking the
+      // menu item and then waiting for a row waits on a dialog nobody dismissed, and the register
+      // keeps its notice for the whole session, so "an ok notice is on screen" cannot say that THIS
+      // click created anything.
+      const create = await clickCreateReflection(page);
+      assert(CREATE_NOTICE_HEADS.some((head) => String(create.notice?.text || "").startsWith(head)),
+        `the create did not answer with a success line: ${JSON.stringify(create.notice)}`);
       const known = before.rows.map((row) => row.id);
       const created = await page.waitFor(
         `(() => {
@@ -3216,6 +3222,27 @@ async function main() {
       const ordinary = column.cells.filter((cell) => ["preview-nse-02", "CUBI-REF-001", "preview-rps-01"].includes(cell.id));
       assert(ordinary.length === 3 && ordinary.every((cell) => cell.kind === "empty" && cell.cellIndex === column.headerIndex),
         `an ordinary row is not showing the empty field: ${JSON.stringify(ordinary)}`);
+      // The column's own repaint is what SC-42 had to protect: the create's success sentence is
+      // mounted inside the register section this repaint replaces, so the sentence the operator is
+      // still reading has to survive the cell that arrived a moment later.
+      const heldAfter = await page.evaluate(`((heads) => {
+        const nodes = [...document.querySelectorAll("[data-scenario-operation-notice]")];
+        const clean = (node) => (node.textContent || "").replace(/\\s+/g, " ").trim();
+        const node = nodes.find((entry) => heads.some((head) => clean(entry).startsWith(head)));
+        if (!node) return null;
+        const register = node.closest("[data-project-register]");
+        return {
+          state: node.dataset.state ?? null,
+          text: clean(node),
+          noticeNodes: nodes.length,
+          inRegister: Boolean(register),
+          sourceCells: register ? register.querySelectorAll("[data-project-source-link]").length : 0,
+        };
+      })(${JSON.stringify(CREATE_NOTICE_HEADS)})`);
+      assert(heldAfter && heldAfter.inRegister && heldAfter.text === String(create.notice.text).replace(/\s+/g, " ").trim(),
+        `the column repaint erased the create's own notice: ${JSON.stringify({ held: heldAfter, painted: create.notice })}`);
+      assert(heldAfter.sourceCells >= 2,
+        `the notice survives in a register whose column never filled: ${JSON.stringify(heldAfter)}`);
       await capture(page, "s17-source-project-column");
 
       // Read-only, tested as an operator would test it: the cell is double-clicked and the column
@@ -3258,6 +3285,11 @@ async function main() {
       assert(survived === true, "the column only filled after a reload, which is not the product's own refresh path");
       return {
         sourceProjectId: "preview-rps-01",
+        createFork: create.fork,
+        baselinesMarked: create.marks.length,
+        noticeSurvivedRepaint: true,
+        noticeState: heldAfter.state,
+        noticeNodes: heldAfter.noticeNodes,
         reflectionId: newId,
         cellText: mine.text,
         cellTag: mine.tag,
