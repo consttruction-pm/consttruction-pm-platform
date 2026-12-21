@@ -67,6 +67,10 @@ from construction_pm.http.production_composition import (
     compose_tracking_read_api,
     compose_update_progress_service,
 )
+from construction_pm.p6_general_settings import (
+    GeneralSettings,
+    P6GeneralSettingsPolicy,
+)
 from construction_pm.p6_resource_assignment_repository import (
     P6ResourceAssignment,
     SQLiteP6ResourceAssignmentRepository,
@@ -458,7 +462,13 @@ def _projection(count: int, *, phantom: int = 0) -> dict:
     }
 
 
-def _tracking_api(*, count: int = 3, phantom: int = 0, facts: object = "seed") -> TrackingReadAPI:
+def _tracking_api(
+    *,
+    count: int = 3,
+    phantom: int = 0,
+    facts: object = "seed",
+    general_settings: object = None,
+) -> TrackingReadAPI:
     """A real tracking projection, composed through the deployment's own compose helper."""
 
     repo = _FakeRepo(count)
@@ -474,6 +484,7 @@ def _tracking_api(*, count: int = 3, phantom: int = 0, facts: object = "seed") -
         schedule_facts_provider=provider,
         authorization_policy=default_project_policy(),
         wbs_master_repository=_Listing(repo.wbs()),
+        general_settings=general_settings,
     )
     assert api is not None, "a SQLite composition with a projection must build the read model"
     return api
@@ -919,6 +930,53 @@ def test_chart_only_sections_are_named_as_omitted_rather_than_left_out_quietly()
         assert set(TRACKING_OMITTED_SECTIONS) <= set(model)
     finally:
         unit.close()
+
+
+def test_the_shared_projection_keeps_the_admin_preferences_week_boundary() -> None:
+    """The General tab's Starting Day of Week must survive the object the two surfaces share.
+
+    ``/tracking/read`` and ``tracking.read`` bind the very same ``TrackingReadAPI``, so the weekly
+    buckets the bar chart and the resource profile carry are decided by whatever
+    ``compose_tracking_read_api`` was handed. The week-start work added ``general_settings`` to the
+    inline construction this slice replaced; a helper that dropped it would fail no assistant
+    assertion -- the tool omits ``bar_chart`` -- and would silently give the tracking page Monday
+    buckets again. That is the regression this test is for, so it reads the shared model, not a page.
+    """
+
+    def policy(day: str) -> P6GeneralSettingsPolicy:
+        settings = GeneralSettings(week_start_day=day)
+        return P6GeneralSettingsPolicy(read_settings=lambda tenant_id, project_id: settings)
+
+    def buckets(api: TrackingReadAPI) -> list[str]:
+        model = api.read(SCOPE, auth_context=_auth(), request=TrackingRequest(scale="week"))
+        return [entry["bucket"] for entry in model["bar_chart"]]
+
+    # Six activities finish 2026-01-06 .. 2026-01-11 (Tuesday .. Sunday).
+    assert buckets(_tracking_api(count=6)) == ["2026-01-05"], "the unset tab keeps Monday buckets"
+    assert buckets(_tracking_api(count=6, general_settings=policy("saturday"))) == [
+        "2026-01-03",
+        "2026-01-10",
+    ]
+    assert buckets(_tracking_api(count=6, general_settings=policy("sunday"))) == [
+        "2026-01-04",
+        "2026-01-11",
+    ]
+    # The tab is read per response, so a saved change reaches the next read without a restart --
+    # and the assistant answers from that same object.
+    holder = {"settings": GeneralSettings(week_start_day="monday")}
+    live = _tracking_api(
+        count=6, general_settings=P6GeneralSettingsPolicy(read_settings=lambda t, p: holder["settings"])
+    )
+    assert buckets(live) == ["2026-01-05"]
+    holder["settings"] = GeneralSettings(week_start_day="wednesday")
+    assert buckets(live) == ["2025-12-31", "2026-01-07"], (
+        "a live tab read must not be cached into the buckets the response carries"
+    )
+    model = live.read(SCOPE, auth_context=_auth(), request=TrackingRequest(scale="week"))
+    assert [entry["bucket"] for entry in model["bar_chart"]] == ["2025-12-31", "2026-01-07"]
+    assert sum(entry["total"] for entry in model["bar_chart"]) == 6, (
+        "rotating the boundary moves labels, never rows"
+    )
 
 
 def test_the_group_and_warning_lists_are_capped_and_the_caps_are_reported() -> None:

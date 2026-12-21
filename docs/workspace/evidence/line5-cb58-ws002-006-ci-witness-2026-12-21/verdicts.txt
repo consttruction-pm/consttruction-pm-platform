@@ -1,0 +1,34 @@
+--- workspace-window-tabs-v26 run=50697601965 judged=/d/Temp/cb58-art-tabs/apps/web/e2e/artifacts/workspace-window-tabs-v26
+instrument ci-witness-verdict.mjs root=D:\CUBI\AppData\Local\cubi-l5-cb55 files=1
+FILE workspace-window-tabs-v26/report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=4dd84a996 testedCodeSha=4dd84a996 capturedAt=2026-12-20T23:57:52.146Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=4dd84a996
+gate_exit=0
+--- activity-multi-select-v26 run=50697601965 judged=/d/Temp/cb58-art-multi/apps/web/e2e/artifacts/activity-multi-select-v26
+instrument ci-witness-verdict.mjs root=D:\CUBI\AppData\Local\cubi-l5-cb55 files=1
+FILE activity-multi-select-v26/report.json verdict=GREEN status=passed scenarios=9 pass=9 fail=0 gitHead=4dd84a996 testedCodeSha=4dd84a996 capturedAt=2026-12-20T23:58:14.973Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=4dd84a996
+gate_exit=0
+--- toolbars-v26 run=50697644153 judged=/d/Temp/cb58-art-toolbars/apps/web/e2e/artifacts/toolbars-v26
+instrument ci-witness-verdict.mjs root=D:\CUBI\AppData\Local\cubi-l5-cb55 files=1
+FILE toolbars-v26/report.json verdict=GREEN status=passed scenarios=15 pass=15 fail=0 gitHead=4dd84a996 testedCodeSha=4dd84a996 capturedAt=2026-12-20T23:59:49.441Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=4dd84a996
+gate_exit=0
+--- toolbar-rails-v26 run=50698983191 judged=/d/Temp/cb58-art-rails/apps/web/e2e/artifacts/toolbar-rails-v26
+instrument ci-witness-verdict.mjs root=D:\CUBI\AppData\Local\cubi-l5-cb55 files=1
+FILE toolbar-rails-v26/evidence.json verdict=GREEN status=passed scenarios=28 pass=28 fail=0 gitHead=4dd84a996 testedCodeSha=4dd84a996 capturedAt=2026-12-21T00:12:54.246Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=4dd84a996
+gate_exit=0
+--- context-menus-v26 run=50698993038 judged=/d/Temp/cb58-art-menus/apps/web/e2e/artifacts/context-menus-v26
+instrument ci-witness-verdict.mjs root=D:\CUBI\AppData\Local\cubi-l5-cb55 files=1
+FILE context-menus-v26/context-menus-v26.json verdict=GREEN status=passed scenarios=95 pass=95 fail=0 gitHead=4dd84a996 testedCodeSha=4dd84a996 capturedAt=2026-12-21T00:15:00.584Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=4dd84a996
+gate_exit=0
+--- re-judging this bundle's own reports/ directory
+instrument ci-witness-verdict.mjs root=D:\CUBI\AppData\Local\cubi-l5-cb55 files=5
+FILE reports/activity-multi-select-v26-ci-50697601965.json verdict=GREEN status=passed scenarios=9 pass=9 fail=0 gitHead=4dd84a996 testedCodeSha=4dd84a996 capturedAt=2026-12-20T23:58:14.973Z
+FILE reports/context-menus-v26-ci-50698993038.json verdict=GREEN status=passed scenarios=95 pass=95 fail=0 gitHead=4dd84a996 testedCodeSha=4dd84a996 capturedAt=2026-12-21T00:15:00.584Z
+FILE reports/toolbar-rails-v26-ci-50698983191.json verdict=GREEN status=passed scenarios=28 pass=28 fail=0 gitHead=4dd84a996 testedCodeSha=4dd84a996 capturedAt=2026-12-21T00:12:54.246Z
+FILE reports/toolbars-v26-ci-50697644153.json verdict=GREEN status=passed scenarios=15 pass=15 fail=0 gitHead=4dd84a996 testedCodeSha=4dd84a996 capturedAt=2026-12-20T23:59:49.441Z
+FILE reports/workspace-window-tabs-v26-ci-50697601965.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=4dd84a996 testedCodeSha=4dd84a996 capturedAt=2026-12-20T23:57:52.146Z
+VERDICT ok artifacts=5 red=0 fixtures_skipped=0 expect=4dd84a996
+gate_exit=0

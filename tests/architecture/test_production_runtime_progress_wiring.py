@@ -134,6 +134,13 @@ def _tracking_shared_object(path: Path, var: str) -> None:
     assert _named_in(bound.get("authorization_policy"), "policy") or _named_in(
         bound.get("authorization_policy"), "authorization_policy"
     ), "the tracking read model must check the deployment's policy, not a second one"
+    # The Admin Preferences tab decides where a weekly bucket opens. Because one object serves both
+    # surfaces, an assistant composition that dropped it would take the tracking page's saved
+    # Starting Day of Week away -- the merge that moved this construction into a helper is exactly
+    # where that was lost, so the keyword is pinned here and exercised in the family suite.
+    assert _named_in(bound.get("general_settings"), "general_settings_policy"), (
+        f"{path.name} composes the shared tracking object without the deployment's General tab"
+    )
     compose_line = compose.lineno
 
     deps = _assigned_calls(path, "ai_progress_dependencies", "ProgressToolDependencies")
@@ -343,6 +350,20 @@ def test_the_progress_composition_refuses_an_engine_it_cannot_write(tmp_path) ->
     )
     assert isinstance(tracked, TrackingReadAPI), (
         "the tracking helper is engine-agnostic; only a missing repository or projection stops it"
+    )
+    assert tracked.service.general_settings is None, (
+        "a composition without the tab keeps the model's own Monday default, which is the "
+        "documented behaviour rather than a silent loss of it"
+    )
+    tab = object()
+    with_tab = compose_tracking_read_api(
+        activity_master_repository=_OpaqueRepository(),
+        schedule_facts_provider=provider,
+        authorization_policy=policy,
+        general_settings=tab,
+    )
+    assert with_tab is not None and with_tab.service.general_settings is tab, (
+        "the helper must forward the General tab, not accept and drop it"
     )
 
 

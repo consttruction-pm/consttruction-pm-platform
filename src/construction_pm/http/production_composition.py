@@ -88,6 +88,7 @@ from construction_pm.administration_api import AdministrationAPI
 from construction_pm.p6_id_lengths import P6IdLengthPolicy
 from construction_pm.p6_data_limits import P6DataLimitPolicy
 from construction_pm.p6_time_periods import P6TimePeriodPolicy
+from construction_pm.p6_general_settings import P6GeneralSettingsPolicy
 from construction_pm.backup_api import BackupAPI
 from construction_pm.exchange_api import ExchangeAPI
 from construction_pm.central_audit import CentralAuditAPI, CentralAuditRecorder
@@ -1390,12 +1391,17 @@ def compose_tracking_read_api(
     wbs_master_repository: Any | None = None,
     tracking_resource_assignment_repository: Any | None = None,
     tracking_resource_repository: Any | None = None,
+    general_settings: P6GeneralSettingsPolicy | None = None,
 ) -> TrackingReadAPI | None:
     """Build the tracking projection the deployment can back, or say it cannot.
 
     The single construction site, shared by ``/tracking/read`` and the assistant: tracking reads the
     published schedule FACT projection and persisted assignment facts and never re-runs CPM or money
     calculations, so a composition without a published projection has no tracking to read.
+
+    ``general_settings`` travels with it because the weekly buckets the bar chart and the resource
+    profile carry open on the Admin Preferences General tab's Starting Day of Week: an assistant bound
+    to a composition without the tab would answer a week total the tracking page no longer shows.
     """
 
     if activity_master_repository is None or schedule_facts_provider is None:
@@ -1409,6 +1415,7 @@ def compose_tracking_read_api(
                 resource_assignment_repository=tracking_resource_assignment_repository,
                 resource_repository=tracking_resource_repository,
             ),
+            general_settings=general_settings,
         ),
         authorization_policy,
     )
@@ -1558,6 +1565,11 @@ def build_project_lifecycle_wsgi_app(
     # versioned calendar or the tab's own factors convert a non-hourly rate.
     # Optional, because a composition built without it keeps the calendar.
     time_periods_policy: P6TimePeriodPolicy | None = None,
+    # G57535-02 ch. 12 printed p. 5 with its Note, ch. 14 printed p. 72: the General tab's
+    # Starting Day of Week. The two week-bucketed reads (the tracking bar chart and profile,
+    # the Resource Explorer's time-phased periods) group on it. Optional, because a
+    # composition built without it keeps the Monday bucket CUBI already presented.
+    general_settings_policy: P6GeneralSettingsPolicy | None = None,
     exchange_api: ExchangeAPI | None = None,
     central_audit_api: CentralAuditAPI | None = None,
     central_audit_recorder: CentralAuditRecorder | None = None,
@@ -1716,7 +1728,8 @@ def build_project_lifecycle_wsgi_app(
         # Tracking reads the published schedule FACT projection and persisted
         # assignment facts; it never re-runs CPM or money calculations. The assistant reads the
         # same object, so a float or a percent cannot differ between the tracking page and a
-        # answered turn.
+        # answered turn -- which is also why the Admin Preferences tab travels with it: weekly
+        # buckets must open on the same day in both surfaces or the two disagree by construction.
         tracking_read_api = compose_tracking_read_api(
             activity_master_repository=activity_master_repository,
             schedule_facts_provider=PublishedScheduleFactsProvider(
@@ -1726,6 +1739,7 @@ def build_project_lifecycle_wsgi_app(
             wbs_master_repository=wbs_master_repository,
             tracking_resource_assignment_repository=tracking_resource_assignment_repository,
             tracking_resource_repository=tracking_resource_repository,
+            general_settings=general_settings_policy,
         )
     if resource_explorer_api is None and (
         tracking_resource_repository is not None
@@ -1743,7 +1757,8 @@ def build_project_lifecycle_wsgi_app(
                     period_repository=tracking_resource_period_repository,
                     role_repository=tracking_role_repository,
                     role_dictionary_repository=tracking_role_dictionary_repository,
-                )
+                ),
+                general_settings=general_settings_policy,
             ),
             authorization_policy,
             resource_security=tracking_resource_security,

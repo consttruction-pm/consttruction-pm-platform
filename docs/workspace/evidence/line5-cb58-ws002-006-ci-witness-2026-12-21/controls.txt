@@ -1,0 +1,71 @@
+== census ==
+CONTROL blanked_keyboard_status caught=true findings=2 first=keyboard: status totals {"":1,"VERIFIED":95,"BLOCKED":11,"DOCUMENTED DIVERGENCE":29}
+CONTROL unknown_toolbar_status caught=true findings=2 first=toolbar: status totals {"LOOKS_FINE":1,"MATCH":83,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUME
+CONTROL blocked_without_reason caught=true findings=1 first=keyboard ENG-KEY-K005: open row carries no divergence reason
+CONTROL match_without_command caught=true findings=1 first=toolbar Action Toolbar > Import: MATCH with neither a cubi_command nor a reason
+CONTROL line5_row_lost_its_witness caught=true findings=1 first=register toolbar-rails-v26: evidence 'spec re-run (isolated runtime)' is not a CI witness
+CONTROL triple_disagrees_with_counters caught=true findings=1 first=register context-menus-v26: scenario triple '94+0-94' disagrees with its counters
+CONTROL PASS: all 6 planted falsifications were refused
+exit=0
+== sync ==
+CONTROL foreign_gitHead caught=true problems=1 first=gitHead 111111111111 is not the witnessed head 4dd84a996d38
+CONTROL hidden_failed_scenario caught=true problems=3 first=declared passed=12 disagrees with the scenario list (11)
+CONTROL zero_scenarios caught=true problems=1 first=the artifact records zero scenarios, which is the shape this unit clos
+CONTROL clean_runtime_broken caught=true problems=1 first=exceptions carries 1 entries
+CONTROL truncated_row caught=true
+CONTROL nested_history caught=true levels=1
+CONTROL PASS: all 6 planted falsifications were refused
+exit=0
+== parity ==
+CONTROL toolbars-v26 deleted_observation caught=true findings=1 first=assertion predicate is gone: isFull || isTransitional
+CONTROL toolbars-v26 inverted_operator caught=true findings=1 first=assertion predicate is gone: trigger.rect.height >= 22
+CONTROL toolbars-v26 broken_page_body caught=true findings=1 first=in-page body does not compile: Unexpected token ')' | document.querySelector("[d
+CONTROL gantt-fit-v26 deleted_observation caught=true findings=1 first=assertion predicate is gone: before.scale === "year"
+CONTROL gantt-fit-v26 inverted_operator caught=true findings=1 first=assertion predicate is gone: before.scale === "year"
+CONTROL gantt-fit-v26 broken_page_body caught=true findings=1 first=in-page body does not compile: Unexpected token ')' | Boolean(document.querySele
+CONTROL gantt-scroll-sync-v26 deleted_observation caught=true findings=1 first=assertion predicate is gone: rest.table && rest.chart
+CONTROL gantt-scroll-sync-v26 inverted_operator caught=true findings=1 first=assertion predicate is gone: rest.documentScrollWidth <= viewport.width + 1
+CONTROL gantt-scroll-sync-v26 broken_page_body caught=true findings=1 first=in-page body does not compile: Unexpected token ')' | Boolean(document.querySele
+CONTROL gantt-options-v26 deleted_observation caught=true findings=1 first=assertion predicate is gone: state.rows.table === state.rows.gantt && state.rows
+CONTROL gantt-options-v26 inverted_operator caught=true findings=1 first=assertion predicate is gone: state.rows.table === state.rows.gantt && state.rows
+CONTROL gantt-options-v26 broken_page_body caught=true findings=1 first=in-page body does not compile: Unexpected token ')' | Boolean(document.querySele
+CONTROL activity-baseline-v26 deleted_observation caught=true findings=1 first=assertion predicate is gone: report.before.status.includes("—")
+CONTROL activity-baseline-v26 inverted_operator caught=true findings=1 first=assertion predicate is gone: report.before.toggle?.disabled === true
+CONTROL activity-baseline-v26 broken_page_body caught=true findings=1 first=in-page body does not compile: Unexpected token ')' | Boolean(document.querySele
+CONTROL activity-details-v26 deleted_observation caught=true findings=1 first=assertion predicate is gone: state.state === "ok"
+CONTROL activity-details-v26 inverted_operator caught=true findings=1 first=assertion predicate is gone: state.state === "ok"
+CONTROL activity-details-v26 broken_page_body caught=true findings=1 first=in-page body does not compile: Unexpected token ')' | document.querySelectorAll(
+CONTROL toolbar-rails-v26 deleted_observation caught=true findings=1 first=assertion predicate is gone: JSON.stringify(measure.right.families) === JSON.str
+CONTROL toolbar-rails-v26 inverted_operator caught=true findings=1 first=assertion predicate is gone: JSON.stringify(measure.right.families) === JSON.str
+CONTROL toolbar-rails-v26 broken_page_body caught=true findings=1 first=in-page body does not compile: Unexpected token ')' | Boolean(document.querySele
+CONTROL context-menus-v26 deleted_observation caught=true findings=1 first=check observation is gone: `scrolling the grid does not dismiss the menu (${suff
+CONTROL context-menus-v26 broken_page_body caught=true findings=1 first=in-page body does not compile: Unexpected token ')' | (() => document.querySelec
+CONTROL workspace-window-tabs-v26 deleted_observation caught=true findings=1 first=assertion predicate is gone: state.order.length >= 2
+CONTROL workspace-window-tabs-v26 inverted_operator caught=true findings=1 first=assertion predicate is gone: state.order.length >= 2
+CONTROL workspace-window-tabs-v26 broken_page_body caught=true findings=1 first=in-page body does not compile: Unexpected token ')' | window.confirm = () => tru
+CONTROL activity-multi-select-v26 deleted_observation caught=true findings=1 first=assertion predicate is gone: [0, 200, 302, 303].includes(logoutStatus)
+CONTROL activity-multi-select-v26 inverted_operator caught=true findings=1 first=assertion predicate is gone: initial.ids.length >= 6
+CONTROL activity-multi-select-v26 broken_page_body caught=true findings=1 first=in-page body does not compile: Unexpected token ')' | Boolean(document.querySele
+old_ref=origin/main old_repo=D:\CUBI\AppData\Local\cubi-l5-cb55 new_tree=D:\CUBI\AppData\Local\cubi-l5-cb55 compared=10/10 MODE=planted-mutant-control
+CONTROL PASS: all 29 planted mutants (deleted observation, inverted comparison, broken page body) were caught across 10 harnesses
+exit=0
+== guard ==
+✔ the guard cannot be fooled by the checkout's line endings (11.2771ms)
+✔ the gate status follows the gate's own rule: anything not pass is a failure (0.6566ms)
+✔ the stamp writes the four fields the verdict script reads (1.2002ms)
+✔ the stamp does not invent a scenario that the harness never recorded (1.8285ms)
+✔ ensurePreview is the only place a converted harness resolves its target (0.9041ms)
+✔ the magic-port clause still refuses every unsanctioned address (71.2642ms)
+✔ every converted harness keeps its witness edits, in whichever teardown shape it has (1779.4995ms)
+✔ the boot-shape rules still fire on the defects they exist to catch (3.1581ms)
+✔ the recorder rule fires on a self-graded check and not on a data collector (0.7852ms)
+✔ no harness screenshots into a directory nothing creates (531.4672ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2457.9277
+exit=0

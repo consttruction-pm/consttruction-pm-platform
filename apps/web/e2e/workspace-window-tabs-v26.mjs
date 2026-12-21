@@ -14,6 +14,13 @@
  * discard-confirmation path, restored tab set/order/active window after a full
  * reload, and a Persian 1280×720 layout check.
  *
+ * CB-58 converts the boot and the artifact path to the shared witness module, so WS-004's eleven scenarios can
+ * be scored from a CI run rather than from a local log: `ensurePreview` attaches to `CUBI_PREVIEW_URL` when the
+ * caller has a preview and otherwise boots its own runtime and stops it, and `stampWitnessReport` writes the
+ * scenario list, counters and status `ci-witness-verdict.mjs` reads. Before this unit the harness booted
+ * unconditionally and published only under `docs/workspace/evidence/`, which is a path the verdict step never
+ * looks at, so the register row for this harness could not be witnessed in CI at all.
+ *
  * Usage:
  *   node e2e/workspace-window-tabs-v26.mjs
  */
@@ -26,11 +33,14 @@ import {
   artifactsDir,
   gitHead,
   launchChrome,
-  startManagedRuntime,
+  waitForHttp,
 } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-13";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
+// CB-58: `outDir` is the path `.github/workflows/line5-browser-witness.yml` judges
+// (apps/web/e2e/artifacts/workspace-window-tabs-v26); `evidenceDir` stays the durable copy the matrix cites.
 const outDir = join(artifactsDir, "workspace-window-tabs-v26");
 const evidenceDir = join(
   artifactsDir,
@@ -53,7 +63,14 @@ const apiFailures = [];
 const scenarios = [];
 const screenshots = [];
 const writes = [];
-let baseUrl = "";
+// CB-58: no default port. `line5-browser-witness.yml` exports neither a URL nor a server, so the address is
+// whatever `ensurePreview` resolves — an attached preview or a managed runtime this harness stops again.
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+// Assigned inside main's try and released in its finally, so every exit path — including a boot that throws —
+// reaches the teardown that writes the artifact. Declaring them here is what makes the finally null-safe.
+let witness = null;
+let chrome = null;
+let page = null;
 
 function log(message) {
   process.stdout.write(`${message}\n`);
@@ -158,42 +175,6 @@ async function openWindowFromToolbar(page, selector, key) {
 }
 
 async function main() {
-  const runtime = await startManagedRuntime();
-  baseUrl = runtime.baseUrl;
-  const chrome = await launchChrome();
-  const page = new Page(chrome.cdp);
-  await page.initialize();
-  page.cdp.on("Runtime.exceptionThrown", (params) => {
-    exceptions.push(
-      params.exceptionDetails?.exception?.description ??
-        params.exceptionDetails?.text ??
-        "unknown exception",
-    );
-  });
-  page.cdp.on("Runtime.consoleAPICalled", (params) => {
-    if (params.type !== "error") return;
-    consoleErrors.push(
-      (params.args ?? [])
-        .map((arg) => arg.value ?? arg.description ?? arg.type)
-        .join(" "),
-    );
-  });
-  page.cdp.on("Network.responseReceived", (params) => {
-    const url = params.response?.url ?? "";
-    if (url.includes("/api/") && params.response.status >= 500) {
-      apiFailures.push({ status: params.response.status, url });
-    }
-  });
-  // Window management is presentation only: record every non-read request so
-  // the last scenario can prove no schedule or project write was issued.
-  page.cdp.on("Network.requestWillBeSent", (params) => {
-    const url = params.request?.url ?? "";
-    const method = params.request?.method ?? "GET";
-    if (!url.includes("/api/")) return;
-    if (method === "GET" || method === "HEAD" || method === "OPTIONS") return;
-    writes.push({ method, url });
-  });
-
   const report = {
     contract: "cubi-window-tabs-v26.v1",
     baseUrl,
@@ -209,15 +190,68 @@ async function main() {
   };
 
   try {
-    await page.cdp.send("Emulation.setDeviceMetricsOverride", {
-      width: 1440,
-      height: 900,
-      deviceScaleFactor: 1,
-      mobile: false,
+    // CB-58: one boot for both shapes, inside the try so a preview that never comes up still writes an artifact.
+    // ensurePreview attaches when CUBI_PREVIEW_URL names a preview and otherwise starts a managed runtime with
+    // its own temp database, which is what the witness job requires; the finally below releases it on either
+    // path. Before this unit the harness booted unconditionally, outside any teardown.
+    witness = await ensurePreview(baseUrl, log);
+    baseUrl = witness.baseUrl;
+    report.baseUrl = baseUrl;
+    const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
+    if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
+    chrome = await launchChrome();
+    page = new Page(chrome.cdp);
+    await page.initialize();
+    page.cdp.on("Runtime.exceptionThrown", (params) => {
+      exceptions.push(
+        params.exceptionDetails?.exception?.description ??
+          params.exceptionDetails?.text ??
+          "unknown exception",
+      );
     });
-    await sleep(400);
-    await loginAs(page, "Project administrator");
-    await setLanguage(page, "en");
+    page.cdp.on("Runtime.consoleAPICalled", (params) => {
+      if (params.type !== "error") return;
+      consoleErrors.push(
+        (params.args ?? [])
+          .map((arg) => arg.value ?? arg.description ?? arg.type)
+          .join(" "),
+      );
+    });
+    page.cdp.on("Network.responseReceived", (params) => {
+      const url = params.response?.url ?? "";
+      if (url.includes("/api/") && params.response.status >= 500) {
+        apiFailures.push({ status: params.response.status, url });
+      }
+    });
+    // Window management is presentation only: record every non-read request so
+    // the last scenario can prove no schedule or project write was issued.
+    page.cdp.on("Network.requestWillBeSent", (params) => {
+      const url = params.request?.url ?? "";
+      const method = params.request?.method ?? "GET";
+      if (!url.includes("/api/")) return;
+      if (method === "GET" || method === "HEAD" || method === "OPTIONS") return;
+      writes.push({ method, url });
+    });
+
+    // CB-58: the precondition walk is scenario 00 rather than bare code before the first scenario, so a preview
+    // that never serves the shell produces a named red in the artifact instead of a zero-scenario report that
+    // the CI verdict gate can only refuse.
+    await scenario("00", "the served preview logs an administrator in and mounts a tabbed workspace", async () => {
+      await page.cdp.send("Emulation.setDeviceMetricsOverride", {
+        width: 1440,
+        height: 900,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await sleep(400);
+      await loginAs(page, "Project administrator");
+      await setLanguage(page, "en");
+      const state = await page.evaluate(tabState);
+      assert(state.order.length >= 1, `no window tab is mounted: ${JSON.stringify(state.order)}`);
+      assert(state.activeMenu, `no active window after login: ${JSON.stringify(state.activeMenu)}`);
+      await capture(page, "00-logged-in-shell");
+      return { order: state.order, activeMenu: state.activeMenu };
+    });
 
     await scenario("01", "the default tab set has one active tab and no duplicates", async () => {
       const state = await page.evaluate(tabState);
@@ -493,19 +527,42 @@ async function main() {
 
     return report;
   } finally {
+    // The runtime is released first, on every exit path, before anything the teardown still touches: a hung
+    // page must not keep a booted preview on the runner, and a throw in the browser teardown must not skip the
+    // release (the shape CB-55 caught as boot=1/0 against a stub).
+    if (witness) await witness.stop();
+    try {
+      page?.cdp.close();
+    } catch {}
+    try {
+      chrome?.cdp?.close();
+    } catch {}
+    try {
+      await chrome?.stop();
+    } catch {}
     report.finishedAt = new Date().toISOString();
-    report.status = scenarios.some((item) => item.status === "fail") ? "failed" : "passed";
     report.writes = writes;
+    // A walk that died before its first scenario would otherwise stamp an empty list, which the CI gate reads
+    // as `no_scenarios` — a refusal that names no failure. The boot and the browser launch are the two calls
+    // that can do that, so the absence of any record is itself recorded.
+    if (!scenarios.length) {
+      record("00", "the preview is reachable and a browser attaches to it", "fail", {
+        error: "no scenario ran: ensurePreview or launchChrome failed before the walk started",
+      });
+    }
+    // The stamp, not a harness-local idea of green: it records the scenario list, the matching counters and the
+    // status word the CI gate accepts, on every exit path including a throw mid-walk.
+    stampWitnessReport(report, scenarios);
+    const json = JSON.stringify(report, null, 2);
+    writeFileSync(join(outDir, "report.json"), json);
     const reportFile = join(evidenceDir, "workspace-window-tabs-v26.json");
-    writeFileSync(reportFile, JSON.stringify(report, null, 2));
-    log(`\nEvidence: ${reportFile}`);
+    writeFileSync(reportFile, json);
+    log(`\nWitness artifact (CI-judged): ${join(outDir, "report.json")}`);
+    log(`Evidence: ${reportFile}`);
     log(`Screenshots: ${screenshots.length}`);
     log(
       `Exceptions: ${exceptions.length}, console errors: ${consoleErrors.length}, 5xx: ${apiFailures.length}`,
     );
-    page.cdp.close();
-    await chrome.stop();
-    await runtime.stop();
   }
 }
 

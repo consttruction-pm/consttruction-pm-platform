@@ -1,0 +1,37 @@
+witness: no CUBI_PREVIEW_URL, booting a managed preview on a free port with its own temp database
+witness: preview ready at http://127.0.0.1:39219 (log /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/preview-server.log)
+
+[00] the served preview logs a planner in and paints a multi-selectable activity grid
+  PASS 00. the served preview logs a planner in and paints a multi-selectable activity grid
+
+[01] a plain click selects exactly one row
+  captured activity-multi-select-v26/01-single-select.png
+  PASS 01. a plain click selects exactly one row
+
+[02] Ctrl-click adds a row and focuses its details
+  captured activity-multi-select-v26/02-ctrl-select.png
+  PASS 02. Ctrl-click adds a row and focuses its details
+
+[03] Shift-click selects the inclusive range from the fixed anchor
+  captured activity-multi-select-v26/03-shift-range.png
+  PASS 03. Shift-click selects the inclusive range from the fixed anchor
+
+[04] Ctrl-click removes only the clicked row
+  PASS 04. Ctrl-click removes only the clicked row
+
+[05] a plain click collapses back to one row
+  PASS 05. a plain click collapses back to one row
+
+[06] the Gantt shares the same multi-row selection
+  captured activity-multi-select-v26/04-gantt-selection.png
+  PASS 06. the Gantt shares the same multi-row selection
+
+[07] a full reload clears the in-memory selection
+  PASS 07. a full reload clears the in-memory selection
+
+[08] Shift-range selection works in the Persian RTL layout
+  captured activity-multi-select-v26/05-fa-shift-range.png
+  PASS 08. Shift-range selection works in the Persian RTL layout
+
+Activity multi-select E2E: 9/9 scenarios passed
+Screenshots: 01-single-select.png, 02-ctrl-select.png, 03-shift-range.png, 04-gantt-selection.png, 05-fa-shift-range.png

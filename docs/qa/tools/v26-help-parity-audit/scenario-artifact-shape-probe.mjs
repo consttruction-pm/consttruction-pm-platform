@@ -62,6 +62,12 @@ const HARNESSES = [
   // measure an import failure instead of the artifact shape.
   "toolbar-rails-v26",
   "context-menus-v26",
+  // CB-58: the two harnesses WS-004 and WS-006 are witnessed by. The tabs one is converted in this unit, so the
+  // probe is what shows the old shape (artifact only under docs/workspace/evidence, invisible to the CI verdict
+  // step) and the new one; the multi-select harness was CB-50's, and this proves it is still CI-shaped rather
+  // than merely register-cited.
+  "workspace-window-tabs-v26",
+  "activity-multi-select-v26",
 ];
 
 // A sha that cannot be mistaken for a witness: gitHead comes from the stub, testedCodeSha from this env value,
