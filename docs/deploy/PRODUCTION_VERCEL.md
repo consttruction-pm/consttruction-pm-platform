@@ -9004,7 +9004,8 @@ booted by the harness with no `CUBI_PREVIEW_URL`, temporary SQLite `--reset`, ad
 127.0.0.1:65450`, no mocks and no fixture standing in for the read model):
 `apps/web/e2e/code-separator-ceilings-v26.mjs` (997 lines, blob `175f22f43ed`, contract
 `cubi-code-separator-ceilings-v26.v1`), six scenarios, 6 of 6 pass, verdict GREEN on the gated head
-`9b824a1ce` (`status=passed scenarios=6 pass=6 fail=0`, `gitHead=testedCodeSha=9b824a1ce`).
+`9b824a1ce` and again on the final gated head `76abf5d8f` (`status=passed scenarios=6 pass=6 fail=0`,
+`gitHead=testedCodeSha=76abf5d8f`, captured 2026-12-21T02:27:16.805Z).
 
 **The one product change.** The dictionary note #2627 ships named one coordinate twice and disagreed
 with itself: the English half printed "(Help p. 38)" and the Persian half "(Help ص ۵)" for the same
@@ -9014,13 +9015,13 @@ a new character." - and its only footer reads "Page 72 of 187". Page 38 of that 
 Notice tab, and the numbered "Click the General tab, then type a new code separator character"
 procedure sits in a different document part at "Page 5 of 49". The same build's Admin Preferences
 General-tab notice already cites ch. 14 printed p. 72 for that clause, so the shipped note contradicted
-its own dialog. All six sites (`apps/web/src/workspace-dialogs.ts:3155-3163`, the file staying 4,583
+its own dialog. All six sites (`apps/web/src/workspace-dialogs.ts:3157-3165`, the file at 4,585
 lines) now print 72, and `workspace-code-dictionary.test.ts` grew a 23rd leg (blob `fc7f469d9af`,
-+64 lines) that renders each note branch in both locales, finds the corpus chunk defining the field,
++63 lines) that renders each note branch in both locales, finds the corpus chunk defining the field,
 and fails if the two halves print different pages or if the printed page is not the one that chunk's
 own footer names. Four stale server-side citations on the same path were repaired too
 (`p6_data_limits.py:413-429` for the owner exemption and `:153-164` for the depth error codes, in
-`workspace-code-dictionary.ts`, `workspace-permissions.ts:77` and `main.ts:5097`).
+`workspace-code-dictionary.ts`, `workspace-permissions.ts:77` and `main.ts:5100`).
 
 **What the six scenarios prove.** 01: the General tab paints the separator field blank with
 `maxlength=1` under `Revision 0`, and the Data Limits tab paints 13 fields of which the five *Code tree
@@ -9037,7 +9038,7 @@ separator "." is what gives a value its levels (Help p. 72); this one is level 1
 tab allows 2 levels for this code tree." - one measurement beside the other, on 2 dictionary reads and
 0 POSTs, with the table holding only the two `ACTIVITY`-area codes. 04: with `A.B.C` typed the note
 *stays* on the level-1 sentence while the field already holds `A.B.C`, because the note derives from
-the state draft and `main.ts:5107`/`:5117` write that draft only on submit; the press then paints the
+the state draft and `main.ts:5110`/`:5120` write that draft only on submit; the press then paints the
 refusal ("This value's code separator segments pass the level the Data Limits tab allows this code
 tree. Shorten the value or raise the ceiling in Admin Preferences.") on the same frame as the branch
 that says the separator "splits this value into 3 levels (Help p. 72)" and "every session but the
@@ -9045,7 +9046,7 @@ platform owner's, which no ceiling binds" - 0 POSTs, draft kept, window open, no
 ceiling must not bind depth 2, so the form is filled at `A.B` with the Name left blank: the guard stops
 on the field ("Fill every required field before storing the code.", `workspace-code-dictionary.ts:240`),
 sends 0 POSTs, and the note settles on "splits this value into 2 levels (Help p. 72)" - the only stable
-paint of that branch, since the accepted path resets the draft at `main.ts:5142`. The same draft with a
+paint of that branch, since the accepted path resets the draft at `main.ts:5145`. The same draft with a
 Name goes out as `{"code_id":"LINE4OK","subject_area":"PROJECT","scope_kind":"GLOBAL","scope_key":"cubi-preview-tenant","values":[{"value_id":"OK","value":"A.B",…}]}`,
 is reported as "Stored the project code LINE4OK. The dictionary read returned it, so it is listed
 above.", lists the cell as `A.B — two levels inside a ceiling of two` under `data-code-value="OK"`, and
@@ -9074,7 +9075,7 @@ measured the first busy paint of the dictionary window (`empty sentence: The dic
 read from the project service yet`), leg 2 asserted that typing alone moves the note, leg 3 sampled the
 stored notice before the create-then-reread round trip returned, leg 4 carried the capitalised branch-2
 sentence into an assertion about the level-1 branch, leg 5 compared a value cell to the bare value
-although `workspace-dialogs.ts:3085-3089` paints value + " — description" and keeps the id in
+although `workspace-dialogs.ts:3087-3091` paints value + " — description" and keeps the id in
 `data-code-value`, leg 7 did not run at all (`PREVIEW_DID_NOT_START: fetch failed`, 0-byte
 `preview-server.log`, while another line's `pytest tests/test_p6_week_start_day_v26.py` and
 `D:/Temp/sc42-witness.py` held the host at 1,625 MB free - that line's processes were left alone and the
@@ -9083,24 +9084,30 @@ defect worth keeping: `stampWitnessReport` (witness-boot.mjs:74-82) certified th
 scenarios as `status=passed scenarios=3`, which the CI verdict step would read as GREEN, so the harness
 now records each scenario that did not complete as a failed leg before stamping (legs 3-6 reported
 `scenarios=6 pass=4 fail=2` instead), and `ci-witness-verdict.mjs` refused leg 7's stale file with
-`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. Main moved three times under this branch
-(`11c283e80`, `3ea8a896d` / CB-58, `2527aed38` / SC-42), and the gate ran on the last combined tip -
-`9b824a1ce` (parents `5af908c88`, `2527aed38`), `HEAD..origin/main` = 0, porcelain 0, and the carry
-proved by blob both ways: `witness-boot.test.mjs` `b36489688f4…`, `workspace-window-tabs-v26.mjs`
-`249b6bfdb14…`, `workspace-view.ts` `c35261131fe…`, `workspace-view.test.ts` `bb5effa504c…` and
-`projects-scenario-e2e.mjs` `a3be593b45c…` from main, `workspace-dialogs.ts` `8c1002b147d…` and the
-harness from this branch, with `main.ts` holding both sides at once (the repaired
-`p6_data_limits.py:413-429` citation once and SC-42's `repaintWaitingRegisters` three times). CB-58
+`gitHead_not_tested_ref head=bf6125a0b expect=27223189b`. Main moved four times under this branch
+(`11c283e80`, `3ea8a896d` / CB-58, `2527aed38` / SC-42, `2733cdb36` / ACT-015), and the gate ran on every
+combined tip; the last is `76abf5d8f` (parents `d1e61e477`, `2733cdb36`), `HEAD..origin/main` = 0,
+porcelain 0, and the carry is proved by blob both ways: `witness-boot.test.mjs` `b36489688f4…`,
+`workspace-window-tabs-v26.mjs` `249b6bfdb14…`, `workspace-view.ts` `c35261131fe…`,
+`workspace-view.test.ts` `bb5effa504c…` and `projects-scenario-e2e.mjs` `a3be593b45c…` from main, the
+harness `175f22f43ed…` from this branch, and ACT-015's five touched files (`workspace-usage-spreadsheet-top.test.ts`
+`d81a3a4d632…`, `workspace-usage-spreadsheet-fields.test.ts` `bad6b45db10…`, `workspace-page-setup.test.ts`
+`30b5444f420…`, `workspace-activity-usage.ts` `dba40c061ee…`, `styles.css` `44709493a71…`) present
+identically to main. `workspace-dialogs.ts` lands as `4f0e654abb5`, not as this branch's `8c1002b147d`:
+ACT-015 retypes `activityTopLayout` to the print model's own union in the same file, and the merge keeps
+both - that type change plus this row's six citation sites, which still print 72 on the combined tree and
+zero times p. 38 or ص ۵. `main.ts` holds both sides at once (the repaired `p6_data_limits.py:413-429`
+citation once and SC-42's `repaintWaitingRegisters` three times). CB-58
 also pins the teardown order, and the harness was repaired to it in `5af908c88`: the browser and the
 preview are released before `stampWitnessReport` and the write, in a catch that cannot swallow the
 artifact, so this harness never joined the six-entry `LATE_RELEASE` debt list at
 `witness-boot.test.mjs:335`. `tsc -p tsconfig.build.json` and `tsc -p tsconfig.test.json` exit 0,
-thirteen unit legs (`account-password`, `workspace-code-dictionary`, `workspace-codes`,
-`workspace-dialog-open-state`,
-`workspace-dialogs`, `workspace-portfolio`, `workspace-summarize`, `workspace-permissions`,
-`workspace-administration`, `workspace-resources`, `resource-usage`, `workspace-desktop-shell`, and
-SC-42's `workspace-view`) answer 611 passed / 0 failed / 0 skipped, the five e2e instrument tests
-answer 58 / 0 / 0, and the five esbuild entries build a 6,346,826-byte `main.bundle.js`
+sixteen unit legs (`account-password`, `workspace-code-dictionary`, `workspace-codes`,
+`workspace-dialog-open-state`, `workspace-dialogs`, `workspace-portfolio`, `workspace-summarize`,
+`workspace-permissions`, `workspace-administration`, `workspace-resources`, `resource-usage`,
+`workspace-desktop-shell`, `workspace-view`, `workspace-page-setup`, and ACT-015's two spreadsheet legs)
+answer 671 passed / 0 failed / 0 skipped, the five e2e instrument tests
+answer 58 / 0 / 0, and the five esbuild entries build a 6,357,992-byte `main.bundle.js`
 carrying "(Help p. 72)" three times, "(Help p. 38)" zero
 times and the Persian half three times as esbuild's ascii escape `(Help \u0635 \u06F7\u06F2)` with the
 retired `(Help ص ۵)` zero times. `preflight-witness-hooks.mjs` on the shipped harness resolves 22/22
@@ -9114,14 +9121,20 @@ compiled with its `${…}` holes replaced (25 payloads, 0 parse failures, and th
 control plants a broken payload and exits 1).
 
 **What production served while this row was written.** Anonymous reads only through `vercel ls`, no
-platform-owner session, no write verb. The newest production-targeted build is
-`dpl_6CLaq8KJSXw8uJ2GaKn9pv8aAZb9` (`cubi-web-preview-9qn1jolwa-foroughichamshir-7811.vercel.app`),
-`meta.githubCommitSha` `11c283e80` on `main`, created 2026-12-21T00:08:35.601Z and READY at
-00:09:58.533Z; `git merge-base --is-ancestor` answers that `1f850eb93` (ADM-004d) is in it, so
-production today serves the separator field, the five ceilings and the depth guard - together with the
-contradictory "(Help p. 38)" / "(Help ص ۵)" citation this row repairs, which reaches production only
-after this change is merged, built and promoted. Nothing here was read from a production session and no
-production write was attempted.
+platform-owner session, no write verb, measured twice. When the row was first written the newest
+production-targeted build was `dpl_6CLaq8KJSXw8uJ2GaKn9pv8aAZb9`
+(`cubi-web-preview-9qn1jolwa-foroughichamshir-7811.vercel.app`), `meta.githubCommitSha` `11c283e80` on
+`main`, created 2026-12-21T00:08:35.601Z and READY at 00:09:58.533Z. Re-read on the gated head, the
+newest `target=production` deployment of the same project is
+`dpl_F5MwewZvgvDPE6N7C7JCkRc19Fyv` (`cubi-web-preview-k6far7rmk-foroughichamshir-7811.vercel.app`,
+branch alias `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`), `meta.githubCommitSha`
+`3ea8a896d` on `main`, created 2026-12-21T01:00:22.921Z and READY at 01:01:15.820Z - production moved to
+CB-58 while this row was open. `git merge-base --is-ancestor` against that sha answers `1f850eb93`
+(ADM-004d) in and `2527aed38` (SC-42) plus `2733cdb36` (ACT-015) out, so production today serves the
+separator field, the five ceilings and the depth guard - together with the contradictory
+"(Help p. 38)" / "(Help ص ۵)" citation this row repairs, which reaches production only after this change
+is merged, built and promoted. Nothing here was read from a production session and no production write
+was attempted.
 
 **What this row does not settle.** The platform-owner exemption is asserted from the code the note
 quotes (`p6_data_limits.py:413-429`) and never witnessed, because no demo persona is the platform owner
@@ -9135,9 +9148,11 @@ as printed by the guide, but the guide's five code ceilings are one tab while CU
 from them), and the guide's `Max Length`/`Shift Up`/`Shift Down`/`Delete` controls for these dialogs
 remain unimplemented, recorded by the dialog's own limits note rather than by a claim. SC-39
 (`32b5e98f6`), SC-40 (`ca222e015`), the assistant document tools (`42503c5ec`), `audit.read`
-(`feb77b0d2`), the sc41 tests (`822a80c39`) and ACT-015 (`116c29d98`) still have no served-preview
-browser witness from this line, S8 is still not completed on this host, and production carries this
-harness only as a committed test. The living section above the limit does not move: the limit stays
+(`feb77b0d2`) and the sc41 tests (`822a80c39`) still have no served-preview browser witness from this
+line, and neither does ACT-015, which landed while this row was open (`2733cdb36`, #2633): line 3's
+`docs/workspace/evidence/line3-act015-top-spreadsheet-2026-12-21/register.md` is a unit register whose
+status stays **WIRED_READ**, so the top-layout display still waits on its browser witness here, as S8
+still does on this host. Production carries this harness only as a committed test. The living section above the limit does not move: the limit stays
 396, the headings of rows 76 to 83 stay at 8226, 8328, 8418, 8558, 8632, 8737, 8803 and
 8874, and this row's heading sits at 8997 among 84 `## ` headings in
-9143 lines.
+9158 lines.
