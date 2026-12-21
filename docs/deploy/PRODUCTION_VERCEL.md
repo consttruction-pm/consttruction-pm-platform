@@ -9307,7 +9307,7 @@ header, :6045-6048 the row "Shows or hides the Activity Usage Spreadsheet in the
 *Displays by default? = No*, :6096 the footer). Footers :19639/:19692/:19749 pin those chunks to pp.
 36/37/38.
 
-**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (1017 lines, blob `c2b6f51e324`,
+**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (1054 lines, blob `5436d6106d0`,
 contract `cubi-activity-usage-spreadsheet-top-v26.v1`), seven scenarios against a managed preview the
 harness boots itself (own temporary SQLite, `--reset`, no `CUBI_PREVIEW_URL`, no mocks), plus this
 register row. No product behaviour changes: `git diff --name-only origin/main HEAD` names this harness, the
@@ -9342,20 +9342,21 @@ or Remove Buttons menu, adding it routes to `view.top-usage-spreadsheet`, `aria-
 painted pane, the sheet signature matches the bar's byte-for-byte, `reset-family` returns the rail to its
 defaults, and 0 API writes happen through the rail.
 
-**Gate.** `tsc -p tsconfig.build.json` and `tsc -p tsconfig.test.json` exit 0 (measured on the merged tree
-`07a655c14`; nothing outside this harness and one test comment moves under `apps/web/src` here); `node --test
+**Gate.** `tsc -p tsconfig.build.json` and `tsc -p tsconfig.test.json` exit 0 (measured on the final merged tree
+`694f07d16`; nothing outside this harness and one test comment moves under `apps/web/src` here); `node --test
 e2e/witness-boot.test.mjs` answers 10 pass / 0 fail / 0 skipped (the harness joins neither `LATE_RELEASE`
 nor `SELF_MANAGED_PREVIEW`: it releases the runtime before it stamps and writes, which is what CB-58's
 census demands); the five esbuild entries build the 6,411,897-byte `main.bundle.js` named above, and the served
 strings still answer `en_p72=3 en_p38=0 fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2
-ceiling=2`; the 21 page
+ceiling=2`; the 25 page
 payloads in this harness parse with 0 failures, each through `new Function` rather than `node --check`;
 `preflight-witness-hooks.mjs` answers 23/23 attribute names, 16/16 `attr=value` pairs, 4/4 command ids and
 2/2 API routes GREEN, with one harmless never-match fallback (`contenteditable="true"`) inside a resolved
 OR selector; and #2642's boot contract, re-implemented as a node predicate over the harness itself, answers
 `violations=none` with three planted mutants each firing exactly its own rule
 (`waits_for_a_preview_it_never_boots`, `falls_back_to_a_hardcoded_port`, `report_never_stamped`) and a
-reverse control naming 22 harnesses the predicate still refuses; and the new sheet oracle is lifted out of the
+reverse control naming 17 harnesses the predicate still refuses (22 before #2653 moved five of them onto the
+boot path); and the new sheet oracle is lifted out of the
 harness and driven with synthetic states, answering 7 of 7 clauses - the honest activity x field shape passes
 while an owner missing from the table, a reversed field order, a dropped field row, a wrong rowspan and an
 unauthorised empty table read each trip their own clause. `src/workspace-code-dictionary.test.ts`
@@ -9446,15 +9447,40 @@ with that selector, adds the `data-page-setup-print-unavailable` refusal (:1716)
 marks to resolve too, so a reader that merely stops crashing on one key cannot pass. The eighth dispatch, run
 50779800937 on the merged tree `8734b97c7`, reproduced the same three failures
 (`pass=4 fail=3 gitHead=8734b97c7 testedCodeSha=8734b97c7 capturedAt=2026-12-21T10:40:40.777Z`) - the red
-follows the harness, not the merge. The ninth dispatch, run 50782690963, certifies `d824fa89a`.
-main moved four times while this unit was in review
+follows the harness, not the merge. The ninth dispatch, run 50782690963 on `d824fa89a`, answers
+`verdict=RED status=failed scenarios=7 pass=1 fail=6 gitHead=d824fa89a testedCodeSha=d824fa89a
+capturedAt=2026-12-21T10:50:12.973Z`: the Page Setup red is gone and a different one appeared, scenarios 02
+to 07 all carrying `WAIT_TIMEOUT: layout options dialog` while scenario 01's identical open passed. The log
+dates the press at 10:50:19 and the timeout at 10:50:41 with `clickVisible` having reported `clicked`, and the
+open that failed is the one straight after `page.reload` (harness :761 then :763). The bar's handler is a
+delegated listener attached during the shell render (`workspace-view.ts:1770` lists `[data-layout-options-open]`
+in its target selector, :2203 dispatches it), so a press landing between element creation and listener
+attachment opens nothing - the same race `apps/web/e2e/activity-shortcuts-v26.mjs:193-221` documents and
+repairs for a keystroke. Repeating the press cannot mask a stuck dialog because the button is not a toggle
+(:2203-2205 calls `openLayoutOptionsDialog` unconditionally), so `694f07d16` keeps the original predicate and
+re-presses up to three times with a 4 s budget before the full-budget wait, recording per-attempt diagnostics
+(`visibleBars`, `dialogInDom`, `dialogOpen`, `otherOpenDialogs`, `splitLayout`, `ready`) so a bar that genuinely
+never opens shows up as a defect rather than as a flaky wait. Scenarios 03 to 07 of that run are the abort
+guard's own fill (`name: "did not run"`, the abort error copied into the record), which is why the verdict
+still read seven scenarios.
+main moved six times while this unit was in review
 (`7ff6c1bf3` #2637, `953d1c073` #2645 - the latter re-arming the bottom-pane Activity Usage witness on the
-same field contract, `[data-usage-field-label]` per row - then `a59662677` #2647 and `fd9e6892e` #2650), so the
-branch carries `origin/main` twice over. The second merge is what moved the resize-handle markup
+same field contract, `[data-usage-field-label]` per row - then `a59662677` #2647, `fd9e6892e` #2650,
+`2be2f5a9b` #2653 and `b8499f619` #2649), so the
+branch carries `origin/main` three times over. The second merge is what moved the resize-handle markup
 (`workspace-view.ts:4617` to :4647 and :4622 to :4652), which is why the harness comment and the citation above
 were re-pinned on the merged tree; `workspace-activity-usage.ts`, where the sheet and its controls are rendered,
-is untouched by all four, so `:123-128`, `:407`, `:422` and `:511-547` still name the same lines. Every cheap
-gate above was re-measured after each merge, including the bundle. @ME2@
+is untouched by all six, so `:123-128`, `:407`, `:422` and `:511-547` still name the same lines. The third
+merge moves nothing this witness reads: #2653 edits five *other* harnesses plus
+`tests/test_witness_ci_boot_contract.py`, and #2649 is documentation, so the only gate number it shifts is the
+scratch boot contract's reverse control, which drops from 22 refused harnesses to 17 because `CI_CERTIFIABLE`
+grew by exactly those five names. Every cheap gate above was re-measured on the final head `694f07d16`: both
+`tsc` configs exit 0, the five entries rebuild the same 6,411,897-byte `main.bundle.js` with the same
+`en_p72=3 en_p38=0 fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2 ceiling=2` answers, the
+harness's 25 payloads parse through `new Function` with 0 failures, the preflight still answers 23/23 names,
+16/16 pairs, 4/4 commands and 2/2 routes, `node --test e2e/witness-boot.test.mjs` answers 10 pass / 0 fail /
+0 skipped, and both lifted controls stay at 7 of 7 and 8 of 8. The tenth dispatch, run 50785445399, certifies
+`694f07d16`. @ME2@
 
 ## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
 

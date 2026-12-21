@@ -201,8 +201,8 @@ async function menuRowState(page, menu, command) {
  * A /app reload renders progressively (project, layout revision, grid, then the menubar), so the button
  * that answered clickVisible can be replaced by the next repaint before its handler has opened the dialog.
  * Run 50782690963 measured that on the served preview: scenario 01's open passed, the open right after
- * scenario 02's reload (line 725) timed out at the 20 s budget with the click itself reporting "clicked",
- * and scenarios 03-07 inherited that same abort. apps/web/e2e/activity-shortcuts-v26.mjs:193-217 documents
+ * scenario 02's reload (line 761) timed out at the 20 s budget with the click itself reporting "clicked",
+ * and scenarios 03-07 inherited that same abort. apps/web/e2e/activity-shortcuts-v26.mjs:193-221 documents
  * and repairs the identical race for a keystroke, so the predicate stays exactly as it was and only the
  * press repeats; each failed attempt records what the page really held, so a bar that genuinely never
  * opens shows up as diagnostics rather than as a flaky wait.
