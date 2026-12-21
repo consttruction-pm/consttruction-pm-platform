@@ -9286,7 +9286,10 @@ production row in that same read - its delta is one e2e harness, so nothing serv
 **What this row witnesses.** ACT-015 (`2733cdb36`, #2633) shipped the top-half Activity Usage
 Spreadsheet and its two spreadsheet test files, but line 3's evidence for it is a unit register
 (`docs/workspace/evidence/line3-act015-top-spreadsheet-2026-12-21/register.md`) whose status stays
-**WIRED_READ** - no served-preview browser witness. WS-003 (`32262b5d1`, #2638) then shipped the Help
+**WIRED_READ**, and no served-preview witness covers the top-layout half of that row: main's own #2652 landed
+`activity-usage-v26` 11/11 on `953d1c073` while this unit was in review and its matrix line says so itself -
+"the top-layout display on its two CUBI routes (Layout Options Show on Top, View > Show on Top) is outside this
+harness", with the Spreadsheet Options averaging dialog also unexercised and ACT-015 left at WIRED_READ. WS-003 (`32262b5d1`, #2638) then shipped the Help
 Ch. 2 Top Layout toolbar, Help's *third* route to the same pane. Neither existing harness covers it:
 `activity-usage-v26.mjs` - 794 lines and 11 scenarios after main's own `953d1c073` (#2645) re-armed it on the
 field contract - drives the Layout Options dialog
@@ -9505,7 +9508,10 @@ its `CI_CERTIFIABLE` still names 14 harnesses, matched line for line against thi
 boot predicate re-answers `violations=none` for this harness with its three planted mutants each firing its own
 rule, while the reverse control stays at **17** refused harnesses because the new schedule harness boots its
 own preview and so is not itself an offender. After the merge `git diff --name-only origin/main HEAD` names
-exactly the three paths this unit owns.
+exactly the three paths this unit owns. What this row leaves for the next browser unit on this line is exactly
+what #2652 names as uncovered on its own artifact: the Spreadsheet Options averaging dialog - *Calculate
+Average*, *Divide Interval Totals By*, *Base on Hours Per Timeperiod*, *Unit of Measure* - which no harness
+exercises yet, so ACT-015 stays at WIRED_READ in line 3's matrix until both artifacts are read together.
 
 ## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
 
