@@ -9356,6 +9356,23 @@ html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid tbody tr.is-sel
      where no table presentation exists. */
   color: var(--cp-p6-text-color, var(--skin-selected-text));
 }
+html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid tbody tr.is-selected {
+  /* The ring is the third member of the same pair. CI walked past the chip repair and
+     measured the graphite ring at #4cc8d8 on #d8f3f6, 1.71:1 against a 3:1 floor (run
+     50808445839, scenario 06). That run stops at the first skin, so midnight never got
+     measured; the same arithmetic over the tokens the shipped sheet declares for it puts
+     its ring at 1.67:1. The band under the ring is the Table Style dialog's paper, which
+     the workbench block paints on the table element
+     itself at line 6221 - nearer to the row than any skin layer - so a dark skin was
+     drawing its own accent across a user's light table. The ring therefore takes the ink
+     the dialog pairs with that paper, and only falls back to the accent where nobody
+     opened the dialog; that branch needs real paper underneath it, so the table's white
+     fallback is nested the way the wrap at line 9329 and the cells at line 8944 are. */
+  outline-color: var(--cp-p6-text-color, var(--skin-selection-outline, var(--cp-blue)));
+}
+html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid table {
+  background: var(--cp-p6-bg-color, var(--skin-surface, #ffffff));
+}
 html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid tbody tr:focus-visible {
   outline: 2px solid var(--skin-focus);
   outline-offset: -2px;

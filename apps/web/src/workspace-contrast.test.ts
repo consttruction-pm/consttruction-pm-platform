@@ -637,6 +637,25 @@ test("a layered surface re-inks the workbench text it covers", () => {
 });
 
 /**
+ * Every repair in this file is a cascade question before it is a colour question: a layered
+ * rule that paints the right colour and still loses to the workbench block paints nothing.
+ * This asserts the selector pair as weights and document order, so a rule that is edited away
+ * or reordered fails with the two selectors named instead of a ratio nobody can act on.
+ */
+function layeredBeatsClassic(sheet: string, layered: string, classic: string) {
+  const blocks = cssBlocks(sheet);
+  const indexOf = (selector: string) => blocks.findIndex((block) =>
+    block.selector.split(",").map((part) => part.trim()).includes(selector));
+  const a = indexOf(layered);
+  const b = indexOf(classic);
+  assert.ok(a >= 0, `no layered rule for ${layered} — the paper the pairing measures never paints`);
+  assert.ok(b >= 0, `${classic} was expected to still carry the classic paint this rule displaces`);
+  const weight = compareSpecificity(layered, classic);
+  assert.ok(weight > 0 || (weight === 0 && a > b),
+    `${layered} does not beat ${classic} (weight ${weight}, order ${a} vs ${b}) — the classic chrome wins the cascade`);
+}
+
+/**
  * The pairing above is arithmetic; this is the half that says the arithmetic runs at all. CI run
  * 50797296728 measured graphite's tab text on `#edf1f6` — a chrome the layered section never
  * declares — because the workbench block paints that colour on the tab chip (line 7738) and on the
@@ -645,20 +664,10 @@ test("a layered surface re-inks the workbench text it covers", () => {
  * selector that paints the light chrome, and must answer with a skin token rather than a literal.
  */
 test("the layered tab strip repaints the chrome the served sweep measured", () => {
-  const blocks = cssBlocks(css);
-  const indexOf = (selector: string) => blocks.findIndex((block) =>
-    block.selector.split(",").map((part) => part.trim()).includes(selector));
-  const wins = (layered: string, classic: string) => {
-    const [a, b] = [indexOf(layered), indexOf(classic)];
-    assert.ok(a >= 0, `no layered rule for ${layered} — the paper the pairing measures never paints`);
-    assert.ok(b >= 0, `${classic} was expected to still carry the classic paint this rule displaces`);
-    const weight = compareSpecificity(layered, classic);
-    assert.ok(weight > 0 || (weight === 0 && a > b),
-      `${layered} does not beat ${classic} (weight ${weight}, order ${a} vs ${b}) — the classic chrome wins the cascade`);
-  };
   const LAYERED_TAB = 'html[data-cubi-theme-surface="layered"] .cp-p6 .cp-window-tab';
-  wins(LAYERED_TAB, ".cp-p6 .cp-window-tab");
-  wins('html[data-cubi-theme-surface="layered"] .cp-p6 .cp-window-tab-item .cp-window-tab-close',
+  layeredBeatsClassic(css, LAYERED_TAB, ".cp-p6 .cp-window-tab");
+  layeredBeatsClassic(css,
+    'html[data-cubi-theme-surface="layered"] .cp-p6 .cp-window-tab-item .cp-window-tab-close',
     ".cp-p6 .cp-window-tab-item .cp-window-tab-close");
 
   const chipPaper = effectiveDeclaration(css, /\.cp-p6 \.cp-window-tab$/, "background");
@@ -682,6 +691,82 @@ test("the layered tab strip repaints the chrome the served sweep measured", () =
       const ratio = contrastRatio(ink!, stop);
       assert.ok(ratio >= AA_TEXT,
         `${skin}: tab chip ink ${hex(ink)} on chip ${hex(stop)} is ${ratio.toFixed(2)}:1, needs ${AA_TEXT}:1`);
+    }
+  }
+});
+
+/**
+ * A ring is a signal only while it reads on the paper it is drawn over. CI run 50808445839 got
+ * past the chip repair and measured graphite's selected-row ring at #4cc8d8 on #d8f3f6, 1.71:1
+ * against the 3:1 floor of WCAG 1.4.11. The scenario asserts per skin and the run threw on
+ * graphite, so midnight was never graded live; the same arithmetic over the tokens the shipped
+ * sheet declares for it puts its ring at 1.67:1, which is why this contract grades every skin
+ * rather than the one the browser happened to reach. The band under the
+ * ring is the Table Style dialog's paper, painted on the table element itself with a literal white
+ * fallback (line 6221) nearer to the row than any skin layer, so a dark skin was drawing its own
+ * accent across a user's light table. Two branches therefore have to hold: with the dialog open the
+ * ring takes the ink the dialog pairs with that paper, and with it closed the grid takes the skin's
+ * own paper, the way the wrap around it already does.
+ */
+const DIALOG_DEFAULTS: { ink: Rgb; paper: Rgb } = {
+  // The pair the sheet itself documents for a table presentation, at lines 6220 and 6221.
+  ink: parseColor("#24364b")!,
+  paper: parseColor("#ffffff")!,
+};
+
+test("the selection ring pairs with the paper the Table Style dialog paints", () => {
+  const RING = 'html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid tbody tr.is-selected';
+  const GRID_TABLE = 'html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid table';
+  layeredBeatsClassic(css, RING, "tr.is-selected");
+  layeredBeatsClassic(css, GRID_TABLE, ".cp-p6 #cp-activity-grid table");
+
+  const ring = effectiveDeclaration(css, /tbody tr\.is-selected$/, "outline-color");
+  assert.ok(ring && /--cp-p6-text-color/.test(ring.value) && /--skin-selection-outline/.test(ring.value),
+    `the ring must take the table's own ink and keep the accent as its fallback, found ${ring?.value ?? "nothing"}`);
+  const table = effectiveDeclaration(css, /#cp-activity-grid table$/, "background");
+  assert.ok(table && /--cp-p6-bg-color/.test(table.value) && /--skin-surface/.test(table.value),
+    `the grid paper must nest the skin surface under the dialog colour, found ${table?.value ?? "nothing"}`);
+  // The table is the layer that sits directly under a row, and it was the one left behind: the wrap
+  // around it already took a skin paper, so an un-nested table printed a white board inside dark chrome.
+  const wrap = effectiveDeclaration(css, /\.cp-p6 \.cp-table-wrap$/, "background");
+  assert.ok(wrap && /--skin-/.test(wrap.value),
+    `the grid wrap no longer paints a skin paper, so the table nesting above is the wrong pairing: ${wrap?.value ?? "nothing"}`);
+
+  const band = effectiveDeclaration(css, /\.cp-p6 tr\.is-selected$/, "background");
+  assert.ok(band && /--skin-row-selected/.test(band.value),
+    `the selected row is tinted by ${band?.value ?? "nothing"}, not by the skin selection colour`);
+
+  for (const skin of WORKSPACE_THEME_IDS) {
+    const palette = palettes.get(skin)!;
+    const surface = surfaceOf(skin);
+    // Branch A - a table presentation exists, so the ring is whatever the shipped declaration
+    // resolves to when the dialog's own ink is present. Swapping the fallback order therefore
+    // lands the accent on a light table, which is the pair the run measured.
+    const onDialogPaper = resolveValue(band!.value, palette, DIALOG_DEFAULTS.paper);
+    assert.ok(onDialogPaper, `${skin}: ${band!.value} does not resolve over the dialog paper`);
+    const pairedRing = resolveValue(ring!.value, { ...palette, "--cp-p6-text-color": hex(DIALOG_DEFAULTS.ink) }, DIALOG_DEFAULTS.paper);
+    assert.ok(pairedRing, `${skin}: the ring declaration ${ring!.value} resolves to nothing with a table presentation set`);
+    const paired = contrastRatio(pairedRing!, onDialogPaper!);
+    assert.ok(paired >= AA_LARGE_OR_UI,
+      `${skin}: the ring ${hex(pairedRing!)} on the selected band ${hex(onDialogPaper!)} is ` +
+      `${paired.toFixed(2)}:1, needs ${AA_LARGE_OR_UI}:1`);
+    // Branch B - nobody opened the dialog, so the grid paints the skin surface and the accent returns.
+    const onSkinPaper = resolveValue(band!.value, palette, surface);
+    assert.ok(onSkinPaper, `${skin}: ${band!.value} does not resolve over ${hex(surface)}`);
+    const accent = resolveToken(palette, "--skin-selection-outline", WHITE) ?? resolveToken(palette, "--cp-blue", WHITE);
+    assert.ok(accent, `${skin}: neither --skin-selection-outline nor --cp-blue is declared`);
+    const unpaired = contrastRatio(accent!, onSkinPaper!);
+    assert.ok(unpaired >= AA_LARGE_OR_UI,
+      `${skin}: the skin accent ${hex(accent!)} on the selected band ${hex(onSkinPaper!)} is ` +
+      `${unpaired.toFixed(2)}:1, needs ${AA_LARGE_OR_UI}:1`);
+    // The tripwire that says this contract is about a real defect: on a skin whose paper is dark,
+    // the accent on a *forced white* table is exactly the pair the run measured. If a future edit
+    // makes that pair readable again, the ring is no longer the offender and this row must be retired.
+    if (relativeLuminance(surface) < 0.2) {
+      const offender = contrastRatio(accent!, onDialogPaper!);
+      assert.ok(offender < AA_LARGE_OR_UI,
+        `${skin}: the accent ${hex(accent!)} already clears the floor on the dialog paper at ${offender.toFixed(2)}:1 ` +
+        `- this row is not the defect run 50808445839 reported`);
     }
   }
 });

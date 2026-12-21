@@ -319,8 +319,14 @@ async function sweepText(page, limit = 8) {
   })()`);
 }
 
-/** Named UI objects: non-text things an operator has to see, measured against their own painted surface. */
-async function uiObjects(page) {
+/**
+ * Named UI objects: non-text things an operator has to see, measured against their own painted
+ * surface. `stripPresentation` takes the Table Style variables off the root for the duration of the
+ * read, because the stylesheet keeps a second branch for users who never opened that dialog and the
+ * served environment only ever exercises the first one.
+ */
+async function uiObjects(page, options = {}) {
+  const strip = JSON.stringify(Boolean(options.stripPresentation));
   return page.evaluate(`(() => {${BACKDROP_CHAIN}
     const read = (name, el) => {
       if (!el) return { name, missing: true };
@@ -335,17 +341,25 @@ async function uiObjects(page) {
         backdrop: chain(el),
       };
     };
+    const root = document.documentElement;
+    const PRESENTATION = ["--cp-p6-bg-color", "--cp-p6-text-color"];
+    const saved = ${strip} ? PRESENTATION.map((name) => [name, root.style.getPropertyValue(name)]) : [];
+    if (${strip}) for (const [name] of saved) root.style.removeProperty(name);
     const selected = document.querySelector("#cp-activity-grid tbody tr.is-selected")
       ?? document.querySelector("#cp-activity-grid tbody tr[data-activity-id]");
     const icon = document.querySelector(".cp-toolbar [data-toolbar-group] .cp-icon, .cp-toolbar [data-toolbar-group] svg, .cp-toolbar button");
     const title = document.querySelector(".cp-titlebar .cp-window-title, .cp-titlebar [data-window-title], .cp-titlebar");
     const tab = document.querySelector(".cp-window-tabs [data-desktop-window].is-active, .cp-window-tabs button.is-active, .cp-window-tabs button");
-    return [
+    const out = [
       read("selected-row-boundary", selected),
       read("toolbar-icon", icon),
       read("titlebar-caption", title),
       read("active-window-tab", tab),
     ];
+    if (${strip}) for (const [name, value] of saved) {
+      if (value) root.style.setProperty(name, value); else root.style.removeProperty(name);
+    }
+    return out;
   })()`);
 }
 
@@ -714,10 +728,25 @@ async function main() {
       for (const skin of SKINS) {
         await chooseSkinViaMenu(page, skin);
         const objects = (await uiObjects(page)).map((object) => gradeUi(object));
-        const measured = objects.filter((row) => !row.error);
-        assert(measured.length >= 3, `only ${measured.length} UI objects resolved on ${skin}: ${objects.map((row) => `${row.name}=${row.error ?? row.ratio}`).join(", ")}`);
-        const offenders = offenderLines(`${skin} UI`, objects);
-        const problems = reportFailures(`${skin} UI`, objects);
+        // The ring keeps a second branch for an operator who never opened the Table Style dialog.
+        // The served page always has a presentation, so that branch is measured here by taking the
+        // presentation away for one read and putting it back, rather than left to arithmetic.
+        const readPresentation = `(() => { const cs = getComputedStyle(document.documentElement);
+          return ["--cp-p6-bg-color", "--cp-p6-text-color"].map((name) => cs.getPropertyValue(name).trim()); })()`;
+        const declared = await page.evaluate(readPresentation);
+        const ringless = (await uiObjects(page, { stripPresentation: true }))
+          .filter((object) => object.name === "selected-row-boundary")
+          .map((object) => ({ ...gradeUi(object), name: "selected-ring-unpresented" }));
+        const restored = await page.evaluate(readPresentation);
+        assert(JSON.stringify(declared) === JSON.stringify(restored),
+          `the presentation strip left the root recoloured: ${JSON.stringify(declared)} -> ${JSON.stringify(restored)}`);
+        const measured = [...objects, ...ringless].filter((row) => !row.error);
+        assert(measured.length >= 4, `only ${measured.length} UI objects resolved on ${skin}: ${[...objects, ...ringless].map((row) => `${row.name}=${row.error ?? row.ratio}`).join(", ")}`);
+        // Both readings are graded, not just logged: a branch that is measured and then left out of the
+        // assert is decoration. `measured` already dropped anything that failed to resolve, and the count
+        // above is what stops a silent collapse back to the four objects the walk had before.
+        const offenders = offenderLines(`${skin} UI`, measured);
+        const problems = reportFailures(`${skin} UI`, measured);
         paintLog.push({
           skin,
           kind: "ui",
