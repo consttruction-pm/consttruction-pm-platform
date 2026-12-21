@@ -886,6 +886,38 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
         ("ट्रैकिंग दृश्य", "ट्रैकिंग तालिका", "गतिविधि ट्रैकिंग"),
         en=("tracking view", "tracking table", "activity tracking", "tracking overview"),
     ),
+    # The Activity Table is the third activity-shaped surface, and the generic ``activity``
+    # concept above already belongs to the tools that write a row, assign it a calendar or
+    # bind it to a resource. A sentence that asks to *see* the table therefore needs its own
+    # subject words, the same way the two progress surfaces got theirs.
+    #
+    # One natural Persian spelling is deliberately absent: ``لیست فعالیت‌ها``. A multi-word alias is
+    # indexed whole *and* by its parts, so that alias publishes the bare word ``لیست`` to the fuzzy
+    # alphabet, and the folded copula ``چیست`` ("is") is **one** edit from the folded ``لیست``
+    # (U+0686 against U+0644, the rest identical). Measured on this tree: with the alias present,
+    # ``concept_hits(tokens("مسیر بحرانی چیست"), language="fa")`` answers
+    # ``critical_path`` exact *and* ``activity_table`` inexact, where the kept spellings answer only
+    # ``critical_path``. ``tests/test_intelligence_language_engine.py`` pins that pair. Whether the
+    # extra hit reaches a command is the resolver's scoring, and today it does not; the alias stays
+    # out because ``فهرست فعالیت‌ها`` carries the same meaning with a head word no question
+    # particle comes near, so nothing is lost by refusing the exposure.
+    _concept(
+        "activity_table",
+        "schedule",
+        "Activity Table",
+        "The Activity Table's own rows: the project's activities with their stored values, "
+        "read as a filtered, sorted, bounded list, or one activity read whole.",
+        ("جدول فعالیت‌ها", "فهرست فعالیت‌ها", "اکتیویتی‌ها"),
+        ("جدول الأنشطة", "قائمة الأنشطة", "عرض الأنشطة"),
+        ("aktivite tablosu", "aktivite listesi", "aktiviteleri listele"),
+        ("tableau des activités", "liste des activités", "afficher les activités"),
+        ("vorgangstabelle", "aktivitätstabelle", "vorgangsliste"),
+        ("tabla de actividades", "lista de actividades", "ver actividades"),
+        ("таблица мероприятий", "список мероприятий", "показать мероприятия"),
+        ("活动表", "活动列表", "显示活动"),
+        ("गतिविधि तालिका", "गतिविधियों की सूची", "गतिविधियाँ दिखाएँ"),
+        en=("activity table", "activities table", "activity list", "list activities"),
+    ),
 )
 
 

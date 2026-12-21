@@ -204,6 +204,7 @@ TOOL_HINTS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     "activity.calendar.assign": ("assign", ("activity", "calendar", "resource")),
     "activity.create": ("create", ("activity", "duration", "wbs")),
     "activity.delete": ("delete", ("activity",)),
+    "activity.read": ("read", ("activity", "activity_table")),
     "activity.update": ("update", ("activity", "duration", "constraint", "wbs", "schedule_delay")),
     "baseline.capture": ("create", ("baseline", "earned_value", "cost")),
     "baseline.variance": ("analyze", ("baseline", "earned_value", "cost", "progress")),
