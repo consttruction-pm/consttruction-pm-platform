@@ -190,6 +190,7 @@ served browser turns out to disagree with the static model in six places.
 | 50911258153 | `d24190270` | RED 12 / 11 pass / 1 fail | the painted read fixed, 00-10 green with 07 complete at last, then `dark skin text Not available=2.88 below 4.5` - not a dark skin: the Activity Details empty-state placeholder paints no background of its own, so it sits on the identity strip's `#f7f9fc` on all six skins |
 | 50917104253 | `d3a43dfdf` | refused at `plan`, no browser started | `HARNESS_NOT_ON_TARGET` - the `harness` input is matched verbatim against `apps/web/e2e/<input>`, so it needs its `.mjs`. Recorded so a red line in Actions is not read as a failed witness |
 | 50917893445 | `d3a43dfdf` | GREEN 12 / 12 pass / 0 fail | all six skins, both sweeps, and the reload: 45 text pairs per skin at min 5.14 with `offenders=[]`, UI floors 4.16 / 9.90 / 9.03 / 6.07 / 7.93 / 7.98 against the 3.0 floor, the reload sweep 30 pairs over eight containers, and the repaired placeholder itself printed as `painted=#5f6b7a@#f7f9fc=5.14` |
+| 50926476782 | `832486240` | GREEN 12 / 12 pass / 0 fail | the same harness re-dispatched on the merged tree: `origin/main` at `1650b36a8` moved seven `apps/web` paths over the first green head, `workspace-activity-details.ts` among them, so the certificate was retaken on the DOM this PR actually ships - identical paint, 45 pairs per skin at min 5.14 with `offenders=[]`, UI 4.16 / 9.90 / 9.03 / 6.07 / 7.93 / 7.98, reload sweep 30 pairs |
 
 
 Five of the six repairs are pairings the stylesheet gets by reading a token; the sixth is a token value the run
@@ -209,7 +210,8 @@ went red on its own fake node (`el.tagName` undefined), which is a host gap, not
 
 WS-010 moves to VERIFIED. Unlike WS-009, the row had one owed measurement rather than an unwired half, and the
 register row `workspace-theme-contrast-v26` is written from the artifact by `scenario-register-row-sync.mjs` rather
-than typed. What the row still does not claim: the placeholder over the white field box (5.44:1) is arithmetic,
+than typed, and the head that row names is the merge commit `832486240` rather than the commit the merge left
+behind: a witness is only worth the tree its head describes. What the row still does not claim: the placeholder over the white field box (5.44:1) is arithmetic,
 because the served identity strip renders the transparent variant; the walk samples a capped set of visible pairs
 per skin, not every element; and the icon registry's completeness stays with `workspace-icons.test.ts`, which the
 harness does not drive — the browser grades icon *contrast* only.
