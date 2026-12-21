@@ -378,7 +378,10 @@ async function dictionaryState(page) {
       title: text(dialog.querySelector("h2")),
       rows: [...dialog.querySelectorAll("[data-code-row]")].map((row) => ({
         codeId: row.dataset.codeRow,
+        // workspace-dialogs.ts:3085-3089 renders each cell as the stored value plus " — description"
+        // when one exists, so the text and the data-code-value id are read separately.
         values: [...row.querySelectorAll("[data-code-value]")].map((cell) => cell.textContent.trim()),
+        valueIds: [...row.querySelectorAll("[data-code-value]")].map((cell) => cell.dataset.codeValue ?? ""),
       })),
       empty: text(dialog.querySelector("[data-code-dictionary-empty]")),
       hierarchy: text(dialog.querySelector("[data-code-dictionary-hierarchy]")),
@@ -815,7 +818,9 @@ async function main() {
         `the ceiling line after the write: ${stored.hierarchy.slice(0, 260)}`);
       const listed = stored.rows.find((row) => row.codeId === ACCEPTED_CODE);
       assert(listed !== undefined, `the new row is not listed: ${JSON.stringify(stored.rows)}`);
-      assert(JSON.stringify(listed.values) === JSON.stringify(["A.B"]), `listed values: ${JSON.stringify(listed.values)}`);
+      assert(JSON.stringify(listed.valueIds) === JSON.stringify(["OK"]), `listed value ids: ${JSON.stringify(listed.valueIds)}`);
+      assert(/^A\.B( — .*)?$/.test(listed.values[0] ?? ""), `listed cell: ${JSON.stringify(listed.values)}`);
+      assert(listed.values.length === 1, `the draft stored more than one value: ${JSON.stringify(listed.values)}`);
       assert(stored.refusal === "" && stored.error === "", `a write should not paint a fault: ${JSON.stringify({ refusal: stored.refusal, error: stored.error })}`);
 
       // Bypass leg: the same body the app sent, aimed one level deeper.
@@ -873,7 +878,9 @@ async function main() {
         `blank-separator claim: ${state.hierarchy.slice(0, 240)}`);
       assert(/pp\. 44-45/.test(state.hierarchy), `the ceilings keep their own printed pages: ${state.hierarchy.slice(0, 260)}`);
       const listedRow = state.rows.find((row2) => row2.codeId === ACCEPTED_CODE);
-      assert(JSON.stringify(listedRow?.values) === JSON.stringify(["A.B"]),
+      assert(listedRow !== undefined, `the stored row vanished from the reopened window: ${JSON.stringify(state.rows)}`);
+      assert(JSON.stringify(listedRow.valueIds) === JSON.stringify(["OK"]), `reopened value ids: ${JSON.stringify(listedRow.valueIds)}`);
+      assert(/^A\.B( — .*)?$/.test(listedRow.values[0] ?? ""),
         `the stored value is listed as it is stored: ${JSON.stringify(state.rows)}`);
       await capture(page, "06-blank-separator");
 
