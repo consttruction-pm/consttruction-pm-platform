@@ -1018,6 +1018,77 @@ def _build_status_update_routes(
     )
 
 
+def compose_comparisons_service(
+    *,
+    activities: ActivityMasterRepository | None,
+    wbs: WBSMasterRepository | None,
+    relationships: RelationshipMasterRepository | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+    differences: Any | None = None,
+    runs: Any | None = None,
+) -> Any | None:
+    """Build the Comparisons-window service, or say this deployment cannot back it.
+
+    The single construction site, shared by ``/api/projects/<id>/p6/comparisons`` and the
+    assistant's ``schedule.compare``: a recorded comparison is a persisted run, so two
+    instances would be two authorities over one journal of runs. The return type is written as
+    ``Any`` only because the import below has to stay inside the function -- ``scenario_diff``
+    resolves its clock through ``construction_pm.preview.storage``, whose package ``__init__``
+    imports that runtime, which imports *this* module. A module-level import here would make
+    the composition unimportable in that order, which is the same seam reason
+    :func:`_build_comparisons_routes` and :mod:`construction_pm.preview.runtime` give for
+    taking the scenario services lazily.
+
+    ``differences`` and ``runs`` are handed through when the caller already owns them. The
+    preview runtime builds the scenario engine and its store for the reflection tools, so it
+    passes both here and the window reads the journal the merge dialog writes; a caller that
+    owns neither gets them built over the Activity Master's own connection.
+
+    Anything the engine would have to guess about returns ``None``: without pre-built objects
+    the family needs the scenario store on the same SQLite connection the Activity Master uses,
+    plus the two repositories the engine reads the other side of the diff from. No half-bound
+    service is handed out, because a window or a tool that shows a difference nobody can reopen
+    later is worse than the absent one. On the Postgres deployment the Activity Master is the
+    request-scoped proxy, so this is exactly the branch that answers ``None`` and neither the
+    window nor the id is mounted there -- the same SQLite-bound split that gives the deployed
+    runtime ``tracking.read`` without ``progress.read``.
+
+    Nothing in the engine is reconfigured beyond its documented constructor: the same
+    repository object, the same lifecycle API, the same central audit recorder.
+    """
+
+    if differences is None or runs is None:
+        if activities is None or wbs is None or relationships is None:
+            return None
+        connection = getattr(activities, "connection", None)
+        if not isinstance(connection, sqlite3.Connection):
+            return None
+        from construction_pm.scenario_diff import ScenarioDifferenceService
+        from construction_pm.scenario_repository import SQLiteScenarioRepository
+
+        store = SQLiteScenarioRepository(connection)
+        differences = ScenarioDifferenceService(
+            scenarios=store,
+            lifecycle=lifecycle_api,
+            wbs=wbs,
+            activities=activities,
+            relationships=relationships,
+            **({"clock": clock.now} if clock is not None else {}),
+            **({"audit": audit_recorder} if audit_recorder is not None else {}),
+        )
+        runs = store
+    from construction_pm.comparisons_api import ComparisonsService
+
+    return ComparisonsService(
+        differences=differences,
+        runs=runs,
+        **({"clock": clock.now} if clock is not None else {}),
+        audit_recorder=audit_recorder,
+    )
+
+
 def _build_comparisons_routes(
     *,
     activities: ActivityMasterRepository | None,
@@ -1027,53 +1098,35 @@ def _build_comparisons_routes(
     administration_api: AdministrationAPI | None,
     audit_recorder: CentralAuditRecorder | None,
     clock: Clock | None,
+    comparisons_service: Any | None = None,
 ) -> ComparisonsHttpRoutes | None:
     """Mount the Comparisons window, or not at all.
 
-    A recorded comparison is a persisted run, so the family needs the scenario store on the
-    same SQLite connection the Activity Master uses, plus the two repositories the engine
-    reads the other side of the diff from. Anything less returns ``None``: the routes are
-    absent and answer 404 through the lifecycle router, rather than a window that shows a
-    difference nobody can reopen later.
-
-    The scenario imports are inside the function, not at module scope, for the same reason
-    :mod:`construction_pm.preview.runtime` takes them lazily: ``scenario_diff`` resolves its
-    clock through ``construction_pm.preview.storage``, whose package ``__init__`` imports
-    that runtime, which imports *this* module. A module-level import here would make the
-    composition unimportable in that order.
-
-    Nothing in the engine is reconfigured beyond its documented constructor: the same
-    repository object, the same lifecycle API, the same central audit recorder.
+    The service comes from :func:`compose_comparisons_service` -- the family's only
+    construction site -- unless the deployment already built it there and hands it in, which
+    is what production does so the assistant's ``schedule.compare`` and the browser's window
+    answer from one object. Without one, the routes are absent and answer 404 through the
+    lifecycle router rather than serving a window over a store that cannot keep a run.
     """
 
-    if activities is None or wbs is None or relationships is None:
+    service = (
+        comparisons_service
+        if comparisons_service is not None
+        else compose_comparisons_service(
+            activities=activities,
+            wbs=wbs,
+            relationships=relationships,
+            lifecycle_api=lifecycle_api,
+            audit_recorder=audit_recorder,
+            clock=clock,
+        )
+    )
+    if service is None:
         return None
-    connection = getattr(activities, "connection", None)
-    if not isinstance(connection, sqlite3.Connection):
-        return None
-    from construction_pm.comparisons_api import ComparisonsService
-    from construction_pm.scenario_diff import ScenarioDifferenceService
-    from construction_pm.scenario_repository import SQLiteScenarioRepository
-
     from construction_pm.http.comparisons_routes import ComparisonsHttpRoutes as _Routes
 
-    store = SQLiteScenarioRepository(connection)
-    differences = ScenarioDifferenceService(
-        scenarios=store,
-        lifecycle=lifecycle_api,
-        wbs=wbs,
-        activities=activities,
-        relationships=relationships,
-        **({"clock": clock.now} if clock is not None else {}),
-        **({"audit": audit_recorder} if audit_recorder is not None else {}),
-    )
     return _Routes(
-        service=ComparisonsService(
-            differences=differences,
-            runs=store,
-            **({"clock": clock.now} if clock is not None else {}),
-            audit_recorder=audit_recorder,
-        ),
+        service=service,
         sessions=lifecycle_api,
         administration_api=administration_api,
         audit_recorder=audit_recorder,
@@ -1550,6 +1603,11 @@ def build_project_lifecycle_wsgi_app(
     p6_activity_step_api: P6ActivityStepReadAPI | None = None,
     document_api: DocumentAPI | None = None,
     external_application_api: ExternalApplicationAPI | None = None,
+    # The one Comparisons-window service, built by ``compose_comparisons_service`` at the
+    # runtime edge so the assistant's ``schedule.compare`` and ``/api/comparisons/*`` share it.
+    # Left ``None`` here means "compose it inside the mount", which is what every caller that
+    # never shows the assistant does; nobody gets a second instance of either.
+    comparisons_service: Any | None = None,
     tracking_read_api: TrackingReadAPI | None = None,
     tracking_resource_assignment_repository: P6ResourceAssignmentRepository | None = None,
     tracking_resource_repository: P6ResourceRepository | None = None,
@@ -1984,6 +2042,7 @@ def build_project_lifecycle_wsgi_app(
         administration_api=administration_api,
         audit_recorder=central_audit_recorder,
         clock=clock,
+        comparisons_service=comparisons_service,
     )
     # The summary register is read and written by the lifecycle router's own summarize slice,
     # so it is composed here rather than through an extra mount family.
