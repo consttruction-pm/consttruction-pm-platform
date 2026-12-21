@@ -193,13 +193,17 @@ def build_project_data_date_update_tool(
 
         # Build updated options preserving all existing values except data_date
         updated_options = ScheduleOptions(
-            mode=ScheduleMode(current_options.get("mode", "earliest")),
+            mode=ScheduleMode(current_options.get("mode", ScheduleMode.EARLIEST.value)),
             compute_total_float_type=TotalFloatCalculationType(
-                current_options.get("compute_total_float_type", "start_float")
+                current_options.get(
+                    "compute_total_float_type", TotalFloatCalculationType.START_FLOAT.value
+                )
             ),
             critical_activity_float_threshold=current_options.get("critical_activity_float_threshold", 0.0),
             critical_activity_path_type=CriticalActivityPathType(
-                current_options.get("critical_activity_path_type", "critical_float")
+                current_options.get(
+                    "critical_activity_path_type", CriticalActivityPathType.CRITICAL_FLOAT.value
+                )
             ),
             make_open_ended_activities_critical=current_options.get("make_open_ended_activities_critical", False),
             multiple_float_paths_enabled=current_options.get("multiple_float_paths_enabled", False),
@@ -209,13 +213,21 @@ def build_project_data_date_update_tool(
             multiple_float_paths_use_total_float=current_options.get("multiple_float_paths_use_total_float", True),
             min_float_to_preserve=current_options.get("min_float_to_preserve", 0),
             out_of_sequence_schedule_type=OutOfSequenceScheduleType(
-                current_options.get("out_of_sequence_schedule_type", "retained_logic")
+                current_options.get(
+                    "out_of_sequence_schedule_type", OutOfSequenceScheduleType.RETAINED_LOGIC.value
+                )
             ),
             start_to_start_lag_calculation_type=StartToStartLagCalculationType(
-                current_options.get("start_to_start_lag_calculation_type", "early_start")
+                current_options.get(
+                    "start_to_start_lag_calculation_type",
+                    StartToStartLagCalculationType.EARLY_START.value,
+                )
             ),
+            # Help v26 "Calendar for scheduling Relationship Lag" (engineering-v26 pages.txt:32043-32048, printed p. 78 of 187): "If you do not select a calendar, Successor Activity Calendar is used to calculate lag."
             relationship_lag_calendar=RelationshipLagCalendar(
-                current_options.get("relationship_lag_calendar", "project_default")
+                current_options.get(
+                    "relationship_lag_calendar", RelationshipLagCalendar.SUCCESSOR.value
+                )
             ),
             use_expected_finish_dates=current_options.get("use_expected_finish_dates", False),
             recalculate_resource_costs=current_options.get("recalculate_resource_costs", False),
@@ -234,7 +246,9 @@ def build_project_data_date_update_tool(
 
         updated_settings = ProjectScheduleSettings(
             scope=scope,
-            mode=AuthoritativeScheduleMode(settings.get("mode", "date_based")),
+            mode=AuthoritativeScheduleMode(
+                settings.get("mode", AuthoritativeScheduleMode.DATE_BASED.value)
+            ),
             project_calendar=CalendarReference(
                 calendar_id=settings["project_calendar"]["calendar_id"],
                 calendar_version=settings["project_calendar"]["calendar_version"],

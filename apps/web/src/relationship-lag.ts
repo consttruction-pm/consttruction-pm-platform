@@ -2,7 +2,7 @@
  * Client for the per-relationship "Calendar for scheduling Relationship Lag".
  *
  * Help G57535-02's Schedule Options dialog names four ways to calculate lag
- * (engineering pages.txt:32641-32646): the successor activity's calendar, the
+ * (engineering pages.txt:32043-32048): the successor activity's calendar, the
  * predecessor activity's calendar, the 24 Hour Calendar, or the Project Default
  * Calendar. The platform has long stored those four values for the whole project;
  * SCH-003 adds the per-relationship override the calculation core already reads,

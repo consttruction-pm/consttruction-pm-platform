@@ -4,15 +4,25 @@ import pytest
 
 from construction_pm.scheduling.calendar_context import RelationshipLagCalendar
 from construction_pm.scheduling.schedule_options import (
+    CriticalActivityPathType,
     OutOfSequenceScheduleType,
     PriorityListItem,
     PrioritySortOrder,
+    ScheduleMode,
     ScheduleOptions,
+    StartToStartLagCalculationType,
+    TotalFloatCalculationType,
 )
 
 
-def test_relationship_lag_calendar_defaults_to_project_default():
-    assert ScheduleOptions().relationship_lag_calendar is RelationshipLagCalendar.PROJECT_DEFAULT
+def test_relationship_lag_calendar_defaults_to_successor_per_help_v26():
+    """Help v26 (engineering-v26 pages.txt:32043-32048, printed p. 78 of 187):
+    "If you do not select a calendar, Successor Activity Calendar is used to
+    calculate lag."  calendar_context.py:163 resolves PROJECT_DEFAULT to the project
+    calendar, so an unselected field only means Successor when the shipped default
+    *is* Successor. The day-based engine used to claim otherwise.
+    """
+    assert ScheduleOptions().relationship_lag_calendar is RelationshipLagCalendar.SUCCESSOR
 
 
 @pytest.mark.parametrize("value", list(RelationshipLagCalendar))
@@ -149,3 +159,22 @@ def test_resource_list_preserves_ids_that_contain_commas():
 def test_resource_list_rejects_empty_duplicate_or_invalid_members(value):
     with pytest.raises(ValueError, match="resource_list"):
         ScheduleOptions(resource_list=value)
+
+
+def test_only_the_lag_calendar_default_follows_help_v26():
+    """One default moved; the rest of the option surface is untouched."""
+    options = ScheduleOptions()
+    assert options.mode is ScheduleMode.EARLIEST
+    assert options.compute_total_float_type is TotalFloatCalculationType.START_FLOAT
+    assert options.critical_activity_path_type is CriticalActivityPathType.CRITICAL_FLOAT
+    assert options.out_of_sequence_schedule_type is OutOfSequenceScheduleType.RETAINED_LOGIC
+    assert (
+        options.start_to_start_lag_calculation_type is StartToStartLagCalculationType.EARLY_START
+    )
+    assert options.data_date is None
+
+
+def test_an_explicit_project_default_choice_survives_the_flip():
+    """Only the unselected field changed, so Help's four names stay addressable."""
+    for value in RelationshipLagCalendar:
+        assert ScheduleOptions(relationship_lag_calendar=value).relationship_lag_calendar is value

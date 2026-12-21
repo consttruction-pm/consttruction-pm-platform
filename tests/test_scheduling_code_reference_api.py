@@ -65,3 +65,16 @@ def test_web_projection_keeps_gap_and_unverified_labels_distinct():
     assert "mapped_unverified" in requirement_statuses
     assert requirement_statuses <= {"mapped_unverified", "known_gap", "not_inventoried"}
     assert formula_statuses <= {"unverified", "known_gap", "edge_case_review_needed"}
+
+
+def test_schedule_options_schema_reports_the_help_v26_lag_default() -> None:
+    """The default the editor would preselect is the default Help documents.
+
+    Help v26 (engineering-v26 pages.txt:32043-32048, printed p. 78 of 187).
+    """
+    from construction_pm.scheduling.calendar_context import RelationshipLagCalendar
+
+    schema = build_scheduling_code_reference_payload()["schedule_options_schema"]
+    field = next(item for item in schema if item["name"] == "relationship_lag_calendar")
+    assert field["default"] == "SUCCESSOR_ACTIVITY_CALENDAR"
+    assert field["choices"] == [item.value for item in RelationshipLagCalendar]

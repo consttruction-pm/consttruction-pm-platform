@@ -65,6 +65,7 @@ async function scenario(id, name, body) {
     const details = (await body()) ?? {};
     scenarios.push({ id, name, status: "pass", at: new Date().toISOString(), durationMs: Date.now() - started, details });
     log(`  PASS ${id}. ${name}`);
+    return details;
   } catch (error) {
     scenarios.push({ id, name, status: "fail", at: new Date().toISOString(), durationMs: Date.now() - started, error: String(error?.message ?? error) });
     log(`  FAIL ${id}. ${name}: ${error?.message ?? error}`);
