@@ -64,7 +64,9 @@ something the sheet does correctly: `classic: --cp-ui-critical="#c0392b" is not 
 product miss of the same family the first four runs had been finding. Run 50911258153 proved that fifth repair
 too — scenario 07 executed and passed with the painted read — got through 08, 09 and 10 for the first time, and
 then stopped on 11 with `dark skin text Not available=2.88 below 4.5`, a number that was not about a dark skin
-and a message that named no element, which is what the sixth repair is about.
+and a message that named no element, which is what the sixth repair is about. Run 50917893445 proved that sixth
+repair: all twelve scenarios green on `d3a43dfdf`, and the reload sweep that had failed now prints the repaired
+placeholder as `painted=#5f6b7a@#f7f9fc=5.14` with an empty offender list.
 
 ## The product repair
 
@@ -392,6 +394,33 @@ a colour that has to beat the same 4.5:1 the failing sample was graded at.
   579 552 bytes at `sha256 2ef8b80102ba9f51a082afa5abf415470160eb7b22a5f0b167aecc7a4eb8c473`, and the mutation
   gate — which rewrites the served sheet and must restore it — ended `restored=byte-identical` with the mirror
   still equal, which is the same check `cmp` gives without needing a second tool.
+
+## The witness that closed the unit — run 50917893445, GREEN
+
+`node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs …/workspace-theme-contrast-v26 --expect=d3a43dfdf…`
+
+```
+FILE workspace-theme-contrast-v26/report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0
+     gitHead=d3a43dfdf testedCodeSha=d3a43dfdf capturedAt=2026-12-21T22:48:10.019Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=d3a43dfdf
+```
+
+Both jobs succeeded (`plan`, `witness (workspace-theme-contrast-v26.mjs)`); the artifact
+`workspace-theme-contrast-v26.mjs-witness-ci-50917893445` is 4 713 023 bytes over 11 screenshots, the preview
+server log and the harness log; `exceptions=0 consoleErrors=0 apiFailures=0`. Nine dispatches in total, eight
+witnesses and one refused at `plan` for a missing `.mjs` suffix.
+
+The claim this row makes rests on two numbers from that artifact rather than on the local arithmetic. The reload
+sweep that stopped the previous run graded 30 text pairs on graphite after reload with `offenders=[]`, and its
+second-lowest line is the exact element run 50911258153 named: `Not available #cp-details on
+<span.cp-detail-value.is-empty> css=rgb(95, 107, 122) painted=#5f6b7a@#f7f9fc=5.14/1surfaces min 4.5`. That is a
+served-browser measurement of the repaired placeholder on the paper the red sample landed on, which is why this
+unit's sixth repair is closed by a witness instead of by `ws010-colour-check.mjs` alone. And the six default-skin
+text sweeps now each measure 45 pairs at the same min 5.14, while the six UI sweeps stand at 4.16 / 9.90 / 9.03 /
+6.07 / 7.93 / 7.98 against the 3.0 floor — so classic remains the tightest surface pairing and still clears it.
+The white field box (`#5f6b7a` on `#fff`, 5.44:1) stays the one premise of the sixth repair that is arithmetic
+only, because the served identity strip renders the transparent variant; it is graded in the test file, and the
+next skin sweep that samples a non-identity empty field closes it the same way this one did.
 
 ## Scripts here
 
