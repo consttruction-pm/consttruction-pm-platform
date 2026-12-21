@@ -9014,13 +9014,13 @@ a new character." - and its only footer reads "Page 72 of 187". Page 38 of that 
 Notice tab, and the numbered "Click the General tab, then type a new code separator character"
 procedure sits in a different document part at "Page 5 of 49". The same build's Admin Preferences
 General-tab notice already cites ch. 14 printed p. 72 for that clause, so the shipped note contradicted
-its own dialog. All six sites (`apps/web/src/workspace-dialogs.ts:3148-3156`, the file staying 4,583
+its own dialog. All six sites (`apps/web/src/workspace-dialogs.ts:3155-3163`, the file staying 4,583
 lines) now print 72, and `workspace-code-dictionary.test.ts` grew a 23rd leg (blob `fc7f469d9af`,
 +64 lines) that renders each note branch in both locales, finds the corpus chunk defining the field,
 and fails if the two halves print different pages or if the printed page is not the one that chunk's
 own footer names. Four stale server-side citations on the same path were repaired too
 (`p6_data_limits.py:413-429` for the owner exemption and `:153-164` for the depth error codes, in
-`workspace-code-dictionary.ts`, `workspace-permissions.ts:77` and `main.ts:5060`).
+`workspace-code-dictionary.ts`, `workspace-permissions.ts:77` and `main.ts:5097`).
 
 **What the six scenarios prove.** 01: the General tab paints the separator field blank with
 `maxlength=1` under `Revision 0`, and the Data Limits tab paints 13 fields of which the five *Code tree
@@ -9037,7 +9037,7 @@ separator "." is what gives a value its levels (Help p. 72); this one is level 1
 tab allows 2 levels for this code tree." - one measurement beside the other, on 2 dictionary reads and
 0 POSTs, with the table holding only the two `ACTIVITY`-area codes. 04: with `A.B.C` typed the note
 *stays* on the level-1 sentence while the field already holds `A.B.C`, because the note derives from
-the state draft and `main.ts:5070`/`:5080` write that draft only on submit; the press then paints the
+the state draft and `main.ts:5107`/`:5117` write that draft only on submit; the press then paints the
 refusal ("This value's code separator segments pass the level the Data Limits tab allows this code
 tree. Shorten the value or raise the ceiling in Admin Preferences.") on the same frame as the branch
 that says the separator "splits this value into 3 levels (Help p. 72)" and "every session but the
@@ -9045,7 +9045,7 @@ platform owner's, which no ceiling binds" - 0 POSTs, draft kept, window open, no
 ceiling must not bind depth 2, so the form is filled at `A.B` with the Name left blank: the guard stops
 on the field ("Fill every required field before storing the code.", `workspace-code-dictionary.ts:240`),
 sends 0 POSTs, and the note settles on "splits this value into 2 levels (Help p. 72)" - the only stable
-paint of that branch, since the accepted path resets the draft at `main.ts:5105`. The same draft with a
+paint of that branch, since the accepted path resets the draft at `main.ts:5142`. The same draft with a
 Name goes out as `{"code_id":"LINE4OK","subject_area":"PROJECT","scope_kind":"GLOBAL","scope_key":"cubi-preview-tenant","values":[{"value_id":"OK","value":"A.B",…}]}`,
 is reported as "Stored the project code LINE4OK. The dictionary read returned it, so it is listed
 above.", lists the cell as `A.B — two levels inside a ceiling of two` under `data-code-value="OK"`, and
