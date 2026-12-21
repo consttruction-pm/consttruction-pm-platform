@@ -9623,6 +9623,15 @@ and `e2e/witness-control.test.mjs` 18 pass, and the harness blob is unchanged at
 HEAD` still names exactly the three paths this unit owns: this harness, `workspace-code-dictionary.test.ts`,
 and this register.
 
+The fifteenth dispatch answers that gate on the tree it was spent for. `line5-browser-witness.yml` run
+50909478068, dispatched with `sha=4f4e455e3` and `harness=activity-usage-spreadsheet-top-v26.mjs`, answers
+`verdict=GREEN status=passed scenarios=7 pass=7 fail=0 gitHead=4f4e455e3 testedCodeSha=4f4e455e3
+capturedAt=2026-12-21T22:02:13.613Z` with `VERDICT ok artifacts=1 red=0 fixtures_skipped=0` and PASS on ids
+01-07, so the seventh-merge green at `952b6560f` is superseded rather than relied on: the witness now certifies
+the same `gitHead` and `testedCodeSha` that carries #2671's consent tab, and the plan job's
+`verified_tested_code_sha == requested_sha` guard passed on that value. The
+`witness (activity-usage-spreadsheet-top-v26.mjs)` job ran 22:01:33Z to 22:02:52Z.
+
 ## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
 
 **What this row witnesses.** Row 84 recorded that S8 of `apps/web/e2e/projects-scenario-e2e.mjs` (3,407
