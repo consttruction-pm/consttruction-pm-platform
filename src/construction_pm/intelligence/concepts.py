@@ -886,6 +886,43 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
         ("ट्रैकिंग दृश्य", "ट्रैकिंग तालिका", "गतिविधि ट्रैकिंग"),
         en=("tracking view", "tracking table", "activity tracking", "tracking overview"),
     ),
+    # The Comparisons window is the fourth schedule-shaped surface, and it needs its own subject
+    # word for two reasons. ``project.comparison`` is already the id an engineer reaches when the
+    # question is how two projects or a baseline differ, and ``scenario.read_reflection`` owns the
+    # word for the reflection itself. What this concept names is the grid between them: the rows
+    # the window labels Added, Updated, Not in Reflection and Duplicate, and the recorded runs that
+    # bank one observation of them. No alias here repeats the Persian ``بازتاب`` or the English
+    # "reflection" on purpose -- that word is the link read's head word, and publishing it as a
+    # part of an alias here would turn a clean "what is this reflection" sentence into a two-way
+    # ambiguity, which is the same exposure the ``activity_table`` note above refuses.
+    #
+    # Two further spellings are refused for the identical parts-index reason, and both were
+    # measured rather than guessed. Persian ``جدول مقایسه`` published the bare ``مقایسه``
+    # ("comparison"), and with it present a bid question -- ``مقایسه پیشنهادهای خرید`` -- reached
+    # ``schedule.compare`` and asked for a reflection id instead of ``procurement.bid_compare`` over
+    # the booted preview catalog. English "comparison grid" published "comparison", which
+    # ``project.comparison`` already owns, and did the same to the Latin sentence. What is left says
+    # the same thing through words no other concept claims, and
+    # ``tests/test_intelligence_language_engine.py`` pins both bid sentences on both catalogs.
+    _concept(
+        "schedule_difference",
+        "schedule",
+        "Schedule difference",
+        "The difference set the Comparisons window shows between a project and one of its "
+        "reflections: added, updated, not-in-reflection and duplicate rows over the project, "
+        "WBS, milestones, activities and relationships, with the recorded runs that bank one "
+        "observation of that grid.",
+        ("اختلاف زمان‌بندی", "جدول اختلاف"),
+        ("فرق الجدولة", "جدول الفرق"),
+        ("plan farkı", "fark tablosu"),
+        ("différence de planning", "tableau de différence"),
+        ("Plandifferenz", "Differenztabelle"),
+        ("diferencia de plan", "tabla de diferencia"),
+        ("различие плана", "таблица различий"),
+        ("进度差异", "差异表"),
+        ("योजना अंतर", "अंतर तालिका"),
+        en=("schedule difference", "difference grid", "difference rows"),
+    ),
     # The Activity Table is the third activity-shaped surface, and the generic ``activity``
     # concept above already belongs to the tools that write a row, assign it a calendar or
     # bind it to a resource. A sentence that asks to *see* the table therefore needs its own

@@ -59,6 +59,9 @@ def _dto(expense: P6Expense) -> dict[str, Any]:
             "remaining_cost": decimal(expense.remaining_cost),
             "currency": expense.currency,
             "note": expense.note,
+            "vendor": expense.vendor,
+            "auto_compute_actuals": expense.auto_compute_actuals,
+            "at_completion_cost": decimal(expense.costs.at_completion_cost),
         },
     }
 
@@ -73,7 +76,9 @@ class P6ExpenseAPI:
     def create(self, expense: P6Expense, *, auth_context: AuthorizationContext) -> dict[str, Any]:
         _require_scope(expense.scope, auth_context)
         _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_WRITE)
-        return _dto(self.service.save(expense))
+        # Help fills a remaining cost that was never supplied and keeps a supplied
+        # one as the user's override (pages.txt:40234-40236).
+        return _dto(self.service.save(expense.with_costs_resolved()))
 
     def get(
         self,

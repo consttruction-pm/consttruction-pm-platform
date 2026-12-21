@@ -82,6 +82,7 @@ from construction_pm.knowledge.runtime import compose_knowledge_services
 from construction_pm.knowledge.sqlite_store import SqliteKnowledgeStore
 from construction_pm.ai_action_report_intelligence_tools import ReportToolDependencies
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
+from construction_pm.ai_action_schedule_tools import ScheduleCompareDependencies
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
 from construction_pm.ai_action_runtime import (
     AIActionProposal,
@@ -174,6 +175,7 @@ from construction_pm.p6_earned_value_defaults import (
 from construction_pm.resource_security import resource_security_from_connection
 from construction_pm.http.production_composition import (
     build_project_lifecycle_wsgi_app,
+    compose_comparisons_service,
     compose_tracking_read_api,
     compose_update_progress_service,
 )
@@ -1903,6 +1905,10 @@ class PreviewRuntime:
     scenario_service: object | None = None
     scenario_differences: object | None = None
     scenario_merge: object | None = None
+    # Carried for the same reason: the Comparisons window's mount and the assistant's
+    # ``schedule.compare`` are served by this one object, so a test can prove the identity
+    # instead of trusting a comment.
+    comparisons_service: object | None = None
 
     def close(self) -> None:
         self.connection.close()
@@ -2452,6 +2458,28 @@ def open_preview_runtime(
         clock=PreviewClock().now,
         audit=central_audit_recorder,
     )
+    # The Comparisons service is composed here, at the family's only construction site, so the
+    # window's mount below and the assistant's ``schedule.compare`` above answer from one object.
+    # A recorded comparison is a persisted run, so two instances would be two authorities over one
+    # journal of runs -- the same reason the tracking projection and the progress service are built
+    # outside the assistant gate. The preview runtime already owns the scenario engine and its
+    # store, so both are handed through instead of rebuilt: the difference the window shows is the
+    # difference the merge dialog computed, over the store the reflection tools read back.
+    preview_comparisons_service = compose_comparisons_service(
+        activities=repositories.activities,
+        wbs=repositories.wbs,
+        relationships=repositories.relationships,
+        lifecycle_api=lifecycle_api,
+        audit_recorder=central_audit_recorder,
+        clock=PreviewClock(),
+        differences=scenario_differences,
+        runs=scenario_store,
+    )
+    ai_schedule_compare_dependencies = (
+        ScheduleCompareDependencies(comparisons=preview_comparisons_service)
+        if preview_comparisons_service is not None
+        else None
+    )
     change_claim_repository = SQLiteChangeClaimRepository(connection)
     change_claim_api = ChangeClaimAPI(
         service=ChangeClaimService(change_claim_repository),
@@ -2864,6 +2892,9 @@ def open_preview_runtime(
                     audit=ai_audit_dependencies,
                     knowledge=ai_knowledge_dependencies,
                     progress=ai_progress_dependencies,
+                    # The same Comparisons service the window below is mounted on, so an answered
+                    # difference is one the browser can reopen from the run register.
+                    schedule_compare=ai_schedule_compare_dependencies,
                 ),
                 project_plan_tool,
             ),
@@ -3047,6 +3078,8 @@ def open_preview_runtime(
     )
     app = build_project_lifecycle_wsgi_app(
         lifecycle_api=lifecycle_api,
+        # One Comparisons service for both surfaces: this mount and the assistant tool above.
+        comparisons_service=preview_comparisons_service,
         snapshot_repository=repositories.snapshots,
         calendar_registry_factory=lambda: build_calendar_registry(connection),
         calculation_context_repository=repositories.contexts,
@@ -3398,6 +3431,7 @@ def open_preview_runtime(
         scenario_service=scenario_service,
         scenario_differences=scenario_differences,
         scenario_merge=scenario_merge,
+        comparisons_service=preview_comparisons_service,
     )
 
 

@@ -11,6 +11,7 @@ import {
   deleteExpense,
   loadCostAccounts,
   loadExpenses,
+  mountWorkspaceExpensesPage,
   saveCostAccount,
   saveExpense,
   setDefaultCostAccount,
@@ -33,6 +34,9 @@ const EXPENSE = {
   planned_amount: "1250.50",
   actual_amount: null,
   remaining_amount: "1250.50",
+  at_completion_amount: null,
+  vendor: null,
+  auto_compute_actuals: false,
   note: null,
   revision: 3,
 };
@@ -96,6 +100,8 @@ function expenseInput(overrides: Partial<ExpenseInput> = {}): ExpenseInput {
     plannedCost: "1250.50",
     actualCost: null,
     remainingCost: "1250.50",
+    vendor: null,
+    autoComputeActuals: false,
     currency: "USD",
     note: null,
     ...overrides,
@@ -133,6 +139,9 @@ test("expense list reads the p6-cost-api contract and preserves stored fields", 
     plannedCost: "1250.50",
     actualCost: null,
     remainingCost: "1250.50",
+    atCompletionCost: null,
+    vendor: null,
+    autoComputeActuals: false,
     currency: "USD",
     note: null,
     revision: 3,
@@ -170,6 +179,8 @@ test("expense list fails closed on a foreign contract or malformed row", async (
     [{ revision: 0 }, "INVALID_EXPENSE_RECORD"],
     [{ revision: "3" }, "INVALID_EXPENSE_RECORD"],
     [{ accrual_type: "SOMETIMES" }, "INVALID_EXPENSE_RECORD"],
+    [{ auto_compute_actuals: "yes" }, "INVALID_EXPENSE_RECORD"],
+    [{ at_completion_amount: "1 250.50" }, "INVALID_EXPENSE_RECORD"],
   ];
   for (const [override, code] of cases) {
     const result = await loadExpenses(
@@ -195,6 +206,8 @@ test("expense create posts trimmed identity, references and decimal text", async
     plannedCost: " 1250.50 ",
     actualCost: null,
     remainingCost: "1250.50",
+    vendor: null,
+    autoComputeActuals: false,
     currency: " USD ",
     note: null,
   });
@@ -214,6 +227,8 @@ test("expense create posts trimmed identity, references and decimal text", async
     planned_amount: "1250.50",
     actual_amount: null,
     remaining_amount: "1250.50",
+    vendor: null,
+    auto_compute_actuals: false,
     note: null,
   });
   assert.equal(typeof log.posts[0].idempotencyKey, "string");
@@ -246,6 +261,8 @@ test("expense edit patches the record with the expected revision", async () => {
     planned_amount: "1250.50",
     actual_amount: null,
     remaining_amount: "1250.50",
+    vendor: null,
+    auto_compute_actuals: false,
     note: null,
     expected_revision: 3,
   });
@@ -426,4 +443,136 @@ test("cost account delete sends the expected revision", async () => {
     path: "/api/projects/project-1/cost/accounts/CA-CIVIL",
     request: { expected_revision: 2 },
   }]);
+});
+
+test("Help's vendor and auto-compute fields survive the round trip and at-completion cost is read", async () => {
+  const log = calls();
+  const withHelp = {
+    ...EXPENSE,
+    at_completion_amount: "2500.00",
+    vendor: " Pars Concrete ",
+    auto_compute_actuals: true,
+  };
+  const read = await loadExpenses(transportWith({ ok: true, data: listEnvelope("expenses", [withHelp]) }, log), CONTEXT);
+  assert.equal(read.ok, true);
+  if (!read.ok) return;
+  assert.equal(read.data[0].atCompletionCost, "2500.00");
+  assert.equal(read.data[0].vendor, "Pars Concrete");
+  assert.equal(read.data[0].autoComputeActuals, true);
+  const saved = await saveExpense(transportWith({ ok: true, data: withHelp }, log), CONTEXT, expenseInput({
+    vendor: " Pars Concrete ",
+    autoComputeActuals: true,
+  }));
+  assert.equal(saved.ok, true);
+  assert.deepEqual(log.posts[log.posts.length - 1].request, {
+    expense_id: "EXP-100",
+    name: "Concrete pump rental",
+    category: "equipment",
+    currency: "USD",
+    activity_id: "A120",
+    wbs_id: null,
+    cost_account_id: "CA-CIVIL",
+    expense_date: "2026-10-01",
+    accrual_type: "START",
+    planned_amount: "1250.50",
+    actual_amount: null,
+    remaining_amount: "1250.50",
+    vendor: "Pars Concrete",
+    auto_compute_actuals: true,
+    note: null,
+  });
+});
+
+test("a blank vendor is stored as nothing rather than an empty string", () => {
+  const payload = buildExpensePayload(expenseInput({ vendor: "   " }));
+  assert.equal(payload.vendor, null);
+  assert.equal(payload.auto_compute_actuals, false);
+});
+
+/** The register page rendered against a host that only keeps its markup. */
+function mountHost(): { host: HTMLElement; settle: () => Promise<void> } {
+  const host = {
+    dataset: {} as Record<string, string>,
+    innerHTML: "",
+    addEventListener: () => undefined,
+    querySelectorAll: () => [] as unknown[],
+    querySelector: () => null,
+  };
+  const settle = async (): Promise<void> => {
+    for (let pass = 0; pass < 40; pass += 1) await Promise.resolve();
+  };
+  return { host: host as unknown as HTMLElement, settle };
+}
+
+function routedTransport(record: Record<string, unknown>, log: Calls = calls()): ApiTransport {
+  const answer = <T,>(data: T): ApiResult<T> => ({ ok: true, data });
+  return {
+    async get(path) {
+      log.gets.push(path);
+      const expenses = path.includes("/expenses");
+      return answer({
+        contract_version: COST_API_VERSION,
+        ...(expenses ? { expenses: [record] } : { cost_accounts: [ACCOUNT] }),
+      }) as ApiResult<never>;
+    },
+    async post(path, request, _context, idempotencyKey) {
+      log.posts.push({ path, request, idempotencyKey });
+      return answer({}) as ApiResult<never>;
+    },
+    async patch(path, request) {
+      log.patches.push({ path, request });
+      return answer({}) as ApiResult<never>;
+    },
+    async delete(path, request) {
+      log.deletes.push({ path, request });
+      return answer({}) as ApiResult<never>;
+    },
+  };
+}
+
+function rowCells(html: string): string[] {
+  const row = html.match(/<tr data-expense-row[\s\S]*?<\/tr>/);
+  assert.ok(row, "the register renders the expense row");
+  return [...row[0].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((cell) => cell[1].trim());
+}
+
+test("the register prints Help's at-completion, vendor and auto-compute columns", async () => {
+  const log = calls();
+  const record = {
+    ...EXPENSE,
+    at_completion_amount: "2500.00",
+    vendor: "Pars Concrete",
+    auto_compute_actuals: true,
+  };
+  const { host, settle } = mountHost();
+  mountWorkspaceExpensesPage(host, {
+    transport: routedTransport(record, log),
+    context: CONTEXT,
+    locale: "en",
+    canWrite: true,
+    activities: [],
+    wbsNodes: [],
+  });
+  await settle();
+  assert.match(host.innerHTML, /<th>At Completion Cost<\/th>/);
+  assert.match(host.innerHTML, /<th>Vendor<\/th>/);
+  assert.match(host.innerHTML, /<th>Auto Compute Actuals<\/th>/);
+  const cells = rowCells(host.innerHTML);
+  // Currency keeps index 9 so the browser witness's positional reads stay valid.
+  assert.equal(cells[9], "USD");
+  assert.deepEqual(cells.slice(10, 13), ["2500.00", "Pars Concrete", "Yes"]);
+
+  const fa = mountHost();
+  mountWorkspaceExpensesPage(fa.host, {
+    transport: routedTransport(record),
+    context: CONTEXT,
+    locale: "fa",
+    canWrite: true,
+    activities: [],
+    wbsNodes: [],
+  });
+  await fa.settle();
+  assert.match(fa.host.innerHTML, /<th>فروشنده<\/th>/);
+  assert.match(fa.host.innerHTML, /<th>محاسبهٔ خودکار واقعی<\/th>/);
+  assert.deepEqual(rowCells(fa.host.innerHTML).slice(10, 13), ["2500.00", "Pars Concrete", "بله"]);
 });

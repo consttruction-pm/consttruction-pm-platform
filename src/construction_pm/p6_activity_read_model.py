@@ -76,6 +76,11 @@ def _expense_dto(item: P6Expense) -> dict[str, Any]:
         "actual_cost": _decimal(item.actual_cost),
         "remaining_cost": _decimal(item.remaining_cost),
         "currency": item.currency,
+        # Help's Expenses tab lists these three beside the amounts above
+        # (pages.txt:40237-40244). At completion is derived, never stored.
+        "at_completion_cost": _decimal(item.costs.at_completion_cost),
+        "vendor": item.vendor,
+        "auto_compute_actuals": item.auto_compute_actuals,
     }
 
 

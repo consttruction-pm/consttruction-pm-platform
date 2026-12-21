@@ -388,7 +388,46 @@ class JobServiceRunResult:
         return {"state": self.state, "detail": self.detail}
 
 
-JobDispatcher = Callable[[JobService, Sequence[str]], JobServiceRunResult]
+@dataclass(frozen=True)
+class JobServiceRunContext:
+    """Who the run is happening as, and where its identity came from.
+
+    The reference product runs a job service on its own server, under the identity the row stores:
+    "Application User Login Name: Lists the login name for the user running the job" (Ch.14 line
+    32793), and Ch.11 tells the operator to "Be sure that this user has appropriate rights to perform
+    the job" (line 23589). CUBI holds no credential for that login and no job-service server to run
+    under it -- "The Job Service Server component must be installed to use the Job Services feature.
+    Also, using the Job Services feature requires the appropriate level of security" (Ch.11 lines
+    23560-23562) -- so the only principal this deployment can run an engine as is the one the platform
+    already authenticated. Minting authority from a stored login string would let any profile that can
+    write a row run a service as somebody who cannot.
+
+    So a tick that arrives with a session runs the engines as that session, with every one of the
+    engine's own gates in front of it; a tick that arrives without one gets
+    ``JOB_SERVICE_SERVER_COMPONENT_NOT_INSTALLED``, which is what the reference product's own Last Run
+    Status reports when its server is missing. Running as the operator rather than as the row's
+    Application User Login is a deliberate divergence, recorded as such in the parity register.
+    """
+
+    session_id: str | None = None
+    tenant_id: str = ""
+    actor_user_id: str = ""
+
+    @property
+    def anonymous(self) -> bool:
+        """No session and no named principal: nobody this deployment could run an engine as."""
+
+        return not self.session_id and not self.actor_user_id
+
+
+#: What one run knows beyond the row and its targets. A leg that calls an engine needs its principal
+#: from here; a leg that computes without one (a deployment that installed its own server) can ignore
+#: it, which is why it arrives as an argument rather than as constructor state.
+RunContext = JobServiceRunContext
+
+JobDispatcher = Callable[
+    [JobService, Sequence[str], "JobServiceRunContext"], JobServiceRunResult
+]
 
 #: The reasons a stored row can report at the tick without an HTTP status of its own. None of them is
 #: a refusal of the *request*: the write that produced the row was allowed, and the row simply has
@@ -684,12 +723,24 @@ class JobServiceService:
             return "JOB_SERVICE_EXPORT_TARGET_REQUIRED"
         return None
 
-    def run_now(self, tenant_id: str, job_num: int) -> dict[str, Any]:
-        """Run the service once, now, through the engine that already owns the work."""
+    def run_now(
+        self,
+        tenant_id: str,
+        job_num: int,
+        *,
+        context: JobServiceRunContext | None = None,
+    ) -> dict[str, Any]:
+        """Run the service once, now, through the engine that already owns the work.
+
+        ``context`` is who the run happens as. With no dispatcher at all, or with one whose legs need
+        a principal and none given, the row records
+        ``JOB_SERVICE_SERVER_COMPONENT_NOT_INSTALLED`` rather than an ``OK`` nobody earned.
+        """
 
         job = self.job(tenant_id, job_num)
         now = self._clock()
         projects = self._project_ids(job)
+        run_as = context or JobServiceRunContext(tenant_id=tenant_id)
         blocker = self._run_blocker(job, projects)
         if blocker is not None:
             # The row is complete enough to store but cannot run. Ch.11's procedure reports this in the
@@ -697,16 +748,19 @@ class JobServiceService:
             # from the last job run" (line 23589) — so the reason is recorded rather than raised: the
             # operator sees why the scheduled job did nothing.
             ran = JobServiceRunResult("refused", blocker)
-        elif self._dispatcher is None:
+        elif self._dispatcher is None or (
+            getattr(self._dispatcher, "requires_principal", False) and run_as.anonymous
+        ):
             # The reference product needs its own server for this: "The Job Service Server
             # component must be installed to use the Job Services feature." (line 23560). CUBI
-            # has no such component in this deployment, so an unwired dispatcher is reported as
-            # what it is instead of storing a run that never happened.
+            # has no such component in this deployment, so an unwired dispatcher -- or one whose
+            # legs authorize through the platform and have been handed no principal -- is
+            # reported as what it is instead of storing a run that never happened.
             ran = JobServiceRunResult(
                 "refused", "JOB_SERVICE_SERVER_COMPONENT_NOT_INSTALLED"
             )
         else:
-            ran = self._dispatcher(job, projects)
+            ran = self._dispatcher(job, projects, run_as)
             if not isinstance(ran, JobServiceRunResult):
                 raise JobServiceError("JOB_SERVICE_DISPATCHER_SHAPE")
         edited = replace(
@@ -745,7 +799,12 @@ class JobServiceService:
                 due.append(job)
         return due
 
-    def run_due(self, tenant_id: str) -> dict[str, Any]:
+    def run_due(
+        self,
+        tenant_id: str,
+        *,
+        context: JobServiceRunContext | None = None,
+    ) -> dict[str, Any]:
         """The deployment's stand-in for the Job Service Server: run every job that is due.
 
         Ch.11 gives the schedule to the server rather than the dialog — "If a job does not run as
@@ -754,9 +813,16 @@ class JobServiceService:
         reference product does not have. Each job goes through :meth:`run_now`, the only path that
         writes Last Run, so a job the dispatcher refused is recorded as refused instead of reported
         as a run.
+
+        ``context`` carries the principal the engines are asked to act for. The served tick has one
+        (the caller of ``POST /p6/job-services/run-due``); a cron with no session gets the
+        server-component refusal, because CUBI cannot run a row as the login stored on it.
         """
 
-        results = [self.run_now(tenant_id, job.job_num) for job in self.due(tenant_id)]
+        results = [
+            self.run_now(tenant_id, job.job_num, context=context)
+            for job in self.due(tenant_id)
+        ]
         return {
             "contract_version": P6_JOB_SERVICE_CONTRACT,
             "checked": len(results),
@@ -799,8 +865,10 @@ __all__ = [
     "P6_JOB_SERVICE_CONTRACT",
     "RUN_JOB_MODES",
     "InMemoryJobServiceRegister",
+    "JobDispatcher",
     "JobService",
     "JobServiceError",
+    "JobServiceRunContext",
     "JobServiceRunResult",
     "JobServiceService",
     "JobServiceTarget",

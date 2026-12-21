@@ -1150,6 +1150,53 @@ class AdministrationApplicationService:
             "text_hash": notice.text_hash if notice else "",
         }
 
+    def email_consent_notice(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        consent_type: str,
+        recipients: tuple[str, ...],
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        """Email on the Status of User Acceptance tab.
+
+        ch.12 printed p.3: "To email users who have rejected or not responded to
+        a consent notice click Email." The audience is a read this service cannot
+        do on its own - a user who never answered has no answer row, so naming
+        them needs the user directory, which the API layer owns - so the names
+        arrive already chosen and this owns the authority over the write: the
+        admin ceiling, the actor, the type. Nothing is sent and the receipt says
+        so, because CUBI has no mail transport.
+        """
+
+        self._check(context, tenant_id, project_id, Permission.PROJECT_ADMIN)
+        if actor_id != context.user_id:
+            raise AdministrationAuthorizationError("ADMIN_ACTOR_MISMATCH")
+        if consent_type not in CONSENT_TYPES:
+            raise AdministrationPersistenceError("INVALID_ADMIN_CONSENT_TYPE")
+        named = tuple(dict.fromkeys(user_id for user_id in recipients if user_id.strip()))
+        with self.transaction_manager.transaction():
+            recorded = self.store.record_consent_email_request(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                consent_type=consent_type,
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+                recipients=named,
+            )
+        return {
+            "emailed": False,
+            "delivered": False,
+            "transport": "none",
+            "consent_type": consent_type,
+            "label": CONSENT_TYPE_LABELS[consent_type],
+            "recipients": recorded,
+            "recipient_ids": list(named),
+        }
+
     def forget_all_consent_acceptance(
         self,
         *,

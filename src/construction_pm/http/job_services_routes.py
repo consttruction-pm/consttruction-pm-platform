@@ -56,6 +56,7 @@ from ..backend_p0.models import BackendScope
 from ..job_services import (
     P6_JOB_SERVICE_CONTRACT,
     JobServiceError,
+    JobServiceRunContext,
     JobServiceService,
 )
 from ..privilege_gates import (
@@ -223,6 +224,7 @@ class JobServicesHttpRoutes:
                 tenant_id=tenant_id,
                 session=session,
                 query=split.query,
+                session_id=session_id,
             )
         if verb != "GET":
             return self._method_not_allowed()
@@ -265,6 +267,7 @@ class JobServicesHttpRoutes:
         tenant_id: str,
         session: Any,
         query: str,
+        session_id: str = "",
     ) -> tuple[int, dict[str, str], bytes]:
         payload, error = _json_body(body)
         if error is not None:
@@ -280,6 +283,8 @@ class JobServicesHttpRoutes:
                 tenant_id=tenant_id,
                 tail=tail,
                 query=query,
+                session=session,
+                session_id=session_id,
             )
         except JobServiceError as exc:
             self._record_refusal(exc, action=action, tenant_id=tenant_id, session=session)
@@ -305,6 +310,8 @@ class JobServicesHttpRoutes:
         tenant_id: str,
         tail: list[str],
         query: str,
+        session: Any = None,
+        session_id: str = "",
     ) -> dict[str, Any]:
         if action == "add":
             return self._service.add(
@@ -330,7 +337,20 @@ class JobServicesHttpRoutes:
         if action == "run_due":
             # The tick addresses the dictionary rather than a row, so it is answered before any job
             # number is parsed: reading "run-due" as a number is what made this route unreachable.
-            return self._service.run_due(tenant_id)
+            #
+            # The caller of the tick is who the engines act as. Ch.14 prints "Application User Login
+            # Name: Lists the login name for the user running the job" (line 32793), but CUBI holds no
+            # credential for a stored login and no Job Service Server to run under it, so the
+            # authenticated caller is the only principal this deployment can honestly use; the
+            # divergence is recorded in the parity register rather than papered over by minting one.
+            return self._service.run_due(
+                tenant_id,
+                context=JobServiceRunContext(
+                    session_id=session_id or str(getattr(session, "session_id", "") or ""),
+                    tenant_id=tenant_id,
+                    actor_user_id=str(getattr(session, "user_id", "") or ""),
+                ),
+            )
         if not tail:
             raise JobServiceError("JOB_SERVICE_BODY_INVALID", {"action": action})
         job_num = _job_num(tail[0])

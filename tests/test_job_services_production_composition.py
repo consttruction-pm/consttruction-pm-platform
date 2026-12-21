@@ -20,8 +20,10 @@ So this file pins the mount decision, then drives the real composed application:
   deployed ``ROUTE_NOT_FOUND`` — rather than a dialog that paints Add and then writes without a decision;
 * boot creates no table on PostgreSQL, because migration step 67 owns ``p6_job_service``, while the
   SQLite branch still builds its own schema in its constructor;
-* the injected dispatcher is absent on purpose, so a scheduled run records
-  ``JOB_SERVICE_SERVER_COMPONENT_NOT_INSTALLED`` in the row's Last Run Status instead of executing;
+* the composition injects the leg dispatcher, so a due run reaches ``POST /p6/apply-actuals/run`` and
+  ``POST /p6/summarize`` as the caller of the tick, and refuses a service type with no reachable engine
+  by name instead of reporting it as executed; a Summarize row is run end-to-end here and its rollup is
+  read back from the register, so the row's ``OK`` is the engine's answer rather than this file's;
 * the route the profile matrix is asked about is ``global.administer_job_services`` at v26 page 485, and
   a profile denial does not fall through to the coarse role.
 """
@@ -64,9 +66,15 @@ from construction_pm.http.production_composition import (
     _register_backend,
     build_project_lifecycle_wsgi_app,
 )
+from construction_pm.job_service_dispatcher import (
+    EngineJobDispatcher,
+    JobFileLogSink,
+)
 from construction_pm.job_services import (
     JOB_SERVICE_TYPES,
     P6_JOB_SERVICE_CONTRACT,
+    JobService,
+    JobServiceRunContext,
     JobServiceService,
 )
 from construction_pm.job_services_persistence import (
@@ -173,6 +181,12 @@ class _Administration:
 
     Records the route object it was handed so the test can name the privilege key and the v26 page the
     gate cites, rather than trusting the rule table alone.
+
+    ``preferences`` is the read Tools ▸ Summarize's own route asks of the same surface (Ch.11 printed p.9
+    puts the summarization section in Admin, Preferences). This stub stores nothing, and the route's own
+    answer for an unreadable section is to write no spreads and say so —
+    ``project_lifecycle_routes.py:961`` returns ``(None, None)`` rather than falling back to shipped
+    defaults — so the stub returns an empty document instead of inventing a confirmed section.
     """
 
     def __init__(self, *, module_allowed: bool = True, write_allowed: bool = True) -> None:
@@ -192,6 +206,9 @@ class _Administration:
         if self.write_allowed:
             return GateDecision(True, "profile-granted", route)
         return GateDecision(False, "profile-denied", route)
+
+    def preferences(self, *, tenant_id: str, project_id: str, context: Any) -> dict[str, Any]:
+        return {}
 
 
 def _routes(**overrides: Any):
@@ -303,17 +320,140 @@ def test_the_clock_reaches_the_router_whole_and_the_service_as_a_callable() -> N
         conn.close()
 
 
-def test_no_executor_is_injected_because_this_deployment_has_no_job_service_server() -> None:
-    """Ch.14's own precondition — "The Job Service Server component must be installed to use the Job
-    Services feature … If a job does not run as scheduled, check with your system administrator" — is
-    a component CUBI does not ship. The composition therefore builds the service with no dispatcher,
-    which is what makes a run a recorded refusal rather than a claim that the job executed."""
+def test_the_composition_injects_a_leg_dispatcher_that_refuses_by_name_without_engines() -> None:
+    """Ch.14's precondition — "The Job Service Server component must be installed to use the Job Services
+    feature" (pages.txt:23560-23561) — is still unsatisfied: this deployment ships no daemon. What it does
+    have is an executor composed from route families, and the composition installs it. Given no route
+    family, the dispatcher it installs refuses every service type by name, so the row's Last Run Status is
+    still a refusal the operator can read rather than a claim that work happened."""
 
     conn = sqlite3.connect(":memory:")
     try:
         routes = _routes(activities=SQLiteActivityMasterRepository(conn))
         assert routes is not None
-        assert routes._service._dispatcher is None  # noqa: SLF001
+        dispatcher = routes._service._dispatcher  # noqa: SLF001
+        assert isinstance(dispatcher, EngineJobDispatcher)
+        assert dispatcher.requires_principal is True, "an anonymous tick must not reach an engine"
+        for service_type in JOB_SERVICE_TYPES:
+            assert dispatcher._runners.for_type(service_type) is None  # noqa: SLF001
+            result = dispatcher(
+                JobService(
+                    tenant_id="T1", job_num=1, job_name="Nightly", service_type=service_type
+                ),
+                ["p-a"],
+                JobServiceRunContext(session_id="s-1", tenant_id="T1"),
+            )
+            assert result.state == "refused", service_type
+            assert result.detail == f"JOB_SERVICE_ENGINE_UNAVAILABLE:{service_type}"
+    finally:
+        conn.close()
+
+
+def test_the_route_families_handed_to_the_composition_are_the_legs_a_row_can_reach() -> None:
+    """``apply_actuals_routes=`` and ``lifecycle_routes=`` are not decoration. Hand them over and exactly
+    the two service types this deployment has a reachable engine for become runnable, while Batch Reports,
+    Export and Schedule keep the named refusal — the honest half of Ch.14's five. ``CUBI_JOB_LOG_ROOT`` is
+    likewise read here rather than in a leg, because Ch.11's "Log to File checkbox to send log information
+    on the current job to a file you specify" (lines 23592-23593) needs a root the deployment owns."""
+
+    conn = sqlite3.connect(":memory:")
+    try:
+        routes = _routes(
+            activities=SQLiteActivityMasterRepository(conn),
+            apply_actuals_routes=_Stub(),
+            lifecycle_routes=_Stub(),
+            environment={"CUBI_JOB_LOG_ROOT": "/tmp/cubi-jobs"},
+        )
+        assert routes is not None
+        dispatcher = routes._service._dispatcher  # noqa: SLF001
+        legs = {
+            service_type: dispatcher._runners.for_type(service_type) is not None  # noqa: SLF001
+            for service_type in JOB_SERVICE_TYPES
+        }
+        assert legs == {
+            "apply_actuals": True,
+            "batch_reports": False,
+            "export": False,
+            "schedule": False,
+            "summarize": True,
+        }
+        assert isinstance(dispatcher._log_sink, JobFileLogSink)  # noqa: SLF001
+        # With the variable unset the run still happens; the row says the log had nowhere to go.
+        without_root = _routes(
+            activities=SQLiteActivityMasterRepository(sqlite3.connect(":memory:")),
+            apply_actuals_routes=_Stub(),
+            lifecycle_routes=_Stub(),
+            environment={},
+        )
+        assert without_root is not None
+        assert without_root._service._dispatcher._log_sink is None  # noqa: SLF001
+    finally:
+        conn.close()
+
+
+def test_a_due_summarize_job_runs_through_the_project_s_own_route_in_the_composed_app() -> None:
+    """The claim TOOLS-004 exists to earn: a stored service runs on its stated trigger, and it runs by
+    asking the project's own engine. Nothing here is a stand-in for the rollup — the tick reaches the same
+    ``POST /api/projects/<id>/p6/summarize`` the Tools ▸ Summarize dialog posts to, that route resolves the
+    tick's own session and its own module/mutation gates, and the row reports what the engine answered.
+    An ``OK`` here belongs to the route family, not to the dispatcher.
+    """
+
+    conn = sqlite3.connect(":memory:")
+    try:
+        app = _app(
+            conn,
+            administration_api=_Administration(),
+            wbs_master_repository=SQLiteWBSMasterRepository(conn),
+        )
+        # The surface the leg posts to is really mounted: it answers on its own, before any job exists.
+        direct = _call(
+            app,
+            "POST",
+            f"/api/projects/{PROJECT}/p6/summarize",
+            body={"scope": "open_projects", "open_project_ids": [PROJECT]},
+        )
+        assert direct[0].startswith("200"), direct[1]
+        created = _call(
+            app,
+            "POST",
+            BASE,
+            body={"job_name": "Rolled", "service_type": "summarize", "run_job": "every_week",
+                  "weekday": 0, "run_time": "02:00", "timezone_name": "UTC"},
+        )[1]
+        job_num = created["job_num"]
+        assert _call(
+            app,
+            "POST",
+            f"{BASE}/{job_num}/assign",
+            body={"add": [{"kind": "project", "node_id": PROJECT}], "remove": [], "revision": 1},
+        )[0].startswith("200")
+        conn.execute(
+            "UPDATE p6_job_service SET next_run_at=? WHERE tenant_id=? AND job_num=?",
+            ("2026-12-19T08:00:00+00:00", TENANT, job_num),
+        )
+        conn.commit()
+        assert not _call(app, "GET", f"{BASE}/{job_num}")[1]["last_run_status"], "no run yet"
+        due = _call(app, "POST", BASE + "/run-due")[1]
+        assert (due["checked"], due["ran"], due["refused"]) == (1, 1, 0), due
+        result = due["results"][0]
+        assert result["state"] == "ok", result
+        assert "summarized 1 rows" in result["detail"], result
+        assert PROJECT in result["detail"], result
+        row = _call(app, "GET", f"{BASE}/{job_num}")[1]
+        assert row["last_run_status"] == "OK", row
+        assert row["last_run_detail"] == result["detail"]
+        assert row["last_run_at"] == "2026-12-19T09:00:00+00:00", row
+        assert row["next_run_at"] > row["last_run_at"], "a run keeps the schedule Ch.11 stored"
+        # The roll is stored data the run wrote, not a sentence the tick composed: the read behind the
+        # Summarize dialog shows the register filled.
+        summary = _call(app, "GET", f"/api/projects/{PROJECT}/p6/summarize")[1]
+        assert summary.get("rollup"), summary
+        # A tick with nobody authenticated behind it never reaches the engine: the route refuses it, and
+        # the row still carries the run the authenticated tick made.
+        anonymous = _call(app, "POST", BASE + "/run-due", cookie="")
+        assert anonymous[0].startswith("401"), anonymous
+        assert _call(app, "GET", f"{BASE}/{job_num}")[1]["last_run_detail"] == result["detail"]
     finally:
         conn.close()
 
@@ -426,6 +566,7 @@ def _app(
     administration_api: Any = None,
     activities: Any = None,
     lifecycle_api: Any = None,
+    **extra: Any,
 ):
     _seed(conn)
     registry = CalendarResolverRegistry(
@@ -442,17 +583,18 @@ def _app(
         ),
         administration_api=administration_api,
         clock=type("Clock", (), {"now": lambda self: NOW})(),
+        **extra,
     )
 
 
-def _call(app, method: str, path: str, body: Any = None, query: str = ""):
+def _call(app, method: str, path: str, body: Any = None, query: str = "", cookie: str = "cp_session=s1"):
     from io import BytesIO
 
     status: list[str] = []
     environ = {
         "REQUEST_METHOD": method,
         "PATH_INFO": path,
-        "HTTP_COOKIE": "cp_session=s1",
+        "HTTP_COOKIE": cookie,
         "QUERY_STRING": query,
     }
     payload = b"" if body is None else json.dumps(body).encode("utf-8")
@@ -601,9 +743,12 @@ def test_a_composition_with_no_administration_surface_still_reads_but_cannot_wri
         conn.close()
 
 
-def test_a_run_through_the_composed_application_records_the_missing_server() -> None:
-    """The deployed behaviour, not a gap in it: with no Job Service Server installed the tick reports
-    the attempt in the two columns Help's Job Details tab prints, and the row keeps a schedule."""
+def test_a_service_with_no_reachable_engine_is_refused_by_name_and_keeps_its_schedule() -> None:
+    """The composed application installs the leg dispatcher, and Schedule is the type this deployment
+    cannot run: ``SchedulingJobAPI.submit`` wants the ``snapshot_id`` a scheduling pass publishes
+    (``scheduling_job_api.py:127``), which a job-service leg has no business inventing. So the tick reports
+    the refusal in the two columns Help's Job Details tab prints — naming the type rather than hiding
+    behind a generic word — and the row keeps its Next Run slot."""
 
     conn = sqlite3.connect(":memory:")
     try:
@@ -633,11 +778,11 @@ def test_a_run_through_the_composed_application_records_the_missing_server() -> 
         status, body = _call(app, "POST", BASE + "/run-due")
         assert status.startswith("200"), body
         assert (body["checked"], body["ran"], body["refused"]) == (1, 0, 1), body
-        assert body["results"][0]["detail"] == "JOB_SERVICE_SERVER_COMPONENT_NOT_INSTALLED"
+        assert body["results"][0]["detail"] == "JOB_SERVICE_ENGINE_UNAVAILABLE:schedule"
         assert body["results"][0]["projects"] == [PROJECT], body
         row = _call(app, "GET", f"{BASE}/{job_num}")[1]
         assert row["last_run_status"] == "refused"
-        assert row["last_run_detail"] == "JOB_SERVICE_SERVER_COMPONENT_NOT_INSTALLED"
+        assert row["last_run_detail"] == "JOB_SERVICE_ENGINE_UNAVAILABLE:schedule"
         assert row["last_run_at"] == "2026-12-19T09:00:00+00:00", row
         assert row["next_run_at"] > "2026-12-19T09:00:00", "a refusal does not cancel the schedule"
         history = _call(app, "GET", f"{BASE}/{job_num}/history")[1]

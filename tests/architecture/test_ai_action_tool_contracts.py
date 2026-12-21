@@ -48,6 +48,7 @@ from construction_pm.ai_action_knowledge_tools import (
     KNOWLEDGE_TOOL_NAMES,
     KnowledgeToolDependencies,
 )
+from construction_pm.ai_action_schedule_tools import SCHEDULE_COMPARE_TOOL_NAMES
 from construction_pm.central_audit import CentralAuditAPI, SQLiteCentralAuditStore
 from construction_pm.knowledge.runtime import compose_knowledge_services
 from construction_pm.knowledge.sqlite_store import SqliteKnowledgeStore
@@ -427,6 +428,27 @@ class TestTheCompositionsExposeRealCapabilities:
             assert tool.requires_human_approval is False, name
             assert tool.resource_domain == "knowledge", name
             assert canonical_permission_for(name) == "knowledge.read", name
+            assert tool.input_schema["additionalProperties"] is False, name
+
+    def test_the_schedule_comparison_id_reaches_only_the_mounted_surface(
+        self, composed
+    ) -> None:
+        # ``schedule.compare`` reads the reflection difference journal, which the stdio connector
+        # does not compose at all: no lifecycle application, no scenario store, no Comparisons
+        # window. The id is therefore present on the app surface and pinned absent on the
+        # connector, and the registry records the gap rather than letting the connector invent a
+        # difference. The contract is the same read contract either way, so it is asserted once
+        # here instead of being quietly skipped.
+        app_names = {tool.tool_name for tool in composed["app"]}
+        connector_names = {tool.tool_name for tool in composed["connector"]}
+        assert set(SCHEDULE_COMPARE_TOOL_NAMES) <= app_names, sorted(app_names)
+        assert not set(SCHEDULE_COMPARE_TOOL_NAMES) & connector_names, sorted(connector_names)
+        for name in SCHEDULE_COMPARE_TOOL_NAMES:
+            tool = next(t for t in composed["app"] if t.tool_name == name)
+            assert tool.action == "read", f"{name} presents {tool.action} as a read"
+            assert tool.requires_human_approval is False, name
+            assert tool.resource_domain == "schedule", name
+            assert canonical_permission_for(name) == "project.read", name
             assert tool.input_schema["additionalProperties"] is False, name
 
     def test_the_assistant_reports_the_tools_it_composes(self, composed) -> None:
