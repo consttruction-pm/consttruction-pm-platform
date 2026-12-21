@@ -20,6 +20,12 @@ export type ExpenseRecord = {
   plannedCost: string | null;
   actualCost: string | null;
   remainingCost: string | null;
+  /** Help: "At Completion Cost = Remaining Cost + Actual Cost"; the service derives it. */
+  atCompletionCost: string | null;
+  /** Help: the business or organization each expense is payable to. */
+  vendor: string | null;
+  /** Help: the actual follows the activity's completion percentage. */
+  autoComputeActuals: boolean;
   currency: string;
   note: string | null;
   revision: number;
@@ -46,6 +52,8 @@ export type ExpenseInput = {
   plannedCost: string | null;
   actualCost: string | null;
   remainingCost: string | null;
+  vendor: string | null;
+  autoComputeActuals: boolean;
   currency: string;
   note: string | null;
 };
@@ -118,6 +126,11 @@ function optionalAccrualType(value: unknown): ExpenseAccrualType | null {
   return value as ExpenseAccrualType;
 }
 
+function expenseFlag(value: unknown, code: string): boolean {
+  if (typeof value !== "boolean") throw new Error(code);
+  return value;
+}
+
 function normalizedAccrualType(value: ExpenseAccrualType | null): string | null {
   const trimmed = (value ?? "").trim();
   if (!trimmed) return null;
@@ -176,6 +189,9 @@ export function parseExpense(value: unknown): ExpenseRecord {
     plannedCost: decimalText(value.planned_amount, "INVALID_EXPENSE_RECORD"),
     actualCost: decimalText(value.actual_amount, "INVALID_EXPENSE_RECORD"),
     remainingCost: decimalText(value.remaining_amount, "INVALID_EXPENSE_RECORD"),
+    atCompletionCost: decimalText(value.at_completion_amount, "INVALID_EXPENSE_RECORD"),
+    vendor: optionalText(value.vendor, "INVALID_EXPENSE_RECORD"),
+    autoComputeActuals: expenseFlag(value.auto_compute_actuals, "INVALID_EXPENSE_RECORD"),
     currency,
     note: optionalText(value.note, "INVALID_EXPENSE_RECORD"),
     revision: revision(value.revision, "INVALID_EXPENSE_RECORD"),
@@ -279,6 +295,8 @@ export function buildExpensePayload(input: ExpenseInput): Record<string, unknown
     planned_amount: normalizedDecimal(input.plannedCost, "INVALID_EXPENSE_NUMBER"),
     actual_amount: normalizedDecimal(input.actualCost, "INVALID_EXPENSE_NUMBER"),
     remaining_amount: normalizedDecimal(input.remainingCost, "INVALID_EXPENSE_NUMBER"),
+    vendor: trimmedOrNull(input.vendor),
+    auto_compute_actuals: input.autoComputeActuals,
     note: trimmedOrNull(input.note),
   };
 }
@@ -479,6 +497,8 @@ function emptyExpenseDraft(): ExpenseInput {
     plannedCost: null,
     actualCost: null,
     remainingCost: null,
+    vendor: null,
+    autoComputeActuals: false,
     currency: "USD",
     note: null,
   };
@@ -507,6 +527,8 @@ function draftFromExpense(item: ExpenseRecord): ExpenseInput {
     plannedCost: item.plannedCost,
     actualCost: item.actualCost,
     remainingCost: item.remainingCost,
+    vendor: item.vendor,
+    autoComputeActuals: item.autoComputeActuals,
     currency: item.currency,
     note: item.note,
   };
@@ -578,9 +600,9 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
       const actions = canWrite
         ? `<button type="button" data-expense-edit="${escapeHtml(item.expenseId)}">${escapeHtml(say("Edit", "ویرایش"))}</button><button type="button" data-expense-delete="${escapeHtml(item.expenseId)}" data-expense-revision="${item.revision}">${escapeHtml(say("Delete", "حذف"))}</button>`
         : "—";
-      return `<tr data-expense-row data-expense-id="${escapeHtml(item.expenseId)}" tabindex="0" role="button" aria-selected="${active}" class="${active ? "is-selected" : ""}"><td><strong>${escapeHtml(item.expenseId)}</strong></td><td>${escapeHtml(item.name)}</td><td>${escapeHtml(item.category)}</td><td>${escapeHtml(item.activityId ? activityLabel(item.activityId) : "—")}</td><td>${escapeHtml(item.costAccountId ? accountLabel(item.costAccountId) : "—")}</td><td>${escapeHtml(item.expenseDate ?? "—")}</td><td>${escapeHtml(item.plannedCost ?? "—")}</td><td>${escapeHtml(item.actualCost ?? "—")}</td><td>${escapeHtml(item.remainingCost ?? "—")}</td><td>${escapeHtml(item.currency)}</td><td class="cp-register-actions">${actions}</td></tr>`;
+      return `<tr data-expense-row data-expense-id="${escapeHtml(item.expenseId)}" tabindex="0" role="button" aria-selected="${active}" class="${active ? "is-selected" : ""}"><td><strong>${escapeHtml(item.expenseId)}</strong></td><td>${escapeHtml(item.name)}</td><td>${escapeHtml(item.category)}</td><td>${escapeHtml(item.activityId ? activityLabel(item.activityId) : "—")}</td><td>${escapeHtml(item.costAccountId ? accountLabel(item.costAccountId) : "—")}</td><td>${escapeHtml(item.expenseDate ?? "—")}</td><td>${escapeHtml(item.plannedCost ?? "—")}</td><td>${escapeHtml(item.actualCost ?? "—")}</td><td>${escapeHtml(item.remainingCost ?? "—")}</td><td>${escapeHtml(item.currency)}</td><td>${escapeHtml(item.atCompletionCost ?? "—")}</td><td>${escapeHtml(item.vendor ?? "—")}</td><td>${escapeHtml(item.autoComputeActuals ? say("Yes", "بله") : say("No", "خیر"))}</td><td class="cp-register-actions">${actions}</td></tr>`;
     }).join("");
-    return `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Expense ID", "شناسه هزینه"))}</th><th>${escapeHtml(say("Expense Item", "شرح هزینه"))}</th><th>${escapeHtml(say("Category", "دسته"))}</th><th>${escapeHtml(say("Activity", "فعالیت"))}</th><th>${escapeHtml(say("Cost Account", "حساب هزینه"))}</th><th>${escapeHtml(say("Expense Date", "تاریخ هزینه"))}</th><th>${escapeHtml(say("Planned Cost", "هزینه برنامه‌ای"))}</th><th>${escapeHtml(say("Actual Cost", "هزینه واقعی"))}</th><th>${escapeHtml(say("Remaining Cost", "هزینه باقی‌مانده"))}</th><th>${escapeHtml(say("Currency", "ارز"))}</th><th>${escapeHtml(say("Actions", "عملیات"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    return `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Expense ID", "شناسه هزینه"))}</th><th>${escapeHtml(say("Expense Item", "شرح هزینه"))}</th><th>${escapeHtml(say("Category", "دسته"))}</th><th>${escapeHtml(say("Activity", "فعالیت"))}</th><th>${escapeHtml(say("Cost Account", "حساب هزینه"))}</th><th>${escapeHtml(say("Expense Date", "تاریخ هزینه"))}</th><th>${escapeHtml(say("Planned Cost", "هزینه برنامه‌ای"))}</th><th>${escapeHtml(say("Actual Cost", "هزینه واقعی"))}</th><th>${escapeHtml(say("Remaining Cost", "هزینه باقی‌مانده"))}</th><th>${escapeHtml(say("Currency", "ارز"))}</th><th>${escapeHtml(say("At Completion Cost", "هزینهٔ پایان کار"))}</th><th>${escapeHtml(say("Vendor", "فروشنده"))}</th><th>${escapeHtml(say("Auto Compute Actuals", "محاسبهٔ خودکار واقعی"))}</th><th>${escapeHtml(say("Actions", "عملیات"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
   function selectOptions(
@@ -614,6 +636,8 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
       <label>${escapeHtml(say("Actual Cost", "هزینه واقعی"))}<input name="actual-cost" inputmode="decimal" value="${escapeHtml(draft.actualCost ?? "")}"></label>
       <label>${escapeHtml(say("Remaining Cost", "هزینه باقی‌مانده"))}<input name="remaining-cost" inputmode="decimal" value="${escapeHtml(draft.remainingCost ?? "")}"></label>
       <label>${escapeHtml(say("Currency", "ارز"))}<input name="currency" value="${escapeHtml(draft.currency)}" maxlength="3" required></label>
+      <label>${escapeHtml(say("Vendor", "فروشنده"))}<input name="vendor" value="${escapeHtml(draft.vendor ?? "")}"></label>
+      <label class="cp-expense-auto-compute">${escapeHtml(say("Auto Compute Actuals", "محاسبهٔ خودکار واقعی"))}<input name="auto-compute-actuals" type="checkbox"${draft.autoComputeActuals ? " checked" : ""}></label>
       <label class="cp-expense-note">${escapeHtml(say("Note", "یادداشت"))}<input name="expense-note" value="${escapeHtml(draft.note ?? "")}"></label>
       <div class="cp-calendar-panel-actions"><button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(editing ? say("Save expense", "ذخیره هزینه") : say("Create expense", "ایجاد هزینه"))}</button><button type="button" data-expense-action="cancel">${escapeHtml(say("Cancel", "لغو"))}</button></div>
     </form>`;
@@ -641,6 +665,9 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
       ${row(say("Remaining Cost", "هزینه باقی‌مانده"), item.remainingCost)}
       ${row(say("Currency", "ارز"), item.currency)}
       ${row(say("Note", "یادداشت"), item.note)}
+      ${row(say("At Completion Cost", "هزینهٔ پایان کار"), item.atCompletionCost)}
+      ${row(say("Vendor", "فروشنده"), item.vendor)}
+      ${row(say("Auto Compute Actuals", "محاسبهٔ خودکار واقعی"), item.autoComputeActuals ? say("Yes", "بله") : say("No", "خیر"))}
       ${row(say("Revision", "نسخه"), String(item.revision))}
     </div>`;
   }
@@ -978,6 +1005,8 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
       case "planned-cost": state.expenseDraft.plannedCost = target.value; break;
       case "actual-cost": state.expenseDraft.actualCost = target.value; break;
       case "remaining-cost": state.expenseDraft.remainingCost = target.value; break;
+      case "vendor": state.expenseDraft.vendor = target.value; break;
+      case "auto-compute-actuals": state.expenseDraft.autoComputeActuals = target.checked; break;
       case "currency": state.expenseDraft.currency = target.value; break;
       case "expense-note": state.expenseDraft.note = target.value; break;
       case "account-id": state.accountDraft.accountId = target.value; break;

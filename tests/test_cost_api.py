@@ -194,6 +194,9 @@ def test_expense_lifecycle_serialises_money_filters_and_summary(api) -> None:
         "actual_amount": "900.00",
         "remaining_amount": "100.00",
         "note": "Batch 4",
+        "vendor": None,
+        "auto_compute_actuals": False,
+        "at_completion_amount": "1000.00",
         "revision": 1,
     }
     updated = api.update_expense(
