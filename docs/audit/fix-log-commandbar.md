@@ -3385,7 +3385,11 @@ converted is loud.
 and the plain run → `register=80 rows, line-5 verified=13 partial=1 zero-scenario=2` with `GREEN: …`;
 `CB53_SYNC_CONTROL=1` → 6/6; `CB53_PARITY_CONTROL=1` → 29/29 across 10 harnesses;
 `build-help-coverage-matrix.mjs --check` → 974 topics; `build-toolbar-parity.mjs --check` → 139 rows;
-`node D:/Temp/cb58-judge.mjs` re-ran the committed gate over the downloaded reports. The bundle
-`docs/workspace/evidence/line5-cb58-ws002-006-ci-witness-2026-12-21/` re-judges green from its own copies
-(`VERDICT ok artifacts=5 red=0`), which is the point of committing them.
+`scan-shortcut-catalogue.mjs --check` → `CHECK OK: 27 shortcut rows match DESKTOP_SHORTCUTS.`;
+`cb58-judge.mjs` (committed into the bundle's `scripts/`) re-ran the committed gate over the downloaded reports. The
+bundle `docs/workspace/evidence/line5-cb58-ws002-006-ci-witness-2026-12-21/` re-judges green from its own copies
+(`VERDICT ok artifacts=5 red=0`), which is the point of committing them: all ten `digests.txt` entries were re-hashed
+against the files they name (`digest verify ok=10 bad=0 of 10`), and the directory carries a `.gitattributes`
+(`*.json -text`, `*.txt -text`) so the repository's `core.autocrlf=true` cannot rewrite the judged bytes on another
+host and leave every digest describing a file it no longer matches.
 

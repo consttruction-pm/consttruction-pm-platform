@@ -46,6 +46,16 @@ The gate judges the copied reports directly; it does not need the run to still e
 from a copied artifact, point `scenario-register-row-sync.mjs` at a directory laid out as the CI one is
 (`<harness>/report.json`) with `--head=4dd84a996…` and the matching `--run`.
 
+`digests.txt` is sha256 over these files, so a host that rewrites line endings would invalidate it. The directory
+carries a `.gitattributes` marking `*.json` and `*.txt` `-text` for exactly that reason: with the repository's
+`core.autocrlf=true`, an unattributed checkout converts these LF copies to CRLF and every digest disagrees with the
+file it names. On a fresh checkout, re-hash a copy and compare the `sha256=` field that names it:
+
+    sha256sum reports/workspace-window-tabs-v26-ci-50697601965.json
+
+Every `digests.txt` entry was re-hashed against its file after the copies were made, in this directory: 10 of 10
+matched (`digest verify ok=10 bad=0 of 10`).
+
 ## What this bundle does not claim
 
 It proves that these five harnesses ran green in CI on this head and that the register rows are re-scored from
