@@ -4397,3 +4397,208 @@ test("CB-32: Edit > Dissolve states Help's rule for the row under the pointer, t
   assert.match(dissolveItem(both)?.reason ?? "", /route is unreachable/);
   assert.doesNotMatch(dissolveItem(both)?.reason ?? "", /WBS band/);
 });
+
+
+// SCH-003: what the Logic panel's lag-calendar editor shows and dispatches.
+function lagLogicState(locale: "en" | "fa" = "en", stamped?: {
+  lagCalendarOption: string;
+  lagCalendarId: string;
+  lagCalendarVersion: string;
+}) {
+  let state = createWorkspaceState({ tenant_id: "t", project_id: "p", revision: 1 }, locale);
+  state = withActivities(state, [
+    { id: "A-1", wbsId: "W-1", code: "01", name: "Excavate", cells: {} },
+    { id: "A-2", wbsId: "W-1", code: "02", name: "Concrete", cells: {} },
+  ]);
+  state = withRelationships(state, [{
+    id: "R-1", predecessorId: "A-1", successorId: "A-2", type: "FS",
+    lagValue: "2", lagUnit: "working-day", recordRevision: 1, ...stamped,
+  }]);
+  return state;
+}
+
+const LAG_CATALOG = {
+  status: "loaded" as const,
+  errorCode: null,
+  calendars: [
+    { calendarId: "CAL-2", calendarVersion: "v9", kind: "working-day", calendarType: "project", name: "Night shift", recordRevision: 1 },
+    { calendarId: "CAL-3", calendarVersion: "v1", kind: "working-day", calendarType: "project", name: "Ramadan", recordRevision: 1 },
+  ],
+};
+
+/** The editor of one row, so an assertion cannot be satisfied by another form. */
+function lagFormMarkup(html: string): string {
+  const start = html.indexOf('data-relationship-lag-form="R-1"');
+  assert.notEqual(start, -1, "the row renders no lag editor at all");
+  return html.slice(start, html.indexOf("</form>", start));
+}
+
+test("the logic panel offers Help's four lag policies and the follow-project answer", () => {
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(container as unknown as HTMLElement, { ...lagLogicState(), calendarCatalog: LAG_CATALOG });
+  const form = lagFormMarkup(container.innerHTML);
+  for (const option of [
+    "SUCCESSOR_ACTIVITY_CALENDAR",
+    "PREDECESSOR_ACTIVITY_CALENDAR",
+    "24_HOUR_CALENDAR",
+    "PROJECT_DEFAULT_CALENDAR",
+  ]) {
+    assert.match(form, new RegExp(`<option value="${option}">`), option);
+  }
+  // A row the register never wrote sits on the project-wide field, and only the
+  // sentinel policy and the empty reference may start selected.
+  assert.match(form, /<option value="" selected>Follow the project option</);
+  assert.match(form, /<option value="" selected>The calendars these activities already use</);
+  assert.equal((form.match(/ selected>/g) ?? []).length, 2, "a policy the register never wrote is pre-selected");
+  // The reference names an exact published version, because a half reference is
+  // refused by the route.
+  assert.match(form, /<select name="lag_calendar_ref" data-relationship-lag-ref-options>/);
+  assert.match(form, /<option value="CAL-2" data-lag-calendar-version="v9">CAL-2 v9 — Night shift<\/option>/);
+  assert.match(form, /<option value="CAL-3" data-lag-calendar-version="v1">CAL-3 v1 — Ramadan<\/option>/);
+  assert.match(form, /data-relationship-lag-clear="R-1"/);
+});
+
+test("a stamped row pre-selects the stored override and its exact calendar version", () => {
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  const state = {
+    ...lagLogicState("en", {
+      lagCalendarOption: "SUCCESSOR_ACTIVITY_CALENDAR",
+      lagCalendarId: "CAL-2",
+      lagCalendarVersion: "v9",
+    }),
+    calendarCatalog: LAG_CATALOG,
+  };
+  renderMainWorkspace(container as unknown as HTMLElement, state);
+  const form = lagFormMarkup(container.innerHTML);
+  assert.match(form, /<option value="SUCCESSOR_ACTIVITY_CALENDAR" selected>Successor activity calendar<\/option>/);
+  assert.match(form, /<option value="CAL-2" data-lag-calendar-version="v9" selected>/);
+  assert.equal((form.match(/ selected>/g) ?? []).length, 2);
+});
+
+test("an unloaded calendar catalog offers no calendar versions rather than a blank list", () => {
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(container as unknown as HTMLElement, lagLogicState());
+  const form = lagFormMarkup(container.innerHTML);
+  assert.doesNotMatch(form, /data-lag-calendar-version=/);
+  // Four policies, the sentinel and the empty reference: nothing invented while
+  // the catalog read is still pending.
+  assert.equal((form.match(/<option value="/g) ?? []).length, 6);
+  assert.match(form, /<option value="" selected>The calendars these activities already use<\/option>/);
+});
+
+test("the lag editor speaks Persian labels from the same vocabulary", () => {
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(container as unknown as HTMLElement, { ...lagLogicState("fa"), calendarCatalog: LAG_CATALOG });
+  const form = lagFormMarkup(container.innerHTML);
+  assert.match(form, /<option value="" selected>همان گزینهٔ کل پروژه<\/option>/);
+  assert.match(form, /<option value="PROJECT_DEFAULT_CALENDAR">تقویم پیش‌فرض پروژه<\/option>/);
+  assert.match(form, /<option value="24_HOUR_CALENDAR">تقویم ۲۴ ساعته \(مداوم\)<\/option>/);
+});
+
+test("saving the lag calendar dispatches the policy with its version-bound reference", () => {
+  const listeners = new Map<string, (event: Event) => void>();
+  const container = {
+    innerHTML: "",
+    querySelectorAll: () => [],
+    addEventListener: (type: string, listener: (event: Event) => void) => listeners.set(type, listener),
+  };
+  const saved: Array<{ relationshipId: string; draft: Record<string, string> }> = [];
+  const cleared: string[] = [];
+  renderMainWorkspace(
+    container as unknown as HTMLElement,
+    { ...lagLogicState(), calendarCatalog: LAG_CATALOG },
+    {
+      onRelationshipLagSave: (relationshipId, draft) => { saved.push({ relationshipId, draft: { ...draft } }); },
+      onRelationshipLagClear: (relationshipId) => { cleared.push(relationshipId); },
+    },
+  );
+  const form = {
+    dataset: { relationshipLagForm: "R-1" },
+    matches: (selector: string) => selector === "[data-relationship-lag-form]",
+    querySelector: (selector: string) => selector === '[name="lag_calendar_option"]'
+      ? { value: "SUCCESSOR_ACTIVITY_CALENDAR" }
+      : { value: "CAL-2", selectedOptions: [{ dataset: { lagCalendarVersion: "v9" } }] },
+  };
+  let prevented = false;
+  listeners.get("submit")?.({ target: form, preventDefault: () => { prevented = true; } } as unknown as Event);
+  assert.equal(prevented, true);
+  assert.deepEqual(saved, [{
+    relationshipId: "R-1",
+    draft: { option: "SUCCESSOR_ACTIVITY_CALENDAR", calendarId: "CAL-2", calendarVersion: "v9" },
+  }]);
+  assert.deepEqual(cleared, []);
+});
+
+test("a fixed policy dispatches no reference even while an option carries a version", () => {
+  const listeners = new Map<string, (event: Event) => void>();
+  const container = {
+    innerHTML: "",
+    querySelectorAll: () => [],
+    addEventListener: (type: string, listener: (event: Event) => void) => listeners.set(type, listener),
+  };
+  const saved: Array<Record<string, string>> = [];
+  renderMainWorkspace(
+    container as unknown as HTMLElement,
+    { ...lagLogicState(), calendarCatalog: LAG_CATALOG },
+    { onRelationshipLagSave: (_id, draft) => { saved.push({ ...draft }); } },
+  );
+  const form = {
+    dataset: { relationshipLagForm: "R-1" },
+    matches: (selector: string) => selector === "[data-relationship-lag-form]",
+    querySelector: (selector: string) => selector === '[name="lag_calendar_option"]'
+      // The reference select keeps its empty answer selected, yet its first option
+      // still names a version; the draft must not read that leftover.
+      ? { value: "24_HOUR_CALENDAR" }
+      : { value: "", selectedOptions: [{ dataset: { lagCalendarVersion: "v9" } }] },
+  };
+  listeners.get("submit")?.({ target: form, preventDefault: () => {} } as unknown as Event);
+  assert.deepEqual(saved, [{ option: "24_HOUR_CALENDAR", calendarId: "", calendarVersion: "" }]);
+});
+
+test("the follow-project answer clears the override instead of storing a fifth policy", () => {
+  const listeners = new Map<string, (event: Event) => void>();
+  const container = {
+    innerHTML: "",
+    querySelectorAll: () => [],
+    addEventListener: (type: string, listener: (event: Event) => void) => listeners.set(type, listener),
+  };
+  const saved: string[] = [];
+  const cleared: string[] = [];
+  renderMainWorkspace(
+    container as unknown as HTMLElement,
+    { ...lagLogicState(), calendarCatalog: LAG_CATALOG },
+    {
+      onRelationshipLagSave: (relationshipId) => { saved.push(relationshipId); },
+      onRelationshipLagClear: (relationshipId) => { cleared.push(relationshipId); },
+    },
+  );
+  const form = {
+    dataset: { relationshipLagForm: "R-1" },
+    matches: (selector: string) => selector === "[data-relationship-lag-form]",
+    querySelector: (selector: string) => selector === '[name="lag_calendar_option"]'
+      ? { value: "" }
+      : { value: "CAL-2", selectedOptions: [{ dataset: { lagCalendarVersion: "v9" } }] },
+  };
+  listeners.get("submit")?.({ target: form, preventDefault: () => {} } as unknown as Event);
+  assert.deepEqual(saved, []);
+  assert.deepEqual(cleared, ["R-1"]);
+});
+
+test("the remove-override button clears the row it belongs to", () => {
+  const listeners = new Map<string, (event: Event) => void>();
+  const container = {
+    innerHTML: "",
+    querySelectorAll: () => [],
+    addEventListener: (type: string, listener: (event: Event) => void) => listeners.set(type, listener),
+  };
+  const cleared: string[] = [];
+  renderMainWorkspace(
+    container as unknown as HTMLElement,
+    { ...lagLogicState(), calendarCatalog: LAG_CATALOG },
+    { onRelationshipLagClear: (relationshipId) => { cleared.push(relationshipId); } },
+  );
+  const button = { dataset: { relationshipLagClear: "R-1" }, closest: () => button };
+  listeners.get("click")?.({ target: button } as unknown as Event);
+  assert.deepEqual(cleared, ["R-1"]);
+});
+

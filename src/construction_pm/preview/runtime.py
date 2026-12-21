@@ -427,6 +427,7 @@ from construction_pm.p6_resource_rate_repository import (
 from construction_pm.resources.rate_facts import ResourceRateFact
 from construction_pm.p6_relationship_api import P6RelationshipAPI
 from construction_pm.p6_constraint_api import P6ConstraintAPI
+from construction_pm.p6_relationship_lag_api import P6RelationshipLagAPI
 from construction_pm.p6_role_api import P6RoleAPI
 from construction_pm.p6_role_details_api import P6RoleDetailsAPI
 from construction_pm.p6_role_dictionary_repository import (
@@ -2253,6 +2254,19 @@ def open_preview_runtime(
         policy,
         repositories.transaction_manager,
     )
+    # SCH-003 — the per-relationship lag-calendar editor writes the rows the snapshot composer
+    # reads (engineering pages.txt:32641-32646 names the four policies; the per-relationship
+    # grammar is the documented divergence). Same registers, same lease, same calendar master
+    # the preview already serves, so an edited override survives into the next published snapshot.
+    relationship_lag_api = P6RelationshipLagAPI(
+        assignment_repository=repositories.calendar_assignments,
+        authorization_policy=policy,
+        relationship_repository=repositories.relationships,
+        calendar_repository=repositories.calendars,
+        calendar_snapshot_repository=repositories.calendar_snapshots,
+        settings_repository=repositories.settings,
+        checkout_lease=checkout_lease,
+    )
 
     def _evm_resolver(scope: BackendScope) -> WorkingTimeResolver:
         """Resolve the persisted project calendar for this EVM measurement."""
@@ -3124,6 +3138,7 @@ def open_preview_runtime(
         p6_baseline_conversion_api=baseline_conversion_api,
         p6_baseline_capture_api=baseline_capture_api,
         p6_baseline_delete_api=baseline_delete_api,
+        p6_relationship_lag_api=relationship_lag_api,
         # Help's "current project" answer in Tools > Summarize (ch. 11 printed p. 11 of 31, register
         # p. 433) has to roll the project as it durably stands, which is what the capture service reads
         # as "new project information" — so the preview wires the same reader production wires

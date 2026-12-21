@@ -1,4 +1,4 @@
-import { FetchApiTransport, type ProjectContext } from "./client.js";
+import { FetchApiTransport, type ApiTransport, type ProjectContext } from "./client.js";
 import {
   ActivityOperationJournal,
   runActivityOperation,
@@ -10,6 +10,13 @@ import {
   loadP6LayoutRevisions,
   loadP6Presentation,
 } from "./p6-api.js";
+import {
+  applyRelationshipLagRegister,
+  clearRelationshipLag,
+  loadRelationshipLagRegister,
+  relationshipLagCopy,
+  saveRelationshipLag,
+} from "./relationship-lag.js";
 import type { LayoutDefinition } from "./p6-field-layout-foundation.js";
 import { openP6ColumnsDialog } from "./p6-columns-dialog.js";
 import { ProjectBootstrap, type ProjectBootstrapState } from "./project-bootstrap.js";
@@ -219,10 +226,12 @@ import {
   type PortfolioSelectionDialogState,
 } from "./workspace-portfolio.js";
 import {
+  buildSummarizeRemovalBody,
   buildSummarizeRunBody,
   defaultSummarizeDraft,
   defaultSummarizeState,
   loadSummarizeCatalogue,
+  removeSummarizeSpreads,
   runSummarize,
   summarizeDraftIssues,
   summarizeScopeOfCommand,
@@ -459,6 +468,24 @@ type LayoutHistoryState = {
 
 const layoutHistoryStore = new Map<string, LayoutHistoryState>();
 /** One transport for activity-scoped detail reads; never rebuilt per render. */
+/**
+ * Stamp which relationships carry a lag-calendar override (Help Schedule Options,
+ * engineering pages.txt:32641-32646, applied per relationship).
+ *
+ * The register read is advisory: a deployment without the editor answers with no
+ * rows, and the panel then shows the project-wide answer for every row — which is
+ * exactly what the register means by "no override".
+ */
+async function hydrateRelationshipLagRegister(
+  nextState: WorkspaceState,
+  transport: ApiTransport,
+): Promise<WorkspaceState> {
+  if (!nextState.relationships.length) return nextState;
+  const register = await loadRelationshipLagRegister(transport, nextState.context.project_id, nextState.context);
+  if (!register.size) return nextState;
+  return { ...nextState, relationships: applyRelationshipLagRegister(nextState.relationships, register) };
+}
+
 let detailsTransport: FetchApiTransport | null = null;
 function getDetailsTransport(): FetchApiTransport {
   detailsTransport ??= new FetchApiTransport(window.location.origin);
@@ -2703,6 +2730,31 @@ function renderApp(
     const currentStatus = container.querySelector<HTMLElement>(".cp-app-status");
     if (currentStatus) currentStatus.dataset.relationshipError = message;
   };
+  /**
+   * The lag editor's own line in the Logic panel. Server refusals keep their code in
+   * `data-relationship-lag` so a test can tell a stale revision from a deleted
+   * relationship instead of reading one generic failure paragraph.
+   */
+  const reportRelationshipLag = (
+    result: { ok: boolean; code?: string },
+    success: { en: string; fa: string } = { en: "", fa: "" },
+  ): void => {
+    const copy = result.ok ? success : relationshipLagCopy(result.code ?? "RELATIONSHIP_LAG_FAILED");
+    const message = translateWorkspaceUiText(state.locale, copy.en, copy.fa);
+    const panel = container.querySelector<HTMLElement>("#cp-logic");
+    if (panel) {
+      let notice = panel.querySelector<HTMLElement>("[data-relationship-notice]");
+      if (!notice) {
+        notice = document.createElement("p");
+        notice.dataset.relationshipNotice = "true";
+        panel.prepend(notice);
+      }
+      notice.setAttribute("role", result.ok ? "status" : "alert");
+      notice.textContent = message;
+    }
+    const currentStatus = container.querySelector<HTMLElement>(".cp-app-status");
+    if (currentStatus) currentStatus.dataset.relationshipLag = result.ok ? "saved" : (result.code ?? "failed");
+  };
   const refreshWorkspaceAfterWbsMutation = async (selectedWbsId: string | null): Promise<void> => {
     const refreshed = await new WorkspaceReadClient(aiTransport).load(state.context, {
       locale: state.locale,
@@ -2710,7 +2762,10 @@ function renderApp(
       primaryCalendarId: activeProjectSummary?.project_id === state.context.project_id ? activeProjectSummary.primary_calendar_id ?? null : null,
     });
     if (!refreshed.ok) throw new Error(refreshed.error.code);
-    let nextState = await loadP6Presentation(refreshed.data, aiTransport, state.context);
+    let nextState = await hydrateRelationshipLagRegister(
+      await loadP6Presentation(refreshed.data, aiTransport, state.context),
+      aiTransport,
+    );
     // The re-read is a data refresh, not a navigation: keep the window the
     // user is working in open instead of falling back to the default menu, and
     // keep the group, sort and filter the operator chose for it.
@@ -5712,6 +5767,62 @@ function renderApp(
       summarizeReopen();
       return;
     }
+    if (action === "remove") {
+      // Ch. 11 printed p. 10: after a cleared box the rows "are not removed; you must remove them
+      // manually". This is that step, and it is the only half of the sentence the run cannot do —
+      // the POST's own delete is scoped to the modes the stored section marks. Like the run, the
+      // receipt is reported first and then the register is re-read, so the table under it is what the
+      // store holds rather than what the dialog computed from the answer.
+      const modes = payload.removeModes ?? [];
+      if (!current.catalogue) {
+        store({ draft, busy: false, removalError: current.error ?? "SUMMARIZE_CATALOGUE_UNAVAILABLE" });
+        return;
+      }
+      if (modes.length === 0) {
+        // Refused here for the reason the server refuses it: an unnamed removal would have to read as
+        // "every mode", and neither the page nor the register says that.
+        store({ draft, busy: false, removal: null, removalError: "SUMMARIZE_REMOVAL_MODES_REQUIRED" });
+        return;
+      }
+      store({ draft, busy: true, error: null, removal: null, removalError: null });
+      try {
+        const removal = await removeSummarizeSpreads(
+          aiTransport,
+          state.context,
+          buildSummarizeRemovalBody(modes, current.catalogue),
+        );
+        let catalogueAfter = current.catalogue;
+        let readError: string | null = null;
+        try {
+          catalogueAfter = await loadSummarizeCatalogue(aiTransport, state.context);
+        } catch (error) {
+          readError = error instanceof Error ? error.message : "SUMMARIZE_CATALOGUE_UNAVAILABLE";
+        }
+        summarizeState = {
+          ...current,
+          draft,
+          catalogue: catalogueAfter,
+          busy: false,
+          error: readError,
+          loaded: true,
+          result: null,
+          runError: null,
+          removal,
+          removalError: null,
+        };
+      } catch (error) {
+        // A refused removal deleted nothing, so the rows stay on screen and the stable code
+        // (SUMMARIZE_REVISION_CONFLICT, PRIVILEGE_DENIED, a privilege the profile lacks) is the
+        // statement of why.
+        store({
+          busy: false,
+          removal: null,
+          removalError: error instanceof Error ? error.message : "SUMMARIZE_REMOVAL_FAILED",
+        });
+      }
+      summarizeReopen();
+      return;
+    }
   };
   const reportBatchesReopen = () => {
     renderAppPreservingDrafts(container, state, persistence);
@@ -7105,6 +7216,42 @@ function renderApp(
         reportRelationshipError(error);
       }
     },
+    onRelationshipLagSave: async (relationshipId, draft) => {
+      try {
+        const result = await saveRelationshipLag(
+          aiTransport, state.context.project_id, relationshipId, draft, state.context,
+        );
+        if (!result.ok) {
+          reportRelationshipLag(result);
+          return;
+        }
+        await refreshWorkspaceAfterWbsMutation(state.selectedWbsId);
+        reportRelationshipLag(result, {
+          en: "Lag calendar saved. The next schedule uses it for this relationship.",
+          fa: "تقویم وقفه ذخیره شد. زمان‌بندی بعدی آن را برای این رابطه به کار می‌گیرد.",
+        });
+      } catch (error) {
+        reportRelationshipError(error);
+      }
+    },
+    onRelationshipLagClear: async (relationshipId) => {
+      try {
+        const result = await clearRelationshipLag(
+          aiTransport, state.context.project_id, relationshipId, state.context,
+        );
+        if (!result.ok) {
+          reportRelationshipLag(result);
+          return;
+        }
+        await refreshWorkspaceAfterWbsMutation(state.selectedWbsId);
+        reportRelationshipLag(result, {
+          en: "Override removed. This relationship follows the project option again.",
+          fa: "جایگزینی برداشته شد. این رابطه دوباره از گزینهٔ کل پروژه پیروی می‌کند.",
+        });
+      } catch (error) {
+        reportRelationshipError(error);
+      }
+    },
     onActivityEdit: async (activityId) => {
       const panel = container.querySelector<HTMLElement>("#cp-activity-grid");
       if (!panel) return;
@@ -7899,7 +8046,10 @@ function renderApp(
           primaryCalendarId: activeProjectSummary?.project_id === state.context.project_id ? activeProjectSummary.primary_calendar_id ?? null : null,
         });
         if (!refreshed.ok) return;
-        const nextState = await loadP6Presentation(refreshed.data, aiTransport, state.context);
+        const nextState = await hydrateRelationshipLagRegister(
+          await loadP6Presentation(refreshed.data, aiTransport, state.context),
+          aiTransport,
+        );
         // Progress writes refresh the data; the Activities criteria the operator set stay put, exactly as
         // in `refreshWorkspaceAfterWbsMutation` (engineering pages.txt:24287-24291).
         const live = currentWorkspaceState ?? state;
@@ -9148,8 +9298,10 @@ async function boot(): Promise<void> {
     sessionApi,
     syncRuntime,
     workspaceReadClient,
-    p6PresentationLoader: (state, context) =>
-      loadP6Presentation(state, new FetchApiTransport(window.location.origin), context),
+    p6PresentationLoader: async (state, context) => {
+      const transport = new FetchApiTransport(window.location.origin);
+      return hydrateRelationshipLagRegister(await loadP6Presentation(state, transport, context), transport);
+    },
     preferredProjectIdForUser: (userId) => readWorkspaceProjectPreference(userId),
     defaultProjectIdForUser: (userId) => readDefaultProject(userId),
     projectTabsForUser: (userId) => readProjectTabs(userId),

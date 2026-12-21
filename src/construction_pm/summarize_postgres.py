@@ -38,6 +38,8 @@ from .summarize_persistence import (
     _text,
     bind_baseline_rows,
     bind_period_rows,
+    bind_removal_modes,
+    remove_period_rows,
     write_baseline_rows,
     write_period_rows,
 )
@@ -494,6 +496,43 @@ class PostgresProjectSummaryStore(ProjectSummaryStore):
                 bindings=bindings,
                 moment=moment,
             )
+
+    def remove_periods(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        modes: Iterable[str],
+        expected_revision: int | None = None,
+    ) -> dict[str, Any]:
+        """The SQLite store's ``remove_periods`` on the deployment's PostgreSQL connection.
+
+        Same rules, same statements, ``%s`` where SQLite binds ``?``: ch. 11 printed p. 10's manual
+        removal cannot depend on which engine the deployment runs, or a PostgreSQL site would have the
+        orphan spreads Help says stand while having no way to clear them. The state row is read for the
+        compare-and-set and not written, and the deletes run inside one transaction so a reader never
+        sees one mode gone and the next still standing.
+        """
+
+        _require_scope(tenant_id=tenant_id, project_id=project_id)
+        selected = bind_removal_modes(modes)
+        state = self.connection.execute(
+            "SELECT record_revision FROM project_summarize_state"
+            " WHERE tenant_id = %s AND project_id = %s",
+            (tenant_id, project_id),
+        ).fetchone()
+        revision = 0 if state is None else int(state[0])
+        if expected_revision is not None and revision != int(expected_revision):
+            raise ProjectSummaryError("SUMMARIZE_REVISION_CONFLICT")
+        with self._transaction():
+            result = remove_period_rows(
+                self.connection.execute,
+                placeholder="%s",
+                tenant_id=tenant_id,
+                project_id=project_id,
+                modes=selected,
+            )
+        return {**result, "record_revision": revision}
 
     def _apply_periods(
         self,
