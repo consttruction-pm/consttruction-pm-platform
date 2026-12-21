@@ -230,6 +230,44 @@ for (const [helpLeaf, registryLabel] of Object.entries(LEAF_ALIASES)) {
   if (command && !byAlias.has(normalize(helpLeaf))) byAlias.set(normalize(helpLeaf), command);
 }
 
+/*
+ * Several registry commands print the same Help leaf: "Collapse All" sits on the Display and the Layout
+ * Options toolbars, and WS-003's Top Layout toolbar repeats the Display toolbar's "Gantt Chart". A label
+ * Map keeps only one entry per label and the exact-label hit outranks the alias table, so the moment two
+ * families printed the same name a Help row silently proposed the other family's command - the Bottom
+ * Layout "Activity Usage Spreadsheet" row began proposing top.usage-spreadsheet. Help's own toolbar column
+ * says which family the row belongs to, so that decides between same-label candidates.
+ */
+const byLabelAll = new Map();
+for (const command of commands) {
+  const label = normalize(command.en);
+  const list = byLabelAll.get(label);
+  if (list) list.push(command);
+  else byLabelAll.set(label, [command]);
+}
+
+/** "Bottom Layout Toolbar" -> "bottom-layout": the family Help assigned this row to. */
+function toolbarFamilies(toolbar) {
+  const slug = normalize(toolbar).replace(/\s+toolbar$/, "").replace(/[^a-z0-9]+/g, "-");
+  return [slug, `${slug}-layout`, `${slug}-tools`];
+}
+
+function resolveRail(leaf, toolbar) {
+  const direct = byLabelAll.get(normalize(leaf)) ?? [];
+  const aliased = byAlias.get(normalize(leaf));
+  // An exact label hit used to outrank the alias table outright. That was only safe while no two families
+  // printed the same name; now the alias target is a candidate too, and Help's toolbar column picks.
+  const pool = aliased && !direct.includes(aliased) ? [...direct, aliased] : [...direct];
+  if (!pool.length) return null;
+  const families = toolbarFamilies(toolbar);
+  const claimed = pool.find((command) => (command.families ?? []).some((family) => families.includes(family)));
+  if (claimed) return claimed;
+  if (pool.length === 1) return pool[0];
+  // No family claim means Help's toolbar name is not a registry family; keep the previous resolution
+  // (the last registry entry, which is what the single-value Map produced) so unrelated rows do not drift.
+  return pool[pool.length - 1];
+}
+
 const curated = new Map();
 if (existsSync(VERDICTS)) {
   for (const row of readTsv(VERDICTS)) {
@@ -245,7 +283,7 @@ const usedVerdictKeys = new Set();
 for (const entry of register) {
   const leaf = (entry.menu_path || "").split(">").pop().trim() || entry.menu_path;
   const key = `${entry.toolbar}|${leaf}`;
-  const rail = byLabel.get(normalize(leaf)) ?? byAlias.get(normalize(leaf));
+  const rail = resolveRail(leaf, entry.toolbar);
   const menu = rail ? null : shell.labels.get(normalize(leaf));
   const verdict = curated.get(key);
   if (verdict) usedVerdictKeys.add(key);

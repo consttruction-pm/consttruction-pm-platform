@@ -2368,15 +2368,35 @@ test("the right rail leads with one Add command menu and never repeats left navi
   assert.match(rail, /data-rail-action="details"/);
   assert.match(rail, /data-rail-action="notebook"/);
   assert.match(rail, /data-rail-action="comments"/);
-  // All seventeen Version 26 families are registered on the right rail; the
+  // All eighteen Version 26 families are registered on the right rail; the
   // Enterprise environment is reached from the Personal Workbench, not here.
-  assert.equal((rail.match(/data-tool-family="/g) ?? []).length, 17);
+  assert.equal((rail.match(/data-tool-family="/g) ?? []).length, 18);
   assert.match(rail, /data-tool-family="project-tools"/);
   assert.match(rail, /data-tool-family="schedule"/);
+  // WS-003: the rail paints the pane the view resolved — readWorkspaceTopLayout defaults to table + Gantt
+  // (workspace-view.ts:482) — so the checked icon cannot drift from what the split actually shows.
+  assert.match(rail, /data-tool-family="top-layout"/);
+  assert.match(rail, /<button[^>]*data-tool-command-id="top\.gantt"[^>]*aria-pressed="true"/);
+  assert.doesNotMatch(rail, /<button[^>]*data-tool-command-id="top\.table"[^>]*aria-pressed="true"/);
+  // Help :6045-6048 hides the Activity Usage Spreadsheet row by default, so it is absent until customized.
+  assert.doesNotMatch(rail, /data-tool-command-id="top\.usage-spreadsheet"/);
   // No write capability means every command stays visible but disabled with a
   // reason the user can read; nothing pretends the action succeeded.
   assert.match(rail, /data-desktop-command="project.add-activity" disabled aria-disabled="true"/);
   assert.match(rail, /Requires the project planner or administrator role\./);
+  // Outside the Activities window there is no top pane to switch, so every Top Layout button states why it
+  // cannot act instead of silently doing nothing (a rail-only click target has no menu fallback either).
+  const projectRail = render("en", "project");
+  assert.match(
+    projectRail,
+    /<button[^>]*data-tool-command-id="top\.table"[^>]*data-tool-disabled="true"/,
+    "the Top Layout family is clickable in a window without a top pane",
+  );
+  assert.doesNotMatch(
+    projectRail,
+    /<button[^>]*data-tool-command-id="top\.[a-z-]+"[^>]*aria-pressed="true"/,
+    "no Top Layout button may read pressed outside the schedule window",
+  );
 });
 
 test("contextual Add commands follow the active window, selection and stored data", () => {

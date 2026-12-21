@@ -1,6 +1,8 @@
 import type { DesktopCommand, LocalizedLabel } from "./workspace-desktop-shell.js";
 import type { WorkspaceMenuKey } from "./workspace-model.js";
 import type { WorkspaceIconName } from "./workspace-icons.js";
+// Type-only: the rails are rendered by workspace-view.ts, so a value import here would be a cycle.
+import type { WorkspaceTopLayout } from "./workspace-view.js";
 
 /**
  * One authoritative command registry for both tool rails.
@@ -40,6 +42,9 @@ export const TOOLBAR_FAMILIES: readonly ToolbarFamilyDefinition[] = [
   { id: "action", rail: "right", label: { en: "Action", fa: "اقدام" }, description: { en: "Contextual workspace actions", fa: "اقدامات زمینه‌ای محیط کار" } },
   { id: "administrator", rail: "right", label: { en: "Administrator", fa: "مدیر" }, description: { en: "User and workspace administration", fa: "مدیریت کاربر و محیط کار" } },
   { id: "bottom-layout", rail: "right", label: { en: "Bottom Layout", fa: "چیدمان پایین" }, description: { en: "Choose the bottom pane", fa: "انتخاب پنل پایین" } },
+  // Help v26 Ch.2 prints "Bottom Layout Toolbar" (:4240, printed p.49 of 93) before "Top Layout Toolbar"
+  // (:6005, printed pp.78-79 of 93), so the two families keep the corpus order on the rail.
+  { id: "top-layout", rail: "right", label: { en: "Top Layout", fa: "چیدمان بالا" }, description: { en: "Choose the top pane", fa: "انتخاب پنل بالا" } },
   { id: "display", rail: "right", label: { en: "Display", fa: "نمایش" }, description: { en: "Zoom, hierarchy and chart display", fa: "بزرگ‌نمایی، سلسله‌مراتب و نمایش نمودار" } },
   { id: "find", rail: "right", label: { en: "Find", fa: "یافتن" }, description: { en: "Find and select activities", fa: "یافتن و انتخاب فعالیت‌ها" } },
   { id: "dictionaries", rail: "right", label: { en: "Dictionaries", fa: "واژه‌نامه‌ها" }, description: { en: "Codes and user-defined fields", fa: "کدها و فیلدهای سفارشی" } },
@@ -69,6 +74,8 @@ export type ToolbarCapabilities = {
   groupByWbs: boolean;
   canAdminister: boolean;
   canOpenFieldChooser: boolean;
+  /** Stored assignment periods, the same fact the View menu's Show-on-Top rows read (main.ts:5809). */
+  hasAssignmentPeriods?: boolean;
 };
 
 export type ToolbarContext = {
@@ -78,6 +85,14 @@ export type ToolbarContext = {
   detailsVisible?: boolean;
   ganttVisible?: boolean;
   lineNumbers?: boolean;
+  /**
+   * The layout the Activities window currently paints on top, read through
+   * `readWorkspaceTopLayout` so the rail's checked state and the View menu and the
+   * Layout Options bar cannot disagree. Undefined outside the Activities window.
+   */
+  activityTopLayout?: WorkspaceTopLayout;
+  /** Help Ch.2 :6040-6042: the Top Layout toolbar's relationship-lines icon mirrors the Gantt's own state. */
+  ganttRelationships?: boolean;
 };
 
 export type ToolbarCommandTarget =
@@ -171,6 +186,10 @@ const R = {
   wbsGroup: reason("Group the activity table by WBS to use hierarchy commands", "برای فرمان‌های سلسله‌مراتب، جدول فعالیت را بر اساس WBS گروه‌بندی کنید"),
   multi: reason("Select at least two activities to unlink", "برای قطع پیوند، دست‌کم دو فعالیت را انتخاب کنید"),
   relationships: reason("This project has no persisted relationships", "این پروژه رابطهٔ ذخیره‌شده‌ای ندارد"),
+  // Same wording the View menu row ships (workspace-desktop-shell.ts:859), so the rail and the menu
+  // cannot describe the missing data differently.
+  assignmentPeriods: reason("This project stores no assignment periods to show", "این پروژه دورهٔ تخصیصی برای نمایش ذخیره نکرده است"),
+  noActivities: reason("Load activities in the Activities window first", "ابتدا فعالیت‌ها را در پنجرهٔ فعالیت‌ها بارگذاری کنید"),
 };
 
 const scheduleOnly: readonly WorkspaceMenuKey[] = ["schedule"];
@@ -389,6 +408,17 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   cmd("bottom.usage-profile", { en: "Show Usage Profile", fa: "نمایش نمودار استفاده" }, "progress", ["bottom-layout"], run("view.bottom-usage-profile"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly) }),
   cmd("bottom.usage-spreadsheet", { en: "Show Usage Spreadsheet", fa: "نمایش جدول استفاده" }, "table", ["bottom-layout"], run("view.bottom-usage-spreadsheet"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly) }),
   cmd("bottom.none", { en: "Hide Details", fa: "پنهان‌کردن جزئیات" }, "close", ["bottom-layout"], run("view.bottom-none"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly) }),
+
+  // Right rail — Top Layout. Help v26 Ch.2 "Top Layout Toolbar", engineering-v26/pages.txt:6005-6080, printed
+  // pp.78-79 of 93 (the footers at :6034 and :6096 close the two halves of the table). `defaultVisible` below
+  // is that table's "Displays by default?" column - the Bottom Layout table (:4240-4290, printed p.49) prints
+  // no such column, so only these five rows are read from Help rather than from CUBI's own preference.
+  // Help :6077-6080 states these icons carry no shortcut keys, so none is claimed in the catalogue.
+  cmd("top.table", { en: "Table", fa: "جدول" }, "table", ["top-layout"], run("view.top-table"), { windows: scheduleOnly, active: (context) => context.activityTopLayout === "table-only", disabledReason: whenWindow(scheduleOnly) }), // :6012-6014 "Shows or hides the table view in the top layout", Yes, View > Show on Top > Table
+  cmd("top.gantt", { en: "Gantt Chart", fa: "نمودار گانت" }, "gantt", ["top-layout"], run("view.top-table-gantt"), { windows: scheduleOnly, active: (context) => context.activityTopLayout === "table-gantt", disabledReason: whenWindow(scheduleOnly) }), // :6015-6016 "Shows or hides the Gantt chart in the top layout", Yes, View > Show on Top > Gantt Chart
+  cmd("top.network", { en: "Activity Network", fa: "شبکهٔ فعالیت" }, "network", ["top-layout"], run("view.top-network"), { windows: scheduleOnly, active: (context) => context.activityTopLayout === "activity-network", disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities && context.capabilities.hasRelationships ? null : context.capabilities.hasActivities ? R.relationships : R.noActivities)) }), // :6018-6026 "Shows or hides the Activity Network in the top layout", Yes; the rule is isWorkspaceTopLayoutAvailable's own (needs stored activities and relationships)
+  cmd("top.relationships", { en: "Relationship Lines", fa: "خطوط روابط" }, "link", ["top-layout"], run("view.toggle-relationship-lines"), { windows: scheduleOnly, active: (context) => context.activeWindow === "schedule" && context.ganttRelationships !== false, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasRelationships ? null : R.relationships)) }), // :6040-6042 "Shows or hides relationship lines in the Gantt Chart", Yes, Activities, and Help prints "None" for the menu command - so the rail owns the only route to it. Checked only in the window that paints the Gantt.
+  cmd("top.usage-spreadsheet", { en: "Activity Usage Spreadsheet", fa: "صفحه‌گستردهٔ مصرف فعالیت" }, "table", ["top-layout"], run("view.top-usage-spreadsheet"), { windows: scheduleOnly, defaultVisible: false, active: (context) => context.activityTopLayout === "activity-usage-spreadsheet", disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasAssignmentPeriods ? null : R.assignmentPeriods)) }), // :6045-6048 "Shows or hides the Activity Usage Spreadsheet in the top layout", No (hidden until customized), View > Show on Top > Activity Usage Spreadsheet
 
   // Right rail — Display.
   cmd("display.zoom-in", { en: "Zoom In", fa: "بزرگ‌نمایی" }, "zoomIn", ["display"], run("view.zoom-in"), { windows: chartWindows, disabledReason: whenWindow(chartWindows) }),

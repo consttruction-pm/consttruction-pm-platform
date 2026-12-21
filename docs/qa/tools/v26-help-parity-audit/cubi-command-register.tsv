@@ -87,6 +87,11 @@ bottom.trace	Show Trace Logic	نمایش ردیابی منطق	bottom-layout	com
 bottom.usage-profile	Show Usage Profile	نمایش نمودار استفاده	bottom-layout	command:view.bottom-usage-profile	schedule	no	yes	yes
 bottom.usage-spreadsheet	Show Usage Spreadsheet	نمایش جدول استفاده	bottom-layout	command:view.bottom-usage-spreadsheet	schedule	no	yes	yes
 bottom.none	Hide Details	پنهان‌کردن جزئیات	bottom-layout	command:view.bottom-none	schedule	no	yes	yes
+top.table	Table	جدول	top-layout	command:view.top-table	schedule	no	yes	yes
+top.gantt	Gantt Chart	نمودار گانت	top-layout	command:view.top-table-gantt	schedule	no	yes	yes
+top.network	Activity Network	شبکهٔ فعالیت	top-layout	command:view.top-network	schedule	no	yes	yes
+top.relationships	Relationship Lines	خطوط روابط	top-layout	command:view.toggle-relationship-lines	schedule	no	yes	yes
+top.usage-spreadsheet	Activity Usage Spreadsheet	صفحه‌گستردهٔ مصرف فعالیت	top-layout	command:view.top-usage-spreadsheet	schedule	no	no	yes
 display.zoom-in	Zoom In	بزرگ‌نمایی	display	command:view.zoom-in	schedule+wbs	no	yes	yes
 display.zoom-out	Zoom Out	کوچک‌نمایی	display	command:view.zoom-out	schedule+wbs	no	yes	yes
 display.fit	Fit	تناسب	display	command:view.fit	schedule+wbs	no	yes	yes
@@ -99,11 +104,11 @@ display.fullscreen	Full Screen	تمام‌صفحه	display	fullscreen		no	yes	no
 find.find	Find	یافتن	find	command:edit.find		no	yes	no
 find.next	Find Next	یافتن مورد بعدی	find	command:edit.find-next		no	yes	no
 dict.activity-codes	Activity Codes	کدهای فعالیت	dictionaries	command:tools.activity-codes	schedule	no	yes	yes
-dict.resource-codes	Resource Codes	کدهای منابع	dictionaries	command:admin.language		no	yes	yes
-dict.project-codes	Project Codes	کدهای پروژه	dictionaries	command:admin.language		no	yes	yes
+dict.resource-codes	Resource Codes	کدهای منابع	dictionaries	command:dialog.resource-codes		no	yes	no
+dict.project-codes	Project Codes	کدهای پروژه	dictionaries	command:dialog.project-codes		no	yes	no
 publish.pdf	Publish to PDF	انتشار به PDF	publish	command:file.print		no	yes	yes
 publish.excel	Publish to Excel	انتشار به Excel	publish	command:file.print		no	yes	yes
-publish.web	Publish to Web Site	انتشار به وب	publish	command:file.print		no	yes	yes
+publish.web	Publish to Web Site	انتشار به وب	publish	command:tools.publish.site		no	yes	no
 reports.open	Reports	گزارش‌ها	standard-reports	window:reports		no	yes	no
 reports.tracking	Tracking	رهگیری	standard-reports	window:tracking		no	yes	no
 reports.wizard	Report Wizard	جادوگر گزارش	standard-reports+information	command:dialog.report-wizard		no	yes	no
@@ -111,13 +116,17 @@ reports.groups	Report Groups	گروه‌های گزارش	standard-reports	comma
 reports.batch	Batch Reports	گزارش‌های دسته‌ای	standard-reports	command:dialog.report-batches		no	yes	no
 tools.schedule	Schedule	زمان‌بندی	tools+critical-check+schedule+planning	command:tools.run-schedule		no	yes	no
 tools.check-schedule	Check Schedule	بررسی زمان‌بندی	tools+schedule+planning	command:dialog.check-schedule	schedule	no	yes	yes
+tools.project-checker	Project Checker	بررسی پروژه	tools	command:tools.project-checker		no	yes	no
 tools.level-resources	Level Resources	ترازبندی منابع	tools+schedule+planning	command:dialog.level-resources	schedule	no	yes	yes
+tools.monitor-thresholds	Monitor Thresholds	پایش آستانه‌ها	tools	command:dialog.monitor-thresholds		no	yes	no
 tools.summarize	Summarize	خلاصه‌سازی	tools+planning	command:dialog.summarize		no	yes	no
 tools.options	Schedule Options	تنظیمات زمان‌بندی	tools+schedule	command:project.schedule-options		no	yes	no
 tools.formula	Formula Editor	ویرایشگر فرمول	tools+schedule	command:tools.formula		no	yes	no
 tools.reference	Scheduling Reference	مرجع زمان‌بندی	tools+schedule	command:tools.reference		no	yes	no
 tools.global-change	Global Change	تغییر سراسری	tools+schedule	command:tools.global-change	schedule	no	yes	yes
 tools.apply-actuals	Apply Actuals	ثبت عملکرد	tools+schedule	command:tools.apply-actuals	schedule	no	yes	yes
+tools.period-performance	Store Period Performance	ذخیرهٔ عملکرد دوره	tools+schedule	command:tools.period-performance		no	yes	no
+tools.job-services	Job Services	سرویس‌های کاری	tools+schedule	command:tools.job-services		no	yes	no
 activity.edit	Edit Activity	ویرایش فعالیت	activity	command:project.edit-activity	schedule	no	yes	yes
 activity.predecessors	Predecessors	پیش‌نیازها	activity	command:activity.predecessors	schedule	no	yes	yes
 activity.successors	Successors	پس‌نیازها	activity	command:activity.successors	schedule	no	yes	yes
@@ -137,6 +146,7 @@ critical.collapse-all	Collapse All	بستن همه	critical-check	command:view.c
 #family	action	Action	right
 #family	administrator	Administrator	right
 #family	bottom-layout	Bottom Layout	right
+#family	top-layout	Top Layout	right
 #family	display	Display	right
 #family	find	Find	right
 #family	dictionaries	Dictionaries	right

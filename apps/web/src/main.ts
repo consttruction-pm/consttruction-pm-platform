@@ -4187,6 +4187,15 @@ function renderApp(
         renderApp(container, state, persistence);
         return;
       }
+      case "view.toggle-relationship-lines": {
+        // WS-003 — Help Ch.2 "Top Layout Toolbar", printed p.79 of 93 (engineering pages.txt:6040-6042).
+        // Help prints "None" for this icon's menu command, so the rail is the only surface that offers it as a
+        // command; it flips the same `showGanttRelationships` field as the Gantt header control
+        // (onGanttRelationshipsChange, :7318), so the checked state and the painted Gantt share one owner.
+        if (state.activeMenu !== "schedule") return;
+        renderApp(container, setGanttRelationshipsVisible(state, !state.showGanttRelationships), persistence);
+        return;
+      }
       case "view.network-options": {
         // Help Ch.7 printed p.22 of 48: View ▸ Activity Network ▸ Activity Network Options.
         if (state.activeMenu !== "schedule") return;

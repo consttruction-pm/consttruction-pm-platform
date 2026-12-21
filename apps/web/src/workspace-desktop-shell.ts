@@ -214,6 +214,10 @@ export type DesktopCommand =
   // Help Ch.7 printed p.37-38 of 48: the Activity Usage Spreadsheet is the one usage view the
   // Activities window also shows in the top layout ("Choose View, Show on Top, …").
   | "view.top-usage-spreadsheet"
+  // Help Ch.2 "Top Layout Toolbar" printed p.79 of 93 (:6040-6042) gives this icon no corresponding menu
+  // command ("None"), so it is a rail-only command: the Gantt's own header control (:2224 in
+  // workspace-view.ts) and this one write the same `showGanttRelationships` state.
+  | "view.toggle-relationship-lines"
   | "view.network-options"
   | "view.bottom-details"
   | "view.bottom-trace"
