@@ -24,8 +24,9 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4191";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
 const outDir = join(artifactsDir, "issue-navigator-v26");
@@ -307,6 +308,11 @@ function issuePayload(issueId, overrides) {
 }
 
 async function main() {
+  /* CI runs this harness with CUBI_PREVIEW_URL unset and never starts a server of its own, so the
+     target has to be resolved through the shared boot helper: attach when the environment names a
+     preview, otherwise boot a managed one on a free port with its own temp database. */
+  const witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
 
@@ -354,6 +360,13 @@ async function main() {
     consoleErrors,
     apiFailures,
   };
+
+  function writeReport() {
+    report.finishedAt = new Date().toISOString();
+    stampWitnessReport(report, scenarios);
+    writeFileSync(join(outDir, "issue-navigator-v26.json"), JSON.stringify(report, null, 2));
+    writeFileSync(join(evidenceDir, "issue-navigator-v26.json"), JSON.stringify(report, null, 2));
+  }
 
   try {
     await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -852,12 +865,11 @@ async function main() {
     assert(consoleErrors.length === 0, `console errors: ${JSON.stringify(consoleErrors.slice(0, 3))}`);
     assert(apiFailures.length === 0, `API 5xx responses: ${JSON.stringify(apiFailures.slice(0, 3))}`);
   } finally {
-    report.finishedAt = new Date().toISOString();
-    writeFileSync(join(outDir, "issue-navigator-v26.json"), JSON.stringify(report, null, 2));
-    writeFileSync(join(evidenceDir, "issue-navigator-v26.json"), JSON.stringify(report, null, 2));
+    writeReport();
     page.cdp.close();
     chrome.cdp.close();
     await chrome.stop();
+    if (witness) await witness.stop();
   }
 
   const failed = scenarios.filter((item) => item.status !== "pass");
