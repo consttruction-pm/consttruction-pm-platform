@@ -843,6 +843,49 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
         ("ज्ञान", "ज्ञान आधार", "सहायता"),
         en=("knowledge", "knowledge base", "help", "how to"),
     ),
+    # The two progress surfaces need their own subject words. The ``progress`` concept
+    # above is what an engineer *records* — actuals, percent complete, dates — and it
+    # already belongs to the tools that write or journal it (``field.log_event``,
+    # ``coaching.*``), so a sentence that asks for the dialog's state must not be
+    # decided by which of those two verbs the classifier prefers. These concepts name
+    # the read side: the Update Progress row and its run register, and the tracking
+    # table the Tracking window projects.
+    _concept(
+        "progress_state",
+        "progress",
+        "Update Progress state",
+        "The Update Progress dialog's own row: the project's data date, the schedule "
+        "settings revision, how many activities exist, and the progress runs already "
+        "recorded against them.",
+        ("وضعیت پیشرفت", "به‌روزرسانی پیشرفت", "ثبت پیشرفت", "آخرین پیشرفت ثبت‌شده"),
+        ("حالة التقدم", "تحديث التقدم", "تسجيلات التقدم"),
+        ("ilerleme durumu", "ilerlemeyi güncelle", "ilerleme kayıtları"),
+        ("état d'avancement", "avancement enregistré", "pointages enregistrés"),
+        ("fortschrittsstatus", "fortschritt aktualisieren", "fortschrittsläufe"),
+        ("estado del avance", "actualizar avance", "registros de avance"),
+        ("состояние прогресса", "обновление прогресса", "записи прогресса"),
+        ("进度状态", "更新进度", "进度记录"),
+        ("प्रगति स्थिति", "प्रगति अद्यतन", "प्रगति अभिलेख"),
+        en=("update progress", "progress state", "progress status", "progress runs"),
+    ),
+    _concept(
+        "tracking_view",
+        "schedule",
+        "Tracking view",
+        "The read-only tracking table the Tracking window projects: one row per activity "
+        "with its status, percent complete, dates and total float, optionally grouped by "
+        "WBS, reported beside the projection's own totals.",
+        ("نمای پیگیری", "جدول پیگیری", "پیگیری فعالیت", "گزارش پیگیری"),
+        ("لوحة المتابعة", "جدول المتابعة", "متابعة الأنشطة"),
+        ("takip görünümü", "takip tablosu", "aktivite takibi"),
+        ("vue de suivi", "tableau de suivi", "suivi des activités"),
+        ("tracking-ansicht", "folgetabelle", "aktivitätsverfolgung"),
+        ("vista de seguimiento", "tabla de seguimiento", "seguimiento de actividades"),
+        ("представление отслеживания", "таблица отслеживания", "контроль выполнения"),
+        ("跟踪视图", "跟踪表", "活动跟踪"),
+        ("ट्रैकिंग दृश्य", "ट्रैकिंग तालिका", "गतिविधि ट्रैकिंग"),
+        en=("tracking view", "tracking table", "activity tracking", "tracking overview"),
+    ),
 )
 
 

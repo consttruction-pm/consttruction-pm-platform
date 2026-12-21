@@ -1,16 +1,24 @@
 /**
- * Baseline assignment, update and history dialogs.
+ * Baseline assignment, update, history and maintain dialogs.
  *
  * Help p.535: baselines are assigned to four roles (project, primary, secondary,
  * tertiary). The Assign dialog lets the user pick a baseline for each role, with
  * confirmation when replacing an existing assignment. The Update flow previews
  * the changes (added/updated/removed activities) before applying. The History
  * dialog shows the audit trail for each role.
+ *
+ * The Maintain Baselines dialog is Help's own two-click delete: "Select the baseline you want to
+ * delete, click Delete, then click Yes." (ch. 4 printed p. 11 of 61; user guide printed p. 9 of 54).
+ * It lists what the register stores — not what a role names — and carries Help's note on the row
+ * where it applies, because an active baseline is undeletable rather than silently unassigned.
  */
 import type { ApiTransport, ProjectContext } from "./client.js";
 import {
   assignBaselineRole,
   baselineAssignInput,
+  baselineActiveRole,
+  baselineDeleteRefusal,
+  deleteBaseline,
   loadBaselineRoleHistory,
   loadBaselineSummary,
   previewBaselineUpdate,
@@ -21,6 +29,7 @@ import {
   BASELINE_SOURCE_LABELS,
   baselineSlotName,
   baselineSlotSubject,
+  type BaselineDeleteReceipt,
   type BaselineRole,
   type BaselineSummary,
   type BaselineRoleHistory,
@@ -462,4 +471,218 @@ export async function handleBaselineHistoryLoad(
     return { ...next, busy: false, error: result.error.code };
   }
   return { ...next, busy: false, history: result.data };
+}
+
+/**
+ * Project > Maintain Baselines, in the two steps Help writes: the stored list with a Delete button,
+ * then the Yes/No answer. `pending` is the row whose Delete was clicked, so the confirmation names
+ * the snapshot it will remove instead of a selection the operator may have changed meanwhile.
+ */
+export type BaselineMaintainDialogState = {
+  open: boolean;
+  step: "list" | "confirm";
+  pending: string;
+  /** The snapshot a refusal speaks about, kept after `pending` is cleared so the error names it. */
+  failed: string;
+  busy: boolean;
+  error: string | null;
+  receipt: BaselineDeleteReceipt | null;
+};
+
+export function createBaselineMaintainDialogState(): BaselineMaintainDialogState {
+  return { open: false, step: "list", pending: "", failed: "", busy: false, error: null, receipt: null };
+}
+
+/** The English half of Help's refusal sentence, kept next to the row it explains. */
+export const BASELINE_ACTIVE_NOTE: Record<BaselineRole, { en: string; fa: string }> = {
+  PROJECT: { en: "", fa: "" },
+  PRIMARY: {
+    en: "You cannot delete an active baseline: this baseline is the Primary Baseline.",
+    fa: "نمی‌توانید مبنای فعال را حذف کنید؛ این مبنا مبنای اصلی پروژه است.",
+  },
+  SECONDARY: {
+    en: "You cannot delete an active baseline: this baseline is the Secondary Baseline.",
+    fa: "نمی‌توانید مبنای فعال را حذف کنید؛ این مبنا مبنای فرعی پروژه است.",
+  },
+  TERTIARY: {
+    en: "You cannot delete an active baseline: this baseline is the Tertiary Baseline.",
+    fa: "نمی‌توانید مبنای فعال را حذف کنید؛ این مبنا مبنای سوم پروژه است.",
+  },
+};
+
+/**
+ * The fourth field's own sentence. Help's note does not call the Project Baseline "active", and the
+ * server does not either — it refuses under ``BASELINE_PROJECT_SLOT_IN_USE`` because the assignment
+ * row's foreign key is what stands in the way, and the operator's next click is Assign, not Delete.
+ */
+export const BASELINE_PROJECT_SLOT_NOTE: { en: string; fa: string } = {
+  en: "This baseline is the Project Baseline. Assign another source to that field before deleting it.",
+  fa: "این مبنا مبنای پروژه است. پیش از حذف آن، منبع دیگری را در آن فیلد انتساب دهید.",
+};
+
+export function renderBaselineMaintainDialog(
+  locale: string,
+  state: BaselineMaintainDialogState,
+  baselines: readonly BaselineRecord[],
+  summary: BaselineSummary | null,
+): string {
+  if (!state.open) return "";
+  const say = (pair: { en: string; fa: string }): string => t(locale, pair.en, pair.fa);
+  const title = t(locale, "Maintain Baselines", "نگهداری مبناها");
+  const typeLabel = t(locale, "Type", "نوع");
+  const createdLabel = t(locale, "Created", "زمان ایجاد");
+  const nameHeader = t(locale, "Name", "نام");
+  const idHeader = t(locale, "Baseline ID", "شناسه مبنا");
+  const actionsHeader = t(locale, "Actions", "عملیات");
+  const deleteLabel = t(locale, "Delete", "حذف");
+  const activeLabel = t(locale, "Active", "فعال");
+  const closingLabel = t(locale, "Close", "بستن");
+  const rows = baselines
+    .map((baseline) => {
+      const role = baselineActiveRole(baseline.baselineId, summary);
+      const refusal = baselineDeleteRefusal(baseline.baselineId, summary);
+      // Help makes an assigned baseline undeletable rather than quietly unassigning it, so the row
+      // states which slot blocks the command and offers no button that could only fail.
+      const note = role
+        ? say(BASELINE_ACTIVE_NOTE[role])
+        : refusal === "BASELINE_PROJECT_SLOT_IN_USE"
+          ? say(BASELINE_PROJECT_SLOT_NOTE)
+          : "";
+      const token = role
+        ? activeLabel
+        : t(locale, "Project Baseline", "مبنای پروژه");
+      const actions = refusal
+        ? `<td><span class="cp-muted" data-baseline-undeletable="${esc(refusal)}">${esc(token)}</span>${
+            note ? `<p class="cp-baseline-warning" role="note">${esc(note)}</p>` : ""
+          }</td>`
+        : `<td><button type="button" data-baseline-maintain-action="delete" data-baseline-id="${esc(baseline.baselineId)}" ${state.busy ? "disabled" : ""}>${esc(deleteLabel)}</button></td>`;
+      return `<tr data-baseline-row="${esc(baseline.baselineId)}">
+        <td><strong>${esc(baseline.baselineId)}</strong></td>
+        <td>${esc(baseline.name)}</td>
+        <td>${esc(baseline.baselineType)}</td>
+        <td>${esc(baseline.createdAt)}</td>
+        ${actions}
+      </tr>`;
+    })
+    .join("");
+  const empty = `<p class="cp-baseline-empty">${esc(t(locale, "No baselines are stored for this project.", "هیچ مبنایی برای این پروژه ذخیره نشده است."))}</p>`;
+  const list = baselines.length
+    ? `<div class="cp-register-table-wrap"><table>
+        <thead><tr>
+          <th>${esc(idHeader)}</th>
+          <th>${esc(nameHeader)}</th>
+          <th>${esc(typeLabel)}</th>
+          <th>${esc(createdLabel)}</th>
+          <th>${esc(actionsHeader)}</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>`
+    : empty;
+  const pending = state.pending
+    ? baselines.find((baseline) => baseline.baselineId === state.pending) ?? null
+    : null;
+  // The confirm step is Help's "then click Yes", phrased with the snapshot the operator selected.
+  const confirm = pending
+    ? `<p class="cp-baseline-warning" role="alert">${esc(t(
+        locale,
+        `Delete the baseline ${pending.baselineId} — ${pending.name}?`,
+        `مبنا ${pending.baselineId} — ${pending.name} حذف شود؟`
+      ))}</p>
+      <div class="cp-baseline-confirm-actions">
+        <button type="button" data-baseline-maintain-action="yes" ${state.busy ? "disabled" : ""}>${esc(t(locale, "Yes", "بله"))}</button>
+        <button type="button" data-baseline-maintain-action="no" ${state.busy ? "disabled" : ""}>${esc(t(locale, "No", "خیر"))}</button>
+      </div>`
+    : "";
+  const errorBlock = state.error
+    ? `<p class="cp-baseline-error" role="alert">${esc(
+        deleteFailureCopy(locale, state.error, state.failed || pending?.baselineId || state.pending)
+      )}</p>`
+    : "";
+  const successBlock = state.receipt
+    ? `<p class="cp-baseline-success" role="status">${esc(t(
+        locale,
+        `Baseline ${state.receipt.baselineId} deleted; ${state.receipt.activitiesDeleted} baseline activity windows and ${state.receipt.rollupRowsCleared} project-baseline rows were removed with it.`,
+        `مبنای ${state.receipt.baselineId} حذف شد؛ ${state.receipt.activitiesDeleted} بازهٔ فعالیت مبنا و ${state.receipt.rollupRowsCleared} سطر فهرست مبنای پروژه هم با آن حذف شدند.`
+      ))}</p>`
+    : "";
+  return `<dialog class="cp-desktop-dialog" data-baseline-dialog="maintain" aria-labelledby="cp-baseline-maintain-heading" ${state.open ? "open" : ""}>
+    <h2 id="cp-baseline-maintain-heading">${esc(title)}</h2>
+    ${state.step === "confirm" ? confirm : list}
+    ${errorBlock}
+    ${successBlock}
+    <form method="dialog" class="cp-baseline-footer">
+      <button type="submit">${esc(closingLabel)}</button>
+    </form>
+  </dialog>`;
+}
+
+/**
+ * The refusal as the operator reads it. The codes are the route's own, so an active baseline answers
+ * the same sentence whether the register knew it beforehand or the server refused the click.
+ */
+export function deleteFailureCopy(locale: string, code: string, baselineId: string): string {
+  if (code.startsWith("BASELINE_ACTIVE_CANNOT_DELETE:")) {
+    const role = code.slice("BASELINE_ACTIVE_CANNOT_DELETE:".length) as BaselineRole;
+    const note = BASELINE_ACTIVE_NOTE[role];
+    if (note && note.en) return t(locale, note.en, note.fa);
+    return t(locale, "You cannot delete an active baseline.", "نمی‌توانید مبنای فعال را حذف کنید.");
+  }
+  if (code === "BASELINE_PROJECT_SLOT_IN_USE") {
+    return t(locale, BASELINE_PROJECT_SLOT_NOTE.en, BASELINE_PROJECT_SLOT_NOTE.fa);
+  }
+  if (code === "BASELINE_NOT_FOUND") {
+    return t(
+      locale,
+      `The baseline ${baselineId} is no longer stored; refresh the register.`,
+      `مبنای ${baselineId} دیگر ذخیره نشده است؛ فهرست را به‌روز کنید.`
+    );
+  }
+  if (code === "BASELINE_DELETE_STALE_REVISION") {
+    return t(
+      locale,
+      "The project changed since this register was read. Refresh and try again.",
+      "پروژه پس از خواندن این فهرست تغییر کرده است. به‌روزرسانی کنید و دوباره امتحان نمایید."
+    );
+  }
+  return t(locale, "Baseline delete failed", "حذف مبنا ناموفق بود") + ` (${code})`;
+}
+
+export async function handleBaselineMaintainAction(
+  transport: ApiTransport,
+  context: ProjectContext,
+  state: BaselineMaintainDialogState,
+  summary: BaselineSummary | null,
+  action: string,
+  baselineId?: string,
+): Promise<BaselineMaintainDialogState> {
+  if (action === "open") {
+    return { ...createBaselineMaintainDialogState(), open: true };
+  }
+  if (action === "close" || action === "cancel") {
+    return createBaselineMaintainDialogState();
+  }
+  if (action === "no") {
+    // Help's "No" dismisses the confirmation only; the register stays open on its list.
+    return { ...state, step: "list", pending: "", failed: "", error: null, busy: false };
+  }
+  if (action === "delete") {
+    if (!baselineId) return state;
+    return { ...state, step: "confirm", pending: baselineId, failed: "", error: null, receipt: null };
+  }
+  if (action === "yes") {
+    if (!state.pending) return state;
+    const next: BaselineMaintainDialogState = { ...state, busy: true, error: null };
+    const result = await deleteBaseline(transport, context, {
+      baselineId: state.pending,
+      expectedRevision: context.revision,
+      summary,
+    });
+    if (!result.ok) {
+      // Back to the list, because the row that was refused is the row the operator needs to see:
+      // `failed` keeps the snapshot's own id in the sentence after `pending` is cleared.
+      return { ...next, busy: false, step: "list", pending: "", failed: state.pending, error: result.error.code };
+    }
+    return { ...next, busy: false, step: "list", pending: "", failed: "", receipt: result.data };
+  }
+  return state;
 }
