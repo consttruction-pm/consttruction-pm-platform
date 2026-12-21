@@ -9307,7 +9307,7 @@ header, :6045-6048 the row "Shows or hides the Activity Usage Spreadsheet in the
 *Displays by default? = No*, :6096 the footer). Footers :19639/:19692/:19749 pin those chunks to pp.
 36/37/38.
 
-**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (1002 lines, blob `9423f88ff32`,
+**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (1017 lines, blob `c2b6f51e324`,
 contract `cubi-activity-usage-spreadsheet-top-v26.v1`), seven scenarios against a managed preview the
 harness boots itself (own temporary SQLite, `--reset`, no `CUBI_PREVIEW_URL`, no mocks), plus this
 register row. No product behaviour changes: `git diff --name-only origin/main HEAD` names this harness, the
@@ -9350,7 +9350,7 @@ census demands); the five esbuild entries build the 6,411,897-byte `main.bundle.
 strings still answer `en_p72=3 en_p38=0 fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2
 ceiling=2`; the 21 page
 payloads in this harness parse with 0 failures, each through `new Function` rather than `node --check`;
-`preflight-witness-hooks.mjs` answers 23/23 attribute names, 15/15 `attr=value` pairs, 4/4 command ids and
+`preflight-witness-hooks.mjs` answers 23/23 attribute names, 16/16 `attr=value` pairs, 4/4 command ids and
 2/2 API routes GREEN, with one harmless never-match fallback (`contenteditable="true"`) inside a resolved
 OR selector; and #2642's boot contract, re-implemented as a node predicate over the harness itself, answers
 `violations=none` with three planted mutants each firing exactly its own rule
@@ -9373,7 +9373,8 @@ runtime, which is the stronger form - it reads what the served DOM actually carr
 string - and the preflight goes GREEN without any rule being loosened. The blind spot itself stays real and
 is not papered over here: line 2's shipped `apps/web/e2e/toolbar-rails-v26.mjs:237` uses the literal pair,
 and running the preflight against the merged tree returns the same
-`STALE: data-tool-menu="add-remove"` for it (1 of 37 pairs). That harness is untouched by this row; the
+`STALE: data-tool-menu="add-remove"` for it (1 of 37 pairs, re-read after the second merge as 21/21 names,
+36/37 pairs, 4/4 commands, 1/1 routes). That harness is untouched by this row; the
 instrument's `classifyPair` recognises a literal and an interpolated
 `data-tool-menu="${` but not a `setAttribute`-painted value.
 
@@ -9433,8 +9434,19 @@ the pane's own scope select as an unidentified control - the sheet still exposes
 so an id-stamped in-place editor cannot slip past the claim either; the clause lifted from the shipped harness
 answers 8 of 8 clauses, the honest pane and profile pane both yielding 0 editors, an unidentified select, a
 bare input, a named input, an id-carrying contenteditable host and an unflagged textarea each yielding
-exactly 1, and a `contenteditable="false"` host with an id staying out. The seventh dispatch, run 50778136186,
-certifies that build.
+exactly 1, and a `contenteditable="false"` host with an id staying out. The seventh dispatch, run 50778136186 on
+`e6ac1c1bc`, answers `verdict=RED status=failed scenarios=7 pass=4 fail=3 gitHead=e6ac1c1bc
+testedCodeSha=e6ac1c1bc capturedAt=2026-12-21T10:34:03.640Z`: scenarios 01 to 04 are green and the last three
+fail together on `Page Setup's Options panel has no Spreadsheet mark`. That is the third reader mistake in the
+same direction. `pageSetupPrintFieldName` (`workspace-dialogs.ts:1656-1657`, used at :1713) gives each mark a
+`name` and no `id`, and paints a hidden `value="off"` input before the checkbox (:1719-1721), which is why the
+product reads its own dialog with `input[type="checkbox"][name=...]` (:2030); the harness asked for
+`#pageSetupPrintSpreadsheet`, got null, and reported every mark absent. `d824fa89a` reads and sets the marks
+with that selector, adds the `data-page-setup-print-unavailable` refusal (:1716), and requires the four sibling
+marks to resolve too, so a reader that merely stops crashing on one key cannot pass. The eighth dispatch, run
+50779800937 on the merged tree `8734b97c7`, reproduced the same three failures
+(`pass=4 fail=3 gitHead=8734b97c7 testedCodeSha=8734b97c7 capturedAt=2026-12-21T10:40:40.777Z`) - the red
+follows the harness, not the merge. The ninth dispatch, run 50782690963, certifies `d824fa89a`.
 main moved four times while this unit was in review
 (`7ff6c1bf3` #2637, `953d1c073` #2645 - the latter re-arming the bottom-pane Activity Usage witness on the
 same field contract, `[data-usage-field-label]` per row - then `a59662677` #2647 and `fd9e6892e` #2650), so the
@@ -9502,4 +9514,11 @@ for S8, S8b and the 19 other scenarios of this harness only - SC-39, SC-40, the 
 not committed. The carry read of 09:58Z keeps the certification where it was: main moved twice more
 (`7ff6c1bf3`, `953d1c073`) and `git diff --name-only 2adf26403 origin/main` names neither
 `apps/web/e2e/projects-scenario-e2e.mjs` nor any baseline source, so the walked code is byte-identical to what
-run 50743336110 graded; only `scenario-register-row-sync.mjs`, a QA tool this harness never imports, moved.
+run 50743336110 graded; only `scenario-register-row-sync.mjs`, a QA tool this harness never imports, moved. A
+second carry read at 10:24Z, after main took `a59662677` (#2647) and `fd9e6892e` (#2650), keeps that result for
+the walked dialogs - `git diff --name-only 2adf26403 fd9e6892e` names 0 of `apps/web/e2e/projects-scenario-e2e.mjs`,
+`scenario-merge-dialog.ts`, `baseline-dialogs.ts`, `scenario-copy-baselines-dialog.ts` and `scenario-api.ts`, and
+the only QA tools in the 80-file delta are `line5-closure-census.mjs` and `scenario-register-row-sync.mjs` - but
+it does not extend the certification to the whole served bundle: `main.ts`, `workspace-model.ts` and
+`workspace-view.ts` moved in those two PRs, so the shell this harness boots is not the shell run 50743336110
+graded. Row 86 therefore still certifies `2adf26403` only, and the S8 leg on current main needs its own dispatch.
