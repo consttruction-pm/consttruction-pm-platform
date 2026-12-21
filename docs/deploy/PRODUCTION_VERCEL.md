@@ -9474,13 +9474,24 @@ is untouched by all six, so `:123-128`, `:407`, `:422` and `:511-547` still name
 merge moves nothing this witness reads: #2653 edits five *other* harnesses plus
 `tests/test_witness_ci_boot_contract.py`, and #2649 is documentation, so the only gate number it shifts is the
 scratch boot contract's reverse control, which drops from 22 refused harnesses to 17 because `CI_CERTIFIABLE`
-grew by exactly those five names. Every cheap gate above was re-measured on the final head `694f07d16`: both
+grew by exactly those five names. Every cheap gate above was re-measured on the final head `98fe08cfe`: both
 `tsc` configs exit 0, the five entries rebuild the same 6,411,897-byte `main.bundle.js` with the same
 `en_p72=3 en_p38=0 fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2 ceiling=2` answers, the
 harness's 25 payloads parse through `new Function` with 0 failures, the preflight still answers 23/23 names,
 16/16 pairs, 4/4 commands and 2/2 routes, `node --test e2e/witness-boot.test.mjs` answers 10 pass / 0 fail /
-0 skipped, and both lifted controls stay at 7 of 7 and 8 of 8. The tenth dispatch, run 50785445399, certifies
-`694f07d16`. @ME2@
+0 skipped, and both lifted controls stay at 7 of 7 and 8 of 8. A tenth dispatch, run 50785445399, was cancelled
+by this line while still queued because its head `694f07d16` was superseded by the citation re-pin - certifying
+a head the merge would not carry is no certification. The eleventh dispatch, run 50787320420, certifies
+`98fe08cfe` with `verdict=GREEN status=passed scenarios=7 pass=7 fail=0 gitHead=98fe08cfe
+testedCodeSha=98fe08cfe capturedAt=2026-12-21T11:23:35.462Z` and `VERDICT ok artifacts=1 red=0
+fixtures_skipped=0`, seven scenarios green on the served preview. One limit is stated rather
+than glossed: the harness records presses only when a wait fails, so this green run cannot say whether the
+post-reload open needed one press or two, and the run therefore proves the walk is sound rather than proving
+the race was the ninth dispatch's cause. The repair's own behaviour is proved separately by lifting
+`openLayoutOptions` out of the harness and driving it with fake pages: 10 of 10 clauses - the honest page
+presses once and waits once on the untouched predicate, a page that answers only the second press is recovered
+in exactly two presses, and a bar that never opens still throws after three presses with the full 20 s budget
+and the diagnostics inside the label, so the retry cannot turn a stuck bar green.
 
 ## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
 
@@ -9535,8 +9546,15 @@ on `CUBI-DAM-001`, not mocked.
 
 **Limits.** This row certifies `2adf26403`, which is everything through row 84; it says nothing about the
 harness this PR adds, and row 85's own dispatch is what certifies that. It claims the served-preview witness
-for S8, S8b and the 19 other scenarios of this harness only - SC-39, SC-40, the assistant document tools and
-`audit.read` still have no browser witness from this line. Screenshot bodies stay in the CI artifact and are
+for S8, S8b and the 19 other scenarios of this harness only. Two of those 21 are the browser evidence the
+scenario-debt rows were waiting on, and this row states that rather than leaving it to be inferred: SC-39
+(`32b5e98f6`, #2612) is witnessed by the `.xer` backup box the same commit made the harness read and require
+live (`projects-scenario-e2e.mjs:1209`), and SC-40 (`ca222e015`, #2617) by the merge dialog's Delete
+radio that commit's own assert requires live (:1210-1213), both graded green in run
+50743336110's 21/21 - both capability commits are ancestors of `2adf26403`, verified with
+`git merge-base --is-ancestor`. What is still unwitnessed from this line is the assistant document tools
+(`42503c5ec`, #2615) and `audit.read` (`feb77b0d2`, #2621), which have no `apps/web/e2e` harness at all, and the
+S8 leg on the shell that actually ships after row 85 merges. Screenshot bodies stay in the CI artifact and are
 not committed. The carry read of 09:58Z keeps the certification where it was: main moved twice more
 (`7ff6c1bf3`, `953d1c073`) and `git diff --name-only 2adf26403 origin/main` names neither
 `apps/web/e2e/projects-scenario-e2e.mjs` nor any baseline source, so the walked code is byte-identical to what
