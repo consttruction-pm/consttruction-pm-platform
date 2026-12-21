@@ -9,6 +9,7 @@ import {
   isWorkspaceTopLayoutAvailable,
   isWorkspaceTraceLogicAvailable,
   readWorkspaceBottomLayout,
+  refreshProjectRegister,
   renderMainWorkspace,
   workspaceMenuItems,
 } from "./workspace-view.js";
@@ -3444,9 +3445,13 @@ test("Projects register omits shared rows entirely when none are exposed", () =>
   assert.doesNotMatch(html, /shared reference projects/);
 });
 
-test("Projects register filters by the stored project status and clears it with the other filters", () => {
+test("Projects register filters by the stored project status and clears it with the other filters", (t) => {
   const listeners = new Map<string, ((event: Event) => void)[]>();
-  const section = { outerHTML: "" };
+  // The repaint carries the register's live operation notice across its own outerHTML swap, so
+  // the section on screen has to answer that lookup the way a real node does. A fake that stops
+  // at outerHTML turns this unit's product change into ten unrelated failures, because the
+  // global stand-ins below are only removed after the assertions run.
+  const section = { outerHTML: "", querySelector: () => null };
   const container = {
     innerHTML: "",
     querySelectorAll: () => [],
@@ -3467,6 +3472,10 @@ test("Projects register filters by the stored project status and clears it with 
   renderMainWorkspace(container as unknown as HTMLElement, state, { projects: listed });
   (globalThis as { document?: unknown; HTMLInputElement?: unknown }).document = { activeElement: null };
   (globalThis as { HTMLInputElement?: unknown }).HTMLInputElement = class {};
+  t.after(() => {
+    delete (globalThis as { document?: unknown }).document;
+    delete (globalThis as { HTMLInputElement?: unknown }).HTMLInputElement;
+  });
 
   const select = { dataset: { projectStatusFilter: "" }, value: "planned", closest: () => select };
   dispatch("change", { target: select } as unknown as Event);
@@ -3488,8 +3497,49 @@ test("Projects register filters by the stored project status and clears it with 
   dispatch("click", { target: reset } as unknown as Event);
   assert.match(section.outerHTML, /3 of 3 projects/);
   assert.match(section.outerHTML, /<option value="__all__" selected>All project statuses<\/option>/);
-  delete (globalThis as { document?: unknown }).document;
-  delete (globalThis as { HTMLInputElement?: unknown }).HTMLInputElement;
+});
+
+test("a register repaint finds its record through the #workspace host and keeps the operation notice", (t) => {
+  const carried: unknown[] = [];
+  const notice = { dataset: { scenarioOperationNotice: "" } };
+  const section = {
+    outerHTML: "",
+    querySelector: (selector: string) => (selector === "[data-scenario-operation-notice]" ? notice : null),
+    prepend: (node: unknown) => { carried.push(node); },
+  };
+  // The shape main.ts really has: the workspace renders into #workspace, and the caller of the
+  // repaint only holds the app root.
+  const workspaceNode = {
+    innerHTML: "",
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    querySelector: (selector: string) => (selector === "[data-project-register]" ? section : null),
+  };
+  const appRoot = {
+    querySelector: (selector: string) => (selector === "#workspace" ? workspaceNode : null),
+  };
+  const state = { ...createWorkspaceState({ tenant_id: "tenant-1", project_id: "p-1", revision: 3 }, "en"), activeMenu: "project" as const };
+  const listed: ProjectSummary[] = [
+    { project_id: "p-1", tenant_id: "tenant-1", name: "Metro Line", revision: 3 },
+    { project_id: "p-2", tenant_id: "tenant-1", name: "Depot", revision: 2 },
+  ];
+
+  renderMainWorkspace(workspaceNode as unknown as HTMLElement, state, { projects: listed });
+  (globalThis as { document?: unknown; HTMLInputElement?: unknown }).document = { activeElement: null };
+  (globalThis as { HTMLInputElement?: unknown }).HTMLInputElement = class {};
+  t.after(() => {
+    delete (globalThis as { document?: unknown }).document;
+    delete (globalThis as { HTMLInputElement?: unknown }).HTMLInputElement;
+  });
+
+  refreshProjectRegister(appRoot as unknown as HTMLElement);
+
+  // Not an early return: the section on screen now carries the rows the service listed.
+  assert.match(String(section.outerHTML), /data-project-row="p-1"/, "the repaint never reached the host");
+  assert.match(String(section.outerHTML), /data-project-row="p-2"/);
+  // And the notice is the same live node, moved across the swap rather than dropped.
+  assert.equal(carried.length, 1, "the repaint erased the register's operation notice");
+  assert.equal(carried[0], notice);
 });
 
 test("Projects register renders empty and loading states without inventing rows", () => {
