@@ -103,6 +103,9 @@ class P6ScheduleSnapshotPublicationAPI:
             ),
             "schedule_options": _schedule_options_payload(settings.schedule_options),
             "project_leveling_priority": settings.project_leveling_priority,
+            # Help Ch.16 printed p.13 of 79: the Calculations tab's link option is a project
+            # fact, so the read model hands it to the panel that paints that tab.
+            "link_planned_and_at_completion": settings.link_planned_and_at_completion,
         }
 
     def save_settings(

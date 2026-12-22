@@ -196,6 +196,7 @@ test("Run's settings body merges onto the stored record and preserves CAS revisi
     project_finish: null,
     schedule_options: { data_date: "2026-10-20", constraints_enabled: true },
     project_leveling_priority: 42,
+    link_planned_and_at_completion: true,
   };
   const draft = defaultLevelResourcesDraft(null);
   draft.levelAllResources = true;
@@ -203,6 +204,9 @@ test("Run's settings body merges onto the stored record and preserves CAS revisi
     schedule_options: Record<string, unknown>;
   };
   assert.equal(body.expected_record_revision, 3);
+  // RES-007 D6: the leveling window owns the leveling slice, not the Calculations-tab
+  // mirror, so it sends no link key at all and the route keeps the stored mark (true here).
+  assert.equal(Object.hasOwn(body, "link_planned_and_at_completion"), false);
   assert.equal(body.mode, "DATE_BASED");
   assert.equal(body.project_calendar_id, "CAL-1");
   assert.equal(body.project_calendar_system, "gregorian");

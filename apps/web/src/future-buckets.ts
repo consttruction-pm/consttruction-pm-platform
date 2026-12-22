@@ -148,6 +148,12 @@ export type FutureBucketDraft = {
   remainingCost?: string;
   timescale?: string;
   interval?: string;
+  /**
+   * Preview-only. Help puts this option on Project Details > Calculations
+   * (engineering-v26 pages.txt:39727-39736) and calls it "the project option" in the very
+   * page that teaches future-period entry (pages.txt:13519-13528, printed p.52 of 68), so
+   * the value comes from the stored settings and never travels on the bucket request.
+   */
   linkPlannedAndAtCompletion?: boolean;
   notStarted?: boolean;
 };
@@ -178,7 +184,9 @@ export function buildFutureBucketPayload(draft: FutureBucketDraft): Record<strin
   }
   if (draft.timescale) payload.timescale = draft.timescale;
   if (draft.interval) payload.interval = draft.interval;
-  if (draft.linkPlannedAndAtCompletion) payload.link_planned_and_at_completion = true;
+  // No link flag here on purpose: the route answers LINK_PLANNED_AND_AT_COMPLETION_IS_A_PROJECT_SETTING
+  // for that key, because the mirror is the project's own setting and a per-cell override would
+  // let one typed bucket disagree with Project Details > Calculations.
   if (draft.notStarted) payload.not_started = true;
   return payload;
 }
