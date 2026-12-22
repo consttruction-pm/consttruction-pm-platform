@@ -83,6 +83,10 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     # dialog uses (project.read) rather than a write the tool never performs.
     "compliance.rule_set": "project.read",
     "compliance.run_checks": "project.read",
+    # ``cost.read`` goes through the canonical CostAPI, whose list/read methods check PROJECT_READ
+    # themselves, so the Gateway grant is the same permission the service already decides on rather
+    # than a looser second one. The family mounts no write id, so no project.write entry belongs here.
+    "cost.read": "project.read",
     # The Work Products and Documents tools read the document register through the
     # DocumentAPI the Documents window calls, which gates every read on PROJECT_READ.
     "document.read": "project.read",
