@@ -59,6 +59,9 @@ CI_CERTIFIABLE = [
     # Group 4's RES-007 D6: the Planned/Remaining mirror is proved in the browser only if the harness
     # boots its own preview, so the same four rules guard it.
     "res007-d6-project-link-v26",
+    # Group 5's TRK-002 field walk: the harness boots its own preview and stamps its own report,
+    # so the four rules below are what make its CI run certifiable rather than decorative.
+    "trk002-layout-fields-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")
