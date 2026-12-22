@@ -1,26 +1,40 @@
 """The Exception Site List rule of Admin Preferences > Options (P6 Professional).
 
-G57535-02 ch. 12 printed p. 4 describes the tab: "The Exception Site List tab enables
-you to specify a list of websites that users can launch when displayed in user defined
-fields (UDFs), projects websites, or Notebook topics, by double clicking on the website
-and selecting Launch." The two state rules printed on the same page are "Checkbox:
-Marked websites are launchable by users." and, for the list itself, "Site list:
-Displays a sortable list of websites... You can edit a website in this list by double
-clicking on it." ch. 14 printed p. 62 repeats the tab under its field definitions.
+Every sentence quoted below was read off the page that prints it, and each page is named
+by its own printed footer. ADM-004k re-measured these addresses on 2026-12-22
+(``tests/test_admin_preferences_limit_pages_v26.py``) because this module's first draft
+quoted paraphrases inside quotation marks and gave the procedure page for rules the
+field page prints: no guide contains "The site templates must begin with one of the
+following", "Site list paths cannot contain spaces. Use %20 in place of a space." or
+"Displays a sortable list of websites", and the two state rules are not on the procedure
+page at all.
 
-Everything in this module is read off those two printed pages, and nothing else:
+The tab's field page is G57535-02 ch. 14 printed p. 62 of 187: "The Exception Site List
+tab enables you to specify a list of websites that users can launch when displayed in user
+defined fields (UDFs), projects websites, or Notebook topics, by double clicking on the
+website and selecting Launch.", "Checkbox: Marked websites are launchable by users." and
+"Site list: Displays a sortable list of sites you want to allow users to be able to
+launch. You can edit a website in this list by double clicking on it." The procedure -
+"Mark the checkbox next to a website to make it clickable by users." - is G57535-02 ch. 12
+printed p. 4 of 49, repeated as G57530-01 ch. 4 printed p. 2 of 7, and both of those pages
+carry the same rules block quoted below.
 
-* A template has to name a scheme. p. 4: "The site templates must begin with one of the
-  following: https:// http:// ftps:// ftp:// mailto: telnet://"
-* A path cannot hold a literal space. p. 4: "Site list paths cannot contain spaces. Use
-  %20 in place of a space."
-* Wildcards are allowed. p. 4: "you can add https://* and http://* to this list, which
-  means that all websites using those protocols are launchable".
-* The override rule, printed as its own paragraph on p. 4: "A selected item with a
-  wildcard in the site allow list overrides an unselected item if it matches the
-  template specified with the wildcard."
+Everything in this module is read off those printed pages, and nothing else:
 
-The worked examples printed on the same page are the tests of this module rather than
+* A path has to name a scheme. p. 4 of 49, p. 62 of 187, p. 2 of 7: "Website paths must
+  begin with any of the following: https:// http:// ftps:// ftp:// mailto: telnet://"
+* A path cannot hold a literal space, on the same three pages: "Website paths cannot
+  contain spaces. You can include %20 in a path to represent a space."
+* Wildcards are allowed, on the same three: "Wildcards are allowed. For example, you can
+  add https://* and http://* to allow all sites that begin with these roots to be
+  launchable."
+* The override rule, printed as its own paragraph on G57535-02 ch. 12 printed p. 5 of 49,
+  on ch. 14 printed p. 63 of 187 and on G57530-01 ch. 4 printed p. 2 of 7 - and nowhere on
+  the field page that defines the checkbox: "A selected item with a wildcard in the site
+  allow list overrides an unselected item if it matches the template specified with the
+  wildcard."
+
+The worked examples printed beside those rules are the tests of this module rather than
 paraphrases of it: ``https://www.magnacorp.com/document`` covers itself and
 ``https://www.magnacorp.com/document/RiceB/1MCSbdcXKQ`` but not ``http://`` (a different
 scheme) and not ``https://www.magnacorp.com/projectnano/document`` (a different path);
@@ -217,9 +231,10 @@ def site_decision(
 ) -> SiteDecision:
     """Apply the printed rule once, and say which row answered.
 
-    "Marked websites are launchable by users" (ch. 14 printed p. 62) plus "A selected
+    "Marked websites are launchable by users" (ch. 14 printed p. 62 of 187) plus "A selected
     item with a wildcard in the site allow list overrides an unselected item if it
-    matches the template specified with the wildcard" (ch. 12 printed p. 4). A marked
+    matches the template specified with the wildcard" (ch. 12 printed p. 5 of 49, repeated on
+    ch. 14 printed p. 63 of 187 and on G57530-01 ch. 4 printed p. 2 of 7). A marked
     match wins whatever else the list holds; an unmarked match is reported as
     ``decided_by`` with ``launchable`` False, which is the listed-but-greyed state the tab
     shows; and a marked match that sits beside an unmarked match reports the latter as

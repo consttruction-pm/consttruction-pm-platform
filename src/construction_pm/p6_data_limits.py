@@ -54,7 +54,8 @@ enforced in the same service, the only write path the store has; the Administrat
 exposes no HTTP route for creating a code. And "Maximum baselines copied with project"
 belongs to a project-copy operation, which CUBI does not implement at all - its ceiling is
 obeyed on the copy-baselines step of creating a reflection
-(`src/construction_pm/scenario_api.py:917-944`) instead. Each substitution is an open item
+(`ScenarioService._check_copy_ceiling`, src/construction_pm/scenario_api.py) instead.
+Each substitution is an open item
 in the closure record, not a green check.
 
 The Help gives no shipped number for the remaining fields, so an unset tab keeps the
