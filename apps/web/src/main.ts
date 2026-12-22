@@ -354,7 +354,7 @@ import {
 // ADM-005: the Launch and Copy gestures over a website shown from a record (ch. 12 printed p. 4).
 import { bindWebsiteGestures } from "./workspace-website-launch.js";
 import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
-import { mountWorkspaceTrackingLayoutsDialog } from "./workspace-tracking-layouts.js";
+import { mountWorkspaceTrackingLayoutsDialog, requestTrackingLayoutReveal } from "./workspace-tracking-layouts.js";
 // UTIL-002c: File > Check Out / File > Check In (Help v26 pages.txt:2832 and :2849) open the Ch.13
 // wizard, which drives the served p6-remote-exchange.v1 contract.
 import { mountWorkspaceRemoteExchangeDialog } from "./workspace-remote-exchange.js";
@@ -4656,11 +4656,44 @@ function renderApp(
           locale: state.locale,
           projects: currentBootstrap?.openableProjects() ?? [],
           onJump: (target, row) => {
+            // Help's Issue Navigator names a destination for each button (printed Page 92 of 187):
+            // Activities and WBS their windows, Resources "the selected issue's resource details in
+            // the Resources window", Issue Details the Project Issues window, and Tracking "the
+            // selected issue's details with its assigned tracking layout" — the layout's own
+            // register, which is a command (View ▸ Layout ▸ Open) rather than a project window.
             const menu: WorkspaceMenuKey = target === "issues"
               ? "issues"
-              : target === "wbs" ? "wbs" : "schedule";
+              : target === "wbs" ? "wbs" : target === "resources" ? "resources" : "schedule";
             const sameProject = row.project_id === state.context.project_id;
+            const layoutId = row.issue.trackingLayoutId;
             if (target === "issues") requestIssueReveal(row.project_id, row.issue.issueId);
+            if (target === "tracking") {
+              if (!layoutId) return;
+              requestTrackingLayoutReveal(layoutId);
+              if (!sameProject) {
+                // The register belongs to the project it reads, so the command has to run after the
+                // switch paints; the parked reveal is then claimed by that window's first read.
+                pendingDesktopAction = () => runDesktopCommand("view.tracking-layouts");
+                return;
+              }
+              runDesktopCommand("view.tracking-layouts");
+              return;
+            }
+            const resourceId = row.issue.resourceId;
+            if (target === "resources" && sameProject && resourceId) {
+              // Armed before the window is activated, because activating it renders and the action
+              // rides that render: clicking the row runs the Resources window's own selection path.
+              pendingDesktopAction = () => {
+                let landed = false;
+                container.querySelectorAll<HTMLElement>("[data-resource-row]").forEach((item) => {
+                  if (landed || item.dataset.resourceId !== resourceId) return;
+                  landed = true;
+                  item.scrollIntoView({ block: "center", inline: "nearest" });
+                  item.click();
+                  item.focus?.({ preventScroll: true });
+                });
+              };
+            }
             if (!sameProject) {
               switchProjectTab(row.project_id, menu);
               return;
@@ -4669,6 +4702,7 @@ function renderApp(
             if (target === "issues") return;
             // Inside the open project the shell can resolve the row the issue points at, the same
             // way Find does; across projects the destination window opens and the user selects it.
+            if (target === "resources") return;
             revealFindHit(menu, target === "wbs"
               ? { key: `wbs:${row.issue.wbsId}`, label: row.issue.wbsId ?? "", detail: row.issue.issueId }
               : { key: `activity:${row.issue.activityId}`, label: row.issue.activityId ?? "", detail: row.issue.issueId });

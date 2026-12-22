@@ -72,16 +72,28 @@ function navigatorPayload(overrides: Record<string, unknown> = {}) {
   };
 }
 
-type Calls = { gets: string[] };
+type Calls = {
+  gets: string[];
+  posts: Array<{ path: string; body: Record<string, unknown> }>;
+};
 
-function transportWith(result: ApiResult<unknown>, calls: Calls): ApiTransport {
+function transportWith(
+  result: ApiResult<unknown>,
+  calls: Calls,
+  notify?: ApiResult<unknown> | ((path: string, body: Record<string, unknown>) => Promise<ApiResult<unknown>>),
+): ApiTransport {
   return {
     async get(path) {
       calls.gets.push(path);
       return result as ApiResult<never>;
     },
-    async post() {
-      throw new Error("the navigator reads only");
+    async post(path, body) {
+      if (!notify) throw new Error("the navigator reads only until Notify is clicked");
+      calls.posts.push({ path, body: (body ?? {}) as Record<string, unknown> });
+      if (typeof notify === "function") {
+        return (await notify(path, (body ?? {}) as Record<string, unknown>)) as ApiResult<never>;
+      }
+      return notify as ApiResult<never>;
     },
     async put() {
       throw new Error("the navigator reads only");
@@ -93,7 +105,29 @@ function transportWith(result: ApiResult<unknown>, calls: Calls): ApiTransport {
 }
 
 function emptyCalls(): Calls {
-  return { gets: [] };
+  return { gets: [], posts: [] };
+}
+
+/** Mirrors the receipt in `P6IssueAPI.notify`, including the honest ``delivered: false``. */
+function notifyReceiptDto(overrides: Record<string, unknown> = {}) {
+  return {
+    contract_version: ISSUE_API_VERSION,
+    kind: "p6_issue_notify",
+    issue_id: "P1-1",
+    subject: "Late structural drawings",
+    contents: "Issue: Late structural drawings\nType/Status/Priority: schedule / open / high",
+    recipients: [
+      { user_id: "u-owner", name: "D. Patel", email: "d.patel@tower.example", responsibility: "Owner" },
+      { user_id: "u-mgr", name: "M. Ito", email: "", responsibility: "Responsible Manager" },
+    ],
+    audience_source: "issue-owner-and-responsible-manager",
+    unresolved: ["u-mgr"],
+    delivered: false,
+    reason: "NO_MAIL_TRANSPORT",
+    event_sequence: 4,
+    record_revision: 2,
+    ...overrides,
+  };
 }
 
 function query(overrides: Partial<NavigatorQuery> = {}): NavigatorQuery {
@@ -303,14 +337,28 @@ function rowOf(projectId: string, issueId: string, extra: Record<string, unknown
   return { project_id: projectId, project_revision: 2, issue: parseIssue(issueDto(issueId, projectId, 2, extra)) };
 }
 
-test("Activities and WBS are offered only when the record carries that link", () => {
+test("each destination is offered only when the record carries its own link", () => {
+  // Help, Issue Navigator dialog box (printed Page 92 of 187): Tracking names "its assigned tracking
+  // layout", Resources "the selected issue's resource details", Activities and WBS their references.
+  // A button whose link the record does not carry would open a blank window, so it is disarmed.
   assert.deepEqual(navigatorRowCommands(rowOf("p1", "P1-1")), {
-    activities: true, wbs: true, issues: true,
+    tracking: false, activities: true, wbs: true, resources: false, issues: true,
   });
+  assert.deepEqual(
+    navigatorRowCommands(rowOf("p1", "P1-4", { resource_id: "R-CIVIL", tracking_layout_id: "TL-WEEKLY" })),
+    { tracking: true, activities: true, wbs: true, resources: true, issues: true },
+  );
   assert.deepEqual(navigatorRowCommands(rowOf("p1", "P1-9", { activity_id: null, wbs_id: null })), {
-    activities: false, wbs: false, issues: true,
+    tracking: false, activities: false, wbs: false, resources: false, issues: true,
   });
-  assert.deepEqual(navigatorRowCommands(null), { activities: false, wbs: false, issues: false });
+  assert.deepEqual(navigatorRowCommands(null), {
+    tracking: false, activities: false, wbs: false, resources: false, issues: false,
+  });
+  // An assignment stored as blank text is no assignment; the reference parser is what says so.
+  assert.deepEqual(
+    navigatorRowCommands(rowOf("p1", "P1-5", { resource_id: "   ", tracking_layout_id: "" })),
+    { tracking: false, activities: true, wbs: true, resources: false, issues: true },
+  );
 });
 
 test("the scope control only offers projects this scan actually listed", () => {
@@ -536,10 +584,21 @@ test("the window asks for open issues first and the frame names both projects", 
     assert.match(host.innerHTML, />Tower A</);
     assert.match(host.innerHTML, />Tower B</);
     assert.match(host.innerHTML, /2 open issues · 2 projects scanned/);
-    // Help's five buttons are three here; the omitted ones are named in the module's doc comment.
-    assert.doesNotMatch(host.innerHTML, /data-nav-jump="tracking"/);
-    assert.doesNotMatch(host.innerHTML, /data-nav-jump="resources"/);
+    // Help's Issue Navigator names five destination buttons, and the window paints all five in the
+    // order the reference gives them (printed Page 92 of 187: Tracking, Activities, WBS, Resources,
+    // Issue Details). Notify is the sixth entry in Help's order; it is its own control, not a jump,
+    // because it opens no window — it records a notification request against the selected issue.
+    const jumps = [...host.innerHTML.matchAll(/data-nav-jump="([a-z]+)"/g)].map((match) => match[1]);
+    assert.deepEqual(jumps, ["tracking", "activities", "wbs", "resources", "issues"]);
     assert.doesNotMatch(host.innerHTML, /data-nav-jump="notify"/);
+    assert.match(host.innerHTML, /<button type="button" data-nav-notify disabled>Notify<\/button>/);
+    // No row is selected yet, so every destination is disarmed rather than hidden: the buttons are
+    // the window's shape, and the record decides which one a click may run.
+    assert.equal(
+      [...host.innerHTML.matchAll(/data-nav-jump="[a-z]+" disabled/g)].length,
+      5,
+      "an unselected row must leave all five destinations disarmed",
+    );
   }));
 
 test("a cleared filter re-reads without that parameter, and the override adds state=all", () =>
@@ -686,6 +745,173 @@ test("selecting a row arms its buttons and the jump carries the row's own projec
     assert.deepEqual(jumps[1], { target: "activities", projectId: "p1", issueId: "P1-1" });
   }));
 
+test("an issue that names a resource and a layout can be jumped to both", () =>
+  withFakeDom(async (body) => {
+    const calls = emptyCalls();
+    const jumps: string[] = [];
+    mountWorkspaceIssueNavigatorDialog({
+      transport: transportWith({
+        ok: true,
+        data: navigatorPayload({
+          scanned_projects: 1,
+          listed_by_project: [{ project_id: "p1", count: 1 }],
+          issues: [issueDto("P1-3", "p1", 2, { resource_id: "R-CIVIL", tracking_layout_id: "TL-WEEKLY" })],
+        }),
+      }, calls),
+      context: CONTEXT,
+      locale: "en",
+      projects: [{ project_id: "p1", name: "Tower A" }],
+      onJump: (target, row) => jumps.push(`${target}:${row.issue.issueId}`),
+    });
+    await settle();
+    const host = body.children[0].children.find((kid) => "issueNavigatorHost" in kid.dataset);
+    assert.ok(host);
+    // Help's two assignment buttons are painted disarmed until the selected row actually carries
+    // the reference; this one carries both, so both become clickable.
+    assert.match(host.innerHTML, /data-nav-jump="tracking" disabled/);
+    host.dispatchEvent({
+      type: "click",
+      target: elementWithAttrs("td", { "data-issue-nav-row": "", "data-nav-key": "p1/P1-3" }),
+    });
+    assert.doesNotMatch(host.innerHTML, /data-nav-jump="tracking" disabled/);
+    assert.doesNotMatch(host.innerHTML, /data-nav-jump="resources" disabled/);
+    host.dispatchEvent({ type: "click", target: elementWithAttrs("button", { "data-nav-jump": "tracking" }) });
+    host.dispatchEvent({ type: "click", target: elementWithAttrs("button", { "data-nav-jump": "resources" }) });
+    assert.deepEqual(jumps, ["tracking:P1-3", "resources:P1-3"]);
+  }));
+
+// ---- ISSUE-002 D4 stage 3: Help's Notify entry on the Issue Navigator
+//
+// "Notify: Sends email about the selected issue." (printed Page 92 of 187). This product has no mail
+// transport, so the control records the request and the window has to say so; the tests below pin
+// both halves — that the write is addressed to the row's own project, and that no wording in the
+// receipt is allowed to read as a delivered message.
+
+test("Notify records the request against the selected row's own project", () =>
+  withFakeDom(async (body) => {
+    const calls = emptyCalls();
+    mountWorkspaceIssueNavigatorDialog({
+      transport: transportWith(
+        { ok: true, data: navigatorPayload() },
+        calls,
+        { ok: true, data: notifyReceiptDto({ issue_id: "P2-1" }) },
+      ),
+      context: CONTEXT,
+      locale: "en",
+      projects: [{ project_id: "p1", name: "Tower A" }, { project_id: "p2", name: "Tower B" }],
+    });
+    await settle();
+    const host = body.children[0].children.find((kid) => "issueNavigatorHost" in kid.dataset);
+    assert.ok(host);
+    // An unselected row cannot be notified about, and the control must not post behind the table.
+    host.dispatchEvent({ type: "click", target: elementWithAttrs("button", { "data-nav-notify": "" }) });
+    assert.deepEqual(calls.posts, [], "Notify is the record's action, not the window's");
+
+    // P2-1 belongs to p2, so the receipt has to be written there rather than to the context project.
+    host.dispatchEvent({
+      type: "click",
+      target: elementWithAttrs("td", { "data-issue-nav-row": "", "data-nav-key": "p2/P2-1" }),
+    });
+    assert.doesNotMatch(host.innerHTML, /data-nav-notify disabled/);
+    host.dispatchEvent({ type: "click", target: elementWithAttrs("button", { "data-nav-notify": "" }) });
+    assert.match(
+      host.innerHTML,
+      /<button type="button" data-nav-notify disabled>Recording…<\/button>/,
+      "a recording request must show as in flight, and the control must be disarmed while it is",
+    );
+    // A second click during the same request must not queue a second notification.
+    host.dispatchEvent({ type: "click", target: elementWithAttrs("button", { "data-nav-notify": "" }) });
+    await settle();
+    assert.equal(calls.posts.length, 1, "one click while Recording… must not double-record");
+    assert.deepEqual(calls.posts[0], {
+      path: "/api/projects/p2/p6/issues/P2-1/notify",
+      // No recipients and no addition: the audience comes from the record, not from this window.
+      body: {},
+    });
+    assert.doesNotMatch(host.innerHTML, /data-nav-notice="error"/);
+    assert.match(host.innerHTML, /data-nav-notice="ok" role="status"/);
+    const notice = /data-nav-notice="ok"[^>]*>([^<]*)</.exec(host.innerHTML);
+    assert.ok(notice, "the receipt must be readable text, not an attribute");
+    assert.equal(
+      notice[1],
+      "Recorded a notification request for P2-1 to the issue&#39;s owner and responsible manager: "
+      + "D. Patel (Owner), M. Ito (Responsible Manager). No email address for u-mgr in the Users "
+      + "window. No mail was sent (NO_MAIL_TRANSPORT).",
+    );
+    // Nothing in the frame may read as a delivered message; only "recorded" is true here.
+    assert.doesNotMatch(host.innerHTML, /(mail|message|email) (has been |was )?sent\b(?!\s*\()/i);
+    assert.match(host.innerHTML, /<button type="button" data-nav-notify>Notify<\/button>/);
+
+    // The receipt belongs to the row that asked for it, so it cannot follow a new selection around.
+    host.dispatchEvent({
+      type: "click",
+      target: elementWithAttrs("td", { "data-issue-nav-row": "", "data-nav-key": "p1/P1-1" }),
+    });
+    assert.doesNotMatch(host.innerHTML, /data-nav-notice/);
+    assert.equal(calls.posts.length, 1);
+  }));
+
+test("a refused Notify says which code refused it", () =>
+  withFakeDom(async (body) => {
+    const calls = emptyCalls();
+    mountWorkspaceIssueNavigatorDialog({
+      transport: transportWith({ ok: true, data: navigatorPayload() }, calls, {
+        ok: false,
+        error: {
+          code: "ISSUE_NOT_FOUND",
+          retryable: false,
+          message_key: "issue.not_found",
+          available_actions: [],
+        },
+      }),
+      context: CONTEXT,
+      locale: "en",
+      projects: [],
+    });
+    await settle();
+    const host = body.children[0].children.find((kid) => "issueNavigatorHost" in kid.dataset);
+    assert.ok(host);
+    host.dispatchEvent({
+      type: "click",
+      target: elementWithAttrs("td", { "data-issue-nav-row": "", "data-nav-key": "p1/P1-1" }),
+    });
+    host.dispatchEvent({ type: "click", target: elementWithAttrs("button", { "data-nav-notify": "" }) });
+    await settle();
+    assert.equal(calls.posts.length, 1);
+    assert.match(host.innerHTML, /data-nav-notice="error" role="alert"/);
+    assert.match(host.innerHTML, /Notify refused for P1-1 \(ISSUE_NOT_FOUND\)\./);
+    // The button returns to its armed label, so the operator can act again after a refusal.
+    assert.match(host.innerHTML, /<button type="button" data-nav-notify>Notify<\/button>/);
+  }));
+
+test("a receipt that claims a delivered mail is refused, not displayed", () =>
+  withFakeDom(async (body) => {
+    const calls = emptyCalls();
+    mountWorkspaceIssueNavigatorDialog({
+      transport: transportWith(
+        { ok: true, data: navigatorPayload() },
+        calls,
+        { ok: true, data: notifyReceiptDto({ delivered: true }) },
+      ),
+      context: CONTEXT,
+      locale: "en",
+      projects: [],
+    });
+    await settle();
+    const host = body.children[0].children.find((kid) => "issueNavigatorHost" in kid.dataset);
+    assert.ok(host);
+    host.dispatchEvent({
+      type: "click",
+      target: elementWithAttrs("td", { "data-issue-nav-row": "", "data-nav-key": "p1/P1-1" }),
+    });
+    host.dispatchEvent({ type: "click", target: elementWithAttrs("button", { "data-nav-notify": "" }) });
+    await settle();
+    assert.equal(calls.posts.length, 1);
+    assert.match(host.innerHTML, /data-nav-notice="error"/);
+    assert.match(host.innerHTML, /Notify refused for P1-1 \(INVALID_ISSUE_NOTIFY_RESPONSE\)\./);
+    assert.doesNotMatch(host.innerHTML, /Recorded a notification request/);
+  }));
+
 test("a jump dismisses the modal before it hands the record to the shell", () =>
   withFakeDom(async (body) => {
     const calls = emptyCalls();
@@ -792,7 +1018,7 @@ test("a failed read says which code refused instead of showing an empty table", 
 test("a reload that loses the selected row drops the selection too", () =>
   withFakeDom(async (body) => {
     let payload: unknown = navigatorPayload();
-    const calls: Calls = { gets: [] };
+    const calls: Calls = { gets: [], posts: [] };
     const transport: ApiTransport = {
       async get(path) {
         calls.gets.push(path);

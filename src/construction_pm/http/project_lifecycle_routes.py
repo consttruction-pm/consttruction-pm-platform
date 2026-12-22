@@ -495,6 +495,24 @@ def _raw_query_value(query: str, key: str) -> str | None:
     return None
 
 
+def _issue_link_or_none(value: object) -> str | None:
+    """Read one of an issue's two assignment fields off a request payload.
+
+    Help's Project Issues page lets a user assign a tracking layout and a resource to an issue
+    (printed Page 44 of 79) and, like any picker, clear it again. A cleared control arrives as ""
+    or as an absent key, and both mean the same stored state: no assignment. Anything that is not
+    a non-blank string is refused by ``P6Issue.validate`` rather than coerced, so a payload cannot
+    smuggle a number into an id column.
+    """
+
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise P6IssuePersistenceError("INVALID_ISSUE_LINK")
+    stripped = value.strip()
+    return stripped or None
+
+
 class Clock(Protocol):
     def now(self) -> datetime: ...
 
@@ -9223,6 +9241,10 @@ class ProjectLifecycleHttpRoutes:
                                 due_date=payload.get("due_date"),
                                 wbs_id=payload.get("wbs_id"),
                                 activity_id=payload.get("activity_id"),
+                                resource_id=_issue_link_or_none(payload.get("resource_id")),
+                                tracking_layout_id=_issue_link_or_none(
+                                    payload.get("tracking_layout_id")
+                                ),
                                 document_refs=tuple(payload.get("document_refs") or ()),
                                 resolution_note=payload.get("resolution_note"),
                             )
@@ -9244,6 +9266,10 @@ class ProjectLifecycleHttpRoutes:
                                 due_date=payload.get("due_date"),
                                 wbs_id=payload.get("wbs_id"),
                                 activity_id=payload.get("activity_id"),
+                                resource_id=_issue_link_or_none(payload.get("resource_id")),
+                                tracking_layout_id=_issue_link_or_none(
+                                    payload.get("tracking_layout_id")
+                                ),
                                 document_refs=tuple(payload.get("document_refs") or ()),
                                 resolution_note=payload.get("resolution_note"),
                             )
@@ -9259,6 +9285,21 @@ class ProjectLifecycleHttpRoutes:
                                 parts[0],
                                 comment=payload.get("comment", ""),
                                 expected_revision=payload.get("expected_revision"),
+                                auth_context=auth,
+                                occurred_at=occurred_at,
+                            ))
+                        if method == "POST" and len(parts) == 2 and parts[1] == "notify":
+                            # Help's Notify Issue dialog box: "Use the Notify Issue dialog box to send
+                            # email about the selected issue", with Subject taken from the issue's name
+                            # and Contents from its details (printed Page 106 of 187). There is no mail
+                            # transport here, so the route records the request and answers
+                            # delivered=false; no revision is required because a notification edits
+                            # nothing on the record.
+                            return self._json(200, self._p6_issue_api.notify(
+                                scope,
+                                parts[0],
+                                recipients=payload.get("recipients"),
+                                addition=payload.get("addition"),
                                 auth_context=auth,
                                 occurred_at=occurred_at,
                             ))

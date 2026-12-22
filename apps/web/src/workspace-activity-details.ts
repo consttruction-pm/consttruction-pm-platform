@@ -2504,6 +2504,11 @@ export function enhanceActivityDetails(
           dueDate: optional("dueDate"),
           wbsId: null,
           activityId,
+          // This command creates the issue from the activity it was run on; Help's Related Tasks
+          // assignments (printed Page 44 of 79) are made in the Project Issues window, so nothing is
+          // claimed here and the two link fields stay unassigned.
+          resourceId: null,
+          trackingLayoutId: null,
           documentRefs: [],
           resolutionNote: null,
         });
