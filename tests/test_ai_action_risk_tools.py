@@ -1110,10 +1110,12 @@ def test_composing_the_dependencies_runs_no_statement() -> None:
     assert checker["reason"] == "RISK_CHECKER_SERVICE_NOT_COMPOSED", checker
     assert answer["domain_status"]["schedule"]["checker_run"] == "not_composed"
 # --------------------------------------------------------------------------- the write slice
-# risk.create / risk.update, added because Help v26 documents "Creating Risks" (p.189) and
-# "Responding to a risk" (p.191) as window operations the assistant could only describe. Both tools
-# prepare proposals and go through the canonical RiskAPI, so every code named below is the register's
-# own -- measured live on this module rather than restated from its source.
+# risk.create / risk.update, added because the Version 26 Help documents "Creating Risks" (G57535-02
+# printed p.50-51) and "Responding to a risk" / "Modifying a risk" (same document, printed p.53) as
+# window operations the assistant could only describe. Both tools prepare proposals and go through the
+# canonical RiskAPI, so every code named below is the register's own -- measured live on this module
+# rather than restated from its source. tests/test_risk_help_basis_v26.py is what keeps those page
+# numbers tied to the archived corpus.
 
 
 CREATE_PAYLOAD = {
@@ -1260,6 +1262,32 @@ def test_the_write_never_takes_scope_or_derivation_from_the_payload() -> None:
 
 
 # -- create -----------------------------------------------------------------------------------
+
+
+def test_the_write_answer_cites_the_corpus_it_was_measured_on() -> None:
+    """The envelope names the document, the chapter and the printed footer instead of "v26 p.189".
+
+    This is the leg that fails if a future edit puts a bare page number back: the answer must carry a
+    document code, and no string in it may look like an unaddressed ``p.<n>``.
+    """
+
+    import json
+
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    answer = _answer(by_name["risk.create"], dict(CREATE_PAYLOAD))
+    basis = answer["help_basis"]
+    assert set(basis) == {"topics", "fields", "cubi_extension"}, sorted(basis)
+    assert basis["cubi_extension"] == ["title", "impact"], basis["cubi_extension"]
+    creating = basis["topics"]["creating_risks"]
+    assert creating["document"] == "G57535-02", creating
+    assert creating["printed"] == "Page 50 of 61", creating
+    assert basis["topics"]["modifying_a_risk"]["printed"] == "Page 53 of 61"
+    assert basis["fields"]["category"]["verdict"] == "documented", basis["fields"]["category"]
+    assert basis["fields"]["probability"]["verdict"] == "documented", basis["fields"]["probability"]
+    dumped = json.dumps(basis, ensure_ascii=False)
+    assert "p.189" not in dumped and "p.191" not in dumped, "a bare page number came back"
+    assert "G57529-01" in dumped, "the companion guide the old numbers came from is no longer named"
 
 
 def test_a_create_proposal_writes_one_row_and_reads_it_back() -> None:
