@@ -1,5 +1,7 @@
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import { mountWorkspaceBudgetPanel } from "./workspace-budget.js";
+// The Earned Value tab's own wording, shared with the Admin Preferences panel that stores it.
+import { EV_CHOICE_LABELS } from "./workspace-administration.js";
 import {
   loadCostAccounts,
   loadExpenses,
@@ -44,6 +46,35 @@ export const SCHEDULE_SETTINGS_API_VERSION = "p6-project-schedule-settings-api.v
 
 export const ETC_METHODS = ["REMAINING_COST", "PF_ONE", "PF_CPI", "PF_CPI_SPI", "USER_PF"] as const;
 export type EtcMethod = (typeof ETC_METHODS)[number];
+
+/**
+ * Ch. 14 printed p. 57 of 187 opens the Earned Value tab of Admin Preferences with "The
+ * Earned Value tab enables you to specify default settings for calculating earned value"
+ * (`pages.txt:30972`), and the glossary makes that default the answer for an activity whose
+ * WBS says nothing: "the method for computing Estimate to Complete depends on the earned-value
+ * technique selected for the activity's WBS" (ch. 15, printed p. 6 of 28, `pages.txt:37913-37914`,
+ * and the ETC entry at `:37921-37922`). A measurement that names no method is what the tab
+ * exists to answer, and the read model resolves one exactly that way
+ * (`p6_earned_value_read_model.py:560-567`), so the Cost window needs a choice that names
+ * nothing. Empty is that choice: it is omitted from the payload, and the effective method is
+ * read back off the answer (`earned_value.py:168`) rather than assumed.
+ */
+export const EVM_METHOD_PROJECT_DEFAULT = "";
+export type EtcMethodChoice = EtcMethod | typeof EVM_METHOD_PROJECT_DEFAULT;
+export const EVM_METHOD_CHOICES: readonly string[] = [EVM_METHOD_PROJECT_DEFAULT, ...ETC_METHODS];
+
+/**
+ * Help's own wording for one stored method, so the window never paraphrases the guide; a value
+ * the guide does not name is passed through untouched rather than dressed in a label this
+ * register never read.
+ */
+export function earnedValueChoiceLabel(
+  value: string,
+  translate: (en: string, fa: string) => string,
+): string {
+  const entry = EV_CHOICE_LABELS[value];
+  return entry ? translate(entry.en, entry.fa) : value;
+}
 
 export const BASELINE_TYPES = ["PRIMARY", "SECONDARY", "TERTIARY", "USER_SELECTED"] as const;
 export type BaselineType = (typeof BASELINE_TYPES)[number];
@@ -143,7 +174,7 @@ type CostState = {
   dataDate: string;
   baselineId: string;
   currency: string;
-  etcMethod: EtcMethod;
+  etcMethod: EtcMethodChoice;
   performanceFactor: string;
   measuring: boolean;
   measured: EarnedValueResult | null;
@@ -513,7 +544,10 @@ export function buildEarnedValuePayload(input: EarnedValueInput): Record<string,
   if (!dataDate) throw new Error("DATA_DATE_REQUIRED");
   if (!isIsoDate(dataDate)) throw new Error("INVALID_DATA_DATE");
   if (!currency) throw new Error("CURRENCY_REQUIRED");
-  if (!ETC_METHODS.includes(input.etcMethod as EtcMethod)) {
+  if (
+    input.etcMethod !== EVM_METHOD_PROJECT_DEFAULT &&
+    !ETC_METHODS.includes(input.etcMethod as EtcMethod)
+  ) {
     throw new Error("INVALID_ETC_METHOD");
   }
   const payload: Record<string, unknown> = {
@@ -521,8 +555,13 @@ export function buildEarnedValuePayload(input: EarnedValueInput): Record<string,
     baseline_id: baselineId,
     data_date: dataDate,
     currency,
-    etc_method: input.etcMethod,
   };
+  // Naming nothing is the choice that lets the Earned Value tab answer, so the key stays out of
+  // the request; an empty string is refused by the route's own guard
+  // (`project_lifecycle_routes.py:12071-12074`, `EVM_ETC_METHOD_INVALID`).
+  if (input.etcMethod !== EVM_METHOD_PROJECT_DEFAULT) {
+    payload.etc_method = input.etcMethod;
+  }
   if (input.etcMethod === "USER_PF") {
     const factor = input.performanceFactor.trim();
     if (!factor) throw new Error("PERFORMANCE_FACTOR_REQUIRED");
@@ -847,7 +886,7 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
     dataDate: "",
     baselineId: "",
     currency: "",
-    etcMethod: "REMAINING_COST",
+    etcMethod: EVM_METHOD_PROJECT_DEFAULT,
     performanceFactor: "",
     measuring: false,
     measured: null,
@@ -981,6 +1020,16 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
     return `${maintainButton}${updateButton}<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(t("Role", "نقش"))}</th><th>${escapeHtml(t("Baseline ID", "شناسه مبنا"))}</th><th>${escapeHtml(t("Name", "نام"))}</th><th>${escapeHtml(t("Assigned At", "زمان انتساب"))}</th><th>${escapeHtml(t("Actions", "عملیات"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
+  /**
+   * The measurement panel. Two of its fields name a choice rather than a number, and the two come
+   * from different vocabularies, so only one of them is painted in Help's wording. `etc_method`
+   * answers ch. 14 printed p. 57's "Technique for computing Estimate To Complete (ETC)" section,
+   * so it carries that section's own strings. `pv_method` is not the tab's "When calculating earned
+   * value from a baseline use" answer - it names the spread the engine priced the row with, a
+   * bucket series, a resource curve, a linear working-day spread or a mix
+   * (`scheduling/evm_source.py:39-49`) - and no page prints wording for those, so the stored value
+   * is shown as stored.
+   */
   function renderEarnedValue(): string {
     const measured = state.measured;
     let result = "";
@@ -1003,7 +1052,13 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
         ${cell(t("Estimate to Complete", "برآورد تا تکمیل"), measured.estimateToComplete)}
         ${cell(t("Estimate at Completion", "برآورد در تکمیل"), measured.estimateAtCompletion)}
         ${cell(t("Variance at Completion", "انحراف در تکمیل"), measured.varianceAtCompletion)}
-        ${cell(t("ETC Method", "روش برآورد تا تکمیل"), measured.etcMethod)}
+        ${cell(t("ETC Method", "روش برآورد تا تکمیل"), earnedValueChoiceLabel(measured.etcMethod, t))}
+        ${cell(
+          t("Method set by", "تنظیم‌کنندهٔ روش"),
+          state.etcMethod === EVM_METHOD_PROJECT_DEFAULT
+            ? t("Earned Value tab (Admin Preferences)", "زبانهٔ ارزش کسب‌شده (Admin Preferences)")
+            : t("This measurement", "این اندازه‌گیری"),
+        )}
         ${cell(t("Performance Factor", "ضریب عملکرد"), measured.performanceFactor)}
         ${cell(t("Planned Value Method", "روش ارزش برنامه‌ای"), measured.pvMethod)}
       </div>`;
@@ -1032,7 +1087,7 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
       <label>${escapeHtml(t("Baseline", "مبنا"))}${baselineSelect}</label>
       <label>${escapeHtml(t("Data Date", "تاریخ داده"))}<input name="evm-data-date" type="date" value="${escapeHtml(state.dataDate)}" required></label>
       <label>${escapeHtml(t("Currency", "ارز"))}<input name="evm-currency" value="${escapeHtml(state.currency)}" list="cp-cost-currencies" placeholder="${escapeHtml(currencies[0] ?? "")}" required></label>
-      <label>${escapeHtml(t("ETC Method", "روش برآورد تا تکمیل"))}<select name="evm-etc-method">${ETC_METHODS.map((method) => `<option value="${method}" ${state.etcMethod === method ? "selected" : ""}>${escapeHtml(method)}</option>`).join("")}</select></label>
+      <label>${escapeHtml(t("ETC Method", "روش برآورد تا تکمیل"))}<select name="evm-etc-method">${EVM_METHOD_CHOICES.map((method) => `<option value="${method}" ${state.etcMethod === method ? "selected" : ""}>${escapeHtml(method === EVM_METHOD_PROJECT_DEFAULT ? t("Earned Value tab default", "پیش‌فرض زبانهٔ ارزش کسب‌شده") : earnedValueChoiceLabel(method, t))}</option>`).join("")}</select></label>
       <label>${escapeHtml(t("Performance Factor", "ضریب عملکرد"))}<input name="evm-performance-factor" value="${escapeHtml(state.performanceFactor)}" ${state.etcMethod === "USER_PF" ? "required" : "disabled"} placeholder="${escapeHtml(t("Required for USER_PF", "برای USER_PF لازم است"))}"></label>
       <div class="cp-calendar-panel-actions"><button type="submit" ${canMeasure ? "" : "disabled"}>${escapeHtml(t("Measure earned value", "محاسبهٔ ارزش کسب‌شده"))}</button></div>
       ${datalist}
@@ -1136,7 +1191,7 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
       baselineId: String(data.get("evm-baseline") ?? state.baselineId),
       dataDate: String(data.get("evm-data-date") ?? ""),
       currency: String(data.get("evm-currency") ?? ""),
-      etcMethod: String(data.get("evm-etc-method") ?? "REMAINING_COST"),
+      etcMethod: String(data.get("evm-etc-method") ?? EVM_METHOD_PROJECT_DEFAULT),
       performanceFactor: String(data.get("evm-performance-factor") ?? ""),
     };
   }
@@ -1463,7 +1518,7 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
       return;
     }
     if (target.name === "evm-etc-method") {
-      state.etcMethod = target.value as EtcMethod;
+      state.etcMethod = target.value as EtcMethodChoice;
       const form = target.closest("form");
       const factor = form?.querySelector<HTMLInputElement>("[name='evm-performance-factor']");
       if (factor) factor.disabled = state.etcMethod !== "USER_PF";
@@ -1583,7 +1638,7 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
       state.baselineId = input.baselineId;
       state.dataDate = input.dataDate;
       state.currency = input.currency;
-      state.etcMethod = input.etcMethod as EtcMethod;
+      state.etcMethod = input.etcMethod as EtcMethodChoice;
       state.performanceFactor = input.performanceFactor;
       if (!result.ok) {
         state.measureError = result.error.code;

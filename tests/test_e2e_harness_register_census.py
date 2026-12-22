@@ -11,12 +11,14 @@ the two lists. The matrix even cites a row that does not exist - ADM-004k's cell
 `ws011-tab-groups-v26`. This unit closes one of the unregistered files by witnessing it (run 51048871541), so
 the pinned set below is 44 names, not 45.
 
-The gate then paid for itself within a day, which is the reason the pinned set is a set and not a count.
-Merging `origin/main` for the ADM-004l work brought in a 128th harness, `admin-preferences-three-tabs-v26.mjs`,
-landed by #2711 with a matrix row and no register row, and this test was the thing that said so. It is
-registered the same way as the first one - a CI witness (run 51054979471, 6 scenarios, 6 pass / 0 fail on
-`9cf7f5c04`) scored into the row by `scenario-register-row-sync.mjs` - so the baseline stays at 44 names and
-the register is 86 rows over 128 harness files, 44 unregistered and 2 phantom.
+The gate then paid for itself the same afternoon, in both directions, which is the reason the pinned set is
+a set and not a count. Merging `origin/main` for the ADM-004l work brought in a 128th harness,
+`admin-preferences-three-tabs-v26.mjs`, landed by #2711 with a matrix row and no register row, and this test
+named it rather than letting the total move quietly; it is registered the same way as the first one - a CI
+witness (run 51054979471, 6 scenarios, 6 pass / 0 fail on `9cf7f5c04`) scored into the row by
+`scenario-register-row-sync.mjs`. Merging PUB-001w into the same branch fired the other direction: the
+harness `project-website-v26` had gained its row in that unit, so the pin had to shrink in this PR too. The
+landed state is 128 harness files, 87 register rows, 43 unregistered, 2 phantom.
 
 So this is a ratchet, not a to-do list. The unregistered set is pinned by name: a new `*-v26.mjs` harness
 without a register row makes the gate red, and a harness that gains a row makes it red until this file
@@ -50,7 +52,9 @@ HARNESS_SUFFIX = "-v26.mjs"
 # and the register does not mention. When one gains a row, delete it here in the same PR - that is the whole
 # point of the ratchet. `admin-preferences-three-tabs-v26` arrived from main after the pin was written and is
 # deliberately absent here: this unit registered it (run 51054979471) rather than pinning it, which is what the
-# failing comparison was asking for.
+# failing comparison was asking for. `project-website-v26` is absent for the opposite reason: PUB-001w (#2709)
+# gave it a row while this branch was open, so the pin had to lose it - the direction that stops a baseline
+# being quietly re-inflated by whoever appends next.
 UNREGISTERED_BASELINE = [
     "account-password-v26",
     "activity-box-template-v26",
@@ -75,7 +79,6 @@ UNREGISTERED_BASELINE = [
     "page-setup-v26",
     "portfolio-v26",
     "print-letters-v26",
-    "project-website-v26",
     "publish-layouts-v26",
     "ref001-register-columns-v26",
     "remote-exchange-v26",

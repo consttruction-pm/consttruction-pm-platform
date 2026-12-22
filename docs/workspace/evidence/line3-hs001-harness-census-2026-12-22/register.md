@@ -56,15 +56,19 @@ That is the case this line was created for, arriving 24 hours after the instrume
 row claiming a served-browser witness and no register row, so nothing tied the claim to an artifact. ADM-004l
 is another line's unit, so its files were not edited. What line 3 owns is the ledger, so the harness was
 **registered rather than pinned**: a witness dispatched on this branch's ref (run 51054979471), its artifact
-downloaded, and `scenario-register-row-sync.mjs` asked to write row 87 from it. It was not certifiable at
+downloaded, and `scenario-register-row-sync.mjs` asked to score its row from that artifact. It was not certifiable at
 first - the instrument compares `--head` as a full sha and refused `9cf7f5c04` against the artifact's
 `9cf7f5c0473e...` with `gitHead ... is not the witnessed head` - which is the refusal working, not a bug: a
 short sha cannot be matched against a pinned commit, so the run was re-issued with the 40-character head and
 the row written.
 
-Net census after the merge and the registration: 128 harness files, 86 register rows, 44 unregistered, 2
-phantom. `UNREGISTERED_BASELINE` stays at 44 names, and stays honest only because one of the original 45
-gained a row while the arrival lost its chance to join it.
+Merging PUB-001w (#2709) into the same branch then fired the **other** half of the ratchet: it reported
+`now registered, so delete them from UNREGISTERED_BASELINE in this PR: ['project-website-v26']`, because that
+unit had given the harness a row while this PR was open. Both halves therefore ran on real cases inside one
+day of the gate landing, and the pin was edited rather than the message ignored.
+
+Net landed census: 128 harness files, 87 register rows, 43 unregistered, 2 phantom. The pin is 43 names, not
+44, because two of the original 45 gained rows here and the arrival lost its chance to join.
 
 ## Witnesses
 
@@ -75,9 +79,9 @@ gained a row while the arrival lost its chance to join it.
 | `gh run view 51048871541` gate line | `FILE code-separator-ceilings-v26/witness.json verdict=GREEN status=passed scenarios=6 pass=6 fail=0 gitHead=7da937e7c testedCodeSha=7da937e7c` |
 | `scenario-register-row-sync.mjs --only=code-separator-ceilings-v26 --apply` | `APPLIED 1 rows`, `GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head` |
 | `gh run view 51054979471` gate line (admin-preferences-three-tabs) | `FILE admin-preferences-three-tabs-v26/witness.json verdict=GREEN status=passed scenarios=6 pass=6 fail=0 gitHead=9cf7f5c04 testedCodeSha=9cf7f5c04`, then `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=9cf7f5c04` |
-| `scenario-register-row-sync.mjs --only=admin-preferences-three-tabs-v26 --apply` | `ROW admin-preferences-three-tabs-v26 line=87 status=VERIFIED scenarios=6+0-6 evidence=github-actions run 51054979471`, `APPLIED 1 rows`, `GREEN` |
+| `scenario-register-row-sync.mjs --only=admin-preferences-three-tabs-v26 --apply` | `ROW admin-preferences-three-tabs-v26 line=87 status=VERIFIED scenarios=6+0-6 evidence=github-actions run 51054979471`, `APPLIED 1 rows`, `GREEN` (that line number was before the #2709 merge appended its row; the row is now data row 87) |
 | refusal measured before the row existed | `REFUSE admin-preferences-three-tabs-v26: gitHead 9cf7f5c0473e is not the witnessed head 9cf7f5c04` for `--head=9cf7f5c04` - the instrument will not score a short sha |
-| `CB53_SYNC_CONTROL=1` (scoped and unscoped) | `CONTROL PASS: all 7 planted falsifications were refused` |
+| `CB53_SYNC_CONTROL=1` (scoped and unscoped, re-run with both new harnesses listed) | `CONTROL PASS: all 7 planted falsifications were refused` |
 
 Dispatch detail that matters: the witness workflow groups runs per ref
 (`concurrency: line5-browser-witness-${github.ref}`, `cancel-in-progress: false`), so two dispatches on
@@ -89,13 +93,14 @@ displacing another line's queued run on `main`.
 
 `UNREGISTERED_BASELINE` shrank from 45 to 44 in this PR, which is the ratchet demonstrating it moves. Main
 then grew a harness, the set went back to 45 for one commit, and this unit answered that by registering the
-arrival too rather than widening the pin - so the landed number is 44 again, with a different history. The 44
-that remain stay unregistered because witnessing each costs a CI dispatch and a green artifact, and a row
-without an artifact is precisely the unproven claim this line was created to delete.
+arrival rather than widening the pin; merging PUB-001w's row for `project-website-v26` took it to 43. So the
+landed number is 43, with a different history from the one the gate was pinned with. The 43 that remain stay
+unregistered because witnessing each costs a CI dispatch and a green artifact, and a row without an artifact is
+precisely the unproven claim this line was created to delete.
 
 ## Not claimed / not done
 
-- No claim that any of the 44 remaining harnesses passes, or that any of them fails.
+- No claim that any of the 43 remaining harnesses passes, or that any of them fails.
 - The `scenarios` triple is **not** gated: 27 of the 84 rows measured on `803dbd60a` disagree with it for
   recorded reasons (a sentinel
   row counted in `fail`, a pre-convention `passed` counting spec files). Inventing the rule now would
@@ -113,7 +118,7 @@ without an artifact is precisely the unproven claim this line was created to del
 ## Pointers
 
 - Gate: `tests/test_e2e_harness_register_census.py`
-- Register: `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` lines 86 and 87
+- Register: `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` data rows 86 (`code-separator-ceilings-v26`) and 87 (`admin-preferences-three-tabs-v26`); `project-website-v26` took row 85 in #2709
 - Matrix: §2.1 head row `HS-001`; ADM-004k's cell citation repaired
 - Runs: https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51048871541
   (code-separator-ceilings) and https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51054979471
