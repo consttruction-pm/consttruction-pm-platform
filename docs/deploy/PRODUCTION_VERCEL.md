@@ -9724,6 +9724,43 @@ refused the merge; the difference is the filter, not the nerve - the read set is
 from the certified one is therefore `docs/deploy/PRODUCTION_VERCEL.md` alone (`git diff --name-only 4f138f60e HEAD`
 = 1 path), which is why the seventeenth green and row 86's fourth S8 run are carried across the docs commits
 instead of being re-taken, and why `git log --merges` on this branch stays at 10.
+The eleventh carry was forced by a file no citation mentions. The paragraph above measures `68928b603..1d475c16b` and
+holds against those two trees; it does not describe main at 00:41Z, when #2651 (WS-010's theme contrast) reached main as
+a branch merge rather than a squash - `git rev-list --count 2adf26403..origin/main` jumps from 29 to 51 while only 30
+subjects carry a `(#NNNN)` and 4 are merge commits - and between `68928b603` and `d131c8216` main moves 23 paths, of
+which the widened filter names **2**: `apps/web/src/workspace-contrast.test.ts` and `apps/web/public/styles.css`, the
+last going from 561,084 bytes at blob `44709493a` to 567,805 at `54b69d85f`. The stylesheet is inside the read set in
+the plainest possible sense: `apps/web/app.html:22` is `<link rel="stylesheet" href="/styles.css" />`, so the browser
+this witness drives loads all 567 KB of it before the harness measures a single bounding box, and a contrast pass that
+rewrites colours is exactly the kind of move a layout certificate must not be argued across. `grep -cE
+"styles\.css|theme-contrast|contrast"` on this row's harness is 0 - nothing had to be re-pinned - and the harness blobs
+are unchanged across the merge (`ede986539ff`, 1053 lines, 57,715 bytes; row 86's `a3be593b45c`, 3,407 lines, 217,778
+bytes), so what moved is the tree under the instrument. The branch took it as its eleventh carry `2b0be91fb` (`git log
+--merges --first-parent 2adf26403..HEAD` = 11), the read-set filter grew to name `apps/web/public` and
+`apps/web/styles.css` beside the source and server directories rather than pretending the prefix `apps/web` had been the
+right answer all along, and the eighteenth dispatch went out on the new head in the same push. The cheap gates were
+re-measured on `2b0be91fb` and hold at the tenth-merge figures: `tsc -p tsconfig.build.json`, `tsc -p
+tsconfig.test.json` and `npm run typecheck`'s `tsc --noEmit` all exit 0, the esbuild step exits 0, `parse-payloads.mjs`
+reports `payloads_checked=22 payload_parse_failures=0`, `preflight-witness-hooks.mjs` exits 0, the boot contract answers
+`CHECK activity-usage-spreadsheet-top-v26 violations=none` with its three planted controls each firing its own rule and
+the reverse control still refusing **17** harnesses, `witness-boot.test.mjs` 10 pass, `harness-selectors.test.mjs` 13
+pass, `witness-control.test.mjs` 18 pass, all 0 fail, and `verify-bundle.mjs` still reads `en_p72=3 en_p38=0 fa_72=0
+fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2 ceiling=2`.
+
+The eighteenth dispatch is run 50937579468 on `2b0be91fb`: `FILE activity-usage-spreadsheet-top-v26/witness.json
+verdict=GREEN status=passed scenarios=7 pass=7 fail=0 gitHead=2b0be91fb testedCodeSha=2b0be91fb
+capturedAt=2026-12-22T00:45:03.220Z` with `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=2b0be91fb`, 10 files
+and 1,478,337 bytes into artifact `activity-usage-spreadsheet-top-v26.mjs-witness-ci-50937579468` - plan job 00:42:28Z
+to 00:42:55Z, witness job 00:44:19Z to 00:45:41Z. The bundle is the reason the stylesheet, not the bundle, was worth
+chasing: `main.bundle.js` measures **6,436,130** bytes here exactly as it did at `4f138f60e`, because #2651 rewrote no
+bundled TypeScript, so a guard that watched only the bundle would have certified a page whose CSS had moved. Row 86's
+fifth S8 run is 50937593848 on the same head in the same window: `FILE
+projects-scenario-e2e/projects-scenario-evidence.json verdict=GREEN status=passed scenarios=21 pass=21 fail=0
+gitHead=2b0be91fb testedCodeSha=2b0be91fb capturedAt=2026-12-22T00:46:59.977Z`, `ALL SCENARIOS PASSED` with PASS on
+**S8** at 00:47:16Z and **S8b** at 00:47:18Z, 6,834,304 bytes into artifact
+`projects-scenario-e2e.mjs-witness-ci-50937593848` - plan job 00:45:50Z to 00:46:12Z, witness job 00:46:18Z to
+00:47:59Z. The landing head is `2b0be91fb` plus the register prose that records all of this, and neither dispatch is
+carried across a tree that moved. 
 
 ## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
 
