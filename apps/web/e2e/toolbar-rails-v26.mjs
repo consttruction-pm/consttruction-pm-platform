@@ -1084,6 +1084,24 @@ async function main() {
       if (witnessed) witnessed.__cb61 = "pre";
       const host = document.getElementById("workspace");
       window.__cb61Log = [];
+      window.__cb61Err = [];
+      window.addEventListener("error", (event) => {
+        if (window.__cb61Err.length < 8) {
+          window.__cb61Err.push(String(event.message) + " @ " + String(event.filename).split("/").pop() + ":" + event.lineno + " " + String(event.error?.stack ?? "").split("\n")[1]?.trim().slice(0, 140));
+        }
+      });
+      window.__cb61Writes = [];
+      const storageProto = Object.getPrototypeOf(localStorage);
+      const originalSetItem = storageProto.setItem;
+      window.__cb61Restore = () => { storageProto.setItem = originalSetItem; return true; };
+      storageProto.setItem = function (key, value) {
+        if (window.__cb61Writes.length < 8) {
+          window.__cb61Writes.push(String(key) + " len" + String(value).length + "@" + Math.round(performance.now()));
+        }
+        return originalSetItem.call(this, key, value);
+      };
+      const seen = document.querySelectorAll("#workspace").length;
+      window.__cb61Hosts = seen;
       if (host) {
         const observer = new MutationObserver((records) => {
           for (const record of records) {
@@ -1145,12 +1163,17 @@ async function main() {
             stamped: el.__cb61 === "pre",
           })),
           rebuilds: window.__cb61Log ?? null,
+          writes: window.__cb61Writes ?? null,
+          errors: window.__cb61Err ?? null,
+          workspaceHosts: window.__cb61Hosts ?? null,
           familyCopies: document.querySelectorAll('[data-tool-family="layout"]').length,
           dialogs: document.querySelectorAll("dialog").length,
           openDialogs: document.querySelectorAll("dialog[open]").length,
           rails: document.querySelectorAll("[data-tool-rail]").length,
         };
       })()`);
+      // Restore the write spy: the journey keeps running after this probe and must not keep a patched Storage.
+      await page.evaluate(`(() => { window.__cb61Restore?.(); return true; })()`);
       // Help p.50's own gesture is: type the name, press Apply, leave the menu. The rename is claimed
       // from the rail once the popover is dismissed, which is also when a paint deferred behind an
       // open menu would land; the record below keeps which of the two reads first showed it.
