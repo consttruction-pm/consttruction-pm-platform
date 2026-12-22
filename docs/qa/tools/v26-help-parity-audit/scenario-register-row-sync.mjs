@@ -94,6 +94,13 @@ const HARNESS = [
   "activity-table-font-v26",
   "edit-find-v26",
   "schedule-check-v26",
+  // CB-59 (the re-attestation pass): two rows the sync could not previously score at all. `launcher-reference-project`
+  // carried a CI evidence string but sat outside this list, so a --only run naming it aborted instead of re-scoring it;
+  // `ws011-tab-groups-v26` is the WS-011 harness the acceptance matrix cites by blob and run, and it had no register row
+  // until this unit created an empty one. Both are scored from a downloaded artifact on the same head as every other
+  // row here, so neither claim rests on a hand-typed number.
+  "launcher-reference-project",
+  "ws011-tab-groups-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 
