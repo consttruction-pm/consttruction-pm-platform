@@ -173,6 +173,15 @@ const HARNESS = [
   "tracking-layouts-v26",
   "usage-spreadsheet-options-v26",
   "wbs-milestone-row-names-v26",
+  // HS-003 (line 3, witness governance): three harnesses HS-002 pinned because no retained artifact existed
+  // for them. This unit dispatched them through `line5-browser-witness` on `c2667181f` (runs 51086174054,
+  // 51086922477, 51087613295), and each artifact GitHub kept is a green witness on that head - the harness
+  // file on main is still the byte the run executed (`git rev-list --count c2667181f..HEAD -- <file>` is 0
+  // for all three). Listed here so their rows are written from those artifacts; the numbers are the
+  // report's, and the provenance sentence naming run, head and dispatch is appended in step 4.
+  "activity-box-template-v26",
+  "activity-network-options-v26",
+  "activity-network-positions-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 

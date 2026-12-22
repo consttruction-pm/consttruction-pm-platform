@@ -72,13 +72,34 @@ HARNESS_SUFFIX = "-v26.mjs"
 # retained witness artifact at all. Three of those twenty-six stayed in this pin: `edit-replace-v26` and
 # `page-setup-v26` because their newest retained witness is RED, and an older green run would have buried that
 # failure in the register; `help-online-preference-v26` because it writes its evidence under another name and
-# is pinned in UNWITNESSABLE_BASELINE below. The seventeen names that were never harvested and the three just
-# described are the honest residue: they need a dispatch or a harness fix, not a row.
+# is pinned in UNWITNESSABLE_BASELINE below. Those seventeen names, plus the three just described, were the
+# honest residue at HS-002: they needed a dispatch or a harness fix, not a row.
+#
+# HS-003 (line 3, witness governance) spent the dispatches this residue was asking for: thirteen of the names
+# below - every one except the three HS-002 refused above and the four that UNWITNESSABLE_BASELINE also names,
+# whose reports the shared verdict step cannot locate at all - were run through `line5-browser-witness` on
+# `c2667181f`, and each artifact was judged with the repository's own
+# `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs` rather than a rule written inside this script.
+# Three came back GREEN and left the pin with their rows (runs 51086174054, 51086922477, 51087613295), leaving
+# seventeen names, none of which stays for the reason "untested":
+#   * `tools005b-baseline-source-v26` - 9 scenarios all pass, but `status` absent;
+#   * `auto-reorg-v26` - 7 scenarios all pass, but `status` absent; `testedCodeSha` empty;
+#   * `account-password-v26` - no report JSON; the harness log raises: Error: CONSTRUCTION_PM_POSTGRES_DSN is required: this witness rotates a real credential;
+#   * `print-letters-v26` - no report JSON; the harness log raises: Error: PREVIEW_DID_NOT_START: fetch failed;
+#   * `portfolio-v26` - no report JSON; the harness log raises: Error: PREVIEW_DID_NOT_START: fetch failed;
+#   * `localization-rtl-v26` - no report JSON; the harness log raises: Error: PREVIEW_DID_NOT_START: fetch failed;
+#   * `publish-layouts-v26`, `remote-exchange-v26`, `report-organizations-v26`, `report-wizard-v26`
+#     - dispatched, but no artifact was retained yet when this comment was written; the pin keeps them so
+#     the register cannot claim a run it has not read.
+#   * adm006-industry-tab-v26, admin-time-abbreviations-v26, comparisons-window-v26,
+#     schedule-population-v26 - not dispatched, because they are already booked below as writing their
+#     evidence outside the directory the verdict step reads; a dispatch would spend CI minutes to learn
+#     what that booking already says.
+# The two refusals whose scenario lists are all-pass are harness reporting defects (the shared verdict step
+# needs a `status` field and, for auto-reorg, a non-empty `testedCodeSha`), booked against their owning
+# matrix rows and not laundered into VERIFIED by editing this file or theirs.
 UNREGISTERED_BASELINE = [
     "account-password-v26",
-    "activity-box-template-v26",
-    "activity-network-options-v26",
-    "activity-network-positions-v26",
     "adm006-industry-tab-v26",
     "admin-time-abbreviations-v26",
     "auto-reorg-v26",
