@@ -192,6 +192,30 @@ rewritten by that tool from the downloaded artifact (`10+0-10`, `github-actions 
 instrument's falsification control (`CB53_SYNC_CONTROL=1`) still refuses planted edits on the same
 artifact.
 
+## One defect CI saw and the local suite could not
+
+The first green-looking push of this unit failed both web typecheck jobs on `486b370c2`:
+
+```
+src/workspace-cost.test.ts(1220,22): error TS2554: Expected 2 arguments, but got 1.
+src/workspace-cost.test.ts(1227,22): error TS2554: Expected 3-4 arguments, but got 2.
+src/workspace-cost.test.ts(1230,16): error TS2722: Cannot invoke an object which is possibly 'undefined'.
+src/workspace-cost.test.ts(1230,22): error TS2554: Expected 3 arguments, but got 2.
+```
+
+Cause: the stub transport that the new submit test wraps forwarded only the leading arguments, but
+`ApiTransport` (`apps/web/src/client.ts:33-43`) requires the `ProjectContext` on every leg and declares
+`delete` optionally. The suite stayed green locally because it runs through `tsx`, which strips types and
+never checks arity - so the "30 passed / 0 failed" line above was true and insufficient at the same time.
+
+Fixed in `d0fa2d993` by forwarding `context` (and `idempotencyKey`) on all three legs and guarding the
+optional delete leg. Verified on this tree rather than on CI: `tsc --noEmit` in `apps/web` exits 0 and the
+suite still reports 30 passed / 0 failed. A worktree has no `node_modules`, so the local typecheck was
+reached by junctioning `apps/web/node_modules` to the base clone's copy
+(`D:/CUBI/AppData/Local/cubi-base001/apps/web/node_modules`), which carries `typescript`; the junction is
+scratch and lives outside the repo. Booking the general rule for line 3: **every apps/web test edit gets
+`tsc --noEmit` locally, not only a `tsx --test` run.**
+
 ## Pointers
 
 - Code: `apps/web/src/workspace-cost.ts` (`EVM_METHOD_PROJECT_DEFAULT` `:62`, `EVM_METHOD_CHOICES` `:64`,
