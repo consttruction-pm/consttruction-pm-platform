@@ -270,6 +270,12 @@ TOOL_HINTS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # added for it: ``compare`` is also the last segment of ``procurement.bid_compare``, so a
     # segment mapping would hand a bid sentence the schedule grid for free.
     "schedule.compare": ("compare", ("schedule_difference",)),
+    # The write half of the same family, annotated with the verb its own registry action answers
+    # with: ``_VERB_OF_REGISTRY_ACTION`` maps ``create`` to ``create``, so the hint cannot promise
+    # a sentence a grant layer would refuse. No calculation verb is hinted here -- the subject word
+    # does the work, because every calculation word in this table belongs to ``analyze``, which is
+    # the read-side cue the durable run must not borrow.
+    "schedule.calculate": ("create", ("schedule_run",)),
     "schedule.health_summary": ("analyze", ("critical_path", "progress", "risk", "float_total")),
     "team.briefing_prepare": ("read", ("progress", "role", "activity")),
     "team.collaboration_roster": ("read", ("role", "resource")),

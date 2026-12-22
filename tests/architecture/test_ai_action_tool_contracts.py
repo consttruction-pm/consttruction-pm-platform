@@ -48,7 +48,14 @@ from construction_pm.ai_action_knowledge_tools import (
     KNOWLEDGE_TOOL_NAMES,
     KnowledgeToolDependencies,
 )
-from construction_pm.ai_action_schedule_tools import SCHEDULE_COMPARE_TOOL_NAMES
+from construction_pm.ai_action_schedule_tools import (
+    SCHEDULE_CALCULATE_TOOL_NAMES,
+    SCHEDULE_COMPARE_TOOL_NAMES,
+    ScheduleCalculateDependencies,
+    SchedulingJobApiHolder,
+)
+from construction_pm.http.production_composition import compose_scheduling_job_api
+from construction_pm.scheduling_job_lifecycle import InMemorySchedulingJobRepository
 from construction_pm.central_audit import CentralAuditAPI, SQLiteCentralAuditStore
 from construction_pm.knowledge.runtime import compose_knowledge_services
 from construction_pm.knowledge.sqlite_store import SqliteKnowledgeStore
@@ -274,20 +281,59 @@ def _compose_connector_tools(tmp_path: Path) -> tuple[AIActionToolDefinition, ..
     )
 
 
+def _compose_durable_tools(tmp_path: Path) -> tuple[AIActionToolDefinition, ...]:
+    """The one family only the deployed surface composes, built over the deployed seam.
+
+    ``schedule.calculate`` exists where a durable scheduling-job register exists. Neither the
+    preview nor the stdio connector passes ``build_project_lifecycle_wsgi_app`` a job repository or
+    a runner, so no :class:`SchedulingJobAPI` is composed for them to hand over. This helper fills
+    a holder the way ``production_runtime.py`` does -- through ``compose_scheduling_job_api`` and
+    the builder's ``scheduling_job_api_sink`` -- so the guards below audit a real composition rather
+    than a permission row that points at nothing. Only this family is composed here; the rest of the
+    deployed catalog is the same code the app surface above already builds.
+    """
+
+    connection = sqlite3.connect(str(tmp_path / "durable.sqlite3"))
+    connection.row_factory = sqlite3.Row
+    transaction_manager = SQLiteTransactionManager(connection)
+    holder = SchedulingJobApiHolder()
+    holder.adopt(
+        compose_scheduling_job_api(
+            # The provider is only read by the runner when a worker claims a job. Nothing in this
+            # file ticks a worker, and ``inline`` mode is what lets a register exist without a live
+            # calculation; the object the tool submits through is the real composed API.
+            provider=type("StandInScheduleProvider", (), {})(),
+            snapshot_repository=None,
+            scheduling_job_repository=InMemorySchedulingJobRepository(),
+            scheduling_execution_mode="inline",
+            scheduling_worker_token="contracts-fixture-token",
+        )
+    )
+    return build_ai_action_tools(
+        idempotency_store=SQLiteAIActionExecutionIdempotencyStore(connection),
+        transaction_manager=transaction_manager,
+        schedule_calculate=ScheduleCalculateDependencies(holder=holder),
+    )
+
+
 @pytest.fixture(scope="module", name="composed")
 def _composed(tmp_path_factory) -> dict[str, tuple[AIActionToolDefinition, ...]]:
     shared = tmp_path_factory.mktemp("contracts")
     return {
         "app": _compose_app_tools(shared),
         "connector": _compose_connector_tools(shared),
+        "durable": _compose_durable_tools(shared),
     }
 
 
 @pytest.fixture(scope="module")
 def tools(composed) -> dict[str, AIActionToolDefinition]:
-    """Name -> definition across both compositions the product runs."""
+    """Name -> definition across every composition the product runs."""
 
-    merged = {tool.tool_name: tool for tool in (*composed["app"], *composed["connector"])}
+    merged = {
+        tool.tool_name: tool
+        for tool in (*composed["app"], *composed["connector"], *composed["durable"])
+    }
     assert merged, "the compositions built no tools to audit"
     return merged
 
@@ -302,7 +348,7 @@ def contracts(composed) -> dict[str, object]:
     """
 
     by_name: dict[str, object] = {}
-    for tool in (*composed["app"], *composed["connector"]):
+    for tool in (*composed["app"], *composed["connector"], *composed["durable"]):
         registered = register_tools_as_capabilities(CapabilityRegistry(), (tool,))
         by_name[tool.tool_name] = registered[0]
     return by_name
@@ -451,6 +497,29 @@ class TestTheCompositionsExposeRealCapabilities:
             assert canonical_permission_for(name) == "project.read", name
             assert tool.input_schema["additionalProperties"] is False, name
 
+    def test_the_durable_run_id_reaches_only_the_surface_with_a_register(
+        self, composed
+    ) -> None:
+        # The mirror image of the comparison guard, and for the same reason in reverse: a
+        # recalculation needs the durable job register, which only the deployed composition builds
+        # because only it hands the builder a job repository or a runner. On the preview and the
+        # connector the id is absent rather than present-and-unable, and
+        # ``docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md`` records the gap.
+        app_names = {tool.tool_name for tool in composed["app"]}
+        connector_names = {tool.tool_name for tool in composed["connector"]}
+        durable_names = {tool.tool_name for tool in composed["durable"]}
+        assert set(SCHEDULE_CALCULATE_TOOL_NAMES) <= durable_names, sorted(durable_names)
+        assert not set(SCHEDULE_CALCULATE_TOOL_NAMES) & app_names, sorted(app_names)
+        assert not set(SCHEDULE_CALCULATE_TOOL_NAMES) & connector_names, sorted(connector_names)
+        for name in SCHEDULE_CALCULATE_TOOL_NAMES:
+            tool = next(t for t in composed["durable"] if t.tool_name == name)
+            assert tool.action == "create", f"{name} presents {tool.action}"
+            assert tool.requires_human_approval is True, name
+            assert tool.resource_domain == "schedule", name
+            assert canonical_permission_for(name) == "project.write", name
+            assert tool.input_schema["additionalProperties"] is False, name
+            assert set(tool.input_schema["properties"]) == {"snapshot_id"}, name
+
     def test_the_assistant_reports_the_tools_it_composes(self, composed) -> None:
         # ``/health`` publishes these names, so a definition object leaking into
         # that list would fail JSON serialisation on a live deployment.
@@ -459,7 +528,7 @@ class TestTheCompositionsExposeRealCapabilities:
         assert len(names) == len(set(names))
 
     def test_no_definition_survives_as_a_legacy_dict(self, composed) -> None:
-        for tool in (*composed["app"], *composed["connector"]):
+        for tool in (*composed["app"], *composed["connector"], *composed["durable"]):
             assert isinstance(tool, AIActionToolDefinition)
 
 

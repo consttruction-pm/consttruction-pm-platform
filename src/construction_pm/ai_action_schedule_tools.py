@@ -45,6 +45,7 @@ module re-reads -- is what proves the reflection belongs to it.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Mapping
 
@@ -58,6 +59,7 @@ from .ai_action_runtime import (
 
 if TYPE_CHECKING:
     from .comparisons_api import ComparisonsService
+    from .scheduling_job_api import SchedulingJobAPI
 
 SCHEDULE_COMPARE_TOOL_NAMES = ("schedule.compare",)
 SCHEDULE_COMPARE_CONTRACT_VERSION = "ai-schedule-compare.v1"
@@ -104,21 +106,30 @@ def _identifier(value: object, code: str) -> str:
     return value.strip()
 
 
-def _session_id(context: AIActionRuntimeContext) -> str:
+def _session_id(
+    context: AIActionRuntimeContext,
+    *,
+    code: str = "AI_ACTION_SCHEDULE_COMPARE_SESSION_REQUIRED",
+) -> str:
     session_id = getattr(context, "session_id", None)
     if not isinstance(session_id, str) or not session_id.strip():
-        raise AIActionRuntimeError("AI_ACTION_SCHEDULE_COMPARE_SESSION_REQUIRED")
+        raise AIActionRuntimeError(code)
     return session_id.strip()
 
 
-def _checked_execution(proposal: AIActionProposal, context: AIActionRuntimeContext) -> None:
+def _checked_execution(
+    proposal: AIActionProposal,
+    context: AIActionRuntimeContext,
+    *,
+    code: str = "AI_ACTION_SCHEDULE_COMPARE_SCOPE_MISMATCH",
+) -> None:
     if (
         proposal.tenant_id != context.tenant_id
         or proposal.project_id != context.project_id
         or proposal.project_revision_id != context.project_revision_id
         or proposal.requested_by != context.subject_id
     ):
-        raise AIActionRuntimeError("AI_ACTION_SCHEDULE_COMPARE_SCOPE_MISMATCH")
+        raise AIActionRuntimeError(code)
 
 
 def _refuse_write_shaped_fields(extra: list[str]) -> None:
@@ -497,12 +508,343 @@ def build_schedule_compare_tool(
     )
 
 
+# ---------------------------------------------------------------------------
+# schedule.calculate -- the write half, over the durable scheduling-job API
+# ---------------------------------------------------------------------------
+
+SCHEDULE_CALCULATE_TOOL_NAMES = ("schedule.calculate",)
+SCHEDULE_CALCULATE_CONTRACT_VERSION = "ai-schedule-calculate.v1"
+
+#: The five states :class:`construction_pm.scheduling_job_lifecycle.SchedulingJobState` reports.
+#: Named here because the answer must distinguish "queued behind a worker" from "finished": an
+#: assistant that calls a QUEUED run a done calculation is the failure mode this id is judged on.
+CALCULATE_JOB_STATES = ("QUEUED", "LEASED", "SUCCEEDED", "FAILED", "CANCELLED")
+
+#: What the *call* achieved, as distinct from what the register holds: the durable path is
+#: asynchronous, so the two answers can never be collapsed into one word.
+CALCULATE_OUTCOMES = ("queued", "deduplicated", "refused")
+
+#: Fields a caller might try to send that the durable run derives for itself. Each is refused by
+#: name rather than dropped: a quietly ignored ``project_id`` reads as a successful run on the
+#: wrong project, which is the one answer this family must never produce.
+_CALCULATE_REFUSED_FIELDS = (
+    "tenant_id",
+    "project_id",
+    "project_revision",
+    "submitted_by",
+    "user_id",
+    "roles",
+    "calculation_identity",
+    "activity_count",
+    "relationship_count",
+    "engine_version",
+    "worker_token",
+    "token",
+    "execution_mode",
+    "contract_version",
+    "force",
+    "priority",
+)
+
+#: The engine's own codes, translated rather than swallowed. ``retryable`` is stated per code
+#: because the honest difference between ``SUBMIT_CONTENTION`` (another claim on the same
+#: fingerprint, which a later ask can win) and ``SNAPSHOT_NOT_FOUND`` (nothing to calculate on,
+#: which no later ask changes) is exactly what a model needs to decide whether to ask again.
+_CALCULATE_REFUSALS = {
+    "SCHEDULING_JOB_SNAPSHOT_REQUIRED": ("payload", False),
+    "SCHEDULING_JOB_ENGINE_VERSION_REQUIRED": ("payload", False),
+    "SCHEDULING_JOB_ID_REQUIRED": ("payload", False),
+    "SCHEDULING_JOB_PARAMETERS_INVALID": ("payload", False),
+    "SCHEDULING_JOB_ACTIVITY_COUNT_INVALID": ("payload", False),
+    "SCHEDULING_JOB_RELATIONSHIP_COUNT_INVALID": ("payload", False),
+    "SCHEDULING_JOB_SNAPSHOT_NOT_FOUND": ("state", False),
+    "SCHEDULING_JOB_SNAPSHOT_MISSING": ("state", False),
+    "SCHEDULING_JOB_NOT_FOUND": ("state", False),
+    "SCHEDULING_JOB_NOT_VISIBLE": ("state", False),
+    "SCHEDULING_JOB_TERMINAL": ("state", False),
+    "SCHEDULING_JOB_CANCELLED": ("state", False),
+    "SCHEDULING_JOB_ATTEMPTS_EXHAUSTED": ("state", False),
+    "SCHEDULING_JOB_SUBMIT_CONTENTION": ("state", True),
+    "SCHEDULING_JOB_LEASE_CONTENTION": ("state", True),
+    "SCHEDULING_JOB_LEASE_NOT_HELD": ("state", True),
+    "SCHEDULING_JOB_CANCEL_CONTENTION": ("state", True),
+    # Unreachable from this call site -- the tool sends no identity, no counts and no engine
+    # version -- and still named, so a future caller that starts sending them meets a refusal
+    # table instead of a silent pass-through.
+    "SCHEDULING_JOB_CALCULATION_IDENTITY_MISMATCH": ("state", False),
+    "SCHEDULING_JOB_CALCULATION_IDENTITY_REQUIRED": ("state", False),
+    "SCHEDULING_JOB_WORKLOAD_MISMATCH": ("state", False),
+    "SCHEDULING_JOB_PARAMETER_CONFLICT": ("state", False),
+    "SCHEDULING_JOB_ENGINE_IDENTITY_MISMATCH": ("state", False),
+    "SCHEDULING_JOB_RESULT_IDENTITY_MISMATCH": ("state", False),
+}
+
+#: The write half refuses with its own codes. A ``..._COMPARE_...`` code on a refusal that came
+#: from the calculate tool would send a reader to the wrong contract, so the two shared guards
+#: take the code as an argument instead of inheriting the read family's.
+CALCULATE_SESSION_CODE = "AI_ACTION_SCHEDULE_CALCULATE_SESSION_REQUIRED"
+CALCULATE_SCOPE_CODE = "AI_ACTION_SCHEDULE_CALCULATE_SCOPE_MISMATCH"
+
+
+@dataclass
+class SchedulingJobApiHolder:
+    """The one seam between an app built later and a catalog built earlier.
+
+    The deployed runtime composes the assistant's tool catalog before it composes the lifecycle
+    WSGI app, and the durable-run object only exists inside that app -- it needs the provider the
+    app builds with its leveling recorder and cost-input resolver, so recomposing one on this side
+    would hand the assistant a *weaker* calculation authority than the operator's click. Instead
+    :func:`construction_pm.http.production_composition.build_project_lifecycle_wsgi_app` hands the
+    very instance it mounts on the routes back through ``scheduling_job_api_sink``, and this holder
+    keeps it. ``adopt`` refuses a second, different object: two adoptions would mean two runners
+    over one job register, which is the failure the holder exists to prevent.
+    """
+
+    jobs: "SchedulingJobAPI | None" = None
+
+    def adopt(self, api: "SchedulingJobAPI | None") -> None:
+        if self.jobs is not None and api is not None and self.jobs is not api:
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_CALCULATE_SECOND_AUTHORITY")
+        if api is not None:
+            self.jobs = api
+
+
+@dataclass(frozen=True)
+class ScheduleCalculateDependencies:
+    """The holder the routes fill. Not a second :class:`SchedulingJobAPI`."""
+
+    holder: SchedulingJobApiHolder
+
+
+def _calculate_envelope(
+    deps: ScheduleCalculateDependencies,
+    context: AIActionRuntimeContext,
+    *,
+    snapshot_id: str,
+) -> dict[str, Any]:
+    """The frame every answer carries, so a run is attributable to one bound proposal."""
+
+    jobs = deps.holder.jobs
+    return {
+        "contract_version": SCHEDULE_CALCULATE_CONTRACT_VERSION,
+        "kind": "schedule_calculate",
+        "status": "refused",
+        "snapshot_id": snapshot_id or None,
+        "job": None,
+        "read_back": None,
+        "scope": {
+            "tenant_id": context.tenant_id,
+            "project_id": context.project_id,
+            "project_revision_id": context.project_revision_id,
+        },
+        "job_state": None,
+        "states": list(CALCULATE_JOB_STATES),
+        # The three outcomes this call can produce, named in the answer for the same reason the
+        # five register states are: a reader must be able to tell a queueing refusal from a
+        # finished calculation without knowing the vocabulary in advance.
+        "outcomes": list(CALCULATE_OUTCOMES),
+        "refusal": None,
+        "provenance": {
+            "service": type(jobs).__name__ if jobs is not None else None,
+            "service_contract": None,
+            "actor_id": context.subject_id,
+            "session_id": _session_id(context, code=CALCULATE_SESSION_CODE),
+            "caller_project_revision_id": context.project_revision_id,
+            # Stated because they are the three ways this write could be a lie: a run submitted
+            # with a worker token, which would skip both the queue and the approval; a
+            # recomputation claimed while the row only queued; and a run queued on an object the
+            # routes do not answer from. ``authority_mount`` names the seam that filled the holder.
+            "worker_token_used": False,
+            "recalculation_performed": False,
+            "authority_mount": None,
+            "calculation_identity_source": "snapshot",
+            "writes_performed": 0,
+            "help_contract": (
+                "ENGINEERING_AI_WORKBENCH_HELP_MATRIX row 'Scenario / Controls' (run, recalculate)"
+                " -- project write"
+            ),
+        },
+    }
+
+
+def build_schedule_calculate_tool(
+    *,
+    deps: ScheduleCalculateDependencies,
+    idempotency_store: AIActionExecutionIdempotencyStore,
+    transaction_manager: object,
+) -> AIActionToolDefinition:
+    """Submit a durable recalculation of a published snapshot through the product's own job API."""
+
+    def validate_payload(payload: Mapping[str, object]) -> Mapping[str, object]:
+        if not isinstance(payload, Mapping):
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_CALCULATE_PAYLOAD_INVALID")
+        extra = sorted(set(payload) - {"snapshot_id"})
+        if extra:
+            refused = [key for key in extra if key in _CALCULATE_REFUSED_FIELDS]
+            if refused:
+                raise AIActionRuntimeError(
+                    "AI_ACTION_SCHEDULE_CALCULATE_FIELD_NOT_AUTHORITY:" + ",".join(refused)
+                )
+            raise AIActionRuntimeError(
+                "AI_ACTION_SCHEDULE_CALCULATE_FIELD_UNKNOWN:" + ",".join(extra)
+            )
+        # One code for "absent" and "blank": a caller that sends ``{"snapshot_id": "  "}`` is
+        # asking for a calculation with no named input, which is the same refusal.
+        snapshot_id = _identifier(
+            payload.get("snapshot_id"), "AI_ACTION_SCHEDULE_CALCULATE_SNAPSHOT_REQUIRED"
+        )
+        return {"snapshot_id": snapshot_id}
+
+    def validate_scope(
+        payload: Mapping[str, object], context: AIActionRuntimeContext
+    ) -> None:
+        context.validate()
+        # The run is submitted under the authenticated user's own scope, so a turn with no
+        # session has nothing to submit with; it is refused here rather than at the store.
+        _session_id(context, code=CALCULATE_SESSION_CODE)
+
+    def execute(
+        payload: Mapping[str, object],
+        proposal: AIActionProposal,
+        idempotency_key: str,
+        context: AIActionRuntimeContext,
+    ) -> Mapping[str, object]:
+        context.validate()
+        _checked_execution(proposal, context, code=CALCULATE_SCOPE_CODE)
+        snapshot_id = str(payload["snapshot_id"])
+        envelope = _calculate_envelope(deps, context, snapshot_id=snapshot_id)
+        jobs = deps.holder.jobs
+        if jobs is None:
+            # Reachable: an assistant composed without a durable-run deployment. The answer names
+            # the missing mount instead of queueing a run no worker will ever claim.
+            return _refused(
+                envelope,
+                "capability",
+                "AI_ACTION_SCHEDULE_CALCULATE_NOT_MOUNTED",
+                "no durable scheduling run is composed on this deployment",
+                retryable=False,
+            )
+        from .scheduling_job_api import SchedulingJobAPIError, SchedulingJobScope
+
+        # ``project_revision`` must be the *number* the routes hand the register, for two reasons of
+        # different loudness. The loud one: the snapshot bind builds a ``BackendScope`` from it,
+        # which refuses anything but an int (backend_p0/models.py:32-33). The quiet one, and the reason
+        # a careless fix would survive: the assistant's context carries ``str(context.revision)``
+        # (project_lifecycle_routes.py:10958) and the single-flight fingerprint hashes the revision,
+        # so a string would queue a run the operator's own click does not recognise as the same
+        # calculation -- a schedule calculated twice, reported as one.
+        revision_text = str(context.project_revision_id).strip()
+        if not revision_text.isdigit():
+            return _refused(
+                envelope,
+                "scope",
+                "AI_ACTION_SCHEDULE_CALCULATE_REVISION_INVALID",
+                f"the session revision {revision_text!r} is not a number, so the durable register "
+                "cannot be addressed with the operator's own scope",
+                retryable=False,
+            )
+        scope = SchedulingJobScope(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            project_revision=int(revision_text),
+            user_id=context.subject_id,
+            roles=frozenset(context.roles),
+        )
+        try:
+            # The engine's own ``request_fingerprint`` -- tenant, project, revision, snapshot,
+            # engine version, calculation identity -- is the dedup authority, so this call passes
+            # no idempotency key of its own: two notions of "the same run" would disagree about
+            # whether a calculation is already in flight, which is the single claim the durable
+            # register exists to make.
+            view = jobs.submit(scope, snapshot_id=snapshot_id)
+        except SchedulingJobAPIError as exc:
+            category, retryable = _CALCULATE_REFUSALS.get(
+                str(getattr(exc, "code", exc)), ("state", False)
+            )
+            return _refused(
+                envelope, category, str(getattr(exc, "code", exc)), str(exc), retryable=retryable
+            )
+        view_dict = json.loads(json.dumps(view.as_dict(), default=str))
+        envelope["job"] = view_dict
+        envelope["job_state"] = view_dict.get("state")
+        envelope["status"] = "queued" if not view_dict.get("deduplicated") else "deduplicated"
+        envelope["provenance"]["engine_version"] = view_dict.get("engine_version")
+        envelope["provenance"]["deduplicated"] = bool(view_dict.get("deduplicated"))
+        envelope["provenance"]["writes_performed"] = 0 if view_dict.get("deduplicated") else 1
+        envelope["provenance"]["service_contract"] = view_dict.get("contract_version")
+        envelope["provenance"]["authority_mount"] = "scheduling_job_api_sink"
+        try:
+            stored = jobs.status(scope, str(view_dict["job_id"]))
+        except SchedulingJobAPIError as exc:
+            # The write landed; only its proof is unavailable. That is stated, not hidden, and the
+            # answer keeps ``writes_performed`` at one so a reader cannot mistake it for a refusal.
+            category, retryable = _CALCULATE_REFUSALS.get(
+                str(getattr(exc, "code", exc)), ("state", False)
+            )
+            return _refused(
+                envelope,
+                category,
+                str(getattr(exc, "code", exc)),
+                str(exc),
+                retryable=retryable,
+            )
+        read_back = json.loads(json.dumps(stored.as_dict(), default=str))
+        envelope["read_back"] = read_back
+        envelope["job_state"] = read_back.get("state")
+        # ``recalculation_performed`` is true only when the register itself says the run finished:
+        # an inline deployment can be SUCCEEDED on arrival, a threaded one is QUEUED here and the
+        # worker decides later. Nothing in this module runs the engine.
+        envelope["provenance"]["recalculation_performed"] = read_back.get("state") == "SUCCEEDED"
+        # ``status`` stays what the submission decided, because the read-back can only confirm or
+        # move the job: a QUEUED run that this answer called "submitted" would read as done to a
+        # model that never looks at ``job_state``. The five register states travel separately, on
+        # purpose, and ``read_back`` is the proof the row was actually fetched.
+        return envelope
+
+    return AIActionToolDefinition(
+        tool_name="schedule.calculate",
+        action="create",
+        resource_domain="schedule",
+        requires_human_approval=True,
+        validate_payload=validate_payload,
+        validate_scope=validate_scope,
+        execute=execute,
+        description=(
+            "Submit a durable recalculation of a published schedule snapshot through the same "
+            "job API the operator's recalculation route uses. The snapshot is named; its "
+            "calculation identity, workload counts, engine version and scope come from the "
+            "product, not the caller. The write waits for human approval, and the stored job row "
+            "is read back. Queued is not finished: the answer states which of the five states the "
+            "register holds. Nothing is cancelled, ticked or worker-authenticated."
+        ),
+        input_schema={
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "snapshot_id": {"type": "string", "minLength": 1},
+            },
+            # One field, because everything else the run needs is a fact the snapshot already
+            # carries and a caller-supplied copy of it would be a second authority.
+            "required": ["snapshot_id"],
+        },
+    )
+
+
 __all__ = [
+    "CALCULATE_JOB_STATES",
+    "CALCULATE_OUTCOMES",
+    "CALCULATE_SCOPE_CODE",
+    "CALCULATE_SESSION_CODE",
     "COMPARE_MODES",
     "MAX_DIFFERENCE_ROWS",
     "MAX_RUN_ROWS",
+    "SCHEDULE_CALCULATE_CONTRACT_VERSION",
+    "SCHEDULE_CALCULATE_TOOL_NAMES",
     "SCHEDULE_COMPARE_CONTRACT_VERSION",
     "SCHEDULE_COMPARE_TOOL_NAMES",
+    "ScheduleCalculateDependencies",
     "ScheduleCompareDependencies",
+    "SchedulingJobApiHolder",
+    "build_schedule_calculate_tool",
     "build_schedule_compare_tool",
 ]

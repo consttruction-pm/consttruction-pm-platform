@@ -923,6 +923,61 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
         ("योजना अंतर", "अंतर तालिका"),
         en=("schedule difference", "difference grid", "difference rows"),
     ),
+    # The durable run is the one schedule-shaped thing an engineer asks the assistant to *start*,
+    # and until ``schedule.calculate`` existed no concept named it: the vocabulary reached the grid
+    # that shows the result of a calculation (``schedule_difference``), the path that the
+    # calculation produces (``critical_path``) and the health of the answer
+    # (``schedule_health_summary``), but never the queueing of a new one. Measured on the shipped
+    # lexicon before this row, a recalculation request in four languages resolved to
+    # ``schedule.compare`` -- a read -- in three it came back AMBIGUOUS, Russian landed on
+    # ``baseline.variance`` and Hindi on NO_MATCH.
+    #
+    # Every spelling names the run or its queue rather than the schedule, and each language was
+    # measured for what its alias publishes to the parts index, because every word of a multi-word
+    # alias is indexed on its own (``lexicon._build_part_index``). Measured, not assumed: with
+    # ``صف محاسبه زمان‌بندی`` published, the Persian question «محاسبه را نشان بده» ("show the
+    # calculation") stopped being an ``AMBIGUOUS`` clarification and started asking for a
+    # ``snapshot_id`` on this write surface, because ``محاسبه`` — the plain word for
+    # ``calculation`` — had become a hit for this concept. It is already the "analyze" cue in
+    # ``lexicon.ACTION_TERMS``, and ``REGISTRY_ACTIONS["analyze"]`` admits only ``read``, so the
+    # compound ``دوباره‌محاسبه`` ("re-computation") is what is published instead. The same reason
+    # moved Turkish to ``yeniden hesaplama`` (not ``hesap``, "account") and Spanish to ``recálculo``
+    # (not ``cálculo``).
+    #
+    # English was rewritten for a cost the same measurement found in the *other* direction. The
+    # natural spelling here is ``recalculation run``, and publishing it puts the bare word ``run``
+    # beside this concept; measured with it, the grid's own request «the difference rows of run 7
+    # for RPS-01» stopped binding RPS-01 and answered ``MISSING_PARAMETERS`` for a slot the sentence
+    # had already filled. So the English aliases are ``recalculation queue`` and ``recalculate
+    # schedule``: the sentence above still reaches this tool in every one of its measured forms
+    # (``create a recalculation run for snapshot S-PROD``, ``create the calculation queue for
+    # S-PROD``, even ``create a run for snapshot S-PROD``), because it is the compound and the
+    # creating verb that carry the route, not the queue noun.
+    #
+    # Arabic keeps one generic noun it cannot be separated from: «إعادة حساب الجدولة» has no
+    # single-word form for recomputation, so ``حساب`` ("calculation", and the "analyze" cue) is a
+    # hit for this concept whatever the alias. Measured cost: «اعرض الحساب» answers
+    # ``activity.read`` instead of the capability list it used to fall back to. Nothing on either
+    # side of that resolves to a write, and dropping the alias does not remove the part, so the
+    # Arabic coverage stays and the cost is named here rather than left for the next reader.
+    _concept(
+        "schedule_run",
+        "schedule",
+        "Schedule recalculation run",
+        "The durable run the recalculate control queues: one job over a published schedule "
+        "snapshot, held in the job register through queued, leased, succeeded, failed and "
+        "cancelled, and calculated by a worker rather than inside the request.",
+        ("صف دوباره‌محاسبه زمان‌بندی", "دوباره‌محاسبه زمان‌بندی"),
+        ("صف الحساب", "إعادة حساب الجدولة"),
+        ("yeniden hesaplama kuyruğu", "yeniden hesaplama koşusu"),
+        ("file de calcul", "recalcul de planning"),
+        ("Berechnungswarteschlange", "Neuberechnungslauf"),
+        ("cola de recálculo", "recálculo del plan"),
+        ("очередь расчёта", "пересчёт плана"),
+        ("计算队列", "重新计算任务"),
+        ("गणना कतार", "पुनर्गणना रन"),
+        en=("recalculation queue", "recalculate schedule"),
+    ),
     # The Activity Table is the third activity-shaped surface, and the generic ``activity``
     # concept above already belongs to the tools that write a row, assign it a calendar or
     # bind it to a resource. A sentence that asks to *see* the table therefore needs its own
