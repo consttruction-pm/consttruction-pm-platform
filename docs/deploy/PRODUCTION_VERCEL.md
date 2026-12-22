@@ -9910,7 +9910,23 @@ register row. Nothing under `apps/web/src` or `src/construction_pm` moves: `git 
 that one test comment.
 
 **What the seven scenarios prove**, each recorded in the artifact and each failing the run if its own
-assertion does not hold. ⟦SCENARIOS⟧
+assertion does not hold. 01 - the sheet's command opens exactly one dialog carrying Help's four controls
+at the product's defaults: field values show days=8, weeks=40, hours=8, and the state line reads
+"Interval totals are shown as stored sums." 02 - with one stored interval, *Base on Hours Per Timeperiod*
+paints 8 for a Day interval and the served sheet divides by it: divisor=8, state "Each interval total is
+divided by 8 (hours per timeperiod)." 03 - a typed increment divides the served cells: divisor=4, state
+"Each interval total is divided by 4.", and the check selects its stored row by activity and period start
+after unwrapping the DTO with `item.period ?? item`. 04 - an increment that is not a positive number is
+rejected without disturbing the last good one: inputs "0", "-2", "abc" and "1.5.5" each leave the field at
+4 and the state unchanged, while a divisor of 1 stamps `data-usage-avg-divisor="1"` and the cells stay the
+stored sums. 05 - once three stored starts define the interval (2026-10-01, 11-01, 12-01), the increment
+follows them instead of Unit of Measure: divisor=176 (22 working days), and the row total is the sum of the
+divided cells (4.54) rather than the divided total (4.55). 06 - the shortcut menu reaches the same dialog,
+OK persists through a reload, and Cancel, the close control and Default behave as the product wires them.
+07 - averaging stays a display choice: the stored facts read back whole, the pane exposes no editor, and
+the walk writes nothing outside its own seed. The ledger records apiReads=373, seedWrites=8 (two calls,
+four assignments, four periods), sessionWrites=4, otherWrites=0, exceptions=0, consoleErrors=0, and
+dataEditors=0, proving the read-only sheet never received a write through the dialog.
 
 **The oracle is the product's arithmetic, written twice.** Every asserted number comes from an oracle
 inline in the harness (`divideDecimalText`, `workingDaysInInterval`, `hoursPerTimeperiod`,
@@ -9964,7 +9980,19 @@ passes 18 of 18, both `tsc` configs exit 0, and the bundle stays 6,436,130 bytes
 `apps/web/src` moved, so no rebuild was run). The landed tree `27b643893` rebuilds the same
 `6,436,130`-byte bundle.
 
-**CI witness.** ⟦RUN3⟧
+**CI witness.** The third dispatch, run 50947968663 on `8c375bfdc`, certifies
+`verdict=GREEN status=passed scenarios=7 pass=7 fail=0 gitHead=8c375bfdc testedCodeSha=8c375bfdc
+capturedAt=2026-12-22T01:49:46.931Z` with `VERDICT ok artifacts=1 red=0 fixtures_skipped=0`. Plan job
+01:48:26Z to 01:48:50Z, witness job 01:48:56Z to 01:50:43Z. The artifact
+`usage-spreadsheet-options-v26.mjs-witness-ci-50947968663` carries 1,599,014 bytes: `witness.json` records
+the seven scenarios with their painted numbers and timestamps (01 at 01:49:56.108Z, 02 at 01:49:59.251Z,
+03 at 01:50:01.031Z, 04 at 01:50:05.883Z, 05 at 01:50:13.365Z, 06 at 01:50:29.015Z, 07 at 01:50:32.247Z),
+seven screenshots (01-options-dialog-defaults.png through 07-display-only-and-clean.png), and
+`preview-server.log`. The first dispatch (run 50944307142 on `48b37f4ba`) failed scenario 03 because
+`storedRows` read `activity_id`, `period_start`, `units` and `cost` off the DTO wrapper instead of one level
+down inside `entry.period`; the unwrap fix `97ff39b04` passed 01-06, and run 50946267870 then failed 07's
+write ledger because `expectedSeeds` counted `ASSIGNMENTS.length` once instead of twice across the two seed
+calls. The fix `8c375bfdc` doubles the assignment count to 8, and all seven gates and all seven scenarios pass.
 
 **Corrections this row carries back into rows 85 and 86.** Three sentences in landed prose measured a
 state that the merge invalidated, and each is re-pinned rather than deleted:
