@@ -516,6 +516,133 @@ def test_localization_rtl_v26_boots_before_it_launches_and_stamps_before_it_writ
     )
 
 
+HS007_CONVERTED = ("auto-reorg-v26", "tools005b-baseline-source-v26")
+_CRASH_RECORD = re.compile(r"scenarios\.push\(|\brecord\(|\bscenario\(")
+
+
+def _hs007_teardown(source: str) -> str:
+    return source[source.rindex("} finally {") :]
+
+
+def _hs007_crash_catch(source: str) -> str:
+    """The body of the catch that owns the teardown.
+
+    Sliced backwards from the release block rather than matched with one regex: a lazy `catch ... finally` pattern can
+    start at an inner catch several hundred lines earlier and read a passing leg's `record(` as the crash record, which
+    would make the assertion below true on a harness that never logs its fatal.
+    """
+    cut = source.rindex("} finally {")
+    start = source.rindex("  } catch (", 0, cut)
+    end = source.index("{", start) + 1
+    assert end < cut, "the owning catch is not closed before the teardown opens"
+    return source[end:cut]
+
+
+def _hs007_source(name: str) -> str:
+    """The harness text with the checkout's carriage returns removed.
+
+    A worktree under `core.autocrlf=true` hands these files back CRLF, and the ordering below compares literal lines.
+    `apps/web/e2e/witness-boot.test.mjs` normalises for the same reason and its first test is about that trap.
+    """
+    return chr(10).join((E2E_DIR / ("%s.mjs" % name)).read_bytes().decode("utf-8").splitlines())
+
+
+def test_hs007_harnesses_boot_release_and_stamp_in_the_order_the_verdict_needs() -> None:
+    """HS-007's own conversions, asserted the way HS-005 asserted its one file.
+
+    Both harnesses were refused for the same reason: every scenario passed and the artifact said nothing the gate could
+    judge - `problems=[status_absent]`, and for `auto-reorg-v26` also `testedCodeSha_absent` (HS-003's booking, and
+    HS-002's `no_evidence_json` shape one step earlier). The stamp, the bound sha, and the release order are what turn a
+    walk into a witness, so the shape is asserted here rather than eyeballed in a diff.
+    """
+    for name in HS007_CONVERTED:
+        source = _hs007_source(name)
+        assert _BOOT_IMPORT.search(source), name + ": the shared boot import this unit added is gone"
+        assert not _DIRECT_BOOT.search(source), name + ": the direct route survives, so the boot census counts it twice"
+        defaults = [ln for ln in source.splitlines() if "baseUrl = process.env.CUBI_PREVIEW_URL" in ln]
+        assert defaults and not any("http" in ln for ln in defaults), (
+            name + ": the preview target carries a default address again, which is the line that made a CI run poll a"
+            " port nobody had opened"
+        )
+        assert source.index("ensurePreview(") < source.index("launchChrome()"), (
+            name + ": the browser starts before any preview exists"
+        )
+        teardown = _hs007_teardown(source)
+        assert teardown.index("witness.stop()") < teardown.index("stampWitnessReport("), (
+            name + ": the preview is released after the artifact is serialised, so a write that throws between the two"
+            " lines leaves the runner holding the port it booted"
+        )
+        assert teardown.index("stampWitnessReport(") < teardown.index("writeFileSync("), (
+            name + ": the bytes on disk are taken before the verdict is stamped in, which is exactly what the verdict"
+            " step reads as status_absent on a run where every scenario passed"
+        )
+        assert "CUBI_TESTED_CODE_SHA || gitHead()" in source, (
+            name + ": clause 4 of the witness rule needs the artifact to name the code state it proves, and an empty"
+            " testedCodeSha is what HS-003 measured on auto-reorg-v26"
+        )
+        crash = _hs007_crash_catch(source)
+        assert _CRASH_RECORD.search(crash), (
+            name + ": the owning catch records the crash somewhere other than the scenario list, so a run that threw"
+            " after its legs passed would still serialise status=passed - the shape round 7 found in edit-replace"
+        )
+
+
+def test_those_two_orders_are_the_kind_of_claim_a_mutation_can_break() -> None:
+    """The assertions above compare indices, and a comparison that cannot flip proves nothing.
+
+    Each planted mutation moves exactly one line of the real teardown to the other side of its pair and must break the
+    claim about that pair and no other. This is how the census falsifies its own sets: the gate is tested against the
+    defect it exists to catch, not only against the tree it currently reads.
+    """
+    name = HS007_CONVERTED[0]
+    source = _hs007_source(name)
+    cut = source.rindex("} finally {")
+    head, teardown = source[:cut], source[cut:]
+    stop_line = "    if (witness?.stop) await witness.stop();" + chr(10)
+    stamp_line = "    stampWitnessReport(report, scenarios);" + chr(10)
+    assert stop_line in teardown and stamp_line in teardown, "the harness shape moved away from the assertions above"
+    late_release = teardown.replace(stop_line, "", 1) + stop_line
+    unstamped = teardown.replace(stamp_line, "", 1) + stamp_line
+    for label, mutated, breaks_release, breaks_stamp in (
+        ("release", late_release, True, False),
+        ("stamp", unstamped, False, True),
+    ):
+        tail = _hs007_teardown(head + mutated)
+        assert tail.count("witness.stop()") == 1 and tail.count("stampWitnessReport(") == 1, (
+            label + ": the mutation duplicated a line instead of moving it"
+        )
+        release_flipped = tail.index("witness.stop()") > tail.index("stampWitnessReport(")
+        stamp_flipped = tail.index("stampWitnessReport(") > tail.index("writeFileSync(")
+        assert release_flipped is breaks_release and stamp_flipped is breaks_stamp, (
+            "moving the %s line did not break exactly the order the gate asserts about it, so that assertion is"
+            " vacuous on this tree" % label
+        )
+
+
+def test_the_crash_claim_breaks_when_the_recording_line_is_removed() -> None:
+    """The catch slice above is worth nothing if the shape it accepts is not the shape HS-007 had to create.
+
+    The mutation deletes the scenario-list line from the owning catch and keeps the rest, which is exactly the
+    pre-HS-007 harness: the fatal was captured onto `report.fatal`, so the artifact described the crash, while the
+    list the stamp scores stayed clean and the run serialised status=passed over a dead process.
+    """
+    for name in HS007_CONVERTED:
+        crash = _hs007_crash_catch(_hs007_source(name))
+        kept = [ln for ln in crash.splitlines() if not _CRASH_RECORD.search(ln)]
+        assert len(crash.splitlines()) - len(kept) == 1, (
+            name + ": the owning catch reaches the scenario list through %d lines, so deleting one does not model the"
+            " defect the assertion above exists to catch" % (len(crash.splitlines()) - len(kept))
+        )
+        assert re.search(r"report\.fatal\s*=", chr(10).join(kept)), (
+            name + ": without the recording line the crash stops being captured at all, so the mutation tests a"
+            " different shape than the one HS-007 refused"
+        )
+        assert not _CRASH_RECORD.search(chr(10).join(kept)), (
+            name + ": a fragment of the deleted call still matches on its own line, so the search above can be"
+            " satisfied by an artefact of the formatting rather than by a real record"
+        )
+
+
 def test_a_harness_that_neither_boots_nor_imports_the_boot_is_reported() -> None:
     """Negative control: the shape HS-003 booked must be catchable from source, with no CI run spent to learn it."""
     planted = 'const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4309";\n'
