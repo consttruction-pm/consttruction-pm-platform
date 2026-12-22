@@ -1103,16 +1103,22 @@ async function main() {
         });
         const stored = docs.find((doc) => doc && doc.workspaces);
         const workspace = stored ? Object.values(stored.workspaces)[0] : null;
-        const button = workspace?.families?.find((family) => family.id === "layout")?.buttons?.find((item) => item.id === "layout.columns");
+        // Run 51076587924 settled three things at once: the popover is body-mounted (menuMount BODY), the
+        // document holds exactly one layout button (railCopies length 1) and it reads "Columns", while the
+        // stored document already carries the typed label. A repaint that read that document would have
+        // painted the name, so what is still open is whether the rail renders the same family entry the
+        // rename wrote - an earlier drag could have left a second "layout" in the list, and find() would
+        // take the first while the rail paints the other. This counts them and reads each one's label.
+        const layouts = (workspace?.families ?? []).filter((family) => family.id === "layout");
         return {
           menuStillOpen: Boolean(menu),
-          menuMount: menu?.parentElement?.tagName ?? null,
           inputValue: input?.value ?? null,
-          focusKey: document.activeElement?.getAttribute("data-tool-focus-key") ?? null,
-          storedLabel: button?.label ?? null,
           storedWorkspaces: stored ? Object.keys(stored.workspaces).length : null,
+          storedLayoutFamilies: layouts.length,
+          storedColumnLabels: layouts.map((family) => family.buttons?.find((item) => item.id === "layout.columns")?.label ?? null),
           railCopies: [...document.querySelectorAll('[data-tool-family="layout"] [data-tool-command-id="layout.columns"]')]
             .map((el) => el.getAttribute("aria-label")),
+          familyCopies: document.querySelectorAll('[data-tool-family="layout"]').length,
         };
       })()`);
       // Help p.50's own gesture is: type the name, press Apply, leave the menu. The rename is claimed
