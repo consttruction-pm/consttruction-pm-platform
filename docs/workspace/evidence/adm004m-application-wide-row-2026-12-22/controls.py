@@ -72,6 +72,7 @@ LINE_PLANTS = [
         "P8 store stops reporting presence",
         "src/construction_pm/administration_persistence.py",
         2016,
+        "            row_present=True,",
         "            row_present=False,",
         ["test_a_project_without_a_row_follows_the_application_row_then_its_own"],
     ),
@@ -103,7 +104,26 @@ def run_legs() -> tuple[list[str], str]:
     return failed, summary
 
 
+def stamp() -> None:
+    """Name the tree the plants ran on and pin every file they touch.
+
+    A control transcript that does not say which head it reddened is only evidence for some tree, which is how a
+    post-rebase row ends up quoting a pre-rebase measurement. Each planted file's blob sha is printed too, so a
+    reader can prove the bytes the plant edited are still the bytes the merged head carries.
+    """
+
+    def git(*a: str) -> str:
+        return subprocess.run(("git",) + a, cwd=REPO, capture_output=True, text=True).stdout.strip()
+
+    head, base, mb = git("rev-parse", "HEAD"), git("rev-parse", "origin/main"), git("merge-base", "HEAD", "origin/main")
+    print(f"CONTROLS PASS 1 head={head[:9]} origin/main={base[:9]} merge_base={mb[:9]} ancestor={mb == base}")
+    for rel in sorted({p[1] for p in TEXT_PLANTS} | {p[1] for p in LINE_PLANTS} | {MODULE}):
+        print(f"    blob {rel} head_sha={git('rev-parse', f'HEAD:{rel}')[:12]}")
+    print(f"    python={sys.executable}")
+
+
 def main() -> int:
+    stamp()
     wrong = 0
     for name, rel, old, new, expected in TEXT_PLANTS:
         path = REPO / rel
@@ -127,13 +147,20 @@ def main() -> int:
         )
         for leg in failed:
             print(f"    - {leg}")
-    for name, rel, lineno, new, expected in LINE_PLANTS:
+    for name, rel, lineno, expect, new, expected in LINE_PLANTS:
         path = REPO / rel
         raw = path.read_bytes()
         digest = hashlib.sha256(raw).hexdigest()[:10]
         lines = raw.decode("utf-8").splitlines(keepends=True)
         before = lines[lineno - 1]
-        lines[lineno - 1] = new + "\n"
+        # A line-indexed plant edits whatever happens to sit on that line, so the line is matched before it is
+        # replaced and its own terminator is kept: this working copy is CRLF and writing bare "\n" would make
+        # the "restored" comparison restore something other than what was read.
+        if before.rstrip("\r\n") != expect:
+            print(f"{name}: ANCHOR-MISMATCH line {lineno} is {before.rstrip()!r} - skipped")
+            wrong += 1
+            continue
+        lines[lineno - 1] = new + ("\r\n" if before.endswith("\r\n") else "\n")
         path.write_bytes("".join(lines).encode("utf-8"))
         failed, summary = run_legs()
         lines[lineno - 1] = before

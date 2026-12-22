@@ -1,0 +1,19 @@
+REBASE RE-GATE  head=eaa053c6a origin/main=0c5991f4b merge_base=0c5991f4b ancestor=True
+python=D:\CUBI\Documents\cubi-ci-tools\Python313\python.exe
+[suite] tests/test_e2e_harness_register_census.py exit=0 :: 20 passed in 4.01s :: 8.0s
+[suite] tests/test_scenario_service.py exit=0 :: 51 passed in 33.21s :: 38.7s
+[suite] tests/test_project_lifecycle_http_routes.py exit=0 :: 121 passed in 14.04s :: 17.9s
+[suite] tests/test_administration_production_composition.py exit=0 :: 2 passed in 17.22s :: 21.3s
+[suite] tests/test_global_administration.py exit=0 :: 6 passed, 1 skipped in 2.58s :: 5.7s
+[suite] tests/test_project_lifecycle.py exit=0 :: 34 passed in 1.73s :: 5.5s
+[ledger] origin/main bytes=264666 sha=65e821da90a01849 scored_rows=192 :: DOCUMENTED_DIVERGENCE=1 GAP=44 MATCH=55 PARTIAL=92 || ID-lengths row sha=e47d7b209f5f verdict=PARTIAL
+[ledger] HEAD bytes=266210 sha=d8bc6ee3c213ecbf scored_rows=192 :: DOCUMENTED_DIVERGENCE=1 GAP=44 MATCH=56 PARTIAL=91 || ID-lengths row sha=706017e21475 verdict=MATCH
+[coverage census] vs origin/main: rows=968 changed_lines=80 :: HS-002 wbs token=48, main's un-regenerated ledger realignment=31, this unit's ID-lengths verdict=1 || my row moved columns [7, 8, 9]
+[coverage md] origin/main sha=4af049f71ea530e0 head sha=4af049f71ea530e0 byte-identical=True
+[negative control] main's own ledger + both generated files -> --check exit=1 :: - D:\CUBI\Documents\GitHub\cubi-line1-pub001\docs\qa\tools\v26-help-parity-audit\help-coverage-matrix.tsv is not what the Help tree and the committed matrices produce - r
+[restore] help-topic-verdicts.tsv bytes=266403 identical_to_HEAD=True
+[restore] help-coverage-matrix.tsv bytes=641336 identical_to_HEAD=True
+[restore] CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md bytes=8271 identical_to_HEAD=True
+[restore] git status: ['(clean)']
+[merged-tree gate] exit=0 :: MERGE GATE head=eaa053c6a origin/main=0c5991f4b merge_base=0c5991f4b ancestor=True main_span=c2667181f..origin/main | compile gate: 48 files (unit 24, main 27), red 0 | import gate exit=0
+REGATE-DONE suites red=0

@@ -1,8 +1,16 @@
 # Everything below is a byte-for-byte copy of what the gates on this head actually read: the serial
 # suite chain and its module list, the eight mutation plants and their two transcripts, the merged-tree
 # compile and import gate, the ledger census instrument with its before/booking and after/booking reads, the
-# citation instrument, and the documentary leg runner with its transcript (builder --check, the row-shape and
-# quote-pairing legs, and the SC-30 census taken twice on this same base). digests.txt is the sha256 of each.
+# citation instrument, the documentary leg runner with its transcript (builder --check and the row-shape and
+# quote-pairing legs, and the SC-30 census taken twice on this same base), and the re-gate instrument with its
+# transcript - the six suites re-run after the rebases, the ledger buckets read out of both commits, the
+# generated-file census against origin/main, and the negative control that shows the coverage staleness the
+# regeneration repairs is main's and not this unit's. digests.txt is the sha256 of each, and verify_bundle.py
+# is the second opinion on that table: it re-reads every recorded digest from the git index and then corrupts
+# one hex digit of one entry to prove the check can see a mismatch - a verifier that cannot fail is not
+# verifying. Each mutation plant and the merged-tree gate stamp their own transcript with the head, origin/main,
+# the merge base and the blob sha of every file they edit, because a control that does not name its tree is
+# only evidence for some tree.
 # With the repository's core.autocrlf=true a plain checkout would rewrite the line endings of a .log or .py
 # and make every digest describe bytes that no longer exist, so the whole bundle directory is taken out of
 # line-ending conversion rather than re-hashed per host. Same rule the CB-58 and WS-009 bundles state,

@@ -40,6 +40,11 @@ def sh(*args: str) -> str:
 
 
 def main() -> int:
+    head = sh("git", "rev-parse", "HEAD").strip()
+    base = sh("git", "rev-parse", "origin/main").strip()
+    mb = sh("git", "merge-base", "HEAD", "origin/main").strip()
+    print(f"MERGE GATE head={head[:9]} origin/main={base[:9]} merge_base={mb[:9]} ancestor={mb == base} "
+          f"main_span=c2667181f..origin/main", flush=True)
     files = [
         line.strip()
         for line in sh("git", "diff", "--name-only", "origin/main..HEAD").splitlines()

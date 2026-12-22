@@ -70,6 +70,14 @@ def run_legs() -> tuple[list[str], str]:
 
 
 def main() -> int:
+    head = subprocess.run(("git", "rev-parse", "HEAD"), cwd=REPO, capture_output=True, text=True).stdout.strip()
+    base = subprocess.run(("git", "rev-parse", "origin/main"), cwd=REPO, capture_output=True, text=True).stdout.strip()
+    mb = subprocess.run(("git", "merge-base", "HEAD", "origin/main"), cwd=REPO, capture_output=True, text=True).stdout.strip()
+    print(f"CONTROLS PASS 2 head={head[:9]} origin/main={base[:9]} merge_base={mb[:9]} ancestor={mb == base}")
+    for rel in sorted({p[1] for p in PLANTS} | {MODULE}):
+        sha = subprocess.run(("git", "rev-parse", f"HEAD:{rel}"), cwd=REPO, capture_output=True, text=True).stdout.strip()
+        print(f"    blob {rel} head_sha={sha[:12]}")
+    print(f"    python={sys.executable}")
     wrong = 0
     for name, rel, lineno, expect, new, legs in PLANTS:
         path = REPO / rel
