@@ -3579,3 +3579,53 @@ capped set of visible pairs per skin, not every element on screen. The icon regi
 catalogue. Matrix line 40 moves WIRED_WRITE → VERIFIED because that row named the six-skin re-capture as its only
 gap, and the register row is VERIFIED because the sync tool read it off the artifact. The witnessed head moved once, and why it moved is part of this record. The first green run graded `d3a43dfdf`, a commit inside this PR. Merging `origin/main` at `1650b36a8` then took seven `apps/web` paths into the branch, one of them `workspace-activity-details.ts` — the surface the sixth repair's empty-state placeholder paints on — so the DOM the run had graded was no longer the DOM that would land. The harness was re-dispatched on that merge commit `832486240`: run 50926476782 answers `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=832486240` at `verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=832486240 testedCodeSha=832486240 capturedAt=2026-12-21T23:37:45.205Z`, and the artifact `workspace-theme-contrast-v26.mjs-witness-ci-50926476782` (4,713,048 bytes, 10 screenshots) repeats the first green run's paint exactly — 45 text pairs per skin at min 5.14 with `offenders=[]`, UI minima 4.16 / 9.90 / 9.03 / 6.07 / 7.93 / 7.98 against the 3.0 floor, and the reload sweep's 30 pairs over eight containers carrying `painted=#5f6b7a@#f7f9fc=5.14` for the repaired placeholder. Every gate in the paragraph above was re-run on that merged tree, and the census still prints `GREEN`. `832486240` is a merge commit, so landing #2651 with a merge makes it an ancestor of `main` by id rather than only by bytes, and `git diff --name-only 832486240..HEAD` for this branch lists `docs/` paths and nothing under `apps/`, `src/`, `tests/` or `shared/` — which is the check that makes the served bytes the landed bytes. Landed: PR #2651 merged as merge commit `300b2a908`, whose parents are the main tip at merge time `1d475c16b` and the branch head `492327069`, both of which are ancestors of `main` by id, as are the witnessed head `832486240`, the first green code head `d3a43dfdf` and the `1650b36a8` that the branch took in. The merge was not hand-resolved: `git merge-tree --write-tree 1d475c16b 492327069` predicts `5ef02df93b0`, which is `300b2a908^{tree}`. The four artifacts the certificate is read from are byte-identical between `832486240` and landed main - `apps/web/styles.css` and `apps/web/public/styles.css` at blob `54b69d85f`, `apps/web/e2e/workspace-theme-contrast-v26.mjs` at `b2e13cba0`, `apps/web/src/workspace-contrast.test.ts` at `c296faf42` - so `main` serves the tree that run `50926476782` graded. The only paths between the witnessed head and landed main outside `docs/` are other lines': `calendars-jalali-v26.mjs`, `calendars-usage-v26.mjs`, `threshold_persistence.py`, `test_p6_financial_periods_v26.py`, `test_threshold_application.py`, `test_threshold_sqlite_store.py`; none of them is a stylesheet or a workspace renderer, and none of them touches `#cp-details`, so the promoted row still describes the DOM on main.
 
+## CB-60 - the rail's rename field shipped with no unit witness, and one planted mutation survives (2026-12-22)
+
+**Scope.** Line 5's own toolbar surface. Help's rename verb is toolbar-level - "To rename or delete a custom
+toolbar, choose View, Toolbars, Customize. On the Toolbars tab, select the custom toolbar, then click Rename or
+Delete" (docs/reference/help/engineering-v26/pages.txt:2542-2544) - and the Engineering corpus carries fourteen
+lines containing "rename", none of them a per-button rename sentence (hits at 1075, 1085, 2542-2544, 9337, 25228,
+25342, 26264, 29634, 29842, 34375, 35085, 37160). CUBI applies the same idea one level down:
+apps/web/src/workspace-toolbar-view.ts:423-424 renders a rename input per rail button and
+apps/web/src/workspace-toolbar-config.ts:422-446 stores the override under an 80-character budget. Because Help
+says nothing at that level, this unit claims no Help sentence for the shape - it witnesses the shipped contract,
+which is what the coverage matrix needs a real verdict to rest on.
+
+**What was actually missing.** `apps/web/src/workspace-toolbar-rails.test.ts` on `be2988214` never called
+`renameButton` once (measured: 0 call sites, 3 lines mentioning rename out of 23 tests). The function was exercised
+only through the browser rail witness, which asserts presence and dispatch, not a label round trip. So the label
+path - the budget, the blank-clears-override case, the per-project isolation, and the fallback when a stored label
+is out of budget - had no test at all.
+
+**What changed.** Two tests. `a renamed rail button carries its label through storage and rendering, and reset
+drops the override` follows one label's whole life: the registry label ("Link") is what renders before any override,
+trimming " Predecessor Link " persists the trimmed form and leaves the family's other buttons untouched, a blank
+rename deletes the override rather than painting an empty caption, the label survives a write/read round trip
+through the storage document and stays scoped to its own project, `setFamilyStyle(config, "edit", "text")` makes the
+painted markup carry it in both `aria-label` and `<span class="cp-tool-label">`, and `resetFamily` drops it.
+`a stored label outside the 80-character budget falls back to the registry label` seeds a version-2 document whose
+label is 90 characters and asserts the reader refuses it (`label === undefined`), then asserts the writer clips at
+80 rather than storing an oversized override. Suite on `be2988214`: 25 tests, 25 pass, 0 fail, 10.4s
+(`npx --yes tsx --test src/workspace-toolbar-rails.test.ts`).
+
+**Falsification.** Three mutations planted in `renameButton`, one run each, source restored byte-identically after
+(`git status` clean):
+
+| mutation | result |
+| --- | --- |
+| drop the budget (`label?.trim().slice(0, 80)` -> `label?.trim()`) | 24 pass / 1 fail - the oversized-label test goes red |
+| never store the override (`{ ...button, label: clean }` -> `{ ...button }`) | 23 pass / 2 fail - both new tests go red |
+| disable the blank-clear branch (`if (!clean)` -> `if (false)`) | 25 pass / 0 fail - survives |
+
+The third is reported as a surviving mutant rather than hidden, and it is equivalent rather than a hole: with the
+branch disabled, a blank rename writes `label: ""`, and `normalizeButton` at workspace-toolbar-config.ts:108-111
+keeps a label only when it is a non-empty trimmed string of at most 80 characters, so the stored document and the
+rendered caption are the same either way. A test cannot distinguish two code paths that produce one observable
+record; the assertion that would "catch" it would be asserting the source text, not the behaviour.
+
+**What this does not claim.** No new CI witness and no register row: the rails surface keeps resting on
+`toolbar-rails-v26` (28/28, Actions run 50962330828) and `toolbars-v26` (15/15, run 50956978313), both main-reachable
+after CB-59. These are unit tests over the model, storage and render strings - they do not prove a click in a
+browser. The three product files are blob-identical between `1c7a36f13` and the pushed head (`5bb161a28`,
+`9c34620d2`, `3f709f2b5`), and the mutation runs above were made in this tree after the rebase, so the falsification
+belongs to the shipped bytes rather than a fork of them.
