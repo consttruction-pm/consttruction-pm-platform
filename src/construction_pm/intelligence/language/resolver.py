@@ -33,6 +33,7 @@ from .entities import (
 )
 from .lexicon import (
     REGISTRY_ACTIONS,
+    TOOL_SUBJECTS,
     action_scores,
     clarify,
     concept_hits,
@@ -244,7 +245,11 @@ _SUBJECT_CACHE: dict[str, frozenset[str]] = {}
 
 
 def _subject_concepts(tool_name: str) -> frozenset[str]:
-    """The concepts a registered name itself states, e.g. ``schedule.critical_path``."""
+    """The concepts a registered name itself states, e.g. ``schedule.critical_path``.
+
+    ``TOOL_SUBJECTS`` is unioned in first, for the one mounted id whose name states a concept five
+    tools share instead of its own noun: see the table for the measured tie it settles.
+    """
 
     cached = _SUBJECT_CACHE.get(tool_name)
     if cached is not None:
@@ -253,7 +258,7 @@ def _subject_concepts(tool_name: str) -> frozenset[str]:
     for segment in tool_name.replace("/", ".").split("."):
         if segment:
             pieces.extend((segment, segment.replace("_", " ")))
-    concepts: set[str] = set()
+    concepts: set[str] = set(TOOL_SUBJECTS.get(tool_name, ()))
     for piece in pieces:
         for entry in term_matches(piece) or lookup_term(piece):
             concepts.add(entry[0])

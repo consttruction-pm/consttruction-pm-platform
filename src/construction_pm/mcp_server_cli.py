@@ -26,6 +26,7 @@ from .ai_action_team_tools import build_team_dependencies
 from .ai_action_document_tools import DocumentToolDependencies
 from .ai_action_audit_tools import AuditToolDependencies
 from .ai_action_knowledge_tools import KnowledgeToolDependencies
+from .ai_action_cost_tools import CostReadDependencies
 from .knowledge.runtime import compose_knowledge_services
 from .knowledge.sqlite_store import SqliteKnowledgeStore
 from .ai_action_report_intelligence_tools import ReportToolDependencies
@@ -323,6 +324,14 @@ def main() -> None:
         documents=connector_documents,
         audit=connector_audit,
         knowledge=connector_knowledge,
+        # The connector already composes a Cost API for the risk tools' overrun figures, so
+        # ``cost.read`` mounts over that same object. Unlike the progress family, which this
+        # connector declines because it has no lifecycle app, nothing here is half-built.
+        cost=CostReadDependencies(
+            cost_api=connector_cost_api,
+            authorization_policy=policy,
+            project_access=project_access,
+        ),
     )
     register_tools_as_capabilities(registry, tools)
 
