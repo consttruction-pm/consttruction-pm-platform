@@ -62,6 +62,11 @@ CI_CERTIFIABLE = [
     # Group 5's TRK-002 field walk: the harness boots its own preview and stamps its own report,
     # so the four rules below are what make its CI run certifiable rather than decorative.
     "trk002-layout-fields-v26",
+    # HS-008: these two already went through `witness-boot.mjs`; what made them uncertifiable was that the
+    # report landed in `artifactsDir/<suite>` instead of `apps/web/e2e/artifacts/<stem>`, which the verdict
+    # step reads. With the directory renamed they satisfy the same four rules, measured empty below.
+    "admin-time-abbreviations-v26",
+    "help-online-preference-v26",
     # HS-007: `auto-reorg-v26` and `tools005b-baseline-source-v26` were refused by the verdict step for
     # `status_absent`, not for a missing boot route. Both now go through `witness-boot.mjs`, so they belong
     # under the same four rules rather than only under line 5's corpus guard.

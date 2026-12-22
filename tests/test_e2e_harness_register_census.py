@@ -132,10 +132,8 @@ HARNESS_SUFFIX = "-v26.mjs"
 UNREGISTERED_BASELINE = [
     "account-password-v26",
     "adm006-industry-tab-v26",
-    "admin-time-abbreviations-v26",
     "comparisons-window-v26",
     "edit-replace-v26",
-    "help-online-preference-v26",
     "page-setup-v26",
     "portfolio-v26",
     "print-letters-v26",
