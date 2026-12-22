@@ -67,9 +67,11 @@ const EXPECT = {
       "toolbars-v26": "15", "gantt-fit-v26": "10", "gantt-scroll-sync-v26": "12", "gantt-options-v26": "18",
       "activity-baseline-v26": "11", "activity-details-v26": "18",
       "wbs-cut-copy-paste-v26": "8", "wbs-hierarchy-v26": "7", "wbs-status-milestones-v26": "9",
-      // CB-62a: toolbar-rails-v26 records one more observation (Reset All leaving a hidden custom
-      // toolbar alone), re-scored from artifact 51091154847 on e9f448e0c by scenario-register-row-sync.
-      "toolbar-rails-v26": "29", "context-menus-v26": "95",
+      // CB-62a took toolbar-rails-v26 to 29 observations (Reset All leaving a hidden custom toolbar alone) and
+      // CB-61 adds six more: the icon rename, the group and style choices, Reset taking all three back, and the
+      // three View > Lock All Toolbars rows. Re-scored from artifact 51133148213 on 6cc1151f7 by
+      // scenario-register-row-sync, which is also what re-pins this number.
+      "toolbar-rails-v26": "35", "context-menus-v26": "95",
       // CB-58: the two rows the owner transferred from line 3 were the last line-5 rows still cited from a local
       // log — tabs from a 2026-12-02 "4/5 needs-review" re-run and multi-select from an isolated --reset log.
       // Both now publish on the CI-judged path, so their pins move from "VERIFIED somehow" to "VERIFIED at this
