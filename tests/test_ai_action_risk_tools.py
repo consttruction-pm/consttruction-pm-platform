@@ -226,7 +226,7 @@ def test_the_read_tools_stay_reads_over_the_risk_domain() -> None:
     conn = sqlite3.connect(":memory:")
     by_name, _ = _tools(conn)
     assert set(by_name) == set(RISK_TOOL_NAMES) == {
-        "risk.register_read", "risk.identify", "risk.create", "risk.update"
+        "risk.register_read", "risk.identify", "risk.create", "risk.update", "risk.delete"
     }
     for name in ("risk.register_read", "risk.identify"):
         tool = by_name[name]
@@ -1168,6 +1168,70 @@ class _RegisterDrift:
         return getattr(self.real, name)
 
 
+class _RowSurvives:
+    """Answers the after-delete read with the row the register just removed.
+
+    The delete path reads the row a second time expecting RISK_NOT_FOUND, which is the only
+    confirmation a hard delete can offer. A read that returns the row instead has to be refused --
+    this proxy is what makes that comparison run.
+    """
+
+    def __init__(self, real, stored):
+        self.real, self.stored = real, dict(stored)
+
+    def read_risk(self, **kwargs):
+        answer = self.real.read_risk(**kwargs)
+        return dict(self.stored) if answer.get("code") == "RISK_NOT_FOUND" else answer
+
+    def __getattr__(self, name):
+        return getattr(self.real, name)
+
+
+class _AuditRenamed:
+    """Renames every audit event on the store, so the deleted event the read-back wants is absent.
+
+    The delete proof reads ``RiskStore.risk_history`` rather than the API route, because the route
+    reads the row first (risk_application.py:84) and cannot speak for a row it has already dropped.
+    Mutating the store is therefore the only way to see that comparison run.
+    """
+
+    def __init__(self, real, event_type):
+        self.real, self.event_type = real, event_type
+
+    def risk_history(self, *args, **kwargs):
+        return tuple(
+            replace(event, event_type=self.event_type)
+            for event in self.real.risk_history(*args, **kwargs)
+        )
+
+    def __getattr__(self, name):
+        return getattr(self.real, name)
+
+
+def _proxy_tools(conn, dependencies, wrap, **extra):
+    """Re-mount the family over a proxied register, the same way ``_drifted_tools`` does."""
+
+    tools = build_risk_tools(
+        dependencies=replace(dependencies, risk_api=wrap(dependencies.risk_api)),
+        idempotency_store=SQLiteAIActionExecutionIdempotencyStore(conn),
+        transaction_manager=SQLiteTransactionManager(conn),
+        **extra,
+    )
+    return {tool.tool_name: tool for tool in tools}
+
+
+def _store_tools(conn, dependencies, wrap, **extra):
+    """The same re-mount, over a proxied store instead of a proxied route."""
+
+    tools = build_risk_tools(
+        dependencies=replace(dependencies, risk_store=wrap(dependencies.risk_store)),
+        idempotency_store=SQLiteAIActionExecutionIdempotencyStore(conn),
+        transaction_manager=SQLiteTransactionManager(conn),
+        **extra,
+    )
+    return {tool.tool_name: tool for tool in tools}
+
+
 def _drifted_tools(conn, dependencies, field, value, at, **extra):
     """Re-mount the family on a register whose reads drift, so the mutant tests the shipped path."""
 
@@ -1186,9 +1250,9 @@ def _drifted_tools(conn, dependencies, field, value, at, **extra):
 def test_the_write_tools_are_mounted_beside_the_reads() -> None:
     conn = sqlite3.connect(":memory:")
     by_name, _ = _tools(conn)
-    for name in ("risk.create", "risk.update"):
+    for name in ("risk.create", "risk.update", "risk.delete"):
         tool = by_name[name]
-        assert tool.action == ("create" if name == "risk.create" else "update")
+        assert tool.action == name.split(".", 1)[1], tool.action
         assert tool.resource_domain == "risk"
         # The Gateway's proposal path, not an immediate call: a write the engineer has not approved is
         # a refusal the family cannot negotiate around by mounting.
@@ -1228,6 +1292,7 @@ def test_a_reader_cannot_prepare_a_risk_write_and_still_reads_the_register() -> 
     for name, payload in (
         ("risk.create", dict(CREATE_PAYLOAD, risk_id="RK-NEW")),
         ("risk.update", {"risk_id": "RK-HIGH", "expected_revision": 1, "impact": 2}),
+        ("risk.delete", {"risk_id": "RK-HIGH", "expected_revision": 1}),
     ):
         with pytest.raises(AIActionRuntimeError) as raised:
             _answer(by_name[name], payload, context=reader)
@@ -1585,6 +1650,164 @@ def test_an_update_that_names_nothing_the_register_stores_is_refused() -> None:
         assert str(raised.value) == code, (payload, raised.value)
 
 
+# -- delete -----------------------------------------------------------------------------------
+
+
+def test_a_delete_removes_the_row_and_leaves_the_register_able_to_prove_it() -> None:
+    """``delete_risk`` answers only ``{"contract_version", "deleted": True}`` (risk_api.py:166), so the
+    envelope has to say what was lost and where the proof went: the row as it stood before the write,
+    and the audit revision the register journalled in its place."""
+
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    _answer(by_name["risk.create"], dict(CREATE_PAYLOAD))
+    answer = _answer(by_name["risk.delete"], {
+        "risk_id": "RK-CRANE", "expected_revision": 1, "reason": "Entered twice, once per discipline."})
+    assert answer["kind"] == "risk_deleted"
+    assert answer["writes_performed"] == 1
+    assert answer["contract_version"] == RISK_WRITE_CONTRACT_VERSION
+    # The revision the answer proves is the audit event's, because the row no longer has one.
+    assert answer["read_back"] == {"verified": True, "row_absent": True, "revision": 2}, answer["read_back"]
+    assert answer["revision_before"] == 1 and answer["audit_revision"] == 2
+    assert answer["audit_event"] == "deleted"
+    assert answer["deleted_risk_id"] == "RK-CRANE" and answer["reason"] == "Entered twice, once per discipline."
+    assert answer["history_events"] == 2, answer["history_events"]
+    # The register really dropped the row, and the family's own read says so without being told.
+    assert [row["risk_id"] for row in _answer(by_name["risk.register_read"], {})["risks"]] == []
+    # What the envelope cites as the deleted risk is the stored row, not a payload echo.
+    assert answer["risk"]["title"] == CREATE_PAYLOAD["title"]
+    assert answer["risk"]["score"] == 12 and answer["risk"]["exposure_level"] == "high"
+    # The delete answer publishes the delete audit, not the create's: two different inputs, two
+    # different verdicts, and the extension list is derived from whichever audit this answer used.
+    basis = answer["help_basis"]
+    assert set(basis["fields"]) == {"expected_revision", "reason"}, sorted(basis["fields"])
+    assert basis["cubi_extension"] == ["expected_revision", "reason"], basis["cubi_extension"]
+    assert basis["topics"]["deleting_a_risk"]["printed"] == "Page 53 of 61"
+    assert basis["topics"]["deleting_a_risk"]["document"] == "G57535-02"
+    # And the create answer keeps the create audit -- one envelope builder, two records.
+    created = _answer(by_name["risk.create"], dict(CREATE_PAYLOAD, risk_id="RK-SECOND"))
+    assert created["help_basis"]["cubi_extension"] == ["title", "impact"]
+
+
+def test_the_deleted_row_stays_auditable_after_the_row_is_gone() -> None:
+    """The answer's ``history_events`` and ``audit_revision`` are read off the register, so the audit
+    table itself is the witness. Read it directly: two events, created then deleted, at revisions 1
+    and 2, with the reason the proposal carried."""
+
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    _answer(by_name["risk.create"], dict(CREATE_PAYLOAD))
+    answer = _answer(by_name["risk.delete"], {
+        "risk_id": "RK-CRANE", "expected_revision": 1, "reason": "Duplicate row."})
+    rows = conn.execute(
+        "SELECT event_type, revision, reason FROM project_risk_audit "
+        "WHERE entity_id='RK-CRANE' ORDER BY revision").fetchall()
+    assert [str(row[0]) for row in rows] == ["created", "deleted"], rows
+    assert [int(row[1]) for row in rows] == [1, 2], rows
+    assert str(rows[1][2]) == "Duplicate row.", rows
+    assert answer["audit_revision"] == int(rows[1][1])
+
+
+def test_a_row_the_window_edited_cannot_be_deleted_on_a_stale_revision() -> None:
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    _answer(by_name["risk.create"], dict(CREATE_PAYLOAD))
+    _answer(by_name["risk.update"], {"risk_id": "RK-CRANE", "expected_revision": 1, "impact": 2})
+    with pytest.raises(AIActionRuntimeError) as raised:
+        _answer(by_name["risk.delete"], {"risk_id": "RK-CRANE", "expected_revision": 1})
+    assert str(raised.value) == "RISK_REVISION_CONFLICT", raised.value
+    # The refusal is not a soft no: the row the proposal wanted to delete is still on the register.
+    assert [row["risk_id"] for row in _answer(by_name["risk.register_read"], {})["risks"]] == ["RK-CRANE"]
+    fresh = _answer(by_name["risk.delete"], {"risk_id": "RK-CRANE", "expected_revision": 2})
+    assert fresh["revision_before"] == 2 and fresh["audit_revision"] == 3
+
+
+def test_a_second_delete_of_the_same_row_is_the_registers_own_not_found() -> None:
+    """Nothing in the assistant restates ``RISK_NOT_FOUND``; the register's read produces it and the
+    tool forwards the code it was given, at scope-check time rather than after a write."""
+
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    _answer(by_name["risk.create"], dict(CREATE_PAYLOAD))
+    _answer(by_name["risk.delete"], {"risk_id": "RK-CRANE", "expected_revision": 1})
+    for attempt in (
+        {"risk_id": "RK-CRANE", "expected_revision": 2},
+        {"risk_id": "RK-CRANE", "expected_revision": 1},
+    ):
+        with pytest.raises(AIActionRuntimeError) as raised:
+            _answer(by_name["risk.delete"], attempt)
+        assert str(raised.value) == "RISK_NOT_FOUND", (attempt, raised.value)
+        assert conn.execute("SELECT COUNT(*) FROM project_risk").fetchone()[0] == 0
+
+
+def test_the_delete_accepts_no_field_that_could_restate_the_row() -> None:
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    tool = by_name["risk.delete"]
+    base = {"risk_id": "RK-CRANE", "expected_revision": 1}
+    for payload, code in (
+        (dict(base, title="Anything"), "RISK_DELETE_FIELD_NOT_ALLOWED"),
+        (dict(base, impact=5), "RISK_DELETE_FIELD_NOT_ALLOWED"),
+        (dict(base, status="closed"), "RISK_DELETE_FIELD_NOT_ALLOWED"),
+        (dict(base, score=12), "RISK_DELETE_FIELD_NOT_ALLOWED"),
+        (dict(base, tenant_id="T-2"), "RISK_DELETE_FIELD_NOT_ALLOWED"),
+        ({"expected_revision": 1}, "RISK_DELETE_FIELD_REQUIRED"),
+        ({"risk_id": "RK-CRANE"}, "RISK_DELETE_FIELD_REQUIRED"),
+        ({"risk_id": "RK-CRANE", "expected_revision": True}, "INVALID_EXPECTED_RISK_REVISION"),
+        ({"risk_id": "RK-CRANE", "expected_revision": "1"}, "INVALID_EXPECTED_RISK_REVISION"),
+        ({"risk_id": "RK-CRANE", "expected_revision": 1, "reason": 3}, "RISK_DELETE_TEXT_FIELD_INVALID"),
+    ):
+        with pytest.raises(ValueError) as raised:
+            tool.validate_payload(payload)
+        assert str(raised.value) == code, (payload, raised.value)
+    assert tool.input_schema["required"] == ["risk_id", "expected_revision"]
+    assert set(tool.input_schema["properties"]) == {"risk_id", "expected_revision", "reason"}
+    assert tool.input_schema["additionalProperties"] is False
+
+
+def test_the_gateway_registers_the_delete_as_destructive_not_write() -> None:
+    """The family's first ``delete`` verb, and the class is the Gateway's own translation
+    (_SIDE_EFFECT_MAP at qoder_capability_registration.py:32-40), not a declaration here. It is the
+    reason the side_effect census gains a class rather than a write."""
+
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    contract = register_tools_as_capabilities(CapabilityRegistry(), (by_name["risk.delete"],))[0]
+    assert contract.capability_id == "risk.delete"
+    assert contract.side_effect == "destructive", contract.side_effect
+    assert contract.permission == "project.write"
+    assert contract.revision_required is True
+    assert contract.approval_mode == "human"
+    assert contract.service_binding == "ai_action_runtime.propose:risk.delete"
+    assert contract.supported_hosts == ("qoder", "internal")
+
+
+def test_a_delete_whose_row_comes_back_fails_closed() -> None:
+    """The after-write read is the only thing standing between this answer and a row that outlived
+    its own deletion, so a register that answers RISK_NOT_FOUND on a ghost is refused."""
+
+    conn = sqlite3.connect(":memory:")
+    by_name, dependencies = _tools(conn)
+    stored = _answer(by_name["risk.create"], dict(CREATE_PAYLOAD))["risk"]
+    ghost = _proxy_tools(conn, dependencies, lambda real: _RowSurvives(real, stored))
+    with pytest.raises(AIActionRuntimeError) as raised:
+        _answer(ghost["risk.delete"], {"risk_id": "RK-CRANE", "expected_revision": 1})
+    assert str(raised.value) == "RISK_REGISTER_READ_BACK_FAILED", raised.value
+
+
+def test_a_delete_with_no_audited_event_fails_closed() -> None:
+    """Two deleted events for one approved proposal is as wrong as none: the guard asks for exactly
+    one, attributed to this actor, at the revision the proposal named plus one."""
+
+    conn = sqlite3.connect(":memory:")
+    by_name, dependencies = _tools(conn)
+    _answer(by_name["risk.create"], dict(CREATE_PAYLOAD))
+    renamed = _store_tools(conn, dependencies, lambda real: _AuditRenamed(real, "updated"))
+    with pytest.raises(AIActionRuntimeError) as raised:
+        _answer(renamed["risk.delete"], {"risk_id": "RK-CRANE", "expected_revision": 1})
+    assert str(raised.value) == "RISK_DELETE_AUDIT_READ_BACK_FAILED", raised.value
+
+
 # -- the guards that watch the write happen ----------------------------------------------------
 
 
@@ -1648,9 +1871,9 @@ def test_the_risk_writes_reach_the_preview_composition(tmp_path) -> None:
     runtime, _, _ = _assistant(tmp_path, RISK_TOOL_NAMES)
     try:
         names = {tool.tool_name for tool in runtime.ai_action_tools}
-        assert {"risk.create", "risk.update"} <= names, sorted(names)
+        assert {"risk.create", "risk.update", "risk.delete"} <= names, sorted(names)
         for tool in runtime.ai_action_tools:
-            if tool.tool_name in {"risk.create", "risk.update"}:
+            if tool.tool_name in {"risk.create", "risk.update", "risk.delete"}:
                 assert tool.requires_human_approval is True
     finally:
         _close(runtime)

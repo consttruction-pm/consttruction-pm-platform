@@ -68,7 +68,7 @@ from .risk_persistence import (
     validate_risk_transition,
 )
 
-RISK_TOOL_NAMES = ("risk.register_read", "risk.identify", "risk.create", "risk.update")
+RISK_TOOL_NAMES = ("risk.register_read", "risk.identify", "risk.create", "risk.update", "risk.delete")
 
 #: Bumping this is the only way a candidate's meaning may change; each candidate carries it
 #: beside its rule id so an answer stays attributable to the rules that were live when it
@@ -1636,6 +1636,11 @@ RISK_HELP_TOPICS: dict[str, dict[str, object]] = {
         "title": "Modifying a risk (P6 Professional Only)", "page_index": 315, "printed": "Page 53 of 61",
         "help_wording": "Click the applicable Details tab and make the changes.",
     },
+    "deleting_a_risk": {
+        "document": "G57535-02", "chapter": "Adding and Assigning Risks (P6 Professional Only)",
+        "title": "Deleting a risk (P6 Professional Only)", "page_index": 315, "printed": "Page 53 of 61",
+        "help_wording": "Select the risk you want to delete, then choose Edit, Delete.",
+    },
     "user_guide_creating_risks": {
         "document": "G57529-01", "chapter": "Adding and Assigning Risks (P6 Professional Only)",
         "title": "Creating Risks (P6 Professional Only)", "page_index": 189, "printed": "Page 48 of 54",
@@ -1683,6 +1688,38 @@ RISK_HELP_FIELD_AUDIT: dict[str, dict[str, object]] = {
 #: Derived from the audit, so the two views cannot drift apart. ``risk.delete`` reuses it.
 RISK_HELP_UNDOCUMENTED = tuple(
     name for name, entry in RISK_HELP_FIELD_AUDIT.items() if entry["verdict"] == "extension"
+)
+
+#: What a delete may name. The row's identity plus the revision it was read at, and the note the
+#: register journals with the deletion - nothing else, because deleting needs no field vocabulary.
+RISK_DELETE_FIELDS = ("risk_id", "expected_revision", "reason")
+
+#: The two inputs the delete path demands that the printed procedure does not. Same biconditional
+#: discipline as ``RISK_HELP_FIELD_AUDIT``: the verdict is read off what the cited steps name, and a
+#: step that ends in a mouse confirmation cannot back a revision or a reason.
+RISK_DELETE_FIELD_AUDIT: dict[str, dict[str, object]] = {
+    "expected_revision": {
+        "verdict": "extension", "topic": "deleting_a_risk",
+        "help_wording": (
+            ("deleting_a_risk", "Select the risk you want to delete, then choose Edit, Delete."),
+        ),
+        "reason": (
+            "the printed procedure deletes whichever row is selected, with no revision input; the "
+            "register refuses a stale one instead (RISK_REVISION_CONFLICT, risk_persistence.py:454-455)"
+        ),
+    },
+    "reason": {
+        "verdict": "extension", "topic": "deleting_a_risk",
+        "help_wording": (("deleting_a_risk", "Click Yes."),),
+        "reason": (
+            "Help asks for a Yes confirmation and records nothing; the register journals the "
+            "deletion as an audit event that carries the reason (risk_persistence.py:458-460)"
+        ),
+    },
+}
+
+RISK_DELETE_UNDOCUMENTED = tuple(
+    name for name, entry in RISK_DELETE_FIELD_AUDIT.items() if entry["verdict"] == "extension"
 )
 
 
@@ -1745,6 +1782,7 @@ def _write_envelope(
     risk: Mapping[str, Any],
     read_back: Mapping[str, Any],
     extra: Mapping[str, object],
+    field_audit: Mapping[str, Mapping[str, object]] = RISK_HELP_FIELD_AUDIT,
 ) -> dict[str, Any]:
     body: dict[str, Any] = {
         "contract_version": RISK_WRITE_CONTRACT_VERSION,
@@ -1760,8 +1798,12 @@ def _write_envelope(
         },
         "help_basis": {
             "topics": {name: dict(entry) for name, entry in RISK_HELP_TOPICS.items()},
-            "fields": {name: dict(entry) for name, entry in RISK_HELP_FIELD_AUDIT.items()},
-            "cubi_extension": list(RISK_HELP_UNDOCUMENTED),
+            "fields": {name: dict(entry) for name, entry in field_audit.items()},
+            "cubi_extension": [
+                name
+                for name, entry in field_audit.items()
+                if entry["verdict"] == "extension"
+            ],
         },
         "provenance": {
             "service": "risk-api",
@@ -2082,6 +2124,163 @@ def build_risk_update_tool(
     )
 
 
+def build_risk_delete_tool(
+    *,
+    dependencies: RiskToolDependencies,
+    idempotency_store: AIActionExecutionIdempotencyStore,
+    transaction_manager: object,
+) -> AIActionToolDefinition:
+    """Take one row off the register, bound to the revision it was read at.
+
+    ``RiskAPI.delete_risk`` answers ``{"contract_version", "deleted": True}`` and nothing else
+    (risk_api.py:166), so this tool reads the row twice around the write: once to cite what is
+    being removed, and once after it to prove the row really is gone. The register keeps the
+    history even though the row does not - ``delete_risk`` writes the ``deleted`` audit event
+    before it issues the DELETE (risk_persistence.py:458-466) - so the answer names the audit
+    revision rather than pretending the row still carries one. That trail is read off the store
+    rather than the API, because the API's history route asks for the row first and a deleted risk
+    has none (risk_application.py:84).
+    """
+
+    def validate_payload(payload: Mapping[str, object]) -> dict[str, object]:
+        if not isinstance(payload, Mapping):
+            raise ValueError("RISK_DELETE_PAYLOAD_INVALID")
+        extra = sorted(set(payload) - set(RISK_DELETE_FIELDS))
+        if extra:
+            raise ValueError("RISK_DELETE_FIELD_NOT_ALLOWED")
+        for key in ("risk_id", "expected_revision"):
+            if payload.get(key) in (None, ""):
+                raise ValueError("RISK_DELETE_FIELD_REQUIRED")
+        revision = payload["expected_revision"]
+        # The window checks the type before it calls the service and does not coerce a digit
+        # string; neither does this (project_lifecycle_routes.py:6859-6864).
+        if isinstance(revision, bool) or not isinstance(revision, int):
+            raise ValueError("INVALID_EXPECTED_RISK_REVISION")
+        reason = payload.get("reason")
+        if reason is not None and not isinstance(reason, str):
+            raise ValueError("RISK_DELETE_TEXT_FIELD_INVALID")
+        return {
+            "risk_id": str(payload["risk_id"]).strip(),
+            "expected_revision": int(revision),
+            "reason": (reason or "").strip(),
+        }
+
+    def validate_scope(payload: Mapping[str, object], context: AIActionRuntimeContext) -> None:
+        scope, auth = _checked_write_scope(context, dependencies)
+        stored = _risk_answer(dependencies.risk_api.read_risk(
+            tenant_id=scope.tenant_id,
+            project_id=scope.project_id,
+            risk_id=str(payload["risk_id"]),
+            context=auth,
+        ))
+        if int(stored["revision"]) != int(payload["expected_revision"]):
+            # Same rule as risk.update: a row the Risks window edited since the proposal was read
+            # must not be deleted on the strength of a revision that no longer describes it.
+            raise AIActionRuntimeError("RISK_REVISION_CONFLICT")
+
+    def execute(
+        payload: Mapping[str, object],
+        proposal: AIActionProposal,
+        idempotency_key: str,
+        context: AIActionRuntimeContext,
+    ) -> Mapping[str, object]:
+        _proposal_matches(proposal, context)
+        scope, auth = _checked_write_scope(context, dependencies)
+        stored = _risk_answer(dependencies.risk_api.read_risk(
+            tenant_id=scope.tenant_id,
+            project_id=scope.project_id,
+            risk_id=str(payload["risk_id"]),
+            context=auth,
+        ))
+        deleted = _risk_answer(dependencies.risk_api.delete_risk(
+            tenant_id=scope.tenant_id,
+            project_id=scope.project_id,
+            risk_id=str(payload["risk_id"]),
+            # The proposal's revision, not the row's current one: validate_scope already refused a
+            # stale proposal, and the register re-checks it here under its own transaction.
+            expected_revision=int(payload["expected_revision"]),
+            context=auth,
+            actor_id=context.subject_id,
+            occurred_at=_write_clock(dependencies),
+            reason=str(payload.get("reason") or ""),
+        ))
+        if deleted.get("deleted") is not True:
+            raise AIActionRuntimeError("RISK_DELETE_ANSWER_INVALID")
+        after = dependencies.risk_api.read_risk(
+            tenant_id=scope.tenant_id,
+            project_id=scope.project_id,
+            risk_id=str(payload["risk_id"]),
+            context=auth,
+        )
+        code = str(after.get("code")) if isinstance(after, Mapping) else ""
+        if code != "RISK_NOT_FOUND":
+            raise AIActionRuntimeError("RISK_REGISTER_READ_BACK_FAILED")
+        # The register's history route cannot speak for a row it no longer holds:
+        # RiskApplicationService.risk_history reads the row before it reads the trail
+        # (risk_application.py:84), so on a deleted risk it answers RISK_NOT_FOUND even though the
+        # audit events survive in project_risk_audit. The proof therefore comes from the store this
+        # builder was handed, and the entitlement is the write grant _checked_write_scope already
+        # demanded for this scope -- a class above the PROJECT_READ that route asks (risk_application.py:83).
+        try:
+            trail = dependencies.risk_store.risk_history(
+                scope.tenant_id, scope.project_id, str(payload["risk_id"])
+            )
+        except KeyError as exc:  # RISK_AUDIT_NOT_FOUND, the store's own code
+            raise AIActionRuntimeError(str(exc)) from exc
+        events = [
+            event for event in trail
+            if event.event_type == "deleted" and event.actor_id == context.subject_id
+        ]
+        if len(events) != 1:
+            # The row is gone, so the audit trail is the only proof the register holds. One
+            # deleted event for one approved proposal, and no more.
+            raise AIActionRuntimeError("RISK_DELETE_AUDIT_READ_BACK_FAILED")
+        event = events[0]
+        if int(event.revision) != int(payload["expected_revision"]) + 1:
+            raise AIActionRuntimeError("RISK_DELETE_AUDIT_READ_BACK_FAILED")
+        return _write_envelope(
+            "risk_deleted", scope, context, idempotency_key, stored,
+            {"revision": int(event.revision)},
+            {
+                "read_back": {"verified": True, "row_absent": True, "revision": int(event.revision)},
+                "deleted_risk_id": str(payload["risk_id"]),
+                "revision_before": int(payload["expected_revision"]),
+                "audit_event": event.event_type,
+                "audit_revision": int(event.revision),
+                "reason": str(payload.get("reason") or ""),
+                "history_events": len(trail),
+            },
+            field_audit=RISK_DELETE_FIELD_AUDIT,
+        )
+
+    return AIActionToolDefinition(
+        tool_name="risk.delete",
+        action="delete",
+        resource_domain="risk",
+        requires_human_approval=True,
+        validate_payload=validate_payload,
+        validate_scope=validate_scope,
+        execute=execute,
+        description=(
+            "Prepare a proposal to remove one row from the project's canonical risk register. The "
+            "proposal carries the revision the row was read at, so a risk the Risks window edited "
+            "meanwhile is refused rather than deleted blind, and a reason is kept in the register's "
+            "audit trail after the row itself is gone. Help's own procedure ends in a confirmation "
+            "click, so nothing is deleted until a human approves the proposal."
+        ),
+        input_schema={
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["risk_id", "expected_revision"],
+            "properties": {
+                "risk_id": {"type": "string", "minLength": 1},
+                "expected_revision": {"type": "integer", "minimum": 1},
+                "reason": {"type": "string"},
+            },
+        },
+    )
+
+
 def build_risk_dependencies(
     *,
     risk_store: RiskStore,
@@ -2152,6 +2351,11 @@ def build_risk_tools(
             idempotency_store=idempotency_store,
             transaction_manager=transaction_manager,
         ),
+        build_risk_delete_tool(
+            dependencies=dependencies,
+            idempotency_store=idempotency_store,
+            transaction_manager=transaction_manager,
+        ),
     )
 
 
@@ -2168,12 +2372,14 @@ __all__ = [
     "MONTE_CARLO_REQUIREMENTS",
     "REGISTER_ONLY_CATEGORIES",
     "RISK_CREATE_FIELDS",
+    "RISK_DELETE_FIELDS",
     "RISK_PATCH_FIELDS",
     "RISK_TOOL_NAMES",
     "RISK_WRITE_CONTRACT_VERSION",
     "RiskToolDependencies",
     "build_identify_project_risks_tool",
     "build_risk_create_tool",
+    "build_risk_delete_tool",
     "build_risk_dependencies",
     "build_risk_register_read_tool",
     "build_risk_tools",

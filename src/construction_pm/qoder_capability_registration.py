@@ -176,14 +176,18 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "resource.assignment.create": "project.write",
     "resource.capacity": "project.read",
     "resource.leveling": "project.schedule",
-    # The two reads answer on the grant the Risks window's read path uses. The two writes carry the
+    # The two reads answer on the grant the Risks window's read path uses. The three writes carry the
     # grant the canonical service checks for them: RiskApplicationService._check asks
     # Permission.PROJECT_WRITE on the write paths (risk_application.py:172), which is what
     # ``_checked_write_scope`` asks before a proposal is prepared, and the window's own POST/PATCH
-    # /api/projects/<id>/risks routes go through the same service. The write class in the contract
-    # comes from the tool's ``create``/``update`` verb through _SIDE_EFFECT_MAP above, not from a
-    # declaration in this table.
+    # /api/projects/<id>/risks routes go through the same service. ``delete_risk`` enters that check
+    # through the same ``_authorize_write`` as the other two (risk_application.py:138), and the window
+    # already serves its DELETE over the same privilege line (privilege_gates.py:492), so the delete
+    # mount adds no authority the surface does not already hold. The write class in the contract
+    # comes from the tool's own registry verb through _SIDE_EFFECT_MAP above -- ``create`` and
+    # ``update`` to ``write``, ``delete`` to ``destructive`` -- not from a declaration in this table.
     "risk.create": "project.write",
+    "risk.delete": "project.write",
     "risk.identify": "project.read",
     "risk.register_read": "project.read",
     "risk.update": "project.write",

@@ -11,6 +11,10 @@ topic, which is exactly the mix-up the bare ``p.`` produced. The same procedure 
 Category and Probability as inputs, so two of the four fields the module called ``cubi_extension``
 contradicted the corpus's own sentences.
 
+``risk.delete``, mounted on the same day the owner approved it, publishes the same derivation over the
+*Deleting a risk* procedure: the page it cites is the page this file already proved carries three
+topics, and the two inputs the delete path demands are read off what that procedure does not name.
+
 The envelope now carries structured ``topics`` and ``fields`` in the shape the house already uses
 (``comparisons_api.HELP_BASIS``, ``leveling_log_api``): document code, chapter, Help title, outline
 page index, and the printed footer. Each leg below re-derives one of those from the committed
@@ -26,6 +30,9 @@ import re
 from pathlib import Path
 
 from construction_pm.ai_action_risk_tools import (
+    RISK_DELETE_FIELDS,
+    RISK_DELETE_FIELD_AUDIT,
+    RISK_DELETE_UNDOCUMENTED,
     RISK_HELP_FIELD_AUDIT,
     RISK_HELP_TOPICS,
     RISK_HELP_UNDOCUMENTED,
@@ -203,6 +210,38 @@ def test_the_chapter_key_is_the_outlines_own_parent_of_the_title() -> None:
                 name, entry["chapter"], entry["title"], _slug(entry)))
 
 
+def test_the_delete_verdicts_are_read_off_the_printed_procedure() -> None:
+    """Each delete verdict is a biconditional on the steps the Deleting procedure prints.
+
+    The claim being tested is not "Help has no revision field" -- it is that the *cited page's own
+    steps* for deleting name neither input, while the register refuses a write that omits them
+    (``RISK_REVISION_CONFLICT``, risk_persistence.py:454-455; the audit reason, :458-460). If the
+    corpus ever names one, this leg flips the verdict rather than letting the module keep it.
+    """
+
+    entry = RISK_HELP_TOPICS["deleting_a_risk"]
+    chunk = _pages(_slug(entry))[int(entry["page_index"]) - 1]
+    assert "Deleting a risk" in chunk and chunk.count("Deleting a risk") == 1, chunk[:200]
+    procedure = chunk.split("Deleting a risk", 1)[1].split("Modifying a risk", 1)[0]
+    # The procedure is three steps and ends in a confirmation click, which is the sentence the
+    # tool's own description quotes as Help's human gate.
+    assert "Click Yes." in procedure, procedure
+    probes = {"expected_revision": ("revision", "version"), "reason": ("reason", "note", "comment")}
+    for name, audit in RISK_DELETE_FIELD_AUDIT.items():
+        printed = any(token in procedure.lower() for token in probes[name])
+        assert printed == (audit["verdict"] == "documented"), (name, printed, audit["verdict"])
+        for topic_key, fragment in audit["help_wording"]:
+            assert topic_key == "deleting_a_risk", (name, topic_key)
+            assert fragment in procedure, (name, fragment)
+        if audit["verdict"] == "extension":
+            assert str(audit.get("reason", "")).strip(), "%s is an extension with no reason" % name
+    assert sorted(RISK_DELETE_FIELD_AUDIT) == sorted(RISK_DELETE_UNDOCUMENTED), (
+        "the delete answer's cubi_extension list stops being the whole delete audit: a documented "
+        "input would have to appear in one and not the other")
+    assert set(RISK_DELETE_FIELD_AUDIT) | {"risk_id"} == set(RISK_DELETE_FIELDS), (
+        "the delete audit no longer covers exactly the inputs the tool accepts")
+
+
 def test_the_primary_help_pages_are_ordered_and_the_chapters_agree() -> None:
     """The engineering cites are one chapter read in sequence, so a shuffled cite shows up here."""
 
@@ -210,10 +249,12 @@ def test_the_primary_help_pages_are_ordered_and_the_chapters_agree() -> None:
     assert {str(e["chapter"]) for e in engineering.values()} == {
         "Adding and Assigning Risks (P6 Professional Only)"}, engineering
     ordered = sorted(int(e["page_index"]) for e in engineering.values())
-    assert ordered == [311, 312, 313, 315, 315], ordered
-    assert sum(1 for page in ordered if page == 315) == 2, (
-        "Responding and Modifying share one printed page (p.53 of 61); a third topic there means the "
-        "chapter moved")
+    assert ordered == [311, 312, 313, 315, 315, 315], ordered
+    assert sum(1 for page in ordered if page == 315) == 3, (
+        "Responding, Modifying and Deleting share one printed page (p.53 of 61) - that page is the "
+        "whole reason the bare p.189/p.191 were wrong; a fourth topic there means the chapter moved")
+    assert sorted(n for n, e in engineering.items() if int(e["page_index"]) == 315) == [
+        "deleting_a_risk", "modifying_a_risk", "responding_to_a_risk"], engineering
     for name, entry in RISK_HELP_TOPICS.items():
         chunk = _pages(_slug(entry))[int(entry["page_index"]) - 1]
         assert "Copyright" in chunk and "2026" in chunk, (
