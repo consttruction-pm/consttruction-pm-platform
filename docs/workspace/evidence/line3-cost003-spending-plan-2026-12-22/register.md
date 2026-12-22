@@ -175,6 +175,16 @@ are reported above rather than smoothed over; a third dispatch on the final head
 closes this claim or keeps it open, and no browser figure is stated here until one comes back green. The
 local alternative is gated by roughly 2.5 GB of free RAM on this host, against about 1.9 GB available.
 
+The third dispatch, `50944746148` on head `27ca17413`, is the one that proves the fix:
+`verdict=RED status=failed scenarios=13 pass=12 fail=1 gitHead=27ca17413 testedCodeSha=27ca17413`, and
+**scenario 12 passed** - the 52-column Spending Plan grid rendered in a real browser at 1280x720, which is
+what the currency-query fix was for. The one remaining failure is the instrument, not the product: scenario
+13 read 104 spending columns because `budgetState` matched any `[data-budget-spending-month]` element and the
+per-row "Type" button carries the same attribute as its row (`workspace-budget.ts:957`), so a writer's grid
+was counted twice while a viewer's was counted once. All four reads are now scoped to
+`tr[data-budget-spending-month]`, `node --check` passes and `e2e/harness-selectors.test.mjs` is 13 passed. A
+fourth dispatch on that head is what closes the claim; until it is green this section stays open.
+
 ## Residuals and status
 
 `WIRED_WRITE` stays on COST-003; this unit moves the spending register, its window, and the summary

@@ -109,7 +109,10 @@ const budgetState = `(() => {
       tallyColumn: values[12],
     };
   });
-  const spending = [...root?.querySelectorAll("[data-budget-spending-month]") ?? []].map((row) => {
+  // tr, not any [data-budget-spending-month]: the per-row "Type" button carries the same
+  // attribute (workspace-budget.ts:957), so an unscoped read counts Help's 52 columns twice for
+  // a writer and once for a viewer - the same tab measured as two different sizes.
+  const spending = [...root?.querySelectorAll("tr[data-budget-spending-month]") ?? []].map((row) => {
     const values = cells(row);
     return { month: row.dataset.budgetSpendingMonth, spending: values[1], benefit: values[4], revision: values[7] };
   });
@@ -636,7 +639,7 @@ async function main() {
           panel: rect(root),
           rows: root?.querySelectorAll("[data-budget-line]").length ?? 0,
           fundingRows: root?.querySelectorAll("[data-budget-funding-id]").length ?? 0,
-          spendingRows: root?.querySelectorAll("[data-budget-spending-month]").length ?? 0,
+          spendingRows: root?.querySelectorAll("tr[data-budget-spending-month]").length ?? 0,
           spendingSection: Boolean(root?.querySelector("[data-budget-spending]")),
           spendingNotice: root?.querySelector("[data-budget-spending-notice]")?.textContent?.trim() ?? null,
           spendingCurrency: root?.querySelector("[data-budget-spending-currency]")?.textContent?.trim() ?? null,
@@ -694,7 +697,7 @@ async function main() {
       assert(state.spending.every((row) => row.revision === "R0"), "every column starts unrevised");
       // The three EPS-rollup columns of the tab stay a dash; CUBI has no node to tally (project_lifecycle.py:87-91).
       const tallyCells = await page.evaluate(`(() => {
-        const row = document.querySelector("[data-budget-spending-month='2026-06']");
+        const row = document.querySelector("tr[data-budget-spending-month='2026-06']");
         return [...row.querySelectorAll("td")].map((cell) => cell.textContent.trim());
       })()`);
       assert(tallyCells[2] === "—" && tallyCells[3] === "—" && tallyCells[5] === "—" && tallyCells[6] === "—",
@@ -711,7 +714,7 @@ async function main() {
         "recorded month notice",
       );
       await page.waitFor(
-        `[...document.querySelectorAll("[data-budget-spending-month]")].find((row) => row.dataset.budgetSpendingMonth === "2026-06")?.querySelectorAll("td")[7]?.textContent.trim() === "R1"`,
+        `[...document.querySelectorAll("tr[data-budget-spending-month]")].find((row) => row.dataset.budgetSpendingMonth === "2026-06")?.querySelectorAll("td")[7]?.textContent.trim() === "R1"`,
         "the typed column carries revision one",
       );
       state = await page.evaluate(budgetState);
