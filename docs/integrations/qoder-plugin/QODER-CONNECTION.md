@@ -21,7 +21,7 @@ marked **Beta** by Qoder itself, so re-verify before building on a quote.
 | Transport | Composition point | Qoder config shape | Bearer source |
 |---|---|---|---|
 | stdio (desktop connector) | `construction_pm.mcp_server_cli.main()` | `mcpServers.cubi-gateway` in `~/.qoder/settings.json` or the plugin's `.mcp.json` | `CUBI_MCP_CREDENTIAL`, or `params._cubi_token` per request |
-| Streamable HTTP (hosted) | `build_mcp_http_routes` mounted additively by `production_composition.py:1007-1053` | user-level HTTPS connector with `qoder_url` | `Authorization: Bearer …` header |
+| Streamable HTTP (hosted) | `build_mcp_http_routes` mounted additively by `production_composition.py:2274-2281` (re-pinned 2026-12-22 after merging `main`: the row cited `:1007-1053`, which is a Comparisons passage on both trees, so the number was wrong rather than moved) | user-level HTTPS connector with `qoder_url` | `Authorization: Bearer …` header |
 
 The stdio form cannot carry the OAuth bearer safely (see §3), so the hosted transport is the one
 that matches how Qoder authorizes a standalone connector. Both compose the *same*

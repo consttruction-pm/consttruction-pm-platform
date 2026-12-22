@@ -1478,7 +1478,7 @@ is named rather than bought with a re-gate, and the legs were still re-run on th
 
 - Canonical service: `ComparisonsService` — the object the v2 Comparisons window's
   `/api/projects/<id>/p6/comparisons` routes are mounted on. The unit's falsifiable claim is that there is
-  exactly one of them: `compose_comparisons_service` (`http/production_composition.py:1021`) is the only
+  exactly one of them: `compose_comparisons_service` (`http/production_composition.py:1022`) is the only
   place in `src/` where `ComparisonsService(` is constructed, and
   `tests/architecture/test_production_runtime_schedule_wiring.py` proves it by parsing every module's AST
   for the constructor rather than grepping a pattern, then proves the preview hands the *same* object to
@@ -1571,22 +1571,37 @@ squash (#2673) whose record ends the section above — with `origin/main` **39**
 as this is written (tip `1c7a36f13`, #2688). The figure moved while this slice was being written: it read
 **36** at the first measurement and a background `fetch origin main` fast-forwarded the remote ref three
 commits mid-session, so the number here is the one `git rev-list --count c165cd10b..origin/main` prints now
-rather than the one remembered from then. Unlike the last two records, **no merge of `main` was taken
-before the commit**, so no `merge-tree` identity is claimed here and every figure below is measured on the
-branch tree: reconciling 39 commits is an owner decision, and this line does not buy a re-gate with a
-merge it has not run. Two commits: the code commit `825758ac3` — **12** paths, `2212 insertions(+), 52 deletions(-)`
-for the commit as a whole, which is `1186 insertions(+), 52 deletions(-)` across seven `src/` modules and
-three test edits, plus the two new modules this slice adds (572 and 454
-lines) — and this record commit, **3** documentation paths: 190/17 in this file, 162/27 in
+rather than the one remembered from then. Two commits carry the slice — the code commit `825758ac3`, **12**
+paths, `2212 insertions(+), 52 deletions(-)` for the commit as a whole, which is
+`1186 insertions(+), 52 deletions(-)` across seven `src/` modules and three test edits, plus the two new
+modules this slice adds (572 and 454
+lines) — and a record commit, **3** documentation paths: 190/17 in this file, 162/27 in
 `ASSISTANT_TOOL_REGISTRY.md`, 14/2 in `QODER-CONNECTION.md` (`git diff --numstat`, read at the moment this
 sentence was written — the roadmap figure moves by its own lines until the commit is taken, which is why it
-is quoted per file rather than as a remembered total).
+is quoted per file rather than as a remembered total). Then `main` was merged, not rebased: `git merge
+--no-ff origin/main` at `1c7a36f13` produced `76288a3ba` with **no conflict**, because the 39 commits share
+exactly one file with this slice — `src/construction_pm/http/production_composition.py`, which TOOLS-004
+(#2676) grew with the due job services while this slice grew it with the scheduling-job holder seam. The
+merge's carry was proved rather than assumed: of the record commit's 15 paths, **14** are blob-identical
+between `1c1bf87ee` and `76288a3ba` and the one that differs is that shared file, where the diff is main's
+`job_service_legs` import arriving. `python -m compileall src/construction_pm` exits 0 on the merged tree.
+Every number this record claims was then re-read on that tree, and all of them held: the AST keyword probe
+still prints **38 / 38 / 13**, the booted preview still composes **62** ids with `schedule.calculate` absent
+from it, the Table E one-liner still prints **24**, the anchor sweep against the merged `HEAD` prints
+`checked 63 drift 0 []` at exit 0 while `origin/main` keeps its `drift 2` until this lands, the published
+CALC selector prints **88 passed, 314 deselected**, the six-path leg prints **124 passed**, and the language
+module with the contracts and connector-composition files prints **449 passed**. Three
+`http/production_composition.py` citations did move with main's growth and are re-pinned here
+(`compose_comparisons_service` 1021 → 1022, `compose_scheduling_job_api` 1535 → 1558 with its two
+constructions 1561/1583 → 1584/1606), and a fourth turned out to have been wrong on both trees: the
+transport table's `production_composition.py:1007-1053`, which never held the MCP mount that now sits at
+`:2274-2281`.
 
 - Canonical authority: `SchedulingJobAPI` — the object the browser's recalculate control answers from on
   `/api/v1/schedule/projects/<id>/jobs`. The falsifiable claim is the *one-object* claim, and it is
   opposite to the read above: `compose_scheduling_job_api`
-  (`http/production_composition.py:1535`) is the only place in `src/` that constructs one (`:1561`,
-  `:1583`), it is called from inside `build_project_lifecycle_wsgi_app`, and that app hands the mounted
+  (`http/production_composition.py:1558`) is the only place in `src/` that constructs one (`:1584`,
+  `:1606`), it is called from inside `build_project_lifecycle_wsgi_app`, and that app hands the mounted
   instance back out through `scheduling_job_api_sink` (`:1709`, called at `:1838`). Because the deployed
   runtime composes its assistant catalog *before* it composes the app, what travels to the builder is
   `SchedulingJobApiHolder` (`ai_action_schedule_tools.py:590`): empty when the id is advertised, filled a
