@@ -184,6 +184,16 @@ const costState = `(() => {
   };
 })()`;
 
+/** The earned-value result renders below the capture panel, so a viewport shot of it needs a scroll. */
+async function showResult(page) {
+  await page.evaluate(`(() => {
+    const result = document.querySelector("[data-cost-evm-result]");
+    if (result) result.scrollIntoView({ block: "center" });
+    return Boolean(result);
+  })()`);
+  await sleep(250);
+}
+
 async function readCost(page) {
   return page.evaluate(costState);
 }
@@ -651,9 +661,19 @@ async function main() {
       assert(unnamedEvm.etc_method === "PF_ONE", `read model answered ${JSON.stringify(unnamedEvm.etc_method)}`);
       assert(Math.abs(Number(tabResult["Estimate to Complete"]) - Number(unnamedEvm.estimate_to_complete)) < 0.005,
         `the page prices ETC ${tabResult["Estimate to Complete"]} where the key-less read model says ${unnamedEvm.estimate_to_complete}`);
+      await showResult(page);
       await capture(page, "10-earned-value-tab-answered-the-window");
 
-      await page.setSelect('[data-cost-evm-form] select[name="evm-etc-method"]', "REMAINING_COST");
+      // USER_PF, not REMAINING_COST, is the named counterweight: this preview baseline carries no
+      // remaining cost, and the core refuses to invent one (earned_value.py:209-212,
+      // EARNED_VALUE_REMAINING_COST_REQUIRED - run 51028997798 measured that refusal as the page's own
+      // 400). A factor the administrator did not store prices the same remaining budget twice over,
+      // so the two measurements must disagree in both the method they name and the number they give.
+      await page.setSelect('[data-cost-evm-form] select[name="evm-etc-method"]', "USER_PF");
+      // The change re-renders the panel, and the factor input only exists enabled after that render:
+      // typing into the node the select replaced would type into a detached element.
+      await sleep(400);
+      await page.setInput('[data-cost-evm-form] input[name="evm-performance-factor"]', "2");
       await page.click('[data-cost-evm-form] button[type="submit"]');
       await page.waitFor(
         `(() => {
@@ -665,21 +685,27 @@ async function main() {
       );
       const named = await readCost(page);
       const namedResult = named.result ?? {};
-      const remaining = options.find((option) => option.value === "REMAINING_COST");
-      assert(namedResult["ETC Method"] === remaining.label,
+      const userPf = options.find((option) => option.value === "USER_PF");
+      assert(named.notice === null || named.notice.kind !== "error", `named measurement notice ${JSON.stringify(named.notice)}`);
+      assert(namedResult["ETC Method"] === userPf.label,
         `a named method is not painted the panel's way: ${JSON.stringify(namedResult["ETC Method"])}`);
       assert(namedResult["Method set by"] === "This measurement",
         `a named measurement still credits the tab: ${JSON.stringify(namedResult["Method set by"])}`);
+      assert(Number(namedResult["Performance Factor"]) === 2 && Number(tabResult["Performance Factor"]) === 1,
+        `the tab's factor travelled to a named measurement: ${JSON.stringify(tabResult["Performance Factor"])} then ${JSON.stringify(namedResult["Performance Factor"])}`);
       const explicit = await api(page, "POST", `/api/projects/${PROJECT}/p6/earned-value`, {
         contract_version: "p6-earned-value-read-model.v1",
         baseline_id: baselineId,
         data_date: DATA_DATE,
         currency: "USD",
-        etc_method: "REMAINING_COST",
+        etc_method: "USER_PF",
+        performance_factor: "2",
       });
-      assert(explicit.status === 200, `named read model status ${explicit.status}`);
+      assert(explicit.status === 200, `named read model status ${explicit.status}: ${JSON.stringify(explicit.body)}`);
       assert(Math.abs(Number(namedResult["Estimate to Complete"]) - Number(explicit.body?.earned_value?.estimate_to_complete)) < 0.005,
         "the named measurement disagrees with the read model it posted");
+      assert(Math.abs(Number(namedResult["Estimate to Complete"]) - 2 * Number(tabResult["Estimate to Complete"])) < 0.005,
+        `the named factor did not price the tab's own remaining budget: ${tabResult["Estimate to Complete"]} then ${namedResult["Estimate to Complete"]}`);
       // The blank string the window used to be able to send is refused by the route's own guard
       // (project_lifecycle_routes.py:12071-12074), which is why an unnamed choice omits the key.
       const blank = await api(page, "POST", `/api/projects/${PROJECT}/p6/earned-value`, {
@@ -722,9 +748,10 @@ async function main() {
         role: "project_admin",
         tabMethod: "PF_ONE",
         etcFromTab: tabResult["Estimate to Complete"],
-        etcFromPerformanceFactor: String(unnamedEvm.performance_factor ?? ""),
-        namedMethod: "REMAINING_COST",
+        factorFromTab: String(tabResult["Performance Factor"] ?? ""),
+        namedMethod: "USER_PF",
         etcNamed: namedResult["Estimate to Complete"],
+        factorNamed: String(namedResult["Performance Factor"] ?? ""),
         blankRefused: `${blank.status}/${blank.body?.code}`,
         tabRestoredTo: backTo.etc_technique,
       });
