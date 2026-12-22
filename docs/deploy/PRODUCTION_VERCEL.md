@@ -10192,8 +10192,9 @@ witness ran on the certified head, and the register commits stacked on it move n
 `cf851eadffd`, so the bytes the runner typed into are the bytes that land.
 
 **Limits.** Anonymous reads only, no production writes, no platform-owner session, no secrets; no other
-line's file is modified - `harness-selectors.test.mjs` is appended to, not rewritten, and the delta names no
-path outside `apps/web/e2e`. Screenshots stay in the CI artifact. This row does not close three things it
+line's file is modified - `harness-selectors.test.mjs` is appended to, not rewritten, and the code delta names no
+path outside `apps/web/e2e` (this register file aside). Screenshots stay in the CI artifact. This row does not
+close three things it
 measured: the rail's `aria-expanded` transience is the toolbar-owning line's to decide, not this line's to
 repair; the four tools' write-shaped siblings (`document.create/update/delete/upload`) remain unwitnessed
 because the preview registry does not offer them to the assistant at all, which 01 asserts rather than assumes
