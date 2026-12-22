@@ -10767,18 +10767,30 @@ after every step. And `tests/test_security_profile_write_surface_v26.py` reaches
 leg can: a preview persona has no directory row to assign a profile to, while an account minted through the
 Add dialog's own route does. No product code moves in either instrument.
 
-**Help authority, and where Help is silent.** G57530-01 Chapter 8 owns the whole surface: the profile list and
-its Add/Edit/Delete buttons on pp. 61-63, the shipped Project Superuser row that is not editable (p. 61), the
-prerequisite sentence of p. 69 — "A profile must be assigned the 'Add/Edit/Delete Work Products and Documents'
-project privilege before you can select this privilege" — the name and Default rules of the Add dialog on
-p. 76, and the rule on p. 78 that a profile in use cannot be deleted. The same material is mirrored inside P6
-Professional Help G57535-02: Chapter 12, "Managing User Security (P6 Professional Only)", covers pp. 456-504
-of the committed corpus, and the privilege page the gate cites, p. 488, is the page that carries "Delete
-Projects option" there — one page before the mirrored prerequisite sentence at p. 489. Those page numbers were
-read the way every other row reads it: a page's chunk index in `docs/reference/help/<corpus>/pages.txt` plus
-one, which is the convention under which the one box the gate names on the wire — `help_page: 68` and
-`v26_page: 488`, both read out of the refusal in row 91 — is the page carrying "Delete Projects option" in
-each corpus. Two label divergences are booked rather than smoothed. The harness's own `helpAuthority` block
+**Help authority, and where Help is silent.** G57530-01 Chapter 8 owns the whole surface: the rule that every
+user must hold a global profile and the printed lock "You cannot edit the Admin Superuser security profile."
+(p. 61), the "Add/Edit/Delete … option" definitions that run pp. 62-72 — among them the Chapter 8 box this
+gate cites at p. 68 — the prerequisite sentence of p. 69 — "A profile must be assigned the 'Add/Edit/Delete
+Work Products and Documents' project privilege before you can select this privilege" — the Add dialog's name
+and Default rules on p. 76, and the change and delete procedures on pp. 77-78, where deleting a project
+profile is printed as "Select the profile you want to delete, then click Delete." and "Click Yes." with no
+prerequisite on either verb. That is the finding this section turns on, because the refusal the row measured —
+409 `PROFILE_IN_USE` — is served with a citation of its own: `workspace-administration.ts:3716` prints "This
+profile is assigned to users; remove the assignment first (p. 78)." for a sentence p. 78 does not print.
+Searched sentence-wide across all 85 chunks of the guide and all 816 of P6 Professional Help G57535-02
+(`docs/reference/help/engineering-v26/P6_PROFESSIONAL_HELP_G57535-02.pdf`, the corpus on disk), no page
+anywhere conditions deleting a profile on assignments it holds, so the in-use rule is booked as a product rule
+and a citation divergence rather than as Help conformance. The same material is mirrored inside G57535-02,
+where Chapter 12 "Administration" occupies pp. 455-503 and its "Managing User Security (P6 Professional Only)"
+section pp. 478-497: "Delete Projects option" sits at p. 488 there and the mirrored prerequisite sentence one
+page later at p. 489. Every number here follows the convention the product's own comments follow — a page's
+form-feed chunk index in `docs/reference/help/<corpus>/pages.txt` plus one, which is how
+`security_profiles.py:96` attributes the Project Access tab to G57530-01 pp. 60 and 77 and G57535-02
+pp. 487-488 — and it is not the number the page prints, because footers restart with each sub-manual: the
+guide's p. 68 box reads "Page 11 of 21" and the mirror's p. 488 box reads "Page 34 of 49". Both numberings are
+kept side by side rather than one silently standing for the other, and row 91's `help_page: 68` and `v26_page:
+488`, read out of the refusal on the wire, both land on the box in their own corpus under the chunk
+convention. One wording divergence is booked rather than smoothed. The harness's own `helpAuthority` block
 prints the served wording — "You must assign these privileges before you can select the marked ones"
 (`workspace-administration.ts:6584`) — under its p. 69 citation, while the printed sentence ends "…before you
 can select this privilege", which is what the pre-existing `tests/test_security_profiles_v26.py:114-115`
