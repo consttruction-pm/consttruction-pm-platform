@@ -54,6 +54,7 @@ const consoleErrors = [];
 const apiFailures = [];
 const writes = [];
 let initialLocale = "";
+let localeRoute = "";
 let servedBundle = null;
 let recoverPage = async () => {};
 const scenarios = [];
@@ -373,6 +374,7 @@ function writeReport() {
     gitHead: gitHead(),
     testedCodeSha,
     initialLocale,
+    localeRoute,
     servedBundle,
     generatedAt: new Date().toISOString(),
     scenarios,
@@ -427,10 +429,20 @@ async function main() {
   try {
     await loginAsPlanner(page);
     initialLocale = await page.evaluate('(() => document.documentElement.lang ?? "")()');
-    // The preview serves this persona in Persian, so the walk starts in the language the
-    // owner works in and switches to English once, in scenario 07, instead of paying for
+    // The preview does not pin a persona locale, and this repo's witness pattern is explicit
+    // about that: harnesses that need Persian bring the workspace there through the language
+    // control instead of trusting the served default (activity-details-behavior-v26,
+    // activity-filters-v26 name it test-side:unpinned-locale). The walk starts in the language
+    // the owner works in and switches to English once, in scenario 07, instead of paying for
     // three full workspace re-renders. Every assertion below is written for both.
-    assert(initialLocale === "fa", `the preview served locale ${JSON.stringify(initialLocale)}, expected the seeded "fa"`);
+    if (initialLocale !== "fa") {
+      localeRoute = `served ${initialLocale || "unset"} -> switched to fa through [data-workspace-language]`;
+      await setLanguage(page, "fa");
+    } else {
+      localeRoute = "served fa";
+    }
+    const bootedLocale = await page.evaluate('(() => document.documentElement.lang ?? "")()');
+    assert(bootedLocale === "fa", `the workspace could not be brought to Persian (lang is ${JSON.stringify(bootedLocale)})`);
     // Hashing the 5 MB bundle inside one Runtime.evaluate blows the shared CDP call's
     // 30 s guard as soon as the page is busy, and a witness that dies on its own
     // bookkeeping proves nothing. Kick the work off, then poll for the result.
@@ -553,8 +565,9 @@ async function main() {
     });
 
     await scenario("06", "the served Persian locale names both columns and both Status fields", async () => {
-      // No locale switch here: the preview served "fa" at startup (asserted above), so this
-      // scenario reads the labels exactly as a Persian user would meet them.
+      // No locale switch here: the boot step already brought the workspace to "fa"
+      // (asserted there), so this scenario reads the labels exactly as a Persian user
+      // would meet them.
       const suspend = await page.evaluate(gridCell(FIELD_IDS[0], SUSPENDED));
       const resume = await page.evaluate(gridCell(FIELD_IDS[1], SUSPENDED));
       assert(suspend.present && suspend.header === "تاریخ توقف", `suspend header is ${JSON.stringify(suspend.header)}`);
