@@ -17,9 +17,10 @@ fixes the cell count for every row until a blank line ends the table. That gives
 six cells, a section 2.1 evidence row four cells, and the generated witness-reach table seven cells,
 across all eight tables, with no exception list and no row-count constant in this instrument.
 
-Three of the four tests are controls on the instrument itself, because a gate that cannot fail is worse
-than no gate: a planted unclosed row must be reported, an escaped pipe inside a cell must not be, and
-the repair path must close an unclosed row while leaving a genuinely too-wide row alone.
+Four of the six tests are controls on the instrument itself, because a gate that cannot fail is worse
+than no gate: a planted unclosed row must be reported, an escaped pipe inside a cell must not be, the
+repair path must close an unclosed row while leaving a genuinely too-wide row alone, and a well-shaped
+row planted above its own separator must be caught by the placement check rather than the cell count.
 """
 
 import pathlib
@@ -90,6 +91,58 @@ def test_instrument_reports_a_planted_short_row() -> None:
     assert tables == 1 and len(violations) == 1, (tables, violations)
     number, expected, actual, _ = violations[0]
     assert (number, expected, actual) == (4, 4, 3), violations
+
+
+def tables(lines):
+    """Each maximal run of pipe-initial lines, as (start_line_number, rows)."""
+    found: list[tuple[int, list[str]]] = []
+    run: list[str] = []
+    for number, line in enumerate(lines, start=1):
+        if line.strip().startswith("|"):
+            if not run:
+                found.append((number, run))
+            run.append(line)
+        elif run:
+            run = []
+    return found
+
+
+def header_positions(lines):
+    """Tables whose separator is not the line under their header.
+
+    Markdown renders no row that sits between a header and its separator, and a reader that counts
+    rows from `header + 2` silently skips it - the exact shape defect the 2026-12-22 THR-001a row
+    landed with in section 2.1. Cell counts alone cannot see it, because the row is well-shaped.
+    """
+    misplaced = []
+    for number, rows in tables(lines):
+        if len(rows) < 2 or SEPARATOR.match(rows[0].strip()):
+            continue  # a separator-first table is the rendered form; nothing to check
+        if not SEPARATOR.match(rows[1].strip()):
+            misplaced.append((number + 1, rows[1]))
+    return misplaced
+
+
+def test_matrix_tables_put_their_separator_under_their_header() -> None:
+    misplaced = header_positions(_matrix_lines())
+    detail = "; ".join("line %d is %s" % (n, text[:60]) for n, text in misplaced[:4])
+    assert not misplaced, "%d table row(s) sit above their own separator - %s" % (len(misplaced), detail)
+
+
+def test_header_check_reports_a_row_inserted_above_the_separator() -> None:
+    """Negative control for the placement check: the landed defect must be named, not passed."""
+    planted = [
+        "| Date | ID | New status | Evidence |",
+        "| 2026-12-22 | X-006 | WIRED_WRITE | inserted above the separator |",
+        "|---|---|---|---|",
+        "| 2026-12-21 | X-007 | WIRED_WRITE | a row in its place |",
+    ]
+    hits = header_positions(planted)
+    assert len(hits) == 1, hits
+    number, _ = hits[0]
+    assert number == 2, hits
+    _, violations = census(planted)
+    assert violations == [], "the planted row is well-shaped, so only the placement check can see it"
 
 
 def test_escaped_pipe_inside_a_cell_is_not_a_boundary() -> None:
