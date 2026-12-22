@@ -46,7 +46,7 @@ reorder of `cost_persistence.py:20` must register as a miss (`caught=True`), and
 prefix lookup returned the key instead of the value, so the two language-suite rows resolved under
 `src/construction_pm/tests/` and were reported as beyond end-of-file. A coordinate audit that cannot see a
 wrong coordinate is not evidence. The 65th and 66th rows are this slice's `risk.create`
-(`ai_action_risk_tools.py:1802`) and `risk.update` (`:1967`), and they are the first pair in this table added
+(`ai_action_risk_tools.py:1881`) and `risk.update` (`:2046`), and they are the first pair in this table added
 to a module that two of its rows already live in — `ai_action_risk_tools.py` carried the reads at 903 and
 1524 and carries them at **906** and **1527** here, because the two builders this slice wrote sit below
 them in the same file. So the sweep moves twice on one module, and it is the family's own test file that
@@ -415,8 +415,8 @@ the corpus is a publication-registry decision.
 | `compliance.run_checks` | `project.read` | `read` → `none` | none | [:484](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_compliance_tools.py#L484) | WIRED_READ |
 | `risk.register_read` | `project.read` | `read` → `none` | none | [ai_action_risk_tools.py:906](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L906) | WIRED_READ |
 | `risk.identify` | `project.read` | `read` → `none` | none | [:1527](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1527) | WIRED_READ |
-| `risk.create` | `project.write` | `create` → `write` | human | [ai_action_risk_tools.py:1802](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1802) | WIRED_WRITE |
-| `risk.update` | `project.write` | `update` → `write` | human | [:1967](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1967) | WIRED_WRITE |
+| `risk.create` | `project.write` | `create` → `write` | human | [ai_action_risk_tools.py:1881](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1881) | WIRED_WRITE |
+| `risk.update` | `project.write` | `update` → `write` | human | [:2046](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L2046) | WIRED_WRITE |
 | `coaching.session_start` | `project.read` | `read` → `none` | none | [ai_action_coaching_tools.py:619](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_coaching_tools.py#L619) | WIRED_READ |
 | `coaching.progress_record` | `project.read` | `read` → `none` | none | [:853](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_coaching_tools.py#L853) | WIRED_READ |
 | `coaching.session_read` | `project.read` | `read` → `none` | none | [:1035](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_coaching_tools.py#L1035) | WIRED_READ |
@@ -741,7 +741,7 @@ validation. The gateway's `write` class is derived from the tools' own `create`/
 asserted from this table.
 
 An accepted answer is the register's own row inside an eleven-key envelope
-([ai_action_risk_tools.py:1671-1693](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1671)): `contract_version`, `kind`,
+([ai_action_risk_tools.py:1749-1772](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1749)): `contract_version`, `kind`,
 `register_contract`, `scope`, `risk`, `derived_by_register`, `read_back`, `writes_performed`,
 `status_transitions`, `help_basis`, `provenance` (`service`, `service_contract`, `actor_id`,
 `idempotency_key`). The `risk` object is the canonical API's serialization, seventeen fields plus its own
@@ -749,8 +749,8 @@ An accepted answer is the register's own row inside an eleven-key envelope
 appear there and are also named by `derived_by_register` as the register's arithmetic rather than the
 assistant's; `read_back` reports the revision the row landed on. An update adds five keys to the envelope
 (`fields_written`, `revision_before`, `revision_after`, `reason`, `unchanged_fields`, at
-[:1957-1963](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1957)) and a create adds three (`fields_written`, `idempotency_key_source` and
-`revision_after`, at [:1794-1798](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1794)); on an update
+[:2036-2042](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L2036)) and a create adds three (`fields_written`, `idempotency_key_source` and
+`revision_after`, at [:1873-1877](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1873)); on an update
 `fields_written` is the patch the caller named, and `unchanged_fields` is its complement inside
 `RISK_PATCH_FIELDS` — thirteen patchable fields, `RISK_CREATE_FIELDS` being those thirteen plus
 `risk_id` — which is what `test_a_rating_patch_reaches_the_row_it_was_read_for` asserts against the row it
