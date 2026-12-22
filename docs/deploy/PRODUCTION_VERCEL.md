@@ -10542,3 +10542,71 @@ Cut/Paste still needs the EPS-parent model — and any unit that takes it should
 add a fifth mechanism. The platform-owner audit surface stays unwitnessed because this line witnesses as an
 anonymous, an administrator and a viewer persona only. And `docs/qa/v26-help-parity-audit/` gains no row here,
 for the same reason rows 86-89 gave: the coverage matrix and the decision register belong to the audit line.
+
+**Landing.** Squash-merged as `a556e0cd3` at 14:22:59Z, gated on the settled head `b2f002a86` and handed to
+`gh pr merge 2715 --squash --match-head-commit b2f002a862650a1f10ed068c3dd90543e18a2a24`, so the commit the
+census read is the commit that merged. The booking commit was the reason that head differs from the witnessed
+one: the CI witness certified `9c9fa489f`, and the two documentation commits after it moved the head, so the
+merge gate was retaken on the new head rather than carried from the old. What makes the older certificate
+still valid is blob identity rather than ancestry: `git rev-parse
+b2f002a86:apps/web/e2e/project-delete-refusal-v26.mjs` and the landing's own read both answer
+`9e852d4622b8ec4ec1171b62436981921a14c6e3`, and the documentation commits move no `.mjs` file, so the bytes
+the runner typed into are the bytes that landed. Before the push the three register-reading gates were run on
+this tree together — `tests/test_deployment_environment_contract.py`,
+`tests/test_deployment_session_security_contract.py` and `tests/test_e2e_harness_register_census.py` — and
+answered **43 passed in 35.38 s**; the census was the one that mattered, because the TSV row appended here is
+the reason it went from red to green. At the merge moment main had not moved since the branch merged it
+(`c2667181f` at the fetch before the booking commit and at the fetch before the merge), so the overlap audit
+from `git merge-base origin/main HEAD` compared 4 paths against 0 and `comm -12` answered empty. The landing
+proof is the tree: `git merge-tree --write-tree c2667181f b2f002a86` predicts
+`e5a3dba76c605a00b57e9a48b9326db50cd75645`, which is exactly `a556e0cd3^{tree}` — one parent, four paths
+(`apps/web/e2e/harness-selectors.test.mjs`, `apps/web/e2e/project-delete-refusal-v26.mjs`, this file, the
+TSV), no conflict information. The sentinel that makes the branch deletion a cleanup rather than a loss is
+`apps/web/e2e/project-delete-refusal-v26.mjs` at blob `9e852d462…`: in the landing tree, and refused by `git
+rev-parse a556e0cd3^:…` with "exists on disk, but not in" that parent, while this file's blob moved from
+`7f73e98d1` to `c27269951`. `git ls-remote` showed the remote tip equal to the local head before `git push
+origin --delete line4/sc41-delete-refusals-witness-2026-12-23` left no `line4/sc41*` ref, and the local branch
+went with it once the worktree had moved off it.
+
+**What the gated census read.** Eight Actions legs on `b2f002a86`, all `completed/success`: `test (3.11)`,
+`test (3.12)`, `test (3.13)`, the four `typecheck (apps/…)` rows and `web`. `gh pr view` answered
+`MERGEABLE/UNSTABLE`, which is this repository's steady mergeable state, and the only red row on the commit is
+a status context rather than a check run — `Vercel – cubi-web-preview` — read apart and never used to gate,
+per the rule rows 86-89 applied: a documentation landing changes no runtime, and the deployment question keeps
+the stricter blob form. The two census reads that were *not* reused are worth naming, because both were of the
+shape that a carried-forward number would have hidden: the first read of the new head found 6 of 8 legs still
+`in_progress`, and the poller that waited for them died on a `ConnectionResetError` rather than on a verdict,
+so the census was retaken directly against the commit rather than inferred from a dead watcher's silence.
+
+**What the follow-up measured.** Row 90's *Limits* named one reason for the profile refusal being unwalkable
+in a browser (`preview/runtime.py:2957`). Three probes against the same composition retired the guesswork and
+turned the sentence into a measured limit, none of them requiring a product change. The box is served: `GET
+/api/projects/preview-rps-01/administration/security-profiles?scope=project` lists 44 project privileges and
+`project.delete_projects` is among them, held by exactly one seeded profile (`sp-project-superuser`;
+`sp-project-manager-project`, `sp-project-read-only`, `sp-resource-manager-project` and
+`sp-team-member-project` do not carry it), while the same call at `scope=global` lists 55 and does not name it
+— the box is a *project*-scope privilege, which is why Chapter 8 prints it on p.68. What is unreachable is the
+account. Every persona reports `assigned_profile_ids: []`, which is the pre-profile bridge
+(`administration_api.py:79-82`: it "disappears the moment a profile is assigned"); the preview's Users window
+answers `PUT …/users/preview-admin/profiles` with `404 USER_NOT_FOUND` because a persona is not a directory
+row, and `POST …/users` with `login_name: "preview-admin"` answers `400 USER_PERSONAL_NAME_INVALID`, so the
+persona identity cannot be minted either; and `src/construction_pm/preview/server.py` matches `login_name`
+zero times — its own login page states "There is no password and no production identity" (`:884`). Sessions
+for directory accounts are therefore minted in-process (`runtime.sessions.create`), which is what makes the
+*enforcement* half witnessable over HTTP and not in Chromium, and that is the next unit's shape: the same
+refusal measured against the composition the deployed preview runs answers `403 PRIVILEGE_DENIED` with
+`details.privilege = project.delete_projects`, `privilege_label = "Delete Projects"`, `scope = project`,
+`route = DELETE /api/projects/<id>`, `G57530-01` p.68, `G57535-02` p.488, `retryable: false` — and, unlike the
+read-only refusal this row booked as silent, it writes `privilege.denied` to the target project's audit with
+that same detail object. Two further orderings came out of the same probe and belong to that unit rather than
+to this one: granting a box-carrying profile makes the identical verb answer `200 deleted: true` for the same
+session and the same row, and a box-less profile attached to a project the account cannot open is never
+consulted at all — the scope wall answers `PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED` first, so the walls stand
+scope → matrix → role policy → read-only. One queue candidate died here and is recorded rather than dropped:
+the TSV still books `activity-relationships-v26` as PARTIAL on the reason "managed preview runtime never
+became healthy on its port", and a re-run through `e2e/witness-boot.mjs` today boots that preview on a free
+port and passes scenario 01 before failing scenario 02 on `the drag did not start on the bar edge`. That
+harness and its evidence directory belong to another line
+(`docs/workspace/evidence/activity-relationships-v26-2026-11-13/` is *tracked*, so a local re-run overwrites
+committed evidence), so this line restores its files, books the stale reason, and leaves the rescoring to the
+line that owns the instrument.
