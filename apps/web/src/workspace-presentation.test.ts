@@ -16,7 +16,9 @@ import {
   hasBaselineDates,
   normalizeBarStyle,
   normalizePresentation,
+  normalizeResourceAnalysis,
   normalizeTimescale,
+  RESOURCE_ANALYSIS_INTERVALS,
   presentationDataAvailability,
   presentationFontFamily,
   selectPrimaryBarKind,
@@ -372,4 +374,21 @@ test("chrome visibility defaults to visible and survives normalization", () => {
   assert.equal(partial.chrome.titleBar, true);
   assert.equal(partial.chrome.statusBar, true);
   assert.equal(partial.chrome.toolRails, true);
+});
+
+test("the Resource Analysis interval normalises onto the interval words Help lists", () => {
+  assert.deepEqual(DEFAULT_PRESENTATION.resourceAnalysis, { interval: "hour" });
+  assert.deepEqual([...RESOURCE_ANALYSIS_INTERVALS], ["hour", "day", "week", "month", "quarter", "financial_period", "year"]);
+  assert.equal(normalizePresentation({ resourceAnalysis: { interval: "week" } }).resourceAnalysis.interval, "week");
+
+  const partial = normalizePresentation({ resourceAnalysis: {} });
+  assert.equal(partial.resourceAnalysis.interval, "hour", "a stored record without the field keeps the unset state");
+  assert.equal(normalizePresentation({ resourceAnalysis: { interval: "fortnight" } }).resourceAnalysis.interval, "hour");
+  assert.equal(normalizePresentation({ resourceAnalysis: { interval: 7 } }).resourceAnalysis.interval, "hour");
+  assert.equal(normalizePresentation({ resourceAnalysis: "week" }).resourceAnalysis.interval, "hour");
+  assert.equal(normalizeResourceAnalysis({ interval: "financial_period" }).interval, "financial_period");
+
+  const isolated = normalizePresentation({});
+  isolated.resourceAnalysis.interval = "month";
+  assert.equal(DEFAULT_PRESENTATION.resourceAnalysis.interval, "hour", "normalisation must not alias the shared default");
 });

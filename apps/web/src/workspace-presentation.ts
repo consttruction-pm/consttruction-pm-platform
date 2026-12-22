@@ -13,6 +13,14 @@ import {
   normalizeActivityFilterState,
   type ActivityFilterState,
 } from "./workspace-activity-filters.js";
+// Help v26, printed page 54 of 68 (corpus 13618-13640) makes the interval that decides which
+// future-period buckets are editable a user preference. The bucket vocabulary already lives in
+// future-buckets.ts, which imports nothing, so the preference reuses it instead of restating it.
+import {
+  DEFAULT_BUCKET_INTERVAL,
+  FUTURE_BUCKET_TIMESCALES,
+  type FutureBucketTimescale,
+} from "./future-buckets.js";
 
 export const GANTT_BAR_KINDS = ["task", "critical", "summary", "milestone", "progress", "actual", "baseline"] as const;
 export type GanttBarKind = (typeof GANTT_BAR_KINDS)[number];
@@ -366,9 +374,38 @@ export type WorkspacePresentation = {
   gantt: GanttChartSettings;
   /** Edit > User Preferences: Time Units, Dates and Currency display settings. */
   formats: DisplayFormats;
+  /**
+   * Edit > User Preferences > Resource Analysis tab: Help's "Interval for time-distributed
+   * resource calculations", the minimum bucket granularity the future-period grid allows.
+   */
+  resourceAnalysis: ResourceAnalysisSettings;
   /** Saved activity filters and the currently applied filter. */
   filters: ActivityFilterState;
 };
+
+/**
+ * The User Preferences > Resource Analysis setting Help prints at corpus 13625-13628:
+ * "your user preference setting for 'Interval for time-distributed resource calculations'
+ * (User Preferences, Resource Analysis tab) determines the minimum timescale interval in
+ * which you can enter or edit data ... if you display daily timescale intervals, the buckets
+ * are not editable" (printed page 54 of 68, PDF 248-249).
+ */
+export type ResourceAnalysisSettings = {
+  interval: FutureBucketTimescale;
+};
+
+/** CUBI's unset state, the same value `resources.future_periods` documents as its default. */
+export const DEFAULT_RESOURCE_ANALYSIS: ResourceAnalysisSettings = {
+  interval: DEFAULT_BUCKET_INTERVAL,
+};
+
+/** The interval words the tab offers: the bucket vocabulary itself, finest to coarsest. */
+export const RESOURCE_ANALYSIS_INTERVALS: readonly FutureBucketTimescale[] = FUTURE_BUCKET_TIMESCALES;
+
+export function normalizeResourceAnalysis(value: unknown): ResourceAnalysisSettings {
+  const input = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  return { interval: oneOf(RESOURCE_ANALYSIS_INTERVALS, input.interval, DEFAULT_RESOURCE_ANALYSIS.interval) };
+}
 
 export type GanttBarFacts = {
   critical: boolean;
@@ -530,6 +567,7 @@ export const DEFAULT_PRESENTATION: WorkspacePresentation = {
     durations: { ...DEFAULT_FORMATS.durations },
     timeAbbreviations: {},
   },
+  resourceAnalysis: { ...DEFAULT_RESOURCE_ANALYSIS },
   gantt: {
     ...DEFAULT_GANTT,
     sightLines: { ...DEFAULT_GANTT.sightLines },
@@ -856,6 +894,7 @@ export function normalizePresentation(value: unknown): WorkspacePresentation {
     wbs: normalizeWbs(input.wbs),
     gantt: normalizeGanttSettings(input.gantt),
     formats: normalizeFormats(input.formats),
+    resourceAnalysis: normalizeResourceAnalysis(input.resourceAnalysis),
     filters: normalizeActivityFilterState(input.filters),
   };
 }

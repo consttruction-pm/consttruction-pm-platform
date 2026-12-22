@@ -156,8 +156,10 @@ import {
   normalizeBarStyle,
   normalizeGanttSettings,
   normalizePresentation,
+  normalizeResourceAnalysis,
   normalizeTimescale,
   normalizeWbs,
+  RESOURCE_ANALYSIS_INTERVALS,
   type GanttBarKind,
   type GanttBarStyle,
   type GanttBarStyleSet,
@@ -1107,6 +1109,22 @@ function timeFormatBlock(
 }
 
 /**
+ * The Resource Analysis interval words, translated in the order the vocabulary lists them
+ * (finest to coarsest). Help states the rule with its own example at printed page 54 of 68: an
+ * interval of Week admits weekly and coarser buckets, so the list keeps Help's granularity names
+ * rather than inventing a second vocabulary beside `future-buckets.ts`.
+ */
+const RESOURCE_ANALYSIS_INTERVAL_LABELS: Record<string, readonly [string, string]> = {
+  hour: ["Hour", "ساعت"],
+  day: ["Day", "روز"],
+  week: ["Week", "هفته"],
+  month: ["Month", "ماه"],
+  quarter: ["Quarter", "فصل"],
+  financial_period: ["Financial Period", "دورهٔ مالی"],
+  year: ["Year", "سال"],
+};
+
+/**
  * Edit > User Preferences, Time Units / Dates / Currency tabs (Help v26 pages
  * 108-112 and the dialog reference on pages 574, 694 and 695). The controls are
  * the reference's controls with the reference's names; the Example and Sample
@@ -1115,6 +1133,7 @@ function timeFormatBlock(
 function formatsEditor(optionsInput: DialogOptions): string {
   const { locale, presentation } = optionsInput;
   const formats = presentation.formats;
+  const interval = presentation.resourceAnalysis.interval;
   const mode = optionsInput.calendarMode ?? "gregorian";
   const factors = timeFactorsFromCalendar(optionsInput.calendarFactors ?? null);
   const samples = preferenceSamples(formats, factors, mode, PREFERENCE_EXAMPLES);
@@ -1215,6 +1234,19 @@ function formatsEditor(optionsInput: DialogOptions): string {
         locale,
         "Startup Window, Job Alert Polling and the financial-period columns are not offered: this deployment stores no job-alert queue, no period totals and opens the schedule directly, so a control for them would change nothing.",
         "پنجرهٔ شروع، هشدار کار و ستون‌های دورهٔ مالی ارائه نمی‌شوند: این استقرار صف هشدار کار و جمع دورهٔ مالی ندارد و زمان‌بندی را مستقیم باز می‌کند، بنابراین کنترل آن‌ها هیچ تغییری ایجاد نمی‌کند.",
+      ))}</p>
+    </fieldset>
+    <fieldset class="cp-dialog-group" data-preference-tab="resource-analysis">
+      <legend>${esc(t(locale, "Resource Analysis", "تحلیل منابع"))}</legend>
+      <label class="cp-dialog-row"><span>${esc(t(locale, "Interval for time-distributed resource calculations", "بازهٔ محاسبات منابع زمان‌توزیع"))}</span>
+        <select name="resourceAnalysis.interval" data-preference-field="resourceAnalysis.interval">
+          ${RESOURCE_ANALYSIS_INTERVALS.map((option) => `<option value="${option}"${interval === option ? " selected" : ""}>${esc(t(locale, ...RESOURCE_ANALYSIS_INTERVAL_LABELS[option]))}</option>`).join("")}
+        </select>
+      </label>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "Help makes this preference the floor of manual future-period planning: with the interval set to Week, only weekly, monthly, quarterly and financial-period buckets can be entered or edited, and a daily bucket on the spreadsheet is greyed and refused. The Resource Assignments grid reads the stored value when it opens, sends it with each bucket write, and the project service refuses a finer bucket with BUCKET_INTERVAL_NOT_EDITABLE. The choice rides the saved layout like the display formats above, so a reload returns to it instead of to the finest bucket.",
+        "این ترجیح کفِ برنامه‌ریزی دستی دوره‌های آینده است: اگر بازه روی هفته تنظیم شود فقط دوره‌های هفتگی، ماهانه، فصلی و دورهٔ مالی قابل ورود یا ویرایش‌اند و دورهٔ روزانه در صفحه‌گسترده خاکستری و رد می‌شود. شبکهٔ تخصیص‌ها هنگام باز شدن این مقدار را می‌خواند و آن را با هر نوشتن دوره می‌فرستد و سرویس پروژهٔ ریزتر از آن را با BUCKET_INTERVAL_NOT_EDITABLE رد می‌کند. این انتخاب، مانند قالب‌های نمایشی بالا، همراه چیدمان ذخیره‌شده می‌آید، پس بارگذاری مجدد به همان بازه بازمی‌گردد نه به ریزترین دوره.",
       ))}</p>
     </fieldset>
   </div>`;
@@ -4430,6 +4462,21 @@ export function readLayoutPatch(form: HTMLFormElement | FormData, previous?: Wor
   // while its tab submitted; the Example inputs stay previews and are ignored.
   if (keys.some((key) => key.startsWith("formats."))) {
     presentation.formats = formatsFromFormData(data, presentation.formats);
+    presentationChanged = true;
+  }
+
+  // Edit > User Preferences > Resource Analysis tab (Help printed page 54 of 68, corpus 13625-13628):
+  // the interval is a stored preference, not the per-request value the grid used to invent. An
+  // unrecognised word falls back to the stored one rather than silently opening the grid at hour.
+  if (keys.some((key) => key.startsWith("resourceAnalysis."))) {
+    const submitted = data.get("resourceAnalysis.interval");
+    const stored = presentation.resourceAnalysis.interval;
+    presentation.resourceAnalysis = normalizeResourceAnalysis({
+      ...presentation.resourceAnalysis,
+      interval: typeof submitted === "string" && RESOURCE_ANALYSIS_INTERVALS.some((option) => option === submitted)
+        ? submitted
+        : stored,
+    });
     presentationChanged = true;
   }
 

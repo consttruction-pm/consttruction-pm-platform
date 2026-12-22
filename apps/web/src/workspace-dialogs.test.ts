@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { defaultLayoutPatch, filterCriterionRowMarkup, filterValueControlMarkup, readLayoutPatch, renderLayoutDialogs, syncRowHeightInput, type DialogOptions } from "./workspace-dialogs.js";
-import { CHART_BOX_HEIGHT_LIMITS, CHART_BOX_WIDTH_LIMITS, DEFAULT_CHART_BOX_SIZES, DEFAULT_PRESENTATION, normalizePresentation } from "./workspace-presentation.js";
+import { CHART_BOX_HEIGHT_LIMITS, CHART_BOX_WIDTH_LIMITS, DEFAULT_CHART_BOX_SIZES, DEFAULT_PRESENTATION, normalizePresentation, RESOURCE_ANALYSIS_INTERVALS } from "./workspace-presentation.js";
 import type { ReportWizardCatalogue } from "./workspace-report-wizard.js";
 
 function form(entries: Record<string, string | string[]>): FormData {
@@ -1455,3 +1455,42 @@ test("the Report Wizard run preview renders real rows and caps what it prints", 
   // A stored report makes Run live; an unsaved draft does not.
   assert.match(html, /data-report-wizard-run-submit[^>]*>/);
 });
+
+test("the preferences dialog offers the Resource Analysis interval on the stored value", () => {
+  const stored = normalizePresentation({ ...DEFAULT_PRESENTATION, resourceAnalysis: { interval: "week" } });
+  const html = renderLayoutDialogs(dialogOptions({ presentation: stored }));
+  const fieldset = html.match(/<fieldset[^>]*data-preference-tab="resource-analysis"[^>]*>[\s\S]*?<\/fieldset>/);
+  assert.ok(fieldset, "the User Preferences dialog must carry a Resource Analysis tab");
+  assert.match(fieldset[0], /<select name="resourceAnalysis\.interval" data-preference-field="resourceAnalysis\.interval">/);
+  assert.match(fieldset[0], /<option value="week" selected>/, "the stored interval is the selected one, not the finest bucket");
+  assert.equal(
+    (fieldset[0].match(/<option value="/g) ?? []).length,
+    RESOURCE_ANALYSIS_INTERVALS.length,
+    "one option per interval word Help lists",
+  );
+  assert.match(fieldset[0], /BUCKET_INTERVAL_NOT_EDITABLE/, "the note names the refusal the interval causes");
+
+  const fa = renderLayoutDialogs(dialogOptions({ locale: "fa", presentation: stored }));
+  const faFieldset = fa.match(/<fieldset[^>]*data-preference-tab="resource-analysis"[^>]*>[\s\S]*?<\/fieldset>/);
+  assert.ok(faFieldset);
+  assert.match(faFieldset[0], /تحلیل منابع/);
+  assert.match(faFieldset[0], /بازهٔ محاسبات منابع زمان‌توزیع/);
+});
+
+test("readLayoutPatch stores the chosen interval and keeps the stored one for an unknown word", () => {
+  const stored = normalizePresentation({ ...DEFAULT_PRESENTATION, resourceAnalysis: { interval: "week" } });
+
+  const changed = readLayoutPatch(form({ "resourceAnalysis.interval": "month" }), stored);
+  assert.equal(changed.presentation?.resourceAnalysis.interval, "month");
+  assert.deepEqual(changed.presentation?.formats, stored.formats, "the interval must not disturb the other tabs");
+
+  const kept = readLayoutPatch(form({ "resourceAnalysis.interval": "fortnight" }), stored);
+  assert.equal(kept.presentation?.resourceAnalysis.interval, "week", "an unknown word cannot open the grid at the finest bucket");
+
+  const empty = readLayoutPatch(form({ "resourceAnalysis.interval": "" }), stored);
+  assert.equal(empty.presentation?.resourceAnalysis.interval, "week");
+
+  const untouched = readLayoutPatch(form({ rowHeight: "30" }), stored);
+  assert.equal(untouched.presentation?.resourceAnalysis.interval, "week", "a tab that did not submit keeps the stored interval");
+});
+
