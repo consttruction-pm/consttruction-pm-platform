@@ -2330,13 +2330,28 @@ the docs: the code commit `171e5445b` (**6** paths,
   `qoder_capability_registration.py` 226 → 230 and `ai_action_risk_tools.py` 1826 → 1868.
 - Owner rulings taken 2026-12-22, recorded here because they decide what the next unit is made of. (1) The
   canonical decision plane is the surface the current composition actually serves: the workbench's
-  `enterprise_approval_decisions` rows, reached through `EnterpriseApprovalService.decisions` with revision,
-  idempotency and reason guards, the HTTP contract, and the approvals page in the preview app.
-  `portfolio_decision_*` is **not** canonical and is logged as a gap, not a gate — nothing under `src/`
-  constructs a `PortfolioDecisionAPI(`, and production owns no DDL for the plane's four relations —
-  `enterprise_records`, `enterprise_idempotency`, `enterprise_audit` and `enterprise_approval_decisions`
-  appear nowhere under `deployment/`, although steps 3, 4 and 15 do create other `enterprise_*` tables — so
-  the decision unit opens with a `MigrationStep(70)` and a ledger-tail re-pin rather than a vocabulary.
+  `enterprise_approval_decisions` rows, written by `EnterpriseWorkbenchStore.record_decision`
+  (`enterprise_workbench_http.py:570`) and read back by `.decisions` (`:659`) — revision, idempotency and
+  reason guards in the store (`:582`, `:601`, `:603`), the HTTP contract at
+  `EnterpriseWorkbenchHttpMiddleware` (`:906-919`), and the approvals page in the preview app
+  (`apps/web/src/enterprise/api.ts:294-301`). `portfolio_decision_*` is **not** canonical and is logged as a
+  gap, not a gate: nothing under `src/` constructs a `PortfolioDecisionAPI(`. What the plane lacks is
+  **composition, not schema** — the four relations already arrive in a deployed database at
+  `MigrationStep(15, "reference-enterprise")`, whose run (`deployment/migrations.py:1336`) calls
+  `initialize_reference_enterprise_schema`, and that calls `PostgresEnterpriseWorkbenchStore(connection).initialize()`
+  (`importing/reference_postgres.py:295`); `MigrationStep(16)` then revokes the client roles off
+  `ALL TABLES IN SCHEMA public` (`migrations.py:1366`), which covers them without a per-table list. The ledger
+  tail therefore stays `69 admin-earned-value-defaults`, `len(PRODUCTION_STEPS)` stays 69, and the 26 files
+  that name `PRODUCTION_STEPS[-1]`/`len(PRODUCTION_STEPS)` plus the 18 that name the tail literally stay
+  unpinned — the unit is a production store built over the request-scoped proxy (safe to build there:
+  `__init__` only holds the connection at `enterprise_workbench_http.py:173-174` and the Postgres subclass
+  sets `_commit_enabled = False` at `:712`, so no DDL and no commit happen at construction) beside the risk
+  dependency, plus the tools. The one thing the plane does **not** supply is a service-level authority call:
+  the write gate lives in the middleware (`_require_write` at `:997`, and `approvals` is absent from
+  `_ADMIN_KINDS` at `:82`, so `ENTERPRISE_WRITE_ROLES` suffices), not inside `record_decision`, so the tool
+  carries its own `_checked_write_scope` the way `cost.read` and the risk writes do and cites the middleware
+  line as the served privilege — an authority chain one step thinner than `risk.delete`'s, which the record
+  above it does hold end-to-end.
   (2) The absent EPPM corpus does not gate the `decision.*` vocabulary: authority stays the six archived corpora, and EPPM is
   recorded as a gap/freeze. (3) Expense writes proceed only where Help covers the write path **and** a
   served seam exists. Both halves are now measured, so the ruling resolves to *proceed* rather than to a gap.
@@ -2350,7 +2365,9 @@ the docs: the code commit `171e5445b` (**6** paths,
   `project.add_edit_delete_expenses` (`privilege_gates.py:401-406`); and the migration ledger already owns the
   family at `migrations.py:814`, which is why this unit carries no `MigrationStep` and no tail re-pin — the
   opposite of the decision plane above it.
-- Remaining for this line: **≈3.5** working days, and the figure is the four parts added
-  (2.0 + 0.75 + 0.5 + 0.25) rather than a carried estimate: decision plane ≈2.0 on the workbench basis, gap
-  13's tie-break ≈0.75, expense writes ≈0.5, unconditional now that the seam above is measured, one live Qoder
-  session ≈0.25 to move `risk.*` from WIRED_WRITE to LIVE_VERIFIED. `risk.delete` is spent.
+- Remaining for this line: **≈3.0** working days, and the figure is the four parts added
+  (1.5 + 0.75 + 0.5 + 0.25) rather than a carried estimate: decision plane ≈1.5 on the workbench basis —
+  ≈0.5 less than the ≈2.0 this record first printed, because the schema half of that figure was the
+  `MigrationStep(70)` and the 44-file tail re-pin, and ruling (1) above shows the relations already deploy at
+  step 15; gap 13's tie-break ≈0.75; expense writes ≈0.5, unconditional now that the seam above is measured;
+  one live Qoder session ≈0.25 to move `risk.*` from WIRED_WRITE to LIVE_VERIFIED. `risk.delete` is spent.
