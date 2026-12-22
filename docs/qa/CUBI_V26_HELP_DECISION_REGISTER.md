@@ -1431,6 +1431,15 @@ Preferences → open the Data Limits, ID Lengths, Time Periods, Online Help and 
 a served preview, change one field in each, Save, reload, and confirm the value returns.** Until
 that walk exists the row stays `WIRED_WRITE` and the audit records "Not VERIFIED".
 
+Amended 2026-12-22 by ADM-004k, measured rather than inherited: the sentence above is too broad.
+Two ADM-004 units did walk the served dialog in a browser - ADM-004b opened the Online Help pair
+(apps/web/e2e/help-online-preference-v26.mjs) and ADM-004d painted and submitted the General and
+Data Limits tabs (apps/web/e2e/code-separator-ceilings-v26.mjs, line 4's register row 84). What no
+browser has painted and submitted is the ID Lengths, Time Periods and Earned Value tabs, which is
+exactly the scope ADM-004l takes through the dispatchable browser-witness job on a pinned PR head.
+The conclusion does not move: until that walk is booked the row stays WIRED_WRITE and the audit
+records "Not VERIFIED"; what moves is that the residual is three tabs, not five.
+
 ### D-706 — PUB-001: Graphics and Reports tabs are Help requirements; the publish directory genuinely conflicts
 
 The procedure closes with two tabs this build does not offer. ch.10 printed p.3 of 5
@@ -1524,6 +1533,127 @@ persisted, validated node chosen for the reflection, with an unknown or cyclic n
 silent only about which node is appropriate for a given enterprise, which is operator judgment at
 runtime and never was an owner decision. The row's `WIRED_WRITE` stands (creation copies the
 source's node, so no choice is offered), and implementation is line 2's.
+
+---
+
+### D-711 — ADM-004k: a ceiling the tab cannot reach is bound at the nearest write that can
+
+G57530-01 ch.4 printed p.4 of 7 (chunk 39 of `administration-v26/pages.txt`, whose own
+footer is that page) asks the administrator to "Click the ID Lengths tab, then specify the
+number of characters each code may have. Valid values are 1-40." and its Note fixes when the
+change bites: "your change only applies when you add new codes or edit existing codes".
+G57535-02 ch.14 printed p.87 of 187 (chunk 608) lists the six codes, first of them "Project
+ID maximum characters: Specify the maximum number of characters for project IDs." The
+question this unit had to settle is which CUBI write counts as "adding a project code",
+because ch.4 printed p.1 of 7 introduces the dialog as "application-wide parameters and
+values that apply to all projects" while CUBI keys the row on (tenant, project): a project
+typed into the register has no preferences row of its own yet, so a guard there can only
+ever read the default 40 and would be a test that cannot fail. **Help decides the shape, not
+the scope:** the field must bound a real write, and the one documented project copy that has
+both a stored row and a new project ID is the reflection create - the source's tab exists
+before the ID is chosen. So `ScenarioService._check_project_id_ceiling`
+(`src/construction_pm/scenario_api.py`) compares the settled ID - typed *or* generated - with
+the source's stored maximum before any write, refuses with `PROJECT_ID_TOO_LONG` and the
+tab's own `kind`/`limit`/`length` detail, and leaves the platform owner exempt through the
+same `for_actor` policy the Administration screen is wired to. The register create stays
+outside the field, and that half is recorded here as the open scoping choice rather than
+pretending the sixth field is fully applied; topic row 8 keeps PARTIAL on that difference
+alone, since its previous reason ("bounds nothing") is now false.
+
+---
+
+### D-712 — ADM-004k: a ledger reason quoting a deleted test is corrected to MATCH, not re-argued
+
+Topic row 28 ("Define maximum baselines (P6 Professional Only)") stayed PARTIAL because it
+said "'Maximum baselines copied with project' has nothing to bound because CUBI implements
+no copy-project operation", citing
+`tests/test_p6_data_limits_v26.py::test_the_code_tree_and_baseline_copy_fields_are_stored_without_a_write_path`.
+That test no longer exists: `1f850eb93` (ADM-004d, PR #2627) renamed it to
+`test_an_unset_tab_stores_the_code_tree_fields_without_binding_a_write`, and the same commit
+rewrote its docstring to say the opposite of the ledger - that the ceiling "binds the
+copy-baselines step of creating a reflection ... instead". So the row's PARTIAL rested on a
+citation the tree could not answer. Re-measured on this head, Help's requirement is met: the
+field is stored and range-checked against the printed 1-50 (`src/construction_pm/p6_data_limits.py`),
+the Copy Baselines read answers the number the dialog is bounded by
+(`ScenarioService.copy_baselines` -> `max_copy`), and the create refuses a selection past it
+with `BASELINE_COPY_COUNT_LIMIT_REACHED` before anything is written, witnessed by
+`tests/test_scenario_service.py` and `tests/test_p6_data_limits_v26.py`. **The answer is that
+a stale citation is a defect in the ledger, not a gap in the product**: row 28 moves PARTIAL
+-> MATCH, with the substitution - the reflection copy stands in for the project-copy operation
+the field is worded for - printed in the tab notice rather than hidden behind a green check.
+The page addressing was re-taken from the corpora rather than from the previous row's prose:
+the numbers are on ch.14 printed p.45 of 187 (chunk 566), the rule they bound is on printed
+p.40 of 187 (chunk 561), and neither page quotes the other, which is why one row must name two
+pages and why the administration guide's procedure page (printed p.4 of 7, chunk 39) cannot
+carry the claim on its own.
+
+---
+
+### D-713 — ADM-004k: a paraphrase quoted as Help text is corrected in the product, and left in the tests that only measure behaviour
+
+While row 4's address was being re-measured, `src/construction_pm/exception_sites.py` was
+found to quote four sentences that appear on no page of either archived guide - "The site
+templates must begin with one of the following: https:// http:// ftps:// ftp:// mailto:
+telnet://", "Site list paths cannot contain spaces. Use %20 in place of a space.", "Site
+list: Displays a sortable list of websites... You can edit a website in this list by double
+clicking on it." and "you can add https://* and http://* to this list, which means that all
+websites using those protocols are launchable" - and to attribute the tab's two state rules
+to the procedure page. Help's own words are "Website paths must begin with any of the
+following: https:// http:// ftps:// ftp:// mailto: telnet://", "Website paths cannot contain
+spaces. You can include %20 in a path to represent a space." and "Site list: Displays a
+sortable list of sites you want to allow users to be able to launch."; the checkbox and
+site-list definitions print only on G57535-02 ch. 14 printed p. 62 of 187 (chunk 583), while
+the marking step and the rules block print on ch. 12 printed p. 4 of 49 (chunk 458), again on
+that field page, and on G57530-01 ch. 4 printed p. 2 of 7 (chunk 37).
+
+**The answer is that the shipped module's Help claims are corrected and its behaviour is
+left exactly as it was**: nothing outside `exception_sites.py`'s docstring changed, because
+every rule the module implements - the scheme list, %20 for a space, wildcards, a marked
+wildcard overriding an unselected match - is what those pages actually print, and
+`tests/test_admin_preferences_limit_pages_v26.py::test_the_quoted_site_rules_live_on_the_field_page_not_the_procedure_page`
+now pins both the wording and the absence of the wording that was never printed, so an
+invented quotation cannot return unnoticed. The same paraphrases are still in the prose of
+`tests/test_exception_sites_v26.py`, `tests/test_adm005_exception_sites_v26.py` and
+`tests/test_admin_general_options_v26.py`; those units' legs answer the engine rather than the
+corpus, so their docstrings are recorded here as a follow-up sweep instead of being edited
+inside this unit's diff.
+
+---
+
+### D-714 — ADM-004k: inside a file the pairing checker scans, the `p. N` number is the engineering footer and the administration guide is named by page order
+
+`tests/test_help_quote_pairing.py` (SC-30) runs the committed checker
+`docs/workspace/evidence/sc22-citation-pairing-2026-12-13/enumerate-cites3.py` over a fixed
+list of 45 files, and the corpus it reads is `docs/reference/help/engineering-v26/pages.txt`
+alone: `CITE` matches only `p. N` (or `p. N - p. M`), and the number it takes is looked up in
+that one guide. This unit hit both halves of that design. Writing the corrected
+administration address beside a quotation in `src/construction_pm/scenario_api.py` made the
+checker read `p. 4 of 7` as engineering page 4, where the quoted sentence does not print, and
+one parenthetical title serving two addresses made the census's 25th GROUP row, against the 24
+that `test_group_demotions_are_unchanged` pins. `tests/test_scenario_service.py` gained a
+third blind cite against `test_no_blind_creep_in_the_touched_files`' ceiling of 2 - and the
+sentence that produced it carried the stale `p. 6 of 7` address copied out of the very code
+comment this unit was re-measuring, so the gate caught a real defect rather than a formatting
+one.
+
+**The answer is that SC-30's pinned numbers were not edited.** In the two scanned files each
+`p. N` is now the engineering footer the checker can resolve - G57535-02 ch. 12 printed p. 6
+of 49 - each quotation sits beside exactly one cite, the quotations use typographic marks
+because `QUOTE` accepts a straight double quote as both opener and closer, which is what
+`test_a_straight_quotation_next_to_a_string_literal_is_invisible` exists to show, and the
+administration address is written as a page order ("the fourth page of G57530-01 ch. 4") so a
+number belonging to the other booklet is never handed to it. Re-measured with the pinned
+checker over this tree: 24 GROUP rows, the blind rows in `tests/test_scenario_service.py`
+back at their ceiling of 2, and the three rewritten addresses reading `AGREE`. Nothing in the
+checker, in its 45-file list, or in its tables changed.
+
+The addresses themselves are untouched by this: chunk 39 of the administration guide does
+print "Page 4 of 7" and chunk 460 of the engineering guide does print "Page 6 of 49", exactly
+as D-711, the ledger rows and `tests/test_admin_preferences_limit_pages_v26.py` record. What
+changed is only which guide is quoted with a bare page number inside a scanned file. The rule
+this leaves for future units: in those 45 files, put the engineering footer beside the
+quotation and name the administration guide without a page number - or add the new rows to
+SC-30's pins in the same diff with a measured note, the way SC-33 and SC-36 did.
 
 ---
 

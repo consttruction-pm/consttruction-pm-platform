@@ -8158,6 +8158,26 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 .cp-p6 .cp-activity-details-options>footer button{min-height:28px;padding:4px 11px;border:1px solid #9eafc2;border-radius:3px;background:#edf2f8;color:#23405e;font:inherit;font-size:10px;cursor:pointer}
 @media(max-width:520px){.cp-p6 .cp-activity-details-options-list{grid-template-columns:minmax(0,1fr)}}
 
+/* Projects register: View > Columns > Customize (Help v26 printed page 24 of 61). The two lists are
+   Help's Available Options and Selected Options; the arrows are its step 4 position buttons. */
+.cp-p6 .cp-project-columns-dialog{width:min(620px,calc(100vw - 28px));max-width:620px;max-height:min(80vh,640px);padding:13px;border:1px solid #9eafc2;border-radius:4px;background:#fff;color:#35516f;box-shadow:0 18px 55px #14253b45}
+.cp-p6 .cp-project-columns-dialog::backdrop{background:#10243b66}
+.cp-p6 .cp-project-columns-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:8px;border-bottom:1px solid #dbe2ea}
+.cp-p6 .cp-project-columns-head h3{margin:0;color:#173d68;font-size:13px}
+.cp-p6 .cp-project-columns-head button{min-height:23px;padding:2px 7px;border:1px solid #bac7d5;border-radius:2px;background:#fff;color:#35516f;font-size:12px;line-height:1}
+.cp-p6 .cp-project-columns-note{margin:8px 0;color:#4a5f78;font-size:10px;line-height:1.5}
+.cp-p6 .cp-project-columns-lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cp-p6 .cp-project-columns-list h4{margin:0 0 5px;color:#173d68;font-size:11px}
+.cp-p6 .cp-project-columns-list ul,.cp-p6 .cp-project-columns-list ol{list-style:none;margin:0;padding:6px;display:flex;flex-direction:column;gap:5px;min-height:150px;max-height:44vh;overflow:auto;border:1px solid #e0e6ed;border-radius:3px;background:#fbfcfe}
+.cp-p6 .cp-project-columns-list li{display:flex;align-items:center;gap:6px;padding:4px 6px;border:1px solid #e0e6ed;border-radius:2px;background:#fff;color:#31465e;font-size:10px}
+.cp-p6 .cp-project-columns-name{flex:1 1 auto;min-width:0}
+.cp-p6 .cp-project-columns-empty{justify-content:center;color:#5b6f86;background:transparent;border-style:dashed}
+.cp-p6 .cp-project-columns-list button{min-height:22px;padding:2px 7px;border:1px solid #bac7d5;border-radius:2px;background:#edf2f8;color:#20344c;font-size:10px}
+.cp-p6 .cp-project-columns-list button[disabled]{opacity:.45}
+.cp-p6 .cp-project-columns-foot{display:flex;justify-content:flex-end;gap:7px;padding-top:10px;border-top:1px solid #e1e7ee}
+.cp-p6 .cp-project-columns-foot button{min-height:28px;padding:4px 11px;border:1px solid #9eafc2;border-radius:3px;background:#edf2f8;color:#20344c}
+@media(max-width:520px){.cp-p6 .cp-project-columns-lists{grid-template-columns:minmax(0,1fr)}}
+
 
 /* WBS Details lower inspector tabs. */
 .cp-p6 .cp-wbs-details{display:flex;flex-direction:column;gap:0;margin:9px 0;border:1px solid #cbd5e1;background:#fff}

@@ -1,11 +1,18 @@
 """Administrative code lengths from the Admin Preferences ID Lengths tab.
 
-G57530-01 §4 p. 39 ("Define maximum ID lengths (P6 Professional Only)") puts the
+G57530-01 ch. 4 chunk 39 ("Define maximum ID lengths (P6 Professional Only)") puts the
 control on Admin, Admin Preferences, ID Lengths tab, and it gives the range in one
 sentence: "specify the number of characters each code may have. Valid values are
-1-40." The tab's own field list - G57535-02 p. 608, "ID Lengths tab - Admin
+1-40." The tab's own field list - G57535-02 chunk 608, "ID Lengths tab - Admin
 Preferences dialog box" - names exactly six codes: Project ID, WBS Code, Resource
 ID, Activity ID, Cost Account ID and Role ID.
+
+A number written "chunk NNN" in this file is the index of a chunk of the archived
+corpus (docs/reference/help/<guide>/pages.txt), the same column the parity ledger
+carries; the page the administrator sees is that chunk's own footer, and
+tests/test_admin_preferences_limit_pages_v26.py reads one back from the other -
+chunk 39 of the administration guide prints "Page 4 of 7" and chunk 608 of the
+engineering guide prints "Page 87 of 187".
 
 The guide's Note decides when a saved change takes effect: "If you change the
 maximum number of characters in a code length, your change only applies when you
@@ -17,11 +24,19 @@ moment of the write.
 
 Two of the six fields needed a mapping decision, because CUBI's records are not
 shaped exactly like the dialog. The WBS row carries both an id and a code, so
-the single "WBS Code" maximum bounds both. And p. 36 introduces the tab as
+the single "WBS Code" maximum bounds both. And administration chunk 36 - its own
+footer "Page 1 of 7", the engineering repeat on ch. 12's third printed page -
+introduces the tab as
 "application-wide parameters and values that apply to all projects", while
 CUBI keys Admin Preferences on (tenant, project): a project that does not exist
-yet has no tab to read, so the "Project ID" maximum is stored and range-checked
-here while its enforcement waits on a tenant-scoped preferences row. That is
+yet has no tab to read. So the "Project ID" maximum is enforced where a stored
+row does exist - the reflection create, the one documented project copy, which
+reads the source's tab and refuses a new project ID longer than it before
+anything is written (ScenarioService._check_project_id_ceiling,
+src/construction_pm/scenario_api.py; measured by
+tests/test_admin_preferences_limit_pages_v26.py and the three legs of
+tests/test_scenario_service.py that name the ceiling). A project typed into the
+register stays outside the field for the keying reason above, and that half is
 recorded as an open scoping decision rather than guarded by a value that can
 only ever be 40.
 

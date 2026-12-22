@@ -10,6 +10,7 @@ import {
   deleteCostAccount,
   deleteExpense,
   fetchCostAccountUsage,
+  fetchProjectDefaultCostAccount,
   loadCostAccounts,
   mergeCostAccount,
   parseCostAccountUsage,
@@ -890,4 +891,133 @@ test("a project default opens the same dialog and offers neither button", async 
   assert.match(host.innerHTML, /data-cost-account-delete-anyway="CA-CIVIL"[^>]*disabled/);
   assert.match(host.innerHTML, /data-cost-usage-cancel/);
   assert.equal(posts.length, 0, `the pointer case posted ${JSON.stringify(posts)}`);
+});
+
+
+/** A mount that records its click handler, so the draft-opening path is witnessable without a browser. */
+function interactiveHost(pointer: string | null): {
+  host: { innerHTML: string };
+  click: (dataset: Record<string, string>) => void;
+  gets: string[];
+  settle: () => Promise<void>;
+} {
+  const accounts = [
+    { ...ACCOUNT, account_id: "CA-CIVIL", name: "Civil", is_default: false, revision: 1 },
+    { ...ACCOUNT, account_id: "CA-SUB", name: "Subcontract", is_default: false, revision: 1 },
+  ];
+  const gets: string[] = [];
+  const listeners: Record<string, (event: unknown) => void> = {};
+  const host = {
+    dataset: {} as Record<string, string>,
+    innerHTML: "",
+    addEventListener: (type: string, handler: (event: unknown) => void) => {
+      listeners[type] = handler;
+    },
+    querySelectorAll: () => [] as unknown[],
+    querySelector: () => null,
+  };
+  const transport = {
+    async get(path: string) {
+      gets.push(path);
+      if (path.startsWith("/api/projects/") && !path.includes("/cost")) {
+        return pointer === null
+          ? { ok: false, error: { code: "PROJECT_UNREADABLE", retryable: false, message_key: "x", available_actions: [] } }
+          : { ok: true, data: { project: { default_cost_account_id: pointer } } };
+      }
+      if (path.includes("/expenses")) {
+        return { ok: true, data: { contract_version: COST_API_VERSION, expenses: [] } };
+      }
+      return { ok: true, data: { contract_version: COST_API_VERSION, cost_accounts: accounts } };
+    },
+    async post() {
+      return { ok: true, data: {} };
+    },
+    async patch() {
+      return { ok: true, data: {} };
+    },
+    async delete() {
+      return { ok: true, data: {} };
+    },
+  } as unknown as ApiTransport;
+
+  mountWorkspaceExpensesPage(host as unknown as HTMLElement, {
+    transport,
+    context: CONTEXT,
+    locale: "en",
+    canWrite: true,
+    activities: [],
+    wbsNodes: [],
+  });
+
+  const click = (dataset: Record<string, string>): void => {
+    const element = { dataset, closest: (selector: string) => {
+      const name = selector.match(/\[data-([a-z-]+)\]/)?.[1];
+      if (!name) return null;
+      const key = name.replace(/-([a-z])/g, (_m, letter: string) => letter.toUpperCase());
+      return key in dataset ? element : null;
+    } };
+    listeners.click?.({ target: element });
+  };
+  const settle = async (): Promise<void> => {
+    for (let pass = 0; pass < 60; pass += 1) await Promise.resolve();
+  };
+  return { host, click, gets, settle };
+}
+
+test("the new-expense draft opens on the project's default cost account", async () => {
+  // Help: "This cost account will be used for resource assignments to activities and project expenses in the
+  // open project" (pages.txt:14019-14020). The form shows the account a new row would get, read when the
+  // draft opens rather than carried from the last save, because the same Help note makes the setting
+  // forward-only (:14030-14032).
+  const page = interactiveHost("CA-SUB");
+  await page.settle();
+  page.click({ expenseAction: "new" });
+  await page.settle();
+  assert.ok(
+    page.gets.includes(`/api/projects/${CONTEXT.project_id}`),
+    `the draft never read the project record: ${page.gets.join(",")}`,
+  );
+  assert.match(page.host.innerHTML, /<option value="CA-SUB" selected>/);
+  assert.match(page.host.innerHTML, /data-cost-default-source/);
+});
+
+test("a default this register cannot name leaves the new-expense draft empty", async () => {
+  // The project pointer is validated against the P6 cost-account master
+  // (application/project_lifecycle.py:1275-1289 -> p6_cost_account_repository.py:144-158), so it can hold an
+  // id the Expenses list has never had. A phantom suggestion would be worse than none: the server applies the
+  // same rule and stores the expense with no cost account.
+  const unknown = interactiveHost("CA-GONE");
+  await unknown.settle();
+  unknown.click({ expenseAction: "new" });
+  await unknown.settle();
+  assert.ok(!unknown.host.innerHTML.includes("data-cost-default-source"), "the note named an unknown account");
+  assert.match(unknown.host.innerHTML, /<option value="">No cost account<\/option>/);
+
+  // Help's Clear on the Defaults page (:35749) is the same shape: no pointer, no prefill.
+  const cleared = interactiveHost("");
+  await cleared.settle();
+  cleared.click({ expenseAction: "new" });
+  await cleared.settle();
+  assert.match(cleared.host.innerHTML, /<option value="">No cost account<\/option>/);
+  assert.ok(!cleared.host.innerHTML.includes("data-cost-default-source"), "the note survived the clear");
+
+  // A project record that cannot be read is not an invitation to guess either.
+  const unreadable = interactiveHost(null);
+  await unreadable.settle();
+  unreadable.click({ expenseAction: "new" });
+  await unreadable.settle();
+  assert.ok(!unreadable.host.innerHTML.includes("data-cost-default-source"), "the note appeared on a failed read");
+});
+
+test("fetchProjectDefaultCostAccount reads only the project record's own field", async () => {
+  const answer = (data: unknown, ok = true): ApiTransport =>
+    ({
+      async get() {
+        return ok ? { ok: true, data } : { ok: false, error: { code: "X", retryable: false, message_key: "x", available_actions: [] } };
+      },
+    } as unknown as ApiTransport);
+  assert.equal(await fetchProjectDefaultCostAccount(answer({ project: { default_cost_account_id: " CA-1 " } }), CONTEXT), "CA-1");
+  assert.equal(await fetchProjectDefaultCostAccount(answer({ project: {} }), CONTEXT), "");
+  assert.equal(await fetchProjectDefaultCostAccount(answer({}), CONTEXT), "");
+  assert.equal(await fetchProjectDefaultCostAccount(answer(null, false), CONTEXT), "");
 });

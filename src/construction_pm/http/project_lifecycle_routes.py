@@ -6471,6 +6471,10 @@ class ProjectLifecycleHttpRoutes:
                                     context=auth,
                                     actor_id=session.user_id,
                                     occurred_at=now,
+                                    # Help applies the project's default cost account to new expenses
+                                    # (:14019-14020), so the pointer is read at the insert, not stored on
+                                    # the row.
+                                    project_default_account_id=_cost_default_account(),
                                 ))
                             if method == "GET" and len(parts) == 2 and parts[0] == "expenses":
                                 return _cost_reply(self._cost_api.read_expense(
