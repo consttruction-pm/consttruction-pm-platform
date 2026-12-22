@@ -1736,7 +1736,7 @@ transport table's `production_composition.py:1007-1053`, which never held the MC
   closing it needs a job-status read id, which is a new capability rather than a wire; (3) a `str`-typed
   revision is refused before submission rather than normalised, because the register's single-flight
   fingerprint hashes a number and a string would queue a run the operator's own click does not recognise
-  (`:736-745`, `http/project_lifecycle_routes.py:10958`); (4) the Arabic vocabulary cost above; (5) closed by
+  (`:736-745`, `http/project_lifecycle_routes.py:11090` on the turn door, `:11278` on the execute door); (4) the Arabic vocabulary cost above; (5) closed by
   the landing below, and only by it: #2690 merged as squash `ffbed0a2b` with all nine check rows green on the
   pinned head, and the tree equality proved. The status word does not move on that account — gap 6 is what
   holds `LIVE_VERIFIED`, and a merge does not boot a runtime.
@@ -1922,7 +1922,7 @@ The census armed on that head reported **5** green rows and three red ones — `
 `test (3.13)`, one workflow run (51044008861) with one failing statement in each:
 `tests/test_ai_action_schedule_tools.py::test_the_preview_composition_registers_the_comparison_read`, at
 `1 failed, 12236 passed, 27 skipped` (1089.13s, 1121.72s, 611.29s). That test pins the whole booted preview
-catalog — the count assertion sat at `tests/test_ai_action_schedule_tools.py:774` — and it is the only assertion
+catalog — the count assertion sat at `tests/test_ai_action_schedule_tools.py:774` then and at `:779` here — and it is the only assertion
 on the tree that counts the composition instead of naming an id, which is precisely what this family's mount
 changes. The set it printed was the **63** the record above already carries, and the failure was reproduced
 locally before anything was edited (`1 failed in 52.82s`). The pin moved in `13bec659a`, where the comment now
@@ -1930,7 +1930,7 @@ says the number snapshots the whole catalog and is bumped by whichever family ad
 family's own claim stays the presence assertion above it. Nothing else on the tree pins a composition total: the
 capability-registration set (`tests/test_qoder_capability_registration.py:117-121`) is read over three tools the
 test builds by hand at `:105-109`, the risk tests derive theirs from `RISK_TOOL_NAMES`
-(`tests/test_ai_action_risk_tools.py:223`, with `:930` and `:1058` as subset reads), the deployed wiring test
+(`tests/test_ai_action_risk_tools.py:228` on this tree, `:223` on the one that record was written against, with `:939` and `:1067` as the subset reads that were `:930` and `:1058`), the deployed wiring test
 counts how often one id appears rather than the catalog
 (`tests/architecture/test_production_runtime_cost_wiring.py:342`), and the document family reads a subset
 (`tests/test_ai_action_document_tools.py:758`).

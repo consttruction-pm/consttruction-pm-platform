@@ -621,7 +621,7 @@ later ask can win — and `SCHEDULING_JOB_SNAPSHOT_NOT_FOUND`, which no later as
 guards carry the family's own codes (`AI_ACTION_SCHEDULE_CALCULATE_SESSION_REQUIRED` at `:704`,
 `..._SCOPE_MISMATCH` at `:713`), and a non-numeric session revision is refused before anything is submitted
 (`:736-745`): the assistant's context holds `str(context.revision)`
-(`http/project_lifecycle_routes.py:10958`) while the register's single-flight fingerprint hashes the
+(`http/project_lifecycle_routes.py:11090` on the assistant's turn door, `:11278` on the `/ai/actions/…/execute` door) while the register's single-flight fingerprint hashes the
 revision as a number, so a string would quietly queue a run the operator's own click does not recognise as
 the same calculation — a schedule calculated twice, reported as one.
 
@@ -740,18 +740,26 @@ validation. The gateway's `write` class is derived from the tools' own `create`/
 `service_binding=ai_action_runtime.propose:<id>` — is printed by the boot census gap 6 cites rather than
 asserted from this table.
 
-An accepted answer carries the eighteen register fields plus `contract_version`, with
-`derived_by_register` naming `score` and `exposure_level` as the register's own arithmetic, `read_back`
-reporting the revision the row landed on, `writes_performed`, `status_transitions`, `help_basis` and a
-`provenance` block (`service`, `service_contract`, `actor_id`, `idempotency_key`). An update adds
-`fields_written`, `revision_before`, `revision_after`, `reason` and `unchanged_fields`; `fields_written`
-is the patch *and* the status the register moved, not the patch alone, which is what
-`test_a_rating_patch_reaches_the_row_it_was_read_for` asserts against the row it read back.
+An accepted answer is the register's own row inside an eleven-key envelope
+([ai_action_risk_tools.py:1671-1692](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1671)): `contract_version`, `kind`,
+`register_contract`, `scope`, `risk`, `derived_by_register`, `read_back`, `writes_performed`,
+`status_transitions`, `help_basis`, `provenance` (`service`, `service_contract`, `actor_id`,
+`idempotency_key`). The `risk` object is the canonical API's serialization, seventeen fields plus its own
+`contract_version` ([risk_api.py:173-192](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/risk_api.py#L173)), which is why `score` and `exposure_level`
+appear there and are also named by `derived_by_register` as the register's arithmetic rather than the
+assistant's; `read_back` reports the revision the row landed on. An update adds five keys to the envelope
+(`fields_written`, `revision_before`, `revision_after`, `reason`, `unchanged_fields`, at
+[:1957-1963](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1957)) and a create adds two (`fields_written`,
+`idempotency_key_source`, at [:1794-1796](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1794)); on an update
+`fields_written` is the patch the caller named, and `unchanged_fields` is its complement inside
+`RISK_PATCH_FIELDS` — thirteen patchable fields, `RISK_CREATE_FIELDS` being those thirteen plus
+`risk_id` — which is what `test_a_rating_patch_reaches_the_row_it_was_read_for` asserts against the row it
+read back.
 
 Refusals are the canonical service's, measured rather than transcribed. A duplicate `risk_id` raises a
 plain `RiskPersistenceError`, which `error_dto` files as `validation` / `RISK_ALREADY_EXISTS`
 (non-retryable) and which the window answers **400** through `_risk_reply`
-([http/project_lifecycle_routes.py:6775-6786](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/http/project_lifecycle_routes.py#L6775)); the
+([http/project_lifecycle_routes.py:6791-6802](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/http/project_lifecycle_routes.py#L6791)); the
 assistant reports the same code, so the two doors agree, and the id belongs to the register rather than
 to the proposal. A viewer asking for a write gets `RISK_PERMISSION_DENIED` under `authorization`
 (403); a blank idempotency key is `INVALID_RISK_IDEMPOTENCY_KEY`; reusing a key on a different body is

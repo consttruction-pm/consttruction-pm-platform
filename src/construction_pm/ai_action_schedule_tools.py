@@ -730,7 +730,7 @@ def build_schedule_calculate_tool(
         # different loudness. The loud one: the snapshot bind builds a ``BackendScope`` from it,
         # which refuses anything but an int (backend_p0/models.py:32-33). The quiet one, and the reason
         # a careless fix would survive: the assistant's context carries ``str(context.revision)``
-        # (project_lifecycle_routes.py:10958) and the single-flight fingerprint hashes the revision,
+        # (project_lifecycle_routes.py:11090 on the turn door, :11278 on the execute door) and the single-flight fingerprint hashes the revision,
         # so a string would queue a run the operator's own click does not recognise as the same
         # calculation -- a schedule calculated twice, reported as one.
         revision_text = str(context.project_revision_id).strip()

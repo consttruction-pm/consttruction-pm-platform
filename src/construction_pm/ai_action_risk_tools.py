@@ -1744,7 +1744,7 @@ def build_risk_create_tool(
         if isinstance(stored, Mapping) and not stored.get("code"):
             # A plain RiskPersistenceError reaches error_dto as category "validation" (measured:
             # {'code': 'RISK_ALREADY_EXISTS', 'category': 'validation', 'retryable': False}), which
-            # _risk_reply answers 400 (project_lifecycle_routes.py:6775-6786), and so does the
+            # _risk_reply answers 400 (project_lifecycle_routes.py:6791-6802), and so does the
             # assistant. The id belongs to the register, not to the proposal.
             raise AIActionRuntimeError("RISK_ALREADY_EXISTS")
         code = str(stored.get("code")) if isinstance(stored, Mapping) else ""
