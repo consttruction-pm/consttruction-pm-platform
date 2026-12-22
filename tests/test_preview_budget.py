@@ -179,3 +179,120 @@ def test_preview_budget_persists_lines_changes_funding_and_summary(tmp_path: Pat
             reopened.close()
     finally:
         runtime.close()
+
+
+def _months(first: str, count: int) -> list[str]:
+    year, month = int(first[:4]), int(first[5:7])
+    return [
+        f"{year + (month - 1 + index) // 12:04d}-{(month - 1 + index) % 12 + 1:02d}"
+        for index in range(count)
+    ]
+
+
+def _spend(month: str, revision: int) -> dict:
+    return {
+        "currency": "USD",
+        "month": month,
+        "spending_amount": "1000.00",
+        "benefit_amount": "50.00",
+        "expected_revision": revision,
+        "reason": "preview spending plan",
+    }
+
+
+def test_preview_served_spending_plan_carries_the_currency_query(tmp_path: Path) -> None:
+    """The tab's read is per currency, and only the WSGI layer can lose that.
+
+    The client asks `spending-plan?currency=USD` (workspace-budget.ts:512) and refuses a body whose
+    currency is empty (parseSpendingPlan -> INVALID_SPENDING_PLAN_GRID), so a route-level test that
+    builds its own environ cannot see the defect: the adapter strips the query off PATH_INFO and
+    re-attaches it only for the paths it knows about. This drives the served app exactly as the
+    browser does, for the persona that records and the persona that only views (Help v26
+    pages.txt:42221-42224, printed p. 62 of 79).
+    """
+    runtime = open_preview_runtime(tmp_path / "preview-spend.sqlite3", reset=True)
+    try:
+        planner = runtime.sessions.create(DEMO_USERS_BY_ROLE["planner"])
+        viewer = runtime.sessions.create(DEMO_USERS_BY_ROLE["viewer"])
+
+        # Help's tab plans spending against budgeted funds (:14373-14375), so a currency the
+        # project does not yet use is refused. Give the preview project a USD line first.
+        status, body = _request(
+            runtime.app, "POST", f"{BUDGET}/lines", body=_line(), cookie=planner.session_id
+        )
+        assert status == 200, body[:300]
+
+        status, body = _request(
+            runtime.app, "GET", f"{BUDGET}/spending-plan?currency=USD", cookie=planner.session_id
+        )
+        assert status == 200, body[:300]
+        grid = json.loads(body)
+        window = grid["window"]
+        assert grid["contract_version"] == "p6-budget-api.v1"
+        assert grid["currency"] == "USD", "the served read lost ?currency= on the way to the route"
+        assert grid["project_start_date"] == "2026-09-21"
+        assert window["month_count"] == 52 and len(grid["months"]) == 52
+        assert window["first_month"] == "2026-06" and window["last_month"] == "2030-09"
+        assert [item["month"] for item in grid["months"]] == _months("2026-06", 52)
+        assert all(item["spending_amount"] is None and item["revision"] == 0
+                   for item in grid["months"])
+
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BUDGET}/spending-plan",
+            body=_spend("2026-06", 0),
+            cookie=planner.session_id,
+        )
+        assert status == 200, body[:300]
+        assert json.loads(body) == {
+            "contract_version": "p6-budget-api.v1",
+            "month": "2026-06",
+            "spending_amount": "1000.00",
+            "benefit_amount": "50.00",
+            "revision": 1,
+        }
+
+        # Help's tab is opened to "view or record spending", so the Viewer must get the same
+        # 52-column grid back, with the typed cell and the currency still named.
+        status, body = _request(
+            runtime.app, "GET", f"{BUDGET}/spending-plan?currency=USD", cookie=viewer.session_id
+        )
+        assert status == 200, body[:300]
+        viewed = json.loads(body)
+        assert viewed["currency"] == "USD" and len(viewed["months"]) == 52
+        assert viewed["months"][0] == {
+            "contract_version": "p6-budget-api.v1",
+            "month": "2026-06",
+            "spending_amount": "1000.00",
+            "benefit_amount": "50.00",
+            "revision": 1,
+        }
+        assert sum(1 for item in viewed["months"] if item["spending_amount"] is None) == 51
+
+        status, body = _request(
+            runtime.app,
+            "PUT",
+            f"{BUDGET}/spending-plan",
+            body=_spend("2026-06", 0),
+            cookie=viewer.session_id,
+        )
+        assert status == 403, body[:300]
+
+        status, body = _request(
+            runtime.app, "GET", f"{BUDGET}/summary", cookie=viewer.session_id
+        )
+        assert status == 200, body[:300]
+        usd = json.loads(body)["currencies"][0]
+        assert (usd["total_spending_plan"], usd["total_benefit_plan"]) == ("1000.00", "50.00")
+
+        status, body = _request(
+            runtime.app,
+            "GET",
+            f"{BUDGET}/spending-plan/USD/2026-06/history",
+            cookie=viewer.session_id,
+        )
+        assert status == 200, body[:300]
+        assert [event["event_type"] for event in json.loads(body)["events"]] == ["created"]
+    finally:
+        runtime.close()

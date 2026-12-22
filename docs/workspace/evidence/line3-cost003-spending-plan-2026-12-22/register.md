@@ -1,8 +1,8 @@
 # Line 3 - COST-003: Help's monthly Spending Plan tab and the Budget Summary equations it feeds (unit 14)
 
 Date: 2026-12-22. Line 3 (Help v26 audit and coverage matrix). Branch `feat/line3-cost003-spending-plan`,
-based on `bcd1904bd` (this branch's two unit commits folded over origin/main after PR #2678 landed main at
-`68928b603`, and after the row-shape gate landed at `1978fa6fe`).
+folded over origin/main after PR #2678 landed main at `68928b603`, after the row-shape gate landed at
+`1978fa6fe`, after PR #2680 landed the placement gate at `450f5ab21`, and after `27b643893`.
 
 ## Help v26 basis
 
@@ -102,35 +102,78 @@ code cannot support. `current_variance`, which Help defines without EPS at `:396
   register returned `status=200`, `WINDOW {"first_month": "2026-06", "last_month": "2030-09",
   "month_count": 52}`, `MONTHS n=52`, and a PUT against an empty register returned
   `status=400 SPENDING_PLAN_CURRENCY_UNKNOWN` - the refusal is real, not asserted.
-- Matrix gates on the final tree: `tests/test_matrix_row_shape.py` **6 passed** (was 4 tests before this
-  unit), `ledger-verify-matrix.py` `main_rows=105 main_shape_problems=0`,
-  `history_rows=204 history_shape_problems=0`, `VERDICT=GREEN`, and
+- Matrix gates on the final tree: `tests/test_matrix_row_shape.py` **7 passed** on main's blob (see the
+  row-shape section below - this branch no longer ships its own copy of the placement gate),
+  `ledger-verify-matrix.py` `main_rows=105 main_shape_problems=0`,
+  `history_rows=218 history_shape_problems=0`, `VERDICT=GREEN`, and
   `build-help-coverage-matrix.mjs --check` still reports `974 Help topics`.
 
-## The row-shape repair folded into this unit
+## The served layer dropped the query - only the browser could see it
+
+Two dispatch runs of `line5-browser-witness.yml` on this branch came back red before this section existed:
+`50935474549` reported `spending columns at 1280x720: 0`, and `50940208929`, after the harness was widened to
+read the panel's own state instead of only the row count, reported
+`grid=false currency=USD notice=INVALID_SPENDING_PLAN_GRID`. The first reading was a render race, which the
+bounded wait (12 x 500 ms) removed; the second was a product defect, and it survived every python test in the
+suite because those tests build their own WSGI environ and set `QUERY_STRING` directly.
+
+Measured with `D:/Temp/line3-cost003/probe_served_grid.py`, which boots the same runtime behind `wsgiref` and
+asks the exact URL the client asks:
+
+```
+admin served GET status=200 contract='p6-budget-api.v1' currency=''(start empty? True) start='2026-09-21'
+        window={"first_month": "2026-06", "last_month": "2030-09", "month_count": 52} n_months=52
+        PARSER_WOULD_THROW=INVALID_SPENDING_PLAN_GRID reason=requiredText on ['currency']
+viewer served GET status=200 (identical)
+```
+
+A 200 with 52 correct months and an empty currency - the body `parseSpendingPlan` is right to refuse. The
+cause is one line up the stack: `src/construction_pm/http/wsgi.py:53` takes
+`path = urlsplit(raw_path).path`, which discards any query that arrived inside `PATH_INFO`, and then
+re-attaches `QUERY_STRING` only for an explicit allow-list of path families (`/budget/lines`,
+`/budget/funding`, `/cost/accounts`, ...). `/budget/spending-plan` had not been added, so
+`project_lifecycle_routes.py:6136` read `query.get("currency") or payload.get("currency", "")` and got `""`
+on a GET, which has no payload.
+
+Fix: the spending-plan family is on that allow-list (`src/construction_pm/http/wsgi.py`, with the Help
+citation at the clause). Witness:
+`tests/test_preview_budget.py::test_preview_served_spending_plan_carries_the_currency_query` drives the served
+preview app exactly as the browser does - planner GET with `?currency=USD`, the PUT on the bare path the
+client uses, viewer GET, viewer PUT refused 403, the summary the tab feeds, and the history path - and
+asserts `currency == "USD"` with all 52 named months from `2026-06` to `2030-09`. Control: with the two
+allow-list clauses neutered, that test fails on the `currency` assertion; restored, `tests/test_preview_budget.py`
+is **2 passed**. That is the shape of witness this unit was missing - a served read, not a route call.
+
+## The row-shape defect this unit found - landed by someone else, adopted here
 
 Unit 12's §2.1 row landed **between** that table's header and its separator (`...matrix.md:140` above
 `:141`), where Markdown renders nothing and `ledger-verify-matrix.py`, which starts at header + 2, cannot
 see it. Measured proof that it was invisible rather than merely untidy: that instrument reported
 `history_rows=202` before the repair and `history_rows=204` after it - the row only entered the count once
-it sat under its separator. `tests/test_matrix_row_shape.py` gained `header_positions()` plus two tests:
-the whole-file placement assertion, and a planted control (header, well-shaped row, separator) that asserts
-the row is caught by the placement check **and** that `census()` finds no violation - so the new check
-cannot be replaced by the existing cell-count check. The patch script
-(`D:/Temp/line3-cost003/patch_matrix_cost003.py`) refuses to write unless each anchor appears exactly once,
-the separator sits under its header, and every edited row keeps its table's cell count (4 for §2.1, 6 for
-requirement line 94); it is idempotent-guarded on both the new row and the new line-94 clause.
+it sat under its separator.
 
-## Not claimed: the browser walk is still open
+The gate that now ships is **not** this branch's. PR #2680 landed an equivalent placement check on main at
+`450f5ab21` ("make the matrix gate require a delimiter on the second line of the block") and repaired the
+same unit-12 row there. Following the align-to-main rule, this branch adopts main's
+`tests/test_matrix_row_shape.py` blob (7 tests, identical to `450f5ab21`) rather than landing a second copy
+of the same check, and keeps only its own matrix edits: the reworded COST-003 requirement row and this
+unit's §2.1 row. No authorship of the shipped gate is claimed here.
+
+The patch scripts stay honest about what they write: `patch_matrix_cost003.py` refuses to touch the file
+unless each anchor appears exactly once, the separator sits directly under its header, and every edited row
+keeps its table's cell count (4 for §2.1, 6 for requirement line 94); it is idempotent-guarded on both the
+new row and the new line-94 clause, and re-runs after each fold rather than carrying a stale blob.
+
+## Not claimed yet: a green browser walk
 
 `apps/web/e2e/budget-v26.mjs` gained scenarios 12-14 for this tab (summary overflow measured on the scroll
 wrap plus the 52-row assertion; a Project-administrator leg that types one month and re-reads the Budget
 Summary; a viewer read-only leg), and `node --check` passes. It is **not** exercised by pull-request CI:
 `.github/workflows/line5-browser-witness.yml` is `workflow_dispatch`-only and auto-plans from
-`git diff --name-only BASE HEAD -- 'apps/web/e2e/*-v26.mjs'`. A dispatch with `sha=<head>` and
-`harness=budget-v26.mjs` is the remaining step; until it returns, no browser figure is stated here and no
-live-browser witness is claimed. The local alternative is gated by roughly 2.5 GB of free RAM on this
-host.
+`git diff --name-only BASE HEAD -- 'apps/web/e2e/*-v26.mjs'`. Two dispatches on this branch returned red and
+are reported above rather than smoothed over; a third dispatch on the final head is the step that either
+closes this claim or keeps it open, and no browser figure is stated here until one comes back green. The
+local alternative is gated by roughly 2.5 GB of free RAM on this host, against about 1.9 GB available.
 
 ## Residuals and status
 
