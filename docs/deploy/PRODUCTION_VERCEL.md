@@ -10024,3 +10024,182 @@ main's first parent lacks; screenshots stay in the CI artifact. Two things this 
 *No stored period interval* reasons (`workspace-usage-spreadsheet-options.ts:392, :401`) are modelled in the
 oracle but unreachable through the dialog while a stored start exists, so they are certified arithmetically
 rather than in the browser; and this harness reads `#cp-usage-top` only, which is what row 85's pane is.
+
+## 2026-12-22 — the assistant's document and audit reads are witnessed through the panel in a served preview
+
+**What this row witnesses.** #2615 (`42503c5ec`) shipped `document.search`, `document.read` and
+`document.version`, and #2621 (`feb77b0d2`) shipped `audit.read`, both as assistant tools the conversation
+panel can call. Row 86 named this coverage twice: its Limits said the four tools "have no `apps/web/e2e`
+harness at all" (`docs/deploy/PRODUCTION_VERCEL.md:9824-9826`), and its closing paragraph repeated them as
+"what remains unwitnessed on this line": "the assistant document tools (`42503c5ec`, #2615), `audit.read`
+(`feb77b0d2`, #2621), SC-41's deletion tests (`822a80c39`, Python-only today)" (`:9887-9888`). Until now the
+record for those four tools was Python-only: `tests/test_preview_ai_assistant_turn.py` and
+`tests/test_ai_assistant_orchestration.py` drive the orchestrator in-process. One browser witness does already
+open this panel - `apps/web/e2e/assistant-native-witness.mjs`, whose surface map names
+`[data-rail-action="assistant"] -> #cp-ai-assistant-chat` - but what it types is `/activity.create`,
+`/wbs.tree`, `/risk.identify`, `/risk.register_read`, `/team.task_read` and `/no.such`, so no document or
+audit command ever leaves its keyboard, and `git grep -l "ai/assistant/turn" ffeb5979d -- apps/web/e2e`
+names that single file. This row is the harness that drives the four tools through a real Chromium against a
+served preview, typing into `#cp-ai-assistant-chat`, with every turn captured from the browser's own network
+traffic.
+
+**Help authority, and where Help is silent.** The document semantics come from Chapter 6's *Document Library*
+topic - printed p. 54 of 61 at `docs/reference/help/engineering-v26/pages.txt:17303` (footer), the add-record
+view at `:17332`, status and category designations at `:17343-17349`, private/public location references at
+printed p. 55 `:17361`/`:17367-17372`, the work-product rule at `:17385-17393` and the Deliverable checkbox at
+`:17396-17399` - and from Chapter 16's *WP & Doc Details* window, printed pp. 78-79 of 79 at `:43026`,
+`:43064` and `:43089`, whose customize-columns/group/sort/filter sentence is `:43043-43046` and whose
+selected-record sentence is `:43047-43049`. **Help v26 is silent on the assistant layer itself**:
+`grep -ic assistant docs/reference/help/engineering-v26/pages.txt` answers 0, so there is no chapter that says
+what a conversational read must show, cite or refuse. That silence is recorded as gap G-10 rather than
+invented around, and the row's claims are decided under roadmap #2125 §4 (authorized history and execution
+evidence) plus the shipped contracts (`ai-assistant-turn.v1`, `ai-document-tools.v1`,
+`ai-audit-history.v1`) and the owner's standing directive of 2026-12-22 to decide Help-silent rows on that
+basis and keep moving. The document-tool halves above are therefore anchored to Help; the panel, the rail, the
+notice and the ledger are anchored to source and are cited as such throughout.
+
+**What lands.** `apps/web/e2e/assistant-document-audit-v26.mjs` (1455 newline-terminated lines, blob
+`cf851eadffd`, contract `cubi-assistant-document-audit-v26.v1`) and the row-88 section of
+`apps/web/e2e/harness-selectors.test.mjs` (+127 lines, insertions only, blob `166697bb712`), 7 scenarios, and
+this register row. Nothing under `apps/web/src` or `src/construction_pm` moves: `git diff --name-only
+ffeb5979d fe39e1ee0` names exactly those two e2e paths.
+
+**What the seven scenarios prove**, each recorded in the artifact and each failing the run if its own
+assertion does not hold. 01 - the served registry composes exactly the four reads (62 tools, all four
+present, 0 write-shaped document tools), each shipped schema is the one the harness reads out of the Python
+source, and the panel is one usable form reached through the rail: open, closed and reopened by clicking
+`[data-rail-action="assistant"]`, with the transcript `role="log"`, an empty state, a privacy line and zero
+lines before the walk asks for one. 02 - `/document.search {}` answers 200 `kind:"answer"` with an executed
+read proposal, returns all three seeded records, and its rows agree field-for-field with
+`GET /api/projects/preview-rps-01/documents`; every `content_hash` equals an independent SHA-256 over the
+exact bytes uploaded (or, for a declared record with no upload, over the declared rule); the painted line
+equals the reply the wire carried and equals what the rendering rule computes from the payload; and the read
+notice cites the server's own proposal id. 03 - six legs over the same register: `search: "gamma"` narrows
+to the one titled record, `resource_type` and `deliverable` return 1 and 2 rows the register agrees with, an
+unassigned `status` answers a *verified* zero (`count: 0`, `truncated: false`, `refusal: null`) rather than the
+whole library, a phrase that exists only inside the uploaded bytes matches nothing - and the leg asserts its
+own premise, that the phrase is in the bodies and in no title or id - so the search is proven not to be full
+text, and `limit: 2` is an honest window: the first two rows in the REST order with `truncated: true`.
+04 - `document.read` answers the selected record with the
+register's own row - Help's *WP & Doc Details* fields - and a missing `DOC-88-ZZZ` is refused *inside* a
+recorded read: `refusal.code = DOCUMENT_NOT_FOUND` on a 200 whose proposal still executed. 05 -
+`document.version` lists the two append-only revisions the uploads stored, newest facts intact (46 bytes at
+record revision 2, 60 bytes at record revision 3), each hash recomputed independently, the record's current
+hash equal to the latest version's, and a record that never had an upload answers
+`version_count: 0, latest_version: null, versions: []` with no refusal. 06 - `audit.read` pages the same
+`cubi_audit_event` register the REST route serves, newest first (ids 4, 3, 2, 1: `activity.update`,
+`activity.create`, two `baseline.capture` rows that keep their `detail.baseline_id`), `limit: 2` returns the
+newest two with `truncated: true`, and the assistant's own reads add nothing: the register reads 4 rows
+before the extra document read and 4 after. 07 - three malformed payloads are refused with their own codes
+(`DOCUMENT_READ_PAYLOAD_INVALID:title`, `DOCUMENT_SEARCH_PAYLOAD_INVALID:title`, `AUDIT_LIMIT_INVALID`), each
+400 predicted by the same-scanned contract before the server was asked, the unknown write-shaped command
+`/document.create` clarifies without a record and lists the four witnessed commands, the stale guard is
+measured as a pair (accepted at the register's revision, 409 `AI_ASSISTANT_STALE_REVISION` one past it,
+twice), the panel paints refusals without adding a transcript line, and the ledger closes
+`assistantTurns=18 browserTurnWrites=18 browserSessionWrites=1 browserDataWrites=0 seedWrites=10`,
+`api5xx=0 exceptions=0 consoleErrors=0 unclaimedApiFailures=0` with a second session still reading project
+revision 7.
+
+**The oracle is written twice, and the second copy is independent.** Three oracles, each stated in the
+harness and each re-derived from the source it describes. The reply renderer: the Python rule
+(`ai_assistant_orchestration.py:44-64`, `json.dumps(..., sort_keys=True, separators=(",", ":"))` into
+`${command}: ${body}`, clipped to 3,997 characters plus `...` at `MAX_ASSISTANT_REPLY_CHARS = 4_000` `:18`)
+is reimplemented as `replyFor()` in JavaScript, and every painted line in scenarios 02-06 is asserted against
+it, not against a copy of prose. The content hash: `declaredHash()`/`bodyHash()` are SHA-256 in node over the
+exact uploaded bytes, computed before the request is sent, and compared to the register's `content_hash` in
+02, 04 and 05. The command surface: `apps/web/e2e/assistant-contract.mjs` reads the shipped `input_schema`
+blocks out of `src/construction_pm/ai_action_*.py` and predicts, per command, whether it is schema-valid, so
+07's refusals are predicted *before* the server answers and `harness-selectors.test.mjs` pins the scan itself
+with a mutation control.
+
+**Two behaviours the source does not advertise, measured before they were asserted.** The rail's
+`aria-expanded` mirror is not durable state: `main.ts:7626-7637` toggles the details element, then paints the
+attribute on the button and moves focus to the summary, while `workspace-toolbar-view.ts:105` rebuilds that
+button from a template that emits `aria-pressed` for an active command and never `aria-expanded`, and
+`workspace-toolbar-registry.ts:392` gives `action.assistant` no `active` predicate, so the command is never
+active. A scratch decay probe over four toggles found the paint present in the click's own task every time and
+then timing-dependent: gone by ~700 ms on two of the four, intact past 3000 ms on the other two, while both of
+this harness's green runs recorded it still painted at the 700 ms and 2500 ms mirrors. So the harness clicks
+and reads inside one evaluate, asserts the invariant the source can guarantee -
+the mirror is either absent or agrees with the panel, never wrong - and records the survival window instead of
+claiming it (`report.rail_mirror.samples`). The transience itself is booked as a gap for the toolbar-owning
+line rather than repaired here. And the turn's `language` field is the language of the *sentence*, not of the
+request: a typed `/command {json}` line is parsed by `ai_assistant_orchestration.py:119-181`, which returns
+the parsed turn without a language, whose declared default is `None` at `:95`, so the executed answer echoes
+`language: null` - measured on the served route for `document.search`, `document.read`,
+`document.version` and `audit.read` alike. Scenario 02 asserts that null and pairs it, on the same route, with
+a spoken request ("what can you do?") that answers `clarification`/`CAPABILITIES` and echoes `language: "en"`
+through `_understand` → `resolve_request` (`intelligence/language/resolver.py:864-866`), so the field is shown
+to be alive rather than dead. Nothing on the client reads it today: the panel's direction comes from its own
+locale (`ai-assistant-chat.ts:231`).
+
+**What the local rehearsals found, and each time it was the harness.** Seven boots of this harness were spent
+on the tree before this row could be booked - run1 to run7, the seventh green - and every red was a claim this
+file made, not a product defect. The first boot
+exited (`PREVIEW_RUNTIME_EXITED {"code":1}`) with the D: volume at 68 KB free; `TMP`/`TEMP` moved to C: for
+every run after. The second answered `PREVIEW_DID_NOT_START: fetch failed` while three background scans
+thrashed that full disk - a cold managed boot measures 41 s on this host, and the window cleared once the
+scans ended. run3 went 0/7 on `the rail does not mirror the panel: null` because the harness read the mirror
+after `sleep(600)` and two intervening awaits, by which time the toolbar had rebuilt the button. run4 moved to
+a same-task read and went 0/7 on `the rail does not close the panel it opened`, which is what proved the
+survival window is timing-dependent rather than constant, and produced the invariant above. run5 passed 01 and
+failed 02 on `the turn answered 200 null ai-assistant-turn.v1`, which is how the `language: null` behaviour
+above was found - and the assertion message itself was the second bug, because it named three of the five
+fields it tested. run6 passed 01-04 and failed 05 on `the painted zero reads`, where the harness expected
+`"latest_version":null` to sit beside `"version_count":0` in a line that is *sorted* JSON: the key order is
+`contract_version, document_id, kind, latest_version, provenance, refusal, status, version_count, versions`,
+so `latest_version` is separated from the counters by `provenance`. Both halves of the zero are asserted
+separately now. run7 passed 7 of 7. Five scratch probes stood between those runs, and each answer shaped a claim:
+abrowser-free payload scanner, a boot probe that measured the 41 s cold start, two rail probes that produced
+the decay curve above, and a node-only turn probe that read the envelope straight off the served route and
+showed `language: null` before any browser was launched. A defect found while diagnosing, and fixed in the same
+commit: theartifact's `turns` array was built into the report literal before the walk, so it serialized empty even in a
+green run - `turnSummaries()` is now computed in the `finally`, next to `turnLedger`, and the local artifact
+carries 18 rows.
+
+**Static instruments, before the browser window was spent.** All measured on the head this row certifies:
+`node --check` exits 0; the harness's 8 `page.evaluate`/`page.waitFor` payloads parse through `new Function`
+with 0 failures (`payloads=8 failures=0`), which is what turns a would-be runtime `SyntaxError` timeout into
+a static refusal in seconds; `preflight-witness-hooks.mjs` answers `PREFLIGHT GREEN` over 211 dataset attributes
+with 2/2 attribute names, 1/1 `attr=value` pairs, 0/0 command ids and 2/2 API routes resolved;
+`node --test e2e/harness-selectors.test.mjs` passes 16 of 16, `e2e/witness-boot.test.mjs` 10 of 10 and
+`e2e/witness-control.test.mjs` 18 of 18; `tsc --noEmit` and `tsc -p tsconfig.test.json` both exit 0. No file
+under `apps/web/src` moved, so no bundle was rebuilt.
+
+**CI witness.** The first dispatch, run 51007626068 on `fe39e1ee0`, certified `verdict=GREEN status=passed
+scenarios=7 pass=7 fail=0 gitHead=fe39e1ee0 testedCodeSha=fe39e1ee0 capturedAt=2026-12-22T08:11:48.298Z`
+with `VERDICT ok artifacts=1 red=0 fixtures_skipped=0`. Plan job 08:10:38Z to 08:10:58Z, witness job
+08:11:04Z to 08:12:11Z, 17 steps. The artifact `assistant-document-audit-v26.mjs-witness-ci-51007626068`
+carries 2,007,875 bytes over 10 files: `witness.json` (33,502 bytes), the seven screenshots
+(`01-composed-panel.png` through `07-refusals-stale-clean-ledger.png`, 267,622 to 281,411 bytes each),
+`preview-server.log` (20,426) and the harness's own log (2,849). Scenario timestamps run 08:11:54.160Z (01),
+08:11:54.658Z (02), 08:11:58.410Z (03), 08:11:59.524Z (04), 08:12:00.448Z (05), 08:12:01.774Z (06),
+08:12:04.159Z (07). The runner's ledger is the local rehearsal's, field for field: `assistantTurns=18`,
+`browserTurnWrites=18`, `browserSessionWrites=1`, `browserDataWrites=0`, `seedWrites=10`, `projectRevision=7`,
+three documents and four audit rows, `api5xx=0`, `apiFailuresRaw=3`, `apiFailuresUnclaimed=0`, `exceptions=0`,
+`consoleErrors=0`; `turnLedger` answers `captured=18 answered=14 clarified=1 refused=3` over the four tools
+with `max_reply_chars=2040` and `clipped_replies=0`, and `toolContract.served_tool_count=62`. The rail record
+repeats on the runner exactly what this host recorded - `aria-expanded` `"true"` at the open click, `"false"`
+at the close click and `"true"` at the reopen, still `"true"` at both the 700 ms and the 2500 ms mirrors, and
+`aria_pressed_ever_painted=false` - which is the honest shape of the transience claim: every click paints the
+mirror in its own task, the survival window is a timing fact rather than a contract, and this row records the
+window instead of asserting it. All 18 `turns` rows are present in the artifact with `language: null` on every
+typed command, which is the `turnSummaries()` repair doing its job: the same artifact shape on the pre-fix
+head would have carried an empty list. This was the first dispatch and it needed no repair: rows 86 and 87
+spent two and three dispatches on the runner, while every correction here had already been paid for locally. The
+witness ran on the certified head, and the register commits stacked on it move nothing the runner executed:
+`git diff --name-only fe39e1ee0 HEAD` names only this file, and the harness blob at the branch tip is still
+`cf851eadffd`, so the bytes the runner typed into are the bytes that land.
+
+**Limits.** Anonymous reads only, no production writes, no platform-owner session, no secrets; no other
+line's file is modified - `harness-selectors.test.mjs` is appended to, not rewritten, and the code delta names no
+path outside `apps/web/e2e` (this register file aside). Screenshots stay in the CI artifact. This row does not
+close three things it
+measured: the rail's `aria-expanded` transience is the toolbar-owning line's to decide, not this line's to
+repair; the four tools' write-shaped siblings (`document.create/update/delete/upload`) remain unwitnessed
+because the preview registry does not offer them to the assistant at all, which 01 asserts rather than assumes
+(`write_shaped: 0`); and SC-41's deletion tests (`822a80c39`) are still Python-only. `docs/qa/
+CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` gains no row here: this line's register for witnessed harnesses is
+this file, and `scenario-register-row-sync.mjs` knows only the CB-5x/ACT-group specs it was built to re-score -
+row 87's harness is in neither list, and adding a row for this harness would mean editing line 5's instrument
+and register, which is outside this unit's scope.
