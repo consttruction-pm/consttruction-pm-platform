@@ -694,7 +694,19 @@ moved main under it, so they are collected here against the tree they were last 
 | #2696 | COV-01 | `bbdf8f26a` | `e400ea0b3` (squash) | `5e2d54b09` | `d0e25f52a3a1` = `e400ea0b3^{tree}` = `merge-tree 5e2d54b09 bbdf8f26a` | 4/4 |
 | #2698 | CB-60 | `72319e7f5` | `364919faf` (squash) | `0a6be81c9` | `4aaa06adac0e` = `364919faf^{tree}` = `merge-tree 0a6be81c9 72319e7f5` | 2/2 |
 | #2703 | WB-01 | `6ab33a41c` | `550fe9ccd` (squash) | `c7fddcb07` | `38eb327aee15` = `550fe9ccd^{tree}` = `merge-tree c7fddcb07 6ab33a41c` | 3/3 |
+| #2710 | CB-61 | `6b0a898e4` | `3567f156d` (squash) | `945c9f15a` | `8c4d31673db7` = `3567f156d^{tree}` = `merge-tree 945c9f15a 6b0a898e4` | 15/16 |
 | #2717 | CB-62a | `24ed318d7` | `f6a66983e` (squash) | `5302fffe8` | `2912fc6c0` = `f6a66983e^{tree}` = `merge-tree 5302fffe8 24ed318d7` | 7/8 |
+| #2727 | WB-02 | `ea6e3d852` | `014988bcd` (squash) | `0c5991f4b` | `87177a7a0a6f` = `014988bcd^{tree}` = `merge-tree 0c5991f4b ea6e3d852` | 2/2 |
+
+CB-61's and WB-02's rows were measured on the landed history after their merges, the way WS-009's was. CB-61: squash
+`3567f156d` has the single parent `945c9f15a`, `git merge-tree --write-tree 945c9f15a 6b0a898e4` returns
+`8c4d31673db74399edffb5873c5c0040e8fc07a6`, which is that commit's tree, and the landed diff is exactly the sixteen
+paths the branch shipped - fifteen of them blob-identical to head `6b0a898e4`. The sixteenth is
+`docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`, which two other lines rewrote between the branch head and the
+merge (`eee2568e0` against landed `4aa8a91a6`); every row this unit owns is present in the landed blob, which is what
+its landing proof asserted path by path rather than by line count. WB-02 is the clean shape: two paths
+(`apps/web/e2e/preview-e2e.mjs`, `apps/web/e2e/witness-boot.test.mjs`), both blob-identical, tree equality to the
+oid, and the remote branch deleted.
 
 CB-58's row was written when its own proof ran and is re-derived here rather than quoted: `git merge-tree --write-tree
 11c283e80 05e2ac3a5` returns `ad5b31f4bd26`, which is the tree `3ea8a896d` landed with, and the squash touches exactly
