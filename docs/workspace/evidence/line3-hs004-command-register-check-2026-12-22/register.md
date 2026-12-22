@@ -1,6 +1,6 @@
 # HS-004 - the command register's `--check` that could not fail (line 3, 2026-12-22)
 
-Unit: HS-004, the twenty-second unit of «خط ۳ — ممیزی Help و ماتریس پوشش». Branch `feat/line3-hs004-command-register-check`, cut from landed main `c2667181f` and rebased onto `dd29b554f` (HS-002's landing, #2716) once that merged; `git diff --name-only` between the two touches neither the registry, this tool, nor the command register, so every figure below holds on both trees. Head `45fd29796` when this file generated, plus the commit that lands it and the matrix row. No CI minutes and no browser: one audit instrument, one new gate, and the numbers the parity document counts.
+Unit: HS-004, the twenty-second unit of «خط ۳ — ممیزی Help و ماتریس پوشش». Branch `feat/line3-hs004-command-register-check`, cut from landed main `c2667181f` and rebased once onto HS-002's landing `dd29b554f` (#2716) and again onto `399839f07` (#2706, which is what made this PR re-publish): `git diff --name-only` between the cut and the current base touches neither the registry, this tool, nor the command register, so every figure below holds on both trees. The branch tip was `679377855` when this file generated, and the PR's squash commit is what lands it, named in the matrix row. No CI minutes and no browser: one audit instrument, one new gate, and the numbers the parity document counts.
 
 ## The finding
 
@@ -34,7 +34,7 @@ A check that cannot fail is the defect, so each leg is a control on a different 
 | registry drift | one command prepended to `TOOLBAR_COMMANDS` | exit 1, `CHECK FAILED`, stderr names `planted.check-only` | the check reads the registry, not its own output, and a reviewer can see what moved |
 | register drift | one row inserted into the `.tsv` | exit 1 | the file-side direction of the same drift |
 
-Then the third leg regenerates without `--check` and the check goes green again, which is the only way to show the refusal came from the registry and not from the fixture. `4 passed in 18.53s`
+Then the third leg regenerates without `--check` and the check goes green again, which is the only way to show the refusal came from the registry and not from the fixture. `4 passed in 11.70s`
 
 Two mistakes were made writing this file and both are recorded because they are the reason the fixture looks the way it does: the register is a sibling of the tool, not its child (`TOOL_REL / "cubi-command-register.tsv"` made `mkdir` hit a file), and the fixture probed with the bare tool, which rewrote LF into the CRLF copy and looked like drift. Probing with `--check` instead is also the evidence that the comparison normalises line endings, since the copy it checks is CRLF.
 
@@ -57,7 +57,7 @@ exit 1; cubi-command-register.tsv unchanged
 
 ## The parity document's numbers, then and now
 
-| claim | at CB-34's head (document) | measured on `dd29b554f` |
+| claim | at CB-34's head (document) | measured on `399839f07` |
 |---|---|---|
 | commands in the catalogue | 124 | **133** |
 | families | 23 | **24** |
@@ -81,7 +81,7 @@ Three commands the document listed as unconditional are no longer in that list, 
 140      0       tests/test_cubi_command_register_check.py
 
 $ py -m pytest tests/test_cubi_command_register_check.py -q
-4 passed in 18.53s
+4 passed in 11.70s
 
 $ node --check docs/qa/tools/v26-help-parity-audit/extract-cubi-commands.mjs
 (silent)
