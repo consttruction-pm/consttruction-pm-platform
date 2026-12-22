@@ -275,6 +275,12 @@ _V26_PAGES: dict[str, int] = {
     "project.edit_project_activity_codes": 490,
     "project.add_edit_delete_project_level_layouts": 492,
     "project.edit_project_details_except_costs": 488,
+    # "Delete Projects option … Determines whether the profile will enable users to
+    # delete, cut, and paste projects within the EPS node", read out of the committed
+    # text on the same page as "Add Projects option" (footer "Page 34 of 49", which is
+    # PDF p.488 of the committed engineering-v26 corpus; the sentence is
+    # pages.txt:26363). Chapter 8's matching box is p.68.
+    "project.delete_projects": 488,
     "global.add_resources": 482,
     "global.edit_resources": 482,
     "global.delete_resources": 482,
@@ -726,6 +732,19 @@ def route_privilege(
             route="PATCH /api/projects/<id>",
             help_page=PRIVILEGE_BY_KEY["project.edit_project_details_except_costs"].page,
             v26_page=_V26_PAGES["project.edit_project_details_except_costs"],
+        )
+    if len(segments) == 3 and verb == "DELETE":
+        # SC-41: "Delete Projects option - Determines whether the profile will enable
+        # users to delete, cut, and paste projects within the EPS node"
+        # (engineering-v26 pages.txt:26363, printed footer "Page 34 of 49", PDF p.488;
+        # Chapter 8's box is p.68). The catalogue carried this box with no route standing
+        # on it until the project delete path existed; DELETE /api/projects/<id> is that
+        # route, so the box is now the thing that decides.
+        return RoutePrivilege(
+            key="project.delete_projects",
+            route="DELETE /api/projects/<id>",
+            help_page=PRIVILEGE_BY_KEY["project.delete_projects"].page,
+            v26_page=_V26_PAGES["project.delete_projects"],
         )
     if len(segments) <= 3:
         return None

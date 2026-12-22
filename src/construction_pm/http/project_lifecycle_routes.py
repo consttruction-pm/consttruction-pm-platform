@@ -11566,6 +11566,37 @@ class ProjectLifecycleHttpRoutes:
                     },
                 )
                 return self._json(200, {"project": asdict(project)})
+            if method == "DELETE" and path.startswith("/api/projects/") and path.count("/") == 3:
+                project_id = path[len("/api/projects/"):]
+                if not project_id:
+                    return self._error(400, "PROJECT_ID_REQUIRED", "error.project.id_required")
+                # SC-41: Help v26 answers the source-delete question directly - "Q. What
+                # happens to the reflection when I delete the source project? A. The link is
+                # deleted from the source project field in the reflection" (pages.txt:15648-
+                # 15649, printed footer "Page 24 of 61") - and the profile box that lets anyone
+                # do it is "Delete Projects option … enable users to delete, cut, and paste
+                # projects within the EPS node" (pages.txt:26363, printed "Page 34 of 49").
+                # The lifecycle service has owned that behaviour since SC-40; this is the route
+                # that makes it reachable, so the answer can be witnessed rather than unit
+                # tested. Everything about the deletion is the service's decision: project-admin
+                # authority, the shared-reference refusal, and the repository's own
+                # can-this-store-delete answer. The matrix box is spent upstream in
+                # ``privilege_gates.route_privilege``.
+                actor_user_id = self._api.get_session(session_id, now=now).user_id
+                result = self._api.delete_project(session_id, project_id, now=now)
+                self._record_audit(
+                    tenant_id=str(result.get("tenant_id", "")),
+                    project_id=project_id,
+                    actor_user_id=actor_user_id,
+                    action="project.delete",
+                    entity_kind="project",
+                    entity_id=project_id,
+                    detail={
+                        "project_id": project_id,
+                        "removed": result.get("removed") or {},
+                    },
+                )
+                return self._json(200, {"deleted": True, "result": result})
             return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
         except SessionError as exc:
             return self._error(401, _stable_error_code(exc, "SESSION_INVALID"), "error.session.invalid")
@@ -11628,6 +11659,15 @@ class ProjectLifecycleHttpRoutes:
                 return self._error(409, code, "error.project.checkout_conflict")
             if code == "PROJECT_STATUS_READBACK_MISMATCH":
                 return self._error(500, code, "error.project.status_readback")
+            if code == "PROJECT_SHARED_REFERENCE_READ_ONLY":
+                # Nothing was deleted and the project stays exactly where it was. The
+                # refusal is about the data's nature rather than a missing grant, which is
+                # the same reading the scenario menu takes (DEC-013).
+                return self._error(403, code, "error.authorization.denied")
+            if code == "PROJECT_DELETE_UNAVAILABLE":
+                # A composition whose project store cannot delete: saying so with 503 keeps
+                # the project present instead of pretending a half-removal succeeded.
+                return self._error(503, code, "error.resource.unavailable")
             return self._error(400, code, "error.project.lifecycle")
         except (ValueError, json.JSONDecodeError) as exc:
             return self._error(
