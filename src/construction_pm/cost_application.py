@@ -234,14 +234,17 @@ class CostApplicationService:
     ) -> dict[str, object]:
         """Help's "Select Replacement Account" branch, then the delete.
 
-        The dialog itself is Help's, including the default case: :30165-30166 shows it for an account that
-        "has current activity assignments or is a project's default cost account", and :30167-30168 makes
-        "Select Replacement Account" the branch that reassigns. The project default is still refused here
-        rather than rewritten: ``default_cost_account_id`` lives on the project record and is guarded by
-        that register's own expected revision (``application/project_lifecycle.py:941-947,1275-1289``), and
-        this unit does not write another register's row from the cost transaction. Help's own Defaults page
-        is where that pointer changes, so the refusal names the page instead of clearing the pointer in
-        secret - the deviation from :30169-30170, which deletes without reassigning, is deliberate.
+        The dialog is Help's, including the default case: :30165-30166 shows it for an account that "has
+        current activity assignments or is a project's default cost account", and :36004-36013 is the matching
+        dictionary entry - the "Select Replacement Cost Account dialog box" is used "when you want to delete a
+        cost account that is the project default cost account or has activity assignments", where "Select:
+        Reassigns the deleted cost account's assignments to the selected cost account". The project default is
+        still refused here rather than rewritten: ``default_cost_account_id`` lives on the project record and is
+        guarded by that register's own expected revision (``application/project_lifecycle.py:941-947,1275-1289``),
+        and this unit does not write another register's row from the cost transaction. Help moves that pointer on
+        the Defaults page (:14021-14026, and :35749 clears it), so the dialog answers the default case with the
+        Defaults-page note: CUBI retires a project default in two steps rather than dropping the pointer in
+        secret, which is the one deliberate deviation from :30169-30170.
         """
 
         if not str(replacement_account_id or "").strip():

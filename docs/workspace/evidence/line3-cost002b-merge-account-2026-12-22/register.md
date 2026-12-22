@@ -29,6 +29,18 @@ Cost Account in Use dialog box - `:30164-30170`:
 - `:30169-30170` - "Delete Account(s): Choose to delete the selected cost account without reassigning its
   activity or project assignments."
 
+Select Replacement Cost Account dialog box - `:36004-36013`:
+
+- `:36005-36007` - "When you want to delete a cost account that **is the project default cost account** or has
+  activity assignments, use the Select Replacement Cost Account dialog box to specify which cost account you
+  want to substitute for the cost account you are deleting."
+- `:36013` - "Select: Reassigns the deleted cost account's assignments to the selected cost account."
+
+The pointer itself lives on the project record - `:14021-14026` (Project Details, Defaults tab, "In the
+Defaults for New Activities section, click ... in the Cost Account field"), `:35749` ("Clear: Removes the
+default cost account assignment from the project"), and `:39969-39970` ("Cost Account: The default cost
+account for resource assignments to activities and project expenses in the project").
+
 Copy and paste cost accounts - `:13982-13987` (the sibling action that already shipped, cited so the row's
 "copy" claim stays reachable).
 
@@ -83,12 +95,15 @@ in the repo could see this before the unit, because nothing merged while a mirro
   subtree. Merging an account that has children is refused (`COST_ACCOUNT_IN_USE`, with the dialog's
   child-count line and a note that a merge moves assignments, not a tree). Inventing a re-parent rule is
   not this store's call.
-- **The project default.** Help `:30165-30166` does show the dialog for a project default, and
-  `:30167-30168` offers the replacement branch for it. CUBI refuses with `COST_ACCOUNT_IS_PROJECT_DEFAULT`
-  and the dialog names the Defaults page instead: `default_cost_account_id` is a field on the project
-  record, guarded by that register's own expected revision (`application/project_lifecycle.py:941-947,1275-1289`),
-  and this transaction does not write another register's row - nor clear the pointer in secret, which is the
-  one deliberate deviation from `:30169-30170`.
+- **The project default.** Help shows the dialog for a project default (`:30165-30166`) and names the
+  replacement flow for exactly that case (`:36005-36007`). CUBI still refuses with
+  `COST_ACCOUNT_IS_PROJECT_DEFAULT` rather than rewriting it: `default_cost_account_id` is a field on the
+  project record, guarded by that register's own expected revision
+  (`application/project_lifecycle.py:941-947,1275-1289`), and this transaction does not write another
+  register's row - nor clear the pointer in secret. The dialog answers the case with the Defaults-page note,
+  which is where Help itself moves the pointer (`:14021-14026`, cleared at `:35749`): CUBI retires a project
+  default in two steps instead of one. This is the unit's one deliberate deviation from `:30169-30170`,
+  recorded as such rather than presented as parity.
 - **Delete Account(s) without a replacement on an assigned account** stays refused. P6 drops the
   assignments; CUBI keeps them attributable, which is why the dialog's counts are never a lie.
 - **Revisions on moved rows are untouched.** `activity_master.record_revision` and a budget line's revision
