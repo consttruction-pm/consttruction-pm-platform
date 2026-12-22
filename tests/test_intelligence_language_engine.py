@@ -293,7 +293,7 @@ def synthetic_tools() -> dict:
 
 @pytest.fixture(scope="module")
 def live_tools(tmp_path_factory):
-    """The real tool registry — 21 ids as of this slice, counted on 2026-12-22 — built once here."""
+    """The real tool registry — 22 ids as of this slice, counted on 2026-12-22 — built once here."""
     from test_ai_action_tool_registry import setup as registry_setup
 
     # ``setup`` is a fixture in the stage-1 registry test; its body is reused here so the
@@ -2376,3 +2376,391 @@ def test_the_run_is_annotated_as_a_write_on_its_own_subject_words(live_tools: di
         "a write that looks like a read reaches a session with no approval path"
     )
     assert "create" in signature.verbs, signature.verbs
+
+
+# ----------------------------------------------------------- cost.read (the Expenses surface)
+
+# One ask per language, each printed by the engine over the shipped 22-id registry before it was
+# written here, and each answering ``/cost.read {"mode":"expenses"}``. The Turkish row is the report
+# phrasing rather than the bare noun because the accusative of the head word is a measured gap,
+# pinned by ``test_the_turkish_accusative_of_the_head_word_is_still_a_gap`` below.
+COST_SENTENCES: dict[str, str] = {
+    "en": "what are the project expenses?",
+    "fa": "مصروفات پروژه را نشان بده",
+    "ar": "اعرض مصروفات المشروع",
+    "tr": "proje gider raporunu göster",
+    "fr": "affiche les dépenses du projet",
+    "de": "zeige die Auslagen des Projekts",
+    "es": "muestra los gastos del proyecto",
+    "ru": "покажи расходы проекта",
+    "zh": "显示项目费用",
+    "hi": "परियोजना व्यय दिखाएँ",
+}
+# The tool's own default mode, stated by the tool rather than invented by the request: Help
+# G57529-01 page 32 describes the expense list, so a sentence that names no mode reads that list.
+COST_PAYLOAD = {"mode": "expenses"}
+# Re-measured on this slice: the Arabic ask is answered in Persian, the same engine behaviour the
+# difference family pins above, because both sentences sit in the shared Arabic-Persian script.
+COST_ANSWER_LANGUAGE = {"ar": "fa"}
+
+# Second spellings, each measured to reach the same command: the other noun the Expenses page uses
+# («开支» beside «费用»), the report phrasing, the two-suffix accusative that does resolve, and the
+# generic money word a user reaches for when they mean cost rather than expense.
+COST_SECOND_SPELLING = [
+    ("fa", "گزارش مصروفات پروژه را بده"),
+    ("tr", "giderleri göster"),
+    ("zh", "项目开支有哪些"),
+    ("ar", "كم بلغت المصروفات الفعلية؟"),
+    ("de", "Zeige die Kosten im Projekt"),
+    ("fa", "هزینه پروژه را نشان بده"),
+]
+
+# The remaining modes, bound from prose where the engine can bind them.
+COST_MODE_SENTENCES = [
+    ("en", "show expense EX-12", {"mode": "expense", "expense_id": "EX-12"}),
+    ("en", "what is the cost summary?", {"mode": "summary"}),
+    ("en", "which cost accounts exist?", {"mode": "accounts"}),
+]
+
+# Sentences this family sits next to, each measured before ``cost.read`` was mounted and after. The
+# first thirteen did not move. The last two did, and moved correctly: a bare "show the costs" used to
+# ask ``schedule.compare`` for a reflection id nobody mentioned.
+COST_NEIGHBOURS = [
+    ("en", "what is the critical path?", "schedule.critical_path", None),
+    ("en", "show the activity table", "activity.read", None),
+    ("en", "show the schedule health", "schedule.health_summary", None),
+    ("fa", "وضعیت زمان‌بندی چطور است؟", "schedule.health_summary", None),
+    ("en", "how is the project doing?", "AMBIGUOUS", None),
+    ("en", "show the audit history", "AMBIGUOUS", None),
+    ("en", "which resources are overallocated?", "AMBIGUOUS", None),
+    ("en", "list the resources", "AMBIGUOUS", None),
+    ("en", "what is the budget vs actual?", "AMBIGUOUS", None),
+    ("en", "show the cash flow", "AMBIGUOUS", None),
+    ("en", "show the earned value summary", "MISSING_PARAMETERS", "evm.summary"),
+    ("en", "capture a baseline", "MISSING_PARAMETERS", "baseline.variance"),
+    ("en", "compare this project to the baseline", "MISSING_PARAMETERS", "schedule.compare"),
+    ("de", "Zeige die Kosten im Projekt", "cost.read", None),
+    ("fa", "هزینه پروژه را نشان بده", "cost.read", None),
+]
+
+
+@pytest.mark.parametrize("code", ASSISTANT_LANGUAGES)
+def test_an_expense_request_finds_the_registered_read(code: str, live_tools: dict) -> None:
+    resolution = resolve_request(
+        COST_SENTENCES[code], tools=live_tools, language=code, today="2026-12-22"
+    )
+    assert resolution.status == "resolved", (code, resolution.code, resolution.reply)
+    assert resolution.command.command_name == "cost.read"
+    assert resolution.language == COST_ANSWER_LANGUAGE.get(code, code), (
+        code,
+        resolution.language,
+    )
+    assert dict(resolution.command.payload) == COST_PAYLOAD
+
+
+@pytest.mark.parametrize("code", ASSISTANT_LANGUAGES)
+def test_the_expense_answer_survives_the_parsers_json_round_trip(
+    code: str, live_tools: dict
+) -> None:
+    resolution = resolve_request(
+        COST_SENTENCES[code], tools=live_tools, language=code, today="2026-12-22"
+    )
+    text = resolution.command.command_text()
+    assert text.startswith("/cost.read ")
+    assert json.loads(text.split(" ", 1)[1]) == COST_PAYLOAD
+
+
+@pytest.mark.parametrize(("code", "sentence"), COST_SECOND_SPELLING)
+def test_a_second_spelling_of_the_expense_noun_routes_the_same(
+    code: str, sentence: str, live_tools: dict
+) -> None:
+    resolution = resolve_request(sentence, tools=live_tools, language=code, today="2026-12-22")
+    assert resolution.status == "resolved", (code, sentence, resolution.code, resolution.reply)
+    assert resolution.command.command_name == "cost.read", (code, sentence, resolution.command)
+
+
+@pytest.mark.parametrize(("code", "sentence", "payload"), COST_MODE_SENTENCES)
+def test_the_other_expense_modes_are_bound_from_prose(
+    code: str, sentence: str, payload: dict, live_tools: dict
+) -> None:
+    resolution = resolve_request(sentence, tools=live_tools, language=code, today="2026-12-22")
+    assert resolution.status == "resolved", (sentence, resolution.code, resolution.reply)
+    assert resolution.command.command_name == "cost.read", sentence
+    assert dict(resolution.command.payload) == payload, sentence
+
+
+def test_a_category_named_in_prose_is_not_bound_as_a_filter(live_tools: dict) -> None:
+    # Measured, not smoothed over. «list the expenses in the material category» reaches the read and
+    # binds ``mode``, but no ``category``: the store's vocabulary (material, subcontract, labor,
+    # travel, overhead, other) has no per-language spelling in the intent lexicon, and binding the
+    # slot from a word that also names a resource category would be a guess the engineer cannot see.
+    # The unfiltered page is the right answer; the gap costs the narrowing, nothing more.
+    resolution = resolve_request(
+        "list the expenses in the material category", tools=live_tools, language="en",
+        today="2026-12-22",
+    )
+    assert resolution.status == "resolved", (resolution.code, resolution.reply)
+    assert resolution.command.command_name == "cost.read"
+    payload = dict(resolution.command.payload)
+    assert "category" not in payload, payload
+    assert payload == COST_PAYLOAD, payload
+
+
+def test_the_turkish_accusative_of_the_head_word_is_still_a_gap(live_tools: dict) -> None:
+    # «giderlerini» is two suffixes past the published head word, and Turkish is the one language
+    # where a sentence nearly always carries them. ``concept_hits`` does reach the concept from it,
+    # as an inexact hit; resolver.py:222 keeps the exact hits whenever there are any, and «proje»
+    # is exact, so the expense noun is dropped from the request before any tool is scored. Measured
+    # on the live registry that costs the read both its concept and its subject -- four points --
+    # and four is wider than ``AMBIGUITY_MARGIN`` (resolver.py:46, applied at :812), so the six
+    # project-bearing reads tie at 19 and ``cost.read`` sits at 15: below the tie line, not on it.
+    # The sentence therefore does not offer the expense answer as one candidate among others, it
+    # asks which of six *other* things the engineer meant. «gider» alone has no exact competitor to
+    # lose against and resolves to the read, which is what makes this a gap rather than a design:
+    # the noun is known, and the determiner beside it deletes it. The compound with «raporunu» loses
+    # the same way for the same reason. Pinned as the weakness it is -- the fix is a peel rule for
+    # agglutinative languages, not another alias.
+    gap = resolve_request(
+        "proje giderlerini göster", tools=live_tools, language="tr", today="2026-12-22"
+    )
+    assert gap.status == "clarification", gap.status
+    assert gap.code == "AMBIGUOUS", gap.code
+    assert "cost.read" not in gap.options, gap.options
+    assert len(gap.options) == 6, gap.options
+    compound = resolve_request(
+        "proje giderleri raporunu göster", tools=live_tools, language="tr", today="2026-12-22"
+    )
+    assert compound.code == "AMBIGUOUS", compound.code
+    assert "cost.read" not in compound.options, compound.options
+    alone = resolve_request(
+        "giderlerini göster", tools=live_tools, language="tr", today="2026-12-22"
+    )
+    assert alone.status == "resolved", (alone.code, alone.reply)
+    assert alone.command.command_name == "cost.read", alone.command
+    hits = concept_hits(tokens("proje giderlerini"), language="tr")
+    assert [
+        (hit.concept_id, hit.exact) for hit in hits if hit.concept_id == "expense"
+    ] == [("expense", False)], [(hit.concept_id, hit.exact) for hit in hits]
+
+
+def test_the_expense_read_is_annotated_on_its_own_subject_words(live_tools: dict) -> None:
+    from construction_pm.intelligence.language import TOOL_SUBJECTS, tool_signature
+    from construction_pm.intelligence.language.lexicon import TOOL_HINTS
+
+    signature = tool_signature(live_tools["cost.read"])
+    assert "expense" in signature.concepts, signature.concepts
+    assert "cost" in signature.concepts, "the segment fallback is what answers a bare money word"
+    assert signature.action == "read", signature.action
+    assert "read" in signature.verbs, signature.verbs
+    assert TOOL_HINTS["cost.read"] == ("read", ("expense",)), TOOL_HINTS["cost.read"]
+    assert TOOL_SUBJECTS["cost.read"] == ("expense",), TOOL_SUBJECTS
+
+
+def _expense_winners(live_tools: dict) -> dict[str, str]:
+    """What each of the ten languages reaches, by command name or by refusal code."""
+
+    winners = {}
+    for code, sentence in COST_SENTENCES.items():
+        resolution = resolve_request(
+            sentence, tools=live_tools, language=code, today="2026-12-22"
+        )
+        winners[code] = (
+            resolution.command.command_name
+            if resolution.command is not None
+            else resolution.code
+        )
+    return winners
+
+
+def _unpublish_expense(
+    monkeypatch: pytest.MonkeyPatch, *, concept: bool, hint: bool, subject: bool
+) -> None:
+    """Take the three annotations this unit publishes off the built lexicon."""
+
+    from construction_pm.intelligence import concepts as concept_table
+    from construction_pm.intelligence.language import lexicon
+
+    if concept:
+        table = {
+            spelling: tuple(e for e in entries if e[0] != "expense")
+            for spelling, entries in concept_table._TERM_INDEX.items()
+        }
+        monkeypatch.setattr(
+            concept_table, "_TERM_INDEX", {k: v for k, v in table.items() if v}
+        )
+        monkeypatch.setattr(
+            concept_table,
+            "ENGINEERING_CONCEPTS",
+            tuple(
+                c for c in concept_table.ENGINEERING_CONCEPTS if c.concept_id != "expense"
+            ),
+        )
+        monkeypatch.setattr(
+            concept_table,
+            "_CONCEPTS_BY_ID",
+            {
+                k: v
+                for k, v in concept_table._CONCEPTS_BY_ID.items()
+                if k != "expense"
+            },
+        )
+    if hint:
+        monkeypatch.setattr(
+            lexicon,
+            "TOOL_HINTS",
+            {k: v for k, v in lexicon.TOOL_HINTS.items() if k != "cost.read"},
+        )
+    if subject:
+        # ``resolver.py:36`` names this table in its ``from .lexicon import`` block, so the resolver
+        # reads its own module-level binding and not the attribute on ``lexicon``. Patching only the
+        # lexicon here is a mutant that changes nothing, and a mutant that changes nothing is a mutant
+        # that lies -- which is the exact trap ``_rebuild_lexicon_caches`` documents for the derived
+        # indices. Both bindings go, and ``_SUBJECT_CACHE`` is cleared with them below.
+        from construction_pm.intelligence.language import resolver
+
+        stripped = {k: v for k, v in lexicon.TOOL_SUBJECTS.items() if k != "cost.read"}
+        monkeypatch.setattr(lexicon, "TOOL_SUBJECTS", stripped)
+        monkeypatch.setattr(resolver, "TOOL_SUBJECTS", stripped)
+    _rebuild_lexicon_caches(monkeypatch)
+
+
+def test_all_three_annotations_carry_the_expense_routing(
+    live_tools: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Each of the three rows was added for a reason, and the reason is measured here rather than
+    # claimed. Printed over this fixture (the shipped 22-id registry):
+    #   * the TOOL_HINTS row gone  -> all ten still resolve. The tool's own description names the
+    #     surface, and a description word reaches the same alias index by another path. The row is
+    #     redundancy kept for the day that description is shortened, exactly as the progress pair
+    #     documents it. No id goes red.
+    #   * the TOOL_SUBJECTS row gone -> eight ids red: en/fa/tr/fr/es/ru/zh/hi answer AMBIGUOUS,
+    #     because ``activity.read``, ``resource.capacity``, ``schedule.compare`` and
+    #     ``schedule.health_summary`` each reach cost.read's score from the near-universal word
+    #     "project" plus the read verb. Arabic and German survive: their sentences state no concept
+    #     those rivals claim, so the plain +4 for the concept already decided them.
+    #   * the concept gone -> the same eight AMBIGUOUS, Arabic becomes CAPABILITIES (nothing left in
+    #     the sentence names any concept, so the registry lists itself), and German answers
+    #     ``evm.summary`` -- asking for a ``baseline_id``, a ``currency`` and a ``data_date`` nobody
+    #     mentioned. A wrong command, which is the outcome the alias set exists to prevent.
+    #   * concept plus either row, or all three -> identical to the concept alone. The concept is the
+    #     alias source, so a hint or a subject naming it decides nothing once the spellings are gone.
+    published = _expense_winners(live_tools)
+    assert set(published.values()) == {"cost.read"}, published
+
+    _unpublish_expense(monkeypatch, concept=False, hint=True, subject=False)
+    assert _expense_winners(live_tools) == published
+    monkeypatch.undo()
+
+    _unpublish_expense(monkeypatch, concept=False, hint=False, subject=True)
+    without_subject = _expense_winners(live_tools)
+    assert [c for c, w in without_subject.items() if w == "cost.read"] == ["ar", "de"], (
+        without_subject
+    )
+    assert {without_subject[c] for c in ("en", "fa", "tr", "fr", "es", "ru", "zh", "hi")} == {
+        "AMBIGUOUS"
+    }, without_subject
+    monkeypatch.undo()
+
+    _unpublish_expense(monkeypatch, concept=True, hint=False, subject=False)
+    without_concept = _expense_winners(live_tools)
+    assert without_concept["ar"] == "CAPABILITIES", without_concept
+    german = resolve_request(
+        COST_SENTENCES["de"], tools=live_tools, language="de", today="2026-12-22"
+    )
+    assert german.code == "MISSING_PARAMETERS", german.code
+    assert "evm.summary" in german.reply, german.reply
+    assert {without_concept[c] for c in ("en", "fa", "tr", "fr", "es", "ru", "zh", "hi")} == {
+        "AMBIGUOUS"
+    }, without_concept
+    monkeypatch.undo()
+
+    _unpublish_expense(monkeypatch, concept=True, hint=True, subject=False)
+    assert _expense_winners(live_tools) == without_concept
+    monkeypatch.undo()
+
+    _unpublish_expense(monkeypatch, concept=True, hint=True, subject=True)
+    from construction_pm.intelligence.language import tool_signature
+
+    signature = tool_signature(live_tools["cost.read"])
+    assert "expense" not in signature.concepts, signature.concepts
+    assert _expense_winners(live_tools) == without_concept
+    monkeypatch.undo()
+
+    # The restore is part of the proof, as it is for every mutant in this file.
+    assert _expense_winners(live_tools) == published
+    assert "expense" in tool_signature(live_tools["cost.read"]).concepts
+
+
+def test_the_expense_concept_claims_nineteen_words_and_shares_none_of_them() -> None:
+    # Every spelling this concept publishes is a single word in one of the ten supported languages,
+    # and none of the nineteen belongs to another concept. The second clause is the expensive one:
+    # ``_build_part_index`` hands every word of a multi-word alias to the whole lexicon, which is how
+    # an English «nonresource cost» would have published the bare ``cost`` -- the concept five money
+    # tools already hint -- into this one. The set is named rather than counted so the next alias is a
+    # decision: a new word moves the literal below, and a word another concept owns moves the share.
+    from construction_pm.intelligence.language import lexicon
+
+    claimed: dict[str, set[str]] = {}
+    for index in (lexicon._TERM_ENTRIES, lexicon._TERM_PARTS):
+        for spelling, entries in index.items():
+            for concept_id, _language, _exact in entries:
+                claimed.setdefault(spelling, set()).add(concept_id)
+    mine = {spelling for spelling, owners in claimed.items() if "expense" in owners}
+    # Measured, and the German row reads folded because it is: ``_build_term_index`` keys every
+    # spelling through ``normalize_text``, so «Auslagen» and «Fremdkosten» are published to the
+    # lexicon and indexed as their lowercase forms. The literal states the index, not the alias.
+    assert mine == {
+        "expense", "expenses",                                              # en
+        "مصروفات", "مصروف", "المصروفات",                                    # fa, ar
+        "gider", "masraf",                                                  # tr
+        "frais", "dépenses",                                                # fr
+        "auslagen", "fremdkosten",                                          # de
+        "gastos", "viáticos",                                               # es
+        "расходы", "затраты",                                               # ru
+        "费用", "开支",                                                      # zh
+        "व्यय", "खर्च",                                                     # hi
+    }, sorted(mine)
+    assert len(mine) == 19, len(mine)
+    assert not [spelling for spelling in mine if " " in spelling], sorted(mine)
+    shared = sorted(spelling for spelling in mine if claimed[spelling] != {"expense"})
+    assert shared == [], {spelling: sorted(claimed[spelling]) for spelling in shared}
+
+
+@pytest.mark.parametrize(
+    ("code", "sentence", "wanted", "named"), COST_NEIGHBOURS, ids=lambda value: str(value)[:34]
+)
+def test_the_expense_read_leaves_other_questions_with_their_own_tools(
+    code: str, sentence: str, wanted: str, named: str | None, live_tools: dict
+) -> None:
+    resolution = resolve_request(sentence, tools=live_tools, language=code, today="2026-12-22")
+    winner = (
+        resolution.command.command_name if resolution.command is not None else resolution.code
+    )
+    assert winner == wanted, (code, sentence, winner, resolution.reply)
+    if named:
+        # A clarification that names its command has to name the right one.
+        assert named in resolution.reply, (sentence, resolution.reply)
+        assert "cost.read" not in resolution.reply, (sentence, resolution.reply)
+    elif wanted != "cost.read":
+        assert "cost.read" not in (resolution.options or ()), (sentence, resolution.options)
+
+
+def test_the_cpi_question_keeps_the_read_that_computes_the_index(live_tools: dict) -> None:
+    # The one neighbour this slice did move, and moved back. Mounting ``cost.read`` gave the shared
+    # ``cost`` concept a subject owner for the first time, which beat ``evm.summary`` by two points on
+    # "what is the cost performance index?" -- the money read answering for the index. ``TOOL_SUBJECTS``
+    # now names ``cpi`` and ``spi`` as ``evm.summary``'s own subjects, because that read's envelope is
+    # what carries them. The answer below is the earned-value tool asking for the slots its own schema
+    # requires: what it said before this slice, measured again after it.
+    resolution = resolve_request(
+        "what is the cost performance index?", tools=live_tools, language="en", today="2026-12-22"
+    )
+    assert resolution.status == "clarification", (resolution.status, resolution.reply)
+    assert resolution.code == "MISSING_PARAMETERS", resolution.code
+    assert "evm.summary" in resolution.reply, resolution.reply
+    assert "cost.read" not in (resolution.options or ()), resolution.options
+    abbreviated = resolve_request(
+        "what is the CPI?", tools=live_tools, language="en", today="2026-12-22"
+    )
+    assert abbreviated.code == "MISSING_PARAMETERS", abbreviated.code
+    assert "evm.summary" in abbreviated.reply, abbreviated.reply

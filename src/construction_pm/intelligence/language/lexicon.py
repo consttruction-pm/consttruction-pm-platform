@@ -215,6 +215,15 @@ TOOL_HINTS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     "coaching.session_start": ("create", ("progress",)),
     "compliance.rule_set": ("read", ("compliance",)),
     "compliance.run_checks": ("analyze", ("compliance", "rule")),
+    # ``cost.read`` is hinted on its own ``expense`` subject word rather than on ``cost``, even though
+    # ``SEGMENT_CONCEPTS`` already maps that id's ``cost`` segment there. The reason is who else lives
+    # on ``cost``: ``baseline.capture``, ``baseline.variance``, ``evm.summary``,
+    # ``procurement.bid_compare`` and ``project.comparison`` all hint it, so a hint on the shared
+    # concept would put a fifth competitor on any sentence that merely says "cost" and decide nothing.
+    # The Expenses surface has its own noun in every one of the ten languages, which is what
+    # ``activity_table`` and ``tracking_view`` were added for too. The segment fallback stays: a
+    # sentence that says only "cost" still reaches the five money tools it meant.
+    "cost.read": ("read", ("expense",)),
     "document.read": ("read", ("document",)),
     "document.search": ("read", ("document",)),
     "document.version": ("read", ("document",)),
@@ -295,6 +304,39 @@ TOOL_HINTS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # the description fallback, so the measured control for this row is the joint mutant - hint
     # removed *and* concept removed - which is what the routing suite asserts.
     "workspace.read": ("read", ("workspace_view",)),
+}
+
+# Concepts a registered id is *about* although its own name does not spell them.
+#
+# The scorer has one weight that separates "this command is the thing" from "this command mentions
+# the thing": :func:`_subject_concepts` grants +6 on top of a concept's +4 when the concept is what
+# the id's name states. For nearly every id the name is the noun (``wbs.tree``, ``resource.capacity``,
+# ``activity.create``), and this table is empty for them. ``cost.read`` is the mounted exception:
+# Help G57529-01 page 32 calls the surface Expenses and its id segment is ``cost`` -- the concept
+# ``baseline.capture``, ``baseline.variance``, ``evm.summary``, ``procurement.bid_compare`` and
+# ``project.comparison`` share. So the id's name points at the shared concept while the family's own
+# noun (``expense``, the one TOOL_HINTS above hands it) sat outside the subject set.
+#
+# Measured on the live 22-id registry on 2026-12-22, with the hint and concept in place and this row
+# absent, "what are the project expenses?" scored 20 for ``cost.read`` and 20 for ``activity.read``,
+# ``resource.capacity``, ``schedule.compare`` and ``schedule.health_summary`` -- every one of those
+# four reaching 20 from the near-universal word "project" plus the read verb, with no noun of their
+# own in the sentence. AMBIGUITY_MARGIN is 2, so eight of the ten languages asked for a clarification
+# and only Arabic and German, whose word for "project" the declension left unmatched, resolved. With
+# this row ``cost.read`` scores 26 on the strength of the noun the user actually typed, and no rival
+# loses a point: the table only ever adds a subject, and only for the ids it names.
+#
+# Deleting this entry is the mutant the family's routing test asserts against.
+TOOL_SUBJECTS: Final[Mapping[str, tuple[str, ...]]] = {
+    "cost.read": ("expense",),
+    # The same rule in the other direction, and it is a repair rather than an extension: mounting
+    # ``cost.read`` gives the shared ``cost`` concept a subject owner for the first time, which took
+    # "what is the cost performance index?" off ``evm.summary`` (26 to 24) - the read that computes
+    # the index, cites it as ``cpi`` in its own envelope, and had answered that sentence since the
+    # earned-value slice. ``cpi`` and ``spi`` are what that service returns, so naming either is
+    # naming what this command is about; the abbreviations go to the same concept through
+    # ``concepts.py`` and are not repeated here.
+    "evm.summary": ("cpi", "spi"),
 }
 
 # Fallback for a registered tool that carries no hint above: a tool-id segment or
@@ -942,6 +984,9 @@ def lexicon_digest() -> str:
             },
             "registry_actions": {k: sorted(v) for k, v in sorted(REGISTRY_ACTIONS.items())},
             "tool_hints": {k: [v[0], sorted(v[1])] for k, v in sorted(TOOL_HINTS.items())},
+            # A subject row routes as strongly as a hint row (+6 on top of the concept's +4), so a
+            # change here is a wording change of exactly the kind this digest exists to make visible.
+            "tool_subjects": {k: sorted(v) for k, v in sorted(TOOL_SUBJECTS.items())},
             "clarifications": {
                 code: {lang: text for lang, text in sorted(rows.items())}
                 for code, rows in sorted(_CLARIFICATION_TEXT.items())
@@ -958,6 +1003,7 @@ __all__ = [
     "SEGMENT_CONCEPTS",
     "SEGMENT_VERBS",
     "TOOL_HINTS",
+    "TOOL_SUBJECTS",
     "ToolSignature",
     "action_scores",
     "clarification_languages",

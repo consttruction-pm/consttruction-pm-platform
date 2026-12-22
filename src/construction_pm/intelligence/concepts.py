@@ -550,6 +550,37 @@ ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
         en=("cost", "costs"),
         related_records=("term/earned_value", "term/cpi", "term/spi"),
     ),
+    # The Expenses surface, kept apart from the shared ``cost`` concept above.
+    #
+    # Help G57529-01 page 32 names the surface and its triple ("Each expense has a budgeted or
+    # planned cost, actual cost, and estimated remaining cost"), and it is the same page that says an
+    # expense is not a resource ("P6 Professional does not include expenses when leveling resources"),
+    # which is why this concept is a sibling of ``cost`` and not a part of it.
+    #
+    # No multi-word alias appears here. A multi-word alias is indexed whole *and* by every part of
+    # three characters or more, so an English "nonresource cost" would publish the bare word ``cost``
+    # -- the whole alias of the concept above -- into the fuzzy alphabet for this one, which is the
+    # shape of the collision that moved a Comparisons leg last slice. The single-word heads are the
+    # P6 noun in each language; the corpus this line cites is English, so the non-English spellings
+    # are authored here and their routing effect is what the language tests pin.
+    _concept(
+        "expense",
+        "cost",
+        "expense",
+        "A project's nonresource expenditures: materials, facilities, travel, overhead and training, "
+        "each with a budgeted or planned cost, an actual cost and an estimated remaining cost.",
+        ("مصروفات", "مصروف"),
+        ("المصروفات", "مصروفات"),
+        ("gider", "masraf"),
+        ("frais", "dépenses"),
+        ("Auslagen", "Fremdkosten"),
+        ("gastos", "viáticos"),
+        ("расходы", "затраты"),
+        ("费用", "开支"),
+        ("व्यय", "खर्च"),
+        en=("expense", "expenses"),
+        related_records=("term/cost", "term/earned_value"),
+    ),
     _concept(
         "earned_value",
         "cost",
