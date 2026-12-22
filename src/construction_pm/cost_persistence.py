@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from typing import Protocol
+from typing import Any, Protocol
 
 from .backend_p0.models import MAX_SAFE_REVISION
 from .p6_expense_cost import ExpenseCosts, resolve_expense_costs
@@ -282,7 +282,11 @@ class CostStore(Protocol):
         actor_id: str,
         occurred_at: datetime,
         reason: str = "",
-    ) -> None: ...
+        replacement_account_id: str | None = None,
+    ) -> dict[str, int]: ...
+    def account_usage(
+        self, tenant_id: str, project_id: str, account_id: str
+    ) -> dict[str, int]: ...
     def set_default_account(
         self,
         *,
@@ -390,6 +394,277 @@ def account_to_json(account: CostAccount) -> str:
         sort_keys=True,
         separators=(",", ":"),
     )
+
+
+def cost_table_exists(connection: Any, dialect: str, table: str) -> bool:
+    """Is this register mounted in the database the cost store is bound to?
+
+    ``activity_master`` and ``project_budget_line`` belong to other modules' schemas, and a cost store is
+    composed onto databases where they are not present (a cost-only fixture, the MCP connector's legacy
+    register, a deployment without the activity module). Del./Merge has to answer "nothing is assigned"
+    there rather than raise ``no such table`` inside Help's dialog; a wrong table name is caught by the
+    tests that create the carrier and assert a non-zero count.
+    """
+
+    ph = "?" if dialect == "sqlite" else "%s"
+    if dialect == "sqlite":
+        row = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=" + ph, (table,)
+        ).fetchone()
+    else:
+        row = connection.execute(
+            "SELECT 1 FROM information_schema.tables WHERE table_name=" + ph, (table,)
+        ).fetchone()
+    return row is not None
+
+
+def _json_path(dialect: str, column: str, key: str, ph: str) -> str:
+    if dialect == "sqlite":
+        return f"json_extract({column}, '$.{key}')={ph}"
+    return f"({column}::jsonb->>'{key}')={ph}"
+
+
+def cost_account_usage(
+    connection: Any, dialect: str, tenant_id: str, project_id: str, account_id: str
+) -> dict[str, int]:
+    """Every row outside the cost account table that names this account as its cost account.
+
+    Help :13975-13976 shows the "Cost Account in Use" dialog when "activities or projects are assigned to
+    the cost account", and the dialog then offers two different actions, so the caller needs the counts
+    rather than a yes/no. ``child_accounts`` is included because the replacement rule covers assignments,
+    not a subtree, and the two refusals have to be distinguishable.
+    """
+
+    ph = "?" if dialect == "sqlite" else "%s"
+
+    def count(table: str, sql: str) -> int:
+        if not cost_table_exists(connection, dialect, table):
+            return 0
+        return int(connection.execute(sql, (tenant_id, project_id, account_id)).fetchone()[0])
+
+    # One expense register per database, the authoritative one when it exists: the boot migration copies
+    # legacy ``project_expense`` rows into ``p6_expense`` without deleting them
+    # (cost_expense_store.py:23, preview/runtime.py:1991), so counting both would report one expense as
+    # two assignments and make Help's dialog overstate what has to be moved.
+    expense_table = (
+        "p6_expense"
+        if cost_table_exists(connection, dialect, "p6_expense")
+        else "project_expense"
+    )
+    return {
+        "activities": count(
+            "activity_master",
+            f"SELECT COUNT(*) FROM activity_master WHERE tenant_id={ph} AND project_id={ph} "
+            f"AND cost_account_id={ph}",
+        ),
+        "expenses": (
+            count(
+                expense_table,
+                f"SELECT COUNT(*) FROM {expense_table} WHERE tenant_id={ph} AND project_id={ph} "
+                f"AND cost_account_id={ph}",
+            )
+            if expense_table == "p6_expense"
+            else count(
+                expense_table,
+                f"SELECT COUNT(*) FROM {expense_table} "
+                f"WHERE tenant_id={ph} AND project_id={ph} AND "
+                + _json_path(dialect, "expense_json", "cost_account_id", ph),
+            )
+        ),
+        "budget_lines": count(
+            "project_budget_line",
+            "SELECT COUNT(*) FROM project_budget_line "
+            f"WHERE tenant_id={ph} AND project_id={ph} AND "
+            + _json_path(dialect, "line_json", "cost_account_id", ph),
+        ),
+        "child_accounts": count(
+            "project_cost_account",
+            "SELECT COUNT(*) FROM project_cost_account "
+            f"WHERE tenant_id={ph} AND project_id={ph} AND "
+            + _json_path(dialect, "account_json", "parent_account_id", ph),
+        ),
+    }
+
+
+def _repoint_json_document(
+    connection: Any,
+    dialect: str,
+    *,
+    table: str,
+    document_column: str,
+    id_column: str,
+    tenant_id: str,
+    project_id: str,
+    account_id: str,
+    replacement_id: str,
+) -> int:
+    """Rewrite one ``cost_account_id`` inside the JSON document rows of a carrier table.
+
+    The row's own revision is left alone on purpose: a budget line and an expense answer to their own
+    register's optimistic concurrency, and bumping it from the cost transaction would either desync a
+    legitimate stale write there or silently accept one.
+    """
+
+    ph = "?" if dialect == "sqlite" else "%s"
+    rows = connection.execute(
+        f"SELECT tenant_id, project_id, {id_column}, {document_column} FROM {table} "
+        f"WHERE tenant_id={ph} AND project_id={ph} AND "
+        + _json_path(dialect, document_column, "cost_account_id", ph),
+        (tenant_id, project_id, account_id),
+    ).fetchall()
+    for row in rows:
+        document = json.loads(row[3])
+        document["cost_account_id"] = replacement_id
+        connection.execute(
+            f"UPDATE {table} SET {document_column}={ph} "
+            f"WHERE tenant_id={ph} AND project_id={ph} AND {id_column}={ph}",
+            (
+                json.dumps(
+                    document, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+                ),
+                row[0],
+                row[1],
+                row[2],
+            ),
+        )
+    return len(rows)
+
+
+def cost_account_take_default(
+    connection: Any,
+    dialect: str,
+    tenant_id: str,
+    project_id: str,
+    source_id: str,
+    replacement_id: str,
+) -> int:
+    """Carry the register's one Default marker onto the merge target; ``1`` when it moved.
+
+    ``project_cost_account.is_default`` is a column of this register, and moving it is what
+    ``set_default_account`` already does in one transaction (it clears the previous default and bumps
+    that row's revision without holding its own ``expected_revision``). A merge that deleted the
+    marked row instead would quietly leave the project with no default in the register, while Help's
+    replacement branch promises the account's assignments follow the target (:13977-13978, :36013).
+
+    The project record's ``default_cost_account_id`` is the other half of the same Help field, and this
+    does NOT touch it: that row belongs to the project register and to that register's own
+    ``expected_revision`` guard (``application/project_lifecycle.py:941-947,1275-1289``), so a merge
+    aimed at an account the project still points at is refused with
+    ``COST_ACCOUNT_IS_PROJECT_DEFAULT``.
+    """
+
+    ph = "?" if dialect == "sqlite" else "%s"
+    marked = connection.execute(
+        f"SELECT revision, account_json FROM project_cost_account "
+        f"WHERE tenant_id={ph} AND project_id={ph} AND account_id={ph} AND is_default=1",
+        (tenant_id, project_id, source_id),
+    ).fetchone()
+    if marked is None:
+        return 0
+    target = connection.execute(
+        f"SELECT revision, account_json FROM project_cost_account "
+        f"WHERE tenant_id={ph} AND project_id={ph} AND account_id={ph}",
+        (tenant_id, project_id, replacement_id),
+    ).fetchone()
+    if target is None:
+        raise KeyError("COST_ACCOUNT_NOT_FOUND")
+    next_revision = int(target[0]) + 1
+    if int(target[0]) >= MAX_SAFE_REVISION:
+        raise ValueError("COST_REVISION_EXHAUSTED")
+    account = replace(account_from_json(target[1]), is_default=True)
+    connection.execute(
+        f"UPDATE project_cost_account SET revision={ph}, is_default={ph}, account_json={ph} "
+        f"WHERE tenant_id={ph} AND project_id={ph} AND account_id={ph}",
+        (
+            next_revision,
+            1,
+            account_to_json(account),
+            tenant_id,
+            project_id,
+            replacement_id,
+        ),
+    )
+    connection.execute(
+        f"UPDATE project_cost_account SET is_default=0 "
+        f"WHERE tenant_id={ph} AND project_id={ph} AND account_id={ph}",
+        (tenant_id, project_id, source_id),
+    )
+    return 1
+
+
+def cost_account_repoint(
+    connection: Any,
+    dialect: str,
+    tenant_id: str,
+    project_id: str,
+    account_id: str,
+    replacement_id: str,
+) -> dict[str, int]:
+    """Move each assignment to the replacement account and report what moved.
+
+    Revisions on the moved rows are deliberately not touched: an activity's ``record_revision`` and a
+    budget line's revision belong to those registers' own optimistic concurrency, and rewriting them from
+    the cost store would either desync a legitimate stale write or silently accept one. What moves is the
+    pointer, which is what Help's replacement does. The one row whose revision does move here is the
+    replacement account itself, and only when it takes the register's Default marker - that row is this
+    register's own, and ``set_default_account`` bumps it the same way.
+    """
+
+    ph = "?" if dialect == "sqlite" else "%s"
+    moved: dict[str, int] = {}
+    for name, table in (("activities", "activity_master"), ("expenses", "p6_expense")):
+        if not cost_table_exists(connection, dialect, table):
+            moved[name] = 0
+            continue
+        cursor = connection.execute(
+            f"UPDATE {table} SET cost_account_id={ph} "
+            f"WHERE tenant_id={ph} AND project_id={ph} AND cost_account_id={ph}",
+            (replacement_id, tenant_id, project_id, account_id),
+        )
+        moved[name] = int(getattr(cursor, "rowcount", 0) or 0)
+    legacy_moved = 0
+    if cost_table_exists(connection, dialect, "project_expense"):
+        # On the legacy register the pointer lives inside ``expense_json``, not in a column. This table is
+        # rewritten even when the authoritative register also exists, because the boot migration compares
+        # every stored field of a legacy row against its register twin, including cost_account_id
+        # (cost_expense_store.py:983), and aborts the whole transaction on a disagreement (:887-894).
+        # Moving only ``p6_expense`` would leave the mirror naming a deleted account, so the next boot
+        # would fail on the merge this call made.
+        legacy_moved = _repoint_json_document(
+            connection,
+            dialect,
+            table="project_expense",
+            document_column="expense_json",
+            id_column="expense_id",
+            tenant_id=tenant_id,
+            project_id=project_id,
+            account_id=account_id,
+            replacement_id=replacement_id,
+        )
+    if not cost_table_exists(connection, dialect, "p6_expense"):
+        # Legacy-only database (the MCP connector's register): those rows are the assignment.
+        moved["expenses"] = legacy_moved
+    elif legacy_moved:
+        moved["legacy_expenses"] = legacy_moved
+    moved["budget_lines"] = (
+        _repoint_json_document(
+            connection,
+            dialect,
+            table="project_budget_line",
+            document_column="line_json",
+            id_column="budget_line_id",
+            tenant_id=tenant_id,
+            project_id=project_id,
+            account_id=account_id,
+            replacement_id=replacement_id,
+        )
+        if cost_table_exists(connection, dialect, "project_budget_line")
+        else 0
+    )
+    moved["default_marker"] = cost_account_take_default(
+        connection, dialect, tenant_id, project_id, account_id, replacement_id
+    )
+    return moved
 
 
 class SQLiteCostStore:
@@ -573,32 +848,70 @@ class SQLiteCostStore:
         actor_id: str,
         occurred_at: datetime,
         reason: str = "",
-    ) -> None:
+        replacement_account_id: str | None = None,
+    ) -> dict[str, int]:
+        """Delete a cost account, optionally after Help's replacement branch moved its assignments.
+
+        Same two answers as the authoritative register (:13975-13980): ``COST_ACCOUNT_IN_USE`` when
+        assignments exist and no replacement was given, and a move-then-delete when one was. Without this,
+        the MCP connector's store was the one cost store that deleted an account out from under rows that
+        still named it, because its only guard looked at its own expense table.
+        """
+
         _validate_audit(actor_id, occurred_at)
         self._check_revision(expected_revision, "INVALID_EXPECTED_COST_REVISION")
         stored = self.get_account(tenant_id, project_id, account_id)
         if stored.revision != expected_revision:
             raise CostRevisionConflict("COST_REVISION_CONFLICT")
-        children = self.connection.execute(
-            "SELECT COUNT(*) FROM project_cost_account "
-            "WHERE tenant_id=? AND project_id=? AND json_extract(account_json, '$.parent_account_id')=?",
-            (tenant_id, project_id, account_id),
-        ).fetchone()[0]
-        if int(children) > 0:
+        usage = self.account_usage(tenant_id, project_id, account_id)
+        if usage["child_accounts"] > 0:
             raise ValueError("COST_ACCOUNT_HAS_CHILDREN")
-        used = self.connection.execute(
-            "SELECT COUNT(*) FROM project_expense "
-            "WHERE tenant_id=? AND project_id=? AND json_extract(expense_json, '$.cost_account_id')=?",
-            (tenant_id, project_id, account_id),
-        ).fetchone()[0]
-        if int(used) > 0:
+        assigned = usage["activities"] + usage["expenses"] + usage["budget_lines"]
+        if assigned > 0 and not replacement_account_id:
             raise ValueError("COST_ACCOUNT_IN_USE")
+        moved: dict[str, int] = {}
+        if replacement_account_id:
+            if replacement_account_id == account_id:
+                raise ValueError("COST_ACCOUNT_MERGE_TARGET_IS_SOURCE")
+            self.get_account(tenant_id, project_id, replacement_account_id)
+            moved = cost_account_repoint(
+                self.connection, "sqlite", tenant_id, project_id, account_id, replacement_account_id
+            )
+            if moved.get("default_marker"):
+                # History says why the target became the default, the same event set_default_account
+                # writes; without it the register's own audit trail shows a marker appear from nothing.
+                taken = self.get_account(tenant_id, project_id, replacement_account_id)
+                self._audit(
+                    taken.account,
+                    "account",
+                    replacement_account_id,
+                    taken.revision,
+                    "default_changed",
+                    actor_id,
+                    occurred_at,
+                    f"default <- {account_id}",
+                )
         next_revision = stored.revision + 1
-        self._audit(stored.account, "account", account_id, next_revision, "deleted", actor_id, occurred_at, reason)
+        self._audit(
+            stored.account,
+            "account",
+            account_id,
+            next_revision,
+            "merged" if replacement_account_id else "deleted",
+            actor_id,
+            occurred_at,
+            f"{reason} -> {replacement_account_id}".strip() if replacement_account_id else reason,
+        )
         self.connection.execute(
             "DELETE FROM project_cost_account WHERE tenant_id=? AND project_id=? AND account_id=?",
             (tenant_id, project_id, account_id),
         )
+        return moved
+
+    def account_usage(self, tenant_id: str, project_id: str, account_id: str) -> dict[str, int]:
+        """The counts behind Help's "Cost Account in Use" dialog, on this store's own connection."""
+
+        return cost_account_usage(self.connection, "sqlite", tenant_id, project_id, account_id)
 
     def set_default_account(
         self,

@@ -191,6 +191,95 @@ class CostApplicationService:
                 occurred_at=occurred_at,
             )
 
+    def account_usage(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        account_id: str,
+        context: AuthorizationContext,
+        project_default_account_id: str | None = None,
+    ) -> dict[str, object]:
+        """The counts behind Help's "Cost Account in Use" dialog (:13975-13976).
+
+        Read permission, not write: the dialog is shown while the user still has to choose between
+        "Select Replacement Account" and "Delete Account(s)", so a Viewer has to be able to see why the
+        account cannot simply go.
+        """
+
+        self._check(context, tenant_id, project_id, Permission.PROJECT_READ)
+        stored = self.store.get_account(tenant_id, project_id, account_id)
+        usage: dict[str, object] = dict(
+            self.store.account_usage(tenant_id, project_id, account_id)
+        )
+        usage["account_id"] = account_id
+        usage["in_use"] = bool(
+            usage["activities"] or usage["expenses"] or usage["budget_lines"]
+        )
+        usage["is_project_default"] = project_default_account_id == account_id
+        # The register carries its own single Default marker, which is a different row from the project
+        # record's pointer. Help describes one "project default cost account" (:30165-30166,
+        # :39969-39970), so the dialog has to say which half it is: the marker merges with the account
+        # (cost_account_take_default), the pointer is refused and moved on the Defaults page.
+        usage["is_register_default"] = bool(stored.account.is_default)
+        return usage
+
+    def merge_account(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        account_id: str,
+        replacement_account_id: str,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+        reason: str = "",
+        project_default_account_id: str | None = None,
+    ) -> dict[str, object]:
+        """Help's "Select Replacement Account" branch, then the delete.
+
+        The dialog is Help's, including the default case: :30165-30166 shows it for an account that "has
+        current activity assignments or is a project's default cost account", and :36004-36013 is the matching
+        dictionary entry - the "Select Replacement Cost Account dialog box" is used "when you want to delete a
+        cost account that is the project default cost account or has activity assignments", where "Select:
+        Reassigns the deleted cost account's assignments to the selected cost account". CUBI splits that
+        case by which register holds the pointer. The cost register's own Default marker moves with the
+        merge (``cost_account_take_default``), because that column belongs to this transaction and
+        ``set_default_account`` already rewrites it in one go. The project record's
+        ``default_cost_account_id`` is still refused here rather than rewritten: it lives on the project
+        register and is guarded by that register's own expected revision
+        (``application/project_lifecycle.py:941-947,1275-1289``), and this unit does not write another
+        register's row from the cost transaction. Help moves that pointer on the Defaults page
+        (:14021-14026, and :35749 clears it), so the dialog answers the case with the Defaults-page note:
+        CUBI retires a project default in two steps rather than dropping the pointer in secret, which is
+        the one deliberate deviation from :30169-30170.
+        """
+
+        if not str(replacement_account_id or "").strip():
+            raise ValueError("COST_ACCOUNT_REPLACEMENT_REQUIRED")
+        if project_default_account_id == account_id:
+            raise ValueError("COST_ACCOUNT_IS_PROJECT_DEFAULT")
+        self._authorize_write(tenant_id, project_id, context, actor_id)
+        with self.transaction_manager.transaction():
+            moved = self.store.delete_account(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                account_id=account_id,
+                expected_revision=expected_revision,
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+                reason=reason,
+                replacement_account_id=replacement_account_id,
+            )
+            return {
+                "merged_account_id": account_id,
+                "replacement_account_id": replacement_account_id,
+                "moved": dict(moved or {}),
+                "accounts": self.store.list_accounts(tenant_id, project_id),
+            }
+
     def delete_account(
         self,
         *,
@@ -202,7 +291,13 @@ class CostApplicationService:
         actor_id: str,
         occurred_at: datetime,
         reason: str = "",
+        project_default_account_id: str | None = None,
     ) -> None:
+        if project_default_account_id == account_id:
+            # The same reason the merge refuses it: ``default_cost_account_id`` is a row of the project
+            # register, so a delete that succeeded here would leave the project pointing at an account no
+            # cost register has any more - and the account list could not offer it back to the user.
+            raise ValueError("COST_ACCOUNT_IS_PROJECT_DEFAULT")
         self._authorize_write(tenant_id, project_id, context, actor_id)
         with self.transaction_manager.transaction():
             self.store.delete_account(
@@ -372,6 +467,9 @@ class CostApplicationService:
             if code.endswith("_ALREADY_EXISTS") or code in {
                 "COST_ACCOUNT_HAS_CHILDREN",
                 "COST_ACCOUNT_IN_USE",
+                # Not a malformed request: the account is the project default, and Help moves that
+                # pointer on the Defaults page rather than through Del./Merge.
+                "COST_ACCOUNT_IS_PROJECT_DEFAULT",
             }:
                 return conflict_error(code, code)
             return validation_error(code, code)

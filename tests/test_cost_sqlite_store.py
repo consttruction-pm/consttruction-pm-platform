@@ -347,3 +347,115 @@ def test_legacy_expense_json_with_invented_accrual_date_reads_without_a_category
     assert stored.expense.accrual_type is None
     assert stored.expense.name == "Concrete delivery"
     assert stored.expense.actual_amount == Decimal("11800.00")
+
+
+def test_usage_counts_the_legacy_register_and_a_merge_moves_its_pointer(store) -> None:
+    """The store the MCP connector mounts had no replacement branch at all.
+
+    Before this, deleting an account that only activity or budget rows referenced was refused by the
+    ``project_expense`` count alone, and an account a legacy expense did reference could not be retired at
+    all: the caller had no way to say "move them to CA-2" (:13977-13978). Expense rows live in
+    ``expense_json`` here, so the merge is a document rewrite rather than a column update.
+    """
+
+    store.create_account(account(), idempotency_key="k-1", actor_id="u-1", occurred_at=NOW)
+    store.create_account(
+        account(account_id="CA-2", name="Subcontract"), idempotency_key="k-2", actor_id="u-1", occurred_at=NOW
+    )
+    store.create_expense(
+        expense(cost_account_id="CA-1"), idempotency_key="e-1", actor_id="u-1", occurred_at=NOW
+    )
+    usage = store.account_usage("T-1", "P-1", "CA-1")
+    assert usage["expenses"] == 1
+    # Carriers this database does not mount answer zero, they do not raise no such table.
+    assert usage["activities"] == 0 and usage["budget_lines"] == 0
+    assert usage["child_accounts"] == 0
+    moved = store.delete_account(
+        tenant_id="T-1",
+        project_id="P-1",
+        account_id="CA-1",
+        expected_revision=1,
+        actor_id="u-1",
+        occurred_at=NOW,
+        reason="retiring Civil",
+        replacement_account_id="CA-2",
+    )
+    assert moved["expenses"] == 1
+    assert store.get_expense("T-1", "P-1", "EX-1").expense.cost_account_id == "CA-2"
+    with pytest.raises(KeyError, match="COST_ACCOUNT_NOT_FOUND"):
+        store.get_account("T-1", "P-1", "CA-1")
+    events = store.account_history("T-1", "P-1", "CA-1")
+    assert [event.event_type for event in events] == ["created", "merged"]
+    assert events[-1].reason == "retiring Civil -> CA-2"
+
+
+def test_merge_on_the_legacy_store_refuses_its_own_id_and_an_unknown_replacement(store) -> None:
+    store.create_account(account(), idempotency_key="k-1", actor_id="u-1", occurred_at=NOW)
+    store.create_expense(
+        expense(cost_account_id="CA-1"), idempotency_key="e-1", actor_id="u-1", occurred_at=NOW
+    )
+    with pytest.raises(ValueError, match="COST_ACCOUNT_MERGE_TARGET_IS_SOURCE"):
+        store.delete_account(
+            tenant_id="T-1",
+            project_id="P-1",
+            account_id="CA-1",
+            expected_revision=1,
+            actor_id="u-1",
+            occurred_at=NOW,
+            replacement_account_id="CA-1",
+        )
+    with pytest.raises(KeyError, match="COST_ACCOUNT_NOT_FOUND"):
+        store.delete_account(
+            tenant_id="T-1",
+            project_id="P-1",
+            account_id="CA-1",
+            expected_revision=1,
+            actor_id="u-1",
+            occurred_at=NOW,
+            replacement_account_id="CA-MISSING",
+        )
+    assert store.get_account("T-1", "P-1", "CA-1").revision == 1
+    assert store.get_expense("T-1", "P-1", "EX-1").expense.cost_account_id == "CA-1"
+
+
+def test_merge_on_the_legacy_store_carries_the_default_marker(store) -> None:
+    """The primitive is shared, so the register the MCP connector mounts answers identically.
+
+    Its merge used to delete the row that held the project's only Default marker, which left this register
+    with no default at all - the same silent loss the authoritative register showed in the browser witness.
+    """
+
+    store.create_account(account(), idempotency_key="k-1", actor_id="u-1", occurred_at=NOW)
+    store.create_account(
+        account(account_id="CA-2", name="Subcontract"), idempotency_key="k-2", actor_id="u-1", occurred_at=NOW
+    )
+    store.set_default_account(
+        tenant_id="T-1",
+        project_id="P-1",
+        account_id="CA-1",
+        expected_revision=1,
+        actor_id="u-1",
+        occurred_at=NOW,
+    )
+    moved = store.delete_account(
+        tenant_id="T-1",
+        project_id="P-1",
+        account_id="CA-1",
+        expected_revision=2,
+        actor_id="u-1",
+        occurred_at=NOW,
+        reason="retiring the default",
+        replacement_account_id="CA-2",
+    )
+    assert moved["default_marker"] == 1, moved
+    survivor = store.get_account("T-1", "P-1", "CA-2")
+    assert survivor.account.is_default is True and survivor.revision == 2, survivor
+    assert [
+        item.account.account_id
+        for item in store.list_accounts("T-1", "P-1")
+        if item.account.is_default
+    ] == ["CA-2"]
+    assert [event.event_type for event in store.account_history("T-1", "P-1", "CA-2")] == [
+        "created",
+        "default_changed",
+    ]
