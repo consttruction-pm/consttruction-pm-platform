@@ -592,6 +592,7 @@ test("cost account usage reads Help's dialog counts and fails closed on a foreig
     child_accounts: 0,
     in_use: true,
     is_project_default: false,
+    is_register_default: true,
   };
   const answered = await fetchCostAccountUsage(
     transportWith({ ok: true, data: usage }, log),
@@ -608,10 +609,15 @@ test("cost account usage reads Help's dialog counts and fails closed on a foreig
     childAccounts: 0,
     inUse: true,
     isProjectDefault: false,
+    isRegisterDefault: true,
   });
   assert.throws(() => parseCostAccountUsage({ ...usage, contract_version: "other" }), /INVALID_COST_ACCOUNT_USAGE_RESPONSE/);
   assert.throws(() => parseCostAccountUsage({ ...usage, expenses: "3" }), /INVALID_COST_ACCOUNT_USAGE_RECORD/);
   assert.throws(() => parseCostAccountUsage({ ...usage, in_use: undefined }), /INVALID_COST_ACCOUNT_USAGE_RECORD/);
+  // Two registers can call an account "the default": the project record's pointer is what the merge
+  // refuses, the register's own marker is what it moves. A dialog that showed one flag for both would
+  // tell the user to visit the Defaults page for a problem the merge already solves.
+  assert.throws(() => parseCostAccountUsage({ ...usage, is_register_default: "yes" }), /INVALID_COST_ACCOUNT_USAGE_RECORD/);
 });
 
 test("cost account merge posts Help's replacement branch and returns the surviving register", async () => {
@@ -620,7 +626,7 @@ test("cost account merge posts Help's replacement branch and returns the survivi
     contract_version: COST_API_VERSION,
     merged_account_id: "CA-CIVIL",
     replacement_account_id: "CA-SUB",
-    moved: { activities: 1, expenses: 3, budget_lines: 2 },
+    moved: { activities: 1, expenses: 3, budget_lines: 2, default_marker: 1 },
     cost_accounts: [{ ...ACCOUNT, account_id: "CA-SUB", name: "Subcontract", is_default: false }],
   };
   const result = await mergeCostAccount(
@@ -640,7 +646,7 @@ test("cost account merge posts Help's replacement branch and returns the survivi
     reason: "retiring Civil",
   });
   assert.ok(log.posts[0].idempotencyKey);
-  assert.deepEqual(result.data.moved, { activities: 1, expenses: 3, budgetLines: 2 });
+  assert.deepEqual(result.data.moved, { activities: 1, expenses: 3, budgetLines: 2, defaultMarker: 1 });
   assert.deepEqual(result.data.accounts.map((item) => item.accountId), ["CA-SUB"]);
 
   // No replacement named means no request at all: Help's dialog cannot be answered with a blank.
@@ -670,12 +676,13 @@ test("a refused account delete opens the in-use dialog and the merge closes it",
     child_accounts: 0,
     in_use: true,
     is_project_default: false,
+    is_register_default: true,
   };
   const merged = {
     contract_version: COST_API_VERSION,
     merged_account_id: "CA-CIVIL",
     replacement_account_id: "CA-SUB",
-    moved: { activities: 0, expenses: 3, budget_lines: 0 },
+    moved: { activities: 0, expenses: 3, budget_lines: 0, default_marker: 1 },
     cost_accounts: [accounts[1]],
   };
   const posts: { path: string; request: unknown }[] = [];
@@ -747,6 +754,11 @@ test("a refused account delete opens the in-use dialog and the merge closes it",
   assert.ok(gets.some((path) => path.endsWith("/cost/accounts/CA-CIVIL/usage")), gets.join(","));
   assert.match(host.innerHTML, /data-cost-usage-dialog/);
   assert.match(host.innerHTML, /Expenses: 3/);
+  assert.match(host.innerHTML, /data-cost-usage-marker/);
+  assert.ok(
+    !host.innerHTML.includes("data-cost-usage-default"),
+    "the Defaults-page note appeared for an account only the register marks as default",
+  );
   assert.match(host.innerHTML, /data-cost-account-merge="CA-CIVIL"/);
   assert.match(host.innerHTML, /data-cost-account-delete-anyway="CA-CIVIL"/);
   assert.ok(
@@ -763,7 +775,10 @@ test("a refused account delete opens the in-use dialog and the merge closes it",
       request: { replacement_account_id: "CA-SUB", expected_revision: 2, reason: "" },
     },
   ]);
-  assert.match(host.innerHTML, /Cost account merged\. Activities: 0, Expenses: 3, Budget lines: 0/);
+  assert.match(
+    host.innerHTML,
+    /Cost account merged\. Activities: 0, Expenses: 3, Budget lines: 0, Default marker moved to: CA-SUB/,
+  );
   assert.ok(!host.innerHTML.includes("data-cost-usage-dialog"), "the dialog closes on the merge");
   assert.match(host.innerHTML, /data-cost-account-id="CA-SUB"/);
   assert.ok(
@@ -778,4 +793,101 @@ test("a refused account delete opens the in-use dialog and the merge closes it",
     !host.innerHTML.includes("CA-CIVIL Civil"),
     "the expense row still names the account the merge moved away from",
   );
+});
+
+test("a project default opens the same dialog and offers neither button", async () => {
+  // Help :30165-30166 shows one dialog for both reasons an account cannot simply go. CUBI can answer the
+  // in-use reason with either of the dialog's buttons and the project-pointer reason with neither, so the
+  // dialog that opens on that refusal has to explain and wait rather than offer a write that must fail.
+  const accounts = [
+    { ...ACCOUNT, account_id: "CA-CIVIL", name: "Civil", revision: 2 },
+    { ...ACCOUNT, account_id: "CA-SUB", name: "Subcontract", is_default: false, revision: 1 },
+  ];
+  const usage = {
+    contract_version: COST_API_VERSION,
+    account_id: "CA-CIVIL",
+    activities: 0,
+    expenses: 1,
+    budget_lines: 0,
+    child_accounts: 0,
+    in_use: true,
+    is_project_default: true,
+    is_register_default: true,
+  };
+  const gets: string[] = [];
+  const posts: { path: string; request: unknown }[] = [];
+  const listeners: Record<string, (event: unknown) => void> = {};
+  const host = {
+    dataset: {} as Record<string, string>,
+    innerHTML: "",
+    addEventListener: (type: string, handler: (event: unknown) => void) => {
+      listeners[type] = handler;
+    },
+    querySelectorAll: () => [] as unknown[],
+    querySelector: () => null,
+  };
+  const transport = {
+    async get(path: string) {
+      gets.push(path);
+      if (path.endsWith("/usage")) return { ok: true, data: usage } as never;
+      if (path.includes("/expenses")) {
+        return { ok: true, data: { contract_version: COST_API_VERSION, expenses: [] } } as never;
+      }
+      return {
+        ok: true,
+        data: { contract_version: COST_API_VERSION, cost_accounts: accounts },
+      } as never;
+    },
+    async post(path: string, request: unknown) {
+      posts.push({ path, request });
+      return { ok: true, data: {} } as never;
+    },
+    async patch() {
+      return { ok: true, data: {} } as never;
+    },
+    async delete() {
+      return {
+        ok: false,
+        error: {
+          code: "COST_ACCOUNT_IS_PROJECT_DEFAULT",
+          retryable: false,
+          message_key: "x",
+          available_actions: [],
+        },
+      } as never;
+    },
+  } as unknown as ApiTransport;
+  const settle = async (): Promise<void> => {
+    for (let pass = 0; pass < 60; pass += 1) await Promise.resolve();
+  };
+  const click = (dataset: Record<string, string>): void => {
+    const element = { dataset, closest: (selector: string) => {
+      const name = selector.match(/\[data-([a-z-]+)\]/)?.[1];
+      if (!name) return null;
+      const key = name.replace(/-([a-z])/g, (_m, letter: string) => letter.toUpperCase());
+      return key in dataset ? element : null;
+    } };
+    listeners.click?.({ target: element });
+  };
+
+  mountWorkspaceExpensesPage(host as unknown as HTMLElement, {
+    transport,
+    context: CONTEXT,
+    locale: "en",
+    canWrite: true,
+    activities: [],
+    wbsNodes: [],
+  });
+  await settle();
+  click({ costAccountDelete: "CA-CIVIL", costAccountRevision: "2" });
+  await settle();
+
+  assert.ok(gets.some((path) => path.endsWith("/cost/accounts/CA-CIVIL/usage")), gets.join(","));
+  assert.match(host.innerHTML, /data-cost-usage-dialog/);
+  assert.match(host.innerHTML, /data-cost-usage-default/);
+  assert.match(host.innerHTML, /data-cost-usage-marker/);
+  assert.match(host.innerHTML, /data-cost-account-merge="CA-CIVIL"[^>]*disabled/);
+  assert.match(host.innerHTML, /data-cost-account-delete-anyway="CA-CIVIL"[^>]*disabled/);
+  assert.match(host.innerHTML, /data-cost-usage-cancel/);
+  assert.equal(posts.length, 0, `the pointer case posted ${JSON.stringify(posts)}`);
 });

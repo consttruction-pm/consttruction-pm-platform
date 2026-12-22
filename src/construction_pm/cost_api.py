@@ -117,6 +117,7 @@ class CostAPI:
         actor_id: str,
         occurred_at: datetime,
         reason: str = "",
+        project_default_account_id: str | None = None,
     ) -> dict[str, Any]:
         try:
             self.service.delete_account(
@@ -128,6 +129,7 @@ class CostAPI:
                 actor_id=actor_id,
                 occurred_at=occurred_at,
                 reason=reason,
+                project_default_account_id=project_default_account_id,
             )
             return {
                 "contract_version": COST_API_VERSION,

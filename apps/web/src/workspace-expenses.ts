@@ -436,12 +436,13 @@ export type CostAccountUsage = {
   childAccounts: number;
   inUse: boolean;
   isProjectDefault: boolean;
+  isRegisterDefault: boolean;
 };
 
 export type CostMergeResult = {
   mergedAccountId: string;
   replacementAccountId: string;
-  moved: { activities: number; expenses: number; budgetLines: number };
+  moved: { activities: number; expenses: number; budgetLines: number; defaultMarker: number };
   accounts: readonly CostAccountRecord[];
 };
 
@@ -457,7 +458,11 @@ export function parseCostAccountUsage(value: unknown): CostAccountUsage {
   if (typeof account_id !== "string" || !account_id.trim()) {
     throw new Error("INVALID_COST_ACCOUNT_USAGE_RECORD");
   }
-  if (typeof value.in_use !== "boolean" || typeof value.is_project_default !== "boolean") {
+  if (
+    typeof value.in_use !== "boolean" ||
+    typeof value.is_project_default !== "boolean" ||
+    typeof value.is_register_default !== "boolean"
+  ) {
     throw new Error("INVALID_COST_ACCOUNT_USAGE_RECORD");
   }
   return {
@@ -468,6 +473,7 @@ export function parseCostAccountUsage(value: unknown): CostAccountUsage {
     childAccounts: usageCount(value.child_accounts, "INVALID_COST_ACCOUNT_USAGE_RECORD"),
     inUse: value.in_use,
     isProjectDefault: value.is_project_default,
+    isRegisterDefault: value.is_register_default,
   };
 }
 
@@ -529,6 +535,7 @@ export async function mergeCostAccount(
           activities: usageCount(moved.activities ?? 0, "INVALID_COST_MERGE_RESPONSE"),
           expenses: usageCount(moved.expenses ?? 0, "INVALID_COST_MERGE_RESPONSE"),
           budgetLines: usageCount(moved.budget_lines ?? 0, "INVALID_COST_MERGE_RESPONSE"),
+          defaultMarker: usageCount(moved.default_marker ?? 0, "INVALID_COST_MERGE_RESPONSE"),
         },
         accounts: payload.cost_accounts.map((item) => parseCostAccount(item)),
       },
@@ -860,11 +867,15 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
     const candidates = state.accounts
       .filter((item) => item.accountId !== dialog.accountId)
       .map((item) => ({ id: item.accountId, label: `${item.accountId} ${item.name}` }));
+    // The project's own pointer is the one case neither button can answer here: the merge refuses it and
+    // the delete would leave the project naming a retired account. Help moves that pointer on the Defaults
+    // page (:14021-14026), so the dialog explains and waits instead of offering a write that must fail.
+    const blocked = usage.isProjectDefault;
     const buttons = canWrite
       ? `<div class="cp-calendar-panel-actions">` +
-        `<button type="button" data-cost-account-merge="${escapeHtml(dialog.accountId)}" data-cost-account-revision="${dialog.revision}" ${state.busy || !candidates.length ? "disabled" : ""}>` +
+        `<button type="button" data-cost-account-merge="${escapeHtml(dialog.accountId)}" data-cost-account-revision="${dialog.revision}" ${state.busy || blocked || !candidates.length ? "disabled" : ""}>` +
         `${escapeHtml(say("Select Replacement Account", "انتخاب حساب جایگزین"))}</button>` +
-        `<button type="button" data-cost-account-delete-anyway="${escapeHtml(dialog.accountId)}" data-cost-account-revision="${dialog.revision}" ${state.busy ? "disabled" : ""}>` +
+        `<button type="button" data-cost-account-delete-anyway="${escapeHtml(dialog.accountId)}" data-cost-account-revision="${dialog.revision}" ${state.busy || blocked ? "disabled" : ""}>` +
         `${escapeHtml(say("Delete Account(s)", "حذف حساب(ها)"))}</button>` +
         `<button type="button" data-cost-usage-cancel>${escapeHtml(say("Cancel", "لغو"))}</button></div>`
       : "";
@@ -876,6 +887,9 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
       `<p data-cost-usage-counts>${counts.map(([label, value]) => `${escapeHtml(label)}: ${value}`).join(" · ")}</p>` +
       (usage.isProjectDefault
         ? `<p data-cost-usage-default>${escapeHtml(say("This account is the project default. Change it on the project Defaults page first.", "این حساب پیش‌فرض پروژه است؛ نخست آن را در صفحهٔ پیش‌فرض‌های پروژه تغییر دهید."))}</p>`
+        : "") +
+      (usage.isRegisterDefault
+        ? `<p data-cost-usage-marker>${escapeHtml(say("This account carries the register's Default marker; merging it moves that marker to the replacement.", "این حساب نشان پیش‌فرض را در دفتر نگه می‌دارد؛ ادغام آن این نشان را به حساب جایگزین منتقل می‌کند."))}</p>`
         : "") +
       (usage.childAccounts
         ? `<p data-cost-usage-children>${escapeHtml(say("Merge moves assignments, not a subtree: move or merge the child accounts first.", "ادغام فقط ارجاع‌ها را جابه‌جا می‌کند، نه درخت: نخست حساب‌های فرزند را جابه‌جا یا ادغام کنید."))}</p>`
@@ -1017,7 +1031,11 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
     state.accountMode = "browse";
     state.notice = {
       kind: "ok",
-      message: `${say("Cost account merged.", "حساب هزینه ادغام شد.")} ${say("Activities", "فعالیت‌ها")}: ${moved.activities}, ${say("Expenses", "هزینه‌ها")}: ${moved.expenses}, ${say("Budget lines", "سطرهای بودجه")}: ${moved.budgetLines}`,
+      message: `${say("Cost account merged.", "حساب هزینه ادغام شد.")} ${say("Activities", "فعالیت‌ها")}: ${moved.activities}, ${say("Expenses", "هزینه‌ها")}: ${moved.expenses}, ${say("Budget lines", "سطرهای بودجه")}: ${moved.budgetLines}${
+        moved.defaultMarker
+          ? `, ${say("Default marker moved to", "نشان پیش‌فرض منتقل شد به")}: ${result.data.replacementAccountId}`
+          : ""
+      }`,
     };
     // The merge moved pointers the expense register still shows, and the merged account no longer
     // resolves to a name, so read the register back instead of leaving a dead id in the cell.
@@ -1034,7 +1052,11 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
         kind: "error",
         message: `${say("Cost account was not deleted", "حساب هزینه حذف نشد")} (${result.error.code})`,
       };
-      if (result.error.code === "COST_ACCOUNT_IN_USE") await openInUseDialog(id, expectedRevision);
+      // Help shows one dialog for both reasons an account cannot simply go: rows still name it, or the
+      // project still points at it (:30165-30166). Either refusal opens it; the notes say which case it is.
+      if (result.error.code === "COST_ACCOUNT_IN_USE" || result.error.code === "COST_ACCOUNT_IS_PROJECT_DEFAULT") {
+        await openInUseDialog(id, expectedRevision);
+      }
       await reloadAccounts(id);
       return;
     }

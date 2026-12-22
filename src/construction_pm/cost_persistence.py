@@ -530,6 +530,68 @@ def _repoint_json_document(
     return len(rows)
 
 
+def cost_account_take_default(
+    connection: Any,
+    dialect: str,
+    tenant_id: str,
+    project_id: str,
+    source_id: str,
+    replacement_id: str,
+) -> int:
+    """Carry the register's one Default marker onto the merge target; ``1`` when it moved.
+
+    ``project_cost_account.is_default`` is a column of this register, and moving it is what
+    ``set_default_account`` already does in one transaction (it clears the previous default and bumps
+    that row's revision without holding its own ``expected_revision``). A merge that deleted the
+    marked row instead would quietly leave the project with no default in the register, while Help's
+    replacement branch promises the account's assignments follow the target (:13977-13978, :36013).
+
+    The project record's ``default_cost_account_id`` is the other half of the same Help field, and this
+    does NOT touch it: that row belongs to the project register and to that register's own
+    ``expected_revision`` guard (``application/project_lifecycle.py:941-947,1275-1289``), so a merge
+    aimed at an account the project still points at is refused with
+    ``COST_ACCOUNT_IS_PROJECT_DEFAULT``.
+    """
+
+    ph = "?" if dialect == "sqlite" else "%s"
+    marked = connection.execute(
+        f"SELECT revision, account_json FROM project_cost_account "
+        f"WHERE tenant_id={ph} AND project_id={ph} AND account_id={ph} AND is_default=1",
+        (tenant_id, project_id, source_id),
+    ).fetchone()
+    if marked is None:
+        return 0
+    target = connection.execute(
+        f"SELECT revision, account_json FROM project_cost_account "
+        f"WHERE tenant_id={ph} AND project_id={ph} AND account_id={ph}",
+        (tenant_id, project_id, replacement_id),
+    ).fetchone()
+    if target is None:
+        raise KeyError("COST_ACCOUNT_NOT_FOUND")
+    next_revision = int(target[0]) + 1
+    if int(target[0]) >= MAX_SAFE_REVISION:
+        raise ValueError("COST_REVISION_EXHAUSTED")
+    account = replace(account_from_json(target[1]), is_default=True)
+    connection.execute(
+        f"UPDATE project_cost_account SET revision={ph}, is_default={ph}, account_json={ph} "
+        f"WHERE tenant_id={ph} AND project_id={ph} AND account_id={ph}",
+        (
+            next_revision,
+            1,
+            account_to_json(account),
+            tenant_id,
+            project_id,
+            replacement_id,
+        ),
+    )
+    connection.execute(
+        f"UPDATE project_cost_account SET is_default=0 "
+        f"WHERE tenant_id={ph} AND project_id={ph} AND account_id={ph}",
+        (tenant_id, project_id, source_id),
+    )
+    return 1
+
+
 def cost_account_repoint(
     connection: Any,
     dialect: str,
@@ -543,7 +605,9 @@ def cost_account_repoint(
     Revisions on the moved rows are deliberately not touched: an activity's ``record_revision`` and a
     budget line's revision belong to those registers' own optimistic concurrency, and rewriting them from
     the cost store would either desync a legitimate stale write or silently accept one. What moves is the
-    pointer, which is what Help's replacement does.
+    pointer, which is what Help's replacement does. The one row whose revision does move here is the
+    replacement account itself, and only when it takes the register's Default marker - that row is this
+    register's own, and ``set_default_account`` bumps it the same way.
     """
 
     ph = "?" if dialect == "sqlite" else "%s"
@@ -596,6 +660,9 @@ def cost_account_repoint(
         )
         if cost_table_exists(connection, dialect, "project_budget_line")
         else 0
+    )
+    moved["default_marker"] = cost_account_take_default(
+        connection, dialect, tenant_id, project_id, account_id, replacement_id
     )
     return moved
 
@@ -810,6 +877,20 @@ class SQLiteCostStore:
             moved = cost_account_repoint(
                 self.connection, "sqlite", tenant_id, project_id, account_id, replacement_account_id
             )
+            if moved.get("default_marker"):
+                # History says why the target became the default, the same event set_default_account
+                # writes; without it the register's own audit trail shows a marker appear from nothing.
+                taken = self.get_account(tenant_id, project_id, replacement_account_id)
+                self._audit(
+                    taken.account,
+                    "account",
+                    replacement_account_id,
+                    taken.revision,
+                    "default_changed",
+                    actor_id,
+                    occurred_at,
+                    f"default <- {account_id}",
+                )
         next_revision = stored.revision + 1
         self._audit(
             stored.account,

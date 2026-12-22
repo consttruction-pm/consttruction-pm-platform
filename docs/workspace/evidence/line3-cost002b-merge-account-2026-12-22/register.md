@@ -1,4 +1,4 @@
-# Line 3 - COST-002b: Help's Del./Merge replacement account and the in-use counts (unit 15)
+# Line 3 - COST-002b: Help's Del./Merge replacement account and the in-use counts (units 15 and 15b)
 
 Date: 2026-12-22. Line 3 (Help v26 audit and coverage matrix). Branch `feat/line3-cost002b-merge-account`,
 code commit `faa84fae8` rebased on landed main `58bc5f3a6` (after unit 14 landed as `e37cc7992`), PR #2689.
@@ -66,8 +66,11 @@ Two things, one of them a live defect rather than a gap.
   both would show one expense as two assignments, because the boot migration copies legacy rows into
   `p6_expense` and leaves them (`cost_expense_store.py:23`, `preview/runtime.py:1991`).
 - `cost_account_repoint` moves the pointer in `activity_master.cost_account_id`, `p6_expense.cost_account_id`,
-  `project_budget_line.line_json`, `project_expense.expense_json` and the `project_cost_account` parent
-  pointer, and reports `moved["legacy_expenses"]` separately.
+  `project_budget_line.line_json` and `project_expense.expense_json`, and reports `moved["legacy_expenses"]`
+  separately. It does **not** rewrite `project_cost_account.parent_account_id` - an account with children is
+  refused rather than re-parented, which is what the dialog's `child_accounts` line is for (corrected in 15b;
+  this bullet originally claimed the parent pointer moved, and the only `project_cost_account` statement in the
+  primitive is the child-count query).
 - Routes: `GET /api/projects/{p}/cost/accounts/{id}/usage` (read permission - Help shows the dialog while the
   user still has to choose, so a Viewer must see the counts) and `POST .../accounts/{id}/merge`
   (write permission). Both resolve the project default so the dialog can name it.
@@ -103,7 +106,45 @@ in the repo could see this before the unit, because nothing merged while a mirro
   register's row - nor clear the pointer in secret. The dialog answers the case with the Defaults-page note,
   which is where Help itself moves the pointer (`:14021-14026`, cleared at `:35749`): CUBI retires a project
   default in two steps instead of one. This is the unit's one deliberate deviation from `:30169-30170`,
-  recorded as such rather than presented as parity.
+  recorded as such rather than presented as parity. 15b made that refusal cover **both** dialog buttons and
+  both writes, and separated it from the register's own Default marker, which merges instead.
+
+## Unit 15b — what the browser witness caught
+
+Run `50960696054` (`line5-browser-witness.yml`) on head `4dd013769` came back
+`verdict=RED status=failed scenarios=13 pass=12 fail=1` on `ASSERTION_FAILED: default merge status 200`.
+The failing thing was the model, not the product's guard rail: Help's cost-account create/edit steps
+(`:13935-13964` - ID, name, description, the hierarchy arrows) contain **no** per-account Default field, so
+`project_cost_account.is_default` is CUBI's own "this register has one default" marker, while Help's only
+default is the project record's Defaults-tab field (`:14018-14032`, meaning at `:39969-39970`, removal at
+`:35749`). `:30165-30166` lumps the two into one dialog. Scenario 13 had asserted the pointer refusal on an
+account that only carried the marker.
+
+Reading the tree that way showed two real defects, neither of which any unit-15 test could see:
+
+1. **Merging the row that holds the marker deleted the project's default in that register.** Nothing carried
+   it to the replacement, so the survivor list came back with no `is_default` row at all.
+2. **A plain `DELETE` of the account the project record points at succeeded.** 15 refused only the merge, and
+   unit 16 turns that pointer into a write path for new expenses, so a dangling pointer would have started
+   naming an account no register has.
+
+Shipped on top of 15:
+
+- `cost_persistence.cost_account_take_default` moves the marker inside the repoint transaction, following the
+  register's own `set_default_account` convention: the survivor's row takes its own revision bump and an
+  audited `default_changed`, and `cost_account_repoint` reports `moved["default_marker"]`. Both
+  `SQLiteCostStore.delete_account` and `P6ExpenseCostStore.delete_account` write that audit, so the MCP
+  connector's register behaves like the authoritative one.
+- `CostApplicationService.account_usage` reads the row and answers `is_register_default` beside
+  `is_project_default`; the client shows a marker note for the first and refuses both buttons for the second.
+- `CostApplicationService.delete_account` refuses the project pointer with `COST_ACCOUNT_IS_PROJECT_DEFAULT`
+  the way `merge_account` does, plumbed through `CostAPI.delete_account` and the route's
+  `_cost_default_account()`. The client opens the same dialog on either code.
+- `apps/web/e2e/expenses-v26.mjs` scenario 13 rewritten as three acts: the marker riding a merge (notice names
+  the survivor), the pointer refused with both buttons disabled and both routes answering 409, and Help's
+  Clear unblocking the dialog while the stored expense keeps its account (`:14019-14020`, `:14030-14032`).
+  It logs in as Project administrator because `update_project` needs PROJECT_ADMIN
+  (`application/authorization.py:528-575`).
 - **Delete Account(s) without a replacement on an assigned account** stays refused. P6 drops the
   assignments; CUBI keeps them attributable, which is why the dialog's counts are never a lie.
 - **Revisions on moved rows are untouched.** `activity_master.record_revision` and a budget line's revision
@@ -114,13 +155,13 @@ in the repo could see this before the unit, because nothing merged while a mirro
 
 | Layer | Result |
 |---|---|
-| python (new) | `test_cost_expense_store.py` +5, `test_cost_sqlite_store.py` +2, `test_cost_http_routes.py` +2, `test_preview_cost_register.py` +1 = 10 new |
-| python (suites) | 36 passed (the four files above, run together in this worktree) |
-| Mutants | 4 spliced, 4 restored byte-identically, `git status` clean afterwards |
-| client | `apps/web/src/workspace-expenses.test.ts` 19 passed / 0 failed (3 new) |
+| python (new) | unit 15: `test_cost_expense_store.py` +5, `test_cost_sqlite_store.py` +2, `test_cost_http_routes.py` +2, `test_preview_cost_register.py` +1; unit 15b: +2 marker tests and the route/preview/served refusals extended on the existing cases = 12 new |
+| python (suites) | 38 passed (the four files above, run together in this worktree, after 15b) |
+| Mutants | 9 spliced (4 in 15, 5 in 15b), 9 restored byte-identically, `git status` clean afterwards |
+| client | `apps/web/src/workspace-expenses.test.ts` 20 passed / 0 failed (4 new across both passes) |
 | typecheck | `tsc --noEmit` - no error of its own on either changed file (worktree has no `node_modules`, so the `@types/node` module errors remain) |
-| browser harness | `expenses-v26.mjs` +scenario 13, `node --check` clean, `node --test e2e/harness-selectors.test.mjs` 13 passed |
-| matrix | row COST-002 (line 93) status cell rewritten + section 2.1 row (line 141); `tests/test_matrix_row_shape.py` 7 passed |
+| browser harness | `expenses-v26.mjs` +scenario 13 (rewritten in 15b), `node --check` clean, `node --test e2e/harness-selectors.test.mjs` 13 passed; CI verdict recorded below |
+| matrix | row COST-002 (line 93) status cell rewritten twice + section 2.1 rows 141 (15b) and 142 (15); `tests/test_matrix_row_shape.py` 7 passed |
 
 Mutation controls (each clause has to be load-bearing):
 
@@ -130,16 +171,23 @@ Mutation controls (each clause has to be load-bearing):
 | usage activity count zeroed | `AND cost_account_id=? AND 0` in the `activity_master` count | `test_account_usage_counts_activity_and_budget_assignments_the_old_check_ignored` rc=1 |
 | client dialog trigger removed | `COST_ACCOUNT_IN_USE` no longer opens the dialog | `workspace-expenses.test.ts` rc=1 |
 | project-default guard removed | guard dropped from `merge_account` | route refusal test rc=1; the store-level guard test stayed green, because that guard lives in the application layer |
+| (15b) marker carry disabled | `return 0` at the head of `cost_account_take_default` | 4 failed across the store, legacy-store, route **and** served tests |
+| (15b) merge pointer guard removed | `if False` on `merge_account`'s guard | `test_cost_http_routes.py` 1 failed, 5 passed |
+| (15b) delete pointer guard removed | `if False` on `delete_account`'s guard | `test_cost_http_routes.py` 1 failed, 5 passed |
+| (15b) usage marker flag dropped | `usage["is_register_default"]` replaced by `pass` | route + served failed (2 failed, 36 passed) |
+| (15b) client block removed | `const blocked = false` | `workspace-expenses.test.ts` rc=1 on "a project default opens the same dialog and offers neither button" |
 
 The client's post-merge register read has its own neuter: with `await reloadExpenses(...)` replaced by
 `render()`, the test fails with `the merge re-reads the expense register: 1`.
 
 ## Not claimed
 
-The browser figure. Scenario 13 is written and statically clean, but `line5-browser-witness.yml` is
-`workflow_dispatch`-only, so no scenario-13 verdict exists at the time of this commit; the dispatch runs on
-this head and its `verdict=/scenarios=/pass=/fail=` line is recorded in PR #2689 and in the section 2.1 row.
-Local browser runs remain impossible in this worktree (~1.9 GB free RAM against the harness's ~2.5 GB gate).
+The browser figure at the time of the 15 commit: `line5-browser-witness.yml` is `workflow_dispatch`-only, so
+the first dispatch on `4dd013769` is what settled scenario 13, and it came back red on the conflated default
+case (recorded in 15b above). Local browser runs remain impossible in this worktree (~1.9 GB free RAM against
+the harness's ~2.5 GB gate).
+
+BROWSER_VERDICT_LINE
 
 Still open for COST-002 after this unit: expense-to-budget-line links, cost periodization and derived
 variance (unit 14's spending plan is the input side of those), Postgres mirror of cost facts, and Help's
@@ -153,5 +201,5 @@ project-scoped by design).
 - Tests: `tests/test_cost_expense_store.py`, `tests/test_cost_sqlite_store.py`,
   `tests/test_cost_http_routes.py`, `tests/test_preview_cost_register.py`,
   `apps/web/src/workspace-expenses.test.ts`, `apps/web/e2e/expenses-v26.mjs`
-- Matrix: `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md` line 93, line 141
+- Matrix: `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md` line 93, lines 141-142
 - PR: https://github.com/consttruction-pm/consttruction-pm-platform/pull/2689

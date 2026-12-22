@@ -486,7 +486,7 @@ def test_select_replacement_account_moves_each_assignment_then_retires_the_sourc
         reason="retiring Civil",
         replacement_account_id="CA-B",
     )
-    assert moved == {"activities": 1, "expenses": 1, "budget_lines": 1}
+    assert moved == {"activities": 1, "expenses": 1, "budget_lines": 1, "default_marker": 0}
 
     assert (
         connection.execute(
@@ -515,6 +515,66 @@ def test_select_replacement_account_moves_each_assignment_then_retires_the_sourc
     # The destination records nothing: its row is unchanged, and an audit row here would imply a revision
     # the account never took.
     assert [event.event_type for event in store.account_history(TENANT, PROJECT, "CA-B")] == ["created"]
+
+
+def test_merge_carries_the_register_default_marker_onto_the_replacement() -> None:
+    """Help's replacement branch moves what the account held; the register's marker is one of them.
+
+    ``project_cost_account.is_default`` is a column of this register, and ``set_default_account`` already
+    rewrites it in a single transaction, so a merge that deleted the marked row without carrying the marker
+    left the project with no default cost account at all - the answer the browser witness recorded on this
+    unit's first head, where merging the register default returned 200 and the marker disappeared with it.
+    """
+
+    connection = _connection()
+    store = _store(connection)
+    store.create_account(_account("CA-A"), idempotency_key="acct-a", actor_id=ACTOR, occurred_at=NOW)
+    store.create_account(_account("CA-B"), idempotency_key="acct-b", actor_id=ACTOR, occurred_at=NOW)
+    store.set_default_account(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        account_id="CA-A",
+        expected_revision=1,
+        actor_id=ACTOR,
+        occurred_at=NOW,
+    )
+
+    moved = store.delete_account(
+        tenant_id=TENANT,
+        project_id=PROJECT,
+        account_id="CA-A",
+        expected_revision=2,
+        actor_id=ACTOR,
+        occurred_at=NOW,
+        reason="retiring the default",
+        replacement_account_id="CA-B",
+    )
+    assert moved["default_marker"] == 1, moved
+
+    survivor = store.get_account(TENANT, PROJECT, "CA-B")
+    assert survivor.account.is_default is True, survivor
+    assert survivor.revision == 2, survivor
+    columns = connection.execute(
+        "SELECT is_default, account_json FROM project_cost_account WHERE account_id='CA-B'"
+    ).fetchone()
+    assert columns[0] == 1 and json.loads(columns[1])["is_default"] is True, columns
+    with pytest.raises(KeyError):
+        store.get_account(TENANT, PROJECT, "CA-A")
+    assert [
+        item.account.account_id
+        for item in store.list_accounts(TENANT, PROJECT)
+        if item.account.is_default
+    ] == ["CA-B"]
+    # The target's history says why it became the default; the source's says the merge retired it.
+    target_events = store.account_history(TENANT, PROJECT, "CA-B")
+    assert [event.event_type for event in target_events] == ["created", "default_changed"]
+    assert target_events[-1].reason == "default <- CA-A"
+    source_events = store.account_history(TENANT, PROJECT, "CA-A")
+    assert [event.event_type for event in source_events] == [
+        "created",
+        "default_changed",
+        "merged",
+    ]
 
 
 def test_merge_guards_children_target_itself_and_a_stale_revision() -> None:

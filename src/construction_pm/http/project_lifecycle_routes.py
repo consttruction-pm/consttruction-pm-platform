@@ -6341,6 +6341,7 @@ class ProjectLifecycleHttpRoutes:
                                     actor_id=session.user_id,
                                     occurred_at=now,
                                     reason=str(payload.get("reason") or ""),
+                                    project_default_account_id=_cost_default_account(),
                                 ))
                             if (
                                 method == "GET"

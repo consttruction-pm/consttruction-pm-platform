@@ -368,8 +368,20 @@ def test_cost_http_merge_refusals_keep_the_account_and_the_money_attributable() 
     assert status == 400, missing
     assert missing["code"] == "COST_ACCOUNT_REPLACEMENT_REQUIRED"
 
-    # The project default is changed on Help's Defaults page, not through Del./Merge.
+    # The project default is changed on Help's Defaults page, not through Del./Merge - and here CUBI
+    # refuses BOTH of the dialog's buttons, because either one that got through would leave the project
+    # record naming an account no cost register has any more.
     defaulted = routes(default_cost_account="CA-1")
+    assert _call(defaulted, "POST", "/api/projects/p1/cost/accounts", _account())[0] == 200
+    assert (
+        _call(
+            defaulted,
+            "POST",
+            "/api/projects/p1/cost/accounts",
+            _account(account_id="CA-2", name="Subcontract", idempotency_key="account-key-2"),
+        )[0]
+        == 200
+    )
     status, refusal = _call(
         defaulted,
         "POST",
@@ -378,8 +390,24 @@ def test_cost_http_merge_refusals_keep_the_account_and_the_money_attributable() 
     )
     assert status == 409, refusal
     assert refusal["code"] == "COST_ACCOUNT_IS_PROJECT_DEFAULT"
+    status, anyway = _call(
+        defaulted, "DELETE", "/api/projects/p1/cost/accounts/CA-1", {"expected_revision": 1}
+    )
+    assert status == 409, anyway
+    assert anyway["code"] == "COST_ACCOUNT_IS_PROJECT_DEFAULT"
     status, usage = _call(defaulted, "GET", "/api/projects/p1/cost/accounts/CA-1/usage")
     assert usage["is_project_default"] is True
+    # The project's pointer and the register's own Default marker are different rows, and the dialog has
+    # to tell them apart: the pointer is refused, the marker merges.
+    assert usage["is_register_default"] is False
+    status, surviving = _call(defaulted, "GET", "/api/projects/p1/cost/accounts/CA-1")
+    assert status == 200 and surviving["revision"] == 1
+
+    # Usage of an account this register never had is not a zero-filled dialog: the dialog is only ever
+    # shown for a row the register can name.
+    status, phantom = _call(router, "GET", "/api/projects/p1/cost/accounts/CA-NOPE/usage")
+    assert status == 404, phantom
+    assert phantom["code"] == "COST_ACCOUNT_NOT_FOUND"
 
     # A non-integer revision is a malformed request, not a zero. The cost block maps any malformed
     # request to COST_REQUEST_INVALID (:6458-6461), which is what every sibling clause answers too, so
@@ -395,3 +423,30 @@ def test_cost_http_merge_refusals_keep_the_account_and_the_money_attributable() 
 
     status, surviving = _call(router, "GET", "/api/projects/p1/cost/accounts/CA-1")
     assert status == 200 and surviving["revision"] == 1
+
+    # The register's own marker rides along with the merge instead of vanishing with the source row.
+    assert (
+        _call(router, "POST", "/api/projects/p1/cost/accounts/CA-1/default", {"expected_revision": 1})[0]
+        == 200
+    )
+    status, marked_usage = _call(router, "GET", "/api/projects/p1/cost/accounts/CA-1/usage")
+    assert marked_usage["is_register_default"] is True, marked_usage
+    assert marked_usage["is_project_default"] is False, marked_usage
+    status, merged = _call(
+        router,
+        "POST",
+        "/api/projects/p1/cost/accounts/CA-1/merge",
+        {"replacement_account_id": "CA-2", "expected_revision": 2},
+    )
+    assert status == 200, merged
+    assert merged["moved"]["default_marker"] == 1, merged
+    carried = {item["account_id"]: item for item in merged["cost_accounts"]}
+    assert carried["CA-2"]["is_default"] is True and carried["CA-2"]["revision"] == 2, carried
+    assert "CA-1" not in carried, carried
+    status, marker_history = _call(router, "GET", "/api/projects/p1/cost/accounts/CA-2/history")
+    assert [event["event_type"] for event in marker_history["events"]] == [
+        "created",
+        "default_changed",
+    ], marker_history
+    status, retired = _call(router, "GET", "/api/projects/p1/cost/accounts/CA-1")
+    assert status == 404, retired

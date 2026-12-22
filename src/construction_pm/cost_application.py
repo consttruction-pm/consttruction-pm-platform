@@ -208,6 +208,7 @@ class CostApplicationService:
         """
 
         self._check(context, tenant_id, project_id, Permission.PROJECT_READ)
+        stored = self.store.get_account(tenant_id, project_id, account_id)
         usage: dict[str, object] = dict(
             self.store.account_usage(tenant_id, project_id, account_id)
         )
@@ -216,6 +217,11 @@ class CostApplicationService:
             usage["activities"] or usage["expenses"] or usage["budget_lines"]
         )
         usage["is_project_default"] = project_default_account_id == account_id
+        # The register carries its own single Default marker, which is a different row from the project
+        # record's pointer. Help describes one "project default cost account" (:30165-30166,
+        # :39969-39970), so the dialog has to say which half it is: the marker merges with the account
+        # (cost_account_take_default), the pointer is refused and moved on the Defaults page.
+        usage["is_register_default"] = bool(stored.account.is_default)
         return usage
 
     def merge_account(
@@ -238,13 +244,17 @@ class CostApplicationService:
         current activity assignments or is a project's default cost account", and :36004-36013 is the matching
         dictionary entry - the "Select Replacement Cost Account dialog box" is used "when you want to delete a
         cost account that is the project default cost account or has activity assignments", where "Select:
-        Reassigns the deleted cost account's assignments to the selected cost account". The project default is
-        still refused here rather than rewritten: ``default_cost_account_id`` lives on the project record and is
-        guarded by that register's own expected revision (``application/project_lifecycle.py:941-947,1275-1289``),
-        and this unit does not write another register's row from the cost transaction. Help moves that pointer on
-        the Defaults page (:14021-14026, and :35749 clears it), so the dialog answers the default case with the
-        Defaults-page note: CUBI retires a project default in two steps rather than dropping the pointer in
-        secret, which is the one deliberate deviation from :30169-30170.
+        Reassigns the deleted cost account's assignments to the selected cost account". CUBI splits that
+        case by which register holds the pointer. The cost register's own Default marker moves with the
+        merge (``cost_account_take_default``), because that column belongs to this transaction and
+        ``set_default_account`` already rewrites it in one go. The project record's
+        ``default_cost_account_id`` is still refused here rather than rewritten: it lives on the project
+        register and is guarded by that register's own expected revision
+        (``application/project_lifecycle.py:941-947,1275-1289``), and this unit does not write another
+        register's row from the cost transaction. Help moves that pointer on the Defaults page
+        (:14021-14026, and :35749 clears it), so the dialog answers the case with the Defaults-page note:
+        CUBI retires a project default in two steps rather than dropping the pointer in secret, which is
+        the one deliberate deviation from :30169-30170.
         """
 
         if not str(replacement_account_id or "").strip():
@@ -283,6 +293,11 @@ class CostApplicationService:
         reason: str = "",
         project_default_account_id: str | None = None,
     ) -> None:
+        if project_default_account_id == account_id:
+            # The same reason the merge refuses it: ``default_cost_account_id`` is a row of the project
+            # register, so a delete that succeeded here would leave the project pointing at an account no
+            # cost register has any more - and the account list could not offer it back to the user.
+            raise ValueError("COST_ACCOUNT_IS_PROJECT_DEFAULT")
         self._authorize_write(tenant_id, project_id, context, actor_id)
         with self.transaction_manager.transaction():
             self.store.delete_account(

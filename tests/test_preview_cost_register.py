@@ -301,6 +301,9 @@ def test_preview_cost_merge_moves_the_assignment_and_keeps_the_next_boot_migrati
         body = json.loads(usage)
         assert body["expenses"] == 1 and body["in_use"] is True
         assert body["is_project_default"] is False
+        # CA-PREVIEW-1 is the account the register marks Default, which is the case a merge has to carry
+        # rather than delete.
+        assert body["is_register_default"] is True, body
 
         # Help's refusal, then the branch the dialog offers.
         status, refused = _request(
@@ -336,6 +339,11 @@ def test_preview_cost_merge_moves_the_assignment_and_keeps_the_next_boot_migrati
         assert answer["moved"]["expenses"] == 1
         assert answer["moved"].get("legacy_expenses") == 1
         assert {item["account_id"] for item in answer["cost_accounts"]} == {"CA-PREVIEW-2"}
+        # The register's one Default marker rode along with the merge instead of disappearing with the
+        # row that held it, and it is the survivor's own row that took the revision for it.
+        assert answer["moved"]["default_marker"] == 1, answer
+        assert answer["cost_accounts"][0]["is_default"] is True, answer
+        assert answer["cost_accounts"][0]["revision"] == 2, answer
 
         status, expense = _request(
             reopened.app, "GET", f"{COST}/expenses/EX-PREVIEW-1", cookie=viewer.session_id

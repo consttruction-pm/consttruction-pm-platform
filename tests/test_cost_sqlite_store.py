@@ -416,3 +416,46 @@ def test_merge_on_the_legacy_store_refuses_its_own_id_and_an_unknown_replacement
         )
     assert store.get_account("T-1", "P-1", "CA-1").revision == 1
     assert store.get_expense("T-1", "P-1", "EX-1").expense.cost_account_id == "CA-1"
+
+
+def test_merge_on_the_legacy_store_carries_the_default_marker(store) -> None:
+    """The primitive is shared, so the register the MCP connector mounts answers identically.
+
+    Its merge used to delete the row that held the project's only Default marker, which left this register
+    with no default at all - the same silent loss the authoritative register showed in the browser witness.
+    """
+
+    store.create_account(account(), idempotency_key="k-1", actor_id="u-1", occurred_at=NOW)
+    store.create_account(
+        account(account_id="CA-2", name="Subcontract"), idempotency_key="k-2", actor_id="u-1", occurred_at=NOW
+    )
+    store.set_default_account(
+        tenant_id="T-1",
+        project_id="P-1",
+        account_id="CA-1",
+        expected_revision=1,
+        actor_id="u-1",
+        occurred_at=NOW,
+    )
+    moved = store.delete_account(
+        tenant_id="T-1",
+        project_id="P-1",
+        account_id="CA-1",
+        expected_revision=2,
+        actor_id="u-1",
+        occurred_at=NOW,
+        reason="retiring the default",
+        replacement_account_id="CA-2",
+    )
+    assert moved["default_marker"] == 1, moved
+    survivor = store.get_account("T-1", "P-1", "CA-2")
+    assert survivor.account.is_default is True and survivor.revision == 2, survivor
+    assert [
+        item.account.account_id
+        for item in store.list_accounts("T-1", "P-1")
+        if item.account.is_default
+    ] == ["CA-2"]
+    assert [event.event_type for event in store.account_history("T-1", "P-1", "CA-2")] == [
+        "created",
+        "default_changed",
+    ]

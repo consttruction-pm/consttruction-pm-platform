@@ -418,6 +418,27 @@ class P6ExpenseCostStore:
                 account_id,
                 replacement_account_id,
             )
+            if moved.get("default_marker"):
+                taken = self.accounts.get_account(
+                    tenant_id, project_id, replacement_account_id
+                )
+                self.connection.execute(
+                    "INSERT INTO project_cost_audit "
+                    "(tenant_id, project_id, entity_type, entity_id, revision, event_type, "
+                    f"actor_id, occurred_at, reason) VALUES ({ph},{ph},{ph},{ph},{ph},{ph},"
+                    f"{ph},{ph},{ph})",
+                    (
+                        tenant_id,
+                        project_id,
+                        "account",
+                        replacement_account_id,
+                        taken.revision,
+                        "default_changed",
+                        actor_id,
+                        occurred_at.isoformat(),
+                        f"default <- {account_id}",
+                    ),
+                )
         next_revision = stored.revision + 1
         self.connection.execute(
             "INSERT INTO project_cost_audit "
