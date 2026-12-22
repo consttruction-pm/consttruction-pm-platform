@@ -1065,6 +1065,9 @@ class ProductionRuntime:
                 cost_accounts=cost_account_repository,
                 obs_nodes=obs_node_repository,
                 access=project_access,
+                # The register's create reads the sixth field of the ID Lengths tab from the tenant's
+                # application-wide row, over the same store the Administration window writes.
+                id_lengths=id_lengths_policy,
             )
         )
         checkout_lease = PostgresProjectCheckoutLease(connection)

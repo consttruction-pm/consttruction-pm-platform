@@ -2113,7 +2113,7 @@ the docs: the code commit `171e5445b` (**6** paths,
   `test_the_write_tools_are_mounted_beside_the_reads` and
   `test_the_gateway_registers_the_writes_as_gated_proposals`, the leg green again at **46 passed in 71.88s**
   with the file restored byte-for-byte (`restored=True status_clean=True`). The raise is at
-  `qoder_capability_registration.py:226` inside `canonical_permission_for`, so the lookup is fail-closed rather
+  `qoder_capability_registration.py:230` inside `canonical_permission_for` (226 before this slice moved it four lines), so the lookup is fail-closed rather
   than defaulted. The vacuity was therefore a file-scoping error of mine — I chose the mutant's scope by the
   *name* of the file (`test_qoder_capability_registration.py` converts synthetic tool definitions and never
   imports the map) instead of by where the assertion lives (`tests/test_ai_action_risk_tools.py:236` pins
@@ -2128,7 +2128,7 @@ the docs: the code commit `171e5445b` (**6** paths,
   `git diff --name-only` sets against `26225e172` are disjoint — so `ab6548a5b` merges clean. It still moves
   every `http/project_lifecycle_routes.py` coordinate sixteen lines down, which re-pins `_risk_reply` to
   `:6791-6802` in the registry's prose, in its `#L` fragment and in the module comment at
-  `ai_action_risk_tools.py:1826`. The same commit `0747c8265` corrects a coordinate that was wrong *before*
+  `ai_action_risk_tools.py:1868` (1826 before `risk.delete` landed above it). The same commit `0747c8265` corrects a coordinate that was wrong *before*
   the merge rather than moved by it: the schedule paragraph cited `:10958` for `str(context.revision)`, and
   `:10958` is `params = parse_qs(route.query)` on both trees; the two sites that hold the quoted text are the
   assistant-turn context (`:11090` merged, `:11074` on the base) and the `/ai/actions/…/execute` context
@@ -2272,3 +2272,107 @@ the docs: the code commit `171e5445b` (**6** paths,
   from `WIRED_WRITE` to `LIVE_VERIFIED` ~0.25, owner-side, since gap 2's threshold is a clicked approval against
   a named deployment. The `help_basis` corpus-naming line ~0.1. `project.read` stays BLOCKED on the standing
   reason — no canonical read service for it.
+
+## Delivery record — `risk.delete` (2026-12-23)
+
+- Owner authority, stated before the code: the 2026-12-22 ruling approves `risk.delete` "according to Help
+  p.53" and says not to wait for a further GO. That page is real and it is the page the previous record
+  corrected the family to: engineering G57535-02 outline index 315, footer "Page 53 of 61", chapter *Adding
+  and Assigning Risks (P6 Professional Only)*, which prints *Deleting*, *Modifying* and *Responding* on one
+  sheet. The delete procedure is three steps — "Choose Project, Risks." / "Select the risk you want to
+  delete, then choose Edit, Delete." / "Click Yes." — and the last of them is the confirmation the tool's
+  own description quotes as the human gate. The mount is therefore thin over what the register already
+  does: `RiskAPI.delete_risk` answers `{"contract_version", "deleted": True}` and nothing else
+  ([ai_action_risk_tools.py:2195](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L2195) calls it), and the fifth id arrives from
+  the one `build_risk_tools` call the two reads already come from
+  (`ai_action_tool_registry.py:697-708`), so no composition seam was invented for it.
+- No new authority was claimed. `delete_risk` enters the service's authorization through the same
+  `_authorize_write` as the other two writes (risk_application.py:138 → `Permission.PROJECT_WRITE` at
+  :172), and the Risks window already serves DELETE on the same privilege line the register names
+  `project.add_edit_delete_risks` ([privilege_gates.py:492](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/privilege_gates.py#L492)) — the mount rides a
+  route the product serves, which is the difference between this slice and the decision plane below.
+- The trap this unit found is in the register, not the assistant, and it is the reason the audit proof
+  reads the store. `RiskApplicationService.risk_history` asks for the row before it asks for the trail
+  (risk_application.py:84), so after a hard delete the API's own history route answers `RISK_NOT_FOUND`
+  even though `delete_risk` journalled the `deleted` event first (risk_persistence.py:458-466) and those
+  events survive in `project_risk_audit`. Five legs failed on that until it was read rather than assumed.
+  The fix cites the entitlement it uses: `_checked_write_scope` already demanded the write grant for this
+  scope, which is a class above the `PROJECT_READ` that route asks (risk_application.py:83).
+- The envelope split is derived, not duplicated. `_write_envelope` gained a keyword-only `field_audit`
+  ([ai_action_risk_tools.py:1787-1814](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1787)), so the create and update answers
+  still publish `cubi_extension: ["title", "impact"]` while the delete answer publishes
+  `["expected_revision", "reason"]` — both `extension`, read off the three printed steps by the
+  biconditional in `test_the_delete_verdicts_are_read_off_the_printed_procedure`, and the delete's
+  `read_back.revision` is the audit event's revision because the row it describes has none
+  ([ai_action_risk_tools.py:2244-2252](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L2244)).
+- Gates on the merged tree (`60ddce5fd`, which is `origin/main` at `99b444993` plus this slice): **63**
+  passed over `tests/test_ai_action_risk_tools.py` and `tests/test_risk_help_basis_v26.py` (49.71s), 486
+  passed `tests/test_intelligence_language_engine.py` (521.08s), **52** passed
+  `tests/test_ai_action_schedule_tools.py` (36.70s), 104 passed `tests/architecture` (203.88s). The family's
+  own census leg is the fifth id: `sorted(risk_tools)` names all five and the registry grows by five over
+  the live set.
+- Numbers, each measured rather than derived from the last record: the connector boots **58**
+  (`cubi-mcp: 58 capabilities registered`, all five risk ids present exactly once) and its `side_effect`
+  census reads 48 none / 9 write / **1 destructive** — the surface gained a class, not a write, because
+  `delete → destructive` is the Gateway's own map (`qoder_capability_registration.py:32-40`). Preview
+  **66**, counted by `tests/test_ai_action_schedule_tools.py:780`. Production **88**, arithmetic across
+  gap 6's one builder call, still no `P6_TEST_POSTGRES_DSN` on this host. Discovery, replayed against
+  `_LEVEL_PERMISSIONS`: 55 of 58 write-level, 48 of 58 read-level.
+- Three mutants, each restored byte-for-byte (`da1346901352bcf2` after the third): publishing the create
+  audit on the delete answer, dropping the after-write read that refuses a row which outlived its own
+  deletion, and calling `reason` documented against the steps that contradict it. Every one turned its
+  named leg red. Anchor sweep on the landing head prints `checked 67 drift 0 [] from working tree []` and
+  against `origin/main` `checked 67 drift 3 ['risk.create', 'risk.update', 'risk.delete']`; the floor is
+  `len(rows)<67`; bending the delete row's coordinate and fragment together prints `drift 1
+  ['risk.delete']` and the document returns to `6641428485ad4ac1`. Citation sweep: `checked 337 bad 5`,
+  five being the blank-line citations the previous record already carried, with `CUBI_CITE_SHIFT=1` at
+  `bad 44` — so the instrument can see a wrong coordinate. Two prose coordinates moved and are re-pinned:
+  `qoder_capability_registration.py` 226 → 230 and `ai_action_risk_tools.py` 1826 → 1868.
+- Owner rulings taken 2026-12-22, recorded here because they decide what the next unit is made of. (1) The
+  canonical decision plane is the surface the current composition actually serves: the workbench's
+  `enterprise_approval_decisions` rows, written by `EnterpriseWorkbenchStore.record_decision`
+  (`enterprise_workbench_http.py:570`) and read back by `.decisions` (`:659`) — guards that already live in
+  the store: `EXPECTED_REVISION_REQUIRED` (`:582`), the three-verb `DECISION_INVALID` set (`:584`),
+  `DUPLICATE_DECISION` on any replay (`:601`) and `STALE_REVISION` (`:603`). What the store does **not**
+  require is a reason: its field is an optional `comment` (`:608`), so a tool that demands a reason owns that
+  requirement as a CUBI-side extension and must say so, exactly as the delete envelope above owns `reason`
+  against the printed *Click Yes*. The route that serves it is `EnterpriseWorkbenchHttpMiddleware`
+  (`:906-919`), and the preview app's approvals page calls that route
+  (`apps/web/src/enterprise/api.ts:294-301`). `portfolio_decision_*` is **not** canonical and is logged as a
+  gap, not a gate: nothing under `src/` constructs a `PortfolioDecisionAPI(`. What the plane lacks is
+  **composition, not schema** — the four relations already arrive in a deployed database at
+  `MigrationStep(15, "reference-enterprise")`, whose run (`deployment/migrations.py:1336`) calls
+  `initialize_reference_enterprise_schema`, and that calls `PostgresEnterpriseWorkbenchStore(connection).initialize()`
+  (`importing/reference_postgres.py:295`); `MigrationStep(16)` then revokes the client roles off
+  `ALL TABLES IN SCHEMA public` (`migrations.py:1366`), which covers them without a per-table list. The ledger
+  tail therefore stays `69 admin-earned-value-defaults`, `len(PRODUCTION_STEPS)` stays 69, and the 26 files
+  that name `PRODUCTION_STEPS[-1]`/`len(PRODUCTION_STEPS)` plus the 18 that name the tail literally stay
+  unpinned — the unit is a production store built over the request-scoped proxy (safe to build there:
+  `__init__` only holds the connection at `enterprise_workbench_http.py:173-174` and the Postgres subclass
+  sets `_commit_enabled = False` at `:712`, so no DDL and no commit happen at construction) beside the risk
+  dependency, plus the tools. The one thing the plane does **not** supply is a service-level authority call:
+  the write gate lives in the middleware (`_require_write` at `:997`, and `approvals` is absent from
+  `_ADMIN_KINDS` at `:82`, so `ENTERPRISE_WRITE_ROLES` suffices), not inside `record_decision`, so the tool
+  carries its own `_checked_write_scope` (`ai_action_risk_tools.py:1726`, called at six sites) and cites the
+  middleware line as the served privilege — the reads in this surface take the lighter `_checked_scope`
+  (`ai_action_cost_tools.py:152`), which is the difference the register's `side_effect` column already prints — an authority chain one step thinner than `risk.delete`'s, which the record
+  above it does hold end-to-end.
+  (2) The absent EPPM corpus does not gate the `decision.*` vocabulary: authority stays the six archived corpora, and EPPM is
+  recorded as a gap/freeze. (3) Expense writes proceed only where Help covers the write path **and** a
+  served seam exists. Both halves are now measured, so the ruling resolves to *proceed* rather than to a gap.
+  Help: 96 expense hits in the engineering guide, 28 in the user guide, 6 in administration, 2 in reporting.
+  Seam: `CostApplicationService.create_expense` (`cost_application.py:395`), `update_expense` (`:414`) and
+  `delete_expense` (`:432`) each call `_authorize_write` (`:405`, `:423`, `:444`), which asks
+  `Permission.PROJECT_WRITE` (`:478`) — the class the risk writes already ride; the API methods sit at
+  `cost_api.py:336`, `:360` and `:382`; `CostAPI` is built in **both** runtimes
+  (`production_runtime.py:1170`, `preview/runtime.py:2539`) and handed to the registry as `cost_api=`
+  (`production_runtime.py:1850`); the route is served under its own privilege line
+  `project.add_edit_delete_expenses` (`privilege_gates.py:401-406`); and the migration ledger already owns the
+  family at `migrations.py:814`, which is why this unit carries no `MigrationStep` and no tail re-pin — the
+  opposite of the decision plane above it.
+- Remaining for this line: **≈3.0** working days, and the figure is the four parts added
+  (1.5 + 0.75 + 0.5 + 0.25) rather than a carried estimate: decision plane ≈1.5 on the workbench basis —
+  ≈0.5 less than the ≈2.0 this record first printed, because the schema half of that figure was the
+  `MigrationStep(70)` and the 44-file tail re-pin, and ruling (1) above shows the relations already deploy at
+  step 15; gap 13's tie-break ≈0.75; expense writes ≈0.5, unconditional now that the seam above is measured;
+  one live Qoder session ≈0.25 to move `risk.*` from WIRED_WRITE to LIVE_VERIFIED. `risk.delete` is spent.

@@ -1,0 +1,17 @@
+6644255301d61b0c62e9bc156492c3495b2dca1da12fe02f32dbe25dda329eb8      3988  working-copy bytes, mode=-text  final_chain.py
+804c7aa06acc0ab8049f5a983bcc7ff621280c6f045581a94b44855da2e5d8ae      2464  working-copy bytes, mode=-text  suites2.py
+63019c7b653494126d5e079c3e48d9ec8a42fb78b93dfbb544d0200ff82a492a      7722  working-copy bytes, mode=-text  controls.py
+d537bf6cf609303880ea79fe8aa47ad52abc1918228b5816ac6897381fe70bd6      4077  working-copy bytes, mode=-text  controls2.py
+076924ea6af54fc063a4e6ef8021b3eb9a0568a8bc58efb507b4b7dd3cff19b1      4731  working-copy bytes, mode=-text  docs_final.py
+b302d1d19cc69ad5d6999a2e626f1d321083fdb3d9a9ea6996849aabb0bc1541      4946  working-copy bytes, mode=-text  mergegate.py
+42e7c83751a099deac16f62ff31c7fe3131d49a74aec11805b36d7bcb2fadf18      2254  working-copy bytes, mode=-text  ledgercensus.py
+f1b954286be2ec9d4f8f53c80ce1896c2ba1e38a390d2dbca3c0dc4c50c585ee      2431  working-copy bytes, mode=-text  citecheck.py
+6801079711a741843161c8f8d64c11250d38fd34b9d8e99d51d4adc0a3402618      7743  working-copy bytes, mode=-text  regate.py
+9a5cf78e6b679b09e87844214616d7515b85e13700378f6a87b70a5e4859d4cb      1222  working-copy bytes, mode=-text  suites-final.log
+6931f8c20b050313cb97a85e00b7b9543cdfa210f50de952da0256b20974097b      2221  working-copy bytes, mode=-text  controls-final-1.log
+9b0892b9457d50bc717b3a381569a3750b7fb881dce305dd3ebf456a2d6e8613      1044  working-copy bytes, mode=-text  controls-final-2.log
+31cf2670857c6c27574c5a07f2a471cff78d81fbf7bf5c5bc579ab676800b567       589  working-copy bytes, mode=-text  docs-final.log
+3ce85cc2bd62b95c926c8269d10af99379b37c3af543283681d5a5e3c6be6e48      2168  working-copy bytes, mode=-text  regate-final.log
+fb3f8c9b8120125cb147b0d4782094cc8e68864cb20b5e6d81f15ed53f8ea2f2      3651  working-copy bytes, mode=-text  verify_bundle.py
+3fc15664b6482d16777e447fc192e190b32b5ed6e5b210127aa79d6b50b9f16d     28927  working-copy bytes, mode=-text  census-before-booking.txt
+3fc15664b6482d16777e447fc192e190b32b5ed6e5b210127aa79d6b50b9f16d     28927  working-copy bytes, mode=-text  census-after-booking.txt

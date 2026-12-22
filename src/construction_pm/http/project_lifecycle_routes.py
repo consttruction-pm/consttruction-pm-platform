@@ -8286,6 +8286,45 @@ class ProjectLifecycleHttpRoutes:
                                         occurred_at=now,
                                     )
                                 )
+                            # ------------------------------------------------ the application-wide row
+                            # G57535-02 ch. 12 printed p. 3 of 49, the paragraph that opens the whole tab
+                            # family and prints again on G57530-01 §4 administration chunk 36 (its own
+                            # footer "Page 1 of 7"): "Your organization can define a series of
+                            # application-wide parameters and values that apply to all projects." CUBI keys
+                            # the dialog on (tenant, project), so the application-wide row is the reserved
+                            # scope key of administration_scope - one more row of the same table, reached
+                            # through the session's own project path because the path's project is what
+                            # authorizes the call, not what owns the row. Writing it costs the same pair a
+                            # project-row save costs: project.admin in the session's project, then the
+                            # global "Edit Admin Preferences" privilege.
+                            if (
+                                method == "GET"
+                                and parts == ["application-preferences"]
+                            ):
+                                return _admin_reply(
+                                    self._administration_api.application_preferences(
+                                        tenant_id=context.tenant_id,
+                                        context=auth,
+                                    )
+                                )
+                            if method in {"PUT", "PATCH"} and parts == [
+                                "application-preferences"
+                            ]:
+                                expected = payload.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    raise ValueError("INVALID_ADMIN_REVISION")
+                                return _admin_reply(
+                                    self._administration_api.update_application_preferences(
+                                        tenant_id=context.tenant_id,
+                                        changes=payload,
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
                             # ------------------------------------------------ the Exception Site List
                             # ch. 12 printed p. 4 ("Click the Exception Site List tab",
                             # "Click Add and enter the website", "Mark the checkbox next to a

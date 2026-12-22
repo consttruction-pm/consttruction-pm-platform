@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Mapping, Protocol
 
@@ -14,6 +14,7 @@ from .administration_persistence import (
     CONSENT_STATUS_UNRESPONDED,
     DICTIONARY_CODES,
     AdminCurrency,
+    AdministrationPersistenceError,
     AdministrationPreferences,
     ConsentNotice,
     DictionaryEntry,
@@ -30,6 +31,24 @@ from .exception_sites import (
     SITE_TEMPLATE_SCHEMES,
     parse_exception_sites,
 )
+from .administration_scope import (
+    APPLICATION_SCOPE_PROJECT_ID,
+    SCOPE_APPLICATION,
+    SCOPE_PROJECT,
+)
+from .p6_data_limits import DataLimits, P6DataLimitError
+from .p6_earned_value_defaults import (
+    EV_TAB_LABELS,
+    EarnedValueDefaults,
+    P6EarnedValueDefaultsError,
+)
+from .p6_id_lengths import IdLengths, P6IdLengthError
+from .p6_summarize_periods import (
+    P6SummarizePeriodError,
+    SUMMARIZE_PERIOD_LABELS,
+    SummarizePeriods,
+)
+from .p6_time_periods import P6TimePeriodError, TimePeriods
 from .free_user_forms import FreeUserFormStore
 from .privilege_gates import (
     BRIDGE_PERMISSION,
@@ -96,8 +115,173 @@ LEGACY_ADMIN_PRIVILEGES = frozenset(
 )
 
 
-def _preferences_dto(preferences: AdministrationPreferences) -> dict[str, Any]:
-    return {"contract_version": ADMIN_API_VERSION, **preferences.as_dict()}
+def _preferences_dto(
+    preferences: AdministrationPreferences, *, scope: str = ""
+) -> dict[str, Any]:
+    """The dialog's fields, and - when the caller knows it - which row answered.
+
+    ``scope`` is ``project``, ``application`` or ``defaults``: the tier of
+    :mod:`construction_pm.administration_scope` that produced the values. It is carried because the printed
+    page describes two tiers of settings and a dialog that shows inherited values has to say so, rather
+    than let an administrator read an application-wide number as a choice this project made.
+    """
+
+    dto: dict[str, Any] = {"contract_version": ADMIN_API_VERSION, **preferences.as_dict()}
+    if scope:
+        dto["scope"] = scope
+    return dto
+
+
+#: The keys ``PUT /administration/application-preferences`` may name. Every one of them is a control the
+#: printed dialog carries on a tab, so the application-wide row can hold what the tab holds. ``view_currency``
+#: is deliberately missing: Admin, Currencies is keyed on (tenant, project) in CUBI, so an application-wide
+#: row has no currency list to choose from, and a body that names it is refused by name below rather than
+#: dropped - the same reason the project path refuses a key the tab has never heard of. The two envelope
+#: keys a read returns (``expected_revision``, ``contract_version``) are not row fields, so a body that
+#: echoes the DTO it was given stays legal.
+APPLICATION_PREFERENCE_FIELDS = frozenset(
+    {
+        "currency",
+        "unit_of_measure",
+        "date_display",
+        "decimal_places",
+        "fiscal_year_start_month",
+        "wbs_category_name",
+        "password_policy_enabled",
+        "code_separator",
+        "week_start_day",
+        "default_activity_duration",
+        "invalid_document_types",
+        "exception_sites",
+        "id_lengths",
+        "data_limits",
+        "time_periods",
+        "summarize_periods",
+        "earned_value",
+        "online_help_url",
+        "online_help_f1_enabled",
+        "industry_type",
+    }
+)
+
+REFUSED_APPLICATION_FIELDS = {
+    "view_currency": "ADMIN_APPLICATION_VIEW_CURRENCY_UNSUPPORTED"
+}
+
+
+def application_record_from_changes(
+    current: AdministrationPreferences,
+    changes: Mapping[str, Any],
+    *,
+    tenant_id: str,
+    expected_revision: int,
+) -> AdministrationPreferences:
+    """The application-wide row a body asks for, merged over the row the tenant holds.
+
+    Merging happens over ``current`` - the stored application row, or the shipped defaults where nobody has
+    written one - and not over the defaults, because this surface patches one tab of a dialog whose result
+    bounds every project that has never saved. A body that names ``{"project_id": 12}`` inside ``id_lengths``
+    changes that one maximum and leaves the other five as the administrator set them. A section the tab
+    refuses is reported with the tab's own code, which is what marks the control in the dialog.
+    """
+
+    if not isinstance(changes, Mapping):
+        raise AdministrationPersistenceError("INVALID_ADMIN_APPLICATION_PAYLOAD")
+    for key, code in REFUSED_APPLICATION_FIELDS.items():
+        if key in changes:
+            raise AdministrationPersistenceError(code)
+    unknown = sorted(
+        str(key)
+        for key in changes
+        if key not in APPLICATION_PREFERENCE_FIELDS
+        and key not in ("expected_revision", "contract_version")
+    )
+    if unknown:
+        raise AdministrationPersistenceError("INVALID_ADMIN_APPLICATION_FIELD")
+
+    def _kept(key: str) -> object:
+        return changes[key] if key in changes else getattr(current, key)
+
+    def _text(key: str, *, fold: Any = lambda v: v.strip()) -> str:
+        return fold(str(_kept(key) or ""))
+
+    def _section(cls: Any, key: str) -> Any:
+        # The tab's own guard runs here, unchanged: each of the five modules raises its own
+        # ``ValueError`` subclass carrying the code, the field and the bound, and
+        # ``update_application_preferences`` answers with that pair rather than with a
+        # form-level code. Wrapping it would cost the dialog the field it has to mark.
+        return cls.merged(getattr(current, key), changes.get(key))
+
+    return replace(
+        current,
+        tenant_id=tenant_id,
+        project_id=APPLICATION_SCOPE_PROJECT_ID,
+        revision=expected_revision,
+        currency=_text("currency"),
+        unit_of_measure=_text("unit_of_measure"),
+        date_display=_text("date_display"),
+        decimal_places=_kept("decimal_places"),
+        fiscal_year_start_month=_kept("fiscal_year_start_month"),
+        wbs_category_name=_text("wbs_category_name"),
+        password_policy_enabled=bool(_kept("password_policy_enabled")),
+        code_separator=_text("code_separator"),
+        week_start_day=_text("week_start_day", fold=lambda v: v.strip().lower()),
+        default_activity_duration=_text(
+            "default_activity_duration", fold=lambda v: v.strip().lower()
+        ),
+        invalid_document_types=_text("invalid_document_types"),
+        exception_sites=_kept("exception_sites"),
+        id_lengths=_section(IdLengths, "id_lengths"),
+        data_limits=_section(DataLimits, "data_limits"),
+        time_periods=_section(TimePeriods, "time_periods"),
+        summarize_periods=_section(SummarizePeriods, "summarize_periods"),
+        earned_value=_section(EarnedValueDefaults, "earned_value"),
+        online_help_url=_text("online_help_url"),
+        online_help_f1_enabled=bool(_kept("online_help_f1_enabled")),
+        industry_type=_text("industry_type"),
+    )
+
+
+def _tab_refusal(exc: Exception) -> dict[str, Any]:
+    """A tab's own refusal, in the body the Administration dialog marks a field with.
+
+    The project route answers these five error classes with the code the tab module raised plus
+    the field it named (the clauses that sit between the Data Limits collapse and the
+    ``ValueError`` collapse in ``src/construction_pm/http/project_lifecycle_routes.py``). The
+    application-wide row runs the same guards, so it has to give the same answer: one stored
+    number refusing twice with two different bodies is the bug, not the design.
+    """
+
+    code = str(getattr(exc, "code", "") or exc)
+    if isinstance(exc, P6IdLengthError):
+        detail: dict[str, Any] = {
+            "kind": exc.kind,
+            "limit": exc.limit,
+            "length": exc.length,
+        }
+    elif isinstance(exc, (P6DataLimitError, P6TimePeriodError)):
+        detail = {"kind": exc.kind, "limit": exc.limit, "value": exc.value}
+    elif isinstance(exc, P6SummarizePeriodError):
+        detail = {
+            "field": exc.field,
+            "label": SUMMARIZE_PERIOD_LABELS.get(str(exc.field), ""),
+            "value": exc.value,
+        }
+    elif isinstance(exc, P6EarnedValueDefaultsError):
+        detail = {
+            "field": exc.field,
+            "label": EV_TAB_LABELS.get(str(exc.field), ""),
+            "value": exc.value,
+        }
+    else:  # pragma: no cover - the caller only passes the five classes above
+        detail = {}
+    return {
+        "contract_version": ADMIN_API_VERSION,
+        "code": code,
+        "category": "validation",
+        "message": code,
+        "detail": detail,
+    }
 
 
 def _entry_dto(entry: DictionaryEntry) -> dict[str, Any]:
@@ -193,11 +377,84 @@ class AdministrationAPI:
         context: AuthorizationContext,
     ) -> dict[str, Any]:
         try:
-            return _preferences_dto(
-                self.service.preferences(
-                    tenant_id=tenant_id, project_id=project_id, context=context
-                )
+            stored, scope = self.service.preferences_scoped(
+                tenant_id=tenant_id, project_id=project_id, context=context
             )
+            return _preferences_dto(stored, scope=scope)
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def application_preferences(
+        self, *, tenant_id: str, context: AuthorizationContext
+    ) -> dict[str, Any]:
+        """The tenant's application-wide row - the values a project with no row of its own shows.
+
+        ch. 12 printed p. 3 of 49 defines the dialog's contents as "application-wide parameters and values
+        that apply to all projects", and administration chunk 36 printed p. 1 of 7 prints the same paragraph
+        as the introduction to the whole tab family. The row is read with the session's own project scope,
+        which is what authorizes the call; it is not what owns the row.
+        """
+
+        try:
+            stored, scope = self.service.application_preferences(
+                tenant_id=tenant_id, context=context
+            )
+            return _preferences_dto(stored, scope=scope)
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def update_application_preferences(
+        self,
+        *,
+        tenant_id: str,
+        changes: Mapping[str, Any],
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        """Patch the application-wide row with the keys a body names, over the keys it holds.
+
+        The record is built here rather than in the transport so that a key the row cannot carry is refused
+        with its own code (``ADMIN_REQUEST_INVALID`` would hide which one), and so the same rule is reachable
+        from a test without an HTTP layer.
+        """
+
+        try:
+            current, _ = self.service.application_preferences(
+                tenant_id=tenant_id, context=context
+            )
+            record = application_record_from_changes(
+                current,
+                changes,
+                tenant_id=tenant_id,
+                expected_revision=expected_revision,
+            )
+            self._require_preferences_privileges(
+                context=context,
+                tenant_id=tenant_id,
+                project_id=APPLICATION_SCOPE_PROJECT_ID,
+                wbs_category_name=record.wbs_category_name,
+            )
+            return _preferences_dto(
+                self.service.update_application_preferences(
+                    record,
+                    expected_revision=expected_revision,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                ),
+                scope=SCOPE_APPLICATION,
+            )
+        except (
+            P6DataLimitError,
+            P6EarnedValueDefaultsError,
+            P6IdLengthError,
+            P6SummarizePeriodError,
+            P6TimePeriodError,
+        ) as exc:
+            # Above the generic collapse below, so the tab keeps its own code and field.
+            return _tab_refusal(exc)
         except Exception as exc:
             return self.service.error_dto(exc)
 
@@ -219,7 +476,10 @@ class AdministrationAPI:
                     context=context,
                     actor_id=actor_id,
                     occurred_at=occurred_at,
-                )
+                ),
+                # A project-row save leaves the project's own row answering, so the write
+                # states the tier the following read would report.
+                scope=SCOPE_PROJECT,
             )
         except Exception as exc:
             return self.service.error_dto(exc)

@@ -2908,11 +2908,12 @@ def test_the_family_is_invisible_until_the_one_call_composes_it(
     assert [name for name in live_tools if name.startswith("risk.")] == [], sorted(live_tools)
     assert sorted(risk_tools) == [
         "risk.create",
+        "risk.delete",
         "risk.identify",
         "risk.register_read",
         "risk.update",
     ], sorted(risk_tools)
-    assert len({**live_tools, **risk_tools}) == len(live_tools) + 4
+    assert len({**live_tools, **risk_tools}) == len(live_tools) + 5
 
 
 def test_the_writes_carry_their_verbs_from_the_registry_action(
@@ -2920,19 +2921,28 @@ def test_the_writes_carry_their_verbs_from_the_registry_action(
 ) -> None:
     # Measured, and it is the reason no vocabulary row was added for this slice: ``tool_signature``
     # appends ``_VERB_OF_REGISTRY_ACTION[action]`` to every signature (lexicon.py:949), and the risk
-    # tools' own registry actions are ``create`` and ``update``. The ``risk`` concept arrives twice
-    # over as well -- through ``SEGMENT_CONCEPTS`` on the id segment (:944) and through the subject
-    # bonus, which ``_subject_concepts`` derives from the tool NAME (resolver.py:258-264), not from
-    # ``TOOL_HINTS`` or ``TOOL_SUBJECTS`` at all.
+    # tools' own registry actions are ``create``, ``update`` and ``delete``. The ``risk`` concept
+    # arrives twice over as well -- through ``SEGMENT_CONCEPTS`` on the id segment (:944) and through
+    # the subject bonus, which ``_subject_concepts`` derives from the tool NAME (resolver.py:258-264),
+    # not from ``TOOL_HINTS`` or ``TOOL_SUBJECTS`` at all.
+    #
+    # The delete member is the one worth reading this rule against. ``update`` shares its verb with a
+    # dozen other tools, so a missing row would hide; ``delete`` enters the engine through
+    # ``_VERB_OF_REGISTRY_ACTION`` alone (:902), which is the same door ``approve`` and ``reject``
+    # will use for the decision family. If that mapping stops carrying ``delete``, this leg goes red
+    # before any sentence table needs a new expectation.
     from construction_pm.intelligence.language import tool_signature
 
     create = tool_signature(risk_tools["risk.create"])
     update = tool_signature(risk_tools["risk.update"])
+    delete = tool_signature(risk_tools["risk.delete"])
     assert create.action == "create" and "create" in create.verbs, create
     assert update.action == "update" and "update" in update.verbs, update
+    assert delete.action == "delete" and "delete" in delete.verbs, delete
+    assert "risk" in delete.concepts, delete.concepts
     assert "risk" in create.concepts and "risk" in update.concepts, (create.concepts, update.concepts)
-    assert risk_tools["risk.create"].requires_human_approval is True
-    assert risk_tools["risk.update"].requires_human_approval is True
+    for name in ("risk.create", "risk.update", "risk.delete"):
+        assert risk_tools[name].requires_human_approval is True, name
     # The asymmetry that decides four of the ten create sentences: a write demands its whole row and
     # a read demands nothing, so a tie is broken toward the read by the runnable rule.
     assert risk_tools["risk.create"].input_schema["required"] == [
@@ -2942,6 +2952,11 @@ def test_the_writes_carry_their_verbs_from_the_registry_action(
     assert risk_tools["risk.update"].input_schema["required"] == [
         "risk_id", "expected_revision"
     ], risk_tools["risk.update"].input_schema["required"]
+    # Same two demands as the update, and that is the whole reason a delete can be a command: the
+    # sentence that names the row also names the revision it thinks the row is at.
+    assert risk_tools["risk.delete"].input_schema["required"] == [
+        "risk_id", "expected_revision"
+    ], risk_tools["risk.delete"].input_schema["required"]
     assert risk_tools["risk.identify"].input_schema.get("required") is None
     assert risk_tools["risk.register_read"].input_schema.get("required") is None
 
@@ -2975,10 +2990,11 @@ def test_a_hint_row_for_the_writes_would_change_nothing(
             **lexicon.TOOL_HINTS,
             "risk.create": ("create", ("risk",)),
             "risk.update": ("update", ("risk",)),
+            "risk.delete": ("delete", ("risk",)),
         },
     )
     _rebuild_lexicon_caches(monkeypatch)
-    assert len(lexicon.TOOL_HINTS) == 52, len(lexicon.TOOL_HINTS)
+    assert len(lexicon.TOOL_HINTS) == 53, len(lexicon.TOOL_HINTS)
     assert _risk_winners(risk_tools, live_tools) == published
     monkeypatch.undo()
     assert len(lexicon.TOOL_HINTS) == 50, len(lexicon.TOOL_HINTS)
@@ -3156,7 +3172,7 @@ def test_the_risk_writes_leave_other_questions_with_their_own_tools(
     ) == wanted, (code, sentence, alone.reply)
     if named:
         assert named in resolution.reply, (sentence, resolution.reply)
-    for idling in ("risk.create", "risk.update"):
+    for idling in ("risk.create", "risk.update", "risk.delete"):
         assert f"/{idling}" not in (resolution.options or ()), (sentence, resolution.options)
         assert idling not in resolution.reply, (sentence, resolution.reply)
 

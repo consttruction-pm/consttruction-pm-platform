@@ -1,0 +1,14 @@
+CONTROLS PASS 2 head=0e14cce7c origin/main=0c5991f4b merge_base=3567f156d ancestor=False
+    blob src/construction_pm/administration_api.py head_sha=f0d1f5b5a2fa
+    blob tests/test_admin_application_preferences_v26.py head_sha=ed22e9eca8dc
+    python=D:\CUBI\Documents\cubi-ci-tools\Python313\python.exe
+P3 unknown keys dropped not refused: reddened=2 expected_hit=1/2 restored=True :: 2 failed, 6 passed in 98.47s (0:01:38)
+    - test_a_row_saved_at_the_shipped_values_is_not_an_unset_tab
+    - test_the_application_row_refuses_the_values_its_tabs_refuse
+P4 DTO loses its scope: reddened=5 expected_hit=1/2 restored=True :: 5 failed, 3 passed in 109.97s (0:01:49)
+    - test_a_project_without_a_row_follows_the_application_row_then_its_own
+    - test_a_row_saved_at_the_shipped_values_is_not_an_unset_tab
+    - test_the_register_create_is_bounded_by_the_application_row
+    - test_the_reserved_key_is_not_a_project_the_register_can_open
+    - test_viewing_the_application_row_is_open_and_editing_it_needs_the_box
+controls pass 2: 2, wrong: 0
