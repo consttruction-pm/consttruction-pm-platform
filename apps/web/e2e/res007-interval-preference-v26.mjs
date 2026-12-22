@@ -27,7 +27,7 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
-import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
+import { attributeWitnessNoise, ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
 let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
@@ -277,8 +277,28 @@ function writeReport() {
     apiFailures,
     writes,
   };
-  stampWitnessReport(report, scenarios);
-  writeFileSync(join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+  // The capture loop records every 4xx/5xx on /api/, and scenario 06 deliberately reads all three
+  // layout scopes: the preview project has a stored project-scope layout and never a user or global
+  // one, so those two probes answer 404 P6_LAYOUT_NOT_FOUND, which the scenario asserts as its own
+  // fact. Attribute exactly those two paths and no others, so the gate still judges every remaining
+  // failure on the walk (witness-boot attributeWitnessNoise; the full capture survives as
+  // rawApiFailures / claimedApiFailures / unclaimedApiFailures).
+  const attribution = attributeWitnessNoise(report, "apiFailures", [
+    {
+      reason: "scenario 06 probes the user layout scope, which this preview project has never stored",
+      urlPath: `/api/projects/${PROJECT}/p6/layouts/user/activity`,
+      status: 404,
+      count: 1,
+    },
+    {
+      reason: "scenario 06 probes the global layout scope, which this preview project has never stored",
+      urlPath: `/api/projects/${PROJECT}/p6/layouts/global/activity`,
+      status: 404,
+      count: 1,
+    },
+  ]);
+  log(`api noise: attributed=${attribution.claimed} unclaimed=${attribution.unclaimed} unusedClaims=${attribution.unusedClaims}`);
+  stampWitnessReport(report, scenarios);  writeFileSync(join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   writeFileSync(join(evidenceDir, "res007-interval-preference-report.json"), `${JSON.stringify(report, null, 2)}\n`);
   const failed = scenarios.filter((entry) => entry.status !== "pass").length;
   log(`\nreport: ${scenarios.length - failed}/${scenarios.length} scenarios passed -> ${join(outDir, "report.json")}`);
@@ -446,16 +466,32 @@ async function main() {
         const scopes = ["user", "project", "global"];
         const reads = await Promise.all(scopes.map((scope) =>
           fetch(\`/api/projects/${PROJECT}/p6/layouts/\${scope}/activity\`)
-            .then(async (response) => (response.status < 400 ? { scope, status: response.status, body: await response.json().catch(() => null) } : { scope, status: response.status, body: null }))
-            .catch(() => ({ scope, status: 0, body: null }))));
+            .then(async (response) => {
+              const body = await response.json().catch(() => null);
+              return {
+                scope,
+                status: response.status,
+                code: body?.code ?? null,
+                body: response.status < 400 ? body : null,
+              };
+            })
+            .catch(() => ({ scope, status: 0, code: null, body: null }))));
         const found = [];
         for (const read of reads) {
           const interval = read.body?.metadata?.presentation?.resourceAnalysis?.interval;
           if (interval) found.push({ scope: read.scope, interval, revision: read.body?.revision ?? null });
         }
-        return found;
+        return { found, reads: reads.map((read) => ({ scope: read.scope, status: read.status, code: read.code })) };
       })()`, { awaitPromise: true });
-      assert(stored.some((entry) => entry.interval === "week"), `the service never stored the interval: ${JSON.stringify(stored)}`);
+      assert(stored.found.some((entry) => entry.interval === "week"), `the service never stored the interval: ${JSON.stringify(stored)}`);
+      // A scope with no stored layout answers 404 P6_LAYOUT_NOT_FOUND (routes :10766), which is the
+      // state this preview project really has for user and global. Naming it here is what lets
+      // writeReport attribute those two captures: any other 404 body, or a 5xx, fails the scenario
+      // instead of being absorbed as noise.
+      for (const read of stored.reads) {
+        if (read.status === 404) assert(read.code === "P6_LAYOUT_NOT_FOUND", `scope ${read.scope} answered 404 ${read.code}, not an absent layout`);
+        else assert(read.status === 200, `scope ${read.scope} answered ${read.status} ${read.code}: ${JSON.stringify(stored.reads)}`);
+      }
 
       await page.navigate(`${baseUrl}/app?view=live`, "#cp-activity-grid tbody tr[data-activity-id]", "workspace after reload");
       await sleep(900);
