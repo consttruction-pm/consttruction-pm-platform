@@ -7,6 +7,18 @@ import { resolvePageSetupPrint, resolvePageSetupTimescaleWindow, type PageSetup,
 import type { ProjectSummary } from "./session-api.js";
 import type { ScenarioMenuState, ScenarioSourceLink } from "./scenario-api.js";
 import { menuEntryReason } from "./scenario-merge-dialog.js";
+// REF-001: the Projects register's View > Columns > Customize model (Help v26 p.24 of 61).
+import {
+  addProjectRegisterColumn,
+  moveProjectRegisterColumn,
+  normalizeProjectRegisterColumns,
+  projectRegisterColumnLabel,
+  projectRegisterColumnsDialogMarkup,
+  readStoredProjectRegisterColumns,
+  removeProjectRegisterColumn,
+  writeStoredProjectRegisterColumns,
+  type ProjectRegisterColumnId,
+} from "./project-register-columns.js";
 import { GANTT_CONTENT_WIDTH, createGanttAxisTicks, createGanttBarGeometry, createGanttLinkGeometry, createGanttNonWorkingBands, createGanttPeriodGroups, createGanttScale, ganttDisplayMetrics, ganttRowPitch, isoWeekNumber, ordinalNumberAt, progressPointRelation, relationshipTypeFromEdges, resolveGanttLabelPosition, timescaleMajorUnit, type GanttBarGeometry, type GanttLinkEdge, type GanttPeriodGroup, type GanttRowMetric, type GanttScale } from "./workspace-gantt.js";
 import { filterAndSortActivities } from "./workspace-filter-sort.js";
 import { applyAutoReorg, type AutoReorgController } from "./workspace-auto-reorg.js";
@@ -1768,7 +1780,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     }
   });
   container.addEventListener("click", (event) => {
-    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-desktop-window],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-tabgroup-tab],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-move],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-relationship-lag-clear],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-network-options-open],[data-network-save-positions],[data-network-open-positions],[data-usage-fields-open],[data-usage-options-open],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
+    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-desktop-window],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-tabgroup-tab],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-move],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-relationship-lag-clear],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-network-options-open],[data-network-save-positions],[data-network-open-positions],[data-usage-fields-open],[data-usage-options-open],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-project-columns-open],[data-project-columns-add],[data-project-columns-remove],[data-project-columns-move],[data-project-columns-ok],[data-project-columns-cancel],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
     if (!target) return;
     const record = workspaceRenderRecords.get(container);
     if (!record) return;
@@ -1954,6 +1966,55 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       register.status = PROJECT_STATUS_FILTER_ALL;
       refreshProjectRegister(container);
       container.querySelector<HTMLInputElement>("[data-project-search]")?.focus();
+      return;
+    }
+    // REF-001, Help p.24 of 61: View > Columns > Customize moves a field from Available Options into
+    // Selected Options (step 3), the Up and Down buttons change its position (step 4), and OK adopts
+    // the result (step 5). The dialog edits `columnsDraft`, so a customization that is abandoned with
+    // Cancel never reaches the table, and OK is the only path that persists — the same draft/commit
+    // split the activity layout dialog uses.
+    if (target.dataset.projectColumnsOpen !== undefined) {
+      const register = projectRegisterStateFor(container);
+      register.columnsDraft = [...register.columns];
+      refreshProjectRegister(container);
+      return;
+    }
+    if (target.dataset.projectColumnsAdd !== undefined) {
+      const register = projectRegisterStateFor(container);
+      const draft = register.columnsDraft ?? register.columns;
+      register.columnsDraft = addProjectRegisterColumn(draft, target.dataset.projectColumnsAdd);
+      refreshProjectRegister(container);
+      return;
+    }
+    if (target.dataset.projectColumnsRemove !== undefined) {
+      const register = projectRegisterStateFor(container);
+      const draft = register.columnsDraft ?? register.columns;
+      register.columnsDraft = removeProjectRegisterColumn(draft, target.dataset.projectColumnsRemove);
+      refreshProjectRegister(container);
+      return;
+    }
+    if (target.dataset.projectColumnsMove !== undefined) {
+      const register = projectRegisterStateFor(container);
+      const draft = register.columnsDraft ?? register.columns;
+      register.columnsDraft = moveProjectRegisterColumn(
+        draft,
+        target.dataset.projectColumnsMove,
+        Number.parseInt(target.dataset.delta ?? "0", 10),
+      );
+      refreshProjectRegister(container);
+      return;
+    }
+    if (target.dataset.projectColumnsCancel !== undefined) {
+      projectRegisterStateFor(container).columnsDraft = null;
+      refreshProjectRegister(container);
+      return;
+    }
+    if (target.dataset.projectColumnsOk !== undefined) {
+      const register = projectRegisterStateFor(container);
+      register.columns = normalizeProjectRegisterColumns(register.columnsDraft ?? register.columns);
+      register.columnsDraft = null;
+      writeStoredProjectRegisterColumns(projectRegisterStorage(), register.columns);
+      refreshProjectRegister(container);
       return;
     }
     if (target.dataset.projectDomainToggle !== undefined) {
@@ -4902,6 +4963,10 @@ type ProjectRegisterState = {
   sort: ProjectRegisterSort;
   selectedId: string | null;
   collapsed: Set<string>;
+  /** The selection the table paints; persisted, because Help's step 5 survives the visit. */
+  columns: ProjectRegisterColumnId[];
+  /** Non-null while the Customize dialog is open: the draft OK adopts and Cancel discards. */
+  columnsDraft: ProjectRegisterColumnId[] | null;
 };
 const projectRegisterStates = new WeakMap<HTMLElement, ProjectRegisterState>();
 const PROJECT_DOMAIN_FILTER_ALL = "__all__";
@@ -4946,10 +5011,29 @@ function projectStatusLabel(locale: string, status: string | undefined): string 
   }
 }
 
+/** Preference storage for the register, read the way the panel-split sizes read theirs. */
+function projectRegisterStorage(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 function projectRegisterStateFor(container: HTMLElement): ProjectRegisterState {
   let register = projectRegisterStates.get(container);
   if (!register) {
-    register = { query: "", domain: PROJECT_DOMAIN_FILTER_ALL, status: PROJECT_STATUS_FILTER_ALL, sort: "name", selectedId: null, collapsed: new Set() };
+    register = {
+      query: "",
+      domain: PROJECT_DOMAIN_FILTER_ALL,
+      status: PROJECT_STATUS_FILTER_ALL,
+      sort: "name",
+      selectedId: null,
+      collapsed: new Set(),
+      // Help's step 5 survives the visit, so the register opens on what the user left there.
+      columns: readStoredProjectRegisterColumns(projectRegisterStorage()),
+      columnsDraft: null,
+    };
     projectRegisterStates.set(container, register);
   }
   return register;
@@ -5084,13 +5168,41 @@ function renderProjectRegister(container: HTMLElement, state: WorkspaceState, op
       ? `<code data-project-source-link="${escapeAttribute(projectId)}">${escapeHtml(link.source_project_id)}</code>`
       : `<span data-project-source-link-empty="${escapeAttribute(projectId)}">—</span>`;
   };
+  /**
+   * REF-001: the cell a field contributes, so the header and the body can be painted from one
+   * selection. `source_project` keeps the read-only rule exactly where p.24 puts it — a `code`
+   * element or an em dash, never a control — and moving the field elsewhere in the table cannot
+   * change that, because the markup is chosen by the field and not by its position.
+   */
+  const registerColumns = normalizeProjectRegisterColumns(register.columns);
+  const cellFor = (row: ProjectSummary, id: ProjectRegisterColumnId): string => {
+    switch (id) {
+      case "project_id": return `<td><code>${escapeHtml(row.project_id)}</code></td>`;
+      case "project_name": return `<td>${escapeHtml(row.name || row.project_id)}${sharedBadge(row)}</td>`;
+      case "source_project": return `<td>${sourceCell(row.project_id)}</td>`;
+      case "business_domain": return `<td>${escapeHtml(businessDomainLabel(locale, row.business_domain))}</td>`;
+      case "start_date": return `<td>${escapeHtml(row.start_date || "—")}</td>`;
+      case "date_system": return `<td>${escapeHtml(dateSystemLabel(row))}</td>`;
+      case "primary_calendar": return `<td>${escapeHtml(row.primary_calendar_id || "—")}</td>`;
+      case "status": return `<td>${escapeHtml(projectStatusLabel(locale, row.status))}</td>`;
+      case "open": {
+        const open = row.project_id === currentId
+          ? `<span class="cp-project-current">${escapeHtml(uiText(locale, "Open", "باز"))}</span>`
+          : `<button type="button" data-project-open="${escapeAttribute(row.project_id)}">${escapeHtml(uiText(locale, "Open", "بازکردن"))}</button>`;
+        return `<td>${open}</td>`;
+      }
+    }
+  };
+  const headerCells = registerColumns
+    .map((id) => `<th>${escapeHtml(projectRegisterColumnLabel(locale, id))}</th>`)
+    .join("");
   const tableRows = visibleRows.length
     ? visibleRows.map((row) => {
       const current = row.project_id === currentId;
       const active = row.project_id === selectedId;
-      return `<tr data-project-row="${escapeAttribute(row.project_id)}"${current ? ' aria-current="true"' : ""} data-project-domain="${escapeAttribute(row.business_domain ?? "")}" data-project-selected="${active}" tabindex="0" aria-selected="${active}"><td><code>${escapeHtml(row.project_id)}</code></td><td>${escapeHtml(row.name || row.project_id)}${sharedBadge(row)}</td><td>${sourceCell(row.project_id)}</td><td>${escapeHtml(businessDomainLabel(locale, row.business_domain))}</td><td>${escapeHtml(row.start_date || "—")}</td><td>${escapeHtml(dateSystemLabel(row))}</td><td>${escapeHtml(row.primary_calendar_id || "—")}</td><td>${escapeHtml(projectStatusLabel(locale, row.status))}</td><td>${current ? `<span class="cp-project-current">${escapeHtml(uiText(locale, "Open", "باز"))}</span>` : `<button type="button" data-project-open="${escapeAttribute(row.project_id)}">${escapeHtml(uiText(locale, "Open", "بازکردن"))}</button>`}</td></tr>`;
+      return `<tr data-project-row="${escapeAttribute(row.project_id)}"${current ? ' aria-current="true"' : ""} data-project-domain="${escapeAttribute(row.business_domain ?? "")}" data-project-selected="${active}" tabindex="0" aria-selected="${active}">${registerColumns.map((id) => cellFor(row, id)).join("")}</tr>`;
     }).join("")
-    : `<tr><td colspan="9">${escapeHtml(rows.length ? uiText(locale, "No projects match the current search, business domain or project status filter.", "هیچ پروژه‌ای با جست‌وجو، حوزهٔ کاری یا فیلتر وضعیت پروژهٔ فعلی مطابقت ندارد.") : uiText(locale, "The session service returned no projects.", "سرویس نشست هیچ پروژه‌ای برنگرداند."))}</td></tr>`;
+    : `<tr><td colspan="${registerColumns.length}">${escapeHtml(rows.length ? uiText(locale, "No projects match the current search, business domain or project status filter.", "هیچ پروژه‌ای با جست‌وجو، حوزهٔ کاری یا فیلتر وضعیت پروژهٔ فعلی مطابقت ندارد.") : uiText(locale, "The session service returned no projects.", "سرویس نشست هیچ پروژه‌ای برنگرداند."))}</td></tr>`;
 
   const selection = selected
     ? `<section class="cp-project-selection" data-project-selection aria-live="polite" aria-label="${escapeAttribute(uiText(locale, "Selected project", "پروژهٔ انتخاب‌شده"))}">
@@ -5126,6 +5238,7 @@ function renderProjectRegister(container: HTMLElement, state: WorkspaceState, op
       <label class="cp-project-register-field"><span>${escapeHtml(uiText(locale, "Project status", "وضعیت پروژه"))}</span><select data-project-status-filter>${statusOptions}</select></label>
       <label class="cp-project-register-field"><span>${escapeHtml(uiText(locale, "Sort by", "ترتیب بر اساس"))}</span><select data-project-sort><option value="name"${register.sort === "name" ? " selected" : ""}>${escapeHtml(uiText(locale, "Name", "نام"))}</option><option value="start_date"${register.sort === "start_date" ? " selected" : ""}>${escapeHtml(uiText(locale, "Start date", "تاریخ شروع"))}</option><option value="status"${register.sort === "status" ? " selected" : ""}>${escapeHtml(uiText(locale, "Status", "وضعیت"))}</option></select></label>
       <span class="cp-project-register-count" data-project-register-count role="status" aria-live="polite">${escapeHtml(uiText(locale, `${visibleRows.length} of ${rows.length} projects`, `${visibleRows.length} از ${rows.length} پروژه`))}</span>
+      <button type="button" class="cp-project-columns-open" data-project-columns-open>${escapeHtml(uiText(locale, "Customize Columns", "سفارشی‌سازی ستون‌ها"))}</button>
       ${query || register.domain !== PROJECT_DOMAIN_FILTER_ALL || register.status !== PROJECT_STATUS_FILTER_ALL ? `<button type="button" class="cp-project-filter-reset" data-project-filter-reset>${escapeHtml(uiText(locale, "Clear filters", "پاک‌کردن فیلترها"))}</button>` : ""}
     </div>
     <div class="cp-project-register-layout">
@@ -5137,11 +5250,16 @@ function renderProjectRegister(container: HTMLElement, state: WorkspaceState, op
         <div class="cp-project-register-heading"><h3>${escapeHtml(uiText(locale, "Project Table", "جدول پروژه‌ها"))}</h3><span>${escapeHtml(uiText(locale, "Server project list", "فهرست پروژه‌های سرور"))}</span></div>
         <div class="cp-project-table-wrap">
           <table class="cp-project-register-table cp-project-table">
-            <thead><tr><th>${escapeHtml(uiText(locale, "Project ID", "شناسه پروژه"))}</th><th>${escapeHtml(uiText(locale, "Project Name", "نام پروژه"))}</th><th>${escapeHtml(uiText(locale, "Source Project", "پروژهٔ مبدأ"))}</th><th>${escapeHtml(uiText(locale, "Business Domain", "حوزهٔ کاری"))}</th><th>${escapeHtml(uiText(locale, "Start Date", "تاریخ شروع"))}</th><th>${escapeHtml(uiText(locale, "Date System", "تقویم"))}</th><th>${escapeHtml(uiText(locale, "Primary Calendar", "تقویم اصلی"))}</th><th>${escapeHtml(uiText(locale, "Status", "وضعیت"))}</th><th>${escapeHtml(uiText(locale, "Open", "بازکردن"))}</th></tr></thead>
+            <thead><tr>${headerCells}</tr></thead>
             <tbody>${tableRows}</tbody>
           </table>
         </div>
         ${selection}
+        ${projectRegisterColumnsDialogMarkup({
+          locale,
+          columns: register.columnsDraft ?? register.columns,
+          open: register.columnsDraft !== null,
+        })}
       </div>
     </div>
   </section>`;
@@ -5164,6 +5282,17 @@ function workspaceRenderHost(container: HTMLElement): HTMLElement {
   return container.querySelector<HTMLElement>("#workspace") ?? container;
 }
 
+/**
+ * The selector that finds the position button the operator just pressed. The focus token is
+ * `<field id>:<delta>`, and a field id never contains a colon, so the last one splits them.
+ */
+function projectColumnsMoveSelector(token: string): string {
+  const split = token.lastIndexOf(":");
+  const id = split === -1 ? token : token.slice(0, split);
+  const delta = split === -1 ? "" : token.slice(split + 1);
+  return `[data-project-columns-move="${CSS.escape(id)}"][data-delta="${CSS.escape(delta)}"]`;
+}
+
 /** Repaints only the Projects register section, keeping its filters and focus.
  * Exported for the async column reads (p.24 Source Project), which land after the
  * register was painted and must not disturb anything else on the page. */
@@ -5179,6 +5308,12 @@ export function refreshProjectRegister(container: HTMLElement): void {
     : active?.dataset.projectSort !== undefined ? "sort"
     : active?.dataset.projectDomainToggle !== undefined ? `domain:${active.dataset.projectDomainToggle}`
     : active?.dataset.projectSelect !== undefined ? `project:${active.dataset.projectSelect}`
+    : active?.dataset.projectColumnsOpen !== undefined ? "columns-open"
+    : active?.dataset.projectColumnsAdd !== undefined ? `columns-add:${active.dataset.projectColumnsAdd}`
+    : active?.dataset.projectColumnsRemove !== undefined ? `columns-remove:${active.dataset.projectColumnsRemove}`
+    : active?.dataset.projectColumnsMove !== undefined ? `columns-move:${active.dataset.projectColumnsMove}:${active.dataset.delta ?? ""}`
+    : active?.dataset.projectColumnsOk !== undefined ? "columns-close"
+    : active?.dataset.projectColumnsCancel !== undefined ? "columns-close"
     : null;
   const caret = active instanceof HTMLInputElement && focusKind === "search" ? active.selectionStart : null;
   // The register's operation notice is prepended inside this very section (main.ts mounts it on
@@ -5195,6 +5330,11 @@ export function refreshProjectRegister(container: HTMLElement): void {
     : focusKind === "status" ? "[data-project-status-filter]"
     : focusKind === "sort" ? "[data-project-sort]"
     : focusKind.startsWith("domain:") ? `[data-project-domain-toggle="${CSS.escape(focusKind.slice(7))}"]`
+    : focusKind === "columns-open" ? "[data-project-columns-open]"
+    : focusKind === "columns-close" ? "[data-project-columns-open]"
+    : focusKind.startsWith("columns-add:") ? `[data-project-columns-add="${CSS.escape(focusKind.slice(12))}"]`
+    : focusKind.startsWith("columns-remove:") ? `[data-project-columns-remove="${CSS.escape(focusKind.slice(15))}"]`
+    : focusKind.startsWith("columns-move:") ? projectColumnsMoveSelector(focusKind.slice(13))
     : `[data-project-select="${CSS.escape(focusKind.slice(8))}"]`;
   const next = host.querySelector<HTMLElement>(selector);
   next?.focus({ preventScroll: true });
