@@ -2333,13 +2333,24 @@ the docs: the code commit `171e5445b` (**6** paths,
   `enterprise_approval_decisions` rows, reached through `EnterpriseApprovalService.decisions` with revision,
   idempotency and reason guards, the HTTP contract, and the approvals page in the preview app.
   `portfolio_decision_*` is **not** canonical and is logged as a gap, not a gate — nothing under `src/`
-  constructs a `PortfolioDecisionAPI(`, and production owns no `enterprise_*` DDL, so the decision unit
-  opens with a `MigrationStep(70)` and a ledger-tail re-pin rather than a vocabulary. (2) The absent EPPM
-  corpus does not gate the `decision.*` vocabulary: authority stays the six archived corpora, and EPPM is
+  constructs a `PortfolioDecisionAPI(`, and production owns no DDL for the plane's four relations —
+  `enterprise_records`, `enterprise_idempotency`, `enterprise_audit` and `enterprise_approval_decisions`
+  appear nowhere under `deployment/`, although steps 3, 4 and 15 do create other `enterprise_*` tables — so
+  the decision unit opens with a `MigrationStep(70)` and a ledger-tail re-pin rather than a vocabulary.
+  (2) The absent EPPM corpus does not gate the `decision.*` vocabulary: authority stays the six archived corpora, and EPPM is
   recorded as a gap/freeze. (3) Expense writes proceed only where Help covers the write path **and** a
-  served seam exists; the Help half is measured (96 expense hits in the engineering guide, 28 in the user
-  guide, 6 in administration, 2 in reporting) and the seam half is the open question, so the ruling is
-  conditional and is not treated as a yes.
-- Remaining for this line: **≈3.65** working days — decision plane ≈2.0 on the workbench basis, gap 13's
-  tie-break ≈0.75, expense writes ≈0.5 conditional on the served seam, one live Qoder session ≈0.25 to move
-  `risk.*` from WIRED_WRITE to LIVE_VERIFIED. `risk.delete` is spent.
+  served seam exists. Both halves are now measured, so the ruling resolves to *proceed* rather than to a gap.
+  Help: 96 expense hits in the engineering guide, 28 in the user guide, 6 in administration, 2 in reporting.
+  Seam: `CostApplicationService.create_expense` (`cost_application.py:395`), `update_expense` (`:414`) and
+  `delete_expense` (`:432`) each call `_authorize_write` (`:405`, `:423`, `:444`), which asks
+  `Permission.PROJECT_WRITE` (`:478`) — the class the risk writes already ride; the API methods sit at
+  `cost_api.py:336`, `:360` and `:382`; `CostAPI` is built in **both** runtimes
+  (`production_runtime.py:1170`, `preview/runtime.py:2539`) and handed to the registry as `cost_api=`
+  (`production_runtime.py:1850`); the route is served under its own privilege line
+  `project.add_edit_delete_expenses` (`privilege_gates.py:401-406`); and the migration ledger already owns the
+  family at `migrations.py:814`, which is why this unit carries no `MigrationStep` and no tail re-pin — the
+  opposite of the decision plane above it.
+- Remaining for this line: **≈3.5** working days, and the figure is the four parts added
+  (2.0 + 0.75 + 0.5 + 0.25) rather than a carried estimate: decision plane ≈2.0 on the workbench basis, gap
+  13's tie-break ≈0.75, expense writes ≈0.5, unconditional now that the seam above is measured, one live Qoder
+  session ≈0.25 to move `risk.*` from WIRED_WRITE to LIVE_VERIFIED. `risk.delete` is spent.
