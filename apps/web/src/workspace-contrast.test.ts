@@ -12,9 +12,9 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import {
   AA_LARGE_OR_UI, AA_TEXT, DEFAULT_SKIN,
-  collides, composite, compareSpecificity, contrastRatio, cssBlocks, effectiveDeclaration, hsl,
+  backdrops, collides, composite, compareSpecificity, contrastRatio, cssBlocks, effectiveDeclaration, hsl,
   missingSkinTokens, mix, optionOverrides,
-  paletteFor, paletteWithOption, parseColor, relativeLuminance, resolveToken, resolveValue,
+  paletteFor, paletteWithOption, parseColor, relativeLuminance, resolvePaintStops, resolveToken, resolveValue,
   skinTokenUniverse, specificity, themedSkins, undeclaredUsages, type Rgb,
 } from "./workspace-contrast.js";
 import { WORKSPACE_THEME_IDS, DEFAULT_WORKSPACE_THEME, applyWorkspaceTheme } from "./workspace-theme.js";
@@ -198,10 +198,15 @@ function backdropsOf(palette: Record<string, string>, token: string, skin: strin
  * deliberately faint layers -- `--cp-ui-node`, `--cp-ui-nonwork`, `--cp-ui-selected`
  * and the row stripes -- are excluded: they are background shading whose boundary
  * comes from a border, and WCAG 1.4.11 does not grade incidental decoration.
+ *
+ * `--cp-ui-primary` is in the 3:1 list because that is what the sheet paints with it: a 15px toolbar glyph
+ * (styles.css:3938), a dialog button fill (:4050), a nav glyph and a focus outline. The same hue as *text* is a
+ * different token, `--cp-ui-primary-strong` (:3941, :4291, :4724), and it is graded at the text floor below.
+ * `--cp-warning` sits in the text list even though it is also the 3px card stripe at :1402, because the stricter
+ * of a token's two duties is the one that governs it.
  */
 const SIGNAL_3TO1 = ["--cp-ui-critical", "--cp-ui-summary", "--cp-ui-bar", "--cp-ui-milestone", "--cp-ui-primary"];
-const SIGNAL_45_TEXT = ["--cp-ui-status", "--cp-success", "--cp-error"];
-const SIGNAL_3_TEXT_BORDER = ["--cp-warning"];
+const SIGNAL_45_TEXT = ["--cp-ui-status", "--cp-success", "--cp-error", "--cp-warning", "--cp-ui-primary-strong"];
 
 test("status signals stay visible on light and dark skins alike", () => {
   for (const skin of WORKSPACE_THEME_IDS) {
@@ -220,12 +225,6 @@ test("status signals stay visible on light and dark skins alike", () => {
       const ratio = contrastRatio(color!, surface);
       assert.ok(ratio >= AA_TEXT,
         `${skin}: ${token} ${hex(color)} as text on ${hex(surface)} is ${ratio.toFixed(2)}:1, needs ${AA_TEXT}:1`);
-    }
-    for (const token of SIGNAL_3_TEXT_BORDER) {
-      const color = resolveToken(palette, token, surface);
-      const ratio = contrastRatio(color!, surface);
-      assert.ok(ratio >= AA_LARGE_OR_UI,
-        `${skin}: ${token} ${hex(color)} on ${hex(surface)} is ${ratio.toFixed(2)}:1, needs ${AA_LARGE_OR_UI}:1`);
     }
   }
 });
@@ -536,6 +535,288 @@ test("the filter ladder owns its paper and its ink, and the paper rule steps asi
     const ratio = contrastRatio(parseColor(ink!.value)!, parseColor(tone)!);
     assert.ok(ratio >= AA_TEXT,
       `classic: the ${tone} filter band with ${ink!.value} ink is ${ratio.toFixed(2)}:1, needs ${AA_TEXT}:1`);
+  }
+});
+
+/**
+ * CI run 50911258153 reached scenario 11, reloaded into graphite and measured the italic "Not available"
+ * placeholder at 2.88:1. Nothing to do with a dark skin: the element owns no paper. An ordinary field paints the
+ * white box at :4246, and the identity variant strips that box (`background: transparent`, :4260) to sit on the
+ * strip's own #f7f9fc (:6556) - light paper on all six skins. The greys that carried the placeholder reached
+ * 2.62:1 (#97a1ae) and 3.04:1 (#8a95a3) on the field, and 2.88:1 on the strip, so the ink is a token now and it
+ * is graded here against both papers the shipped sheet paints under it. It stays a step lighter than a real
+ * value, because a placeholder that reads like data is a different defect.
+ */
+const PLACEHOLDER_RULES: Array<[string, RegExp]> = [
+  ["p6 details", /^\.cp-p6 \.cp-detail-value\.is-empty$/],
+  ["plain details", /^\.cp-detail-value\.is-empty$/],
+];
+const PLACEHOLDER_PAPERS: Array<[string, RegExp]> = [
+  ["the field box", /^\.cp-detail-value$/],
+  ["the identity strip", /^\.cp-p6 \.cp-detail-identity$/],
+];
+
+test("the empty-state placeholder clears AA on both papers it lands on", () => {
+  for (const [label, selector] of PLACEHOLDER_RULES) {
+    const ink = effectiveDeclaration(css, selector, "color");
+    assert.ok(ink && /--cp-ui-detail-empty/.test(ink.value),
+      `${label}: the placeholder must read the paired token, found ${ink ? ink.value : "nothing"}`);
+  }
+  for (const skin of WORKSPACE_THEME_IDS) {
+    const surface = surfaceOf(skin);
+    const declared = resolveToken(palettes.get(skin)!, "--cp-ui-detail-empty", surface);
+    assert.ok(declared, `${skin}: --cp-ui-detail-empty resolves to nothing`);
+    assert.ok(/^#[0-9a-f]{3,8}$/i.test(palettes.get(skin)!["--cp-ui-detail-empty"].trim()),
+      `${skin}: the placeholder token must stay a literal colour, found ${palettes.get(skin)!["--cp-ui-detail-empty"]}`);
+    for (const [label, selector] of PLACEHOLDER_PAPERS) {
+      const paper = effectiveDeclaration(css, selector, "background");
+      const rgb = paper ? parseColor(paper.value) : null;
+      assert.ok(rgb, `${skin} ${label}: no literal paper to grade against, found ${paper?.value ?? "nothing"}`);
+      const ratio = contrastRatio(declared!, rgb!);
+      assert.ok(ratio >= AA_TEXT,
+        `${skin}: placeholder ${hex(declared)} on ${label} ${hex(rgb)} is ${ratio.toFixed(2)}:1, needs ${AA_TEXT}:1`);
+    }
+    // Tellability, the other direction: the placeholder has to stay visibly a placeholder against the value ink
+    // (.cp-p6 .cp-detail-value) or the repair would have erased the state it was grading.
+    const valueInk = effectiveDeclaration(css, /^\.cp-p6 \.cp-detail-value$/, "color");
+    const value = valueInk ? parseColor(valueInk.value) : null;
+    assert.ok(value, `the real value ink is unreadable: ${valueInk?.value ?? "nothing"}`);
+    assert.ok(contrastRatio(declared!, value!) >= 1.6,
+      `${skin}: placeholder ${hex(declared)} sits ${contrastRatio(declared!, value!).toFixed(2)}:1 from the value ink ${hex(value)}, needs 1.6:1`);
+    assert.ok(relativeLuminance(declared!) > relativeLuminance(value!),
+      `${skin}: the placeholder must read lighter than a value, ${hex(declared)} vs ${hex(value)}`);
+  }
+});
+
+/**
+ * The layered skins repaint the titlebar with the skin's own bar, and a repaint that
+ * carries no ink of its own inherits the workbench's: CI measured the wordmark as
+ * #111111 on #0f2747, 1.26:1, on modern (run 50782596960). Both halves are pinned --
+ * the rule must read the token, and every skin's declared ink must clear AA against
+ * *both* stops of its own gradient, because text on a gradient is graded against the
+ * stop it is hardest to read on.
+ */
+test("the layered titlebar paints its ink with its paper", () => {
+  const LAYERED_BAR = /^html\[data-cubi-theme-surface="layered"\] \.cp-titlebar$/;
+  const paper = effectiveDeclaration(css, LAYERED_BAR, "background");
+  assert.ok(paper && paper.value.includes("--skin-titlebar"),
+    `the layered titlebar must paint the skin's own bar, found ${paper ? paper.value : "nothing"}`);
+  const ink = effectiveDeclaration(css, LAYERED_BAR, "color");
+  assert.ok(ink && ink.value.includes("--skin-titlebar-text"),
+    `a titlebar that repaints its paper must repaint its ink, found ${ink ? ink.value : "nothing"}`);
+  for (const skin of WORKSPACE_THEME_IDS.filter((name) => name !== DEFAULT_SKIN)) {
+    const palette = palettes.get(skin)!;
+    const stops = backdrops(palette, "--skin-titlebar", surfaceOf(skin));
+    assert.ok(stops.length >= 2, `${skin}: --skin-titlebar resolved to ${stops.length} paint stop(s), expected a gradient`);
+    const declared = resolveToken(palette, "--skin-titlebar-text", surfaceOf(skin));
+    assert.ok(declared, `${skin}: paints a bar it declares no ink for`);
+    for (const stop of stops) {
+      const ratio = contrastRatio(declared!, stop);
+      assert.ok(ratio >= AA_TEXT,
+        `${skin}: titlebar ink ${hex(declared)} on bar ${hex(stop)} is ${ratio.toFixed(2)}:1, needs ${AA_TEXT}:1`);
+    }
+  }
+  // Classic keeps the reference workbench bar: white chrome, dark ink. The layered
+  // fallback must not have been pointed at that pairing.
+  const workbenchPaper = effectiveDeclaration(css, /^\.cp-p6 \.cp-titlebar$/, "background");
+  const workbenchInk = effectiveDeclaration(css, /^\.cp-p6 \.cp-titlebar$/, "color");
+  assert.ok(workbenchPaper && workbenchInk && parseColor(workbenchInk.value),
+    `classic titlebar lost its paper or its ink (${workbenchPaper?.value ?? "none"} / ${workbenchInk?.value ?? "none"})`);
+  for (const stop of resolvePaintStops(workbenchPaper!.value, palettes.get(DEFAULT_SKIN)!, WHITE)) {
+    const ratio = contrastRatio(parseColor(workbenchInk!.value)!, stop);
+    assert.ok(ratio >= AA_TEXT,
+      `classic: titlebar ink ${workbenchInk!.value} on ${hex(stop)} is ${ratio.toFixed(2)}:1, needs ${AA_TEXT}:1`);
+  }
+});
+
+/**
+ * The classic engineering workbench block ("Classic engineering workbench theme", line 8407) writes
+ * its inks unscoped, so every layered skin inherits them; the layered section is what re-pairs them.
+ * CI run 50786253354 measured what a missed pairing looks like: the window tab label at
+ * rgb(17,17,17) on graphite's #1a2736 — 1.25:1 — and the Activity Details head at #1f2d3d on
+ * graphite's #202f40 — 1.03:1. Both are text the served-page sweep reads, and both were invisible.
+ *
+ * The contract is the pairing rather than the colour: where a layered rule moves a surface onto a
+ * skin token, the text sitting on that surface moves onto a skin token too, and clears AA against
+ * every stop the element actually paints on. The last loop is the negative control — it re-measures
+ * the workbench ink the pairing replaced and requires it to fail, so deleting a pairing cannot turn
+ * this test green by leaving an ink that was never a problem.
+ */
+test("a layered surface re-inks the workbench text it covers", () => {
+  const pairings = [
+    { name: "window tab chip", layered: /^html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-window-tab$/, workbench: /^\.cp-p6 \.cp-window-tab$/, papers: ["--skin-sunken"] },
+    { name: "window tab label", layered: /^html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-window-tab-label$/, workbench: /^\.cp-p6 \.cp-window-tab-label$/, papers: ["--skin-chrome", "--skin-surface", "--skin-sunken"] },
+    { name: "window tab close", layered: /^html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-window-tab-close$/, workbench: /^\.cp-window-tab-close$/, papers: ["--skin-chrome", "--skin-surface", "--skin-sunken"] },
+    { name: "details head", layered: /^html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-details-head h2$/, workbench: /^\.cp-p6 \.cp-details-head h2$/, papers: ["--skin-chrome", "--skin-surface"] },
+    { name: "activity details heading", layered: /^html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-activity-details-heading h2$/, workbench: /^\.cp-p6 \.cp-activity-details-heading h2$/, papers: ["--skin-chrome"] },
+    { name: "activity details note", layered: /^html\[data-cubi-theme-surface="layered"\] \.cp-p6 \.cp-activity-details-heading span$/, workbench: /^\.cp-p6 \.cp-activity-details-heading span$/, papers: ["--skin-chrome"] },
+  ] as const;
+  const darkSkins = ["graphite", "midnight"];
+  for (const pair of pairings) {
+    const ink = effectiveDeclaration(css, pair.layered, "color");
+    assert.ok(ink && /--skin-/.test(ink.value),
+      `${pair.name}: the layered section paints a skin surface under this text but leaves the workbench ink (found ${ink?.value ?? "nothing"})`);
+    for (const skin of WORKSPACE_THEME_IDS.filter((name) => name !== DEFAULT_SKIN)) {
+      const palette = palettes.get(skin)!;
+      const resolved = resolveValue(ink!.value, palette, surfaceOf(skin));
+      assert.ok(resolved, `${pair.name}/${skin}: ${ink!.value} does not resolve to a colour`);
+      for (const paper of pair.papers) {
+        const stops = backdrops(palette, paper, surfaceOf(skin));
+        assert.ok(stops.length, `${pair.name}/${skin}: ${paper} resolves to no paint stop`);
+        for (const stop of stops) {
+          const ratio = contrastRatio(resolved!, stop);
+          assert.ok(ratio >= AA_TEXT,
+            `${skin}: ${pair.name} ink ${hex(resolved)} on ${paper} ${hex(stop)} is ${ratio.toFixed(2)}:1, needs ${AA_TEXT}:1`);
+        }
+      }
+    }
+    // Negative control: the ink this pairing displaces is the one CI measured, and it fails.
+    const displaced = effectiveDeclaration(css, pair.workbench, "color");
+    const oldInk = displaced ? parseColor(displaced.value) : null;
+    assert.ok(oldInk, `${pair.name}: no unscoped workbench ink to displace, so the pairing proves nothing`);
+    for (const skin of darkSkins) {
+      const palette = palettes.get(skin)!;
+      const worst = Math.min(...pair.papers
+        .flatMap((paper) => backdrops(palette, paper, surfaceOf(skin)))
+        .map((stop) => contrastRatio(oldInk!, stop)));
+      assert.ok(worst < AA_TEXT,
+        `${skin}: ${pair.name} workbench ink ${hex(oldInk)} already clears AA at ${worst.toFixed(2)}:1 — this row is not the defect the run reported`);
+    }
+  }
+});
+
+/**
+ * Every repair in this file is a cascade question before it is a colour question: a layered
+ * rule that paints the right colour and still loses to the workbench block paints nothing.
+ * This asserts the selector pair as weights and document order, so a rule that is edited away
+ * or reordered fails with the two selectors named instead of a ratio nobody can act on.
+ */
+function layeredBeatsClassic(sheet: string, layered: string, classic: string) {
+  const blocks = cssBlocks(sheet);
+  const indexOf = (selector: string) => blocks.findIndex((block) =>
+    block.selector.split(",").map((part) => part.trim()).includes(selector));
+  const a = indexOf(layered);
+  const b = indexOf(classic);
+  assert.ok(a >= 0, `no layered rule for ${layered} — the paper the pairing measures never paints`);
+  assert.ok(b >= 0, `${classic} was expected to still carry the classic paint this rule displaces`);
+  const weight = compareSpecificity(layered, classic);
+  assert.ok(weight > 0 || (weight === 0 && a > b),
+    `${layered} does not beat ${classic} (weight ${weight}, order ${a} vs ${b}) — the classic chrome wins the cascade`);
+}
+
+/**
+ * The pairing above is arithmetic; this is the half that says the arithmetic runs at all. CI run
+ * 50797296728 measured graphite's tab text on `#edf1f6` — a chrome the layered section never
+ * declares — because the workbench block paints that colour on the tab chip (line 7738) and on the
+ * close glyph (line 8105), and re-inking a label does not move the surface under it. So each chip
+ * rule is checked as a cascade question: the layered selector must exist, must beat the classic
+ * selector that paints the light chrome, and must answer with a skin token rather than a literal.
+ */
+test("the layered tab strip repaints the chrome the served sweep measured", () => {
+  const LAYERED_TAB = 'html[data-cubi-theme-surface="layered"] .cp-p6 .cp-window-tab';
+  layeredBeatsClassic(css, LAYERED_TAB, ".cp-p6 .cp-window-tab");
+  layeredBeatsClassic(css,
+    'html[data-cubi-theme-surface="layered"] .cp-p6 .cp-window-tab-item .cp-window-tab-close',
+    ".cp-p6 .cp-window-tab-item .cp-window-tab-close");
+
+  const chipPaper = effectiveDeclaration(css, /\.cp-p6 \.cp-window-tab$/, "background");
+  assert.ok(chipPaper && /--skin-/.test(chipPaper.value),
+    `the tab chip's effective paper is ${chipPaper?.value ?? "nothing"}, not a skin surface (${chipPaper?.selector ?? "no rule"})`);
+  // The glyph reads on the chip it sits in; a second painted patch would put it back on classic chrome.
+  const closePaper = effectiveDeclaration(css, /\.cp-window-tab-close$/, "background");
+  assert.ok(closePaper && closePaper.value.trim() === "transparent",
+    `the close glyph paints its own paper again: ${closePaper?.value ?? "nothing"}`);
+
+  for (const skin of WORKSPACE_THEME_IDS.filter((name) => name !== DEFAULT_SKIN)) {
+    const palette = palettes.get(skin)!;
+    const stops = backdrops(palette, "--skin-sunken", surfaceOf(skin));
+    assert.ok(stops.length, `${skin}: --skin-sunken resolves to no paint stop`);
+    const chipInk = effectiveDeclaration(css, /\.cp-p6 \.cp-window-tab$/, "color");
+    assert.ok(chipInk && /--skin-/.test(chipInk.value),
+      `the tab chip's effective ink is ${chipInk?.value ?? "nothing"}, not a skin ink`);
+    for (const stop of stops) {
+      const ink = resolveValue(chipInk!.value, palette, surfaceOf(skin));
+      assert.ok(ink, `${skin}: ${chipInk!.value} does not resolve to a colour`);
+      const ratio = contrastRatio(ink!, stop);
+      assert.ok(ratio >= AA_TEXT,
+        `${skin}: tab chip ink ${hex(ink)} on chip ${hex(stop)} is ${ratio.toFixed(2)}:1, needs ${AA_TEXT}:1`);
+    }
+  }
+});
+
+/**
+ * A ring is a signal only while it reads on the paper it is drawn over. CI run 50808445839 got
+ * past the chip repair and measured graphite's selected-row ring at #4cc8d8 on #d8f3f6, 1.71:1
+ * against the 3:1 floor of WCAG 1.4.11. The scenario asserts per skin and the run threw on
+ * graphite, so midnight was never graded live; the same arithmetic over the tokens the shipped
+ * sheet declares for it puts its ring at 1.67:1, which is why this contract grades every skin
+ * rather than the one the browser happened to reach. The band under the
+ * ring is the Table Style dialog's paper, painted on the table element itself with a literal white
+ * fallback (line 6221) nearer to the row than any skin layer, so a dark skin was drawing its own
+ * accent across a user's light table. Two branches therefore have to hold: with the dialog open the
+ * ring takes the ink the dialog pairs with that paper, and with it closed the grid takes the skin's
+ * own paper, the way the wrap around it already does.
+ */
+const DIALOG_DEFAULTS: { ink: Rgb; paper: Rgb } = {
+  // The pair the sheet itself documents for a table presentation, at lines 6220 and 6221.
+  ink: parseColor("#24364b")!,
+  paper: parseColor("#ffffff")!,
+};
+
+test("the selection ring pairs with the paper the Table Style dialog paints", () => {
+  const RING = 'html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid tbody tr.is-selected';
+  const GRID_TABLE = 'html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid table';
+  layeredBeatsClassic(css, RING, "tr.is-selected");
+  layeredBeatsClassic(css, GRID_TABLE, ".cp-p6 #cp-activity-grid table");
+
+  const ring = effectiveDeclaration(css, /tbody tr\.is-selected$/, "outline-color");
+  assert.ok(ring && /--cp-p6-text-color/.test(ring.value) && /--skin-selection-outline/.test(ring.value),
+    `the ring must take the table's own ink and keep the accent as its fallback, found ${ring?.value ?? "nothing"}`);
+  const table = effectiveDeclaration(css, /#cp-activity-grid table$/, "background");
+  assert.ok(table && /--cp-p6-bg-color/.test(table.value) && /--skin-surface/.test(table.value),
+    `the grid paper must nest the skin surface under the dialog colour, found ${table?.value ?? "nothing"}`);
+  // The table is the layer that sits directly under a row, and it was the one left behind: the wrap
+  // around it already took a skin paper, so an un-nested table printed a white board inside dark chrome.
+  const wrap = effectiveDeclaration(css, /\.cp-p6 \.cp-table-wrap$/, "background");
+  assert.ok(wrap && /--skin-/.test(wrap.value),
+    `the grid wrap no longer paints a skin paper, so the table nesting above is the wrong pairing: ${wrap?.value ?? "nothing"}`);
+
+  const band = effectiveDeclaration(css, /\.cp-p6 tr\.is-selected$/, "background");
+  assert.ok(band && /--skin-row-selected/.test(band.value),
+    `the selected row is tinted by ${band?.value ?? "nothing"}, not by the skin selection colour`);
+
+  for (const skin of WORKSPACE_THEME_IDS) {
+    const palette = palettes.get(skin)!;
+    const surface = surfaceOf(skin);
+    // Branch A - a table presentation exists, so the ring is whatever the shipped declaration
+    // resolves to when the dialog's own ink is present. Swapping the fallback order therefore
+    // lands the accent on a light table, which is the pair the run measured.
+    const onDialogPaper = resolveValue(band!.value, palette, DIALOG_DEFAULTS.paper);
+    assert.ok(onDialogPaper, `${skin}: ${band!.value} does not resolve over the dialog paper`);
+    const pairedRing = resolveValue(ring!.value, { ...palette, "--cp-p6-text-color": hex(DIALOG_DEFAULTS.ink) }, DIALOG_DEFAULTS.paper);
+    assert.ok(pairedRing, `${skin}: the ring declaration ${ring!.value} resolves to nothing with a table presentation set`);
+    const paired = contrastRatio(pairedRing!, onDialogPaper!);
+    assert.ok(paired >= AA_LARGE_OR_UI,
+      `${skin}: the ring ${hex(pairedRing!)} on the selected band ${hex(onDialogPaper!)} is ` +
+      `${paired.toFixed(2)}:1, needs ${AA_LARGE_OR_UI}:1`);
+    // Branch B - nobody opened the dialog, so the grid paints the skin surface and the accent returns.
+    const onSkinPaper = resolveValue(band!.value, palette, surface);
+    assert.ok(onSkinPaper, `${skin}: ${band!.value} does not resolve over ${hex(surface)}`);
+    const accent = resolveToken(palette, "--skin-selection-outline", WHITE) ?? resolveToken(palette, "--cp-blue", WHITE);
+    assert.ok(accent, `${skin}: neither --skin-selection-outline nor --cp-blue is declared`);
+    const unpaired = contrastRatio(accent!, onSkinPaper!);
+    assert.ok(unpaired >= AA_LARGE_OR_UI,
+      `${skin}: the skin accent ${hex(accent!)} on the selected band ${hex(onSkinPaper!)} is ` +
+      `${unpaired.toFixed(2)}:1, needs ${AA_LARGE_OR_UI}:1`);
+    // The tripwire that says this contract is about a real defect: on a skin whose paper is dark,
+    // the accent on a *forced white* table is exactly the pair the run measured. If a future edit
+    // makes that pair readable again, the ring is no longer the offender and this row must be retired.
+    if (relativeLuminance(surface) < 0.2) {
+      const offender = contrastRatio(accent!, onDialogPaper!);
+      assert.ok(offender < AA_LARGE_OR_UI,
+        `${skin}: the accent ${hex(accent!)} already clears the floor on the dialog paper at ${offender.toFixed(2)}:1 ` +
+        `- this row is not the defect run 50808445839 reported`);
+    }
   }
 });
 

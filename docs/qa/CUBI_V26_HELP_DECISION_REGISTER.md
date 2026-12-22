@@ -1273,10 +1273,53 @@ Help does not print the message.
 
 ### D-404 — The privilege that guards all of it (Help explicit)
 
-ch.12 printed pp.21, 22, 23, 24 repeat: "You must have the Add/Edit/Delete Financial
+ch.12 printed pp.22 and 24 of 49 repeat: "You must have the Add/Edit/Delete Financial
 Period Calendars global privilege to add or edit data in the Financial Periods dialog
 box." Implemented as `global.add_edit_delete_financial_period_calendars` behind
 `AdministrationAPI.security_write_allowed`.
+
+Corrected 2026-12-22, blame-scoped to the citation and to it alone: the gate is what this entry
+always said it was. The four pages first named here do not all print the note. Measured on the
+corpus with each page's own footer as its address, the sentence prints on printed p.22 of 49
+(chunk 476, *Create a financial period*) and printed p.24 of 49 (chunk 478, *Delete a financial
+period*); printed p.21 (*Create a financial period calendar*) and printed p.23 (*Create a batch of
+financial periods*) print no privilege sentence at all, nor does printed p.20. Printed p.33 of 49
+(chunk 487) names the same privilege in the *Project profiles* option list. The wording is not
+identical on the two pages either, and the new legs quote each form where it prints: the
+*Financial Period Calendars dialog box* form prints on printed p.22 of 49 and on the Administration
+Guide's printed p.2 of 4 only, while both guides' delete pages add "…global privilege to delete a
+financial period". G57530-01 ch.7 carries the same three pages as printed pp.2, 3 and 4 of 4.
+
+### D-405 — The delete page's remedy has no HTTP surface, and a moved date is refused with the generic 400
+
+G57530-01 ch.7 printed p.4 of 4 and G57535-02 ch.12 printed p.24 of 49 print the same remedy for a period
+that holds past period actuals: "In this case, to delete a financial period, you must archive and delete the
+project containing past period actuals, then delete the financial period."
+
+Help is explicit, so nothing here waits for the owner; what the owner would choose is scope. Over the served
+composition the flow is unreachable: DELETE `/api/projects/<id>`, DELETE `/p6/activity-period-actuals/<id>`
+and DELETE `/p6/activity-period-actuals` each answer 404 `ROUTE_NOT_FOUND` and the blocked period stays in
+the register, all four assertions taken in one run by tests/test_p6_financial_periods_v26.py:1100. The service
+half exists behind the layer (src/construction_pm/application/project_lifecycle_api.py:145, whose only caller
+today is src/construction_pm/scenario_merge.py:1617), so the missing half is an HTTP surface and not a
+computation.
+
+The create page carries the second residual. printed p.22 of 49 makes the name the field an operator clicks
+to edit and printed p.1 of 4 derives past period actuals from the stored period performance of the calendar in
+force. The stores do refuse a moved date or a moved status with `IMMUTABLE_FINANCIAL_PERIOD`
+(src/construction_pm/p6_financial_period_repository.py:110 and the Postgres twin :359), but the route's except
+arm (src/construction_pm/http/project_lifecycle_routes.py:2868-2877) names the overlap code alone, so the
+immutability refusal reaches an operator as the generic 400 `P6_FINANCIAL_PERIOD_REQUEST_INVALID`
+(pinned over HTTP by tests/test_p6_financial_periods_v26.py:1040), and a period actual is written directly
+through POST `/p6/activity-period-actuals` rather than as the performance of a calendar.
+
+Decision: pin both answers with legs and name them in the ledger, rather than edit
+src/construction_pm/http/project_lifecycle_routes.py, which the concurrent feature line is mutating on the
+same days. Rows 20 and 23 of the verdict ledger therefore stand at PARTIAL on these two clauses and not on
+the calendar, which is shipped; the work this decision leaves open is an HTTP surface for project delete plus
+actuals delete that reaches the existing service, and a typed mapping for `IMMUTABLE_FINANCIAL_PERIOD`.
+
+Status: pinned, not implemented. Re-checked 2026-12-22 against main `29c2cdeb5`.
 
 ---
 
