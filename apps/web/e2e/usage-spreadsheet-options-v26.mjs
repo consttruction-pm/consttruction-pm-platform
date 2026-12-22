@@ -643,17 +643,29 @@ async function seed(page, periods) {
   return result.map((entry) => [entry.path, entry.status]);
 }
 
-/** The stored facts straight from the service - what the dialog must never change. */
+/** The stored facts straight from the service - what the dialog must never change.
+ *
+ *  The read API wraps each row: _period_dto (src/construction_pm/p6_resource_read_api.py:112-130) returns
+ *  {contract_version, kind, scope, period: {activity_id, period_start, units, cost, ...}} and the route hands
+ *  that list back untouched (src/construction_pm/http/project_lifecycle_routes.py:9928), so the fields live one
+ *  level down. Unwrapping with `item.period ?? item` is what apps/web/e2e/activity-usage-v26.mjs:272 and
+ *  apps/web/e2e/assignments-v26.mjs:283 already do; reading the fields off the wrapper yields an all-undefined
+ *  object per row, which is what made the first dispatch of this harness report
+ *  "the service no longer holds the stored fact: {}".
+ */
 async function storedRows(page) {
   return pageEval(page, `(async () => {
     const response = await fetch("/api/projects/${PROJECT}/p6/resource-assignment-periods");
     const payload = await response.json();
-    return (payload.periods ?? []).map((item) => ({
-      activity_id: item.activity_id,
-      period_start: item.period_start,
-      units: item.units,
-      cost: item.cost,
-    }));
+    return (payload.periods ?? []).map((entry) => {
+      const item = entry.period ?? entry;
+      return {
+        activity_id: item.activity_id,
+        period_start: item.period_start,
+        units: item.units,
+        cost: item.cost,
+      };
+    });
   })()`);
 }
 
@@ -922,8 +934,10 @@ async function main() {
       assert(painted.rows.every((row) => row.cells.every((cell) => cell.text === (cell.value ?? "—"))),
         "a painted cell disagrees with its own data-value attribute");
       const storedBack = await storedRows(page);
-      assert(storedBack.length === PERIODS_ONE.length && storedBack[0].units === "5" && storedBack[0].cost === "500",
-        `the service no longer holds the stored fact: ${JSON.stringify(storedBack[0])}`);
+      const seeded = storedBack.find((entry) => entry.activity_id === PERIODS_ONE[0].activity_id
+        && entry.period_start === PERIODS_ONE[0].period_start);
+      assert(storedBack.length === PERIODS_ONE.length && seeded?.units === "5" && seeded?.cost === "500",
+        `the service no longer holds the stored fact: ${JSON.stringify(seeded ?? storedBack[0] ?? null)}`);
       await capture(page, "03-typed-increment-divides");
       return {
         state: typed.state,
