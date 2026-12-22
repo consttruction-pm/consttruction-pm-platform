@@ -864,6 +864,17 @@ test("locking the toolbars removes every grip and family handle from the rails",
   assert.equal(count(held.left, "data-tool-grip"), 0, "the flag is global, so the left rail locks too");
   assert.equal(count(held.left, "data-tool-family-handle"), 0, "and loses its handles with it");
 
+  // CB-61 nearly shipped a prose comment written inside renderButton's template literal, which
+  // reaches the browser as button text and broke the rail menu in CI. Markup may not carry comment
+  // prose or Help quotations into the DOM, in either lock state.
+  for (const [rail, markup] of [
+    ["unlocked right", free.right], ["unlocked left", free.left],
+    ["locked right", held.right], ["locked left", held.left],
+  ] as const) {
+    assert.ok(!/\/\/ CB-/.test(markup), `${rail} rail renders comment prose into its markup`);
+    assert.ok(!/Help pages\.txt/.test(markup), `${rail} rail renders Help prose into its markup`);
+  }
+
   assert.equal(
     count(held.right, "data-tool-add-remove"),
     count(free.right, "data-tool-add-remove"),

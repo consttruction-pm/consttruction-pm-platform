@@ -1079,7 +1079,7 @@ async function main() {
       const input = document.querySelector('.cp-tool-menu[data-tool-menu="button"] [data-tool-rename-input]');
       input.value = "Witnessed Columns";
       input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      input.form.querySelector('[data-tool-focus-key="rename-apply"]').click();
     })()`);
     await sleep(500);
     assert((await railName()) === "Witnessed Columns", `the rename did not reach the rail: ${await railName()}`);
@@ -1121,7 +1121,10 @@ async function main() {
       styles: groupState.styles,
     });
 
-    // Help's Reset on the same menu restores the label; Reset Toolbar restores style and group.
+    // Help's Reset on the same menu restores the label; Reset Toolbar restores style and group. Both
+    // rows are real product rows: the icon menu carries Reset Toolbar (workspace-toolbar-view.ts:450,
+    // Help p.92) and the Customize dialog carries the same action per family (:770), so the rail menu
+    // is the surface Help documents for a single icon and is the one used here.
     await rightClick(page, '[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
     await clickMenuItem(page, "reset-rename", { toolCommand: "layout.columns", toolFamily: "layout" });
     const restoredName = await railName();
@@ -1201,6 +1204,12 @@ async function main() {
     await sleep(300);
     const stillLayout = await page.evaluate(`[...document.querySelectorAll('[data-tool-family="layout"] [data-tool-rail-button]')].map((button) => button.dataset.toolCommandId)`);
     assert(JSON.stringify(stillLayout) === JSON.stringify(frozenLayout), `a locked rail accepted a button drag: ${JSON.stringify({ frozenLayout, stillLayout })}`);
+    // A locked family keeps its head but exposes no grabbable handle at all (the affordances() probe
+    // above counts them across both rails), so the family gesture can only be attempted on the head.
+    // The identical drag on the real handle after the unlock below is what makes this refusal mean
+    // something: without it, "nothing moved" could be a drag that was never able to move anything.
+    const lockedHandles = await page.evaluate(`document.querySelectorAll('[data-tool-family="edit"] [data-tool-family-handle]').length`);
+    assert(lockedHandles === 0, `the locked edit family still exposes a move handle: ${lockedHandles}`);
     await realDrag(page, '[data-tool-family="edit"] .cp-tool-family-head', '[data-tool-family="assign"]');
     await sleep(300);
     assert(JSON.stringify(await railOrder()) === JSON.stringify(frozenOrder), "a locked rail accepted a family drag");
@@ -1250,6 +1259,17 @@ async function main() {
     const afterUnlockDrag = await page.evaluate(`[...document.querySelectorAll('[data-tool-family="layout"] [data-tool-rail-button]')].map((button) => button.dataset.toolCommandId)`);
     assert(JSON.stringify(afterUnlockDrag) !== JSON.stringify(afterUnlock), "the rail stayed frozen after Help's unlock");
     assert(JSON.stringify([...afterUnlockDrag].sort()) === JSON.stringify([...afterUnlock].sort()), "the recovered drag dropped or duplicated a command");
+    const familyBefore = await railOrder();
+    await realDrag(page, '[data-tool-family="layout"] [data-tool-family-handle]', '[data-tool-family="edit"]');
+    await sleep(400);
+    const familyAfter = await railOrder();
+    assert(JSON.stringify(familyAfter) !== JSON.stringify(familyBefore), "the unlocked family handle drags nowhere, so the locked refusal proved nothing");
+    assert(JSON.stringify([...familyAfter].sort()) === JSON.stringify([...familyBefore].sort()), "the family reorder dropped or duplicated a family");
+    record("the family handle moves a whole family once the flag is clear", {
+      before: familyBefore.slice(0, 4),
+      after: familyAfter.slice(0, 4),
+    });
+
     record("the same View row unlocks the rails and the pointer drag works again", {
       released,
       releasedRow,
