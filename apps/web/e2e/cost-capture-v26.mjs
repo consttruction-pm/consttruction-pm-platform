@@ -726,14 +726,40 @@ async function main() {
         `the tab did not go back as it was found: ${JSON.stringify(backTo)} after ${JSON.stringify(storedTab)}`);
       assert(backTo.performance_factor === (storedTab.performance_factor ?? null),
         `the restore lost the stored factor: ${JSON.stringify(backTo.performance_factor)}`);
-      const afterRestore = await api(page, "POST", `/api/projects/${PROJECT}/p6/earned-value`, {
+      // The two ways of asking for the restored tab must be indistinguishable. Naming the method
+      // outright is the control: run 51031525848 found the preview's own stored technique is
+      // REMAINING_COST, which the core refuses to price on this baseline, so the key-less answer is a
+      // 400 rather than a number - and a 400 that only the tab's method could have produced.
+      const evmPath = `/api/projects/${PROJECT}/p6/earned-value`;
+      const afterRestore = await api(page, "POST", evmPath, {
         contract_version: "p6-earned-value-read-model.v1",
         baseline_id: baselineId,
         data_date: DATA_DATE,
         currency: "USD",
       });
-      assert((afterRestore.body?.earned_value ?? {}).etc_method === backTo.etc_technique,
-        `an unnamed measurement outlived the tab it was answered by: ${JSON.stringify(afterRestore.body?.earned_value?.etc_method)}`);
+      const namedRestored = await api(page, "POST", evmPath, {
+        contract_version: "p6-earned-value-read-model.v1",
+        baseline_id: baselineId,
+        data_date: DATA_DATE,
+        currency: "USD",
+        etc_method: storedTab.etc_technique,
+      });
+      assert(afterRestore.status === namedRestored.status,
+        `an unnamed measurement answered the restored tab differently: ${afterRestore.status} against ${JSON.stringify(namedRestored.body)}`);
+      assert((afterRestore.body?.code ?? null) === (namedRestored.body?.code ?? null),
+        `status ${afterRestore.status} codes ${JSON.stringify(afterRestore.body?.code)} against ${JSON.stringify(namedRestored.body?.code)}`);
+      if (afterRestore.status === 200) {
+        assert((afterRestore.body?.earned_value ?? {}).etc_method === backTo.etc_technique,
+          `an unnamed measurement outlived the tab it was answered by: ${JSON.stringify(afterRestore.body?.earned_value?.etc_method)}`);
+      } else {
+        assert(afterRestore.body?.code === "EARNED_VALUE_REMAINING_COST_REQUIRED",
+          `the restored tab refused with ${JSON.stringify(afterRestore.body?.code)}: ${JSON.stringify(afterRestore.body)}`);
+        assert(backTo.etc_technique === "REMAINING_COST",
+          `the restored tab is ${JSON.stringify(backTo.etc_technique)}, which the core prices`);
+      }
+      const restoredAnswer = afterRestore.status === 200
+        ? (afterRestore.body?.earned_value ?? {}).etc_method
+        : `${afterRestore.body?.code}`;
 
       await setLanguage(page, "fa");
       const persian = await readCost(page);
@@ -754,6 +780,7 @@ async function main() {
         factorNamed: String(namedResult["Performance Factor"] ?? ""),
         blankRefused: `${blank.status}/${blank.body?.code}`,
         tabRestoredTo: backTo.etc_technique,
+        restoredAnswer,
       });
       return {
         openedOn: options[0].label,
@@ -762,6 +789,7 @@ async function main() {
         etcNamed: namedResult["Estimate to Complete"],
         blank: blank.body?.code,
         restored: backTo.etc_technique,
+        restoredAnswer,
       };
     });
 
