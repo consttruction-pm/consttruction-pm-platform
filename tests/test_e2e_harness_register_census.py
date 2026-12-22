@@ -133,7 +133,6 @@ UNREGISTERED_BASELINE = [
     "account-password-v26",
     "adm006-industry-tab-v26",
     "admin-time-abbreviations-v26",
-    "auto-reorg-v26",
     "comparisons-window-v26",
     "edit-replace-v26",
     "help-online-preference-v26",
@@ -145,7 +144,6 @@ UNREGISTERED_BASELINE = [
     "report-organizations-v26",
     "report-wizard-v26",
     "schedule-population-v26",
-    "tools005b-baseline-source-v26",
 ]
 
 # Rows whose `spec` value is not a `*-v26.mjs` file. Both are real harnesses with a different suffix
