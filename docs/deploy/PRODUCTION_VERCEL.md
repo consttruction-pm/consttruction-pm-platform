@@ -9704,6 +9704,27 @@ scenarios=7 pass=7 fail=0 gitHead=4f138f60e testedCodeSha=4f138f60e capturedAt=2
 23:59:45Z to 00:01:25Z. Row 86's S8 leg walks the same 16 paths, so it was re-dispatched on the same head in the
 same window rather than being carried on the certificate this merge superseded.
 
+Three PRs reached main after that dispatch and not one of them moved this row's read set. #2669 (`2186de45e`,
+picking the resource through the register select control in the assignment form), #2675 (`d1c14f1e2`, ADM-004j
+addressing the financial-period pages by their own footers) and #2668 (`1d475c16b`, walking the Jalali month grid
+to Aban 1405 with its own nav controls) take `git rev-list --count 2adf26403..origin/main` to 29 and
+`git diff --name-only 68928b603 origin/main` to 7 paths, of which the guard's filter - `git diff --name-only
+"$(git merge-base HEAD origin/main)" origin/main -- apps/web/src src/construction_pm` - names **0**, because the
+merge base has moved to `68928b603` with the tenth merge. Five of the 7 are docs plus
+`tests/test_p6_financial_periods_v26.py`; the other two are `apps/web/e2e/calendars-jalali-v26.mjs` (`05510b545`
+to `40035ee5a`) and `apps/web/e2e/calendars-usage-v26.mjs` (`af297788d` to `3e9e09e9b`) - other rows' instruments,
+and the evidence that they are not this row's read set is measured rather than assumed: `grep -rlE
+"calendars-jalali-v26|calendars-usage-v26" apps/web/src src/construction_pm .github/workflows` returns 0 files,
+so nothing the served preview loads reads or names them, and the two modules this witness does load from that
+directory are blob-identical between the certified head and main's tip - `preview-e2e.mjs` at `bba86f7d695`,
+`witness-boot.mjs` at `5de3d3f574a`. `git diff --name-only 68928b603 origin/main -- .github/workflows` is 0, so
+the job that grades the certificate has not changed either. The same prefix one move earlier named 16 paths and
+refused the merge; the difference is the filter, not the nerve - the read set is what the witness boots, and
+`apps/web/e2e` is not part of it except for the harnesses listed in it by name. What separates the landing head
+from the certified one is therefore `docs/deploy/PRODUCTION_VERCEL.md` alone (`git diff --name-only 4f138f60e HEAD`
+= 1 path), which is why the seventeenth green and row 86's fourth S8 run are carried across the docs commits
+instead of being re-taken, and why `git log --merges` on this branch stays at 10.
+
 ## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
 
 **What this row witnesses.** Row 84 recorded that S8 of `apps/web/e2e/projects-scenario-e2e.mjs` (3,407
