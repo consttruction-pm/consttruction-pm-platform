@@ -746,8 +746,13 @@ rows joined it in the same invocation: `admin-currencies-rail-v26` (25) and `dic
 2026-12-15 local evidence directories for this CI artifact, which is the first time either has been judged on the
 path the witness gate reads; their counts stay 6 and 11 because this unit added a helper to each and no scenario
 body. Both names were added to the sync's `HARNESS` list, which is what turns an unlisted harness into a refusal
-instead of a quiet skip, and `line5-closure-census.mjs` had its pin moved 35 -> 38 in the same unit with
-`LINE5_CENSUS_CONTROL=1` refusing its 6 falsifications first.
+instead of a quiet skip. `line5-closure-census.mjs` had its pin moved 35 -> 38 in the same unit with
+`LINE5_CENSUS_CONTROL=1` refusing its 6 falsifications first, and both rails harnesses were added to its `verified`
+map, because a row this line moved onto the CI-judged path but did not pin is a row whose count nobody checks: the
+census now prints `register=119 rows, line-5 verified=25` where every unit before this one printed 23. That the two
+new pins bite was shown rather than asserted - a copy of the five inputs with `dictionary-codes-v26` at
+`VERIFIED 10 0 10+0-10` makes the census exit 1 with
+`RED register dictionary-codes-v26: counters 10/0 disagree with the pinned 11/0`.
 
 The verdict table then had to stop describing the old head, and 30 rows of
 `docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv` named run 51133148213 / `6cc1151f7` / "35 observations".
