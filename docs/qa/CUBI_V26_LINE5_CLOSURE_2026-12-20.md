@@ -339,6 +339,40 @@ this drift was survivable to miss. A reachable head is a statement about where t
 the walk proved; the behaviour behind these rows is attested by the artifacts, and the rows whose requirement cells
 line 5 does not own keep their `WIRED_WRITE` grading.
 
+## COV-01 (2026-12-22): sixteen Chapter 2 toolbar topics closed from committed evidence, not from new ceremony
+
+The coverage bucket is line 5's other half: 230 audit topics that sit in `help-coverage-matrix.tsv` as
+`AREA_REVIEWED`, meaning the area was reviewed but the individual Help topic was never graded. COV-01 takes the
+sixteen Chapter 2 "Menu, Toolbar, and Icon Reference" topics whose subject is a toolbar this line already owns a
+register for - Action, Assign, Bottom Layout, Dictionaries, Display, Edit, Enterprise, Find, Layout, Move, Print,
+Project, Reports, Standard, Tools, Top Layout - and gives each a real verdict row in
+`docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv`: two MATCH (Find, three buttons; Layout, twelve
+leaves), thirteen PARTIAL and one DOCUMENTED_DIVERGENCE (Move, which the register carries as a row-less toolbar
+because its buttons reposition rows and CUBI reorders through the stored WBS move and paste commands).
+
+Nothing in this batch is a witness that did not already exist. Each evidence cell is derived from the committed leaf
+verdicts for that toolbar in `help-toolbar-parity.tsv` - the roster is quoted into the cell, so a reader can see which
+button carries which status - plus the rail family and command ids read from
+`apps/web/src/workspace-toolbar-registry.ts:26-57`, plus the two CI witnesses that actually exercised these rails:
+`toolbars-v26` (15 scenarios, Actions run 50956978313) and `toolbar-rails-v26` (28 observations, run 50962330828),
+both GREEN on `58bc5f3a6` and both main-reachable after CB-59. The PARTIAL cells name the missing half rather than
+rounding up: for Tools that is nine MATCH of nineteen leaves with Visualizer, Progress Spotlight, Progress Line,
+Recalculate Assignment Costs and Job Status still GAPs, and for Enterprise it is five of eight with EPS and OBS
+waiting on a stored model.
+
+What the gates measured after the batch: `node docs/qa/tools/v26-help-parity-audit/build-help-coverage-matrix.mjs
+--check` prints `coverage ledger matches its inputs: 974 Help topics.`, the matrix moves from 690 `AREA_REVIEWED` /
+220 `AUDITED_ROW` to 674 / 236, the rendered coverage report goes from 159 to 175 graded topic rows, and Chapter 2
+alone goes from 26 audited / 63 area-reviewed to 42 / 47. Line 5's own-area remainder is therefore 214 topics, not 230.
+
+One drift is disclosed inside these cells rather than repaired by this line. `build-toolbar-parity.mjs --check` on
+`1c7a36f13` reports exactly one finding, and it is not a verdict mismatch: PR #2643 hand-edited a reason string into
+the *derived* `help-toolbar-parity.tsv` instead of its source row in `toolbar-verdicts.tsv`, so the generator wants to
+rewrite it back. That source table belongs to the audit line, which owns the matrix and its ledgers, so the parity
+finding is reported to its owner and left alone here; the leaf counts the coverage cells quote are unaffected by it,
+which is why the sentence inside each evidence cell names it instead of hiding it.
+
+
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
@@ -355,6 +389,7 @@ moved main under it, so they are collected here against the tree they were last 
 | #2676 | TOOLS-004 | `3cbd1a72b` | `1650b36a8` (squash) | `c165cd10b` | `f320b4de22a` = `1650b36a8^{tree}` = `merge-tree c165cd10b 3cbd1a72b` | 13/14 |
 | #2651 | WS-010 | `492327069` | `300b2a908` (merge) | `1d475c16b` + `492327069` | `5ef02df93b0` = `300b2a908^{tree}` = `merge-tree 1d475c16b 492327069` | ancestry, not blobs |
 | #2687 | ACT-group | `1a415364a` | `ffeb5979d` (squash) | `149132afb` | `02bb4587aadf` = `ffeb5979d^{tree}` = `merge-tree 149132afb 1a415364a` | 4/5 |
+| #2692 | CB-59 | `77ab7c9ba` | `be2988214` (squash) | `29b5b828e` | `3816b20d6e88` = `be2988214^{tree}` = `merge-tree 29b5b828e 77ab7c9ba` | 4/5 |
 
 CB-58's row was written when its own proof ran and is re-derived here rather than quoted: `git merge-tree --write-tree
 11c283e80 05e2ac3a5` returns `ad5b31f4bd26`, which is the tree `3ea8a896d` landed with, and the squash touches exactly
@@ -370,6 +405,23 @@ ledger, `8 2` in the census, `14 0` in the sync, `1 0` in the traceability matri
 to the branch head; the fifth is the traceability matrix, which another line merged rows into between the branch and the
 merge, so the landed file is the union rather than the branch copy. Nothing in that diff removes another line's row: the
 matrix change is one appended line, and the register changes stay on the six ACT-group rows this unit owns.
+
+CB-59's row is measured the same way, on the landed tree rather than from the PR page. Squash `be2988214` has the single
+parent `29b5b828e`; `git merge-tree --write-tree 29b5b828e 77ab7c9ba` returns `3816b20d6e88`, which is the tree that
+commit carries, and the landed diff is exactly the five paths the branch shipped - `13 12` in the register (twelve rows
+re-scored from their downloaded artifacts plus `ws011-tab-groups-v26` moved off its unreachable head), `80 0` in this
+ledger, `7 0` in the census, `40 13` in the sync instrument and `2 2` in the traceability matrix. Four of the five land
+blob-identical to the branch head; the fifth is the traceability matrix again, and the cause is the same as #2687's:
+between `1c7a36f13` and the pre-merge parent, PR #2691 booked six rows into it - a batch-E census row plus five
+requirement rows (RES-001, RES-003, SCH-001, PRO-004, RES-007), none of them line 5's - so the landed file is that
+union rather than the branch copy, measured as 777 lines on `77ab7c9ba` against 783 on `be2988214`.
+Read back on `be2988214` instead of assumed: matrix line 58 carries run `50963158376` and line 127
+carries run `50966528207`, and the register there has 23 CI-witness rows with `ws011-tab-groups-v26` reading
+`VERIFIED 15 0 15+0-15` against `github-actions run 50966528207 (line5-browser-witness)` - the certificate that row
+needed is a main-reachable head, which is the whole point of the unit.
+The census re-runs green in this checkout, whose register and ledger inputs are `be2988214`'s own:
+`register=84 rows, line-5 verified=23 partial=1 zero-scenario=2` and `GREEN: line 5's four ledgers and its witness
+rows are in the closed dispositions this census pins`.
 
 `squash-landing-proof.mjs --prepare` runs while the checks are still on the branch that opened the PR, and the other
 lines merge continuously: by the time #2622 was accepted, main had moved 31 paths (`#2621`, `#2620`, `#2623`), so
