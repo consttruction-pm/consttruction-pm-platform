@@ -234,10 +234,14 @@ class CostApplicationService:
     ) -> dict[str, object]:
         """Help's "Select Replacement Account" branch, then the delete.
 
-        The project default is refused here rather than rewritten: ``default_cost_account_id`` lives on the
-        project record and is guarded by that register's own expected revision
-        (``application/project_lifecycle.py:941-947,1275-1289``), and this unit does not write another
-        register's row from the cost transaction. Help's own Defaults page is where that pointer changes.
+        The dialog itself is Help's, including the default case: :30165-30166 shows it for an account that
+        "has current activity assignments or is a project's default cost account", and :30167-30168 makes
+        "Select Replacement Account" the branch that reassigns. The project default is still refused here
+        rather than rewritten: ``default_cost_account_id`` lives on the project record and is guarded by
+        that register's own expected revision (``application/project_lifecycle.py:941-947,1275-1289``), and
+        this unit does not write another register's row from the cost transaction. Help's own Defaults page
+        is where that pointer changes, so the refusal names the page instead of clearing the pointer in
+        secret - the deviation from :30169-30170, which deletes without reassigning, is deliberate.
         """
 
         if not str(replacement_account_id or "").strip():
