@@ -35,8 +35,9 @@ tests/test_p6_code_separator_v26.py, and while the tab is unset a code value sta
 level 1 and no ceiling bites, which the stored-only scenario below still shows.
 "Maximum baselines copied with project" bounds a project-copy operation CUBI does not
 implement, so its ceiling is obeyed on the nearest write the product has - the
-copy-baselines step of creating a reflection (src/construction_pm/scenario_api.py:917-944,
-tests/test_scenario_service.py) - and that substitution is stated in the closure record.
+copy-baselines step of creating a reflection (ScenarioService._check_copy_ceiling,
+src/construction_pm/scenario_api.py; tests/test_scenario_service.py) - and that
+substitution is stated in the closure record.
 
 The last scenario enforces the owner's 2026-12-06 instruction: the platform-owner
 account is the single account no security profile, ceiling or permission gate may
@@ -739,7 +740,8 @@ def test_an_unset_tab_stores_the_code_tree_fields_without_binding_a_write(
     no write, which is what the first leg of tests/test_p6_code_separator_v26.py proves
     from the other side. "Maximum baselines copied with project" is the field whose
     written operation CUBI does not have: no project-copy exists, so its ceiling binds
-    the copy-baselines step of creating a reflection (scenario_api.py:917-944) instead,
+    the copy-baselines step of creating a reflection
+    (ScenarioService._check_copy_ceiling, src/construction_pm/scenario_api.py) instead,
     which tests/test_scenario_service.py measures, and the substitution stays recorded
     in the closure document.
     """

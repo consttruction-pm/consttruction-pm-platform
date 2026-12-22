@@ -2425,6 +2425,11 @@ def open_preview_runtime(
         # documented project copy happens -- so the same policy object every other
         # ceiling-consuming surface above is wired to is wired here too.
         data_limits=data_limits_policy,
+        # The same reasoning, for the sixth field of the sibling tab: the reflection create
+        # is the one documented project copy whose new ID a stored Project ID maximum can
+        # reach, so the ID Lengths policy is wired to this service too (G57530-01 ch. 4
+        # printed p. 4 of 7, repeated as G57535-02 ch. 12 printed p. 6 of 49).
+        id_lengths=id_lengths_policy,
         clock=PreviewClock().now,
         audit=central_audit_recorder,
     )
