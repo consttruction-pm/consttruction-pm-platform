@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import type { PreferenceStorage } from "./workspace-preferences.js";
@@ -47,6 +48,40 @@ const RIGHT_FAMILIES = [
   "administrator", "bottom-layout", "top-layout", "display", "find", "dictionaries", "publish",
   "standard-reports", "tools", "activity", "critical-check", "schedule",
 ] as const;
+
+/**
+ * CB-62b: Help v26 Ch.2 closes each of its eighteen toolbar sections with whether the toolbar is on screen when
+ * the workspace first opens. Six print "By default, this toolbar is not displayed." and twelve print "This
+ * toolbar is displayed by default." — Enterprise included (:4939), so nothing in the chapter is silent about it.
+ * The test below re-measures that split from the committed corpus and checks every cite, so a drift in the corpus
+ * fails here instead of passing a hand-kept count. Kept as [Help section, CUBI family, pages.txt sentence line]
+ * in the chapter's own order; an empty family is a section CUBI has no toolbar for.
+ *
+ * Action is that case. Help's Action toolbar (:4032) is Import, Export, Check In and Check Out, which the registry
+ * carries under project-tools and tools, while CUBI's family named "action" holds its own contextual rail toggles
+ * (assistant, comments, notebook, record details, suggested actions, help). The chapter's other unmapped sections
+ * are Move (:5250, no menu command or shortcut at all) and Enterprise (:4927, one environment in CUBI), and its
+ * Standard toolbar (:5631) is the left rail's project family.
+ */
+const HELP_HIDDEN_SECTIONS: ReadonlyArray<readonly [string, string, number]> = [
+  ["Action Toolbar", "", 4034],
+  ["Administrator Toolbar", "administrator", 4106],
+  ["Dictionaries Toolbar", "dictionaries", 4300],
+  ["Find Toolbar", "find", 5039],
+  ["Publish Toolbar", "publish", 5475],
+  ["Reports Toolbar", "standard-reports", 5520],
+];
+
+const HELP_HIDDEN_FAMILY_IDS = HELP_HIDDEN_SECTIONS.map(([, family]) => family).filter(Boolean);
+
+/** Rail markup only paints visible families, so tests about handles or buttons ask for every toolbar on. */
+function allFamiliesVisible(config: ReturnType<typeof defaultToolbarConfig>) {
+  let next = config;
+  for (const family of config.families) {
+    if (!family.visible) next = setFamilyVisible(next, family.id, true);
+  }
+  return next;
+}
 
 function memoryStorage(seed: Record<string, string> = {}): PreferenceStorage & { values: Map<string, string> } {
   const values = new Map(Object.entries(seed));
@@ -113,10 +148,148 @@ test("defaults include every registry family and every command", () => {
   assert.equal(familiesForRail(config, "left").length, 6);
   assert.equal(familiesForRail(config, "right").length, 18);
   for (const family of config.families) {
-    assert.equal(family.visible, true);
+    const hidden = HELP_HIDDEN_FAMILY_IDS.includes(family.id);
+    assert.equal(family.visible, !hidden, `${family.id} first-run visibility follows Help (${hidden ? "not displayed" : "displayed"} by default)`);
     assert.equal(family.style, "icon");
     assert.deepEqual(family.buttons.map((button) => button.id), toolbarCommandsForFamily(family.id).map((command) => command.id));
   }
+  assert.deepEqual(
+    config.families.filter((family) => !family.visible).map((family) => family.id).sort(),
+    [...HELP_HIDDEN_FAMILY_IDS].sort(),
+    "exactly the five mapped Help-hidden toolbars are absent on first run",
+  );
+});
+
+/**
+ * The eighteen Ch.2 sections and the registry family each one governs. Three have no family of their own, and
+ * the reason is Help's own text rather than a CUBI gap, so the table states it instead of leaving the absence
+ * to be rediscovered.
+ */
+const HELP_TOOLBAR_SECTIONS: ReadonlyArray<readonly [string, string, string]> = [
+  ["Action Toolbar", "", "its Import / Export / Check In / Check Out icons are project-tools and tools commands in CUBI, and the family named action holds CUBI's own rail toggles"],
+  ["Administrator Toolbar", "administrator", ""],
+  ["Assign Toolbar", "assign", ""],
+  ["Bottom Layout Toolbar", "bottom-layout", ""],
+  ["Dictionaries Toolbar", "dictionaries", ""],
+  ["Display Toolbar", "display", ""],
+  ["Edit Toolbar", "edit", ""],
+  ["Enterprise Toolbar", "", "CUBI runs one environment, and the rendering test below asserts no rail family is labelled Enterprise"],
+  ["Find Toolbar", "find", ""],
+  ["Layout Toolbar", "layout", ""],
+  ["Move Toolbar", "", "Help gives this toolbar no menu command and no shortcut at all (pages.txt:5270-5271), and CUBI's hierarchy moves are planning commands"],
+  ["Print Toolbar", "print", ""],
+  ["Project Toolbar", "project-tools", ""],
+  ["Publish Toolbar", "publish", ""],
+  ["Reports Toolbar", "standard-reports", ""],
+  ["Standard Toolbar", "", "its five File-menu icons (New :5638, Open :5657, Close All :5673, Commit :5684, Refresh :5687) are the left rail's project family in CUBI"],
+  ["Tools Toolbar", "tools", ""],
+  ["Top Layout Toolbar", "top-layout", ""],
+];
+
+test("Help v26 Ch.2's prose, not a constant, decides which toolbars are on screen", () => {
+  const corpus = new URL("../../../docs/reference/help/engineering-v26/pages.txt", import.meta.url);
+  const pages = readFileSync(corpus, "utf8").replace(/\r\n/g, "\n").split("\n");
+  const heading = /^([A-Z][A-Za-z &/,'-]{2,60} Toolbar)(?: \(P6[^)]*\))?$/;
+  const sections: Array<{ name: string; line: number }> = [];
+  pages.forEach((line, index) => {
+    const match = heading.exec(line);
+    if (match) sections.push({ name: match[1].trim(), line: index + 1 });
+  });
+  assert.deepEqual(
+    sections.map((section) => section.name),
+    HELP_TOOLBAR_SECTIONS.map(([name]) => name),
+    `Chapter 2 prints these eighteen toolbar sections, in this order (${corpus.pathname})`,
+  );
+
+  // Each sentence sits in the section's opening prose. Administrator's wraps and the corpus glues the next
+  // sentence to it ("displayed.The", :4106-4107), so the match runs over a whitespace-normalised join while the
+  // citation stays on the line the sentence begins on.
+  const notShown = /By default, this toolbar is\s+not\s+displayed/g;
+  const shown = /[Tt]his toolbar is displayed by default/g;
+  const hiddenSections: Array<[string, number]> = [];
+  const beginLines = new Map<string, number>();
+  for (const section of sections) {
+    const window = pages.slice(section.line - 1, section.line + 13);
+    const joined = window.join(" ").replace(/\s+/g, " ");
+    const notCount = (joined.match(notShown) ?? []).length;
+    const shownCount = (joined.match(shown) ?? []).length;
+    assert.equal(notCount + shownCount, 1, `${section.name} (:${section.line}) must print exactly one first-run sentence, saw not=${notCount} displayed=${shownCount}`);
+    if (!notCount) continue;
+    const begin = window.findIndex((line) => line.includes("By default, this toolbar is"));
+    assert.ok(begin >= 0, `${section.name} prints the sentence inside a wrapped line only`);
+    hiddenSections.push([section.name, section.line + begin]);
+    beginLines.set(section.name, section.line + begin);
+  }
+  assert.deepEqual(
+    hiddenSections.map(([name]) => name).sort(),
+    HELP_HIDDEN_SECTIONS.map(([name]) => name).sort(),
+    "exactly six Ch.2 sections print \"By default, this toolbar is not displayed.\"",
+  );
+  for (const [name, family, line] of HELP_HIDDEN_SECTIONS) {
+    assert.equal(beginLines.get(name), line, `the pages.txt cite for ${name} drifted from the corpus`);
+    if (!family) continue;
+    assert.ok(TOOLBAR_FAMILIES.some((candidate) => candidate.id === family), `${name} maps to the ${family} family, which the registry must define`);
+  }
+
+  const flagged = TOOLBAR_FAMILIES.filter((family) => family.defaultVisible === false).map((family) => family.id);
+  assert.deepEqual(
+    flagged.sort(),
+    [...HELP_HIDDEN_FAMILY_IDS].sort(),
+    "the registry flags defaultVisible: false on exactly the mapped families the corpus says are absent on first run",
+  );
+  // The one section whose sentence CUBI does not follow, stated rather than left to rot: its toolbar is not the
+  // family that shares its name (see the HELP_HIDDEN_SECTIONS note), so hiding the family would remove working
+  // controls instead of matching Help.
+  assert.equal(findToolbarFamily(defaultToolbarConfig(), "action")?.visible, true, "CUBI's contextual rail toggles stay on screen even though Help's Action toolbar is absent by default");
+
+  const config = defaultToolbarConfig();
+  const familyOf = new Map(HELP_TOOLBAR_SECTIONS.map(([name, family]) => [name, family]));
+  assert.deepEqual(
+    config.families.filter((family) => !family.visible).map((family) => family.id).sort(),
+    HELP_TOOLBAR_SECTIONS.filter(([name]) => beginLines.get(name) && familyOf.get(name)).map(([, family]) => family).sort(),
+    "the default document hides each mapped family and only those",
+  );
+  for (const section of sections) {
+    const family = familyOf.get(section.name);
+    if (!family) continue;
+    const state = config.families.find((candidate) => candidate.id === family);
+    assert.ok(state, `${section.name} names the ${family} family, which the registry must define`);
+    if (section.name === "Action Toolbar") continue;
+    assert.equal(state.visible, !beginLines.get(section.name), `${section.name} first-run visibility follows its Ch.2 sentence`);
+  }
+});
+
+test("the first-run rails paint thirteen right families and none of the five mapped toolbars Help hides", () => {
+  const container = {};
+  const session = { config: defaultToolbarConfig(), context: context(), translate: (english: string) => english, onChange: () => {}, direction: "ltr" as const };
+  const markup = renderToolbarRails(container as HTMLElement, session);
+  assert.equal((markup.left.match(/data-tool-family="/g) ?? []).length, 6, "the left rail is unaffected by Ch.2's first-run prose");
+  assert.equal((markup.right.match(/data-tool-family="/g) ?? []).length, 13, "the right rail paints the toolbars Ch.2 displays by default");
+  for (const familyId of HELP_HIDDEN_FAMILY_IDS) {
+    assert.doesNotMatch(markup.right, new RegExp(`data-tool-family="${familyId}"`), `${familyId} is absent from a first-run rail`);
+  }
+  for (const id of RIGHT_FAMILIES) {
+    if (HELP_HIDDEN_FAMILY_IDS.includes(id)) continue;
+    assert.match(markup.right, new RegExp(`data-tool-family="${id}"`), `${id} is on screen on the first run`);
+  }
+});
+
+test("a stored choice outranks Help's first-run default, and Reset All restores the default", () => {
+  const shown = setFamilyVisible(defaultToolbarConfig(), "administrator", true);
+  const normalized = normalizeToolbarConfig(shown);
+  assert.equal(findToolbarFamily(normalized, "administrator")?.visible, true, "normalizeToolbarConfig must not re-hide what the user showed");
+  const storage = memoryStorage();
+  writeToolbarConfig("u1", toolbarWorkspaceKey("p1"), shown, storage);
+  assert.equal(readToolbarConfig("u1", toolbarWorkspaceKey("p1"), storage).families.find((family) => family.id === "administrator")?.visible, true, "the round trip keeps the shown Administrator toolbar");
+
+  const hiddenAgain = resetAllToolbars(normalized);
+  assert.equal(findToolbarFamily(hiddenAgain, "administrator")?.visible, false, "Reset All Toolbars returns to Help's first run");
+  assert.deepEqual(hiddenAgain.families.filter((family) => !family.visible).map((family) => family.id).sort(), [...HELP_HIDDEN_FAMILY_IDS].sort());
+
+  // Per-toolbar Reset inside the Customize dialog leaves the displayed/hidden choice alone: the user is
+  // restoring the icons on a toolbar they already decided to show.
+  const resetOne = resetFamily(shown, "administrator");
+  assert.equal(findToolbarFamily(resetOne, "administrator")?.visible, true, "resetting a family's content keeps it on screen");
 });
 
 test("family visibility, button visibility and ordering are independent", () => {
@@ -511,7 +684,9 @@ test("a rail button that names a window reaches the canonical activation", async
 test("rendering exposes both rails, every family and its Add or Remove control", () => {
   const container = {};
   const session = {
-    config: defaultToolbarConfig(),
+    // CB-62b: five families start hidden, and the rail paints only visible ones, so this test of family and
+    // button coverage asks for all of them on. The first-run markup has its own test below.
+    config: allFamiliesVisible(defaultToolbarConfig()),
     context: context(),
     translate: (english: string) => english,
     onChange: () => {},
@@ -846,7 +1021,9 @@ test("a stored label outside the 80-character budget falls back to the registry 
 // than against a toggle.
 test("locking the toolbars removes every grip and family handle from the rails", () => {
   const session = (locked: boolean) => ({
-    config: setToolbarsLocked(defaultToolbarConfig(), locked),
+    // CB-62b: with five toolbars hidden on first run only thirteen right-rail handles exist; the lock claim is
+    // about every family's handle, so the rails are shown in full before the flag is set.
+    config: allFamiliesVisible(setToolbarsLocked(defaultToolbarConfig(), locked)),
     context: context(),
     translate: (english: string) => english,
     onChange: () => {},

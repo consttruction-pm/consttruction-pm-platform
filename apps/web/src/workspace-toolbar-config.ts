@@ -82,7 +82,10 @@ export function defaultFamilyState(familyId: string): ToolbarFamilyState {
   return {
     id: familyId,
     rail: definition?.rail ?? "floating",
-    visible: true,
+    // CB-62b: first-run visibility is Help's, not a constant. Ch.2 prints "By default, this toolbar is not
+    // displayed." for six toolbars, five of which are CUBI families, and the family definition carries that so the
+    // rails, the toolbar menu's checkmarks and the Customize dialog all agree without a second copy of the list.
+    visible: definition?.defaultVisible ?? true,
     style: "icon",
     buttons: defaultButtonState(familyId),
     separators: [],

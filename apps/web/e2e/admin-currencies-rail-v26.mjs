@@ -338,6 +338,35 @@ async function persistToolbarPreference(page) {
   return { ...hidden, anchor, restored: restored.familyRendered };
 }
 
+/**
+ * CB-62b: Help v26 Ch.2 closes the Administrator Toolbar section with "By default, this toolbar is not
+ * displayed." (pages.txt:4106), and the registry now honours that (workspace-toolbar-registry.ts), so the family
+ * this witness measures is off the rail when a workspace first opens. The harness takes the path the chapter
+ * gives a user rather than seeding a preference key it does not own: the rail's Customize dialog lists every
+ * toolbar with its visibility checkmark (workspace-toolbar-view.ts:760-761), and checking the row writes through
+ * the same applyConfig path the menu does.
+ */
+async function showFamilyOnRail(page, familyId) {
+  await page.evaluate(`(() => { document.querySelectorAll(".cp-tool-menu").forEach((menu) => menu.remove()); return true; })()`);
+  const menuButton = await page.evaluate(`(() => {
+    const menu = document.querySelector('[data-tool-rail="right"] [data-tool-rail-menu]');
+    menu?.scrollIntoView({ block: "center", inline: "nearest" });
+    return Boolean(menu);
+  })()`);
+  assert(menuButton, "the right rail exposes no Customize button");
+  await page.realClick('[data-tool-rail="right"] [data-tool-rail-menu]');
+  await page.waitFor(`Boolean(document.querySelector('[data-tool-menu-action="open-customize"]'))`, "rail customization menu", 5000);
+  await clickRailRow(page, '[data-tool-menu-action="open-customize"]');
+  await page.waitForSelector("dialog[data-tool-customize-dialog]", "Customize dialog", 6000);
+  const row = `[data-tool-customize-family="${familyId}"] .cp-tool-customize-check`;
+  const checked = await page.evaluate(`document.querySelector(${JSON.stringify(row)})?.getAttribute("aria-checked") ?? null`);
+  assert(checked === "false", `${familyId} is not listed unchecked in Customize Toolbars: ${checked}`);
+  await page.realClick(row);
+  await page.waitFor(`Boolean(document.querySelector('[data-tool-family="${familyId}"]'))`, `${familyId} toolbar back on the rail`, 6000);
+  await page.evaluate(`document.querySelector("dialog[data-tool-customize-dialog] [data-tool-customize-close]").click()`);
+  await sleep(400);
+}
+
 async function main() {
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
@@ -416,6 +445,8 @@ async function main() {
     await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
     await sleep(1500);
     await pinWorkspaceLanguage(page, "en");
+    // CB-62b: Chapter 2 keeps the Administrator toolbar off a first-run rail, so show it before the rail census.
+    await showFamilyOnRail(page, FAMILY);
 
     let census = null;
 
