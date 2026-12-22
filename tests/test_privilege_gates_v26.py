@@ -147,6 +147,9 @@ def _target(*, owner: bool = False) -> TargetUser:
         ("DELETE", "/api/projects/p1/p6/code-assignments", b"", "project.edit_project_activity_codes"),
         ("POST", "/api/projects/p1/p6/layouts", b"", "project.add_edit_delete_project_level_layouts"),
         ("PATCH", "/api/projects/p1", b"", "project.edit_project_details_except_costs"),
+        # SC-41: the register's own row delete. Chapter 8 gives it a box of its own on the
+        # same page as Add Projects ("Delete Projects option", pages.txt:26363).
+        ("DELETE", "/api/projects/p1", b"", "project.delete_projects"),
         ("POST", "/api/projects/p1/p6/resources", b"", "global.add_resources"),
         ("PATCH", "/api/projects/p1/p6/resources/r-1", b"", "global.edit_resources"),
         ("DELETE", "/api/projects/p1/p6/resources/r-1", b"", "global.delete_resources"),
@@ -314,6 +317,41 @@ def test_the_cited_page_of_the_committed_help_carries_the_box() -> None:
             rule.v26_page,
             definition.label_en,
         )
+
+
+def test_the_project_row_branches_cite_the_page_that_actually_carries_their_boxes() -> None:
+    """The two project-row verbs are matched before ``GATE_RULES`` is read.
+
+    Both live in :func:`route_privilege` directly, so neither is covered by the loop
+    above. SC-41 adds the second of them, and the pair is re-read from the committed
+    text here: the recorded page must carry the box heading the gate reports, and the
+    pages either side of it must not, so a citation cannot drift onto a neighbour.
+    """
+
+    pages = io.open(HELP_TEXT, encoding="utf-8", errors="replace").read().split("\f")
+    for method, key in (
+        ("PATCH", "project.edit_project_details_except_costs"),
+        ("DELETE", "project.delete_projects"),
+    ):
+        route = route_privilege(method, "/api/projects/p1", b"")
+        assert route is not None, method
+        assert route.key == key, (method, route.key)
+        definition = PRIVILEGE_BY_KEY[key]
+        assert route.help_page == definition.page, key
+        assert route.v26_page == _V26_PAGES[key], key
+        assert GLOBAL_DEFINITIONS_START <= route.v26_page <= CHAPTER_END, key
+        body = pages[route.v26_page - 1].lower()
+        assert f"{definition.label_en.lower()} option" in body, (
+            key,
+            route.v26_page,
+            definition.label_en,
+        )
+        assert f"{definition.label_en.lower()} option" not in pages[
+            route.v26_page - 2
+        ].lower(), key
+        assert f"{definition.label_en.lower()} option" not in pages[
+            route.v26_page
+        ].lower(), key
 
 
 def test_the_derived_project_box_route_cites_the_page_that_actually_carries_it() -> None:

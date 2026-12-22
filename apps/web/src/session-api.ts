@@ -207,6 +207,18 @@ export type ProjectContext = {
   user_id: string;
 };
 
+/** `DELETE /api/projects/<id>` — the route answers with the service's own delete result. */
+export type ProjectDeleteResult = {
+  deleted: boolean;
+  result: {
+    tenant_id?: string;
+    project_id?: string;
+    deleted?: boolean;
+    /** Rows the cascade removed, keyed by table name. */
+    removed?: Record<string, number>;
+  };
+};
+
 export type SessionApi = {
   getSession(): Promise<ApiResult<Session>>;
   login?(email: string, password: string): Promise<ApiResult<Session>>;
@@ -220,6 +232,12 @@ export type SessionApi = {
     metadata?: ProjectCreateMetadata,
   ): Promise<ApiResult<{ context: ProjectContext }>>;
   getProject?(projectId: string): Promise<ApiResult<{ project: ProjectSummary }>>;
+  /**
+   * SC-41: Help v26 p.24's register command ("what happens to the reflection when I delete the
+   * source project"). The body is the service's cascade census, so a witness can read which tables
+   * actually lost rows instead of trusting the menu label.
+   */
+  deleteProject?(projectId: string): Promise<ApiResult<ProjectDeleteResult>>;
   updateProject?(
     projectId: string,
     metadata: ProjectMetadataInput,
@@ -289,6 +307,12 @@ export class FetchSessionApi implements SessionApi {
   getProject(projectId: string) {
     return this.request<{ project: ProjectSummary }>(
       `/api/projects/${encodeURIComponent(projectId)}`,
+    );
+  }
+
+  deleteProject(projectId: string) {
+    return this.request<ProjectDeleteResult>(
+      `/api/projects/${encodeURIComponent(projectId)}`, "DELETE",
     );
   }
 
