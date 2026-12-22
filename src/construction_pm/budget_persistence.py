@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Protocol
 
@@ -55,6 +55,76 @@ def parse_budget_amount(value: object, *, code: str) -> Decimal:
 
 def money_text(value: Decimal) -> str:
     return f"{value:.2f}"
+
+
+# The Spending Plan tab of Project Details (pages.txt:42221-42224, printed p. 62 of 79,
+# footer at :42241) dates its grid from the project start: "Date: Shows spending information
+# by month for the project. The date range spans three months before a project starts to four
+# years after the project start date." Both ends are read inclusive - that is the only reading
+# under which the month a project starts in has a column, and spending begins in that month.
+# Three months before plus the start month plus forty-eight after is fifty-two columns. Help
+# gives no column count, so the count is stated here rather than implied by the arithmetic.
+SPENDING_PLAN_MONTHS_BEFORE_START = 3
+SPENDING_PLAN_MONTHS_AFTER_START = 48
+SPENDING_PLAN_MONTH_COUNT = (
+    SPENDING_PLAN_MONTHS_BEFORE_START + SPENDING_PLAN_MONTHS_AFTER_START + 1
+)
+
+_SPENDING_MONTH_RE = re.compile(r"^(\d{4})-(\d{2})$")
+
+
+def _shift_month(year: int, month: int, delta: int) -> tuple[int, int]:
+    total = year * 12 + (month - 1) + delta
+    return total // 12, total % 12 + 1
+
+
+def parse_spending_plan_month(value: object, *, code: str = "INVALID_SPENDING_PLAN_MONTH") -> str:
+    """Accept only a real ``YYYY-MM`` month, normalised to zero-padded form."""
+    if not isinstance(value, str):
+        raise BudgetPersistenceError(code)
+    match = _SPENDING_MONTH_RE.match(value.strip())
+    if match is None:
+        raise BudgetPersistenceError(code)
+    year, month = int(match.group(1)), int(match.group(2))
+    if not 1 <= month <= 12 or not 1900 <= year <= 2999:
+        raise BudgetPersistenceError(code)
+    return f"{year:04d}-{month:02d}"
+
+
+def spending_plan_window(start_date: object) -> tuple[str, ...]:
+    """The fifty-two monthly columns Help gives the Spending Plan tab.
+
+    Help anchors the grid on the project start date, so a project without one has no grid to
+    type into; that is reported as ``SPENDING_PLAN_PROJECT_START_UNSET`` rather than guessed
+    from today's date, which would move the window every time the tab was opened.
+    """
+
+    if not isinstance(start_date, str) or not start_date.strip():
+        raise BudgetPersistenceError("SPENDING_PLAN_PROJECT_START_UNSET")
+    try:
+        parsed = date.fromisoformat(start_date.strip())
+    except ValueError as exc:
+        raise BudgetPersistenceError("INVALID_PROJECT_START_DATE") from exc
+    anchor = _shift_month(parsed.year, parsed.month, -SPENDING_PLAN_MONTHS_BEFORE_START)
+    return tuple(
+        "%04d-%02d" % _shift_month(anchor[0], anchor[1], offset)
+        for offset in range(SPENDING_PLAN_MONTH_COUNT)
+    )
+
+
+def is_spending_plan_month(start_date: object, month: object) -> bool:
+    """Whether ``month`` is one of the tab's columns for a project starting on ``start_date``."""
+    return parse_spending_plan_month(month) in spending_plan_window(start_date)
+
+
+def spending_audit_id(currency: str, month: str) -> str:
+    """The audit key of one monthly cell pair.
+
+    A spending-plan row has no caller-chosen id of its own - the tab identifies it by its
+    currency and month - so the audit trail carries that pair. The separator is part of the
+    stored key; changing it would orphan the history of every row already recorded.
+    """
+    return f"{currency}:{month}"
 
 
 @dataclass(frozen=True)
@@ -193,6 +263,58 @@ class FundingSource:
 
 
 @dataclass(frozen=True)
+class SpendingPlanEntry:
+    """One monthly cell pair of the Spending Plan tab: the plan and the benefit plan.
+
+    Help records the two columns of the tab as separate typed amounts - "Spending Plan:
+    Specifies how much will be spent on a per monthly basis" and "Benefit Plan: Shows a profit
+    portion of the monthly amount; benefit values are usually entered at the end of a project"
+    (pages.txt:42225 and :42230-42231, printed p. 62 of 79) - so both are stored per project
+    currency and month, and the tab's derived columns are computed from them rather than typed.
+
+    Neither column carries a sign rule in Help, so neither carries one here: the tab's only
+    stated arithmetic is a sum (:39676 "Total Spending Plan: Sum of the monthly spending plan"),
+    and a downward correction to a recorded month is a summand the tab cannot otherwise express.
+    """
+
+    tenant_id: str
+    project_id: str
+    currency: str
+    month: str
+    spending_amount: Decimal
+    benefit_amount: Decimal = Decimal("0.00")
+
+    def validate(self) -> None:
+        for value, code in (
+            (self.tenant_id, "INVALID_BUDGET_TENANT"),
+            (self.project_id, "INVALID_BUDGET_PROJECT"),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                raise BudgetPersistenceError(code)
+        if not isinstance(self.currency, str) or not _CURRENCY_RE.match(self.currency):
+            raise BudgetPersistenceError("INVALID_BUDGET_CURRENCY")
+        parse_spending_plan_month(self.month)
+        for value, code in (
+            (self.spending_amount, "INVALID_SPENDING_PLAN_AMOUNT"),
+            (self.benefit_amount, "INVALID_BENEFIT_PLAN_AMOUNT"),
+        ):
+            if not isinstance(value, Decimal) or not value.is_finite():
+                raise BudgetPersistenceError(code)
+            if value != value.quantize(Decimal("0.01")):
+                raise BudgetPersistenceError(code)
+
+    def as_dict(self) -> dict[str, object]:
+        return {
+            "tenant_id": self.tenant_id,
+            "project_id": self.project_id,
+            "currency": self.currency,
+            "month": self.month,
+            "spending_amount": money_text(self.spending_amount),
+            "benefit_amount": money_text(self.benefit_amount),
+        }
+
+
+@dataclass(frozen=True)
 class StoredBudgetLine:
     line: BudgetLine
     revision: int
@@ -207,6 +329,12 @@ class StoredBudgetChange:
 @dataclass(frozen=True)
 class StoredFundingSource:
     funding: FundingSource
+    revision: int
+
+
+@dataclass(frozen=True)
+class StoredSpendingPlanEntry:
+    entry: SpendingPlanEntry
     revision: int
 
 
@@ -296,6 +424,24 @@ class BudgetStore(Protocol):
     def line_history(
         self, tenant_id: str, project_id: str, budget_line_id: str
     ) -> tuple[BudgetAuditEvent, ...]: ...
+    def put_spending(
+        self,
+        entry: SpendingPlanEntry,
+        *,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+        audit_reason: str = "",
+    ) -> StoredSpendingPlanEntry: ...
+    def get_spending(
+        self, tenant_id: str, project_id: str, currency: str, month: str
+    ) -> StoredSpendingPlanEntry: ...
+    def list_spending(
+        self, tenant_id: str, project_id: str, *, currency: str | None = None
+    ) -> tuple[StoredSpendingPlanEntry, ...]: ...
+    def spending_history(
+        self, tenant_id: str, project_id: str, currency: str, month: str
+    ) -> tuple[BudgetAuditEvent, ...]: ...
 
 
 def _validate_audit(actor_id: str, occurred_at: datetime) -> None:
@@ -321,7 +467,10 @@ class SQLiteBudgetStore:
     Original budget, approved changes and funding remain distinct stored facts.
     Only approved changes contribute to the derived current budget; pending
     changes are visible but never silently counted. The caller owns the
-    transaction so a stale revision cannot win between read and write.
+    transaction so a stale revision cannot win between read and write. The
+    monthly Spending Plan and Benefit Plan cells are stored as typed values under
+    their own revision, so the tab's derived figures stay arithmetic rather than
+    a second stored total.
     """
 
     def __init__(self, connection) -> None:
@@ -364,6 +513,17 @@ class SQLiteBudgetStore:
                 funding_json TEXT NOT NULL,
                 PRIMARY KEY (tenant_id, project_id, funding_id),
                 UNIQUE (tenant_id, project_id, idempotency_key)
+            )"""
+        )
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS project_budget_spending_plan (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                currency TEXT NOT NULL,
+                plan_month TEXT NOT NULL,
+                revision INTEGER NOT NULL DEFAULT 1,
+                entry_json TEXT NOT NULL,
+                PRIMARY KEY (tenant_id, project_id, currency, plan_month)
             )"""
         )
         self.connection.execute(
@@ -679,6 +839,135 @@ class SQLiteBudgetStore:
         self._audit(funding, "funding", funding.funding_id, next_revision, event_type, actor_id, occurred_at, audit_reason)
         return StoredFundingSource(funding, next_revision)
 
+    # -- spending plan ----------------------------------------------------
+    def put_spending(
+        self,
+        entry: SpendingPlanEntry,
+        *,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+        audit_reason: str = "",
+    ) -> StoredSpendingPlanEntry:
+        """Type one monthly cell pair of the Spending Plan tab.
+
+        ``expected_revision`` 0 claims the month has never been typed; any other value has to
+        match the stored row. A month is re-typed rather than deleted, because Help's tab sums
+        its columns (:39676) and a blank cell and a ``0.00`` cell sum alike - so no Help figure
+        can distinguish them, and deleting would cost the revision history that makes the
+        change auditable.
+        """
+        entry.validate()
+        _validate_audit(actor_id, occurred_at)
+        self._check_spending_revision(expected_revision)
+        entity_id = spending_audit_id(entry.currency, entry.month)
+        row = self.connection.execute(
+            "SELECT revision FROM project_budget_spending_plan "
+            "WHERE tenant_id=? AND project_id=? AND currency=? AND plan_month=?",
+            (entry.tenant_id, entry.project_id, entry.currency, entry.month),
+        ).fetchone()
+        payload = json.dumps(
+            entry.as_dict(), ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        )
+        if row is None:
+            if expected_revision != 0:
+                raise BudgetRevisionConflict("BUDGET_REVISION_CONFLICT")
+            try:
+                self.connection.execute(
+                    "INSERT INTO project_budget_spending_plan "
+                    "(tenant_id, project_id, currency, plan_month, revision, entry_json) "
+                    "VALUES (?,?,?,?,?,?)",
+                    (entry.tenant_id, entry.project_id, entry.currency, entry.month, 1, payload),
+                )
+            except Exception as exc:
+                if "UNIQUE" in str(exc) or "PRIMARY KEY" in str(exc):
+                    raise BudgetRevisionConflict("BUDGET_REVISION_CONFLICT") from exc
+                raise
+            self._audit(
+                entry, "spending_plan", entity_id, 1, "created", actor_id, occurred_at, audit_reason
+            )
+            return StoredSpendingPlanEntry(entry, 1)
+        current = int(row[0])
+        if expected_revision != current:
+            raise BudgetRevisionConflict("BUDGET_REVISION_CONFLICT")
+        next_revision = current + 1
+        self.connection.execute(
+            "UPDATE project_budget_spending_plan SET revision=?, entry_json=? "
+            "WHERE tenant_id=? AND project_id=? AND currency=? AND plan_month=?",
+            (next_revision, payload, entry.tenant_id, entry.project_id, entry.currency, entry.month),
+        )
+        self._audit(
+            entry, "spending_plan", entity_id, next_revision, "updated", actor_id,
+            occurred_at, audit_reason,
+        )
+        return StoredSpendingPlanEntry(entry, next_revision)
+
+    def get_spending(
+        self, tenant_id: str, project_id: str, currency: str, month: str
+    ) -> StoredSpendingPlanEntry:
+        row = self.connection.execute(
+            "SELECT entry_json, revision FROM project_budget_spending_plan "
+            "WHERE tenant_id=? AND project_id=? AND currency=? AND plan_month=?",
+            (tenant_id, project_id, currency, month),
+        ).fetchone()
+        if row is None:
+            raise KeyError("SPENDING_PLAN_NOT_FOUND")
+        return StoredSpendingPlanEntry(self._spending_from_json(row[0]), int(row[1]))
+
+    def list_spending(
+        self, tenant_id: str, project_id: str, *, currency: str | None = None
+    ) -> tuple[StoredSpendingPlanEntry, ...]:
+        query = (
+            "SELECT entry_json, revision FROM project_budget_spending_plan "
+            "WHERE tenant_id=? AND project_id=?"
+        )
+        params: tuple[object, ...] = (tenant_id, project_id)
+        if currency is not None:
+            query += " AND currency=?"
+            params = (tenant_id, project_id, currency)
+        query += " ORDER BY currency, plan_month"
+        return tuple(
+            StoredSpendingPlanEntry(self._spending_from_json(row[0]), int(row[1]))
+            for row in self.connection.execute(query, params).fetchall()
+        )
+
+    def spending_history(
+        self, tenant_id: str, project_id: str, currency: str, month: str
+    ) -> tuple[BudgetAuditEvent, ...]:
+        rows = self.connection.execute(
+            "SELECT entity_type, entity_id, revision, event_type, actor_id, occurred_at, reason "
+            "FROM project_budget_audit "
+            "WHERE tenant_id=? AND project_id=? AND entity_type='spending_plan' AND entity_id=? "
+            "ORDER BY revision",
+            (tenant_id, project_id, spending_audit_id(currency, month)),
+        ).fetchall()
+        return tuple(
+            BudgetAuditEvent(
+                row[0], row[1], int(row[2]), row[3], row[4], _coerce_datetime(row[5]), row[6]
+            )
+            for row in rows
+        )
+
+    @staticmethod
+    def _check_spending_revision(expected_revision: object) -> None:
+        """Zero is a valid expectation here: it is the untyped cell of the tab."""
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int):
+            raise ValueError("INVALID_EXPECTED_BUDGET_REVISION")
+        if expected_revision < 0 or expected_revision > MAX_SAFE_REVISION:
+            raise ValueError("INVALID_EXPECTED_BUDGET_REVISION")
+
+    @staticmethod
+    def _spending_from_json(payload: str) -> SpendingPlanEntry:
+        data = json.loads(payload)
+        return SpendingPlanEntry(
+            tenant_id=data["tenant_id"],
+            project_id=data["project_id"],
+            currency=data["currency"],
+            month=data["month"],
+            spending_amount=Decimal(data["spending_amount"]),
+            benefit_amount=Decimal(data["benefit_amount"]),
+        )
+
     def line_history(
         self, tenant_id: str, project_id: str, budget_line_id: str
     ) -> tuple[BudgetAuditEvent, ...]:
@@ -709,7 +998,7 @@ class SQLiteBudgetStore:
 
     def _audit(
         self,
-        entity: BudgetLine | BudgetChange | FundingSource,
+        entity: BudgetLine | BudgetChange | FundingSource | SpendingPlanEntry,
         entity_type: str,
         entity_id: str,
         revision: int,
@@ -787,9 +1076,10 @@ class PostgresBudgetStore(SQLiteBudgetStore):
 
     The store owns the same tables and revision rules as the preview store, but
     uses the PostgreSQL placeholder and JSON operators and never commits: the
-    request or the importer owns the transaction. Lines, changes, funding and
-    the audit trail are all served here, because the production runtime exposes
-    the full register and observes ``budget_balance`` from these rows.
+    request or the importer owns the transaction. Lines, changes, funding, the
+    spending plan and the audit trail are all served here, because the production
+    runtime exposes the full register and observes ``budget_balance`` from these
+    rows.
     """
 
     def initialize(self) -> None:
@@ -824,6 +1114,15 @@ class PostgresBudgetStore(SQLiteBudgetStore):
                 funding_json TEXT NOT NULL,
                 PRIMARY KEY (tenant_id, project_id, funding_id),
                 UNIQUE (tenant_id, project_id, idempotency_key)
+            )""",
+            """CREATE TABLE IF NOT EXISTS project_budget_spending_plan (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                currency TEXT NOT NULL,
+                plan_month TEXT NOT NULL,
+                revision BIGINT NOT NULL DEFAULT 1,
+                entry_json TEXT NOT NULL,
+                PRIMARY KEY (tenant_id, project_id, currency, plan_month)
             )""",
             """CREATE TABLE IF NOT EXISTS project_budget_audit (
                 tenant_id TEXT NOT NULL,
@@ -1145,6 +1444,109 @@ class PostgresBudgetStore(SQLiteBudgetStore):
         self._audit(funding, "funding", funding.funding_id, next_revision, event_type, actor_id, occurred_at, audit_reason)
         return StoredFundingSource(funding, next_revision)
 
+    # -- spending plan ----------------------------------------------------
+    def put_spending(
+        self,
+        entry: SpendingPlanEntry,
+        *,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+        audit_reason: str = "",
+    ) -> StoredSpendingPlanEntry:
+        entry.validate()
+        _validate_audit(actor_id, occurred_at)
+        self._check_spending_revision(expected_revision)
+        entity_id = spending_audit_id(entry.currency, entry.month)
+        row = self.connection.execute(
+            "SELECT revision FROM project_budget_spending_plan "
+            "WHERE tenant_id=%s AND project_id=%s AND currency=%s AND plan_month=%s",
+            (entry.tenant_id, entry.project_id, entry.currency, entry.month),
+        ).fetchone()
+        payload = json.dumps(
+            entry.as_dict(), ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        )
+        if row is None:
+            if expected_revision != 0:
+                raise BudgetRevisionConflict("BUDGET_REVISION_CONFLICT")
+            try:
+                self.connection.execute(
+                    "INSERT INTO project_budget_spending_plan "
+                    "(tenant_id, project_id, currency, plan_month, revision, entry_json) "
+                    "VALUES (%s,%s,%s,%s,%s,%s)",
+                    (entry.tenant_id, entry.project_id, entry.currency, entry.month, 1, payload),
+                )
+            except Exception as exc:
+                if "duplicate key" in str(exc).lower():
+                    raise BudgetRevisionConflict("BUDGET_REVISION_CONFLICT") from exc
+                raise
+            self._audit(
+                entry, "spending_plan", entity_id, 1, "created", actor_id, occurred_at, audit_reason
+            )
+            return StoredSpendingPlanEntry(entry, 1)
+        current = int(row[0])
+        if expected_revision != current:
+            raise BudgetRevisionConflict("BUDGET_REVISION_CONFLICT")
+        if current >= MAX_SAFE_REVISION:
+            raise ValueError("BUDGET_REVISION_EXHAUSTED")
+        next_revision = current + 1
+        self.connection.execute(
+            "UPDATE project_budget_spending_plan SET revision=%s, entry_json=%s "
+            "WHERE tenant_id=%s AND project_id=%s AND currency=%s AND plan_month=%s",
+            (next_revision, payload, entry.tenant_id, entry.project_id, entry.currency, entry.month),
+        )
+        self._audit(
+            entry, "spending_plan", entity_id, next_revision, "updated", actor_id,
+            occurred_at, audit_reason,
+        )
+        return StoredSpendingPlanEntry(entry, next_revision)
+
+    def get_spending(
+        self, tenant_id: str, project_id: str, currency: str, month: str
+    ) -> StoredSpendingPlanEntry:
+        row = self.connection.execute(
+            "SELECT entry_json, revision FROM project_budget_spending_plan "
+            "WHERE tenant_id=%s AND project_id=%s AND currency=%s AND plan_month=%s",
+            (tenant_id, project_id, currency, month),
+        ).fetchone()
+        if row is None:
+            raise KeyError("SPENDING_PLAN_NOT_FOUND")
+        return StoredSpendingPlanEntry(self._spending_from_json(row[0]), int(row[1]))
+
+    def list_spending(
+        self, tenant_id: str, project_id: str, *, currency: str | None = None
+    ) -> tuple[StoredSpendingPlanEntry, ...]:
+        query = (
+            "SELECT entry_json, revision FROM project_budget_spending_plan "
+            "WHERE tenant_id=%s AND project_id=%s"
+        )
+        params: tuple[object, ...] = (tenant_id, project_id)
+        if currency is not None:
+            query += " AND currency=%s"
+            params = (tenant_id, project_id, currency)
+        query += " ORDER BY currency, plan_month"
+        return tuple(
+            StoredSpendingPlanEntry(self._spending_from_json(row[0]), int(row[1]))
+            for row in self.connection.execute(query, params).fetchall()
+        )
+
+    def spending_history(
+        self, tenant_id: str, project_id: str, currency: str, month: str
+    ) -> tuple[BudgetAuditEvent, ...]:
+        rows = self.connection.execute(
+            "SELECT entity_type, entity_id, revision, event_type, actor_id, occurred_at, reason "
+            "FROM project_budget_audit "
+            "WHERE tenant_id=%s AND project_id=%s AND entity_type='spending_plan' AND entity_id=%s "
+            "ORDER BY revision",
+            (tenant_id, project_id, spending_audit_id(currency, month)),
+        ).fetchall()
+        return tuple(
+            BudgetAuditEvent(
+                row[0], row[1], int(row[2]), row[3], row[4], _coerce_datetime(row[5]), row[6]
+            )
+            for row in rows
+        )
+
     def line_history(
         self, tenant_id: str, project_id: str, budget_line_id: str
     ) -> tuple[BudgetAuditEvent, ...]:
@@ -1175,7 +1577,7 @@ class PostgresBudgetStore(SQLiteBudgetStore):
 
     def _audit(
         self,
-        entity: BudgetLine | BudgetChange | FundingSource,
+        entity: BudgetLine | BudgetChange | FundingSource | SpendingPlanEntry,
         entity_type: str,
         entity_id: str,
         revision: int,
