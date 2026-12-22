@@ -24,7 +24,9 @@ HS-002 moved 23 of those 43 names out of the pin without spending a dispatch. En
 GitHub still retains for the workflow (1,507 artifacts back to 2026-09-30) showed 26 of the 43 had already
 been witnessed in CI; the register was simply missing their rows. 23 had a green newest artifact and were
 scored from it on their own tested head, so the row is the witness's own numbers rather than a typed claim.
-The landed state after that harvest is 129 harness files, 111 register rows, 20 unregistered, 2 phantom. Of the
+The landed state after that harvest is 130 harness files, 112 register rows, 20 unregistered, 2 phantom - 129 and
+111 on the commit this unit was cut from, plus line 5's project-delete-refusal-v26 (#2715), which landed on main
+with its own register row while this unit was open and so never entered the pin. Of the
 twenty that stay pinned, two have a red newest witness - `edit-replace-v26`, `page-setup-v26` - and harvesting
 an older green run for either would have hidden a live failure in the register; one (`help-online-preference-
 v26`) keeps its artifact under a name the witness job cannot find and is pinned as unwitnessable below; the
