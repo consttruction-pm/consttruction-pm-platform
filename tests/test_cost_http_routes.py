@@ -450,3 +450,99 @@ def test_cost_http_merge_refusals_keep_the_account_and_the_money_attributable() 
     ], marker_history
     status, retired = _call(router, "GET", "/api/projects/p1/cost/accounts/CA-1")
     assert status == 404, retired
+
+
+def test_cost_http_new_expense_takes_the_project_default_at_insert_only() -> None:
+    # Help's Project Details / Defaults tab: "You can specify a project's default cost account. This cost
+    # account will be used for resource assignments to activities and project expenses in the open project"
+    # (`pages.txt:14019-14020`), and the note under it: "The default cost account is only used for new
+    # resource assignments to activities and new project expenses. Changing this setting does not affect
+    # existing resource assignments to activities or existing project expenses" (`:14030-14032`). Only the
+    # route can see the project record, so only the route may apply it - and only to the row being created.
+    connection = sqlite3.connect(":memory:")
+    store = SQLiteCostStore(connection)
+    store.initialize()
+    router = routes(store=store, default_cost_account="CA-DEFAULT")
+    for account_id in ("CA-DEFAULT", "CA-CHOSEN"):
+        assert _call(
+            router,
+            "POST",
+            "/api/projects/p1/cost/accounts",
+            _account(
+                account_id=account_id,
+                name=f"Cost {account_id}",
+                idempotency_key=f"key-{account_id}",
+            ),
+        )[0] == 200
+
+    status, blank = _call(
+        router,
+        "POST",
+        "/api/projects/p1/cost/expenses",
+        _expense(cost_account_id=None, idempotency_key="expense-key-blank"),
+    )
+    assert status == 200, blank
+    assert blank["cost_account_id"] == "CA-DEFAULT", blank
+
+    # A named account is never overridden. A default is a default, not a mandate.
+    status, named = _call(
+        router,
+        "POST",
+        "/api/projects/p1/cost/expenses",
+        _expense(
+            expense_id="EX-2",
+            cost_account_id="CA-CHOSEN",
+            idempotency_key="expense-key-named",
+        ),
+    )
+    assert status == 200, named
+    assert named["cost_account_id"] == "CA-CHOSEN", named
+
+    # Moving the pointer afterwards changes nothing that is already stored (:14030-14032).
+    moved = routes(store=store, default_cost_account="CA-CHOSEN")
+    status, stored = _call(moved, "GET", "/api/projects/p1/cost/expenses/EX-1")
+    assert status == 200 and stored["cost_account_id"] == "CA-DEFAULT", stored
+
+    # Help's Clear on the Defaults page (:35749) means the next expense has no cost account at all.
+    cleared = routes(store=store, default_cost_account="")
+    status, orphan = _call(
+        cleared,
+        "POST",
+        "/api/projects/p1/cost/expenses",
+        _expense(
+            expense_id="EX-3",
+            cost_account_id=None,
+            idempotency_key="expense-key-cleared",
+        ),
+    )
+    assert status == 200 and orphan["cost_account_id"] is None, orphan
+
+    # And a pointer this register has never had is answered the same way, not with a dangling attribution:
+    # the project record validates its pointer against the P6 cost-account master
+    # (application/project_lifecycle.py:1275-1289 -> p6_cost_account_repository.py:144-158), so the two lists
+    # can disagree, and inventing a register row to satisfy a pointer would add an account nobody asked for.
+    ghost = routes(store=store, default_cost_account="CA-NEVER-IN-THIS-REGISTER")
+    status, ghosted = _call(
+        ghost,
+        "POST",
+        "/api/projects/p1/cost/expenses",
+        _expense(
+            expense_id="EX-4",
+            cost_account_id=None,
+            idempotency_key="expense-key-ghost",
+        ),
+    )
+    assert status == 200 and ghosted["cost_account_id"] is None, ghosted
+
+    # The contrast is deliberate: an unknown id the caller *named* is a refusal, not a silent blank.
+    status, phantom = _call(
+        ghost,
+        "POST",
+        "/api/projects/p1/cost/expenses",
+        _expense(
+            expense_id="EX-5",
+            cost_account_id="CA-NEVER-IN-THIS-REGISTER",
+            idempotency_key="expense-key-phantom",
+        ),
+    )
+    assert status == 404 and phantom["code"] == "COST_ACCOUNT_NOT_FOUND", phantom

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import Decimal
 
@@ -365,6 +365,33 @@ class CostApplicationService:
             )
 
     # -- expense writes ---------------------------------------------------
+    def _project_default_account(
+        self, expense: Expense, project_default_account_id: str
+    ) -> Expense:
+        """Help: "You can specify a project's default cost account. This cost account will be used
+        for resource assignments to activities and project expenses in the open project"
+        (``pages.txt:14019-14020``), and the note under it, "The default cost account is only used for new
+        resource assignments to activities and new project expenses. Changing this setting does not affect
+        existing resource assignments to activities or existing project expenses" (``:14030-14032``). So the
+        pointer is read at the moment the row is created and is never followed afterwards - which is the same
+        reason unit 15b refuses to move it from a cost write.
+
+        The pointer names a row of the project record and CUBI validates it against the P6 cost-account master
+        (``application/project_lifecycle.py:1275-1289`` -> ``p6_cost_account_repository.py:144-158``), not
+        against this register, so it can hold an id the Expenses register has never had. Such an expense is
+        created with no cost account rather than an unattributable one: the store refuses an unknown
+        ``cost_account_id`` on the way in (``cost_expense_store.py:758``), and creating a register row just to
+        satisfy another register's pointer would invent an account nobody added to this list.
+        """
+        requested = (project_default_account_id or "").strip()
+        if (expense.cost_account_id or "").strip() or not requested:
+            return expense
+        try:
+            self.store.get_account(expense.tenant_id, expense.project_id, requested)
+        except KeyError:
+            return expense
+        return replace(expense, cost_account_id=requested)
+
     def create_expense(
         self,
         expense: Expense,
@@ -373,11 +400,12 @@ class CostApplicationService:
         context: AuthorizationContext,
         actor_id: str,
         occurred_at: datetime,
+        project_default_account_id: str = "",
     ) -> StoredExpense:
         self._authorize_write(expense.tenant_id, expense.project_id, context, actor_id)
         with self.transaction_manager.transaction():
             return self.store.create_expense(
-                expense,
+                self._project_default_account(expense, project_default_account_id),
                 idempotency_key=idempotency_key,
                 actor_id=actor_id,
                 occurred_at=occurred_at,
