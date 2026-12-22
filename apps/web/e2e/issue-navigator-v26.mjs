@@ -653,14 +653,17 @@ async function main() {
       assert(!state.jumps.wbs.disabled, `WBS is ${JSON.stringify(state.jumps.wbs)}`);
       assert(/Open this issue/.test(state.jumps.activities.title ?? ""), `armed title is ${state.jumps.activities.title}`);
       // Help's other two destinations are the assignments (printed Page 92 of 187: Resources,
-      // Tracking). This record was stored with both ids when the dictionaries offered them, so the
-      // buttons arm; where this corpus has no resource master the ids are null and the honest
-      // expectation flips to disarmed, which the same assertion proves either way.
-      const linked = seed.resourceId && seed.layoutId;
-      assert(Boolean(state.jumps.resources.disabled) === !linked,
-        `Resources on a row that ${linked ? "carries" : "carries no"} resource id: ${JSON.stringify(state.jumps.resources)}`);
-      assert(Boolean(state.jumps.tracking.disabled) === !linked,
-        `Tracking on a row that ${linked ? "carries" : "carries no"} layout id: ${JSON.stringify(state.jumps.tracking)}`);
+      // Tracking). Each one arms on its own field, so each is expected against its own id: run
+      // 51091846854 measured a preview corpus that has a resource master (`RPS-CIVIL-CREW`) and an
+      // empty tracking-layout picklist, and a single compound flag read that honest half-seed as
+      // the product arming Resources it should not have. Split this way the scenario states which
+      // half it proved, and the report's `seed` carries the ids it keyed on.
+      const armedResource = Boolean(seed.resourceId);
+      const armedLayout = Boolean(seed.layoutId);
+      assert(Boolean(state.jumps.resources.disabled) === !armedResource,
+        `Resources on a row that ${armedResource ? "carries" : "carries no"} resource id: ${JSON.stringify(state.jumps.resources)}`);
+      assert(Boolean(state.jumps.tracking.disabled) === !armedLayout,
+        `Tracking on a row that ${armedLayout ? "carries" : "carries no"} layout id: ${JSON.stringify(state.jumps.tracking)}`);
       assert(!state.notify.disabled, "Notify is disarmed on a selected row");
       await armRow(page, foreignIssue);
       state = await page.evaluate(navState);
