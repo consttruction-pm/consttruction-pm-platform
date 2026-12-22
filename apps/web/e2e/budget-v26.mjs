@@ -11,7 +11,9 @@
  * pending change, the planner approval gate, administrator approval and
  * rejection, funding creation and revision-guarded funding edit, the derived
  * per-currency summary, persistence after a full page reload, viewer
- * read-only authorization, and the 1280x720 Persian right-to-left layout.
+ * read-only authorization, the 1280x720 Persian right-to-left layout, Help's
+ * monthly Spending Plan tab (52 columns, one typed month, the summary equations
+ * it feeds, the revision and window guards) and the same tab read-only for a viewer.
  *
  * Usage:
  *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/budget-v26.mjs
@@ -99,8 +101,20 @@ const budgetState = `(() => {
       pending: values[4],
       funding: values[5],
       balance: values[6],
+      // Unit 14 (COST-003) appended Help's three computable equations (:39673, :39676, :39681) and
+      // the six tally-derived figures, which a dash renders for.
+      totalSpending: values[7],
+      totalBenefit: values[8],
+      variance: values[9],
+      tallyColumn: values[12],
     };
   });
+  const spending = [...root?.querySelectorAll("[data-budget-spending-month]") ?? []].map((row) => {
+    const values = cells(row);
+    return { month: row.dataset.budgetSpendingMonth, spending: values[1], benefit: values[4], revision: values[7] };
+  });
+  const spendingCurrency = root?.querySelector("[data-budget-spending-currency]")?.textContent?.trim() ?? null;
+  const spendingNotice = root?.querySelector("[data-budget-spending-notice]")?.textContent?.trim() ?? null;
   const lines = [...root?.querySelectorAll("[data-budget-line]") ?? []].map((row) => {
     const values = cells(row);
     return {
@@ -131,6 +145,17 @@ const budgetState = `(() => {
     reading: (root?.textContent ?? "").includes("Reading the stored budget"),
     empty: [...root?.querySelectorAll(".cp-register-notice") ?? []].map((item) => item.textContent.trim()),
     summaries,
+    spending,
+    spendingCurrency,
+    spendingNotice,
+    spendingForm: root?.querySelector("[data-budget-spending-form]")
+      ? {
+          month: root.querySelector('select[name="budget-spending-month"]')?.value ?? null,
+          amount: root.querySelector('input[name="budget-spending-amount"]')?.value ?? null,
+          benefit: root.querySelector('input[name="budget-benefit-amount"]')?.value ?? null,
+        }
+      : null,
+    newSpending: Boolean(root?.querySelector('[data-budget-action="new-spending"]')),
     lines,
     changes,
     funding,
@@ -597,9 +622,17 @@ async function main() {
           heading: root?.querySelector(":scope > .cp-register-toolbar strong")?.textContent?.trim() ?? null,
           toolbar: rect(root?.querySelector(":scope > .cp-register-toolbar")),
           summary: rect(summary),
+          // Unit 14 gave the summary Help's whole equation family, so the table is wider than the
+          // viewport by design and the wrap is what must stay inside it (styles.css:8126 overflow:auto).
+          summaryWrap: rect(summary?.closest(".cp-activity-detail-table-wrap")),
+          summaryScrolls: (() => {
+            const wrap = summary?.closest(".cp-activity-detail-table-wrap");
+            return wrap ? { scrollWidth: wrap.scrollWidth, clientWidth: wrap.clientWidth } : null;
+          })(),
           panel: rect(root),
           rows: root?.querySelectorAll("[data-budget-line]").length ?? 0,
           fundingRows: root?.querySelectorAll("[data-budget-funding-id]").length ?? 0,
+          spendingRows: root?.querySelectorAll("[data-budget-spending-month]").length ?? 0,
         };
       })()`);
       assert(layout.direction === "rtl", `workspace direction ${layout.direction}`);
@@ -608,10 +641,112 @@ async function main() {
       assert(layout.summary && layout.summary.height > 0, "the budget summary has no layout box at 1280x720");
       assert(layout.panel && layout.panel.height > 0, "the budget panel has no layout box at 1280x720");
       assert(layout.rows === 1 && layout.fundingRows === 1, `budget rows at 1280x720: ${layout.rows}/${layout.fundingRows}`);
+      assert(layout.spendingRows === 52, `spending columns at 1280x720: ${layout.spendingRows}`);
       assert(layout.toolbar.x >= 0 && layout.toolbar.x + layout.toolbar.width <= layout.innerWidth + 1, `toolbar overflows: ${JSON.stringify(layout.toolbar)}`);
-      assert(layout.summary.x >= 0 && layout.summary.x + layout.summary.width <= layout.innerWidth + 1, `summary overflows: ${JSON.stringify(layout.summary)}`);
+      assert(
+        layout.summaryWrap && layout.summaryWrap.x >= 0
+          && layout.summaryWrap.x + layout.summaryWrap.width <= layout.innerWidth + 1,
+        `summary wrap overflows: ${JSON.stringify(layout.summaryWrap)}`,
+      );
+      assert(
+        layout.summaryScrolls && layout.summaryScrolls.scrollWidth >= layout.summaryScrolls.clientWidth,
+        `summary is not reachable by scrolling: ${JSON.stringify(layout.summaryScrolls)}`,
+      );
       await capture(page, "12-budget-1280x720-fa");
       return layout;
+    });
+
+    await scenario("13", "طرح هزینهٔ ماهانهٔ Help: ثبت یک ماه و پی‌گیری خلاصهٔ بودجه از آن", async () => {
+      // Scenario 11 left the page as a Viewer; the tab needs a writer.
+      await loginAs(page, "Project administrator");
+      // Undo scenario 12's emulation so the tab is read at the desktop size in English.
+      await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+      await setLanguage(page, "en");
+      await sleep(600);
+      await openBudget(page);
+      await page.waitForSelector("[data-budget-spending]", "spending plan grid");
+      let state = await page.evaluate(budgetState);
+      assert(state.spendingCurrency === "USD", `spending tab currency ${state.spendingCurrency}`);
+      // Help's span: three months before the 2026-09-21 project start to four years after it.
+      assert(state.spending.length === 52, `spending columns ${state.spending.length}`);
+      assert(state.spending[0]?.month === "2026-06", `first column ${state.spending[0]?.month}`);
+      assert(state.spending[51]?.month === "2030-09", `last column ${state.spending[51]?.month}`);
+      const blank = state.spending.filter((row) => row.spending === "—");
+      assert(blank.length === 52, `a blank column is not zero: ${blank.length} of 52`);
+      assert(state.spending.every((row) => row.revision === "R0"), "every column starts unrevised");
+      // The three EPS-rollup columns of the tab stay a dash; CUBI has no node to tally (project_lifecycle.py:87-91).
+      const tallyCells = await page.evaluate(`(() => {
+        const row = document.querySelector("[data-budget-spending-month='2026-06']");
+        return [...row.querySelectorAll("td")].map((cell) => cell.textContent.trim());
+      })()`);
+      assert(tallyCells[2] === "—" && tallyCells[3] === "—" && tallyCells[5] === "—" && tallyCells[6] === "—",
+        `tally columns ${JSON.stringify(tallyCells)}`);
+
+      await page.click('[data-budget-action="new-spending"]');
+      await page.waitForSelector("[data-budget-spending-form]", "spending form");
+      await page.evaluate(`document.querySelector('select[name="budget-spending-month"]').value = "2026-06"; true`);
+      await page.setInput('input[name="budget-spending-amount"]', "1000.00");
+      await page.setInput('input[name="budget-benefit-amount"]', "50.00");
+      await page.click('[data-budget-spending-form] button[type="submit"]');
+      await page.waitFor(
+        `document.querySelector('[data-budget-notice][data-state="ok"]')?.textContent?.includes("2026-06") ?? false`,
+        "recorded month notice",
+      );
+      await page.waitFor(
+        `[...document.querySelectorAll("[data-budget-spending-month]")].find((row) => row.dataset.budgetSpendingMonth === "2026-06")?.querySelectorAll("td")[7]?.textContent.trim() === "R1"`,
+        "the typed column carries revision one",
+      );
+      state = await page.evaluate(budgetState);
+      const typed = state.spending.find((row) => row.month === "2026-06");
+      assert(typed?.spending === "1000.00" && typed?.benefit === "50.00", `typed row ${JSON.stringify(typed)}`);
+      assert(state.spending.filter((row) => row.spending === "—").length === 51, "only the typed column changed");
+      const summary = state.summaries.find((item) => item.currency === "USD");
+      // :39676 sums the columns; :39673 is current budget (900.00 after approval) minus that sum.
+      assert(summary?.totalSpending === "1000.00", `total spending plan ${summary?.totalSpending}`);
+      assert(summary?.totalBenefit === "50.00", `total benefit plan ${summary?.totalBenefit}`);
+      assert(summary?.variance === "-100.00", `current variance ${summary?.variance}`);
+      assert(summary?.tallyColumn === "—", `spending plan tally ${summary?.tallyColumn}`);
+
+      const stored = await api(page, "GET", budgetUrl("/spending-plan?currency=USD"));
+      assert(stored.status === 200, `stored grid status ${stored.status}`);
+      const storedRow = stored.body.months.find((row) => row.month === "2026-06");
+      assert(storedRow.revision === 1 && storedRow.spending_amount === "1000.00", `stored month ${JSON.stringify(storedRow)}`);
+      const history = await api(page, "GET", budgetUrl("/spending-plan/USD/2026-06/history"));
+      assert(history.status === 200 && history.body.events.map((event) => event.event_type).join(",") === "created",
+        `month history ${JSON.stringify(history.body)}`);
+
+      // The guard is the register's own: a tab that still holds revision zero is refused, not merged.
+      const stale = await api(page, "PUT", budgetUrl("/spending-plan"), {
+        currency: "USD", month: "2026-06", spending_amount: "9000.00", benefit_amount: "0.00", expected_revision: 0,
+      });
+      assert(stale.status === 409 && stale.body.code === "BUDGET_REVISION_CONFLICT", `stale write ${stale.status} ${stale.body.code}`);
+      const outside = await api(page, "PUT", budgetUrl("/spending-plan"), {
+        currency: "USD", month: "2030-10", spending_amount: "10.00", benefit_amount: "0.00", expected_revision: 0,
+      });
+      assert(outside.status === 400, `column outside Help's window accepted: ${outside.status}`);
+      await capture(page, "13-spending-plan-tab");
+      return { typed, summary, columns: state.spending.length, stale: stale.body.code, outside: outside.body.code };
+    });
+
+    await scenario("14", "بینندهٔ فقط‌خواندنی جدول را می‌بیند ولی نمی‌تواند ماهی ثبت کند", async () => {
+      await loginAs(page, "Viewer");
+      await openBudget(page);
+      await page.waitForSelector("[data-budget-spending]", "spending grid as viewer");
+      const state = await page.evaluate(budgetState);
+      assert(state.spending.length === 52, `viewer column count ${state.spending.length}`);
+      const typed = state.spending.find((row) => row.month === "2026-06");
+      assert(typed?.spending === "1000.00", `viewer reads the typed month ${JSON.stringify(typed)}`);
+      assert(state.newSpending === false, "viewer is offered the record-month button");
+      const denied = await api(page, "PUT", budgetUrl("/spending-plan"), {
+        currency: "USD", month: "2026-07", spending_amount: "5.00", benefit_amount: "0.00", expected_revision: 0,
+      });
+      assert(denied.status === 403, `viewer spending write status ${denied.status}`);
+      assert(denied.body.code === "BUDGET_PERMISSION_DENIED", `viewer spending code ${denied.body.code}`);
+      const after = await api(page, "GET", budgetUrl("/spending-plan?currency=USD"));
+      const untouched = after.body.months.find((row) => row.month === "2026-07");
+      assert(untouched.revision === 0 && untouched.spending_amount === null, `viewer leaked a month ${JSON.stringify(untouched)}`);
+      await capture(page, "14-spending-plan-viewer");
+      return { columns: state.spending.length, write: denied.status, leaked: untouched.revision };
     });
 
     assert(exceptions.length === 0, `uncaught page exceptions: ${JSON.stringify(exceptions.slice(0, 3))}`);
