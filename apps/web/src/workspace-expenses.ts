@@ -263,6 +263,22 @@ export async function loadCostAccounts(
   }
 }
 
+/** Help's Defaults-page pointer (`pages.txt:14018-14032`), read from the project record rather than
+ * from this register: `default_cost_account_id` is a field of the project row, and unit 15b refused to let
+ * a cost write move it. A read that fails or a record without the field answers "" - no prefill. */
+export async function fetchProjectDefaultCostAccount(
+  transport: ApiTransport,
+  context: ProjectContext,
+): Promise<string> {
+  const result = await transport.get<unknown>(
+    `/api/projects/${encodeURIComponent(context.project_id)}`,
+    context,
+  );
+  if (!result.ok || !isRecord(result.data) || !isRecord(result.data.project)) return "";
+  const value = result.data.project.default_cost_account_id;
+  return typeof value === "string" ? value.trim() : "";
+}
+
 function normalizedDecimal(raw: string | null, code: string): string | null {
   const trimmed = (raw ?? "").trim();
   if (!trimmed) return null;
@@ -609,6 +625,8 @@ type PageState = {
   notice: { kind: "ok" | "error"; message: string } | null;
   /** Help's "Cost Account in Use" dialog, opened by a delete the register refused (:13975-13976). */
   inUseDialog: { accountId: string; revision: number; usage: CostAccountUsage } | null;
+  /** The project record's default cost account, read when a new-expense draft opens (:14018-14032). */
+  projectDefaultAccountId: string;
 };
 
 function emptyExpenseDraft(): ExpenseInput {
@@ -693,6 +711,7 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
     busy: false,
     notice: null,
     inUseDialog: null,
+    projectDefaultAccountId: "",
   };
 
   const say = (en: string, fa: string): string => text(locale, en, fa);
@@ -712,6 +731,19 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
     const account = state.accounts.find((item) => item.accountId === id);
     return account ? `${account.accountId} ${account.name}` : id;
   };
+
+  /** Help applies the project's default cost account to rows added after it, never to rows that exist
+   * ("The default cost account is only used for new resource assignments to activities and new project
+   * expenses. Changing this setting does not affect existing resource assignments to activities or existing
+   * project expenses", `pages.txt:14030-14032`). So the draft asks for it when it opens - and an id this
+   * register does not list stays unprefilled, because the pointer is validated against the P6 cost-account
+   * master (`application/project_lifecycle.py:1275-1289` -> `p6_cost_account_repository.py:144-158`) and can
+   * name an account the Expenses window has never had. */
+  const projectDefaultAccount = (): string | null =>
+    state.projectDefaultAccountId &&
+    state.accounts.some((item) => item.accountId === state.projectDefaultAccountId)
+      ? state.projectDefaultAccountId
+      : null;
 
   function renderExpenseRegister(): string {
     if (state.status === "loading") {
@@ -757,7 +789,7 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
       <label>${escapeHtml(say("Category", "دسته"))}<select name="expense-category">${EXPENSE_CATEGORIES.map((category) => `<option value="${category}"${category === draft.category ? " selected" : ""}>${escapeHtml(category)}</option>`).join("")}</select></label>
       <label>${escapeHtml(say("Activity", "فعالیت"))}<select name="activity-id">${selectOptions(draft.activityId ?? "", activities.map((item) => ({ id: item.id, label: `${item.code} ${item.name}` })), say("No activity reference", "بدون ارجاع فعالیت"))}</select></label>
       <label>${escapeHtml(say("WBS", "ساختار شکست"))}<select name="wbs-id">${selectOptions(draft.wbsId ?? "", wbsNodes.map((item) => ({ id: item.id, label: `${item.code} ${item.name}` })), say("No WBS reference", "بدون ارجاع ساختار شکست"))}</select></label>
-      <label>${escapeHtml(say("Cost Account", "حساب هزینه"))}<select name="cost-account-id">${selectOptions(draft.costAccountId ?? "", state.accounts.map((item) => ({ id: item.accountId, label: `${item.accountId} ${item.name}` })), say("No cost account", "بدون حساب هزینه"))}</select></label>
+      <label>${escapeHtml(say("Cost Account", "حساب هزینه"))}<select name="cost-account-id">${selectOptions(draft.costAccountId ?? "", state.accounts.map((item) => ({ id: item.accountId, label: `${item.accountId} ${item.name}` })), say("No cost account", "بدون حساب هزینه"))}</select>${!editing && draft.costAccountId && draft.costAccountId === projectDefaultAccount() ? `<span data-cost-default-source>${escapeHtml(say("Project default cost account", "حساب هزینهٔ پیش‌فرض پروژه"))}</span>` : ""}</label>
       <label>${escapeHtml(say("Expense Date", "تاریخ هزینه"))}<input name="expense-date" type="date" value="${escapeHtml(draft.expenseDate ?? "")}"></label>
       <label>${escapeHtml(say("Accrual Type", "نوع تعهد"))}<select name="accrual-type"><option value=""${draft.accrualType === null ? " selected" : ""}>${escapeHtml(say("Not set", "تعیین‌نشده"))}</option>${EXPENSE_ACCRUAL_TYPES.map((type) => `<option value="${type}"${draft.accrualType === type ? " selected" : ""}>${escapeHtml(say(type === "START" ? "Start of Activity" : type === "END" ? "End of Activity" : "Uniform over Activity", type === "START" ? "شروع فعالیت" : type === "END" ? "پایان فعالیت" : "یکنواخت در فعالیت"))}</option>`).join("")}</select></label>
       <label>${escapeHtml(say(...industrySayArgs("Planned Cost", "هزینه برنامه‌ای")))}<input name="planned-cost" inputmode="decimal" value="${escapeHtml(draft.plannedCost ?? "")}"></label>
@@ -929,6 +961,19 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
       state.status = "error";
       state.errorCode = result.error.code;
     }
+    render();
+  }
+
+  /** Opens Help's new-expense form, prefilled with the project's default cost account (:14019-14020). The
+   * pointer is read at that moment rather than carried from the last save, because Help's note makes the
+   * setting forward-only (:14030-14032) and unit 15b keeps a cost write from moving it behind the user's back.
+   * A pointer this register cannot name leaves the field empty; the server applies the same rule on insert. */
+  async function openExpenseDraft(): Promise<void> {
+    state.projectDefaultAccountId = await fetchProjectDefaultCostAccount(transport, context);
+    state.expenseMode = "create";
+    state.editingExpenseRevision = null;
+    state.expenseDraft = { ...emptyExpenseDraft(), costAccountId: projectDefaultAccount() };
+    state.notice = null;
     render();
   }
 
@@ -1199,11 +1244,7 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
     if (expenseAction) {
       if (expenseAction === "new") {
         if (!canWrite) return;
-        state.expenseMode = "create";
-        state.editingExpenseRevision = null;
-        state.expenseDraft = emptyExpenseDraft();
-        state.notice = null;
-        render();
+        void openExpenseDraft();
       } else if (expenseAction === "cancel") {
         state.expenseMode = "browse";
         state.editingExpenseRevision = null;
