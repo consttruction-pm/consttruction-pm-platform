@@ -621,7 +621,7 @@ later ask can win — and `SCHEDULING_JOB_SNAPSHOT_NOT_FOUND`, which no later as
 guards carry the family's own codes (`AI_ACTION_SCHEDULE_CALCULATE_SESSION_REQUIRED` at `:704`,
 `..._SCOPE_MISMATCH` at `:713`), and a non-numeric session revision is refused before anything is submitted
 (`:736-745`): the assistant's context holds `str(context.revision)`
-(`http/project_lifecycle_routes.py:11090` on the assistant's turn door, `:11278` on the `/ai/actions/…/execute` door) while the register's single-flight fingerprint hashes the
+(`http/project_lifecycle_routes.py:11131` on the assistant's turn door, `:11319` on the `/ai/actions/…/execute` door) while the register's single-flight fingerprint hashes the
 revision as a number, so a string would quietly queue a run the operator's own click does not recognise as
 the same calculation — a schedule calculated twice, reported as one.
 
@@ -759,7 +759,7 @@ read back.
 Refusals are the canonical service's, measured rather than transcribed. A duplicate `risk_id` raises a
 plain `RiskPersistenceError`, which `error_dto` files as `validation` / `RISK_ALREADY_EXISTS`
 (non-retryable) and which the window answers **400** through `_risk_reply`
-([http/project_lifecycle_routes.py:6791-6802](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/http/project_lifecycle_routes.py#L6791)); the
+([http/project_lifecycle_routes.py:6809-6820](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/http/project_lifecycle_routes.py#L6809)); the
 assistant reports the same code, so the two doors agree, and the id belongs to the register rather than
 to the proposal. A viewer asking for a write gets `RISK_PERMISSION_DENIED` under `authorization`
 (403); a blank idempotency key is `INVALID_RISK_IDEMPOTENCY_KEY`; reusing a key on a different body is
@@ -828,7 +828,7 @@ What the engine does with the two ids is gap 13, and why no vocabulary row was a
    composed **49** (the 28 schedule/calendar/change/resource/relationship ids, the 7 `report.*`, the 13
    Table E ids and `project.plan.create`, which preview alone adds outside the builder)
    and still no `form_*` tool;
-   [production_runtime.py:1884](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1884)
+   [production_runtime.py:1885](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1885)
    — that composition's one `build_ai_action_tools(` call, written as `:1719` when this row was made and
    re-pinned to `:1721` by the `schedule.compare` slice — composed **73** (those same 28 ids minus
    `scenario.simulate_impact`, plus the 26 `form_*`, the 7
@@ -844,7 +844,7 @@ What the engine does with the two ids is gap 13, and why no vocabulary row was a
    `runtime.ai_tool_names`), and production composes **80** by that arithmetic (77 + the three ids
    bound to the one `knowledge_services` composition that also serves `/api/knowledge*`, the row's
    anchor being the `build_ai_action_tools(` call at
-   [production_runtime.py:1884](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1884)
+   [production_runtime.py:1885](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1885)
    on this head — `:1767` on the knowledge slice's own head, `1727` on its merge-base, and the `1703` this row
    carried had already drifted by then). Re-measured on
    2026-12-21 after SC-43: the preview composes **57** — measured by booting `open_preview_runtime` and
@@ -863,7 +863,7 @@ What the engine does with the two ids is gap 13, and why no vocabulary row was a
    `build_progress_tools` registers an id only over the object it was handed; SC-43 does not move it,
    since no composition outside the preview passes `scenario_read`. The row's anchor is the
    `build_ai_action_tools(` call at
-   [production_runtime.py:1884](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1884)
+   [production_runtime.py:1885](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1885)
    on this slice's head (1751 on the knowledge slice and 1801 on the progress slice; other lines' work
    landed above it since, and the `ai_tracking_api` compose the row leans on now sits at :1812 rather
    than :1768 for the same reason). This is the first family the *engine* splits rather than the surface,
@@ -996,7 +996,7 @@ What the engine does with the two ids is gap 13, and why no vocabulary row was a
    (`runtime.ai_tool_names`, each risk id counted exactly once, `requires_human_approval` True on the two
    writes and False on the two reads). Production reaches **87** by the arithmetic above rather than by a
    boot, because this host has no Postgres DSN: the deployed runtime hands the same `risks` dependency bag
-   to its one builder call (`production_runtime.py:1919`, dependencies built at `:1697`), and
+   to its one builder call (`production_runtime.py:1920`, dependencies built at `:1698`), and
    `build_risk_tools` returns four tools where it returned two
    (`ai_action_tool_registry.py:697-708` composes the family under a single `if risks is not None:` with no
    write filter), so 85 plus two. Both writes ride `project.write`, which the per-account read bundle does

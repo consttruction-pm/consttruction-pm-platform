@@ -537,7 +537,7 @@ merged 2026-12-16 05:19:25Z. Tested head `b860e7258` (this unit + main `586d860c
   through step 61 (2026-12-18), then `compliance` and the `checker` the risk tools read
   through step 63 (2026-12-18, recorded under `check_compliance` above) — one
   `ProjectCheckerService` object, composed over the deployment's own connection, is handed to
-  `build_risk_dependencies` (`src/construction_pm/deployment/production_runtime.py:1697`, whose `checker=`
+  `build_risk_dependencies` (`src/construction_pm/deployment/production_runtime.py:1698`, whose `checker=`
   keyword at `:1701` carries that same object), so
   `risk.identify` no longer takes the `RISK_CHECKER_SERVICE_NOT_COMPOSED` branch on that backend.
   The proof is the composition seam itself — `tests/test_ai_action_compliance_tools.py` builds the
@@ -1736,7 +1736,7 @@ transport table's `production_composition.py:1007-1053`, which never held the MC
   closing it needs a job-status read id, which is a new capability rather than a wire; (3) a `str`-typed
   revision is refused before submission rather than normalised, because the register's single-flight
   fingerprint hashes a number and a string would queue a run the operator's own click does not recognise
-  (`:736-745`, `http/project_lifecycle_routes.py:11090` on the turn door, `:11278` on the execute door); (4) the Arabic vocabulary cost above; (5) closed by
+  (`:736-745`, `http/project_lifecycle_routes.py:11131` on the turn door, `:11319` on the execute door); (4) the Arabic vocabulary cost above; (5) closed by
   the landing below, and only by it: #2690 merged as squash `ffbed0a2b` with all nine check rows green on the
   pinned head, and the tree equality proved. The status word does not move on that account — gap 6 is what
   holds `LIVE_VERIFIED`, and a merge does not boot a runtime.
