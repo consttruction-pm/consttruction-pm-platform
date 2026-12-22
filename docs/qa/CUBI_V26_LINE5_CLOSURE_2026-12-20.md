@@ -373,6 +373,72 @@ finding is reported to its owner and left alone here; the leaf counts the covera
 which is why the sentence inside each evidence cell names it instead of hiding it.
 
 
+## WB-01 (2026-12-22): the shared instrument was red on main, and no workflow ran it
+
+**The finding, and whose it is.** Line 4 reported it while landing row 88 (#2697): on a pure `origin/main` tree
+`node --test apps/web/e2e/witness-boot.test.mjs` returns 9 pass / 1 fail, and the failure is not in their delta. Both
+halves of that are true. The offender is `apps/web/e2e/res007-interval-preference-v26.mjs`, which arrived with #2694
+(`5e2d54b09`); the rule it trips is the module-scope branch of the instrument line 5 converted its harnesses into -
+`apps/web/e2e/witness-boot.test.mjs:529-532` takes every `writeFileSync` line that names `outDir` and requires a whole
+line in the previous three matching `/^\s*stampWitnessReport\((\w+), scenarios\);$/`. On main, res007:301 carried
+the stamp and the write on one physical line, so the anchor could not match and the instrument reported an unstamped
+artifact although the ordering was already correct. Harness and instrument are both line 5's, so line 5 fixes it.
+
+**What was measured before anything was touched.** A scan of every harness in `apps/web/e2e` on `364919faf`: 116 files
+write into the evidence directory, and exactly one of them - res007:301 - keeps the stamp on the same line as its
+write. Nothing else trips the rule, so this is one line's shape rather than a guard that drifted out of step with the
+corpus it checks.
+
+**The fix.** The two statements each get their own line: `stampWitnessReport(report, scenarios);` at branch :304 and
+the `outDir` write at :305, with the sibling `evidenceDir` write at :306 untouched. `witness-boot.test.mjs` itself is
+untouched. The cheaper alternative - widening the anchor to accept a same-line stamp - was refused under the standing
+rule that a harness guard is never relaxed to make a suite green: the anchor also feeds the object identity check at
+:533-539, which has to know which object the write serialises, so a mid-line match would have to re-implement what the
+whole-line shape already gives it.
+
+**Falsification.** The collapsed line was planted back into the working copy and the suite re-run: exit 1, 9 pass / 1
+fail, `✖ every converted harness keeps its witness edits, in whichever teardown shape it has`, with the assertion at
+:532 naming `res007-interval-preference-v26: stampWitnessReport(report, scenarios);  writeFileSync(join(outDir, "re
+writes the evidence directory without a stamped verdict`. The file was then restored byte-identically - working-copy sha1 back to
+`df34d10123df44ea0b95ad1121632575d7c9ca0e`, `git hash-object` equal to the committed blob
+`57835b647ce5735b2e2ef1c1114ae362e9a2c21f`, `git status` clean for that path - and the suite re-ran 10 pass /
+0 fail with exit 0. The same plant/restore cycle was repeated on the final WB-01 head (`effe84ebf`), and 10/10
+was measured twice on the rebased
+tree - once from the repository root and once with the shell in `apps/web`, the directory CI runs `npm test` from.
+
+**The enforcement gap that let it stay red.** No workflow evaluated that suite. `witness-boot.test.mjs` was absent from
+`apps/web/package.json`'s `test` script - which CI runs at `web.yml:43`, `client-typecheck.yml:44` and
+`deploy-pages.yml:80` - and no other job invoked it, so #2694 merged with the instrument red and nothing printed it.
+The branch inserts `node --test e2e/witness-boot.test.mjs` between `witness-control` and `ram-instrument`, which puts
+the guard inside every `apps/web/**` pull-request and push-to-main run, with dependencies installed, rather than
+inside one line's local habit.
+
+**What the new leg does to the other lines.** 142 PRs are open; by each branch's own diff against its merge-base,
+14 of them touch `apps/web/e2e` at all, and only #2702, #2700 and #2355 still merge cleanly with main - the other
+eleven already conflict with main, so GitHub produces no merge ref for them and no check can be attributed to them.
+Twelve merge trees were then judged twice with this branch's instrument, on `git merge-tree --write-tree <base> <head>`
+- once against main as it stands, once against the WB-01 head - so the question "does adding a leg break a PR that is
+not mine?" is answered with numbers: against main, all twelve fail with exactly the res007 message; against the WB-01
+head, eleven return 10 pass / 0 fail and the twelfth (#2215) stays red in both variants for a reason of its own,
+because its merge with main conflicts across 43 of its own e2e files and the tree the probe assembles is not a tree CI
+would ever evaluate. The same argument covers the 43 clean-merging PRs that touch no e2e file: their merge tree carries
+main's `apps/web/e2e` byte for byte, which is red before this PR and green after it.
+
+**Gates re-run on the rebased tree (`effe84ebf` over `364919faf`).** `node --test apps/web/e2e/witness-boot.test.mjs`
+10 pass / 0 fail; `build-help-coverage-matrix.mjs --check` prints `coverage ledger matches its inputs: 974 Help
+topics.`; `line5-closure-census.mjs` ends `GREEN: line 5's four ledgers and its witness rows are in the closed
+dispositions this census pins` with `register=84 rows, line-5 verified=23 partial=1 zero-scenario=2`. The one known
+red is unchanged and belongs to the audit line: `build-toolbar-parity.mjs --check` still reports the single #2643
+hand-edit of the derived `help-toolbar-parity.tsv`, which this unit neither introduces nor repairs.
+
+**What this does not claim.** No register row, no matrix row and no verdict move - an instrument count is ledger
+evidence, not a product witness. The full `npm test` still cannot run whole on this host (`tsc`/`tsx` need
+`node_modules`, and `witness-control.test.mjs` dies locally with `ERR_MODULE_NOT_FOUND: typescript`), which is an
+environment limit of this machine rather than a product red; the boot leg is dependency-free, which is why it could be
+run directly here and why it is safe to place inside the CI chain. WB-01's own landing row is booked with the next
+unit, as every row in the table above was.
+
+
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
@@ -390,6 +456,8 @@ moved main under it, so they are collected here against the tree they were last 
 | #2651 | WS-010 | `492327069` | `300b2a908` (merge) | `1d475c16b` + `492327069` | `5ef02df93b0` = `300b2a908^{tree}` = `merge-tree 1d475c16b 492327069` | ancestry, not blobs |
 | #2687 | ACT-group | `1a415364a` | `ffeb5979d` (squash) | `149132afb` | `02bb4587aadf` = `ffeb5979d^{tree}` = `merge-tree 149132afb 1a415364a` | 4/5 |
 | #2692 | CB-59 | `77ab7c9ba` | `be2988214` (squash) | `29b5b828e` | `3816b20d6e88` = `be2988214^{tree}` = `merge-tree 29b5b828e 77ab7c9ba` | 4/5 |
+| #2696 | COV-01 | `bbdf8f26a` | `e400ea0b3` (squash) | `5e2d54b09` | `d0e25f52a3a1` = `e400ea0b3^{tree}` = `merge-tree 5e2d54b09 bbdf8f26a` | 4/4 |
+| #2698 | CB-60 | `72319e7f5` | `364919faf` (squash) | `0a6be81c9` | `4aaa06adac0e` = `364919faf^{tree}` = `merge-tree 0a6be81c9 72319e7f5` | 2/2 |
 
 CB-58's row was written when its own proof ran and is re-derived here rather than quoted: `git merge-tree --write-tree
 11c283e80 05e2ac3a5` returns `ad5b31f4bd26`, which is the tree `3ea8a896d` landed with, and the squash touches exactly
@@ -422,6 +490,20 @@ needed is a main-reachable head, which is the whole point of the unit.
 The census re-runs green in this checkout, whose register and ledger inputs are `be2988214`'s own:
 `register=84 rows, line-5 verified=23 partial=1 zero-scenario=2` and `GREEN: line 5's four ledgers and its witness
 rows are in the closed dispositions this census pins`.
+
+COV-01's row (#2696) is measured on the landed history: squash `e400ea0b3` has the single parent `5e2d54b09`,
+`git merge-tree --write-tree 5e2d54b09 bbdf8f26a` returns `d0e25f52a3a1`, which is that commit's tree, and the landed
+diff is exactly the four paths the branch carried - `4 4` in the traceability matrix, `52 0` in this ledger, `16 16`
+in `help-coverage-matrix.tsv` and `16 0` in `help-topic-verdicts.tsv` - all four blob-identical to the branch head.
+Sixteen Chapter 2 topics therefore moved from `AREA_REVIEWED` to a graded row in a commit that added no product code.
+
+CB-60's row (#2698) is measured the same way: squash `364919faf` on the single parent `0a6be81c9`,
+`git merge-tree --write-tree 0a6be81c9 72319e7f5` = `4aaa06adac0e` = `364919faf^{tree}`, and the landed diff is the
+two paths the branch shipped - `100 0` in `apps/web/src/workspace-toolbar-rails.test.ts` and `50 0` in
+`docs/audit/fix-log-commandbar.md` - both blob-identical to the head. Read back from the landed objects rather than
+from the PR page: the rails suite there holds 25 tests and calls `renameButton` at :750, :757 and :825, and the fix
+log's `## CB-60` section runs from :3582 in a 3632-line file, including the surviving mutant reported rather than
+hidden.
 
 `squash-landing-proof.mjs --prepare` runs while the checks are still on the branch that opened the PR, and the other
 lines merge continuously: by the time #2622 was accepted, main had moved 31 paths (`#2621`, `#2620`, `#2623`), so
