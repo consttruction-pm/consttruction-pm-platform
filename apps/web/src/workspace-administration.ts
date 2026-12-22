@@ -459,6 +459,25 @@ export type AdminTimePeriods = {
   abbreviations: Record<string, string>;
 };
 
+/**
+ * The tier of `project_administration_preferences` that answered a read.
+ *
+ * G57530-01 §4 printed p.1 of 7: "Your organization can define a series of application-wide parameters and
+ * values that apply to all projects", and "You can use this dialog box to check the defaults that have been
+ * defined" - the printed dialog distinguishes the organization's row from the project's own, so a client that
+ * cannot say which one answered is showing a third of the page. CUBI's resolver
+ * (`src/construction_pm/administration_scope.py`) picks on presence, not content: own row, else application
+ * row, else the shipped defaults.
+ */
+export type AdminPreferencesScope = "project" | "application" | "defaults";
+
+/**
+ * The reserved key the project routes handler maps to the organization's row
+ * (`src/construction_pm/http/project_lifecycle_routes.py:8302-8311`), exported because the dialog's Save and
+ * the contract test have to name the same path rather than each keep a copy of the string.
+ */
+export const APPLICATION_PREFERENCES_SUFFIX = "/application-preferences";
+
 export type AdminPreferences = {
   currency: string;
   unitOfMeasure: string;
@@ -511,6 +530,12 @@ export type AdminPreferences = {
    * of keeping a second copy of the printed table (D-615).
    */
   industryLabels: Partial<Record<IndustryLabelKey, string>> | null;
+  /**
+   * Which row answered, read from the server's own `scope` key. Optional because a record built by hand, or
+   * served by a runtime that predates ADM-004m's DTO change, carries no tier - and the printed page does not
+   * make the dialog unreadable in that case, it just cannot claim a tier.
+   */
+  scope?: AdminPreferencesScope;
   revision: number;
   updatedAt: string | null;
   updatedBy: string | null;
@@ -956,6 +981,21 @@ export function parsePreferences(value: unknown): AdminPreferences {
   if (viewCurrency && !/^[A-Z]{3}$/.test(viewCurrency)) {
     throw new Error("INVALID_ADMIN_PREFERENCES");
   }
+  // The tier is the server's answer, never a client guess. A record without the key - every response before
+  // ADM-004m, and every hand-built test record - reads as the project row, which is the behaviour the dialog
+  // has always had; a value that is none of the three literals means the DTO and this parser disagree about
+  // the contract, so it is refused rather than displayed as something it is not.
+  if (
+    value.scope !== undefined &&
+    value.scope !== null &&
+    value.scope !== "project" &&
+    value.scope !== "application" &&
+    value.scope !== "defaults"
+  ) {
+    throw new Error("INVALID_ADMIN_PREFERENCES");
+  }
+  const scope: AdminPreferencesScope =
+    value.scope === "application" || value.scope === "defaults" ? value.scope : "project";
   return {
     currency,
     unitOfMeasure: requiredText(value.unit_of_measure, "INVALID_ADMIN_PREFERENCES"),
@@ -1031,6 +1071,7 @@ export function parsePreferences(value: unknown): AdminPreferences {
     // The server spells the printed column; a key it does not send stays absent so the client falls
     // back to its own table rather than printing an empty caption.
     industryLabels: industryServerLabels(value.industry_labels),
+    scope,
     revision: integer(value.revision, "INVALID_ADMIN_PREFERENCES"),
     updatedAt: typeof value.updated_at === "string" ? value.updated_at : null,
     updatedBy: typeof value.updated_by === "string" ? value.updated_by : null,
@@ -1204,6 +1245,106 @@ export async function loadPreferences(
   }
 }
 
+/**
+ * The Admin Preferences write body, built once because the project row and the application-wide row are the
+ * same columns of the same table.
+ *
+ * G57535-02 ch. 12 printed p. 3 of 49: "Your organization can define a series of application-wide parameters
+ * and values that apply to all projects", and "Application administrators use the Admin Preferences dialog box
+ * to establish default settings." The printed dialog reaches both rows; CUBI stores the second as one more row
+ * of `project_administration_preferences` under the reserved `__application__` id
+ * (`src/construction_pm/administration_scope.py`), so the two writes differ only in the path they are sent to.
+ * Keeping one payload builder is what stops the two rows from drifting apart on the thirteen Data Limits
+ * fields, the four Summarize controls and the "send the group whole" rule the tabs depend on.
+ */
+function preferencesBody(
+  input: AdminPreferencesInput,
+  expectedRevision: number,
+): Record<string, unknown> {
+  return {
+    currency: input.currency,
+    unit_of_measure: input.unitOfMeasure,
+    date_display: input.dateDisplay,
+    decimal_places: input.decimalPlaces,
+    fiscal_year_start_month: input.fiscalYearStartMonth,
+    wbs_category_name: input.wbsCategoryName,
+    // Absent and empty both mean "display in the base currency" (§6 p.52),
+    // so a caller that has no view-currency control leaves the key out.
+    ...(input.viewCurrency === undefined
+      ? {}
+      : { view_currency: input.viewCurrency }),
+    password_policy_enabled: input.passwordPolicyEnabled,
+    // ch.12 printed p.5: the General tab is part of the same dialog, so the
+    // preferences body carries it. A caller with no General controls leaves the
+    // keys out, which the route reads as "unchanged".
+    ...(input.codeSeparator === undefined
+      ? {}
+      : { code_separator: input.codeSeparator }),
+    ...(input.weekStartDay === undefined
+      ? {}
+      : { week_start_day: input.weekStartDay }),
+    ...(input.defaultActivityDuration === undefined
+      ? {}
+      : { default_activity_duration: input.defaultActivityDuration }),
+    ...(input.invalidDocumentTypes === undefined
+      ? {}
+      : { invalid_document_types: input.invalidDocumentTypes }),
+    // ch. 11 printed p. 9 makes this the section the next summarize run obeys, so the dialog that
+    // shows it sends all four controls; a caller with no such control leaves the key out, which
+    // the route reads as "unchanged".
+    ...(input.summarizePeriods === undefined
+      ? {}
+      : {
+          summarize_periods: {
+            by_calendar: input.summarizePeriods.byCalendar,
+            by_financial_period: input.summarizePeriods.byFinancialPeriod,
+            wbs_interval: input.summarizePeriods.wbsInterval,
+            resource_interval: input.summarizePeriods.resourceInterval,
+          },
+        }),
+    // ch. 12 printed p. 9 makes the Industry tab a control of this same row, so the dialog that shows
+    // it sends the choice; a caller with no Industry control leaves the key out, which the route reads
+    // as "unchanged" (the preferences route keeps the stored value).
+    // ch. 14 printed p. 57 puts the three sections on this same dialog, so the panel that
+    // shows them sends the group whole; a caller with no such control leaves the key out,
+    // which the route reads as "unchanged". A blank PF is sent as null, the cleared field
+    // p. 57 leaves the other four methods with.
+    ...(input.earnedValue === undefined
+      ? {}
+      : {
+          earned_value: {
+            performance_technique: input.earnedValue.performanceTechnique,
+            etc_technique: input.earnedValue.etcTechnique,
+            performance_factor: input.earnedValue.performanceFactor.trim() || null,
+            calculation_mode: input.earnedValue.calculationMode,
+          },
+        }),
+    ...(input.industryType === undefined
+      ? {}
+      : { industry_type: input.industryType }),
+    // ch. 12 printed pp. 6-7 puts the three tabs on the same dialog as the fields above, so the
+    // body carries each group whole. Whole, not partial: the route merges a group over its module
+    // defaults (IdLengths.merged(IdLengths.defaults(), ...)), so a payload naming one field resets
+    // the other fields of that tab.
+    ...(input.idLengths
+      ? { id_lengths: limitGroupPayload(input.idLengths, ADMIN_ID_LENGTH_FIELDS) }
+      : {}),
+    ...(input.dataLimits
+      ? { data_limits: limitGroupPayload(input.dataLimits, ADMIN_DATA_LIMIT_FIELDS) }
+      : {}),
+    ...(input.timePeriods ? { time_periods: timePeriodsPayload(input.timePeriods) } : {}),
+    // ch. 12 printed p. 8 / ch. 14 printed p. 108: the pair is sent as two keys, and validate()
+    // refuses the one combination the printed dialog cannot show — the F1 mark with a blank URL.
+    ...(input.onlineHelpUrl === undefined || input.onlineHelpUrl === null
+      ? {}
+      : { online_help_url: input.onlineHelpUrl }),
+    ...(input.onlineHelpF1Enabled === undefined || input.onlineHelpF1Enabled === null
+      ? {}
+      : { online_help_f1_enabled: input.onlineHelpF1Enabled }),
+    expected_revision: expectedRevision,
+  };
+}
+
 export async function savePreferences(
   transport: ApiTransport,
   context: ProjectContext,
@@ -1213,88 +1354,57 @@ export async function savePreferences(
   if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
   const result = await transport.put<Record<string, unknown>, unknown>(
     adminPath(context, "/preferences"),
-    {
-      currency: input.currency,
-      unit_of_measure: input.unitOfMeasure,
-      date_display: input.dateDisplay,
-      decimal_places: input.decimalPlaces,
-      fiscal_year_start_month: input.fiscalYearStartMonth,
-      wbs_category_name: input.wbsCategoryName,
-      // Absent and empty both mean "display in the base currency" (§6 p.52),
-      // so a caller that has no view-currency control leaves the key out.
-      ...(input.viewCurrency === undefined
-        ? {}
-        : { view_currency: input.viewCurrency }),
-      password_policy_enabled: input.passwordPolicyEnabled,
-      // ch.12 printed p.5: the General tab is part of the same dialog, so the
-      // preferences body carries it. A caller with no General controls leaves the
-      // keys out, which the route reads as "unchanged".
-      ...(input.codeSeparator === undefined
-        ? {}
-        : { code_separator: input.codeSeparator }),
-      ...(input.weekStartDay === undefined
-        ? {}
-        : { week_start_day: input.weekStartDay }),
-      ...(input.defaultActivityDuration === undefined
-        ? {}
-        : { default_activity_duration: input.defaultActivityDuration }),
-      ...(input.invalidDocumentTypes === undefined
-        ? {}
-        : { invalid_document_types: input.invalidDocumentTypes }),
-      // ch. 11 printed p. 9 makes this the section the next summarize run obeys, so the dialog that
-      // shows it sends all four controls; a caller with no such control leaves the key out, which
-      // the route reads as "unchanged".
-      ...(input.summarizePeriods === undefined
-        ? {}
-        : {
-            summarize_periods: {
-              by_calendar: input.summarizePeriods.byCalendar,
-              by_financial_period: input.summarizePeriods.byFinancialPeriod,
-              wbs_interval: input.summarizePeriods.wbsInterval,
-              resource_interval: input.summarizePeriods.resourceInterval,
-            },
-          }),
-      // ch. 12 printed p. 9 makes the Industry tab a control of this same row, so the dialog that shows
-      // it sends the choice; a caller with no Industry control leaves the key out, which the route reads
-      // as "unchanged" (the preferences route keeps the stored value).
-      // ch. 14 printed p. 57 puts the three sections on this same dialog, so the panel that
-      // shows them sends the group whole; a caller with no such control leaves the key out,
-      // which the route reads as "unchanged". A blank PF is sent as null, the cleared field
-      // p. 57 leaves the other four methods with.
-      ...(input.earnedValue === undefined
-        ? {}
-        : {
-            earned_value: {
-              performance_technique: input.earnedValue.performanceTechnique,
-              etc_technique: input.earnedValue.etcTechnique,
-              performance_factor: input.earnedValue.performanceFactor.trim() || null,
-              calculation_mode: input.earnedValue.calculationMode,
-            },
-          }),
-      ...(input.industryType === undefined
-        ? {}
-        : { industry_type: input.industryType }),
-      // ch. 12 printed pp. 6-7 puts the three tabs on the same dialog as the fields above, so the
-      // body carries each group whole. Whole, not partial: the route merges a group over its module
-      // defaults (IdLengths.merged(IdLengths.defaults(), ...)), so a payload naming one field resets
-      // the other fields of that tab.
-      ...(input.idLengths
-        ? { id_lengths: limitGroupPayload(input.idLengths, ADMIN_ID_LENGTH_FIELDS) }
-        : {}),
-      ...(input.dataLimits
-        ? { data_limits: limitGroupPayload(input.dataLimits, ADMIN_DATA_LIMIT_FIELDS) }
-        : {}),
-      ...(input.timePeriods ? { time_periods: timePeriodsPayload(input.timePeriods) } : {}),
-      // ch. 12 printed p. 8 / ch. 14 printed p. 108: the pair is sent as two keys, and validate()
-      // refuses the one combination the printed dialog cannot show — the F1 mark with a blank URL.
-      ...(input.onlineHelpUrl === undefined || input.onlineHelpUrl === null
-        ? {}
-        : { online_help_url: input.onlineHelpUrl }),
-      ...(input.onlineHelpF1Enabled === undefined || input.onlineHelpF1Enabled === null
-        ? {}
-        : { online_help_f1_enabled: input.onlineHelpF1Enabled }),
-      expected_revision: expectedRevision,
-    },
+    preferencesBody(input, expectedRevision),
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parsePreferences(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_PREFERENCES");
+  }
+}
+
+/**
+ * Read the application-wide row of the same dialog (ADM-004n).
+ *
+ * The reserved key travels in the path because the server's dispatch for it sits inside the project routes
+ * handler and maps `application-preferences` itself
+ * (`src/construction_pm/http/project_lifecycle_routes.py:8302-8311`), so `adminPath` is reused rather than a
+ * second path builder being invented. A read on a fresh installation answers `scope: "defaults"` - no row
+ * exists yet - which is the printed page's "check the defaults that have been defined", not an error.
+ */
+export async function loadApplicationPreferences(
+  transport: ApiTransport,
+  context: ProjectContext,
+): Promise<ApiResult<AdminPreferences>> {
+  const result = await transport.get<unknown>(
+    adminPath(context, APPLICATION_PREFERENCES_SUFFIX),
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parsePreferences(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_PREFERENCES");
+  }
+}
+
+/**
+ * Write the application-wide row, under the same revision lock and the same privilege pair the project row
+ * costs (`_require_preferences_privileges(..., project_id=APPLICATION_SCOPE_PROJECT_ID, ...)`), so an
+ * administrator without the edit privilege is refused by the route rather than by a client-side guess.
+ */
+export async function saveApplicationPreferences(
+  transport: ApiTransport,
+  context: ProjectContext,
+  input: AdminPreferencesInput,
+  expectedRevision: number,
+): Promise<ApiResult<AdminPreferences>> {
+  if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.put<Record<string, unknown>, unknown>(
+    adminPath(context, APPLICATION_PREFERENCES_SUFFIX),
+    preferencesBody(input, expectedRevision),
     context,
   );
   if (!result.ok) return result;
