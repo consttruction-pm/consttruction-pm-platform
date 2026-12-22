@@ -1,6 +1,6 @@
 # HS-003 - dispatching the residue, and auditing the matrix's run ids (line 3, 2026-12-22)
 
-Unit: HS-003, the twenty-first unit of «خط ۳ — ممیزی Help و ماتریس پوشش». Branch `feat/line3-hs003-witness-dispatch`, cut from landed main `2e9f7bbc0`, rebased once onto `399839f07` (#2706, which had merged while this unit was dispatching) and again onto `01d7d12a4` (HS-004's landing, #2719) - the latter is the merge-base every figure below is measured against. Where HS-002 spent no CI minutes because the world had already kept the artifacts it needed, this unit spent them: the residue HS-002 left in the census pin is exactly the set that had no retained artifact, and only a dispatch can change that. 10 runs were downloaded and judged here, and the matrix's own run-id claims were audited against the same API.
+Unit: HS-003, the twenty-first unit of «خط ۳ — ممیزی Help و ماتریس پوشش». Branch `feat/line3-hs003-witness-dispatch`, cut from landed main `2e9f7bbc0` and rebased three times as other lines landed under it - onto `399839f07` (#2706), onto `01d7d12a4` (HS-004's landing, #2719), and onto `a55495b2b` (#2722), which is the merge-base every figure below is measured against. Where HS-002 spent no CI minutes because the world had already kept the artifacts it needed, this unit spent them: the residue HS-002 left in the census pin is exactly the set that had no retained artifact, and only a dispatch can change that. 10 runs were downloaded and judged here, and the matrix's own run-id claims were audited against the same API.
 
 ## The rule this unit follows
 
@@ -76,7 +76,7 @@ Both counts are the matrix at the revision the audit read (`399839f07`, this bra
 - No citation points at a harness other than the one its sentence names: **0 mismatches** across 50 citing lines. The 2 recorded as `LINE_NAMES_NO_HARNESS` are matrix lines 34 and 36, both citing run 50697601965: the §7 rows for WS-004 and WS-006 name the tab and selection behaviour in prose without naming a `-v26` harness file on the same line, and that run's retained artifacts are `activity-multi-select-v26,workspace-window-tabs-v26`.
 - Two citations can no longer be re-read, because GitHub has dropped their artifacts: run 50917104253 (matrix line 185), run 50773633636 (matrix line 195). Both runs exist and their status is in `runid.tsv`, so the pointer is real; what is gone is the evidence behind the sentence. This unit books them rather than editing another unit's rows: the register's live claim for `workspace-theme-contrast-v26` is run 50926476782, which is retained and green, so that row is not left without a witness - only that one §2.1 sentence is.
 
-The full table is machine-written by `tools/runid.py`, committed beside this document, and its output `runid.tsv` (columns: run, exists, branch, head, status, witnessed harness names, first citing line) and `claims.tsv` (per citing line, the harness the sentence mentions against what the run actually produced) are committed too, so the verdicts above can be re-read without `gh` auth. Re-running the committed script against that revision's matrix, with its output diverted to a scratch directory, reproduced both tables byte for byte.
+The full table is machine-written by `tools/runid.py`, committed beside this document, and its output `runid.tsv` (34 rows; columns: run, exists, branch, head, status, witnessed harness names, first citing line) and `claims.tsv` (50 rows; per citing line, the harness the sentence mentions against what the run actually produced) are committed too, so the verdicts above can be re-read without `gh` auth. Re-running the committed script against that revision's matrix, with its output diverted to a scratch directory, reproduced both tables byte for byte.
 
 ## One cause for the residue that stayed refused
 
@@ -108,7 +108,7 @@ The first pass recorded 3 of its harnesses as `0/timeout` while their runs had i
 
 ```
 $ py -m pytest tests/test_e2e_harness_register_census.py -q
-15 passed in 2.37s
+15 passed in 2.81s
 ```
 
 The pin went from 20 names to 17, losing exactly the three rows written here:
@@ -124,8 +124,10 @@ account-password-v26 adm006-industry-tab-v26 admin-time-abbreviations-v26 auto-r
 26      5       tests/test_e2e_harness_register_census.py
 ```
 
+The diff excludes this evidence directory on purpose: a generated document cannot report its own committed line count without the sentence changing the number it prints.
+
 docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv: working copy CRLF 117, bareLF 0; git blob CR 0
-docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs: working copy CRLF 415, bareLF 0; git blob CR 0
+docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs: working copy CRLF 421, bareLF 0; git blob CR 0
 tests/test_e2e_harness_register_census.py: working copy CRLF 374, bareLF 0; git blob CR 0
 register rows, header excluded: 116
 
