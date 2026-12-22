@@ -1565,8 +1565,11 @@ is named rather than bought with a re-gate, and the legs were still re-run on th
 
 ## Delivery record — `schedule.calculate` (2026-12-22)
 
-**PR:** #2690, ready and open against `main` with head `58e470183`. The sentence written here first said
-"none yet, and this record says so rather than inventing a number", which was true when it was measured;
+**PR:** #2690, **merged** as squash `ffbed0a2b` — the landing and its tree proof are the final section of this
+record, not this line, because the sentence written here first said "ready and open against `main` with head
+`58e470183`", which was true when it was measured and then went stale twice over: the head moved to the
+PR-number commit `b088959a5`, and the checks ran green on that one. The first version of this sentence said
+"none yet, and this record says so rather than inventing a number", which was also true when measured;
 the number arrived when the branch was pushed, and the record carries the read-back
 (`gh pr list --head … --json number,state,isDraft,headRefOid` → `{number: 2690, state: OPEN, isDraft: false}`)
 rather than an assumed one. The work sits on
@@ -1733,9 +1736,10 @@ transport table's `production_composition.py:1007-1053`, which never held the MC
   closing it needs a job-status read id, which is a new capability rather than a wire; (3) a `str`-typed
   revision is refused before submission rather than normalised, because the register's single-flight
   fingerprint hashes a number and a string would queue a run the operator's own click does not recognise
-  (`:736-745`, `http/project_lifecycle_routes.py:10958`); (4) the Arabic vocabulary cost above; (5) #2690 is
-  open and unlanded, so nothing here may be called `LIVE_VERIFIED` until its checks are green on a pinned
-  head and the squash is proved by tree equality, which is the next paragraph's work rather than this one's.
+  (`:736-745`, `http/project_lifecycle_routes.py:10958`); (4) the Arabic vocabulary cost above; (5) closed by
+  the landing below, and only by it: #2690 merged as squash `ffbed0a2b` with all nine check rows green on the
+  pinned head, and the tree equality proved. The status word does not move on that account — gap 6 is what
+  holds `LIVE_VERIFIED`, and a merge does not boot a runtime.
 - Remaining for this line: **2.5 working days** — `cost.*` (~1), `risk.create` + `risk.update` (~0.75) and
   `decision.*` (~0.75); the schedule pair is closed, so the `0.75` the previous record carried for this id
   is the only figure that left the sum. The §-table's third schedule name, `schedule.read`, was never a
@@ -1750,3 +1754,41 @@ transport table's `production_composition.py:1007-1053`, which never held the MC
   (en, de, fa, ru, zh) and `schedule.critical_path` in two (en, ru), so the ten-language claim survives only on
   the parametrised test's own table. `project.read` and `import.*` stay excluded: each
   waits on a service or an engine this line does not have, not on implementation time.
+
+### Landing proof (2026-12-22)
+
+The head this record names moved once after the record was written: the PR-number commit `b088959a5`
+replaced `58e470183`, and `b088959a5` is what CI was gated on. That is why the gate is a census of
+check runs for one pinned SHA and never a `gh pr checks --watch` exit code — a watch ends on
+*some* conclusion, not necessarily one that belongs to the head under review. Measured on
+`b088959a594d8392e515dfe2aea5e456ad1704f5`: `rows=9 success=9 failure=0`, the nine being `test (3.11)`,
+`test (3.12)`, `test (3.13)`, `postgres`, four `typecheck (apps/…)` rows and `Vercel Preview Comments`.
+Actions legs and vendor rows are counted together here because all nine are green; had a vendor row sat
+red, `mergeStateStatus: UNSTABLE` would have been the steady state and the merge would have needed an
+admin override that this line does not reach for.
+
+The merge itself ran behind a live guard, not a remembered one: re-fetch `origin/main` and require it to
+still be `1c7a36f1352e1f578e2d3a2dfa32330037ac5d78`, require `pulls/2690 .head.sha` to still be the gated
+head, require `state == open`, and require exactly **1** open PR to carry that head. Only then
+`gh pr merge 2690 --squash --match-head-commit b088959a5…`. First attempt did not merge at all — a
+`TLS handshake timeout` on the API call broke the `&&` chain before the merge line, which is the correct
+failure mode for a guard: silence, not a guess. Read-back is `{merged: true, state: closed,
+merge_commit_sha: ffbed0a2b}`.
+
+`prove_2690_landed.py` then decided the claim, run with its exit code captured directly rather than
+behind a pipe (an earlier dry-run through `tail` printed `exit=0` next to a `landing: FAIL`, which is
+exactly how a false PASS gets into a record). All eight clauses PASS at exit 0: the sentinel
+`tests/test_ai_action_schedule_calculate_tools.py` is absent at `pre = origin/main^` and present at
+`new_main`; `new_main^{tree}` = `a8f6b2dc8` equals both `git merge-tree --write-tree pre head` and the
+head tree, so the landed content is the predicted content; `git diff --name-only pre new_main` is the
+15 paths the PR record itself lists, with `extra=[] missing=[]`; zero per-file blob differences between
+`head` and `new_main`; and 64 sampled paths outside the unit unmoved between `pre` and `new_main`, so the
+squash did not rewrite other lines' work. The two planted controls confirm the instrument bites rather
+than flatters: against the pre-merge head `58e470183` one blob differs (the docs re-pin that only the
+gated head carries), and with the base moved to `origin/main~4` eight unexpected paths appear. A PASS
+with silent controls would prove nothing.
+
+Because the predicted squash tree equals the head tree — `merge-base(head, main)` *is* the main tip,
+after the merge described above — the next unit's branch was cut from `b088959a5` rather than from a stale
+local main, which is the difference between starting a slice on the landed content and starting it on
+something 39 commits behind that later has to be reconciled.
