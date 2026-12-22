@@ -2925,7 +2925,16 @@ def open_preview_runtime(
         ai_tool_names = tuple(ai_action_runtime.tools)
         ai_action_tools = tuple(ai_action_runtime.tools.values())
 
-    issue_api = P6IssueAPI(repositories.issues, policy, repositories.transaction_manager)
+    # Both dictionaries are wired here, not just in production: the browser witness that certifies
+    # Help's "Assign an issue to a resource" and "Assign a tracking layout to an issue" runs against
+    # this runtime, and a refusal it never sees is a rule it cannot certify.
+    issue_api = P6IssueAPI(
+        repositories.issues,
+        policy,
+        repositories.transaction_manager,
+        resource_repository=repositories.resources,
+        tracking_layout_store=repositories.issue_tracking_layouts,
+    )
 
     def _threshold_issue_writer(issue, *, context, occurred_at):
         issue_api.create(issue, auth_context=context, occurred_at=occurred_at)
