@@ -384,3 +384,129 @@ def test_preview_cost_merge_moves_the_assignment_and_keeps_the_next_boot_migrati
             boot_again.close()
     finally:
         reopened.close()
+
+
+def test_preview_cost_new_expense_takes_the_project_default_only_at_insert(
+    tmp_path: Path,
+) -> None:
+    """Help's Defaults-page pointer, witnessed through the served project record.
+
+    The pointer is a row of the project record and CUBI validates it against the P6 cost-account master
+    (application/project_lifecycle.py:1275-1289 -> p6_cost_account_repository.py:144-158), not against the
+    Expenses register, so the witness names the account in both before it can be set. That is unit 15b's
+    split seen from the other side: there the pointer is what a cost write must not move; here it is the
+    thing that writes, and only for the row being added ("The default cost account is only used for new
+    resource assignments to activities and new project expenses", pages.txt:14030-14032).
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    project = f"/api/projects/{PROJECT}"
+
+    def set_default(account_id: str, cookie: str):
+        summary = json.loads(_request(runtime.app, "GET", project, cookie=cookie)[1])["project"]
+        return _request(
+            runtime.app,
+            "PATCH",
+            project,
+            body={
+                "name": summary["name"],
+                "description": summary["description"],
+                "expected_revision": summary["settings_revision"],
+                "default_cost_account_id": account_id,
+            },
+            cookie=cookie,
+        )
+
+    def mirror(account_id: str, name: str, cookie: str) -> int:
+        return _request(
+            runtime.app,
+            "POST",
+            f"/api/projects/{PROJECT}/p6/cost-accounts",
+            body={"account_id": account_id, "name": name},
+            cookie=cookie,
+        )[0]
+
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        cookie = admin.session_id
+        assert _request(
+            runtime.app, "POST", f"{COST}/accounts", body=_account(), cookie=cookie
+        )[0] == 200
+        assert (
+            _request(
+                runtime.app,
+                "POST",
+                f"{COST}/accounts",
+                body=_account(
+                    account_id="CA-PREVIEW-2",
+                    name="Subcontract",
+                    is_default=False,
+                    idempotency_key="idem-account-2",
+                ),
+                cookie=cookie,
+            )[0]
+            == 200
+        )
+        assert mirror("CA-PREVIEW-1", "Direct costs", cookie) == 200
+        status, body = set_default("CA-PREVIEW-1", cookie)
+        assert status == 200, body[:300]
+
+        # A new expense that names no cost account takes the project default (:14019-14020).
+        status, body = _request(
+            runtime.app,
+            "POST",
+            f"{COST}/expenses",
+            body=_expense(cost_account_id=None, idempotency_key="idem-expense-blank"),
+            cookie=cookie,
+        )
+        assert status == 200, body[:300]
+        assert json.loads(body)["cost_account_id"] == "CA-PREVIEW-1", body[:300]
+
+        # A new expense that names one keeps it; the default never overrides an explicit choice.
+        status, body = _request(
+            runtime.app,
+            "POST",
+            f"{COST}/expenses",
+            body=_expense(
+                expense_id="EX-PREVIEW-2",
+                cost_account_id="CA-PREVIEW-2",
+                idempotency_key="idem-expense-named",
+            ),
+            cookie=cookie,
+        )
+        assert status == 200, body[:300]
+        assert json.loads(body)["cost_account_id"] == "CA-PREVIEW-2", body[:300]
+
+        # "Changing this setting does not affect existing ... project expenses" (:14031-14032): both rows
+        # stay where they are when the pointer moves under them.
+        assert mirror("CA-PREVIEW-2", "Subcontract", cookie) == 200
+        status, body = set_default("CA-PREVIEW-2", cookie)
+        assert status == 200, body[:300]
+        status, body = _request(
+            runtime.app, "GET", f"{COST}/expenses/EX-PREVIEW-1", cookie=cookie
+        )
+        assert status == 200, body[:300]
+        assert json.loads(body)["cost_account_id"] == "CA-PREVIEW-1", body[:300]
+        status, body = _request(
+            runtime.app, "GET", f"{COST}/expenses/EX-PREVIEW-2", cookie=cookie
+        )
+        assert json.loads(body)["cost_account_id"] == "CA-PREVIEW-2", body[:300]
+
+        # Help's Clear (:35749) leaves the next expense with no cost account at all.
+        status, body = set_default("", cookie)
+        assert status == 200, body[:300]
+        status, body = _request(
+            runtime.app,
+            "POST",
+            f"{COST}/expenses",
+            body=_expense(
+                expense_id="EX-PREVIEW-3",
+                cost_account_id=None,
+                idempotency_key="idem-expense-cleared",
+            ),
+            cookie=cookie,
+        )
+        assert status == 200, body[:300]
+        assert json.loads(body)["cost_account_id"] is None, body[:300]
+    finally:
+        runtime.close()
