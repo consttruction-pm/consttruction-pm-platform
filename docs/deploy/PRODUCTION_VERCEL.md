@@ -10760,8 +10760,8 @@ fix.
 
 **What this row witnesses.** Row 91 closed with a sentence about its own reach: "The dialog walk is a *read*
 of the served profile list, not a walk of the Add/Edit dialog's own save path, so the pp. 61-73 write surface
-stays with the administration line." This row takes that surface.
-`apps/web/e2e/security-profile-write-v26.mjs` opens Admin &gt; Security Profiles in Chromium and *writes*
+stays with the administration line". This row takes that surface.
+`apps/web/e2e/security-profile-write-v26.mjs` opens Admin > Security Profiles in Chromium and *writes*
 through it — Add, the name field, Chapter 8's Delete Projects box, Save, Delete — reading the served list back
 after every step. And `tests/test_security_profile_write_surface_v26.py` reaches the consequence no browser
 leg can: a preview persona has no directory row to assign a profile to, while an account minted through the
@@ -10769,12 +10769,22 @@ Add dialog's own route does. No product code moves in either instrument.
 
 **Help authority, and where Help is silent.** G57530-01 Chapter 8 owns the whole surface: the profile list and
 its Add/Edit/Delete buttons on pp. 61-63, the shipped Project Superuser row that is not editable (p. 61), the
-prerequisite sentence of p. 69 — "You must assign these privileges before you can select this privilege" — the
-name and Default rules of the Add dialog on p. 76, and the rule on p. 78 that a profile in use cannot be
-deleted. The same chapter is committed inside P6 Professional Help G57535-02 at Chapter 12 pp. 481-495, which
-is what the harness prints in its own `helpAuthority` block. Help is silent on two of the things this row
-measured, and both are booked as product facts rather than conformance results: no page states a maximum
-profile-name length, and no page says *which project* an assignment governs.
+prerequisite sentence of p. 69 — "A profile must be assigned the 'Add/Edit/Delete Work Products and Documents'
+project privilege before you can select this privilege" — the name and Default rules of the Add dialog on
+p. 76, and the rule on p. 78 that a profile in use cannot be deleted. The same material is mirrored inside P6
+Professional Help G57535-02: Chapter 12, "Managing User Security (P6 Professional Only)", covers pp. 456-504
+of the committed corpus, and the privilege page the gate cites, p. 488, is the page that carries "Delete
+Projects option" there — one page before the mirrored prerequisite sentence at p. 489. Those page numbers were
+read the way every other row reads it: a page's chunk index in `docs/reference/help/<corpus>/pages.txt` plus
+one, which is the convention under which the one box the gate names on the wire — `help_page: 68` and
+`v26_page: 488`, both read out of the refusal in row 91 — is the page carrying "Delete Projects option" in
+each corpus. Two label divergences are booked rather than smoothed. The harness's own `helpAuthority` block
+prints the served wording — "You must assign these privileges before you can select the marked ones"
+(`workspace-administration.ts:6584`) — under its p. 69 citation, while the printed sentence ends "…before you
+can select this privilege", which is what the pre-existing `tests/test_security_profiles_v26.py:114-115`
+quotes correctly. And Help is silent on two of the things this row measured, so both are booked as product
+facts rather than conformance results: no page states a maximum profile-name length, and no page says *which
+project* an assignment governs.
 
 **What lands.** Four paths on one branch. The new harness (675 lines, contract
 `cubi-security-profile-write-v26.v1`); the new Python witness (472 lines, 8 tests); a row-92 guard section of
