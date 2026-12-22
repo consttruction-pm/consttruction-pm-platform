@@ -1925,6 +1925,13 @@ const detailsLoadToken = new WeakMap<HTMLElement, number>();
 const detailsLoadedKey = new WeakMap<HTMLElement, string>();
 const detailsSelectionKey = new WeakMap<HTMLElement, string | null>();
 const detailsDataCache = new Map<string, ActivityDetailsData>();
+/**
+ * Keys whose cached read model was dropped by a write made outside this panel. The
+ * per-host `detailsLoadedKey` marker below is what stops a re-read, so an invalidation has
+ * to be remembered here as well: the next `enhanceActivityDetails` for a marked key clears
+ * the marker and loads from the project service again.
+ */
+const detailsInvalidatedKeys = new Set<string>();
 const customizeRuntime = new WeakMap<HTMLElement, CustomizeState>();
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -2080,6 +2087,32 @@ function detailsDataKey(input: ActivityDetailsInput): string | null {
   return `${state.context.tenant_id}:${state.context.project_id}:${state.context.revision}:${input.selectedActivityId}`;
 }
 
+/**
+ * Drop the cached Activity Details read model for one activity so the next selection
+ * re-reads the project service.
+ *
+ * The panel reads an activity's assignments, history and the suspend/resume pair once and
+ * serves every later selection from `detailsDataCache` (Help v26, *Suspend or resume an
+ * activity's progress*, printed page 16 of 61: the Status tab is where the user reads the
+ * dates back). Its own forms already invalidate that cache after a successful write
+ * (`finish()` above); the grid's row editor is a separate surface that PATCHes the same
+ * activity master record, and without this call it leaves the Status tab showing the
+ * pre-edit record - the served-preview witness saw the column read `2026-10-09` while
+ * Details still said "Not available".
+ */
+export function invalidateActivityDetailsCache(
+  context: { tenant_id: string; project_id: string; revision: string | number },
+  activityId: string,
+): boolean {
+  const key = `${context.tenant_id}:${context.project_id}:${context.revision}:${activityId}`;
+  const dropped = detailsDataCache.delete(key);
+  detailsInvalidatedKeys.add(key);
+  // Keys carry the project revision, so a long session that keeps editing would otherwise
+  // accumulate marks nobody will ever read again.
+  if (detailsInvalidatedKeys.size > 64) detailsInvalidatedKeys.clear();
+  return dropped;
+}
+
 function redrawDetailsPanel(host: HTMLElement): void {
   const runtime = detailsRuntime.get(host);
   if (!runtime) return;
@@ -2146,6 +2179,13 @@ export function enhanceActivityDetails(
   detailsRuntime.set(host, { input: effective, onSelect: onSelectActivity });
   host.innerHTML = renderActivityDetailsPanel(effective);
   const key = detailsDataKey(effective);
+  // A write made outside this panel (the grid's row editor PATCHes the same activity master
+  // record) drops the cached read model and marks the key here; the per-host loaded marker
+  // has to go with it, or the panel keeps painting the pre-edit row.
+  if (key && detailsInvalidatedKeys.has(key)) {
+    detailsInvalidatedKeys.delete(key);
+    detailsLoadedKey.delete(host);
+  }
   // A selection change invalidates an in-flight read immediately, including the
   // cached path where no new request starts. Otherwise a late response for the
   // previous activity would pass the token check and paint its rows here.
