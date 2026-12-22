@@ -800,3 +800,55 @@ def test_the_gate_reports_a_broken_closer_as_a_red_it_cannot_miss() -> None:
             f"{variant['redLines']}"
         )
     assert report["restored"]["red"] == 0, "the undamaged copy is not green, so the plant proved nothing"
+
+
+ATTRIBUTION = 'attributeWitnessNoise(report, "apiFailures"'
+CLOBBER = "report.apiFailures ="
+CLAIMED_BLOCK = "report.noiseAttribution = attribution;"
+
+
+def _judged_field_clobbered(text: str) -> bool:
+    """True when a harness re-assigns `apiFailures` after handing it to the attributor.
+
+    ``attributeWitnessNoise`` (apps/web/e2e/witness-boot.mjs:140-185) publishes the untouched capture as
+    `rawApiFailures`, the pairing as `claimedApiFailures`, and then shrinks the judged field to what no
+    assertion explained. Re-assigning it afterwards restores the full capture, and the CI verdict
+    (docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs:106-109) reads the judged field alone.
+    """
+
+    at = text.find(ATTRIBUTION)
+    if at < 0:
+        return False
+    return CLOBBER in text[at:]
+
+
+def test_the_harness_leaves_the_judged_noise_field_to_the_attributor() -> None:
+    """The refusals this walk asserts must be attributed, not re-listed after the attribution.
+
+    CI run 51041848887 is how the unit learned this: the browser leg finished 6/6 with
+    `gitHead == testedCodeSha`, and the gate step refused the artifact with `apiFailures=4` - the three
+    400s and the 409 the harness had just claimed, restored by a line that re-assigned the judged field
+    after `attributeWitnessNoise` had shrunk it. The walk was green and the evidence said red, which is
+    the worst shape a witness can have. This leg pins the order and carries its own negative control, so
+    the historic shape still reads as damage.
+    """
+
+    harness = HARNESS.read_text(encoding="utf-8")
+    assert harness.count(ATTRIBUTION) == 1, harness.count(ATTRIBUTION)
+    assert harness.count(CLAIMED_BLOCK) == 1, harness.count(CLAIMED_BLOCK)
+    assert not _judged_field_clobbered(harness), (
+        "the harness re-assigns the judged apiFailures field after attributing it, so every refusal it "
+        "claimed will be read as unexplained noise by the CI verdict"
+    )
+    assert "attribution.unclaimed === 0" in harness, (
+        "the harness no longer refuses its own run over an unattributed refusal"
+    )
+    assert "report.apiFailures.length === 0" in harness, (
+        "the harness no longer checks that the judged field shrank, which is the field CI judges"
+    )
+    plant = harness.replace(
+        CLAIMED_BLOCK, CLAIMED_BLOCK + "\n      report.apiFailures = apiFailures;", 1
+    )
+    assert plant != harness, "the planted shape no longer fits the harness, so the control proves nothing"
+    assert _judged_field_clobbered(plant), "the control cannot see the damage the unit actually shipped"
+

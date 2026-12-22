@@ -910,18 +910,24 @@ async function main() {
           reason: String(threw?.message ?? threw ?? "the run stopped before this scenario").slice(0, 300),
         });
       }
-      // Three 400s and one 409 are the witness's own assertions, not noise. Attribution consumes
-      // them against the scenario that asked for them (witness-boot.mjs:140-185); anything left over
-      // stays in apiFailures and the gate refuses the artifact.
+      // Three 400s and one 409 are the witness's own assertions, not noise. Attribution consumes them
+      // against the scenario that asked for them (witness-boot.mjs:140-185) and leaves the judged field
+      // holding only what it could not explain, which is what the CI gate reads
+      // (docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs:106-109). So the judged field must
+      // not be re-assigned after the call: the local green run booked exactly that mistake, and CI
+      // refused its own artifact `apiFailures=4` on a walk that had claimed all four.
       const attribution = attributeWitnessNoise(report, "apiFailures", [
         { scenario: "03", urlPath: PREFS_PATH, status: 400, count: 1, reason: "the over-length abbreviation scenario 03 sends straight to the route to show the guard refuses rather than trims" },
         { scenario: "05", urlPath: PREFS_PATH, status: 400, count: 2, reason: "the ID-length and hours refusals scenario 05 asserts in the notice and on the box" },
         { scenario: "06", urlPath: PREFS_PATH, status: 409, count: 1, reason: "the stale-revision conflict scenario 06 asserts before its dialog save" },
       ]);
       report.noiseAttribution = attribution;
+      assert(attribution.unclaimed === 0 && attribution.unusedClaims === 0,
+        `noise the walk cannot account for: ${JSON.stringify(attribution)}`);
+      assert(report.apiFailures.length === 0,
+        `the judged apiFailures field must shrink to the unexplained set, it holds ${report.apiFailures.length}`);
       report.scenarios = scenarios;
       report.screenshots = screenshots;
-      report.apiFailures = apiFailures;
       report.exceptions = exceptions;
       report.consoleErrors = consoleErrors;
       report.preferenceWrites = preferenceWrites;
