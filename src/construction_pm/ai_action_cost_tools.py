@@ -29,7 +29,7 @@ Amounts are the API's own ``money_text`` strings, copied through, and ``None`` s
 blank Planned Cost is an unanswered field in P6, not zero, and turning it into ``"0.00"`` here would
 invent a number the project never carried.
 
-A Cost API refusal does not raise - it *returns* an error dict (``_error``, ``cost_api.py:459``) that
+A Cost API refusal does not raise - it *returns* an error dict (``_error``, ``cost_api.py:521``) that
 is shaped like a result. So every call below is inspected for that shape, and an error is surfaced as
 a refusal carrying the API's own ``code``/``category``/``retryable`` rather than being mistaken for an
 empty answer. ``expenses: []`` means "this project has no expenses"; a refusal means the read was
@@ -244,7 +244,7 @@ def _refused(
 
 
 def _is_error_payload(result: Mapping[str, Any]) -> bool:
-    """Cost API refusals come back as dicts, not exceptions (``cost_api.py:459``).
+    """Cost API refusals come back as dicts, not exceptions (``cost_api.py:521``).
 
     The discriminator is the pair the error shape always carries together and no success shape does:
     ``code`` and ``category``. Checking for the absence of one list key instead would misfire on a
