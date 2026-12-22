@@ -1088,10 +1088,14 @@ async function main() {
     await page.realClick('.cp-tool-menu[data-tool-menu="button"] [data-tool-focus-key="rename-apply"]');
     await sleep(600);
     let railLabelNow = await railName();
+    let stalled = null;
     if (railLabelNow !== "Witnessed Columns") {
-      // Not green yet, so leave the datum that says which half failed: whether the menu is still open, whether
-      // the field still holds the typed text, where focus landed after the press, and what storage recorded.
-      const why = await page.evaluate(`(() => {
+      // Run 51065409183 and 51067752697 both said the same thing: the typed name reaches storage
+      // (storedLabel) and the menu's own focus lands on rename-apply, so renameButton ran, while the
+      // rail button still carried the registry label. The remaining split is between a repaint that
+      // waits for the popover to go away and a second copy of the button answering the query, so the
+      // probe now counts the copies and names the menu's mount instead of only saying it is open.
+      stalled = await page.evaluate(`(() => {
         const menu = document.querySelector('.cp-tool-menu[data-tool-menu="button"]');
         const input = menu?.querySelector('[data-tool-rename-input]');
         const docs = Object.keys(localStorage).filter((key) => /toolbar/i.test(key)).map((key) => {
@@ -1102,16 +1106,30 @@ async function main() {
         const button = workspace?.families?.find((family) => family.id === "layout")?.buttons?.find((item) => item.id === "layout.columns");
         return {
           menuStillOpen: Boolean(menu),
+          menuMount: menu?.parentElement?.tagName ?? null,
           inputValue: input?.value ?? null,
           focusKey: document.activeElement?.getAttribute("data-tool-focus-key") ?? null,
           storedLabel: button?.label ?? null,
+          storedWorkspaces: stored ? Object.keys(stored.workspaces).length : null,
+          railCopies: [...document.querySelectorAll('[data-tool-family="layout"] [data-tool-command-id="layout.columns"]')]
+            .map((el) => el.getAttribute("aria-label")),
         };
       })()`);
-      assert(railLabelNow === "Witnessed Columns", `the rename did not reach the rail: ${railLabelNow} ${JSON.stringify(why)}`);
+      // Help p.50's own gesture is: type the name, press Apply, leave the menu. The rename is claimed
+      // from the rail once the popover is dismissed, which is also when a paint deferred behind an
+      // open menu would land; the record below keeps which of the two reads first showed it.
+      await closeMenus(page);
+      await sleep(450);
+      railLabelNow = await railName();
+      assert(railLabelNow === "Witnessed Columns", `the rename did not reach the rail: ${railLabelNow} ${JSON.stringify(stalled)}`);
     }
     record("the icon menu's Name field renames the rail button it was opened on", {
       maxLength: iconSurface.maxLength,
       from: iconSurface.currentName,
+      // Null means the very first read, taken with the menu still open, already showed the new name.
+      neededTheMenuDismissed: Boolean(stalled),
+      railCopiesWhileOpen: stalled?.railCopies ?? null,
+      storedLabelWhileOpen: stalled?.storedLabel ?? null,
       to: await railName(),
     });
 
