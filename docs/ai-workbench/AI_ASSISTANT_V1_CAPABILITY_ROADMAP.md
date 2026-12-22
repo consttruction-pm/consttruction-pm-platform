@@ -537,7 +537,7 @@ merged 2026-12-16 05:19:25Z. Tested head `b860e7258` (this unit + main `586d860c
   through step 61 (2026-12-18), then `compliance` and the `checker` the risk tools read
   through step 63 (2026-12-18, recorded under `check_compliance` above) — one
   `ProjectCheckerService` object, composed over the deployment's own connection, is handed to
-  `build_risk_dependencies` (`src/construction_pm/deployment/production_runtime.py:1696`, whose `checker=`
+  `build_risk_dependencies` (`src/construction_pm/deployment/production_runtime.py:1697`, whose `checker=`
   keyword at `:1701` carries that same object), so
   `risk.identify` no longer takes the `RISK_CHECKER_SERVICE_NOT_COMPOSED` branch on that backend.
   The proof is the composition seam itself — `tests/test_ai_action_compliance_tools.py` builds the
@@ -1181,7 +1181,7 @@ so the slice adds no permission to any surface.
 - Canonical service: `P6ActivityMasterAPI` — `.list` for the `activity_page` mode and `.get` for
   `activity_row` — the same object the Activity Table surface and the three mutation tools use, built
   once per runtime and now handed to the registry as `activity_api`
-  (`production_runtime.py:1517`, `preview/runtime.py:2616`). The tool composes no second repository and
+  (`production_runtime.py:1518`, `preview/runtime.py:2621`). The tool composes no second repository and
   issues no SQL: the rows, the filter and the sort are the service's own.
 - Contract: `ai-action-activity-read.v1`; selectors `activity_id` plus
   `wbs_id/status/status_code/search/sort/direction/limit/offset`; `limit` default 25 and max 100,
@@ -1266,7 +1266,7 @@ so the slice adds no permission to any surface.
   `فهرست فعالیت‌ها` carries the same meaning with a head word no question particle comes near.
 - Composition re-measured on the merged tree, the same three ways as gap 6: the stdio connector boots
   **54** (in-process, its stderr printing 54, no activity id among them) because
-  `mcp_server_cli.py:308` passes no `activity_api` keyword; the preview composes **60** (booted with
+  `mcp_server_cli.py:309` passes no `activity_api` keyword; the preview composes **60** (booted with
   `CUBI_AI_ACTIONS_ENABLED=1`, `activity.read` in `runtime.ai_tool_names` beside the three activity
   mutations, `wbs.tree` and `scenario.read_reflection`); production composes **82** by the dependency
   arithmetic, since the `activity_api` it hands the builder is the Postgres-backed object above and
@@ -1340,9 +1340,9 @@ as what that list now points at by the `activity.read` record's ordering note at
 canonical project read service exists to bind a read tool to, only per-window APIs.
 
 - Canonical service: `WorkspaceControlRoomReadService.read` — the same object the v2 control-room
-  route serves — handed to the builder as `workspace_read_service` (`production_runtime.py:1487`
-  composed once and passed at :1940 beside the route's `workspace_read_v2_service`; preview's :2138
-  canonical service, not its :2124 legacy one). The tool computes nothing: the layout, the formula
+  route serves — handed to the builder as `workspace_read_service` (`production_runtime.py:1488`
+  composed once and passed at :1955 beside the route's `workspace_read_v2_service`; preview's :2149
+  canonical service, not its :2135 legacy one). The tool computes nothing: the layout, the formula
   columns, the early/late dates, float and criticality come from the provider and the published
   snapshot, and `PROJECT_READ` plus the Limited-WBS narrowing are the service's own
   (`backend_p0/workspace_read.py:137`); the builder hands the tool the deployment's
@@ -1407,7 +1407,7 @@ canonical project read service exists to bind a read tool to, only per-window AP
   files is the 52 above; the pair of legs after it in that chain were re-run whole rather than carried.
   CI runs the combined suite on the merge ref, so the whole-tree gate is not this list.
 - Composition, re-measured on the second merged tree by a probe rather than by prose: the connector
-  boots **54** with no workspace id and no activity id (`mcp_server_cli.py:308` passes neither keyword, and
+  boots **54** with no workspace id and no activity id (`mcp_server_cli.py:309` passes neither keyword, and
   `test_the_connector_composes_no_workspace_read_and_says_nothing_about_it` reads that call site);
   preview advertises **61** through `runtime.ai_tool_names`; production composes **83** by the same
   arithmetic as the `activity.read` record (82 + this id, the service already being composed for the
@@ -1506,8 +1506,8 @@ is named rather than bought with a re-gate, and the legs were still re-run on th
   production stays **83**. The third figure is unchanged because this family splits by *store*, not by
   surface: the deployed Activity Master is the request-scoped Postgres proxy, `compose_comparisons_service`
   answers `None` for it, and the runtime then hands the builder `None`, so the window routes and the
-  assistant id are absent together rather than one of them half-mounted (`production_runtime.py:1847`,
-  `:1855`). The AST keyword probe prints **37 / 38 / 13** (36 and 37 before this keyword, 13 unchanged),
+  assistant id are absent together rather than one of them half-mounted (`production_runtime.py:1859`,
+  `:1867`). The AST keyword probe prints **37 / 38 / 13** (36 and 37 before this keyword, 13 unchanged),
   and the Table E names tuple prints **23** ids. `schedule.compare` is therefore the mirror image of
   `project.comparison`: the connector composes that one and not this one, the preview composes this one
   and not that one.

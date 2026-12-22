@@ -260,35 +260,35 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    carries the three-surface arithmetic this produced (connector 54, preview 58 on the pair's own tree
    and 59 counting SC-43's `scenario.read_reflection`, production 81). The Activity Table read
    (`activity.read`, added 2026-12-21) is absent from the connector for the same reason and for the same
-   price: `mcp_server_cli.py:308` passes no `activity_api` keyword, so the whole activity family —
+   price: `mcp_server_cli.py:309` passes no `activity_api` keyword, so the whole activity family —
    including the mutations the connector has never carried — is composed on preview and production only.
    That slice moved the other two figures to **60** and **82** while leaving this one at **54**, which is
    what the registry's gap 6 re-measurement records. The Workspace control room read (`workspace.read`,
    also 2026-12-21) is absent for the same kind of reason and moves the other two to **61** and **83**:
-   `mcp_server_cli.py:308` hands `build_ai_action_tools` no `workspace_read_service`, because the connector
+   `mcp_server_cli.py:309` hands `build_ai_action_tools` no `workspace_read_service`, because the connector
    composes no published snapshot register, so the early and late dates, float and criticality this read
    exists to answer would come back unavailable on every row. The new architecture wiring test
    (`tests/architecture/test_production_runtime_workspace_wiring.py`) pins that absence by reading the
    call site's keywords rather than letting this sentence stand alone. The Comparisons window read
    (`schedule.compare`, also 2026-12-21) is absent from the connector for the identical reason and moves the
-   preview alone to **62**, leaving this figure at **54** and production at **83**: `mcp_server_cli.py:308`
+   preview alone to **62**, leaving this figure at **54** and production at **83**: `mcp_server_cli.py:309`
    hands `build_ai_action_tools` no `schedule_compare`, because the connector composes no scenario-lifecycle
    app, and that app is what resolves the reflection side of a comparison
    (`test_the_connector_composes_no_comparison_read_and_says_nothing_about_it` reads the keywords instead of
    trusting this). Production is the second half of the same story and the reason the figure does not move:
    the deployed runtime calls the window's own `compose_comparisons_service` at
-   `deployment/production_runtime.py:1847`, that helper answers `None` for a Postgres Activity Master, and so
+   `deployment/production_runtime.py:1859`, that helper answers `None` for a Postgres Activity Master, and so
    neither the `/p6/comparisons` routes nor the assistant id mounts there — `schedule.compare` splits by
    store like `progress.read`, not by surface like `tracking.read`. The two comparison reads are mirror
    images on top of that: `project.comparison` is composed by the connector alone
-   (`mcp_server_cli.py:311`, the one place `ProjectComparisonService(` appears in a composition), and
+   (`mcp_server_cli.py:312`, the one place `ProjectComparisonService(` appears in a composition), and
    `schedule.compare` by preview alone, so no surface today offers both and a Qoder prompt still cannot ask
    for the window's grid. The write half of that pair, `schedule.calculate` (2026-12-22), splits by surface the
    other way and is the first Table E id the deployed runtime composes alone: production moves to **84** while
    this figure stays **54** and the preview stays **62**. `schedule_calculate=` is passed at one call site in
-   `src/` — `deployment/production_runtime.py:1932`, handed the `SchedulingJobApiHolder` built at `:1866` and
+   `src/` — `deployment/production_runtime.py:1944`, handed the `SchedulingJobApiHolder` built at `:1878` and
    filled when the lifecycle app returns its own `SchedulingJobAPI` through `scheduling_job_api_sink` at
-   `:2513`. The other two surfaces have no durable job register, so advertising the id there would queue a run
+   `:2528`. The other two surfaces have no durable job register, so advertising the id there would queue a run
    no worker could ever claim, and `tests/architecture/test_ai_action_tool_contracts.py::TestTheCompositionsExposeRealCapabilities::test_the_durable_run_id_reaches_only_the_surface_with_a_register`
    reads the three composed catalogs rather than trusting that sentence: the id and its `create` action are on
    the durable one, absent from the app and the connector. A recalculation sentence on a surface without the

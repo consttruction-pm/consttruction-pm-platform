@@ -312,10 +312,10 @@ and executed in-process against real stores; the twenty ids that preceded the pa
 deployed Postgres runtime too (gap 6), and `activity.read` joins them rather than following the
 pair's split — the same `P6ActivityMasterAPI` object the activity write tools and the deployed
 Activity Table surface use is what production hands `build_ai_action_tools`
-([production_runtime.py:1517](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1517)),
+([production_runtime.py:1518](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1518)),
 so no store stands between the read and that backend. `schedule.compare` follows the pair's split rather
 than `activity.read`: the deployed runtime calls the window's own
-`compose_comparisons_service` (`deployment/production_runtime.py:1847`) and that helper answers `None`
+`compose_comparisons_service` (`deployment/production_runtime.py:1859`) and that helper answers `None`
 for a Postgres Activity Master, because the run register is the scenario store on the master's own SQLite
 connection — so neither `/api/projects/<id>/p6/comparisons` nor `schedule.compare` is mounted there, and
 the assistant id is absent *with* the window rather than half-bound to a store that cannot answer it. The
@@ -513,7 +513,7 @@ Five mutants bound what each annotation is responsible for, run on this tree and
 | `schedule_difference` concept removed from all three tables, five caches rebuilt | the same 9 ids red, but *answering another family*: fa/en/ar reach `schedule.health_summary` and fr/es/ru reach `activity.read` on the fixture, `tracking.read` on the booted catalog | the exact-phrase spellings are what separate this grid from the surfaces that share its window noun |
 | hint dropped **and** concept removed | identical to the concept alone (9), and only then does `tool_signature` stop claiming `schedule_difference` | the two annotations overlap, so a single-component mutant prints a misleading count — `test_both_annotations_carry_the_difference_routing` runs all three and asserts the survivor (`hi`, whose phrase hit is exact and whose verb sits in the id segment) |
 | the same concept mutant with **only** `_TERM_INDEX` patched | 9 ids red, `tool_signature` still carrying the concept | an incomplete mutant is a lying mutant: `_TERM_ENTRIES`, `_TERM_PARTS`, `_HAN_TERMS`, `_FUZZY_ALPHABET` and `_ALPHABET_BY_LANGUAGE` are derived from the concept table at import, and the committed test rebuilds them |
-| the `schedule_compare` keyword removed from the preview call site (`preview/runtime.py:2897`) | **27** ids red across the three schedule suites, including `test_no_mapping_outlives_a_tool_the_product_composes` | the read is tested against the composition the product runs, so a wiring regression cannot pass the unit's own suites |
+| the `schedule_compare` keyword removed from the preview call site (`preview/runtime.py:2911`) | **27** ids red across the three schedule suites, including `test_no_mapping_outlives_a_tool_the_product_composes` | the read is tested against the composition the product runs, so a wiring regression cannot pass the unit's own suites |
 
 Two vocabulary rules came out of the measurements rather than the design, both recorded in
 `intelligence/concepts.py`. The Persian alias `جدول مقایسه` and the English "comparison grid" were
@@ -664,7 +664,7 @@ asserts that split per language.
    composed **49** (the 28 schedule/calendar/change/resource/relationship ids, the 7 `report.*`, the 13
    Table E ids and `project.plan.create`, which preview alone adds outside the builder)
    and still no `form_*` tool;
-   [production_runtime.py:1872](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1872)
+   [production_runtime.py:1884](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1884)
    — that composition's one `build_ai_action_tools(` call, written as `:1719` when this row was made and
    re-pinned to `:1721` by the `schedule.compare` slice — composed **73** (those same 28 ids minus
    `scenario.simulate_impact`, plus the 26 `form_*`, the 7
@@ -680,7 +680,7 @@ asserts that split per language.
    `runtime.ai_tool_names`), and production composes **80** by that arithmetic (77 + the three ids
    bound to the one `knowledge_services` composition that also serves `/api/knowledge*`, the row's
    anchor being the `build_ai_action_tools(` call at
-   [production_runtime.py:1872](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1872)
+   [production_runtime.py:1884](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1884)
    on this head — `:1767` on the knowledge slice's own head, `1727` on its merge-base, and the `1703` this row
    carried had already drifted by then). Re-measured on
    2026-12-21 after SC-43: the preview composes **57** — measured by booting `open_preview_runtime` and
@@ -699,7 +699,7 @@ asserts that split per language.
    `build_progress_tools` registers an id only over the object it was handed; SC-43 does not move it,
    since no composition outside the preview passes `scenario_read`. The row's anchor is the
    `build_ai_action_tools(` call at
-   [production_runtime.py:1872](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1872)
+   [production_runtime.py:1884](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1884)
    on this slice's head (1751 on the knowledge slice and 1801 on the progress slice; other lines' work
    landed above it since, and the `ai_tracking_api` compose the row leans on now sits at :1812 rather
    than :1768 for the same reason). This is the first family the *engine* splits rather than the surface,
@@ -741,7 +741,7 @@ asserts that split per language.
    levels differ. Re-measured on 2026-12-21 after the Activity Table read, on the tree that merges
    `origin/main` into this slice: the connector still boots **54** (in-process, its stderr printing 54,
    and the activity ids absent from the set it registers), because
-   [mcp_server_cli.py:308](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L308)
+   [mcp_server_cli.py:309](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L309)
    hands `build_ai_action_tools` no `activity_api` keyword — its thirteen keywords are the ones the AST
    probe below lists — so neither the activity family nor the grant hydration this slice added is
    composed there (the connector does build a
@@ -755,10 +755,10 @@ asserts that split per language.
    call sites prints **35** keywords on production, **36** on preview and **13** on the connector, which
    is what the two figures above are made of. `activity.read` therefore behaves like `tracking.read`
    (present on preview and production, absent from the connector) rather than like `progress.read`.
-   Re-measured on 2026-12-21 after the Workspace control room read: the connector still boots **54** and registers neither id, because `mcp_server_cli.py:308` hands `build_ai_action_tools` no workspace service and no `activity_api` at all — the composition is pinned absent by `test_the_connector_composes_no_workspace_read_and_says_nothing_about_it`, which reads that call site's keywords rather than trusting this sentence; the preview advertises **61**, counted out of `runtime.ai_tool_names` by a boot assertion that CI runs (`test_the_preview_advertises_the_workspace_read_and_none_with_the_flag_off`, 60 before this id and `()` with `CUBI_AI_ACTIONS_ENABLED` unset); production composes **83** by the same arithmetic — 82 plus `workspace.read`, whose `WorkspaceControlRoomReadService` that composition already builds at `deployment/production_runtime.py:1487` for the v2 control-room route and now hands to both surfaces (`workspace_read_service=workspace_read_service` at :1940, the builder call at :1872), so the assistant and the window read one object. The same AST keyword probe prints **36** on production, **37** on preview and **13** on the connector (35 and 36 before this keyword). Preview is the composition that had to be chosen rather than inherited: it builds two control-room services over the same provider class — :2124 on `legacy_workspace_provider`, which is composed with no WBS or relationship repository, and :2138 on the canonical provider, which has both. `workspace_read_provider.py:235` picks the snapshot's `contract_version` by exactly that repository's presence, so the first answers `workspace-control-room-read.v1` with neither `wbs_nodes` nor `relationships` and the second answers `workspace-control-room-read.v2` with both, and the tool is wired to the :2138 object; `test_preview_gives_the_assistant_the_canonical_v2_service` reads the call site rather than trusting this sentence.
+   Re-measured on 2026-12-21 after the Workspace control room read: the connector still boots **54** and registers neither id, because `mcp_server_cli.py:309` hands `build_ai_action_tools` no workspace service and no `activity_api` at all — the composition is pinned absent by `test_the_connector_composes_no_workspace_read_and_says_nothing_about_it`, which reads that call site's keywords rather than trusting this sentence; the preview advertises **61**, counted out of `runtime.ai_tool_names` by a boot assertion that CI runs (`test_the_preview_advertises_the_workspace_read_and_none_with_the_flag_off`, 60 before this id and `()` with `CUBI_AI_ACTIONS_ENABLED` unset); production composes **83** by the same arithmetic — 82 plus `workspace.read`, whose `WorkspaceControlRoomReadService` that composition already builds at `deployment/production_runtime.py:1488` for the v2 control-room route and now hands to both surfaces (`workspace_read_service=workspace_read_service` at :1955, the builder call at :1884), so the assistant and the window read one object. The same AST keyword probe prints **36** on production, **37** on preview and **13** on the connector (35 and 36 before this keyword). Preview is the composition that had to be chosen rather than inherited: it builds two control-room services over the same provider class — :2135 on `legacy_workspace_provider`, which is composed with no WBS or relationship repository, and :2149 on the canonical provider, which has both. `workspace_read_provider.py:235` picks the snapshot's `contract_version` by exactly that repository's presence, so the first answers `workspace-control-room-read.v1` with neither `wbs_nodes` nor `relationships` and the second answers `workspace-control-room-read.v2` with both, and the tool is wired to the :2149 object; `test_preview_gives_the_assistant_the_canonical_v2_service` reads the call site rather than trusting this sentence.
    Re-measured on 2026-12-21 after the Comparisons window read: the connector still boots **54** and registers
-   nothing of this family, because `mcp_server_cli.py:308` hands `build_ai_action_tools` no `schedule_compare`
-   — the keyword probe prints **13** as it did before this slice — while `mcp_server_cli.py:311` is the only
+   nothing of this family, because `mcp_server_cli.py:309` hands `build_ai_action_tools` no `schedule_compare`
+   — the keyword probe prints **13** as it did before this slice — while `mcp_server_cli.py:312` is the only
    place in the composition layer that hands the builder a `project_comparison`, so `project.comparison` is
    connector-only and `schedule.compare` is not. Both halves are read out of the AST by
    `test_the_connector_composes_no_comparison_read_and_says_nothing_about_it`. The preview advertises **62**,
@@ -766,7 +766,7 @@ asserts that split per language.
    (`test_the_difference_read_is_published_on_the_booted_catalog`, 61 before this id), and
    `test_the_flag_off_leaves_the_comparison_read_unadvertised` closes the same id back to `()` with the gate
    shut. Production stays **83**, because this family splits by store the way `progress.read` does:
-   `deployment/production_runtime.py:1847` calls the window's own `compose_comparisons_service`, that helper
+   `deployment/production_runtime.py:1859` calls the window's own `compose_comparisons_service`, that helper
    answers `None` when the deployed Activity Master is the request-scoped Postgres proxy rather than a SQLite
    connection, and `:1855` then hands the builder `None`, so the routes and the id are absent together rather
    than one of them half-mounted on a store that cannot answer it
@@ -782,7 +782,7 @@ asserts that split per language.
    MCP composition suites the CI legs run.
    Re-measured on 2026-12-22 after the durable recalculation run write (`schedule.calculate`, the write
    half of that pair): the connector still boots **54** and still registers nothing of the schedule
-   family, because `mcp_server_cli.py:308` hands `build_ai_action_tools` neither `schedule_compare` nor
+   family, because `mcp_server_cli.py:309` hands `build_ai_action_tools` neither `schedule_compare` nor
    `schedule_calculate` — the keyword probe prints **13** as it did before this slice — and the id rides
    the `project.write` grant, which the per-account read bundle does not carry
    (`application/authorization.py:190-196`, the read bundle — three reads and no write — while
@@ -793,8 +793,8 @@ asserts that split per language.
    Production moves **83 → 84**, which makes this the first Table E id the *deployed* runtime composes
    alone — the mirror of the store split above, where the same runtime lost `schedule.compare` because its
    Activity Master is the Postgres proxy. It is composed through a holder, not a second object:
-   `deployment/production_runtime.py:1866` builds an empty `SchedulingJobApiHolder`, `:1932` hands that
-   holder to the builder, and `:2513` gives the lifecycle app
+   `deployment/production_runtime.py:1878` builds an empty `SchedulingJobApiHolder`, `:1944` hands that
+   holder to the builder, and `:2528` gives the lifecycle app
    `scheduling_job_api_sink=ai_scheduling_job_holder.adopt`, so the assistant submits through the very
    `SchedulingJobAPI` the `/api/v1/schedule/projects/<id>/jobs` routes answer from — one job register, one
    single-flight fingerprint, one calculation authority. The catalog is composed before the app, so the
@@ -814,7 +814,7 @@ asserts that split per language.
    they are `WIRED_READ`/`WIRED_WRITE` rather than `LIVE_VERIFIED`.
 8. **Approval on the connector path is the host's consent, not CUBI's proposal workflow.**
    `_make_executor` in
-   [qoder_capability_registration.py:336](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/qoder_capability_registration.py#L336)
+   [qoder_capability_registration.py:340](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/qoder_capability_registration.py#L340)
    (the `AIActionProposal` construction; the `def` itself is :308 on this head and :290 on the
    merge-base, where this citation read 223 and had already drifted)
    builds an `AIActionProposal` from the principal and calls `tool.execute` immediately; the Gateway
