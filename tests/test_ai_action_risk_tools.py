@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
@@ -40,6 +41,7 @@ from construction_pm.ai_action_risk_tools import (
     IDENTIFY_RULES_VERSION,
     REGISTER_ONLY_CATEGORIES,
     RISK_TOOL_NAMES,
+    RISK_WRITE_CONTRACT_VERSION,
     build_risk_dependencies,
     build_risk_tools,
 )
@@ -217,11 +219,17 @@ def _seed_register(conn):
 # --------------------------------------------------------------------------- contracts
 
 
-def test_both_risk_tools_are_reads_over_the_risk_domain() -> None:
+def test_the_read_tools_stay_reads_over_the_risk_domain() -> None:
+    """The two reads were the family until this slice; the whole-family assertion below is what makes
+    the split honest, because it names the writes instead of letting them slide in unnamed."""
+
     conn = sqlite3.connect(":memory:")
     by_name, _ = _tools(conn)
-    assert set(by_name) == set(RISK_TOOL_NAMES)
-    for tool in by_name.values():
+    assert set(by_name) == set(RISK_TOOL_NAMES) == {
+        "risk.register_read", "risk.identify", "risk.create", "risk.update"
+    }
+    for name in ("risk.register_read", "risk.identify"):
+        tool = by_name[name]
         assert tool.action == "read"
         assert tool.resource_domain == "risk"
         assert tool.requires_human_approval is False
@@ -229,10 +237,11 @@ def test_both_risk_tools_are_reads_over_the_risk_domain() -> None:
         tool.validate()
 
 
-def test_the_gateway_registers_both_as_host_discoverable_reads() -> None:
+def test_the_gateway_registers_the_reads_as_host_discoverable_reads() -> None:
     conn = sqlite3.connect(":memory:")
     by_name, _ = _tools(conn)
-    for tool in by_name.values():
+    for name in ("risk.register_read", "risk.identify"):
+        tool = by_name[name]
         contract = register_tools_as_capabilities(CapabilityRegistry(), (tool,))[0]
         assert contract.capability_id == tool.tool_name
         assert contract.side_effect == "none"
@@ -1036,7 +1045,7 @@ def test_the_assistant_reads_the_real_register_and_identifies_from_it(tmp_path) 
         _close(runtime)
 
 
-def test_the_connector_qoder_launches_discovers_both(tmp_path, monkeypatch) -> None:
+def test_the_connector_qoder_launches_discovers_the_risk_family(tmp_path, monkeypatch) -> None:
     """The stdio entry point, not a test-built server.
 
     A risk capability the plugin cannot list is one the engineer never sees, so discovery is
@@ -1100,3 +1109,520 @@ def test_composing_the_dependencies_runs_no_statement() -> None:
     assert checker["status"] == "not_composed", checker
     assert checker["reason"] == "RISK_CHECKER_SERVICE_NOT_COMPOSED", checker
     assert answer["domain_status"]["schedule"]["checker_run"] == "not_composed"
+# --------------------------------------------------------------------------- the write slice
+# risk.create / risk.update, added because Help v26 documents "Creating Risks" (p.189) and
+# "Responding to a risk" (p.191) as window operations the assistant could only describe. Both tools
+# prepare proposals and go through the canonical RiskAPI, so every code named below is the register's
+# own -- measured live on this module rather than restated from its source.
+
+
+CREATE_PAYLOAD = {
+    "risk_id": "RK-CRANE",
+    "title": "Tower crane available only in April",
+    "category": "resource",
+    "probability": 4,
+    "impact": 3,
+    "response_strategy": "mitigate",
+    "owner": "u-owner",
+    "date_identified": AS_OF.isoformat(),
+}
+
+
+def _row_to_risk(row):
+    """Rebuild the service's own argument from a row the read path returned, so a journey that wants
+    the window to edit underneath the assistant never re-states a seed fixture by hand."""
+
+    return Risk(
+        tenant_id=TENANT_ID, project_id=PROJECT_ID, risk_id=row["risk_id"], title=row["title"],
+        description=row["description"], category=row["category"], status=row["status"],
+        probability=row["probability"], impact=row["impact"],
+        response_strategy=row["response_strategy"], owner=row["owner"],
+        date_identified=row["date_identified"], response_owner=row["response_owner"],
+        response_due_date=row["response_due_date"], responsible_manager=row["responsible_manager"],
+        closure_note=row["closure_note"],
+    )
+
+
+class _RegisterDrift:
+    """The register answers one named field differently from the Nth read onwards.
+
+    The write tools re-read the row they just wrote and refuse an answer they cannot confirm, so a
+    mutant that changes the re-read is the only way to see that comparison working. Writes go through
+    untouched: the drift is in the read-back, which is what the guard watches.
+    """
+
+    def __init__(self, real, field, value, at):
+        self.real, self.field, self.value, self.at = real, field, value, at
+        self.calls = 0
+
+    def read_risk(self, **kwargs):
+        answer = dict(self.real.read_risk(**kwargs))
+        self.calls += 1
+        if answer.get("code") is None and self.calls >= self.at:
+            answer[self.field] = self.value
+        return answer
+
+    def __getattr__(self, name):
+        return getattr(self.real, name)
+
+
+def _drifted_tools(conn, dependencies, field, value, at, **extra):
+    """Re-mount the family on a register whose reads drift, so the mutant tests the shipped path."""
+
+    tools = build_risk_tools(
+        dependencies=replace(dependencies, risk_api=_RegisterDrift(dependencies.risk_api, field, value, at)),
+        idempotency_store=SQLiteAIActionExecutionIdempotencyStore(conn),
+        transaction_manager=SQLiteTransactionManager(conn),
+        **extra,
+    )
+    return {tool.tool_name: tool for tool in tools}
+
+
+# -- contracts --------------------------------------------------------------------------------
+
+
+def test_the_write_tools_are_mounted_beside_the_reads() -> None:
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    for name in ("risk.create", "risk.update"):
+        tool = by_name[name]
+        assert tool.action == ("create" if name == "risk.create" else "update")
+        assert tool.resource_domain == "risk"
+        # The Gateway's proposal path, not an immediate call: a write the engineer has not approved is
+        # a refusal the family cannot negotiate around by mounting.
+        assert tool.requires_human_approval is True
+        assert canonical_permission_for(tool.tool_name) == "project.write"
+        tool.validate()
+        assert len(tool.description) <= 500, len(tool.description)
+        assert tool.input_schema["additionalProperties"] is False
+    for name in ("risk.register_read", "risk.identify"):
+        assert by_name[name].requires_human_approval is False
+
+
+def test_the_gateway_registers_the_writes_as_gated_proposals() -> None:
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    for name in ("risk.create", "risk.update"):
+        contract = register_tools_as_capabilities(CapabilityRegistry(), (by_name[name],))[0]
+        assert contract.capability_id == name
+        # Derived, not declared: "write" is what the tool's own verb means to the Gateway
+        # (_SIDE_EFFECT_MAP at qoder_capability_registration.py:32-40), and it is the same class that
+        # makes the contract revision-ordered and binds it to the proposal path.
+        assert contract.side_effect == "write", contract.side_effect
+        assert contract.revision_required is True
+        assert contract.permission == "project.write"
+        assert contract.service_binding == f"ai_action_runtime.propose:{name}"
+        assert contract.approval_mode == "human"
+
+
+def test_a_reader_cannot_prepare_a_risk_write_and_still_reads_the_register() -> None:
+    """The write grant is the one the canonical service checks (risk_application.py:172), asked here
+    before a row exists -- so a viewer loses the proposal, not just its execution."""
+
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    _seed_register(conn)
+    reader = _context(roles=frozenset({"viewer"}))
+    for name, payload in (
+        ("risk.create", dict(CREATE_PAYLOAD, risk_id="RK-NEW")),
+        ("risk.update", {"risk_id": "RK-HIGH", "expected_revision": 1, "impact": 2}),
+    ):
+        with pytest.raises(AIActionRuntimeError) as raised:
+            _answer(by_name[name], payload, context=reader)
+        assert str(raised.value) == "RISK_WRITE_NOT_AUTHORIZED", raised.value
+    listed = _answer(by_name["risk.register_read"], {}, context=reader)
+    assert "risks" in listed, sorted(listed)
+    assert "RK-NEW" not in [row["risk_id"] for row in listed["risks"]]
+
+
+def test_the_write_never_takes_scope_or_derivation_from_the_payload() -> None:
+    """tenant, project, revision, score and exposure_level are the register's or the session's. A
+    payload that tries to carry one is refused by name, and the schema says the same thing."""
+
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    for payload in (
+        dict(CREATE_PAYLOAD, tenant_id="T-2"),
+        dict(CREATE_PAYLOAD, project_id="P-2"),
+        dict(CREATE_PAYLOAD, score=12),
+        dict(CREATE_PAYLOAD, exposure_level="high"),
+        dict(CREATE_PAYLOAD, revision=9),
+        dict(CREATE_PAYLOAD, idempotency_key="mine"),
+    ):
+        with pytest.raises(ValueError) as raised:
+            by_name["risk.create"].validate_payload(payload)
+        assert str(raised.value) == "RISK_CREATE_FIELD_NOT_ALLOWED", raised.value
+    for name in ("risk.create", "risk.update"):
+        schema = by_name[name].input_schema["properties"]
+        assert "score" not in schema and "exposure_level" not in schema, sorted(schema)
+        assert schema["probability"] == {"type": "integer", "minimum": 1, "maximum": 5}
+        assert schema["category"]["enum"] == list(RISK_CATEGORIES)
+
+
+# -- create -----------------------------------------------------------------------------------
+
+
+def test_a_create_proposal_writes_one_row_and_reads_it_back() -> None:
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    answer = _answer(by_name["risk.create"], dict(CREATE_PAYLOAD))
+    assert answer["kind"] == "risk_created"
+    assert answer["writes_performed"] == 1
+    assert answer["read_back"] == {"verified": True, "revision": 1}, answer["read_back"]
+    assert answer["risk"]["risk_id"] == "RK-CRANE"
+    assert answer["risk"]["status"] == "open"  # the window's own default (routes :6799)
+    assert answer["risk"]["score"] == 12 and answer["risk"]["exposure_level"] == "high"
+    assert answer["register_contract"] == RISK_API_VERSION
+    assert answer["derived_by_register"] == ["score", "exposure_level"]
+    assert answer["provenance"]["actor_id"] == "u-owner"
+    assert answer["provenance"]["idempotency_key"] == "idem-1"
+    # The fields the request named, plus the status the tool filled with the window's own default. A
+    # field nobody sent (response_owner) and a value the register derived (score) are both absent,
+    # which is what keeps the answer the proposal's rather than a dump of the row.
+    assert answer["fields_written"] == sorted({*CREATE_PAYLOAD, "status"})
+    assert "response_owner" not in answer["fields_written"] and "score" not in answer["fields_written"]
+    assert answer["contract_version"] == RISK_WRITE_CONTRACT_VERSION
+    # The row belongs to the register, so the read tool finds it without being told it exists.
+    listed = _answer(by_name["risk.register_read"], {})
+    assert [row["risk_id"] for row in listed["risks"]] == ["RK-CRANE"]
+
+
+def test_an_id_the_register_already_holds_is_refused_before_the_proposal() -> None:
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    _seed_register(conn)
+    with pytest.raises(AIActionRuntimeError) as raised:
+        _answer(by_name["risk.create"], dict(CREATE_PAYLOAD, risk_id="RK-HIGH"))
+    assert str(raised.value) == "RISK_ALREADY_EXISTS", raised.value
+    listed = _answer(by_name["risk.register_read"], {})
+    assert len([r for r in listed["risks"] if r["risk_id"] == "RK-HIGH"]) == 1
+
+
+def test_the_register_owns_the_rating_range_and_names_its_own_refusal() -> None:
+    """1..5 is ``_rating``'s rule (risk_persistence.py:82-85). The tool checks only that a rating
+    arrived as an integer, so an out-of-range value reaches the service and comes back under the
+    service's code instead of a paraphrase of it."""
+
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    for key, code in (("probability", "INVALID_RISK_PROBABILITY"), ("impact", "INVALID_RISK_IMPACT")):
+        with pytest.raises(AIActionRuntimeError) as raised:
+            _answer(by_name["risk.create"], dict(CREATE_PAYLOAD, **{key: 7}))
+        assert str(raised.value) == code, raised.value
+    for shape in ("4", 4.0, True):
+        with pytest.raises(ValueError) as raised:
+            by_name["risk.create"].validate_payload(dict(CREATE_PAYLOAD, probability=shape))
+        assert str(raised.value) == "RISK_CREATE_RATING_INVALID", raised.value
+    for field, value, code in (
+        ("category", "weather", "INVALID_RISK_CATEGORY"),
+        ("response_strategy", "ignore", "INVALID_RISK_STRATEGY"),
+    ):
+        with pytest.raises(AIActionRuntimeError) as raised:
+            _answer(by_name["risk.create"], dict(CREATE_PAYLOAD, risk_id=f"RK-{field}", **{field: value}))
+        assert str(raised.value) == code, raised.value
+    assert [row["risk_id"] for row in _answer(by_name["risk.register_read"], {})["risks"]] == []
+
+
+def test_a_closure_without_a_note_and_a_backwards_date_are_the_stores_refusals() -> None:
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    with pytest.raises(AIActionRuntimeError) as raised:
+        _answer(by_name["risk.create"], dict(CREATE_PAYLOAD, status="closed"))
+    assert str(raised.value) == "RISK_CLOSURE_NOTE_REQUIRED", raised.value
+    with pytest.raises(AIActionRuntimeError) as raised:
+        _answer(by_name["risk.create"], dict(
+            CREATE_PAYLOAD, response_due_date=(AS_OF - timedelta(days=30)).isoformat()))
+    assert str(raised.value) == "RISK_DATE_ORDER_INVALID", raised.value
+    assert _answer(by_name["risk.register_read"], {})["risks"] == []
+
+
+def test_a_replayed_create_is_refused_by_the_id_and_protected_by_the_key() -> None:
+    """Two layers, both measured: the tool's scope check sees the id it was asked to add, and under it
+    the register keys the row by the proposal's idempotency key, so a matching fingerprint re-reads the
+    stored row (risk_persistence.py:371-379) and a different one refuses."""
+
+    conn = sqlite3.connect(":memory:")
+    by_name, dependencies = _tools(conn)
+    first = _answer(by_name["risk.create"], dict(CREATE_PAYLOAD))
+    assert first["risk"]["revision"] == 1
+    with pytest.raises(AIActionRuntimeError) as raised:
+        _answer(by_name["risk.create"], dict(CREATE_PAYLOAD))
+    assert str(raised.value) == "RISK_ALREADY_EXISTS", raised.value
+    mirror = Risk(
+        tenant_id=TENANT_ID, project_id=PROJECT_ID, risk_id="RK-CRANE",
+        title=CREATE_PAYLOAD["title"], description="", category="resource", status="open",
+        probability=4, impact=3, response_strategy="mitigate", owner="u-owner",
+        date_identified=AS_OF.isoformat(),
+    )
+    replay = dependencies.risk_api.create_risk(
+        mirror, idempotency_key="idem-1", context=_admin_context(), actor_id="u-owner", occurred_at=NOW)
+    assert (replay["revision"], replay["risk_id"]) == (1, "RK-CRANE"), replay
+    reuse = dependencies.risk_api.create_risk(
+        replace(mirror, title="A different risk under the same key"),
+        idempotency_key="idem-1", context=_admin_context(), actor_id="u-owner", occurred_at=NOW)
+    assert reuse["code"] == "RISK_IDEMPOTENCY_KEY_REUSE", reuse
+    assert reuse["category"] == "conflict", reuse
+    tool = by_name["risk.create"]
+    validated = dict(tool.validate_payload(dict(CREATE_PAYLOAD, risk_id="RK-BLANK")))
+    proposal = AIActionProposal(
+        tenant_id=TENANT_ID, project_id=PROJECT_ID, proposal_id="prop-1", tool_name=tool.tool_name,
+        action=tool.action, requires_human_approval=tool.requires_human_approval,
+        requested_by="u-owner", project_revision_id="0", resource_domain="risk")
+    proposal.validate()
+    # The key is the proposal's, never a fresh one, and the register refuses a blank one by name.
+    with pytest.raises(AIActionRuntimeError) as raised:
+        tool.execute(validated, proposal, "", _context())
+    assert str(raised.value) == "INVALID_RISK_IDEMPOTENCY_KEY", raised.value
+    assert [row["risk_id"] for row in _answer(by_name["risk.register_read"], {})["risks"]] == ["RK-CRANE"]
+
+
+def test_a_proposal_made_for_another_session_is_refused_at_execution() -> None:
+    """validate_scope and execute both take a context, and a proposal that was prepared under one
+    project cannot be executed under another -- the check is the family's own, before any read."""
+
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    tool = by_name["risk.create"]
+    context = _context()
+    payload = dict(tool.validate_payload(dict(CREATE_PAYLOAD)))
+    proposal = AIActionProposal(
+        tenant_id=TENANT_ID, project_id=PROJECT_ID, proposal_id="prop-1", tool_name=tool.tool_name,
+        action=tool.action, requires_human_approval=tool.requires_human_approval,
+        requested_by="u-owner", project_revision_id="0", resource_domain="risk")
+    proposal.validate()
+    with pytest.raises(AIActionRuntimeError) as raised:
+        tool.execute(payload, proposal, "idem-9", _context(project_id="P-2"))
+    assert str(raised.value) == "RISK_TOOL_SCOPE_MISMATCH", raised.value
+    assert _answer(by_name["risk.register_read"], {})["risks"] == []
+
+
+# -- update -----------------------------------------------------------------------------------
+
+
+def test_an_update_advances_the_revision_and_leaves_unnamed_fields_alone() -> None:
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    _seed_register(conn)
+    before = next(r for r in _answer(by_name["risk.register_read"], {})["risks"]
+                  if r["risk_id"] == "RK-GAP")
+    answer = _answer(by_name["risk.update"], {
+        "risk_id": "RK-GAP", "expected_revision": before["revision"],
+        "response_owner": "u-response-new", "reason": "Owner named at the weekly review."})
+    assert answer["kind"] == "risk_updated"
+    assert answer["fields_written"] == ["response_owner"]
+    assert answer["revision_before"] == 1 and answer["revision_after"] == 2
+    assert answer["read_back"] == {"verified": True, "revision": 2}
+    assert answer["reason"] == "Owner named at the weekly review."
+    assert "response_due_date" in answer["unchanged_fields"]
+    assert len(answer["unchanged_fields"]) == 12, answer["unchanged_fields"]
+    after = next(r for r in _answer(by_name["risk.register_read"], {})["risks"]
+                 if r["risk_id"] == "RK-GAP")
+    assert after["response_owner"] == "u-response-new"
+    for key in ("title", "category", "probability", "impact", "owner", "date_identified",
+                "response_due_date", "response_strategy", "status", "closure_note"):
+        assert after[key] == before[key], key
+    # RK-GAP sits at 2x3; a response owner changes nothing about the derivation.
+    assert after["score"] == before["score"] == 6
+
+
+def test_a_rating_patch_reaches_the_row_it_was_read_for() -> None:
+    """The regression this slice found in its own probe: a rating is an int, and the field loop that
+    trims text must not trim it. Score follows because the register derives it, not because the
+    assistant recomputed anything."""
+
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    _answer(by_name["risk.create"], dict(CREATE_PAYLOAD))
+    before = next(r for r in _answer(by_name["risk.register_read"], {})["risks"]
+                  if r["risk_id"] == "RK-CRANE")
+    assert (before["probability"], before["impact"], before["score"]) == (4, 3, 12)
+    answer = _answer(by_name["risk.update"], {
+        "risk_id": "RK-CRANE", "expected_revision": 1, "probability": 5, "impact": 2})
+    assert answer["fields_written"] == ["impact", "probability"]
+    assert answer["revision_after"] == 2
+    assert answer["risk"]["score"] == 10 and answer["risk"]["exposure_level"] == "high"
+    after = next(r for r in _answer(by_name["risk.register_read"], {})["risks"]
+                 if r["risk_id"] == "RK-CRANE")
+    assert (after["probability"], after["impact"], after["score"]) == (5, 2, 10)
+    assert after["title"] == before["title"]
+    for shape in ("4", 4.0, True):
+        with pytest.raises(ValueError) as raised:
+            by_name["risk.update"].validate_payload(
+                {"risk_id": "RK-CRANE", "expected_revision": 2, "impact": shape})
+        assert str(raised.value) == "RISK_UPDATE_RATING_INVALID", raised.value
+    # A blanked text field is the register's refusal, named by the field it owns.
+    with pytest.raises(AIActionRuntimeError) as raised:
+        _answer(by_name["risk.update"], {"risk_id": "RK-CRANE", "expected_revision": 2,
+                                         "responsible_manager": "   "})
+    assert str(raised.value) == "INVALID_RISK_MANAGER", raised.value
+
+
+def test_a_row_the_window_edited_makes_the_proposal_stale_before_it_is_written() -> None:
+    conn = sqlite3.connect(":memory:")
+    by_name, dependencies = _tools(conn)
+    _seed_register(conn)
+    row = next(r for r in _answer(by_name["risk.register_read"], {})["risks"]
+               if r["risk_id"] == "RK-HIGH")
+    moved = dependencies.risk_api.update_risk(
+        replace(_row_to_risk(row), response_owner="u-somewhere-else"),
+        expected_revision=row["revision"], context=_admin_context(), actor_id="u-owner",
+        occurred_at=NOW, reason="Window edit")
+    assert moved.get("code") is None, moved
+    with pytest.raises(AIActionRuntimeError) as raised:
+        _answer(by_name["risk.update"], {"risk_id": "RK-HIGH", "expected_revision": 1, "impact": 3})
+    assert str(raised.value) == "RISK_REVISION_CONFLICT", raised.value
+    stored = next(r for r in _answer(by_name["risk.register_read"], {})["risks"]
+                  if r["risk_id"] == "RK-HIGH")
+    assert stored["revision"] == 2 and stored["response_owner"] == "u-somewhere-else"
+    assert stored["impact"] == 5, "the refused assistant edit must not have landed"
+
+
+def test_the_revision_guard_refuses_a_shape_it_cannot_send() -> None:
+    """Copied from the window's own guard (project_lifecycle_routes.py:6859-6864), which refuses a
+    boolean or a non-integer revision before it calls the service, and does not coerce a digit string."""
+
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    _seed_register(conn)
+    for shape, code in (("1", "INVALID_EXPECTED_RISK_REVISION"), (1.0, "INVALID_EXPECTED_RISK_REVISION"),
+                        (True, "INVALID_EXPECTED_RISK_REVISION"), (None, "RISK_UPDATE_FIELD_REQUIRED"),
+                        ("", "RISK_UPDATE_FIELD_REQUIRED")):
+        with pytest.raises(ValueError) as raised:
+            by_name["risk.update"].validate_payload(
+                {"risk_id": "RK-HIGH", "expected_revision": shape, "impact": 3})
+        assert str(raised.value) == code, (shape, raised.value)
+    with pytest.raises(ValueError) as raised:
+        by_name["risk.update"].validate_payload({"expected_revision": 1, "impact": 3})
+    assert str(raised.value) == "RISK_UPDATE_FIELD_REQUIRED", raised.value
+
+
+def test_a_status_jump_the_register_forbids_is_refused_before_the_write() -> None:
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    _seed_register(conn)
+    closed = next(r for r in _answer(by_name["risk.register_read"], {})["risks"]
+                  if r["risk_id"] == "RK-CLOSED")
+    assert closed["status"] == "closed"
+    for target in ("monitoring", "mitigating"):
+        with pytest.raises(AIActionRuntimeError) as raised:
+            _answer(by_name["risk.update"], {
+                "risk_id": "RK-CLOSED", "expected_revision": closed["revision"], "status": target})
+        assert str(raised.value) == "RISK_STATUS_TRANSITION_INVALID", (target, raised.value)
+    # The one jump the published map allows (closed -> open) writes, and the answer carries the map.
+    reopened = _answer(by_name["risk.update"], {
+        "risk_id": "RK-CLOSED", "expected_revision": closed["revision"], "status": "open"})
+    assert reopened["kind"] == "risk_updated" and reopened["revision_after"] == 2
+    assert reopened["fields_written"] == ["status"]
+    assert reopened["status_transitions"] == {
+        status: sorted(targets) for status, targets in RISK_STATUS_TRANSITIONS.items()}
+    closing = _answer(by_name["risk.update"], {
+        "risk_id": "RK-HIGH", "expected_revision": 1, "status": "closed",
+        "closure_note": "Retired after the design review."})
+    assert closing["kind"] == "risk_updated" and closing["revision_after"] == 2
+
+
+def test_a_close_without_a_note_is_refused_and_a_note_already_on_the_row_is_enough() -> None:
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    _seed_risk(_dependencies(conn), "RK-TWO", status="open", probability=2, impact=2)
+    with pytest.raises(AIActionRuntimeError) as raised:
+        _answer(by_name["risk.update"], {"risk_id": "RK-TWO", "expected_revision": 1, "status": "closed"})
+    assert str(raised.value) == "RISK_CLOSURE_NOTE_REQUIRED", raised.value
+    first = _answer(by_name["risk.update"], {
+        "risk_id": "RK-TWO", "expected_revision": 1, "status": "closed",
+        "closure_note": "Hazard cleared and inspected."})
+    assert first["revision_after"] == 2
+    reopened = _answer(by_name["risk.update"], {
+        "risk_id": "RK-TWO", "expected_revision": 2, "status": "open"})
+    assert reopened["revision_after"] == 3
+    # The rule reads the merged row: a note the register still holds closes it again unaided.
+    closed_again = _answer(by_name["risk.update"], {
+        "risk_id": "RK-TWO", "expected_revision": 3, "status": "closed"})
+    assert closed_again["revision_after"] == 4
+    assert closed_again["risk"]["closure_note"] == "Hazard cleared and inspected."
+
+
+def test_an_update_that_names_nothing_the_register_stores_is_refused() -> None:
+    conn = sqlite3.connect(":memory:")
+    by_name, _ = _tools(conn)
+    _seed_register(conn)
+    for payload, code in (
+        ({"risk_id": "RK-HIGH", "expected_revision": 1}, "RISK_UPDATE_NOTHING_TO_CHANGE"),
+        ({"risk_id": "RK-HIGH", "expected_revision": 1, "score": 20}, "RISK_UPDATE_FIELD_NOT_ALLOWED"),
+        ({"risk_id": "RK-HIGH", "expected_revision": 1, "revision": 2},
+         "RISK_UPDATE_FIELD_NOT_ALLOWED"),
+    ):
+        with pytest.raises(ValueError) as raised:
+            by_name["risk.update"].validate_payload(payload)
+        assert str(raised.value) == code, (payload, raised.value)
+
+
+# -- the guards that watch the write happen ----------------------------------------------------
+
+
+def test_a_create_read_back_that_disagrees_fails_closed() -> None:
+    """The row was written; the assistant cannot show a row it cannot re-read the same way. Drifting
+    the title on the second read is the only way to see the comparison run, so the mutant also proves
+    the row stayed a single row."""
+
+    conn = sqlite3.connect(":memory:")
+    by_name, dependencies = _tools(conn)
+    drifted = _drifted_tools(conn, dependencies, "title", "drifted elsewhere", 2)
+    with pytest.raises(AIActionRuntimeError) as raised:
+        with SQLiteTransactionManager(conn).transaction():
+            _answer(drifted["risk.create"], dict(CREATE_PAYLOAD))
+    assert str(raised.value) == "RISK_REGISTER_READ_BACK_FAILED", raised.value
+    # Run inside the boundary the Gateway uses for an executed proposal (AIActionRuntime._transaction
+    # at ai_action_runtime.py:555-556, taken around the call at :619) and the refusal unwinds the
+    # INSERT on its way out -- SQLiteTransactionManager.transaction rolls back at transactions.py:73.
+    # So a write the assistant could not confirm leaves no row behind for the window to trust.
+    assert _answer(by_name["risk.register_read"], {})["risks"] == []
+    # Control: the same journey on an undrifted register writes, under the same proposal key.
+    assert _answer(by_name["risk.create"], dict(CREATE_PAYLOAD))["kind"] == "risk_created"
+
+
+def test_an_update_read_back_that_disagrees_fails_closed() -> None:
+    """Three reads touch the row on the update journey (scope, merged, re-read); only the last one
+    drifting proves the guard watches the write rather than the pre-check."""
+
+    conn = sqlite3.connect(":memory:")
+    by_name, dependencies = _tools(conn)
+    _answer(by_name["risk.create"], dict(CREATE_PAYLOAD))
+    drifted = _drifted_tools(conn, dependencies, "status", "monitoring", 3)
+    with pytest.raises(AIActionRuntimeError) as raised:
+        _answer(drifted["risk.update"], {
+            "risk_id": "RK-CRANE", "expected_revision": 1, "status": "mitigating"})
+    assert str(raised.value) == "RISK_REGISTER_READ_BACK_FAILED", raised.value
+
+
+def test_an_update_whose_re_read_revision_did_not_move_fails_closed() -> None:
+    """A write that reports success and a row that still carries the old revision is the worst answer
+    the family could give, so the envelope refuses it even when every patched field agrees."""
+
+    conn = sqlite3.connect(":memory:")
+    by_name, dependencies = _tools(conn)
+    _answer(by_name["risk.create"], dict(CREATE_PAYLOAD))
+    frozen = _drifted_tools(conn, dependencies, "revision", 1, 3)
+    with pytest.raises(AIActionRuntimeError) as raised:
+        _answer(frozen["risk.update"], {
+            "risk_id": "RK-CRANE", "expected_revision": 1, "status": "mitigating"})
+    assert str(raised.value) == "RISK_REVISION_DID_NOT_ADVANCE", raised.value
+
+
+# -- composition ------------------------------------------------------------------------------
+
+
+def test_the_risk_writes_reach_the_preview_composition(tmp_path) -> None:
+    """Composition only. ``_assistant`` builds every grant with ``operation="read"`` (:887), so an
+    executed write journey needs that grant to follow the tool's action first -- which is the
+    assistant-turn file's work, not this fixture's."""
+
+    runtime, _, _ = _assistant(tmp_path, RISK_TOOL_NAMES)
+    try:
+        names = {tool.tool_name for tool in runtime.ai_action_tools}
+        assert {"risk.create", "risk.update"} <= names, sorted(names)
+        for tool in runtime.ai_action_tools:
+            if tool.tool_name in {"risk.create", "risk.update"}:
+                assert tool.requires_human_approval is True
+    finally:
+        _close(runtime)

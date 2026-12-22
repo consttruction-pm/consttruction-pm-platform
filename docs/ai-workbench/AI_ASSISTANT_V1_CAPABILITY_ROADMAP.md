@@ -537,7 +537,7 @@ merged 2026-12-16 05:19:25Z. Tested head `b860e7258` (this unit + main `586d860c
   through step 61 (2026-12-18), then `compliance` and the `checker` the risk tools read
   through step 63 (2026-12-18, recorded under `check_compliance` above) — one
   `ProjectCheckerService` object, composed over the deployment's own connection, is handed to
-  `build_risk_dependencies` (`src/construction_pm/deployment/production_runtime.py:1697`, whose `checker=`
+  `build_risk_dependencies` (`src/construction_pm/deployment/production_runtime.py:1698`, whose `checker=`
   keyword at `:1701` carries that same object), so
   `risk.identify` no longer takes the `RISK_CHECKER_SERVICE_NOT_COMPOSED` branch on that backend.
   The proof is the composition seam itself — `tests/test_ai_action_compliance_tools.py` builds the
@@ -1736,7 +1736,7 @@ transport table's `production_composition.py:1007-1053`, which never held the MC
   closing it needs a job-status read id, which is a new capability rather than a wire; (3) a `str`-typed
   revision is refused before submission rather than normalised, because the register's single-flight
   fingerprint hashes a number and a string would queue a run the operator's own click does not recognise
-  (`:736-745`, `http/project_lifecycle_routes.py:10958`); (4) the Arabic vocabulary cost above; (5) closed by
+  (`:736-745`, `http/project_lifecycle_routes.py:11131` on the turn door, `:11319` on the execute door); (4) the Arabic vocabulary cost above; (5) closed by
   the landing below, and only by it: #2690 merged as squash `ffbed0a2b` with all nine check rows green on the
   pinned head, and the tree equality proved. The status word does not move on that account — gap 6 is what
   holds `LIVE_VERIFIED`, and a merge does not boot a runtime.
@@ -1922,7 +1922,7 @@ The census armed on that head reported **5** green rows and three red ones — `
 `test (3.13)`, one workflow run (51044008861) with one failing statement in each:
 `tests/test_ai_action_schedule_tools.py::test_the_preview_composition_registers_the_comparison_read`, at
 `1 failed, 12236 passed, 27 skipped` (1089.13s, 1121.72s, 611.29s). That test pins the whole booted preview
-catalog — the count assertion sat at `tests/test_ai_action_schedule_tools.py:774` — and it is the only assertion
+catalog — the count assertion sat at `tests/test_ai_action_schedule_tools.py:774` then and at `:779` here — and it is the only assertion
 on the tree that counts the composition instead of naming an id, which is precisely what this family's mount
 changes. The set it printed was the **63** the record above already carries, and the failure was reproduced
 locally before anything was edited (`1 failed in 52.82s`). The pin moved in `13bec659a`, where the comment now
@@ -1930,7 +1930,7 @@ says the number snapshots the whole catalog and is bumped by whichever family ad
 family's own claim stays the presence assertion above it. Nothing else on the tree pins a composition total: the
 capability-registration set (`tests/test_qoder_capability_registration.py:117-121`) is read over three tools the
 test builds by hand at `:105-109`, the risk tests derive theirs from `RISK_TOOL_NAMES`
-(`tests/test_ai_action_risk_tools.py:223`, with `:930` and `:1058` as subset reads), the deployed wiring test
+(`tests/test_ai_action_risk_tools.py:228` on this tree, `:223` on the one that record was written against, with `:939` and `:1067` as the subset reads that were `:930` and `:1058`), the deployed wiring test
 counts how often one id appears rather than the catalog
 (`tests/architecture/test_production_runtime_cost_wiring.py:342`), and the document family reads a subset
 (`tests/test_ai_action_document_tools.py:758`).
@@ -1962,3 +1962,288 @@ error the citation rule exists to catch — arithmetic written where history was
 CI is re-armed on the head this commit produces, with the same census instrument whose red path is already
 proven: it exited 1 naming the three jobs above on `70387fee0` instead of reporting the green it later has to
 certify, so a `CI_CENSUS verdict=PASS` line is a state that instrument cannot reach by accident.
+
+### Landing proof for #2707 (2026-12-22)
+
+The gate was the census, not a watch: on `26e1ba0da` — the head after the third `origin/main` sync, whose
+paths are disjoint from main's — `CI_CENSUS verdict=PASS rows=8 success=8 failure=0`. The merge ran behind a
+live guard (`guard_2707.py`) that re-fetched `origin/main` and required it to still be
+`001d260ac`, required `pulls/2707 .head.sha` to still be `26e1ba0da`, required `state == open` and exactly
+**1** open PR carrying that head, and only then ran
+`gh pr merge 2707 --squash --match-head-commit 26e1ba0da…`. It printed
+`live_main=001d260ac expected=001d260ac match=True`, `checks rows=8 unfinished=[] red=[]`, merge rc 0, and the
+read-back `{merged: true, state: closed, merge_commit_sha: 26225e172f…}` — so main's tip is the squash.
+
+`land_proof_v2.py` decided the claim, with its exit code taken directly rather than behind a pipe. All of it
+PASS at exit 0: `my_delta=19 landed_delta=19` with `only_in_landed=[] only_in_mine=[]`; **zero** blob
+differences across the 19 shared paths between `head` and `squash`; `squash^{tree}` = `66be6d4c83` equals
+`merge-tree --write-tree pre head`, so the landed content is the predicted content;
+`head_is_ancestor_of_squash=False`, which is what a squash means; `squash_lines=+2273/-57`.
+
+Two defects in the *instrument* are the real finding of this landing, and both came from a red run rather
+than from review. The first script computed `FAIL` on a correct landing: it took `git rev-parse SQ^{tree}`
+and got a commit oid, and its deltas came back empty, because the local clone had not fetched the squash's
+objects — the guard fetched `main` only. Git wrote its complaint to stderr, the script read stdout, and the
+verdict was printed anyway. A proof that cannot distinguish "the landing differs" from "git could not answer"
+is not a proof, so every read in the second script is checked for a clean exit and a non-empty answer before
+it is used, and it refuses on `GIT_READ_FAILED`, `REF_UNRESOLVED` and `EMPTY_DELTA` instead. Two further
+defects surfaced while hardening it: `<sha>{commit}` is not peel syntax (only `<sha>^{commit}` is), and
+`<rev>:<path>^{blob}` fails because a path revision already resolves to a blob oid.
+
+The second defect was worse because it was silent. The first script's wrong-head control was `HEAD~1`, and
+for a merge head that is the first parent — the same file contents — so the control compared equal bytes and
+reported zero mismatches whether or not the comparison worked. A vacuous control is how a false PASS gets
+filed. The wrong head is an argument now, and the proof refuses to certify unless it actually finds
+mismatches — which this landing demonstrated twice over, because the first parent is exactly the commit the
+refused control names.
+
+Four re-runs of the same instrument on the same four shas, so the figures above are reproducible rather than
+a transcript (the two content controls bite in every one of them: `control_planted_path verdict=FAIL
+detected=True` for a path planted into the landed set, `control_dropped_path verdict=FAIL detected=True` for a
+shared path dropped from it): wrong head `0616b4add` (the CI round-2 certified head, i.e. the branch before the third sync) →
+`checked=19 mismatches=0 detected=False`, verdict `LANDING_PROOF verdict=PASS controls=VACUOUS`, **exit 1** —
+the proof refuses to certify on a control that cannot bite, even though the landing itself is sound. Wrong
+heads `fe94722f5` → `mismatches=7`, `106a26d0a` → `mismatches=3`, `a6f945d7b` → `mismatches=7`, each with
+`controls=ok` and exit 0. `0616b4add` returning zero is not a bug in the control: the sync commit `26e1ba0da`
+touched none of this PR's 19 paths, so its own files are byte-identical there, and only a head from before
+`13bec659a` (the catalog-pin fix) or `fe94722f5` (the citation re-pin) differs on them.
+
+The next branch — `feat/ai-assistant-risk-writes-2026-12-22`, the risk register's writes — was cut from
+`26225e172` rather than from a remembered main, and the remote branch `feat/ai-assistant-cost-read-2026-12-22`
+was deleted after the read-back confirmed the squash, so no future leg can silently start on pre-landing
+content.
+
+
+## Delivery record — `risk.create` / `risk.update` (2026-12-22)
+
+**PR:** #2725, `https://github.com/consttruction-pm/consttruction-pm-platform/pull/2725`. The branch is
+`feat/ai-assistant-risk-writes-2026-12-22`, cut from `26225e172` — the squash `main` carries after #2707 — so
+the slice starts on the tree that already composes `cost.read` rather than on a remembered main. The head this
+record ships in moved twice more than the draft expected — `ab6548a5b` for the seven-commit batch, then
+`a3a304a0f` for the five that landed while this text was being written — which is why the gate on it is a census
+of check runs for one pinned SHA rather than a `gh pr checks --watch` exit code. Two commits carry the work before
+the docs: the code commit `171e5445b` (**6** paths,
+`1446 insertions(+), 14 deletions(-)`) and the three documentation pages in `1125140c5`, preceded by
+`4a60cbdc5`, which files the #2707 landing proof that could only be written after that merge.
+
+- Canonical authority: the register the Risks window already mounts. The two writes join the family inside the
+  one existing call — `ai_action_tool_registry.py:697-708` composes four ids under a single
+  `if risks is not None:` with no write filter — over `RiskApplicationService`, so no second repository and no
+  SQL appears in the assistant layer and an assistant answer cannot disagree with a window edit about a rating.
+  The deployed runtime is the same story: `build_risk_dependencies(` is called once at
+  `deployment/production_runtime.py:1697`, the bag is handed to the one `build_ai_action_tools(` at `:1884`
+  through the `risks=` keyword at `:1919`, and nothing in that path filters by side effect.
+- Contract, read off the module rather than asserted from the table: `ai-risk-write.v1`
+  (`ai_action_risk_tools.py:1584`), fourteen create fields (`:1589`) of which eight are required (`:1598`) and
+  thirteen are patchable (`:1596`), the missing-set computed at `:1712`. An accepted answer is the register's own
+  row inside an eleven-key envelope (`:1671-1693`), the row being seventeen fields plus its own
+  `contract_version` in `risk_api.py:173-192` — which is why `score` and `exposure_level` arrive already computed
+  and are named again by `derived_by_register` as the register's arithmetic. A create adds three envelope keys
+  (`fields_written`, `idempotency_key_source`, `revision_after`, at `:1794-1798`), an update five (`:1957-1963`). Refusals are the canonical service's, measured not transcribed:
+  a duplicate id is a plain `RiskPersistenceError` filed as `validation` / `RISK_ALREADY_EXISTS` and answered
+  **400** by the window through `_risk_reply` (`http/project_lifecycle_routes.py:6775-6786`), a viewer asking
+  for a write is `authorization` / `RISK_PERMISSION_DENIED` (403), a blank key is
+  `INVALID_RISK_IDEMPOTENCY_KEY`, a reused key on a different body is `RISK_IDEMPOTENCY_KEY_REUSE`, a stale
+  revision is a `conflict` with `retryable=True` — the one refusal that asks to be retried — and an illegal
+  status move is refused by the register's own `RISK_STATUS_TRANSITIONS` with the allowed set named back. A
+  refused write leaves nothing behind because `SQLiteTransactionManager.transaction()` rolls back on the
+  exception (`backend_p0/transactions.py:71-73`), which the family's three read-back witnesses drive inside a
+  transaction and then read the register empty.
+- The defect this slice found was in its own validator, and it is the reason the family's rating test exists:
+  `risk.update` called `.strip()` on every patched field, so `{"impact": 4}` — a rating, which the register
+  stores as an int — raised `'int' object has no attribute 'strip'`. Ratings are assigned, text is stripped, and
+  a non-string outside the rating set is refused as `RISK_UPDATE_TEXT_FIELD_INVALID` (`:1873-1881`), with
+  `RISK_UPDATE_RATING_INVALID` ahead of it so a bool cannot read as the int 1.
+- Composition, measured on this tree by booting rather than counting a table: connector **57** — its own stderr
+  prints `cubi-mcp: 57 capabilities registered` — with the bucket census `form_* 26`, `report.* 7`,
+  Table E families **15**, `document.* 3`, `knowledge.* 3`, `audit.read`, `cost.read`, `project.comparison`, and
+  its `side_effect` census **nine writes of 57**, six of them `form_*`: `risk.create` and `risk.update` join
+  `report.run` as the only writes the connector carries outside the form tools. Each registered write contract
+  came off the same snapshot: `project.write`, `side_effect=write`, `approval_mode=human`,
+  `revision_required=True`, `service_binding=ai_action_runtime.propose:<id>`, `supported_hosts=('qoder',
+  'internal')`. Preview **65** by `runtime.ai_tool_names`, each risk id counted exactly once,
+  `requires_human_approval` True on the writes and False on the reads. Production **87** by keyword arithmetic
+  over the 85 the cost record carries, labelled as arithmetic because no `P6_TEST_POSTGRES_DSN` exists on this
+  host. Per-account discovery also moves on one side only: the grants ride `project.write`
+  (`qoder_capability_registration.py:186` and `:189`), which the write bundle carries
+  (`application/authorization.py:200`) and the read bundle does not (`:190-196`), so a write-level member
+  discovers **54 of 57** and a read-level member **48 of 57** — denominator up, numerator not, which is the
+  arithmetic shape of a capability withheld rather than absent, and still arithmetic rather than a discovery run.
+- Routing, in ten languages: eleven new functions covering **34** ids of the language module's **486** (it was
+  452 before this slice, and the whole file passes: `486 passed in 745.88s`). Persian, German, Spanish, Russian
+  and Chinese reach the write far enough to be asked for its eight fields in the user's own language; English,
+  Turkish, French and Hindi do not, because `risk` is itself an `analyze` cue so `risk.identify` scores the same
+  27 as `risk.create` and the tie is settled by which candidate can run (`resolver.py:812-835`) — the read needs
+  nothing and the write needs eight, so the read wins as the single runnable leader. Arabic is the tenth and
+  answers neither way: `RISK_CREATE_OUTCOMES["ar"]` is `AMBIGUOUS`, so the engine offers a choice where the other
+  four offer a read, and no fields are asked for there either. Nine of the ten update
+  sentences say *close*, and no vocabulary in this engine maps *close* to `update`. Both halves are gap 13 of
+  `ASSISTANT_TOOL_REGISTRY.md`, and the repair — a parameter-satisfaction rule in the tie-break — is deliberately
+  not attempted in this slice because the same tie-break is what the `cost.read`, `schedule.*` and progress
+  routing tests lean on. What the writes do move, they move correctly: "show the risk register" used to resolve
+  `schedule.health_summary` outright and now asks between three, and "change the response owner of RK-CRANE"
+  grows from two options to three with `/risk.update` among them.
+- A vocabulary row was mounted, measured, and removed. `tool_signature` already appends
+  `_VERB_OF_REGISTRY_ACTION.get(action, "read")` for every tool (`lexicon.py:941`), the registry actions are
+  `create` and `update`, and the +6 subject bonus comes from the tool's own name (`resolver.py:258-264`), so the
+  two `TOOL_HINTS` rows changed no status, code, command or payload across the twenty family sentences — proved
+  in two separate processes, because the first attempt popped the hints after warming `_SUBJECT_CACHE` and so
+  compared a warm cache with itself. `lexicon.py` therefore carries no risk row; `gap 14` records the finding and
+  `test_a_hint_row_for_the_writes_would_change_nothing` keeps it alive as a mutant that asserts 52 rows patched
+  against 50 restored. This is the inverse of the cost slice, whose hint rows are load-bearing and stay.
+- Tests, per leg and never summed, each exit 0 on the tree of `1125140c5` plus this record's documentation-only
+  edits: risk family unit **46** in 85.09s, schedule
+  family **52** in 100.38s (the leg whose preview pin this slice moved 63 → 65), plugin package **22** in 48.25s,
+  MCP composition with capability registration **27** in 65.26s, tool contracts **25** in 36.24s, assistant turn
+  with orchestration **25** in 119.45s, the language engine's whole file **486** in 745.88s, and the widened
+  merged gate — risk tools, language engine, registry, schedule family and
+  `tests/architecture` — **696** in 1123.15s, one process holding all five files at once rather than four sums.
+- Negative controls, each restoring its file byte-for-byte with the digest compared after the write-back:
+  `approval_off` (the write prepared with `requires_human_approval=False`) turns **4** of the risk unit red;
+  `validator_bug` (the int `.strip()` defect restored) **3**; `family_name_dropped` (one id out of
+  `RISK_TOOL_NAMES`) **1**; `writes_filtered` (the two writes filtered out of the registry's `extend`) **4**
+  across the risk and schedule files, which is the leg that pins the preview catalog at 65. `grant_removed`
+  — deleting `"risk.create": "project.write"` — was **vacuous** on its first attempt: `tests/test_qoder_capability_registration.py`
+  stayed green at **13** because that file builds synthetic tool definitions and never consults
+    The same mutant bites twice more, and the second of the two refutes a claim this record first made.
+  Against `tests/architecture/test_ai_action_tool_contracts.py`: **1 failed, 22 passed, 2 errors** with
+  `ValueError: CUBI_CAPABILITY_PERMISSION_UNMAPPED:risk.create`, the file green again at **25** once restored.
+  Against the family leg itself: **3 failed, 43 passed in 89.87s**, the failures named
+  `test_the_connector_qoder_launches_discovers_the_risk_family`,
+  `test_the_write_tools_are_mounted_beside_the_reads` and
+  `test_the_gateway_registers_the_writes_as_gated_proposals`, the leg green again at **46 passed in 71.88s**
+  with the file restored byte-for-byte (`restored=True status_clean=True`). The raise is at
+  `qoder_capability_registration.py:226` inside `canonical_permission_for`, so the lookup is fail-closed rather
+  than defaulted. The vacuity was therefore a file-scoping error of mine — I chose the mutant's scope by the
+  *name* of the file (`test_qoder_capability_registration.py` converts synthetic tool definitions and never
+  imports the map) instead of by where the assertion lives (`tests/test_ai_action_risk_tools.py:236` pins
+  `canonical_permission_for(read) == "project.read"`, `:1194` pins the write to `project.write`) — and not a
+  harness gap: the leg that boots the connector the assistant actually ships does pin the grant map. What the
+  first scope still shows is a real, smaller gap: no leg under the name `test_qoder_capability_registration.py`
+  reads `CANONICAL_CAPABILITY_PERMISSIONS` at all, so that file's **13** green tests are not the witness anyone
+  would look for, and pointing one at the map is a candidate id for the next unit. The first attempt's green
+  line is reported here rather than quietly replaced.
+- The merge that landed under this record: `origin/main` took seven commits after `26225e172` (#2706, #2712
+  through #2718) while the branch was open, none of them on a path this slice edits — the two
+  `git diff --name-only` sets against `26225e172` are disjoint — so `ab6548a5b` merges clean. It still moves
+  every `http/project_lifecycle_routes.py` coordinate sixteen lines down, which re-pins `_risk_reply` to
+  `:6791-6802` in the registry's prose, in its `#L` fragment and in the module comment at
+  `ai_action_risk_tools.py:1747`. The same commit `0747c8265` corrects a coordinate that was wrong *before*
+  the merge rather than moved by it: the schedule paragraph cited `:10958` for `str(context.revision)`, and
+  `:10958` is `params = parse_qs(route.query)` on both trees; the two sites that hold the quoted text are the
+  assistant-turn context (`:11090` merged, `:11074` on the base) and the `/ai/actions/…/execute` context
+  (`:11278`). A shift of that kind is invisible to both instruments — the sweep reads `#L` fragments only, and
+  a prose cite that lands on a real line of a real file is not drift — so `:6791`, `:6802`, `:11090` and
+  `:11278` were added to the citation instrument's anchor expectations, taking it from 27 to **30**, which is
+  what turns a future silent move into a printed mismatch. The seven legs then ran again on the merged tree
+  rather than being carried over by argument: risk family unit **46** in 67.56s, schedule family **52** in
+  84.18s, plugin package **22** in 37.41s, mcp composition **27** in 44.38s, tool contracts **25** in 29.34s,
+  assistant turn with orchestration **25** in 143.43s, and the widened five-file gate **696** in 1261.02s
+  (`G2GATE_DONE 2026-12-22T17:25:57Z`, every leg exit 0, the last one behind an 1181s RAM wait). The counts are
+  the same as the pre-merge run; the wall times are not, and the run is the record's rather than the argument.
+  Main moved a second time while the record was being written -- five more commits (#2719, #2721, #2722, #2723
+  and the row-91 e2e witness) -- and `comm -12` over the two `git diff --name-only` sets against the merge base
+  `399839f07` prints nothing again (main 30 paths, branch 11), so `a3a304a0f` merges clean too. It moves the
+  same module a second time: `_risk_reply` 6791 → **6809** with its 400 fallback now at **6820**, and the two
+  revision doors 11090 → **11131** and 11278 → **11319**. It also moves three `production_runtime.py` call
+  sites this slice quotes in prose and that the anchor set had never carried -- `build_risk_dependencies(`
+  1697 → **1698**, `tools=build_ai_action_tools(` 1884 → **1885**, `risks=ai_risk_dependencies,` 1919 →
+  **1920** -- which is the same hole through which `:10958` escaped a whole unit. Nothing is re-pinned by
+  arithmetic on the previous shift; every site was read back by content, and the expectation set goes
+  27 → 30 → **39** so the next move prints instead of passing. The figures the slice claims do not move on
+  this tree, and that was measured rather than assumed: the connector boots **57** with all four risk ids
+  present and the same contracts (`risk.create` and `risk.update` as `project.write` / `write` / `human` /
+  `revision_required=True` / `ai_action_runtime.propose:<id>` / `('qoder', 'internal')`) and prints
+  `SIDEEFFECT {'none': 48, 'write': 9}` with the same three non-form writes, preview is **65** by
+  `runtime.ai_tool_names` with each risk id counted exactly once and approval True on the writes and False on
+  the reads, and the published sweep still prints `checked 66 drift 0` at `REF=HEAD`. The four legs this
+  second merge can affect then ran again on it: plugin package **22** in 58.97s, mcp composition with capability registration **27** in 60.14s, assistant turn with orchestration **25** in 140.88s, and five-file merged gate **696** in 802.04s (`G3GATE_DONE 2026-12-22T18:13:57Z`, all four exit 0, RAM waits 802s). Two more moves landed while this record was being
+  finished — `5302fffe8` (#2724, HS-003's witness dispatch) and `f6a66983e` (#2717, CB-62a's Reset All
+  Toolbars) — and they are a different class of merge from the first two: 15 paths between them, all QA
+  evidence, the matrix page, `apps/web`, one `.mjs` tool and `tests/test_e2e_harness_register_census.py`, with
+  nothing under `src/construction_pm` at all and nothing under `tests/architecture`, so it moves no coordinate,
+  composes no capability and changes no line any leg of this slice's gate imports. The disjointness is measured
+  measured against this branch's own eleven paths (`git diff --name-only origin/main...HEAD`, `comm -12` empty),
+  not read off a commit title, and the merge is taken anyway so the landing head has no conflicts rather than a
+  remembered base. The residue that no local leg covers is the whole suite, and that is CI's job on the pinned
+  head, counted as runs rather than as a watch exit code. The merge is `1707d806b`; its message first named
+  `5302fffe8`, because the base had moved once more between the fetch and the merge, and the amended message
+  names the second parent that `git rev-parse HEAD^2` actually prints — the class of error a commit message
+  makes silently if nobody reads the parent back.
+- Docs in the same slice: Table E grows to **29** rows with the two `WIRED_WRITE` lines, its lead sentence and
+  the published sweep's row floor move 64 → **66** with it, the two read anchors move 903 → 906 and 1524 → 1527
+  because this slice wrote code below them in the same module, gaps 13 and 14 are new, the family section is new,
+  and the Derivation and Recorded cells carry 57 and today's ids. `QODER-CONNECTION.md` gap 4 now enumerates the
+  **57** with the Table E share at **15** and writes the `side_effect` census, and gap 5 carries the
+  54-of-57 / 48-of-57 pair; `INSTALL-AND-VERIFY.md` moves its four live figures 55 → **57** and the preview
+  history is restated as three moves (61 → 62 → 63 → **65**) rather than two. Two coordinates in the cost
+  record's own paragraph moved under this slice and are re-pinned: `tests/test_ai_action_risk_tools.py:223` →
+  `:228` with its subset reads at `:939` and `:1067`, and the schedule catalog assertion `:774` → `:779`.
+  Two instruments back the prose. The published anchor sweep — extracted from the registry page and run verbatim,
+  not rewritten — prints `REF=HEAD` → `checked 66 drift 0 [] from working tree []` at exit 0 and
+  `REF=origin/main` → `checked 66 drift 4 ['risk.register_read', 'risk.identify', 'risk.create',
+  'risk.update'] from working tree []` at exit 1, naming exactly the two rows this slice moved and the two it
+  added; moving the `risk.create` row's link fragment to `#L1810` prints `drift 1 ['risk.create']` at exit 1 and
+  the file returns byte-for-byte (`5a69522a4369`). That control had a vacuous first version: it moved the row's
+  *visible* coordinate and left the `#L` fragment alone, and printed `drift 0` — the instrument reads the
+  fragment, which is the defect class the cost record names in prose links. The second instrument is new to this
+  slice: a sweep of every `file.py:NNN` citation in these three documents — **311** of them, all resolved
+  after one alias for the bare `authorization.py` that otherwise matches two tracked files. The count is
+  post-append, because these three documents are inside the instrument's own scope; the same sweep over the
+  tree before this record read **286**. It reports the five blank-line hits as what they are (three occurrences
+  of one historical moved-*from* coordinate and two of another, each verified against its moved-*to* line:
+  `ai_action_data_date_tools.py:275` → `:289`, `cost_api.py:519` → `:521`), plus **39** anchor expectations
+  that assert the cited line actually holds the text the prose claims (`lexicon.py:941`,
+  `qoder_capability_registration.py:186`, `resolver.py:828`, `risk_api.py:173` and the rest), printing
+  `anchors 27 mismatch 0`. Its own negative control shifts every read one line early and turns 5 hits into **42**,
+  so the zero is a comparison rather than a silent pass. Both instruments ran again after the merge with the four
+  routes coordinates added to the expectation set (**27 → 30 → 39**), and both still print a zero they earned:
+  the citation sweep at `checked 311 bad 5; anchors 39 mismatch 0` with the shift control at **42**, the
+  published sweep at `checked 66 drift 0` for `REF=HEAD` against `drift 4` naming the four risk ids for
+  `REF=origin/main`. The blank hits stay the same two coordinates across all three base moves — three printed
+  before this record quoted them again, five after — which is the point of filing them as historical
+  moved-*from* coordinates rather than silently re-pointing them.
+- Status: `WIRED_WRITE`, not `LIVE_VERIFIED`, on the standing grounds rather than a new excuse — no Postgres DSN
+  on this host, so the deployed runtime is composed and counted and not booted, and no risk write has been
+  prepared by an assistant and clicked through a real Qoder session against a named deployment (gap 2's
+  threshold, gap 6's split, gap 7's evidence rule). Four things stay open, and the first two are the owner's
+  because they are writes: (1) `risk.delete` stays unmounted, so an assistant can register and correct a risk but
+  cannot retire one; (2) the expense writes stay unmounted for the same reason the cost record names; (3)
+  `decision.*` is the next unit on this line, subject to the survey below; (4) gap 13's tie-break is engine work
+  with a cross-family cost. Closed here rather than carried as a finding is the v26 Help trace this slice's draft
+  filed as unresolvable, and it was never one: the corpus
+  is committed in this clone (`docs/reference/help/`, six documents with `pages.txt`, `outline.json` and the
+  PDFs), and the two numbers came from two documents. `docs/qa/CUBI_V26_HELP_CAPABILITY_INVENTORY_2026-12-04.md:679-680`
+  cites *Deleting a risk* and *Modifying a risk* at `p.315` in **engineering-v26** (`P6 Professional Help`, 815
+  physical pages, whose bookmark outline puts both at 315 and whose `pages.txt:17231` and `:17237` carry the two
+  procedures inside the block the printed footer `Page 53 of 61` closes — and the two numberings are a constant
+  offset apart, not a contradiction: engineering-v26's bookmarks sit 262 pages above its chapter footers
+  (`Creating Risks` outline 312 / footer `Page 50 of 61`, `Responding`, `Deleting` and `Modifying` all 315 /
+  footer 53), user-guide-v26's 141 (`Creating Risks` 189 / footer `Page 48 of 54`, `Responding to a risk` 191 /
+  footer `Page 50 of 54`), which is the check that turns "315 next to a footer reading 53" from a discrepancy
+  into an arithmetic identity. Both traces are correct as written; what is missing is the
+  document name in the tool's own answer — `help_basis.documented_in_v26` (`ai_action_risk_tools.py:1684`) says
+  `Creating Risks p.189 / Responding to a risk p.191` with no corpus, and the comment at `:1605-1607` asserts
+  that Help v26 has no *Modifying a risk*, which is true of the user guide and false of the engineering guide.
+  Naming the corpus in that string is a one-line repair the next unit carries, and it bears on item (1): the
+  engineering guide documents the delete procedure, so `risk.delete` has Help backing.
+- Remaining for this line: **≈2.9** working days against the 5.0 the line carried when `cost.read` landed.
+  `decision.*` ~1.0 — raised from 0.75 by a survey run before this record was written: the canonical surface
+  exists (`portfolio_decision_api.py`, 67 lines, `portfolio_decision_application.py`, 167, and
+  `portfolio_decision_query.py`, 121, all on `portfolio-decision.v1`) but no `PortfolioDecision*` name appears
+  anywhere in `deployment/` or `http/` on `origin/main`, so the unit opens with a composition seam the product
+  does not have. That is precedent, not a block: `build_risk_dependencies` entered `production_runtime.py` on
+  this line's own #2491, which is why the risk slice could mount inside an existing call. The survey was
+  sharpened on the merged tree: nothing under `src/` constructs a `PortfolioDecisionAPI(` at all — the only
+  production-side name is `enterprise_dashboard_application.py:816`, which builds a
+  `PortfolioDecisionReadRequest` against an object it is handed — and the only store is
+  `PostgresPortfolioDecisionStore` (`portfolio_decision_persistence.py:34`, 218 lines), with no SQLite sibling,
+  so this unit's write witness needs the DSN the risk unit only missed for its deployed runtime. The unit's
+  writes are also a class higher than the risk writes — `Permission.PROJECT_ADMIN`
+  (`portfolio_decision_application.py:39`, `:73`, `:146`) rather than `project.write` — which moves the discovery
+  arithmetic again. Gap 13's parameter-satisfaction tie-break ~0.75, cross-family because `cost.read`,
+  `schedule.*` and the progress routing tests all lean on the tie-break it replaces. `risk.delete` ~0.25 and the
+  expense writes ~0.5, each gated on a yes because they are writes. One live Qoder session that moves `risk.*`
+  from `WIRED_WRITE` to `LIVE_VERIFIED` ~0.25, owner-side, since gap 2's threshold is a clicked approval against
+  a named deployment. The `help_basis` corpus-naming line ~0.1. `project.read` stays BLOCKED on the standing
+  reason — no canonical read service for it.
