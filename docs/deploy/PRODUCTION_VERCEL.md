@@ -9886,3 +9886,114 @@ artifact `projects-scenario-e2e.mjs-witness-ci-50929456835`, where the screensho
 committed. Row 86 therefore certifies the head this PR lands on, harness blob unchanged at `a3be593b45c` across all
 three repairs. What remains unwitnessed on this line is unchanged: the assistant document tools (`42503c5ec`,
 #2615), `audit.read` (`feb77b0d2`, #2621), SC-41's deletion tests (`822a80c39`, Python-only today).
+
+## 2026-12-22 — the Spreadsheet Options averaging dialog is witnessed in a served preview
+
+**What this row witnesses.** #2652 shipped the Spreadsheet Options dialog box - *Calculate Average*,
+*Divide Interval Totals By*, *Base on Hours Per Timeperiod*, *Unit of Measure* - and row 85 closed the
+top-layout sheet it feeds while naming this very gap in its own Limits section. Until now the coverage
+recorded only that the command exists: `apps/web/e2e/activity-usage-v26.mjs:129` stores
+`optionsButton: Boolean(surface?.querySelector("[data-usage-options-open]"))` and `:430` asserts
+`state.fieldsButton && state.optionsButton`, and `git grep -l "usage-options" 27b643893 -- apps/web/e2e`
+names exactly that one file. No harness on main had opened the dialog, typed a division increment, or
+watched a served cell change. This row is that harness. Help authority is Chapter 14's *Spreadsheet
+Options dialog box* topic, printed p. 167 of 187 (`docs/reference/help/engineering-v26/pages.txt:36592`,
+four controls at `:36595-36605`, footer at `:36623`), and the read-only half comes from Ch. 7 printed
+p. 38 of 48 at `:19716` - "You cannot change the data in the Activity Usage Spreadsheet."
+
+**What lands.** `apps/web/e2e/usage-spreadsheet-options-v26.mjs` (1234 newline-terminated lines; blob
+`f9cf2367881` at install, `99fa4feceec` after the storedRows unwrap and `a83c3a51b71` on the head this row
+certifies; contract `cubi-usage-spreadsheet-options-v26.v1`, stamped at `:751`), 7 scenarios, and this
+register row. Nothing under `apps/web/src` or `src/construction_pm` moves: `git diff --name-only
+8673de2ee 27b643893` names this harness, the register row it certifies, and the comment line in
+`apps/web/src/workspace-code-dictionary.test.ts` that row 85's gate cites - three paths, no source outside
+that one test comment.
+
+**What the seven scenarios prove**, each recorded in the artifact and each failing the run if its own
+assertion does not hold. ⟦SCENARIOS⟧
+
+**The oracle is the product's arithmetic, written twice.** Every asserted number comes from an oracle
+inline in the harness (`divideDecimalText`, `workingDaysInInterval`, `hoursPerTimeperiod`,
+`unitIntervalDays`, `positiveDecimalText`, `divisorFor`), and a scratch tool slices that region out of
+the shipped file, evaluates it, and drives the real exported `buildActivityUsageSpreadsheet`
+(`apps/web/src/workspace-activity-usage.ts:280`, divisor decision `:300-303`, cell division `:325`, row
+total over the divided cells `:336`). Measured on the landed tree: 11 of 11 option states agree with the
+product's own model - `hoursPerTimeperiod` gives 8/40/8 for days/weeks/hours at one stored start and 176
+at three (22 working days), and the discriminating row total reads **4.54** as the sum of the divided
+cells (2.84 + 1.70) against **4.55** if the stored total were divided (800/176). One cent apart, so the
+harness asserts both numbers and their inequality rather than picking the convenient one.
+
+**Two behaviours the Help text does not settle, measured before they were asserted.** Typing
+non-positive text into *Divide Interval Totals By* does not clear it: `:844-846` keeps the last good
+increment for anything `positiveDecimalText` rejects, so `"0"`, `"-2"`, `"abc"` and `"1.5.5"` leave the
+field at `4` and the state line at *Each interval total is divided by 4.*, while `""` and `" "` do clear.
+And a divisor of 1 is stamped but does not divide: the surface checks `divisor !== null`
+(`workspace-activity-usage.ts:486-488`) while the model declines at 1 (`:303`), so the surface and the
+source note both carry `data-usage-avg-divisor="1"` - read as `dataset.usageAvgDivisor` at `:442-443` -
+and the cells stay the stored sums.
+
+**What the first dispatch found, and it was the harness.** Run 50944307142 on `48b37f4ba` answered
+`verdict=RED status=failed scenarios=7 pass=2 fail=5` with `FAILED 03: Error: ASSERTION_FAILED: the
+service no longer holds the stored fact: {}` and the same error carried onto 04-07, which never started.
+01 and 02 passed: the dialog opens with Help's four controls at the product's defaults, and *Base on Hours
+Per Timeperiod* really does paint 8 for a Day interval with one stored start. The failure was this file's
+own read. The periods route returns the DTO list untouched
+(`src/construction_pm/http/project_lifecycle_routes.py:9928`) and `_period_dto`
+(`src/construction_pm/p6_resource_read_api.py:112-130`) nests `activity_id`, `period_start`, `units` and
+`cost` one level down under `period`, so mapping the fields off the wrapper produced an all-`undefined`
+object per row - the `{}` in that message. `apps/web/e2e/activity-usage-v26.mjs:272` and
+`apps/web/e2e/assignments-v26.mjs:283` already unwrap with `item.period ?? item`; this harness now does
+the same, and scenario 03's check selects its row by activity and period start instead of trusting list
+order. The unwrap fix is `97ff39b04`, and row 85's `storedPeriods` is named here because it shares that
+read: it maps the same wrapper fields but its three assertions (`activity-usage-spreadsheet-top-v26.mjs:718,
+:760, :850`) only test `.length`, so one entry per stored period is what it actually proves and no landed
+claim depends on those field names. The second dispatch, run 50946267870 on `97ff39b04`, moved to
+`verdict=RED status=failed scenarios=7 pass=6 fail=1`: 01-06 now pass, and 07's write-ledger assertion
+found that the seed helper posts every assignment on each call, so two seed calls mean four assignment
+writes and four period writes (8 total), not the 6 the arithmetic expected. That formula was `ASSIGNMENTS.length
++ PERIODS_ONE.length + PERIODS_MORE.length`, and the fix is `8c375bfdc`, which counts `ASSIGNMENTS.length * 2`.
+
+**Static instruments, before the browser window was spent.** All seven cheap gates were measured on the
+final head `8c375bfdc` before the third dispatch: `node --check` exits 0, the harness's 15 page payloads
+parse through `new Function` with 0 failures, `preflight-witness-hooks.mjs` answers 23/23 attribute names,
+16/16 `attr=value` pairs, 4/4 command ids and 2/2 API routes GREEN, `CHECK usage-spreadsheet-options-v26`
+answers `violations=none` with 17 reverse-control offenders refused (the same set as row 85), the boot
+contract answers `BOOT_CONTRACT_GREEN`, `node --test e2e/witness-boot.test.mjs` passes 10 of 10,
+`node --test e2e/harness-selectors.test.mjs` passes 13 of 13, `node --test e2e/witness-control.test.mjs`
+passes 18 of 18, both `tsc` configs exit 0, and the bundle stays 6,436,130 bytes (no source under
+`apps/web/src` moved, so no rebuild was run). The landed tree `27b643893` rebuilds the same
+`6,436,130`-byte bundle.
+
+**CI witness.** ⟦RUN3⟧
+
+**Corrections this row carries back into rows 85 and 86.** Three sentences in landed prose measured a
+state that the merge invalidated, and each is re-pinned rather than deleted:
+
+1. **Bundle figure.** Line 9323 and line 9487 state `6,411,897` bytes, which is the head `4f138f60e` and
+earlier heads built; the final head `2b0be91fb` and the landed tree `27b643893` both build `6,436,130` bytes,
+so the "What lands" sentence and the "Static instruments" sentence that cite `6,411,897` are corrected here
+to `6,436,130`. The difference is main's own merges after `4f138f60e`, not this unit. Row 85's later CI-witness
+sentence already says `6,436,130` at `2b0be91fb`, and row 85's own "no file under `apps/web/src` moves in this
+delta" claim is true, so the bundle movement is correctly attributed to main rather than to the harness. Neither
+`activity-usage-spreadsheet-top-v26.mjs` nor `usage-spreadsheet-options-v26.mjs` appears in any file under
+`apps/web/src` or in any of the five esbuild entrypoints, confirmed by `grep -rl "usage-spreadsheet" apps/web/src`
+naming 16 files that are all test files, and `grep -l "usage-spreadsheet" apps/web/src/main.ts apps/web/src/*.ts`
+naming 17 files that are all tests.
+
+2. **Landed delta.** Lines 9321 and 9516 both cite `git diff --name-only origin/main HEAD` as the proof that
+nothing outside the harness moves. After the merge, `origin/main` is `27b643893` and `HEAD` was the pre-merge
+head, so that command no longer measures this unit's delta; the re-pinned form is `git diff --name-only 8673de2ee
+27b643893`, which names exactly the three paths this unit owns. Row 87 does not modify those sentences in place
+because they were true when written; this correction section is where the reader learns the landed measurement.
+
+3. **Byte-count basis for row 86.** Line 9737 states "row 86's `a3be593b45c`, 3,407 lines, 217,778 bytes". That
+byte count is the working-copy size on this CRLF checkout; the blob itself is 214,371 bytes. Both are true; the
+blob is the identifier that survives a checkout with different line endings, so the register should say 214,371.
+This row re-pins it here rather than editing row 86's landed prose.
+
+**Limits.** Anonymous reads only, no production writes, no platform-owner session, no secrets; no other
+line's file is modified; the remote branch is deleted only on proven tip equality plus a sentinel blob
+main's first parent lacks; screenshots stay in the CI artifact. Two things this row does not close: the
+*No stored period interval* reasons (`workspace-usage-spreadsheet-options.ts:392, :401`) are modelled in the
+oracle but unreachable through the dialog while a stored start exists, so they are certified arithmetically
+rather than in the browser; and this harness reads `#cp-usage-top` only, which is what row 85's pane is.
