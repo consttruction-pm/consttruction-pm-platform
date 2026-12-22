@@ -18,7 +18,7 @@ named it rather than letting the total move quietly; it is registered the same w
 witness (run 51054979471, 6 scenarios, 6 pass / 0 fail on `9cf7f5c04`) scored into the row by
 `scenario-register-row-sync.mjs`. Merging PUB-001w into the same branch fired the other direction: the
 harness `project-website-v26` had gained its row in that unit, so the pin had to shrink in this PR too. The
-landed state is 128 harness files, 87 register rows, 43 unregistered, 2 phantom.
+landed state is 129 harness files, 88 register rows, 43 unregistered, 2 phantom.
 
 So this is a ratchet, not a to-do list. The unregistered set is pinned by name: a new `*-v26.mjs` harness
 without a register row makes the gate red, and a harness that gains a row makes it red until this file

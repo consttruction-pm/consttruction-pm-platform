@@ -81,7 +81,9 @@ Net landed census: 128 harness files, 87 register rows, 43 unregistered, 2 phant
 | `gh run view 51054979471` gate line (admin-preferences-three-tabs) | `FILE admin-preferences-three-tabs-v26/witness.json verdict=GREEN status=passed scenarios=6 pass=6 fail=0 gitHead=9cf7f5c04 testedCodeSha=9cf7f5c04`, then `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=9cf7f5c04` |
 | `scenario-register-row-sync.mjs --only=admin-preferences-three-tabs-v26 --apply` | `ROW admin-preferences-three-tabs-v26 line=87 status=VERIFIED scenarios=6+0-6 evidence=github-actions run 51054979471`, `APPLIED 1 rows`, `GREEN` (that line number was before the #2709 merge appended its row; the row is now data row 87) |
 | refusal measured before the row existed | `REFUSE admin-preferences-three-tabs-v26: gitHead 9cf7f5c0473e is not the witnessed head 9cf7f5c04` for `--head=9cf7f5c04` - the instrument will not score a short sha |
-| `CB53_SYNC_CONTROL=1` (scoped and unscoped, re-run with both new harnesses listed) | `CONTROL PASS: all 7 planted falsifications were refused` |
+| `gh run view 51065488462` gate line (project-delete) | `FILE project-delete-v26/witness.json verdict=GREEN status=passed scenarios=7 pass=7 fail=0 gitHead=fdd7d9150 testedCodeSha=fdd7d9150`, then `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=fdd7d9150` |
+| `scenario-register-row-sync.mjs --only=project-delete-v26 --apply` | `ROW project-delete-v26 line=89 status=VERIFIED scenarios=7+0-7 evidence=github-actions run 51065488462`, `APPLIED 1 rows`, `GREEN` (data row 88) |
+| `CB53_SYNC_CONTROL=1` (scoped and unscoped, re-run with all three new harnesses listed) | `CONTROL PASS: all 7 planted falsifications were refused` |
 
 Dispatch detail that matters: the witness workflow groups runs per ref
 (`concurrency: line5-browser-witness-${github.ref}`, `cancel-in-progress: false`), so two dispatches on
@@ -91,12 +93,13 @@ displacing another line's queued run on `main`.
 
 ## Booking the two-way ratchet
 
-`UNREGISTERED_BASELINE` shrank from 45 to 44 in this PR, which is the ratchet demonstrating it moves. Main
-then grew a harness, the set went back to 45 for one commit, and this unit answered that by registering the
-arrival rather than widening the pin; merging PUB-001w's row for `project-website-v26` took it to 43. So the
-landed number is 43, with a different history from the one the gate was pinned with. The 43 that remain stay
-unregistered because witnessing each costs a CI dispatch and a green artifact, and a row without an artifact is
-precisely the unproven claim this line was created to delete.
+`UNREGISTERED_BASELINE` shrank from 45 to 44 in this PR, which is the ratchet demonstrating it moves. Main then
+grew two harnesses (`admin-preferences-three-tabs-v26` from #2711, `project-delete-v26` from #2708) and
+PUB-001w landed a row for `project-website-v26`, so the pin travelled 45 -> 44 -> 45 -> 46 -> 43 while each case
+was answered by writing a row rather than by widening the list. The 43 that remain stay unregistered because
+witnessing each costs a CI dispatch and a green artifact, and a row without an artifact is precisely the
+unproven claim this line was created to delete. Several of them already have CI artifacts on main; harvesting
+those needs no dispatch, which is the next unit.
 
 ## Not claimed / not done
 
@@ -118,10 +121,11 @@ precisely the unproven claim this line was created to delete.
 ## Pointers
 
 - Gate: `tests/test_e2e_harness_register_census.py`
-- Register: `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` data rows 86 (`code-separator-ceilings-v26`) and 87 (`admin-preferences-three-tabs-v26`); `project-website-v26` took row 85 in #2709
+- Register: `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` data rows 86 (`code-separator-ceilings-v26`), 87
+  (`admin-preferences-three-tabs-v26`) and 88 (`project-delete-v26`); `project-website-v26` took row 85 in #2709
 - Matrix: §2.1 head row `HS-001`; ADM-004k's cell citation repaired
 - Runs: https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51048871541
   (code-separator-ceilings) and https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51054979471
   (admin-preferences-three-tabs, witnessed on this branch's head `9cf7f5c04`)
 - Previous units: `../line3-pub001w-witness-ledger-2026-12-22/register.md` (18), `../line3-pro003c-evm-default-2026-12-22/register.md` (17)
-- Scratch: `D:/Temp/line3-hs001/` (two artifacts, deleted once #2712 lands)
+- Scratch: `D:/Temp/line3-hs001/` (three artifacts, deleted once #2712 lands)

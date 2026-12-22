@@ -123,6 +123,11 @@ const HARNESS = [
   // real case one day after it was written. Scored here from run 51054979471 so the row is the artifact's, not a
   // transcription of someone else's prose.
   "admin-preferences-three-tabs-v26",
+  // SC-41 drift witness (line 3, witness governance): line 4 landed this harness on main in `001d260ac`
+  // (#2708) with matrix citations and no register row - the second arrival the census caught the same
+  // afternoon. It is witnessed here too (run 51065488462) and its row is scored from that artifact, so the
+  // numbers are the report's rather than a transcription; the harness file stays line 4's and is not edited.
+  "project-delete-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 
