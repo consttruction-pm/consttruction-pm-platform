@@ -16,7 +16,12 @@
  *     "When calculating earned value from a baseline use".
  *   engineering-v26 "Page 173 of 187" (ch. 14 printed p. 173): "For each time period increment,
  *     specify the abbreviation you want to use when displaying time unit values", and both modes
- *     of the assigned-calendar checkbox. p. 86 of the same guide gives the four ranges.
+ *     of the assigned-calendar checkbox. The four factor *ranges* are not on that page: they print
+ *     on "Page 86 of 187" under the heading "Hours per Time Period dialog box" - the calendar-level
+ *     dialog the p. 173 page sends the administrator to ("then specify the hours per time period for
+ *     all defined calendars (choose Enterprise, Calendars)"). CUBI binds those four numbers to the
+ *     Admin Preferences tab; recorded as a divergence, and scenario 01 reads the placeholders the
+ *     dialog paints rather than claiming the tab's own page prints them.
  *
  * What this harness measures, as opposed to what the unit's own tests measure:
  * tests/test_admin_preferences_limit_pages_v26.py (8 legs) re-measures every page claim against
@@ -95,7 +100,8 @@ const ID_LENGTH_FIELDS = [
   "costAccountId",
   "roleId",
 ];
-/** ch. 14 printed p. 86 gives each factor its own range; the defaults are the shipped ones. */
+/** Each factor's range prints on p. 86 of 187 ("Hours per Time Period dialog box"), not on the
+ *  tab's own p. 173 page; the defaults are the ones the shipped module stores. */
 const TIME_PERIOD_FACTORS = [
   ["hoursPerDay", "1-24", 8],
   ["hoursPerWeek", "1-168", 40],
