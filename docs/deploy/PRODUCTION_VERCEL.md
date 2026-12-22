@@ -10203,3 +10203,180 @@ CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` gains no row here: this line's registe
 this file, and `scenario-register-row-sync.mjs` knows only the CB-5x/ACT-group specs it was built to re-score -
 row 87's harness is in neither list, and adding a row for this harness would mean editing line 5's instrument
 and register, which is outside this unit's scope.
+
+## 2026-12-22 — the Projects register's Delete is routed, painted and witnessed in a served preview
+
+**What this row witnesses.** Rows 86 and 88 each closed with the same debt line: "SC-41's deletion tests
+(`822a80c39`) are still Python-only" (`docs/deploy/PRODUCTION_VERCEL.md:9888`, repeated at `:10201`). That was
+true in the flat sense, not just the harness sense: `ProjectLifecycleService.delete_project` had its cascade and
+its three refusals and no surface whatsoever - no HTTP verb, no register command, no confirmation window - so
+there was nothing for a browser to touch. This row lands both halves of that path and then walks the operator's
+route in Chromium against a preview booted by `e2e/witness-boot.mjs`: right-click a register row, *Delete*, the
+window's answer, the register's repaint.
+
+**Help authority, and where Help is silent.** One sentence governs the consequence - *"Q. What happens to the
+reflection when I delete the source project? A. The link is deleted from the source project field in the
+reflection"* (`docs/reference/help/engineering-v26/pages.txt:15648-15649`, printed footer "Page 24 of 61") -
+and the command's own authority is Chapter 12's profile box: *"Delete Projects option … enable users to delete,
+cut, and paste projects within the EPS node"* (`:26363`, printed footer "Page 34 of 49", which is PDF p.488 of
+the committed corpus), with Chapter 8's matching box on p.68 beside it. That box is what the privilege gate now
+answers: `route_privilege` maps `DELETE /api/projects/<id>` to the key `project.delete_projects` with
+`v26_page=488`, so the catalogue entry that existed with no route standing on it is now the thing that decides.
+**Help v26 describes no confirmation window for a project delete** - the p.24 topic answers the reflection
+question directly and the Chapter 12 box describes an option, not a dialog - so the window says only what p.24
+and the route guarantee: the row leaves the register, a reflection keeps its rows and reads an empty Source
+Project, and a shared reference project is never deleted. The silence is recorded here rather than invented
+around; `docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md` is the audit line's register (latest entry `D-714`) and
+this line does not amend another line's instrument, so the gap travels with this row's Limits.
+
+**What lands.** Two halves, both product code, which is why this row is not a witness-only row like 85-88,
+and a third bullet names the one pin in another line's suite that this landing makes false.
+- Backend (`f56bf1f84`): `DELETE /api/projects/<id>` in `src/construction_pm/http/project_lifecycle_routes.py`
+  (+40) hands the write to `ProjectLifecycleService.delete_project`, which enforces `Permission.PROJECT_ADMIN`
+  itself (`src/construction_pm/application/project_lifecycle.py:1164`) and whose cascade the route then audits as
+  `action="project.delete"` with the `removed` map in the detail; `src/construction_pm/privilege_gates.py` (+19)
+  gains the DELETE branch above; `tests/test_project_delete_http_route.py` (7 tests, +204) and
+  `tests/test_privilege_gates_v26.py` (+38, the one test that walks every project-row branch's page citation).
+- Client (`e59be4326`): `apps/web/src/project-delete-dialog.ts` (129 lines, blob `fac6b1d49d6`) and its 8 tests
+  (245 lines); `workspace-view.ts` (+85/-13) puts Delete on every reachable register row shape behind
+  `options.onProjectDelete`, with the shared-reference row offering it disabled and reasoned; `main.ts` (+88)
+  owns the write, the notice, the repaint and the recovery from deleting the open project; `session-api.ts`
+  (+24) is the `deleteProject` seam.
+- Witness: `apps/web/e2e/project-delete-v26.mjs` (623 lines, blob `9f794c2c3e8`, contract
+  `cubi-project-delete-v26.v1`), the row-89 section of `apps/web/e2e/harness-selectors.test.mjs` (+185 over
+  `e59be4326` and `afa6321bf`, 6 tests), and this register row.
+- Audit-line repair (`d24bea298`): `tests/test_p6_financial_periods_v26.py` (+28/-10) is the one file another
+  line owns that this row touches, and it touches it because this row falsifies its premise -
+  `test_the_delete_pages_remedy_has_no_http_verb_yet` asserted 404 `ROUTE_NOT_FOUND` across three DELETE paths,
+  one of which is the verb of the bullet above. That was the gap rows 86 and 88 booked; it is not true on this
+  head, so the test now splits the claim instead of being deleted: the project verb answers 200 with
+  `"deleted": true` on a throwaway project (so the sealed `preview-rps-01` the rest of the file depends on
+  survives the run), the two activity-period-actual deletes still answer 404, and the docstring records the
+  second reason the guide's remedy cannot close here - `p6_financial_period` is keyed (tenant_id, project_id,
+  period_id) (`src/construction_pm/p6_financial_period_repository.py:85`), so deleting the project takes the
+  blocking period with it rather than leaving it deletable. The function keeps its name because ADM-004j's row
+  in `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md:164` cites it; renaming it
+  is that line's call, and this row's Limits keep that handoff visible.
+
+**What the seven scenarios prove.** All seven pass on the runner and locally. 01 reads the context menu on both
+row shapes before any write: the source row offers `scenario.create-reflection, project.delete`, the reflection
+row offers `scenario.compare-with-source, scenario.preview-changes, project.delete`. 02 opens the window in the
+page, requires exactly the three p.24 claims (`removes`, `reflections`, `read-only`), and Cancel writes nothing -
+the row survives and the service still reports the link. 03 confirms and re-reads both ways: the source row is
+gone, the reflection's Source Project cell is empty, and the notice prints the cascade's own total ("Deleted
+`W89-SRC-MXYMFKCL` (31 rows removed). Its reflections stay as what-if projects with an empty Source Project
+field."). 04 keeps the reflection alive as What-If and requires its menu to have lost the merge entry, read twice
+- from the DOM and from `scenario/menu-state`, which answers `hidden_reason =
+MENU_MERGE_HIDDEN_WHAT_IF_WITHOUT_SOURCE` - and then opens the surviving row through the register's own control.
+05 deletes the row that is *open*: the workspace must land on a project tab that was already open, the grid must
+settle at the row count the service reports for that project (14 activities, 6 register rows on the runner), and
+every failed read inside the window must belong to the deleted project. 06 proves a refusal changes nothing:
+an id this session does not own returns 403 `PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED` and a session-less DELETE
+returns 401 `SESSION_REQUIRED`, with the register's id list identical before and after. 07 walks the same window
+in the Persian register at 1280x720 and asks the same question in the same words (`حذف` / `حذف پروژه`, dir
+`rtl`).
+
+**The oracle is written twice, deliberately.** The reflection's Source Project cell is painted from the service's
+batch read, and the harness fetches that same batch read again (`GET /api/scenario/source-links?projects=…`)
+beside the register's row list and requires them to agree in both directions: a cell that empties while the
+service still reports a link is a client that invented the answer, and a service that unlinks while the cell
+keeps the id is a stale repaint. The menu shape in 04 is re-read from `menu-state` rather than assumed. The third
+copy is the delete result's own `removed` map, whose total the notice prints and the harness recomputes.
+
+**Two behaviours measured before they were asserted.** First, reachability: the shared-reference branch of
+`projectDeleteItem` cannot be walked in a browser because the preview seeds no shared reference project -
+`grep -c shared src/construction_pm/preview/fixtures.py` answers 0 - so that sentence and its disabled item are
+unit-measured (`apps/web/src/workspace-view.test.ts:4195`) and the refusal itself is route-measured, while 06
+asserts only the two refusals the preview does answer. Second, the cost of the recovery: the first local walk
+died in 05 on `WAIT_TIMEOUT … timeout after 30000ms`, and the probe that chased it (`Page.javascriptDialogOpening`
+counted, the delete-the-open-project path sampled every 700 ms) showed no native dialog at all - the notice
+reached `data-state="ok"` at t=6300 ms while the header stayed on the deleted id until t=29400 ms and only
+settled on `CUBI-REF-003` with 180 activity rows at t=31500 ms. The write was fast; the register's first row was a
+cold open that blocked the page for ~25 s on this 2-core host. `performProjectDelete` therefore returns to a tab
+the operator already had open, and 05 asserts exactly that - it reads the tab strip before the delete and refuses
+a landing on an id that was not open.
+
+**What the local rehearsals found, and each time it was the harness.** Run 1 red in 05, as above, from a
+recovery the product did not intend. Run 2 passed 7 of 7 assertions and still exited 1: 27 unexplained
+`apiFailures` inside 05 (the deleted project's own queued reads answering 404/403 once the cascade removed it)
+and 2 exceptions, `TypeError: target?.closest is not a function`, thrown by the shell's forwarded document
+keydown. Run 3 was clean, and the merged head is clean both here (18 raw failures, 18 claimed, 0 unclaimed, 0
+unused claims, 0 exceptions, 0 console errors) and on the runner (17, same shape). Two fixes came out of that, both honest rather than generous: 05 now
+*measures* its own orphan reads, refuses any that does not name the deleted project, and claims exactly that
+count - so an unrelated 4xx in the delete window still turns the run red; and the harness dispatches Escape on
+`document.body` instead of `document`, because `bindShellKeydown` (`workspace-desktop-shell.ts:3648-3659`)
+forwards a document-targeted event to the menu listener that calls `target?.closest(...)` at `:4711` (also
+`:4722`, `:4727`) and a `Document` has no `closest`. The guarded twin at `:4618` shows the intended shape;
+the file belongs to the shell's owning line, so the gap is named here and not repaired here.
+
+**Static instruments.** All measured on the merged tree. `tsc --noEmit`, `tsc -p tsconfig.test.json` and
+`tsc -p tsconfig.build.json` each exit 0; `node --check` exits 0; `workspace-view.test.ts` +
+`project-delete-dialog.test.ts` answer 171/171; `node --test e2e/harness-selectors.test.mjs` answers 22/22, six
+of them this row's; `tests/test_project_delete_http_route.py` + `tests/test_privilege_gates_v26.py` +
+`tests/test_scenario_service.py` answer 181 passed. Four mutants were planted in the shipped client and each died
+in the suite that books it: dropping `disabled: true` from the shared branch, shortening the shared reason
+sentence, and replacing the Persian label each killed "every reachable register row shape also offers the
+register's own Delete" (163 tests, 1 fail), and shortening the window's p.24 sentence killed "the window says
+p.24's answer and nothing the route does not guarantee" (8 tests, 1 fail); both files were then restored to their
+committed blobs, verified by `git status` being clean. The row-89 static section carries its own negative
+controls: renaming the window's attribute makes the attribute scan refuse, and renaming the witness's menu kind to
+`project-column` makes the pair test refuse with "no caller passes kind" - verified by mutating
+`project-delete-v26.mjs`, seeing it red, and restoring it to blob `9f794c2c3e8`.
+The repaired audit-line pin is measured the same way: `pytest tests/test_p6_financial_periods_v26.py`
+answers 16 passed in 250.60 s on the whole file, and `-k remedy` alone answers
+1 passed, 15 deselected in 49.40 s, and retyping the shipped branch to `method == "DELETE-REMOVED"`
+turns it red on `assert 404 == 200` - so the new block is a claim about the verb, not a rewrite that passes
+because nothing is asserted. The mutated file came back to its committed blob `5eff2f07d8c`, verified by `git
+hash-object` before the commit was made. `preflight-witness-hooks.mjs` reads this harness as 211 dataset
+attributes, 9/9 attribute names, 1/1 command ids, 5/5 api routes and **3/4 attr=value pairs**,
+flagging `[data-context-menu-kind="project-row"]` stale; the pair is live but the instrument
+only matches literal `attr="value"` text, and `workspace-context-menu.ts:343` paints the kind through
+`menu.dataset.contextMenuKind = request.kind`, which is why the pair is now pinned statically instead of left to
+the browser window.
+
+**CI witness.** Dispatch 51044859284 (job 157603523633, 17 steps) on `710f447ed`: plan 11:24:48Z-11:25:23Z,
+witness 11:28:33Z-11:29:50Z. The gate line is `FILE project-delete-v26/witness.json verdict=GREEN status=passed
+scenarios=7 pass=7 fail=0 gitHead=710f447ed testedCodeSha=710f447ed` with `VERDICT ok artifacts=1 red=0
+fixtures_skipped=0 expect=710f447ed`. The artifact `project-delete-v26.mjs-witness-ci-51044859284` carries
+1,416,221 bytes over 10 files: `witness.json` (13,728), the seven screenshots (178,720-196,263 bytes),
+`preview-server.log` (69,645) and the harness log (2,007). Scenario stamps run 11:29:26.210Z (01), 26.718Z (02),
+27.425Z (03), 27.691Z (04), 35.829Z (05), 35.897Z (06), 39.372Z (07) - 13.2 s of walking, against 80.8 s for the
+same seven scenarios on this host (`11:19:39.778Z` to `11:21:00.578Z`, where 04-to-05 alone is 43 s and the
+Persian reload at 07 is 18 s) and a cold preview boot of ~41 s more. The runner's ledger matches the local
+rehearsal's shape field for field: fixtures `W89-SRC-MXYMFKCL`, `W89-SRC-MXYMFKCL-R1`, `W89-OPEN-MXYMFKCL`,
+`W89-GHOST-MXYMFKCL`, sealed `preview-rps-01`; 12 harness-issued requests (5 POST, 5 GET, 2 DELETE, 1 anonymous);
+`noiseAttribution` 17 claimed / 0 unclaimed / 0 unused claims and 0 exceptions and 0 console errors; 31 rows
+removed by the cascade. Two pairs of screenshots are byte-identical - 03/04 at 187,733 and 05/06 at 193,970 -
+because 04 captures after its menu is dismissed and 06 issues its refusals without navigating, so the pixels
+differ from the previous shot only where the row actually moved; the claims those scenarios make are the DOM and
+service reads quoted above, not the images. The witness ran on the certified head: the only commits stacked on
+`710f447ed` are `apps/web/e2e/harness-selectors.test.mjs` (a static suite that job never loads),
+`tests/test_p6_financial_periods_v26.py` (a Python suite the witness job never runs) and this file, and
+`git diff --name-only 710f447ed HEAD` names nothing else, so the bundle the runner built and the harness it typed
+into are the bytes that land. The three Python CI legs on `fd8f77963` each answered 1 failed, 12,150 passed,
+27 skipped on that one financial-periods pin, which is the commit above; the legs' shared shape is what showed
+the landing's whole Python exposure was a single stale premise rather than three separate reds.
+
+**Limits.** Anonymous reads only, no production writes, no platform-owner session, no secrets; one file another
+line owns is repaired because this row's route falsifies its premise, and it is named in *What lands* rather
+than left for the next Python run to discover; otherwise no other line's file is modified -
+`harness-selectors.test.mjs` is appended to, not rewritten, and the code delta stays inside
+`apps/web/src`, `apps/web/e2e`, the lifecycle route, the privilege gate and their tests; screenshots stay in the
+CI artifact; the remote branch is deleted only on proven tip equality plus a sentinel blob main's first parent
+lacks. Four things this row does not close. The shared-reference refusal (`PROJECT_SHARED_REFERENCE_READ_ONLY`)
+and the no-profile refusal are witnessed in Python only, because the preview seeds no shared reference project
+(`preview/fixtures.py`, 0 matches) and composes its profiles at `preview/runtime.py:2957` rather than from a
+granted enterprise profile; the row's static section keeps the code, the route, the service sentence and the
+client sentence pinned so the walk's silence stays a recorded fact rather than an untested assumption. The
+delete's own audit record - `action="project.delete"`, detail carrying `removed`, and no delete row at all behind a
+refusal - is read back by `tests/test_project_delete_http_route.py:91, :111, :135` against a recording sink, and the
+platform-owner audit surface stays unwitnessed because this line witnesses as an anonymous and a project-admin
+persona only. Chapter 12's box also names
+*Cut* and *Paste* beside *Delete*, and those two siblings stay unwitnessed - the box is booked now, the commands
+are the queue's to take. And the shell's unguarded `target?.closest` in its forwarded document keydown is the
+shell-owning line's to repair; this line only stopped triggering it. `docs/qa/v26-help-parity-audit/` gains no
+row here for the same reason rows 86-88 gave: the coverage matrix and the decision register belong to the audit
+line, and editing them from this unit would be a second hand on the same instrument. The ADM-004j row's verdict
+text is the audit line's for the same reason, which is why this row leaves that test's name untouched even
+though the name is now history: the row's PARTIAL verdict is that line's to move, and this line only removed
+the false premise under it.

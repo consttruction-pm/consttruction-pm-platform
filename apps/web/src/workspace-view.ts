@@ -2821,6 +2821,15 @@ export type ScenarioContextCommand =
   | "scenario.compare-with-source"
   | "scenario.preview-changes";
 
+/**
+ * The register's own row command, dispatched to main.ts's lifecycle client.
+ *
+ * Help v26 keeps this out of the scenario family: p.24 answers what happens to a reflection when
+ * "I delete the source project", and Ch.12 gives the command its own profile box ("Delete Projects
+ * option", pages.txt:26363) rather than folding it into Create Reflection's authority.
+ */
+export type ProjectRowContextCommand = "project.delete";
+
 /** Classify the object under the pointer. Each Gantt object owns its menu. */
 function workspaceContextAt(target: HTMLElement): WorkspaceContextTarget | null {
   const closest = <T extends Element>(selector: string): T | null => {
@@ -3168,6 +3177,28 @@ function ganttLinkMenuItems(state: WorkspaceState, relationshipId: string | unde
 const SCENARIO_CREATE_REFLECTION_LABEL = { en: "Create Reflection", fa: "ساختن بازتاب" };
 const SCENARIO_PREVIEW_CHANGES_LABEL = { en: "Preview Changes to Project", fa: "پیش‌نمایش تغییرات روی پروژه" };
 const SCENARIO_COMPARE_WITH_SOURCE_LABEL = { en: "Compare with Source", fa: "مقایسه با مبدأ" };
+const PROJECT_DELETE_LABEL = { en: "Delete", fa: "حذف" };
+
+/**
+ * p.24's command, appended to whatever scenario shape the row has.
+ *
+ * Ch.12 gives it its own profile box, so it is not tied to the create-reflection authority that
+ * can disable the entry above it: a row that cannot be reflected can still be deleted, and the
+ * service answers with the box that actually governs the write.
+ */
+function projectDeleteItem(state: WorkspaceState, shared = false): ContextMenuItem {
+  if (shared) {
+    return contextItem(state, "project.delete", PROJECT_DELETE_LABEL, "delete", {
+      separator: true,
+      disabled: true,
+      reason: {
+        en: "Shared reference projects are read-only and cannot be deleted.",
+        fa: "پروژه‌های مرجع مشترک فقط‌خواندنی‌اند و حذف نمی‌شوند.",
+      },
+    });
+  }
+  return contextItem(state, "project.delete", PROJECT_DELETE_LABEL, "delete", { separator: true });
+}
 
 /**
  * The Projects register's right-click (Help v26 p.19-24). A normal project row
@@ -3197,6 +3228,11 @@ function projectRowMenuItems(record: WorkspaceRenderRecord, projectId: string): 
     en: menuEntryReason("en", code) || code,
     fa: menuEntryReason("fa", code) || code,
   });
+  // Ch.12 gives the delete its own profile box, so it rides on every shape below it —
+  // including the shape where the create-reflection entry is disabled.
+  const deleteItems = options.onProjectDelete
+    ? [projectDeleteItem(state, shared !== undefined)]
+    : [];
   if (!options.onScenarioContextCommand) {
     // Without the wiring there is nothing honest to promise the user.
     return [contextItem(state, "scenario.unavailable", SCENARIO_CREATE_REFLECTION_LABEL, "copy", {
@@ -3205,7 +3241,7 @@ function projectRowMenuItems(record: WorkspaceRenderRecord, projectId: string): 
         en: "The scenario service is not wired into this surface.",
         fa: "سرویس سناریو به این سطح متصل نیست.",
       },
-    })];
+    }), ...deleteItems];
   }
   if (summary?.status === "what_if") {
     // CUBI-003: the difference is read here (Help v26 G57535-02, printed "Page 2 of 79"),
@@ -3215,17 +3251,23 @@ function projectRowMenuItems(record: WorkspaceRenderRecord, projectId: string): 
     ];
     if (mergeEntry && !mergeEntry.visible) {
       // p.25's hidden shapes: a what-if row with no source link has nothing to merge.
-      return items;
+      return [...items, ...deleteItems];
     }
     if (mergeEntry && !mergeEntry.enabled) {
-      items.push(contextItem(state, "scenario.preview-changes", SCENARIO_PREVIEW_CHANGES_LABEL, "compare", {
-        disabled: true,
-        reason: reasonFor(mergeEntry.blockers[0]?.code ?? ""),
-      }));
-      return items;
+      return [
+        ...items,
+        contextItem(state, "scenario.preview-changes", SCENARIO_PREVIEW_CHANGES_LABEL, "compare", {
+          disabled: true,
+          reason: reasonFor(mergeEntry.blockers[0]?.code ?? ""),
+        }),
+        ...deleteItems,
+      ];
     }
-    items.push(contextItem(state, "scenario.preview-changes", SCENARIO_PREVIEW_CHANGES_LABEL, "compare"));
-    return items;
+    return [
+      ...items,
+      contextItem(state, "scenario.preview-changes", SCENARIO_PREVIEW_CHANGES_LABEL, "compare"),
+      ...deleteItems,
+    ];
   }
   if (shared) {
     return [contextItem(state, "scenario.create-reflection", SCENARIO_CREATE_REFLECTION_LABEL, "copy", {
@@ -3234,7 +3276,7 @@ function projectRowMenuItems(record: WorkspaceRenderRecord, projectId: string): 
         en: "Shared reference projects are read-only and cannot be reflected.",
         fa: "پروژه‌های مرجع مشترک فقط‌خواندنی‌اند و بازتاب نمی‌پذیرند.",
       },
-    })];
+    }), ...deleteItems];
   }
   if (createEntry && !createEntry.enabled) {
     // p.24: "The Create Reflection menu option is disabled when you do not have access to
@@ -3242,9 +3284,12 @@ function projectRowMenuItems(record: WorkspaceRenderRecord, projectId: string): 
     return [contextItem(state, "scenario.create-reflection", SCENARIO_CREATE_REFLECTION_LABEL, "copy", {
       disabled: true,
       reason: reasonFor(createEntry.reason_code),
-    })];
+    }), ...deleteItems];
   }
-  return [contextItem(state, "scenario.create-reflection", SCENARIO_CREATE_REFLECTION_LABEL, "copy")];
+  return [
+    contextItem(state, "scenario.create-reflection", SCENARIO_CREATE_REFLECTION_LABEL, "copy"),
+    ...deleteItems,
+  ];
 }
 
 /** Help Ch.7 "Reorganize the Activity Network layout" (:18883-18895) and the options dialog. */
@@ -3432,6 +3477,13 @@ function runWorkspaceMenuCommand(
         command as ScenarioContextCommand,
         context.projectId ?? "",
       );
+      return;
+    case "project.delete":
+      /* SC-41: the register's own row delete, not a scenario command. Help v26 p.24 answers
+         what happens to a reflection when the source is deleted, and Ch.12 puts the authority
+         in its own "Delete Projects" box, so the view hands the row identity to main.ts and
+         the service decides. */
+      options.onProjectDelete?.(context.projectId ?? "");
       return;
     case "edit.cut":
     case "edit.copy":
@@ -4212,6 +4264,13 @@ export type WorkspaceRendererOptions = {
    * refresh; the view only classifies the row.
    */
   onScenarioContextCommand?: (command: ScenarioContextCommand, projectId: string) => void;
+  /**
+   * SC-41: the Projects register's own "Delete" row command (Help v26 p.24, Ch.12 "Delete
+   * Projects"). It is separate from the scenario commands because the write is not a scenario
+   * operation: main.ts confirms in the DOM, issues DELETE /api/projects/&lt;id&gt;, then repaints
+   * the register and the source-link cells the deleted row leaves behind.
+   */
+  onProjectDelete?: (projectId: string) => void;
   /**
    * The service's answer for one register row (Help v26 pp.24-25, SC-12), read from the
    * cache main.ts keeps: which scenario entries are visible, which are disabled, and the
