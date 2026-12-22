@@ -10244,6 +10244,18 @@ this line does not amend another line's instrument, so the gap travels with this
 - Witness: `apps/web/e2e/project-delete-v26.mjs` (623 lines, blob `9f794c2c3e8`, contract
   `cubi-project-delete-v26.v1`), the row-89 section of `apps/web/e2e/harness-selectors.test.mjs` (+185 over
   `e59be4326` and `afa6321bf`, 6 tests), and this register row.
+- Audit-line repair (`d24bea298`): `tests/test_p6_financial_periods_v26.py` (+28/-10) is the one file another
+  line owns that this row touches, and it touches it because this row falsifies its premise -
+  `test_the_delete_pages_remedy_has_no_http_verb_yet` asserted 404 `ROUTE_NOT_FOUND` across three DELETE paths,
+  one of which is the verb of the bullet above. That was the gap rows 86 and 88 booked; it is not true on this
+  head, so the test now splits the claim instead of being deleted: the project verb answers 200 with
+  `"deleted": true` on a throwaway project (so the sealed `preview-rps-01` the rest of the file depends on
+  survives the run), the two activity-period-actual deletes still answer 404, and the docstring records the
+  second reason the guide's remedy cannot close here - `p6_financial_period` is keyed (tenant_id, project_id,
+  period_id) (`src/construction_pm/p6_financial_period_repository.py:85`), so deleting the project takes the
+  blocking period with it rather than leaving it deletable. The function keeps its name because ADM-004j's row
+  in `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md:164` cites it; renaming it
+  is that line's call, and this row's Limits keep that handoff visible.
 
 **What the seven scenarios prove.** All seven pass on the runner and locally. 01 reads the context menu on both
 row shapes before any write: the source row offers `scenario.create-reflection, project.delete`, the reflection
@@ -10308,9 +10320,14 @@ p.24's answer and nothing the route does not guarantee" (8 tests, 1 fail); both 
 committed blobs, verified by `git status` being clean. The row-89 static section carries its own negative
 controls: renaming the window's attribute makes the attribute scan refuse, and renaming the witness's menu kind to
 `project-column` makes the pair test refuse with "no caller passes kind" - verified by mutating
-`project-delete-v26.mjs`, seeing it red, and restoring it to blob `9f794c2c3e8`. `preflight-witness-hooks.mjs`
-reads this harness as 211 dataset attributes, 9/9 attribute names, 1/1 command ids, 5/5 api routes and **3/4
-attr=value pairs**, flagging `[data-context-menu-kind="project-row"]` stale; the pair is live but the instrument
+`project-delete-v26.mjs`, seeing it red, and restoring it to blob `9f794c2c3e8`.
+The repaired audit-line pin is measured the same way: `pytest tests/test_p6_financial_periods_v26.py -k remedy`
+answers 1 passed, 15 deselected in 49.40 s, and retyping the shipped branch to `method == "DELETE-REMOVED"`
+turns it red on `assert 404 == 200` - so the new block is a claim about the verb, not a rewrite that passes
+because nothing is asserted. The mutated file came back to its committed blob `5eff2f07d8c`, verified by `git
+hash-object` before the commit was made. `preflight-witness-hooks.mjs` reads this harness as 211 dataset
+attributes, 9/9 attribute names, 1/1 command ids, 5/5 api routes and **3/4 attr=value pairs**,
+flagging `[data-context-menu-kind="project-row"]` stale; the pair is live but the instrument
 only matches literal `attr="value"` text, and `workspace-context-menu.ts:343` paints the kind through
 `menu.dataset.contextMenuKind = request.kind`, which is why the pair is now pinned statically instead of left to
 the browser window.
@@ -10331,12 +10348,17 @@ removed by the cascade. Two pairs of screenshots are byte-identical - 03/04 at 1
 because 04 captures after its menu is dismissed and 06 issues its refusals without navigating, so the pixels
 differ from the previous shot only where the row actually moved; the claims those scenarios make are the DOM and
 service reads quoted above, not the images. The witness ran on the certified head: the only commits stacked on
-`710f447ed` are `apps/web/e2e/harness-selectors.test.mjs` (a static suite that job never loads) and this file, and
+`710f447ed` are `apps/web/e2e/harness-selectors.test.mjs` (a static suite that job never loads),
+`tests/test_p6_financial_periods_v26.py` (a Python suite the witness job never runs) and this file, and
 `git diff --name-only 710f447ed HEAD` names nothing else, so the bundle the runner built and the harness it typed
-into are the bytes that land.
+into are the bytes that land. The three Python CI legs on `fd8f77963` each answered 1 failed, 12,150 passed,
+27 skipped on that one financial-periods pin, which is the commit above; the legs' shared shape is what showed
+the landing's whole Python exposure was a single stale premise rather than three separate reds.
 
-**Limits.** Anonymous reads only, no production writes, no platform-owner session, no secrets; no other line's
-file is modified - `harness-selectors.test.mjs` is appended to, not rewritten, and the code delta stays inside
+**Limits.** Anonymous reads only, no production writes, no platform-owner session, no secrets; one file another
+line owns is repaired because this row's route falsifies its premise, and it is named in *What lands* rather
+than left for the next Python run to discover; otherwise no other line's file is modified -
+`harness-selectors.test.mjs` is appended to, not rewritten, and the code delta stays inside
 `apps/web/src`, `apps/web/e2e`, the lifecycle route, the privilege gate and their tests; screenshots stay in the
 CI artifact; the remote branch is deleted only on proven tip equality plus a sentinel blob main's first parent
 lacks. Four things this row does not close. The shared-reference refusal (`PROJECT_SHARED_REFERENCE_READ_ONLY`)
@@ -10352,4 +10374,7 @@ persona only. Chapter 12's box also names
 are the queue's to take. And the shell's unguarded `target?.closest` in its forwarded document keydown is the
 shell-owning line's to repair; this line only stopped triggering it. `docs/qa/v26-help-parity-audit/` gains no
 row here for the same reason rows 86-88 gave: the coverage matrix and the decision register belong to the audit
-line, and editing them from this unit would be a second hand on the same instrument.
+line, and editing them from this unit would be a second hand on the same instrument. The ADM-004j row's verdict
+text is the audit line's for the same reason, which is why this row leaves that test's name untouched even
+though the name is now history: the row's PARTIAL verdict is that line's to move, and this line only removed
+the false premise under it.
