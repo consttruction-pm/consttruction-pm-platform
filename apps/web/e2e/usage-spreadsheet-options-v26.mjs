@@ -1162,7 +1162,7 @@ async function main() {
       const seedWrites = apiWrites.filter((entry) => seedPaths.some((path) => entry.url.endsWith(path)));
       const sessionWrites = apiWrites.filter((entry) => entry.url.endsWith("/open"));
       const otherWrites = apiWrites.filter((entry) => !seedPaths.some((path) => entry.url.endsWith(path)) && !entry.url.endsWith("/open"));
-      const expectedSeeds = ASSIGNMENTS.length + PERIODS_ONE.length + PERIODS_MORE.length;
+      const expectedSeeds = ASSIGNMENTS.length * 2 + PERIODS_ONE.length + PERIODS_MORE.length; // :812 and :988 both post every assignment, so the second count is 2 assignments + 3 periods, not 3 periods.
       assert(seedWrites.length === expectedSeeds, `the walk made ${seedWrites.length} seed writes, expected ${expectedSeeds}: ${JSON.stringify(seedWrites.map((entry) => entry.url))}`);
       assert(otherWrites.length === 0, `the witnessed interactions issued ${otherWrites.length} write(s): ${JSON.stringify(otherWrites.slice(0, 4))}`);
       const keys = await readOptionsStorage(page);
