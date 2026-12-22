@@ -269,6 +269,76 @@ refuses 6/6 against an ACT-group artifact (it previously only ever ran against C
 behaviour as it stood. The matrix requirement rows for these ids keep their `WIRED_WRITE` grading — a green harness
 closes the register row's evidence, and re-grading a requirement cell belongs to the matrix owner.
 
+## CB-59 (2026-12-22): twelve certificates that named a commit the trunk cannot check out
+
+Every row this unit touches was already artifact-scored: `evidence_source` read `github-actions run <id>
+(line5-browser-witness)`, the counters matched the triple, the census pinned the counts. What had rotted underneath
+them was the head. A CI witness certifies a walk of one commit, and the value of that certificate is that a reader can
+check the commit out of the trunk and re-walk it. Twelve of the line's rows had been scored before later merges made
+their heads unreachable, so the register asserted fifteen, twenty-eight, ninety-five green scenarios against commits
+that `origin/main` can no longer resolve as ancestors. Measured on `1c7a36f13`: `5d21ebb5`, `4dd84a996`, `911e67f80`,
+`94bb52f2c`, `4b9181e1c`, `700ab387e` and `3ac0d1923` all exit 1 from `git merge-base --is-ancestor`. The same drift
+had reached the matrix prose at two of the line's own rows, which cited `5d21ebb5` and `700ab387e`/`3ac0d1923`.
+
+**The witnesses.** Thirteen serial dispatches through `line5-browser-witness`, each downloaded and graded by
+`ci-witness-verdict.mjs --expect=<that run's head>` before its row was re-scored - serial because the workflow's
+concurrency group drops a queued run when a newer dispatch arrives, which is the hazard ACT-group recorded:
+
+| harness | run | scenarios | superseded head it had been citing |
+| --- | --- | --- | --- |
+| `toolbars-v26` | 50956978313 | 15 pass / 0 fail | `4dd84a996` |
+| `gantt-fit-v26` | 50957833283 | 10 / 0 | `94bb52f2c` |
+| `gantt-options-v26` | 50958556611 | 18 / 0 | `94bb52f2c` |
+| `gantt-scroll-sync-v26` | 50959752700 | 12 / 0 | `94bb52f2c` |
+| `activity-baseline-v26` | 50961327707 | 11 / 0 | `94bb52f2c` |
+| `activity-details-v26` | 50961871771 | 18 / 0 | `94bb52f2c` |
+| `toolbar-rails-v26` | 50962330828 | 28 / 0 | `4dd84a996` |
+| `context-menus-v26` | 50963158376 | 95 / 0 | `4dd84a996` |
+| `workspace-window-tabs-v26` | 50963590545 | 12 / 0 | `4dd84a996` |
+| `activity-multi-select-v26` | 50964121783 | 9 / 0 | `4dd84a996` |
+| `command-surface-locale-v26` | 50965006481 | 12 / 0 | `911e67f80` |
+| `launcher-reference-project` | 50965447796 | 10 / 0 | `4b9181e1c` |
+| `ws011-tab-groups-v26` | 50966528207 | 15 / 0 | `700ab387e` (matrix only - the row did not exist) |
+
+265 scenarios, 0 failures, `fixtures_skipped=0`, and every artifact stamped `gitHead == testedCodeSha`: twelve rows on
+`58bc5f3a6`, which the trunk reaches, and `ws011-tab-groups-v26` on `1c7a36f13`, main's own tip, from the harness blob
+`d9a02e0f98e8870e67419229c68ce1ef59b19215` - byte-identical on main, which is why the re-witness needed no code change,
+only a head the reader can check out. Two of those thirteen rows (`launcher-reference-project`,
+`ws011-tab-groups-v26`) had no place in the sync's `HARNESS` list before this unit and so could not be scored at all;
+`ws011-tab-groups-v26` entered the register as an empty row and its `VERIFIED` status was written out of the artifact,
+never typed.
+
+**The bug this unit found in its own instrument.** Re-running the sync is how the rows were checked, and the second
+pass corrupted four of them. `buildRow` chained history with `chainHistory(note)`, which took the note's first segment
+and dropped the rest - so on an already-scored row the first segment *was* the sentence the same run had just written,
+and the genuine superseded-head claim fell out of the ` Previously:` slot. The instrument was not idempotent against
+its own output. The fix is in `scenario-register-row-sync.mjs`: `chainHistory` now takes the sentence it is about to
+write and filters it out of the carried segments, and `buildRow` derives the verb from whether any carried segment
+differs from what this run would claim, so a re-score that would echo itself keeps the older claim instead of
+overwriting it. The register was then reset from `origin/main`, the empty `ws011` row re-appended, and all twelve rows
+re-scored from the downloaded artifacts. Proof that the repair is real, measured rather than asserted: the twelve `--only` applies first printed
+`APPLIED 1 rows ... (written)` twelve times, and the same twelve re-run against the finished file printed `(no byte
+change)` twelve times;
+a per-row read-back gives `levels=1`, `echo=False` and a distinct `prev_head` for all twelve; and
+`CB53_SYNC_CONTROL=1` now plants a seventh falsification - a re-score against an identical verdict - and refuses it,
+so the corruption cannot come back silently. Controls: `CB53_SYNC_CONTROL=1` 7/7 refused,
+`LINE5_CENSUS_CONTROL=1` 6/6 refused, census green with line-5 CI rows 21 -> 23.
+
+**Where the line stands after it.** The check this unit exists to make passing was run as an enumeration, not a
+sample: all 23 rows whose evidence matches the CI-witness pattern, each head extracted from its own note and tested
+against `origin/main`, returns 23 reachable, 0 unreachable - including the five rows this unit did not touch
+(`wbs-cut-copy-paste-v26` on `953d1c073`, `wbs-hierarchy-v26` on `2f6d441b7`, `wbs-status-milestones-v26` on
+`2adf26403`, `workspace-theme-contrast-v26` on `d3a43dfdf`, and the ACT-group six on `8673de2ee`). The census pins each
+of the 23 at its scenario count, so the closure is now 352 graded scenarios that a reader can re-walk from the trunk.
+Register 83 -> 84 rows; the one PARTIAL row and the two zero-scenario rows are unchanged. Matrix line 58 (`context-menus-v26`)
+and line 127 (`WS-011`) now cite the fresh heads and runs, and the re-attestation was written into those rows rather
+than into the section 2.1 change log, because nothing was re-graded: the dispositions are what they were.
+
+**What this does not claim.** No product code changed and no verdict moved - nothing was red, which is exactly why
+this drift was survivable to miss. A reachable head is a statement about where the certificate points, not about what
+the walk proved; the behaviour behind these rows is attested by the artifacts, and the rows whose requirement cells
+line 5 does not own keep their `WIRED_WRITE` grading.
+
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
@@ -284,12 +354,22 @@ moved main under it, so they are collected here against the tree they were last 
 | #2637 | WS-009 | `6ff880e77` | `7ff6c1bf3` (squash) | `2adf26403` | `e5bf644089d` = `7ff6c1bf3^{tree}` = `merge-tree 2adf26403 6ff880e77` | 46/46 |
 | #2676 | TOOLS-004 | `3cbd1a72b` | `1650b36a8` (squash) | `c165cd10b` | `f320b4de22a` = `1650b36a8^{tree}` = `merge-tree c165cd10b 3cbd1a72b` | 13/14 |
 | #2651 | WS-010 | `492327069` | `300b2a908` (merge) | `1d475c16b` + `492327069` | `5ef02df93b0` = `300b2a908^{tree}` = `merge-tree 1d475c16b 492327069` | ancestry, not blobs |
+| #2687 | ACT-group | `1a415364a` | `ffeb5979d` (squash) | `149132afb` | `02bb4587aadf` = `ffeb5979d^{tree}` = `merge-tree 149132afb 1a415364a` | 4/5 |
 
 CB-58's row was written when its own proof ran and is re-derived here rather than quoted: `git merge-tree --write-tree
 11c283e80 05e2ac3a5` returns `ad5b31f4bd26`, which is the tree `3ea8a896d` landed with, and the squash touches exactly
 the 28 paths that PR carried. Two shapes of proof sit in that table now, and the difference is the merge strategy rather than the rigour. The four squashes above are proved by tree equality: `git merge-tree --write-tree <pre-merge parent> <branch head>` returns exactly the tree the squash landed with (`f320b4de22a` for #2676, measured again on this checkout), the squash gained precisely the fourteen paths that PR carried, thirteen of them blob-identical to the branch head, and the fourteenth - `src/construction_pm/http/production_composition.py` - is the one file another PR (#2673, `compose_comparisons_service`, +71 lines) also edits; every line this unit added there is present in main's blob. #2651 is deliberately a merge commit instead, because the row it promotes is certified by a CI witness whose `gitHead` is `832486240`: a squash would have landed the bytes and orphaned the certificate, whereas the merge makes both `832486240` and the earlier code head `d3a43dfdf` ancestors of main by id. The merge tree matches the merge-tree prediction to the oid, so nothing was hand-merged into it, and the graded surface is byte-identical between the witnessed head and landed main - `apps/web/styles.css`, `apps/web/public/styles.css`, `apps/web/e2e/workspace-theme-contrast-v26.mjs` and `apps/web/src/workspace-contrast.test.ts` all carry the same blob in `300b2a908` as in `832486240`. What moved in between belongs to other lines and none of it is a style or a workspace renderer: `calendars-jalali-v26.mjs`, `calendars-usage-v26.mjs`, `threshold_persistence.py` and three test files (#2668, #2669, #2675, #2678).
 
 WS-009's row (#2637) could not be added by the PR it describes - its proof is taken after the merge - so it was deferred to the reachability addendum and is written into this table here, measured on the landed history: squash `7ff6c1bf3` on parent `2adf26403`, all 46 paths the branch shipped blob-identical to head `6ff880e77`, and `merge-tree 2adf26403 6ff880e77` = `e5bf644089d` = `7ff6c1bf3^{tree}`, so the squash is the predicted union with nothing hand-added. The branch head is not an ancestor of main, which is what a squash means; for #2651 the merge strategy was chosen instead for exactly that reason, because a CI certificate names a head by id. CB-58's main-reachable artifacts stay in the addendum that follows.
+
+#2687 (the ACT-group re-score) was re-measured on this checkout rather than carried over from the PR page: the squash
+`ffeb5979d` has the single parent `149132afb`, `git merge-tree --write-tree 149132afb 1a415364a` returns
+`02bb4587aadf`, which is the tree that commit carries, and the landed diff is exactly the five paths the branch shipped -
+`6 5` in the register (five rows rewritten from their downloaded artifacts plus `edit-find-v26` created), `53 0` in this
+ledger, `8 2` in the census, `14 0` in the sync, `1 0` in the traceability matrix. Four of the five land blob-identical
+to the branch head; the fifth is the traceability matrix, which another line merged rows into between the branch and the
+merge, so the landed file is the union rather than the branch copy. Nothing in that diff removes another line's row: the
+matrix change is one appended line, and the register changes stay on the six ACT-group rows this unit owns.
 
 `squash-landing-proof.mjs --prepare` runs while the checks are still on the branch that opened the PR, and the other
 lines merge continuously: by the time #2622 was accepted, main had moved 31 paths (`#2621`, `#2620`, `#2623`), so
