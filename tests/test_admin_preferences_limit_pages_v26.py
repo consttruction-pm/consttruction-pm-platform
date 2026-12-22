@@ -1,0 +1,585 @@
+"""ADM-004k - the three Admin Preferences limit topics, addressed by their own footers.
+
+Authority, quoted from the corpora archived in this repository
+(``docs/reference/help/administration-v26/pages.txt`` and
+``docs/reference/help/engineering-v26/pages.txt``, split on the form feed and whitespace-
+normalised by ``tests.test_admin_consent_notices_v26._pages``):
+
+* G57530-01 ch. 4, "Define maximum ID lengths (P6 Professional Only)", printed p. 4 of 7:
+  "Click the ID Lengths tab, then specify the number of characters each code may have.
+  Valid values are 1-40." with the Note "If you change the maximum number of characters in
+  a code length, your change only applies when you add new codes or edit existing codes."
+  Repeated as G57535-02 ch. 12 printed p. 6 of 49, and the field page G57535-02 ch. 14
+  printed p. 87 of 187 lists six fields: "Project ID maximum characters: Specify the
+  maximum number of characters for project IDs." then WBS Code, Resource ID, Activity ID,
+  Cost Account ID and Role ID.
+* G57530-01 ch. 4 "Define maximum baselines (P6 Professional Only)", printed p. 4 of 7
+  (and G57535-02 ch. 12 printed p. 6 of 49): "In the bottom section of the tab, specify the
+  maximum number of baselines per project." The numbers themselves are ch. 14 printed p. 45
+  of 187: "Maximum baselines per project ... There is no limit to the number of baselines
+  per project" and "Maximum baselines copied with project ... You can enter a number
+  between 1 and 50 in this field." What the number bounds is printed one page earlier, on
+  the Copy Baselines dialog page (ch. 14 printed p. 40 of 187): "Mark this checkbox to
+  select a baseline to be copied. ... you can select multiple baselines up to the maximum
+  number of baselines permitted at the Admin Preferences dialog box."
+* G57530-01 ch. 4 "Define Clickable Websites", printed pp. 1-2 of 7 (G57535-02 ch. 12
+  printed pp. 4-5 of 49): "Click the Exception Site List tab." / "Mark the checkbox next to
+  a website to make it clickable by users." / "Website paths cannot contain spaces." /
+  "A selected item with a wildcard in the site allow list overrides an unselected item if
+  it matches the template specified with the wildcard." Field page: ch. 14 printed p. 62 of
+  187 - "Checkbox: Marked websites are launchable by users."
+
+Why this file exists: the ledger rows cited those three topics by *title*, and a title is
+not an address. Each of the five topic titles prints twice in each guide - once on the
+chapter's contents page, which carries no footer at all, and once on the procedure page -
+and the ch. 14 dialog labels print twice as well because the "Admin Preferences dialog
+box" contents page lists them. So a row that quotes a title cannot be re-checked, and a row
+that quotes a sentence has to know which of the two guides it means: the administration
+guide splits the limit topics over printed pp. 3-4 of 7 while the engineering guide prints
+all four of them on one page, p. 6 of 49. Every leg below therefore resolves a sentence to
+exactly one chunk and then reads that chunk's own printed footer, so the number a ledger row
+carries is the number the page shows the administrator. The same resolution found that
+``src/construction_pm/exception_sites.py`` quoted four sentences no page prints and put the
+tab's two state rules on the procedure page; that module now carries the measured wording, and
+``test_the_quoted_site_rules_live_on_the_field_page_not_the_procedure_page`` is what keeps it
+there - the rule itself, and the served route, stay with the two files named below.
+
+What is *not* re-measured here, to keep one claim per file: the tab's read/write and the
+five other code maxima are ``tests/test_p6_id_lengths_v26.py``; the Data Limits ceilings and
+the copy-baselines enforcement are ``tests/test_p6_data_limits_v26.py``; the served site list
+and its decision route are ``tests/test_adm005_exception_sites_v26.py``; the matching rules
+themselves are ``tests/test_exception_sites_v26.py``. This file adds the page addresses for
+rows 4, 8 and 28 and the one served consequence of row 8 - the sixth field of the ID Lengths
+tab now bounds the project ID that the reflection create writes - which had no test at all
+before it, because the ledger's reason for row 8 was "stored and range-checked but bounds
+nothing". Scenarios that boot a runtime use their own fresh preview database
+(``open_preview_runtime(..., reset=True)``), so a reflection created here dies with the
+temporary path; passwords are throwaway test values, never the owner's.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from construction_pm.exception_sites import ExceptionSite, site_decision
+from construction_pm.preview.runtime import open_preview_runtime
+from construction_pm.preview.storage import DEMO_USERS_BY_ROLE
+from tests.test_admin_consent_notices_v26 import (
+    ADMINISTRATION_CORPUS,
+    ENGINEERING_CORPUS,
+    _pages,
+    _the_only_page,
+)
+from tests.test_p6_id_lengths_v26 import (
+    PLATFORM_OWNER,
+    _code,
+    _json,
+    _read,
+    _request,
+    _set_tab,
+)
+
+PROJECT = "preview-rps-01"
+REFLECTIONS = f"/api/projects/{PROJECT}/scenario/reflections"
+
+# ---- the sentences, copied from the corpora rather than from the previous ledger row ----
+ID_LENGTHS_STEP = (
+    "2. Click the ID Lengths tab, then specify the number of characters each code may have."
+)
+ID_RANGE = "Valid values are 1-40."
+ID_NOTE = (
+    "If you change the maximum number of characters in a code length, your change only "
+    "applies when you add new codes or edit existing codes."
+)
+ID_FIELD_LEAD = (
+    "The ID Lengths tab enables you to specify the maximum number of characters for codes, "
+    "from 1 to 40."
+)
+ID_FIELDS = (
+    "Project ID maximum characters: Specify the maximum number of characters for project IDs.",
+    "WBS Code maximum characters: Specify the maximum number of characters for work breakdown "
+    "structure (WBS) codes.",
+    "Resource ID maximum characters: Specify the maximum number of characters for resource IDs.",
+    "Activity ID maximum characters: Specify the maximum number of characters for activity IDs.",
+    "Cost Account ID maximum characters: Specify the maximum number of characters for cost "
+    "account codes.",
+    "Role ID maximum characters: Specify the maximum number of characters for role IDs.",
+)
+HIERARCHY_STEP = "3. Specify the number of hierarchy levels each hierarchy may have."
+ACTIVITY_STEP = (
+    "3. In the bottom section, specify the maximum number of activity codes per project."
+)
+BASELINE_STEP = (
+    "3. In the bottom section of the tab, specify the maximum number of baselines per project."
+)
+DATA_LIMITS_CLICK = "Click the Data Limits tab"
+NO_LIMIT = "There is no limit to the number of baselines per project"
+COPIED_FIELD = "Maximum baselines copied with project"
+BASELINE_FIELD = "Maximum baselines per project"
+RANGE_50 = "You can enter a number between 1 and 50 in this field."
+DIALOG_BOUNDED = (
+    "you can select multiple baselines up to the maximum number of baselines permitted at "
+    "the Admin Preferences dialog box"
+)
+COPY_DIALOG_LEAD = (
+    "Use the Copy Baselines dialog box to specify which baselines to copy when copying a "
+    "project."
+)
+COPY_CHECKBOX = "Mark this checkbox to select a baseline to be copied."
+DATA_LIMITS_LEAD = (
+    "The Data Limits tab enables you to specify the maximum number of levels for hierarchical "
+    "structures."
+)
+SITE_STEP = "3. Click the Exception Site List tab."
+SITE_SPACE = "Website paths cannot contain spaces."
+SITE_OVERRIDE = (
+    "A selected item with a wildcard in the site allow list overrides an unselected item if "
+    "it matches the template specified with the wildcard."
+)
+SITE_EXAMPLE = "the website https://apps. magnacorp.com will be clickable"
+SITE_MARKED = "Marked websites are launchable by users"
+SITE_LIST_FIELD = "Site list: Displays a sortable list of sites"
+PRIVILEGES = "a user must have special security privileges to edit them"
+
+# The wording ``src/construction_pm/exception_sites.py`` quotes, measured rather than
+# retyped, together with the four sentences that module used to present as quotations and
+# that no page of either guide prints.
+SITE_TAB_LEAD = (
+    "The Exception Site List tab enables you to specify a list of websites that users can "
+    "launch"
+)
+SITE_CHECKBOX_RULE = "Checkbox: Marked websites are launchable by users."
+SITE_LIST_RULE = (
+    "Site list: Displays a sortable list of sites you want to allow users to be able to "
+    "launch."
+)
+SITE_MARK_RULE = "Mark the checkbox next to a website to make it clickable by users."
+SITE_SCHEMES = (
+    "Website paths must begin with any of the following: https:// http:// ftps:// ftp:// "
+    "mailto: telnet://"
+)
+SITE_SPACE_RULE = (
+    "Website paths cannot contain spaces. You can include %20 in a path to represent a "
+    "space."
+)
+SITE_WILDCARD_RULE = (
+    "Wildcards are allowed. For example, you can add https://* and http://* to allow all "
+    "sites that begin with these roots to be launchable."
+)
+SITE_UNPRINTED = (
+    "The site templates must begin with one of the following",
+    "Site list paths cannot contain spaces. Use %20 in place of a space.",
+    "Displays a sortable list of websites",
+    "to this list, which means that all websites using those protocols are launchable",
+)
+
+TOPIC_TITLES = (
+    "Define maximum ID lengths",
+    "Define maximum baselines",
+    "Define maximum hierarchy levels",
+    "Define maximum project activity codes",
+    "Define Clickable Websites",
+)
+DIALOG_LABELS = (
+    "ID Lengths tab - Admin Preferences dialog box",
+    "Data Limits tab - Admin Preferences dialog box",
+    "Exception Site List tab - Admin Preferences dialog box",
+)
+
+_FOOTER = re.compile(r"Page\s+(\d+)\s+of\s+(\d+)")
+
+
+def _footer(page: str) -> tuple[str, str] | None:
+    """The page number the chunk prints in its own footer, or None for a contents page."""
+
+    found = _FOOTER.findall(page)
+    return found[-1] if found else None
+
+
+def _count(pages: list[str], sentence: str) -> list[int]:
+    return [index for index, page in enumerate(pages, 1) if sentence in page]
+
+
+def _corpora() -> tuple[list[str], list[str]]:
+    assert ADMINISTRATION_CORPUS.exists(), ADMINISTRATION_CORPUS
+    assert ENGINEERING_CORPUS.exists(), ENGINEERING_CORPUS
+    return _pages(ADMINISTRATION_CORPUS), _pages(ENGINEERING_CORPUS)
+
+
+# ------------------------------------------------------- row 8: the ID Lengths tab
+def test_the_id_lengths_step_addresses_exactly_one_page_per_guide() -> None:
+    """G57530-01 printed p. 4 of 7 and G57535-02 printed p. 6 of 49 are the whole address.
+
+    The step is unique inside each guide, so a row can cite it; the two guides disagree about
+    how much else shares that page, which is why the same row names the guide as well as the
+    sentence.
+    """
+
+    admin, engineering = _corpora()
+
+    admin_page = _the_only_page(admin, ID_LENGTHS_STEP)
+    assert admin_page == 39, admin_page
+    assert _footer(admin[admin_page - 1]) == ("4", "7"), _footer(admin[admin_page - 1])
+    eng_page = _the_only_page(engineering, ID_LENGTHS_STEP)
+    assert eng_page == 460, eng_page
+    assert _footer(engineering[eng_page - 1]) == ("6", "49"), _footer(
+        engineering[eng_page - 1]
+    )
+
+    # The range and the Note that the ledger quotes live on the page the step is on, and
+    # nowhere else in either guide.
+    for pages_, index in ((admin, admin_page), (engineering, eng_page)):
+        body = pages_[index - 1]
+        assert ID_RANGE in body and ID_NOTE in body, body[-120:]
+    assert _count(admin, ID_RANGE) == [admin_page], _count(admin, ID_RANGE)
+    assert _count(engineering, ID_RANGE) == [eng_page], _count(engineering, ID_RANGE)
+
+    # Only the engineering guide has a field page for the tab, and it is a different chapter
+    # with a different footer: p. 87 of 187 lists the six codes the tab stores.
+    assert not _count(admin, ID_FIELD_LEAD), _count(admin, ID_FIELD_LEAD)
+    field_page = _the_only_page(engineering, ID_FIELD_LEAD)
+    assert field_page == 608, field_page
+    assert _footer(engineering[field_page - 1]) == ("87", "187")
+    body = engineering[field_page - 1]
+    assert all(label in body for label in ID_FIELDS), [
+        label for label in ID_FIELDS if label not in body
+    ]
+    # The order the page lists them is the order CUBI's tab stores them.
+    positions = [body.index(label) for label in ID_FIELDS]
+    assert positions == sorted(positions), positions
+
+
+def test_the_data_limits_steps_need_their_own_clause_to_be_an_address() -> None:
+    """Four limit topics, three of them on one administration page - so a bare step is not it.
+
+    In the administration guide the hierarchy procedure is printed p. 3 of 7 and the activity
+    code, baseline and ID length procedures are all printed p. 4 of 7; in the engineering
+    guide all four are on printed p. 6 of 49. "Click the Data Limits tab" is therefore shared
+    and cannot address a topic, while the numbered clause each procedure ends with can.
+    """
+
+    admin, engineering = _corpora()
+
+    assert _count(admin, DATA_LIMITS_CLICK) == [38, 39], _count(admin, DATA_LIMITS_CLICK)
+    assert _count(engineering, DATA_LIMITS_CLICK) == [460], _count(
+        engineering, DATA_LIMITS_CLICK
+    )
+
+    hierarchy = _the_only_page(admin, HIERARCHY_STEP)
+    assert hierarchy == 38 and _footer(admin[hierarchy - 1]) == ("3", "7")
+    assert ID_LENGTHS_STEP not in admin[hierarchy - 1], admin[hierarchy - 1][-160:]
+    assert BASELINE_STEP not in admin[hierarchy - 1]
+    # The reverse: the limits page carries the baseline and ID procedures but never the
+    # hierarchy one, so the two rows cannot quote each other's page.
+    limits = _the_only_page(admin, BASELINE_STEP)
+    assert limits == 39 and limits == _the_only_page(admin, ID_LENGTHS_STEP)
+    assert HIERARCHY_STEP not in admin[limits - 1]
+    assert ACTIVITY_STEP in admin[limits - 1]
+
+    # The engineering guide is the one that answers all four from a single printed page, so
+    # a citation of it is only honest if it says so.
+    all_four = engineering[_the_only_page(engineering, BASELINE_STEP) - 1]
+    assert _the_only_page(engineering, ID_LENGTHS_STEP) == _the_only_page(
+        engineering, BASELINE_STEP
+    )
+    for step in (HIERARCHY_STEP, ACTIVITY_STEP, ID_LENGTHS_STEP):
+        assert step in all_four, step
+
+
+# ------------------------------------------------------ row 28: the baselines family
+def test_the_baselines_number_and_the_copy_rule_are_printed_on_different_pages() -> None:
+    """The ceiling is on p. 45 of 187, the page it bounds is on p. 40 of 187.
+
+    This is the pair the ledger's row 28 needs: the Data Limits field page states the number
+    ("You can enter a number between 1 and 50 in this field") and the Copy Baselines dialog
+    page states what the number is for. Neither page quotes the other, so a row that claims
+    the field bounds anything has to name both - and the administration guide, which has the
+    procedure but none of the numbers, cannot carry the claim on its own.
+    """
+
+    admin, engineering = _corpora()
+
+    # The administration guide gives the procedure only.
+    procedure_page = _the_only_page(admin, BASELINE_STEP)
+    assert procedure_page == 39 and _footer(admin[procedure_page - 1]) == ("4", "7")
+    for sentence in (NO_LIMIT, COPIED_FIELD, RANGE_50, DIALOG_BOUNDED):
+        assert not _count(admin, sentence), sentence
+
+    field_page = _the_only_page(engineering, NO_LIMIT)
+    assert field_page == 566 and _footer(engineering[field_page - 1]) == ("45", "187")
+    body = engineering[field_page - 1]
+    assert BASELINE_FIELD in body and COPIED_FIELD in body and RANGE_50 in body, body[-200:]
+    # The field page is a field page: no procedure step from the tab is printed on it.
+    assert DATA_LIMITS_CLICK not in body and ID_LENGTHS_STEP not in body
+
+    dialog_page = _the_only_page(engineering, DIALOG_BOUNDED)
+    assert dialog_page == 561 and _footer(engineering[dialog_page - 1]) == ("40", "187")
+    dialog = engineering[dialog_page - 1]
+    assert COPY_DIALOG_LEAD in dialog and COPY_CHECKBOX in dialog, dialog[:200]
+    assert RANGE_50 not in dialog and NO_LIMIT not in dialog
+
+    # And the tab's own field lead, printed p. 44 of 187, is one chunk before the numbers.
+    lead_page = _the_only_page(engineering, DATA_LIMITS_LEAD)
+    assert lead_page == 565 and _footer(engineering[lead_page - 1]) == ("44", "187")
+    assert _count(engineering, COPIED_FIELD) == [field_page], _count(
+        engineering, COPIED_FIELD
+    )
+
+
+# ----------------------------------------------------- row 4: the clickable websites
+def test_the_site_rules_are_unique_in_the_administration_guide_only() -> None:
+    """The precedence rule the shipped engine obeys is printed twice in the engineering guide.
+
+    "A selected item with a wildcard ... overrides an unselected item" is on the procedure
+    pages of both guides, but in G57535-02 it prints on ch. 12 p. 5 of 49 *and* inside the
+    ch. 14 dialog pages (p. 63 of 187) - two different footers, so the sentence alone
+    addresses nothing there. G57530-01 prints it once, on p. 2 of 7, which is the page the
+    row cites.
+    """
+
+    admin, engineering = _corpora()
+
+    tab_page = _the_only_page(admin, SITE_STEP)
+    assert tab_page == 36 and _footer(admin[tab_page - 1]) == ("1", "7")
+    assert PRIVILEGES in admin[tab_page - 1], admin[tab_page - 1][:160]
+    # The rules follow the step onto the next printed page, and the step never returns.
+    rules_page = _the_only_page(admin, SITE_OVERRIDE)
+    assert rules_page == 37 and _footer(admin[rules_page - 1]) == ("2", "7")
+    assert SITE_SPACE in admin[rules_page - 1] and SITE_EXAMPLE in admin[rules_page - 1]
+    assert SITE_STEP not in admin[rules_page - 1]
+    assert SITE_OVERRIDE not in admin[tab_page - 1]
+    assert ID_LENGTHS_STEP not in admin[rules_page - 1]
+
+    eng_tab = _the_only_page(engineering, SITE_STEP)
+    assert eng_tab == 458 and _footer(engineering[eng_tab - 1]) == ("4", "49")
+    assert _count(engineering, SITE_STEP) == [eng_tab], _count(engineering, SITE_STEP)
+    ambiguous = _count(engineering, SITE_OVERRIDE)
+    assert len(ambiguous) == 2, ambiguous
+    assert [_footer(engineering[index - 1]) for index in ambiguous] == [
+        ("5", "49"),
+        ("63", "187"),
+    ], ambiguous
+
+    # The checkbox's own words are the engineering guide's contribution, printed p. 62 of 187.
+    marked_page = _the_only_page(engineering, SITE_MARKED)
+    assert marked_page == 583 and _footer(engineering[marked_page - 1]) == ("62", "187")
+    assert SITE_LIST_FIELD in engineering[marked_page - 1]
+    assert not _count(admin, SITE_MARKED), _count(admin, SITE_MARKED)
+
+
+def test_the_quoted_site_rules_live_on_the_field_page_not_the_procedure_page() -> None:
+    """The tab's own definitions print on p. 62 of 187; the procedure never repeats them.
+
+    The module behind ``site_decision`` cited four sentences that exist on no page of either
+    guide, and put the checkbox and site-list definitions on the procedure page. Both halves
+    are pinned here so the wording has to be re-measured to change: the verbatim sentence with
+    the chunk and footer that prints it, and the absence of the wording that was never printed.
+    """
+
+    admin, engineering = _corpora()
+
+    # The field page: one chunk, printed p. 62 of 187, holding the tab lead and both state
+    # rules - and no procedure step of its own.
+    field = _the_only_page(engineering, SITE_TAB_LEAD)
+    assert field == 583 and _footer(engineering[field - 1]) == ("62", "187")
+    for sentence in (SITE_CHECKBOX_RULE, SITE_LIST_RULE):
+        assert _the_only_page(engineering, sentence) == field, sentence
+        assert not _count(admin, sentence), sentence
+    assert SITE_MARKED in engineering[field - 1]
+    assert SITE_LIST_FIELD in engineering[field - 1]
+    assert SITE_STEP not in engineering[field - 1]
+
+    # The procedure page prints the marking step and the rules block, but not the definitions.
+    proc = _the_only_page(engineering, SITE_STEP)
+    assert proc == 458 and _footer(engineering[proc - 1]) == ("4", "49")
+    assert _the_only_page(engineering, SITE_MARK_RULE) == proc
+    for sentence in (SITE_SCHEMES, SITE_SPACE_RULE, SITE_WILDCARD_RULE):
+        assert _count(engineering, sentence) == [proc, field], sentence
+    assert SITE_TAB_LEAD not in engineering[proc - 1]
+    assert SITE_CHECKBOX_RULE not in engineering[proc - 1]
+
+    # The administration guide has no field page for this tab: it prints the rules once, on
+    # p. 2 of 7, which is the page row 4 cites.
+    rules = _the_only_page(admin, SITE_SPACE_RULE)
+    assert rules == 37 and _footer(admin[rules - 1]) == ("2", "7")
+    for sentence in (SITE_SCHEMES, SITE_WILDCARD_RULE, SITE_MARK_RULE, SITE_OVERRIDE):
+        assert sentence in admin[rules - 1], sentence
+    assert not _count(admin, SITE_TAB_LEAD)
+
+    # The override paragraph belongs to the page after the procedure, not to the procedure.
+    assert SITE_OVERRIDE not in engineering[proc - 1]
+    ambiguous = _count(engineering, SITE_OVERRIDE)
+    assert ambiguous == [459, 584], ambiguous
+    assert [_footer(engineering[index - 1]) for index in ambiguous] == [
+        ("5", "49"),
+        ("63", "187"),
+    ], ambiguous
+
+    # And the wording the module used to quote is not Help: it prints nowhere.
+    for invented in SITE_UNPRINTED:
+        assert not _count(admin, invented), invented
+        assert not _count(engineering, invented), invented
+
+
+def test_a_title_or_a_dialog_label_never_addresses_a_page() -> None:
+    """Every topic title prints twice per guide and one of the two places has no footer.
+
+    The first hit is the chapter's contents list - the chunk carries no "Page N of M" at all
+    - and the second is the page that holds the procedure. The ch. 14 dialog labels behave the
+    same way in the engineering guide: each appears on the Admin Preferences contents page
+    (p. 10 of 187) beside the page that defines its fields. So the parity ledger may not
+    address a topic by its heading; this leg is the reason the three rows cite steps.
+    """
+
+    admin, engineering = _corpora()
+
+    for title in TOPIC_TITLES:
+        for name, pages_ in (("admin", admin), ("eng", engineering)):
+            hits = _count(pages_, title)
+            assert len(hits) == 2, (name, title, hits)
+            contents, page = hits
+            # The first of the two is the chapter's contents list, which prints no footer at
+            # all, so only the second chunk can be addressed by number.
+            assert _footer(pages_[contents - 1]) is None, (name, title, contents)
+            assert _footer(pages_[page - 1]) is not None, (name, title, page)
+
+    # The ch. 14 labels are listed by the Admin Preferences contents page (p. 10 of 187) as
+    # well as printed by the page that defines their fields, so a label is no address either.
+    FIELD_PAGE_OF_LABEL = {
+        DIALOG_LABELS[0]: ("87", "187"),
+        DIALOG_LABELS[1]: ("44", "187"),
+        DIALOG_LABELS[2]: ("62", "187"),
+    }
+    for label, field_footer in FIELD_PAGE_OF_LABEL.items():
+        hits = _count(engineering, label)
+        assert len(hits) == 2, (label, hits)
+        assert _count(admin, label) == [], (label, _count(admin, label))
+        footers = [_footer(engineering[index - 1]) for index in hits]
+        assert footers[0] == ("10", "187"), (label, footers)
+        assert footers[1] == field_footer, (label, footers)
+
+
+# --------------------------------------------- the printed precedence rule, in the engine
+def test_the_engine_answers_the_printed_pair_the_administration_page_works() -> None:
+    """p. 2 of 7's worked example is the behaviour CUBI's launcher has to match.
+
+    The page sets "Selected: https://*.magnacorp.com" against an unselected
+    "https://apps.magnacorp.com" and says the marked wildcard wins, so the engine reports the
+    marked row as the one that decided and names the row it overrode. The served route is
+    covered in ``tests/test_adm005_exception_sites_v26.py``; this leg pins the rule to the
+    page this unit's row 4 cites.
+    """
+
+    sites = (
+        ExceptionSite("https://*.magnacorp.com", True),
+        ExceptionSite("https://apps.magnacorp.com", False),
+    )
+    decision = site_decision(sites, "https://apps.magnacorp.com/development/projectnano")
+    assert decision.launchable is True, decision
+    assert decision.decided_by == "https://*.magnacorp.com", decision
+    assert decision.override_of == "https://apps.magnacorp.com", decision
+
+    # Flip only the checkboxes: the unmarked wildcard no longer overrides anything.
+    reversed_ = (
+        ExceptionSite("https://*.magnacorp.com", False),
+        ExceptionSite("https://apps.magnacorp.com", False),
+    )
+    greyed = site_decision(reversed_, "https://apps.magnacorp.com/development")
+    assert greyed.launchable is False, greyed
+    assert greyed.override_of is None, greyed
+
+
+# --------------------------------------- the sixth field of the tab, applied to a real write
+def test_the_served_project_id_maximum_bounds_the_id_a_reflection_writes(tmp_path: Path) -> None:
+    """The Note says "when you add new codes", so the copy's new project ID is the target.
+
+    Nothing over HTTP proved the sixth field of the ID Lengths tab reached a write before
+    this leg: the tab stored it, the Administration screen range-checked it, and no operation
+    compared a real identifier with it. The reflection create is the one documented project
+    copy in CUBI, so it is where the field is bound - for a typed ID and a generated one
+    alike, refused before anything is written, and not applied to the platform owner's own
+    account, which is exempt from every ceiling on this tab.
+    """
+
+    too_long = "CUBI-SRC-REFLECTION-LONG"  # 24 characters, past the 10 typed below
+    fits = "CUBI-R10"  # 8 characters, inside the same stored maximum
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"]).session_id
+        assert _read(runtime.app, admin)["id_lengths"]["project_id"] == 40
+        assert _set_tab(runtime.app, admin, project_id=10)[0] == 200
+
+        status, body = _request(
+            runtime.app,
+            "POST",
+            REFLECTIONS,
+            body={"reflection_project_id": too_long},
+            cookie=admin,
+        )
+        assert status == 400, body[:300]
+        assert _code(body) == "PROJECT_ID_TOO_LONG", body[:300]
+        payload = _json(body)
+        assert payload["detail"] == {
+            "kind": "project_id",
+            "limit": 10,
+            "length": len(too_long),
+        }, payload
+        assert payload["details"] == payload["detail"], payload
+
+        # Nothing half-created: the source lists no reflection, and the refused ID is not a
+        # project the register can open.
+        status, listed = _request(runtime.app, "GET", REFLECTIONS, cookie=admin)
+        assert status == 200, listed[:200]
+        assert _json(listed)["reflections"] == [], _json(listed)
+        status, _missing = _request(
+            runtime.app, "GET", f"/api/projects/{too_long}", cookie=admin
+        )
+        assert status == 403, (status, _missing[:200])
+        # The register answers an unknown project and an unauthorised one alike, so the code
+        # is the evidence: nothing was created under the refused ID.
+        assert _code(_missing) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED", _missing[:200]
+
+        # An ID that fits the same stored maximum is written by the same route.
+        status, created = _request(
+            runtime.app,
+            "POST",
+            REFLECTIONS,
+            body={"reflection_project_id": fits},
+            cookie=admin,
+        )
+        assert status == 201, created[:300]
+        assert _json(created)["reflection"]["project_id"] == fits, _json(created)
+        status, listed = _request(runtime.app, "GET", REFLECTIONS, cookie=admin)
+        assert status == 200, listed[:200]
+        assert [
+            row["project_id"] for row in _json(listed)["reflections"]
+        ] == [fits], _json(listed)
+
+        # Widening the tab is enough, with no restart, because the ceiling is read per request.
+        assert _set_tab(runtime.app, admin, project_id=40)[0] == 200
+        status, again = _request(
+            runtime.app,
+            "POST",
+            REFLECTIONS,
+            body={"reflection_project_id": too_long},
+            cookie=admin,
+        )
+        assert status == 201, again[:300]
+
+        # The exemption is the account, not a field of the dialog: the same stored 10 refuses
+        # the project administrator and does not bind the platform owner.
+        assert _set_tab(runtime.app, admin, project_id=10)[0] == 200
+        owner = runtime.sessions.create(PLATFORM_OWNER).session_id
+        status, owned = _request(
+            runtime.app,
+            "POST",
+            REFLECTIONS,
+            body={"reflection_project_id": "CUBI-SRC-OWNER-TOO-LONG"},
+            cookie=owner,
+        )
+        assert status == 201, owned[:300]
+        assert _read(runtime.app, admin)["id_lengths"]["project_id"] == 10
+    finally:
+        runtime.close()
