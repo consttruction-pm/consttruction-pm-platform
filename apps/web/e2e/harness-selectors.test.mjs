@@ -856,6 +856,10 @@ test("the refusal witness asserts only codes the shipped Python still raises", (
     readFileSync(lifecycleRoutesPath, "utf8"),
     readFileSync(lifecycleServicePath, "utf8"),
     readFileSync(scenarioMergePath, "utf8"),
+    // Row 91's scenario 07 walks the Security Profiles dialog, whose refusal comes from the
+    // administration API rather than the lifecycle route, so that source joins the corpus. The
+    // check itself is unchanged: every quoted code must still be raised somewhere in it.
+    readFileSync(join(repoRoot, "src", "construction_pm", "administration_api.py"), "utf8"),
   ].join("\n");
   const codes = [...new Set(
     [...refusalWitness.matchAll(/["'`]([A-Z][A-Z0-9]{2,}(?:_[A-Z0-9]{2,})+)["'`]/g)].map((m) => m[1]),
@@ -906,5 +910,107 @@ test("row 89's limit still belongs to row 89", () => {
   }
   if (deleteWitness.includes("PROJECT_SHARED_REFERENCE_READ_ONLY")) {
     throw new Error("the row-89 witness compares the read-only refusal, which its own limits say it cannot reach");
+  }
+});
+
+/* ------------------------------------------------------------------ *
+ * Row 91 - the seventh scenario, which walks Admin > Security Profiles rather than reading the same
+ * facts off the wire. Its claim is narrow and disposable: the served dialog lists Chapter 8's box and
+ * applies none of it to the signed-in persona. Two edits retire that claim without touching the driver,
+ * so the guards below pin all four of its parts - the attribute the dialog paints, the catalogue entry
+ * it renders, the seeded profiles the scenario clicks, and the administration code the grant answers.
+ * ------------------------------------------------------------------ */
+
+const privilegesSource = readFileSync(join(repoRoot, "src", "construction_pm", "security_privileges.py"), "utf8");
+const profilesSource = readFileSync(join(repoRoot, "src", "construction_pm", "security_profiles.py"), "utf8");
+const adminPanelSource = readFileSync(join(webRoot, "src", "workspace-administration.ts"), "utf8");
+const mainShellSource = readFileSync(join(webRoot, "src", "main.ts"), "utf8");
+
+test("row 91's scenario still selects the box the dialog actually paints", () => {
+  for (const attr of ["admin-privilege", "admin-priv-row", "admin-security-scope", "admin-security-profile", "admin-security-applied"]) {
+    if (!refusalWitness.includes(`[data-${attr}`)) {
+      throw new Error(`the refusal witness no longer selects [data-${attr}], so scenario 07 reads a different dialog`);
+    }
+    if (!adminPanelSource.includes(`data-${attr}`)) {
+      throw new Error(`[data-${attr}] is no longer painted by workspace-administration.ts`);
+    }
+  }
+  // The command the menu dispatches and the tab it lands on, both named by the driver's own strings.
+  if (!refusalWitness.includes('data-desktop-command="admin.security"')) {
+    throw new Error("the refusal witness opens the security dialog through a command other than admin.security");
+  }
+  if (!mainShellSource.includes('case "admin.security"') || !mainShellSource.includes('pendingAdminTab = "security"')) {
+    throw new Error("main.ts no longer maps admin.security onto the security tab this scenario reads");
+  }
+  // Negative control: a renamed attribute in the driver must read as dead to the scan above.
+  const mutated = refusalWitness.replace('[data-admin-privilege="', '[data-admin-privilege-box="');
+  if (mutated === refusalWitness) throw new Error("the box-selector mutation control no longer matches the driver");
+  if (witnessAttributes(mutated).some((item) => item.attr === "admin-privilege-box" && deleteLiveAttrs.has(item.attr))) {
+    throw new Error("the attribute scan calls a name the tree never defined live, so the guard above is vacuous");
+  }
+});
+
+test("the box scenario 07 reads is still the project-scope row Chapter 8 prints on p.68", () => {
+  const entry = /_p\(\s*"project\.delete_projects",\s*"([^"]+)",\s*"([^"]+)",\s*(\d+),\s*"([^"]+)"/.exec(privilegesSource);
+  if (!entry) throw new Error("project.delete_projects is no longer a _p(...) entry of the privilege catalogue");
+  const [key, group, page, summary] = [entry[1], entry[2], Number(entry[3]), entry[4]];
+  if (key !== "Delete Projects" || group !== "Projects" || page !== 68) {
+    throw new Error(`the catalogue moved the box: ${key} / ${group} / p.${page}`);
+  }
+  if (!/cut and paste/.test(summary)) throw new Error(`p.68's own sentence changed: ${summary}`);
+  // The driver quotes the citation and the page, because that is what makes the walk Guide-basis rather than a pixel.
+  if (!refusalWitness.includes("p\\. 68")) throw new Error("the refusal witness no longer reads the p.68 citation off the box title");
+  if (!refusalWitness.includes('const BOX = "project.delete_projects"')) {
+    throw new Error("the refusal witness boxes a different privilege than the catalogue row pinned above");
+  }
+  // The route that makes the box matter: the gate still maps the verb onto this key and onto p.488.
+  const gates = readFileSync(join(repoRoot, "src", "construction_pm", "privilege_gates.py"), "utf8");
+  if (!gates.includes('"project.delete_projects": 488')) {
+    throw new Error("privilege_gates.py no longer cites the Delete Projects box at G57535-02 p.488");
+  }
+  // And it must stay a *project* privilege, which is the half scenario 07's global leg asserts.
+  if (!refusalWitness.includes("global.present === false")) {
+    throw new Error("the refusal witness stopped asserting that the Global Privileges list omits the box");
+  }
+  if (!/key="project\.delete_projects",\s*route="DELETE \/api\/projects\/<id>"/.test(gates)) {
+    throw new Error("the delete verb no longer stands on this box, so the dialog scenario 07 reads decides nothing");
+  }
+});
+
+test("the two profiles scenario 07 clicks are still the seeded pair that answers for the box", () => {
+  if (!profilesSource.includes('SUPERUSER_PROJECT_PROFILE_ID = "sp-project-superuser"')) {
+    throw new Error("the seeded project superuser id changed, so the driver's holder is stale");
+  }
+  if (!/sp-project-read-only",\s*"Read Only"/.test(profilesSource)) {
+    throw new Error("the seeded project Read Only profile changed, so the driver's control row is stale");
+  }
+  for (const id of ["sp-project-superuser", "sp-project-read-only"]) {
+    if (!refusalWitness.includes(`"${id}"`)) throw new Error(`the refusal witness no longer clicks ${id}`);
+  }
+  // The box is ticked on the superuser because the superuser rule holds every project privilege, not
+  // because a seed tuple lists it. No seed in security_profiles.py names the key at all, and the seeded
+  // Read Only tuple is exactly the one privilege the scenario reads as unchecked; if a seed ever starts
+  // naming the box, sp-project-read-only stops being a control row and this guard says so first.
+  if (profilesSource.includes('"project.delete_projects"')) {
+    throw new Error("a seed now names the box outright, so the driver's control row is no longer a control");
+  }
+  if (!/"sp-project-read-only", "Read Only", True, \("project\.view_project_costs",\)/.test(profilesSource)) {
+    throw new Error("the seeded project Read Only profile no longer holds only the privilege the control reads");
+  }
+});
+
+test("the grant the browser cannot make is still refused where the driver says it is", () => {
+  // Scenario 07's last leg is the served refusal that keeps the enforcement half out of Chromium. If the
+  // administration API ever mints a session for a persona, the booked limit and this driver move together.
+  const api = readFileSync(join(repoRoot, "src", "construction_pm", "administration_api.py"), "utf8");
+  if (!api.includes("USER_NOT_FOUND")) throw new Error("USER_NOT_FOUND has left the administration API");
+  if (!refusalWitness.includes('grant.code === "USER_NOT_FOUND"')) {
+    throw new Error("the refusal witness no longer asserts the served grant refusal it exists to record");
+  }
+  if (!refusalWitness.includes("Applied to your session: 0 privilege")) {
+    throw new Error("the refusal witness stopped reading the dialog's own count of applied privileges");
+  }
+  if (!adminPanelSource.includes("Applied to your session: ")) {
+    throw new Error("the Security Profiles dialog no longer prints the applied-privilege sentence the driver matches");
   }
 });

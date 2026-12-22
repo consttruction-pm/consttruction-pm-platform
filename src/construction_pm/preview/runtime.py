@@ -233,6 +233,7 @@ from construction_pm.p6_expense_repository import (
 from construction_pm.p6_financial_period_api import P6FinancialPeriodAPI
 from construction_pm.p6_issue_api import P6IssueAPI
 from construction_pm.p6_issue_repository import SQLiteP6IssueRepository
+from construction_pm.tracking_layout_persistence import SQLiteTrackingLayoutStore
 from construction_pm.document_api import DocumentAPI
 from construction_pm.document_application import DocumentApplicationService
 from construction_pm.document_content_repository import (
@@ -636,6 +637,11 @@ class PreviewRepositories:
     financial_period_calendars: SQLiteP6FinancialPeriodCalendarRepository
     financial_period_calendar_service: P6FinancialPeriodCalendarApplicationService
     issues: SQLiteP6IssueRepository
+    # The tracking layout register, over the same connection as the issue rows. The preview needs
+    # it for one reason beyond the register's own routes: an issue can name a layout (Help, Project
+    # Issues window, printed Page 44 of 79), and that reference is only meaningful if the boundary
+    # can ask the register whether the id exists.
+    issue_tracking_layouts: SQLiteTrackingLayoutStore
     activity_steps: SQLiteP6ActivityStepRepository
     activity_step_service: P6ActivityStepApplicationService
     documents: SQLiteDocumentStore
@@ -751,6 +757,12 @@ class PreviewRepositories:
             financial_period_calendars, transaction_manager
         )
         issues = SQLiteP6IssueRepository(connection)
+        # The issue register's two dictionaries. The resource master is the one this object
+        # already builds (line 732); the layout register is constructed over the same connection
+        # and initialized here, because preview boot is otherwise DDL-free for this relation and
+        # an issue that names a layout would be refusing a register it never created.
+        issue_tracking_layouts = SQLiteTrackingLayoutStore(connection)
+        issue_tracking_layouts.initialize()
         activity_steps = SQLiteP6ActivityStepRepository(connection)
         activity_step_service = P6ActivityStepApplicationService(
             activity_steps, transaction_manager
@@ -886,6 +898,7 @@ class PreviewRepositories:
             financial_period_calendars=financial_period_calendars,
             financial_period_calendar_service=financial_period_calendar_service,
             issues=issues,
+            issue_tracking_layouts=issue_tracking_layouts,
             activity_steps=activity_steps,
             activity_step_service=activity_step_service,
             documents=documents,
@@ -2926,7 +2939,19 @@ def open_preview_runtime(
         ai_tool_names = tuple(ai_action_runtime.tools)
         ai_action_tools = tuple(ai_action_runtime.tools.values())
 
-    issue_api = P6IssueAPI(repositories.issues, policy, repositories.transaction_manager)
+    # Both dictionaries are wired here, not just in production: the browser witness that certifies
+    # Help's "Assign an issue to a resource" and "Assign a tracking layout to an issue" runs against
+    # this runtime, and a refusal it never sees is a rule it cannot certify. The Users directory is
+    # handed over for the same reason: Help's Notify Issue dialog reads each recipient's email
+    # address and responsibility from it (printed Page 106 of 187).
+    issue_api = P6IssueAPI(
+        repositories.issues,
+        policy,
+        repositories.transaction_manager,
+        resource_repository=repositories.resources,
+        tracking_layout_store=repositories.issue_tracking_layouts,
+        user_directory=repositories.user_directory,
+    )
 
     def _threshold_issue_writer(issue, *, context, occurred_at):
         issue_api.create(issue, auth_context=context, occurred_at=occurred_at)

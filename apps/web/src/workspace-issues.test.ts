@@ -9,9 +9,14 @@ import {
   bindIssueRevealTarget,
   buildIssuePayload,
   deleteIssue,
+  issueChoiceOptions,
+  issueLinkErrorNotice,
+  issueNotifyHistoryLine,
   loadIssueHistory,
   loadIssues,
+  notifyIssue,
   parseIssue,
+  parseIssueHistory,
   requestIssueReveal,
   saveIssue,
   takeIssueReveal,
@@ -33,6 +38,8 @@ const ISSUE = {
   due_date: "2026-11-20",
   wbs_id: "WBS-1",
   activity_id: "A100",
+  resource_id: "R-CIVIL",
+  tracking_layout_id: "TL-WEEKLY",
   document_refs: ["DOC-1"],
   resolution_note: null,
   record_revision: 2,
@@ -95,6 +102,8 @@ function input(overrides: Record<string, unknown> = {}) {
     dueDate: "2026-11-20",
     wbsId: "WBS-1",
     activityId: "A100",
+    resourceId: "R-CIVIL",
+    trackingLayoutId: "TL-WEEKLY",
     documentRefs: ["DOC-1"],
     resolutionNote: null,
     ...overrides,
@@ -272,7 +281,9 @@ test("the issue row menu offers the Help p.89 Issue History command", () => {
   assert.equal(history?.control, '[data-issue-tab="history"]');
   assert.equal(history?.scope, "host");
   assert.equal(history?.requiresWrite, undefined);
-  // Notify needs a notification transport, so no inert row is offered.
+  // The register's own Notify belongs to Help's Notify Issue dialog box (printed Page 106 of 187),
+  // which edits a recipient list; until that dialog exists the register offers no inert command, and
+  // the recorded request lives on the Issue Navigator instead.
   assert.equal(menu.commands.some((command) => command.command === "issue.notify"), false);
 });
 
@@ -319,4 +330,207 @@ test("the newest register owns its project, so a reopened tab is not left behind
     assert.equal(requestIssueReveal("nav-p3", "P3-2"), "queued");
     assert.equal(takeIssueReveal("nav-p3"), "P3-2");
   }
+});
+
+// ---------------------------------------------------------------- ISSUE-002: the Related Tasks links
+
+test("the resource and tracking-layout assignments round-trip through the record and the payload", () => {
+  const parsed = parseIssue(envelope());
+  assert.equal(parsed.resourceId, "R-CIVIL");
+  assert.equal(parsed.trackingLayoutId, "TL-WEEKLY");
+
+  const payload = buildIssuePayload(input() as never);
+  assert.equal(payload.resource_id, "R-CIVIL");
+  assert.equal(payload.tracking_layout_id, "TL-WEEKLY");
+
+  // Help's Project Issues window leaves both open, so an unassigned register row must travel as
+  // null rather than as the empty string a cleared select reports.
+  assert.equal(buildIssuePayload(input({ resourceId: "  ", trackingLayoutId: "" }) as never).resource_id, null);
+  assert.equal(buildIssuePayload(input({ trackingLayoutId: null }) as never).tracking_layout_id, null);
+});
+
+test("a link the server would not accept is refused while parsing, not silently dropped", () => {
+  assert.throws(() => parseIssue(envelope({ ...ISSUE, resource_id: 7 })), /INVALID_ISSUE_RECORD/);
+  assert.throws(() => parseIssue(envelope({ ...ISSUE, tracking_layout_id: {} })), /INVALID_ISSUE_RECORD/);
+  // Blank and absent mean the same thing to this window.
+  assert.equal(parseIssue(envelope({ ...ISSUE, tracking_layout_id: "   " })).trackingLayoutId, null);
+});
+
+test("an issue can be saved with its links and the register keeps showing them", async () => {
+  const calls = emptyCalls();
+  const result = await saveIssue(transportWith({ ok: true, data: envelope() }, calls), CONTEXT, input() as never);
+  assert.ok(result.ok);
+  const sent = calls.posts[0].request as Record<string, unknown>;
+  assert.equal(sent.resource_id, "R-CIVIL");
+  assert.equal(sent.tracking_layout_id, "TL-WEEKLY");
+});
+
+test("a select keeps the stored assignment visible while the dictionary is still unknown", () => {
+  const choices = [
+    { id: "R-CIVIL", label: "Civil crew" },
+    { id: "R-ELEC", label: "Electrical crew · unavailable" },
+  ];
+
+  // Known id: the placeholder is the clear choice, so the manager can un-assign the issue.
+  const known = issueChoiceOptions("R-CIVIL", choices, "No resource assigned");
+  assert.match(known, /^<option value="">No resource assigned<\/option>/);
+  assert.equal([...known.matchAll(/selected/g)].length, 1, "only the stored resource may read as selected");
+  assert.match(known, /<option value="R-CIVIL" selected>Civil crew<\/option>/);
+
+  // Unknown id (dictionary refused, or the resource left the project): the record still wins, and
+  // there is no empty option to lose the assignment by accident.
+  const unknown = issueChoiceOptions("R-GONE", choices, "No resource assigned");
+  assert.match(unknown, /^<option value="R-GONE" selected>R-GONE<\/option>/);
+
+  // Nothing assigned yet: one placeholder plus the choices.
+  const none = issueChoiceOptions(null, choices, "No resource assigned");
+  assert.match(none, /^<option value="" selected>No resource assigned<\/option>/);
+
+  // Ids and labels come from server text, so they must not be able to close the select early.
+  assert.match(
+    issueChoiceOptions('x"><script>', [], "p"),
+    /^<option value="x&quot;&gt;&lt;script&gt;" selected>x&quot;&gt;&lt;script&gt;<\/option>$/,
+  );
+});
+
+test("each server refusal of a link explains itself in the register's language", () => {
+  assert.match(issueLinkErrorNotice("ISSUE_RESOURCE_NOT_FOUND", "en") ?? "", /resource dictionary/);
+  assert.match(issueLinkErrorNotice("ISSUE_RESOURCE_INACTIVE", "en") ?? "", /inactive/);
+  assert.match(issueLinkErrorNotice("TRACKING_LAYOUT_NOT_FOUND", "fa-IR") ?? "", /چیدمان رهگیری/);
+  assert.match(issueLinkErrorNotice("INVALID_ISSUE_LINK", "fa") ?? "", /متن/);
+  // Anything else belongs to the fields around it, so the window keeps its own failure sentence.
+  assert.equal(issueLinkErrorNotice("ISSUE_REVISION_CONFLICT", "en"), null);
+  assert.equal(issueLinkErrorNotice("UNKNOWN_CODE", "en"), null);
+});
+
+// ------------------------------------------------------------------- ISSUE-002: the Notify entry
+//
+// Help's Issue Navigator lists "Notify: Sends email about the selected issue." (printed Page 92 of
+// 187) and the Notify Issue dialog box shows what the request carries: recipient rows under "email
+// Address", "Name" and "Responsibility", a Subject that "Displays the selected issue's name" and
+// Contents that "Displays the selected issue's details" (printed Page 106 of 187). This product has
+// no mail transport, so every assertion below is about the client refusing to imply a send.
+
+function notifyReceipt(overrides: Record<string, unknown> = {}) {
+  return {
+    contract_version: ISSUE_API_VERSION,
+    kind: "p6_issue_notify",
+    issue_id: "ISSUE-100",
+    subject: "Late structural drawings",
+    contents: "Issue: Late structural drawings\nOwner: u-owner",
+    recipients: [
+      { user_id: "u-owner", name: "D. Patel", email: "d.patel@tower.example", responsibility: "Owner" },
+      { user_id: "u-mgr", name: "", email: "", responsibility: "Responsible Manager" },
+    ],
+    audience_source: "issue-owner-and-responsible-manager",
+    unresolved: ["u-mgr"],
+    delivered: false,
+    reason: "NO_MAIL_TRANSPORT",
+    event_sequence: 4,
+    record_revision: 2,
+    ...overrides,
+  };
+}
+
+test("notify records the request without a revision and reads the receipt honestly", async () => {
+  const calls = emptyCalls();
+  const result = await notifyIssue(
+    transportWith({ ok: true, data: notifyReceipt() }, calls),
+    CONTEXT,
+    "ISSUE-100",
+  );
+  assert.ok(result.ok);
+  assert.equal(calls.posts.length, 1);
+  assert.equal(calls.posts[0]?.path, "/api/projects/project-1/p6/issues/ISSUE-100/notify");
+  // A notification edits nothing on the record, so there is no expected revision to send and no
+  // audience to invent: the write boundary derives it from the issue itself.
+  assert.deepEqual(calls.posts[0]?.request, {});
+  assert.equal(typeof calls.posts[0]?.idempotencyKey, "string");
+  assert.equal(result.data.delivered, false);
+  assert.equal(result.data.reason, "NO_MAIL_TRANSPORT");
+  assert.equal(result.data.subject, "Late structural drawings");
+  assert.deepEqual(result.data.unresolved, ["u-mgr"]);
+  assert.deepEqual(result.data.recipients, [
+    { userId: "u-owner", name: "D. Patel", email: "d.patel@tower.example", responsibility: "Owner" },
+    // Help's dialog shows a name per row, so an empty one falls back to the identity it came from.
+    { userId: "u-mgr", name: "u-mgr", email: "", responsibility: "Responsible Manager" },
+  ]);
+  assert.equal(result.data.eventSequence, 4);
+  assert.equal(result.data.recordRevision, 2);
+});
+
+test("an audience the operator names travels as recipients, and the typed note as addition", async () => {
+  const calls = emptyCalls();
+  const result = await notifyIssue(
+    transportWith({ ok: true, data: notifyReceipt({ audience_source: "operator" }) }, calls),
+    CONTEXT,
+    "ISSUE-100",
+    [" u-a ", "", "u-b "],
+    "   please attend the weekly review  ",
+  );
+  assert.ok(result.ok);
+  assert.deepEqual(calls.posts[0]?.request, { recipients: ["u-a", "u-b"], addition: "please attend the weekly review" });
+  assert.equal(result.data.audienceSource, "operator");
+});
+
+test("a receipt that implies a send, or an audience the dialog cannot show, is refused", async () => {
+  const refused = async (data: unknown): Promise<string> => {
+    const result = await notifyIssue(transportWith({ ok: true, data }, emptyCalls()), CONTEXT, "ISSUE-100");
+    assert.equal(result.ok, false);
+    return (result as { ok: false; error: { code: string } }).error.code;
+  };
+  assert.equal(await refused(notifyReceipt({ delivered: true })), "INVALID_ISSUE_NOTIFY_RESPONSE");
+  // Bare names are what an earlier draft accepted; a row without an identity cannot be audited back.
+  assert.equal(await refused(notifyReceipt({ recipients: ["u-owner"] })), "INVALID_ISSUE_NOTIFY_RESPONSE");
+  assert.equal(await refused(notifyReceipt({ recipients: [{ email: "x@y.example" }] })), "INVALID_ISSUE_NOTIFY_RESPONSE");
+  assert.equal(await refused(notifyReceipt({ subject: undefined })), "INVALID_ISSUE_NOTIFY_RESPONSE");
+  assert.equal(await refused(notifyReceipt({ unresolved: "u-mgr" })), "INVALID_ISSUE_NOTIFY_RESPONSE");
+
+  // The server's own refusal is forwarded, not rewritten.
+  const blocked = await notifyIssue(
+    transportWith({
+      ok: false,
+      error: { code: "PERMISSION_DENIED", retryable: false, message_key: "permission.denied", available_actions: [] },
+    }, emptyCalls()),
+    CONTEXT,
+    "ISSUE-100",
+  );
+  assert.equal(blocked.ok, false);
+  assert.equal((blocked as { ok: false; error: { code: string } }).error.code, "PERMISSION_DENIED");
+});
+
+test("the stored Notify reads back in History as a recorded request", () => {
+  const events = parseIssueHistory({
+    contract_version: ISSUE_API_VERSION,
+    events: [{
+      event: {
+        issue_id: "ISSUE-100",
+        event_sequence: 4,
+        event_type: "notified",
+        actor_id: "u-planner",
+        occurred_at: "2026-12-22T08:00:00+00:00",
+        detail: {
+          recipients: notifyReceipt().recipients,
+          unresolved: ["u-mgr"],
+          delivered: false,
+          subject: "Late structural drawings",
+          contents: "Issue: Late structural drawings",
+          record_revision: 2,
+        },
+      },
+    }],
+  });
+  assert.equal(events[0]?.eventType, "notified");
+  assert.equal(events[0]?.actorId, "u-planner");
+  assert.equal(
+    issueNotifyHistoryLine(events[0]?.detail ?? {}),
+    "notified D. Patel (Owner), u-mgr (Responsible Manager), no address for u-mgr; "
+    + "no mail transport; subject \"Late structural drawings\"",
+  );
+  // An audience with nothing in it says so, and a stored event that claimed delivery would say that.
+  assert.equal(issueNotifyHistoryLine({}), "no recipients recorded; no mail transport");
+  assert.match(
+    issueNotifyHistoryLine({ recipients: [{ user_id: "u-a", name: "A" }], delivered: true }),
+    /^notified A; delivery claimed$/,
+  );
 });

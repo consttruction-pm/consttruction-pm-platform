@@ -55,10 +55,12 @@ import {
   operatorTakesNoValue,
   operatorTakesValueList,
   parseLayoutExchangeText,
+  requestTrackingLayoutReveal,
   saveAsBody,
   shareBody,
   sharedUserFor,
   splitFilterValue,
+  takeTrackingLayoutReveal,
   topPaneForKind,
   trackingLayoutsPath,
   validateLayoutDraft,
@@ -1304,4 +1306,70 @@ test("the Help pages this window cites really carry the sentences it quotes", ()
   // Citations in this unit are printed pages, never PDF positions.
   const moduleSource = readFileSync(new URL("./workspace-tracking-layouts.ts", import.meta.url), "utf8");
   assert.doesNotMatch(moduleSource, /p\.\d{3}/, "cite the printed footer, not a PDF page index");
+});
+
+// ---------------------------------------------------------------- ISSUE-002: a jump from an issue
+
+test("an issue's tracking-layout link parks one reveal and spends it once", () => {
+  requestTrackingLayoutReveal(LAYOUT_ID);
+  assert.equal(takeTrackingLayoutReveal(), LAYOUT_ID);
+  // A second read must not replay the jump; the operator's own next reload would re-open a document
+  // they had already closed.
+  assert.equal(takeTrackingLayoutReveal(), null);
+
+  // The newest request wins, because it is the row the operator is looking at.
+  requestTrackingLayoutReveal(LAYOUT_ID);
+  requestTrackingLayoutReveal("tl-00000000000000aa");
+  assert.equal(takeTrackingLayoutReveal(), "tl-00000000000000aa");
+
+  // A blank reference is no reference at all.
+  requestTrackingLayoutReveal("   ");
+  assert.equal(takeTrackingLayoutReveal(), null);
+});
+
+test("a reveal for a layout this account can open lands on its document", async () => {
+  requestTrackingLayoutReveal(LAYOUT_ID);
+  const first = await open();
+  await settle();
+
+  assert.ok(
+    first.stub.calls.some((call) => call.method === "GET" && call.path === `${BASE}/${LAYOUT_ID}`),
+    "the register opens the layout the issue names, not just its row",
+  );
+  assert.match(first.html(), /Opened &quot;Earned value over time&quot; \(revision 4\)\./);
+  assert.doesNotMatch(first.html(), /data-trkl-notice="warn"/);
+
+  // The request was spent: a fresh window for the same project starts on the list, and a plain
+  // refresh in this one does not re-open the document the operator may have moved away from.
+  const second = await open();
+  assert.equal(
+    second.stub.calls.filter((call) => call.path === `${BASE}/${LAYOUT_ID}`).length,
+    0,
+    "a parked reveal must not survive into the next mount",
+  );
+  first.click({ trklAction: "reload" });
+  await settle();
+  assert.equal(
+    first.stub.calls.filter((call) => call.method === "GET" && call.path === `${BASE}/${LAYOUT_ID}`).length,
+    1,
+    "the reveal is claimed once, by the read that first knew the list",
+  );
+});
+
+test("a reveal for a layout the register does not list says so instead of opening nothing", async () => {
+  requestTrackingLayoutReveal("tl-gone");
+  const { stub, html } = await open();
+  await settle();
+
+  assert.equal(
+    stub.calls.some((call) => call.method === "GET" && call.path === `${BASE}/tl-gone`),
+    false,
+    "an unresolved reference is never fetched as if it existed",
+  );
+  assert.match(html(), /data-trkl-notice="warn"/);
+  assert.match(html(), /tl-gone/);
+  assert.match(html(), /is not in this project&#39;s register/);
+  // The list itself stays readable, because the issue's own assignment is the operator's business.
+  assert.match(html(), /Earned value over time/);
+  assert.equal(takeTrackingLayoutReveal(), null);
 });

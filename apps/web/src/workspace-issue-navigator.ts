@@ -1,5 +1,11 @@
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
-import { ISSUE_PRIORITIES, ISSUE_STATUSES, ISSUE_TYPES, parseIssue } from "./workspace-issues.js";
+import {
+  ISSUE_PRIORITIES,
+  ISSUE_STATUSES,
+  ISSUE_TYPES,
+  notifyIssue,
+  parseIssue,
+} from "./workspace-issues.js";
 
 /**
  * The Issue Navigator window (Help v26 Ch.6 "Use the issue navigator", pages.txt:16700-16701 on the
@@ -19,8 +25,12 @@ export const ISSUE_NAVIGATOR_PATH = "/api/p6/issue-navigator";
 /** Help, Issue Navigator dialog box: the table "Lists open issues", so open work is the default. */
 export type NavigatorState = "open" | "all";
 
-/** Which of Help's five destination buttons a row runs. */
-export type NavigatorTarget = "activities" | "wbs" | "issues";
+/**
+ * Which of Help's five destination buttons a row runs (Issue Navigator dialog box, printed Page 92
+ * of 187: Tracking, Activities, WBS, Resources, Issue Details). Help's sixth entry, Notify, is not a
+ * destination — "Sends email about the selected issue" — so it is its own control below, not a target.
+ */
+export type NavigatorTarget = "tracking" | "activities" | "wbs" | "resources" | "issues";
 
 export type NavigatorRow = {
   project_id: string;
@@ -193,6 +203,10 @@ type PageState = {
   scopeAllProjects: boolean;
   busy: boolean;
   pendingReload: boolean;
+  // Help's Notify answer, kept in the window that asked: the receipt is about this row, and closing
+  // the dialog to report it would hide the evidence the operator needs to read.
+  notice: { kind: "ok" | "error"; message: string } | null;
+  notifying: boolean;
 };
 
 /** Identity of a row across projects: the register's own id is only unique inside its project. */
@@ -201,17 +215,22 @@ export function navigatorRowKey(projectId: string, issueId: string): string {
 }
 
 /**
- * Which of Help's buttons the selected row can honestly run. Activities and WBS need the link the
- * issue record carries; Issue Details always works because the register of that project exists.
- * Tracking, Resources and Notify are absent from the layout for the same reason the register's row
- * menu omits Notify: the record has no tracking-layout or resource link, and no mail transport.
+ * Which of Help's buttons the selected row can honestly run. Each destination needs the link the issue
+ * record carries: Activities and WBS their activity and WBS reference, Tracking its assigned
+ * tracking layout ("display the selected issue's details with its assigned tracking layout"),
+ * Resources its assigned resource ("display the selected issue's resource details in the Resources
+ * window"). Issue Details always works, because every row came from a register that can show it.
+ * Notify is not in this table: it opens no window and needs no link, only a selected row, so it is
+ * rendered as its own control and stays disabled until something is selected.
  */
 export function navigatorRowCommands(
   row: NavigatorRow | null,
 ): Record<NavigatorTarget, boolean> {
   return {
+    tracking: Boolean(row?.issue.trackingLayoutId),
     activities: Boolean(row?.issue.activityId),
     wbs: Boolean(row?.issue.wbsId),
+    resources: Boolean(row?.issue.resourceId),
     issues: Boolean(row),
   };
 }
@@ -247,6 +266,8 @@ export function mountWorkspaceIssueNavigatorPage(
     scopeAllProjects: true,
     busy: false,
     pendingReload: false,
+    notice: null,
+    notifying: false,
   };
   const say = (en: string, fa: string): string => text(locale, en, fa);
   const labelFor = (value: string): string => value;
@@ -372,11 +393,26 @@ export function mountWorkspaceIssueNavigatorPage(
         escapeHtml(say(en, fa))
       }</button>`;
     const summary = summarize(state.result, say, state.scopeAllProjects ? null : context.project_id);
+    // The order is Help's own (printed Page 92 of 187): Tracking, Activities, WBS, Resources,
+    // Issue Details, Notify. Notify is last because it is the one entry that opens no window, and it
+    // is labelled with what this product actually does — the request is recorded, no mail is sent.
     return `<div class="cp-issue-nav-summary" role="status">${escapeHtml(summary)}</div>
+      ${state.notice
+        ? `<p class="cp-issue-nav-notice" data-nav-notice="${state.notice.kind}" role="${
+          state.notice.kind === "ok" ? "status" : "alert"
+        }">${escapeHtml(state.notice.message)}</p>`
+        : ""}
       <div class="cp-dialog-buttons">
-        ${button("issues", "Issue Details", "جزئیات مسئله")}
+        ${button("tracking", "Tracking", "رهگیری")}
         ${button("activities", "Activities", "فعالیت‌ها")}
         ${button("wbs", "WBS", "ساختار WBS")}
+        ${button("resources", "Resources", "منابع")}
+        ${button("issues", "Issue Details", "جزئیات مسئله")}
+        <button type="button" data-nav-notify${row && !state.notifying ? "" : " disabled"}>${
+          escapeHtml(state.notifying
+            ? say("Recording…", "در حال ثبت…")
+            : say("Notify", "اطلاع دادن"))
+        }</button>
         <button type="button" data-nav-action="close-dialog">${escapeHtml(say("Close", "بستن"))}</button>
       </div>`;
   }
@@ -461,6 +497,65 @@ export function mountWorkspaceIssueNavigatorPage(
     if (state.pendingReload) void reload();
   }
 
+  /**
+   * Help's sixth entry on the Issue Navigator dialog box (printed Page 92 of 187): "Notify: Sends
+   * email about the selected issue." The route records the request and answers `delivered: false`,
+   * because this product has no mail transport, and the window repeats that answer rather than
+   * softening it into "notified".
+   */
+  async function askNotify(): Promise<void> {
+    const row = selectedRow();
+    if (!row || state.notifying) return;
+    state.notifying = true;
+    state.notice = null;
+    render();
+    // The row belongs to its own project, so the write is addressed there; this window's context only
+    // authenticates the aggregated read.
+    const result = await notifyIssue(transport, {
+      ...context,
+      project_id: row.project_id,
+      revision: row.project_revision,
+    }, row.issue.issueId);
+    state.notifying = false;
+    if (!result.ok) {
+      state.notice = {
+        kind: "error",
+        message: say(
+          `Notify refused for ${row.issue.issueId} (${result.error.code}).`,
+          `اطلاع‌رسانی برای ${row.issue.issueId} رد شد (${result.error.code}).`,
+        ),
+      };
+      render();
+      return;
+    }
+    const derived = result.data.audienceSource === "issue-owner-and-responsible-manager"
+      ? say(" to the issue's owner and responsible manager", " به مسئول مسئله و مدیر مسئول")
+      : "";
+    // Help's dialog shows one row per recipient under "Name" and "Responsibility" (printed Page 106 of
+    // 187), so the receipt names the people rather than a count, and says which of them this product
+    // could not put an address on instead of quietly leaving them out.
+    const audience = result.data.recipients.map((row) =>
+      row.responsibility ? `${row.name} (${row.responsibility})` : row.name).join(say(", ", "، "));
+    const missing = result.data.unresolved.length
+      ? say(
+        ` No email address for ${result.data.unresolved.join(", ")} in the Users window.`,
+        ` برای ${result.data.unresolved.join("، ")} در پنجرهٔ کاربران نشانی رایانامه‌ای نیست.`,
+      )
+      : "";
+    state.notice = {
+      kind: "ok",
+      message: say(
+        `Recorded a notification request for ${result.data.issueId}${derived}: ${
+          audience || say("no recipients", "بدون گیرنده")}.${missing} No mail was sent (${
+          result.data.reason ?? "NO_MAIL_TRANSPORT"}).`,
+        `درخواست اطلاع‌رسانی برای ${result.data.issueId}${derived} ثبت شد: ${
+          audience || "بدون گیرنده"}.${missing} نامه‌ای ارسال نشد (${
+          result.data.reason ?? "NO_MAIL_TRANSPORT"}).`,
+      ),
+    };
+    render();
+  }
+
   host.addEventListener("change", (event) => {
     const target = event.target as HTMLElement;
     // The Display Options checkbox is Help's override, so it is read from the element that fired
@@ -492,6 +587,10 @@ export function mountWorkspaceIssueNavigatorPage(
       void reload();
       return;
     }
+    if (target.closest("[data-nav-notify]")) {
+      void askNotify();
+      return;
+    }
     const jump = target.closest<HTMLElement>("[data-nav-jump]");
     if (jump) {
       const row = selectedRow();
@@ -502,6 +601,8 @@ export function mountWorkspaceIssueNavigatorPage(
     const row = target.closest<HTMLElement>("[data-issue-nav-row]");
     if (row?.dataset.navKey) {
       state.selectedKey = row.dataset.navKey;
+      // A receipt belongs to the row that asked for it.
+      state.notice = null;
       render();
     }
   });
@@ -520,6 +621,7 @@ export function mountWorkspaceIssueNavigatorPage(
     if (!row?.dataset.navKey) return;
     event.preventDefault();
     state.selectedKey = row.dataset.navKey;
+    state.notice = null;
     render();
   });
 
@@ -595,9 +697,10 @@ export function mountWorkspaceIssueNavigatorDialog(
     dialog.remove();
     options.onClosed?.();
   });
-  // Every handoff out of the window — the three destination buttons, the double-click on a row, and
-  // the Enter/Space equivalent — dismisses the navigator first and only then asks the shell for the
-  // record. The order is not cosmetic: `showModal()` keeps the destination window unreadable and
+  // Every handoff out of the window — the destination buttons and the double-click on a row —
+  // dismisses the navigator first and only then asks the shell for the record. Notify is not one of
+  // them: it answers inside this window, so the dialog stays open to show its receipt. The order is
+  // not cosmetic: `showModal()` keeps the destination window unreadable and
   // unclickable while it is open, so the clause the window exists for ("display the selected
   // issue's details") cannot be satisfied from underneath it, and closing restores focus to the
   // control that opened the dialog — which would snatch it back from the row the jump just selected
