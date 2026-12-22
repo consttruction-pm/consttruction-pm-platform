@@ -76,6 +76,9 @@ const EXPECT = {
       // WS-009: a new harness rather than a re-score, and the first line-5 row whose evidence is a locale witness.
       // Pinned at the scenario count the artifact recorded, so a re-run that loses a scenario is this file going red.
       "command-surface-locale-v26": "12",
+      // WS-010: the six-skin served contrast walk, which had never left line 3's local scan. Nine dispatches,
+      // six product repairs, and the pin is the scenario count the green artifact recorded on d3a43dfdf.
+      "workspace-theme-contrast-v26": "12",
     },
     partial: { "monitor-thresholds-v26": "docs/workspace/evidence/monitor-thresholds-v26-2026-12-16" },
     zeroScenario: ["activity-details-behavior-v26", "workspace-visual-acceptance-v26"],
