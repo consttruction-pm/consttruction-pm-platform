@@ -277,13 +277,25 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    (`test_the_connector_composes_no_comparison_read_and_says_nothing_about_it` reads the keywords instead of
    trusting this). Production is the second half of the same story and the reason the figure does not move:
    the deployed runtime calls the window's own `compose_comparisons_service` at
-   `deployment/production_runtime.py:1843`, that helper answers `None` for a Postgres Activity Master, and so
+   `deployment/production_runtime.py:1847`, that helper answers `None` for a Postgres Activity Master, and so
    neither the `/p6/comparisons` routes nor the assistant id mounts there — `schedule.compare` splits by
    store like `progress.read`, not by surface like `tracking.read`. The two comparison reads are mirror
    images on top of that: `project.comparison` is composed by the connector alone
    (`mcp_server_cli.py:311`, the one place `ProjectComparisonService(` appears in a composition), and
    `schedule.compare` by preview alone, so no surface today offers both and a Qoder prompt still cannot ask
-   for the window's grid.
+   for the window's grid. The write half of that pair, `schedule.calculate` (2026-12-22), splits by surface the
+   other way and is the first Table E id the deployed runtime composes alone: production moves to **84** while
+   this figure stays **54** and the preview stays **62**. `schedule_calculate=` is passed at one call site in
+   `src/` — `deployment/production_runtime.py:1932`, handed the `SchedulingJobApiHolder` built at `:1866` and
+   filled when the lifecycle app returns its own `SchedulingJobAPI` through `scheduling_job_api_sink` at
+   `:2513`. The other two surfaces have no durable job register, so advertising the id there would queue a run
+   no worker could ever claim, and `tests/architecture/test_ai_action_tool_contracts.py::TestTheCompositionsExposeRealCapabilities::test_the_durable_run_id_reaches_only_the_surface_with_a_register`
+   reads the three composed catalogs rather than trusting that sentence: the id and its `create` action are on
+   the durable one, absent from the app and the connector. A recalculation sentence on a surface without the
+   register is not quietly rerouted either — the resolver scores only the caller's own tool map — so with
+   `schedule.calculate` removed from the 21-id live set every one of the ten primary sentences answers
+   `clarification`/`AMBIGUOUS` with no command, measured on 2026-12-22 over the same fixture the routing tests
+   use.
    Of the 47 registered
    before those reads, a `write`-level member discovers 44 — `form_publish`, `form_update` and
    `form_workflow` are withheld by the grant check — and a `read`-level member discovers 40; the
