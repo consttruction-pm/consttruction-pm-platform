@@ -631,3 +631,159 @@ test("the document/audit witness quotes constants the shipped source still publi
     throw new Error("document.read no longer requires document_id; scenario 01's required-field claim is stale");
   }
 });
+
+// --- Row 89: the Projects register's Delete witness (e2e/project-delete-v26.mjs) ------------------
+//
+// This driver witnesses a write the repository had only ever unit tested, so it can rot in four ways a
+// browser run would pay for instead of catching: a selector the served tree no longer assigns, a verb the
+// lifecycle dispatcher no longer answers, a refusal code the services renamed, and a claim key the window
+// stopped emitting. Each test below pins the driver to the source that owns that fact, with its own
+// negative control, because a scan that finds nothing passes vacuously. The last test also pins a limit:
+// the shared-reference refusal this row cannot reach in a preview is named here so that its absence from
+// the walk stays a recorded fact rather than an untested assumption.
+const deleteWitnessPath = join(webRoot, "e2e", "project-delete-v26.mjs");
+const deleteWitness = readFileSync(deleteWitnessPath, "utf8");
+const lifecycleRoutesPath = join(repoRoot, "src", "construction_pm", "http", "project_lifecycle_routes.py");
+const lifecycleServicePath = join(repoRoot, "src", "construction_pm", "application", "project_lifecycle.py");
+const scenarioMergePath = join(repoRoot, "src", "construction_pm", "scenario_merge.py");
+const deleteDialogPath = join(webRoot, "src", "project-delete-dialog.ts");
+const sessionApiPath = join(webRoot, "src", "session-api.ts");
+
+/** Every `data-…` attribute the served tree can produce, from a template or from a dataset write. */
+function liveAttributes() {
+  const names = new Map();
+  for (const file of files) {
+    const text = readFileSync(file, "utf8");
+    const rel = relative(webRoot, file).replace(/\\/g, "/");
+    for (const m of text.matchAll(/\bdata-([a-z][a-z0-9-]+)/g)) {
+      if (!names.has(m[1])) names.set(m[1], rel);
+    }
+    for (const m of text.matchAll(/\.dataset\.([A-Za-z][A-Za-z0-9]*)\s*=/g)) {
+      // `el.dataset.projectDeleteDialog = x` publishes `data-project-delete-dialog`, so the camelCase
+      // form has to be kebab-cased here or a live attribute would read as dead to the test below.
+      const kebab = m[1].replace(/[A-Z]/g, (ch) => `-${ch.toLowerCase()}`).replace(/^-/, "");
+      if (!names.has(kebab)) names.set(kebab, rel);
+    }
+  }
+  return names;
+}
+
+/** Every `[data-…` the delete driver asks the document for, with the line it appears on. */
+function witnessAttributes(source) {
+  const found = [];
+  source.split("\n").forEach((line, index) => {
+    for (const m of line.matchAll(/\[data-([a-z][a-z0-9-]+)/g)) {
+      found.push({ attr: m[1], line: index + 1, text: line.trim().slice(0, 120) });
+    }
+  });
+  return found;
+}
+
+const deleteLiveAttrs = liveAttributes();
+
+test("the delete witness only selects attributes the served tree assigns", () => {
+  const used = witnessAttributes(deleteWitness);
+  if (used.length < 8) throw new Error(`attribute scan looks broken: ${used.length} attributes`);
+  const dead = used.filter((item) => !deleteLiveAttrs.has(item.attr));
+  if (dead.length) {
+    throw new Error(
+      `${dead.length} delete-witness selector(s) match no data-attribute in the served tree:\n` +
+        dead.map((d) => `  e2e/project-delete-v26.mjs:${d.line}  [data-${d.attr}]  ${d.text}`).join("\n"),
+    );
+  }
+  // The three attributes this row's own window publishes, so a rename cannot pass unnoticed.
+  for (const attr of ["project-delete-dialog", "project-delete-claim", "project-delete-action"]) {
+    if (!used.some((item) => item.attr === attr)) {
+      throw new Error(`the delete witness no longer names [data-${attr}], so this test would pass on nothing`);
+    }
+  }
+  // Negative control: a renamed window must be refused by this same code path, not assumed.
+  const mutated = deleteWitness.replace('"[data-project-delete-dialog]"', '"[data-project-delete-window]"');
+  if (mutated === deleteWitness) throw new Error("the attribute mutation control no longer matches the witness");
+  if (!witnessAttributes(mutated).some((item) => item.attr === "project-delete-window" && !deleteLiveAttrs.has(item.attr))) {
+    throw new Error("the attribute scan does not notice a selector the tree has never defined");
+  }
+});
+
+test("the delete witness stands on a verb the lifecycle dispatcher answers", () => {
+  const routes = readFileSync(lifecycleRoutesPath, "utf8");
+  // The branch this row adds, in the dispatcher's own shape: a method/path test that hands the write to
+  // the service. Without it the harness's DELETE is a request that answers ROUTE_NOT_FOUND.
+  const branch = /if method == "DELETE" and path\.startswith\("\/api\/projects\/"\) and path\.count\("\/"\) == 3:/;
+  if (!branch.test(routes)) throw new Error("the DELETE /api/projects/<id> branch has left project_lifecycle_routes.py");
+  if (!/self\._api\.delete_project\(session_id, project_id, now=now\)/.test(routes)) {
+    throw new Error("the DELETE branch no longer hands the write to ProjectLifecycleService.delete_project");
+  }
+  // The client seam has to name the same verb and path shape that branch matches, and the register's own
+  // command has to travel through that seam rather than a private copy of the path.
+  const client = readFileSync(sessionApiPath, "utf8");
+  if (!/`\/api\/projects\/\$\{encodeURIComponent\(projectId\)\}`, "DELETE"/.test(client)) {
+    throw new Error("session-api.ts no longer issues DELETE /api/projects/<id>");
+  }
+  const shell = readFileSync(join(webRoot, "src", "main.ts"), "utf8");
+  if (!/deleteProject\(projectId: string\)/.test(client) || !/api\.deleteProject\?\.\(projectId\)/.test(shell)) {
+    throw new Error("the register's delete no longer travels through the session-api seam");
+  }
+  if (!/rest\(page, "DELETE", `\/api\/projects\/\$\{[A-Z]+\}`/.test(deleteWitness)) {
+    throw new Error("scenario 06 no longer deletes by path, so the route claim above is unasserted in the walk");
+  }
+});
+
+test("the delete witness asserts only codes the shipped Python still raises", () => {
+  const corpus = [
+    readFileSync(lifecycleRoutesPath, "utf8"),
+    readFileSync(lifecycleServicePath, "utf8"),
+    readFileSync(scenarioMergePath, "utf8"),
+  ].join("\n");
+  // Only strings the driver quotes outright: those are the ones it compares a response against.
+  const codes = [...new Set(
+    [...deleteWitness.matchAll(/["'`]([A-Z][A-Z0-9]{2,}(?:_[A-Z0-9]{2,})+)["'`]/g)].map((m) => m[1]),
+  )];
+  if (codes.length < 3) throw new Error(`code scan looks broken: ${JSON.stringify(codes)}`);
+  const absent = codes.filter((code) => !corpus.includes(code));
+  if (absent.length) {
+    throw new Error(
+      `the witness compares codes the shipped sources do not publish: ${JSON.stringify(absent)}\n` +
+        "  (checked in project_lifecycle_routes.py, application/project_lifecycle.py, scenario_merge.py)",
+    );
+  }
+});
+
+test("the row-89 window still says the three p.24 claims the witness reads", () => {
+  const dialog = readFileSync(deleteDialogPath, "utf8");
+  const shipped = [...new Set([...dialog.matchAll(/data-project-delete-claim="([\w-]+)"/g)].map((m) => m[1]))].sort();
+  if (JSON.stringify(shipped) !== JSON.stringify(["read-only", "reflections", "removes"])) {
+    throw new Error(`the window now emits ${JSON.stringify(shipped)}; this row's p.24 claim list is stale`);
+  }
+  // The driver's own set-equality assertion must name the joined list, so a fifth claim or a renamed key
+  // turns this suite red rather than leaving the witness reading a smaller set in silence.
+  if (!deleteWitness.includes(`"${shipped.join(",")}"`)) {
+    throw new Error(`the witness no longer asserts the claim set "${shipped.join(",")}" that the window ships`);
+  }
+  for (const key of shipped) {
+    if (!new RegExp(`claims\\["${key}"\\]|claims\\.${key}\\b`).test(deleteWitness)) {
+      throw new Error(`the witness stopped reading the "${key}" claim, so the window can drop it unnoticed`);
+    }
+  }
+  // And the command id the register dispatches, which the driver clicks by that exact name.
+  const view = readFileSync(join(webRoot, "src", "workspace-view.ts"), "utf8");
+  if (!view.includes('"project.delete"') || !deleteWitness.includes('"project.delete"')) {
+    throw new Error("project.delete is no longer shared between the register menu and the witness");
+  }
+});
+
+test("the one refusal this preview cannot reach is still named where it is decided", () => {
+  // No preview persona holds a shared reference project, so scenario 06 cannot walk the read-only refusal in
+  // a browser; it is measured by tests/test_project_delete_http_route.py instead. This test keeps that limit
+  // honest: the code, the service that raises it, and the client sentence that would carry it must all still
+  // exist, and the witness must still NOT claim to have seen it.
+  const code = "PROJECT_SHARED_REFERENCE_READ_ONLY";
+  const routes = readFileSync(lifecycleRoutesPath, "utf8");
+  const service = readFileSync(lifecycleServicePath, "utf8");
+  if (!service.includes(code) || !routes.includes(code)) throw new Error(`${code} has left the lifecycle sources`);
+  const shell = readFileSync(join(webRoot, "src", "main.ts"), "utf8");
+  if (!shell.includes(code)) throw new Error("main.ts no longer maps the shared-reference refusal to its own sentence");
+  if (deleteWitness.includes(code)) {
+    throw new Error(`the witness now compares ${code}; update row 89's limits instead of leaving them stale`);
+  }
+});

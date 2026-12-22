@@ -4120,6 +4120,85 @@ test("right-clicking a register row asks the service for that row's answer", () 
   assert.deepEqual(probed, ["p-src"]);
 });
 
+/**
+ * SC-41: Help v26 p.24 gives the register's Delete its own answer ("the link is deleted from the
+ * source project field in the reflection") and Ch.12 its own profile box, so the row menu has to
+ * carry it beside the scenario family without belonging to it. The shape is asserted for every
+ * classification the row can arrive with, including the ones where a scenario entry is hidden or
+ * disabled - the delete answers to a different authority than the create does.
+ */
+function registerRowMenu(
+  projectId: string,
+  options: {
+    answer?: ScenarioMenuState;
+    shared?: boolean;
+    wired?: boolean;
+    locale?: "en" | "fa";
+  } = {},
+) {
+  const state = { ...wbsActivityState(), locale: options.locale ?? "en" };
+  return workspaceMenuItems(
+    {
+      state,
+      options: {
+        projects: options.shared ? [] : registerRows,
+        sharedProjects: options.shared ? [
+          { project_id: "p-shared", tenant_id: "tenant-1", name: "Reference Library", revision: 2 },
+        ] : [],
+        onScenarioContextCommand: () => {},
+        ...(options.wired === false ? {} : { onProjectDelete: () => {} }),
+        scenarioMenuState: () => options.answer,
+      },
+    },
+    { kind: "project-row", projectId, anchor: {} as HTMLElement },
+  );
+}
+
+test("every reachable register row shape also offers the register's own Delete", () => {
+  const source = registerRowMenu("p-src");
+  assert.deepEqual(source.map((item) => item.command), ["scenario.create-reflection", "project.delete"]);
+  const del = source[1];
+  assert.equal(del?.label, "Delete");
+  assert.equal(del?.icon, "delete");
+  // Ch.12 keeps the command out of the scenario family, so the separator says it is a new group.
+  assert.equal(del?.separatorBefore, true);
+  assert.equal(del?.disabled, undefined);
+  const reflection = registerRowMenu("p-ref");
+  assert.deepEqual(reflection.map((item) => item.command), [
+    "scenario.compare-with-source",
+    "scenario.preview-changes",
+    "project.delete",
+  ]);
+  assert.equal(reflection[2]?.disabled, undefined);
+  // p.24: the create is disabled when the account cannot create projects. That box is not the
+  // delete's box, so the row keeps its Delete and the service refuses by name if need be.
+  const blockedCreate = registerRowMenu("p-src", {
+    answer: menuAnswer({ create: { enabled: false, reason_code: "MENU_CREATE_DISABLED_NO_PROJECT_CREATE" } }),
+  });
+  assert.deepEqual(blockedCreate.map((item) => item.command), ["scenario.create-reflection", "project.delete"]);
+  assert.equal(blockedCreate[0]?.disabled, true);
+  assert.equal(blockedCreate[1]?.disabled, undefined);
+  // p.25's hidden merge shape: only the merge entry disappears.
+  const hiddenMerge = registerRowMenu("p-ref", {
+    answer: menuAnswer({
+      what_if: true,
+      merge: { visible: false, enabled: false, hidden_reason: "MENU_MERGE_HIDDEN_WHAT_IF_WITHOUT_SOURCE" },
+    }),
+  });
+  assert.deepEqual(hiddenMerge.map((item) => item.command), ["scenario.compare-with-source", "project.delete"]);
+  // A shared reference project is read-only by nature (Ch.12), so the row offers the command and
+  // says why it cannot run it - the same sentence the window would repeat.
+  const shared = registerRowMenu("p-shared", { shared: true });
+  assert.deepEqual(shared.map((item) => item.command), ["scenario.create-reflection", "project.delete"]);
+  assert.equal(shared[1]?.disabled, true);
+  assert.match(shared[1]?.reason ?? "", /read-only and cannot be deleted/);
+  assert.equal(registerRowMenu("p-shared", { shared: true, locale: "fa" })[1]?.label, "حذف");
+  // Without a handler the command is not offered at all: an item that runs nothing is a promise
+  // the surface cannot keep, which is the rule the scenario entries already follow.
+  const unwired = registerRowMenu("p-src", { wired: false });
+  assert.deepEqual(unwired.map((item) => item.command), ["scenario.create-reflection"]);
+});
+
 
 /**
  * p.24's Source Project field as the register paints it (SC-13): the source's Project ID,
