@@ -33,7 +33,7 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
-import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
+import { attributeWitnessNoise, ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
 let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
@@ -386,6 +386,19 @@ function writeReport() {
   };
   // The verdict is stamped here rather than in main's teardown because `report` is a local of
   // this function: a stamp outside it is a ReferenceError, and the artifact never reaches the gate.
+  // Scenario 02 asks the server for a refusal and the refusal is the evidence: PATCH /p6/activities/A140
+  // answers 400 SUSPEND_DATE_REQUIRES_ACTUAL_START because Help makes an actual start a precondition for a
+  // suspend date. The capture loop records every 4xx/5xx on /api/, so attribute that one call by its
+  // activity id and status and leave the gate to judge the unexplained noise instead (witness-boot
+  // attributeWitnessNoise; the full capture survives as rawApiFailures / claimedApiFailures).
+  attributeWitnessNoise(report, "apiFailures", [
+    {
+      reason: "Help's actual-start precondition, asserted by scenario 02 as 400 SUSPEND_DATE_REQUIRES_ACTUAL_START",
+      token: `/p6/activities/${NOT_STARTED}`,
+      status: 400,
+      count: 1,
+    },
+  ]);
   stampWitnessReport(report, scenarios);
   writeFileSync(join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   writeFileSync(join(evidenceDir, "pro004-browser-report.json"), `${JSON.stringify(report, null, 2)}\n`);
