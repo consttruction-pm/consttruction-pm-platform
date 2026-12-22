@@ -382,7 +382,7 @@ async function main() {
       return { headers: reloaded.headers, stored: reloaded.stored };
     });
 
-    await scenario("06", "step 3: Available Options hands the field back to the register", async () => {
+    await scenario("05", "step 3: Available Options hands the field back to the register", async () => {
       await clickRegister(page, "[data-project-columns-open]");
       const opened = await page.evaluate(registerState);
       assert(opened.dialog.available.includes("business_domain"), `Available reads ${JSON.stringify(opened.dialog.available)}`);
@@ -399,7 +399,7 @@ async function main() {
       return { headers: back.headers, stored: back.stored };
     });
 
-    await scenario("07", "step 4: the Up button moves Source Project one place, and it stays read-only where it lands", async () => {
+    await scenario("06", "step 4: the Up button moves Source Project one place, and it stays read-only where it lands", async () => {
       await clickRegister(page, "[data-project-columns-open]");
       const before = await page.evaluate(registerState);
       const from = before.dialog.selected.find((row) => row.id === "source_project")?.position ?? null;
@@ -436,7 +436,7 @@ async function main() {
       return { from, to: moved.position, headers: ok.headers, rows: cells.cells.length, stored: cancelled.stored };
     });
 
-    await scenario("08", "the same dialog answers in Persian, and the walk costs the service no write", async () => {
+    await scenario("07", "the same dialog answers in Persian, and the field set is restored through the dialog", async () => {
       await setLanguage(page, "fa");
       await openMenu(page, "project", "[data-project-register]", "projects register in Persian");
       const fa = await page.evaluate(registerState);
@@ -471,7 +471,17 @@ async function main() {
       assert(JSON.stringify([...restored.stored].sort()) === JSON.stringify([...CATALOGUE].sort()), `the walk left ${JSON.stringify(restored.stored)}`);
       await setLanguage(page, "en");
       await capture(page, "10-restored");
+      return {
+        headings: opened.dialog.headings,
+        headersAfterRestore: restored.headers,
+        stored: restored.stored,
+      };
+    });
 
+    // The hygiene walk is its own scenario, so a red product assertion above cannot be read as
+    // "the run never checked the page for damage" and the tallies land beside the scenarios that
+    // produced them.
+    await scenario("08", "the walk leaves no server fault, no exception, no console error and no write", async () => {
       const faults = apiFailures.filter((entry) => entry.status >= 500);
       assert(faults.length === 0, `server faults: ${JSON.stringify(faults).slice(0, 300)}`);
       assert(exceptions.length === 0, `page exceptions: ${JSON.stringify(exceptions).slice(0, 400)}`);
@@ -481,11 +491,10 @@ async function main() {
       const serverWrites = writes.filter((entry) => !/\/api\/projects\/[^/]+\/open$/.test(entry.url));
       assert(serverWrites.length === 0, `the columns walk wrote server state: ${JSON.stringify(serverWrites.map((entry) => entry.url)).slice(0, 400)}`);
       return {
-        headings: opened.dialog.headings,
-        headersAfterRestore: restored.headers,
-        stored: restored.stored,
         writes: writes.map((entry) => entry.url.replace(baseUrl, "")),
         apiFailures: apiFailures.map((entry) => `${entry.status} ${entry.url.replace(baseUrl, "")}`),
+        exceptions: exceptions.length,
+        consoleErrors: consoleErrors.length,
       };
     });
 
