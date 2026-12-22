@@ -1216,18 +1216,19 @@ test("the measured panel says who set the method - the Earned Value tab, or this
   const { host, submit } = costHostWith({ value: BASELINE_CURRENT_PROJECT_VALUE });
   mountWorkspaceCostPage(host, {
     transport: {
-      async get(path) {
-        return inner.get(path);
+      async get(path, context) {
+        return inner.get(path, context);
       },
-      async post(path, request) {
+      async post(path, request, context, idempotencyKey) {
         posts.push({ path, request });
         if (path.endsWith("/p6/earned-value")) {
           return { ok: true, data: earnedValueEnvelope() } as ApiResult<never>;
         }
-        return inner.post(path, request);
+        return inner.post(path, request, context, idempotencyKey);
       },
-      async delete(path, request) {
-        return inner.delete(path, request);
+      async delete(path, request, context) {
+        if (!inner.delete) throw new Error("maintainTransport always carries a delete leg");
+        return inner.delete(path, request, context);
       },
     } as ApiTransport,
     context: CONTEXT,
