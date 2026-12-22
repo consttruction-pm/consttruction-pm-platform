@@ -958,7 +958,7 @@ async function main() {
         body: JSON.stringify({}),
       });
       assert(denied.status === 403, `a reader's notify answered ${denied.status}: ${JSON.stringify(denied.body)}`);
-      assert("AUTHORIZATION_PERMISSION_DENIED" in JSON.stringify(denied.body),
+      assert(String(denied.body?.code ?? "").includes("AUTHORIZATION_PERMISSION_DENIED"),
         `reader refusal is ${JSON.stringify(denied.body)}`);
 
       await loginAs(page, "Planner", PROJECT);
