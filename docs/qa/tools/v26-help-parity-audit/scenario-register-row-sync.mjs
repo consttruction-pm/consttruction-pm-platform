@@ -128,6 +128,39 @@ const HARNESS = [
   // afternoon. It is witnessed here too (run 51065488462) and its row is scored from that artifact, so the
   // numbers are the report's rather than a transcription; the harness file stays line 4's and is not edited.
   "project-delete-v26",
+  // HS-002 (line 3, witness governance): twenty-three of the forty-three harnesses HS-001 pinned as
+  // unregistered already had a green CI witness whose artifact GitHub still retains - only the register row
+  // was missing. Each is scored here from its own downloaded artifact on its own tested head, so no number is
+  // typed and no dispatch is spent. The harvest table under
+  // docs/workspace/evidence/line3-hs002-artifact-harvest-2026-12-22/ names, per harness, the run id, the
+  // tested sha, the PR that landed that sha, and whether the harness file on main is still the byte the
+  // witness ran. Two pinned harnesses are deliberately absent - edit-replace-v26 and page-setup-v26 -
+  // because their newest retained artifact is a RED witness (a scenario that fails, and for edit-replace an
+  // uncaught exception); harvesting an older green artifact for either would bury a live failure, so they
+  // stay in the baseline and are booked in that document instead.
+  "activity-suspend-resume-v26",
+  "activity-usage-spreadsheet-top-v26",
+  "apply-actuals-v26",
+  "assistant-document-audit-v26",
+  "chart-box-v26",
+  "global-change-v26",
+  "issue-navigator-v26",
+  "launcher-open-recovery-v26",
+  "level-resources-v26",
+  "ref001-register-columns-v26",
+  "reports-cascade-v26",
+  "res006-primary-resource-v26",
+  "res007-interval-preference-v26",
+  "resource-explorer-v26",
+  "schedule-settings-v26",
+  "status-updates-v26",
+  "summarize-v26",
+  "suspend-resume-v26",
+  "tools005-summary-periods-v26",
+  "top-down-estimation-v26",
+  "tracking-layouts-v26",
+  "usage-spreadsheet-options-v26",
+  "wbs-milestone-row-names-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 

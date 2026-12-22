@@ -20,6 +20,16 @@ witness (run 51054979471, 6 scenarios, 6 pass / 0 fail on `9cf7f5c04`) scored in
 harness `project-website-v26` had gained its row in that unit, so the pin had to shrink in this PR too. The
 landed state is 129 harness files, 88 register rows, 43 unregistered, 2 phantom.
 
+HS-002 moved 23 of those 43 names out of the pin without spending a dispatch. Enumerating every artifact
+GitHub still retains for the workflow (1,507 artifacts back to 2026-09-30) showed 26 of the 43 had already
+been witnessed in CI; the register was simply missing their rows. 23 had a green newest artifact and were
+scored from it on their own tested head, so the row is the witness's own numbers rather than a typed claim.
+The landed state after that harvest is 129 harness files, 111 register rows, 20 unregistered, 2 phantom. Of the
+twenty that stay pinned, two have a red newest witness - `edit-replace-v26`, `page-setup-v26` - and harvesting
+an older green run for either would have hidden a live failure in the register; one (`help-online-preference-
+v26`) keeps its artifact under a name the witness job cannot find and is pinned as unwitnessable below; the
+remaining seventeen have no retained artifact at all and need a dispatch, which is what this pin now means.
+
 So this is a ratchet, not a to-do list. The unregistered set is pinned by name: a new `*-v26.mjs` harness
 without a register row makes the gate red, and a harness that gains a row makes it red until this file
 shrinks, which is what keeps the baseline honest instead of letting it drift into a permission slip. The
@@ -54,51 +64,35 @@ HARNESS_SUFFIX = "-v26.mjs"
 # deliberately absent here: this unit registered it (run 51054979471) rather than pinning it, which is what the
 # failing comparison was asking for. `project-website-v26` is absent for the opposite reason: PUB-001w (#2709)
 # gave it a row while this branch was open, so the pin had to lose it - the direction that stops a baseline
-# being quietly re-inflated by whoever appends next.
+# being quietly re-inflated by whoever appends next. HS-002 removed twenty-three further names, the ones whose
+# green CI witness already existed and only needed a row: each is listed with its run id and tested head under
+# docs/workspace/evidence/line3-hs002-artifact-harvest-2026-12-22/. Twenty-six of the forty-three names had a
+# retained witness artifact at all. Three of those twenty-six stayed in this pin: `edit-replace-v26` and
+# `page-setup-v26` because their newest retained witness is RED, and an older green run would have buried that
+# failure in the register; `help-online-preference-v26` because it writes its evidence under another name and
+# is pinned in UNWITNESSABLE_BASELINE below. The seventeen names that were never harvested and the three just
+# described are the honest residue: they need a dispatch or a harness fix, not a row.
 UNREGISTERED_BASELINE = [
     "account-password-v26",
     "activity-box-template-v26",
     "activity-network-options-v26",
     "activity-network-positions-v26",
-    "activity-suspend-resume-v26",
-    "activity-usage-spreadsheet-top-v26",
     "adm006-industry-tab-v26",
     "admin-time-abbreviations-v26",
-    "apply-actuals-v26",
-    "assistant-document-audit-v26",
     "auto-reorg-v26",
-    "chart-box-v26",
     "comparisons-window-v26",
     "edit-replace-v26",
-    "global-change-v26",
     "help-online-preference-v26",
-    "issue-navigator-v26",
-    "launcher-open-recovery-v26",
-    "level-resources-v26",
     "localization-rtl-v26",
     "page-setup-v26",
     "portfolio-v26",
     "print-letters-v26",
     "publish-layouts-v26",
-    "ref001-register-columns-v26",
     "remote-exchange-v26",
     "report-organizations-v26",
     "report-wizard-v26",
-    "reports-cascade-v26",
-    "res006-primary-resource-v26",
-    "res007-interval-preference-v26",
-    "resource-explorer-v26",
     "schedule-population-v26",
-    "schedule-settings-v26",
-    "status-updates-v26",
-    "summarize-v26",
-    "suspend-resume-v26",
-    "tools005-summary-periods-v26",
     "tools005b-baseline-source-v26",
-    "top-down-estimation-v26",
-    "tracking-layouts-v26",
-    "usage-spreadsheet-options-v26",
-    "wbs-milestone-row-names-v26",
 ]
 
 # Rows whose `spec` value is not a `*-v26.mjs` file. Both are real harnesses with a different suffix
