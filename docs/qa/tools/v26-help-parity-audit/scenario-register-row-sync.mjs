@@ -110,6 +110,11 @@ const HARNESS = [
   // `2adf26403` (#2635) and never dispatched through line5-browser-witness, so the register had no row for it
   // while the matrix cited one. Listed here so its row is written from the downloaded artifact, not typed.
   "code-separator-ceilings-v26",
+  // HS-001 drift witness (line 3, witness governance): ADM-004l landed this harness on main in `38686dd07` (#2711)
+  // with a matrix row and no register row, and the census gate went red the same afternoon - the ratchet catching a
+  // real case one day after it was written. Scored here from run 51054979471 so the row is the artifact's, not a
+  // transcription of someone else's prose.
+  "admin-preferences-three-tabs-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 

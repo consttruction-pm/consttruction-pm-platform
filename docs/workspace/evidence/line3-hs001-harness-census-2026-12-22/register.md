@@ -4,7 +4,9 @@ Line 3's mandate over the coverage matrix includes the e2e register. Unit 18 (PU
 that had been on main for three weeks with no CI witness and no register row, and asked why nothing
 compared the two lists. Nothing did. This unit installs the comparison.
 
-Base: `origin/main` = `803dbd60a`. Branch: `feat/line3-harness-register-census`. PR: #2712.
+Base: `origin/main` = `803dbd60a`. Branch: `feat/line3-harness-register-census`. PR: #2712. The branch was
+then merged forward to `38686dd07` (ADM-004l, #2711), which is what put the second witnessed row in it; see
+"Caught the same day".
 
 ## Measured before any edit
 
@@ -39,6 +41,31 @@ The last row was confirmed live rather than inferred: dispatching `help-online-p
 4. Matrix — ADM-004k's false citation rewritten to name the run, and a §2.1 head row `HS-001` recording the
    census, the ratchet rule, and the booked findings.
 
+## Caught the same day
+
+Merging `origin/main` into the branch, to keep #2712 away from a stale base, brought ADM-004l's
+`apps/web/e2e/admin-preferences-three-tabs-v26.mjs` (landed by #2711, `38686dd07`) into the census universe.
+The gate went red with exactly one name:
+
+```
+1 harness(es) differ from the pinned unregistered set - newly added without a register row:
+['admin-preferences-three-tabs-v26']; now registered, so delete them from UNREGISTERED_BASELINE in this PR: []
+```
+
+That is the case this line was created for, arriving 24 hours after the instrument: a harness with a matrix
+row claiming a served-browser witness and no register row, so nothing tied the claim to an artifact. ADM-004l
+is another line's unit, so its files were not edited. What line 3 owns is the ledger, so the harness was
+**registered rather than pinned**: a witness dispatched on this branch's ref (run 51054979471), its artifact
+downloaded, and `scenario-register-row-sync.mjs` asked to write row 87 from it. It was not certifiable at
+first - the instrument compares `--head` as a full sha and refused `9cf7f5c04` against the artifact's
+`9cf7f5c0473e...` with `gitHead ... is not the witnessed head` - which is the refusal working, not a bug: a
+short sha cannot be matched against a pinned commit, so the run was re-issued with the 40-character head and
+the row written.
+
+Net census after the merge and the registration: 128 harness files, 86 register rows, 44 unregistered, 2
+phantom. `UNREGISTERED_BASELINE` stays at 44 names, and stays honest only because one of the original 45
+gained a row while the arrival lost its chance to join it.
+
 ## Witnesses
 
 | Instrument | Result |
@@ -47,6 +74,9 @@ The last row was confirmed live rather than inferred: dispatching `help-online-p
 | Citation test **before** the matrix repair | red: `['code-separator-ceilings-v26 cites row 84, which is ws011-tab-groups-v26']` — the gate catches a defect that already exists |
 | `gh run view 51048871541` gate line | `FILE code-separator-ceilings-v26/witness.json verdict=GREEN status=passed scenarios=6 pass=6 fail=0 gitHead=7da937e7c testedCodeSha=7da937e7c` |
 | `scenario-register-row-sync.mjs --only=code-separator-ceilings-v26 --apply` | `APPLIED 1 rows`, `GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head` |
+| `gh run view 51054979471` gate line (admin-preferences-three-tabs) | `FILE admin-preferences-three-tabs-v26/witness.json verdict=GREEN status=passed scenarios=6 pass=6 fail=0 gitHead=9cf7f5c04 testedCodeSha=9cf7f5c04`, then `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=9cf7f5c04` |
+| `scenario-register-row-sync.mjs --only=admin-preferences-three-tabs-v26 --apply` | `ROW admin-preferences-three-tabs-v26 line=87 status=VERIFIED scenarios=6+0-6 evidence=github-actions run 51054979471`, `APPLIED 1 rows`, `GREEN` |
+| refusal measured before the row existed | `REFUSE admin-preferences-three-tabs-v26: gitHead 9cf7f5c0473e is not the witnessed head 9cf7f5c04` for `--head=9cf7f5c04` - the instrument will not score a short sha |
 | `CB53_SYNC_CONTROL=1` (scoped and unscoped) | `CONTROL PASS: all 7 planted falsifications were refused` |
 
 Dispatch detail that matters: the witness workflow groups runs per ref
@@ -57,14 +87,17 @@ displacing another line's queued run on `main`.
 
 ## Booking the two-way ratchet
 
-`UNREGISTERED_BASELINE` shrank from 45 to 44 in this PR, which is the ratchet demonstrating it moves. The
-44 that remain stay unregistered because witnessing each costs a CI dispatch and a green artifact, and a
-row without an artifact is precisely the unproven claim this line was created to delete.
+`UNREGISTERED_BASELINE` shrank from 45 to 44 in this PR, which is the ratchet demonstrating it moves. Main
+then grew a harness, the set went back to 45 for one commit, and this unit answered that by registering the
+arrival too rather than widening the pin - so the landed number is 44 again, with a different history. The 44
+that remain stay unregistered because witnessing each costs a CI dispatch and a green artifact, and a row
+without an artifact is precisely the unproven claim this line was created to delete.
 
 ## Not claimed / not done
 
 - No claim that any of the 44 remaining harnesses passes, or that any of them fails.
-- The `scenarios` triple is **not** gated: 27 of 84 rows disagree with it for recorded reasons (a sentinel
+- The `scenarios` triple is **not** gated: 27 of the 84 rows measured on `803dbd60a` disagree with it for
+  recorded reasons (a sentinel
   row counted in `fail`, a pre-convention `passed` counting spec files). Inventing the rule now would
   rewrite 27 evidence statements. `scenario-register-row-sync.mjs` owns that shape for rows it writes.
 - The workflow's glob is not widened. `activities-v26-scenarios.mjs` and `launcher-reference-project.mjs`
@@ -72,14 +105,18 @@ row without an artifact is precisely the unproven claim this line was created to
   shared by every line and altering its matrix changes what other lines' PRs run. Booked here.
 - The five renamed-output harnesses are not edited — their files belong to the line that authored them.
   The pinned set makes the count visible and stops it from growing.
-- `enterprise/adm-004l-admin-prefs-three-tabs` is another line's live witness branch for the Admin
-  Preferences tabs that line 3 had queued as a unit; this PR touches no e2e harness, so the two stay clear.
+- `enterprise/adm-004l-admin-prefs-three-tabs` was another line's live witness branch for the Admin
+  Preferences tabs that line 3 had queued as a unit. It merged as #2711 while this unit was open, so no
+  collision had to be arranged: this PR edits no e2e harness, and the only thing it took from ADM-004l is the
+  register row its harness was missing.
 
 ## Pointers
 
 - Gate: `tests/test_e2e_harness_register_census.py`
-- Register: `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` line 86
+- Register: `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` lines 86 and 87
 - Matrix: §2.1 head row `HS-001`; ADM-004k's cell citation repaired
-- Run: https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51048871541
+- Runs: https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51048871541
+  (code-separator-ceilings) and https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51054979471
+  (admin-preferences-three-tabs, witnessed on this branch's head `9cf7f5c04`)
 - Previous units: `../line3-pub001w-witness-ledger-2026-12-22/register.md` (18), `../line3-pro003c-evm-default-2026-12-22/register.md` (17)
-- Scratch: `D:/Temp/line3-hs001/` (artifact, deleted once #2712 lands)
+- Scratch: `D:/Temp/line3-hs001/` (two artifacts, deleted once #2712 lands)
