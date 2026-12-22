@@ -23,6 +23,7 @@ import {
   moveButton,
   normalizeToolbarConfig,
   readToolbarConfig,
+  renameButton,
   renameCustomFamily,
   resetAllToolbars,
   resetFamily,
@@ -727,5 +728,102 @@ test("the browser witness and the registry name the same right rail", async () =
     listed,
     TOOLBAR_FAMILIES.filter((family) => family.rail === "right").map((family) => family.id),
     "the Chromium witness checks a stale rail, so a missing family would pass there and fail here",
+  );
+});
+
+// CB-60: the rail's rename field was the one toolbar affordance with no unit witness. Help puts Rename in the
+// Customize dialog (docs/reference/help/engineering-v26/pages.txt:2542-2543, "select the custom toolbar, then click
+// Rename or Delete"), and the shipped menu carries a per-button rename input with an 80-character budget
+// (apps/web/src/workspace-toolbar-view.ts:423-424). What is asserted below is the label's whole life - model,
+// stored document, painted markup, reset - not that a function exists.
+test("a renamed rail button carries its label through storage and rendering, and reset drops the override", () => {
+  const storage = memoryStorage();
+  const workspace = toolbarWorkspaceKey("rename-project");
+  const base = defaultToolbarConfig();
+  const linkButton = (config: typeof base) => findToolbarFamily(config, "edit")?.buttons.find((b) => b.id === "edit.link");
+
+  assert.equal(toolbarCommand("edit.link")?.label.en, "Link", "the registry label the override replaces");
+  assert.equal(linkButton(base)?.label, undefined, "first run stores no override, so the registry label shows");
+
+  const config = renameButton(base, "edit", "edit.link", "  Predecessor Link  ");
+  assert.equal(linkButton(config)?.label, "Predecessor Link", "the rename trims what the field was handed");
+  assert.ok(
+    !findToolbarFamily(config, "edit")!.buttons.some((b) => b.id !== "edit.link" && b.label),
+    "renaming one command leaves the family's other buttons on their registry labels",
+  );
+  assert.ok(
+    !findToolbarFamily(renameButton(config, "edit", "edit.link", "   "), "edit")!.buttons
+      .find((b) => b.id === "edit.link")!.label,
+    "an empty rename clears the override instead of painting a blank button",
+  );
+
+  writeToolbarConfig("rename@example.com", workspace, config, storage);
+  assert.equal(
+    linkButton(readToolbarConfig("rename@example.com", workspace, storage))?.label,
+    "Predecessor Link",
+    "the label survives the versioned document",
+  );
+  assert.equal(
+    linkButton(readToolbarConfig("rename@example.com", toolbarWorkspaceKey("other-project"), storage))?.label,
+    undefined,
+    "another project keeps the registry label",
+  );
+
+  const rendered = renderToolbarRails({} as HTMLElement, {
+    config: setFamilyStyle(config, "edit", "text"),
+    context: context(),
+    translate: (english: string) => english,
+    onChange: () => {},
+    direction: "ltr" as const,
+  });
+  assert.match(
+    rendered.right,
+    /<button[^>]*data-tool-command-id="edit\.link"[^>]*aria-label="Predecessor Link"/,
+    "the accessible name is the renamed label, so a screen reader and a hit-test agree",
+  );
+  assert.match(
+    rendered.right,
+    /data-tool-command-id="edit\.link"[\s\S]*?<span class="cp-tool-label">Predecessor Link<\/span>/,
+    "the text style paints the renamed label where the registry label used to be",
+  );
+
+  const afterReset = resetFamily(config, "edit");
+  assert.equal(linkButton(afterReset)?.label, undefined, "Reset Toolbar removes the rename with the rest of the overrides");
+});
+
+// The budget is enforced in two places with two different jobs: renameButton clips what an operator types in the
+// field, and normalizeButton refuses a stored label outside the budget outright, so a hand-edited preference cannot
+// paint a string the input would never have accepted.
+test("a stored label outside the 80-character budget falls back to the registry label", () => {
+  const key = toolbarConfigStorageKey("oversize@example.com");
+  const workspace = toolbarWorkspaceKey("oversize-project");
+  const document = {
+    version: 2,
+    workspaces: {
+      [workspace]: {
+        locked: false,
+        families: [{
+          id: "edit",
+          rail: "right",
+          visible: true,
+          style: "icon",
+          buttons: [{ id: "edit.link", visible: true, label: "y".repeat(90) }],
+          separators: [],
+        }],
+      },
+    },
+  };
+  const storage = memoryStorage({ [key]: JSON.stringify(document) });
+  const config = readToolbarConfig("oversize@example.com", workspace, storage);
+  const button = findToolbarFamily(config, "edit")?.buttons.find((b) => b.id === "edit.link");
+  assert.ok(button, "the family and its command survive an unusable label");
+  assert.equal(button!.label, undefined, "the oversized override is refused, not truncated into a different string");
+  assert.equal(toolbarCommand("edit.link")?.label.en, "Link", "so the rail paints the registry label");
+
+  const typed = renameButton(defaultToolbarConfig(), "edit", "edit.link", "z".repeat(90));
+  assert.equal(
+    findToolbarFamily(typed, "edit")?.buttons.find((b) => b.id === "edit.link")?.label,
+    "z".repeat(80),
+    "the field's own path clips to the 80-character budget it declares",
   );
 });
