@@ -26,6 +26,7 @@ from construction_pm.application.authorization import (
     default_project_policy,
 )
 from construction_pm.application.project_lifecycle import (
+    ProjectLifecycleError,
     ProjectLifecycleService,
     ProjectSummary,
 )
@@ -35,6 +36,7 @@ from construction_pm.p6_baseline_activity_repository import P6BaselineActivity
 from construction_pm.p6_baseline_assignment import P6BaselineRoleAssignment
 from construction_pm.p6_baseline_repository import P6Baseline
 from construction_pm.p6_data_limits import DataLimits, P6DataLimitPolicy
+from construction_pm.p6_id_lengths import IdLengths, P6IdLengthPolicy
 from construction_pm.preview.runtime import (
     PreviewRepositories,
     PreviewProjectInitializer,
@@ -122,6 +124,9 @@ class Harness:
         # The ceiling tests hand the service an Admin Preferences policy; every other test
         # leaves it None, which is what an unwired surface does and takes the tab's default.
         data_limits: object | None = None,
+        # The sibling tab, for the same reason: the ID Lengths tab's sixth field can only
+        # bite where a new project ID is written onto a project that has a row to read.
+        id_lengths: object | None = None,
     ) -> None:
         # The overrides exist for the concurrency suite: two service stacks over one
         # file-backed database sharing one session store, so two HTTP-shaped callers can
@@ -157,6 +162,7 @@ class Harness:
             baseline_activities=self.repositories.baseline_activities,
             baseline_role_assignments=self.repositories.baseline_assignments,
             data_limits=data_limits,  # type: ignore[arg-type]
+            id_lengths=id_lengths,  # type: ignore[arg-type]
             clock=self.clock,
             audit=self.audit,
         )
@@ -896,6 +902,144 @@ def test_the_platform_owner_is_not_bound_by_the_copy_ceiling() -> None:
             actor_roles=frozenset({PLATFORM_OWNER_ROLE}),
         )
         assert copied["copy"]["baselines"] == 2, copied
+    finally:
+        stack.close()
+
+
+def _id_length_stack(maximum: int) -> Harness:
+    """A harness whose Admin Preferences ID Lengths tab allows ``maximum`` project characters.
+
+    G57535-02 ch. 12 printed p. 6 of 49 gives the tab: “Click the ID Lengths tab, then
+    specify the number of characters each code may have. Valid values are 1-40.”, and the
+    Note on that same page says the change binds “only applies when you add new codes or
+    edit existing codes”. The identical procedure prints as the fourth page of G57530-01
+    ch. 4. Project ID is the sixth of the six
+    codes the tab lists, and the reflection create is the one documented operation that
+    writes a new project ID while a tab already exists to be read - the source's - so the
+    policy arrives as the same ``P6IdLengthPolicy`` shape the Administration screen is wired
+    to rather than as a number this fixture invented.
+    """
+
+    lengths = IdLengths.defaults().replaced(project_id=maximum)
+    return Harness(
+        id_lengths=P6IdLengthPolicy(lambda tenant_id, project_id: lengths)
+    )
+
+
+def test_the_project_id_maximum_bounds_the_reflection_id_written() -> None:
+    """The sixth field of the tab bites the copy, and the refusal writes nothing.
+
+    Two directions are measured: a typed ID past the stored maximum is refused with the
+    tab's own code and detail, and the same create inside the maximum goes through. The
+    refusal is checked to have left neither a scenario link nor a project behind, because a
+    ceiling that refuses the copy after the copy exists is a worse answer than no ceiling.
+    """
+
+    stack = _id_length_stack(10)
+    try:
+        session_id = stack.sign_in("author-1", ("project_admin",))
+        _seed_source(stack, session_id)
+
+        with pytest.raises(ScenarioError) as over:
+            stack.service.create_reflection(
+                session_id,
+                SOURCE,
+                reflection_project_id="CUBI-SRC-REFLECTION-LONG",
+                now=stack.clock(),
+            )
+        assert over.value.code == "PROJECT_ID_TOO_LONG", over.value.code
+        assert over.value.detail["kind"] == "project_id", over.value.detail
+        assert over.value.detail["limit"] == 10, over.value.detail
+        assert over.value.detail["length"] == 24, over.value.detail
+        assert stack.scenarios.list_for_source(PREVIEW_TENANT_ID, SOURCE) == ()
+        assert stack.audit.events == []
+        # The register answers an unknown project and an unauthorised one with the same
+        # code, so the read refusing is the evidence that no project was created under the
+        # refused ID - which is what the route leg of this ceiling asserts over HTTP. The
+        # lifecycle error carries that code as its message, and the route is what turns it
+        # into the 403 body.
+        with pytest.raises(ProjectLifecycleError) as missing:
+            stack.lifecycle.get_project(
+                session_id, "CUBI-SRC-REFLECTION-LONG", now=stack.clock()
+            )
+        assert missing.value.args[0] == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED", (
+            missing.value.args
+        )
+
+        # An ID that fits the same stored maximum goes through on the same call: seven
+        # characters against a ceiling of ten, so the pass measures the ceiling and not an
+        # unrelated rule.
+        inside = stack.service.create_reflection(
+            session_id,
+            SOURCE,
+            reflection_project_id="CUBI-R1",
+            now=stack.clock(),
+        )
+        assert inside["scenario"]["project_id"] == "CUBI-R1", inside
+        assert inside["reflection"]["project_id"] == "CUBI-R1", inside
+        assert len(stack.scenarios.list_for_source(PREVIEW_TENANT_ID, SOURCE)) == 1
+    finally:
+        stack.close()
+
+
+def test_a_generated_reflection_id_meets_the_same_maximum() -> None:
+    """The ceiling is on the ID written, not on the keystroke that typed it.
+
+    With no ``reflection_project_id`` the service names the copy itself, from the source ID.
+    A tab narrower than that generated name still refuses, so the field cannot be walked
+    around by leaving the dialog's ID box empty - and the refusal arrives as the tab's code
+    rather than as a silently longer project.
+    """
+
+    stack = _id_length_stack(9)
+    try:
+        session_id = stack.sign_in("author-1", ("project_admin",))
+        _seed_source(stack, session_id)
+        assert len(f"{SOURCE}-R1") == 11
+
+        with pytest.raises(ScenarioError) as generated:
+            stack.service.create_reflection(session_id, SOURCE, now=stack.clock())
+        assert generated.value.code == "PROJECT_ID_TOO_LONG", generated.value.code
+        assert generated.value.detail["limit"] == 9, generated.value.detail
+        assert generated.value.detail["length"] == 11, generated.value.detail
+        assert stack.scenarios.list_for_source(PREVIEW_TENANT_ID, SOURCE) == ()
+    finally:
+        stack.close()
+
+
+def test_the_platform_owner_is_not_bound_by_the_reflection_id_maximum() -> None:
+    """The one documented exemption holds on this write path too.
+
+    ``p6_id_lengths.for_actor`` carries the owner's 2026-12-06 instruction, and the route is
+    the surface that knows the session's roles. The same request that a project administrator
+    is refused is granted to the platform-owner account on the same tab - and the same
+    session without those roles still is refused, so the exemption is the account's and not
+    the test's.
+    """
+
+    stack = _id_length_stack(10)
+    try:
+        session_id = stack.sign_in("author-1", ("project_admin",))
+        _seed_source(stack, session_id)
+
+        with pytest.raises(ScenarioError) as bound:
+            stack.service.create_reflection(
+                session_id,
+                SOURCE,
+                reflection_project_id="CUBI-SRC-REFLECTION-LONG",
+                now=stack.clock(),
+                actor_roles=frozenset({"project_admin"}),
+            )
+        assert bound.value.code == "PROJECT_ID_TOO_LONG", bound.value.code
+
+        copied = stack.service.create_reflection(
+            session_id,
+            SOURCE,
+            reflection_project_id="CUBI-SRC-REFLECTION-LONG",
+            now=stack.clock(),
+            actor_roles=frozenset({PLATFORM_OWNER_ROLE}),
+        )
+        assert copied["scenario"]["project_id"] == "CUBI-SRC-REFLECTION-LONG", copied
     finally:
         stack.close()
 

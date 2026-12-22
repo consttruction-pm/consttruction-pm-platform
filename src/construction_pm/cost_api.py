@@ -341,6 +341,7 @@ class CostAPI:
         context: AuthorizationContext,
         actor_id: str,
         occurred_at: datetime,
+        project_default_account_id: str = "",
     ) -> dict[str, Any]:
         try:
             return _expense(
@@ -350,6 +351,7 @@ class CostAPI:
                     context=context,
                     actor_id=actor_id,
                     occurred_at=occurred_at,
+                    project_default_account_id=project_default_account_id,
                 )
             )
         except Exception as exc:

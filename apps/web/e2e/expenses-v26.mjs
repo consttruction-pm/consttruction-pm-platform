@@ -15,6 +15,10 @@
  * "Select Replacement Account" moves the assignment off the account and carries
  * the register's Default marker, while the project record's own default account
  * is refused on both buttons because Help moves that pointer on the Defaults page.
+ * The last scenario sets that pointer for real and follows it through the register: a new expense
+ * takes it, an explicitly named account keeps its choice, stored expenses do not follow it when it moves
+ * or when it names an account the P6 cost-account master holds but this register does not, and Help's
+ * Clear leaves the next expense with no cost account at all.
  *
  * Usage:
  *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/expenses-v26.mjs
@@ -56,6 +60,11 @@ const parentAccountId = `E2E-CA-${stamp}`;
 const childAccountId = `E2E-CA-${stamp}-CONC`;
 const expenseId = `E2E-EXP-${stamp}`;
 const deletedExpenseId = `E2E-EXP-${stamp}-DEL`;
+const defaultAccountId = `${parentAccountId}-DEF`;
+const otherAccountId = `${parentAccountId}-OTH`;
+const defaultExpenseId = `E2E-EXP-${stamp}-DEF`;
+const explicitExpenseId = `E2E-EXP-${stamp}-EXPL`;
+const clearedExpenseId = `E2E-EXP-${stamp}-CLR`;
 
 const exceptions = [];
 const consoleErrors = [];
@@ -219,6 +228,45 @@ async function openExpenses(page) {
 
 function costUrl(suffix) {
   return `/api/projects/${PROJECT}/cost${suffix}`;
+}
+
+// Moving the project's default cost account is a project-metadata write (Help's Defaults page, pages.txt
+// :14018-14032): it carries the settings revision and the route reads name and description with
+// payload.get (:11487-11491), so both are resent rather than blanked.
+const projectPath = `/api/projects/${PROJECT}`;
+
+async function readProject(page) {
+  const answer = await api(page, "GET", projectPath);
+  assert(answer.status === 200, `project read status ${answer.status}`);
+  return answer.body.project;
+}
+
+async function setProjectDefault(page, accountId) {
+  const before = await readProject(page);
+  const answer = await api(page, "PATCH", projectPath, {
+    name: before.name,
+    description: before.description,
+    expected_revision: before.settings_revision,
+    default_cost_account_id: accountId,
+  });
+  assert(
+    answer.status === 200,
+    `project default ${JSON.stringify(accountId)} -> ${answer.status} ${JSON.stringify(answer.body)}`,
+  );
+  return answer.body.project;
+}
+
+// update_project validates default_cost_account_id against the P6 cost-account master
+// (application/project_lifecycle.py:1275-1289 -> p6_cost_account_repository.py:144-158), keyed by tenant,
+// project and project revision - not against the Expenses register. That guard belongs to another register
+// and this harness does not relax it, so a witness that needs the pointer names the account in both lists.
+async function mirrorInCostMaster(page, accountId, name) {
+  const answer = await api(page, "POST", `/api/projects/${PROJECT}/p6/cost-accounts`, {
+    account_id: accountId,
+    name,
+  });
+  assert(answer.status === 200, `p6 cost-account mirror ${answer.status} ${JSON.stringify(answer.body)}`);
+  return answer.body;
 }
 
 async function api(page, method, path, body) {
@@ -610,28 +658,7 @@ async function main() {
       const copyAccount = listed.body.cost_accounts.find((item) => item.account_id.startsWith(`${childAccountId}-COPY-`));
       assert(copyAccount, `copied account missing from ${JSON.stringify(listed.body.cost_accounts)}`);
 
-      // Moving the project pointer is a project-metadata write, so it carries the settings revision and
-      // the full name/description pair the route reads with payload.get (:11487-11491).
-      const projectPath = `/api/projects/${PROJECT}`;
-      async function readProject() {
-        const answer = await api(page, "GET", projectPath);
-        assert(answer.status === 200, `project read status ${answer.status}`);
-        return answer.body.project;
-      }
-      async function setProjectDefault(accountId) {
-        const before = await readProject();
-        const answer = await api(page, "PATCH", projectPath, {
-          name: before.name,
-          description: before.description,
-          expected_revision: before.settings_revision,
-          default_cost_account_id: accountId,
-        });
-        assert(
-          answer.status === 200,
-          `project default ${JSON.stringify(accountId)} -> ${answer.status} ${JSON.stringify(answer.body)}`,
-        );
-        return answer.body.project;
-      }
+      // Moving the project pointer is a project-metadata write; see the shared helpers above costUrl.
 
       const dialogState = `(() => {
         const dialog = document.querySelector("[data-cost-usage-dialog]");
@@ -727,20 +754,10 @@ async function main() {
       // own, and the delete would leave the project naming an account no register has any more.
       //
       // Writing the pointer takes the id to exist in the P6 cost-account master, not merely in the Expenses
-      // register: update_project validates it against p6_cost_account
-      // (application/project_lifecycle.py:1275-1289 -> p6_cost_account_repository.py:144-158, keyed by
-      // tenant, project and project revision) and answers PROJECT_DEFAULT_COST_ACCOUNT_NOT_FOUND otherwise.
-      // That is another register's validation and this unit does not relax it, so the witness names the same
-      // account in both registers and the split is recorded as a finding instead.
-      const mirrored = await api(page, "POST", `/api/projects/${PROJECT}/p6/cost-accounts`, {
-        account_id: copyAccount.account_id,
-        name: copyAccount.name,
-      });
-      assert(
-        mirrored.status === 200,
-        `p6 cost-account mirror ${mirrored.status} ${JSON.stringify(mirrored.body)}`,
-      );
-      const pointed = await setProjectDefault(copyAccount.account_id);
+      // register (see mirrorInCostMaster above the scenarios), so the witness names the same account in both
+      // registers and the split is recorded as a finding rather than worked around in the product.
+      await mirrorInCostMaster(page, copyAccount.account_id, copyAccount.name);
+      const pointed = await setProjectDefault(page, copyAccount.account_id);
       assert(pointed.default_cost_account_id === copyAccount.account_id, `project pointer ${JSON.stringify(pointed)}`);
       const usage = await api(page, "GET", costUrl(`/accounts/${encodeURIComponent(copyAccount.account_id)}/usage`));
       assert(usage.status === 200, `usage status ${usage.status}`);
@@ -806,7 +823,7 @@ async function main() {
       // Act 3 - Help's "Clear: Removes the default cost account assignment from the project" (:35749) is
       // the way out of the blocked dialog, and a default only ever applies to rows added after it
       // (:14019-14020, :14030-14032), so the stored expense keeps its account.
-      const cleared = await setProjectDefault("");
+      const cleared = await setProjectDefault(page, "");
       assert(cleared.default_cost_account_id === "", `cleared pointer ${JSON.stringify(cleared)}`);
       const untouched = await api(page, "GET", costUrl(`/expenses/${encodeURIComponent(expenseId)}`));
       assert(
@@ -878,6 +895,173 @@ async function main() {
         eventTypes,
         accounts: state.accounts.length,
         parentRevision: parentAfter.body.revision,
+      };
+    });
+
+    await scenario("14", "حساب هزینهٔ پیش‌فرض پروژه فقط به هزینهٔ تازه اعمال می‌شود", async () => {
+      // Help's Project Details / Defaults tab: "You can specify a project's default cost account. This cost
+      // account will be used for resource assignments to activities and project expenses in the open project"
+      // (pages.txt:14019-14020), and the note under it: "The default cost account is only used for new
+      // resource assignments to activities and new project expenses. Changing this setting does not affect
+      // existing resource assignments to activities or existing project expenses" (:14030-14032). "Clear"
+      // (:35749) is the third state: no pointer, so nothing to apply.
+      await loginAs(page, "Project administrator");
+      await openExpenses(page);
+      await sleep(500);
+      await createAccount(page, defaultAccountId, "E2E default works", "Pointer target", null, false);
+      await createAccount(page, otherAccountId, "E2E other works", "Pointer moved here", null, false);
+      // Read-only snapshot of a row that predates this scenario (scenario 13 merged its account away), so
+      // the "does not affect existing project expenses" half compares against what was really stored
+      // instead of assuming a value from another scenario.
+      const baseline = await api(page, "GET", costUrl(`/expenses/${encodeURIComponent(expenseId)}`));
+      assert(baseline.status === 200, `baseline expense ${baseline.status}`);
+      await mirrorInCostMaster(page, defaultAccountId, "E2E default works");
+      const pointed = await setProjectDefault(page, defaultAccountId);
+      assert(pointed.default_cost_account_id === defaultAccountId, `project pointer ${JSON.stringify(pointed)}`);
+
+      const draftShape = `(() => {
+        const form = document.querySelector("[data-expense-form]");
+        return {
+          account: form?.querySelector('select[name="cost-account-id"]')?.value ?? null,
+          note: Boolean(form?.querySelector("[data-cost-default-source]")),
+        };
+      })()`;
+      const blankExpense = (id, name, account) => ({
+        expense_id: id,
+        name,
+        category: "material",
+        currency: "USD",
+        cost_account_id: account,
+        expense_date: "2026-11-05",
+        accrual_type: "START",
+        planned_amount: "400.00",
+        actual_amount: "100.00",
+        remaining_amount: "300.00",
+      });
+
+      // Act 1 - the draft opens on the pointer, and the form says the value came from the project rather
+      // than from the user. Help puts the setting on the Defaults page only (:14019-14020), so a prefill
+      // that looked like an ordinary choice would read as a decision nobody made.
+      await page.click('[data-expense-action="new"]');
+      await page.waitForSelector("[data-expense-form]", "default-prefilled expense form");
+      await sleep(600);
+      let draft = await page.evaluate(draftShape);
+      assert(draft.account === defaultAccountId && draft.note, `prefilled draft ${JSON.stringify(draft)}`);
+      await page.setInput('[data-expense-form] input[name="expense-id"]', defaultExpenseId);
+      await page.setInput('[data-expense-form] input[name="expense-name"]', "E2E prefilled expense");
+      await page.setInput('[data-expense-form] input[name="planned-cost"]', "120.00");
+      await page.setInput('[data-expense-form] input[name="actual-cost"]', "20.00");
+      await page.setInput('[data-expense-form] input[name="remaining-cost"]', "100.00");
+      await page.click('[data-expense-form] button[type="submit"]');
+      await page.waitFor(
+        `document.querySelector('[data-expense-notice][data-state="ok"]')?.textContent?.includes("Expense saved.") ?? false`,
+        "prefilled expense saved",
+      );
+      await sleep(500);
+      const prefilled = await api(page, "GET", costUrl(`/expenses/${encodeURIComponent(defaultExpenseId)}`));
+      assert(prefilled.status === 200, `prefilled expense status ${prefilled.status}`);
+      assert(
+        prefilled.body.cost_account_id === defaultAccountId,
+        `prefilled expense account ${JSON.stringify(prefilled.body)}`,
+      );
+      await capture(page, "14-default-prefilled-expense");
+
+      // Act 2 - the server half, without the form's help: a row that names no account at all takes the
+      // pointer, and a row that names one keeps it. The route is the only layer that can see both registers.
+      const serverDefault = await api(page, "POST", costUrl("/expenses"), blankExpense(explicitExpenseId, "E2E server default", null));
+      assert(serverDefault.status === 200, `server default status ${serverDefault.status} ${JSON.stringify(serverDefault.body)}`);
+      assert(
+        serverDefault.body.cost_account_id === defaultAccountId,
+        `server applied no default ${JSON.stringify(serverDefault.body)}`,
+      );
+      const chosen = await api(page, "POST", costUrl("/expenses"), blankExpense(clearedExpenseId, "E2E explicit choice", otherAccountId));
+      assert(chosen.status === 200, `explicit choice status ${chosen.status} ${JSON.stringify(chosen.body)}`);
+      assert(
+        chosen.body.cost_account_id === otherAccountId,
+        `the default overrode an explicit choice ${JSON.stringify(chosen.body)}`,
+      );
+
+      // Act 3 - moving the pointer changes nothing that is already stored (:14031-14032).
+      await mirrorInCostMaster(page, otherAccountId, "E2E other works");
+      const moved = await setProjectDefault(page, otherAccountId);
+      assert(moved.default_cost_account_id === otherAccountId, `moved pointer ${JSON.stringify(moved)}`);
+      const stayed = await api(page, "GET", costUrl(`/expenses/${encodeURIComponent(defaultExpenseId)}`));
+      assert(
+        stayed.body.cost_account_id === defaultAccountId,
+        `existing expense followed the pointer ${JSON.stringify(stayed.body)}`,
+      );
+      const alsoStayed = await api(page, "GET", costUrl(`/expenses/${encodeURIComponent(explicitExpenseId)}`));
+      assert(
+        alsoStayed.body.cost_account_id === defaultAccountId,
+        `stored expense changed ${JSON.stringify(alsoStayed.body)}`,
+      );
+
+      // Act 4 - a pointer this register cannot name is no prefill and no attribution. The P6 master is
+      // where the pointer is validated (see mirrorInCostMaster), so this state is reachable by design and
+      // unit 15b left the two lists independent: inventing a register row to satisfy the pointer would add
+      // an account nobody asked for.
+      const ghostAccountId = `${parentAccountId}-GHOST`;
+      await mirrorInCostMaster(page, ghostAccountId, "E2E master-only account");
+      const ghosted = await setProjectDefault(page, ghostAccountId);
+      assert(ghosted.default_cost_account_id === ghostAccountId, `ghost pointer ${JSON.stringify(ghosted)}`);
+      await page.click('[data-expense-action="new"]');
+      await page.waitForSelector("[data-expense-form]", "ghost-pointer expense form");
+      await sleep(600);
+      draft = await page.evaluate(draftShape);
+      assert(
+        draft.account !== ghostAccountId && draft.note === false,
+        `a master-only pointer prefilled the draft ${JSON.stringify(draft)}`,
+      );
+      await page.click('[data-expense-form] [data-expense-action="cancel"]');
+      await page.waitFor('document.querySelector("[data-expense-form]") === null', "cancelled ghost draft");
+      const ghostPost = await api(
+        page,
+        "POST",
+        costUrl("/expenses"),
+        blankExpense(`${expenseId}-GHST`, "E2E ghost pointer", null),
+      );
+      assert(ghostPost.status === 200, `ghost pointer write ${ghostPost.status} ${JSON.stringify(ghostPost.body)}`);
+      assert(
+        ghostPost.body.cost_account_id === null,
+        `the register gained an account from the pointer ${JSON.stringify(ghostPost.body)}`,
+      );
+
+      // Act 5 - Help's Clear (:35749): no pointer means no prefill and a blank stored account.
+      const cleared = await setProjectDefault(page, "");
+      assert(cleared.default_cost_account_id === "", `cleared pointer ${JSON.stringify(cleared)}`);
+      await page.click('[data-expense-action="new"]');
+      await page.waitForSelector("[data-expense-form]", "cleared-pointer expense form");
+      await sleep(600);
+      draft = await page.evaluate(draftShape);
+      assert(draft.account === "" && !draft.note, `cleared draft ${JSON.stringify(draft)}`);
+      await capture(page, "14-default-cleared-draft");
+      const afterClear = await api(
+        page,
+        "POST",
+        costUrl("/expenses"),
+        blankExpense(`${expenseId}-CLR2`, "E2E after clear", null),
+      );
+      assert(afterClear.status === 200, `after-clear write ${afterClear.status}`);
+      assert(
+        afterClear.body.cost_account_id === null,
+        `a cleared pointer still wrote an account ${JSON.stringify(afterClear.body)}`,
+      );
+
+      // The row that existed before this scenario never moved, wherever the pointer went (:14032).
+      const untouched = await api(page, "GET", costUrl(`/expenses/${encodeURIComponent(expenseId)}`));
+      assert(
+        untouched.body.cost_account_id === baseline.body.cost_account_id,
+        `pre-existing expense moved from ${baseline.body.cost_account_id} to ${JSON.stringify(untouched.body)}`,
+      );
+      return {
+        pointer: pointed.default_cost_account_id,
+        prefilled: prefilled.body.cost_account_id,
+        serverDefault: serverDefault.body.cost_account_id,
+        explicit: chosen.body.cost_account_id,
+        afterMove: stayed.body.cost_account_id,
+        ghostDraft: draft,
+        afterClear: afterClear.body.cost_account_id,
+        unchanged: untouched.body.cost_account_id,
       };
     });
 

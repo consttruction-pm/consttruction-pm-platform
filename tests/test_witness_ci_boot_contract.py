@@ -53,6 +53,9 @@ CI_CERTIFIABLE = [
     "issue-navigator-v26",
     "res006-primary-resource-v26",
     "relationships-v26",
+    # Group 5's half-open rows: REF-001's Customize Columns dialog is witnessed on the shipped
+    # bundle, so it has to boot its own preview like every other CI witness.
+    "ref001-register-columns-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")
