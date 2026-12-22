@@ -50,11 +50,15 @@ from construction_pm.backend_p0.workspace_read import (
     InMemoryWorkspaceReadProvider,
     WorkspaceControlRoomReadService,
 )
+from construction_pm.ai_action_cost_tools import CostReadDependencies
 from construction_pm.ai_action_schedule_tools import (
     ScheduleCalculateDependencies,
     ScheduleCompareDependencies,
     SchedulingJobApiHolder,
 )
+from construction_pm.cost_api import CostAPI
+from construction_pm.cost_application import CostApplicationService
+from construction_pm.cost_persistence import SQLiteCostStore
 from construction_pm.http.production_composition import (
     compose_comparisons_service,
     compose_scheduling_job_api,
@@ -167,6 +171,8 @@ EXPECTED_TOOLS = {
     "resource.capacity",
     "resource.check_availability",
     "resource.leveling",
+    # The cost family's single read id, mounted over the deployment's own CostAPI.
+    "cost.read",
 }
 PUBLISHED_AT = datetime(2026, 10, 1, 8, 0, tzinfo=timezone.utc)
 
@@ -322,6 +328,14 @@ def _durable_run_holder() -> SchedulingJobApiHolder:
     return holder
 
 
+def _cost_store(conn: sqlite3.Connection) -> SQLiteCostStore:
+    """The cost tables on the fixture's own connection, so one database holds both families."""
+
+    store = SQLiteCostStore(conn)
+    store.initialize()
+    return store
+
+
 @pytest.fixture
 def setup(tmp_path):
     conn = sqlite3.connect(str(tmp_path / "test.db"))
@@ -462,6 +476,17 @@ def setup(tmp_path):
                 store=SQLiteLevelingLogStore(conn),
                 clock=lambda: datetime(2026, 11, 7, 12, 0, tzinfo=timezone.utc),
             ),
+        ),
+        # ``cost.read`` is composed over a live, empty CostAPI on the fixture's own connection, the
+        # same construction ``production_runtime.py`` makes for the ``/cost`` routes. An unseeded
+        # cost store is a real answer (``expenses: []``, not an abstention), and the language engine
+        # below then routes an expense sentence against the definition the assistant actually holds.
+        # The behaviour over seeded rows is proven in tests/test_ai_action_cost_tools.py.
+        cost=CostReadDependencies(
+            cost_api=CostAPI(
+                CostApplicationService(_cost_store(conn), policy, transaction_manager)
+            ),
+            authorization_policy=policy,
         ),
     )
 

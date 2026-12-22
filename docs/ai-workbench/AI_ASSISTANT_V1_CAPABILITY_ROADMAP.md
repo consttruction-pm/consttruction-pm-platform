@@ -537,7 +537,7 @@ merged 2026-12-16 05:19:25Z. Tested head `b860e7258` (this unit + main `586d860c
   through step 61 (2026-12-18), then `compliance` and the `checker` the risk tools read
   through step 63 (2026-12-18, recorded under `check_compliance` above) — one
   `ProjectCheckerService` object, composed over the deployment's own connection, is handed to
-  `build_risk_dependencies` (`src/construction_pm/deployment/production_runtime.py:1696`, whose `checker=`
+  `build_risk_dependencies` (`src/construction_pm/deployment/production_runtime.py:1697`, whose `checker=`
   keyword at `:1701` carries that same object), so
   `risk.identify` no longer takes the `RISK_CHECKER_SERVICE_NOT_COMPOSED` branch on that backend.
   The proof is the composition seam itself — `tests/test_ai_action_compliance_tools.py` builds the
@@ -1181,7 +1181,7 @@ so the slice adds no permission to any surface.
 - Canonical service: `P6ActivityMasterAPI` — `.list` for the `activity_page` mode and `.get` for
   `activity_row` — the same object the Activity Table surface and the three mutation tools use, built
   once per runtime and now handed to the registry as `activity_api`
-  (`production_runtime.py:1517`, `preview/runtime.py:2616`). The tool composes no second repository and
+  (`production_runtime.py:1518`, `preview/runtime.py:2626`). The tool composes no second repository and
   issues no SQL: the rows, the filter and the sort are the service's own.
 - Contract: `ai-action-activity-read.v1`; selectors `activity_id` plus
   `wbs_id/status/status_code/search/sort/direction/limit/offset`; `limit` default 25 and max 100,
@@ -1266,7 +1266,7 @@ so the slice adds no permission to any surface.
   `فهرست فعالیت‌ها` carries the same meaning with a head word no question particle comes near.
 - Composition re-measured on the merged tree, the same three ways as gap 6: the stdio connector boots
   **54** (in-process, its stderr printing 54, no activity id among them) because
-  `mcp_server_cli.py:308` passes no `activity_api` keyword; the preview composes **60** (booted with
+  `mcp_server_cli.py:309` passes no `activity_api` keyword; the preview composes **60** (booted with
   `CUBI_AI_ACTIONS_ENABLED=1`, `activity.read` in `runtime.ai_tool_names` beside the three activity
   mutations, `wbs.tree` and `scenario.read_reflection`); production composes **82** by the dependency
   arithmetic, since the `activity_api` it hands the builder is the Postgres-backed object above and
@@ -1340,9 +1340,9 @@ as what that list now points at by the `activity.read` record's ordering note at
 canonical project read service exists to bind a read tool to, only per-window APIs.
 
 - Canonical service: `WorkspaceControlRoomReadService.read` — the same object the v2 control-room
-  route serves — handed to the builder as `workspace_read_service` (`production_runtime.py:1487`
-  composed once and passed at :1940 beside the route's `workspace_read_v2_service`; preview's :2138
-  canonical service, not its :2124 legacy one). The tool computes nothing: the layout, the formula
+  route serves — handed to the builder as `workspace_read_service` (`production_runtime.py:1488`
+  composed once and passed at :1955 beside the route's `workspace_read_v2_service`; preview's :2149
+  canonical service, not its :2135 legacy one). The tool computes nothing: the layout, the formula
   columns, the early/late dates, float and criticality come from the provider and the published
   snapshot, and `PROJECT_READ` plus the Limited-WBS narrowing are the service's own
   (`backend_p0/workspace_read.py:137`); the builder hands the tool the deployment's
@@ -1407,7 +1407,7 @@ canonical project read service exists to bind a read tool to, only per-window AP
   files is the 52 above; the pair of legs after it in that chain were re-run whole rather than carried.
   CI runs the combined suite on the merge ref, so the whole-tree gate is not this list.
 - Composition, re-measured on the second merged tree by a probe rather than by prose: the connector
-  boots **54** with no workspace id and no activity id (`mcp_server_cli.py:308` passes neither keyword, and
+  boots **54** with no workspace id and no activity id (`mcp_server_cli.py:309` passes neither keyword, and
   `test_the_connector_composes_no_workspace_read_and_says_nothing_about_it` reads that call site);
   preview advertises **61** through `runtime.ai_tool_names`; production composes **83** by the same
   arithmetic as the `activity.read` record (82 + this id, the service already being composed for the
@@ -1506,8 +1506,8 @@ is named rather than bought with a re-gate, and the legs were still re-run on th
   production stays **83**. The third figure is unchanged because this family splits by *store*, not by
   surface: the deployed Activity Master is the request-scoped Postgres proxy, `compose_comparisons_service`
   answers `None` for it, and the runtime then hands the builder `None`, so the window routes and the
-  assistant id are absent together rather than one of them half-mounted (`production_runtime.py:1847`,
-  `:1855`). The AST keyword probe prints **37 / 38 / 13** (36 and 37 before this keyword, 13 unchanged),
+  assistant id are absent together rather than one of them half-mounted (`production_runtime.py:1859`,
+  `:1867`). The AST keyword probe prints **37 / 38 / 13** (36 and 37 before this keyword, 13 unchanged),
   and the Table E names tuple prints **23** ids. `schedule.compare` is therefore the mirror image of
   `project.comparison`: the connector composes that one and not this one, the preview composes this one
   and not that one.
@@ -1792,3 +1792,173 @@ Because the predicted squash tree equals the head tree — `merge-base(head, mai
 after the merge described above — the next unit's branch was cut from `b088959a5` rather than from a stale
 local main, which is the difference between starting a slice on the landed content and starting it on
 something 39 commits behind that later has to be reconciled.
+
+## Delivery record — `cost.read` (2026-12-22)
+
+**PR:** #2707, opened against `main` at `5932faa99` with head `106a26d0a`. The commit this record ships in
+moves that head, which is exactly why the gate on it is a census of check runs for one pinned SHA and never a
+`gh pr checks --watch` exit code: the landing proof appended after the merge names the head CI was gated on
+rather than inferring it from the branch. The work sits on `feat/ai-assistant-cost-read-2026-12-22`, cut from `b088959a5` — the head
+#2690 landed on, so the branch starts on the schedule pair rather than on a main that predates it. Three
+commits carry the slice before the merge described below: the code commit `a6f945d7b` (**14** paths,
+`1891 insertions(+), 3 deletions(-)`), the citation re-pin `fe94722f5` (3 documentation paths), and
+`bf5bbfa74`, which merges `origin/main` at `c7fddcb07` with **one** conflicted file. `origin/main` then moved
+again while this record was being written — `550fe9ccd` (WB-01's witness-boot leg) and then `5932faa99` (line
+3's COST-002c, the project default cost account) — and the branch carries that merge too (`4e0a1c952`, **no**
+conflicted file, `933 insertions(+), 50 deletions(-)` across 16 paths), because a green gate on a stale base is
+not a merge gate.
+
+That second merge is the interesting one for this family, and it was not assumed away: COST-002c grew
+`src/construction_pm/cost_api.py` (+2) and `cost_application.py` (+32) — the very service this read wraps. The
+merge moved `_error` from `cost_api.py:519` to `:521`, which is the coordinate this module's own docstring
+cites twice, and the re-pin commit had missed it: the cite was **wrong on both trees** before this slice
+(`:459` holds `"description": stored.account.description,`), found only by reading the line the sentence named
+rather than trusting the arithmetic that moved the others. Both places now read `:521`, verified against
+`git show HEAD:src/construction_pm/cost_api.py`. The write-side rule COST-002c adds — a default account
+applied to *new* expenses only — changes nothing this read asserts, because the read passes the store's rows
+through and never derives a number; the merged tree re-ran every leg below to prove that rather than argue it.
+
+- Canonical authority: `construction_pm.cost_api.CostAPI`, the object the `/api/…/cost` routes answer from,
+  handed to the registry whole as `cost=CostReadDependencies(cost_api=…, authorization_policy=policy,
+  project_access=…)` (`mcp_server_cli.py:330`, `preview/runtime.py:2909`,
+  `deployment/production_runtime.py:1848` building `ai_cost_dependencies` for the `cost` keyword at `:1949`).
+  No second repository, no SQL in the assistant layer: the four modes are `list_expenses`, `read_expense`,
+  `summary` and `list_accounts` (`ai_action_cost_tools.py:73`), each a method the service already has, and
+  `test_each_surface_composes_exactly_one_cost_api` plus
+  `test_the_assistant_bag_and_the_tools_read_the_same_cost_object` are what make the one-object claim a test
+  rather than a sentence. The connector's copy is the `CostAPI` it had already built for the risk tools'
+  overrun figures (`test_the_connector_shares_its_risk_cost_api_with_the_assistant`), so the family did not add
+  a store to that surface — it added an id.
+- Contract and refusals: `ai-cost-read.v1` (`:70`); seven accepted fields (`:75-77`), anything else refused by
+  name with twelve write-shaped words separated out (`:87-100`, `:188-196`) so `post_cost` cannot read as an
+  accepted key; `mode` bounded to the four (`:291`), `expense_id` required only by the mode that needs it
+  (`:306`) and refused by the others (`:308`), `limit` 1–100 against `DEFAULT_EXPENSE_ROWS` 25 and
+  `MAX_ACCOUNT_ROWS` 200 (`:81-83`, `:318-324`); a scope mismatch (`:102-103`) and a missing session are refused
+  before any store lookup. `action="read"`, `resource_domain="cost"`, `requires_human_approval=False`
+  (`:408-410`) — the row's approval cell is `none` because the module cannot write.
+- Help basis, stated because the id is not a §5 stage item: G57529-01 page 32 (the expense triple, and
+  "P6 Professional does not include expenses when leveling resources"), G57535-02 page 23 (Remaining Cost =
+  Budgeted or Planned Cost − Actual Cost, applied at `cost_persistence.py:215`) and G57535-02 page 58 (the three
+  accrual values, `cost_persistence.py:20`). The eleven §5 capabilities are delivered; this family is the same
+  kind of Help-parity extension as `document.*`, `audit.read`, `knowledge.*`, the progress pair,
+  `activity.read`, `workspace.read` and the schedule pair, and the roadmap's own open list carries it as
+  `cost.*` at `:856`.
+- Composition, measured on the merged tree with the three instruments gap 6 uses: connector **55** — up from 54,
+  the first Table E id since the knowledge family to move that figure, because the `cost` keyword is passed on
+  this leg (14 keywords, none `None`-valued); preview **63**; production **85** by keyword arithmetic, labelled
+  as such because no `P6_TEST_POSTGRES_DSN` exists on this host. The AST probe prints **39 / 39 / 14**, the
+  Table E names tuple prints **25** (`ai_action_cost_tools.py` publishes `COST_TOOL_NAMES`), and the anchor
+  sweep prints `checked 64 drift 0 [] from working tree []` at exit 0 against `REF=HEAD`, and
+  `checked 64 drift 0 [] from working tree ['ai_action_cost_tools.py']` against `REF=origin/main` — that last
+  reading is the published fallback, not upstream support, because `origin/main` carries no such module and
+  the row is therefore checked against the blob that lands it. Red is reachable: the same command against a
+  copy of the registry with this row planted one line off (`#L407` → `#L409`) prints `checked 64 drift 1
+  ['cost.read'] from working tree []` and exits 1. An earlier reading on this slice, before the module's own
+  lines settled, did name the row: `drift 1 ['cost.read'] from working tree ['ai_action_cost_tools.py']` at
+  exit 1, at 10:07 UTC.
+- Routing, in ten languages: **49** ids of the language module's 452 (selector
+  `-k "expense or turkish_accusative or cpi_question"`). Every primary sentence resolves in fa, en, ar, tr, fr,
+  de, es, ru, zh and hi, with the Arabic ask answered in Persian (`COST_ANSWER_LANGUAGE`) because the detector
+  puts both scripts in one bucket — the same engine behaviour the Comparisons record names. Six second spellings
+  reach the same command, the three non-default modes bind from prose where the engine can bind them, and fifteen
+  neighbour sentences were measured before and after: thirteen did not move, two moved correctly (a bare
+  "Zeige die Kosten im Projekt" used to ask `schedule.compare` for a reflection id nobody mentioned).
+- Two measured limits, both pinned rather than smoothed over. The Turkish accusative
+  `proje giderlerini göster` does not reach the read and is not even offered: `resolver.py:222` keeps exact
+  concept hits, «proje» is exact, so the expense noun is discarded before scoring, which costs the read its
+  concept and its subject (15 against six reads tied at 19, `AMBIGUITY_MARGIN` being 2 at `resolver.py:46`,
+  applied at `:812`). `giderlerini göster` — the same suffixes with no exact noun to displace — resolves at 22.
+  The remedy is an agglutinative peel rule, not another alias, because an alias cannot reach a token that was
+  dropped before scoring. Second: a category named in prose is not bound into `category`, so the answer is the
+  unfiltered page; the payload's `category_vocabulary` is what keeps a typo'd category from reading as an empty
+  project. Both are gap 12 of `ASSISTANT_TOOL_REGISTRY.md`.
+- Tests, per leg and never summed, each exit 0 on `4e0a1c952`: cost unit **28** in 15.63s, cost wiring
+  **17** in 56.37s, tool registry **8** in 25.10s, plugin package **22** in 54.75s, MCP composition (both
+  files together) **22** in 67.63s, and the merged run of cost unit + language engine + registry +
+  `tests/architecture` **592** in 947.35s. Alongside them the instruments were re-run rather than quoted:
+  the connector boots **55** capabilities, the preview **63** with `cost.read` appearing exactly once and
+  `runtime.cost_api` an instance of `CostAPI`, and the language module collects **452** ids of which the
+  routing selector picks **49**.
+- Negative controls: eight mutants on this tree, each restoring its file byte-for-byte with the bytes compared
+  after the write-back and `git status` clean of the path afterwards — `TOOL_HINTS` row dropped **1 of 49**
+  (only the annotation test, which is why it exists); `TOOL_SUBJECTS` row dropped **20**; `expense` concept id
+  renamed **21**; hint **and** subject dropped **20**, proved to be the *same* twenty ids rather than a count
+  that happens to match; `evm.summary` subject row dropped **2** (the CPI repair); the write-field refusal
+  removed **5 of 28**; the whole-project filter guard removed **1 of 28**; the connector `cost` bag removed
+  **2 of 47** across the wiring, registry and plugin-package suites
+  (`test_the_assistant_bag_and_the_tools_read_the_same_cost_object[connector-…]` and
+  `test_the_connector_shares_its_risk_cost_api_with_the_assistant`).
+- Docs in the same slice: the 27th Table E row and the 64th row the sweep counts, the new
+  `### The cost roll-up read` family section, gap 12, gap 6's re-measurement, the Table E lead moved from
+  twenty-six ids to the **27** the table now carries, the Derivation and Line-anchors provenance cells, the
+  `QODER-CONNECTION.md` gap 5 append (why 54 → 55 is correct rather than stale) and its per-account arithmetic
+  at **52 of 55** and **48 of 55** — arithmetic, still labelled as such — and `INSTALL-AND-VERIFY.md` moved from
+  54 to **55** in its three live figures. Forty-seven prose coordinates moved under this slice's insertions and
+  were re-pinned across the three documents by hunk arithmetic, then checked a second way: **41** `file:line`
+  pairs read back against `git show HEAD:src/construction_pm/<module>` printed `misses 0` at exit 0, with the
+  checker itself under test — a planted reorder of `cost_persistence.py:20` registers as a miss, and a first
+  version whose prefix lookup returned the dict key instead of its value reported the two language-suite rows
+  as beyond end-of-file before that was caught. Historical A→B lists and
+  dated re-measurement narratives were left exactly as written.
+- Status: `WIRED_READ`. Not `LIVE_VERIFIED`, and the reason is the standing one rather than a new excuse: no
+  Postgres DSN on this host, so the deployed runtime is composed and counted rather than booted, and no cost
+  question has been asked from inside a Qoder session against a named deployment (gap 2's threshold, gap 6's
+  three-surface split, gap 7's evidence rule). Open, each an owner decision: (1) the expense writes
+  (`create_expense`, `update_expense`, `delete_expense`) stay unmounted, so an assistant can read a cost it
+  cannot correct; (2) `BudgetAPI.spending_plan` and the activity-level cost columns are outside this read and
+  named in `omitted_surfaces`; (3) the two gaps above are engine work with a cross-family cost; (4) the read is
+  page-bounded by this module (`MAX_EXPENSE_ROWS`), because `list_expenses` takes no limit, and a caller who
+  needs the whole ledger needs an export rather than a chat answer.
+- Remaining for this line: **2.0 working days**, down from the 2.5 the previous record carried. The `cost.*`
+  entry was estimated at ~1 day for the family; the read is what that day bought, and the three expense writes
+  are a second estimate rather than a remainder, because they run through the proposal lifecycle this read does
+  not touch: `cost.*` writes ~0.5, `risk.create` + `risk.update` ~0.75, `decision.*` ~0.75. `project.read` and
+  `import.*` stay out of the sum — one waits on a canonical project read service this line does not have, the
+  other on an engine.
+
+### CI finding on `70387fee0`, and the gate that missed it
+
+The census armed on that head reported **5** green rows and three red ones — `test (3.11)`, `test (3.12)` and
+`test (3.13)`, one workflow run (51044008861) with one failing statement in each:
+`tests/test_ai_action_schedule_tools.py::test_the_preview_composition_registers_the_comparison_read`, at
+`1 failed, 12236 passed, 27 skipped` (1089.13s, 1121.72s, 611.29s). That test pins the whole booted preview
+catalog — the count assertion sat at `tests/test_ai_action_schedule_tools.py:774` — and it is the only assertion
+on the tree that counts the composition instead of naming an id, which is precisely what this family's mount
+changes. The set it printed was the **63** the record above already carries, and the failure was reproduced
+locally before anything was edited (`1 failed in 52.82s`). The pin moved in `13bec659a`, where the comment now
+says the number snapshots the whole catalog and is bumped by whichever family adds an id while the schedule
+family's own claim stays the presence assertion above it. Nothing else on the tree pins a composition total: the
+capability-registration set (`tests/test_qoder_capability_registration.py:117-121`) is read over three tools the
+test builds by hand at `:105-109`, the risk tests derive theirs from `RISK_TOOL_NAMES`
+(`tests/test_ai_action_risk_tools.py:223`, with `:930` and `:1058` as subset reads), the deployed wiring test
+counts how often one id appears rather than the catalog
+(`tests/architecture/test_production_runtime_cost_wiring.py:342`), and the document family reads a subset
+(`tests/test_ai_action_document_tools.py:758`).
+
+The gate above did not run that file — the merged leg was cost tools, language engine, registry and
+`tests/architecture` — so the red was the gate's blind spot rather than a product defect, and the gate is wider
+now. `origin/main` moved twice while CI ran (`cc22f619d`, then `803dbd60a`, COV-02's help-parity TSVs and the
+acceptance matrix), and the branch carries that merge as `8e1b58fc1` with **no** conflicted file. The merge's
+paths are documentation-only, so the re-run targets what can actually read them. Every leg below exit 0 on
+`8e1b58fc1`, per leg and never summed: schedule family **52** in 60.00s (the CI red, now a named leg),
+help-parity proof drift **12** in 4.03s, the four doc-artefact readers **62** in 14.55s, cost unit **28** in
+28.64s, cost wiring **17** in 72.20s, registry **8** in 27.13s, plugin package **22** in 60.30s, MCP composition
+**22** in 97.56s, and the widened merged gate — cost tools, language engine, registry, `tests/architecture` and
+the schedule family — **644** in 1334.83s (1354.5s wall), which is the earlier 592 plus the 52 the
+schedule file contributes, so the two runs differ by exactly the leg that was missing. The instruments were
+re-run rather than quoted: the connector boots **55** and its id census prints **55** names, the preview boots
+**63** with `cost.read` appearing exactly once and `runtime.cost_api` an instance of `CostAPI`, and the
+published anchor sweep prints `REF=HEAD` → `checked 64 drift 0 [] from working tree []` and `REF=origin/main` →
+`checked 64 drift 0 [] from working tree ['ai_action_cost_tools.py']`, both at exit 0. The preview census was
+re-run a second way by accident worth recording: the same script with `CUBI_AI_ACTIONS_ENABLED` unset in the
+shell prints **31** ids, `cost.read count 0` and no `cost_api` attribute at all, which is the flag gate gap 6
+names rather than a drift in this family.
+
+One prose coordinate the same pass corrected. `INSTALL-AND-VERIFY.md` said the preview figure "the sentence
+above carried as 61 is **63** on the same slice", which folded two slices into one: `schedule.compare` took the
+catalog 61 → 62 on 2026-12-21 and this slice takes it 62 → 63. The sentence now says so. It is the same class of
+error the citation rule exists to catch — arithmetic written where history was meant.
+
+CI is re-armed on the head this commit produces, with the same census instrument whose red path is already
+proven: it exited 1 naming the three jobs above on `70387fee0` instead of reporting the green it later has to
+certify, so a `CI_CENSUS verdict=PASS` line is a state that instrument cannot reach by accident.

@@ -44,7 +44,7 @@ expecting project data.
    must carry that file at its root with no wrapper folder.
 3. Enable the plugin at user or project scope, then start a new task.
 4. Confirm the surface: `/cubi-project-status` appears in the slash menu, the two skills
-   are listed, and the `cubi-gateway` MCP server shows as connected with 54 capabilities.
+   are listed, and the `cubi-gateway` MCP server shows as connected with 55 capabilities.
    If the server is red, read its log line: `capabilities registered over an ephemeral
    in-memory store` means it launched but no database was named.
 
@@ -57,11 +57,11 @@ no CUBI variables, and speaks real JSON-RPC to the child:
 | Check | Measured result |
 | --- | --- |
 | `initialize` | `serverInfo` = `cubi-gateway` `0.1.0`, capabilities `[tools]` |
-| capabilities registered | 54 |
+| capabilities registered | 55 |
 | `tools/list` without a credential | `MCP_AUTHENTICATION_REQUIRED` |
 | `tools/call` without a credential | `MCP_AUTHENTICATION_REQUIRED` |
 | exit code after stdin close | 0 |
-| stderr | `cubi-mcp: 54 capabilities registered over an ephemeral in-memory store (set CUBI_MCP_DB to the engineer database)` |
+| stderr | `cubi-mcp: 55 capabilities registered over an ephemeral in-memory store (set CUBI_MCP_DB to the engineer database)` |
 
 Anonymous sessions therefore discover nothing and invoke nothing, which is the owner's
 "هیچ دسترسی ناشناس یا مشترک مجاز نیست" requirement, tested rather than asserted.
@@ -75,6 +75,13 @@ activity id is published here and the read is verified on the preview compositio
 since the Workspace control room read the same day, which registers nothing here either) and
 by its own family suite. The three-surface arithmetic is gap 6 of
 [ASSISTANT_TOOL_REGISTRY.md](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md).
+
+A cost question is the exception, and the reason this page moved from 54 to **55** on 2026-12-22:
+`cost.read` mounts over the `CostAPI` this connector already composes for the risk tools' overrun
+figures (`mcp_server_cli.py:330`), so it needs nothing the transport lacks, and the first Table E id
+since the knowledge family to change the number an install sees. The preview figure the sentence above
+carried as 61 is **63** here, and it moved twice to get there: `schedule.compare` took the booted catalog
+61 → 62 on 2026-12-21 and `cost.read` takes it 62 → 63 on this slice.
 
 Re-run with:
 
@@ -98,7 +105,7 @@ PYTHONPATH=src py -3 -m pytest tests/test_qoder_plugin_package.py -q
 - [ ] Plugin appears in Installed and is enabled.
 - [ ] `/cubi-project-status` appears in the slash menu and carries its argument hint.
 - [ ] Both skills are discoverable and each names its activation trigger.
-- [ ] `cubi-gateway` reports connected with 54 capabilities.
+- [ ] `cubi-gateway` reports connected with 55 capabilities.
 - [ ] `CUBI_MCP_DB` names the engineer's database before any report is requested.
 - [ ] No CUBI password, token or API key appears in the package, the host configuration
       written for it, or the server log.

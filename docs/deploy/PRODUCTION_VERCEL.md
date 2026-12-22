@@ -10380,3 +10380,26 @@ line, and editing them from this unit would be a second hand on the same instrum
 text is the audit line's for the same reason, which is why this row leaves that test's name untouched even
 though the name is now history: the row's PARTIAL verdict is that line's to move, and this line only removed
 the false premise under it.
+
+**Landing.** Squash-merged as `001d260ac` at 13:05:47Z, gated on the settled head `3155d308f` and handed to
+`gh pr merge 2708 --squash --match-head-commit 3155d308fcc44289f31fa6f69ecca8728c838517`, so the thing that
+merged is the thing the census read rather than a commit that arrived after it. main had moved twice since this
+row was booked - `7d0978468` at the first re-read, `09e85a5cf` at the merge - so the safety proof was recomputed
+at the merge moment instead of carried from the booking: merge-base `cc22f619d`, this row's 14 paths against
+main's 18 moved paths through `comm -12` answering empty, and `git merge-tree --write-tree origin/main HEAD`
+predicting `0b4944c6d1071b41391ed3153f72fc8700430828`, which is exactly the landing tree - one parent
+(`09e85a5cf`), 14 paths, no conflict information. The sentinel that makes the branch deletion a cleanup rather
+than a loss is `apps/web/e2e/project-delete-v26.mjs` at blob `9f794c2c3e86d4b6ca564f23c0b7c42427c62711`: in the
+landing tree, absent from the first parent, and `git ls-remote` showed the remote tip equal to the local `HEAD`
+before `git push origin --delete line4/sc41-project-deletion-witness-2026-12-22` left no `line4/sc41*` ref.
+
+**What the gated census read.** Eight Actions legs green on `3155d308f` - `test (3.11)`, `test (3.12)`,
+`test (3.13)`, the four `typecheck (apps/…)` and `web` - with `MERGEABLE`/`CLEAN`; the two Vercel rows are read
+apart and never gate, a check run (`Vercel Preview Comments`) and a status context
+(`Vercel – cubi-web-preview`). The Python legs are the landing's own confirmation of the audit-line repair, and
+they are comparable because of how they are built: each checks out the PR merge ref rather than the head, so the
+red run measured `15d1345` ("Merge `fd8f77963` into `803dbd60a`") and answered 1 failed, 12,150 passed,
+27 skipped in 16:36 / 16:09 / 18:05, while the green run measured `269d2b4` ("Merge `3155d308f` into
+`7d0978468`") and answered 12,160 passed, 27 skipped, 17 subtests in 19:28 / 19:53 / 20:54. The ten-test count
+difference is main's own suite moving under the merge ref, not this row adding tests; the fact that lands is
+that the single failed financial-periods pin stopped failing once `d24bea298` split its claim.
