@@ -90,13 +90,14 @@ HARNESS_SUFFIX = "-v26.mjs"
 # `c2667181f`, and each artifact was judged with the repository's own
 # `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs` rather than a rule written inside this script.
 # Three came back GREEN and left the pin with their rows (runs 51086174054, 51086922477, 51087613295), leaving
-# seventeen names, none of which stays for the reason "untested":
+# seventeen names - HS-005b has since spent one of them, so the set below is sixteen - none of which stays for the reason "untested":
 #   * `tools005b-baseline-source-v26` - 9 scenarios all pass, but `status` absent;
 #   * `auto-reorg-v26` - 7 scenarios all pass, but `status` absent; `testedCodeSha` empty;
 #   * `account-password-v26` - no report JSON; the harness log raises: Error: CONSTRUCTION_PM_POSTGRES_DSN is required: this witness rotates a real credential;
 #   * `print-letters-v26` - no report JSON; the harness log raises: Error: PREVIEW_DID_NOT_START: fetch failed;
 #   * `portfolio-v26` - no report JSON; the harness log raises: Error: PREVIEW_DID_NOT_START: fetch failed;
-#   * `localization-rtl-v26` - no report JSON; the harness log raises: Error: PREVIEW_DID_NOT_START: fetch failed;
+#   * `localization-rtl-v26` - left this pin in HS-005b: it boots through `witness-boot.mjs` now (#2726), was
+#     witnessed on CI run 51141562646, and its row is scored from that artifact rather than typed.
 #   * `publish-layouts-v26`, `remote-exchange-v26`, `report-organizations-v26`, `report-wizard-v26`
 #     - dispatched, but no artifact was retained yet when this comment was written; the pin keeps them so
 #     the register cannot claim a run it has not read.
@@ -115,7 +116,6 @@ UNREGISTERED_BASELINE = [
     "comparisons-window-v26",
     "edit-replace-v26",
     "help-online-preference-v26",
-    "localization-rtl-v26",
     "page-setup-v26",
     "portfolio-v26",
     "print-letters-v26",

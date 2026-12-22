@@ -182,6 +182,11 @@ const HARNESS = [
   "activity-box-template-v26",
   "activity-network-options-v26",
   "activity-network-positions-v26",
+  // HS-005b (line 3, witness governance): `localization-rtl-v26.mjs` was converted to the shared witness boot
+  // in #2726 and its teardown noise was attributed on this branch, so a CI witness of it is now scoreable. This
+  // is that run - 51141562646 on 28124aae9, witnessed on the head the conversion landed on - and the row below is written from
+  // its artifact rather than typed.
+  "localization-rtl-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 
