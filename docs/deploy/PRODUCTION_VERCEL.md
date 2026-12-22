@@ -10619,3 +10619,95 @@ harness and its evidence directory belong to another line
 (`docs/workspace/evidence/activity-relationships-v26-2026-11-13/` is *tracked*, so a local re-run overwrites
 committed evidence), so this line restores its files, books the stale reason, and leaves the rescoring to the
 line that owns the instrument.
+
+## 2026-12-22 — Chapter 8's Delete Projects box is read off the served dialog and witnessed where it decides
+
+**What this row witnesses.** Row 90 retired one half of row 89's sentence about refusals being Python-only and
+kept the other: "The no-profile refusal is still Python-only: the preview composes its profiles at
+`preview/runtime.py:2957` rather than from a granted enterprise profile, so `PRIVILEGE_DENIED` behind a real
+profile remains unwalkable in a browser". Row 90's booking (`ff1250e5f`) measured *why* that sentence is true,
+and found three reasons instead of one: a persona is not a directory row, an unprofiled account is never
+consulted by the matrix, and the account the matrix would refuse cannot be signed in over HTTP. This row turns
+that into witnesses rather than prose. It appends a seventh scenario to the refusal harness, which reads the
+served Admin > Security Profiles dialog in Chromium and establishes that the box is *servable and
+unassignable* there; and it lands `tests/test_project_delete_privilege_gate_v26.py`, five HTTP witnesses
+against the same composition the deployed preview boots, which establish what the box decides. No product code
+moves in either.
+
+**Help authority, and where Help is silent.** G57530-01 Chapter 8 prints the box on p.68 — "Delete Projects …
+Delete, cut and paste projects within the EPS node" — inside the *project* half of the privilege matrix, and
+pp. 61-73 own the dialog that lists it: the scope switch, the profile list, the grouped checkbox grid, and the
+prerequisite sentence "This privilege also selects …" (p.63) that makes a tick mean more than one row.
+G57535-02 Chapter 12 p.488 is the same box in the printed v26 page the gate cites
+(`privilege_gates._V26_PAGES["project.delete_projects"] = 488`), and p.76 is the Add dialog that mints the
+account the guide then assigns a profile to. Help says the profile decides the command; it says nothing about
+whether a *refusal* has to be journalled. That half of what this row measured is therefore booked as a product
+fact rather than a conformance result, and the open question row 90 handed to the audit line stays there.
+
+**What lands.** `apps/web/e2e/project-delete-refusal-v26.mjs` gains scenario 07 and four seams
+(`openSecurityProfiles`, `pickScope`, `pickProfile`, `readBox`); `apps/web/e2e/harness-selectors.test.mjs`
+gains a row-91 guard section of four tests and takes `src/construction_pm/administration_api.py` into the
+refusal witness's code corpus, because scenario 07's grant refusal is raised there rather than in the
+lifecycle route; and `tests/test_project_delete_privilege_gate_v26.py` is new. The harness is the same file
+row 90 landed, so the witness inherits its boot (`e2e/witness-boot.mjs`), its staging instrument
+(`e2e/stage-shared-reference.py`, called rather than edited) and its noise attribution, and the seventh
+scenario adds exactly one expected failure to that list.
+
+**What the served dialog read.** Locally 7/7 in Chromium against a preview booted on a free port
+(`witness.json` finished `2026-12-22T15:38:42Z`). `data-admin-privilege="project.delete_projects"` is present
+in the Project list with `Delete Projects` in its row and `p. 68` in its title; on `sp-project-superuser` it
+is ticked *and* `disabled`, because the dialog refuses to edit a built-in profile (`security_profiles.py:207`
+publishes `editable: not is_builtin`); on `sp-project-read-only` the same box is present and unticked. After
+the scope switch the box is absent from the Global list, which is the served proof that it is a project-scope
+privilege rather than a global one — the same fact the row-90 booking measured at the catalogue (44 project
+definitions against 55 global). The notice the dialog itself prints reads "Applied to your session: 0
+privilege(s) from the default profile \"Read Only\"", and the grant that would change it — `PUT
+/api/projects/preview-rps-01/administration/users/preview-admin/profiles` — answers `404 USER_NOT_FOUND`, so
+no reachable browser state carries a profile-carrying administrator. The enforcement leg is deliberately *not*
+asserted here: it is asserted where the account exists, below.
+
+**What the composition read.** All five legs run over WSGI against `open_preview_runtime`, with the account
+created through `POST …/administration/users` (the Add dialog's own route) and the profile assigned through
+`PUT …/users/<id>/profiles` (the Security Profiles dialog's own route), so both rows exist before the verb is
+sent. 1. A `project_admin` whose profile lacks the box is answered `403 PRIVILEGE_DENIED`, `retryable: false`,
+with `details = {privilege: project.delete_projects, privilege_label: "Delete Projects", scope: project,
+route: "DELETE /api/projects/<id>", reason: profile-denied, help_document: G57530-01, help_page: 68,
+v26_help_document: G57535-02, v26_page: 488}` — the coarse role token it holds does not save it, which is what
+"the box decides" means. 2. Two such refusals write two `privilege.denied` events onto the *target project's*
+audit (`entity_kind: security`, `entity_id: project.delete_projects`, the detail object above verbatim),
+newest first and above the `project.create` row — the asymmetry against row 90's read-only refusal, which the
+same instrument measured as `events: []`. 3. Assigning a profile that carries the box hands the identical verb
+back to the identical session and row: `200 deleted: true`, a non-empty cascade that includes the audit rows
+the refusal had just written. 4. The same verb against a project the account cannot open answers
+`PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED` and leaves no `privilege.denied` anywhere, so the walls stand scope →
+matrix → role policy → read-only — one level above row 90's scenario 05, which fixed the order inside the
+service. 5. A persona — the login the preview actually offers, zero assigned profiles — deletes the same
+command with `200 deleted: true` and writes nothing, because `evaluate_gate` takes `legacy-role-bridge`
+(`privilege_gates.py:922-927`) before the matrix is allowed to refuse. That fifth leg is the reason the other
+four need a directory account, and it converts row 90's "unreachable in a browser" from an absence of evidence
+into a measured branch of the product.
+
+**Static instruments.** `py -3 -m pytest tests/test_project_delete_privilege_gate_v26.py -q` → **5 passed in
+82.91 s**; `node --test e2e/harness-selectors.test.mjs` → **30 tests, 30 pass, 0 fail**; the refusal harness →
+**7/7 scenarios passed** locally, and the five suites that could notice a moved privilege or a new harness row
+(`test_privilege_gates_v26`, `test_privilege_gates_http`, `test_e2e_harness_register_census`,
+`test_deployment_environment_contract`, `test_deployment_session_security_contract`) pass together: **177
+passed in 292.52 s**.
+
+**CI witness.** `line5-browser-witness` run `51100243427` (job `157793520633`), dispatched against `2887a0a0b`
+and concluded `success`. Its gate step judged the uploaded artifact with the verdict instrument taken from
+main and printed `FILE project-delete-refusal-v26/witness.json verdict=GREEN status=passed scenarios=7 pass=7
+fail=0 gitHead=2887a0a0b testedCodeSha=2887a0a0b capturedAt=2026-12-22T15:49:04.727Z`, so the seventh scenario
+is a CI result pinned to the tested commit rather than a local one, and the TSV row moves from 6/6 to 7/7 on
+that evidence.
+
+**Limits.** Test-only: no production writes, no platform-owner session, no secrets, and no product behaviour
+changed to make a leg pass. The dialog walk is a *read* of the served profile list, not a walk of the Add/Edit
+dialog's own save path, so the pp. 61-73 write surface stays with the administration line; the five HTTP legs
+drive WSGI rather than Chromium precisely because the preview cannot sign a directory account in, and that
+asymmetry is booked as the product's, not this row's. Still open after this row: Cut and Paste from the same
+Chapter 12 box (row 90 measured why — `ActivityOperationStore` is the activity-level journal and the
+EPS-parent model does not exist); whether a refusal *should* be journalled, which the audit line owns; the
+platform-owner audit surface; and `docs/qa/v26-help-parity-audit/`, which gains no row here for the same
+reason rows 86-90 gave. The TSV is scored by append-only edit of this line's own row
+(`project-delete-refusal-v26`), never by touching another harness's row.

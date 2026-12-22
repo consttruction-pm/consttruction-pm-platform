@@ -20,10 +20,15 @@
  * The refusal is also compared against a control: a project this session owns deletes in the very
  * same runtime, so the shared refusal cannot be quietly re-labelled as "the verb is broken".
  *
- * Six scenarios: the shared row's painted shape, the administrator's refused delete and the row's
- * survival, the control delete that proves the refusal is about the registry row, the session-less
- * refusal, the viewer's refusal (a different wall answering first), and the Persian register saying
- * the same disabled reason in the page's own words.
+ * Six scenarios witness the refusals themselves: the shared row's painted shape, the administrator's refused
+ * delete and the row's survival, the control delete that proves the refusal is about the registry row, the
+ * session-less refusal, the viewer's refusal (a different wall answering first), and the Persian register saying
+ * the same disabled reason in the page's own words. A seventh witnesses what row 91 had to leave to Python: the
+ * served Admin > Security Profiles dialog does list Chapter 8's *Delete Projects* box at project scope, ticked
+ * on exactly one seeded profile, while the notice at the top of the same dialog counts zero privileges applied
+ * to the signed-in persona — and the grant that would change that answers 404, because a persona is not a
+ * directory row. So the box is servable and unassignable here; the 403 it decides is witnessed by
+ * tests/test_project_delete_privilege_gate_v26.py.
  *
  * Usage:
  *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/project-delete-refusal-v26.mjs
@@ -48,14 +53,21 @@ const here = dirname(fileURLToPath(import.meta.url));
 const outDir = join(artifactsDir, "project-delete-refusal-v26");
 mkdirSync(outDir, { recursive: true });
 
-const SCENARIO_IDS = ["01", "02", "03", "04", "05", "06"];
+const SCENARIO_IDS = ["01", "02", "03", "04", "05", "06", "07"];
 const STAMP = Date.now().toString(36).toUpperCase();
 const ADMIN = "Project administrator";
 const VIEWER = "Viewer";
+/** Chapter 8's box (G57530-01 p. 68), which row 91 shows the served dialog listing but not assigning. */
+const BOX = "project.delete_projects";
+/** The only seeded project profile that carries the box, and one that does not. */
+const HOLDER = "sp-project-superuser";
+const PLAIN = "sp-project-read-only";
 /** Line 2's instrument stages exactly this id; the preview's shared gate only ever answers for it. */
 const SHARED = "CUBI-DAM-001";
 /** The seeded row every persona opens first, so the workspace is on screen before the register is. */
 const SEALED = "preview-rps-01";
+/** The administration surface of that row, which is where the two dialogs in scenario 07 live. */
+const ADMIN_API = `/api/projects/${SEALED}/administration`;
 /** Ids no other harness writes, so a leftover row can never be mistaken for this run's fixture. */
 const CTRL = `W90-CTRL-${STAMP}`;
 
@@ -283,6 +295,91 @@ function stageSharedReference(database) {
 }
 
 /* ------------------------------------------------------------------ *
+ * The seams scenario 07 needs: the served Security Profiles dialog
+ * ------------------------------------------------------------------ */
+
+/** Administration > Security Profiles (G57530-01 pp. 76-78), opened the way the menu opens it. */
+async function openSecurityProfiles(page) {
+  const found = await page.evaluate(`(() => {
+    const trigger = document.querySelector('[data-desktop-menu="administration"]');
+    if (!trigger) return false;
+    if (trigger.getAttribute("aria-expanded") !== "true") trigger.click();
+    return true;
+  })()`);
+  assert(found, "the administration menu is missing from the served shell");
+  await sleep(300);
+  let clicked = false;
+  for (let attempt = 0; attempt < 12 && !clicked; attempt += 1) {
+    clicked = await page.evaluate(`(() => {
+      const item = document.querySelector('[data-desktop-command="admin.security"]');
+      if (!item || item.disabled || !item.getClientRects().length) return false;
+      item.click();
+      return true;
+    })()`);
+    if (!clicked) await sleep(200);
+  }
+  assert(clicked, "Administration > Security Profiles is missing, hidden or disabled");
+  await page.waitFor(
+    'Boolean(document.querySelector("[data-administration-page] [data-admin-tab]"))',
+    "the administration window's tabs",
+    90000,
+  );
+  await page.click('[data-administration-page] [data-admin-tab="security"]');
+  await page.waitFor(
+    'document.querySelector("[data-administration-page] [data-admin-body]")?.dataset.adminActiveTab === "security"',
+    "the Security Profiles tab to be the active one",
+    60000,
+  );
+  await page.waitFor(
+    'Boolean(document.querySelector("[data-admin-security-scope]")) || Boolean(document.querySelector("[data-admin-security-error]"))',
+    "the profile scope switch or its failure notice",
+    30000,
+  );
+  const broken = await page.evaluate('document.querySelector("[data-admin-security-error]")?.textContent ?? ""');
+  assert(!broken, `the served Security Profiles dialog reports ${JSON.stringify(broken)}`);
+  await sleep(400);
+}
+
+async function pickScope(page, scope) {
+  await page.click(`[data-admin-security-scope="${scope}"]`);
+  await page.waitFor(
+    `document.querySelector('[data-admin-security-scope="${scope}"]')?.getAttribute("aria-pressed") === "true"`,
+    `the ${scope} profile list`,
+    30000,
+  );
+  await sleep(400);
+}
+
+async function pickProfile(page, profileId) {
+  await page.click(`[data-admin-security-profile="${profileId}"]`);
+  await page.waitFor(
+    `document.querySelector('[data-admin-security-profile="${profileId}"]')?.getAttribute("aria-current") === "true"`,
+    `the ${profileId} profile to be the selected one`,
+    30000,
+  );
+  await sleep(300);
+}
+
+/** What the dialog shows for Chapter 8's box on the profile that is currently selected. */
+function readBox(page) {
+  return page.evaluate(`(() => {
+    const input = document.querySelector('[data-admin-privilege="${BOX}"]');
+    const row = input?.closest("[data-admin-priv-row]") ?? null;
+    const active = document.querySelector("[data-admin-security-scope].is-active");
+    return {
+      present: Boolean(input),
+      checked: input ? input.checked === true : null,
+      disabled: input ? input.disabled === true : null,
+      title: row?.getAttribute("title") ?? "",
+      label: (row?.textContent ?? "").replace(/\\s+/g, " ").trim().slice(0, 60),
+      scope: active?.getAttribute("data-admin-security-scope") ?? null,
+      selected: document.querySelector("[data-admin-security-profile][aria-current='true']")
+        ?.getAttribute("data-admin-security-profile") ?? null,
+    };
+  })()`);
+}
+
+/* ------------------------------------------------------------------ *
  * The walk
  * ------------------------------------------------------------------ */
 
@@ -439,6 +536,51 @@ async function main() {
       return { auditEvents: (audit.events ?? []).length, reason: del?.reason, label: del?.label };
     });
 
+    await scenario("07", "the served Security Profiles dialog lists the Delete Projects box and applies none of it to the persona", async () => {
+      await reloadRegister(page, "en");
+      await openSecurityProfiles(page);
+      await pickScope(page, "project");
+      await pickProfile(page, HOLDER);
+      const holder = await readBox(page);
+      assert(holder.scope === "project", `the dialog is on ${holder.scope} scope after the switch`);
+      assert(holder.selected === HOLDER, `${holder.selected} is the selected profile, not ${HOLDER}`);
+      assert(holder.present, "the served Project Privileges list has no Delete Projects box at all");
+      assert(holder.checked === true, `${HOLDER} no longer shows the box ticked: ${JSON.stringify(holder)}`);
+      assert(holder.disabled === true, "a built-in profile's privilege box was editable in the served dialog");
+      assert(/p\. 68/.test(holder.title), `the box's own title carries no p.68 citation: ${holder.title}`);
+      assert(/delete projects/i.test(holder.label), `the box is labelled ${JSON.stringify(holder.label)}`);
+      await pickProfile(page, PLAIN);
+      const plain = await readBox(page);
+      assert(plain.present && plain.checked === false, `${PLAIN} reads ${JSON.stringify(plain)}`);
+      await pickScope(page, "global");
+      const global = await readBox(page);
+      assert(global.scope === "global", `the dialog is on ${global.scope} scope after the switch`);
+      assert(global.present === false, "a project-scope box is served in the Global Privileges list too");
+      const applied = await page.evaluate(
+        `document.querySelector("[data-admin-security-applied]")?.textContent?.trim() ?? ""`,
+      );
+      assert(/Applied to your session: 0 privilege/i.test(applied), `applied notice reads ${JSON.stringify(applied)}`);
+      const grant = await rest(page, "PUT", `${ADMIN_API}/users/preview-admin/profiles`, {
+        scope: "project",
+        profile_id: HOLDER,
+        project_id: SEALED,
+      });
+      assert(grant.status === 404, `granting the box to the persona returned ${grant.status} ${grant.code}`);
+      assert(grant.code === "USER_NOT_FOUND", `grant refusal code ${grant.code}`);
+      const after = await rest(page, "GET", `${ADMIN_API}/security-profiles?scope=project`);
+      assert(after.status === 200, `the profile list is unreadable after the refused grant: ${after.status}`);
+      await capture(page, "07-served-box-unassigned");
+      return {
+        holderChecked: holder.checked,
+        holderDisabled: holder.disabled,
+        plainChecked: plain.checked,
+        globalHasBox: global.present,
+        applied,
+        grantStatus: grant.status,
+        grantCode: grant.code,
+      };
+    });
+
     report.sharedAudit = { events: scenarios.find((entry) => entry.id === "06")?.auditEvents ?? null };
     report.noiseAttribution = {
       apiFailures: attributeWitnessNoise(report, "apiFailures", [
@@ -446,6 +588,7 @@ async function main() {
         { scenario: "03", urlPath: `/api/projects/${CTRL}`, status: 403, reason: "the deleted control row reads back refused, which is the product's answer for a project outside the caller's scope" },
         { scenario: "04", urlPath: `/api/projects/${SHARED}`, status: 401, reason: "a delete without a session never reaches the service" },
         { scenario: "05", urlPath: `/api/projects/${SHARED}`, status: 403, reason: "the coarse role policy answers before the read-only gate" },
+        { scenario: "07", urlPath: `${ADMIN_API}/users/preview-admin/profiles`, status: 404, reason: "the signed-in persona is a demo identity with no directory row, so the served dialog cannot grant itself Chapter 8's box" },
       ]),
       exceptions: attributeWitnessNoise(report, "exceptions", []),
       consoleErrors: attributeWitnessNoise(report, "consoleErrors", []),
