@@ -1763,6 +1763,43 @@ the guard itself.
 
 ---
 
+### D-719 — ADM-004l: a witness that re-lists the refusals it already claimed certifies a green walk as red, so the judged field belongs to the attributor
+
+The Admin Preferences walk asserts four refusals on purpose: scenario 03 sends a thirteen-character
+abbreviation straight to the route and expects 400 `ADMIN_TIME_PERIOD_ABBREVIATION_TOO_LONG`, scenario 05
+expects 400 for a 41-character ceiling and a 99-hour day, and scenario 06 expects 409
+`ADMIN_PREFERENCES_REVISION_CONFLICT` from a stale write. Every one of them lands in the harness's
+network capture, so the artifact would read as four unexplained API failures unless the harness explains
+them, which is what `attributeWitnessNoise` is for (`apps/web/e2e/witness-boot.mjs:140-185`): it publishes
+the untouched capture as `rawApiFailures`, the pairing as `claimedApiFailures`, and leaves the field the
+gate judges holding only `unclaimedApiFailures`.
+
+The first version of this harness did all of that and then overwrote the result with
+`report.apiFailures = apiFailures;`, restoring the four entries to the judged field. CI run
+`51041848887`, dispatched on `91e69027d`, is the measurement: the browser leg printed 6/6 scenarios with
+`gitHead == testedCodeSha`, and the step "Gate the artifact on the tested commit" still answered
+`FILE admin-preferences-three-tabs-v26/witness.json verdict=RED ... problems=[apiFailures=4]` and
+`VERDICT refused red=1 of 1 reports (fixtures_skipped=0)`. A walk that proved the product was reported as
+though the product had failed four times, and the instrument that refused it was right - an unexplained
+4xx in the judged field is exactly what that gate exists to catch.
+
+**The answer is that the harness fixes itself and the gate is left alone.** `ci-witness-verdict.mjs` is
+not weakened: its rule is that the named field must be empty, and the honest way to satisfy it is to stop
+contradicting the attribution the same artifact reports three fields later. The harness now never touches
+the judged field after the call, refuses its own run when `unclaimed` or `unusedClaims` is non-zero, and
+refuses it when the judged field did not actually shrink. The rule is pinned outside the browser by
+`tests/test_admin_preferences_limit_pages_v26.py::test_the_harness_leaves_the_judged_noise_field_to_the_attributor`,
+which carries its own negative control: the leg replants the historic assignment into a copy of the
+harness and requires the check to call that damage, so a future edit that quietly re-lists claimed noise
+turns the leg red instead of turning a green CI witness red three hours later.
+
+For every other line this is the general shape to copy: a harness that *expects* an HTTP refusal may
+claim it only through `attributeWitnessNoise`, the claim must name the scenario, the path and the status,
+and the judged field must be left to the attributor - a claimed refusal that survives into the judged
+array is indistinguishable, from CI's side, from a product that broke.
+
+---
+
 ## Rules this register keeps for every future unit
 
 1. No question is returned to the owner; the answer is looked up in the supplied Help.
