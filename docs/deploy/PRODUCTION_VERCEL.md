@@ -9664,17 +9664,45 @@ artifacts=1 red=0 fixtures_skipped=0 expect=6dd507f1d`, with 10 files and 1,479,
 commit, `gitHead` = `testedCodeSha` = the landing head, which is the only equality the merge guard can use.
 
 main's tenth move arrived while that run was in flight - #2677 (`1978fa6fe`, the acceptance-matrix row-shape
-census) - and for this row it is inert, measured from the merge base rather than by file count so that this branch's
-own three files are not miscounted as crossings: `git merge-base HEAD origin/main` = `a2ed959c8`, and `git diff
---name-only a2ed959c8 origin/main` names 3 paths - `docs/workspace/architecture/
+census) - and for this row that one is inert, measured from the merge base rather than by file count so that this
+branch's own three files are not miscounted as crossings: `git merge-base HEAD origin/main` = `a2ed959c8`, and
+`git diff --name-only a2ed959c8 origin/main` names 3 paths - `docs/workspace/architecture/
 v26-window-traceability-and-acceptance-matrix.md`, `docs/workspace/evidence/line3-matrix-row-shape-2026-12-22/
-register.md`, `tests/test_matrix_row_shape.py` - of which `comm -12` against this branch's own delta names 0. No
-module under `apps/web` moved and no harness moved, so the 6,434,875-byte bundle measured on the ninth-merge tree is
-the bundle this merge ships; no fresh build was needed to say so, because #2677 touches none of its inputs. That is
-what licenses landing on `6dd507f1d` without carrying main a tenth time and without a seventeenth dispatch, and it
-holds for row 86's S8 certificate below as well: the same 3 paths fall outside `apps/web/src`,
-`src/construction_pm` and `apps/web/e2e/projects-scenario-e2e.mjs`. The row-shape gate #2677 adds reads only the
-matrix file, which this unit does not touch.
+register.md`, `tests/test_matrix_row_shape.py` - and `comm -12` against this branch's own delta from that same base
+names 0. Nothing under `apps/web` moved, and the row-shape gate #2677 adds reads only the matrix file, which this
+unit does not touch. That reading held at 23:15Z and stays reproducible against those two trees; what it did not
+survive is that main did not stop at #2677.
+
+main moved three more times in the eleven minutes before the landing guard could be satisfied - #2673
+(`c165cd10b`, schedule.compare reading the Comparisons window), #2676 (`1650b36a8`, TOOLS-004's job-service
+engines) and #2678 (`68928b603`, threshold bands) - so `git rev-list --count 2adf26403..origin/main` now reads 26.
+The guard is what caught it, and it is no longer the crude test it was: instead of asking whether main moved it asks
+whether main moved *inside the witness read set*, and `git diff --name-only a2ed959c8 origin/main -- apps/web/src
+src/construction_pm` names **16** paths there - `job-services-api.ts`, `workspace-job-services.ts` and that pair's
+test under `apps/web/src`, and 13 modules under `src/construction_pm` including `preview/runtime.py`,
+`http/job_services_routes.py`, `http/job_service_legs.py`, `http/production_composition.py` and
+`deployment/production_runtime.py` - against 36 paths in main's whole delta. It refused, the branch took them as
+its tenth merge `4f138f60e` (`git log --merges` on this branch = 10), and the sixteenth green went the way of the
+fourteenth and the fifteenth. The instrument did not move a third time: blob `ede986539ff`, 1053 lines, 57,715
+bytes, and neither harness names one of those 16 modules - `grep -cE
+"job-services|job_service|threshold|lexicon|concepts|qoder_capability|production_composition|ai_action_"` is 0 in
+both files - which is why no citation had to be re-pinned. The tree under it moved, and the bundle says so
+independently of git: 6,434,875 to **6,436,130** bytes (+1,255), while `verify-bundle.mjs` still reads
+`en_p72=3 en_p38=0 fa_72=0 fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2 ceiling=2` and
+`git diff --name-only a2ed959c8 origin/main -- docs/reference apps/web/e2e` names 0 paths, so the citation counts
+are unchanged because the corpus they point at is untouched - a measurement, not an assumption. The cheap gates
+were re-run on the merged tree and agree with the ninth-merge figures: `tsc -p tsconfig.build.json` and
+`tsc -p tsconfig.test.json` exit 0, the esbuild step exits 0, `parse-payloads.mjs` reports
+`payloads_checked=22 payload_parse_failures=0`, `preflight-witness-hooks.mjs` exits 0, the boot contract answers
+`CHECK activity-usage-spreadsheet-top-v26 violations=none` with its three planted controls each firing its own rule
+and the reverse control still refusing **17** harnesses, and `witness-boot.test.mjs` 10 pass / 0 fail / 0 skipped,
+`harness-selectors.test.mjs` 13 pass, `witness-control.test.mjs` 18 pass. The seventeenth dispatch is run
+50929325280 on `4f138f60e`: `FILE activity-usage-spreadsheet-top-v26/witness.json verdict=GREEN status=passed
+scenarios=7 pass=7 fail=0 gitHead=4f138f60e testedCodeSha=4f138f60e capturedAt=2026-12-22T00:00:42.734Z` with
+`VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=4f138f60e`, 10 files and 1,479,013 bytes into artifact
+`activity-usage-spreadsheet-top-v26.mjs-witness-ci-50929325280` - plan job 23:56:03Z to 23:56:28Z, witness job
+23:59:45Z to 00:01:25Z. Row 86's S8 leg walks the same 16 paths, so it was re-dispatched on the same head in the
+same window rather than being carried on the certificate this merge superseded.
 
 ## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
 
@@ -9787,8 +9815,16 @@ the log closes `ALL SCENARIOS PASSED`; its per-scenario lines name PASS on **S8*
 box leaves a real baseline…") at 23:06:25Z and **S8b** ("the Copy Baselines dialog lists the source's baselines…")
 at 23:06:27Z, sitting between S5b and S9 as before. plan job 23:04:41Z to 23:05:09Z, witness job 23:05:15Z to
 23:07:10Z, 32 files and 6,834,302 bytes into artifact `projects-scenario-e2e.mjs-witness-ci-50921078749`;
-screenshot bodies stay there and are not committed. Row 86 therefore certifies `6dd507f1d` - the tree row 85 lands,
-whose served code carries #2671 and #2672 - and by the count in row 85's last paragraph main's tenth move (#2677)
-puts no path inside this harness's read set either, so that green is still the shipped one. What remains
-unwitnessed on this line is unchanged: the assistant document tools (`42503c5ec`, #2615), `audit.read`
-(`feb77b0d2`, #2621), SC-41's deletion tests (`822a80c39`, Python-only today).
+screenshot bodies stay there and are not committed. Row 86 therefore certified `6dd507f1d`, whose served code
+carries #2671 and #2672 - and that is exactly where this row's own pattern bites: main's next three PRs (#2673,
+#2676, #2678) put 16 paths inside the same read set, so that certificate was superseded twelve minutes after it was
+taken. It was re-taken rather than argued forward. Run 50929456835, dispatched on `4f138f60e` with
+`harness=projects-scenario-e2e.mjs`, answers `FILE projects-scenario-e2e/projects-scenario-evidence.json
+verdict=GREEN status=passed scenarios=21 pass=21 fail=0 gitHead=4f138f60e testedCodeSha=4f138f60e
+capturedAt=2026-12-22T00:17:33.677Z` with `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=4f138f60e`, the
+log closing `ALL SCENARIOS PASSED`, and its per-scenario lines naming PASS on **S8** at 00:17:52Z and **S8b** at
+00:17:54Z - plan job 00:08:54Z to 00:09:17Z, witness job 00:16:48Z to 00:18:37Z, 32 files and 6,834,335 bytes into
+artifact `projects-scenario-e2e.mjs-witness-ci-50929456835`, where the screenshots stay rather than being
+committed. Row 86 therefore certifies the head this PR lands on, harness blob unchanged at `a3be593b45c` across all
+three repairs. What remains unwitnessed on this line is unchanged: the assistant document tools (`42503c5ec`,
+#2615), `audit.read` (`feb77b0d2`, #2621), SC-41's deletion tests (`822a80c39`, Python-only today).
