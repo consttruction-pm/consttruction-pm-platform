@@ -765,6 +765,7 @@ function costHostWith(select: { value: string }): {
   host: HTMLElement;
   click: (node: Record<string, unknown>) => void;
   change: (node: Record<string, unknown>) => void;
+  submit: (node: Record<string, unknown>) => void;
 } {
   const listeners = new Map<string, (event: Event) => void>();
   const host = {
@@ -779,12 +780,13 @@ function costHostWith(select: { value: string }): {
     appendChild: () => undefined,
   };
   const fire = (type: string, node: Record<string, unknown>): void => {
-    listeners.get(type)?.({ target: node } as unknown as Event);
+    listeners.get(type)?.({ target: node, preventDefault: () => undefined } as unknown as Event);
   };
   return {
     host: host as unknown as HTMLElement,
     click: (node) => fire("click", node),
     change: (node) => fire("change", node),
+    submit: (node) => fire("submit", node),
   };
 }
 
@@ -1043,14 +1045,17 @@ test("a read-only operator is not offered the delete register at all", async () 
 // ------------------------------------------------- PRO-003c: the Earned Value tab answers the Cost window
 //
 // Ch. 14 printed p. 57 of 187 opens the tab with "The Earned Value tab enables you to specify default
-// settings for calculating earned value", and the glossary at ch. 15 printed p. 6 of 28 makes that
-// default the answer for an activity whose WBS names no technique: "the method for computing Estimate
-// to Complete depends on the earned-value technique selected for the activity's WBS". The read model
-// already resolves an unnamed measurement from the stored tab (p6_earned_value_read_model.py:560-567).
+// settings for calculating earned value" (:30972), and its five ETC bullets are the only wording the
+// guide prints for a method (:30989-31003). The glossary then makes that technique the answer, not a
+// hint: "Computed as either the remaining total cost for the activity (Remaining Total Cost), or as
+// PF * (Budget at Completion - Earned Value Cost), depending on the earned-value technique selected
+// for the activity's WBS" (:37919-37922). CUBI stores the technique on the project's Earned Value tab
+// only - no per-WBS technique exists in src - so the window defers to that one stored default.
+// The read model already resolves an unnamed measurement from it (p6_earned_value_read_model.py:560-567).
 // The Cost window defeated that on every submit: its state opened on "REMAINING_COST" and always sent
 // the key, so an administrator's answer could never reach the one window that measures. These cases
-// hold the three halves of the fix - the request that names nothing, the panel that opens on the tab,
-// and the wording that stays the guide's own.
+// hold the four halves of the fix - the request that names nothing, the panel that opens on the tab,
+// the wording that stays the guide's own, and the cell that says who decided.
 
 function methodOptions(html: string): Array<{ value: string; label: string; selected: boolean }> {
   const form = /<form data-cost-evm-form[\s\S]*?<\/form>/.exec(html) ?? [""];
@@ -1181,6 +1186,85 @@ test("an unnamed measurement still posts, and a named one still names", async ()
     currency: "USD",
   });
   assert.equal(result.ok ? result.data.etcMethod : "", "PF_ONE", "the answer carries the effective method");
+});
+
+/** Posts the panel's own form through the mount, the way the submit listener receives it. */
+async function submitEarnedValue(
+  submit: (node: Record<string, unknown>) => void,
+  fields: Record<string, string>,
+): Promise<void> {
+  const real = globalThis.FormData;
+  class StubFormData {
+    constructor(_form: unknown) {}
+    get(key: string): string | null {
+      return fields[key] ?? null;
+    }
+  }
+  globalThis.FormData = StubFormData as unknown as typeof FormData;
+  try {
+    submit({ matches: (selector: string) => selector === "[data-cost-evm-form]" });
+    for (let round = 0; round < 12; round += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+  } finally {
+    globalThis.FormData = real;
+  }
+}
+
+test("the measured panel says who set the method - the Earned Value tab, or this measurement", async () => {
+  const state = { deletes: [] as Array<{ path: string; request: unknown }>, listRounds: { n: 0 } };
+  const posts: Array<{ path: string; request: unknown }> = [];
+  const inner = maintainTransport(state);
+  const { host, submit } = costHostWith({ value: BASELINE_CURRENT_PROJECT_VALUE });
+  mountWorkspaceCostPage(host, {
+    transport: {
+      async get(path) {
+        return inner.get(path);
+      },
+      async post(path, request) {
+        posts.push({ path, request });
+        if (path.endsWith("/p6/earned-value")) {
+          return { ok: true, data: earnedValueEnvelope() } as ApiResult<never>;
+        }
+        return inner.post(path, request);
+      },
+      async delete(path, request) {
+        return inner.delete(path, request);
+      },
+    } as ApiTransport,
+    context: CONTEXT,
+    locale: "en",
+    canWrite: true,
+    canApprove: false,
+  });
+  await settle();
+
+  const form = {
+    "evm-baseline": "BL-9",
+    "evm-data-date": "2026-10-12",
+    "evm-currency": "USD",
+    "evm-performance-factor": "",
+  };
+  await submitEarnedValue(submit, { ...form, "evm-etc-method": EVM_METHOD_PROJECT_DEFAULT });
+  const unnamed = posts.find((call) => call.path.endsWith("/p6/earned-value"));
+  assert.ok(unnamed, "the panel's submit never reached the read model");
+  assert.equal(
+    "etc_method" in (unnamed?.request as Record<string, unknown>),
+    false,
+    `the panel's own submit named a method: ${JSON.stringify(unnamed?.request)}`,
+  );
+  assert.ok(
+    host.innerHTML.includes('<label>Method set by<input readonly value="Earned Value tab (Admin Preferences)">'),
+    "an unnamed measurement did not credit the tab it was answered by",
+  );
+  assert.ok(
+    host.innerHTML.includes(`<label>ETC Method<input readonly value="${EV_CHOICE_LABELS.PF_ONE.en}">`),
+    "the tab's answer was painted in wording the window invented",
+  );
+
+  await submitEarnedValue(submit, { ...form, "evm-etc-method": "PF_CPI" });
+  assert.ok(
+    host.innerHTML.includes('<label>Method set by<input readonly value="This measurement">'),
+    "a measurement that named PF_CPI still credited the tab",
+  );
 });
 
 test("a method the guide does not name is shown as stored, never dressed in borrowed wording", () => {
