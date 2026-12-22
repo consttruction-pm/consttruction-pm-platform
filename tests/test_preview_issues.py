@@ -182,3 +182,78 @@ def test_preview_issue_permissions_and_revision_conflicts(tmp_path: Path) -> Non
         assert json.loads(body)["issue"]["priority"] == "critical"
     finally:
         runtime.close()
+
+
+def test_preview_notify_records_the_request_the_composed_runtime_reports(tmp_path: Path) -> None:
+    """Help's Notify reaches the real preview composition, directory and all.
+
+    The unit tests hand the boundary a stand-in; this one runs the runtime the browser witness
+    drives, so a `user_directory` that was never wired, or a route that never reached the verb,
+    fails here instead of in front of a reviewer. Two pages define what is asserted: "Notify: Sends
+    email about the selected issue." (Issue Navigator dialog box, printed Page 92 of 187) and the
+    dialog whose Subject "Displays the selected issue's name" and whose recipient rows carry an
+    "email Address" (printed Page 106 of 187). Because the preview database holds no mail transport,
+    the honest answer is a recorded request at the revision the record already had.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        planner = runtime.sessions.create(DEMO_USERS_BY_ROLE["planner"])
+        status, body = _request(
+            runtime.app, "POST", ISSUES,
+            body=_payload(owner="preview-planner", responsible_manager="preview-admin"),
+            cookie=planner.session_id,
+        )
+        assert status == 200, body[:300]
+
+        status, body = _request(
+            runtime.app, "POST", f"{ISSUES}/ISSUE-PREVIEW-1/notify", body={}, cookie=planner.session_id
+        )
+        assert status == 200, body[:300]
+        receipt = json.loads(body)
+        assert receipt["kind"] == "p6_issue_notify"
+        assert receipt["delivered"] is False
+        assert receipt["reason"] == "NO_MAIL_TRANSPORT"
+        assert receipt["subject"] == "Late approval of the façade sample"
+        assert receipt["audience_source"] == "issue-owner-and-responsible-manager"
+        assert [row["user_id"] for row in receipt["recipients"]] == [
+            "preview-planner", "preview-admin"
+        ]
+        assert [row["responsibility"] for row in receipt["recipients"]] == [
+            "Owner", "Responsible Manager"
+        ]
+        # The invariant, whatever this database happens to hold for each account: an address came
+        # from the directory or the gap is named, and no recipient is quietly dropped.
+        for row in receipt["recipients"]:
+            if row["email"]:
+                assert row["user_id"] not in receipt["unresolved"]
+            else:
+                assert row["user_id"] in receipt["unresolved"]
+        assert receipt["contents"].startswith("Issue: ISSUE-PREVIEW-1 - ")
+        assert receipt["record_revision"] == 1
+
+        status, body = _request(
+            runtime.app, "GET", f"{ISSUES}/ISSUE-PREVIEW-1/history", cookie=planner.session_id
+        )
+        assert status == 200
+        assert [item["event"]["event_type"] for item in json.loads(body)["events"]] == [
+            "created", "notified"
+        ]
+
+        # A notification edited nothing, so the revision the window already holds still writes.
+        status, body = _request(
+            runtime.app, "PUT", f"{ISSUES}/ISSUE-PREVIEW-1",
+            body=_payload(priority="low", expected_revision=1, owner="preview-planner",
+                          responsible_manager="preview-admin"),
+            cookie=planner.session_id,
+        )
+        assert status == 200, body[:300]
+        assert json.loads(body)["issue"]["record_revision"] == 2
+
+        viewer = runtime.sessions.create(DEMO_USERS_BY_ROLE["viewer"])
+        status, body = _request(
+            runtime.app, "POST", f"{ISSUES}/ISSUE-PREVIEW-1/notify", body={}, cookie=viewer.session_id
+        )
+        assert status == 403, body[:300]
+    finally:
+        runtime.close()

@@ -41,6 +41,12 @@ ISSUE_EVENT_UPDATED = "updated"
 ISSUE_EVENT_STATUS_CHANGED = "status_changed"
 ISSUE_EVENT_COMMENTED = "commented"
 ISSUE_EVENT_DELETED = "deleted"
+# The Issue Navigator dialog box lists "Notify" beside Tracking, Activities, WBS, Resources and
+# Issue Details, and says of it only: "Sends email about the selected issue." (Help, printed Page 92
+# of 187). This product has no mail transport, so the verb records the request the way the consent
+# tab's Email verb does (`email_consent_notice`: "recorded, not delivered") and this event is the
+# receipt an operator can read back in the issue's own history.
+ISSUE_EVENT_NOTIFIED = "notified"
 
 
 class P6IssuePersistenceError(ValueError):
@@ -83,6 +89,15 @@ class P6Issue:
     due_date: str | None = None
     wbs_id: str | None = None
     activity_id: str | None = None
+    # The Issue Navigator dialog box lists where its buttons take the user - "Tracking,
+    # Activities, WBS, Resources, Issue Details, Notify" (Help, printed Page 92 of 187) - and
+    # Project Issues' own Related Tasks name two operations a user performs on the record:
+    # "Assign a tracking layout to an issue" and "Assign an issue to a resource" (Help, printed
+    # Page 44 of 79). Neither is possible if the issue carries no such reference, so the two ids
+    # belong to the record. The store keeps them as plain text; :class:`P6IssueAPI` is the
+    # boundary that refuses an id naming nothing in this project's dictionaries.
+    resource_id: str | None = None
+    tracking_layout_id: str | None = None
     document_refs: tuple[str, ...] = ()
     resolution_note: str | None = None
     record_revision: int = 1
@@ -114,6 +129,8 @@ class P6Issue:
             (self.responsible_manager, "RESPONSIBLE_MANAGER"),
             (self.wbs_id, "WBS_ID"),
             (self.activity_id, "ACTIVITY_ID"),
+            (self.resource_id, "RESOURCE_ID"),
+            (self.tracking_layout_id, "TRACKING_LAYOUT_ID"),
             (self.resolution_note, "RESOLUTION_NOTE"),
         ):
             if value is not None and (not isinstance(value, str) or not value.strip()):
@@ -182,11 +199,13 @@ def _from_row(scope: BackendScope, row: tuple[object, ...]) -> P6Issue:
             due_date=None if row[9] is None else str(row[9]),
             wbs_id=None if row[10] is None else str(row[10]),
             activity_id=None if row[11] is None else str(row[11]),
-            document_refs=_document_refs(row[12]),
-            resolution_note=None if row[13] is None else str(row[13]),
-            record_revision=int(row[14]),
-            created_at=str(row[15]),
-            updated_at=str(row[16]),
+            resource_id=None if row[12] is None else str(row[12]),
+            tracking_layout_id=None if row[13] is None else str(row[13]),
+            document_refs=_document_refs(row[14]),
+            resolution_note=None if row[15] is None else str(row[15]),
+            record_revision=int(row[16]),
+            created_at=str(row[17]),
+            updated_at=str(row[18]),
         )
         result.validate()
         return result
@@ -197,7 +216,8 @@ def _from_row(scope: BackendScope, row: tuple[object, ...]) -> P6Issue:
 _SELECT = (
     "SELECT issue_id,title,description,issue_type,status,priority,owner,"
     "responsible_manager,date_identified,due_date,wbs_id,activity_id,"
-    "document_refs_json,resolution_note,record_revision,created_at,updated_at "
+    "resource_id,tracking_layout_id,document_refs_json,resolution_note,"
+    "record_revision,created_at,updated_at "
     "FROM p6_issue"
 )
 
@@ -205,7 +225,8 @@ _SELECT = (
 _SELECT_SCOPED = (
     "SELECT project_id,issue_id,title,description,issue_type,status,priority,owner,"
     "responsible_manager,date_identified,due_date,wbs_id,activity_id,"
-    "document_refs_json,resolution_note,record_revision,created_at,updated_at "
+    "resource_id,tracking_layout_id,document_refs_json,resolution_note,"
+    "record_revision,created_at,updated_at "
     "FROM p6_issue"
 )
 
@@ -324,6 +345,10 @@ class P6IssueRepository(Protocol):
         self, scope: BackendScope, issue_id: str, *, comment: str,
         expected_revision: int, actor_id: str, occurred_at: str,
     ) -> P6Issue: ...
+    def record_notification(
+        self, scope: BackendScope, issue_id: str, *, recipients: Sequence[Any],
+        subject: str, contents: str, actor_id: str, occurred_at: str,
+    ) -> P6IssueEvent: ...
     def history(self, scope: BackendScope, issue_id: str) -> tuple[P6IssueEvent, ...]: ...
 
 
@@ -336,12 +361,57 @@ def _validate_filter(name: str, value: str | None, allowed: frozenset[str] | Non
         raise P6IssuePersistenceError(f"INVALID_{name.upper()}_FILTER")
 
 
+ISSUE_NOTIFY_KEYS = ("user_id", "name", "email", "responsibility")
+
+
+def _notification_recipients(recipients: Sequence[Any]) -> tuple[dict[str, str], ...]:
+    """The Notify Issue dialog's recipient list, as one ordered list of named rows.
+
+    Help's dialog shows three columns per recipient — "email Address", "Name", "Responsibility" — and
+    offers Add and Remove (printed Page 106 of 187). A caller may hand over a plain user id, which is
+    what the Issue Navigator's own button needs, or a row of those columns. `user_id` travels beside
+    `name` because the dialog's Name is a person's display name while the audit needs the account. An
+    address is kept when given and left empty when not: an empty address is the honest gap, not a guess.
+    """
+
+    if isinstance(recipients, (str, bytes, dict)) or not isinstance(recipients, Sequence):
+        raise P6IssuePersistenceError("ISSUE_NOTIFY_RECIPIENTS_INVALID")
+    rows: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for item in recipients:
+        if isinstance(item, str):
+            identity = item.strip()
+            row = {"user_id": identity, "name": identity, "email": "", "responsibility": ""}
+        elif isinstance(item, dict):
+            if set(item) - set(ISSUE_NOTIFY_KEYS):
+                raise P6IssuePersistenceError("ISSUE_NOTIFY_RECIPIENTS_INVALID")
+            row = {
+                key: (item[key].strip() if isinstance(item.get(key), str) else "")
+                for key in ISSUE_NOTIFY_KEYS
+            }
+            if not row["name"]:
+                row["name"] = row["user_id"]
+        else:
+            raise P6IssuePersistenceError("ISSUE_NOTIFY_RECIPIENTS_INVALID")
+        key = row["user_id"] or row["name"] or row["email"]
+        if not key:
+            raise P6IssuePersistenceError("ISSUE_NOTIFY_RECIPIENTS_INVALID")
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append(row)
+    if not rows:
+        raise P6IssuePersistenceError("ISSUE_NOTIFY_RECIPIENTS_REQUIRED")
+    return tuple(rows)
+
+
 def _changed_fields(before: P6Issue, after: P6Issue) -> list[str]:
     names: list[str] = []
     for name in (
         "title", "description", "issue_type", "status", "priority", "owner",
         "responsible_manager", "date_identified", "due_date", "wbs_id",
-        "activity_id", "document_refs", "resolution_note",
+        "activity_id", "resource_id", "tracking_layout_id", "document_refs",
+        "resolution_note",
     ):
         if getattr(before, name) != getattr(after, name):
             names.append(name)
@@ -359,11 +429,24 @@ class SQLiteP6IssueRepository:
             "title TEXT NOT NULL, description TEXT NOT NULL, issue_type TEXT NOT NULL, "
             "status TEXT NOT NULL, priority TEXT NOT NULL, owner TEXT NOT NULL, "
             "responsible_manager TEXT, date_identified TEXT NOT NULL, due_date TEXT, "
-            "wbs_id TEXT, activity_id TEXT, document_refs_json TEXT NOT NULL, "
+            "wbs_id TEXT, activity_id TEXT, resource_id TEXT, tracking_layout_id TEXT, "
+            "document_refs_json TEXT NOT NULL, "
             "resolution_note TEXT, record_revision INTEGER NOT NULL, "
             "created_at TEXT NOT NULL, updated_at TEXT NOT NULL, "
             "PRIMARY KEY (tenant_id, project_id, issue_id))"
         )
+        # A database created before the two links existed has the table but not the
+        # columns, and CREATE TABLE IF NOT EXISTS will not add them, so the register is
+        # widened the way activity_master_repository.py:425-450 widens its own.
+        columns = {
+            row[1]
+            for row in self.connection.execute("PRAGMA table_info(p6_issue)").fetchall()
+        }
+        for column in ("resource_id", "tracking_layout_id"):
+            if column not in columns:
+                self.connection.execute(
+                    f"ALTER TABLE p6_issue ADD COLUMN {column} TEXT"
+                )
         self.connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_p6_issue_scope "
             "ON p6_issue(tenant_id, project_id, status, priority, owner)"
@@ -380,7 +463,7 @@ class SQLiteP6IssueRepository:
     def _event(
         self, scope: BackendScope, issue_id: str, event_type: str, actor_id: str,
         occurred_at: str, detail: dict[str, Any],
-    ) -> None:
+    ) -> int:
         row = self.connection.execute(
             "SELECT COALESCE(MAX(event_sequence), 0) FROM p6_issue_event "
             "WHERE tenant_id=? AND project_id=? AND issue_id=?",
@@ -395,6 +478,7 @@ class SQLiteP6IssueRepository:
                 actor_id, occurred_at, json.dumps(detail, sort_keys=True),
             ),
         )
+        return sequence
 
     def create(self, issue: P6Issue, *, actor_id: str, occurred_at: str) -> P6Issue:
         issue.validate()
@@ -410,14 +494,16 @@ class SQLiteP6IssueRepository:
         self.connection.execute(
             "INSERT INTO p6_issue (tenant_id,project_id,issue_id,title,description,issue_type,"
             "status,priority,owner,responsible_manager,date_identified,due_date,wbs_id,"
-            "activity_id,document_refs_json,resolution_note,record_revision,created_at,updated_at) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "activity_id,resource_id,tracking_layout_id,document_refs_json,resolution_note,"
+            "record_revision,created_at,updated_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 stored.scope.tenant_id, stored.scope.project_id, stored.issue_id,
                 stored.title, stored.description, stored.issue_type, stored.status,
                 stored.priority, stored.owner, stored.responsible_manager,
                 stored.date_identified, stored.due_date, stored.wbs_id,
-                stored.activity_id, json.dumps(list(stored.document_refs)),
+                stored.activity_id, stored.resource_id, stored.tracking_layout_id,
+                json.dumps(list(stored.document_refs)),
                 stored.resolution_note, stored.record_revision, stored.created_at,
                 stored.updated_at,
             ),
@@ -553,13 +639,15 @@ class SQLiteP6IssueRepository:
         self.connection.execute(
             "UPDATE p6_issue SET title=?,description=?,issue_type=?,status=?,priority=?,"
             "owner=?,responsible_manager=?,date_identified=?,due_date=?,wbs_id=?,"
-            "activity_id=?,document_refs_json=?,resolution_note=?,record_revision=?,"
+            "activity_id=?,resource_id=?,tracking_layout_id=?,document_refs_json=?,"
+            "resolution_note=?,record_revision=?,"
             "updated_at=? WHERE tenant_id=? AND project_id=? AND issue_id=?",
             (
                 stored.title, stored.description, stored.issue_type, stored.status,
                 stored.priority, stored.owner, stored.responsible_manager,
                 stored.date_identified, stored.due_date, stored.wbs_id,
-                stored.activity_id, json.dumps(list(stored.document_refs)),
+                stored.activity_id, stored.resource_id, stored.tracking_layout_id,
+                json.dumps(list(stored.document_refs)),
                 stored.resolution_note, stored.record_revision, stored.updated_at,
                 stored.scope.tenant_id, stored.scope.project_id, stored.issue_id,
             ),
@@ -619,6 +707,34 @@ class SQLiteP6IssueRepository:
         })
         return stored
 
+    def record_notification(
+        self, scope: BackendScope, issue_id: str, *, recipients: Sequence[Any],
+        subject: str, contents: str, actor_id: str, occurred_at: str,
+    ) -> P6IssueEvent:
+        if not isinstance(actor_id, str) or not actor_id.strip():
+            raise P6IssuePersistenceError("ISSUE_ACTOR_REQUIRED")
+        if not isinstance(occurred_at, str) or not occurred_at.strip():
+            raise P6IssuePersistenceError("ISSUE_ACTOR_REQUIRED")
+        audience = _notification_recipients(recipients)
+        current = self.get(scope, issue_id)
+        if current is None:
+            raise P6IssuePersistenceError("ISSUE_NOT_FOUND")
+        detail: dict[str, Any] = {
+            "recipients": [dict(row) for row in audience],
+            # There is no mail transport in this product, so the honest receipt says the request was
+            # recorded. Claiming a send would be the same invention ledger row 113 exists to stop.
+            "delivered": False,
+            "subject": subject,
+            "contents": contents,
+            "record_revision": current.record_revision,
+        }
+        sequence = self._event(scope, issue_id, ISSUE_EVENT_NOTIFIED, actor_id, occurred_at, detail)
+        return P6IssueEvent(
+            scope=scope, issue_id=issue_id, event_sequence=sequence,
+            event_type=ISSUE_EVENT_NOTIFIED, actor_id=actor_id, occurred_at=occurred_at,
+            detail=detail,
+        )
+
     def history(self, scope: BackendScope, issue_id: str) -> tuple[P6IssueEvent, ...]:
         scope.validate()
         rows = self.connection.execute(
@@ -654,7 +770,8 @@ class PostgresP6IssueRepository:
             "title TEXT NOT NULL, description TEXT NOT NULL, issue_type TEXT NOT NULL, "
             "status TEXT NOT NULL, priority TEXT NOT NULL, owner TEXT NOT NULL, "
             "responsible_manager TEXT, date_identified TEXT NOT NULL, due_date TEXT, "
-            "wbs_id TEXT, activity_id TEXT, document_refs_json TEXT NOT NULL, "
+            "wbs_id TEXT, activity_id TEXT, resource_id TEXT, tracking_layout_id TEXT, "
+            "document_refs_json TEXT NOT NULL, "
             "resolution_note TEXT, record_revision BIGINT NOT NULL, "
             "created_at TEXT NOT NULL, updated_at TEXT NOT NULL, "
             "PRIMARY KEY (tenant_id, project_id, issue_id))"
@@ -665,6 +782,14 @@ class PostgresP6IssueRepository:
             "event_sequence BIGINT NOT NULL, event_type TEXT NOT NULL, "
             "actor_id TEXT NOT NULL, occurred_at TEXT NOT NULL, detail_json TEXT NOT NULL, "
             "PRIMARY KEY (tenant_id, project_id, issue_id, event_sequence))"
+        )
+        # Same widening as the SQLite branch, in the idiom the Postgres activity master
+        # already uses (activity_master_repository.py:733-739).
+        self.connection.execute(
+            "ALTER TABLE p6_issue ADD COLUMN IF NOT EXISTS resource_id TEXT"
+        )
+        self.connection.execute(
+            "ALTER TABLE p6_issue ADD COLUMN IF NOT EXISTS tracking_layout_id TEXT"
         )
 
     def create(self, issue: P6Issue, *, actor_id: str, occurred_at: str) -> P6Issue:
@@ -681,14 +806,16 @@ class PostgresP6IssueRepository:
         self.connection.execute(
             "INSERT INTO p6_issue (tenant_id,project_id,issue_id,title,description,issue_type,"
             "status,priority,owner,responsible_manager,date_identified,due_date,wbs_id,"
-            "activity_id,document_refs_json,resolution_note,record_revision,created_at,updated_at) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            "activity_id,resource_id,tracking_layout_id,document_refs_json,resolution_note,"
+            "record_revision,created_at,updated_at) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
             (
                 stored.scope.tenant_id, stored.scope.project_id, stored.issue_id,
                 stored.title, stored.description, stored.issue_type, stored.status,
                 stored.priority, stored.owner, stored.responsible_manager,
                 stored.date_identified, stored.due_date, stored.wbs_id,
-                stored.activity_id, json.dumps(list(stored.document_refs)),
+                stored.activity_id, stored.resource_id, stored.tracking_layout_id,
+                json.dumps(list(stored.document_refs)),
                 stored.resolution_note, stored.record_revision, stored.created_at,
                 stored.updated_at,
             ),
@@ -701,7 +828,7 @@ class PostgresP6IssueRepository:
     def _event(
         self, issue: P6Issue, event_type: str, actor_id: str, occurred_at: str,
         detail: dict[str, Any],
-    ) -> None:
+    ) -> int:
         row = self.connection.execute(
             "SELECT COALESCE(MAX(event_sequence), 0) FROM p6_issue_event "
             "WHERE tenant_id=%s AND project_id=%s AND issue_id=%s",
@@ -716,6 +843,7 @@ class PostgresP6IssueRepository:
                 event_type, actor_id, occurred_at, json.dumps(detail, sort_keys=True),
             ),
         )
+        return sequence
 
     def get(self, scope: BackendScope, issue_id: str) -> P6Issue | None:
         scope.validate()
@@ -829,13 +957,15 @@ class PostgresP6IssueRepository:
         self.connection.execute(
             "UPDATE p6_issue SET title=%s,description=%s,issue_type=%s,status=%s,priority=%s,"
             "owner=%s,responsible_manager=%s,date_identified=%s,due_date=%s,wbs_id=%s,"
-            "activity_id=%s,document_refs_json=%s,resolution_note=%s,record_revision=%s,"
+            "activity_id=%s,resource_id=%s,tracking_layout_id=%s,document_refs_json=%s,"
+            "resolution_note=%s,record_revision=%s,"
             "updated_at=%s WHERE tenant_id=%s AND project_id=%s AND issue_id=%s",
             (
                 stored.title, stored.description, stored.issue_type, stored.status,
                 stored.priority, stored.owner, stored.responsible_manager,
                 stored.date_identified, stored.due_date, stored.wbs_id,
-                stored.activity_id, json.dumps(list(stored.document_refs)),
+                stored.activity_id, stored.resource_id, stored.tracking_layout_id,
+                json.dumps(list(stored.document_refs)),
                 stored.resolution_note, stored.record_revision, stored.updated_at,
                 stored.scope.tenant_id, stored.scope.project_id, stored.issue_id,
             ),
@@ -889,6 +1019,32 @@ class PostgresP6IssueRepository:
         })
         return stored
 
+    def record_notification(
+        self, scope: BackendScope, issue_id: str, *, recipients: Sequence[Any],
+        subject: str, contents: str, actor_id: str, occurred_at: str,
+    ) -> P6IssueEvent:
+        if not isinstance(actor_id, str) or not actor_id.strip():
+            raise P6IssuePersistenceError("ISSUE_ACTOR_REQUIRED")
+        if not isinstance(occurred_at, str) or not occurred_at.strip():
+            raise P6IssuePersistenceError("ISSUE_ACTOR_REQUIRED")
+        audience = _notification_recipients(recipients)
+        current = self.get(scope, issue_id)
+        if current is None:
+            raise P6IssuePersistenceError("ISSUE_NOT_FOUND")
+        detail: dict[str, Any] = {
+            "recipients": [dict(row) for row in audience],
+            "delivered": False,
+            "subject": subject,
+            "contents": contents,
+            "record_revision": current.record_revision,
+        }
+        sequence = self._event(current, ISSUE_EVENT_NOTIFIED, actor_id, occurred_at, detail)
+        return P6IssueEvent(
+            scope=scope, issue_id=issue_id, event_sequence=sequence,
+            event_type=ISSUE_EVENT_NOTIFIED, actor_id=actor_id, occurred_at=occurred_at,
+            detail=detail,
+        )
+
     def history(self, scope: BackendScope, issue_id: str) -> tuple[P6IssueEvent, ...]:
         scope.validate()
         rows = self.connection.execute(
@@ -911,8 +1067,10 @@ __all__ = [
     "ISSUE_EVENT_COMMENTED",
     "ISSUE_EVENT_CREATED",
     "ISSUE_EVENT_DELETED",
+    "ISSUE_EVENT_NOTIFIED",
     "ISSUE_EVENT_STATUS_CHANGED",
     "ISSUE_EVENT_UPDATED",
+    "ISSUE_NOTIFY_KEYS",
     "ISSUE_OPEN_STATUSES",
     "ISSUE_PRIORITIES",
     "ISSUE_STATUSES",
