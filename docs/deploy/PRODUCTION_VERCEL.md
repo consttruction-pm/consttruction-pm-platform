@@ -10857,18 +10857,20 @@ first — `rows 117 -> 118`, which is the duplicate-spec assertion in
 second script edits a named column in place instead.
 
 **CI witness.** `line5-browser-witness` run `51134042718` (plan job `157912068260`, witness job
-`157912936422`), dispatched against `49bb7091032723b50834277f68e12916de1613ac` — this PR's own head — with
-`harness=security-profile-write-v26.mjs`, and concluded `success`. Its gate step printed `FILE
-security-profile-write-v26/witness.json verdict=GREEN status=passed scenarios=8 pass=8 fail=0
-gitHead=49bb70910 testedCodeSha=49bb70910 capturedAt=2026-12-22T18:20:18.675Z`, and the eight `PASS` lines
-above it in the same log carry the eight scenario titles this row read locally, so the write surface is now a
-CI result pinned to the tested commit and the TSV row moves from `PARTIAL` to `VERIFIED` on that evidence
-rather than on the local one. Two details the dispatch had to learn. The `harness` input must include the
-`.mjs` extension, because the plan step tests the file through `git cat-file -e
+`157912936422`), dispatched against `49bb7091032723b50834277f68e12916de1613ac` — the branch's tested commit,
+and its head when the run started — with `harness=security-profile-write-v26.mjs`, and concluded `success`.
+Its gate step printed `FILE security-profile-write-v26/witness.json verdict=GREEN status=passed scenarios=8
+pass=8 fail=0 gitHead=49bb70910 testedCodeSha=49bb70910 capturedAt=2026-12-22T18:20:18.675Z`, and the eight
+`PASS` lines above it in the same log carry the eight scenario titles this row read locally, so the write
+surface is now a CI result pinned to the tested commit and the TSV row moves from `PARTIAL` to `VERIFIED` on
+that evidence rather than on the local one. Two details the dispatch had to learn. The `harness` input must
+include the `.mjs` extension, because the plan step tests the file through `git cat-file -e
 "${TARGET}:apps/web/e2e/${n}"`: the first dispatch, run `51133108503` against the same commit, died at that
-step with `HARNESS_NOT_ON_TARGET`. And the harness blob is `de79b2b5b` on both commits of this branch, so the
-certificate the runner stamped travels with the file while the booking of this row moves the head — what
-carries a witness across that gap is blob identity, not ancestry.
+step with `HARNESS_NOT_ON_TARGET`. And the certificate travels with the bytes rather than with the commit.
+Read across the branch as it stands, the harness blob is `de79b2b5b` on every commit of it, and the guards
+blob `0c7fe7517` and the Python witness blob `a781c314a` are identical from the tested commit onward, while
+only the register prose and the TSV row move — what carries a witness across that gap is blob identity, not
+ancestry.
 
 **Limits.** Test-only: no production writes, no platform-owner session, no secrets, and no product behaviour
 changed to make a leg pass. The browser leg writes only inside the sealed preview project `preview-rps-01`,
