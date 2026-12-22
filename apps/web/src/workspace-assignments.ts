@@ -1575,6 +1575,11 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       state.tab = tab;
       state.notice = null;
       render();
+      // Opening the spreadsheet re-reads the project's link option, because the box on that tab is a
+      // reflection of a project fact rather than a value this page owns: a mark changed on Project
+      // Details > Calculations during the same visit has to reach the grid without a page reload. Only
+      // the mirror flag is refreshed, so a cell typed on this tab is never discarded by the read.
+      if (tab === "spreadsheet") void loadProjectLink();
       return;
     }
     const row = target.closest<HTMLElement>("[data-assignment-row]");
