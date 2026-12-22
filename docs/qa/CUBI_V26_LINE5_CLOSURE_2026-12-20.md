@@ -674,6 +674,114 @@ What CB-61 does not close: the per-icon Reset that restores style and group is C
 six toolbar families Help marks "not displayed by default" is CB-62b; and Help's five menu-customization procedures
 (`pages.txt:2562-2566`) still ship nothing, which is what the GAP rows on pp.52-54 record.
 
+## CB-62b (2026-12-23): the five toolbars Help hides by default start hidden
+
+Help v26 Ch.2 closes each of its eighteen toolbar sections with the sentence that says whether the toolbar is on
+screen when the workspace first opens. Twelve print the opposite of what six print: Administrator
+(`pages.txt:4106`), Find (:5039), Dictionaries (:4300), Publish (:5475), Reports (:5520) and Action (:4034) end with
+"By default, this toolbar is not displayed." CUBI painted every family on first run because `defaultFamilyState`
+returned a hard-coded `visible: true` (that file's :85 before this unit), so the Administrator row that sat at
+PARTIAL was recording a real disagreement between the product and its manual, not a citation gap.
+
+The corpus decides the default now. `ToolbarFamilyDefinition` gained `defaultVisible?: boolean`
+(`apps/web/src/workspace-toolbar-registry.ts:30`), whose doc comment states the eighteen-section split and points at
+the test that re-measures it; five families carry `defaultVisible: false` with their pages.txt cite on the line
+(:59, :65, :66, :67, :68); and `defaultFamilyState` reads the definition
+(`apps/web/src/workspace-toolbar-config.ts:80-92`, the value at :88) instead of a constant, so the rails, the
+toolbar menu's checkmarks and the Customize dialog agree without a second copy of the list. The sixth sentence is a
+documented divergence rather than a fix: Help's Action toolbar is Import, Export, Check In and Check Out, which the
+registry places under `project-tools` and `tools`, while the family named `action` holds CUBI's own contextual rail
+toggles - hiding that because a differently-meant toolbar shares its name would take working controls off the rail.
+Three tests in `apps/web/src/workspace-toolbar-rails.test.ts` read the six sentences out of `pages.txt` directly:
+prose not a constant decides visibility, the first-run rails paint thirteen right families and none of the five
+mapped toolbars, and a stored choice outranks the default while Reset All restores it.
+
+Two harnesses measured a rail under a family that is now off it, so they show the family first through the product's
+own Customize dialog rather than writing a preference key they do not own:
+`apps/web/e2e/dictionary-codes-v26.mjs` (`showFamiliesOnRail`, :474) and
+`apps/web/e2e/admin-currencies-rail-v26.mjs`. The second one carried an older debt that WB-01 had named and this
+unit had to pay before CB-34 could be witnessed at all: it waited on a hard-coded `127.0.0.1:4235`, Actions sets no
+`CUBI_PREVIEW_URL`, and both of its CI witness runs died at `PREVIEW_DID_NOT_START: fetch failed` - which had been
+booked as an environment shortage and is not one. It now calls `startManagedRuntime()` and stops it in teardown, and
+it left `UNBOOTABLE_BASELINE` in `tests/test_e2e_harness_register_census.py`, which is the edit that file asks for in
+the PR that boots a name (twelve left there, now eleven).
+
+Three records joined the rails harness, 35 -> 38: `:415` a first-run workspace paints the thirteen toolbars Ch.2
+displays and none of the five it hides, `:425` Customize Toolbars shows the five hidden toolbars back onto the rail,
+`:808` Reset All returns the five Ch.2 toolbars to absent and Customize Toolbars shows them again. Two CI deaths came
+from the new code before it scored, and both were harness bugs, not product bugs. Run 51179823034 died with
+`ReferenceError: painted is not defined` at `toolbar-rails-v26.mjs:650`: a Node-side count constant referenced bare
+inside a `page.evaluate` template reaches the browser uninterpolated. That class of bug is now a committed rule -
+`apps/web/e2e/harness-selectors.test.mjs` scans every `page.evaluate` / `pageEval` template for a comparison against
+a Node-side count declared outside it, using the same `readTemplateLiteral` scanner the other legs use so a template
+that closes with `})()`, { awaitPromise: true })` is not mistaken for open, and it carries four controls: the shipped
+shape fires, the interpolated form is silent, a browser-side `const` of the same name is ignored, a multi-line
+template is caught - plus a mutation of the real rails file that reproduces :650 and then restores byte identity, so
+the leg cannot go vacuous. Run 51182415229 died later at :938 asking `administrator` to be unchecked in Customize
+Toolbars long after the first-run scenario had shown it, because `showHiddenFamilies` asserted a precondition only a
+genuine first run can promise; it now accepts a row that is already checked when the rail agrees with the dialog and
+still refuses a row that is in neither state.
+
+One dispatch on the way to the scoring run reported success while measuring nothing, which is a workflow bug rather
+than a witness: the dispatched `sha` had been orphaned by a force-push, the `--depth=1` fetch produced a parentless
+commit, `merge-base` and `TARGET^` both failed, and the fallback made `BASE_SHA == HEAD_SHA`, so the plan's diff was
+empty, `detected=[]`, the witness job was skipped and the run went green with no artifact (51184240741). Two queued
+runs after it (51186534516, 51187327283) were cancelled by queue contention and re-dispatched. Closing the silent
+zero-harness path is booked as WB-03; until it lands, a green witness run is only evidence when its artifact exists.
+
+The scoring run is Actions 51187371611, dispatched on main `4834cae0a` with the sha input pinning `8f6209617`, and its
+plan found all three harnesses this unit moved: `toolbar-rails-v26` 38/38 (finished 2026-12-22T22:52:27.428Z),
+`dictionary-codes-v26` 11/11 (:22:52:02.158Z) and `admin-currencies-rail-v26` 6/6 (:22:52:24.543Z), each artifact
+carrying `gitHead` and `testedCodeSha` equal to `8f62096170e19acfd909182d9e0cd3c769f838f7` and empty `exceptions`,
+`consoleErrors` and `apiFailures`. The branch tip `721f62562` differs from that head in
+`tests/test_e2e_harness_register_census.py` alone, and the seven files the verdict rows cite are byte-identical across
+the two, so the run certifies the tree this PR lands. One invocation trap is worth writing down: passing a short sha
+as `--head` makes `verdictOf` call the artifact red ("gitHead 8f62096170e1 is not the witnessed head 8f6209617"), so
+the sync's own control went red on the first attempt - the instrument refusing is the proof it works, and the fix was
+to pass the full 40 characters.
+
+Register row 72 was re-scored from that artifact by `scenario-register-row-sync.mjs` to `VERIFIED 38 0 38+0-38`, the
+35-scenario CB-61 claim kept as "Previously:", after `CB53_SYNC_CONTROL=1` refused its 7 planted falsifications. Two
+rows joined it in the same invocation: `admin-currencies-rail-v26` (25) and `dictionary-codes-v26` (37) left their
+2026-12-15 local evidence directories for this CI artifact, which is the first time either has been judged on the
+path the witness gate reads; their counts stay 6 and 11 because this unit added a helper to each and no scenario
+body. Both names were added to the sync's `HARNESS` list, which is what turns an unlisted harness into a refusal
+instead of a quiet skip. `line5-closure-census.mjs` had its pin moved 35 -> 38 in the same unit with
+`LINE5_CENSUS_CONTROL=1` refusing its 6 falsifications first, and both rails harnesses were added to its `verified`
+map, because a row this line moved onto the CI-judged path but did not pin is a row whose count nobody checks: the
+census now prints `register=119 rows, line-5 verified=25` where every unit before this one printed 23. That the two
+new pins bite was shown rather than asserted - a copy of the five inputs with `dictionary-codes-v26` at
+`VERIFIED 10 0 10+0-10` makes the census exit 1 with
+`RED register dictionary-codes-v26: counters 10/0 disagree with the pinned 11/0`.
+
+The verdict table then had to stop describing the old head, and 30 rows of
+`docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv` named run 51133148213 / `6cc1151f7` / "35 observations".
+The anchor sweep (`D:/Temp/cb62b-verdict-repin.py`, counts pinned at 16 + 14 + 1 across exactly those 30 rows)
+re-derived 118 `path:line` legs from the difflib alignment of `4834cae0a` against this tree and left 3 where nothing
+had moved. Two legs were unmapped because their line's content changed rather than its position, which no alignment
+can answer: `workspace-toolbar-registry.ts:43`, the Administrator family row, is now :59 with `defaultVisible: false`
+on it, and `workspace-toolbar-config.ts:85`, the hard-coded `visible: true`, no longer exists. Both sit in row 193,
+the one row this unit rewrote instead of swept, so its 17 legs were read off `HEAD` line by line - registry :59,
+:65-:68, :235, :438; config :88; rails tests :189, :262, :277, :772; harness :415, :425, :808 - and the committed
+checker reports `rows_scanned=30 legs_checked=82 legs_moved=81 shape_changed_rows=1 bad=0` with `--plant` catching a
+leg shifted by three lines and a range whose end was dropped. Row 193 stays PARTIAL: the toolbar half of its
+disagreement is closed, the icon column is CB-62c.
+
+Gates on this tree, run from `apps/web`: `tsc --noEmit -p tsconfig.json` and `-p tsconfig.test.json` both clean,
+`tsx --test src/workspace-toolbar-rails.test.ts src/workspace-toolbars.test.ts` green at 35/35 (three tests over the
+corpus's "Displays by default?" sentences), the five instrument files green at 0 failures with
+`harness-selectors.test.mjs` itself at 38/38 including the two new leaked-count tests, and
+`py -3 -m pytest tests/test_witness_ci_boot_contract.py tests/test_e2e_harness_register_census.py` at 24 passed -
+including the census baseline this unit shortened by one name. The branch was rebased onto main `4834cae0a`, which
+already carries CB-61's squash, so `apps/web` on this head is CB-61's certified tree plus CB-62b's own edits, and the
+witness ran on exactly that.
+
+What CB-62b does not close: the same column printed per icon, which is why the Administrator row stays PARTIAL -
+`cmd()` still defaults `defaultVisible` to true for all but `top.usage-spreadsheet`, and honouring Help's
+icon-level "Displays by default?" column across the toolbar tables is CB-62c; the per-icon Reset that restores style
+and group is CB-63; the View-menu toolbar rows that still do not read or write the rail document are CB-64; and the
+Action-toolbar divergence above is recorded, not closed, pending the audit line re-grading that row.
+
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
@@ -694,7 +802,19 @@ moved main under it, so they are collected here against the tree they were last 
 | #2696 | COV-01 | `bbdf8f26a` | `e400ea0b3` (squash) | `5e2d54b09` | `d0e25f52a3a1` = `e400ea0b3^{tree}` = `merge-tree 5e2d54b09 bbdf8f26a` | 4/4 |
 | #2698 | CB-60 | `72319e7f5` | `364919faf` (squash) | `0a6be81c9` | `4aaa06adac0e` = `364919faf^{tree}` = `merge-tree 0a6be81c9 72319e7f5` | 2/2 |
 | #2703 | WB-01 | `6ab33a41c` | `550fe9ccd` (squash) | `c7fddcb07` | `38eb327aee15` = `550fe9ccd^{tree}` = `merge-tree c7fddcb07 6ab33a41c` | 3/3 |
+| #2710 | CB-61 | `6b0a898e4` | `3567f156d` (squash) | `945c9f15a` | `8c4d31673db7` = `3567f156d^{tree}` = `merge-tree 945c9f15a 6b0a898e4` | 15/16 |
 | #2717 | CB-62a | `24ed318d7` | `f6a66983e` (squash) | `5302fffe8` | `2912fc6c0` = `f6a66983e^{tree}` = `merge-tree 5302fffe8 24ed318d7` | 7/8 |
+| #2727 | WB-02 | `ea6e3d852` | `014988bcd` (squash) | `0c5991f4b` | `87177a7a0a6f` = `014988bcd^{tree}` = `merge-tree 0c5991f4b ea6e3d852` | 2/2 |
+
+CB-61's and WB-02's rows were measured on the landed history after their merges, the way WS-009's was. CB-61: squash
+`3567f156d` has the single parent `945c9f15a`, `git merge-tree --write-tree 945c9f15a 6b0a898e4` returns
+`8c4d31673db74399edffb5873c5c0040e8fc07a6`, which is that commit's tree, and the landed diff is exactly the sixteen
+paths the branch shipped - fifteen of them blob-identical to head `6b0a898e4`. The sixteenth is
+`docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`, which two other lines rewrote between the branch head and the
+merge (`eee2568e0` against landed `4aa8a91a6`); every row this unit owns is present in the landed blob, which is what
+its landing proof asserted path by path rather than by line count. WB-02 is the clean shape: two paths
+(`apps/web/e2e/preview-e2e.mjs`, `apps/web/e2e/witness-boot.test.mjs`), both blob-identical, tree equality to the
+oid, and the remote branch deleted.
 
 CB-58's row was written when its own proof ran and is re-derived here rather than quoted: `git merge-tree --write-tree
 11c283e80 05e2ac3a5` returns `ad5b31f4bd26`, which is the tree `3ea8a896d` landed with, and the squash touches exactly
