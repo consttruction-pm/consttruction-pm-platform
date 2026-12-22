@@ -1565,7 +1565,11 @@ is named rather than bought with a re-gate, and the legs were still re-run on th
 
 ## Delivery record — `schedule.calculate` (2026-12-22)
 
-**PR:** none yet, and this record says so rather than inventing a number. The work sits on
+**PR:** #2690, ready and open against `main` with head `58e470183`. The sentence written here first said
+"none yet, and this record says so rather than inventing a number", which was true when it was measured;
+the number arrived when the branch was pushed, and the record carries the read-back
+(`gh pr list --head … --json number,state,isDraft,headRefOid` → `{number: 2690, state: OPEN, isDraft: false}`)
+rather than an assumed one. The work sits on
 `feat/ai-assistant-schedule-calculate-2026-12-22`, branched from `c165cd10b` — the `schedule.compare`
 squash (#2673) whose record ends the section above — with `origin/main` **39** commits ahead of that base
 as this is written (tip `1c7a36f13`, #2688). The figure moved while this slice was being written: it read
@@ -1729,8 +1733,9 @@ transport table's `production_composition.py:1007-1053`, which never held the MC
   closing it needs a job-status read id, which is a new capability rather than a wire; (3) a `str`-typed
   revision is refused before submission rather than normalised, because the register's single-flight
   fingerprint hashes a number and a string would queue a run the operator's own click does not recognise
-  (`:736-745`, `http/project_lifecycle_routes.py:10958`); (4) the Arabic vocabulary cost above; (5) the
-  branch has not been merged and the PR not opened, which is the owner's action, not this record's claim.
+  (`:736-745`, `http/project_lifecycle_routes.py:10958`); (4) the Arabic vocabulary cost above; (5) #2690 is
+  open and unlanded, so nothing here may be called `LIVE_VERIFIED` until its checks are green on a pinned
+  head and the squash is proved by tree equality, which is the next paragraph's work rather than this one's.
 - Remaining for this line: **2.5 working days** — `cost.*` (~1), `risk.create` + `risk.update` (~0.75) and
   `decision.*` (~0.75); the schedule pair is closed, so the `0.75` the previous record carried for this id
   is the only figure that left the sum. The §-table's third schedule name, `schedule.read`, was never a
