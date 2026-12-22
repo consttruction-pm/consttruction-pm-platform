@@ -985,11 +985,37 @@ type PageState = {
   };
   periodBusy: boolean;
   periodNotice: { kind: "ok" | "error"; message: string } | null;
+  // RES-007 D6: the Planned/Remaining mirror is a project fact, not a per-cell choice —
+  // Help calls it "the project option … (Project Details, Calculations tab)" on the very
+  // page that teaches future-period entry (engineering-v26 pages.txt:13519-13528, printed
+  // p.52 of 68) and defines it on the Calculations tab (pages.txt:39727-39736).
+  projectLink: boolean;
+  projectLinkError: string | null;
   calendars: readonly WorkspaceCalendarRecord[];
   calendarError: string | null;
   resourceDictionary: readonly ResourceDictionaryEntry[];
   resourceDictionaryError: string | null;
 };
+
+/**
+ * The stored Project Details > Calculations link option, read through the settings
+ * contract the schedule panel already owns.
+ *
+ * A record written before the option existed answers without the key, and Help's own
+ * unmarked checkbox is what that means (pages.txt:39734-39736), so an absent field, a
+ * refused read and a non-boolean value all settle on `false` rather than on a guess.
+ */
+export async function loadProjectLinkOption(
+  transport: ApiTransport,
+  context: ProjectContext,
+): Promise<{ link: boolean; errorCode: string | null }> {
+  const result = await transport.get<Record<string, unknown>>(
+    `/api/projects/${encodeURIComponent(context.project_id)}/p6/schedule/settings`,
+    context,
+  );
+  if (!result.ok) return { link: false, errorCode: result.error.code };
+  return { link: result.data?.link_planned_and_at_completion === true, errorCode: null };
+}
 
 function emptyDraft(): AssignmentInput {
   return {
@@ -1053,7 +1079,12 @@ function syncPeriodMirror(host: HTMLElement, draft: PageState["periodDraft"]): v
   }
 }
 
-export function emptyPeriodDraft(interval: FutureBucketTimescale = DEFAULT_BUCKET_INTERVAL): PageState["periodDraft"] {
+export function emptyPeriodDraft(
+  interval: FutureBucketTimescale = DEFAULT_BUCKET_INTERVAL,
+  // The mirror arrives from Project Details > Calculations, so a fresh form starts from the
+  // stored project option rather than from an off state this project never chose.
+  linkPlannedAndAtCompletion = false,
+): PageState["periodDraft"] {
   return {
     periodStart: "",
     units: "",
@@ -1064,7 +1095,7 @@ export function emptyPeriodDraft(interval: FutureBucketTimescale = DEFAULT_BUCKE
     // Help printed page 54 of 68 makes this the stored User Preferences > Resource Analysis
     // interval; DEFAULT_BUCKET_INTERVAL remains only the value before any preference exists.
     interval,
-    linkPlannedAndAtCompletion: false,
+    linkPlannedAndAtCompletion,
     notStarted: false,
     editing: null,
   };
@@ -1146,9 +1177,11 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
     sort: prefs.sort,
     filters: { query: "", resourceId: "", activityId: "" },
     columns: new Set(prefs.columns),
-    periodDraft: emptyPeriodDraft(pagePresentation.resourceAnalysis.interval),
+    periodDraft: emptyPeriodDraft(pagePresentation.resourceAnalysis.interval, false),
     periodBusy: false,
     periodNotice: null,
+    projectLink: false,
+    projectLinkError: null,
     calendars: [],
     calendarError: null,
     resourceDictionary: [],
@@ -1407,7 +1440,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
         return `<tr data-assignment-period-row data-period-start="${escapeHtml(period.periodStart)}" data-bucket-origin="${escapeHtml(period.origin ?? "IMPORTED")}"${editable ? "" : " data-bucket-editable=\"false\""}><td>${escapeHtml(day(period.periodStart))}</td><td>${escapeHtml(period.units)}</td><td>${unitCell(period.remainingUnits)}</td><td>${escapeHtml(costText(period.cost))}</td><td>${escapeHtml(say(own ? "Manual" : "Imported", own ? "دستی" : "واردشده"))}</td><td class="cp-assignment-period-actions"><button type="button" data-assignment-action="period-edit" data-period-start="${escapeHtml(period.periodStart)}"${editable ? "" : " disabled"}>${escapeHtml(say("Edit", "ویرایش"))}</button><button type="button" data-assignment-action="period-delete" data-period-start="${escapeHtml(period.periodStart)}"${editable && own ? "" : " disabled"} title="${escapeHtml(say("Only a bucket you entered can be deleted here.", "فقط دوره‌ای را می‌توانید اینجا حذف کنید که خودتان وارد کرده‌اید."))}">${escapeHtml(say("Delete", "حذف"))}</button></td></tr>`;
       }).join("")}<tr class="cp-assignment-group-row" data-assignment-period-totals><td>${escapeHtml(say("Total", "جمع"))}</td><td>${escapeHtml(addDecimalText(periods.map((period) => period.units)) ?? "—")}</td><td>${escapeHtml(addDecimalText(periods.map((period) => period.remainingUnits)) ?? "—")}</td><td>${escapeHtml(costText(addDecimalText(periods.map((period) => period.cost))))}</td><td></td><td></td></tr></tbody></table></div>`
       : `<div class="cp-calendar-empty" data-assignment-period-empty>${escapeHtml(say("No time-phased period is stored for this assignment.", "هیچ دورهٔ زمان‌محوری برای این تخصیص ذخیره نشده است."))}</div>`;
-    return `<div data-assignment-panel="spreadsheet" data-bucket-timescale="${escapeHtml(draft.timescale)}" data-bucket-interval="${escapeHtml(draft.interval)}"${curve ? ` data-assignment-curve="${escapeHtml(curve)}"` : ""}>
+    return `<div data-assignment-panel="spreadsheet" data-bucket-timescale="${escapeHtml(draft.timescale)}" data-bucket-interval="${escapeHtml(draft.interval)}" data-project-link-state="${state.projectLink ? "on" : "off"}"${curve ? ` data-assignment-curve="${escapeHtml(curve)}"` : ""}>
       ${heading}
       ${curve ? `<p class="cp-calendar-hint" data-assignment-curve-cell>${escapeHtml(say(`Curve: ${curve}`, `منحنی: ${say("Manual", "دستی")}`))}</p>` : ""}
       ${table}
@@ -1418,9 +1451,10 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
         <label>${escapeHtml(say("Cost", "هزینه"))}<input name="period-cost" value="${escapeHtml(draft.cost)}" inputmode="decimal"${editable ? "" : " disabled"}></label>
         <label>${escapeHtml(say("Timescale", "مقیاس زمانی"))}${timescaleSelect("period-timescale", draft.timescale)}</label>
         <label>${escapeHtml(say("Interval for time-distributed calculations", "بازهٔ محاسبات منابع زمان‌توزیع"))}${timescaleSelect("period-interval", draft.interval)}</label>
-        <label><input type="checkbox" name="period-link"${draft.linkPlannedAndAtCompletion ? " checked" : ""}> ${escapeHtml(say("Link Budgeted or Planned and At Completion for not started activities", "پیوند بودجه‌ای/برنامه‌ای با زمان‌اتمام برای فعالیت‌های شروع‌نشده"))}</label>
+        <label class="cp-bucket-link-state" data-bucket-link-state="${draft.linkPlannedAndAtCompletion ? "on" : "off"}" title="${escapeHtml(say("This option belongs to Project Details, then the Calculations tab, and applies to the whole project.", "این گزینه در جزئیات پروژه و زبانهٔ محاسبات است و بر کل پروژه اعمال می‌شود."))}"><input type="checkbox" name="period-link" disabled${draft.linkPlannedAndAtCompletion ? " checked" : ""}> ${escapeHtml(say("Link Budgeted or Planned and At Completion for not started activities (Project Details, Calculations tab)", "پیوند بودجه‌ای/برنامه‌ای با زمان‌اتمام برای فعالیت‌های شروع‌نشده (جزئیات پروژه، زبانهٔ محاسبات)"))}</label>
         <label><input type="checkbox" name="period-not-started"${draft.notStarted ? " checked" : ""}> ${escapeHtml(say("Activity has not started", "فعالیت شروع نشده است"))}</label>
         <div class="cp-calendar-panel-actions"><button type="submit"${editable && !state.periodBusy ? "" : " disabled"}>${escapeHtml(draft.editing ? say("Save bucket", "ذخیرهٔ دوره") : say("Enter bucket", "ثبت دوره"))}</button>${draft.editing ? `<button type="button" data-assignment-action="period-cancel">${escapeHtml(say("Stop editing", "خروج از ویرایش"))}</button>` : ""}</div>
+        ${state.projectLinkError ? `<p class="cp-calendar-notice" data-bucket-link-error="${escapeHtml(state.projectLinkError)}" role="status">${escapeHtml(say("The project's link option could not be read, so the grid shows it unmarked.", "گزینهٔ پیوند پروژه خوانده نشد؛ به همین دلیل بدون علامت نشان داده می‌شود."))}</p>` : ""}
         ${!editable ? `<p class="cp-calendar-notice" data-bucket-refusal data-code="${escapeHtml(refusal ?? "")}" role="status">${escapeHtml(say(`Buckets finer than the ${draft.interval} interval are not editable.`, `دوره‌های ریزتر از بازهٔ ${draft.interval} قابل ویرایش نیستند.`))}</p>` : ""}
         ${bucketVocabulary ? `<p class="cp-calendar-notice" data-bucket-entry-refusal role="status">${escapeHtml(bucketVocabulary)}</p>` : ""}
       </form>
@@ -1551,7 +1585,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       state.periodNotice = null;
       // Another assignment's bucket inherits the interval the grid is being read at; only
       // the cell itself starts empty.
-      state.periodDraft = { ...emptyPeriodDraft(pagePresentation.resourceAnalysis.interval), ...bucketFormVocabulary(state.periodDraft) };
+      state.periodDraft = { ...emptyPeriodDraft(pagePresentation.resourceAnalysis.interval, state.projectLink), ...bucketFormVocabulary(state.periodDraft) };
       render();
       return;
     }
@@ -1583,7 +1617,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
         : undefined;
       if (!period) return;
       state.periodDraft = {
-        ...emptyPeriodDraft(pagePresentation.resourceAnalysis.interval),
+        ...emptyPeriodDraft(pagePresentation.resourceAnalysis.interval, state.projectLink),
         ...bucketFormVocabulary(state.periodDraft),
         periodStart: period.periodStart,
         units: period.units,
@@ -1597,7 +1631,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       return;
     }
     if (action === "period-cancel") {
-      state.periodDraft = { ...emptyPeriodDraft(pagePresentation.resourceAnalysis.interval), ...bucketFormVocabulary(state.periodDraft) };
+      state.periodDraft = { ...emptyPeriodDraft(pagePresentation.resourceAnalysis.interval, state.projectLink), ...bucketFormVocabulary(state.periodDraft) };
       state.periodNotice = null;
       render();
       return;
@@ -1735,11 +1769,9 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       render();
       return;
     }
-    if (target.name === "period-link") {
-      state.periodDraft.linkPlannedAndAtCompletion = (target as HTMLInputElement).checked;
-      render();
-      return;
-    }
+    // No period-link branch: the box is disabled because the option is the project's own —
+    // Help's "the project option … (Project Details, Calculations tab)" on printed p.52 of 68 —
+    // and loadProjectLink is what refreshes the value the grid mirrors.
     if (target.name === "period-not-started") {
       state.periodDraft.notStarted = (target as HTMLInputElement).checked;
       render();
@@ -1814,7 +1846,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
           render();
           return;
         }
-        state.periodDraft = { ...emptyPeriodDraft(pagePresentation.resourceAnalysis.interval), ...bucketFormVocabulary(state.periodDraft) };
+        state.periodDraft = { ...emptyPeriodDraft(pagePresentation.resourceAnalysis.interval, state.projectLink), ...bucketFormVocabulary(state.periodDraft) };
         state.periodNotice = {
           kind: "ok",
           // PDF p. 248: what arrives in the cell is the assignment's own Unit/Time, which is
@@ -1853,7 +1885,18 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
     render();
   }
 
+  async function loadProjectLink(): Promise<void> {
+    const { link, errorCode } = await loadProjectLinkOption(transport, context);
+    state.projectLink = link;
+    state.projectLinkError = errorCode;
+    // The open form follows the project, so a preview painted before the read finished
+    // cannot leave the user planning a pair the server will not mirror.
+    state.periodDraft.linkPlannedAndAtCompletion = link;
+    render();
+  }
+
   void reload(null);
   void loadCalendars();
   void loadResources();
+  void loadProjectLink();
 }

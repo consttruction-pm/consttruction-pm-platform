@@ -3778,7 +3778,12 @@ class ProjectLifecycleHttpRoutes:
                         "schedule_options",
                         "project_leveling_priority",
                     }
-                    if set(payload) != expected_fields:
+                    # Help Ch.16 printed p.13 of 79 puts the Planned/Budget-At Completion link on
+                    # this tab, so a save may carry it. It stays optional: Tools > Level Resources
+                    # posts the same record without touching the option, and an absent key must
+                    # preserve what the project already stores rather than reset it.
+                    link_field = "link_planned_and_at_completion"
+                    if set(payload) not in (expected_fields, expected_fields | {link_field}):
                         raise ValueError("PROJECT_SCHEDULE_SETTINGS_FIELDS_INVALID")
                     if payload.get("contract_version") != P6_PROJECT_SCHEDULE_SETTINGS_API_VERSION:
                         raise ValueError("INVALID_PROJECT_SCHEDULE_SETTINGS_CONTRACT_VERSION")
@@ -3864,6 +3869,16 @@ class ProjectLifecycleHttpRoutes:
                     if isinstance(raw_priority, bool) or not isinstance(raw_priority, int):
                         raise ValueError("PROJECT_LEVELING_PRIORITY_REQUIRED")
 
+                    if link_field not in payload:
+                        stored = self._p6_schedule_snapshot_api.get_settings(scope, auth_context=auth) or {}
+                        raw_link = bool(stored.get(link_field, False))
+                    else:
+                        raw_link = payload[link_field]
+                        if not isinstance(raw_link, bool):
+                            # A present key that is not the checkbox's own state is a contract
+                            # mistake; "null means keep" would let a caller uncheck it by accident.
+                            raise ValueError("LINK_PLANNED_AND_AT_COMPLETION_MUST_BE_BOOLEAN")
+
                     calendar_id = required_text("project_calendar_id")
                     calendar_version = required_text("project_calendar_version")
                     calendar_system = CalendarSystem(required_text("project_calendar_system"))
@@ -3880,6 +3895,7 @@ class ProjectLifecycleHttpRoutes:
                         project_finish=project_finish,
                         schedule_options=options,
                         project_leveling_priority=raw_priority,
+                        link_planned_and_at_completion=raw_link,
                     )
                     result = self._p6_schedule_snapshot_api.save_settings(
                         scope,
@@ -12601,9 +12617,10 @@ class ProjectLifecycleHttpRoutes:
         No arithmetic happens here. Conversion to the assignment's own Unit/Time, the
         interval refusal, the Planned/Remaining mirror and the *Manual* curve stamp all
         live behind :meth:`P6ResourceWriteAPI.plan_future_bucket`, so a posted cell cannot
-        talk around the rule that grays it in the grid. The Calculations-tab link option
-        and the activity's not-started state arrive on the request rather than being read
-        from a project record: persisting that option is audit decision D6.
+        talk around the rule that grays it in the grid. The Calculations-tab link option is read
+        from the stored project settings rather than from the request - that is audit decision
+        D6, closed by the reader below - while the activity's not-started state still arrives on
+        the request, which the matrix row keeps as its residual.
         """
 
         marker = "/p6/resource-assignment-periods/"
@@ -12640,6 +12657,30 @@ class ProjectLifecycleHttpRoutes:
         scope = BackendScope(context.tenant_id, context.project_id, context.revision)
         timescale = str(payload.get("timescale") or "day")
         interval = str(payload.get("interval") or DEFAULT_TIME_DISTRIBUTED_INTERVAL)
+        # Help Ch.16 printed p.13 of 79 puts the Planned/Remaining mirror on the project's
+        # Calculations tab, and every page that describes the behaviour calls it "the
+        # project-level setting" (pages.txt:12496, :12917, :13020, :13519). The option is
+        # therefore read from the stored settings record rather than from this request: a bucket
+        # write cannot link two series for a project that never opted in, and a project that
+        # opted in keeps the link whatever the grid happens to send. A project with no settings
+        # record has an unmarked checkbox (pages.txt:39734-39736), which is `False`.
+        if "link_planned_and_at_completion" in payload:
+            return self._error(
+                400,
+                "LINK_PLANNED_AND_AT_COMPLETION_IS_A_PROJECT_SETTING",
+                "error.request.invalid",
+            )
+        try:
+            stored_settings = (
+                self._p6_schedule_snapshot_api.get_settings(scope, auth_context=auth)
+                if self._p6_schedule_snapshot_api is not None
+                else None
+            )
+        except ProjectScheduleSettingsPersistenceError as exc:
+            return self._error(400, str(exc) or "P6_RESOURCE_REQUEST_INVALID", "error.request.invalid")
+        link_planned_and_at_completion = bool(
+            (stored_settings or {}).get("link_planned_and_at_completion", False)
+        )
         try:
             if method == "DELETE":
                 # PDF p. 492's "delete": the repository protects a bucket a reference file
@@ -12679,9 +12720,7 @@ class ProjectLifecycleHttpRoutes:
                     remaining_cost=payload.get("remaining_cost"),
                     timescale=timescale,
                     interval=interval,
-                    link_planned_and_at_completion=bool(
-                        payload.get("link_planned_and_at_completion", False)
-                    ),
+                    link_planned_and_at_completion=link_planned_and_at_completion,
                     not_started=bool(payload.get("not_started", False)),
                     auth_context=auth,
                 )

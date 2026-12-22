@@ -124,6 +124,13 @@ export type ProjectScheduleSettings = {
   project_finish: string | null;
   schedule_options: Record<string, unknown>;
   project_leveling_priority: number;
+  /**
+   * Help v26 Ch.16 'Project Details, Calculations tab' (engineering-v26 pages.txt:39727-39736):
+   * "Link Planned or Budget and At Completion for not started activities: When this option is
+   * checked, Budgeted or Planned, Remaining, and At Completion values are set to equal for not
+   * started activities." The server always answers it, so the read model types it as present.
+   */
+  link_planned_and_at_completion: boolean;
 };
 
 export type ProjectScheduleSettingsInput = {
@@ -137,6 +144,12 @@ export type ProjectScheduleSettingsInput = {
   project_finish: string | null;
   schedule_options: Record<string, unknown>;
   project_leveling_priority: number;
+  /**
+   * Optional because a window that edits one project fact must not have to restate the others:
+   * Tools > Level Resources sends only the priority, and the route keeps the stored link option
+   * when the key is absent. Sending it is what Project Details > Calculations does.
+   */
+  link_planned_and_at_completion?: boolean;
 };
 
 export type ProjectCreateMetadata = {

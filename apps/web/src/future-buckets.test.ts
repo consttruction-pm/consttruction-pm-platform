@@ -201,15 +201,20 @@ test("typing a bucket posts the cell unconverted to the plan route", async () =>
   assert.equal(track.posts.length, 1);
   assert.equal(track.posts[0].path, `${BASE}/plan`);
   // "1d" reaches the server as "1d": the Unit/Time conversion is the server's (PDF p. 248).
-  assert.deepEqual(track.posts[0].request, {
+  const sent = track.posts[0].request as Record<string, unknown>;
+  assert.deepEqual(sent, {
     assignment_id: "AS-1",
     period_start: "2026-10-01",
     planned_units: "1d",
     timescale: "week",
     interval: "week",
-    link_planned_and_at_completion: true,
     not_started: true,
   });
+  // The mirror is the project's own setting, so the request must not state it at all
+  // (audit decision D6); the route answers LINK_PLANNED_AND_AT_COMPLETION_IS_A_PROJECT_SETTING
+  // for a caller that tries. deepEqual alone would pass on an undefined-valued key, so the
+  // absence is asserted on its own.
+  assert.equal(Object.hasOwn(sent, "link_planned_and_at_completion"), false);
   assert.equal(typeof track.posts[0].idempotencyKey, "string");
 });
 
