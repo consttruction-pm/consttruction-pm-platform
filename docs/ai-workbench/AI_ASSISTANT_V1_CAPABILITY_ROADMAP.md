@@ -2331,9 +2331,13 @@ the docs: the code commit `171e5445b` (**6** paths,
 - Owner rulings taken 2026-12-22, recorded here because they decide what the next unit is made of. (1) The
   canonical decision plane is the surface the current composition actually serves: the workbench's
   `enterprise_approval_decisions` rows, written by `EnterpriseWorkbenchStore.record_decision`
-  (`enterprise_workbench_http.py:570`) and read back by `.decisions` (`:659`) — revision, idempotency and
-  reason guards in the store (`:582`, `:601`, `:603`), the HTTP contract at
-  `EnterpriseWorkbenchHttpMiddleware` (`:906-919`), and the approvals page in the preview app
+  (`enterprise_workbench_http.py:570`) and read back by `.decisions` (`:659`) — guards that already live in
+  the store: `EXPECTED_REVISION_REQUIRED` (`:582`), the three-verb `DECISION_INVALID` set (`:584`),
+  `DUPLICATE_DECISION` on any replay (`:601`) and `STALE_REVISION` (`:603`). What the store does **not**
+  require is a reason: its field is an optional `comment` (`:608`), so a tool that demands a reason owns that
+  requirement as a CUBI-side extension and must say so, exactly as the delete envelope above owns `reason`
+  against the printed *Click Yes*. The route that serves it is `EnterpriseWorkbenchHttpMiddleware`
+  (`:906-919`), and the preview app's approvals page calls that route
   (`apps/web/src/enterprise/api.ts:294-301`). `portfolio_decision_*` is **not** canonical and is logged as a
   gap, not a gate: nothing under `src/` constructs a `PortfolioDecisionAPI(`. What the plane lacks is
   **composition, not schema** — the four relations already arrive in a deployed database at
@@ -2349,8 +2353,9 @@ the docs: the code commit `171e5445b` (**6** paths,
   dependency, plus the tools. The one thing the plane does **not** supply is a service-level authority call:
   the write gate lives in the middleware (`_require_write` at `:997`, and `approvals` is absent from
   `_ADMIN_KINDS` at `:82`, so `ENTERPRISE_WRITE_ROLES` suffices), not inside `record_decision`, so the tool
-  carries its own `_checked_write_scope` the way `cost.read` and the risk writes do and cites the middleware
-  line as the served privilege — an authority chain one step thinner than `risk.delete`'s, which the record
+  carries its own `_checked_write_scope` (`ai_action_risk_tools.py:1726`, called at six sites) and cites the
+  middleware line as the served privilege — the reads in this surface take the lighter `_checked_scope`
+  (`ai_action_cost_tools.py:152`), which is the difference the register's `side_effect` column already prints — an authority chain one step thinner than `risk.delete`'s, which the record
   above it does hold end-to-end.
   (2) The absent EPPM corpus does not gate the `decision.*` vocabulary: authority stays the six archived corpora, and EPPM is
   recorded as a gap/freeze. (3) Expense writes proceed only where Help covers the write path **and** a
