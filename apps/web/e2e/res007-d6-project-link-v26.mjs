@@ -439,7 +439,9 @@ async function main() {
     const request = params.request ?? {};
     if (!["POST", "PUT", "PATCH"].includes(request.method)) return;
     if (!/\/api\//.test(request.url ?? "")) return;
-    writes.push({ method: request.method, url: request.url, requestId: params.requestId, post: (request.postData ?? "").slice(0, 700) });
+    // The settings body carries the whole schedule-options payload, so a shorter cap truncates the JSON
+    // the scenarios parse: run 51037722509 died on "Unterminated string in JSON at position 700".
+    writes.push({ method: request.method, url: request.url, requestId: params.requestId, post: (request.postData ?? "").slice(0, 4000) });
   });
   page.cdp.on("Network.responseReceived", (params) => {
     const response = params.response ?? {};
@@ -544,10 +546,10 @@ async function main() {
     });
 
     await scenario("05", "a typed bucket mirrors into the other field with no link key on the request", async () => {
-      // Re-open the panel from a clean form so the mirror is observed on a fresh cell, the way the module
-      // repainted it when the user switched tabs (Help p.52's "as you type" is the preview, the store is
-      // the server's answer to the single planned value).
-      await selectTab(page, "general", "[data-assignment-form]");
+      // Re-opening the spreadsheet tab is what re-reads the project option (the tab handler's own
+      // loadProjectLink), so the cell below is typed against the panel's current view of the mark.
+      // Help p.52's "as you type" is the preview; the stored pair is the server's answer to the single
+      // planned value the request carries.
       await selectTab(page, "spreadsheet", "[data-assignment-panel='spreadsheet'] [data-assignment-period-form]");
       await waitForPanelLink(page, "on");
       const { request, preview, state } = await typeBucket(page, {
