@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
@@ -26,6 +26,12 @@ from .administration_persistence import (
     DictionaryEntry,
     base_currency_projection,
     consent_notice_projection,
+)
+from .administration_scope import (
+    APPLICATION_SCOPE_PROJECT_ID,
+    SCOPE_APPLICATION,
+    is_application_scope,
+    resolve_preferences,
 )
 from .exception_sites import (
     ExceptionSite,
@@ -212,8 +218,102 @@ class AdministrationApplicationService:
         project_id: str,
         context: AuthorizationContext,
     ) -> AdministrationPreferences:
+        return self.preferences_scoped(
+            tenant_id=tenant_id, project_id=project_id, context=context
+        )[0]
+
+    def preferences_scoped(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+    ) -> tuple[AdministrationPreferences, str]:
+        """The row that answers for a project, plus the tier it came from.
+
+        G57535-02 ch. 12 printed p. 3 of 49 (the same paragraph prints on G57530-01 §4 administration
+        chunk 36, its own footer "Page 1 of 7") calls the dialog's contents "application-wide parameters
+        and values that apply to all projects", and the paragraph after it says the dialog is where a user
+        "check[s] the defaults that have been defined". CUBI keys the row on (tenant, project), which is
+        the divergence D-711 left open, so the resolution is the printed order: the project's own row, else
+        the tenant's application-wide row, else the shipped defaults. ``resolve_preferences`` is that order
+        in one place, shared with the five tab policies, so the number a save is checked against is the
+        number the tab shows.
+        """
+
         self._check(context, tenant_id, project_id, Permission.PROJECT_READ)
-        return self.store.read_preferences(tenant_id, project_id)
+        record, scope = resolve_preferences(self.store, tenant_id, project_id)
+        if scope == SCOPE_APPLICATION:
+            # The values answer for the project; the lock does not. ``write_preferences``
+            # compares ``expected_revision`` against the row this project owns, so a read that
+            # hands back the application row's revision would leave the dialog sending a number
+            # its own save must conflict on - and before this tier existed a project with no row
+            # always read revision 0 from the defaults record. The DTO therefore keeps the
+            # project's own revision and names the tier the values came from.
+            record = replace(record, revision=self.store.read_preferences(tenant_id, project_id).revision)
+        return record, scope
+
+    def application_preferences(
+        self, *, tenant_id: str, context: AuthorizationContext
+    ) -> tuple[AdministrationPreferences, str]:
+        """The tenant's application-wide row on its own, which is what a project without one inherits.
+
+        The printed page opens the row to everyone - "While all users can view these settings" - and
+        reserves the edit for a privilege, so viewing costs the same read the session already holds for the
+        project it has open, and the tenant is compared explicitly because the row belongs to the tenant
+        rather than to that project. ``_check``'s scope equality cannot be used for the row itself: the
+        reserved key is deliberately not a project a session can open.
+        """
+
+        self._check(
+            context, context.tenant_id, context.project_id, Permission.PROJECT_READ
+        )
+        if context.tenant_id != tenant_id:
+            raise AdministrationAuthorizationError("CROSS_SCOPE_ACCESS")
+        return resolve_preferences(
+            self.store, tenant_id, APPLICATION_SCOPE_PROJECT_ID
+        )
+
+    def update_application_preferences(
+        self,
+        preferences: AdministrationPreferences,
+        *,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> AdministrationPreferences:
+        """Write the tenant's application-wide row.
+
+        ch. 12 printed p. 3 of 49 gives the edit to an application administrator ("only a user [with]
+        special security privileges [can] edit them", then "Application administrators use the Admin
+        Preferences dialog box to establish default settings"). In CUBI that privilege already exists and is
+        already global: ``global.edit_admin_preferences``, the same key the project row costs, spent by the
+        API layer before this call. The coarse answer stays ``project.admin`` inside the session's own
+        project because the platform has no account type between a project member and the platform owner -
+        the mapping is recorded as a documented divergence rather than a new permission token.
+
+        The view-currency check the project path runs is skipped here on purpose: Admin, Currencies rows are
+        keyed on (tenant, project) in CUBI, so an application-wide row has no currency list to be a member
+        of, and an administrator choosing a view currency is a per-project act.
+        """
+
+        if not is_application_scope(preferences.project_id):
+            raise AdministrationPersistenceError("INVALID_ADMIN_PROJECT")
+        self._check(
+            context, context.tenant_id, context.project_id, Permission.PROJECT_ADMIN
+        )
+        if preferences.tenant_id != context.tenant_id:
+            raise AdministrationAuthorizationError("CROSS_SCOPE_ACCESS")
+        if actor_id != context.user_id:
+            raise AdministrationAuthorizationError("ADMIN_ACTOR_MISMATCH")
+        with self.transaction_manager.transaction():
+            return self.store.write_preferences(
+                preferences,
+                expected_revision=expected_revision,
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+            )
 
     def update_preferences(
         self,

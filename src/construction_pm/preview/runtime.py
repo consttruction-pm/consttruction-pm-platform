@@ -2100,6 +2100,9 @@ def open_preview_runtime(
         cost_accounts=repositories.cost_accounts,
         obs_nodes=repositories.obs_nodes,
         access=project_access,
+        # Same store, same tab: the served preview bounds a register create with the application-wide
+        # ID Lengths row so what a witness measures here is what production enforces.
+        id_lengths=id_lengths_policy,
     )
     lifecycle_api = ProjectLifecycleAPI(lifecycle_service)
 

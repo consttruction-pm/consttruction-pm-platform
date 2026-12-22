@@ -56,6 +56,14 @@ const RIGHT_FAMILIES = [
   "standard-reports", "tools", "activity", "critical-check", "schedule",
 ];
 const LEFT_FAMILIES = ["navigation", "project", "planning", "resources-cost", "information", "administration"];
+// CB-62b: the five right-rail families Help v26 Ch.2 closes with "By default, this toolbar is not displayed."
+// (pages.txt:4106 Administrator, :4300 Dictionaries, :5039 Find, :5475 Publish, :5520 Reports). The chapter prints
+// the sentence a sixth time for its Action toolbar (:4034), which is not CUBI's "action" family: Help's Action
+// icons are Import / Export / Check In / Check Out under project-tools and tools, while CUBI's action family
+// carries its own rail toggles (assistant, comments, notebook, record details). The registry states the same
+// list as defaultVisible: false and workspace-toolbar-rails.test.ts re-measures it from the corpus, so this
+// witness cannot drift from the product it drives.
+const FIRST_RUN_HIDDEN = ["administrator", "dictionaries", "find", "publish", "standard-reports"];
 
 function log(message) {
   process.stdout.write(`${message}\n`);
@@ -325,6 +333,33 @@ async function openCustomize(page) {
   await sleep(300);
 }
 
+// The five absent toolbars stay listed in Customize Toolbars, unchecked, and checking a row is the only way
+// back onto the rail while the View menu still carries eleven legacy rows (booked as CB-64). Each read is a
+// fresh query because the dialog rebuilds its body on every apply.
+//
+// Callers other than the first-run scenario may arrive with the toolbar already on the rail - an earlier
+// scenario showed it and the choice is stored per user - so an already-checked row is accepted only when the
+// rail agrees with the dialog. Run 51182415229 pressed the row on the strength of a precondition that only the
+// first run can promise, and died asking `administrator` to be unchecked long after it had been shown.
+async function showHiddenFamilies(page, familyIds) {
+  await openCustomize(page);
+  for (const familyId of familyIds) {
+    const row = `[data-tool-customize-family="${familyId}"] .cp-tool-customize-check`;
+    await scrollToElement(page, `[data-tool-customize-family="${familyId}"]`);
+    const checked = await page.evaluate(`document.querySelector(${JSON.stringify(row)})?.getAttribute("aria-checked") ?? null`);
+    if (checked === "true") {
+      assert(await familyVisible(page, familyId), `${familyId} is checked in Customize Toolbars but absent from the rail`);
+      continue;
+    }
+    assert(checked === "false", `${familyId} is listed in neither state in Customize Toolbars: ${checked}`);
+    await page.realClick(row);
+    await sleep(350);
+    assert(await familyVisible(page, familyId), `${familyId} never reached the rail from Customize Toolbars`);
+  }
+  await page.evaluate(`document.querySelector("dialog[data-tool-customize-dialog] [data-tool-customize-close]").click()`);
+  await sleep(300);
+}
+
 async function main() {
   // CB-55: one boot for both shapes. ensurePreview attaches when CUBI_PREVIEW_URL names a preview and otherwise
   // starts a managed runtime with its own temp database, which is what line5-browser-witness.yml requires - it
@@ -369,13 +404,29 @@ async function main() {
 
     // ---------------------------------------------------------------- rails
     let measure = await railsMeasure(page);
-    assert(measure.right.families.length === 18, `right rail renders ${measure.right.families.length} families`);
-    assert(JSON.stringify(measure.right.families) === JSON.stringify(RIGHT_FAMILIES), `right family order is ${measure.right.families.join(",")}`);
+    const painted = RIGHT_FAMILIES.length - FIRST_RUN_HIDDEN.length;
+    assert(measure.right.families.length === painted, `a first-run right rail renders ${measure.right.families.length} families, expected ${painted}`);
+    assert(JSON.stringify(measure.right.families) === JSON.stringify(RIGHT_FAMILIES.filter((id) => !FIRST_RUN_HIDDEN.includes(id))), `first-run right family order is ${measure.right.families.join(",")}`);
     assert(measure.left.families.length === 6, `left rail renders ${measure.left.families.length} families`);
-    assert(measure.right.addRemove === 18 && measure.left.addRemove === 6, "every family must end with an Add or Remove control");
-    assert(measure.buttonCount > 40, `both rails expose real commands (${measure.buttonCount})`);
+    assert(measure.right.addRemove === painted && measure.left.addRemove === 6, "every painted family must end with an Add or Remove control");
     assert(measure.focusableButtons === measure.buttonCount, "every toolbar button is keyboard focusable");
     assert(!measure.pageOverflow, "the workspace must not overflow horizontally");
+    await capture(page, "rails-first-run-1366x768-en");
+    record("a first-run workspace paints the thirteen toolbars Ch.2 displays and none of the five it hides", {
+      painted: measure.right.families.length,
+      absent: FIRST_RUN_HIDDEN,
+      left: measure.left.families.length,
+    });
+
+    // The rest of the walk covers every family, so the five have to come back the way a user brings them back.
+    await showHiddenFamilies(page, FIRST_RUN_HIDDEN);
+    measure = await railsMeasure(page);
+    assert(measure.right.families.length === 18, `Customize Toolbars restored ${measure.right.families.length} right families`);
+    record("Customize Toolbars shows the five hidden toolbars back onto the rail", { painted: measure.right.families.length, shown: FIRST_RUN_HIDDEN });
+
+    assert(JSON.stringify(measure.right.families) === JSON.stringify(RIGHT_FAMILIES), `right family order is ${measure.right.families.join(",")}`);
+    assert(measure.right.addRemove === 18 && measure.left.addRemove === 6, "every family must end with an Add or Remove control");
+    assert(measure.buttonCount > 40, `both rails expose real commands (${measure.buttonCount})`);
     await capture(page, "rails-both-1366x768-en");
     record("both independent rails render with the eighteen right families and an Add or Remove control per family", measure.right);
 
@@ -605,7 +656,7 @@ async function main() {
     await sleep(600);
     await page.evaluate(`document.querySelector("dialog[data-tool-customize-dialog] [data-tool-customize-close]").click()`);
     await sleep(300);
-    assert(await page.evaluate(`document.querySelectorAll('[data-tool-rail="right"] [data-tool-family]').length === 18`), "Reset All did not restore eighteen right families");
+    assert(await page.evaluate(`document.querySelectorAll('[data-tool-rail="right"] [data-tool-family]').length === ${painted}`), "Reset All did not return the rail to Ch.2's first run");
     record("Reset All Toolbars restores every predefined family and layout");
 
     // -------------------------------------------------------- custom toolbar
@@ -739,7 +790,7 @@ async function main() {
     // Three claims, one per clause of Help's sentence: the predefined families came back,
     // the reset left the custom toolbar's own content alone, and the hidden state - the
     // user's choice rather than a P6 Professional setting - survived with it.
-    assert(rightAfterReset === 18, `Reset All did not restore the eighteen predefined right families: ${rightAfterReset}`);
+    assert(rightAfterReset === painted, `Reset All did not return the rail to Ch.2's first run of ${painted} right families: ${rightAfterReset}`);
     assert(stayedHidden.checked === "false" && !stayedHidden.onDock, `Reset All displayed a hidden custom toolbar: ${JSON.stringify(stayedHidden)}`);
     assert(JSON.stringify(heldAfter) === JSON.stringify(heldBefore), `Reset All changed what the custom toolbar holds: ${JSON.stringify({ heldBefore, heldAfter })}`);
     record("Reset All Toolbars restores the predefined toolbars and leaves a hidden custom toolbar alone", {
@@ -748,6 +799,13 @@ async function main() {
       rightAfterReset,
       stayedHidden,
     });
+
+    // CB-62b: the same reset took the five Ch.2 toolbars off the rail again, which is the second half of "factory
+    // defaults". Showing them a second time proves the path is repeatable, then the walk continues on eighteen.
+    await showHiddenFamilies(page, FIRST_RUN_HIDDEN);
+    const repainted = await page.evaluate(`document.querySelectorAll('[data-tool-rail="right"] [data-tool-family]').length`);
+    assert(repainted === 18, `the five toolbars did not come back after Reset All: ${repainted}`);
+    record("Reset All returns the five Ch.2 toolbars to absent and Customize Toolbars shows them again", { rightAfterReset, repainted });
 
     // Delete the custom toolbar from the rail context menu.
     await scrollToElement(page, '[data-tool-rail="right"] [data-tool-rail-menu]');
@@ -779,13 +837,18 @@ async function main() {
     }))()`);
     assert(!plannerState.customInDock, "another user inherited a custom toolbar");
     assert(plannerState.printVisible, "another user did not receive the default toolbars");
-    assert(plannerState.rightCount === 18, `another user sees ${plannerState.rightCount} right families`);
+    // CB-62b: a second user gets Chapter 2's own first run, not the first user's shown rail - per-user isolation
+    // covers the five toolbars Help hides as much as it covers custom toolbars.
+    assert(plannerState.rightCount === painted, `another user sees ${plannerState.rightCount} right families, expected Ch.2's first run of ${painted}`);
     record("toolbar configuration is isolated per user", plannerState);
 
     // Viewer permission restrictions.
     await logout(page);
     await login(page, "viewer");
     await setLanguage(page, "en");
+    // CB-62b: the viewer's rail starts at Ch.2's first run, which leaves the Administrator toolbar off screen, so
+    // the witness shows it the way Help's own chapter describes before it can open the family's menu.
+    await showHiddenFamilies(page, ["administrator"]);
     await openFamilyMenu(page, "administrator");
     const viewerAdmin = await page.evaluate(`(() => {
       const item = document.querySelector('.cp-tool-menu [data-tool-command="admin.permissions"]');
@@ -879,6 +942,9 @@ async function main() {
     await capture(page, "rails-baseline-command");
     record("the Baselines rail command reaches the stored-baseline and capture surface", baselineSurface);
 
+    // CB-62b: this writer also starts at Ch.2's first run. All five toolbars are shown here because the RTL and
+    // viewport walks below count eighteen right families, the shape the ledger and matrix cite.
+    await showHiddenFamilies(page, FIRST_RUN_HIDDEN);
     await scrollToElement(page, '[data-tool-family="administrator"] [data-tool-command-id="enterprise.security"]');
     await page.realClick('[data-tool-family="administrator"] [data-tool-command-id="enterprise.security"]');
     await page.waitFor(`document.querySelector(".cp-p6-workspace")?.dataset.activeMenu === "administration"`, "Security Profiles opens Administration", 12000);

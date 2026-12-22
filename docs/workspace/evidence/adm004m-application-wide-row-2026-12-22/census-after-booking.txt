@@ -1,0 +1,228 @@
+root .
+scanned files 46 | cites 592 | markdown code-span mentions skipped 83
+  NO-QUOTE       189
+  NOT-IN-CORPUS  144
+  AGREE          118
+  ANCHOR-AGREE   117
+  GROUP          24
+
+GROUP           src/construction_pm/scenario_merge.py:52 cites p.22 | you will have to manually delete them from the source projec | hits l33870:p113/187 | owner src/construction_pm/scenario_merge.py:52 p.113
+GROUP           src/construction_pm/scenario_merge.py:52 cites p.23 | you will have to manually delete them from the source projec | hits l33870:p113/187 | owner src/construction_pm/scenario_merge.py:52 p.113
+GROUP           src/construction_pm/scenario_merge.py:52 cites p.25 | you will have to manually delete them from the source projec | hits l33870:p113/187 | owner src/construction_pm/scenario_merge.py:52 p.113
+GROUP           src/construction_pm/scenario_merge.py:2374 cites p.22 | We suggest opening and scheduling the source project after m | hits l15576:p23/61 | owner src/construction_pm/scenario_merge.py:2372 p.23
+GROUP           src/construction_pm/scenario_merge.py:2375 cites p.22 | We suggest opening and scheduling the source project after m | hits l15576:p23/61 | owner src/construction_pm/scenario_merge.py:2372 p.23
+GROUP           tests/test_scenario_merge.py:463 cites p.25 | You will also need superuser access to the source project | hits l15467:p21/61 | owner tests/test_scenario_merge.py:463 p.21
+GROUP           tests/test_scenario_merge.py:915 cites p.22 | We suggest opening and scheduling the source project after m | hits l15576:p23/61 | owner tests/test_scenario_merge.py:910 p.23
+GROUP           tests/test_scenario_merge.py:915 cites p.22 | We suggest opening and scheduling the source project after m | hits l15576:p23/61 | owner tests/test_scenario_merge.py:910 p.23
+GROUP           tests/test_scenario_merge.py:1787 cites p.21 | You do not have super user privileges to both the source pro | hits l15687:p25/61 | owner tests/test_scenario_merge.py:1787 p.25
+GROUP           apps/web/src/scenario-difference-report.ts:8 cites p.20 | Display: Reflection Differences: Displays a menu that permit | hits l33859:p113/187 | owner apps/web/src/scenario-difference-report.ts:6 p.113
+GROUP           apps/web/src/scenario-merge-dialog.ts:446 cites p.113 | We suggest opening and scheduling the source project after m | hits l15576:p23/61 | owner apps/web/src/scenario-merge-dialog.ts:444 p.23
+GROUP           apps/web/e2e/projects-scenario-e2e.mjs:1854 cites p.113 hint/of 187 | Q. What happens when there are duplicate records for resourc | hits l15689:p25/61 | owner apps/web/e2e/projects-scenario-e2e.mjs:1852 p.25
+GROUP           apps/web/e2e/projects-scenario-e2e.mjs:2418 cites p.20 | copy, select all, find, find next, print preview, expand all | hits l33860:p113/187 | owner apps/web/e2e/projects-scenario-e2e.mjs:2416 p.113
+GROUP           apps/web/e2e/projects-scenario-e2e.mjs:2596 cites p.114 | as you would like the information to be displayed in the pri | hits l15438:p20/61 | owner apps/web/e2e/projects-scenario-e2e.mjs:2595 p.20
+GROUP           docs/audit/fix-log-scenario.md:456 cites p.24 | need superuser access to the source project | hits l15468:p21/61 | owner docs/audit/fix-log-scenario.md:457 p.21
+GROUP           docs/audit/fix-log-scenario.md:458 cites p.25 | need superuser access to the source project | hits l15468:p21/61 | owner docs/audit/fix-log-scenario.md:457 p.21
+GROUP           docs/audit/fix-log-scenario.md:705 cites p.113 hint/of 187 | Printing a reflection difference report | hits l573:p1/3, l15431:p20/61, l41518:p48/79 | owner docs/audit/fix-log-scenario.md:705 p.20
+GROUP           docs/audit/fix-log-scenario.md:1096 cites p.24 | We suggest opening and scheduling the source project after m | hits l15576:p23/61 | owner docs/audit/fix-log-scenario.md:1099 p.23
+GROUP           docs/audit/fix-log-scenario.md:1096 cites p.25 | We suggest opening and scheduling the source project after m | hits l15576:p23/61 | owner docs/audit/fix-log-scenario.md:1099 p.23
+GROUP           docs/audit/fix-log-scenario.md:1099 cites p.22 | We suggest opening and scheduling the source project after m | hits l15576:p23/61 | owner docs/audit/fix-log-scenario.md:1099 p.23
+GROUP           docs/audit/fix-log-scenario.md:1287 cites p.112 | if there are any changes to merge | hits l15435:p20/61, l15486:p21/61 | owner docs/audit/fix-log-scenario.md:1289 p.20
+GROUP           docs/audit/fix-log-scenario.md:1288 cites p.113 | if there are any changes to merge | hits l15435:p20/61, l15486:p21/61 | owner docs/audit/fix-log-scenario.md:1289 p.20
+GROUP           docs/audit/fix-log-scenario.md:1288 cites p.25 | if there are any changes to merge | hits l15435:p20/61, l15486:p21/61 | owner docs/audit/fix-log-scenario.md:1289 p.20
+GROUP           docs/audit/fix-log-scenario.md:1315 cites p.112 | Select All: Marks all check boxes | hits l33855:p113/187 | owner docs/audit/fix-log-scenario.md:1315 p.113
+
+=== v2r (SC-21 pairing, range test repaired) — isolates the judge defect ===
+scanned files 46 | cites 592
+  NO-QUOTE       233
+  NOT-IN-CORPUS  150
+  AGREE          135
+  DISAGREE       49
+  OTHER-DOC      24
+  AMBIGUOUS      1
+
+=== v2 (window-first pairing) over the same tree ===
+scanned files 46 | cites 592 | markdown code-span mentions skipped 83
+  NO-QUOTE       233
+  AGREE          161
+  NOT-IN-CORPUS  150
+  OTHER-DOC      24
+  DISAGREE       24
+
+=== class changes, per cite (179 of 592) ===
+NO-QUOTE        -> ANCHOR-AGREE    56
+AGREE           -> ANCHOR-AGREE    30
+NOT-IN-CORPUS   -> ANCHOR-AGREE    17
+OTHER-DOC       -> AGREE           12
+AGREE           -> GROUP           12
+AGREE           -> NOT-IN-CORPUS   10
+DISAGREE        -> GROUP           8
+OTHER-DOC       -> ANCHOR-AGREE    7
+DISAGREE        -> ANCHOR-AGREE    7
+AGREE           -> NO-QUOTE        6
+DISAGREE        -> NO-QUOTE        5
+OTHER-DOC       -> GROUP           4
+DISAGREE        -> AGREE           3
+OTHER-DOC       -> NO-QUOTE        1
+DISAGREE        -> NOT-IN-CORPUS   1
+
+  AGREE          -> ANCHOR-AGREE   apps/web/e2e/projects-scenario-e2e.mjs:1591 cites p.20 | v3 evidence 'corpus 15418-15424' | hits l15418:p20/61, l15424:p20/61
+  AGREE          -> ANCHOR-AGREE   apps/web/src/scenario-api.ts:259 cites p.20 | v3 evidence 'corpus 15422-15424' | hits l15422:p20/61, l15424:p20/61
+  AGREE          -> ANCHOR-AGREE   apps/web/src/scenario-difference-report.ts:68 cites p.113 | v3 evidence 'corpus 33849' | hits l33849:p113/187, l33849:p113/187
+  AGREE          -> ANCHOR-AGREE   apps/web/src/scenario-merge-dialog.test.ts:411 cites p.22 | v3 evidence 'corpus 15510-15513' | hits l15510:p22/61, l15513:p22/61
+  AGREE          -> ANCHOR-AGREE   apps/web/src/scenario-merge-dialog.test.ts:809 cites p.23 | v3 evidence 'corpus 15570-15571' | hits l15570:p23/61, l15571:p23/61
+  AGREE          -> ANCHOR-AGREE   apps/web/src/scenario-merge-dialog.test.ts:1147 cites p.21 | v3 evidence 'corpus 15486-15487' | hits l15486:p21/61, l15487:p21/61
+  AGREE          -> ANCHOR-AGREE   apps/web/src/scenario-merge-dialog.test.ts:1149 cites p.22 | v3 evidence 'corpus 15534-15536' | hits l15534:p22/61, l15536:p22/61
+  AGREE          -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:454 cites p.25 | v3 evidence 'at line 15690' | hits l15690:p25/61, l15690:p25/61
+  AGREE          -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:987 cites p.25 | v3 evidence 'at 15684-15687' | hits l15684:p25/61, l15687:p25/61
+  AGREE          -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1065 cites p.23 | v3 evidence 'at 15563-15566' | hits l15563:p23/61, l15566:p23/61
+  AGREE          -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1266 cites p.22 | v3 evidence 'at 15508-15509' | hits l15508:p22/61, l15509:p22/61
+  AGREE          -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1286 cites p.21 | v3 evidence '(15492-15493)' | hits l15492:p21/61, l15493:p21/61
+  AGREE          -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1288 cites p.21 | v3 evidence '(15466-15470)' | hits l15466:p21/61, l15470:p21/61
+  AGREE          -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1290 cites p.21 | v3 evidence '(15486)' | hits l15486:p21/61, l15486:p21/61
+  AGREE          -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1457 cites p.19 | v3 evidence 'corpus 15383-15385' | hits l15383:p19/61, l15385:p19/61
+  AGREE          -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1469 cites p.20 | v3 evidence 'corpus 15411-15414' | hits l15411:p20/61, l15414:p20/61
+  AGREE          -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1480 cites p.22 | v3 evidence 'corpus 15510-15513' | hits l15510:p22/61, l15513:p22/61
+  AGREE          -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1494 cites p.23 | v3 evidence 'corpus 15570-15571' | hits l15570:p23/61, l15571:p23/61
+  AGREE          -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:2955 cites p.114 | v3 evidence 'corpus 33900-33902' | hits l33900:p114/187, l33902:p114/187
+  AGREE          -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:3045 cites p.113 | v3 evidence 'corpus 33885-33887' | hits l33885:p113/187, l33887:p113/187
+  AGREE          -> ANCHOR-AGREE   src/construction_pm/scenario_api.py:8 cites p.19 | v3 evidence 'corpus 15383-15456' | hits l15383:p19/61, l15456:p21/61
+  AGREE          -> ANCHOR-AGREE   src/construction_pm/scenario_merge.py:34 cites p.25 | v3 evidence 'corpus 15694-15695' | hits l15694:p25/61, l15695:p25/61
+  AGREE          -> ANCHOR-AGREE   src/construction_pm/scenario_merge.py:35 cites p.113 | v3 evidence 'corpus 33881' | hits l33881:p113/187, l33881:p113/187
+  AGREE          -> ANCHOR-AGREE   src/construction_pm/scenario_merge.py:455 cites p.21 | v3 evidence 'at 15469-15470' | hits l15469:p21/61, l15470:p21/61
+  AGREE          -> ANCHOR-AGREE   src/construction_pm/scenario_merge.py:456 cites p.25 | v3 evidence 'at 15684' | hits l15684:p25/61, l15684:p25/61
+  AGREE          -> ANCHOR-AGREE   src/construction_pm/scenario_merge.py:699 cites p.24 | v3 evidence 'at 15657-15658' | hits l15657:p24/61, l15658:p24/61
+  AGREE          -> ANCHOR-AGREE   src/construction_pm/scenario_repository.py:209 cites p.25 | v3 evidence 'corpus 15694-15695' | hits l15694:p25/61, l15695:p25/61
+  AGREE          -> ANCHOR-AGREE   tests/test_scenario_merge.py:978 cites p.22 | v3 evidence 'corpus 15534-15536' | hits l15534:p22/61, l15536:p22/61
+  AGREE          -> ANCHOR-AGREE   tests/test_scenario_merge.py:980 cites p.25 | v3 evidence 'corpus 15698-15699' | hits l15698:p25/61, l15699:p25/61
+  AGREE          -> ANCHOR-AGREE   tests/test_scenario_service.py:484 cites p.19 | v3 evidence 'corpus 15384-15385' | hits l15384:p19/61, l15385:p19/61
+  DISAGREE       -> AGREE          apps/web/e2e/projects-scenario-e2e.mjs:1409 cites p.22 | v3 evidence 'By default, if there are any activities with' | hits l15508:p22/61
+  DISAGREE       -> AGREE          apps/web/e2e/projects-scenario-e2e.mjs:2014 cites p.22 | v3 evidence 'By default, if there are any activities with' | hits l15508:p22/61
+  DISAGREE       -> AGREE          src/construction_pm/scenario_merge.py:57 cites p.21 | v3 evidence 'Changes you make to the following fields in ' | hits l15471:p21/61
+  DISAGREE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:988 cites p.24 | v3 evidence 'at 15645-15658' | hits l15645:p24/61, l15658:p24/61
+  DISAGREE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1062 cites p.22 | v3 evidence 'corpus 15542-15544' | hits l15542:p22/61, l15544:p22/61
+  DISAGREE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1170 cites p.22 | v3 evidence 'corpus 15540-15547' | hits l15540:p22/61, l15547:p22/61
+  DISAGREE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1271 cites p.19 | v3 evidence '(15355)' | hits l15355:p19/61, l15355:p19/61
+  DISAGREE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1271 cites p.20 | v3 evidence 'at 15418-15424' | hits l15418:p20/61, l15424:p20/61
+  DISAGREE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1311 cites p.112 | v3 evidence 'corpus 33836-33838' | hits l33836:p112/187, l33838:p112/187
+  DISAGREE       -> ANCHOR-AGREE   src/construction_pm/scenario_merge.py:35 cites p.22 | v3 evidence 'corpus 15534-15536' | hits l15534:p22/61, l15536:p22/61
+  DISAGREE       -> GROUP          apps/web/e2e/projects-scenario-e2e.mjs:2418 cites p.20 | v3 evidence 'copy, select all, find, find next, print pre' | hits l33860:p113/187
+  DISAGREE       -> GROUP          docs/audit/fix-log-scenario.md:1099 cites p.22 | v3 evidence 'We suggest opening and scheduling the source' | hits l15576:p23/61
+  DISAGREE       -> GROUP          docs/audit/fix-log-scenario.md:1315 cites p.112 | v3 evidence 'Select All: Marks all check boxes' | hits l33855:p113/187
+  DISAGREE       -> GROUP          src/construction_pm/scenario_merge.py:2374 cites p.22 | v3 evidence 'We suggest opening and scheduling the source' | hits l15576:p23/61
+  DISAGREE       -> GROUP          src/construction_pm/scenario_merge.py:2375 cites p.22 | v3 evidence 'We suggest opening and scheduling the source' | hits l15576:p23/61
+  DISAGREE       -> GROUP          tests/test_scenario_merge.py:915 cites p.22 | v3 evidence 'We suggest opening and scheduling the source' | hits l15576:p23/61
+  DISAGREE       -> GROUP          tests/test_scenario_merge.py:915 cites p.22 | v3 evidence 'We suggest opening and scheduling the source' | hits l15576:p23/61
+  DISAGREE       -> GROUP          tests/test_scenario_merge.py:1787 cites p.21 | v3 evidence 'You do not have super user privileges to bot' | hits l15687:p25/61
+  DISAGREE       -> NO-QUOTE       docs/audit/fix-log-scenario.md:1255 cites p.20 | v3 evidence '' | hits 
+  DISAGREE       -> NO-QUOTE       docs/audit/fix-log-scenario.md:1317 cites p.112 | v3 evidence '' | hits 
+  DISAGREE       -> NO-QUOTE       docs/audit/fix-log-scenario.md:1317 cites p.112 | v3 evidence '' | hits 
+  DISAGREE       -> NO-QUOTE       docs/audit/fix-log-scenario.md:1317 cites p.112 | v3 evidence '' | hits 
+  DISAGREE       -> NO-QUOTE       docs/audit/fix-log-scenario.md:1317 cites p.112 | v3 evidence '' | hits 
+  DISAGREE       -> NOT-IN-CORPUS  src/construction_pm/scenario_merge.py:1458 cites p.22 | v3 evidence '' | hits 
+  NO-QUOTE       -> ANCHOR-AGREE   apps/web/e2e/projects-scenario-e2e.mjs:377 cites p.20 | v3 evidence 'corpus 15418-15424' | hits l15418:p20/61, l15424:p20/61
+  NO-QUOTE       -> ANCHOR-AGREE   apps/web/src/scenario-api.ts:858 cites p.20 | v3 evidence 'corpus 15420-15424' | hits l15420:p20/61, l15424:p20/61
+  NO-QUOTE       -> ANCHOR-AGREE   apps/web/src/scenario-copy-baselines-dialog.ts:4 cites p.20 | v3 evidence 'corpus 15418-15424' | hits l15418:p20/61, l15424:p20/61
+  NO-QUOTE       -> ANCHOR-AGREE   apps/web/src/scenario-merge-dialog.ts:111 cites p.22 | v3 evidence 'corpus 15508-15509' | hits l15508:p22/61, l15509:p22/61
+  NO-QUOTE       -> ANCHOR-AGREE   apps/web/src/scenario-merge-dialog.ts:518 cites p.21 | v3 evidence 'corpus 15486-15487' | hits l15486:p21/61, l15487:p21/61
+  NO-QUOTE       -> ANCHOR-AGREE   apps/web/src/scenario-merge-dialog.ts:519 cites p.113 | v3 evidence 'corpus 33852-33854' | hits l33852:p113/187, l33854:p113/187
+  NO-QUOTE       -> ANCHOR-AGREE   apps/web/src/scenario-merge-dialog.ts:520 cites p.22 | v3 evidence 'corpus 15534-15536' | hits l15534:p22/61, l15536:p22/61
+  NO-QUOTE       -> ANCHOR-AGREE   apps/web/src/scenario-merge-dialog.ts:522 cites p.25 | v3 evidence 'corpus 15698-15699' | hits l15698:p25/61, l15699:p25/61
+  NO-QUOTE       -> ANCHOR-AGREE   apps/web/src/scenario-merge-dialog.ts:883 cites p.25 | v3 evidence 'at 15689-15691' | hits l15689:p25/61, l15691:p25/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:701 cites p.21 | v3 evidence 'at 15468' | hits l15468:p21/61, l15468:p21/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1323 cites p.21 | v3 evidence 'at 15466-15470' | hits l15466:p21/61, l15470:p21/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1323 cites p.25 | v3 evidence 'at 15687' | hits l15687:p25/61, l15687:p25/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1370 cites p.25 | v3 evidence 'at 15687' | hits l15687:p25/61, l15687:p25/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1376 cites p.113 | v3 evidence 'at 33852-33854' | hits l33852:p113/187, l33854:p113/187
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1395 cites p.22 | v3 evidence 'corpus 15542' | hits l15542:p22/61, l15542:p22/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1424 cites p.22 | v3 evidence 'at 15508' | hits l15508:p22/61, l15508:p22/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1447 cites p.19 | v3 evidence 'corpus 15383-15385' | hits l15383:p19/61, l15385:p19/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1448 cites p.20 | v3 evidence 'corpus 15411-15414' | hits l15411:p20/61, l15414:p20/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1449 cites p.22 | v3 evidence 'corpus 15510-15513' | hits l15510:p22/61, l15513:p22/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1449 cites p.23 | v3 evidence 'corpus 15570-15571' | hits l15570:p23/61, l15571:p23/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1608 cites p.25 | v3 evidence 'corpus 15673-15680' | hits l15673:p25/61, l15680:p25/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1609 cites p.25 | v3 evidence 'at 15689-15691' | hits l15689:p25/61, l15691:p25/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1609 cites p.25 | v3 evidence 'at 15698-15699' | hits l15698:p25/61, l15699:p25/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1623 cites p.25 | v3 evidence 'at 15684-15687' | hits l15684:p25/61, l15687:p25/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1624 cites p.23 | v3 evidence 'at 15563-15566' | hits l15563:p23/61, l15566:p23/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1625 cites p.20 | v3 evidence 'at 15418-15424' | hits l15418:p20/61, l15424:p20/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1625 cites p.22 | v3 evidence 'at 15508-15509' | hits l15508:p22/61, l15509:p22/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1626 cites p.113 | v3 evidence 'at 33857' | hits l33857:p113/187, l33857:p113/187
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:2663 cites p.20 | v3 evidence 'corpus 15418-15424' | hits l15418:p20/61, l15424:p20/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:2672 cites p.20 | v3 evidence 'corpus 15418-15424' | hits l15418:p20/61, l15424:p20/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:2727 cites p.20 | v3 evidence 'corpus 15418-15424' | hits l15418:p20/61, l15424:p20/61
+  NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/ai_action_scenario_read_tools.py:4 cites p.24 | v3 evidence 'corpus 15642-15643' | hits l15642:p24/61, l15643:p24/61
+  NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/http/scenario_routes.py:243 cites p.20 | v3 evidence 'corpus 15420-15424' | hits l15420:p20/61, l15424:p20/61
+  NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/scenario_api.py:22 cites p.20 | v3 evidence 'corpus 15418-15424' | hits l15418:p20/61, l15424:p20/61
+  NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/scenario_api.py:38 cites p.24 | v3 evidence 'at 15642-15643' | hits l15642:p24/61, l15643:p24/61
+  NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/scenario_api.py:315 cites p.88 | v3 evidence 'corpus 6531-6542' | hits l6531:p88/93, l6542:p88/93
+  NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/scenario_api.py:402 cites p.88 | v3 evidence '(6541-6542)' | hits l6541:p88/93, l6542:p88/93
+  NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/scenario_api.py:531 cites p.20 | v3 evidence 'corpus 15420-15424' | hits l15420:p20/61, l15424:p20/61
+  NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/scenario_api.py:609 cites p.24 | v3 evidence 'at 15642-15643' | hits l15642:p24/61, l15643:p24/61
+  NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/scenario_api.py:653 cites p.24 | v3 evidence 'at 15648-15649' | hits l15648:p24/61, l15649:p24/61
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   apps/web/e2e/projects-scenario-e2e.mjs:280 cites p.20 | v3 evidence 'corpus 15418-15424' | hits l15418:p20/61, l15424:p20/61
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   apps/web/e2e/projects-scenario-e2e.mjs:1678 cites p.20 | v3 evidence 'corpus 15422-15424' | hits l15422:p20/61, l15424:p20/61
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   apps/web/src/scenario-api.test.ts:483 cites p.22 | v3 evidence 'corpus 15534-15536' | hits l15534:p22/61, l15536:p22/61
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   apps/web/src/scenario-difference-report.ts:67 cites p.113 | v3 evidence 'corpus 33851-33852' | hits l33851:p113/187, l33852:p113/187
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   apps/web/src/scenario-merge-dialog.test.ts:1151 cites p.25 | v3 evidence 'corpus 15698-15699' | hits l15698:p25/61, l15699:p25/61
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1369 cites p.113 | v3 evidence 'at 33870' | hits l33870:p113/187, l33870:p113/187
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1403 cites p.25 | v3 evidence 'at 15684' | hits l15684:p25/61, l15684:p25/61
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:3004 cites p.113 | v3 evidence 'corpus 33884-33885' | hits l33884:p113/187, l33885:p113/187
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   src/construction_pm/scenario_api.py:104 cites p.24 | v3 evidence 'at 15642-15643' | hits l15642:p24/61, l15643:p24/61
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   src/construction_pm/scenario_api.py:110 cites p.20 | v3 evidence 'at 15418-15424' | hits l15418:p20/61, l15424:p20/61
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   src/construction_pm/scenario_api.py:118 cites p.20 | v3 evidence 'corpus 15422-15423' | hits l15422:p20/61, l15423:p20/61
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   src/construction_pm/scenario_api.py:383 cites p.24 | v3 evidence 'at 15621' | hits l15621:p24/61, l15621:p24/61
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   src/construction_pm/scenario_diff.py:786 cites p.113 | v3 evidence 'corpus 33852-33854' | hits l33852:p113/187, l33854:p113/187
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   src/construction_pm/scenario_diff.py:787 cites p.112 | v3 evidence 'at 33836' | hits l33836:p112/187, l33836:p112/187
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   src/construction_pm/scenario_merge.py:423 cites p.25 | v3 evidence 'at 15673-15680' | hits l15673:p25/61, l15680:p25/61
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   src/construction_pm/scenario_merge.py:566 cites p.25 | v3 evidence 'corpus 15694-15695' | hits l15694:p25/61, l15695:p25/61
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   tests/test_scenario_service.py:1091 cites p.88 | v3 evidence 'corpus 6541-6542' | hits l6541:p88/93, l6542:p88/93
+  OTHER-DOC      -> AGREE          apps/web/e2e/projects-scenario-e2e.mjs:1430 cites p.23 | v3 evidence 'We suggest opening and scheduling the source' | hits l15576:p23/61
+  OTHER-DOC      -> AGREE          apps/web/src/scenario-api.ts:7 cites p.112 | v3 evidence 'Use the Preview Changes to Project dialog bo' | hits l33837:p112/187
+  OTHER-DOC      -> AGREE          apps/web/src/scenario-difference-report.ts:6 cites p.113 | v3 evidence 'Display: Reflection Differences: Displays a ' | hits l33859:p113/187
+  OTHER-DOC      -> AGREE          apps/web/src/scenario-merge-dialog.ts:4 cites p.112 | v3 evidence 'Use the Preview Changes to Project dialog bo' | hits l33837:p112/187
+  OTHER-DOC      -> AGREE          src/construction_pm/http/scenario_routes.py:7 cites p.112 | v3 evidence 'Use the Preview Changes to Project dialog bo' | hits l33837:p112/187
+  OTHER-DOC      -> AGREE          src/construction_pm/http/scenario_routes.py:9 cites p.21 | v3 evidence 'If there are any changes to merge, the syste' | hits l15435:p20/61, l15486:p21/61
+  OTHER-DOC      -> AGREE          src/construction_pm/scenario_diff.py:9 cites p.113 | v3 evidence 'Subject Area: Shows all changes made to the ' | hits l33849:p113/187
+  OTHER-DOC      -> AGREE          src/construction_pm/scenario_merge.py:52 cites p.113 | v3 evidence 'you will have to manually delete them from t' | hits l33870:p113/187
+  OTHER-DOC      -> AGREE          tests/test_scenario_diff.py:13 cites p.113 | v3 evidence 'Subject Area: Shows all changes made to the ' | hits l33849:p113/187
+  OTHER-DOC      -> AGREE          tests/test_scenario_diff.py:684 cites p.113 | v3 evidence 'Since all check boxes are selected by defaul' | hits l33857:p113/187
+  OTHER-DOC      -> AGREE          tests/test_scenario_http_routes.py:6 cites p.112 | v3 evidence 'Use the Preview Changes to Project dialog bo' | hits l33837:p112/187
+  OTHER-DOC      -> AGREE          tests/test_scenario_merge.py:9 cites p.112 | v3 evidence 'Use the Preview Changes to Project dialog bo' | hits l33837:p112/187
+  OTHER-DOC      -> ANCHOR-AGREE   apps/web/src/scenario-merge-dialog.test.ts:1152 cites p.113 | v3 evidence 'corpus 33852-33854' | hits l33852:p113/187, l33854:p113/187
+  OTHER-DOC      -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1273 cites p.113 | v3 evidence 'at 33857' | hits l33857:p113/187, l33857:p113/187
+  OTHER-DOC      -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1314 cites p.113 | v3 evidence 'at 33896' | hits l33896:p113/187, l33896:p113/187
+  OTHER-DOC      -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:2954 cites p.22 | v3 evidence 'corpus 15540-15542' | hits l15540:p22/61, l15542:p22/61
+  OTHER-DOC      -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:2957 cites p.23 | v3 evidence 'corpus 15561-15562' | hits l15561:p23/61, l15562:p23/61
+  OTHER-DOC      -> ANCHOR-AGREE   src/construction_pm/scenario_repository.py:5 cites p.19 | v3 evidence 'corpus 15355' | hits l15355:p19/61, l15355:p19/61
+  OTHER-DOC      -> ANCHOR-AGREE   tests/test_scenario_merge.py:975 cites p.113 | v3 evidence 'corpus 33852-33854' | hits l33852:p113/187, l33854:p113/187
+
+=== v4 (v3 plus the adjacent-line anchor) over the same tree ===
+scanned files 46 | cites 592 | markdown code-span mentions skipped 83
+  NO-QUOTE       183
+  NOT-IN-CORPUS  139
+  ANCHOR-AGREE   133
+  AGREE          115
+  GROUP          22
+
+=== v3 -> v4 class changes, per cite (16 of 592) ===
+NO-QUOTE        -> ANCHOR-AGREE    6
+NOT-IN-CORPUS   -> ANCHOR-AGREE    5
+AGREE           -> ANCHOR-AGREE    3
+GROUP           -> ANCHOR-AGREE    2
+
+  AGREE          -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:869 cites p.24 | v4 anchor 'at line 15665' | hits l15665:p24/61, l15665:p24/61
+  AGREE          -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1289 cites p.20 | v4 anchor '(15435)' | hits l15435:p20/61, l15435:p20/61
+  AGREE          -> ANCHOR-AGREE   src/construction_pm/scenario_diff.py:1333 cites p.113 | v4 anchor 'corpus 33852-33854' | hits l33852:p113/187, l33854:p113/187
+  GROUP          -> ANCHOR-AGREE   src/construction_pm/scenario_merge.py:2375 cites p.22 | v4 anchor 'at 15554' | hits l15554:p22/61, l15554:p22/61
+  GROUP          -> ANCHOR-AGREE   tests/test_scenario_merge.py:915 cites p.22 | v4 anchor 'at 15554' | hits l15554:p22/61, l15554:p22/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1322 cites p.22 | v4 anchor 'at 15534-15536' | hits l15534:p22/61, l15536:p22/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1323 cites p.20 | v4 anchor 'at 15437-15440' | hits l15437:p20/61, l15440:p20/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:2029 cites p.22 | v4 anchor 'corpus 15508' | hits l15508:p22/61, l15508:p22/61
+  NO-QUOTE       -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:3044 cites p.22 | v4 anchor 'corpus 15543-15545' | hits l15543:p22/61, l15545:p22/61
+  NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/ai_action_scenario_read_tools.py:7 cites p.25 | v4 anchor 'corpus 15694-15695' | hits l15694:p25/61, l15695:p25/61
+  NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/scenario_diff.py:262 cites p.22 | v4 anchor '(15508-15509)' | hits l15508:p22/61, l15509:p22/61
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1126 cites p.88 | v4 anchor 'at lines 6531-6542**' | hits l6531:p88/93, l6542:p88/93
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1350 cites p.112 | v4 anchor 'at 33836' | hits l33836:p112/187, l33836:p112/187
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:1406 cites p.20 | v4 anchor 'at **15450**' | hits l15450:p20/61, l15450:p20/61
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   docs/audit/fix-log-scenario.md:3003 cites p.22 | v4 anchor 'corpus 15538-15539' | hits l15538:p22/61, l15539:p22/61
+  NOT-IN-CORPUS  -> ANCHOR-AGREE   src/construction_pm/scenario_diff.py:120 cites p.22 | v4 anchor 'corpus 15542' | hits l15542:p22/61, l15542:p22/61

@@ -70,6 +70,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any, FrozenSet
 
+from .administration_scope import resolve_preferences
+
 # G57535-02 p. 565-566: field name, the label the tab uses, and the range the
 # Help states in that field's own sentence. `limit_max` of None means the Help
 # gives no upper bound (see the module docstring for baselines per project).
@@ -402,12 +404,17 @@ class P6DataLimitPolicy:
 
 
 def policy_from_administration_store(store: Any) -> P6DataLimitPolicy:
-    """Bind the policy to the preferences store the administration screen writes."""
+    """Bind the policy to the preferences store the administration screen writes.
+
+    ``resolve_preferences`` is the dialog's own order - the project's row, else the tenant's
+    application-wide row, else the shipped defaults - so the limits a project inherits are the limits its
+    Admin Preferences window shows.
+    """
 
     return P6DataLimitPolicy(
-        lambda tenant_id, project_id: store.read_preferences(
-            tenant_id, project_id
-        ).data_limits
+        lambda tenant_id, project_id: resolve_preferences(
+            store, tenant_id, project_id
+        )[0].data_limits
     )
 
 

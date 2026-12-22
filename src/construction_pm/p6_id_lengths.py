@@ -26,19 +26,19 @@ Two of the six fields needed a mapping decision, because CUBI's records are not
 shaped exactly like the dialog. The WBS row carries both an id and a code, so
 the single "WBS Code" maximum bounds both. And administration chunk 36 - its own
 footer "Page 1 of 7", the engineering repeat on ch. 12's third printed page -
-introduces the tab as
-"application-wide parameters and values that apply to all projects", while
-CUBI keys Admin Preferences on (tenant, project): a project that does not exist
-yet has no tab to read. So the "Project ID" maximum is enforced where a stored
-row does exist - the reflection create, the one documented project copy, which
-reads the source's tab and refuses a new project ID longer than it before
-anything is written (ScenarioService._check_project_id_ceiling,
-src/construction_pm/scenario_api.py; measured by
-tests/test_admin_preferences_limit_pages_v26.py and the three legs of
-tests/test_scenario_service.py that name the ceiling). A project typed into the
-register stays outside the field for the keying reason above, and that half is
-recorded as an open scoping decision rather than guarded by a value that can
-only ever be 40.
+introduces the tab as "application-wide parameters and values that apply to all
+projects", while CUBI first keyed Admin Preferences on (tenant, project), so a
+project that did not exist yet had no tab to read. Both halves are enforced now.
+Where a stored row exists the ceiling is read from it directly - the reflection
+create, the one documented project copy, reads the source's tab and refuses a new
+project ID longer than it before anything is written
+(ScenarioService._check_project_id_ceiling, src/construction_pm/scenario_api.py;
+measured by tests/test_admin_preferences_limit_pages_v26.py and the three legs of
+tests/test_scenario_service.py that name the ceiling). For a project typed into
+the register there is no project row yet, so create_project reads the
+application-wide row instead: one more preferences row under the reserved project
+id of administration_scope, written from the same dialog and read through the same
+policy, which is why the ceiling is a value rather than 40 by construction.
 
 The Help gives no shipped number for the six fields, so an unset tab keeps the
 widest length the dialog accepts (40). CUBI's master records checked only that an
@@ -52,6 +52,8 @@ import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any, FrozenSet
+
+from .administration_scope import resolve_preferences
 
 # p. 39: "Valid values are 1-40."
 ID_LENGTH_MIN = 1
@@ -266,12 +268,18 @@ def for_actor(lengths: IdLengths, actor_roles: FrozenSet[str]) -> IdLengths:
 
 
 def policy_from_administration_store(store: Any) -> P6IdLengthPolicy:
-    """Bind the policy to the preferences store the administration screen writes."""
+    """Bind the policy to the preferences store the administration screen writes.
+
+    The tab is read through ``resolve_preferences``, so a project that never saved follows the tenant's
+    application-wide row - "application-wide parameters and values that apply to all projects" (ch. 12
+    printed p. 3 of 49, administration chunk 36 printed p. 1 of 7) - and the value the dialog shows is the
+    same value a write is checked against.
+    """
 
     return P6IdLengthPolicy(
-        lambda tenant_id, project_id: store.read_preferences(
-            tenant_id, project_id
-        ).id_lengths
+        lambda tenant_id, project_id: resolve_preferences(
+            store, tenant_id, project_id
+        )[0].id_lengths
     )
 
 

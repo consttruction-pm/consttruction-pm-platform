@@ -21,8 +21,24 @@ export type ToolbarFamilyDefinition = {
   rail: Exclude<ToolbarRailId, "floating">;
   /** Shown in the Customize dialog and the toolbar context menu. */
   description: LocalizedLabel;
+  /**
+   * Help v26 Ch.2 closes each of its eighteen toolbar sections with whether the toolbar is on screen when the
+   * workspace first opens. Six sections print "By default, this toolbar is not displayed." and the twelve others
+   * in the chapter print the opposite, Enterprise included. An unset field here means displayed, which is what
+   * those twelve say. workspace-toolbar-rails.test.ts re-measures the split from the corpus.
+   */
+  defaultVisible?: boolean;
 };
 
+// CB-62b: five families carry defaultVisible: false because Help v26 Ch.2 closes their section with "By default,
+// this toolbar is not displayed." - Administrator :4106, Find :5039, Dictionaries :4300, Publish :5475 and Reports
+// :5520 (CUBI's standard-reports family is that toolbar: its icons are Tools > Report Wizard :5590, Report Groups
+// :5600 and Batch Reports :5616). The chapter prints the sentence six times; the sixth is the Action toolbar
+// (:4034), and CUBI has no such family. Help's Action icons are Import, Export, Check In and Check Out, which the
+// registry places under project-tools and tools, while the family named "action" here holds CUBI's own contextual
+// rail toggles (comments, notebook, record details, suggested actions, assistant, help). Hiding that family because
+// a differently-meant toolbar shares its name would take working controls off the rail, so the row is booked as a
+// divergence instead. workspace-toolbar-rails.test.ts re-measures all of this from the corpus.
 export const TOOLBAR_FAMILIES: readonly ToolbarFamilyDefinition[] = [
   // Left rail: navigation destinations and creation verbs. The rail is a tool
   // rail, not a hard-coded menu: every entry below is a registry command.
@@ -40,16 +56,16 @@ export const TOOLBAR_FAMILIES: readonly ToolbarFamilyDefinition[] = [
   { id: "layout", rail: "right", label: { en: "Layout", fa: "چیدمان" }, description: { en: "Layout, columns, bars and preferences", fa: "چیدمان، ستون‌ها، میله‌ها و ترجیحات" } },
   { id: "print", rail: "right", label: { en: "Print", fa: "چاپ" }, description: { en: "Print the current view", fa: "چاپ نمای جاری" } },
   { id: "action", rail: "right", label: { en: "Action", fa: "اقدام" }, description: { en: "Contextual workspace actions", fa: "اقدامات زمینه‌ای محیط کار" } },
-  { id: "administrator", rail: "right", label: { en: "Administrator", fa: "مدیر" }, description: { en: "User and workspace administration", fa: "مدیریت کاربر و محیط کار" } },
+  { id: "administrator", rail: "right", label: { en: "Administrator", fa: "مدیر" }, description: { en: "User and workspace administration", fa: "مدیریت کاربر و محیط کار" }, defaultVisible: false },  // CB-62b: "Administrator Toolbar", pages.txt:4106 (sentence wraps)
   { id: "bottom-layout", rail: "right", label: { en: "Bottom Layout", fa: "چیدمان پایین" }, description: { en: "Choose the bottom pane", fa: "انتخاب پنل پایین" } },
   // Help v26 Ch.2 prints "Bottom Layout Toolbar" (:4240, printed p.49 of 93) before "Top Layout Toolbar"
   // (:6005, printed pp.78-79 of 93), so the two families keep the corpus order on the rail.
   { id: "top-layout", rail: "right", label: { en: "Top Layout", fa: "چیدمان بالا" }, description: { en: "Choose the top pane", fa: "انتخاب پنل بالا" } },
   { id: "display", rail: "right", label: { en: "Display", fa: "نمایش" }, description: { en: "Zoom, hierarchy and chart display", fa: "بزرگ‌نمایی، سلسله‌مراتب و نمایش نمودار" } },
-  { id: "find", rail: "right", label: { en: "Find", fa: "یافتن" }, description: { en: "Find and select activities", fa: "یافتن و انتخاب فعالیت‌ها" } },
-  { id: "dictionaries", rail: "right", label: { en: "Dictionaries", fa: "واژه‌نامه‌ها" }, description: { en: "Codes and user-defined fields", fa: "کدها و فیلدهای سفارشی" } },
-  { id: "publish", rail: "right", label: { en: "Publish", fa: "انتشار" }, description: { en: "Publish the project view", fa: "انتشار نمای پروژه" } },
-  { id: "standard-reports", rail: "right", label: { en: "Standard Reports", fa: "گزارش‌های استاندارد" }, description: { en: "Reports and tracking", fa: "گزارش‌ها و رهگیری" } },
+  { id: "find", rail: "right", label: { en: "Find", fa: "یافتن" }, description: { en: "Find and select activities", fa: "یافتن و انتخاب فعالیت‌ها" }, defaultVisible: false },  // CB-62b: "Find Toolbar", pages.txt:5039
+  { id: "dictionaries", rail: "right", label: { en: "Dictionaries", fa: "واژه‌نامه‌ها" }, description: { en: "Codes and user-defined fields", fa: "کدها و فیلدهای سفارشی" }, defaultVisible: false },  // CB-62b: "Dictionaries Toolbar", pages.txt:4300
+  { id: "publish", rail: "right", label: { en: "Publish", fa: "انتشار" }, description: { en: "Publish the project view", fa: "انتشار نمای پروژه" }, defaultVisible: false },  // CB-62b: "Publish Toolbar", pages.txt:5475
+  { id: "standard-reports", rail: "right", label: { en: "Standard Reports", fa: "گزارش‌های استاندارد" }, description: { en: "Reports and tracking", fa: "گزارش‌ها و رهگیری" }, defaultVisible: false },  // CB-62b: "Reports Toolbar", pages.txt:5520
   { id: "tools", rail: "right", label: { en: "Tools", fa: "ابزارها" }, description: { en: "Schedule, formula and data tools", fa: "زمان‌بندی، فرمول و ابزارهای داده" } },
   { id: "activity", rail: "right", label: { en: "Activity", fa: "فعالیت" }, description: { en: "Edit the selected activity", fa: "ویرایش فعالیت انتخاب‌شده" } },
   { id: "critical-check", rail: "right", label: { en: "Critical Check", fa: "بررسی بحرانی" }, description: { en: "Critical path hierarchy and scheduling", fa: "سلسله‌مراتب مسیر بحرانی و زمان‌بندی" } },
@@ -351,8 +367,9 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // menu row, not by a dead toolbar button.
   cmd("enterprise.security", { en: "Security Profiles", fa: "پروفایل‌های امنیتی" }, "lock", ["administrator"], run("admin.permissions"), { adminOnly: true, tooltip: { en: "Open the role and permission matrix", fa: "بازکردن ماتریس نقش و دسترسی" } }),
   // CB-34: Help v26 documents exactly one Currencies command - "choose Admin,
-  // Currencies" (pages.txt:30247-30249, dialog box topic; :4148 the Action Toolbar row;
-  // Alt-A, C at :2204) - and admin.currencies below is that command, already a MATCH row
+  // Currencies" (pages.txt:30247-30249, dialog box topic; :4148 the Administrator Toolbar row,
+  // which prints "No" under "Displays by default?"; Alt-A, C at :2204) - and admin.currencies
+  // below is that command, already a MATCH row
   // (help-toolbar-parity.tsv line 13). This family previously carried a second, invented
   // "enterprise.currencies" row that was permanently greyed on the reason "a currency
   // dictionary has no server contract". The reason was false: administration_api.py:462-582

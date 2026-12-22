@@ -60,18 +60,27 @@ const EXPECT = {
     statuses: { MATCH: 84, PARTIAL: 27, GAP: 16, ENTERPRISE_SCOPE: 6, DOCUMENTED_DIVERGENCE: 5, P6_DESKTOP_ONLY: 1 },
   },
   // The harness rows line 5 made CI-attestable (the six CB-53 conversions, the three CB-52 re-scores, the two
-  // CB-55 conversions, the two CB-58 conversions, the WS-009/WS-010 new harnesses and the six ACT-group rows)
+  // CB-55 conversions, the two CB-58 conversions, the WS-009/WS-010 new harnesses, the six ACT-group rows and the
+  // two rails harnesses CB-62b moved off their 2026-12-15 local directories)
   // plus the one line-5 product row that is PARTIAL by design rather than by a red witness.
   register: {
     verified: {
       "toolbars-v26": "15", "gantt-fit-v26": "10", "gantt-scroll-sync-v26": "12", "gantt-options-v26": "18",
       "activity-baseline-v26": "11", "activity-details-v26": "18",
       "wbs-cut-copy-paste-v26": "8", "wbs-hierarchy-v26": "7", "wbs-status-milestones-v26": "9",
-      // CB-62a took toolbar-rails-v26 to 29 observations (Reset All leaving a hidden custom toolbar alone) and
-      // CB-61 adds six more: the icon rename, the group and style choices, Reset taking all three back, and the
-      // three View > Lock All Toolbars rows. Re-scored from artifact 51133148213 on 6cc1151f7 by
-      // scenario-register-row-sync, which is also what re-pins this number.
-      "toolbar-rails-v26": "35", "context-menus-v26": "95",
+      // CB-62a took toolbar-rails-v26 to 29 observations (Reset All leaving a hidden custom toolbar alone), CB-61
+      // added six more (the icon rename, the group and style choices, Reset taking all three back, and the three
+      // View > Lock All Toolbars rows), and CB-62b adds three first-run rows (the thirteen toolbars Ch.2 displays
+      // paint, the five it hides do not, Customize shows them back, and Reset All returns them to absent).
+      // Re-scored from artifact 51187371611 on 8f6209617 by scenario-register-row-sync, which is also what re-pins
+      // this number.
+      "toolbar-rails-v26": "38", "context-menus-v26": "95",
+      // CB-62b had to change these two rails harnesses to show their toolbar before acting on it (a family that
+      // Help hides by default is absent on first run), which made their 2026-12-15 local evidence directories
+      // describe code that no longer exists. The same scoring run that certified toolbar-rails-v26 produced their
+      // artifacts, so they move onto the CI-judged path with the register's own counts as pins: a re-run that loses
+      // a scenario is this file going red, not a directory nobody can re-open.
+      "dictionary-codes-v26": "11", "admin-currencies-rail-v26": "6",
       // CB-58: the two rows the owner transferred from line 3 were the last line-5 rows still cited from a local
       // log — tabs from a 2026-12-02 "4/5 needs-review" re-run and multi-select from an isolated --reset log.
       // Both now publish on the CI-judged path, so their pins move from "VERIFIED somehow" to "VERIFIED at this

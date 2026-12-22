@@ -2370,9 +2370,12 @@ test("the right rail leads with one Add command menu and never repeats left navi
   assert.match(rail, /data-rail-action="details"/);
   assert.match(rail, /data-rail-action="notebook"/);
   assert.match(rail, /data-rail-action="comments"/);
-  // All eighteen Version 26 families are registered on the right rail; the
-  // Enterprise environment is reached from the Personal Workbench, not here.
-  assert.equal((rail.match(/data-tool-family="/g) ?? []).length, 18);
+  // Eighteen Version 26 families are registered on the right rail; the
+  // Enterprise environment is reached from the Personal Workbench, not here. CB-62b: five of the
+  // eighteen carry Help v26 Ch.2's "By default, this toolbar is not displayed." (pages.txt:4106,
+  // :4300, :5039, :5475, :5520), so a first run paints thirteen of them.
+  assert.equal((rail.match(/data-tool-family="/g) ?? []).length, 13);
+  assert.doesNotMatch(rail, /data-tool-family="administrator"/, "Ch.2 hides the Administrator toolbar until Customize Toolbars shows it");
   assert.match(rail, /data-tool-family="project-tools"/);
   assert.match(rail, /data-tool-family="schedule"/);
   // WS-003: the rail paints the pane the view resolved — readWorkspaceTopLayout defaults to table + Gantt
