@@ -332,6 +332,7 @@ import { mountWorkspaceExchangePage } from "./workspace-exchange.js";
 import { downloadActivityWorkbook, saveWorkbookDownload } from "./workspace-activity-export.js";
 import { mountWorkspaceBackupPage } from "./workspace-backup.js";
 import { mountWorkspaceComparisonsDialog } from "./workspace-comparisons.js";
+import { mountProjectDeleteDialog } from "./project-delete-dialog.js";
 import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
 import { mountWorkspaceProjectCheckerDialog } from "./workspace-project-checker.js";
 import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.js";
@@ -3039,6 +3040,88 @@ function renderApp(
         // source either way; re-reading it keeps the cell the service's answer (p.24).
         void prefetchScenarioSourceLinks(container);
       },
+    });
+  };
+  /**
+   * SC-41: the register's own Delete, confirmed inside the page rather than in browser chrome.
+   *
+   * Help v26 spends one sentence on this command's consequence - p.24: "The link is deleted from
+   * the source project field in the reflection" - and Ch.12 puts the authority in its own "Delete
+   * Projects" box, so the client's whole job is to name the row, keep the ask witnessable, and
+   * report what the service says it removed. The register's rows, the Source Project cells and
+   * each row's menu shape are re-read afterwards rather than edited here (DEC-014): a client that
+   * recomputed the cascade would be a second copy of a rule the service already owns.
+   */
+  const performProjectDelete = async (projectId: string): Promise<void> => {
+    const api = new FetchSessionApi(window.location.origin);
+    const attempt = await api.deleteProject?.(projectId);
+    if (!attempt) {
+      scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+        "Delete Project is not available on this deployment; the project is unchanged.",
+        "حذف پروژه در این استقرار در دسترس نیست؛ پروژه تغییری نکرده است."), "error");
+      return;
+    }
+    if (!attempt.ok) {
+      if (attempt.error.code === "PROJECT_SHARED_REFERENCE_READ_ONLY") {
+        // The register already disables the row; a caller that reaches the service directly
+        // gets the same sentence, because the refusal is about the data's nature and not a
+        // missing grant - the pattern p.24's shared-reference rule already sets above.
+        scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+          "A shared reference project is read-only and is never deleted.",
+          "پروژهٔ مرجع مشترک فقط‌خواندنی است و هرگز حذف نمی‌شود."), "error");
+        return;
+      }
+      scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+        `Delete Project failed: ${refusalNotice(state.locale, attempt.error)} The project is unchanged.`,
+        `حذف پروژه ناموفق بود: ${refusalNotice(state.locale, attempt.error)} پروژه تغییری نکرده است.`), "error");
+      return;
+    }
+    const removed = attempt.data.result.removed ?? {};
+    const removedTotal = Object.values(removed).reduce((total, count) => total + (Number(count) || 0), 0);
+    const wasOpen = (currentWorkspaceState ?? state).context.project_id === projectId;
+    await currentBootstrap?.refreshProjects();
+    // Every row the cascade touched has to be re-read: the reflection lost its source, and the
+    // deleted row's own menu answer is stale. Both caches answer on their own, asynchronously,
+    // exactly as the create path leaves them (pp.24-25).
+    void prefetchScenarioMenuStates();
+    void prefetchScenarioSourceLinks(container);
+    const current = currentWorkspaceState;
+    if (current) renderAppPreservingDrafts(container, current, persistence);
+    scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+      `Deleted ${projectId} (${removedTotal} row${removedTotal === 1 ? "" : "s"} removed). Its reflections stay as what-if projects with an empty Source Project field.`,
+      `پروژهٔ ${projectId} حذف شد (${removedTotal} رکورد حذف شد). بازتاب‌های آن به‌عنوان پروژهٔ what-if می‌مانند و فیلد پروژهٔ مبدأشان خالی خوانده می‌شود.`), "ok");
+    if (wasOpen) {
+      // The workspace cannot keep showing a project the register no longer has, and it goes back to a
+      // tab the operator already had open rather than to whatever row the register lists first. A cold
+      // project open re-reads every collection and repaints every window it holds; measured on the
+      // served preview, switching to the heavy reference build after a delete blocked the page for
+      // ~25 s, while the tab the operator came from re-hydrates in about a second. Only when the
+      // deleted project was the sole tab does the register's own order decide, and with no row left
+      // there is nothing to open and the notice above is the whole answer.
+      const survivors = (currentBootstrap?.projectTabs()?.open ?? []).filter(
+        (id) => id && id !== projectId,
+      );
+      const openable = currentBootstrap?.openableProjects() ?? [];
+      const returning = survivors
+        .map((id) => openable.find((project) => project.project_id === id))
+        .find((project) => project !== undefined);
+      const next = returning ?? openable.find((project) => project.project_id !== projectId);
+      if (next) switchProjectTab(next.project_id);
+    }
+  };
+  const runProjectDeleteCommand = (projectId: string): void => {
+    if (!projectId) return;
+    const summary = (currentBootstrap?.openableProjects() ?? [])
+      .find((project) => project.project_id === projectId)
+      ?? (currentBootstrap?.sharedProjects() ?? [])
+        .find((project) => project.project_id === projectId);
+    mountProjectDeleteDialog({
+      locale: state.locale,
+      projectId,
+      projectName: summary?.name ?? projectId,
+      // The window closes before the write (project-delete-dialog.ts), so a double click cannot
+      // race a second DELETE, and the register's own notice answers afterwards.
+      onConfirm: () => { void performProjectDelete(projectId); },
     });
   };
   /**
@@ -6899,6 +6982,11 @@ function renderApp(
     // classifies the row and hands over its id.
     onScenarioContextCommand: (command, projectId) => {
       void runScenarioContextCommand(command, projectId);
+    },
+    // SC-41: the row's own Delete (Help v26 p.24, Ch.12). Not a scenario command - the write
+    // removes the project, and p.24 only describes what that leaves behind in a reflection.
+    onProjectDelete: (projectId) => {
+      runProjectDeleteCommand(projectId);
     },
     // The pp.24-25 menu states: the view reads the cached answer for the row it is painting,
     // and a right-click asks for a fresh one so the next menu is current (the merge that

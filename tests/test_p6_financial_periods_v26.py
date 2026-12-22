@@ -1098,17 +1098,26 @@ def test_the_dialog_edits_only_the_name_of_a_stored_period(tmp_path: Path) -> No
 
 
 def test_the_delete_pages_remedy_has_no_http_verb_yet(tmp_path: Path) -> None:
-    """The residual rows 22-23 record: the delete page's own remedy is not reachable over HTTP.
+    """Two of the remedy's three verbs are still unreachable over HTTP; the project's own is not.
 
     G57530-01 ch.7 printed p.4 of 4 tells an operator whose delete is refused to "archive and delete the
-    project containing past period actuals, then delete the financial period". On this head the refusal is
-    shipped and the remedy is not: the period delete answers 409 FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS, while
-    every verb the remedy needs answers 404 ROUTE_NOT_FOUND - deleting the project, deleting the blocking
-    actual by id, and deleting it through the collection. The service exists behind the layer
-    (application/project_lifecycle_api.py:145, whose only caller today is scenario_merge.py:1617), so what
-    is missing is an HTTP surface rather than a computation. The period therefore still sits in the register
-    when the flow runs out, which is why the delete row is PARTIAL on the shipped guard instead of MATCH on
-    the guide's whole procedure.
+    project containing past period actuals, then delete the financial period". When this test was booked the
+    refusal was shipped and none of the remedy's verbs were: every DELETE answered 404 ROUTE_NOT_FOUND.
+    Row 89 (2026-12-22, PR #2708) landed `DELETE /api/projects/<id>`, so the premise is now split rather than
+    closed, and this test measures the split:
+
+    * the project verb answers, proved on a throwaway project so the sealed `preview-rps-01` fixture the
+      rest of this file depends on survives the run;
+    * deleting the blocking actual by id, and deleting it through the collection, still answer
+      404 ROUTE_NOT_FOUND, so the period's 409 refusal has no HTTP remedy;
+    * the period still cannot be unblocked by deleting its own project either way, because
+      `p6_financial_period` is keyed (tenant_id, project_id, period_id)
+      (`src/construction_pm/p6_financial_period_repository.py:85`), which takes the period with the project
+      instead of leaving it deletable.
+
+    The function name is kept because the audit line's ADM-004j row in
+    `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md` cites it; renaming it is
+    that line's call, and row 89's register entry records the handoff rather than editing the matrix here.
     """
 
     runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
@@ -1124,8 +1133,17 @@ def test_the_delete_pages_remedy_has_no_http_verb_yet(tmp_path: Path) -> None:
         assert status == 409, body[:400]
         assert _json(body)["code"] == "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS", body[:300]
 
+        # The verb row 89 landed, exercised on a project this file created so nothing else loses its fixture.
+        throwaway = "V26-FP-RT2-P"
+        status, body = _request(
+            runtime.app, "POST", "/api/projects", body={"project_id": throwaway, "name": throwaway}, cookie=owner
+        )
+        assert status in (200, 201), (status, body[:300])
+        status, body = _request(runtime.app, "DELETE", f"/api/projects/{throwaway}", cookie=owner)
+        assert status == 200, (status, body[:300])
+        assert _json(body)["deleted"] is True, body[:300]
+
         for path in (
-            f"/api/projects/{PROJECT}",
             f"{P6}/activity-period-actuals/V26-FP-RT2-ACT",
             f"{P6}/activity-period-actuals",
         ):
