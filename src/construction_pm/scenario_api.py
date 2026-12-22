@@ -75,6 +75,11 @@ from .p6_data_limits import (
     P6DataLimitPolicy,
     limits_or_defaults as data_limits_for,
 )
+from .p6_id_lengths import (
+    P6IdLengthError,
+    P6IdLengthPolicy,
+    limits_or_defaults as id_lengths_for,
+)
 from .preview.storage import utc_now
 from .relationship_master_repository import (
     RelationshipPersistenceError,
@@ -262,6 +267,17 @@ class ScenarioService:
         # reflection create is that site. Optional the way P6BaselineAPI leaves it: a surface
         # wired without the policy takes the tab's default ceiling, never a wider answer.
         data_limits: P6DataLimitPolicy | None = None,
+        # G57535-02 ch. 12 printed p. 6 of 49 asks the administrator to “Click the ID
+        # Lengths tab, then specify the number of characters each code may have. Valid
+        # values are 1-40.”, and the Note on that same printed page adds that a changed
+        # length “only applies when you add new codes or edit existing codes”. The
+        # identical procedure is the fourth printed page of G57530-01 ch. 4. The tab names
+        # six codes, the sixth being Project ID. Creating a reflection is the one
+        # documented operation here that writes a new project ID onto a project that
+        # already has a tab to read, so this is where that sixth field bites. Optional
+        # exactly as ``data_limits`` above it is: a surface wired without the policy takes
+        # the tab's widest length (40), never a narrower one.
+        id_lengths: P6IdLengthPolicy | None = None,
         clock: Callable[[], datetime] = utc_now,
         audit: Any | None = None,
     ) -> None:
@@ -277,6 +293,7 @@ class ScenarioService:
         self._baseline_activities = baseline_activities
         self._baseline_role_assignments = baseline_role_assignments
         self._data_limits = data_limits
+        self._id_lengths = id_lengths
         self._clock = clock
         self._audit = audit
 
@@ -332,6 +349,13 @@ class ScenarioService:
                 raise ScenarioError("SCENARIO_REFLECTION_ALREADY_EXISTS", reflection_id)
         else:
             reflection_id = self._free_reflection_id(session_id, source.project_id, now=moment)
+        # Checked once, after the id is settled, so a typed id and a generated one meet the
+        # same ceiling: the Note makes the tab bind the next project code added, not the next
+        # keystroke. Nothing has been written yet, so a refusal leaves no half-created
+        # reflection behind -- the same order the baseline ceiling above it keeps.
+        self._check_project_id_ceiling(
+            source_scope, reflection_id, actor_roles=actor_roles
+        )
 
         existing = self._scenarios.list_for_source(tenant_id, source.project_id)
         reflection_name = (name or "").strip() or _reflection_suffix(
@@ -942,6 +966,52 @@ class ScenarioService:
                 exc.code,
                 f"{count} baselines exceeds the {exc.limit} allowed by Admin Preferences",
             ).with_detail(kind=exc.kind, limit=exc.limit, value=exc.value) from exc
+
+    def _check_project_id_ceiling(
+        self,
+        source_scope: BackendScope,
+        reflection_id: str,
+        *,
+        actor_roles: frozenset[str] = frozenset(),
+    ) -> None:
+        """Bound the new project's ID with the sixth field of the ID Lengths tab.
+
+        G57535-02 ch. 12 printed p. 6 of 49 asks the administrator to “specify the number
+        of characters each code may have. Valid values are 1-40.”, and the Note beside it
+        says a change “only applies when you add new codes or edit existing codes”. The
+        same procedure prints as the fourth page of G57530-01 ch. 4. Of the
+        six codes the tab lists, Project ID was the one CUBI stored without a write path
+        for: the ordinary create has no tab to read yet, because Admin Preferences is
+        keyed on (tenant, project) rather than database-wide, and a project that does not
+        exist has no row. The reflection create does have a row - the source's - and it is
+        the operation the printed Copy Baselines dialog belongs to, so the ceiling is
+        read from the source's tab and compared with the ID the copy is about to write.
+        A project created by hand from the register stays outside the field for that reason,
+        and the decision register records the per-project keying as the open half of the
+        scoping choice rather than pretending the sixth field is fully applied.
+
+        The check is the tab's, not a number invented here: ``IdLengths.check`` compares
+        lengths only, and the platform-owner exemption of ``for_actor`` applies through the
+        same policy object the Administration screen is wired to, so an owner account
+        creating a reflection is unbounded exactly as it is unbounded on the other five
+        codes.
+        """
+
+        try:
+            id_lengths_for(
+                self._id_lengths,
+                source_scope.tenant_id,
+                source_scope.project_id,
+                actor_roles=actor_roles,
+            ).check("project_id", reflection_id)
+        except P6IdLengthError as exc:
+            raise ScenarioError(
+                exc.code,
+                f"{reflection_id} is longer than the {exc.limit} characters Admin "
+                "Preferences allows for a project ID",
+            ).with_detail(
+                kind=exc.kind, limit=exc.limit, length=exc.length
+            ) from exc
 
     def _copy_baselines(
         self,
