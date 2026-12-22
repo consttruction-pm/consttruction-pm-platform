@@ -52,10 +52,11 @@ never states that a harness passed.
 HS-005 measured a third census over the same directory, because a missing row is not the only way a harness ends up
 unwitnessable. The witness workflow starts no preview, so a harness can only be scored on CI if it opens a server
 itself - through `apps/web/e2e/witness-boot.mjs` (`ensurePreview`) or through the older direct route
-`startManagedRuntime` from `preview-e2e.mjs`. Measured on `5302fffe8`, twelve harnesses do neither, and they are
-pinned by name in `UNBOOTABLE_BASELINE` below for the same reason the other two sets are: converting one is a unit
-on the line that authored it, and a harness written the old way must be caught by a green test rather than by a red
-CI run nobody reads. This unit converts one of the twelve (`localization-rtl-v26`) and books the other eleven.
+`startManagedRuntime` from `preview-e2e.mjs`. Measured on `5302fffe8`, thirteen harnesses do
+neither, and the twelve that remain after this unit's own conversion are pinned by name in `UNBOOTABLE_BASELINE`
+below for the same reason the other two sets are: converting one is a unit on the line that authored it, and a
+harness written the old way must be caught by a green test rather than by a red CI run nobody reads. This unit
+converts one of the thirteen (`localization-rtl-v26`) and books the other twelve.
 """
 
 import pathlib
@@ -89,13 +90,14 @@ HARNESS_SUFFIX = "-v26.mjs"
 # `c2667181f`, and each artifact was judged with the repository's own
 # `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs` rather than a rule written inside this script.
 # Three came back GREEN and left the pin with their rows (runs 51086174054, 51086922477, 51087613295), leaving
-# seventeen names, none of which stays for the reason "untested":
+# seventeen names - HS-005b has since spent one of them, so the set below is sixteen - none of which stays for the reason "untested":
 #   * `tools005b-baseline-source-v26` - 9 scenarios all pass, but `status` absent;
 #   * `auto-reorg-v26` - 7 scenarios all pass, but `status` absent; `testedCodeSha` empty;
 #   * `account-password-v26` - no report JSON; the harness log raises: Error: CONSTRUCTION_PM_POSTGRES_DSN is required: this witness rotates a real credential;
 #   * `print-letters-v26` - no report JSON; the harness log raises: Error: PREVIEW_DID_NOT_START: fetch failed;
 #   * `portfolio-v26` - no report JSON; the harness log raises: Error: PREVIEW_DID_NOT_START: fetch failed;
-#   * `localization-rtl-v26` - no report JSON; the harness log raises: Error: PREVIEW_DID_NOT_START: fetch failed;
+#   * `localization-rtl-v26` - left this pin in HS-005b: it boots through `witness-boot.mjs` now (#2726), was
+#     witnessed on CI run 51141562646, and its row is scored from that artifact rather than typed.
 #   * `publish-layouts-v26`, `remote-exchange-v26`, `report-organizations-v26`, `report-wizard-v26`
 #     - dispatched, but no artifact was retained yet when this comment was written; the pin keeps them so
 #     the register cannot claim a run it has not read.
@@ -114,7 +116,6 @@ UNREGISTERED_BASELINE = [
     "comparisons-window-v26",
     "edit-replace-v26",
     "help-online-preference-v26",
-    "localization-rtl-v26",
     "page-setup-v26",
     "portfolio-v26",
     "print-letters-v26",
@@ -158,11 +159,15 @@ UNWITNESSABLE_BASELINE = [
 
 # Harnesses that neither attach to a preview the CI starts nor start one of their own, so the shared browser-witness
 # leg cannot score them however well the browser walks. Measured on `5302fffe8` by the census itself (`unbootable`
-# below), over the 131 `*-v26.mjs` files the workflow discovers: 98 import `./witness-boot.mjs`, 21 call
-# `startManagedRuntime`, and these twelve do neither. Ten of them resolve a literal `http://127.0.0.1:<port>`
-# fallback, which is the `PREVIEW_DID_NOT_START` death HS-003 recorded on runs 51093235469, 51109016430, 51084644286
-# and 51109703421; `schedule-population-v26` falls back to `null` instead, and `account-password-v26` names no
-# preview target at all, so it never reaches a browser to begin with.
+# below), over the 131 `*-v26.mjs` files the workflow discovers. On `5302fffe8`: 97 import `./witness-boot.mjs`,
+# 21 call `startManagedRuntime`, and 13 do neither - this unit converts one of them, so the pinned twelve are what
+# the same walk returns on the converted head `28124aae9` (98 / 21 / 12; 99 / 21 / 12 once #2729's harness is counted). Ten of the twelve resolve a literal
+# `http://127.0.0.1:<port>` fallback, which is the `PREVIEW_DID_NOT_START` death HS-003 recorded on runs
+# 51093235469, 51109016430, 51084644286 and 51109703421; `schedule-population-v26` falls back to `null` instead.
+# The twelfth is not that shape and is booked separately: `account-password-v26` does start a server, but its own
+# `production-login-server.py` on a port it probes (`:296`, `:309`, `:607` of its `5302fffe8` blob) rather than the
+# preview either boot route provides, and it throws before any browser unless
+# `CONSTRUCTION_PM_POSTGRES_DSN` is set (`:63-64`) - which is HS-003's stated blocker for it, not a missing boot.
 #
 # The same set carries HS-003's other half: ten of the twelve assemble their `report` literal with no `status` key
 # and never assign one later, so the verdict would still refuse them with `[status_absent]` even with a preview
@@ -442,7 +447,9 @@ def read_sources(names):
 
 
 def test_the_unbootable_set_matches_what_was_measured() -> None:
-    """Twelve harnesses boot no preview and reference no boot route, so no CI witness of them can be scored."""
+    """Thirteen boot no preview and reference no boot route on `5302fffe8`; the twelve left here are what this
+    head measures, after `localization-rtl-v26` was converted in #2726 (measured with `git show` over both heads by
+    `docs/workspace/evidence/line3-hs005-rtl-witness-boot-2026-12-22/boot-census.md`)."""
     found = unbootable(read_sources(read_files()))
     assert found == sorted(UNBOOTABLE_BASELINE), (
         "%d harness(es) differ from the pinned set - new, or written without either boot route, so a CI witness of"
