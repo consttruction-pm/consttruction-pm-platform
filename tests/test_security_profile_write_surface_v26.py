@@ -305,6 +305,33 @@ def test_the_write_surface_refuses_its_own_invalid_writes(tmp_path: Path) -> Non
         runtime.close()
 
 
+def test_the_name_fields_cap_is_a_browser_attribute_and_not_a_server_rule(tmp_path: Path) -> None:
+    """The one write the dialog constrains in the DOM but not on the wire.
+
+    p. 76 gives the naming rule (a profile needs a name, and a name is unique), and the served field carries
+    ``maxlength="80"``. Measured on this composition, none of that is enforced above the browser: 80, 81 and 95
+    characters are each stored verbatim, and so is a tab inside a name. Booked as a divergence rather than
+    fixed here - the fix belongs to the route, and this row's job is to record what the route actually does.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "name-length.sqlite3", reset=True)
+    try:
+        owner = _owner(runtime)
+        for length in (80, 81, 95):
+            name = "Row92 " + "x" * (length - 6)
+            status, body = _create(runtime, owner, name=name, privileges=[BOX])
+            assert status == 200, body
+            assert body["profile"]["name"] == name, body["profile"]["name"]
+            assert len(body["profile"]["name"]) == length, len(body["profile"]["name"])
+        status, body = _create(runtime, owner, name="Row92\tspaced", privileges=[BOX])
+        assert status == 200, body
+        assert body["profile"]["name"] == "Row92\tspaced", body["profile"]["name"]
+        stored = [row["name"] for row in _view(runtime, owner)["profiles"]]
+        assert any(len(n) == 95 for n in stored), [len(n) for n in stored]
+    finally:
+        runtime.close()
+
+
 def test_shipped_and_default_rows_are_refused_behind_the_buttons_that_hide_the_verb(tmp_path: Path) -> None:
     """The dialog disables Delete for the shipped row; the server is the one that refuses the default row.
 

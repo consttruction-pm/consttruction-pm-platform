@@ -1109,6 +1109,14 @@ test("the sentences and the payload row 92's driver depends on are still the dia
       throw new Error(`the write witness no longer matches ${JSON.stringify(sentence)}, so the pin is decorative`);
     }
   }
+  // The name field caps itself in the DOM, and nothing above it does: row 92's python witness drives exactly
+  // the lengths that cap cannot describe, so a change to either half has to move both.
+  const field = /name="admin-profile-name"[^>]*maxlength="(\d+)"/.exec(adminPanelLines);
+  if (!field) throw new Error("the profile name field no longer declares its own maxlength");
+  if (field[1] !== "80") throw new Error(`the name cap moved to ${field[1]}, which row 92 books as client-only`);
+  if (!writeSurface.includes('"x" * (length - 6)')) {
+    throw new Error("the python witness no longer drives the lengths this cap is the only guard against");
+  }
   // Scenario 06 races the server with a hand-written PUT, which only means something while it is the body the
   // dialog itself sends.
   const update = /export async function updateSecurityProfile\([\s\S]*?\n}\n/.exec(adminPanelLines);
