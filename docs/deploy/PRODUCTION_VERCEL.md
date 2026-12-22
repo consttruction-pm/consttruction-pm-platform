@@ -10229,7 +10229,8 @@ Project, and a shared reference project is never deleted. The silence is recorde
 around; `docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md` is the audit line's register (latest entry `D-714`) and
 this line does not amend another line's instrument, so the gap travels with this row's Limits.
 
-**What lands.** Two halves, both product code, which is why this row is not a witness-only row like 85-88.
+**What lands.** Two halves, both product code, which is why this row is not a witness-only row like 85-88,
+and a third bullet names the one pin in another line's suite that this landing makes false.
 - Backend (`f56bf1f84`): `DELETE /api/projects/<id>` in `src/construction_pm/http/project_lifecycle_routes.py`
   (+40) hands the write to `ProjectLifecycleService.delete_project`, which enforces `Permission.PROJECT_ADMIN`
   itself (`src/construction_pm/application/project_lifecycle.py:1164`) and whose cascade the route then audits as
@@ -10321,8 +10322,9 @@ committed blobs, verified by `git status` being clean. The row-89 static section
 controls: renaming the window's attribute makes the attribute scan refuse, and renaming the witness's menu kind to
 `project-column` makes the pair test refuse with "no caller passes kind" - verified by mutating
 `project-delete-v26.mjs`, seeing it red, and restoring it to blob `9f794c2c3e8`.
-The repaired audit-line pin is measured the same way: `pytest tests/test_p6_financial_periods_v26.py -k remedy`
-answers 1 passed, 15 deselected in 49.40 s, and retyping the shipped branch to `method == "DELETE-REMOVED"`
+The repaired audit-line pin is measured the same way: `pytest tests/test_p6_financial_periods_v26.py`
+answers 16 passed in 250.60 s on the whole file, and `-k remedy` alone answers
+1 passed, 15 deselected in 49.40 s, and retyping the shipped branch to `method == "DELETE-REMOVED"`
 turns it red on `assert 404 == 200` - so the new block is a claim about the verb, not a rewrite that passes
 because nothing is asserted. The mutated file came back to its committed blob `5eff2f07d8c`, verified by `git
 hash-object` before the commit was made. `preflight-witness-hooks.mjs` reads this harness as 211 dataset
