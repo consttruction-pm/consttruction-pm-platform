@@ -10900,3 +10900,57 @@ Paste from the same Chapter 12 box (row 90 measured why), whether a refusal *sho
 platform-owner audit surface, and `docs/qa/v26-help-parity-audit/`, which gains no row here for the reason
 rows 86-91 gave. The TSV is scored by append-only edit of this line's own row (`security-profile-write-v26`),
 never by touching another harness's row.
+
+**Landing.** Squash-merged as `4834cae0ac27336facc4c7427d5f8338ac3ad689` at 22:10:00Z, gated on the settled
+head `8f337bf0dcbdfcedb1e576377de3a18fc7c975ed` and handed to `gh pr merge 2728 --squash --match-head-commit
+8f337bf0dcbdfcedb1e576377de3a18fc7c975ed`, so the commit whose legs were green is the commit that merged. That
+head is one commit past the certified `f31a67b8a` — the booking commit that re-pointed this row's register
+line at run `51175039062` — and the certificate crosses that gap by blob identity rather than ancestry: `git
+rev-parse` answers `de79b2b5bdcf602a30a14b2cae9bac7ef5ee8581`, `a781c314a77f5a0806051bad3b6ea880da6fe7c9` and
+`44d18083726058b874fc86ee86d1dbde319d9e5b` for the harness, the Python witness and the selector guards at
+`f31a67b8a`, at `8f337bf0d` and at the landing commit alike, so the bytes the CI runner typed into are the
+bytes that landed.
+
+Main moved twice more between the settled checks and the merge — `99b444993` (#2733, ISSUE-006's primary
+resource decisions) and `2d4be3784` (#2736, a comment block in the census) — and neither forced a third merge:
+the overlap audit from the merge base `6d67e483a` compares this row's five paths against main's four and finds
+no shared file, so the only conflict this branch ever resolved stayed the TSV. `2d4be3784` does sit inside a
+suite this row quotes, which is why the census was read on the landing tree rather than assumed: its edit is
+21 added lines and 0 removed, every one of them a comment or a blank, and
+`tests/test_e2e_harness_register_census.py` declares 20 test functions at the merge base, at the parent and at
+the landing commit alike.
+
+The landing proof is the tree: `git merge-tree --write-tree 2d4be3784 8f337bf0d` predicts
+`78587093101d1f795a4bace1ec9a946ac13a1ce3`, which is exactly `4834cae0a^{tree}` — one parent, no conflict
+information, and a diff from that parent of five paths, 1,464 insertions and 0 deletions, so main's bytes are
+a prefix of the landed ones rather than a subset of them. The sentinel is this file's own row header, present
+once in `4834cae0a:docs/deploy/PRODUCTION_VERCEL.md` at blob `7399c45bb550edc212ba3020db684ff95d42b7e9` and
+absent from its parent's `13d540daaffe4f63143c1601861e81e624c821c7`; the register goes 10,758 → 10,903 LF
+lines and this row is 144 lines with its longest 110 there, and this booking commit appends to that row's tail
+alone. The TSV read either side answers 119 non-empty lines with no such spec at
+`f13bfb5ef93b41bd866d3727257e2d4afc795d7a`, and 120 — header plus 119 specs, `security-profile-write-v26` last
+— at `3086f3ae757f0737c925a1f77e04c05edeebd8c3`, where that row reads `VERIFIED 8 0 8+0-8` on eleven columns
+with a 2,572-character note holding exactly one `Previously:` level.
+
+Both instrument sets were run again on the landing tree itself, at `4834cae0a`, so main's newest code is what
+sat under them rather than this branch's older merge of it: the Python witness answered 8 passed in 93.71 s,
+`node --test e2e/harness-selectors.test.mjs` answered 36 tests, 36 pass, 0 fail, and the four register-facing
+suites the instrument section counts — `test_e2e_harness_register_census`, `test_security_profiles_v26`,
+`test_deployment_environment_contract` and `test_deployment_session_security_contract` — answered 75 passed in
+38.08 s, which is the count that section books, named here so the reading can be repeated. The census alone
+answers 20 passed in 13.51 s, and widening the set to the privilege gates is clean on this tree too: the
+census, `test_privilege_gates_v26`, `test_privilege_gates_http` and `test_deployment_environment_contract`
+answer 166 passed in 138.42 s.
+
+The check rows on the landing commit, read at 2026-12-22T22:35:21Z, are twenty-one: eleven success (the four
+typechecks, `postgres-sync`, `web`, `test (3.12)` and `test (3.13)` among them), four skipped, `test (3.11)`
+still running, one queued `plan`, and four red. None of the red ones is this row's instrument: `build` fails
+at `Verify GitHub Pages configuration`, and `gh api repos/consttruction-pm/consttruction-pm-platform/pages`
+answers 404 — the block rows 89–91 already book as administration, not a regression this row introduces. The
+other three belong to two other lines' `line5-browser-witness` dispatches that died at `Detect the witness
+harnesses on the commit that will be tested`, and to `witness (activity-group-sort-v26.mjs)`, a harness this
+row does not carry. Neither `build` nor `deploy` appears on a pull-request head at all: `8f337bf0d` carries
+exactly the seven gating legs plus `web`, all `success`, which is why the standing red never gated this merge.
+`git ls-remote --heads origin line4/sc41*` answered nothing after `git push origin --delete
+line4/sc41-profile-write-witness-2026-12-23`, and `git branch -D` left this booking branch as the only
+`line4/sc41*` ref. No force-push, no push to `main`, no secret, and no other line's instrument rewritten.
