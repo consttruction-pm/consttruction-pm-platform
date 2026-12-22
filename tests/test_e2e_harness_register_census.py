@@ -83,6 +83,9 @@ HARNESS_SUFFIX = "-v26.mjs"
 # failure in the register; `help-online-preference-v26` because it writes its evidence under another name and
 # is pinned in UNWITNESSABLE_BASELINE below. Those seventeen names, plus the three just described, were the
 # honest residue at HS-002: they needed a dispatch or a harness fix, not a row.
+# HS-006 spent the two dispatches that inference was asking for: `workflow_dispatch` on `line5-browser-witness`,
+# `--ref main`, sha `6d67e483a`, runs 51170493961 and 51171149475. Both came back RED, so neither name gained a row
+# and the pin keeps sixteen entries; what the unit bought is the cause, which no longer reads as an inference.
 #
 # HS-003 (line 3, witness governance) spent the dispatches this residue was asking for: thirteen of the names
 # below - every one except the three HS-002 refused above and the four that UNWITNESSABLE_BASELINE also names,
@@ -91,6 +94,24 @@ HARNESS_SUFFIX = "-v26.mjs"
 # `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs` rather than a rule written inside this script.
 # Three came back GREEN and left the pin with their rows (runs 51086174054, 51086922477, 51087613295), leaving
 # seventeen names - HS-005b has since spent one of them, so the set below is sixteen - none of which stays for the reason "untested":
+#   * `edit-replace-v26` - HS-006 re-ran it on `6d67e483a` (run 51170493961, job `witness (edit-replace-v26.mjs)`).
+#     WB-02 (#2727) is an ancestor of that head and it did retire the flake: the retained artifact went from 978 B
+#     of logs to 2312 B carrying `apps/web/e2e/artifacts/edit-replace-v26/report.json`, where the older run could
+#     only print `VERDICT refused reason=no_evidence_json`. What the report says is that Chrome came up and the
+#     document never did: `WAIT_TIMEOUT: first load document` at `preview-e2e.mjs:2160` through `Page.navigate`
+#     from `edit-replace-v26.mjs:348` - 1 recorded leg (the teardown), 0 pass, 1 exception, out of the 8 the file
+#     declares. That is a load or fixture question for the harness's author, not a launch flake, and not a row;
+#   * `page-setup-v26` - same head, run 51171149475: 13 legs, 12 pass, 1 fail, and the failure is
+#     `ASSERTION_FAILED: cb30-header-all-pages: the printed document has 1 sheet(s); fewer than 2 cannot
+#     distinguish a repeated band from a single one`, raised in `printSheets` at `page-setup-v26.mjs:880` from the
+#     scenario at its line 1687. Identical message on `0c5991f4b` (run 51168544884) with the same noise counters -
+#     exceptions, consoleErrors and apiFailures all empty in both - and the local witness of 2026-12-14
+#     (`f03b9526e`) recorded 14 legs, 0 failures, the band on two sheets, so CI's viewport is not printing the
+#     fixture the scenario was written against even though the harness argues at its lines 1675-1680 that the
+#     at-least-two requirement sits safely on this repeated print. Booked in
+#     `docs/workspace/evidence/line3-hs006-red-refusals-rewitness-2026-12-23/witness.md` and not repaired here:
+#     repairing it means rebuilding another unit's fixture and re-dispatching, and a pin comment is not where a
+#     harness gets rewritten.
 #   * `tools005b-baseline-source-v26` - 9 scenarios all pass, but `status` absent;
 #   * `auto-reorg-v26` - 7 scenarios all pass, but `status` absent; `testedCodeSha` empty;
 #   * `account-password-v26` - no report JSON; the harness log raises: Error: CONSTRUCTION_PM_POSTGRES_DSN is required: this witness rotates a real credential;

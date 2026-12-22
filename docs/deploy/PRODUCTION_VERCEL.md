@@ -10755,3 +10755,148 @@ records it as a repository-administration block rather than a regression this ro
 needs Pages enabled or a `PAGES_ADMIN_TOKEN` secret, both of which are outside this line's no-secrets limit.
 `deploy` is `skipped` for the same reason, so the row is booked as standing, watched, and not this row's to
 fix.
+
+## 2026-12-22 — the Security Profiles dialog's write path is walked in Chromium and witnessed one layer lower
+
+**What this row witnesses.** Row 91 closed with a sentence about its own reach: "The dialog walk is a *read*
+of the served profile list, not a walk of the Add/Edit dialog's own save path, so the pp. 61-73 write surface
+stays with the administration line". This row takes that surface.
+`apps/web/e2e/security-profile-write-v26.mjs` opens Admin > Security Profiles in Chromium and *writes*
+through it — Add, the name field, Chapter 8's Delete Projects box, Save, Delete — reading the served list back
+after every step. And `tests/test_security_profile_write_surface_v26.py` reaches the consequence no browser
+leg can: a preview persona has no directory row to assign a profile to, while an account minted through the
+Add dialog's own route does. No product code moves in either instrument.
+
+**Help authority, and where Help is silent.** G57530-01 Chapter 8 owns the whole surface: the rule that every
+user must hold a global profile and the printed lock "You cannot edit the Admin Superuser security profile."
+(p. 61), the "Add/Edit/Delete … option" definitions that run pp. 62-72 — among them the Chapter 8 box this
+gate cites at p. 68 — the prerequisite sentence of p. 69 — "A profile must be assigned the 'Add/Edit/Delete
+Work Products and Documents' project privilege before you can select this privilege" — the Add dialog's name
+and Default rules on p. 76, and the change and delete procedures on pp. 77-78, where deleting a project
+profile is printed as "Select the profile you want to delete, then click Delete." and "Click Yes." with no
+prerequisite on either verb. That is the finding this section turns on, because the refusal the row measured —
+409 `PROFILE_IN_USE` — is served with a citation of its own: `workspace-administration.ts:3716` prints "This
+profile is assigned to users; remove the assignment first (p. 78)." for a sentence p. 78 does not print.
+Searched sentence-wide across all 84 pages of the guide and all 815 of P6 Professional Help G57535-02
+(`docs/reference/help/engineering-v26/P6_PROFESSIONAL_HELP_G57535-02.pdf`, the corpus on disk), no page
+anywhere conditions deleting a profile on assignments it holds, so the in-use rule is booked as a product rule
+and a citation divergence rather than as Help conformance. The same material is mirrored inside G57535-02,
+where Chapter 12 "Administration" occupies pp. 455-503 and its "Managing User Security (P6 Professional Only)"
+section pp. 478-497: "Delete Projects option" sits at p. 488 there and the mirrored prerequisite sentence one
+page later at p. 489. Every one of those numbers is the reference set's own: `py -3 tools/help_pdf_lookup.py
+page <N> --doc <slug>` is the supported reader named by `docs/reference/help/README.md`, its page 1 is the
+PDF's title page, and `docs` counts these two corpora at 84 and 815 pages — it was run on pp. 68, 69 and 78 of
+the guide and on pp. 455, 478, 488, 489, 497 and 503 of the mirror, and each call returned the sentence quoted
+above. The numbering is not what the page prints, because the footers restart with each sub-manual: the
+guide's p. 68 box reads "Page 11 of 21" and the mirror's p. 488 box reads "Page 34 of 49", so both numberings
+stand side by side here rather than one silently representing the other — which is what a reader needs to know
+to use row 91's `help_page: 68` and `v26_page: 488`, read out of the refusal on the wire and landing on the
+box in their own corpus either way. One wording divergence is booked rather than smoothed. The harness's own
+`helpAuthority` block prints the served wording — "You must assign these privileges before you can select the
+marked ones" (`workspace-administration.ts:6584`) — under its p. 69 citation, while the printed sentence ends
+"…before you can select this privilege", which is what the pre-existing
+`tests/test_security_profiles_v26.py:114-115` quotes correctly. And Help is silent on two of the things this
+row measured, so both are booked as product facts rather than conformance results: no page states a maximum
+profile-name length, and no page says *which project* an assignment governs.
+
+**What lands.** Four instruments and this register row, on one branch. The new harness (675 lines, contract
+`cubi-security-profile-write-v26.v1`); the new Python witness (472 lines, 8 tests); a row-92 guard section of
+four tests in `apps/web/e2e/harness-selectors.test.mjs` (1,016 → 1,187 lines as authored, 1,252 once main's
+65-line rails-guard block is merged alongside it); and one appended row in
+`docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`. The harness reuses rows 89-91's boot and noise attribution
+(`e2e/witness-boot.mjs`, `e2e/preview-e2e.mjs`) and writes its report to
+`artifacts/security-profile-write-v26/`, the directory name the shared CI verdict step looks for. The
+second of those modules moved under this row, where #2727 made `launchChrome` retire the browser and the
+runtime on every failure path, so the leg was re-walked on the merged head rather than carried over from
+the branch.
+
+**What the served dialog read.** Locally 8/8 in Chromium against a preview booted on a free port, captured
+2026-12-22T17:12:11Z and finished 2026-12-22T17:13:51Z, with `gitHead` and `testedCodeSha` both `a55495b2b`.
+01: the shipped rows are locked and Add opens a writable draft. 02: an unnamed draft cannot be saved, and
+naming it unlocks the button. 03: ticking Chapter 8's box and pressing Save writes a custom profile whose id
+matches `^sp-[0-9a-f]{12}$`, whose stored privileges are exactly `[project.delete_projects]`, at revision 1,
+`editable` true and `is_builtin` false. 04: after a reload the written row's box is editable and ticked where
+the built-in row's is ticked *and* `disabled`. 05: the blocked warning names "Add/Edit/Delete Work Products
+and Documents", the dialog's own error notice reads "…requires a privilege that is not selected…", no row is
+created, and ticking the prerequisite saves exactly two privileges. 06: a background `PUT` moves the selected
+profile to revision 2 with the `implies` edge closed, the stale form's Save then answers "Someone saved this
+profile first; the list was reloaded.", and the reloaded count is 3. 07: the default row's Delete is clickable
+and the server refuses it with a sentence naming the Default checkbox while the row survives; the built-in
+row's Delete is disabled, and the same verb sent directly answers 409 `PROFILE_IS_BUILTIN`. 08: the dialog's
+own Delete takes both written rows out of the list and out of the store. Seven writes, eight screenshots, zero
+unexplained noise after four attributed 4xx.
+
+**What the composition read.** All eight legs run over WSGI against `open_preview_runtime`, with the account
+minted through `POST …/administration/users` and every profile write through the same three routes the dialog
+calls. 1. The written profile reaches the session that owns it: `assigned_profile_ids` is that one profile,
+the effective set is exactly `[project.delete_projects]` — the legacy-role-bridge is off because the account
+has a directory row — and the delete the box governs answers `200 deleted: true`. The assignment is *per
+project*, which this witness's first draft assumed it was not: the same session and the same profile are
+answered 403 `PRIVILEGE_DENIED` with the full detail object and `reason: profile-denied` for a second
+project's row, and 200 only once the profile is assigned on that row too. 2. The same route with one box less
+refuses the identical verb, names the box rather than the role, writes the `privilege.denied` event onto the
+target's audit, and leaves the project readable. 3. The surface refuses its own invalid writes, each with its
+own rule: 400 `PROFILE_NAME_INVALID` with `details.name = ""` for a spaced name, 409 `PROFILE_NAME_DUPLICATE`,
+400 `PRIVILEGE_NOT_IN_CATALOGUE` for a key the scope does not publish, and 400
+`PRIVILEGE_PREREQUISITE_MISSING` whose `details.privileges[0].requires` names the missing edge while creating
+no row. 4. The name field's cap is a browser attribute and nothing more: 80, 81 and 95 characters, and an
+embedded tab, are each stored verbatim. 5. Shipped and default rows are protected behind their buttons —
+built-in `PUT` and `DELETE` both 409 `PROFILE_IS_BUILTIN`, default `DELETE` 409 `PROFILE_IS_DEFAULT` — and the
+list's own `editable` flags say `False` and `True` to match, which is `security_profiles.py:207`'s `editable =
+not is_builtin` read from the wire. 6. A profile in use answers 409 `PROFILE_IN_USE` with `details.users = 1`
+while a `PUT` on the very same profile still answers 200; removing the assignment makes the delete answer 200.
+7. A raced save answers 409 `REVISION_CONFLICT` with `details.expected_revision = 1` and leaves the stored
+revision at 2, and a profile created from the implier alone is stored with both keys — the server closes
+`implies` on write and refuses a missing `requires`, which is the one asymmetry the dialog's warning depends
+on. 8. A `viewer` is answered 403 `ADMIN_PERMISSION_DENIED` with no `details` key at all, and the same
+`project_admin` persona can mint a profile carrying all 44 project keys, whose assigned session reads exactly
+those 44 as effective — and then cannot delete that profile while it is in use.
+
+**Static instruments.** `py -3 -m pytest tests/test_security_profile_write_surface_v26.py -q` → **8 passed**
+(71.80 s as authored, 96.82 s on the merged tree); `node --test e2e/harness-selectors.test.mjs` → **34 tests,
+34 pass, 0 fail** as authored and **36 tests, 36 pass, 0 fail** on the merged tree; `py -3 -m pytest
+tests/test_e2e_harness_register_census.py -q` → 15 passed as authored and 20 passed on each merged tree,
+because HS-005b moves which names the unbootable pin holds without changing how many cases the file carries,
+where the four register-facing suites together answer **75 passed** on both. The census gate fired twice while
+this row was being written, both times correctly: once with `security-profile-write-v26` present as a harness
+and absent from the register, and once when a scratch row-editing script appended a second row instead of
+replacing the first — `rows 117 -> 118`, which is the duplicate-spec assertion in
+`test_register_keeps_its_header_and_column_count` doing its job. The register was rebuilt from git and the
+second script edits a named column in place instead. Main moved twice while this row waited: #2710, #2725 and
+#2729 landed first, then #2727, #2732, #2734 and #2731. Both merges keep the two sides whole rather than
+re-cutting either: `harness-selectors.test.mjs` is base plus main's 65 rails-guard lines plus this row's 171,
+1,252 LF lines untouched by the second merge, and the TSV is main's file with this row appended after its own
+— main's 119 lines verbatim, then `security-profile-write-v26` as spec 119 of 119, 11 columns on every row,
+main's blob a byte-prefix of each staged result.
+
+**CI witness.** Two `line5-browser-witness` runs score this row, both dispatched with
+`harness=security-profile-write-v26.mjs`. Run `51134042718` (plan job `157912068260`, witness job
+`157912936422`) went against `49bb7091032723b50834277f68e12916de1613ac` — the branch's tested commit, and its
+head when the run started — and its gate step printed `verdict=GREEN status=passed scenarios=8 pass=8 fail=0
+gitHead=49bb70910 testedCodeSha=49bb70910 capturedAt=2026-12-22T18:20:18.675Z`. Main then moved twice, and the
+second of those merges carried #2727's `launchChrome` change into the very module this harness imports its
+browser from, so the leg was re-walked rather than quoted: run `51175039062` (plan job `158054520073`, witness
+job `158054880958`) concluded `success` on the head this branch now ends at, printing `FILE
+security-profile-write-v26/witness.json verdict=GREEN status=passed scenarios=8 pass=8 fail=0
+gitHead=f31a67b8a testedCodeSha=f31a67b8a capturedAt=2026-12-22T21:32:44.257Z`, with the eight `PASS` lines
+above it naming the scenario titles this row read locally, and then `VERDICT ok artifacts=1 red=0
+fixtures_skipped=0 expect=f31a67b8a`. So the write surface is a CI result pinned to the branch head, and the
+TSV row moves from `PARTIAL` to `VERIFIED` on that evidence rather than on the local one. Two details the
+dispatch had to learn. The `harness` input must include the `.mjs` extension, because the plan step tests the
+file through `git cat-file -e "${TARGET}:apps/web/e2e/${n}"`: the first dispatch, run `51133108503` against
+the same commit, died at that step with `HARNESS_NOT_ON_TARGET`. And the certificate travels with the bytes
+rather than with the commit: the harness blob is `de79b2b5b` on every commit of this branch including both
+merges, and the Python witness blob `a781c314a` from the tested commit onward, while the guard file's blob
+moves from `0c7fe7517` to `44d1808372` by nothing but main's own 65-line rails block sitting ahead of this
+row's 171 — what carries a witness across that gap is blob identity, not ancestry.
+
+**Limits.** Test-only: no production writes, no platform-owner session, no secrets, and no product behaviour
+changed to make a leg pass. The browser leg writes only inside the sealed preview project `preview-rps-01`,
+and the Python legs mint their own accounts and projects in a throwaway file under pytest's `tmp_path`. The
+minted account's membership row is still written through the preview store because CUBI has no Administration
+route for membership — the limit rows 90 and 91 book, unchanged here. The profile-name divergence is recorded
+rather than fixed, because the route belongs to the administration line. Still open after this row: Cut and
+Paste from the same Chapter 12 box (row 90 measured why), whether a refusal *should* be journalled, the
+platform-owner audit surface, and `docs/qa/v26-help-parity-audit/`, which gains no row here for the reason
+rows 86-91 gave. The TSV is scored by append-only edit of this line's own row (`security-profile-write-v26`),
+never by touching another harness's row.
