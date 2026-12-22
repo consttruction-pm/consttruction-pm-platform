@@ -61,11 +61,14 @@ from .risk_persistence import (
     RISK_STATUSES,
     RISK_STRATEGIES,
     RISK_STATUS_TRANSITIONS,
+    Risk,
+    RiskPersistenceError,
     RiskStore,
     risk_exposure_level,
+    validate_risk_transition,
 )
 
-RISK_TOOL_NAMES = ("risk.register_read", "risk.identify")
+RISK_TOOL_NAMES = ("risk.register_read", "risk.identify", "risk.create", "risk.update")
 
 #: Bumping this is the only way a candidate's meaning may change; each candidate carries it
 #: beside its rule id so an answer stays attributable to the rules that were live when it
@@ -1557,6 +1560,449 @@ def build_identify_project_risks_tool(
     )
 
 
+# --------------------------------------------------------------------------- write surface
+#
+# ``risk.create`` and ``risk.update`` prepare proposals; neither writes during validation. The rule
+# the slice follows is that the register decides every substantive question and the tool forwards its
+# code instead of inventing a parallel one: the 1..5 rating range, the nine categories, the four
+# statuses and their legal transitions, the closure note, the date order and the idempotency key all
+# belong to ``risk_persistence.py``, and the assistant reads them back through the same ``RiskAPI``
+# the Risks window answers from.
+#
+# Where the tool does decide, it decides only about itself:
+#   * ``RISK_WRITE_NOT_AUTHORIZED`` - the session's grant, asked of the same policy the service asks
+#     (``risk_application.py:168-172``), so a caller who cannot write is refused before a proposal
+#     exists rather than after a doomed one has been approved.
+#   * ``RISK_REGISTER_READ_BACK_FAILED`` - reused from the read path: a write whose re-read disagrees
+#     with the answer is not reportable.
+#   * ``RISK_REVISION_DID_NOT_ADVANCE`` - the row must move by exactly one, which is the register's
+#     own promise (``risk_persistence.py:421-437``) and the only way an approved proposal can be
+#     told apart from a stale one.
+#   * ``RISK_UPDATE_NOTHING_TO_CHANGE`` and the payload-shape codes - a proposal that would write
+#     nothing is not worth a human decision.
+
+RISK_WRITE_CONTRACT_VERSION = "ai-risk-write.v1"
+
+#: The fields a create may name. ``score`` and ``exposure_level`` are deliberately absent: the
+#: register derives them from the stored ratings, so accepting them here would let a proposal assert a
+#: risk level the row's own numbers do not produce.
+RISK_CREATE_FIELDS = (
+    "risk_id", "title", "description", "category", "status", "probability", "impact",
+    "response_strategy", "owner", "date_identified", "response_owner", "response_due_date",
+    "responsible_manager", "closure_note",
+)
+
+#: ``risk_id`` is the row's identity, not a patchable field, so the update vocabulary starts after it.
+RISK_PATCH_FIELDS = RISK_CREATE_FIELDS[1:]
+
+RISK_CREATE_REQUIRED = ("risk_id", "title", "category", "probability", "impact",
+                        "response_strategy", "owner", "date_identified")
+RISK_TEXT_FIELDS = ("risk_id", "title", "category", "status", "response_strategy", "owner",
+                    "date_identified")
+RISK_RATINGS = ("probability", "impact")
+RISK_OPTIONAL_STRINGS = ("description", "response_owner", "response_due_date",
+                         "responsible_manager", "closure_note")
+#: Help v26 documents Creating Risks (p.189) and Responding to a risk (p.191). It has no "Modifying a
+#: risk" topic, so a title, a rating and a category arriving from an assistant request are CUBI
+#: Extension by the parity spec's own rule, and the envelope says so rather than implying a cite.
+RISK_HELP_UNDOCUMENTED = ("title", "probability", "impact", "category")
+
+
+def _checked_write_scope(
+    context: AIActionRuntimeContext, dependencies: RiskToolDependencies
+) -> tuple[BackendScope, AuthorizationContext]:
+    """The read scope's rules, with the write grant: tenant, project and revision come from the
+    session, never from the payload."""
+
+    if not context.project_id.strip():
+        raise AIActionRuntimeError("RISK_PROJECT_SCOPE_REQUIRED")
+    try:
+        revision = int(context.project_revision_id, 10)
+    except (TypeError, ValueError) as exc:
+        raise AIActionRuntimeError("RISK_PROJECT_REVISION_INVALID") from exc
+    if revision < 0 or str(revision) != context.project_revision_id:
+        raise AIActionRuntimeError("RISK_PROJECT_REVISION_INVALID")
+    auth = _auth_context(context, dependencies)
+    if not dependencies.authorization_policy.is_allowed(auth, Permission.PROJECT_WRITE):
+        raise AIActionRuntimeError("RISK_WRITE_NOT_AUTHORIZED")
+    return BackendScope(context.tenant_id, context.project_id, revision), auth
+
+
+def _write_clock(dependencies: RiskToolDependencies) -> datetime:
+    return dependencies.clock() if dependencies.clock is not None else datetime.now()
+
+
+def _risk_answer(answer: object) -> Mapping[str, Any]:
+    """A refusal dict from the register is an answer, not a success.
+
+    Same idiom as ``_register_rows``: ``RiskAPI`` never raises, it returns ``_error(...)`` with a
+    ``code`` (``risk_api.py:208-216``), and the code is the service's own - a missing row answers
+    RISK_NOT_FOUND, a stale revision RISK_REVISION_CONFLICT (retryable), a reused key
+    RISK_IDEMPOTENCY_KEY_REUSE, a denied grant RISK_PERMISSION_DENIED.
+    """
+
+    if not isinstance(answer, Mapping):
+        raise AIActionRuntimeError("RISK_WRITE_ANSWER_INVALID")
+    code = answer.get("code")
+    if code:
+        raise AIActionRuntimeError(str(code))
+    return answer
+
+
+def _proposal_matches(proposal: AIActionProposal, context: AIActionRuntimeContext) -> None:
+    if (
+        proposal.tenant_id != context.tenant_id
+        or proposal.project_id != context.project_id
+        or proposal.project_revision_id != context.project_revision_id
+        or proposal.requested_by != context.subject_id
+    ):
+        raise AIActionRuntimeError("RISK_TOOL_SCOPE_MISMATCH")
+
+
+def _write_envelope(
+    kind: str,
+    scope: BackendScope,
+    context: AIActionRuntimeContext,
+    idempotency_key: str,
+    risk: Mapping[str, Any],
+    read_back: Mapping[str, Any],
+    extra: Mapping[str, object],
+) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "contract_version": RISK_WRITE_CONTRACT_VERSION,
+        "kind": kind,
+        "register_contract": RISK_API_VERSION,
+        "scope": {"tenant_id": scope.tenant_id, "project_id": scope.project_id},
+        "risk": dict(risk),
+        "derived_by_register": ["score", "exposure_level"],
+        "read_back": {"verified": True, "revision": read_back["revision"]},
+        "writes_performed": 1,
+        "status_transitions": {
+            status: sorted(targets) for status, targets in RISK_STATUS_TRANSITIONS.items()
+        },
+        "help_basis": {
+            "documented_in_v26": "Creating Risks p.189 / Responding to a risk p.191",
+            "cubi_extension": list(RISK_HELP_UNDOCUMENTED),
+        },
+        "provenance": {
+            "service": "risk-api",
+            "service_contract": RISK_API_VERSION,
+            "actor_id": context.subject_id,
+            "idempotency_key": idempotency_key,
+        },
+    }
+    body.update(extra)
+    return body
+
+
+def build_risk_create_tool(
+    *,
+    dependencies: RiskToolDependencies,
+    idempotency_store: AIActionExecutionIdempotencyStore,
+    transaction_manager: object,
+) -> AIActionToolDefinition:
+    """One new row in the project's canonical risk register, as a proposal."""
+
+    def validate_payload(payload: Mapping[str, object]) -> dict[str, object]:
+        if not isinstance(payload, Mapping):
+            raise ValueError("RISK_CREATE_PAYLOAD_INVALID")
+        extra = sorted(set(payload) - set(RISK_CREATE_FIELDS))
+        if extra:
+            raise ValueError("RISK_CREATE_FIELD_NOT_ALLOWED")
+        missing = [key for key in RISK_CREATE_REQUIRED if payload.get(key) in (None, "")]
+        if missing:
+            raise ValueError("RISK_CREATE_FIELD_REQUIRED")
+        out: dict[str, object] = {}
+        for key in RISK_TEXT_FIELDS:
+            value = payload.get(key)
+            if value is not None:
+                if not isinstance(value, str):
+                    raise ValueError("RISK_CREATE_TEXT_FIELD_INVALID")
+                out[key] = value.strip()
+        out.setdefault("status", "open")  # the window's own default (routes :6799)
+        for key in RISK_RATINGS:
+            value = payload[key]
+            if isinstance(value, bool) or not isinstance(value, int):
+                # Shape only. 1..5 is ``_rating``'s rule (risk_persistence.py:82-85) and its code
+                # names the refusal, so the range is never restated here.
+                raise ValueError("RISK_CREATE_RATING_INVALID")
+            out[key] = value
+        for key in RISK_OPTIONAL_STRINGS:
+            value = payload.get(key)
+            if value is not None:
+                out[key] = str(value).strip() or None
+        return out
+
+    def validate_scope(payload: Mapping[str, object], context: AIActionRuntimeContext) -> None:
+        scope, auth = _checked_write_scope(context, dependencies)
+        stored = dependencies.risk_api.read_risk(
+            tenant_id=scope.tenant_id,
+            project_id=scope.project_id,
+            risk_id=str(payload["risk_id"]),
+            context=auth,
+        )
+        if isinstance(stored, Mapping) and not stored.get("code"):
+            # A plain RiskPersistenceError reaches error_dto as category "validation" (measured:
+            # {'code': 'RISK_ALREADY_EXISTS', 'category': 'validation', 'retryable': False}), which
+            # _risk_reply answers 400 (project_lifecycle_routes.py:6775-6786), and so does the
+            # assistant. The id belongs to the register, not to the proposal.
+            raise AIActionRuntimeError("RISK_ALREADY_EXISTS")
+        code = str(stored.get("code")) if isinstance(stored, Mapping) else ""
+        if code and code != "RISK_NOT_FOUND":
+            raise AIActionRuntimeError(code)
+
+    def execute(
+        payload: Mapping[str, object],
+        proposal: AIActionProposal,
+        idempotency_key: str,
+        context: AIActionRuntimeContext,
+    ) -> Mapping[str, object]:
+        _proposal_matches(proposal, context)
+        scope, auth = _checked_write_scope(context, dependencies)
+        created = _risk_answer(dependencies.risk_api.create_risk(
+            Risk(
+                tenant_id=scope.tenant_id,
+                project_id=scope.project_id,
+                description=str(payload.get("description") or ""),
+                response_owner=payload.get("response_owner"),
+                response_due_date=payload.get("response_due_date"),
+                responsible_manager=payload.get("responsible_manager"),
+                closure_note=payload.get("closure_note"),
+                **{key: payload[key] for key in RISK_TEXT_FIELDS + RISK_RATINGS},
+            ),
+            # The proposal's key, never a fresh one: a blank key is refused by the register
+            # (INVALID_RISK_IDEMPOTENCY_KEY, risk_persistence.py:518) and a replayed key re-reads the
+            # stored row instead of adding a second one (:373-378).
+            idempotency_key=idempotency_key,
+            context=auth,
+            actor_id=context.subject_id,
+            occurred_at=_write_clock(dependencies),
+        ))
+        reopened = _risk_answer(dependencies.risk_api.read_risk(
+            tenant_id=scope.tenant_id,
+            project_id=scope.project_id,
+            risk_id=str(created["risk_id"]),
+            context=auth,
+        ))
+        cited = [key for key in RISK_CREATE_FIELDS if payload.get(key) is not None]
+        if {key: reopened.get(key) for key in cited + ["score", "exposure_level"]} != {
+            key: created.get(key) for key in cited + ["score", "exposure_level"]
+        }:
+            raise AIActionRuntimeError("RISK_REGISTER_READ_BACK_FAILED")
+        return _write_envelope(
+            "risk_created", scope, context, idempotency_key, created, reopened,
+            {
+                "fields_written": sorted(cited),
+                "idempotency_key_source": "proposal",
+                "revision_after": int(reopened["revision"]),
+            },
+        )
+
+    return AIActionToolDefinition(
+        tool_name="risk.create",
+        action="create",
+        resource_domain="risk",
+        requires_human_approval=True,
+        validate_payload=validate_payload,
+        validate_scope=validate_scope,
+        execute=execute,
+        description=(
+            "Prepare a proposal to add one row to the project's canonical risk register. Score and "
+            "exposure are derived by the register from the stored probability and impact (both 1..5), "
+            "so neither is accepted here. The named risk_id must not already be registered, and a "
+            "status of closed requires a closure note. Nothing is written until a human approves the "
+            "proposal."
+        ),
+        input_schema={
+            "type": "object",
+            "additionalProperties": False,
+            "required": list(RISK_CREATE_REQUIRED),
+            "properties": {
+                "risk_id": {"type": "string", "minLength": 1},
+                "title": {"type": "string", "minLength": 1},
+                "description": {"type": "string"},
+                "category": {"type": "string", "enum": list(RISK_CATEGORIES)},
+                "status": {"type": "string", "enum": list(RISK_STATUSES)},
+                "probability": {"type": "integer", "minimum": 1, "maximum": 5},
+                "impact": {"type": "integer", "minimum": 1, "maximum": 5},
+                "response_strategy": {"type": "string", "enum": list(RISK_STRATEGIES)},
+                "owner": {"type": "string", "minLength": 1},
+                "date_identified": {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}$"},
+                "response_owner": {"type": "string", "minLength": 1},
+                "response_due_date": {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}$"},
+                "responsible_manager": {"type": "string", "minLength": 1},
+                "closure_note": {"type": "string", "minLength": 1},
+            },
+        },
+    )
+
+
+def build_risk_update_tool(
+    *,
+    dependencies: RiskToolDependencies,
+    idempotency_store: AIActionExecutionIdempotencyStore,
+    transaction_manager: object,
+) -> AIActionToolDefinition:
+    """A field patch on one register row, bound to the revision it was read at."""
+
+    allowed = set(RISK_PATCH_FIELDS) | {"risk_id", "expected_revision", "reason"}
+
+    def validate_payload(payload: Mapping[str, object]) -> dict[str, object]:
+        if not isinstance(payload, Mapping):
+            raise ValueError("RISK_UPDATE_PAYLOAD_INVALID")
+        extra = sorted(set(payload) - allowed)
+        if extra:
+            raise ValueError("RISK_UPDATE_FIELD_NOT_ALLOWED")
+        for key in ("risk_id", "expected_revision"):
+            if payload.get(key) in (None, ""):
+                raise ValueError("RISK_UPDATE_FIELD_REQUIRED")
+        revision = payload["expected_revision"]
+        # The window refuses a boolean or a non-integer before it calls the service
+        # (project_lifecycle_routes.py:6859-6864) and does not coerce a digit string; neither does this.
+        if isinstance(revision, bool) or not isinstance(revision, int):
+            raise ValueError("INVALID_EXPECTED_RISK_REVISION")
+        patch = {key: payload[key] for key in RISK_PATCH_FIELDS if key in payload}
+        if not patch:
+            raise ValueError("RISK_UPDATE_NOTHING_TO_CHANGE")
+        out: dict[str, object] = {
+            "risk_id": str(payload["risk_id"]).strip(),
+            "expected_revision": int(revision),
+        }
+        if payload.get("reason") is not None:
+            out["reason"] = str(payload["reason"]).strip()
+        for key, value in patch.items():
+            if key in RISK_RATINGS:
+                if isinstance(value, bool) or not isinstance(value, int):
+                    raise ValueError("RISK_UPDATE_RATING_INVALID")
+                out[key] = value
+            elif not isinstance(value, str):
+                raise ValueError("RISK_UPDATE_TEXT_FIELD_INVALID")
+            else:
+                out[key] = value.strip()
+        return out
+
+    def validate_scope(payload: Mapping[str, object], context: AIActionRuntimeContext) -> None:
+        scope, auth = _checked_write_scope(context, dependencies)
+        stored = _risk_answer(dependencies.risk_api.read_risk(
+            tenant_id=scope.tenant_id,
+            project_id=scope.project_id,
+            risk_id=str(payload["risk_id"]),
+            context=auth,
+        ))
+        if int(stored["revision"]) != int(payload["expected_revision"]):
+            # AI_ACTION_STALE_REVISION, applied to the register row instead of the project: the
+            # proposal was read at a revision that no longer exists, so approving it would overwrite
+            # whatever the Risks window wrote in the meantime.
+            raise AIActionRuntimeError("RISK_REVISION_CONFLICT")
+        if "status" in payload and payload["status"] != stored["status"]:
+            try:
+                validate_risk_transition(str(stored["status"]), str(payload["status"]))
+            except RiskPersistenceError as exc:
+                raise AIActionRuntimeError(str(exc)) from exc
+            if payload["status"] == "closed" and not (
+                str(payload.get("closure_note") or "") or
+                str(stored.get("closure_note") or "")
+            ).strip():
+                raise AIActionRuntimeError("RISK_CLOSURE_NOTE_REQUIRED")
+
+    def execute(
+        payload: Mapping[str, object],
+        proposal: AIActionProposal,
+        idempotency_key: str,
+        context: AIActionRuntimeContext,
+    ) -> Mapping[str, object]:
+        _proposal_matches(proposal, context)
+        scope, auth = _checked_write_scope(context, dependencies)
+        stored = _risk_answer(dependencies.risk_api.read_risk(
+            tenant_id=scope.tenant_id,
+            project_id=scope.project_id,
+            risk_id=str(payload["risk_id"]),
+            context=auth,
+        ))
+        patch = {key: payload[key] for key in RISK_PATCH_FIELDS if key in payload}
+        merged = {key: stored[key] for key in RISK_CREATE_FIELDS if key != "risk_id"}
+        merged.update(patch)
+        updated = _risk_answer(dependencies.risk_api.update_risk(
+            Risk(
+                tenant_id=scope.tenant_id,
+                project_id=scope.project_id,
+                risk_id=str(stored["risk_id"]),
+                description=str(merged.get("description") or ""),
+                response_owner=merged.get("response_owner"),
+                response_due_date=merged.get("response_due_date"),
+                responsible_manager=merged.get("responsible_manager"),
+                closure_note=merged.get("closure_note"),
+                **{key: merged[key] for key in (
+                    "title", "category", "status", "probability", "impact",
+                    "response_strategy", "owner", "date_identified")},
+            ),
+            expected_revision=int(payload["expected_revision"]),
+            context=auth,
+            actor_id=context.subject_id,
+            occurred_at=_write_clock(dependencies),
+            reason=str(payload.get("reason") or ""),
+        ))
+        reopened = _risk_answer(dependencies.risk_api.read_risk(
+            tenant_id=scope.tenant_id,
+            project_id=scope.project_id,
+            risk_id=str(updated["risk_id"]),
+            context=auth,
+        ))
+        if {key: reopened.get(key) for key in patch} != {key: updated.get(key) for key in patch}:
+            raise AIActionRuntimeError("RISK_REGISTER_READ_BACK_FAILED")
+        if int(reopened["revision"]) != int(payload["expected_revision"]) + 1:
+            raise AIActionRuntimeError("RISK_REVISION_DID_NOT_ADVANCE")
+        return _write_envelope(
+            "risk_updated", scope, context, idempotency_key, updated, reopened,
+            {
+                "fields_written": sorted(patch),
+                "revision_before": int(payload["expected_revision"]),
+                "revision_after": int(reopened["revision"]),
+                "reason": str(payload.get("reason") or ""),
+                "unchanged_fields": sorted(set(RISK_PATCH_FIELDS) - set(patch)),
+            },
+        )
+
+    return AIActionToolDefinition(
+        tool_name="risk.update",
+        action="update",
+        resource_domain="risk",
+        requires_human_approval=True,
+        validate_payload=validate_payload,
+        validate_scope=validate_scope,
+        execute=execute,
+        description=(
+            "Prepare a proposal to change stored fields on one risk register row. The proposal carries "
+            "the revision it was read at, so a row the Risks window edited meanwhile is refused rather "
+            "than overwritten; fields the request does not name keep their stored values, and score and "
+            "exposure stay the register's own derivation."
+        ),
+        input_schema={
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["risk_id", "expected_revision"],
+            "properties": {
+                "risk_id": {"type": "string", "minLength": 1},
+                "expected_revision": {"type": "integer", "minimum": 1},
+                "reason": {"type": "string"},
+                "title": {"type": "string", "minLength": 1},
+                "description": {"type": "string"},
+                "category": {"type": "string", "enum": list(RISK_CATEGORIES)},
+                "status": {"type": "string", "enum": list(RISK_STATUSES)},
+                "probability": {"type": "integer", "minimum": 1, "maximum": 5},
+                "impact": {"type": "integer", "minimum": 1, "maximum": 5},
+                "response_strategy": {"type": "string", "enum": list(RISK_STRATEGIES)},
+                "owner": {"type": "string", "minLength": 1},
+                "date_identified": {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}$"},
+                "response_owner": {"type": "string", "minLength": 1},
+                "response_due_date": {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}$"},
+                "responsible_manager": {"type": "string", "minLength": 1},
+                "closure_note": {"type": "string", "minLength": 1},
+            },
+        },
+    )
+
+
 def build_risk_dependencies(
     *,
     risk_store: RiskStore,
@@ -1617,6 +2063,16 @@ def build_risk_tools(
             idempotency_store=idempotency_store,
             transaction_manager=transaction_manager,
         ),
+        build_risk_create_tool(
+            dependencies=dependencies,
+            idempotency_store=idempotency_store,
+            transaction_manager=transaction_manager,
+        ),
+        build_risk_update_tool(
+            dependencies=dependencies,
+            idempotency_store=idempotency_store,
+            transaction_manager=transaction_manager,
+        ),
     )
 
 
@@ -1632,10 +2088,15 @@ __all__ = [
     "IDENTIFY_RULES_VERSION",
     "MONTE_CARLO_REQUIREMENTS",
     "REGISTER_ONLY_CATEGORIES",
+    "RISK_CREATE_FIELDS",
+    "RISK_PATCH_FIELDS",
     "RISK_TOOL_NAMES",
+    "RISK_WRITE_CONTRACT_VERSION",
     "RiskToolDependencies",
     "build_identify_project_risks_tool",
+    "build_risk_create_tool",
     "build_risk_dependencies",
     "build_risk_register_read_tool",
     "build_risk_tools",
+    "build_risk_update_tool",
 ]
