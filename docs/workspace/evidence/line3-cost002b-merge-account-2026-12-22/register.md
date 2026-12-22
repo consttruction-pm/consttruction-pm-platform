@@ -214,7 +214,7 @@ free RAM against the harness's ~2.5 GB gate, so every scenario-13 figure below i
 - `50972117010` on `f07ea921f` - `verdict=RED status=failed scenarios=13 pass=12 fail=1`,
   `ASSERTION_FAILED: project default "E2E-CA-MXY7EQ1Y-CONC-COPY-AO9A" -> 400
   PROJECT_DEFAULT_COST_ACCOUNT_NOT_FOUND` (answered by the master mirror above).
-- THIRD_RUN_VERDICT_LINE
+- `50979023396` on `d4fbd3229` - `verdict=GREEN status=passed scenarios=13 pass=13 fail=0`. Scenario 13's own record: `usage` answering `is_project_default: true` beside `is_register_default: true`, refusal `COST_ACCOUNT_IS_PROJECT_DEFAULT`, merged-account history `created,default_changed,merged`, one account left in the register, parent at revision 3. The witness was rehearsed at the HTTP level first (see the section above), which is why the third run is the first one that went green.
 
 Still open for COST-002 after this unit: expense-to-budget-line links, cost periodization and derived
 variance (unit 14's spending plan is the input side of those), Postgres mirror of cost facts, Help's
