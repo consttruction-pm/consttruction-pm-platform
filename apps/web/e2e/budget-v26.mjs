@@ -606,7 +606,11 @@ async function main() {
       await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
       await setLanguage(page, "fa");
       await sleep(700);
-      const layout = await page.evaluate(`(() => {
+      // The measure reads the same DOM twice for a reason: reload() renders its final markup only after
+      // loadSpending() settles (workspace-budget.ts:1050), so a leg that counts Help's 52 columns has to
+      // wait for a read the older version of this leg never needed. Six seconds, then the failure names the
+      // server's own reason instead of leaving a bare count behind.
+      const measure = `(() => {
         const rect = (element) => {
           if (!element) return null;
           const bounds = element.getBoundingClientRect();
@@ -633,15 +637,29 @@ async function main() {
           rows: root?.querySelectorAll("[data-budget-line]").length ?? 0,
           fundingRows: root?.querySelectorAll("[data-budget-funding-id]").length ?? 0,
           spendingRows: root?.querySelectorAll("[data-budget-spending-month]").length ?? 0,
+          spendingSection: Boolean(root?.querySelector("[data-budget-spending]")),
+          spendingNotice: root?.querySelector("[data-budget-spending-notice]")?.textContent?.trim() ?? null,
+          spendingCurrency: root?.querySelector("[data-budget-spending-currency]")?.textContent?.trim() ?? null,
+          spendingText: (root?.querySelector("[data-budget-section='spending-plan']")?.textContent ?? "").replace(/\\s+/g, " ").slice(0, 180),
         };
-      })()`);
+      })()`;
+      let layout = await page.evaluate(measure);
+      for (let attempt = 0; attempt < 12 && layout.spendingRows !== 52; attempt += 1) {
+        await sleep(500);
+        layout = await page.evaluate(measure);
+      }
       assert(layout.direction === "rtl", `workspace direction ${layout.direction}`);
       assert(layout.heading === "بودجهٔ پروژه", `Persian budget heading ${layout.heading}`);
       assert(layout.toolbar && layout.toolbar.width > 0, "the budget toolbar has no layout box at 1280x720");
       assert(layout.summary && layout.summary.height > 0, "the budget summary has no layout box at 1280x720");
       assert(layout.panel && layout.panel.height > 0, "the budget panel has no layout box at 1280x720");
       assert(layout.rows === 1 && layout.fundingRows === 1, `budget rows at 1280x720: ${layout.rows}/${layout.fundingRows}`);
-      assert(layout.spendingRows === 52, `spending columns at 1280x720: ${layout.spendingRows}`);
+      assert(
+        layout.spendingRows === 52,
+        `spending columns at 1280x720: ${layout.spendingRows} (grid=${layout.spendingSection} `
+        + `currency=${layout.spendingCurrency ?? "none"} notice=${layout.spendingNotice ?? "none"} `
+        + `text=${layout.spendingText})`,
+      );
       assert(layout.toolbar.x >= 0 && layout.toolbar.x + layout.toolbar.width <= layout.innerWidth + 1, `toolbar overflows: ${JSON.stringify(layout.toolbar)}`);
       assert(
         layout.summaryWrap && layout.summaryWrap.x >= 0
