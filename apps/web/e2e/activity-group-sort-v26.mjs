@@ -1432,11 +1432,14 @@ async function main() {
         during.rows === before.rows,
         `grouping changed a schedule value: ${during.rows.slice(0, 240)} vs ${before.rows.slice(0, 240)}`,
       );
-      const layoutWrites = writeRequests.filter((item) => item.url.includes("/p6/layouts/"));
       // POST /api/projects/<id>/open is the handshake every boot of the workspace performs, so it
       // says nothing about whether a group plan reaches a schedule input. It is named here and
       // counted in the report rather than folded into the offenders or dropped silently.
       const isOpenHandshake = (url) => /\/api\/projects\/[^/]+\/open$/.test(url);
+      // The plan is applied to client state and the layout Save is the request that carries it, so the
+      // write log is read after the save; reading it before measured an empty log and passed nothing.
+      const saved = await saveLayout(page);
+      const layoutWrites = writeRequests.filter((item) => item.url.includes("/p6/layouts/"));
       const handshakes = writeRequests.filter((item) => isOpenHandshake(item.url));
       const offenders = writeRequests.filter(
         (item) => !item.url.includes("/p6/layouts/") && !isOpenHandshake(item.url)
@@ -1445,8 +1448,6 @@ async function main() {
         offenders.length === 0,
         `grouping wrote outside the layout store: ${offenders.map((item) => `${item.method} ${item.url}`).join(", ")}`,
       );
-
-      const saved = await saveLayout(page);
       assert(layoutWrites.length > 0, "the plan reached the server without a layout write");
       assert(
         groupLevelsEqual(saved.body?.metadata?.groupSort?.groupLevels, [
