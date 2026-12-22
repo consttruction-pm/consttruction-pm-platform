@@ -25,6 +25,15 @@ import {
   parseScheduleDataDate,
 } from "./workspace-cost.js";
 import { BASELINE_CURRENT_PROJECT_VALUE } from "./baseline-maintain.js";
+import {
+  ETC_METHODS,
+  earnedValueChoiceLabel,
+  EVM_METHOD_CHOICES,
+  EVM_METHOD_PROJECT_DEFAULT,
+} from "./workspace-cost.js";
+// The one vocabulary the guide printed, shared between the dialog that stores the tab and the
+// window that measures with it. Imported rather than restated so a test cannot bless a paraphrase.
+import { EV_CHOICE_LABELS } from "./workspace-administration.js";
 
 const CONTEXT: ProjectContext = { tenant_id: "t1", project_id: "project-1", revision: 7 };
 
@@ -1029,4 +1038,161 @@ test("a read-only operator is not offered the delete register at all", async () 
   await settle();
   assert.equal(host.innerHTML.includes('data-baseline-dialog-action="open-maintain"'), false);
   assert.deepEqual(state.deletes, []);
+});
+
+// ------------------------------------------------- PRO-003c: the Earned Value tab answers the Cost window
+//
+// Ch. 14 printed p. 57 of 187 opens the tab with "The Earned Value tab enables you to specify default
+// settings for calculating earned value", and the glossary at ch. 15 printed p. 6 of 28 makes that
+// default the answer for an activity whose WBS names no technique: "the method for computing Estimate
+// to Complete depends on the earned-value technique selected for the activity's WBS". The read model
+// already resolves an unnamed measurement from the stored tab (p6_earned_value_read_model.py:560-567).
+// The Cost window defeated that on every submit: its state opened on "REMAINING_COST" and always sent
+// the key, so an administrator's answer could never reach the one window that measures. These cases
+// hold the three halves of the fix - the request that names nothing, the panel that opens on the tab,
+// and the wording that stays the guide's own.
+
+function methodOptions(html: string): Array<{ value: string; label: string; selected: boolean }> {
+  const form = /<form data-cost-evm-form[\s\S]*?<\/form>/.exec(html) ?? [""];
+  return [...form[0].matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)]
+    .map((match) => ({
+      value: match[1],
+      label: match[2],
+      selected: match[0].includes("selected"),
+    }))
+    .filter((option) => EVM_METHOD_CHOICES.includes(option.value));
+}
+
+test("the earned-value panel opens on the Earned Value tab rather than on a method of its own", async () => {
+  const state = { deletes: [] as Array<{ path: string; request: unknown }>, listRounds: { n: 0 } };
+  const { host } = costHostWith({ value: BASELINE_CURRENT_PROJECT_VALUE });
+  mountWorkspaceCostPage(host, {
+    transport: maintainTransport(state),
+    context: CONTEXT,
+    locale: "en",
+    canWrite: true,
+    canApprove: false,
+  });
+  await settle();
+
+  const options = methodOptions(host.innerHTML);
+  assert.deepEqual(
+    options.map((option) => option.value),
+    [EVM_METHOD_PROJECT_DEFAULT, ...ETC_METHODS],
+    "the tab's answer comes first, then the guide's five methods",
+  );
+  const selected = options.filter((option) => option.selected);
+  assert.deepEqual(selected.map((option) => option.value), [EVM_METHOD_PROJECT_DEFAULT]);
+  assert.match(selected[0].label, /Earned Value tab default/);
+});
+
+test("the panel names each method the way the Earned Value tab prints it, never by its stored spelling", async () => {
+  const state = { deletes: [] as Array<{ path: string; request: unknown }>, listRounds: { n: 0 } };
+  const { host } = costHostWith({ value: BASELINE_CURRENT_PROJECT_VALUE });
+  mountWorkspaceCostPage(host, {
+    transport: maintainTransport(state),
+    context: CONTEXT,
+    locale: "en",
+    canWrite: true,
+    canApprove: false,
+  });
+  await settle();
+
+  for (const option of methodOptions(host.innerHTML).filter((item) => item.value !== "")) {
+    assert.equal(
+      option.label,
+      EV_CHOICE_LABELS[option.value].en,
+      `${option.value} is painted with the guide's wording, not a paraphrase`,
+    );
+  }
+  // Every stored spelling whose guide label differs from itself must not leak into the option text.
+  assert.doesNotMatch(host.innerHTML, />PF_CPI</);
+  assert.doesNotMatch(host.innerHTML, />REMAINING_COST</);
+});
+
+test("the Persian panel says where the unnamed method comes from too", async () => {
+  const state = { deletes: [] as Array<{ path: string; request: unknown }>, listRounds: { n: 0 } };
+  const { host } = costHostWith({ value: BASELINE_CURRENT_PROJECT_VALUE });
+  mountWorkspaceCostPage(host, {
+    transport: maintainTransport(state),
+    context: CONTEXT,
+    locale: "fa",
+    canWrite: true,
+    canApprove: false,
+  });
+  await settle();
+
+  const options = methodOptions(host.innerHTML);
+  assert.match(options[0].label, /پیش‌فرض زبانهٔ ارزش کسب‌شده/);
+  const remaining = options.find((option) => option.value === "REMAINING_COST");
+  assert.equal(remaining?.label, EV_CHOICE_LABELS.REMAINING_COST.fa);
+});
+
+test("naming no method leaves the key out of the request so the stored tab answers", () => {
+  assert.deepEqual(
+    buildEarnedValuePayload({
+      baselineId: "BL-1",
+      dataDate: "2026-10-12",
+      currency: "USD",
+      etcMethod: EVM_METHOD_PROJECT_DEFAULT,
+      performanceFactor: "",
+    }),
+    {
+      contract_version: "p6-earned-value-read-model.v1",
+      baseline_id: "BL-1",
+      data_date: "2026-10-12",
+      currency: "USD",
+    },
+  );
+  // A factor left in the field from an earlier USER_PF measurement travels with nothing: the tab
+  // that answers brings its own factor, and the window does not overwrite an administrator's cell.
+  assert.deepEqual(
+    buildEarnedValuePayload({
+      baselineId: "BL-1",
+      dataDate: "2026-10-12",
+      currency: "USD",
+      etcMethod: EVM_METHOD_PROJECT_DEFAULT,
+      performanceFactor: "1.5",
+    }),
+    {
+      contract_version: "p6-earned-value-read-model.v1",
+      baseline_id: "BL-1",
+      data_date: "2026-10-12",
+      currency: "USD",
+    },
+  );
+});
+
+test("an unnamed measurement still posts, and a named one still names", async () => {
+  const calls = { gets: [] as { path: string }[], posts: [] as { path: string; request: unknown }[] };
+  const result = await measureEarnedValue(
+    transportWith(
+      { "POST /api/projects/project-1/p6/earned-value": { ok: true, data: earnedValueEnvelope() } },
+      calls,
+    ),
+    CONTEXT,
+    { baselineId: "BL-1", dataDate: "2026-10-12", currency: "USD", etcMethod: "", performanceFactor: "" },
+  );
+  assert.ok(result.ok);
+  assert.deepEqual(calls.posts[0].request, {
+    contract_version: "p6-earned-value-read-model.v1",
+    baseline_id: "BL-1",
+    data_date: "2026-10-12",
+    currency: "USD",
+  });
+  assert.equal(result.ok ? result.data.etcMethod : "", "PF_ONE", "the answer carries the effective method");
+});
+
+test("a method the guide does not name is shown as stored, never dressed in borrowed wording", () => {
+  const passthrough = (en: string, fa: string) => en;
+  assert.equal(earnedValueChoiceLabel("PF_CPI", passthrough), EV_CHOICE_LABELS.PF_CPI.en);
+  assert.equal(
+    earnedValueChoiceLabel("LINEAR_WORKING_DAYS_ACTIVITY_BUDGET", passthrough),
+    "LINEAR_WORKING_DAYS_ACTIVITY_BUDGET",
+    "the answer's pv_method names the spread, not the tab; the panel shows it as stored",
+  );
+  assert.equal(
+    earnedValueChoiceLabel("PERIOD_BUCKET_PV", passthrough),
+    "PERIOD_BUCKET_PV",
+  );
 });
