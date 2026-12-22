@@ -10186,7 +10186,10 @@ mirror in its own task, the survival window is a timing fact rather than a contr
 window instead of asserting it. All 18 `turns` rows are present in the artifact with `language: null` on every
 typed command, which is the `turnSummaries()` repair doing its job: the same artifact shape on the pre-fix
 head would have carried an empty list. This was the first dispatch and it needed no repair: rows 86 and 87
-spent two and three dispatches on the runner, while every correction here had already been paid for locally.
+spent two and three dispatches on the runner, while every correction here had already been paid for locally. The
+witness ran on the certified head, and the register commits stacked on it move nothing the runner executed:
+`git diff --name-only fe39e1ee0 HEAD` names only this file, and the harness blob at the branch tip is still
+`cf851eadffd`, so the bytes the runner typed into are the bytes that land.
 
 **Limits.** Anonymous reads only, no production writes, no platform-owner session, no secrets; no other
 line's file is modified - `harness-selectors.test.mjs` is appended to, not rewritten, and the delta names no
