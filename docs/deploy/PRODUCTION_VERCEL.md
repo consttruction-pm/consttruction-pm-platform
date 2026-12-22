@@ -9905,9 +9905,8 @@ p. 38 of 48 at `:19716` - "You cannot change the data in the Activity Usage Spre
 `f9cf2367881` at install, `99fa4feceec` after the storedRows unwrap and `a83c3a51b71` on the head this row
 certifies; contract `cubi-usage-spreadsheet-options-v26.v1`, stamped at `:751`), 7 scenarios, and this
 register row. Nothing under `apps/web/src` or `src/construction_pm` moves: `git diff --name-only
-8673de2ee 27b643893` names this harness, the register row it certifies, and the comment line in
-`apps/web/src/workspace-code-dictionary.test.ts` that row 85's gate cites - three paths, no source outside
-that one test comment.
+27b643893 8cb2500bd` names this harness and this register row - two paths, neither under `apps/web/src` nor
+`src/construction_pm`.
 
 **What the seven scenarios prove**, each recorded in the artifact and each failing the run if its own
 assertion does not hold. 01 - the sheet's command opens exactly one dialog carrying Help's four controls
