@@ -1,9 +1,9 @@
-[builder --check] exit=0 secs=1.0 sha=de3b6a10ab677597
+[builder --check] exit=0 secs=0.4 sha=de3b6a10ab677597
     coverage ledger matches its inputs: 974 Help topics.
-[tests/test_matrix_row_shape.py] exit=0 :: 7 passed in 1.78s
-[tests/test_help_quote_pairing.py] exit=0 :: 7 passed in 5.91s
-[census-before-booking.txt] exit=0 secs=16.9 bytes=28927 :: scanned files 46 | cites 592 | markdown code-span mentions skipped 83
-[census-after-booking.txt] exit=0 secs=20.6 bytes=28927 :: scanned files 46 | cites 592 | markdown code-span mentions skipped 83
+[tests/test_matrix_row_shape.py] exit=0 :: 7 passed in 2.08s
+[tests/test_help_quote_pairing.py] exit=0 :: 7 passed in 6.86s
+[census-before-booking.txt] exit=0 secs=11.9 bytes=28927 :: scanned files 46 | cites 592 | markdown code-span mentions skipped 83
+[census-after-booking.txt] exit=0 secs=11.7 bytes=28927 :: scanned files 46 | cites 592 | markdown code-span mentions skipped 83
 census before/after identical=True bytes=29155/29155
 git status after the documentary gates:
 

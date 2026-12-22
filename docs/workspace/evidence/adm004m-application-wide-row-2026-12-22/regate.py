@@ -31,6 +31,7 @@ COV = "docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv"
 COVMD = "docs/qa/CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md"
 KEY = "Define maximum ID lengths (P6 Professional Only)"
 SUITES = [
+    "tests/test_admin_application_preferences_v26.py",
     "tests/test_e2e_harness_register_census.py",
     "tests/test_scenario_service.py",
     "tests/test_project_lifecycle_http_routes.py",

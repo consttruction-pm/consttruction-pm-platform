@@ -43,7 +43,10 @@ def main() -> int:
         for m in PATTERN.finditer(line):
             cites.add((m.group(1), int(m.group(2)), m.group(3) and int(m.group(3))))
     bad = 0
-    for ref, start, end in sorted(cites):
+    # A bare ``file.py:123`` cite carries no end, so the tuple's third slot is None; sorting the raw tuples
+    # raises as soon as a single-number cite and a range coexist, and a citation instrument that dies on its
+    # own input is worse than no instrument.
+    for ref, start, end in sorted(cites, key=lambda t: (t[0], t[1], t[2] or 0)):
         n = line_count(ref)
         if n is None:
             print(f"NOPATH {ref} {start}-{end}")
