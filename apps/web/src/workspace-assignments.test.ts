@@ -17,6 +17,7 @@ import {
   loadAssignmentPeriods,
   loadAssignments,
   loadAssignmentViewPrefs,
+  loadProjectLinkOption,
   parseAssignment,
   parseAssignmentPeriod,
   reviseAssignmentId,
@@ -697,6 +698,46 @@ test("view preferences persist per project and fall back on foreign or corrupt p
   });
 });
 
+test("the grid mirrors the project's Calculations link option and fails closed without it", async () => {
+  // Help v26 names the mirror a project option that lives on Project Details, Calculations
+  // tab (engineering-v26 pages.txt:13519-13528, printed p.52 of 68; the option itself is
+  // defined at pages.txt:39727-39736), so the grid reads it from the stored settings record
+  // rather than owning it.
+  const calls: string[] = [];
+  const transport = (answer: unknown, ok = true): ApiTransport => ({
+    get: async <T>(path: string): Promise<ApiResult<T>> => {
+      calls.push(path);
+      if (!ok) return { ok: false, error: { code: "PROJECT_SCHEDULE_SETTINGS_NOT_FOUND" } } as ApiResult<T>;
+      return { ok: true, data: answer as T };
+    },
+    post: async (): Promise<ApiResult<never>> => {
+      throw new Error("the settings read is the only call this leg makes");
+    },
+  });
+  assert.deepEqual(
+    await loadProjectLinkOption(transport({ link_planned_and_at_completion: true }), CONTEXT),
+    { link: true, errorCode: null },
+  );
+  assert.equal(calls[calls.length - 1], "/api/projects/project-1/p6/schedule/settings");
+  // A record written before the option existed carries no key, and Help's unmarked checkbox
+  // is what that reads as - not an error and not an invented mark.
+  assert.deepEqual(
+    await loadProjectLinkOption(transport({ project_leveling_priority: 10 }), CONTEXT),
+    { link: false, errorCode: null },
+  );
+  // Foreign values (a string, a number, null) are not a checkbox state either way.
+  assert.deepEqual(
+    await loadProjectLinkOption(transport({ link_planned_and_at_completion: "yes" }), CONTEXT),
+    { link: false, errorCode: null },
+  );
+  // An unreadable setting is reported, so the notice can say the grid is showing it unmarked
+  // rather than claiming the project chose that.
+  assert.deepEqual(await loadProjectLinkOption(transport(null, false), CONTEXT), {
+    link: false,
+    errorCode: "PROJECT_SCHEDULE_SETTINGS_NOT_FOUND",
+  });
+});
+
 test("the future-period form seeds its interval from the stored Resource Analysis preference", () => {
   // Help printed page 54 of 68 (corpus 13625-13628) makes the interval a user preference, so the
   // spreadsheet opens at the stored word rather than at the finest bucket.
@@ -707,4 +748,7 @@ test("the future-period form seeds its interval from the stored Resource Analysi
   assert.equal(draft.timescale, "week", "the entry timescale stays the form default; only the floor changes");
   assert.equal(draft.editing, null);
   assert.equal(draft.linkPlannedAndAtCompletion, false);
+  // RES-007 D6: the second argument is the stored project option, so a fresh form opens on
+  // the mirror the project actually has instead of on an off state it never chose.
+  assert.equal(emptyPeriodDraft("week", true).linkPlannedAndAtCompletion, true);
 });

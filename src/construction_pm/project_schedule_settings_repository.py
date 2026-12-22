@@ -32,7 +32,13 @@ from .scheduling.schedule_options import (
 )
 
 
-SCHEMA_VERSION = 1
+# Every record written from here on carries the Calculations-tab link option. Version 1 records
+# predate it, and a project whose settings were stored before this option existed behaves exactly
+# as Help describes an unmarked checkbox (pages.txt:39734-39736), so a v1 payload is read as
+# `False` rather than refused. The shape is still checked key-for-key: this tolerance is about one
+# named absent field, not about trusting a payload that does not say what it holds.
+SCHEMA_VERSION = 2
+LEGACY_SCHEMA_VERSIONS = (1,)
 
 
 class ProjectScheduleSettingsPersistenceError(ValueError):
@@ -49,6 +55,15 @@ class ProjectScheduleSettings:
     project_start: date | datetime
     schedule_options: ScheduleOptions
     project_leveling_priority: int
+    # Help v26 Ch.16 "Calculations tab - Project Details", printed p.13 of 79
+    # (engineering-v26 pages.txt:39727-39736): "Link Planned or Budget and At Completion for
+    # not started activities: When this option is checked, Budgeted or Planned, Remaining, and
+    # At Completion values are set to equal for not started activities." Every other place the
+    # corpus names it calls it "the project-level setting" (:12496, :12917, :13020, :13519), so
+    # the fact belongs on this record rather than on one bucket write. Unset is Help's unmarked
+    # checkbox: "Budgeted or Planned values for a Not Started activity are retained when you
+    # update its Remaining or At Completion values" (:39734-39736).
+    link_planned_and_at_completion: bool = False
     project_finish: date | datetime | None = None
     record_revision: int = 0
 
@@ -73,6 +88,8 @@ class ProjectScheduleSettings:
             or not 1 <= self.project_leveling_priority <= 100
         ):
             raise ProjectScheduleSettingsPersistenceError("INVALID_PROJECT_LEVELING_PRIORITY")
+        if not isinstance(self.link_planned_and_at_completion, bool):
+            raise ProjectScheduleSettingsPersistenceError("INVALID_LINK_PLANNED_AND_AT_COMPLETION")
         if (
             isinstance(self.record_revision, bool)
             or not isinstance(self.record_revision, int)
@@ -209,6 +226,7 @@ def _payload(settings: ProjectScheduleSettings) -> dict[str, object]:
         "project_finish": None if settings.project_finish is None else settings.project_finish.isoformat(),
         "schedule_options": _schedule_options_payload(settings.schedule_options),
         "project_leveling_priority": settings.project_leveling_priority,
+        "link_planned_and_at_completion": settings.link_planned_and_at_completion,
     }
 
 
@@ -252,10 +270,15 @@ def _from_payload(
         "schedule_options",
         "project_leveling_priority",
     }
-    if not isinstance(payload, dict) or set(payload) != required:
+    if not isinstance(payload, dict):
         raise ProjectScheduleSettingsPersistenceError("INVALID_STORED_SETTINGS_PAYLOAD")
-    if payload["schema_version"] != SCHEMA_VERSION:
+    if set(payload) != required and set(payload) != required | {"link_planned_and_at_completion"}:
+        raise ProjectScheduleSettingsPersistenceError("INVALID_STORED_SETTINGS_PAYLOAD")
+    if payload["schema_version"] != SCHEMA_VERSION and payload["schema_version"] not in LEGACY_SCHEMA_VERSIONS:
         raise ProjectScheduleSettingsPersistenceError("UNSUPPORTED_SETTINGS_SCHEMA_VERSION")
+    if "link_planned_and_at_completion" not in payload and payload["schema_version"] != 1:
+        # A v2 record that omits the option is a truncated write, not an old one.
+        raise ProjectScheduleSettingsPersistenceError("INVALID_STORED_SETTINGS_PAYLOAD")
     expected_scope = {
         "tenant_id": scope.tenant_id,
         "project_id": scope.project_id,
@@ -286,6 +309,10 @@ def _from_payload(
             payload["project_leveling_priority"], int
         ):
             raise ValueError("invalid project leveling priority")
+        # Absent only on a v1 record; a present value must be the boolean the field is.
+        link_raw = payload.get("link_planned_and_at_completion", False)
+        if not isinstance(link_raw, bool):
+            raise ValueError("invalid link_planned_and_at_completion")
         result = ProjectScheduleSettings(
             scope=scope,
             mode=mode,
@@ -294,6 +321,7 @@ def _from_payload(
             project_finish=project_finish,
             schedule_options=_schedule_options_from_payload(payload["schedule_options"]),
             project_leveling_priority=payload["project_leveling_priority"],
+            link_planned_and_at_completion=link_raw,
             record_revision=record_revision,
         )
         result.validate()

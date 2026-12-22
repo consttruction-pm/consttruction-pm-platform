@@ -536,7 +536,25 @@ def test_the_gate_carries_the_catalogue_wording_the_help_uses():
 # ------------------------------------------------------------------ the transport
 
 import json  # noqa: E402
-from datetime import datetime, timedelta, timezone  # noqa: E402
+from datetime import date, datetime, timedelta, timezone  # noqa: E402
+
+from construction_pm.calendar_master_repository import (  # noqa: E402
+    CalendarMaster,
+    SQLiteCalendarMasterRepository,
+)
+from construction_pm.p6_schedule_snapshot_publication_api import (  # noqa: E402
+    P6_PROJECT_SCHEDULE_SETTINGS_API_VERSION,
+    P6ScheduleSnapshotPublicationAPI,
+)
+from construction_pm.project_schedule_settings_repository import (  # noqa: E402
+    ProjectScheduleSettings,
+    SQLiteProjectScheduleSettingsRepository,
+    _schedule_options_payload,
+)
+from construction_pm.scheduling.authoritative_schedule import AuthoritativeScheduleMode  # noqa: E402
+from construction_pm.scheduling.calendar_context import CalendarReference  # noqa: E402
+from construction_pm.scheduling.calendar_system import CalendarSystem  # noqa: E402
+from construction_pm.scheduling.schedule_options import ScheduleOptions  # noqa: E402
 
 from construction_pm.application.project_lifecycle import (  # noqa: E402
     AuthenticatedSession,
@@ -590,8 +608,16 @@ class StubAdministration:
         )
 
 
-def http_routes(*, administration=None):
-    """The mounted route family over one hourly assignment the grid can edit."""
+def http_routes(*, administration=None, link_planned=False):
+    """The mounted route family over one hourly assignment the grid can edit.
+
+    ``link_planned`` is the Project Details > Calculations checkbox the project stores, which
+    is what decides whether a typed bucket mirrors into the other series (audit decision D6):
+    Help calls it "the project option" on the future-period page itself (engineering-v26
+    pages.txt:13519-13528, printed p.52 of 68) and defines it on the Calculations tab
+    (pages.txt:39727-39736). The snapshot API is built without a publisher because every leg
+    under test reads or writes settings, never a snapshot.
+    """
 
     now = datetime(2026, 9, 30, tzinfo=timezone.utc)
     session = AuthenticatedSession(
@@ -619,6 +645,33 @@ def http_routes(*, administration=None):
     )
     resources = SQLiteP6ResourceRepository(connection)
     resources.save(P6Resource("t1", "p1", 2, "RES-1", "Crew"))
+    project_scope = BackendScope("t1", "p1", 2)
+    calendar_repo = SQLiteCalendarMasterRepository(connection)
+    calendar_repo.save(
+        CalendarMaster(
+            scope=project_scope,
+            calendar_id="CAL-PROJECT",
+            calendar_version="v3",
+            kind="working-day",
+            name="Project Calendar",
+        )
+    )
+    settings_repo = SQLiteProjectScheduleSettingsRepository(connection)
+    settings_repo.save(
+        ProjectScheduleSettings(
+            scope=project_scope,
+            mode=AuthoritativeScheduleMode.DATE_BASED,
+            project_calendar=CalendarReference(
+                "CAL-PROJECT", "v3", "working-day", CalendarSystem.GREGORIAN
+            ),
+            project_start=date(2026, 10, 1),
+            project_finish=None,
+            schedule_options=ScheduleOptions(),
+            project_leveling_priority=10,
+            link_planned_and_at_completion=link_planned,
+        ),
+        expected_revision=0,
+    )
     routes = ProjectLifecycleHttpRoutes(
         ProjectLifecycleAPI(service),
         clock=type("Clock", (), {"now": lambda self: now})(),
@@ -629,8 +682,44 @@ def http_routes(*, administration=None):
             assignment_service=assignment_service,
         ),
         administration_api=administration,
+        p6_schedule_snapshot_api=P6ScheduleSnapshotPublicationAPI(
+            None, default_project_policy(), settings_repo, calendar_repo
+        ),
     )
     return routes, period_repository
+
+
+def settings_body(**overrides):
+    """A complete Project Details save, the way the panel that owns the tab sends it."""
+
+    body = {
+        "contract_version": P6_PROJECT_SCHEDULE_SETTINGS_API_VERSION,
+        "expected_record_revision": 1,
+        "mode": "DATE_BASED",
+        "project_calendar_id": "CAL-PROJECT",
+        "project_calendar_version": "v3",
+        "project_calendar_system": CalendarSystem.GREGORIAN.value,
+        "project_start": "2026-10-01",
+        "project_finish": None,
+        "schedule_options": _schedule_options_payload(ScheduleOptions()),
+        "project_leveling_priority": 10,
+    }
+    body.update(overrides)
+    return body
+
+
+def plan_bucket(routes, **overrides):
+    payload = {
+        "assignment_id": "A-R-1",
+        "period_start": "2026-10-01",
+        "planned_units": "1d",
+        "timescale": "week",
+        "not_started": True,
+    }
+    payload.update(overrides)
+    return post(
+        routes, "/api/projects/p1/p6/resource-assignment-periods/plan", payload
+    )
 
 
 def post(routes, path, payload):
@@ -799,3 +888,116 @@ def test_the_legacy_post_still_records_a_reference_bucket():
     assert status == 200
     assert Decimal(json.loads(raw)["period"]["units"]) == Decimal("6")
     assert repository.get(BackendScope("t1", "p1", 2), "A-R-1", "2026-11-05").origin == "MANUAL"
+
+
+# ------------------------------------------- the Calculations-tab link option (D6)
+
+
+def test_the_bucket_request_cannot_state_a_project_setting():
+    """A typed cell carries the cell, not the project's Calculations checkbox.
+
+    The request-level key was the interim shape; audit decision D6 moved the authority to the
+    stored settings record, so a caller that still sends it is refused by name instead of
+    quietly overriding the project the way a per-bucket flag would.
+    """
+
+    routes, repository = http_routes(link_planned=True)
+    status, _, raw = plan_bucket(routes, link_planned_and_at_completion=True)
+    assert status == 400
+    assert json.loads(raw)["code"] == "LINK_PLANNED_AND_AT_COMPLETION_IS_A_PROJECT_SETTING"
+    assert repository.get(BackendScope("t1", "p1", 2), "A-R-1", "2026-10-01") is None
+
+
+def test_the_stored_project_option_is_what_mirrors_the_two_fields():
+    """Nothing on the request states the link, yet the project's mark still fills the pair.
+
+    pages.txt:13521-13524: "you enter a value in the Planned or Budgeted Units field for a not
+    started activity, the module automatically populates the Remaining Units field with the
+    same value". The route reads that mark from the settings record it already stores.
+    """
+
+    routes, repository = http_routes(link_planned=True)
+    status, _, raw = plan_bucket(routes)
+    assert status == 200
+    period = json.loads(raw)["period"]
+    assert Decimal(period["units"]) == Decimal("8")
+    assert Decimal(period["remaining_units"]) == Decimal("8")
+    stored = repository.get(BackendScope("t1", "p1", 2), "A-R-1", "2026-10-01")
+    assert stored.remaining_units == Decimal("8")
+
+
+def test_an_unmarked_project_option_leaves_the_two_fields_independent():
+    """pages.txt:13525-13527: unmarked, "you can enter different values for the same future
+    period in the Planned or Budgeted Units and Remaining Units fields"."""
+
+    routes, _ = http_routes(link_planned=False)
+    status, _, raw = plan_bucket(routes, remaining_units="3h")
+    assert status == 200
+    period = json.loads(raw)["period"]
+    assert Decimal(period["units"]) == Decimal("8")
+    assert Decimal(period["remaining_units"]) == Decimal("3")
+
+
+def test_the_settings_route_writes_the_link_option_and_reports_it():
+    """Project Details > Calculations is the window that owns the checkbox, so its save
+    carries the key and the read model answers with it."""
+
+    routes, _ = http_routes(link_planned=False)
+    status, _, raw = post(
+        routes,
+        "/api/projects/p1/p6/schedule/settings",
+        settings_body(link_planned_and_at_completion=True),
+    )
+    assert status == 200
+    assert json.loads(raw)["link_planned_and_at_completion"] is True
+
+    status, _, raw = routes.handle(
+        "GET", "/api/projects/p1/p6/schedule/settings", cookies={"cp_session": "s1"}
+    )
+    assert status == 200
+    assert json.loads(raw)["link_planned_and_at_completion"] is True
+
+    # The mirror now drives the grid without the request saying anything about it.
+    status, _, raw = plan_bucket(routes)
+    assert status == 200
+    assert Decimal(json.loads(raw)["period"]["remaining_units"]) == Decimal("8")
+
+
+def test_a_settings_save_that_omits_the_key_keeps_the_stored_mark():
+    """Tools > Level Resources posts the same record for its own priority.
+
+    An absent key means "this window does not speak to that field", so preserving the stored
+    value is what keeps a leveling run from silently unchecking a project option it never
+    displays; a v1-era record with no value at all still reads as Help's unmarked box.
+    """
+
+    routes, _ = http_routes(link_planned=True)
+    status, _, raw = post(
+        routes,
+        "/api/projects/p1/p6/schedule/settings",
+        settings_body(project_leveling_priority=42),
+    )
+    assert status == 200
+    saved = json.loads(raw)
+    assert saved["project_leveling_priority"] == 42
+    assert saved["link_planned_and_at_completion"] is True
+
+
+def test_a_non_boolean_link_option_is_refused_rather_than_coerced():
+    """"null means keep the stored value" would let a mistaken sender uncheck the box, so a
+    present key must be the checkbox's own state."""
+
+    routes, _ = http_routes(link_planned=True)
+    for value in ("yes", 1, None):
+        status, _, raw = post(
+            routes,
+            "/api/projects/p1/p6/schedule/settings",
+            settings_body(link_planned_and_at_completion=value),
+        )
+        assert status == 400, value
+        assert json.loads(raw)["code"] == "LINK_PLANNED_AND_AT_COMPLETION_MUST_BE_BOOLEAN"
+    # Nothing was written, so the project still carries the mark it had.
+    status, _, raw = routes.handle(
+        "GET", "/api/projects/p1/p6/schedule/settings", cookies={"cp_session": "s1"}
+    )
+    assert json.loads(raw)["link_planned_and_at_completion"] is True

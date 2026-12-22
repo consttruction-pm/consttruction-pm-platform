@@ -128,6 +128,12 @@ const HARNESS = [
   // afternoon. It is witnessed here too (run 51065488462) and its row is scored from that artifact, so the
   // numbers are the report's rather than a transcription; the harness file stays line 4's and is not edited.
   "project-delete-v26",
+  // HS-001 drift witness, this time against line 2's own arrival: the census gate went red on #2706's merged
+  // tree because `res007-d6-project-link-v26.mjs` landed with a matrix row and no register row. Registered
+  // under the WS-009/WS-010 rule rather than pinned: the row was created empty and this sync writes its status
+  // and counters from the downloaded artifact (run 51041483649 on `599f931d0`, 7 scenarios, 7 pass / 0 fail),
+  // so VERIFIED stays the report's claim. The harness is line 2's and is not edited here.
+  "res007-d6-project-link-v26",
   // HS-002 (line 3, witness governance): twenty-three of the forty-three harnesses HS-001 pinned as
   // unregistered already had a green CI witness whose artifact GitHub still retains - only the register row
   // was missing. Each is scored here from its own downloaded artifact on its own tested head, so no number is
