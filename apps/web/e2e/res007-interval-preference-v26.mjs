@@ -298,7 +298,11 @@ function writeReport() {
     },
   ]);
   log(`api noise: attributed=${attribution.claimed} unclaimed=${attribution.unclaimed} unusedClaims=${attribution.unusedClaims}`);
-  stampWitnessReport(report, scenarios);  writeFileSync(join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+  // WB-01: the stamp and the write each get their own line. The shared instrument matches the stamp as an
+  // anchored whole line (apps/web/e2e/witness-boot.test.mjs:531), so collapsing it in front of the write read as
+  // an unstamped artifact even though the stamp already ran first. The rule is untouched; only the line break moved.
+  stampWitnessReport(report, scenarios);
+  writeFileSync(join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   writeFileSync(join(evidenceDir, "res007-interval-preference-report.json"), `${JSON.stringify(report, null, 2)}\n`);
   const failed = scenarios.filter((entry) => entry.status !== "pass").length;
   log(`\nreport: ${scenarios.length - failed}/${scenarios.length} scenarios passed -> ${join(outDir, "report.json")}`);
