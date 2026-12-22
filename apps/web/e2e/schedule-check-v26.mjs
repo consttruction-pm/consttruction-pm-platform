@@ -249,6 +249,9 @@ async function main() {
     report.failed = scenarios.filter((entry) => entry.status === "fail").length;
     const json = JSON.stringify(report, null, 2);
     writeFileSync(join(outDir, "schedule-check-v26.json"), json);
+    // The gate reads this directory under the fixed name the witness workflow passes to
+    // ci-witness-verdict.mjs; the spec-named file beside it stays for the local ledger readers.
+    writeFileSync(join(outDir, "report.json"), json);
     writeFileSync(join(evidenceDir, "schedule-check-v26.json"), json);
   }
 
