@@ -31,38 +31,48 @@ class PortfolioDecisionAuditEvent:
     occurred_at: datetime
 
 
-class PostgresPortfolioDecisionStore:
+class _SqlPortfolioDecisionStore:
+    """Shared behaviour for the SQLite and PostgreSQL portfolio decision stores.
+
+    One implementation of the revision, idempotency and audit rules means the two databases cannot
+    drift into two definitions of the register -- the same argument ``risk_persistence._SqlRiskStore``
+    makes for the risk register. Only three things differ per dialect and each is a named hook: the
+    placeholder, the row lock ``transition`` takes, and how an ``occurred_at`` travels to and from the
+    column (``TIMESTAMPTZ`` against a ``TEXT`` ISO-8601 string).
+
+    The statements keep their leading text exactly as the register's own witnesses match on it, so a
+    dialect change cannot silently rename an operation.
+    """
+
+    placeholder = "?"
+
     def __init__(self, connection) -> None:
         self.connection = connection
 
     def initialize(self) -> None:
-        self.connection.execute(
-            """CREATE TABLE IF NOT EXISTS portfolio_decisions (
-                tenant_id TEXT NOT NULL,
-                portfolio_id TEXT NOT NULL,
-                decision_id TEXT NOT NULL,
-                idempotency_key TEXT NOT NULL,
-                fingerprint TEXT NOT NULL,
-                decision_revision BIGINT NOT NULL DEFAULT 1,
-                decision_json TEXT NOT NULL,
-                PRIMARY KEY (tenant_id, portfolio_id, decision_id),
-                UNIQUE (tenant_id, portfolio_id, idempotency_key)
-            )"""
-        )
-        self.connection.execute(
-            """CREATE TABLE IF NOT EXISTS portfolio_decision_audit (
-                tenant_id TEXT NOT NULL,
-                portfolio_id TEXT NOT NULL,
-                decision_id TEXT NOT NULL,
-                decision_revision BIGINT NOT NULL,
-                event_type TEXT NOT NULL,
-                actor_id TEXT NOT NULL,
-                occurred_at TIMESTAMPTZ NOT NULL,
-                PRIMARY KEY (tenant_id, portfolio_id, decision_id, decision_revision)
-            )"""
-        )
+        raise NotImplementedError
 
-    def persist(self, decision: PortfolioDecisionBoundary, *, idempotency_key: str, actor_id: str, occurred_at: datetime) -> StoredPortfolioDecision:
+    # -- dialect hooks -----------------------------------------------------
+    def _locking(self) -> str:
+        """SQLite has no ``FOR UPDATE``; its writer holds the transaction, so the hook is empty."""
+        return ""
+
+    def _ts(self, value: datetime):
+        return value
+
+    def _from_ts(self, value):
+        return value
+
+    # -- writes ------------------------------------------------------------
+    def persist(
+        self,
+        decision: PortfolioDecisionBoundary,
+        *,
+        idempotency_key: str,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> StoredPortfolioDecision:
+        p = self.placeholder
         decision.validate()
         self._validate_metadata(idempotency_key, actor_id, occurred_at)
         fingerprint = self._fingerprint(decision)
@@ -75,21 +85,23 @@ class PostgresPortfolioDecisionStore:
         self.connection.execute(
             "INSERT INTO portfolio_decisions "
             "(tenant_id, portfolio_id, decision_id, idempotency_key, fingerprint, decision_revision, decision_json) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+            f"VALUES ({p},{p},{p},{p},{p},{p},{p})",
             (decision.tenant_id, decision.portfolio_id, decision.decision_id, idempotency_key, fingerprint, 1, payload),
         )
         self.connection.execute(
             "INSERT INTO portfolio_decision_audit "
             "(tenant_id, portfolio_id, decision_id, decision_revision, event_type, actor_id, occurred_at) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s)",
-            (decision.tenant_id, decision.portfolio_id, decision.decision_id, 1, "proposed", actor_id, occurred_at),
+            f"VALUES ({p},{p},{p},{p},{p},{p},{p})",
+            (decision.tenant_id, decision.portfolio_id, decision.decision_id, 1, "proposed", actor_id, self._ts(occurred_at)),
         )
         return StoredPortfolioDecision(decision, 1)
 
+    # -- reads -------------------------------------------------------------
     def get(self, tenant_id: str, portfolio_id: str, decision_id: str) -> StoredPortfolioDecision:
+        p = self.placeholder
         row = self.connection.execute(
             "SELECT decision_json, decision_revision FROM portfolio_decisions "
-            "WHERE tenant_id=%s AND portfolio_id=%s AND decision_id=%s",
+            f"WHERE tenant_id={p} AND portfolio_id={p} AND decision_id={p}",
             (tenant_id, portfolio_id, decision_id),
         ).fetchone()
         if row is None:
@@ -105,11 +117,12 @@ class PostgresPortfolioDecisionStore:
         occurred_at: datetime,
         event_type: str,
     ) -> StoredPortfolioDecision:
+        p = self.placeholder
         decision.validate()
         self._validate_metadata(event_type, actor_id, occurred_at)
         row = self.connection.execute(
             "SELECT decision_json, decision_revision FROM portfolio_decisions "
-            "WHERE tenant_id=%s AND portfolio_id=%s AND decision_id=%s FOR UPDATE",
+            f"WHERE tenant_id={p} AND portfolio_id={p} AND decision_id={p}{self._locking()}",
             (decision.tenant_id, decision.portfolio_id, decision.decision_id),
         ).fetchone()
         if row is None:
@@ -139,27 +152,32 @@ class PostgresPortfolioDecisionStore:
         next_revision = current + 1
         payload = json.dumps(decision.as_dict(), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         self.connection.execute(
-            "UPDATE portfolio_decisions SET decision_revision=%s, decision_json=%s "
-            "WHERE tenant_id=%s AND portfolio_id=%s AND decision_id=%s",
+            f"UPDATE portfolio_decisions SET decision_revision={p}, decision_json={p} "
+            f"WHERE tenant_id={p} AND portfolio_id={p} AND decision_id={p}",
             (next_revision, payload, decision.tenant_id, decision.portfolio_id, decision.decision_id),
         )
         self.connection.execute(
             "INSERT INTO portfolio_decision_audit "
             "(tenant_id, portfolio_id, decision_id, decision_revision, event_type, actor_id, occurred_at) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s)",
-            (decision.tenant_id, decision.portfolio_id, decision.decision_id, next_revision, event_type, actor_id, occurred_at),
+            f"VALUES ({p},{p},{p},{p},{p},{p},{p})",
+            (decision.tenant_id, decision.portfolio_id, decision.decision_id, next_revision, event_type, actor_id, self._ts(occurred_at)),
         )
         return StoredPortfolioDecision(decision, next_revision)
 
     def history(self, tenant_id: str, portfolio_id: str, decision_id: str):
+        p = self.placeholder
         rows = self.connection.execute(
             "SELECT decision_revision, event_type, actor_id, occurred_at "
-            "FROM portfolio_decision_audit WHERE tenant_id=%s AND portfolio_id=%s AND decision_id=%s "
+            "FROM portfolio_decision_audit "
+            f"WHERE tenant_id={p} AND portfolio_id={p} AND decision_id={p} "
             "ORDER BY decision_revision",
             (tenant_id, portfolio_id, decision_id),
         ).fetchall()
-        return tuple(PortfolioDecisionAuditEvent(decision_id, int(r[0]), r[1], r[2], r[3]) for r in rows)
+        return tuple(
+            PortfolioDecisionAuditEvent(decision_id, int(r[0]), r[1], r[2], self._from_ts(r[3])) for r in rows
+        )
 
+    # -- shared rules ------------------------------------------------------
     @staticmethod
     def _validate_metadata(idempotency_key: str, actor_id: str, occurred_at: datetime) -> None:
         if not isinstance(idempotency_key, str) or not idempotency_key.strip():
@@ -172,9 +190,10 @@ class PostgresPortfolioDecisionStore:
             raise ValueError("PORTFOLIO_DECISION_AUDIT_TIMESTAMP_MUST_BE_TIMEZONE_AWARE")
 
     def _find_by_idempotency(self, tenant_id: str, portfolio_id: str, key: str):
+        p = self.placeholder
         row = self.connection.execute(
             "SELECT decision_id, fingerprint, decision_revision FROM portfolio_decisions "
-            "WHERE tenant_id=%s AND portfolio_id=%s AND idempotency_key=%s",
+            f"WHERE tenant_id={p} AND portfolio_id={p} AND idempotency_key={p}",
             (tenant_id, portfolio_id, key),
         ).fetchone()
         return None if row is None else (row[0], row[1], int(row[2]))
@@ -204,10 +223,6 @@ class PostgresPortfolioDecisionStore:
             source_snapshot_id=data.get("source_snapshot_id"),
             impact_link_ids=tuple(data.get("impact_link_ids", ())),
             proposed_action_ids=tuple(data.get("proposed_action_ids", ())),
-            approved_by=data.get("approved_by"),
-            approved_at=datetime.fromisoformat(data["approved_at"]) if data.get("approved_at") else None,
-            implemented_at=datetime.fromisoformat(data["implemented_at"]) if data.get("implemented_at") else None,
-            implementation_reference=data.get("implementation_reference"),
             evidence_refs=tuple(
                 SourceReference(
                     ref["source_id"], ref["source_type"], ref["locator"], int(ref["revision"]),
@@ -216,3 +231,87 @@ class PostgresPortfolioDecisionStore:
                 for ref in data.get("evidence_refs", ())
             ),
         )
+
+
+class SQLitePortfolioDecisionStore(_SqlPortfolioDecisionStore):
+    """Portfolio decision register over the local preview SQLite database.
+
+    The register existed only as a Postgres relation, so a preview boot or the stdio connector had
+    nowhere to keep a decision: the same asymmetry the risk register closed by sharing one behaviour
+    across two dialects. Same two relations, same keys, with ``TEXT`` where the durable register uses
+    ``TIMESTAMPTZ`` and no ``FOR UPDATE``, because SQLite serialises at the transaction.
+    """
+
+    placeholder = "?"
+
+    def initialize(self) -> None:
+        self.connection.execute("PRAGMA busy_timeout = 5000")
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS portfolio_decisions (
+                tenant_id TEXT NOT NULL,
+                portfolio_id TEXT NOT NULL,
+                decision_id TEXT NOT NULL,
+                idempotency_key TEXT NOT NULL,
+                fingerprint TEXT NOT NULL,
+                decision_revision INTEGER NOT NULL DEFAULT 1,
+                decision_json TEXT NOT NULL,
+                PRIMARY KEY (tenant_id, portfolio_id, decision_id),
+                UNIQUE (tenant_id, portfolio_id, idempotency_key)
+            )"""
+        )
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS portfolio_decision_audit (
+                tenant_id TEXT NOT NULL,
+                portfolio_id TEXT NOT NULL,
+                decision_id TEXT NOT NULL,
+                decision_revision INTEGER NOT NULL,
+                event_type TEXT NOT NULL,
+                actor_id TEXT NOT NULL,
+                occurred_at TEXT NOT NULL,
+                PRIMARY KEY (tenant_id, portfolio_id, decision_id, decision_revision)
+            )"""
+        )
+        self.connection.commit()
+
+    def _ts(self, value: datetime):
+        return value.isoformat()
+
+    def _from_ts(self, value):
+        if isinstance(value, datetime):
+            return value
+        return datetime.fromisoformat(str(value))
+
+
+class PostgresPortfolioDecisionStore(_SqlPortfolioDecisionStore):
+    """Portfolio decision register over the durable production database."""
+
+    placeholder = "%s"
+
+    def initialize(self) -> None:
+        for statement in (
+            """CREATE TABLE IF NOT EXISTS portfolio_decisions (
+                tenant_id TEXT NOT NULL,
+                portfolio_id TEXT NOT NULL,
+                decision_id TEXT NOT NULL,
+                idempotency_key TEXT NOT NULL,
+                fingerprint TEXT NOT NULL,
+                decision_revision BIGINT NOT NULL DEFAULT 1,
+                decision_json TEXT NOT NULL,
+                PRIMARY KEY (tenant_id, portfolio_id, decision_id),
+                UNIQUE (tenant_id, portfolio_id, idempotency_key)
+            )""",
+            """CREATE TABLE IF NOT EXISTS portfolio_decision_audit (
+                tenant_id TEXT NOT NULL,
+                portfolio_id TEXT NOT NULL,
+                decision_id TEXT NOT NULL,
+                decision_revision BIGINT NOT NULL,
+                event_type TEXT NOT NULL,
+                actor_id TEXT NOT NULL,
+                occurred_at TIMESTAMPTZ NOT NULL,
+                PRIMARY KEY (tenant_id, portfolio_id, decision_id, decision_revision)
+            )""",
+        ):
+            self.connection.execute(statement)
+
+    def _locking(self) -> str:
+        return " FOR UPDATE"
