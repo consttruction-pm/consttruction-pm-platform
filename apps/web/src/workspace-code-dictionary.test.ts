@@ -667,7 +667,7 @@ test("the Help pages this window cites really carry the sentences it states", ()
  * separator while the Persian half of the same sentence printed "(Help ص ۵)". Engineering-v26's
  * footer-named page 38 is the Consent Notice tab and never mentions a separator, and the Admin
  * Preferences General tab notice in the same build cites ch. 14 printed p. 72 for the same clause
- * (workspace-administration.ts:5862). Both halves now cite p. 72, the page whose "Code Separator:"
+ * (workspace-administration.ts:6128). Both halves now cite p. 72, the page whose "Code Separator:"
  * entry defines the field, and this test is what keeps them there: reverting either number to 38 or
  * 5 fails on the footer lookup, and mutating the corpus sentence fails on the carrier count.
  */

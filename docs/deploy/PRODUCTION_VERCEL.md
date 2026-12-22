@@ -9269,10 +9269,620 @@ remain unimplemented, recorded by the dialog's own limits note rather than by a 
 line, and neither does ACT-015, which landed while this row was open (`2733cdb36`, #2633): line 3's
 `docs/workspace/evidence/line3-act015-top-spreadsheet-2026-12-21/register.md` is a unit register whose
 status stays **WIRED_READ**, so the top-layout display still waits on its browser witness here, as S8
-still does on this host; the next row on this line carries both, and nothing is claimed for them in this
+still does on this host; rows 85 and 86 on this line carry them, and nothing is claimed for them in this
 one. WS-003 (`32262b5d1`, #2638) merged underneath this branch while it was open and added the Help
 Ch.2 Top Layout toolbar family, which is the third route to that same pane. Production carries this
-harness only as a committed test. The living section above the limit does not move: the limit stays
+harness only as a committed test, and the promotion read of this line confirms the landing moved the served
+code: `dpl_4qqA4jmyZSbyFX7MG9fXnQvijF1A` = `2adf26403` (created 06:26:52.734Z, READY 06:27:51.390Z) was
+production when row 85 was drafted, and the 09:53Z read finds production advanced to
+`dpl_FJ6fF6ACNkumHWcz3BheHpve3SEf` = `7ff6c1bf3` (READY 07:23:39.581Z), while main's tip `953d1c073` has no
+production row in that same read - its delta is one e2e harness, so nothing served changes. The living section above the limit does not move: the limit stays
 396, the headings of rows 76 to 83 stay at 8226, 8328, 8418, 8558, 8632, 8737, 8803 and
 8874, and this row's heading sits at 8997 among 84 `## ` headings in
 9278 lines.
+
+## 2026-12-21 — the Activity Usage Spreadsheet top layout is witnessed through the bar and the Top Layout toolbar
+
+**What this row witnesses.** ACT-015 (`2733cdb36`, #2633) shipped the top-half Activity Usage
+Spreadsheet and its two spreadsheet test files, but line 3's evidence for it is a unit register
+(`docs/workspace/evidence/line3-act015-top-spreadsheet-2026-12-21/register.md`) whose status stays
+**WIRED_READ**, and no served-preview witness covers the top-layout half of that row: main's own #2652 landed
+`activity-usage-v26` 11/11 on `953d1c073` while this unit was in review and its matrix line says so itself -
+"the top-layout display on its two CUBI routes (Layout Options Show on Top, View > Show on Top) is outside this
+harness", with the Spreadsheet Options averaging dialog also unexercised and ACT-015 left at WIRED_READ. WS-003 (`32262b5d1`, #2638) then shipped the Help
+Ch. 2 Top Layout toolbar, Help's *third* route to the same pane. Neither existing harness covers it:
+`activity-usage-v26.mjs` - 794 lines and 11 scenarios after main's own `953d1c073` (#2645) re-armed it on the
+field contract - drives the Layout Options dialog
+(`data-layout-options-open` at :197, `data-layout-options-dialog` at :199, close at :362 and :380) and
+prints 0 hits for `data-top-layout` and 0 for `top.usage-spreadsheet`/`cp-usage-top`, so it walks the
+bottom views only; and 0 of the checkout's other 120 `apps/web/e2e/*-v26.mjs` harnesses name
+`top.usage-spreadsheet` or `cp-usage-top` at all, so the rail route lived only in
+`workspace-desktop-shell.test.ts:1451-1455`, which asserts the menu entry exists without painting it. The
+pane's markup is one `cp-usage-top` literal each in `workspace-activity-usage.ts` and `workspace-view.ts`,
+routed by `main.ts:4296` (`case "view.top-usage-spreadsheet"`; the drafted number `:4216` was an
+off-by-53 mis-citation found in this row's own sweep - at `98fe08cfe` that statement was already at `:4269`, and
+the fifth merge moved it two lines).
+
+**Help authority**, all grepped in `docs/reference/help/engineering-v26/pages.txt`: ch. 7 printed p. 37 of
+48 (:19680 "Display the Activity Usage Spreadsheet in the top or bottom layout", :19685-19688 the
+two-pane definition - left Activity Table, right timescaled spreadsheet), printed p. 38 of 48 (:19716 "You
+cannot change the data in the Activity Usage Spreadsheet", :19734-19738 the three routes - View menu,
+Layout Options bar, Top Layout toolbar), and ch. 2 printed p. 79 of 93 (:6005 the "Top Layout Toolbar"
+header, :6045-6048 the row "Shows or hides the Activity Usage Spreadsheet in the top layout" with
+*Displays by default? = No*, :6096 the footer). Footers :19639/:19692/:19749 pin those chunks to pp.
+36/37/38.
+
+**What lands.** `apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` (1053 newline-terminated lines; blob
+`5436d6106d0` at install, `f2d68a8891e` from the tenth repair to the fourth merge, `4c58a2e697e` on the
+head the thirteenth dispatch certified and `ede986539ff` after the sixth merge's comment re-pin - the two figures the draft carried, 1054 lines and 25 payloads, were row 84's
+template numbers and both are corrected here from a recount of this file, not from the previous row),
+contract `cubi-activity-usage-spreadsheet-top-v26.v1`), seven scenarios against a managed preview the
+harness boots itself (own temporary SQLite, `--reset`, no `CUBI_PREVIEW_URL`, no mocks), plus this
+register row. No product behaviour changes: `git diff --name-only origin/main HEAD` names this harness, the
+register and the comment line in `apps/web/src/workspace-code-dictionary.test.ts`, and the bundle the merged
+tree rebuilds is 6,411,897 bytes - 18,871 bytes above the 6,393,026 row 84 landed, every byte of that
+difference belonging to main's own `7ff6c1bf3` (#2637), `953d1c073` (#2645), `a59662677` (#2647) and
+`fd9e6892e` (#2650) rather than to anything here, since no file under `apps/web/src` outside that one test
+comment moves in this delta.
+
+**What the seven scenarios prove**, each recorded in the artifact and each failing the run if its own
+predicate is false. 01 - the window opens on the layout Help prints as the default, `table-gantt`: Ch. 2's
+Top Layout Toolbar table gives *Displays by default? = Yes* to both the table row
+("Shows or hides the table view in the top layout", pages.txt:6012-6014) and the Gantt row (:6015-6017),
+inside the chunk whose footer reads "Page 78 of 93" (:6034), and `workspace-desktop-shell.ts:1578` falls
+back to `"table-gantt"` when nothing is stored. The same scenario shows `#cp-usage-top` absent, 0 stored
+assignment periods and 0 non-session writes from merely reading the window, then opens the bar and asserts
+its `[data-top-layout]` select carries exactly the seven `TOP_VALUES` entries in order, with the three
+bottom-only ones disabled and each title citing the page Help names (pp. 27, 29 and 40 of 48) while the
+spreadsheet entry cites p. 37 and is still disabled because no periods exist. 02 - the entry becomes enabled once the project stores
+periods, and choosing it paints `#cp-usage-top` with `data-usage-pane="top"`, `cp-usage-top-heading`, the
+splitter label, period columns and row totals, in the shape Help and the renderer define: one
+`<tr data-usage-row>` per activity per selected field, the activity owner cell carrying
+`rowspan = field count`, and the activity set being exactly the table-visible activities that own a stored
+period (`workspace-activity-usage.ts:123-128` and :511-547). 03 - View > Show on Top reaches the identical layout
+because both routes read one command table. 04 - the sheet carries no editable control and an emptied
+table says so instead of blaming the stored data (printed p. 38). 05 - Page Setup offers the Spreadsheet
+mark while the sheet is paned on top and the mark drives the pane's print inclusion. 06 - the layout
+survives a reload, reverting returns the window to the table, and the whole walk wrote nothing outside
+its own seeded rows (0 non-session writes). 07 - the third route: `top.usage-spreadsheet` is absent from
+the default rail exactly as *Displays by default? = No* prints, `aria-checked="false"` in the family's Add
+or Remove Buttons menu, adding it routes to `view.top-usage-spreadsheet`, `aria-pressed` mirrors the
+painted pane, the sheet signature matches the bar's byte-for-byte, `reset-family` returns the rail to its
+defaults, and 0 API writes happen through the rail.
+
+**Gate.** `tsc -p tsconfig.build.json` and `tsc -p tsconfig.test.json` exit 0 (measured on the final merged tree
+`694f07d16`; nothing outside this harness and one test comment moves under `apps/web/src` here); `node --test
+e2e/witness-boot.test.mjs` answers 10 pass / 0 fail / 0 skipped (the harness joins neither `LATE_RELEASE`
+nor `SELF_MANAGED_PREVIEW`: it releases the runtime before it stamps and writes, which is what CB-58's
+census demands); the five esbuild entries build the 6,411,897-byte `main.bundle.js` named above, and the served
+strings still answer `en_p72=3 en_p38=0 fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2
+ceiling=2`; the 25 page
+payloads in this harness parse with 0 failures, each through `new Function` rather than `node --check`;
+`preflight-witness-hooks.mjs` answers 23/23 attribute names, 16/16 `attr=value` pairs, 4/4 command ids and
+2/2 API routes GREEN, with one harmless never-match fallback (`contenteditable="true"`) inside a resolved
+OR selector; and #2642's boot contract, re-implemented as a node predicate over the harness itself, answers
+`violations=none` with three planted mutants each firing exactly its own rule
+(`waits_for_a_preview_it_never_boots`, `falls_back_to_a_hardcoded_port`, `report_never_stamped`) and a
+reverse control naming 17 harnesses the predicate still refuses (22 before #2653 moved five of them onto the
+boot path); and the new sheet oracle is lifted out of the
+harness and driven with synthetic states, answering 7 of 7 clauses - the honest activity x field shape passes
+while an owner missing from the table, a reversed field order, a dropped field row, a wrong rowspan and an
+unauthorised empty table read each trip their own clause. `src/workspace-code-dictionary.test.ts`
+still answers 23 pass / 0 fail / 0 skipped after this row re-pins its own stale citation: the comment there
+pointed at `workspace-administration.ts:5862`, which is a blank line on the current tree because ADM-004f
+(`c303e6b3b`) pushed the General-tab notice down; the English note is at :6113 and the Persian twin at :6114.
+
+**One instrument limit found on the way, and what it cost.** The first draft selected the open toolbar
+menu with `[data-tool-menu="add-remove"]`, and the preflight called that pair stale. It is not stale in
+the product: `workspace-toolbar-view.ts:530` paints it with `menu.setAttribute("data-tool-menu", kind)`
+from the `MenuKind` union at :207, with call sites at :853, :890 and :1188, so no literal
+`data-tool-menu="add-remove"` exists in any source for the preflight's corpus match to find. The harness
+now anchors on `.cp-tool-menu[data-tool-menu]` and asserts `menu.dataset.toolMenu === "add-remove"` at
+runtime, which is the stronger form - it reads what the served DOM actually carries instead of trusting a
+string - and the preflight goes GREEN without any rule being loosened. The blind spot itself stays real and
+is not papered over here: line 2's shipped `apps/web/e2e/toolbar-rails-v26.mjs:237` uses the literal pair,
+and running the preflight against the merged tree returns the same
+`STALE: data-tool-menu="add-remove"` for it (1 of 37 pairs, re-read after the second merge as 21/21 names,
+36/37 pairs, 4/4 commands, 1/1 routes). That harness is untouched by this row; the
+instrument's `classifyPair` recognises a literal and an interpolated
+`data-tool-menu="${` but not a `setAttribute`-painted value.
+
+**CI witness.** The first dispatch, run 50746784774 on `b652b71d6`, was a real red, and it belonged to the
+harness rather than the product. The witness step exported `CUBI_TESTED_CODE_SHA=b652b71d665210e5b5d1a2235bbfc1727fe7b626`,
+the preview booted on a free port with its own temp database, and the gate line read
+`FILE activity-usage-spreadsheet-top-v26/witness.json verdict=RED status=failed scenarios=7 pass=0 fail=7
+gitHead=b652b71d6 testedCodeSha=b652b71d6 capturedAt=2026-12-21T06:56:42.788Z problems=[status=failed;
+scenarios_not_passing fail=7]` with `VERDICT refused red=1 of 1 reports (fixtures_skipped=0)`. Only scenario
+01 actually ran: its precondition asserted `splitLayout === "table-only"`, and the served page opened
+`table-gantt` - `ASSERTION_FAILED: initial top layout is table-gantt` - after which the abort guard recorded
+scenarios 02-07 as `did not run` carrying that same error instead of quietly shrinking the count the gate
+reads. The product is the one that matches Help: Ch. 2 prints *Displays by default? = Yes* for both the table
+row (pages.txt:6012-6014) and the Gantt row (:6015-6017), and `workspace-desktop-shell.ts:1578` defaults to
+`"table-gantt"`; the draft's "opens table-only" was an invented precondition that no Help page supports. The
+assertion was corrected to the measured default, and the whole gate re-ran on the repaired harness.
+
+The second dispatch, run 50748482146 on `0c7d15e3a`, was again the harness: scenario 01 passed and scenario 02
+read `ASSERTION_FAILED: splitter label is Resize Activity ID column`. `topSheetState` had taken the first
+`[data-resize-handle]` under the split, which is a per-column width handle (`workspace-view.ts:4648` on the
+merged tree, :4617 before main's `fd9e6892e`), while the pane splitter is the `data-resize-handle="table-gantt"`
+element at :4653 whose label the scenario names.
+The selector is narrowed to that handle and its value, not a remembered string, is what the assertion reads.
+Six dispatches of `line5-browser-witness.yml` between 07:13:09Z and 07:15:33Z ended `cancelled` with no job
+created at all; the workflow pins `cancel-in-progress: false`, so those were explicit cancels, and this line
+cannot name their actor because those run rows expose no jobs, `inputs.harness` reads back null on this API
+shape and `run_started_actor` is null - the line re-dispatched instead of chasing them. The third dispatch,
+run 50750235661 on `6e3e9f864`, got past the splitter and failed on row order:
+`sheet order ["A130","A130","A160","A160","A170","A170"] vs table ["A100","A110","A210",...14 ids]`. The
+harness had asserted one sheet row per table row. The renderer paints one row per activity per selected
+field, with the activity owner cell carrying rowspan = the field count (`workspace-activity-usage.ts:511-547`),
+and the sheet's activity set is the table-visible owners of stored periods (:123-128, Help Ch. 7 :19685-19688)
+- three seeded activities x two default fields is exactly the six rows the product painted, so the product
+matched Help for the third time and `assertSheetMirrorsTable` replaced four row-count comparisons. The fourth
+dispatch, run 50773307653 on `31dacf09e`, produced `the bar route: sheet activities ["A130","A160","A170"] vs
+table-visible owners of stored periods []` - and lifting the new helper out of the harness to drive it with
+synthetic states (one honest shape plus five mutants, each required to trip its own clause) found the cause in
+four lines: the helper read `period.activityId` while the seeded rows carry `activity_id`, so
+`SEEDED_ACTIVITY_IDS` was `[undefined]` and the owner list could only ever be empty. The control now answers
+7 of 7 clauses, the honest case passing and every mutant red, which is the proof that the oracle discriminates
+rather than merely fires. An empty table read stays a refusal rather than a silent match (the helper takes an
+explicit allow-empty only where a scenario collapses the table on purpose), and the harness waits for the table
+half to carry rows before it reads the pane - hardening, not the cause: run 50750235661 had already read 14
+table rows at the same instant, so the [] was never a repaint race, and the first draft of this row said it
+was. The fifth dispatch, run 50775013245 on `17a36d139`, is the timing-only build - it carries the waits and the
+refusal but not the property-name fix, and it answered `verdict=RED status=failed scenarios=7 pass=1 fail=6
+gitHead=17a36d139 testedCodeSha=17a36d139 capturedAt=2026-12-21T10:05:28.858Z` with all six failures naming the
+same `[]` oracle message. Repainting was therefore never the cause: the red is deterministic and belongs to the
+property name, which is what `beae6778e` fixes. The sixth dispatch, run 50776349757 on `beae6778e`, answers
+`verdict=RED status=failed scenarios=7 pass=3 fail=4 gitHead=beae6778e testedCodeSha=beae6778e
+capturedAt=2026-12-21T10:08:57.548Z`: the owner oracle holds and the four remaining failures are one clause of
+the reader, `the top sheet exposes 1 editable control(s): [{"tag":"select","attr":null}]`. `renderControls`
+paints `data-usage-metric` and `data-usage-scope` as valueless flags (`workspace-activity-usage.ts:407`,
+`:422`) and keeps the chosen value on the surface element, so a truthiness test on `dataset.usageScope` reads
+the pane's own scope select as an unidentified control - the sheet still exposes no editor, which is what Help
+:19716 claims. `e6ac1c1bc` takes identity from `hasAttribute` and records `contenteditable` apart from `attr`
+so an id-stamped in-place editor cannot slip past the claim either; the clause lifted from the shipped harness
+answers 8 of 8 clauses, the honest pane and profile pane both yielding 0 editors, an unidentified select, a
+bare input, a named input, an id-carrying contenteditable host and an unflagged textarea each yielding
+exactly 1, and a `contenteditable="false"` host with an id staying out. The seventh dispatch, run 50778136186 on
+`e6ac1c1bc`, answers `verdict=RED status=failed scenarios=7 pass=4 fail=3 gitHead=e6ac1c1bc
+testedCodeSha=e6ac1c1bc capturedAt=2026-12-21T10:34:03.640Z`: scenarios 01 to 04 are green and the last three
+fail together on `Page Setup's Options panel has no Spreadsheet mark`. That is the third reader mistake in the
+same direction. `pageSetupPrintFieldName` (`workspace-dialogs.ts:1659-1660` on the landing tree, used at :1716)
+gives each mark a
+`name` and no `id`, and paints a hidden `value="off"` input before the checkbox (:1723-1724), which is why the
+product reads its own dialog with `input[type="checkbox"][name=...]` (:2033); the harness asked for
+`#pageSetupPrintSpreadsheet`, got null, and reported every mark absent. `d824fa89a` reads and sets the marks
+with that selector, adds the `data-page-setup-print-unavailable` refusal (:1721), and requires the four sibling
+marks to resolve too, so a reader that merely stops crashing on one key cannot pass. The eighth dispatch, run
+50779800937 on the merged tree `8734b97c7`, reproduced the same three failures
+(`pass=4 fail=3 gitHead=8734b97c7 testedCodeSha=8734b97c7 capturedAt=2026-12-21T10:40:40.777Z`) - the red
+follows the harness, not the merge. The ninth dispatch, run 50782690963 on `d824fa89a`, answers
+`verdict=RED status=failed scenarios=7 pass=1 fail=6 gitHead=d824fa89a testedCodeSha=d824fa89a
+capturedAt=2026-12-21T10:50:12.973Z`: the Page Setup red is gone and a different one appeared, scenarios 02
+to 07 all carrying `WAIT_TIMEOUT: layout options dialog` while scenario 01's identical open passed. The log
+dates the press at 10:50:19 and the timeout at 10:50:41 with `clickVisible` having reported `clicked`, and the
+open that failed is the one straight after `page.reload` (harness :761 then :763). The bar's handler is a
+delegated listener attached during the shell render (`workspace-view.ts:1770` lists `[data-layout-options-open]`
+in its target selector, :2205 dispatches it), so a press landing between element creation and listener
+attachment opens nothing - the same race `apps/web/e2e/activity-shortcuts-v26.mjs:193-221` documents and
+repairs for a keystroke. Repeating the press cannot mask a stuck dialog because the button is not a toggle
+(:2203-2205 calls `openLayoutOptionsDialog` unconditionally), so `694f07d16` keeps the original predicate and
+re-presses up to three times with a 4 s budget before the full-budget wait, recording per-attempt diagnostics
+(`visibleBars`, `dialogInDom`, `dialogOpen`, `otherOpenDialogs`, `splitLayout`, `ready`) so a bar that genuinely
+never opens shows up as a defect rather than as a flaky wait. Scenarios 03 to 07 of that run are the abort
+guard's own fill (`name: "did not run"`, the abort error copied into the record), which is why the verdict
+still read seven scenarios.
+main moved six times while this unit was in review
+(`7ff6c1bf3` #2637, `953d1c073` #2645 - the latter re-arming the bottom-pane Activity Usage witness on the
+same field contract, `[data-usage-field-label]` per row - then `a59662677` #2647, `fd9e6892e` #2650,
+`2be2f5a9b` #2653 and `b8499f619` #2649), so the
+branch carries `origin/main` three times over. The second merge is what moved the resize-handle markup
+(`workspace-view.ts:4617` to :4647 and :4622 to :4652), which is why the harness comment and the citation above
+were re-pinned on the merged tree; `workspace-activity-usage.ts`, where the sheet and its controls are rendered,
+is untouched by all six, so `:123-128`, `:407`, `:422` and `:511-547` still name the same lines. The third
+merge moves nothing this witness reads: #2653 edits five *other* harnesses plus
+`tests/test_witness_ci_boot_contract.py`, and #2649 is documentation, so the only gate number it shifts is the
+scratch boot contract's reverse control, which drops from 22 refused harnesses to 17 because `CI_CERTIFIABLE`
+grew by exactly those five names. Every cheap gate above was re-measured on the final head `98fe08cfe`: both
+`tsc` configs exit 0, the five entries rebuild the same 6,411,897-byte `main.bundle.js` with the same
+`en_p72=3 en_p38=0 fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2 ceiling=2` answers, the
+harness's 22 payloads parse through `new Function` with 0 failures, the preflight still answers 23/23 names,
+16/16 pairs, 4/4 commands and 2/2 routes, `node --test e2e/witness-boot.test.mjs` answers 10 pass / 0 fail /
+0 skipped, and both lifted controls stay at 7 of 7 and 8 of 8. A tenth dispatch, run 50785445399, was cancelled
+by this line while still queued because its head `694f07d16` was superseded by the citation re-pin - certifying
+a head the merge would not carry is no certification. The eleventh dispatch, run 50787320420, certifies
+`98fe08cfe` with `verdict=GREEN status=passed scenarios=7 pass=7 fail=0 gitHead=98fe08cfe
+testedCodeSha=98fe08cfe capturedAt=2026-12-21T11:23:35.462Z` and `VERDICT ok artifacts=1 red=0
+fixtures_skipped=0`, seven scenarios green on the served preview. One limit is stated rather
+than glossed: the harness records presses only when a wait fails, so this green run cannot say whether the
+post-reload open needed one press or two, and the run therefore proves the walk is sound rather than proving
+the race was the ninth dispatch's cause. The repair's own behaviour is proved separately by lifting
+`openLayoutOptions` out of the harness and driving it with fake pages: 10 of 10 clauses - the honest page
+presses once and waits once on the untouched predicate, a page that answers only the second press is recovered
+in exactly two presses, and a bar that never opens still throws after three presses with the full 20 s budget
+and the diagnostics inside the label, so the retry cannot turn a stuck bar green.
+
+main moved three more times after that green - `0e7d56b4d` (#2652), `3b1b45fd3` (#2654) and `368a3d174`
+(#2655) - and `30771b442` carries them in this branch's fourth merge of main. Measured from the merge base,
+`git diff --name-only b8499f619 368a3d174 -- apps/web/src src` is empty: the three PRs are two documentation
+moves plus one new harness, `apps/web/e2e/schedule-settings-v26.mjs`. Nothing inside the witness's read set -
+the bundled source, the server, this harness - moved, so the green on `98fe08cfe` describes the tree this merge
+lands and no twelfth dispatch was needed; the landing proof asserts exactly that path set rather than all of
+`apps/web`, so a foreign harness arriving from main cannot read as stale certification. The instruments whose
+inputs did move were re-measured on the merged tree: `tests/test_witness_ci_boot_contract.py` is untouched -
+its `CI_CERTIFIABLE` still names 14 harnesses, matched line for line against this scratch's copy - and the
+boot predicate re-answers `violations=none` for this harness with its three planted mutants each firing its own
+rule, while the reverse control stays at **17** refused harnesses because the new schedule harness boots its
+own preview and so is not itself an offender. After the merge `git diff --name-only origin/main HEAD` names
+exactly the three paths this unit owns. What this row leaves for the next browser unit on this line is exactly
+what #2652 names as uncovered on its own artifact: the Spreadsheet Options averaging dialog - *Calculate
+Average*, *Divide Interval Totals By*, *Base on Hours Per Timeperiod*, *Unit of Measure* - which no harness
+exercises yet, so ACT-015 stays at WIRED_READ in line 3's matrix until both artifacts are read together.
+
+main moved a fifth time before this row could land. `d598b5828` (#2648, ADM-004g manual removal of
+summarization spreads) is the first merge that moves this witness's own read set - `apps/web/src/main.ts`,
+`workspace-desktop-shell.ts`, `workspace-dialogs.ts`, `workspace-summarize.ts` and five `src/construction_pm`
+files - so the green on `98fe08cfe` no longer described the landing tree, and a twelfth read was spent
+instead of carrying a stale one. The branch takes it in `958605274` and the twelfth dispatch, run 50793857167,
+re-grades that merged head with `verdict=GREEN status=passed scenarios=7 pass=7 fail=0 gitHead=958605274
+testedCodeSha=958605274 capturedAt=2026-12-21T11:52:23.913Z` and `VERDICT ok artifacts=1 red=0
+fixtures_skipped=0`: #2648's new enterprise dialog does not disturb the walk, and the re-press repair holds a
+second time on a moved source tree. Because the inputs moved, every cheap gate was re-measured on the merged
+tree rather than carried: both `tsc` configs exit 0, the five entries build a 6,420,024-byte `main.bundle.js`
+(8,127 bytes above the fourth-merge figure, all of it #2648's own markup, since this PR still changes no
+bundled source but one test comment), the same verifier answers
+`en_p72=3 en_p38=0 fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2 ceiling=2`, the 22 payloads
+parse (re-measured on the re-pinned blob `4c58a2e697e`, with an independent scanner agreeing on both the 22 and
+the 1053 lines), the preflight stays GREEN on 23/23 names, 16/16 pairs, 4/4 commands and 2/2 routes, `node --test
+e2e/witness-boot.test.mjs` answers 10 pass / 0 fail / 0 skipped, and the three lifted controls stay at 7 of 7,
+8 of 8 and 10 of 10. The move also shifted three cited statements, re-pinned on the merged tree in
+`workspace-dialogs.ts` (`:1656-1657` to `:1658-1659`, `:1713` to `:1715`, `:1716-1719` to `:1717-1720`,
+`:1719-1721` to `:1721-1723`, `:2030` to `:2032`), in `workspace-desktop-shell.ts` (`:1577` to `:1578`) and the
+View > Show on Top route in `main.ts`, where the sweep also corrects a drafted mis-citation: that `case` was at
+`:4269` on `98fe08cfe`, not `:4216`, and sits at `:4271` now. The six files this row cites that #2648 does not
+touch - `workspace-view.ts`, `workspace-activity-usage.ts`, `workspace-administration.ts`,
+`workspace-toolbar-view.ts`, `workspace-desktop-shell.test.ts`, plus the two sibling harnesses - are proven
+unchanged by an empty `git diff --name-only 98fe08cfe HEAD --` over exactly those paths, so their line numbers
+stand unmodified. The re-pin changes this harness's comments, hence its blob, so the thirteenth dispatch
+certifies the blob this PR lands: run 50795800641, dispatched on `64679025d` with
+`harness=activity-usage-spreadsheet-top-v26.mjs`, answers `verdict=GREEN status=passed scenarios=7 pass=7
+fail=0 gitHead=64679025d testedCodeSha=64679025d capturedAt=2026-12-21T12:09:10.681Z` with `VERDICT ok
+artifacts=1 red=0 fixtures_skipped=0` and PASS on ids 01-07 - the certified head, the PR head and blob
+`4c58a2e697e` are one thing. Two limits ride along with that green and neither is patched over: the run still
+cannot say whether the post-reload open needed one press or two, because the harness records presses only when a
+wait fails, and the Spreadsheet Options averaging dialog named above stays outside this harness.
+
+main moved a sixth time before this row could land, and the thirteenth green stopped describing the landing
+tree with it. Nine commits and ten PRs arrived (`48961d829` #2657, `ae4538b35` #2658, `7e2e4ca5f` #2662,
+`faad0fe6a` #2656, `16857ea68` #2660, `cf1d7bec5` #2664, `f514a912a` #2665, `3ce10ff3f` #2661, `f7801c985`
+#2663), and `git diff --name-only d598b5828 f7801c985 -- apps/web/src src/construction_pm
+apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` names **32** files inside this witness's read set - the
+bundled shell (`main.ts`, `workspace-view.ts`, `workspace-dialogs.ts`, `workspace-terminology.ts`), the server,
+and `workspace-usage-spreadsheet-options.ts`, the very module the remainder above names. `e92fcf5a9` is the
+sixth merge; the harness file itself is untouched by all ten, so its blob stayed `4c58a2e697e` through the
+merge and its 1053 lines and 22 payloads held. Because the read set moved, the fourteenth dispatch re-grades
+the merged tree rather than carrying the thirteenth: every cheap gate was re-measured here too - both `tsc`
+configs exit 0, the five entries build a 6,427,310-byte `main.bundle.js` (7,286 bytes above the fifth-merge
+figure, and this PR still changes no bundled source), the verifier answers the same
+`en_p72=3 en_p38=0 fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2 ceiling=2`, the preflight stays
+GREEN on 23/23 names, 16/16 pairs, 4/4 commands and 2/2 routes, the lifted controls stay at 7 of 7, 8 of 8 and
+10 of 10, the boot contract answers `violations=none` with its reverse control still refusing 17 harnesses, and
+`node --test e2e/witness-boot.test.mjs` answers 10 pass / 0 fail / 0 skipped. The citations that moved were
+re-measured one statement at a time, because the offsets are not uniform: `workspace-view.ts` `:4647` to
+`:4648` and the splitter `:4652` to `:4653`, its layout-options dispatch `:2203` to `:2205`; in
+`workspace-dialogs.ts` `:1658-1659` to `:1659-1660`, `:1715` to `:1716`, `:1721-1723` to `:1723-1724`, `:1720`
+to `:1721`, `:2032` to `:2033`; and `main.ts` `:4271` to `:4296`. One correction belongs to this line and not to
+the merge: the harness's shell-default comment still read `workspace-desktop-shell.ts:1577` after #2648 moved
+that statement to `:1578`, so the fifth-merge re-pin shifted the register's copy of the cite and missed the
+harness's, and `af039f2d1` fixes both it and the code-dictionary test's `workspace-administration.ts:6113`,
+which #2660 moves to `:6128`. That re-pin touches comment text only - no selector, predicate or assertion - but
+it changes the merged blob to `ede986539ff`, so the fourteenth dispatch is what certifies the landed blob: run
+50823250470, dispatched on `952b6560f` with `harness=activity-usage-spreadsheet-top-v26.mjs`, answers
+`verdict=GREEN status=passed scenarios=7 pass=7 fail=0 gitHead=952b6560f testedCodeSha=952b6560f
+capturedAt=2026-12-21T14:34:44.080Z` with `VERDICT ok artifacts=1 red=0 fixtures_skipped=0` and PASS on ids
+01-07 - plan job 21 s (14:32:59Z to 14:33:20Z) and the witness job 1 m 45 s (14:33:41Z to 14:35:26Z). Two
+facts are worth stating rather than leaving to be inferred: #2660 makes the
+painted captions follow the stored industry, and the run still grades scenario 02's literal
+`Resize table and Activity Usage Spreadsheet` green, so the seeded project's industry does not retitle the
+splitter; and the two limits carried from the thirteenth green are unchanged - presses are recorded only when a
+wait fails, so the run cannot say whether the post-reload open needed one press or two, and the averaging
+dialog stays outside this harness.
+
+main moved a seventh time while that verdict was being written, and the landing guard is what caught it: the
+first run of the landing script read `HEAD..origin/main = 1` and refused to merge, because `45020586c` (#2670)
+had arrived after the head the checks graded. `git show --stat 45020586c` is one file,
+`apps/web/e2e/relationships-v26.mjs`, plus 68 lines - a foreign harness, which is why the merge `4476a91a4`
+needed no fifteenth dispatch of its own: `git diff --name-only f7801c985 45020586c -- apps/web/src src/construction_pm
+apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` names 0 paths, the harness blob stays `ede986539ff` at
+1053 lines and 57,715 bytes, and the fourteenth green therefore describes the tree this merge lands. Scoping
+that assert to the witness's own read set is what makes the sentence checkable instead of rhetorical: a
+whole-`apps/web` comparison would have counted #2670's harness as stale certification and forced a dispatch that
+could not have taught the witness anything. The two instruments whose input did move were re-measured and the
+rest were not, because no bundled source moved: the boot contract answers `violations=none` with its three
+planted mutants each firing their own rule and the reverse control still refusing 17 harnesses, and
+`node --test e2e/witness-boot.test.mjs` answers 10 pass / 0 fail / 0 skipped. `git diff --name-only origin/main
+HEAD` still names exactly the three paths this unit owns.
+
+main moved an eighth time before the landing guard could be satisfied, and this move is not the seventh one
+wearing a different hat: #2671 (`29c2cdeb5`, ADM-004i's consent-tab Email and Print buttons) changes 11 files
+and +937 lines, and the scoped comparison `git diff --name-only 45020586c 29c2cdeb5 -- apps/web/src
+src/construction_pm apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs` names 6 paths, one of which -
+`apps/web/src/workspace-administration.ts` - is a module the served preview really imports. That is provable
+rather than asserted: rebuilding the five entries on the merged tree takes `main.bundle.js` from 6,427,310 to
+**6,431,697** bytes (+4,387, none of it this unit) while every row 84 citation count holds -
+`en_p72=3 en_p38=0 fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2 ceiling=2`. A bundled module
+moved inside the witness's own read set, so the fourteenth dispatch's head no longer describes the tree this
+PR lands, and the sentence "no fifteenth dispatch was spent" cannot be repeated here. The branch therefore
+takes `b93a5b577` and the witness is re-run on it; the landing is gated on that green rather than argued out
+of it. The cheap instruments were re-measured on the merged tree and all agree with the seventh-merge
+figures: `npm run typecheck` exit 0, `npm run build` exit 0, this harness's 22 page payloads parse with 0
+failures, the boot contract answers `violations=none` with its reverse control still refusing 17 harnesses,
+`node --test e2e/witness-boot.test.mjs` 10 pass / 0 fail / 0 skipped, `e2e/harness-selectors.test.mjs` 13 pass
+and `e2e/witness-control.test.mjs` 18 pass, and the harness blob is unchanged at `ede986539ff`, 1053 lines,
+57,715 bytes - the merge moved main's code under it, not the instrument. `git diff --name-only origin/main
+HEAD` still names exactly the three paths this unit owns: this harness, `workspace-code-dictionary.test.ts`,
+and this register.
+
+The fifteenth dispatch answers that gate on the tree it was spent for. `line5-browser-witness.yml` run
+50909478068, dispatched with `sha=4f4e455e3` and `harness=activity-usage-spreadsheet-top-v26.mjs`, answers
+`verdict=GREEN status=passed scenarios=7 pass=7 fail=0 gitHead=4f4e455e3 testedCodeSha=4f4e455e3
+capturedAt=2026-12-21T22:02:13.613Z` with `VERDICT ok artifacts=1 red=0 fixtures_skipped=0` and PASS on ids
+01-07, so the seventh-merge green at `952b6560f` is superseded rather than relied on: the witness certifies the
+head that carries #2671, and the job's own `Gate the artifact on the tested commit` step prints the equality that
+makes that certificate usable - `FILE activity-usage-spreadsheet-top-v26/witness.json verdict=GREEN status=passed
+scenarios=7 pass=7 fail=0 gitHead=4f4e455e3 testedCodeSha=4f4e455e3`. The `Upload witness evidence` step counts 10
+files and 1,479,020 bytes into artifact `activity-usage-spreadsheet-top-v26.mjs-witness-ci-50909478068`, so the
+screenshots stay there rather than being committed. The
+`witness (activity-usage-spreadsheet-top-v26.mjs)` job ran 22:01:33Z to 22:02:52Z.
+
+main moved a ninth time before the landing guard could be satisfied, and #2672 (`a2ed959c8`, COST-001's four
+Expenses-tab cost columns) is the eighth move's case rather than a new one: 20 files, and `git diff --name-only
+29c2cdeb5 a2ed959c8 -- apps/web/src src/construction_pm apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs`
+names 14 paths - among them `apps/web/src/workspace-expenses.ts` and `apps/web/src/workspace-activity-details.ts`,
+modules the served preview really bundles. The branch therefore takes `cc4914aa2` and the witness is re-run on it.
+The instrument is untouched: the harness blob is still `ede986539ff`, 1053 lines, 57,715 bytes, and what moved is
+the tree under it - the bundle grows from 6,431,697 to **6,434,875** bytes (+3,178, none of it this unit) while
+every row 84 citation count holds - `en_p72=3 en_p38=0 fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2
+ceiling=2`. The cheap gates were re-measured on the merged tree and agree with the eighth-merge figures:
+`npm run typecheck` exit 0, `npm run build` exit 0, this harness's 22 page payloads parse with 0 failures, the boot
+contract answers `violations=none` with its reverse control still refusing 17 harnesses,
+`node --test e2e/witness-boot.test.mjs` 10 pass / 0 fail / 0 skipped, `e2e/harness-selectors.test.mjs` 13 pass and
+`e2e/witness-control.test.mjs` 18 pass. `git diff --name-only a2ed959c8 HEAD` names exactly the three paths this
+unit owns: this harness, `workspace-code-dictionary.test.ts`, and this register - pinned to that SHA rather than to
+`origin/main`, because main moved again below, and the sentence a reader can reproduce is the one that says which
+two trees were compared.
+
+The sixteenth dispatch is the head this row lands. Run 50920044835, `gh workflow run
+line5-browser-witness.yml --ref line4/activity-usage-spreadsheet-top-witness-2026-12-21 -f
+sha=6dd507f1dc9e179664987d049ecfe0500fefbc42 -f harness=activity-usage-spreadsheet-top-v26.mjs`, prints the gate
+line `FILE activity-usage-spreadsheet-top-v26/witness.json verdict=GREEN status=passed scenarios=7 pass=7 fail=0
+gitHead=6dd507f1d testedCodeSha=6dd507f1d capturedAt=2026-12-21T23:01:27.613Z` and the summary `VERDICT ok
+artifacts=1 red=0 fixtures_skipped=0 expect=6dd507f1d`, with 10 files and 1,479,070 bytes into artifact
+`activity-usage-spreadsheet-top-v26.mjs-witness-ci-50920044835` - plan job 22:59:14Z to 22:59:40Z, witness job
+23:00:38Z to 23:02:12Z. The instrument is byte-identical to the one the fifteenth green graded, blob
+`ede986539ff`, 1053 lines and 57,715 bytes, so nothing about the seventh scenario changed; what the run buys is the
+commit, `gitHead` = `testedCodeSha` = the landing head, which is the only equality the merge guard can use.
+
+main's tenth move arrived while that run was in flight - #2677 (`1978fa6fe`, the acceptance-matrix row-shape
+census) - and for this row that one is inert, measured from the merge base rather than by file count so that this
+branch's own three files are not miscounted as crossings: `git merge-base HEAD origin/main` = `a2ed959c8`, and
+`git diff --name-only a2ed959c8 origin/main` names 3 paths - `docs/workspace/architecture/
+v26-window-traceability-and-acceptance-matrix.md`, `docs/workspace/evidence/line3-matrix-row-shape-2026-12-22/
+register.md`, `tests/test_matrix_row_shape.py` - and `comm -12` against this branch's own delta from that same base
+names 0. Nothing under `apps/web` moved, and the row-shape gate #2677 adds reads only the matrix file, which this
+unit does not touch. That reading held at 23:15Z and stays reproducible against those two trees; what it did not
+survive is that main did not stop at #2677.
+
+main moved three more times in the eleven minutes before the landing guard could be satisfied - #2673
+(`c165cd10b`, schedule.compare reading the Comparisons window), #2676 (`1650b36a8`, TOOLS-004's job-service
+engines) and #2678 (`68928b603`, threshold bands) - so `git rev-list --count 2adf26403..origin/main` now reads 26.
+The guard is what caught it, and it is no longer the crude test it was: instead of asking whether main moved it asks
+whether main moved *inside the witness read set*, and `git diff --name-only a2ed959c8 origin/main -- apps/web/src
+src/construction_pm` names **16** paths there - `job-services-api.ts`, `workspace-job-services.ts` and that pair's
+test under `apps/web/src`, and 13 modules under `src/construction_pm` including `preview/runtime.py`,
+`http/job_services_routes.py`, `http/job_service_legs.py`, `http/production_composition.py` and
+`deployment/production_runtime.py` - against 36 paths in main's whole delta. It refused, the branch took them as
+its tenth merge `4f138f60e` (`git log --merges` on this branch = 10), and the sixteenth green went the way of the
+fourteenth and the fifteenth. The instrument did not move a third time: blob `ede986539ff`, 1053 lines, 57,715
+bytes, and neither harness names one of those 16 modules - `grep -cE
+"job-services|job_service|threshold|lexicon|concepts|qoder_capability|production_composition|ai_action_"` is 0 in
+both files - which is why no citation had to be re-pinned. The tree under it moved, and the bundle says so
+independently of git: 6,434,875 to **6,436,130** bytes (+1,255), while `verify-bundle.mjs` still reads
+`en_p72=3 en_p38=0 fa_72=0 fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2 ceiling=2` and
+`git diff --name-only a2ed959c8 origin/main -- docs/reference apps/web/e2e` names 0 paths, so the citation counts
+are unchanged because the corpus they point at is untouched - a measurement, not an assumption. The cheap gates
+were re-run on the merged tree and agree with the ninth-merge figures: `tsc -p tsconfig.build.json` and
+`tsc -p tsconfig.test.json` exit 0, the esbuild step exits 0, `parse-payloads.mjs` reports
+`payloads_checked=22 payload_parse_failures=0`, `preflight-witness-hooks.mjs` exits 0, the boot contract answers
+`CHECK activity-usage-spreadsheet-top-v26 violations=none` with its three planted controls each firing its own rule
+and the reverse control still refusing **17** harnesses, and `witness-boot.test.mjs` 10 pass / 0 fail / 0 skipped,
+`harness-selectors.test.mjs` 13 pass, `witness-control.test.mjs` 18 pass. The seventeenth dispatch is run
+50929325280 on `4f138f60e`: `FILE activity-usage-spreadsheet-top-v26/witness.json verdict=GREEN status=passed
+scenarios=7 pass=7 fail=0 gitHead=4f138f60e testedCodeSha=4f138f60e capturedAt=2026-12-22T00:00:42.734Z` with
+`VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=4f138f60e`, 10 files and 1,479,013 bytes into artifact
+`activity-usage-spreadsheet-top-v26.mjs-witness-ci-50929325280` - plan job 23:56:03Z to 23:56:28Z, witness job
+23:59:45Z to 00:01:25Z. Row 86's S8 leg walks the same 16 paths, so it was re-dispatched on the same head in the
+same window rather than being carried on the certificate this merge superseded.
+
+Three PRs reached main after that dispatch and not one of them moved this row's read set. #2669 (`2186de45e`,
+picking the resource through the register select control in the assignment form), #2675 (`d1c14f1e2`, ADM-004j
+addressing the financial-period pages by their own footers) and #2668 (`1d475c16b`, walking the Jalali month grid
+to Aban 1405 with its own nav controls) take `git rev-list --count 2adf26403..origin/main` to 29 and
+`git diff --name-only 68928b603 origin/main` to 7 paths, of which the guard's filter - `git diff --name-only
+"$(git merge-base HEAD origin/main)" origin/main -- apps/web/src src/construction_pm` - names **0**, because the
+merge base has moved to `68928b603` with the tenth merge. Five of the 7 are docs plus
+`tests/test_p6_financial_periods_v26.py`; the other two are `apps/web/e2e/calendars-jalali-v26.mjs` (`05510b545`
+to `40035ee5a`) and `apps/web/e2e/calendars-usage-v26.mjs` (`af297788d` to `3e9e09e9b`) - other rows' instruments,
+and the evidence that they are not this row's read set is measured rather than assumed: `grep -rlE
+"calendars-jalali-v26|calendars-usage-v26" apps/web/src src/construction_pm .github/workflows` returns 0 files,
+so nothing the served preview loads reads or names them, and the two modules this witness does load from that
+directory are blob-identical between the certified head and main's tip - `preview-e2e.mjs` at `bba86f7d695`,
+`witness-boot.mjs` at `5de3d3f574a`. `git diff --name-only 68928b603 origin/main -- .github/workflows` is 0, so
+the job that grades the certificate has not changed either. The same prefix one move earlier named 16 paths and
+refused the merge; the difference is the filter, not the nerve - the read set is what the witness boots, and
+`apps/web/e2e` is not part of it except for the harnesses listed in it by name. What separates the landing head
+from the certified one is therefore `docs/deploy/PRODUCTION_VERCEL.md` alone (`git diff --name-only 4f138f60e HEAD`
+= 1 path), which is why the seventeenth green and row 86's fourth S8 run are carried across the docs commits
+instead of being re-taken, and why `git log --merges` on this branch stays at 10.
+The eleventh carry was forced by a file no citation mentions. The paragraph above measures `68928b603..1d475c16b` and
+holds against those two trees; it does not describe main at 00:41Z, when #2651 (WS-010's theme contrast) reached main as
+a branch merge rather than a squash - `git rev-list --count 2adf26403..origin/main` jumps from 29 to 51 while only 30
+subjects carry a `(#NNNN)` and 4 are merge commits - and between `68928b603` and `d131c8216` main moves 23 paths, of
+which the widened filter names **2**: `apps/web/src/workspace-contrast.test.ts` and `apps/web/public/styles.css`, the
+last going from 561,084 bytes at blob `44709493a` to 567,805 at `54b69d85f`. The stylesheet is inside the read set in
+the plainest possible sense: `apps/web/app.html:22` is `<link rel="stylesheet" href="/styles.css" />`, so the browser
+this witness drives loads all 567 KB of it before the harness measures a single bounding box, and a contrast pass that
+rewrites colours is exactly the kind of move a layout certificate must not be argued across. `grep -cE
+"styles\.css|theme-contrast|contrast"` on this row's harness is 0 - nothing had to be re-pinned - and the harness blobs
+are unchanged across the merge (`ede986539ff`, 1053 lines, 57,715 bytes; row 86's `a3be593b45c`, 3,407 lines, 217,778
+bytes), so what moved is the tree under the instrument. The branch took it as its eleventh carry `2b0be91fb` (`git log
+--merges --first-parent 2adf26403..HEAD` = 11), the read-set filter grew to name `apps/web/public` and
+`apps/web/styles.css` beside the source and server directories rather than pretending the prefix `apps/web` had been the
+right answer all along, and the eighteenth dispatch went out on the new head in the same push. The cheap gates were
+re-measured on `2b0be91fb` and hold at the tenth-merge figures: `tsc -p tsconfig.build.json`, `tsc -p
+tsconfig.test.json` and `npm run typecheck`'s `tsc --noEmit` all exit 0, the esbuild step exits 0, `parse-payloads.mjs`
+reports `payloads_checked=22 payload_parse_failures=0`, `preflight-witness-hooks.mjs` exits 0, the boot contract answers
+`CHECK activity-usage-spreadsheet-top-v26 violations=none` with its three planted controls each firing its own rule and
+the reverse control still refusing **17** harnesses, `witness-boot.test.mjs` 10 pass, `harness-selectors.test.mjs` 13
+pass, `witness-control.test.mjs` 18 pass, all 0 fail, and `verify-bundle.mjs` still reads `en_p72=3 en_p38=0 fa_72=0
+fa_72_escaped=3 fa_5_escaped=0 hierarchy=1 separator_field=2 ceiling=2`.
+
+The eighteenth dispatch is run 50937579468 on `2b0be91fb`: `FILE activity-usage-spreadsheet-top-v26/witness.json
+verdict=GREEN status=passed scenarios=7 pass=7 fail=0 gitHead=2b0be91fb testedCodeSha=2b0be91fb
+capturedAt=2026-12-22T00:45:03.220Z` with `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=2b0be91fb`, 10 files
+and 1,478,337 bytes into artifact `activity-usage-spreadsheet-top-v26.mjs-witness-ci-50937579468` - plan job 00:42:28Z
+to 00:42:55Z, witness job 00:44:19Z to 00:45:41Z. The bundle is the reason the stylesheet, not the bundle, was worth
+chasing: `main.bundle.js` measures **6,436,130** bytes here exactly as it did at `4f138f60e`, because #2651 rewrote no
+bundled TypeScript, so a guard that watched only the bundle would have certified a page whose CSS had moved. Row 86's
+fifth S8 run is 50937593848 on the same head in the same window: `FILE
+projects-scenario-e2e/projects-scenario-evidence.json verdict=GREEN status=passed scenarios=21 pass=21 fail=0
+gitHead=2b0be91fb testedCodeSha=2b0be91fb capturedAt=2026-12-22T00:46:59.977Z`, `ALL SCENARIOS PASSED` with PASS on
+**S8** at 00:47:16Z and **S8b** at 00:47:18Z, 6,834,304 bytes into artifact
+`projects-scenario-e2e.mjs-witness-ci-50937593848` - plan job 00:45:50Z to 00:46:12Z, witness job 00:46:18Z to
+00:47:59Z. The landing head is `2b0be91fb` plus the register prose that records all of this, and neither dispatch is
+carried across a tree that moved. 
+
+## 2026-12-21 — the Prior-to-merging baseline and the Copy Baselines step are witnessed on landed main (S8, S8b)
+
+**What this row witnesses.** Row 84 recorded that S8 of `apps/web/e2e/projects-scenario-e2e.mjs` (3,407
+lines, contract `cubi-scenario-register-mount.v8`) still had no served-preview witness from this line, and
+the reason was host capacity, not a red: 21 scenarios over a booted full-stack preview plus Chrome do not
+fit this 2-core 7.9 GB machine while another line's gate is running. The row is that witness taken on the
+runner instead, against main exactly as row 84 landed it.
+
+**Help authority**, grepped in the same corpus: "Under Prior to merging, mark the appropriate check box"
+at :15533, whose chunk ends at the footer "Page 22 of 61" (:15554); the Copy Baselines instruction "mark
+checkbox(s) in the Copy column of the Copy Baselines dialog box and click OK" at :15422-15423, printed p.
+20 of 61 (footer :15450); the glossary entry "Prior to merging:" at :33880, printed p. 113 of 187 (footer
+:33896); and the "Copy Baselines dialog box" topic at :30098, printed p. 40 of 187 (footer :30135).
+
+**The run.** `line5-browser-witness.yml` run 50743336110, dispatched with
+`harness=projects-scenario-e2e.mjs` and `sha=2adf26403319c076ef2591ca1fc331c3ac8d7c4b`, plan and witness
+jobs both `completed success`, run created 2026-12-21T06:29:35Z and updated 06:33:53Z, witness step
+06:32:41.611Z - 06:33:49.656Z. The gate line reads `FILE projects-scenario-e2e/projects-scenario-evidence.json
+verdict=GREEN status=passed scenarios=21 pass=21 fail=0 gitHead=2adf26403 testedCodeSha=2adf26403
+capturedAt=2026-12-21T06:32:52.621Z` and the summary `VERDICT ok artifacts=1 red=0 fixtures_skipped=0
+expect=2adf26403`. Nothing was skipped on the way: S8 sits between S5b and S9 and its two successors take
+its output, so a skip would have turned S9's asserted 409 into an unexplained API failure and the verdict
+gate would have read RED instead.
+
+**What S8 proves.** Marking the Prior-to-merging box during the merge leaves a real baseline in the
+*source* project, measured rather than assumed: the baseline list for `preview-rps-01` is empty before the
+merge (`namesBefore: []`) and carries exactly `Riverside Pump Station Upgrade - B1` after it, with
+`baseline_id: "B1"`, `baseline_type: "USER_SELECTED"`, `source_revision: 7`, `created_at`
+`2026-12-21T06:33:08.993585+00:00` and the note `Prior to merging reflection preview-rps-01-R2 into
+preview-rps-01 (G57535-02 p.22)` - the citation of the printed page quoted in the paragraph above is the
+product's own text. The staged row it merges is `E2E-SCENARIO-COST` / `A100` at planned cost `1200.00` with
+`detected_currencies: ["USD"]`.
+
+**What S8b proves.** The Copy Baselines dialog paints the three Help columns - "Project Name / Baseline
+Name", "Project Baseline", "Copy" - with the project-baseline checkbox `checked: false` *and*
+`disabled: true` beside the label "Project Baseline (read-only)", the copy checkbox enabled, the counter at
+"0 of 50 baselines marked" (so `maxCopy` reaches the page as 50), and the read-only note "The Project
+Baseline column is read-only here. Choose which baseline is the project baseline in the Assign Baselines
+dialog box." Marking `B1` and pressing OK copies that baseline into the new reflection
+`preview-rps-01-R3` - `copiedNames` and `sourceNamesAfter` both name it - and the page says so: "Reflection
+created: Riverside Pump Station Upgrade - Reflection 3 (preview-rps-01-R3)."
+
+**Controls in the same artifact.** `exceptions`, `consoleErrors` and `apiFailures` are all empty and
+`appsWebStatusAtCapture` is `[]`, so the run booted from a clean tree; the two API failures that did occur
+are tagged before the gate reads them (`expectedApiFailures`): S9's 409 `SCENARIO_ALREADY_MERGED` on
+`/api/projects/preview-rps-01-R2/scenario/merge/preview` - "A reflection merges once" - and S7's 403 on
+`/api/projects/CUBI-DAM-001/scenario/reflections`. S9 also re-reads the baseline S8 created
+(`baselineNames: ["Riverside Pump Station Upgrade - B1"]`) with `journalRows: 1`, `appliedMerges: 1` and the
+source duration `12`. The `sharedReference` fixture was staged by `apps/web/e2e/stage-shared-reference.py`
+on `CUBI-DAM-001`, not mocked.
+
+**Limits.** This row certifies `2adf26403`, which is everything through row 84; it says nothing about the
+harness this PR adds, and row 85's own dispatch is what certifies that. It claims the served-preview witness
+for S8, S8b and the 19 other scenarios of this harness only. Two of those 21 are the browser evidence the
+scenario-debt rows were waiting on, and this row states that rather than leaving it to be inferred: SC-39
+(`32b5e98f6`, #2612) is witnessed by the `.xer` backup box the same commit made the harness read and require
+live (`projects-scenario-e2e.mjs:1209`), and SC-40 (`ca222e015`, #2617) by the merge dialog's Delete
+radio that commit's own assert requires live (:1210-1213), both graded green in run
+50743336110's 21/21 - both capability commits are ancestors of `2adf26403`, verified with
+`git merge-base --is-ancestor`. What is still unwitnessed from this line is the assistant document tools
+(`42503c5ec`, #2615) and `audit.read` (`feb77b0d2`, #2621), which have no `apps/web/e2e` harness at all, and the
+S8 leg on the shell that actually ships after row 85 merges. Screenshot bodies stay in the CI artifact and are
+not committed. The carry read of 09:58Z keeps the certification where it was: main moved twice more
+(`7ff6c1bf3`, `953d1c073`) and `git diff --name-only 2adf26403 origin/main` names neither
+`apps/web/e2e/projects-scenario-e2e.mjs` nor any baseline source, so the walked code is byte-identical to what
+run 50743336110 graded; only `scenario-register-row-sync.mjs`, a QA tool this harness never imports, moved. A
+second carry read at 10:24Z, after main took `a59662677` (#2647) and `fd9e6892e` (#2650), keeps that result for
+the walked dialogs - `git diff --name-only 2adf26403 fd9e6892e` names 0 of `apps/web/e2e/projects-scenario-e2e.mjs`,
+`scenario-merge-dialog.ts`, `baseline-dialogs.ts`, `scenario-copy-baselines-dialog.ts` and `scenario-api.ts`, and
+the only QA tools in the 80-file delta are `line5-closure-census.mjs` and `scenario-register-row-sync.mjs` - but
+it does not extend the certification to the whole served bundle: `main.ts`, `workspace-model.ts` and
+`workspace-view.ts` moved in those two PRs, so the shell this harness boots is not the shell run 50743336110
+graded. Row 86 therefore still certifies `2adf26403` only, and the S8 leg on current main needs its own dispatch.
+
+That dispatch has now been made and read, and it closes the gap in that last sentence. Run 50829182646,
+`gh workflow run line5-browser-witness.yml --ref main -f sha=45020586c968166daa731c578989fa533c7edd8b -f
+harness=projects-scenario-e2e.mjs`, answers `verdict=GREEN status=passed scenarios=21 pass=21 fail=0
+gitHead=45020586c testedCodeSha=45020586c capturedAt=2026-12-21T15:08:14.925Z` with `VERDICT ok artifacts=1
+red=0 fixtures_skipped=0`, and its per-scenario gate lines name PASS on all of S1 through S9 including **S8**
+("the Prior-to-merging baseline box leaves a real baseline…") and **S8b** ("the Copy Baselines dialog lists the
+source's baselines…") - plan job 18 s (15:06:16Z to 15:06:34Z), witness job 2 m 24 s (15:06:53Z to 15:09:17Z).
+`45020586c` was main's tip at the moment row 85's fourteenth green was in hand, so that run graded the shell then
+about to ship, and the one degree of freedom left - that row 85 lands on top of it - was measured rather than
+assumed: `git diff --name-only 45020586c HEAD -- apps/web/src src/construction_pm
+apps/web/e2e/projects-scenario-e2e.mjs`, taken against the `HEAD` of 15:08Z, named exactly
+`apps/web/src/workspace-code-dictionary.test.ts`, a file the served bundle does not import (the only mention of it
+anywhere in `apps/web/src` is a comment at `workspace-dialogs.ts:3124`, and no
+`from "./workspace-code-dictionary.test"` exists), while `src/construction_pm` named 0 changed paths and the harness
+itself was untouched. So at that hour the served code S8 walked was byte-identical to the served code row 85 was
+about to merge onto, and SC-39 and SC-40 carried a green on current main too, not only on `2adf26403`.
+
+That equality is the kind that has to be re-taken, and it went stale under this row twice: row 85's eighth merge
+(#2671) and ninth merge (#2672, `a2ed959c8`) pulled 20 paths into that same read set, which the 15:08Z command
+could not see. Re-measured on the landing head, `git diff --name-only 45020586c HEAD -- apps/web/src
+src/construction_pm apps/web/e2e/projects-scenario-e2e.mjs` names 20 paths - `workspace-activity-details.ts`,
+`workspace-administration.ts` and `workspace-expenses.ts` plus their three test files, and 13 modules under
+`src/construction_pm` among them `http/project_lifecycle_routes.py`, `administration_api.py` and
+`p6_field_registry.py`, which the served preview really boots - while `apps/web/e2e/projects-scenario-e2e.mjs` is
+not among them: its blob is still `a3be593b45c`. The instrument did not move, the walked code did. So the
+certificate above describes a shell that is superseded, and rather than soften that sentence S8 was dispatched
+again on the head that ships.
+
+**The repair run.** Run 50921078749, `gh workflow run line5-browser-witness.yml --ref
+line4/activity-usage-spreadsheet-top-witness-2026-12-21 -f sha=6dd507f1dc9e179664987d049ecfe0500fefbc42 -f
+harness=projects-scenario-e2e.mjs`, answers `FILE projects-scenario-e2e/projects-scenario-evidence.json
+verdict=GREEN status=passed scenarios=21 pass=21 fail=0 gitHead=6dd507f1d testedCodeSha=6dd507f1d
+capturedAt=2026-12-21T23:06:08.989Z` with `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=6dd507f1d`, and
+the log closes `ALL SCENARIOS PASSED`; its per-scenario lines name PASS on **S8** ("the Prior-to-merging baseline
+box leaves a real baseline…") at 23:06:25Z and **S8b** ("the Copy Baselines dialog lists the source's baselines…")
+at 23:06:27Z, sitting between S5b and S9 as before. plan job 23:04:41Z to 23:05:09Z, witness job 23:05:15Z to
+23:07:10Z, 32 files and 6,834,302 bytes into artifact `projects-scenario-e2e.mjs-witness-ci-50921078749`;
+screenshot bodies stay there and are not committed. Row 86 therefore certified `6dd507f1d`, whose served code
+carries #2671 and #2672 - and that is exactly where this row's own pattern bites: main's next three PRs (#2673,
+#2676, #2678) put 16 paths inside the same read set, so that certificate was superseded twelve minutes after it was
+taken. It was re-taken rather than argued forward. Run 50929456835, dispatched on `4f138f60e` with
+`harness=projects-scenario-e2e.mjs`, answers `FILE projects-scenario-e2e/projects-scenario-evidence.json
+verdict=GREEN status=passed scenarios=21 pass=21 fail=0 gitHead=4f138f60e testedCodeSha=4f138f60e
+capturedAt=2026-12-22T00:17:33.677Z` with `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=4f138f60e`, the
+log closing `ALL SCENARIOS PASSED`, and its per-scenario lines naming PASS on **S8** at 00:17:52Z and **S8b** at
+00:17:54Z - plan job 00:08:54Z to 00:09:17Z, witness job 00:16:48Z to 00:18:37Z, 32 files and 6,834,335 bytes into
+artifact `projects-scenario-e2e.mjs-witness-ci-50929456835`, where the screenshots stay rather than being
+committed. Row 86 therefore certifies the head this PR lands on, harness blob unchanged at `a3be593b45c` across all
+three repairs. What remains unwitnessed on this line is unchanged: the assistant document tools (`42503c5ec`,
+#2615), `audit.read` (`feb77b0d2`, #2621), SC-41's deletion tests (`822a80c39`, Python-only today).
