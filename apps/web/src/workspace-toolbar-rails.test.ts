@@ -731,11 +731,13 @@ test("the browser witness and the registry name the same right rail", async () =
   );
 });
 
-// CB-60: the rail's rename field was the one toolbar affordance with no unit witness. Help puts Rename in the
-// Customize dialog (docs/reference/help/engineering-v26/pages.txt:2542-2543, "select the custom toolbar, then click
-// Rename or Delete"), and the shipped menu carries a per-button rename input with an 80-character budget
-// (apps/web/src/workspace-toolbar-view.ts:423-424). What is asserted below is the label's whole life - model,
-// stored document, painted markup, reset - not that a function exists.
+// CB-60: the rail's rename field was the one toolbar affordance with no unit witness. Help's rename verb is
+// toolbar-level - View, Toolbars, Customize, "select the custom toolbar, then click Rename or Delete"
+// (docs/reference/help/engineering-v26/pages.txt:2542-2544) - and the shipped rail carries that idea one level
+// down as a per-button input with an 80-character budget (apps/web/src/workspace-toolbar-view.ts:423-424). The
+// corpus has no button-level rename sentence, so no claim below is attributed to Help's wording. What is
+// asserted is the label's whole life - model, stored document, painted markup, reset - not that a function
+// exists.
 test("a renamed rail button carries its label through storage and rendering, and reset drops the override", () => {
   const storage = memoryStorage();
   const workspace = toolbarWorkspaceKey("rename-project");
