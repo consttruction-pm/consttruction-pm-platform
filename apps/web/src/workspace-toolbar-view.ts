@@ -102,8 +102,12 @@ function renderButton(
     : tr(session, command.tooltip.en, command.tooltip.fa);
   const icon = family.style === "text" ? "" : workspaceIcon(command.icon);
   const text = family.style === "icon" ? "" : `<span class="cp-tool-label">${escapeHtml(label)}</span>`;
+  // CB-61: Help pages.txt:2453-2455 says locking toolbars removes the move affordances from
+  // each toolbar, so a locked rail renders its buttons without a grip; the drag guards below
+  // already refuse the gesture, and this keeps the DOM honest about it. The note sits above the
+  // return rather than inside the template literal, where it would ship as button text.
   return `<button type="button" class="cp-tool-btn cp-rail-button${active ? " is-active" : ""}${family.style !== "icon" ? " has-text" : ""}" data-tool-rail-button data-tool-family-id="${escapeHtml(family.id)}" data-tool-command-id="${escapeHtml(command.id)}" data-tool-style="${family.style}"${targetAttributes(command, disabled)} title="${escapeHtml(title)}" aria-label="${escapeHtml(label)}" aria-describedby="cp-tool-reason-${escapeHtml(family.id)}-${escapeHtml(command.id)}"${active ? ' aria-pressed="true"' : ""}${disabled ? ' aria-disabled="true" data-tool-disabled="true"' : ""}>
-    <span class="cp-tool-grip" data-tool-grip aria-hidden="true">${workspaceIcon("grip")}</span>
+    ${session.config.locked ? "" : `<span class="cp-tool-grip" data-tool-grip aria-hidden="true">${workspaceIcon("grip")}</span>`}
     ${icon}${text}
     ${disabled && reason ? `<span class="cp-tool-reason" id="cp-tool-reason-${escapeHtml(family.id)}-${escapeHtml(command.id)}" hidden>${escapeHtml(tr(session, reason.en, reason.fa))}</span>` : ""}
   </button>`;
@@ -131,7 +135,7 @@ function renderFamily(
   const showName = horizontal || family.style !== "icon";
   return `<div class="cp-tool-family${horizontal ? " is-horizontal" : ""}${custom ? " is-custom" : ""}" data-tool-family="${escapeHtml(family.id)}" data-tool-family-rail="${escapeHtml(family.rail)}"${custom ? ' data-tool-custom="true"' : ""} role="group" aria-label="${escapeHtml(name)}" title="${escapeHtml(name)}">
     <div class="cp-tool-family-head">
-      <button type="button" class="cp-tool-family-handle" data-tool-family-handle title="${escapeHtml(moveName)}" aria-label="${escapeHtml(moveName)}">${workspaceIcon("grip")}</button>
+      ${session.config.locked ? "" : `<button type="button" class="cp-tool-family-handle" data-tool-family-handle title="${escapeHtml(moveName)}" aria-label="${escapeHtml(moveName)}">${workspaceIcon("grip")}</button>`}
       ${showName ? `<span class="cp-tool-family-name">${escapeHtml(name)}</span>` : ""}
     </div>
     <div class="cp-tool-family-buttons">

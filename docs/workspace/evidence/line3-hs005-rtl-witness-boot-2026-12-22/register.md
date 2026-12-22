@@ -113,7 +113,7 @@ nothing to absorb, which the CI artifact cannot show because its own walk happen
 | `CB53_SYNC_CONTROL=1` over this artifact | refuses all 7 planted falsifications, writes nothing |
 | register diff | 1 row scored, 118 data rows total |
 | `UNREGISTERED_BASELINE` | 16 names (was 17 before this row) |
-| section 2.1 date-led rows | 251 before this insertion, 252 after |
+| section 2.1 date-led rows | 251 before this insertion, 252 after it, 253 on the tree after main's PRO-004 row also landed |
 
 ## What is and is not claimed
 
