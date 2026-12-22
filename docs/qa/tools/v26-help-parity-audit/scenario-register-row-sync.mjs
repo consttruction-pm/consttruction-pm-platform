@@ -106,6 +106,11 @@ const HARNESS = [
   // ever since. Units 15b and 16 each added a served scenario, so the count in this file is now the artifact's
   // rather than a number someone remembered.
   "expenses-v26",
+  // PUB-001 (line 3, witness governance): `project-website-v26.mjs` has sat on main since line 4's `0b307a370`
+  // (PR #2609) with no register row at all, while the acceptance matrix still said the publish flow had "no
+  // live-browser witness". Under the WS-009/WS-010 rule the row is created empty and this sync writes its status
+  // from the downloaded artifact, so VERIFIED remains the artifact's claim rather than a typed one.
+  "project-website-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 
