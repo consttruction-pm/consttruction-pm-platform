@@ -420,7 +420,15 @@ export type DesktopCommand =
   // Help's Local Help row: CUBI ships one documentation surface, served by this
   // same build at /<locale>/documentation/, so the row opens that page.
   | "help.documentation"
-  | `view.toolbar-${WorkspaceToolbarGroup}`;
+  | `view.toolbar-${WorkspaceToolbarGroup}`
+  /**
+   * CB-61. Help v26 p.49 names the lock on the View menu: "To lock all toolbars in their current
+   * positions, choose View, Lock All Toolbars. A checkmark next to Lock All Toolbars indicates that
+   * all toolbars are currently locked" (pages.txt:2436-2437), and "To unlock toolbars, choose the
+   * Lock All Toolbars command again" (pages.txt:2452). CUBI had the flag on the rail customization
+   * menu only (`workspace-toolbar-view.ts:363`), so the path Help prints did not exist.
+   */
+  | "view.lock-all-toolbars";
 
 export type DesktopShellCapabilities = {
   canUndoLayout: boolean;
@@ -574,6 +582,8 @@ export type DesktopShellState = {
   dataDate?: string | null;
   /** Toolbar families the user hid; the commands stay in the menus. */
   hiddenToolbarGroups?: readonly WorkspaceToolbarGroup[];
+  /** CB-61: the checkmark state of Help p.49's View > Lock All Toolbars row. */
+  toolbarsLocked?: boolean;
   /** Gantt pane visibility, used for the toolbar's pressed state. */
   ganttVisible?: boolean;
   /**
@@ -1134,7 +1144,9 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
  * the alphabet for the command rows it does document.
  */
 function letterlessRow(id: string): boolean {
-  return id.startsWith("view.toolbar-") || id.startsWith("view.theme-");
+  // CB-61: Help prints no chord for the lock row either, so it stays unlettered like the rows
+  // above and keeps the View alphabet for the commands the Hot Keys table does claim.
+  return id.startsWith("view.toolbar-") || id.startsWith("view.theme-") || id === "view.lock-all-toolbars";
 }
 
 /**
@@ -1664,6 +1676,15 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
           command: `view.toolbar-${group}` as DesktopCommand,
           checked: !hidden.has(group),
         })),
+        // CB-61: the lock belongs to the group of rows that govern the toolbar area itself, after
+        // the family toggles and before the theme block. The rail menu keeps its own entry because
+        // that is where the drag affordance it freezes is opened.
+        {
+          id: "view.lock-all-toolbars",
+          label: { en: "Lock All Toolbars", fa: "قفل همه نوارهای ابزار" },
+          command: "view.lock-all-toolbars" as DesktopCommand,
+          checked: Boolean(state.toolbarsLocked),
+        },
         separator("view.sep3"),
         { id: "view.theme-classic", label: { en: "CUBI Classic — Version 26 Reference", fa: "CUBI کلاسیک — مرجع نسخه ۲۶" }, command: "view.theme-classic", checked: (state.theme ?? "classic") === "classic" },
         { id: "view.theme-modern", label: { en: "CUBI Modern 3D", fa: "CUBI مدرن سه‌بعدی" }, command: "view.theme-modern", checked: state.theme === "modern" },

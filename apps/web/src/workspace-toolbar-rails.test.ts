@@ -836,3 +836,42 @@ test("a stored label outside the 80-character budget falls back to the registry 
     "the field's own path clips to the 80-character budget it declares",
   );
 });
+// CB-61: Help p.49's tip (pages.txt:2453-2455) says locking toolbars takes the move affordances away
+// from each toolbar. The rails already refuse every drag while the flag is set (workspace-toolbar-view.ts
+// guards on session.config.locked in all four entry points), and this pins that the markup admits it too:
+// no grip and no family handle on either rail, while the rest of the customization surface stays. The
+// same command unlocks (pages.txt:2452), which is why the assertions run against the two flags rather
+// than against a toggle.
+test("locking the toolbars removes every grip and family handle from the rails", () => {
+  const session = (locked: boolean) => ({
+    config: setToolbarsLocked(defaultToolbarConfig(), locked),
+    context: context(),
+    translate: (english: string) => english,
+    onChange: () => {},
+    direction: "ltr" as const,
+  });
+  const render = (locked: boolean) => renderToolbarRails({} as HTMLElement, session(locked));
+  const count = (markup: string, needle: string) => markup.split(needle).length - 1;
+  const free = render(false);
+  const held = render(true);
+
+  assert.ok(count(free.right, "data-tool-grip") > 0, "an unlocked rail paints its per-button grips");
+  assert.equal(count(free.right, "data-tool-family-handle"), 18, "each of the eighteen right families carries its move handle");
+  assert.equal(count(free.left, "data-tool-family-handle"), 6, "and so does each of the six left families");
+
+  assert.equal(count(held.right, "data-tool-grip"), 0, "a locked toolbar loses its grips (pages.txt:2453-2455)");
+  assert.equal(count(held.right, "data-tool-family-handle"), 0, "the family handles go with them");
+  assert.equal(count(held.left, "data-tool-grip"), 0, "the flag is global, so the left rail locks too");
+  assert.equal(count(held.left, "data-tool-family-handle"), 0, "and loses its handles with it");
+
+  assert.equal(
+    count(held.right, "data-tool-add-remove"),
+    count(free.right, "data-tool-add-remove"),
+    "Help locks positions, not customization: Add or Remove stays available",
+  );
+  assert.equal(
+    count(held.right, "data-tool-family="),
+    count(free.right, "data-tool-family="),
+    "the families themselves still render while locked",
+  );
+});
