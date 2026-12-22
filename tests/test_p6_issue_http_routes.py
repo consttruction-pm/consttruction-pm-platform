@@ -32,10 +32,46 @@ class Projects:
         return ProjectSummary(project_id, tenant_id, name, 0)
 
 
-def routes(roles: frozenset[str] = frozenset({"planner"})):
+class Dictionary:
+    """Stand-in for the resource master, answering only what the issue boundary asks."""
+
+    def __init__(self, known: dict[str, bool]) -> None:
+        self.known = known
+
+    def get_any_revision(self, tenant_id, project_id, resource_id):
+        if resource_id not in self.known:
+            return None
+        return type("Resource", (), {"is_active": self.known[resource_id]})()
+
+
+class Register:
+    """Stand-in for the tracking layout store, raising the store's own not-found error."""
+
+    def __init__(self, visible: tuple[str, ...]) -> None:
+        self.visible = visible
+
+    def get(self, *, tenant_id, project_id, layout_id, actor_user_id):
+        from construction_pm.tracking_layout import TrackingLayoutError
+
+        if layout_id not in self.visible:
+            raise TrackingLayoutError("TRACKING_LAYOUT_NOT_FOUND", status=404, detail=layout_id)
+        return layout_id
+
+
+def routes(
+    roles: frozenset[str] = frozenset({"planner"}),
+    *,
+    resources: Dictionary | None = None,
+    layouts: Register | None = None,
+):
     session = AuthenticatedSession("s1", "u1", "t1", roles, NOW + timedelta(hours=1))
     service = ProjectLifecycleService(Sessions(session), Projects(), default_project_policy())
-    api = P6IssueAPI(SQLiteP6IssueRepository(sqlite3.connect(":memory:")), default_project_policy())
+    api = P6IssueAPI(
+        SQLiteP6IssueRepository(sqlite3.connect(":memory:")),
+        default_project_policy(),
+        resource_repository=resources,
+        tracking_layout_store=layouts,
+    )
     return ProjectLifecycleHttpRoutes(
         ProjectLifecycleAPI(service),
         clock=type("Clock", (), {"now": lambda self: NOW})(),
@@ -159,3 +195,64 @@ def test_issue_http_rejects_invalid_payload_and_bad_filter() -> None:
     assert status == 400 and invalid["code"] == "INVALID_PRIORITY"
     status, bad_filter = _call(router, "GET", "/api/projects/p1/p6/issues?status=unknown")
     assert status == 400
+
+
+def test_the_two_issue_assignments_travel_over_http() -> None:
+    """Help's Project Issues tasks are operations a client can actually perform.
+
+    "Assign a tracking layout to an issue", "Assign an issue to a resource" (printed Page 44 of 79)
+    have to be reachable from the register's own HTTP surface, and clearing one has to read back as
+    unassigned rather than as a validation error, because the window lets the choice be undone.
+    """
+
+    router = routes()
+    status, created = _call(
+        router, "POST", "/api/projects/p1/p6/issues",
+        _payload(resource_id="R-CIVIL", tracking_layout_id="TL-WEEKLY"),
+    )
+    assert status == 200, created
+    assert created["issue"]["resource_id"] == "R-CIVIL"
+    assert created["issue"]["tracking_layout_id"] == "TL-WEEKLY"
+
+    status, cleared = _call(
+        router, "PATCH", "/api/projects/p1/p6/issues/ISSUE-1",
+        dict(_payload(resource_id="", tracking_layout_id=None), expected_revision=1),
+    )
+    assert status == 200, cleared
+    assert cleared["issue"]["resource_id"] is None
+    assert cleared["issue"]["tracking_layout_id"] is None
+    assert cleared["issue"]["record_revision"] == 2
+
+    status, hostile = _call(
+        router, "POST", "/api/projects/p1/p6/issues",
+        _payload(issue_id="ISSUE-H", resource_id=17),
+    )
+    assert status == 400 and hostile["code"] == "INVALID_ISSUE_LINK", hostile
+
+
+def test_http_refuses_an_issue_naming_a_dictionary_entry_that_is_not_there() -> None:
+    """The refusal is a stable client-visible code, not a 500 from inside the store."""
+
+    router = routes(resources=Dictionary({"R-CIVIL": True}), layouts=Register(("TL-WEEKLY",)))
+    status, ok = _call(
+        router, "POST", "/api/projects/p1/p6/issues",
+        _payload(resource_id="R-CIVIL", tracking_layout_id="TL-WEEKLY"),
+    )
+    assert status == 200 and ok["issue"]["resource_id"] == "R-CIVIL"
+
+    status, unknown = _call(
+        router, "POST", "/api/projects/p1/p6/issues",
+        _payload(issue_id="ISSUE-X", resource_id="R-MAGIC"),
+    )
+    assert status == 400 and unknown["code"] == "ISSUE_RESOURCE_NOT_FOUND", unknown
+    status, _ = _call(router, "GET", "/api/projects/p1/p6/issues/ISSUE-X")
+    assert status == 404
+
+    status, ghost_layout = _call(
+        router, "PATCH", "/api/projects/p1/p6/issues/ISSUE-1",
+        dict(_payload(tracking_layout_id="TL-GHOST"), expected_revision=1),
+    )
+    assert status == 400 and ghost_layout["code"] == "TRACKING_LAYOUT_NOT_FOUND", ghost_layout
+    # The refused patch left the stored assignment alone.
+    status, read = _call(router, "GET", "/api/projects/p1/p6/issues/ISSUE-1")
+    assert status == 200 and read["issue"]["tracking_layout_id"] == "TL-WEEKLY"

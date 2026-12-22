@@ -83,6 +83,15 @@ class P6Issue:
     due_date: str | None = None
     wbs_id: str | None = None
     activity_id: str | None = None
+    # The Issue Navigator dialog box lists where its buttons take the user - "Tracking,
+    # Activities, WBS, Resources, Issue Details, Notify" (Help, printed Page 92 of 187) - and
+    # Project Issues' own Related Tasks name two operations a user performs on the record:
+    # "Assign a tracking layout to an issue" and "Assign an issue to a resource" (Help, printed
+    # Page 44 of 79). Neither is possible if the issue carries no such reference, so the two ids
+    # belong to the record. The store keeps them as plain text; :class:`P6IssueAPI` is the
+    # boundary that refuses an id naming nothing in this project's dictionaries.
+    resource_id: str | None = None
+    tracking_layout_id: str | None = None
     document_refs: tuple[str, ...] = ()
     resolution_note: str | None = None
     record_revision: int = 1
@@ -114,6 +123,8 @@ class P6Issue:
             (self.responsible_manager, "RESPONSIBLE_MANAGER"),
             (self.wbs_id, "WBS_ID"),
             (self.activity_id, "ACTIVITY_ID"),
+            (self.resource_id, "RESOURCE_ID"),
+            (self.tracking_layout_id, "TRACKING_LAYOUT_ID"),
             (self.resolution_note, "RESOLUTION_NOTE"),
         ):
             if value is not None and (not isinstance(value, str) or not value.strip()):
@@ -182,11 +193,13 @@ def _from_row(scope: BackendScope, row: tuple[object, ...]) -> P6Issue:
             due_date=None if row[9] is None else str(row[9]),
             wbs_id=None if row[10] is None else str(row[10]),
             activity_id=None if row[11] is None else str(row[11]),
-            document_refs=_document_refs(row[12]),
-            resolution_note=None if row[13] is None else str(row[13]),
-            record_revision=int(row[14]),
-            created_at=str(row[15]),
-            updated_at=str(row[16]),
+            resource_id=None if row[12] is None else str(row[12]),
+            tracking_layout_id=None if row[13] is None else str(row[13]),
+            document_refs=_document_refs(row[14]),
+            resolution_note=None if row[15] is None else str(row[15]),
+            record_revision=int(row[16]),
+            created_at=str(row[17]),
+            updated_at=str(row[18]),
         )
         result.validate()
         return result
@@ -197,7 +210,8 @@ def _from_row(scope: BackendScope, row: tuple[object, ...]) -> P6Issue:
 _SELECT = (
     "SELECT issue_id,title,description,issue_type,status,priority,owner,"
     "responsible_manager,date_identified,due_date,wbs_id,activity_id,"
-    "document_refs_json,resolution_note,record_revision,created_at,updated_at "
+    "resource_id,tracking_layout_id,document_refs_json,resolution_note,"
+    "record_revision,created_at,updated_at "
     "FROM p6_issue"
 )
 
@@ -205,7 +219,8 @@ _SELECT = (
 _SELECT_SCOPED = (
     "SELECT project_id,issue_id,title,description,issue_type,status,priority,owner,"
     "responsible_manager,date_identified,due_date,wbs_id,activity_id,"
-    "document_refs_json,resolution_note,record_revision,created_at,updated_at "
+    "resource_id,tracking_layout_id,document_refs_json,resolution_note,"
+    "record_revision,created_at,updated_at "
     "FROM p6_issue"
 )
 
@@ -341,7 +356,8 @@ def _changed_fields(before: P6Issue, after: P6Issue) -> list[str]:
     for name in (
         "title", "description", "issue_type", "status", "priority", "owner",
         "responsible_manager", "date_identified", "due_date", "wbs_id",
-        "activity_id", "document_refs", "resolution_note",
+        "activity_id", "resource_id", "tracking_layout_id", "document_refs",
+        "resolution_note",
     ):
         if getattr(before, name) != getattr(after, name):
             names.append(name)
@@ -359,11 +375,24 @@ class SQLiteP6IssueRepository:
             "title TEXT NOT NULL, description TEXT NOT NULL, issue_type TEXT NOT NULL, "
             "status TEXT NOT NULL, priority TEXT NOT NULL, owner TEXT NOT NULL, "
             "responsible_manager TEXT, date_identified TEXT NOT NULL, due_date TEXT, "
-            "wbs_id TEXT, activity_id TEXT, document_refs_json TEXT NOT NULL, "
+            "wbs_id TEXT, activity_id TEXT, resource_id TEXT, tracking_layout_id TEXT, "
+            "document_refs_json TEXT NOT NULL, "
             "resolution_note TEXT, record_revision INTEGER NOT NULL, "
             "created_at TEXT NOT NULL, updated_at TEXT NOT NULL, "
             "PRIMARY KEY (tenant_id, project_id, issue_id))"
         )
+        # A database created before the two links existed has the table but not the
+        # columns, and CREATE TABLE IF NOT EXISTS will not add them, so the register is
+        # widened the way activity_master_repository.py:425-450 widens its own.
+        columns = {
+            row[1]
+            for row in self.connection.execute("PRAGMA table_info(p6_issue)").fetchall()
+        }
+        for column in ("resource_id", "tracking_layout_id"):
+            if column not in columns:
+                self.connection.execute(
+                    f"ALTER TABLE p6_issue ADD COLUMN {column} TEXT"
+                )
         self.connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_p6_issue_scope "
             "ON p6_issue(tenant_id, project_id, status, priority, owner)"
@@ -410,14 +439,16 @@ class SQLiteP6IssueRepository:
         self.connection.execute(
             "INSERT INTO p6_issue (tenant_id,project_id,issue_id,title,description,issue_type,"
             "status,priority,owner,responsible_manager,date_identified,due_date,wbs_id,"
-            "activity_id,document_refs_json,resolution_note,record_revision,created_at,updated_at) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "activity_id,resource_id,tracking_layout_id,document_refs_json,resolution_note,"
+            "record_revision,created_at,updated_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 stored.scope.tenant_id, stored.scope.project_id, stored.issue_id,
                 stored.title, stored.description, stored.issue_type, stored.status,
                 stored.priority, stored.owner, stored.responsible_manager,
                 stored.date_identified, stored.due_date, stored.wbs_id,
-                stored.activity_id, json.dumps(list(stored.document_refs)),
+                stored.activity_id, stored.resource_id, stored.tracking_layout_id,
+                json.dumps(list(stored.document_refs)),
                 stored.resolution_note, stored.record_revision, stored.created_at,
                 stored.updated_at,
             ),
@@ -553,13 +584,15 @@ class SQLiteP6IssueRepository:
         self.connection.execute(
             "UPDATE p6_issue SET title=?,description=?,issue_type=?,status=?,priority=?,"
             "owner=?,responsible_manager=?,date_identified=?,due_date=?,wbs_id=?,"
-            "activity_id=?,document_refs_json=?,resolution_note=?,record_revision=?,"
+            "activity_id=?,resource_id=?,tracking_layout_id=?,document_refs_json=?,"
+            "resolution_note=?,record_revision=?,"
             "updated_at=? WHERE tenant_id=? AND project_id=? AND issue_id=?",
             (
                 stored.title, stored.description, stored.issue_type, stored.status,
                 stored.priority, stored.owner, stored.responsible_manager,
                 stored.date_identified, stored.due_date, stored.wbs_id,
-                stored.activity_id, json.dumps(list(stored.document_refs)),
+                stored.activity_id, stored.resource_id, stored.tracking_layout_id,
+                json.dumps(list(stored.document_refs)),
                 stored.resolution_note, stored.record_revision, stored.updated_at,
                 stored.scope.tenant_id, stored.scope.project_id, stored.issue_id,
             ),
@@ -654,7 +687,8 @@ class PostgresP6IssueRepository:
             "title TEXT NOT NULL, description TEXT NOT NULL, issue_type TEXT NOT NULL, "
             "status TEXT NOT NULL, priority TEXT NOT NULL, owner TEXT NOT NULL, "
             "responsible_manager TEXT, date_identified TEXT NOT NULL, due_date TEXT, "
-            "wbs_id TEXT, activity_id TEXT, document_refs_json TEXT NOT NULL, "
+            "wbs_id TEXT, activity_id TEXT, resource_id TEXT, tracking_layout_id TEXT, "
+            "document_refs_json TEXT NOT NULL, "
             "resolution_note TEXT, record_revision BIGINT NOT NULL, "
             "created_at TEXT NOT NULL, updated_at TEXT NOT NULL, "
             "PRIMARY KEY (tenant_id, project_id, issue_id))"
@@ -665,6 +699,14 @@ class PostgresP6IssueRepository:
             "event_sequence BIGINT NOT NULL, event_type TEXT NOT NULL, "
             "actor_id TEXT NOT NULL, occurred_at TEXT NOT NULL, detail_json TEXT NOT NULL, "
             "PRIMARY KEY (tenant_id, project_id, issue_id, event_sequence))"
+        )
+        # Same widening as the SQLite branch, in the idiom the Postgres activity master
+        # already uses (activity_master_repository.py:733-739).
+        self.connection.execute(
+            "ALTER TABLE p6_issue ADD COLUMN IF NOT EXISTS resource_id TEXT"
+        )
+        self.connection.execute(
+            "ALTER TABLE p6_issue ADD COLUMN IF NOT EXISTS tracking_layout_id TEXT"
         )
 
     def create(self, issue: P6Issue, *, actor_id: str, occurred_at: str) -> P6Issue:
@@ -681,14 +723,16 @@ class PostgresP6IssueRepository:
         self.connection.execute(
             "INSERT INTO p6_issue (tenant_id,project_id,issue_id,title,description,issue_type,"
             "status,priority,owner,responsible_manager,date_identified,due_date,wbs_id,"
-            "activity_id,document_refs_json,resolution_note,record_revision,created_at,updated_at) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            "activity_id,resource_id,tracking_layout_id,document_refs_json,resolution_note,"
+            "record_revision,created_at,updated_at) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
             (
                 stored.scope.tenant_id, stored.scope.project_id, stored.issue_id,
                 stored.title, stored.description, stored.issue_type, stored.status,
                 stored.priority, stored.owner, stored.responsible_manager,
                 stored.date_identified, stored.due_date, stored.wbs_id,
-                stored.activity_id, json.dumps(list(stored.document_refs)),
+                stored.activity_id, stored.resource_id, stored.tracking_layout_id,
+                json.dumps(list(stored.document_refs)),
                 stored.resolution_note, stored.record_revision, stored.created_at,
                 stored.updated_at,
             ),
@@ -829,13 +873,15 @@ class PostgresP6IssueRepository:
         self.connection.execute(
             "UPDATE p6_issue SET title=%s,description=%s,issue_type=%s,status=%s,priority=%s,"
             "owner=%s,responsible_manager=%s,date_identified=%s,due_date=%s,wbs_id=%s,"
-            "activity_id=%s,document_refs_json=%s,resolution_note=%s,record_revision=%s,"
+            "activity_id=%s,resource_id=%s,tracking_layout_id=%s,document_refs_json=%s,"
+            "resolution_note=%s,record_revision=%s,"
             "updated_at=%s WHERE tenant_id=%s AND project_id=%s AND issue_id=%s",
             (
                 stored.title, stored.description, stored.issue_type, stored.status,
                 stored.priority, stored.owner, stored.responsible_manager,
                 stored.date_identified, stored.due_date, stored.wbs_id,
-                stored.activity_id, json.dumps(list(stored.document_refs)),
+                stored.activity_id, stored.resource_id, stored.tracking_layout_id,
+                json.dumps(list(stored.document_refs)),
                 stored.resolution_note, stored.record_revision, stored.updated_at,
                 stored.scope.tenant_id, stored.scope.project_id, stored.issue_id,
             ),

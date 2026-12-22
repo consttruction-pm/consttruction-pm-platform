@@ -5,7 +5,7 @@ from __future__ import annotations
 from contextlib import AbstractContextManager, nullcontext
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, Protocol
 
 from .application.authorization import (
     AuthorizationContext,
@@ -22,6 +22,7 @@ from .p6_issue_repository import (
     P6IssueRepository,
     P6IssuePersistenceError,
 )
+from .tracking_layout import TrackingLayoutError
 
 P6_ISSUE_API_VERSION = "p6-issue-api.v1"
 P6_ISSUE_NAVIGATOR_VERSION = "p6-issue-navigator.v1"
@@ -74,6 +75,12 @@ def _dto(issue: P6Issue) -> dict[str, Any]:
             "due_date": issue.due_date,
             "wbs_id": issue.wbs_id,
             "activity_id": issue.activity_id,
+            # The two assignments Help's Project Issues page teaches (printed Page 44 of 79:
+            # "Assign a tracking layout to an issue", "Assign an issue to a resource"). They are
+            # reported as absent rather than as an empty string so the window can tell "no
+            # resource assigned" from "assigned to the resource whose id is empty".
+            "resource_id": issue.resource_id,
+            "tracking_layout_id": issue.tracking_layout_id,
             "document_refs": list(issue.document_refs),
             "resolution_note": issue.resolution_note,
             "record_revision": issue.record_revision,
@@ -92,6 +99,25 @@ def _event_dto(event: P6IssueEvent) -> dict[str, Any]:
     }
 
 
+class IssueResourceDictionary(Protocol):
+    """The resource master, read the way an assignment write reads it.
+
+    ``get_any_revision`` is the lookup :class:`P6ResourceWriteAPI` uses for the same reason
+    (p6_resource_write_api.py:107-116): an id typed into a field is not a resource until this
+    project's dictionary says it is.
+    """
+
+    def get_any_revision(self, tenant_id: str, project_id: str, resource_id: str) -> Any: ...
+
+
+class IssueTrackingLayoutRegister(Protocol):
+    """The tracking layout register, as the store exposes it (tracking_layout_persistence.py:95)."""
+
+    def get(
+        self, *, tenant_id: str, project_id: str, layout_id: str, actor_user_id: str
+    ) -> Any: ...
+
+
 @dataclass(frozen=True)
 class P6IssueAPI:
     """Authoritative issue operations with permission and scope enforcement."""
@@ -99,17 +125,57 @@ class P6IssueAPI:
     repository: P6IssueRepository
     authorization_policy: AuthorizationPolicy
     transaction_manager: object | None = None
+    # Both dictionaries are optional so a deployment that composes the register without them
+    # keeps working, exactly as P6ResourceWriteAPI.assignment_service is optional. When they are
+    # wired, an issue cannot name a resource or a layout that does not exist in this project.
+    resource_repository: IssueResourceDictionary | None = None
+    tracking_layout_store: IssueTrackingLayoutRegister | None = None
 
     def _transaction(self) -> AbstractContextManager[None]:
         if self.transaction_manager is None:
             return nullcontext()
         return self.transaction_manager.transaction()  # type: ignore[attr-defined,no-any-return]
 
+    def _require_issue_links(self, issue: P6Issue, auth_context: AuthorizationContext) -> None:
+        """Refuse an issue whose assignments name nothing this project can open.
+
+        Help makes both links operations on the record ("Assign a tracking layout to an issue",
+        "Assign an issue to a resource", Project Issues window, printed Page 44 of 79) and makes
+        them the row's destinations in the Issue Navigator dialog box (printed Page 92 of 187,
+        Resources and Tracking). A stored id that resolves to nothing would turn those two
+        buttons into a jump to a blank window, so the id is checked here, at the write boundary,
+        the same way a resource id is checked before an assignment is written.
+        """
+
+        if issue.resource_id is not None and self.resource_repository is not None:
+            resource = self.resource_repository.get_any_revision(
+                issue.scope.tenant_id, issue.scope.project_id, issue.resource_id
+            )
+            if resource is None:
+                raise P6IssuePersistenceError("ISSUE_RESOURCE_NOT_FOUND")
+            if not resource.is_active:
+                raise P6IssuePersistenceError("ISSUE_RESOURCE_INACTIVE")
+        if issue.tracking_layout_id is not None and self.tracking_layout_store is not None:
+            try:
+                self.tracking_layout_store.get(
+                    tenant_id=issue.scope.tenant_id,
+                    project_id=issue.scope.project_id,
+                    layout_id=issue.tracking_layout_id,
+                    actor_user_id=auth_context.user_id,
+                )
+            except TrackingLayoutError as exc:
+                if exc.code != "TRACKING_LAYOUT_NOT_FOUND":
+                    raise P6IssuePersistenceError(f"TRACKING_LAYOUT_REFUSED:{exc.code}") from exc
+                # Not visible is not found, which is what the register itself reports; the issue
+                # write refuses it under the same word so the window can say why.
+                raise P6IssuePersistenceError("TRACKING_LAYOUT_NOT_FOUND") from exc
+
     def create(
         self, issue: P6Issue, *, auth_context: AuthorizationContext, occurred_at: str
     ) -> dict[str, Any]:
         _require_scope(issue.scope, auth_context)
         _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_WRITE)
+        self._require_issue_links(issue, auth_context)
         with self._transaction():
             stored = self.repository.create(
                 issue, actor_id=auth_context.user_id, occurred_at=occurred_at
@@ -258,6 +324,7 @@ class P6IssueAPI:
     ) -> dict[str, Any]:
         _require_scope(issue.scope, auth_context)
         _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_WRITE)
+        self._require_issue_links(issue, auth_context)
         with self._transaction():
             stored = self.repository.update(
                 issue,
@@ -340,4 +407,9 @@ def _subject(stored: P6Issue, requested: P6Issue) -> P6Issue:
     return stored
 
 
-__all__ = ["P6_ISSUE_API_VERSION", "P6IssueAPI"]
+__all__ = [
+    "P6_ISSUE_API_VERSION",
+    "IssueResourceDictionary",
+    "IssueTrackingLayoutRegister",
+    "P6IssueAPI",
+]

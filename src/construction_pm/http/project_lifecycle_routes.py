@@ -495,6 +495,24 @@ def _raw_query_value(query: str, key: str) -> str | None:
     return None
 
 
+def _issue_link_or_none(value: object) -> str | None:
+    """Read one of an issue's two assignment fields off a request payload.
+
+    Help's Project Issues page lets a user assign a tracking layout and a resource to an issue
+    (printed Page 44 of 79) and, like any picker, clear it again. A cleared control arrives as ""
+    or as an absent key, and both mean the same stored state: no assignment. Anything that is not
+    a non-blank string is refused by ``P6Issue.validate`` rather than coerced, so a payload cannot
+    smuggle a number into an id column.
+    """
+
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise P6IssuePersistenceError("INVALID_ISSUE_LINK")
+    stripped = value.strip()
+    return stripped or None
+
+
 class Clock(Protocol):
     def now(self) -> datetime: ...
 
@@ -9207,6 +9225,10 @@ class ProjectLifecycleHttpRoutes:
                                 due_date=payload.get("due_date"),
                                 wbs_id=payload.get("wbs_id"),
                                 activity_id=payload.get("activity_id"),
+                                resource_id=_issue_link_or_none(payload.get("resource_id")),
+                                tracking_layout_id=_issue_link_or_none(
+                                    payload.get("tracking_layout_id")
+                                ),
                                 document_refs=tuple(payload.get("document_refs") or ()),
                                 resolution_note=payload.get("resolution_note"),
                             )
@@ -9228,6 +9250,10 @@ class ProjectLifecycleHttpRoutes:
                                 due_date=payload.get("due_date"),
                                 wbs_id=payload.get("wbs_id"),
                                 activity_id=payload.get("activity_id"),
+                                resource_id=_issue_link_or_none(payload.get("resource_id")),
+                                tracking_layout_id=_issue_link_or_none(
+                                    payload.get("tracking_layout_id")
+                                ),
                                 document_refs=tuple(payload.get("document_refs") or ()),
                                 resolution_note=payload.get("resolution_note"),
                             )
