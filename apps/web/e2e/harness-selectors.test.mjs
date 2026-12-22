@@ -504,3 +504,130 @@ test("the un-invoked scan is not vacuous: it reads the bug it was written for", 
     throw new Error("an invoked waitFor arrow is a legitimate shape and must not be reported");
   }
 });
+
+// --- Row 88: the assistant document/audit witness (e2e/assistant-document-audit-v26.mjs) ---------
+//
+// Same defect class as the two assistant sections above, on a second driver. This harness opens Chrome
+// against a served preview, so every wrong id, wrong command and stale constant costs a RAM window and a
+// CI witness run rather than a red line here - and the fourth kind of rot, an assertion that quietly
+// stops meaning anything because the product moved its wording, costs a green run that proves nothing.
+// The three tests below pin the driver to the source that publishes its contract: the ids the shipped
+// views assign, the `input_schema` each tool declares in `src/construction_pm/ai_action_*.py`, and the
+// two literals the harness quotes (the reply ceiling and the recorded-read notice).
+const docsWitnessPath = join(webRoot, "e2e", "assistant-document-audit-v26.mjs");
+const docsWitness = readFileSync(docsWitnessPath, "utf8");
+const orchestrationPath = join(repoRoot, "src", "construction_pm", "ai_assistant_orchestration.py");
+const chatClientPath = join(webRoot, "src", "ai-assistant-chat.ts");
+
+/** Every `#id` this driver names, including the ones held in a constant it interpolates later. */
+function quotedIds(source) {
+  const found = [];
+  source.split("\n").forEach((line, index) => {
+    for (const m of line.matchAll(/["'`]#([A-Za-z0-9_-]{3,60})["'`]/g)) {
+      found.push({ id: m[1], line: index + 1, text: line.trim().slice(0, 120) });
+    }
+  });
+  return found;
+}
+
+test("the document/audit witness only selects ids the served tree defines", () => {
+  const used = quotedIds(docsWitness);
+  if (used.length < 2) throw new Error(`document-witness id scan looks broken: ${used.length} ids`);
+  const live = ["cp-ai-assistant-chat", "cp-ai-action-panel"];
+  for (const id of live) {
+    if (!used.some((sel) => sel.id === id)) {
+      throw new Error(`the document witness no longer names #${id}, so this test would pass on nothing`);
+    }
+    if (!liveIds.has(id)) throw new Error(`#${id} is not assigned anywhere in apps/web any more`);
+  }
+  const dead = used.filter((sel) => !liveIds.has(sel.id));
+  if (dead.length) {
+    throw new Error(
+      `${dead.length} document-witness selector(s) match no id in the served tree:\n` +
+        dead.map((d) => `  e2e/assistant-document-audit-v26.mjs:${d.line}  #${d.id}  ${d.text}`).join("\n"),
+    );
+  }
+  // Mutation control: a renamed panel must be caught by this same code path, not assumed.
+  const mutated = docsWitness.replace('"#cp-ai-assistant-chat"', '"#cp-ai-chat-panel-old"');
+  if (mutated === docsWitness) throw new Error("the id mutation control no longer matches the witness");
+  if (!quotedIds(mutated).filter((sel) => !liveIds.has(sel.id)).some((sel) => sel.id === "cp-ai-chat-panel-old")) {
+    throw new Error("the document-witness id scan does not notice a selector the tree has never defined");
+  }
+});
+
+test("every command the document/audit witness types is one the shipped schema accepts", () => {
+  const contract = sourceToolContract(repoRoot);
+  if (contract.size < 40) throw new Error(`tool contract scan looks broken: ${contract.size} tools`);
+  const commands = driverCommands(docsWitness);
+  if (commands.length < 15) throw new Error(`document-witness command scan looks broken: ${commands.length} commands`);
+  const refused = commands
+    .map((item) => ({ ...item, reason: commandContractError(contract, item.text) }))
+    .filter((item) => item.reason);
+  // Four commands exist to be refused, and scenario 07 asserts the server's own code for each: an unknown
+  // tool, two payloads the published schema rejects, and the unknown command the driver posts twice
+  // (once to the page, once to the contract scan it cross-checks against). Anything else the scan refuses
+  // is a driver bug, and the exemption list is only as good as the exact count below.
+  const intended = [
+    "document.create: no such tool in src/construction_pm/ai_action_*.py",
+    "document.read: refuses unknown field(s) title (schema allows document_id)",
+    "document.search: refuses unknown field(s) title (schema allows search,resource_type,status,deliverable,limit)",
+  ];
+  const unexpected = refused.filter((item) => !intended.includes(item.reason));
+  if (unexpected.length) {
+    throw new Error(
+      `${unexpected.length} document-witness command(s) are refused by their own published schema:\n` +
+        unexpected.map((d) => `  line ${d.line}: ${d.text} -> ${d.reason}`).join("\n"),
+    );
+  }
+  const seenReasons = [...new Set(refused.map((item) => item.reason))].sort();
+  if (JSON.stringify(seenReasons) !== JSON.stringify([...intended].sort())) {
+    throw new Error(
+      `the witness must still send exactly the refusals it tests: found ${JSON.stringify(seenReasons, null, 1)}`,
+    );
+  }
+  if (refused.length !== intended.length + 1) {
+    throw new Error(
+      `the witness posts the refused commands ${refused.length - 1} times over, expected ${intended.length} `
+      + `(one is repeated so the contract scan and the server are compared on the same string): ${JSON.stringify(refused.map((r) => r.text))}`,
+    );
+  }
+});
+
+test("the document/audit witness quotes constants the shipped source still publishes", () => {
+  const orchestration = readFileSync(orchestrationPath, "utf8");
+  const client = readFileSync(chatClientPath, "utf8");
+  // The reply ceiling the clipping oracle is written against.
+  const limit = /MAX_ASSISTANT_REPLY_CHARS\s*=\s*([0-9_]+)/.exec(orchestration);
+  if (!limit) throw new Error("MAX_ASSISTANT_REPLY_CHARS has left ai_assistant_orchestration.py");
+  const shipped = Number(limit[1].replace(/_/g, ""));
+  const harnessLimit = /const REPLY_LIMIT = ([0-9]+);/.exec(docsWitness);
+  if (!harnessLimit) throw new Error("the witness no longer declares REPLY_LIMIT, so the clip rule is unasserted");
+  if (Number(harnessLimit[1]) !== shipped) {
+    throw new Error(`the witness clips at ${harnessLimit[1]} but the server clips at ${shipped}`);
+  }
+  // The recorded-read sentence the panel paints, asserted character for character in scenario 02-06.
+  const notice = /readNotice:\s*"([^"]+)"/.exec(client);
+  if (!notice) throw new Error("the assistant panel no longer declares a readNotice label");
+  if (!docsWitness.includes(`"${notice[1]}"`)) {
+    throw new Error(
+      `the witness pins a different read notice than the panel ships:\n  server: ${notice[1]}\n  witness: ${/const READ_NOTICE = "([^"]+)"/.exec(docsWitness)?.[1]}`,
+    );
+  }
+  // The two fields the search is allowed to match, which scenario 02/03 assert by name.
+  const fields = /DOCUMENT_SEARCH_FIELDS\s*=\s*\(([^)]*)\)/.exec(
+    readFileSync(join(repoRoot, "src", "construction_pm", "ai_action_document_tools.py"), "utf8"));
+  if (!fields) throw new Error("DOCUMENT_SEARCH_FIELDS has left the document tools");
+  const shippedFields = [...fields[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  if (JSON.stringify(shippedFields) !== JSON.stringify(["document_id", "title"])) {
+    throw new Error(`the library filter now matches ${JSON.stringify(shippedFields)}; the witness oracle is stale`);
+  }
+  // And the schema the witness compares the served registry against, field for field.
+  const contract = sourceToolContract(repoRoot);
+  const search = contract.get("document.search");
+  if (JSON.stringify(search?.properties) !== JSON.stringify(["search", "resource_type", "status", "deliverable", "limit"])) {
+    throw new Error(`document.search's schema reads ${JSON.stringify(search?.properties)}; scenario 01 asserts the old list`);
+  }
+  if (JSON.stringify(contract.get("document.read")?.required) !== JSON.stringify(["document_id"])) {
+    throw new Error("document.read no longer requires document_id; scenario 01's required-field claim is stale");
+  }
+});
