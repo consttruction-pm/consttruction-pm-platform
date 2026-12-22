@@ -73,7 +73,11 @@ function assert(condition, message) {
 }
 
 function record(id, name, status, details = {}) {
-  scenarios.push({ id, name, status, at: new Date().toISOString(), ...details });
+  // The spread goes first on purpose. Scenario 02 records the panel's own notice, and a detail
+  // named `status` used to land after the verdict and replace "pass" with "Settings saved." — the
+  // CI gate then counted a scenario whose every assertion passed as a failure
+  // (run 51039480668, scenarios=7 pass=6 fail=1). An evidence field cannot outrank a verdict.
+  scenarios.push({ id, name, ...details, status, at: new Date().toISOString() });
   log(`  ${status.toUpperCase()} ${id}. ${name}`);
 }
 
@@ -513,7 +517,12 @@ async function main() {
       const state = await page.evaluate(settingsState);
       assert(/saved/i.test(state.status ?? ""), `the panel reported "${state.status}"`);
       await capture(page, "02-marked-and-saved");
-      return { sent: body.link_planned_and_at_completion, stored: stored.link_planned_and_at_completion, status: state.status, startedMarked };
+      return {
+        sent: body.link_planned_and_at_completion,
+        stored: stored.link_planned_and_at_completion,
+        panelStatus: state.status,
+        startedMarked,
+      };
     });
 
     await scenario("03", "the mark outlives the visit: a reload reads it back from the server", async () => {
