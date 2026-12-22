@@ -92,6 +92,8 @@ from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from .administration_scope import resolve_preferences
+
 # G57530-01 p. 38 / G57535-02 p. 593. The seven names are the vocabulary
 # p6_financial_period_repository.py:76 already uses for the batch period picker, so the
 # dialog and the Financial Periods window spell a weekday the same way. The slot is the
@@ -519,11 +521,15 @@ def settings_from_preferences_row(row: Any) -> GeneralSettings:
 
 
 def policy_from_administration_store(store: Any) -> P6GeneralSettingsPolicy:
-    """Bind the policy to the preferences row the Administration window writes."""
+    """Bind the policy to the preferences row the Administration window writes.
+
+    Read through ``resolve_preferences`` so a project with no row of its own answers with the tenant's
+    application-wide row, exactly as the General tab of the dialog shows it.
+    """
 
     return P6GeneralSettingsPolicy(
         lambda tenant_id, project_id: settings_from_preferences_row(
-            store.read_preferences(tenant_id, project_id)
+            resolve_preferences(store, tenant_id, project_id)[0]
         )
     )
 

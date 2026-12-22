@@ -1,0 +1,15 @@
+6644255301d61b0c62e9bc156492c3495b2dca1da12fe02f32dbe25dda329eb8      3988  working-copy bytes, mode=-text  final_chain.py
+804c7aa06acc0ab8049f5a983bcc7ff621280c6f045581a94b44855da2e5d8ae      2464  working-copy bytes, mode=-text  suites2.py
+e24cb416dd4bb3d70ee7d2dae354c51feed54f0d8445d7719e3661a73bd87c67      6138  working-copy bytes, mode=-text  controls.py
+4c47ba3190d4d658fcb4ab6437d2aac3d11eee7faed7859abeedb005ba551498      3330  working-copy bytes, mode=-text  controls2.py
+076924ea6af54fc063a4e6ef8021b3eb9a0568a8bc58efb507b4b7dd3cff19b1      4731  working-copy bytes, mode=-text  docs_final.py
+1ac775dc04f63dd50c73e9d06823c4199f83d9f95e7212b71280f5ffbc4700bc      3651  working-copy bytes, mode=-text  mergegate.py
+42e7c83751a099deac16f62ff31c7fe3131d49a74aec11805b36d7bcb2fadf18      2254  working-copy bytes, mode=-text  ledgercensus.py
+2173109125ee2ca46a459bb74b16bcf1694c3ae9b9207a0ad45b050293f890c8      2130  working-copy bytes, mode=-text  citecheck.py
+9a5cf78e6b679b09e87844214616d7515b85e13700378f6a87b70a5e4859d4cb      1222  working-copy bytes, mode=-text  suites-final.log
+5d6e6ff7d2358557ce678ca9e5e5ebb6ed1ad30fa2d2ad54811aaecd63ffdcdf      1600  working-copy bytes, mode=-text  controls-final-1.log
+f9484fb0c3dca620efe755902bcbd6e92d4a54e51c4d13bab4d81c7d36e572d6       740  working-copy bytes, mode=-text  controls-final-2.log
+ed73ba71db8bb1c87fd0115ea5b94f42bc871d20c115c2b9b1ac0deb60e5a380       142  working-copy bytes, mode=-text  mergegate.log
+a06b489543cee534e2cb2faabf238c6451ad7d3597baf6a065c2d1ad68004504       589  working-copy bytes, mode=-text  docs-final.log
+3fc15664b6482d16777e447fc192e190b32b5ed6e5b210127aa79d6b50b9f16d     28927  working-copy bytes, mode=-text  census-before-booking.txt
+3fc15664b6482d16777e447fc192e190b32b5ed6e5b210127aa79d6b50b9f16d     28927  working-copy bytes, mode=-text  census-after-booking.txt

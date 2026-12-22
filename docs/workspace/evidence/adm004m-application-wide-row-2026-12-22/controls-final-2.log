@@ -1,0 +1,10 @@
+P3 unknown keys dropped not refused: reddened=2 expected_hit=1/2 restored=True :: 2 failed, 6 passed in 118.09s (0:01:58)
+    - test_a_row_saved_at_the_shipped_values_is_not_an_unset_tab
+    - test_the_application_row_refuses_the_values_its_tabs_refuse
+P4 DTO loses its scope: reddened=5 expected_hit=1/2 restored=True :: 5 failed, 3 passed in 132.98s (0:02:12)
+    - test_a_project_without_a_row_follows_the_application_row_then_its_own
+    - test_a_row_saved_at_the_shipped_values_is_not_an_unset_tab
+    - test_the_register_create_is_bounded_by_the_application_row
+    - test_the_reserved_key_is_not_a_project_the_register_can_open
+    - test_viewing_the_application_row_is_open_and_editing_it_needs_the_box
+controls pass 2: 2, wrong: 0

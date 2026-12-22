@@ -87,6 +87,8 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from .administration_scope import resolve_preferences
+
 # G57535-02 p. 607: field name, the label the dialog uses, the range the Help states
 # in that field's own sentence, and CUBI's shipped value. The shipped values are the
 # ones CalendarTimePeriodFactors already carries (scheduling/calendar_periods.py:35-38)
@@ -434,12 +436,16 @@ class P6TimePeriodPolicy:
 
 
 def policy_from_administration_store(store: Any) -> P6TimePeriodPolicy:
-    """Bind the policy to the preferences store the administration screen writes."""
+    """Bind the policy to the preferences store the administration screen writes.
+
+    ``resolve_preferences`` is the one resolution rule the dialog and the enforcing surfaces share, so the
+    conversion factors a project inherits are the ones its Time Periods tab displays.
+    """
 
     return P6TimePeriodPolicy(
-        lambda tenant_id, project_id: store.read_preferences(
-            tenant_id, project_id
-        ).time_periods
+        lambda tenant_id, project_id: resolve_preferences(
+            store, tenant_id, project_id
+        )[0].time_periods
     )
 
 
