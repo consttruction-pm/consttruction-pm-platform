@@ -9,7 +9,7 @@ e24cb416dd4bb3d70ee7d2dae354c51feed54f0d8445d7719e3661a73bd87c67      6138  work
 9a5cf78e6b679b09e87844214616d7515b85e13700378f6a87b70a5e4859d4cb      1222  working-copy bytes, mode=-text  suites-final.log
 5d6e6ff7d2358557ce678ca9e5e5ebb6ed1ad30fa2d2ad54811aaecd63ffdcdf      1600  working-copy bytes, mode=-text  controls-final-1.log
 f9484fb0c3dca620efe755902bcbd6e92d4a54e51c4d13bab4d81c7d36e572d6       740  working-copy bytes, mode=-text  controls-final-2.log
-ed73ba71db8bb1c87fd0115ea5b94f42bc871d20c115c2b9b1ac0deb60e5a380       142  working-copy bytes, mode=-text  mergegate.log
-a06b489543cee534e2cb2faabf238c6451ad7d3597baf6a065c2d1ad68004504       589  working-copy bytes, mode=-text  docs-final.log
+e11f01c292b3273ba574089874b28d4caec6ab2166a63fd76ee5731ac05a2932       143  working-copy bytes, mode=-text  mergegate.log
+6aa35573e4ee6d2356b97f587af2b97346a49a7cafdc452ba8c8c84c3068ac26       589  working-copy bytes, mode=-text  docs-final.log
 3fc15664b6482d16777e447fc192e190b32b5ed6e5b210127aa79d6b50b9f16d     28927  working-copy bytes, mode=-text  census-before-booking.txt
 3fc15664b6482d16777e447fc192e190b32b5ed6e5b210127aa79d6b50b9f16d     28927  working-copy bytes, mode=-text  census-after-booking.txt
