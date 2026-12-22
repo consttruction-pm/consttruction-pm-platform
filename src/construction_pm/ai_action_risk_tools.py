@@ -1602,10 +1602,88 @@ RISK_TEXT_FIELDS = ("risk_id", "title", "category", "status", "response_strategy
 RISK_RATINGS = ("probability", "impact")
 RISK_OPTIONAL_STRINGS = ("description", "response_owner", "response_due_date",
                          "responsible_manager", "closure_note")
-#: Help v26 documents Creating Risks (p.189) and Responding to a risk (p.191). It has no "Modifying a
-#: risk" topic, so a title, a rating and a category arriving from an assistant request are CUBI
-#: Extension by the parity spec's own rule, and the envelope says so rather than implying a cite.
-RISK_HELP_UNDOCUMENTED = ("title", "probability", "impact", "category")
+#: Which Version 26 Help topic backs each risk page, re-read from the committed corpus with
+#: ``tools/help_pdf_lookup.py`` rather than recalled. ``page_index`` is that tool's page number (the
+#: position in ``docs/reference/help/<slug>/pages.txt``, which is also the outline entry's page for a
+#: topic title); ``printed`` is the footer the cited page carries, and the document code appears on
+#: that same page. The four keys match ``comparisons_api.HELP_BASIS`` and ``leveling_log_api`` so an
+#: assistant answer can name the document instead of gesturing at "v26". ``creating_risks_procedure``
+#: has no outline entry of its own: the topic heading sits at the foot of printed p.50 and its field
+#: list continues on p.51, which is where the input names below are actually written.
+RISK_HELP_TOPICS: dict[str, dict[str, object]] = {
+    "risks_overview": {
+        "document": "G57535-02", "chapter": "Adding and Assigning Risks (P6 Professional Only)",
+        "title": "Risks (P6 Professional Only)", "page_index": 311, "printed": "Page 49 of 61",
+        "help_wording": "plotting the overall impact value with the value entered for Probability",
+    },
+    "creating_risks": {
+        "document": "G57535-02", "chapter": "Adding and Assigning Risks (P6 Professional Only)",
+        "title": "Creating Risks (P6 Professional Only)", "page_index": 312, "printed": "Page 50 of 61",
+        "help_wording": "Add risks to capture potential threats or opportunities",
+    },
+    "creating_risks_procedure": {
+        "document": "G57535-02", "chapter": "Adding and Assigning Risks (P6 Professional Only)",
+        "title": "Creating Risks (P6 Professional Only)", "page_index": 313, "printed": "Page 51 of 61",
+        "help_wording": "To add a risk:",
+    },
+    "responding_to_a_risk": {
+        "document": "G57535-02", "chapter": "Adding and Assigning Risks (P6 Professional Only)",
+        "title": "Responding to a risk (P6 Professional Only)", "page_index": 315, "printed": "Page 53 of 61",
+        "help_wording": "If you decide to respond to a risk, you can choose to select a response",
+    },
+    "modifying_a_risk": {
+        "document": "G57535-02", "chapter": "Adding and Assigning Risks (P6 Professional Only)",
+        "title": "Modifying a risk (P6 Professional Only)", "page_index": 315, "printed": "Page 53 of 61",
+        "help_wording": "Click the applicable Details tab and make the changes.",
+    },
+    "user_guide_creating_risks": {
+        "document": "G57529-01", "chapter": "Adding and Assigning Risks (P6 Professional Only)",
+        "title": "Creating Risks (P6 Professional Only)", "page_index": 189, "printed": "Page 48 of 54",
+        "help_wording": "Creating Risks (P6 Professional Only)",
+    },
+    "user_guide_responding_to_a_risk": {
+        "document": "G57529-01", "chapter": "Adding and Assigning Risks (P6 Professional Only)",
+        "title": "Responding to a risk (P6 Professional Only)", "page_index": 191, "printed": "Page 50 of 54",
+        "help_wording": "Responding to a risk (P6 Professional Only)",
+    },
+}
+
+#: The four fields the old note classified, each with the verdict the pages above support. Two change:
+#: the Creating Risks procedure asks for Category and for the Probability list by name, so calling
+#: them CUBI Extension contradicted the corpus's own sentences. ``title`` and ``impact`` hold their
+#: place -- P6 calls the field Name, and it derives the overall impact value from the Schedule and
+#: Cost selections rather than presenting an impact input. Only these four are claimed; the rest of
+#: ``RISK_CREATE_FIELDS`` are neither documented nor extended by this record.
+RISK_HELP_FIELD_AUDIT: dict[str, dict[str, object]] = {
+    "category": {
+        "verdict": "documented", "topic": "creating_risks_procedure",
+        "help_wording": (("creating_risks_procedure", "In the Category field, click"),
+                         ("creating_risks_procedure", "Select the Risk Category then click the Select button.")),
+    },
+    "probability": {
+        "verdict": "documented", "topic": "creating_risks_procedure",
+        "help_wording": (("creating_risks_procedure",
+                          "In the Probability list, select the likelihood range of the risk occurring."),),
+    },
+    "title": {
+        "verdict": "extension", "topic": "creating_risks_procedure",
+        "help_wording": (("creating_risks_procedure", "In the Name field, type the risk"),),
+        "reason": "the register's field is title, the Help's is Name",
+    },
+    "impact": {
+        "verdict": "extension", "topic": "creating_risks_procedure",
+        "help_wording": (("creating_risks_procedure",
+                          "In the Schedule list, select the impact range on the schedule if the risk occurs."),
+                         ("risks_overview",
+                          "by plotting the overall impact value with the value entered for Probability")),
+        "reason": "P6 plots an overall impact value from Schedule and Cost; it asks for no impact rating",
+    },
+}
+
+#: Derived from the audit, so the two views cannot drift apart. ``risk.delete`` reuses it.
+RISK_HELP_UNDOCUMENTED = tuple(
+    name for name, entry in RISK_HELP_FIELD_AUDIT.items() if entry["verdict"] == "extension"
+)
 
 
 def _checked_write_scope(
@@ -1681,7 +1759,8 @@ def _write_envelope(
             status: sorted(targets) for status, targets in RISK_STATUS_TRANSITIONS.items()
         },
         "help_basis": {
-            "documented_in_v26": "Creating Risks p.189 / Responding to a risk p.191",
+            "topics": {name: dict(entry) for name, entry in RISK_HELP_TOPICS.items()},
+            "fields": {name: dict(entry) for name, entry in RISK_HELP_FIELD_AUDIT.items()},
             "cubi_extension": list(RISK_HELP_UNDOCUMENTED),
         },
         "provenance": {
