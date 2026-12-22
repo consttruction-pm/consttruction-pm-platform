@@ -226,7 +226,10 @@ validated against), and as one field on the project record. The two lists do not
 merged-away register row leaves its `p6_cost_account` twin behind - probed on a fresh runtime, the master still
 listed the retired id while the register was down to one account - and the pointer accepts only ids the master
 has. Unit 16 inherits the client half of that: a pointer id absent from the Expenses register must mean **no
-prefill**, not a phantom suggestion in the new-expense Cost Account select.
+prefill**, not a phantom suggestion in the new-expense Cost Account select. - closed by unit 16
+(COST-002c, `../line3-cost002c-project-default-expense-2026-12-22/register.md`, PR #2700), which applies the
+pointer at the insert only and leaves a register-unknown id unprefilled and unattributed. The activity half
+of the same Help sentence is still open there.
 
 ## Pointers
 
