@@ -647,7 +647,7 @@ async function main() {
     await sleep(600);
     await page.evaluate(`document.querySelector("dialog[data-tool-customize-dialog] [data-tool-customize-close]").click()`);
     await sleep(300);
-    assert(await page.evaluate(`document.querySelectorAll('[data-tool-rail="right"] [data-tool-family]').length === painted`), "Reset All did not return the rail to Ch.2's first run");
+    assert(await page.evaluate(`document.querySelectorAll('[data-tool-rail="right"] [data-tool-family]').length === ${painted}`), "Reset All did not return the rail to Ch.2's first run");
     record("Reset All Toolbars restores every predefined family and layout");
 
     // -------------------------------------------------------- custom toolbar
