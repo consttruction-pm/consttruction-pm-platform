@@ -689,6 +689,65 @@ async function main() {
     assert(JSON.stringify(afterReload.leftFamilies) === JSON.stringify(expected.leftFamilies), "left rail arrangement changed after reload");
     await capture(page, "after-reload-1366x768-en");
     record("every toolbar customization survives a full reload", { expected, afterReload });
+    // ------------------------------------------------------------------ reset vs custom
+    //
+    // Help p.18 (pages.txt:2293-2295) draws the line the reset has to honour: "When you
+    // reset toolbars, only P6 Professional toolbars are reset, not custom ones." The
+    // reset-all record above proves the predefined half; this one takes the custom half,
+    // driven entirely through the Customize dialog that ships both rows - the per-family
+    // Show toolbar checkbox (workspace-toolbar-view.ts:757) and Reset All Toolbars (:794).
+    // The toolbar is hidden first, everything is reset, the dialog is read again, and only
+    // then is the toolbar shown, because the dock is where a custom toolbar's own buttons
+    // can actually be counted. Every state claim is taken from a fresh query: the checkbox
+    // row is rebuilt by renderCustomizeDialog on each apply, so a handle kept across a
+    // click would report the value it had before the click.
+    const dockCustom = '[data-toolbar-dock] [data-tool-family^="custom:"]';
+    const toggleSel = `dialog[data-tool-customize-dialog] [data-tool-menu-action="toggle-family"][data-tool-family="${customId}"]`;
+    const heldButtons = () => page.evaluate(`(() => {
+      const family = document.querySelector('[data-toolbar-dock] [data-tool-family^="custom:"]');
+      if (!family) return null;
+      return [...family.querySelectorAll("[data-tool-rail-button]")].map((button) => button.dataset.toolCommandId);
+    })()`);
+    const checkCustom = () => page.evaluate(`(() => document.querySelector(${JSON.stringify(toggleSel)})?.getAttribute("aria-checked") ?? null)()`);
+    const toggleCustom = () => page.evaluate(`(() => {
+      const row = document.querySelector(${JSON.stringify(toggleSel)});
+      if (!row) return false;
+      row.click();
+      return true;
+    })()`);
+    const heldBefore = await heldButtons();
+    assert(JSON.stringify(heldBefore) === JSON.stringify(expected.customButtons), `the custom toolbar lost buttons before the reset: ${JSON.stringify(heldBefore)}`);
+    await closeMenus(page);
+    await openCustomize(page);
+    assert(await toggleCustom(), "the Customize dialog offers no Show toolbar row for the custom toolbar");
+    await sleep(500);
+    assert(await checkCustom() === "false", "the dialog does not report the custom toolbar as hidden");
+    assert(await page.evaluate(`document.querySelector('${dockCustom}') === null`), "hiding the custom toolbar left it on the dock");
+    await page.evaluate(`document.querySelector('dialog[data-tool-customize-dialog] [data-tool-menu-action="reset-all"]').click()`);
+    await sleep(700);
+    const rightAfterReset = await page.evaluate(`document.querySelectorAll('[data-tool-rail="right"] [data-tool-family]').length`);
+    const stayedHidden = await page.evaluate(`(() => {
+      const dock = document.querySelector('${dockCustom}');
+      const row = document.querySelector(${JSON.stringify(toggleSel)});
+      return { onDock: Boolean(dock), checked: row?.getAttribute("aria-checked") ?? null };
+    })()`);
+    assert(await toggleCustom(), "the Show toolbar row stopped answering for the custom toolbar after Reset All");
+    await sleep(600);
+    const heldAfter = await heldButtons();
+    await page.evaluate(`document.querySelector('dialog[data-tool-customize-dialog] [data-tool-customize-close]').click()`);
+    await sleep(300);
+    // Three claims, one per clause of Help's sentence: the predefined families came back,
+    // the reset left the custom toolbar's own content alone, and the hidden state - the
+    // user's choice rather than a P6 Professional setting - survived with it.
+    assert(rightAfterReset === 18, `Reset All did not restore the eighteen predefined right families: ${rightAfterReset}`);
+    assert(stayedHidden.checked === "false" && !stayedHidden.onDock, `Reset All displayed a hidden custom toolbar: ${JSON.stringify(stayedHidden)}`);
+    assert(JSON.stringify(heldAfter) === JSON.stringify(heldBefore), `Reset All changed what the custom toolbar holds: ${JSON.stringify({ heldBefore, heldAfter })}`);
+    record("Reset All Toolbars restores the predefined toolbars and leaves a hidden custom toolbar alone", {
+      heldBefore,
+      heldAfter,
+      rightAfterReset,
+      stayedHidden,
+    });
 
     // Delete the custom toolbar from the rail context menu.
     await scrollToElement(page, '[data-tool-rail="right"] [data-tool-rail-menu]');
@@ -970,6 +1029,323 @@ async function main() {
       "returning to Activities after the Store Period Performance check",
       12000,
     );
+
+    // ---------------------------------------- CB-61: Help p.50's icon customization, for real
+    //
+    // "Customize a toolbar icon" (pages.txt:2485-2518) renames an icon, begins a group in front of it and
+    // picks its style. Until now every one of those claims sat in `workspace-toolbar-rails.test.ts` only;
+    // the rail menu is now driven in the browser, and the family is reset at the end so the artifact leaves
+    // the workspace as it found it.
+    await setViewport(page, 1366, 1400);
+    await scrollToElement(page, '[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
+    await rightClick(page, '[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
+    const iconSurface = await page.evaluate(`(() => {
+      const menu = document.querySelector('.cp-tool-menu[data-tool-menu="button"]');
+      if (!menu) return null;
+      const row = (action, style) => [...menu.querySelectorAll('[data-tool-menu-action="' + action + '"]')]
+        .find((item) => !style || item.dataset.toolStyle === style);
+      const input = menu.querySelector("[data-tool-rename-input]");
+      return {
+        menuKind: menu.dataset.toolMenu,
+        renameInput: Boolean(input),
+        maxLength: input?.getAttribute("maxlength") ?? null,
+        currentName: input?.value ?? null,
+        styles: ["icon", "text", "both"].map((style) => Boolean(row("style-family", style))),
+        groupRow: row("toggle-separator")?.getAttribute("aria-checked") ?? null,
+        resetRename: Boolean(row("reset-rename")),
+      };
+    })()`);
+    assert(iconSurface?.menuKind === "button", `the icon menu did not open: ${JSON.stringify(iconSurface)}`);
+    assert(iconSurface.renameInput && iconSurface.maxLength === "80", `the Name field is missing or unbounded: ${JSON.stringify(iconSurface)}`);
+    assert(iconSurface.styles.every(Boolean) && iconSurface.groupRow === "false" && iconSurface.resetRename, `the icon menu is incomplete: ${JSON.stringify(iconSurface)}`);
+
+    const railName = () => page.evaluate(`document.querySelector('[data-tool-family="layout"] [data-tool-command-id="layout.columns"]')?.getAttribute("aria-label") ?? null`);
+    const railPaint = () => page.evaluate(`(() => {
+      const button = document.querySelector('[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
+      if (!button) return null;
+      const family = button.closest("[data-tool-family]");
+      return {
+        style: button.dataset.toolStyle ?? null,
+        labelShown: Boolean(button.querySelector(".cp-tool-label")),
+        grip: Boolean(button.querySelector("[data-tool-grip]")),
+        separators: [...family.querySelectorAll(".cp-tool-separator")].length,
+        order: [...family.querySelectorAll("[data-tool-rail-button]")].map((item) => item.dataset.toolCommandId),
+      };
+    })()`);
+    const beforePaint = await railPaint();
+    assert(beforePaint && beforePaint.grip && beforePaint.separators >= 0, "the layout rail is not rendering the witnessed button");
+    // CB-61 kept its diagnosis short now that the cause is named. Four runs (51065409183, 51067752697,
+    // 51076587924, 51079893608) and then 51092705228 reported the same pair of facts: the rename is written to
+    // storage, and the painted label never moves. Run 51092705228 added the missing half - the storage write
+    // lands 53ms before a row-and-details patch, with no page error, and the rail node still carries this
+    // stamp - which is the incremental branch in src/workspace-view.ts: a render that carries a selection
+    // change rebuilds the rows and the details pane and never rebuilds a rail. The guard and its two unit
+    // rows are in workspace-toolbar-rails.test.ts; what is left here is the stamp, so a stale paint is named
+    // as the same node the harness read rather than a duplicate of it.
+    await page.evaluate(`(() => {
+      const witnessed = document.querySelector('[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
+      if (witnessed) witnessed.__cb61 = "pre";
+      return true;
+    })()`);
+
+    await scrollToElement(page, '.cp-tool-menu[data-tool-menu="button"] [data-tool-focus-key="rename-apply"]');
+    await page.evaluate(`(() => {
+      const input = document.querySelector('.cp-tool-menu[data-tool-menu="button"] [data-tool-rename-input]');
+      input.value = "Witnessed Columns";
+      return true;
+    })()`);
+    // Help p.50's own gesture: type the name, then press Apply. realClick is a trusted CDP click, which is what
+    // a type=submit button needs for its activation behaviour - neither element.click() nor form.requestSubmit()
+    // reached renameButton: runs 51063788131 and 51065409183 both left the rail label at "Columns" with no page
+    // exception and no console error, so the menu's submit listener (workspace-toolbar-view.ts:572) bailed.
+    await page.realClick('.cp-tool-menu[data-tool-menu="button"] [data-tool-focus-key="rename-apply"]');
+    await sleep(600);
+    let railLabelNow = await railName();
+    let stalled = null;
+    if (railLabelNow !== "Witnessed Columns") {
+      // Run 51065409183 and 51067752697 both said the same thing: the typed name reaches storage
+      // (storedLabel) and the menu's own focus lands on rename-apply, so renameButton ran, while the
+      // rail button still carried the registry label. The remaining split is between a repaint that
+      // waits for the popover to go away and a second copy of the button answering the query, so the
+      // probe now counts the copies and names the menu's mount instead of only saying it is open.
+      stalled = await page.evaluate(`(() => {
+        const menu = document.querySelector('.cp-tool-menu[data-tool-menu="button"]');
+        const first = document.querySelector('[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
+        const docs = Object.keys(localStorage).filter((key) => /toolbar/i.test(key)).map((key) => {
+          try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; }
+        });
+        const stored = docs.find((doc) => doc && doc.workspaces);
+        const workspace = stored ? Object.values(stored.workspaces)[0] : null;
+        const layouts = (workspace?.families ?? []).filter((family) => family.id === "layout");
+        return {
+          menuStillOpen: Boolean(menu),
+          inputValue: menu?.querySelector("[data-tool-rename-input]")?.value ?? null,
+          storedColumnLabels: layouts.map((family) => family.buttons?.find((item) => item.id === "layout.columns")?.label ?? null),
+          firstLabel: first?.getAttribute("aria-label") ?? null,
+          firstIsRailButton: first?.hasAttribute("data-tool-rail-button") ?? null,
+          firstIsStampedNode: first?.__cb61 === "pre",
+          // Every copy of the button in the document, with the surface it belongs to, so a stale duplicate
+          // ahead of the rail in document order cannot be mistaken for the rail itself.
+          copies: [...document.querySelectorAll('[data-tool-command-id="layout.columns"]')].map((el) => ({
+            railButton: el.hasAttribute("data-tool-rail-button"),
+            rail: el.closest("[data-tool-rail]")?.getAttribute("data-tool-rail") ?? null,
+            dialog: Boolean(el.closest("dialog")),
+            menu: Boolean(el.closest(".cp-tool-menu")),
+            host: el.closest("[data-desktop-host]") ? "desktop" : el.closest("#workspace") ? "workspace" : "other",
+            label: el.getAttribute("aria-label"),
+            stamped: el.__cb61 === "pre",
+          })),
+          familyCopies: document.querySelectorAll('[data-tool-family="layout"]').length,
+          dialogs: document.querySelectorAll("dialog").length,
+          openDialogs: document.querySelectorAll("dialog[open]").length,
+          rails: document.querySelectorAll("[data-tool-rail]").length,
+        };
+      })()`);
+      // Help p.50's own gesture is: type the name, press Apply, leave the menu. The rename is claimed
+      // from the rail once the popover is dismissed, which is also when a paint deferred behind an
+      // open menu would land; the record below keeps which of the two reads first showed it.
+      await closeMenus(page);
+      await sleep(450);
+      railLabelNow = await railName();
+      assert(railLabelNow === "Witnessed Columns", `the rename did not reach the rail: ${railLabelNow} ${JSON.stringify(stalled)}`);
+    }
+    record("the icon menu's Name field renames the rail button it was opened on", {
+      maxLength: iconSurface.maxLength,
+      from: iconSurface.currentName,
+      // Null means the very first read, taken with the menu still open, already showed the new name.
+      neededTheMenuDismissed: Boolean(stalled),
+      railCopiesWhileOpen: stalled?.railCopies ?? null,
+      storedLabelWhileOpen: stalled?.storedLabel ?? null,
+      to: await railName(),
+    });
+
+    // Begin a Group in front of the same icon, then the Text Only style, then Help's per-icon reset.
+    await rightClick(page, '[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
+    await clickMenuItem(page, "toggle-separator", { toolCommand: "layout.columns", toolFamily: "layout" });
+    const grouped = await railPaint();
+    assert(grouped.separators === beforePaint.separators + 1, `Begin a Group did not add a separator: ${JSON.stringify({ beforePaint, grouped })}`);
+    await rightClick(page, '[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
+    await clickMenuItem(page, "style-family", { toolStyle: "text", toolFamily: "layout" });
+    const styled = await railPaint();
+    assert(styled.style === "text" && styled.labelShown, `the Text Only style did not reach the button: ${JSON.stringify(styled)}`);
+    await rightClick(page, '[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
+    const groupState = await page.evaluate(`(() => {
+      const menu = document.querySelector('.cp-tool-menu[data-tool-menu="button"]');
+      const group = menu?.querySelector('[data-tool-menu-action="toggle-separator"][data-tool-command="layout.columns"]');
+      const styles = ["icon", "text", "both"].map((style) => {
+        const row = [...(menu?.querySelectorAll('[data-tool-menu-action="style-family"]') ?? [])]
+          .find((item) => item.dataset.toolStyle === style);
+        return [style, row?.getAttribute("aria-checked") ?? null];
+      });
+      return { group: group?.getAttribute("aria-checked") ?? null, styles };
+    })()`);
+    await closeMenus(page);
+    await capture(page, "cb61-icon-style-and-group");
+    assert(groupState.group === "true", `the icon menu does not report its own group state: ${JSON.stringify(groupState)}`);
+    assert(groupState.styles.some(([style, checked]) => style === "text" && checked === "true"), `the style rows do not report the live style: ${JSON.stringify(groupState)}`);
+    record("Begin a Group and the style choices change both the rail and the menu's own checkmarks", {
+      separators: grouped.separators,
+      style: styled.style,
+      labelShown: styled.labelShown,
+      groupChecked: groupState.group,
+      styles: groupState.styles,
+    });
+
+    // Help's Reset on the same menu restores the label; Reset Toolbar restores style and group. Both
+    // rows are real product rows: the icon menu carries Reset Toolbar (workspace-toolbar-view.ts:450,
+    // Help p.92) and the Customize dialog carries the same action per family (:770), so the rail menu
+    // is the surface Help documents for a single icon and is the one used here.
+    await rightClick(page, '[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
+    await clickMenuItem(page, "reset-rename", { toolCommand: "layout.columns", toolFamily: "layout" });
+    const restoredName = await railName();
+    assert(restoredName !== "Witnessed Columns" && Boolean(restoredName), `Reset did not restore the registry label: ${restoredName}`);
+    await rightClick(page, '[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
+    await clickMenuItem(page, "reset-family", { toolFamily: "layout" });
+    const restored = await railPaint();
+    assert(restored.separators === beforePaint.separators && restored.style === beforePaint.style, `Reset Toolbar left style or group behind: ${JSON.stringify({ restored, beforePaint })}`);
+    record("Reset and Reset Toolbar take the rename, the group and the style back", {
+      name: restoredName,
+      separators: restored.separators,
+      style: restored.style,
+    });
+
+    // ------------------------------------------ CB-61: Help p.49's View-menu lock, for real
+    //
+    // "To lock all toolbars in their current positions, choose View, Lock All Toolbars. A checkmark next to
+    // Lock All Toolbars indicates that all toolbars are currently locked" (pages.txt:2436-2437), the same
+    // command unlocks them again (pages.txt:2452), and a locked toolbar loses its move affordances
+    // (pages.txt:2453-2455). None of the 28 earlier observations had ever put a locked rail under a pointer.
+    const lockRow = () => page.evaluate(`(() => {
+      const row = document.querySelector('[data-desktop-popup="view"] [data-desktop-item="view.lock-all-toolbars"]');
+      if (!row) return null;
+      return {
+        label: (row.querySelector(".cp-menubar-item-label")?.textContent ?? "").trim(),
+        checked: row.getAttribute("aria-checked") === "true",
+        glyph: (row.querySelector(".cp-menubar-item-check")?.textContent ?? "").trim(),
+        icon: row.querySelector("[data-cp-icon]")?.getAttribute("data-cp-icon") ?? "",
+        command: row.getAttribute("data-desktop-command") ?? "",
+      };
+    })()`);
+    const openViewMenu = async () => {
+      await closeMenus(page);
+      const opened = await page.evaluate(`(() => {
+        const trigger = [...document.querySelectorAll('[data-desktop-menu="view"]')].find((element) => element.getClientRects().length > 0);
+        if (!trigger) return false;
+        const isOpen = () => {
+          const popup = document.querySelector('[data-desktop-popup="view"]');
+          return Boolean(popup && !popup.hidden && popup.getClientRects().length > 0);
+        };
+        if (!isOpen()) trigger.click();
+        return isOpen();
+      })()`);
+      assert(opened, "the View menu popup would not open");
+      await sleep(220);
+    };
+    const affordances = () => page.evaluate(`({
+      grips: document.querySelectorAll("[data-tool-rail] [data-tool-grip]").length,
+      handles: document.querySelectorAll("[data-tool-rail] [data-tool-family-handle]").length,
+      addRemove: document.querySelectorAll("[data-tool-rail] [data-tool-add-remove]").length,
+      families: document.querySelectorAll("[data-tool-rail] [data-tool-family]").length,
+    })`);
+
+    await openViewMenu();
+    const freeRow = await lockRow();
+    assert(freeRow && freeRow.command === "view.lock-all-toolbars", `View has no lock row: ${JSON.stringify(freeRow)}`);
+    assert(freeRow.label === "Lock All Toolbars" && !freeRow.checked && freeRow.glyph === "", `the lock row does not start as Help describes it: ${JSON.stringify(freeRow)}`);
+    const freeAffordances = await affordances();
+    assert(freeAffordances.grips > 0 && freeAffordances.handles > 0, `the unlocked rails paint no move affordances: ${JSON.stringify(freeAffordances)}`);
+
+    await page.evaluate(`document.querySelector('[data-desktop-popup="view"] [data-desktop-item="view.lock-all-toolbars"]').click()`);
+    await sleep(600);
+    const heldAffordances = await affordances();
+    assert(heldAffordances.grips === 0 && heldAffordances.handles === 0, `a locked rail still paints move affordances: ${JSON.stringify(heldAffordances)}`);
+    assert(heldAffordances.addRemove === freeAffordances.addRemove && heldAffordances.families === freeAffordances.families, `locking removed more than the grips: ${JSON.stringify({ freeAffordances, heldAffordances })}`);
+
+    await openViewMenu();
+    const heldRow = await lockRow();
+    assert(heldRow.checked && heldRow.glyph === "\u2713", `the checkmark Help p.49 promises is missing while locked: ${JSON.stringify(heldRow)}`);
+    await capture(page, "cb61-view-lock-checkmark");
+    await closeMenus(page);
+
+    // Every drag path is refused: a button reorder, a family reorder, and the keyboard chord.
+    const frozenOrder = await railOrder(page);
+    const frozenLayout = await page.evaluate(`[...document.querySelectorAll('[data-tool-family="layout"] [data-tool-rail-button]')].map((button) => button.dataset.toolCommandId)`);
+    await realDrag(page, '[data-tool-family="layout"] [data-tool-command-id="layout.open"]', '[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
+    await sleep(300);
+    const stillLayout = await page.evaluate(`[...document.querySelectorAll('[data-tool-family="layout"] [data-tool-rail-button]')].map((button) => button.dataset.toolCommandId)`);
+    assert(JSON.stringify(stillLayout) === JSON.stringify(frozenLayout), `a locked rail accepted a button drag: ${JSON.stringify({ frozenLayout, stillLayout })}`);
+    // A locked family keeps its head but exposes no grabbable handle at all (the affordances() probe
+    // above counts them across both rails), so the family gesture can only be attempted on the head.
+    // The identical drag on the real handle after the unlock below is what makes this refusal mean
+    // something: without it, "nothing moved" could be a drag that was never able to move anything.
+    const lockedHandles = await page.evaluate(`document.querySelectorAll('[data-tool-family="edit"] [data-tool-family-handle]').length`);
+    assert(lockedHandles === 0, `the locked edit family still exposes a move handle: ${lockedHandles}`);
+    await realDrag(page, '[data-tool-family="edit"] .cp-tool-family-head', '[data-tool-family="assign"]');
+    await sleep(300);
+    assert(JSON.stringify(await railOrder(page)) === JSON.stringify(frozenOrder), "a locked rail accepted a family drag");
+    await scrollToElement(page, '[data-tool-family="layout"] [data-tool-rail-button]');
+    const keyboardHeld = await page.evaluate(`(() => {
+      const button = document.querySelector('[data-tool-family="layout"] [data-tool-rail-button]');
+      if (!button) return false;
+      button.focus();
+      button.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true }));
+      return true;
+    })()`);
+    assert(keyboardHeld, "the locked rail exposed no button to focus");
+    await sleep(400);
+    assert(JSON.stringify(await page.evaluate(`[...document.querySelectorAll('[data-tool-family="layout"] [data-tool-rail-button]')].map((button) => button.dataset.toolCommandId)`)) === JSON.stringify(frozenLayout), "a locked rail accepted the Alt+Arrow keyboard reorder");
+
+    // The rail menu says the same thing in its own voice while the flag is set. Right-clicking a family
+    // head opens that menu: menuContent falls through to railContent for kind "family".
+    await rightClick(page, '[data-tool-family="layout"] .cp-tool-family-head');
+    const railLockRow = await page.evaluate(`(() => {
+      const row = document.querySelector('.cp-tool-menu [data-tool-menu-action="toggle-lock"]');
+      return row ? { label: (row.querySelector(".cp-tool-menu-label")?.textContent ?? "").trim(), checked: row.getAttribute("aria-checked") } : null;
+    })()`);
+    await closeMenus(page);
+    assert(railLockRow && /Unlock/i.test(railLockRow.label) && railLockRow.checked === "true", `the rail menu does not report the lock it shares: ${JSON.stringify(railLockRow)}`);
+    record("View, Lock All Toolbars freezes every rail drag and takes the grips away", {
+      row: freeRow,
+      lockedRow: heldRow,
+      affordances: { free: freeAffordances, locked: heldAffordances },
+      railMenu: railLockRow,
+      buttonDragRefused: true,
+      familyDragRefused: true,
+      keyboardRefused: true,
+    });
+
+    await openViewMenu();
+    await page.evaluate(`document.querySelector('[data-desktop-popup="view"] [data-desktop-item="view.lock-all-toolbars"]').click()`);
+    await sleep(600);
+    const released = await affordances();
+    assert(released.grips === freeAffordances.grips && released.handles === freeAffordances.handles, `unlocking did not restore the affordances: ${JSON.stringify({ free: freeAffordances, released })}`);
+    await openViewMenu();
+    const releasedRow = await lockRow();
+    await closeMenus(page);
+    assert(!releasedRow.checked && releasedRow.glyph === "", `the checkmark survived the unlock: ${JSON.stringify(releasedRow)}`);
+    const afterUnlock = await page.evaluate(`[...document.querySelectorAll('[data-tool-family="layout"] [data-tool-rail-button]')].map((button) => button.dataset.toolCommandId)`);
+    await realDrag(page, '[data-tool-family="layout"] [data-tool-command-id="layout.open"]', '[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
+    await sleep(300);
+    const afterUnlockDrag = await page.evaluate(`[...document.querySelectorAll('[data-tool-family="layout"] [data-tool-rail-button]')].map((button) => button.dataset.toolCommandId)`);
+    assert(JSON.stringify(afterUnlockDrag) !== JSON.stringify(afterUnlock), "the rail stayed frozen after Help's unlock");
+    assert(JSON.stringify([...afterUnlockDrag].sort()) === JSON.stringify([...afterUnlock].sort()), "the recovered drag dropped or duplicated a command");
+    const familyBefore = await railOrder(page);
+    await realDrag(page, '[data-tool-family="layout"] [data-tool-family-handle]', '[data-tool-family="edit"]');
+    await sleep(400);
+    const familyAfter = await railOrder(page);
+    assert(JSON.stringify(familyAfter) !== JSON.stringify(familyBefore), "the unlocked family handle drags nowhere, so the locked refusal proved nothing");
+    assert(JSON.stringify([...familyAfter].sort()) === JSON.stringify([...familyBefore].sort()), "the family reorder dropped or duplicated a family");
+    record("the family handle moves a whole family once the flag is clear", {
+      before: familyBefore.slice(0, 4),
+      after: familyAfter.slice(0, 4),
+    });
+
+    record("the same View row unlocks the rails and the pointer drag works again", {
+      released,
+      releasedRow,
+      before: afterUnlock.slice(0, 3),
+      after: afterUnlockDrag.slice(0, 3),
+    });
 
     if (exceptions.length > 0) throw new Error(`UNCAUGHT_PAGE_EXCEPTIONS: ${JSON.stringify(exceptions.slice(0, 5))}`);
     if (apiFailures.length > 0) throw new Error(`API_5XX_RESPONSES: ${JSON.stringify(apiFailures.slice(0, 5))}`);

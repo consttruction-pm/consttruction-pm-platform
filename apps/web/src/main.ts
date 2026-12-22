@@ -442,6 +442,7 @@ import {
   toggleToolbarGroup,
 } from "./workspace-toolbars.js";
 import {
+  setToolbarsLocked,
   defaultToolbarConfig,
   readToolbarConfig,
   toolbarWorkspaceKey,
@@ -3562,6 +3563,20 @@ function renderApp(
       }
       return;
     }
+    // CB-61: View > Lock All Toolbars toggles the same flag the rail menu's Lock/Unlock entry writes
+    // (`workspace-toolbar-view.ts:363`); the rails themselves refuse every drag while it is set
+    // (`workspace-toolbar-view.ts:949`, :1141, :1243, :1249). Help pages.txt:2452 makes the second
+    // invocation the unlock, so this is a toggle rather than a pair of commands.
+    if (command === "view.lock-all-toolbars") {
+      if (activeWorkspaceUserId) {
+        const key = toolbarWorkspaceKey(state.context.project_id);
+        const cfg = readToolbarConfig(activeWorkspaceUserId, key);
+        writeToolbarConfig(activeWorkspaceUserId, key, setToolbarsLocked(cfg, !cfg.locked));
+        renderAppPreservingDrafts(container, state, persistence);
+      }
+      return;
+    }
+
     // Tools > Summarize's fly-out commands (Alt-T, Z, O and Alt-T, Z, A) name the project
     // set the roll-up addresses, so they open that same dialog with the scope already
     // chosen. The generic router below cannot see them: it would read the whole dotted
@@ -6120,6 +6135,11 @@ function renderApp(
         canAdminister: canAdministerProject(activeWorkspaceRoles),
       },
       hiddenToolbarGroups: activeWorkspaceUserId ? readHiddenToolbarGroups(activeWorkspaceUserId) : [],
+      // CB-61: the View-menu checkmark and the rails read one persisted document, so the row cannot
+      // drift from what the rail menu is actually enforcing.
+      toolbarsLocked: activeWorkspaceUserId
+        ? readToolbarConfig(activeWorkspaceUserId, toolbarWorkspaceKey(state.context.project_id)).locked
+        : false,
       ganttVisible: state.visiblePanels.gantt,
       autoReorgDisabled: autoReorg.disabledWindows(),
       dirtyWindows: workspaceHasPendingEdits(container) ? [state.activeMenu] : [],

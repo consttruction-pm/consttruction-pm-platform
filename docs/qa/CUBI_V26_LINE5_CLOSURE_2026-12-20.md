@@ -516,6 +516,164 @@ this docs-only head does not run that job: the instrument is green on main itsel
 51029046806, job 157548053309, `# tests 10  # pass 10  # fail 0`) and re-runs on the next line-5
 PR that touches `apps/web/**` - the WB-01 landing row is booked in the table below.
 
+## CB-62a (2026-12-22): Reset All Toolbars stopped emptying the user's custom toolbar
+
+COV-02 found the shape and named it: `resetAllToolbars` restored the predefined families and then
+rewrote every custom family as `{ ...family, visible: true, buttons: [], separators: [], style: "icon" }`,
+and the suite did not merely tolerate that, it asserted it -
+`workspace-toolbar-rails.test.ts:184-187` required `custom.buttons` to deep-equal `[]`. Help says the
+opposite: "When you reset toolbars, only P6 Professional toolbars are reset, not custom ones"
+(`docs/reference/help/engineering-v26/pages.txt:2293-2295`, printed p.47). A custom toolbar is user
+content, so resetting everything deleted the user's work and displayed a toolbar they had hidden.
+
+`apps/web/src/workspace-toolbar-config.ts:492-505` now restores the predefined families from the registry
+default and returns the custom families it was given, untouched: buttons, separators, style, rail and
+whether the toolbar is displayed. Nothing else in the file changed, so the per-family reset
+(`resetFamily`, :472) keeps its own contract of restoring a family's default buttons while preserving rail
+and visible - the distinction Help draws between one toolbar and all of them.
+
+The unit row is `apps/web/src/workspace-toolbar-rails.test.ts:170-195`, and the two lines that carry this
+unit are :191 (`custom.buttons` keeps the button the user moved into the custom toolbar) and :193 (the
+hidden custom toolbar stays hidden). Both were falsified rather than trusted: with the pre-CB-62a body
+hand-planted back into the worktree, `node_modules/tsx/dist/cli.mjs --test
+src/workspace-toolbar-rails.test.ts` reports `tests 25  pass 24  fail 1` with
+`AssertionError: Reset All emptied a custom toolbar, which Help says it must not touch`, and the file was
+restored from HEAD (`git status --porcelain` empty, blob `416743422` unchanged).
+
+The browser observation is the 29th in `apps/web/e2e/toolbar-rails-v26.mjs`: :745 records "Reset All
+Toolbars restores the predefined toolbars and leaves a hidden custom toolbar alone", which clicks the rail
+overflow entry against the served preview and reads the rail back, so the claim is about what a user sees
+rather than what a reducer returns. It is witnessed in CI, not locally. Actions run 51091154847
+(`line5-browser-witness`) on the then head `e9f448e0c` reported `verdict=GREEN scenarios=29 pass=29 fail=0
+gitHead=e9f448e0c0643e90f6eac865dbca8fbbd9fe01b6`; the branch then moved onto main `a55495b2b`, which brought
+in other lines' `apps/web` changes, so the 29 were re-witnessed rather than inherited - Actions run
+51120027668 on `ffcdb1b49` reports `verdict=GREEN scenarios=29 pass=29 fail=0
+gitHead=ffcdb1b494c3900f9d3bc9b2842514fcd44e910a testedCodeSha=ffcdb1b49...`, finished
+2026-12-22T17:17:30.573Z with `exceptions`, `consoleErrors` and `apiFailures` all empty. The artifact from
+that second run is what register row 72 was scored from - `scenario-register-row-sync.mjs --only=toolbar-rails-v26
+--apply` rewrote the row to `VERIFIED 29 0 29+0-29` with the older 28-scenario claim kept as "Previously:",
+after its own control mode (`CB53_SYNC_CONTROL=1`) refused its 7 planted falsifications - a foreign gitHead,
+a hidden failed scenario, a zero-scenario artifact, a truncated row, nested history, a third-level
+"Previously:" stack and a broken clean
+runtime - while reporting the one escape it documents, that a re-score echoing itself and dropping the older
+claim would pass, which is why the rewritten row keeps its "Previously:" history. `line5-closure-census.mjs` then had its pin moved 28 -> 29 in the same PR and is GREEN, with
+`LINE5_CENSUS_CONTROL=1` refusing its 6 planted falsifications first.
+
+The 30 Chapter-2 rows whose evidence cell cited "records 28 observations" were re-pinned to 29, and the
+30 rows that named `51091154847`/`e9f448e0c` were re-pinned again to name the landing head, both by anchor
+script rather than by hand. Every `path:line` cite in those rows into a file this unit moved lines in was
+re-derived from the alignment of the scored head `58bc5f3a6` against this tree, and the check on that sweep
+is now a committed instrument: `docs/qa/tools/v26-help-parity-audit/cite-alignment-check.py` reports
+`rows_scanned=30 legs_checked=89 legs_moved=20 shape_changed_rows=1 bad=0`
+(`workspace-toolbar-config.ts:505/:523/:532` -> `:509/:527/:536`, the harness list in the `Customizing
+toolbars` row gaining `:710` -> `:769`), and `--plant` shows the same checker refusing a leg shifted by three
+lines and a range whose end was dropped. The one shape-changed row is row 178, whose evidence cell was
+rewritten rather than swept, so its four cites were read off `HEAD` line by line: `config.ts:492` is
+`resetAllToolbars`, `rails.test.ts:191`/`:193` are the two survival asserts, `toolbar-rails-v26.mjs:745` is
+the new `record()`, and `view.ts:707-709` is the `reset-rename` case that restores only the label. That row
+("Reset toolbars and menus to factory defaults") keeps PARTIAL: the menu half still has no menu customization
+to reset, and the per-icon Reset Help prints at pages.txt:2517 still restores only the label - CB-63.
+
+Gates on this tree, run from `apps/web`: `tsc --noEmit -p tsconfig.json` and `-p tsconfig.test.json` both
+clean, `src/workspace-toolbar-rails.test.ts` + `src/workspace-toolbars.test.ts` green at 29/29, and the five
+instrument legs green at 75/75 (32 of them `harness-selectors`). The branch was rebased onto main
+`ff1250e5f` (line 3's HS-002 harvest of 23 register rows and its 23 additions to
+`scenario-register-row-sync.mjs`'s harness list) and again onto `a55495b2b` (line 3's THR-002/DOC-002 matrix
+row, its row-91 delete-projects witness and line 2's ISSUE-002 D4). The second rebase touched this unit in
+one place: register row 72's neighbourhood, where both sides had rewritten the adjacent `thresholds-v26` row.
+It was resolved by row identity - main's `thresholds-v26` keeps its 17-scenario CI re-score and
+`toolbar-rails-v26` keeps CB-62a's 29 - and then re-witnessed on the result rather than claimed from the
+pre-rebase run, so `git diff --name-only ffcdb1b49 HEAD -- apps/web` being empty is the whole of the
+identity proof: the tree Actions booted a browser against is the tree this PR lands. The landing row is
+booked in the table below once the squash is read back.
+
+What CB-62a does not close: `Administrator Toolbar` first-run visibility against Help's "Displays by
+default?" column is CB-62b, and `defaultFamilyState`'s hard-coded `visible: true`
+(`workspace-toolbar-config.ts:85`) is untouched by this unit.
+
+## CB-61 (2026-12-22): View > Lock All Toolbars exists, and the rails show what the lock froze
+
+Help p.49 prints the lock as a checkmarked View-menu row - "To lock all toolbars in their current positions,
+choose View, Lock All Toolbars. A checkmark next to Lock All Toolbars indicates that all toolbars are currently
+locked" (`pages.txt:2436-2437`), the same row unlocking them again (`:2452`) with the tip that a locked toolbar
+loses its move affordances (`:2453-2455`). CUBI had the flag, but only on the rail customization menu, and the
+grips kept painting while it was set. p.50's icon menu is the other half of the unit: Name, Default Style,
+Text Only, Image and Text, Begin a Group, Reset, Delete (`:2485-2518`), none of which had ever been a browser
+observation.
+
+The command now exists end to end: the id `view.lock-all-toolbars` (`apps/web/src/workspace-desktop-shell.ts:431`),
+the state field `toolbarsLocked` (:586), the View row placed after the family toggles and before the theme block
+with `checked: Boolean(state.toolbarsLocked)` (:1682-1687), read and toggled in `apps/web/src/main.ts:3566-3576`,
+and the row exempted from the View lettering that the Hot Keys table claims
+(`workspace-desktop-shell.ts:1146-1149`) so the keyboard matrix does not move. `docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv`
+was re-scanned from the shipped menus by `scan-shortcut-catalogue.mjs` rather than hand-edited. The rail menu
+keeps its own entry - that is where the affordance it freezes is opened - and it is checkmarked now too
+(`workspace-toolbar-view.ts:367`), while a locked session renders no grip (:110) and no family handle (:138) and
+refuses the four drag paths (:953, :1145, :1247, :1253).
+
+Two real defects surfaced before the witness could pass, and both were fixed in the product rather than in the
+assertion. First the repaint: five witness runs (51065409183, 51067752697, 51076587924, 51079893608, 51086129237)
+reported the same thing - the rename reached storage and the painted rail never moved - and run 51092705228 named
+the missing half: `applyIncrementalWorkspaceUpdate` patches rows, navigation and details and returns true without
+reaching `renderToolbarRails`, so any render that also changes the selection drops a toolbar edit that arrives in
+the same paint. `apps/web/src/workspace-view.ts` now forces the full render when a `toolbarConfigSignature` moved;
+identity cannot be the test because `renderApp` reads the preference back as a new object on every paint.
+Second the harness itself: CI run 51110371827 died at `toolbar-rails-v26.mjs:1212` with "Cannot read properties of
+undefined (reading 'evaluate')" because four `railOrder()` calls added with the lock scenarios left out the
+argument `railOrder(page)` needs. `node --check` parses a call with a missing argument and no unit suite loads the
+harness, so the rule is now a leg in `e2e/harness-selectors.test.mjs`: a module-scope name whose first parameter
+is `page` may never be invoked empty. It keys on the declaration because the same file legitimately calls
+`railName()`, `railPaint()`, `lockRow()`, `affordances()` and `openViewMenu()` bare - those are closures over
+page - and its companion test plants the missing-argument shape, the DOM `.click()` reading, a comment mention and
+the local-closure case, then re-reads the shipped rails harness, so the leg cannot go vacuous the way the census
+that missed this site did.
+
+The gesture work is in the same branch and is worth naming, because the record only means something with its
+method: the rename goes through `requestSubmit` (which is what actually submits the form) with a trusted click on
+Apply, the mutation spy watches the whole workspace subtree rather than the rail, and each probe says which half
+failed - the write, the repaint, or a throw between them. Six records joined the harness, taking it from the 29
+CB-62a left behind to 35: `:1152` the icon menu's Name field renames the rail button it was opened on, `:1186`
+Begin a Group and the style choices change both the rail and the menu's own checkmarks, `:1206` Reset and Reset
+Toolbar take the rename, the group and the style back, `:1307` View > Lock All Toolbars freezes every rail drag
+and takes the grips away, `:1338` the family handle moves a whole family once the flag is clear, `:1343` the same
+View row unlocks the rails and the pointer drag works again. A probe run first reported 34/34 (51120488220); the
+scoring run is Actions run 51133148213 on `6cc1151f7`, `verdict=GREEN scenarios=35 pass=35 fail=0`, finished
+2026-12-22T18:18:19.089Z with `exceptions`, `consoleErrors` and `apiFailures` all empty.
+
+Register row 72 was scored from that artifact by `scenario-register-row-sync.mjs --only=toolbar-rails-v26 --apply`
+to `VERIFIED 35 0 35+0-35`, the 29-scenario CB-62a claim kept as "Previously:", after `CB53_SYNC_CONTROL=1` refused
+its 7 planted falsifications. `line5-closure-census.mjs` had its pin moved 29 -> 35 in the same unit and is GREEN,
+with `LINE5_CENSUS_CONTROL=1` refusing its 6 falsifications first; the census's toolbar dispositions come from
+`toolbar-verdicts.tsv`, which this unit did not touch, so the flip described below cannot quiet it.
+
+The verdict table then had to stop describing the old head. 30 rows of
+`docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv` named run 51120027668 / `ffcdb1b49` / "29
+observations"; the anchor sweep (`D:/Temp/cb61-verdict-repin.py`, counts pinned at 16 + 14 + 1 across exactly those
+30 rows, `unmapped_legs=0`) re-pinned them to 51133148213 / `6cc1151f7` / "35 observations" and re-derived 68
+`path:line` legs from the difflib alignment of `ffcdb1b49` against this tree, both named legs and the chained ones
+(`/ :523`, `, :759`, `and :867`). The committed checker, given the seven files this unit moved lines in, reports
+`rows_scanned=30 legs_checked=85 legs_moved=34 shape_changed_rows=2 bad=0`, and `--plant` shows it refusing a leg
+shifted by three lines and a range whose end was dropped. The two shape-changed rows are the ones this unit
+rewrote rather than swept, so their cites were read off `HEAD` line by line: `workspace-desktop-shell.ts:431`,
+`:586`, `:1682-1687`, `:1146-1149`, `main.ts:3566-3576`, `workspace-toolbar-view.ts:367`/`:646-647`/`:711-713` and
+the six harness `record()` lines above. Row 184 ("Lock toolbars in position", p.49) moves PARTIAL -> MATCH on that
+witness; row 187 ("Customize a toolbar icon", p.50) stays PARTIAL, and the sentence that used to say "no browser
+observation records a style, group or rename change" now names the three records that do and leaves open only the
+per-icon Reset that restores the label, which is CB-63. One leg the sweep could not reach was fixed by hand:
+"handled at :642-646", whose prefix is neither of the two chain forms, so it sat at its `ffcdb1b49` value while
+the code under it moved to :646-647. Fourteen sibling rows still described the 28 observations on `58bc5f3a6` as
+"that set without the CB-62a row"; they now say without the CB-62a *and CB-61* rows, which is what the arithmetic
+of 28/29/35 actually says.
+
+Gates on this tree, run from `apps/web`: `tsc --noEmit -p tsconfig.json` and `-p tsconfig.test.json` both clean,
+`src/workspace-toolbar-rails.test.ts` + `src/workspace-toolbars.test.ts` green at 32/32, and the five instrument
+legs green at 77/77. The branch was rebased onto main `f6a66983e`, which already carries CB-62a's squash, so
+`apps/web` on this head is CB-62a's certified tree plus CB-61's own edits, and the witness ran on exactly that.
+
+What CB-61 does not close: the per-icon Reset that restores style and group is CB-63; first-run visibility for the
+six toolbar families Help marks "not displayed by default" is CB-62b; and Help's five menu-customization procedures
+(`pages.txt:2562-2566`) still ship nothing, which is what the GAP rows on pp.52-54 record.
+
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
@@ -536,6 +694,7 @@ moved main under it, so they are collected here against the tree they were last 
 | #2696 | COV-01 | `bbdf8f26a` | `e400ea0b3` (squash) | `5e2d54b09` | `d0e25f52a3a1` = `e400ea0b3^{tree}` = `merge-tree 5e2d54b09 bbdf8f26a` | 4/4 |
 | #2698 | CB-60 | `72319e7f5` | `364919faf` (squash) | `0a6be81c9` | `4aaa06adac0e` = `364919faf^{tree}` = `merge-tree 0a6be81c9 72319e7f5` | 2/2 |
 | #2703 | WB-01 | `6ab33a41c` | `550fe9ccd` (squash) | `c7fddcb07` | `38eb327aee15` = `550fe9ccd^{tree}` = `merge-tree c7fddcb07 6ab33a41c` | 3/3 |
+| #2717 | CB-62a | `24ed318d7` | `f6a66983e` (squash) | `5302fffe8` | `2912fc6c0` = `f6a66983e^{tree}` = `merge-tree 5302fffe8 24ed318d7` | 7/8 |
 
 CB-58's row was written when its own proof ran and is re-derived here rather than quoted: `git merge-tree --write-tree
 11c283e80 05e2ac3a5` returns `ad5b31f4bd26`, which is the tree `3ea8a896d` landed with, and the squash touches exactly
@@ -606,6 +765,18 @@ transfer put line 3's remaining command-bar and tools work here, so the sequence
 proof written into the journal needs its own merge, and
 its merge needs its own proof, so the sequence has no last element: the next unit that touches line 5 reports its
 proof with the row it moves, and the census — not this table — is the guard that makes an unreported move loud.
+
+CB-62a (#2717) is reported here rather than in its own PR for exactly that reason, and its row is measured on the
+landed tree. Squash `f6a66983e` has the single parent `5302fffe8` — main had moved again since the branch was rebased
+onto `a55495b2b`, carrying #2723 and #2724 — and `git merge-tree --write-tree 5302fffe8 24ed318d7` returns
+`2912fc6c0`, which is the tree that squash carries. Seven of the PR's eight paths land blob-identical to the branch
+head; the eighth is the register, where #2724 appended three HS-003 rows after the branch was cut, so the landed file
+is that union. Row identity survives the union and was read back rather than assumed: on `f6a66983e` the register has
+one `toolbar-rails-v26` row reading `VERIFIED 29 0 29+0-29` against run `51120027668`, and its two neighbours keep
+their own numbers (`thresholds-v26` 17, `toolbars-v26` 15). The code half of the claim is the one that matters for the
+witness: `git diff --name-only ffcdb1b49 f6a66983e -- apps/web` is empty, so the tree Actions 51120027668 booted a
+browser against is the tree that landed. Readbacks on the landed tip, run from `apps/web`: the five instrument legs
+green at 75/75, and `line5-closure-census.mjs` GREEN with `register=116 rows, line-5 verified=23 partial=1`.
 
 ## The witness envelope line 5 leaves behind
 

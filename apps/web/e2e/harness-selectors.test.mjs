@@ -1015,6 +1015,71 @@ test("the grant the browser cannot make is still refused where the driver says i
   }
 });
 
+/**
+ * CB-61's CI witness (Actions run 51110371827) died with "Cannot read properties of undefined (reading
+ * 'evaluate')" at toolbar-rails-v26.mjs:1212, and no local gate saw it: `node --check` parses a call with a
+ * missing argument, and the unit suites never load the harness. The harness had added four calls to the
+ * module-scope helper `railOrder(page)` with the page left out. The same file also carries legitimate bare
+ * calls - railName, railPaint, lockRow, affordances and openViewMenu are closures over `page` - so the rule
+ * keys on the declaration, not on the call: a name bound at module scope with `page` as its first parameter
+ * may never be invoked empty.
+ */
+function barePageHelperCalls(source) {
+  const lines = source.split("\n");
+  const helpers = new Map();
+  const decl = /^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(\s*page\b/gm;
+  let hit;
+  while ((hit = decl.exec(source))) helpers.set(hit[1], true);
+  // A name a harness also binds locally is not provably the module-scope helper, so it is left alone.
+  for (const name of [...helpers.keys()]) {
+    if (new RegExp(`(?:const|let|var)\\s+${name}\\b|\\b${name}\\s*[:=]\\s*(?:async\\s*)?(?:\\(|function)`, "m").test(source)) helpers.delete(name);
+  }
+  const found = [];
+  for (const name of helpers.keys()) {
+    const call = new RegExp(`(^|[^.\\w$])${name}\\s*\\(\\s*\\)`, "g");
+    let c;
+    while ((c = call.exec(source))) {
+      const line = source.slice(0, c.index + c[1].length).split("\n").length;
+      const text = (lines[line - 1] || "").trim();
+      if (/^(?:\/\/|\*|\/\*)/.test(text)) continue;
+      if (new RegExp(`^\\s*(?:export\\s+)?(?:async\\s+)?function\\s+${name}\\b`).test(text)) continue;
+      found.push({ name, line, text: text.slice(0, 90) });
+    }
+  }
+  return found;
+}
+
+test("no witness harness calls a page-taking helper without its page", () => {
+  const offenders = [];
+  for (const [name, source] of harnessSources()) {
+    offenders.push(...barePageHelperCalls(source).map((h) => `${name}:${h.line} ${h.name}()`));
+  }
+  if (offenders.length !== 0) {
+    throw new Error(`page-taking helper invoked without its page: ${offenders.join(", ")}`);
+  }
+});
+
+test("the bare-page-helper scan reads the shape it was written for", () => {
+  const broken = "async function railOrder(page) { return page.evaluate(`x`); }\nconst frozen = await railOrder();\n";
+  const fixed = "async function railOrder(page) { return page.evaluate(`x`); }\nconst frozen = await railOrder(page);\n";
+  if (barePageHelperCalls(broken).length !== 1) throw new Error("the missing-argument shape must be found");
+  if (barePageHelperCalls(fixed).length !== 0) throw new Error("the repaired shape must read clean");
+  // A DOM method call reads as `name()` to a careless scan; only the free call of a module helper is a bug.
+  const domMethod = "async function realDrag(page, a, b) { return a; }\ntrigger.click();\nrow.click();\n";
+  if (barePageHelperCalls(domMethod).length !== 0) throw new Error("a DOM .click() must not read as a bare helper call");
+  // The harness prose names helpers constantly (CB-54 comments say "capture() writes ...").
+  const prose = "async function capture(page, name) { return name; }\n// capture() writes the shot\nconst shot = await capture(page, 'a');\n";
+  if (barePageHelperCalls(prose).length !== 0) throw new Error("a comment must not be scored as a call site");
+  // The legitimate bare calls in toolbar-rails-v26.mjs: closures that already hold the page.
+  const closure = "async function main() {\nconst page = {};\nconst railName = () => page.evaluate(`x`);\nconst now = await railName();\n}\n";
+  if (barePageHelperCalls(closure).length !== 0) throw new Error("a local closure over page must stay clean");
+  // Self-check: the scan must not be vacuous on the real file it exists for.
+  const rails = readFileSync(join(webRoot, "e2e", "toolbar-rails-v26.mjs"), "utf8").replace(/\r\n/g, "\n");
+  if (!rails.includes("async function railOrder(page)")) throw new Error("the rails helper no longer declares page");
+  if (rails.includes("await railOrder()")) throw new Error("the rails harness calls railOrder bare again");
+  if (barePageHelperCalls(rails).length !== 0) throw new Error("the shipped rails harness must read clean");
+});
+
 /* ------------------------------------------------------------------ *
  * Row 92 - the write surface of that same dialog: Add, tick, Save, Delete walked in Chromium by
  * `e2e/security-profile-write-v26.mjs`, and the same two administration routes driven one layer lower by

@@ -10777,30 +10777,32 @@ profile is printed as "Select the profile you want to delete, then click Delete.
 prerequisite on either verb. That is the finding this section turns on, because the refusal the row measured —
 409 `PROFILE_IN_USE` — is served with a citation of its own: `workspace-administration.ts:3716` prints "This
 profile is assigned to users; remove the assignment first (p. 78)." for a sentence p. 78 does not print.
-Searched sentence-wide across all 85 chunks of the guide and all 816 of P6 Professional Help G57535-02
+Searched sentence-wide across all 84 pages of the guide and all 815 of P6 Professional Help G57535-02
 (`docs/reference/help/engineering-v26/P6_PROFESSIONAL_HELP_G57535-02.pdf`, the corpus on disk), no page
 anywhere conditions deleting a profile on assignments it holds, so the in-use rule is booked as a product rule
 and a citation divergence rather than as Help conformance. The same material is mirrored inside G57535-02,
 where Chapter 12 "Administration" occupies pp. 455-503 and its "Managing User Security (P6 Professional Only)"
 section pp. 478-497: "Delete Projects option" sits at p. 488 there and the mirrored prerequisite sentence one
-page later at p. 489. Every number here follows the convention the product's own comments follow — a page's
-form-feed chunk index in `docs/reference/help/<corpus>/pages.txt` plus one, which is how
-`security_profiles.py:96` attributes the Project Access tab to G57530-01 pp. 60 and 77 and G57535-02
-pp. 487-488 — and it is not the number the page prints, because footers restart with each sub-manual: the
-guide's p. 68 box reads "Page 11 of 21" and the mirror's p. 488 box reads "Page 34 of 49". Both numberings are
-kept side by side rather than one silently standing for the other, and row 91's `help_page: 68` and `v26_page:
-488`, read out of the refusal on the wire, both land on the box in their own corpus under the chunk
-convention. One wording divergence is booked rather than smoothed. The harness's own `helpAuthority` block
-prints the served wording — "You must assign these privileges before you can select the marked ones"
-(`workspace-administration.ts:6584`) — under its p. 69 citation, while the printed sentence ends "…before you
-can select this privilege", which is what the pre-existing `tests/test_security_profiles_v26.py:114-115`
-quotes correctly. And Help is silent on two of the things this row measured, so both are booked as product
-facts rather than conformance results: no page states a maximum profile-name length, and no page says *which
-project* an assignment governs.
+page later at p. 489. Every one of those numbers is the reference set's own: `py -3 tools/help_pdf_lookup.py
+page <N> --doc <slug>` is the supported reader named by `docs/reference/help/README.md`, its page 1 is the
+PDF's title page, and `docs` counts these two corpora at 84 and 815 pages — it was run on pp. 68, 69 and 78 of
+the guide and on pp. 455, 478, 488, 489, 497 and 503 of the mirror, and each call returned the sentence quoted
+above. The numbering is not what the page prints, because the footers restart with each sub-manual: the
+guide's p. 68 box reads "Page 11 of 21" and the mirror's p. 488 box reads "Page 34 of 49", so both numberings
+stand side by side here rather than one silently representing the other — which is what a reader needs to know
+to use row 91's `help_page: 68` and `v26_page: 488`, read out of the refusal on the wire and landing on the
+box in their own corpus either way. One wording divergence is booked rather than smoothed. The harness's own
+`helpAuthority` block prints the served wording — "You must assign these privileges before you can select the
+marked ones" (`workspace-administration.ts:6584`) — under its p. 69 citation, while the printed sentence ends
+"…before you can select this privilege", which is what the pre-existing
+`tests/test_security_profiles_v26.py:114-115` quotes correctly. And Help is silent on two of the things this
+row measured, so both are booked as product facts rather than conformance results: no page states a maximum
+profile-name length, and no page says *which project* an assignment governs.
 
-**What lands.** Four paths on one branch. The new harness (675 lines, contract
+**What lands.** Four instruments and this register row, on one branch. The new harness (675 lines, contract
 `cubi-security-profile-write-v26.v1`); the new Python witness (472 lines, 8 tests); a row-92 guard section of
-four tests in `apps/web/e2e/harness-selectors.test.mjs` (1,016 → 1,187 lines); and one appended row in
+four tests in `apps/web/e2e/harness-selectors.test.mjs` (1,016 → 1,187 lines as authored, 1,252 once main's
+65-line rails-guard block is merged alongside it); and one appended row in
 `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`. The harness reuses rows 89-91's boot and noise attribution
 unchanged (`e2e/witness-boot.mjs`, `e2e/preview-e2e.mjs`) and writes its report to
 `artifacts/security-profile-write-v26/`, the directory name the shared CI verdict step looks for.
@@ -10848,13 +10850,18 @@ on. 8. A `viewer` is answered 403 `ADMIN_PERMISSION_DENIED` with no `details` ke
 those 44 as effective — and then cannot delete that profile while it is in use.
 
 **Static instruments.** `py -3 -m pytest tests/test_security_profile_write_surface_v26.py -q` → **8 passed in
-71.80 s**; `node --test e2e/harness-selectors.test.mjs` → **34 tests, 34 pass, 0 fail**; `py -3 -m pytest
-tests/test_e2e_harness_register_census.py -q` → **15 passed**. The census gate fired twice while this row was
-being written, both times correctly: once with `security-profile-write-v26` present as a harness and absent
-from the register, and once when a scratch row-editing script appended a second row instead of replacing the
-first — `rows 117 -> 118`, which is the duplicate-spec assertion in
-`test_register_keeps_its_header_and_column_count` doing its job. The register was rebuilt from git and the
-second script edits a named column in place instead.
+71.80 s**; `node --test e2e/harness-selectors.test.mjs` → **34 tests, 34 pass, 0 fail** as authored and **36
+tests, 36 pass, 0 fail** on the merged tree; `py -3 -m pytest tests/test_e2e_harness_register_census.py -q` →
+15 passed as authored, 20 passed after the merge brings main's five new census cases, where the four
+register-facing suites together answer **75 passed**. The census gate fired twice while this row was being
+written, both times correctly: once with `security-profile-write-v26` present as a harness and absent from the
+register, and once when a scratch row-editing script appended a second row instead of replacing the first —
+`rows 117 -> 118`, which is the duplicate-spec assertion in `test_register_keeps_its_header_and_column_count`
+doing its job. The register was rebuilt from git and the second script edits a named column in place instead.
+Main moved while this row waited — #2710, #2725 and #2729 landed — and the merge that clears the two shared
+files keeps both sides whole rather than re-cutting either: `harness-selectors.test.mjs` is base plus main's
+65 lines plus this row's 171, and the TSV is main's file with this row appended after it, main's blob a
+byte-prefix of each staged result.
 
 **CI witness.** `line5-browser-witness` run `51134042718` (plan job `157912068260`, witness job
 `157912936422`), dispatched against `49bb7091032723b50834277f68e12916de1613ac` — the branch's tested commit,

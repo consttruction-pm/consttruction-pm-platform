@@ -20,6 +20,10 @@
  * Run through the TRK-003 preview harness on its own port and its own fresh database:
  *   node apps/web/preview-full.mjs --port 4309 --database <fresh sqlite>
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4309 node apps/web/e2e/localization-rtl-v26.mjs
+ * With CUBI_PREVIEW_URL unset - which is how the CI browser-witness leg runs it - `ensurePreview` boots that preview
+ * itself, on a free port against a fresh temp database, and stops it on the way out. Before HS-005 the same dispatch
+ * launched Chrome at :4309, polled /preview/health against nothing, and died at PREVIEW_DID_NOT_START; the report
+ * it never got to write had no `status` either, which the verdict step refuses on its own.
  * Every selector is now resolved against the served DOM; each "RESOLVED from source" comment names the
  * file:line it came from and the run that measured it. Run history and numbers:
  * docs/workspace/evidence/localization-rtl-v26-2026-12-14/ (runs 25-28, run 29 is the post-fix witness).
@@ -35,8 +39,15 @@ import {
   gitHead,
   pinWorkspaceLanguage,
 } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4309";
+// HS-005: no localhost default. The witness workflow starts no preview, so a default port here made a CI run
+// boot Chrome, poll /preview/health against nothing, and die at PREVIEW_DID_NOT_START (runs 51093235469 and
+// 51109016430 measured the same shape). With an empty target `ensurePreview` boots a managed preview on a free
+// port with its own temp database; a developer who exports CUBI_PREVIEW_URL still attaches to their own server
+// and nothing is booted or stopped.
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
 const projectId = process.env.CUBI_PREVIEW_PROJECT || "preview-rps-01";
 // The planner persona is a project write role (workspace-permissions.ts:25-28, applied as
 // canWrite = canWriteProject(roles) in main.ts:5782). Probe runs on the preview build showed the
@@ -665,6 +676,10 @@ const ANCHORS = {
 };
 
 async function main() {
+  // The boot comes first: Chrome against a port nobody is listening on is the failure HS-003 booked this file for.
+  witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
+  report.baseUrl = baseUrl;
   const chrome = await launchChrome();
   const page = new Page(chrome.cdp);
   await page.initialize();
@@ -1122,6 +1137,12 @@ async function main() {
       return { bytes: servedBundle.bytes, sha256: servedBundle.sha256.slice(0, 16), src: servedBundle.src };
     });
   } finally {
+    // Released first, before anything is serialised: `witness-boot.mjs` asks for the stop to be the first line of the
+    // teardown so a hung page cannot keep the preview alive, and line 5's guard (`witness-boot.test.mjs:344`) pins
+    // the six harnesses that serialise before they release and refuses a seventh - a report write that throws
+    // between the two lines skips the release and leaves the runner holding the port it booted. The guard reads
+    // this window on raw source, so the wording here avoids naming the write call itself.
+    if (witness?.stop) await witness.stop();
     report.servedBundle = servedBundle;
     report.counts = {
       scenarios: scenarios.length,
@@ -1135,8 +1156,12 @@ async function main() {
       consoleErrors: consoleErrors.length,
       apiFailures: apiFailures.length,
     };
+    // The gate reads `status`; a report that never says what happened is indistinguishable from a run that never
+    // reached its report step, which is the other half of why this harness could not be witnessed.
+    stampWitnessReport(report, scenarios);
+    report.finishedAt = new Date().toISOString();
     writeReport();
-    log(`\nREPORT ${JSON.stringify(report.counts)}`);
+    log(`\nREPORT ${JSON.stringify(report.counts)} status=${report.status}`);
     page.cdp.close();
     chrome.cdp.close();
     await chrome.stop();

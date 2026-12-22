@@ -490,13 +490,17 @@ export function resetFamily(config: ToolbarWorkspaceConfig, familyId: string): T
 }
 
 export function resetAllToolbars(config: ToolbarWorkspaceConfig): ToolbarWorkspaceConfig {
-  // Custom toolbars are user content; a reset restores the predefined families
-  // and keeps custom definitions, emptied rather than deleted.
+  // Help pages.txt:2293-2295 (printed p.18, "Reset toolbars and menus to factory defaults"): "When you
+  // reset toolbars, only P6 Professional toolbars are reset, not custom ones."
+  // A custom toolbar is user content in the fullest sense that sentence allows: Reset All restores every
+  // predefined family to its registry default and leaves a custom family exactly as the user left it -
+  // buttons, separators, style, rail and whether it is displayed. It is neither emptied nor hidden by
+  // the reset, which is what the previous shape did to both.
   const reset = defaultToolbarConfig();
   const custom = config.families.filter((family) => family.custom);
   return {
     locked: false,
-    families: [...reset.families, ...custom.map((family) => ({ ...family, visible: true, buttons: [], separators: [], style: "icon" as ToolbarIconStyle }))],
+    families: [...reset.families, ...custom],
   };
 }
 
@@ -549,6 +553,35 @@ export function familyDisplayName(
 export function familyDefinitionLabel(familyId: string): { en: string; fa: string } {
   const definition = toolbarFamily(familyId);
   return definition ? definition.label : { en: familyId, fa: familyId };
+}
+
+/**
+ * A content signature of everything the rails are built from (CB-61).
+ *
+ * The workspace renderer reuses its mounted windows when a render only moves the selection, and that
+ * incremental path patches rows, the navigation surface and the details pane without rebuilding a rail.
+ * Object identity cannot say whether the user edited a toolbar, because renderApp reads the preference back
+ * from storage on every paint: an untouched preference arrives as a new object each time, and an edited one
+ * would otherwise be indistinguishable from it. This signature covers every field rail markup is derived
+ * from - the lock, each family's rail, visibility, style, name and custom flag, each button's id, visibility
+ * and rename, and the group separators - so an edit always moves it and an untouched preference never does.
+ */
+export function toolbarConfigSignature(config: ToolbarWorkspaceConfig | undefined): string {
+  if (!config) return "";
+  const parts = [config.locked ? "locked" : "free"];
+  for (const family of config.families) {
+    parts.push([
+      family.id,
+      family.rail,
+      family.visible ? "shown" : "hidden",
+      family.style,
+      family.custom ? "custom" : "predefined",
+      family.name ?? "",
+      family.buttons.map((button) => button.id + (button.visible ? "+" : "-") + (button.label ?? "")).join(","),
+      family.separators.join("+"),
+    ].join("~"));
+  }
+  return parts.join("|");
 }
 
 function browserStorage(): PreferenceStorage | null {

@@ -176,11 +176,17 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "resource.assignment.create": "project.write",
     "resource.capacity": "project.read",
     "resource.leveling": "project.schedule",
-    # Both risk tools read the canonical register; ``risk.identify`` additionally reads the
-    # newest stored checker run without starting one, so neither performs a write and both
-    # answer on the grant the Risks window's read path uses.
+    # The two reads answer on the grant the Risks window's read path uses. The two writes carry the
+    # grant the canonical service checks for them: RiskApplicationService._check asks
+    # Permission.PROJECT_WRITE on the write paths (risk_application.py:172), which is what
+    # ``_checked_write_scope`` asks before a proposal is prepared, and the window's own POST/PATCH
+    # /api/projects/<id>/risks routes go through the same service. The write class in the contract
+    # comes from the tool's ``create``/``update`` verb through _SIDE_EFFECT_MAP above, not from a
+    # declaration in this table.
+    "risk.create": "project.write",
     "risk.identify": "project.read",
     "risk.register_read": "project.read",
+    "risk.update": "project.write",
     "schedule.critical_path": "project.read",
     "schedule.health_summary": "project.read",
     # ``schedule.compare`` answers from ComparisonsService, whose every read authorizes the

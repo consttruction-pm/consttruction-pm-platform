@@ -13,6 +13,8 @@ import {
   toolbarCommandsForFamily,
   type ToolbarContext,
 } from "./workspace-toolbar-registry.js";
+import { renderMainWorkspace } from "./workspace-view.js";
+import { createWorkspaceState } from "./workspace-model.js";
 import {
   LEGACY_WORKSPACE_TOOLBAR_KEY,
   createCustomFamily,
@@ -166,7 +168,7 @@ test("a command moves between families and between rails without duplication", (
   assert.equal(familiesForRail(config, "right").some((family) => family.id === "print"), false);
 });
 
-test("per-toolbar and global reset restore defaults while keeping custom definitions", () => {
+test("per-toolbar and global reset restore the predefined toolbars and leave custom ones alone", () => {
   let config = defaultToolbarConfig();
   config = setFamilyVisible(config, "print", false);
   config = setButtonVisible(config, "print", "print.print", false);
@@ -178,13 +180,20 @@ test("per-toolbar and global reset restore defaults while keeping custom definit
 
   const created = createCustomFamily(config, "My checks");
   config = moveButton(created.config, "print.print", "print", created.familyId, 0);
+  // The user hid the custom toolbar before resetting everything.
+  config = setFamilyVisible(config, created.familyId, false);
   config = resetAllToolbars(config);
   assert.equal(findToolbarFamily(config, "print")?.visible, true);
   assert.equal(findToolbarFamily(config, "schedule")?.rail, "right");
   const custom = findToolbarFamily(config, created.familyId);
   assert.ok(custom, "reset preserves the custom toolbar definition");
   assert.equal(custom?.custom, true);
-  assert.deepEqual(custom?.buttons, []);
+  // Help says a custom toolbar is not reset, so the button moved into it survives and the hidden state
+  // survives with it. Both assertions fail against the previous shape, which emptied and re-showed it.
+  assert.deepEqual(custom?.buttons.map((button) => button.id), ["print.print"],
+    "Reset All emptied a custom toolbar, which Help says it must not touch");
+  assert.equal(custom?.visible, false, "Reset All displayed a custom toolbar the user had hidden");
+  assert.equal(findToolbarFamily(config, "print")?.buttons.find((button) => button.id === "print.print")?.visible, true, "the predefined family did not come back with its own buttons");
   assert.equal(config.locked, false);
 
   config = renameCustomFamily(config, created.familyId, "Renamed");
@@ -828,4 +837,102 @@ test("a stored label outside the 80-character budget falls back to the registry 
     "z".repeat(80),
     "the field's own path clips to the 80-character budget it declares",
   );
+});
+// CB-61: Help p.49's tip (pages.txt:2453-2455) says locking toolbars takes the move affordances away
+// from each toolbar. The rails already refuse every drag while the flag is set (workspace-toolbar-view.ts
+// guards on session.config.locked in all four entry points), and this pins that the markup admits it too:
+// no grip and no family handle on either rail, while the rest of the customization surface stays. The
+// same command unlocks (pages.txt:2452), which is why the assertions run against the two flags rather
+// than against a toggle.
+test("locking the toolbars removes every grip and family handle from the rails", () => {
+  const session = (locked: boolean) => ({
+    config: setToolbarsLocked(defaultToolbarConfig(), locked),
+    context: context(),
+    translate: (english: string) => english,
+    onChange: () => {},
+    direction: "ltr" as const,
+  });
+  const render = (locked: boolean) => renderToolbarRails({} as HTMLElement, session(locked));
+  const count = (markup: string, needle: string) => markup.split(needle).length - 1;
+  const free = render(false);
+  const held = render(true);
+
+  assert.ok(count(free.right, "data-tool-grip") > 0, "an unlocked rail paints its per-button grips");
+  assert.equal(count(free.right, "data-tool-family-handle"), 18, "each of the eighteen right families carries its move handle");
+  assert.equal(count(free.left, "data-tool-family-handle"), 6, "and so does each of the six left families");
+
+  assert.equal(count(held.right, "data-tool-grip"), 0, "a locked toolbar loses its grips (pages.txt:2453-2455)");
+  assert.equal(count(held.right, "data-tool-family-handle"), 0, "the family handles go with them");
+  assert.equal(count(held.left, "data-tool-grip"), 0, "the flag is global, so the left rail locks too");
+  assert.equal(count(held.left, "data-tool-family-handle"), 0, "and loses its handles with it");
+
+  // CB-61 nearly shipped a prose comment written inside renderButton's template literal, which
+  // reaches the browser as button text and broke the rail menu in CI. Markup may not carry comment
+  // prose or Help quotations into the DOM, in either lock state.
+  for (const [rail, markup] of [
+    ["unlocked right", free.right], ["unlocked left", free.left],
+    ["locked right", held.right], ["locked left", held.left],
+  ] as const) {
+    assert.ok(!/\/\/ CB-/.test(markup), `${rail} rail renders comment prose into its markup`);
+    assert.ok(!/Help pages\.txt/.test(markup), `${rail} rail renders Help prose into its markup`);
+  }
+
+  assert.equal(
+    count(held.right, "data-tool-add-remove"),
+    count(free.right, "data-tool-add-remove"),
+    "Help locks positions, not customization: Add or Remove stays available",
+  );
+  assert.equal(
+    count(held.right, "data-tool-family="),
+    count(free.right, "data-tool-family="),
+    "the families themselves still render while locked",
+  );
+});
+
+function fakeWorkspaceHost() {
+  return {
+    innerHTML: "",
+    hidden: false,
+    dataset: {} as Record<string, string>,
+    classList: { toggle: () => {}, contains: () => false },
+    setAttribute: () => {},
+    removeAttribute: () => {},
+    getAttribute: () => null,
+    hasAttribute: () => false,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    appendChild: () => {},
+  };
+}
+
+test("a toolbar edit repaints the rails even when the same render carries a selection change", () => {
+  // CB-61. The rail markup was already correct and so was the stored document; what the browser witness could
+  // not get was the repaint, because the render that carried the rename also carried a selection change and
+  // took the incremental branch. This row drives that branch directly.
+  const state = createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en");
+  const before = renameButton(defaultToolbarConfig(), "layout", "layout.columns", "Before Name");
+  const after = renameButton(defaultToolbarConfig(), "layout", "layout.columns", "After Name");
+  const host = fakeWorkspaceHost();
+  renderMainWorkspace(host as unknown as HTMLElement, state, { toolbarConfig: before, onToolbarConfigChange: () => {} });
+  assert.match(host.innerHTML, /aria-label="Before Name"/, "the rail did not paint the stored rename at all");
+  const painted = host.innerHTML;
+
+  // The bug's shape: the same edit, but this render also moves the selected activity.
+  renderMainWorkspace(host as unknown as HTMLElement, { ...state, selectedActivityId: "A-1" }, { toolbarConfig: after, onToolbarConfigChange: () => {} });
+  assert.match(host.innerHTML, /aria-label="After Name"/, "the rails kept a stale label because only the selection changed in this render");
+  assert.ok(!host.innerHTML.includes("Before Name"), "the renamed label survived the repaint");
+  assert.notEqual(host.innerHTML, painted, "the rail repaint was a no-op");
+});
+
+test("an untouched toolbar preference does not force a workspace rebuild on a selection change", () => {
+  // The other half of CB-61: the guard may not turn every paint into a rebuild. The preference is read back as
+  // a fresh object on every render, so a signature - not identity - is what keeps the fast path alive.
+  const state = createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en");
+  const config = renameButton(defaultToolbarConfig(), "layout", "layout.columns", "Steady Name");
+  const host = fakeWorkspaceHost();
+  renderMainWorkspace(host as unknown as HTMLElement, state, { toolbarConfig: config, onToolbarConfigChange: () => {} });
+  const painted = host.innerHTML;
+  renderMainWorkspace(host as unknown as HTMLElement, { ...state, selectedActivityId: "A-1" }, { toolbarConfig: JSON.parse(JSON.stringify(config)), onToolbarConfigChange: () => {} });
+  assert.equal(host.innerHTML, painted, "an unchanged toolbar preference in a different object forced a full rebuild");
 });
