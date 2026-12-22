@@ -80,6 +80,20 @@ const HARNESS = [
   // files it walks had since moved past. New row, same rule as WS-009: the row is created empty and this sync
   // writes its status and counters out of the downloaded artifact, so the VERIFIED claim is the artifact's.
   "workspace-theme-contrast-v26",
+  // ACT-group: five rows the register had carried since 2026-12-02/03 at "0+1-1" or "1+1-2" on evidence
+  // "spec re-run (isolated runtime)" (schedule-check since 2026-12-15 on a local evidence dir), while the
+  // harnesses declare 11 / 14 / 6 / 5 / 9 / 6 real `await scenario(...)` bodies - plus edit-find-v26, which had
+  // no row at all and arrives as a new harness under the WS-009/WS-010 rule: created empty, scored here, so the
+  // VERIFIED claim is still the artifact's. Listing them is what makes a CI artifact able to re-score them:
+  // pickReports() matches a JSON to a harness only through this list, so an unlisted spec is skipped quietly,
+  // which is the silent-no-op failure mode the plan job was built to refuse. Each is witnessed on a
+  // main-reachable head, so the row it writes names a commit that exists on main.
+  "activity-columns-v26",
+  "activity-filters-v26",
+  "activity-wbs-band-v26",
+  "activity-table-font-v26",
+  "edit-find-v26",
+  "schedule-check-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 

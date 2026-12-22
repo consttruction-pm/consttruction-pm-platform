@@ -60,8 +60,8 @@ const EXPECT = {
     statuses: { MATCH: 84, PARTIAL: 27, GAP: 16, ENTERPRISE_SCOPE: 6, DOCUMENTED_DIVERGENCE: 5, P6_DESKTOP_ONLY: 1 },
   },
   // The harness rows line 5 made CI-attestable (the six CB-53 conversions, the three CB-52 re-scores, the two
-  // CB-55 conversions and the two CB-58 conversions) plus the one line-5 product row that is PARTIAL by design
-  // rather than by a red witness.
+  // CB-55 conversions, the two CB-58 conversions, the WS-009/WS-010 new harnesses and the six ACT-group rows)
+  // plus the one line-5 product row that is PARTIAL by design rather than by a red witness.
   register: {
     verified: {
       "toolbars-v26": "15", "gantt-fit-v26": "10", "gantt-scroll-sync-v26": "12", "gantt-options-v26": "18",
@@ -79,6 +79,12 @@ const EXPECT = {
       // WS-010: the six-skin served contrast walk, which had never left line 3's local scan. Nine dispatches,
       // six product repairs, and the pin is the scenario count the green artifact recorded on d3a43dfdf.
       "workspace-theme-contrast-v26": "12",
+      // ACT-group: five rows that sat at "VERIFIED" on a 2026-12-02/03 hand re-run (or, for schedule-check, on a
+      // 2026-12-15 local browser evidence dir) while their harnesses declared far more scenarios than the row
+      // recorded, plus edit-find, which had no row at all. Each pin is the scenario count that row's own CI
+      // artifact stamped on 8673de2ee, so a re-run that loses a scenario is this file going red.
+      "activity-columns-v26": "11", "activity-filters-v26": "14", "activity-wbs-band-v26": "6",
+      "activity-table-font-v26": "5", "edit-find-v26": "9", "schedule-check-v26": "6",
     },
     partial: { "monitor-thresholds-v26": "docs/workspace/evidence/monitor-thresholds-v26-2026-12-16" },
     zeroScenario: ["activity-details-behavior-v26", "workspace-visual-acceptance-v26"],
