@@ -741,7 +741,7 @@ validation. The gateway's `write` class is derived from the tools' own `create`/
 asserted from this table.
 
 An accepted answer is the register's own row inside an eleven-key envelope
-([ai_action_risk_tools.py:1671-1692](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1671)): `contract_version`, `kind`,
+([ai_action_risk_tools.py:1671-1693](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1671)): `contract_version`, `kind`,
 `register_contract`, `scope`, `risk`, `derived_by_register`, `read_back`, `writes_performed`,
 `status_transitions`, `help_basis`, `provenance` (`service`, `service_contract`, `actor_id`,
 `idempotency_key`). The `risk` object is the canonical API's serialization, seventeen fields plus its own
@@ -749,8 +749,8 @@ An accepted answer is the register's own row inside an eleven-key envelope
 appear there and are also named by `derived_by_register` as the register's arithmetic rather than the
 assistant's; `read_back` reports the revision the row landed on. An update adds five keys to the envelope
 (`fields_written`, `revision_before`, `revision_after`, `reason`, `unchanged_fields`, at
-[:1957-1963](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1957)) and a create adds two (`fields_written`,
-`idempotency_key_source`, at [:1794-1796](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1794)); on an update
+[:1957-1963](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1957)) and a create adds three (`fields_written`, `idempotency_key_source` and
+`revision_after`, at [:1794-1798](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1794)); on an update
 `fields_written` is the patch the caller named, and `unchanged_fields` is its complement inside
 `RISK_PATCH_FIELDS` — thirteen patchable fields, `RISK_CREATE_FIELDS` being those thirteen plus
 `risk_id` — which is what `test_a_rating_patch_reaches_the_row_it_was_read_for` asserts against the row it
