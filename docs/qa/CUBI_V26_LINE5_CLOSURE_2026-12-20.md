@@ -457,8 +457,13 @@ No row in the batch is graded from the Help prose alone. Each cell names the pro
 that carries the behaviour and at least one committed witness for it - either a unit test that the
 web job runs through `npm test` (`apps/web/src/workspace-toolbar-rails.test.ts`, 26 tests, and
 `apps/web/src/workspace-desktop-shell.test.ts`, 87 tests), or a numbered `record()` observation in
-`apps/web/e2e/toolbar-rails-v26.mjs` whose 28-scenario CI run sits in the suite register on a head
-that `git merge-base --is-ancestor 58bc5f3a6 origin/main` confirms is reachable from main. Verdicts:
+`apps/web/e2e/toolbar-rails-v26.mjs`. That harness sits in the suite register on a head that
+`git merge-base --is-ancestor 58bc5f3a6 origin/main` confirms is reachable from main, and this
+batch re-ran it on its own commit: the CI artifact
+`toolbar-rails-v26.mjs-witness-ci-51033365737` (run 51033365737) reports `verdict=GREEN
+status=passed scenarios=28 pass=28 fail=0 gitHead=401221c6c testedCodeSha=401221c6c`, so the
+witness and the rows graded from it came from the tree that carries these 17 rows rather than
+from an earlier batch head. Verdicts:
 three MATCH (`Show or hide toolbars`, `Show or hide toolbar icons`, `Move toolbar icons`), eleven
 PARTIAL, three GAP.
 
@@ -474,8 +479,12 @@ from the procedure: menu items are literals built per render by `getDesktopMenus
 only holds because that entry set is static.
 
 Three divergences found here turn into work rather than into prose. `Lock toolbars in position`
-(p.49) is a Lock/Unlock label swap in the rail menu (`workspace-toolbar-view.ts:363`) rather than a
-checkmarked View-menu row (Help `pages.txt:2436-2437`), and none of the 28 rail observations records
+(p.49) is a rail-menu entry only: `workspace-toolbar-view.ts:363` swaps the label Lock Toolbars /
+Unlock Toolbars with `checked: locked`, and the Customize dialog repeats it at :793, while the
+checkmarked View-menu row Help `pages.txt:2436-2437` names is absent from `getDesktopMenus` (the
+shell's five `lock` matches are a type-lock comment, File-block prose and a `clock` icon), and the
+grips at :106 and :134 keep rendering although Help's tip (:2453-2455) says a locked toolbar loses
+them. None of the 28 rail observations records
 a locked rail refusing a drag even though the four drag entry points do check the flag
 (`workspace-toolbar-view.ts:949`, :1141, :1243, :1249). `Customize a toolbar icon` (p.50) ships
 Help's Name field, three styles and Begin a Group, but only the label has a per-icon reset
@@ -502,8 +511,10 @@ matches its inputs: 974 Help topics"; `line5-closure-census.mjs` is GREEN with i
 is the census re-pin this unit owes since no counted ledger moved; `build-toolbar-parity.mjs --check`
 still reports only the single hand-edited reason string PR #2643 left in the derived table, which
 belongs to the audit line and was reported to it rather than repaired here. `witness-boot.test.mjs`
-is now inside `npm test`, so the web job on this head re-runs the instrument that WB-01 fixed -
-the WB-01 landing row is booked in the table below.
+is now inside `npm test`, but `.github/workflows/web.yml` is path-filtered to `apps/web/**`, so
+this docs-only head does not run that job: the instrument is green on main itself (web run
+51029046806, job 157548053309, `# tests 10  # pass 10  # fail 0`) and re-runs on the next line-5
+PR that touches `apps/web/**` - the WB-01 landing row is booked in the table below.
 
 ## How the line landed
 
