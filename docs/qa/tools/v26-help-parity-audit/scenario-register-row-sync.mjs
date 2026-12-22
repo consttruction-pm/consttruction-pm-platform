@@ -182,6 +182,11 @@ const HARNESS = [
   "activity-box-template-v26",
   "activity-network-options-v26",
   "activity-network-positions-v26",
+  // TRK-002 (line 2): a new harness, so the row was created empty in this same unit and this sync is the
+  // only thing that can score it. Listing the name is what lets --only find its artifact; an unlisted spec
+  // is skipped quietly, which is the failure mode HS-001 built this list to refuse. VERIFIED therefore stays
+  // the downloaded report's claim, never a typed one.
+  "trk002-layout-fields-v26",
   // HS-005b (line 3, witness governance): `localization-rtl-v26.mjs` was converted to the shared witness boot
   // in #2726 and its teardown noise was attributed on this branch, so a CI witness of it is now scoreable. This
   // is that run - 51141562646 on 28124aae9, witnessed on the head the conversion landed on - and the row below is written from

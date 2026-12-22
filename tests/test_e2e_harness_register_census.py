@@ -161,7 +161,7 @@ UNWITNESSABLE_BASELINE = [
 # leg cannot score them however well the browser walks. Measured on `5302fffe8` by the census itself (`unbootable`
 # below), over the 131 `*-v26.mjs` files the workflow discovers. On `5302fffe8`: 97 import `./witness-boot.mjs`,
 # 21 call `startManagedRuntime`, and 13 do neither - this unit converts one of them, so the pinned twelve are what
-# the same walk returns on this head (98 / 21 / 12). Ten of the twelve resolve a literal
+# the same walk returns on the converted head `28124aae9` (98 / 21 / 12; 99 / 21 / 12 once #2729's harness is counted). Ten of the twelve resolve a literal
 # `http://127.0.0.1:<port>` fallback, which is the `PREVIEW_DID_NOT_START` death HS-003 recorded on runs
 # 51093235469, 51109016430, 51084644286 and 51109703421; `schedule-population-v26` falls back to `null` instead.
 # The twelfth is not that shape and is booked separately: `account-password-v26` does start a server, but its own

@@ -695,8 +695,10 @@ def build_ai_action_tools(
         )
 
     if risks is not None:
-        # The risk tools read the same register service the Risks window writes through, so
-        # an assistant answer and a window edit cannot disagree about a rating.
+        # Every risk tool goes through the one register service the Risks window uses, so an
+        # assistant answer and a window edit cannot disagree about a rating. The two writes in the
+        # family are prepared as proposals and never applied here, which is why the family joins the
+        # registry on the same single call as its reads.
         tools.extend(
             build_risk_tools(
                 dependencies=risks,

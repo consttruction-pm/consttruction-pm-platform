@@ -111,9 +111,9 @@ nothing to absorb, which the CI artifact cannot show because its own walk happen
 | `py -m pytest tests/test_e2e_harness_register_census.py tests/test_matrix_row_shape.py tests/test_help_quote_pairing.py` | 34 passed |
 | `py -m pytest tests/test_witness_ci_boot_contract.py tests/test_witness_report_gate_contract.py` | 8 passed |
 | `CB53_SYNC_CONTROL=1` over this artifact | refuses all 7 planted falsifications, writes nothing |
-| register diff | 1 row scored, 117 data rows total |
+| register diff | 1 row scored, 118 data rows total |
 | `UNREGISTERED_BASELINE` | 16 names (was 17 before this row) |
-| section 2.1 date-led rows | 250 before this insertion, 251 after |
+| section 2.1 date-led rows | 251 before this insertion, 252 after |
 
 ## What is and is not claimed
 

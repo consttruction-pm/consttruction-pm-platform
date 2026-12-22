@@ -2764,3 +2764,439 @@ def test_the_cpi_question_keeps_the_read_that_computes_the_index(live_tools: dic
     )
     assert abbreviated.code == "MISSING_PARAMETERS", abbreviated.code
     assert "evm.summary" in abbreviated.reply, abbreviated.reply
+
+
+# ---------------------------------------------------------------------------
+# The risk register's two writes. ``live_tools`` is the shipped 22-id registry, which carries no risk
+# id at all: the family is composed by one call, ``build_risk_tools``, and both of its reads were
+# mounted by an earlier slice that never reached this file. So the four ids are built here over a
+# live ``SQLiteRiskStore`` and merged over that fixture -- the shape the document, audit, knowledge
+# and progress sections already use -- and every figure below is printed over the merged registry.
+# ---------------------------------------------------------------------------
+
+RISK_CREATE_SENTENCES: dict[str, str] = {
+    "fa": "ریسک جدید RK-LOFT را ثبت کن",
+    "en": "add a new risk RK-LOFT to the register",
+    "ar": "أضف خطراً جديداً إلى السجل",
+    "tr": "yeni bir risk ekle",
+    "fr": "ajoute un risque au registre",
+    "de": "neues Risiko im Register anlegen",
+    "es": "registra un nuevo riesgo",
+    "ru": "добавь новый риск в реестر",
+    "zh": "添加一个新风险",
+    "hi": "एक नया जोखिम जोड़ें",
+}
+
+# (what the engine answers, what a clarification names). Printed 2026-12-22 over the merged 26-id
+# registry: five languages reach the write, four answer the analyze read, Arabic asks.
+RISK_CREATE_OUTCOMES: dict[str, tuple[str, str | None]] = {
+    "fa": ("MISSING_PARAMETERS", "risk.create"),
+    "de": ("MISSING_PARAMETERS", "risk.create"),
+    "es": ("MISSING_PARAMETERS", "risk.create"),
+    "ru": ("MISSING_PARAMETERS", "risk.create"),
+    "zh": ("MISSING_PARAMETERS", "risk.create"),
+    "ar": ("AMBIGUOUS", None),
+    "en": ("risk.identify", None),
+    "tr": ("risk.identify", None),
+    "fr": ("risk.identify", None),
+    "hi": ("risk.identify", None),
+}
+
+RISK_UPDATE_SENTENCES: dict[str, str] = {
+    "fa": "ریسک RK-CRANE را ببند",
+    "en": "update risk RK-CRANE impact to 4",
+    "ar": "أغلق الخطر RK-CRANE",
+    "tr": "RK-CRANE riskini kapat",
+    "fr": "clôture le risque RK-CRANE",
+    "de": "Risiko RK-CRANE schließen",
+    "es": "cierra el riesgo RK-CRANE",
+    "ru": "закрой риск RK-CRANE",
+    "zh": "关闭风险 RK-CRANE",
+    "hi": "जोखिम RK-CRANE को बंद करें",
+}
+
+# (code, sentence, status, code-or-command, the options it is offered, in that language or not).
+# Only English puts ``/risk.update`` on the table, and it puts it there against its own read.
+RISK_UPDATE_OUTCOMES: list[tuple[str, str, str, str, tuple[str, ...]]] = [
+    ("en", "update risk RK-CRANE impact to 4", "clarification", "AMBIGUOUS",
+     ("/risk.identify", "/risk.update")),
+    ("fa", RISK_UPDATE_SENTENCES["fa"], "clarification", "AMBIGUOUS",
+     ("/risk.identify", "/risk.register_read")),
+    ("tr", RISK_UPDATE_SENTENCES["tr"], "clarification", "AMBIGUOUS",
+     ("/risk.identify", "/risk.register_read")),
+    ("de", RISK_UPDATE_SENTENCES["de"], "clarification", "AMBIGUOUS",
+     ("/risk.identify", "/risk.register_read")),
+    ("es", RISK_UPDATE_SENTENCES["es"], "clarification", "AMBIGUOUS",
+     ("/risk.identify", "/risk.register_read")),
+    ("ru", RISK_UPDATE_SENTENCES["ru"], "clarification", "AMBIGUOUS",
+     ("/risk.identify", "/risk.register_read")),
+    ("zh", RISK_UPDATE_SENTENCES["zh"], "clarification", "AMBIGUOUS",
+     ("/risk.identify", "/risk.register_read")),
+    ("fr", RISK_UPDATE_SENTENCES["fr"], "resolved", "risk.identify", ()),
+    ("hi", RISK_UPDATE_SENTENCES["hi"], "resolved", "risk.identify", ()),
+    # The Arabic phrase is not read as Arabic: the request comes back tagged ``fa`` and nothing in it
+    # matches any registered command. Identical over the 22-id registry, so the writes did not cause
+    # it, and it is filed here rather than in the gap list because a routing claim about ``ar`` that
+    # never reaches an ``ar`` profile is worth one assertion.
+    ("ar", RISK_UPDATE_SENTENCES["ar"], "clarification", "NO_MATCH", ()),
+]
+
+# Neighbours: what each sentence answered before the writes were mounted, and after.
+RISK_NEIGHBOURS: list[tuple[str, str, str, str | None]] = [
+    ("en", "show the project expenses", "cost.read", None),
+    ("en", "create an activity called concrete pour", "MISSING_PARAMETERS", "activity.create"),
+    ("en", "what risks could delay the project?", "MISSING_PARAMETERS", "activity.update"),
+]
+
+
+@pytest.fixture(scope="module")
+def risk_tools() -> dict:
+    """The four real risk tools, composed by the one call every surface uses."""
+
+    import sqlite3
+
+    from construction_pm.ai_action_activity_tools import (
+        SQLiteAIActionExecutionIdempotencyStore,
+    )
+    from construction_pm.ai_action_risk_tools import (
+        build_risk_dependencies,
+        build_risk_tools,
+    )
+    from construction_pm.application.authorization import default_project_policy
+    from construction_pm.backend_p0.transactions import SQLiteTransactionManager
+    from construction_pm.risk_persistence import SQLiteRiskStore
+
+    connection = sqlite3.connect(":memory:")
+    store = SQLiteRiskStore(connection)
+    store.initialize()
+    tools = build_risk_tools(
+        dependencies=build_risk_dependencies(
+            risk_store=store,
+            transaction_manager=SQLiteTransactionManager(connection),
+            authorization_policy=default_project_policy(),
+        ),
+        idempotency_store=SQLiteAIActionExecutionIdempotencyStore(connection),
+        transaction_manager=SQLiteTransactionManager(connection),
+    )
+    try:
+        yield {tool.tool_name: tool for tool in tools}
+    finally:
+        connection.close()
+
+
+def _risk_winners(risk_tools: dict, live_tools: dict) -> dict[str, str]:
+    """What each family sentence reaches: a command name, or the clarification code."""
+
+    registry = {**live_tools, **risk_tools}
+    winners: dict[str, str] = {}
+    for family, table in (("create", RISK_CREATE_SENTENCES), ("update", RISK_UPDATE_SENTENCES)):
+        for code, sentence in table.items():
+            resolution = resolve_request(
+                sentence, tools=registry, language=code, today="2026-12-22"
+            )
+            winners[f"{family}/{code}"] = (
+                resolution.command.command_name
+                if resolution.command is not None
+                else resolution.code
+            )
+    return winners
+
+
+def test_the_family_is_invisible_until_the_one_call_composes_it(
+    live_tools: dict, risk_tools: dict
+) -> None:
+    assert [name for name in live_tools if name.startswith("risk.")] == [], sorted(live_tools)
+    assert sorted(risk_tools) == [
+        "risk.create",
+        "risk.identify",
+        "risk.register_read",
+        "risk.update",
+    ], sorted(risk_tools)
+    assert len({**live_tools, **risk_tools}) == len(live_tools) + 4
+
+
+def test_the_writes_carry_their_verbs_from_the_registry_action(
+    risk_tools: dict,
+) -> None:
+    # Measured, and it is the reason no vocabulary row was added for this slice: ``tool_signature``
+    # appends ``_VERB_OF_REGISTRY_ACTION[action]`` to every signature (lexicon.py:949), and the risk
+    # tools' own registry actions are ``create`` and ``update``. The ``risk`` concept arrives twice
+    # over as well -- through ``SEGMENT_CONCEPTS`` on the id segment (:944) and through the subject
+    # bonus, which ``_subject_concepts`` derives from the tool NAME (resolver.py:258-264), not from
+    # ``TOOL_HINTS`` or ``TOOL_SUBJECTS`` at all.
+    from construction_pm.intelligence.language import tool_signature
+
+    create = tool_signature(risk_tools["risk.create"])
+    update = tool_signature(risk_tools["risk.update"])
+    assert create.action == "create" and "create" in create.verbs, create
+    assert update.action == "update" and "update" in update.verbs, update
+    assert "risk" in create.concepts and "risk" in update.concepts, (create.concepts, update.concepts)
+    assert risk_tools["risk.create"].requires_human_approval is True
+    assert risk_tools["risk.update"].requires_human_approval is True
+    # The asymmetry that decides four of the ten create sentences: a write demands its whole row and
+    # a read demands nothing, so a tie is broken toward the read by the runnable rule.
+    assert risk_tools["risk.create"].input_schema["required"] == [
+        "risk_id", "title", "category", "probability", "impact", "response_strategy", "owner",
+        "date_identified",
+    ], risk_tools["risk.create"].input_schema["required"]
+    assert risk_tools["risk.update"].input_schema["required"] == [
+        "risk_id", "expected_revision"
+    ], risk_tools["risk.update"].input_schema["required"]
+    assert risk_tools["risk.identify"].input_schema.get("required") is None
+    assert risk_tools["risk.register_read"].input_schema.get("required") is None
+
+
+def test_a_hint_row_for_the_writes_would_change_nothing(
+    live_tools: dict, risk_tools: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The mutant this file owes its own rule. A ``TOOL_HINTS`` row for each write was drafted for this
+    # slice and removed, because over all twenty family sentences it changed no score outcome: the
+    # verbs and the concept are already derived, as the test above measures. Running the mutant here
+    # is what turns "we think the row is redundant" into a claim a later reader can re-run -- and it
+    # is deliberately the *inverse* of ``test_all_three_annotations_carry_the_expense_routing``, which
+    # exists because that slice's rows are not redundant.
+    #
+    # ``TOOL_HINTS`` needs no double patch: the resolver's import block (resolver.py:34-42) binds
+    # ``TOOL_SUBJECTS`` but not the hints, so ``tool_signature`` is the only reader and the lexicon
+    # attribute is the live binding. ``_rebuild_lexicon_caches`` is still called for the sixth table,
+    # ``resolver._SUBJECT_CACHE``, so no figure below can be a warm cache rather than a measurement.
+    from construction_pm.intelligence.language import lexicon
+
+    published = _risk_winners(risk_tools, live_tools)
+    assert set(published) == {
+        f"{family}/{code}" for family, table in (
+            ("create", RISK_CREATE_SENTENCES), ("update", RISK_UPDATE_SENTENCES)) for code in table
+    }, published
+
+    monkeypatch.setattr(
+        lexicon,
+        "TOOL_HINTS",
+        {
+            **lexicon.TOOL_HINTS,
+            "risk.create": ("create", ("risk",)),
+            "risk.update": ("update", ("risk",)),
+        },
+    )
+    _rebuild_lexicon_caches(monkeypatch)
+    assert len(lexicon.TOOL_HINTS) == 52, len(lexicon.TOOL_HINTS)
+    assert _risk_winners(risk_tools, live_tools) == published
+    monkeypatch.undo()
+    assert len(lexicon.TOOL_HINTS) == 50, len(lexicon.TOOL_HINTS)
+    assert _risk_winners(risk_tools, live_tools) == published
+
+
+@pytest.mark.parametrize("code", sorted(RISK_CREATE_SENTENCES))
+def test_the_create_write_is_the_command_the_register_asks_for(
+    code: str, live_tools: dict, risk_tools: dict
+) -> None:
+    wanted, named = RISK_CREATE_OUTCOMES[code]
+    registry = {**live_tools, **risk_tools}
+    resolution = resolve_request(
+        RISK_CREATE_SENTENCES[code], tools=registry, language=code, today="2026-12-22"
+    )
+    winner = (
+        resolution.command.command_name if resolution.command is not None else resolution.code
+    )
+    assert winner == wanted, (code, winner, resolution.reply, resolution.options)
+    if named is None:
+        return
+    # Five languages get the write far enough to be asked for its fields, in their own language, and
+    # the fields named are the register's own required list -- not a paraphrase of it.
+    assert resolution.status == "clarification", (code, resolution.status)
+    assert named in resolution.reply, (code, resolution.reply)
+    assert resolution.missing is not None
+    stated = set(resolution.missing)
+    assert stated <= set(risk_tools["risk.create"].input_schema["required"]), (code, stated)
+    if code == "fa":
+        # «RK-LOFT» is in the sentence, so the id is not asked for. Everything else is.
+        assert "risk_id" not in stated, (code, stated)
+        assert stated == {"category", "date_identified", "impact", "owner", "probability",
+                          "response_strategy", "title"}, (code, stated)
+    else:
+        assert stated == set(risk_tools["risk.create"].input_schema["required"]), (code, stated)
+
+
+@pytest.mark.parametrize("code", ["en", "tr", "fr", "hi"])
+def test_an_english_shaped_create_sentence_answers_the_analyze_read(
+    code: str, live_tools: dict, risk_tools: dict
+) -> None:
+    # The measured gap, filed as a witness rather than smoothed over. ``risk`` is itself an ``analyze``
+    # cue in ``ACTION_TERMS``, so ``risk.identify`` scores the same 27 as ``risk.create`` on "add a new
+    # risk RK-LOFT to the register" (English, Turkish, French and Hindi reach that tie). A tie is then
+    # decided by which candidate can run: the read requires nothing, the write requires eight fields,
+    # so ``runnable`` holds exactly the read and the write is dropped without a question
+    # (resolver.py:812-835). The register is still reachable -- Persian, German, Spanish, Russian and
+    # Chinese all get the clarification above -- but an English user is handed a risk analysis they did
+    # not ask for. The repair is an engine decision about parameter satisfaction, not another
+    # vocabulary row, and it is recorded as a follow-up unit in the roadmap rather than attempted here.
+    registry = {**live_tools, **risk_tools}
+    resolution = resolve_request(
+        RISK_CREATE_SENTENCES[code], tools=registry, language=code, today="2026-12-22"
+    )
+    assert resolution.status == "resolved", (code, resolution.code, resolution.reply)
+    assert resolution.command.command_name == "risk.identify", resolution.command
+    assert resolution.command.payload["domains"] == ("schedule", "cost", "resource", "quality")
+    assert not [option for option in (resolution.options or ()) if "risk.create" in option]
+
+
+@pytest.mark.parametrize(
+    ("code", "sentence", "status", "winner", "options"),
+    RISK_UPDATE_OUTCOMES,
+    ids=lambda value: str(value)[:34],
+)
+def test_the_update_write_is_offered_only_where_the_sentence_names_a_field(
+    code: str, sentence: str, status: str, winner: str, options: tuple[str, ...],
+    live_tools: dict, risk_tools: dict,
+) -> None:
+    registry = {**live_tools, **risk_tools}
+    resolution = resolve_request(sentence, tools=registry, language=code, today="2026-12-22")
+    assert resolution.status == status, (code, resolution.status, resolution.reply)
+    got = (
+        resolution.command.command_name if resolution.command is not None else resolution.code
+    )
+    assert got == winner, (code, got, resolution.options, resolution.reply)
+    assert tuple(resolution.options or ()) == options, (code, resolution.options)
+
+
+def test_the_word_close_belongs_to_the_family_no_yet(live_tools: dict, risk_tools: dict) -> None:
+    # Nine of the ten update phrases say "close", and ``close`` is not an ``update`` cue anywhere in
+    # the lexicon, so ``risk.update`` is not offered for it in any language. English, French and Hindi
+    # resolve to the analyze read; the other six ask between the two reads. Recorded as the family's
+    # own gap, with the count stated so a later vocabulary change has to move it.
+    registry = {**live_tools, **risk_tools}
+    answered = {}
+    for code, sentence in RISK_UPDATE_SENTENCES.items():
+        if code == "en":
+            continue
+        resolution = resolve_request(sentence, tools=registry, language=code, today="2026-12-22")
+        answered[code] = (
+            resolution.command.command_name if resolution.command is not None else resolution.code
+        )
+        assert "/risk.update" not in (resolution.options or ()), (code, resolution.options)
+    assert answered == {
+        "fa": "AMBIGUOUS", "ar": "NO_MATCH", "tr": "AMBIGUOUS", "fr": "risk.identify",
+        "de": "AMBIGUOUS", "es": "AMBIGUOUS", "ru": "AMBIGUOUS", "zh": "AMBIGUOUS",
+        "hi": "risk.identify",
+    }, answered
+    plain = resolve_request(
+        "close risk RK-CRANE", tools=registry, language="en", today="2026-12-22"
+    )
+    assert plain.command is not None and plain.command.command_name == "risk.identify", plain.reply
+
+
+def test_a_caller_that_refuses_mutations_is_never_offered_the_write(
+    live_tools: dict, risk_tools: dict
+) -> None:
+    # ``allow_mutations`` is the engine's own gate over ``requires_human_approval``: the filter sits in
+    # ``_candidates`` and drops the two write ids outright. Measured consequence -- the five languages
+    # whose only candidate was the write now answer NO_MATCH instead of inventing a read, and the four
+    # that were already tied with ``risk.identify`` keep answering it.
+    registry = {**live_tools, **risk_tools}
+    for code, sentence in RISK_CREATE_SENTENCES.items():
+        resolution = resolve_request(
+            sentence, tools=registry, language=code, today="2026-12-22", allow_mutations=False
+        )
+        named = {
+            resolution.command.command_name if resolution.command is not None else resolution.code
+        } | set(resolution.options or ())
+        assert not {"risk.create", "risk.update"} & {n.lstrip("/") for n in named}, (
+            code, resolution.reply, resolution.options
+        )
+        assert "risk.create" not in resolution.reply, (code, resolution.reply)
+    refused = resolve_request(
+        RISK_CREATE_SENTENCES["fa"], tools=registry, language="fa", today="2026-12-22",
+        allow_mutations=False,
+    )
+    assert refused.code == "NO_MATCH", (refused.code, refused.reply)
+    kept = resolve_request(
+        RISK_CREATE_SENTENCES["en"], tools=registry, language="en", today="2026-12-22",
+        allow_mutations=False,
+    )
+    assert kept.command.command_name == "risk.identify", kept.reply
+
+
+def test_the_update_write_joins_the_english_ambiguity_it_is_offered_in(
+    live_tools: dict, risk_tools: dict
+) -> None:
+    # Both halves of one measurement. English is the one language whose update sentence states a
+    # field ("impact to 4"), and ``risk.update`` needs only ``risk_id`` and ``expected_revision``: the
+    # sentence supplies the id and the patch, so both candidates are runnable and the engine asks
+    # rather than guessing. Refusing mutations removes the tie and the same sentence resolves to the
+    # read -- which is what proves the write, not a wording accident, put the question there.
+    registry = {**live_tools, **risk_tools}
+    sentence = "update risk RK-CRANE impact to 4"
+    offered = resolve_request(sentence, tools=registry, language="en", today="2026-12-22")
+    assert offered.code == "AMBIGUOUS", offered.code
+    assert tuple(offered.options) == ("/risk.identify", "/risk.update"), offered.options
+    assert "risk.create" not in offered.reply, offered.reply
+    without = resolve_request(
+        sentence, tools=registry, language="en", today="2026-12-22", allow_mutations=False
+    )
+    assert without.status == "resolved", (without.code, without.reply)
+    assert without.command.command_name == "risk.identify", without.command
+
+
+@pytest.mark.parametrize(
+    ("code", "sentence", "wanted", "named"), RISK_NEIGHBOURS, ids=lambda value: str(value)[:34]
+)
+def test_the_risk_writes_leave_other_questions_with_their_own_tools(
+    code: str, sentence: str, wanted: str, named: str | None, live_tools: dict, risk_tools: dict
+) -> None:
+    registry = {**live_tools, **risk_tools}
+    resolution = resolve_request(sentence, tools=registry, language=code, today="2026-12-22")
+    winner = (
+        resolution.command.command_name if resolution.command is not None else resolution.code
+    )
+    assert winner == wanted, (code, sentence, winner, resolution.reply)
+    # Every one of the three answers the 22-id registry gave as well, so the writes moved nothing
+    # here; the third line is the sentence this family would like to own and does not.
+    alone = resolve_request(sentence, tools=live_tools, language=code, today="2026-12-22")
+    assert (
+        alone.command.command_name if alone.command is not None else alone.code
+    ) == wanted, (code, sentence, alone.reply)
+    if named:
+        assert named in resolution.reply, (sentence, resolution.reply)
+    for idling in ("risk.create", "risk.update"):
+        assert f"/{idling}" not in (resolution.options or ()), (sentence, resolution.options)
+        assert idling not in resolution.reply, (sentence, resolution.reply)
+
+
+def test_the_two_read_sentences_the_writes_do_move(live_tools: dict, risk_tools: dict) -> None:
+    # Honest accounting for the family's side effects, both printed live over this fixture.
+    #
+    # "change the response owner of RK-CRANE" was a three-way tie between the registry's own updates
+    # before the slice and is a three-way tie with one of them now: ``/risk.update`` joins the list.
+    # That is the write doing its job -- a field of the register named in words the register owns.
+    #
+    # "show the risk register" is the cost. Before the family it answered ``schedule.health_summary``,
+    # which is wrong twice over; after it, three risk ids tie at 27 and the engine asks the user to
+    # choose. Asking is better than a wrong command, and neither is the read: ``risk.register_read``
+    # requires nothing, so the runnable rule cannot separate it from ``risk.identify``, and the
+    # write's presence makes the question wider rather than answering it. The same tie-break the
+    # create gap needs, and it is filed as one follow-up unit for both.
+    registry = {**live_tools, **risk_tools}
+    owner = resolve_request(
+        "change the response owner of RK-CRANE", tools=registry, language="en", today="2026-12-22"
+    )
+    assert owner.code == "AMBIGUOUS", owner.code
+    assert tuple(owner.options) == ("/activity.update", "/relationship.update", "/risk.update"), (
+        owner.options
+    )
+    before = resolve_request(
+        "change the response owner of RK-CRANE", tools=live_tools, language="en", today="2026-12-22"
+    )
+    assert tuple(before.options) == ("/activity.update", "/relationship.update"), before.options
+
+    show = resolve_request(
+        "show the risk register", tools=registry, language="en", today="2026-12-22"
+    )
+    assert show.code == "AMBIGUOUS", show.code
+    assert tuple(show.options) == ("/risk.create", "/risk.identify", "/risk.register_read"), (
+        show.options
+    )
+    earlier = resolve_request(
+        "show the risk register", tools=live_tools, language="en", today="2026-12-22"
+    )
+    assert earlier.status == "resolved" and earlier.command.command_name == (
+        "schedule.health_summary"
+    ), earlier.reply

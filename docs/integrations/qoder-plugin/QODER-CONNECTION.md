@@ -244,15 +244,20 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    `cubi/project_select` with `revision_id`); without it the refusal is
    `GATEWAY_REVISION_REQUIRED`, which is correct behaviour but is a usability cliff for the plugin.
 5. **What Qoder discovers is the connector's surface, not the assistant's.** The connector now
-   registers 55 capabilities: the 26 `form_*` tools, `project.comparison`, the seven `report.*`
-   ids added when the report family was composed into `mcp_server_cli.main()`, the 13
-   capability-family ids of
+   registers 57 capabilities, a figure its own boot line prints rather than one counted off a table:
+   the 26 `form_*` tools, `project.comparison`, the seven `report.*` ids added when the report family
+   was composed into `mcp_server_cli.main()`, the 15 capability-family ids of
    [ASSISTANT_TOOL_REGISTRY.md Table E](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md)
    (`compliance.*`, `risk.*`, `coaching.*`, `procurement.*`, `team.*`), the three
    Work Products and Documents reads (`document.search`, `document.read`, `document.version`),
    the central audit history read (`audit.read`), the three knowledge corpus reads
    (`knowledge.search`, `knowledge.read`, `knowledge.ask`) added 2026-12-20, and the cost roll-up read
-   (`cost.read`) added 2026-12-22 — the first Table E id since the knowledge family to reach this surface.
+   (`cost.read`) added 2026-12-22 — the first Table E id since the knowledge family to reach this surface —
+   plus `risk.create` and `risk.update`, mounted the same day, which take that family's share from 13 to
+   **15** and join `report.run` as the only writes this surface carries outside the form tools; the bucket
+   split above is the census the same boot prints (`TableE-families 15`, `form_* 26`, `report.* 7`,
+   `document.* 3`, `knowledge.* 3`, `audit.read`, `cost.read`, `project.comparison` — 57 together), and its
+   `side_effect` census reads nine writes of 57, six of them `form_*`.
    The Update Progress and
    Tracking reads (`progress.read`, `tracking.read`, added 2026-12-21) are **not** among them and the
    connector booted 54 on that slice's tree: `mcp_server_cli.main()` hands `build_ai_action_tools` no `progress`
@@ -318,7 +323,13 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    `cost.read` rides the same two bundles for the same reason — its canonical permission is
    `project.read` ([qoder_capability_registration.py:89](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/qoder_capability_registration.py#L89)),
    which `authorization.py:192` and `:199` both carry — so this slice's arithmetic reads **52 of 55** and
-   **48 of 55**, and it is still arithmetic rather than a discovery run.
+   **48 of 55**, and it is still arithmetic rather than a discovery run. The risk register's two writes
+   move that pair on one side only: their canonical permission is `project.write`
+   ([qoder_capability_registration.py:186 and :189](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/qoder_capability_registration.py#L186)), which the
+   write bundle carries (`authorization.py:200`) and the read bundle does not (`:190-196`), so a
+   write-level member discovers **54 of 57** while a read-level member stays at **48 of 57** — the
+   denominator up, the numerator not, which is the arithmetic shape of a capability withheld rather than
+   a capability absent. Same caveat as the line above it: arithmetic, not a discovery run.
    The schedule, calendar and global-change tools — the remainder of
    Table D — still reach the native CUBI assistant and the production composition but not the connector, so a
    Qoder prompt cannot ask for `management.report` today even though the platform can run it.

@@ -772,10 +772,11 @@ def test_the_preview_composition_registers_the_comparison_read(runtime) -> None:
     # ``schedule.compare`` is the one id this slice added to preview, so the total is stated to
     # keep a silently missing family from passing as "the composition changed". The number is a
     # snapshot of the whole catalog rather than of this family, which is why it moves: ``cost.read``
-    # is the first id after this slice to be mounted on preview, and the booted catalog answers 63.
+    # took it to 63 and the risk register's two writes take it to 65, because one call composes the
+    # whole family and ``build_risk_tools`` now returns four tools where it returned two.
     # The family's own claim stays the presence assertion above, which no later family can satisfy by
     # accident.
-    assert len(names) == 63, sorted(names)
+    assert len(names) == 65, sorted(names)
 
 
 def test_the_window_mount_and_the_read_are_one_object(runtime) -> None:
