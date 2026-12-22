@@ -1074,44 +1074,17 @@ async function main() {
     })()`);
     const beforePaint = await railPaint();
     assert(beforePaint && beforePaint.grip && beforePaint.separators >= 0, "the layout rail is not rendering the witnessed button");
-    // Four runs (51065409183, 51067752697, 51076587924, 51079893608) reported the same thing, and the local
-    // chain - renameButton -> writeToolbarConfig -> readToolbarConfig -> renderToolbarRails - does paint the
-    // typed name, so what is left is whether the browser repaints the workspace host at all after Apply. The
-    // stamp marks the exact node the harness read before the click, and the observer counts every rebuild of
-    // #workspace, so the next run names the repaint, the node, and every copy of the button.
+    // CB-61 kept its diagnosis short now that the cause is named. Four runs (51065409183, 51067752697,
+    // 51076587924, 51079893608) and then 51092705228 reported the same pair of facts: the rename is written to
+    // storage, and the painted label never moves. Run 51092705228 added the missing half - the storage write
+    // lands 53ms before a row-and-details patch, with no page error, and the rail node still carries this
+    // stamp - which is the incremental branch in src/workspace-view.ts: a render that carries a selection
+    // change rebuilds the rows and the details pane and never rebuilds a rail. The guard and its two unit
+    // rows are in workspace-toolbar-rails.test.ts; what is left here is the stamp, so a stale paint is named
+    // as the same node the harness read rather than a duplicate of it.
     await page.evaluate(`(() => {
       const witnessed = document.querySelector('[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
       if (witnessed) witnessed.__cb61 = "pre";
-      const host = document.getElementById("workspace");
-      window.__cb61Log = [];
-      window.__cb61Err = [];
-      window.addEventListener("error", (event) => {
-        if (window.__cb61Err.length < 8) {
-          window.__cb61Err.push(String(event.message) + " @ " + String(event.filename).split("/").pop() + ":" + event.lineno + " " + String(event.error?.stack ?? "").split(String.fromCharCode(10))[1]?.trim().slice(0, 140));
-        }
-      });
-      window.__cb61Writes = [];
-      const storageProto = Object.getPrototypeOf(localStorage);
-      const originalSetItem = storageProto.setItem;
-      window.__cb61Restore = () => { storageProto.setItem = originalSetItem; return true; };
-      storageProto.setItem = function (key, value) {
-        if (window.__cb61Writes.length < 8) {
-          window.__cb61Writes.push(String(key) + " len" + String(value).length + "@" + Math.round(performance.now()));
-        }
-        return originalSetItem.call(this, key, value);
-      };
-      const seen = document.querySelectorAll("#workspace").length;
-      window.__cb61Hosts = seen;
-      if (host) {
-        const observer = new MutationObserver((records) => {
-          for (const record of records) {
-            if (window.__cb61Log.length < 24) {
-              window.__cb61Log.push("+" + record.addedNodes.length + " in " + (record.target.id || record.target.tagName || "anon") + "@" + Math.round(performance.now()));
-            }
-          }
-        });
-        observer.observe(host, { childList: true, subtree: true });
-      }
       return true;
     })()`);
 
@@ -1162,18 +1135,12 @@ async function main() {
             label: el.getAttribute("aria-label"),
             stamped: el.__cb61 === "pre",
           })),
-          rebuilds: window.__cb61Log ?? null,
-          writes: window.__cb61Writes ?? null,
-          errors: window.__cb61Err ?? null,
-          workspaceHosts: window.__cb61Hosts ?? null,
           familyCopies: document.querySelectorAll('[data-tool-family="layout"]').length,
           dialogs: document.querySelectorAll("dialog").length,
           openDialogs: document.querySelectorAll("dialog[open]").length,
           rails: document.querySelectorAll("[data-tool-rail]").length,
         };
       })()`);
-      // Restore the write spy: the journey keeps running after this probe and must not keep a patched Storage.
-      await page.evaluate(`(() => { window.__cb61Restore?.(); return true; })()`);
       // Help p.50's own gesture is: type the name, press Apply, leave the menu. The rename is claimed
       // from the rail once the popover is dismissed, which is also when a paint deferred behind an
       // open menu would land; the record below keeps which of the two reads first showed it.
