@@ -849,7 +849,9 @@ async function main() {
 
       const puts = preferenceWrites.filter((entry) => entry.method === "PUT").length;
       const gets = preferenceReads.length;
-      assert(puts === 7, `expected seven preferences PUTs (saves in 02/03/04, two refusals in 05, the stale probe and the final save in 06), saw ${puts}: ${JSON.stringify(preferenceWrites)}`);
+      assert(puts === 8, `expected eight preferences PUTs (one save in 02, a save and the over-length probe in 03, one save in 04, two refusals in 05, the stale probe and the final save in 06), saw ${puts}: ${JSON.stringify(preferenceWrites)}`);
+      assert(preferenceWrites.filter((entry) => entry.scenario === "03").length === 2,
+        `the over-length probe is not on the wire: ${JSON.stringify(preferenceWrites.map((e) => `${e.scenario}/${e.method}`))}`);
       assert(gets >= 6, `the row was read back only ${gets} times`);
       assert(otherWrites.length === 0, `something else was written: ${JSON.stringify(otherWrites)}`);
       assert(sessionWrites.every((entry) => /\/(open|close)$/.test(entry.url)),
