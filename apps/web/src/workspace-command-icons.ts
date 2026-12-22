@@ -98,6 +98,10 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   // row runs the same command as view.preferences and carries the same settings glyph.
   "edit.preferences": "settings",
   // View
+  // CB-61: View > Lock All Toolbars (Help p.49, pages.txt:2436-2437) is a fixed row, so it needs
+  // its own glyph; the rail menu button already draws this lock while the flag is set ("lock" vs
+  // "settings" in workspace-toolbar-view.ts).
+  "view.lock-all-toolbars": "lock",
   "view.fields": "columns",
   "view.filters": "filter",
   "view.group-sort": "sort",

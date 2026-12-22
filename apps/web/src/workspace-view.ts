@@ -105,7 +105,7 @@ import {
   type WorkspaceTabBand,
   type WorkspaceTabGroup,
 } from "./workspace-tab-groups.js";
-import { defaultToolbarConfig, type ToolbarWorkspaceConfig } from "./workspace-toolbar-config.js";
+import { defaultToolbarConfig, toolbarConfigSignature, type ToolbarWorkspaceConfig } from "./workspace-toolbar-config.js";
 import { renderToolbarRails, closeToolbarSurfaces, type ToolbarRailSession } from "./workspace-toolbar-view.js";
 import { buildWbsHierarchy, wbsActivityCounts, wbsMoveAvailability } from "./workspace-wbs-hierarchy.js";
 import { weightedPercentComplete, wbsStatusLabel, wbsTechniqueLabel } from "./workspace-wbs-milestones.js";
@@ -4394,7 +4394,16 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
   // nothing else, and an open repaint sequence is the same event still publishing
   // its result. Those are the only renders allowed to reuse mounted windows.
   const presentationRepaint = Boolean(previous && (options.presentation !== previous.options.presentation || isWorkspaceRepaint(container)));
-  if (presentationRepaint) {
+  // CB-61: an edit to the toolbars repaints too. The incremental path below patches the rows, the navigation
+  // surface and the details pane and never rebuilds a rail, so a rename whose render also carried a selection
+  // change wrote the new preference to storage and left the painted label behind - measured live in Actions run
+  // 51092705228, where the storage write is recorded 53ms before the row patch while the rail node keeps its
+  // pre-click stamp. Identity cannot be the test, because every render reads the preference back as a new
+  // object, so the comparison runs over toolbarConfigSignature: what the rails are actually built from.
+  const toolbarRepaint = Boolean(previous
+    && options.toolbarConfig
+    && toolbarConfigSignature(options.toolbarConfig) !== toolbarConfigSignature(previous.options.toolbarConfig));
+  if (presentationRepaint || toolbarRepaint) {
     // Presentation changes repaint table classes and bar layers, which the
     // incremental selection path does not touch.
     workspaceRenderRecords.delete(container);
