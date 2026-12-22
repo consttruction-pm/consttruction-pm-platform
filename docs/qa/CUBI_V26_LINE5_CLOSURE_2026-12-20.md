@@ -169,6 +169,106 @@ surface contributes only 26 labels because the registers keep their command labe
 catalogue is coupled to the shell in a fourth way worth knowing before another line edits `DESKTOP_SHORTCUTS`: the
 27-row gate and this harness both read the menu-trigger count, so a shell change re-pins both.
 
+## WS-010 (2026-12-22): the walk that owned no paper, and six colours the model had been grading green
+
+The next item of the owner's 2026-12-20 transfer is WS-010 — "CUBI theme and state-color semantics", matrix line
+40, 1.5 working days in the approved split. Line 3's
+2026-12-19 audit had left exactly one thing between the row and VERIFIED: "no current-head browser session was
+affordable on this host: measured free RAM 1.83 GB against the served-app walk's ~2.6 GB floor, so the live
+six-skin re-capture is owed and the 2026-12-07 capture is stale for these files." The CI leg pays that debt, and a
+served browser turns out to disagree with the static model in six places.
+
+| run | head | verdict | what it proved |
+| --- | --- | --- | --- |
+| 50775368243 | `f94693d42` | RED 6 / 5 pass / 1 fail | the instrument, not the product: the sweep sampled fewer pairs than the harness's own floor assumed, so the floor was retaken from the measured page |
+| 50777725978 | `abe2a9ab1` | RED 6 / 5 pass / 1 fail | a real product miss that printed only `CUBI<1.26` - not a diagnosis, which is why every graded pair now reports element, container, CSS colour, painted ink and painted paper |
+| 50782596960 | `3fde6dc8e` | RED 6 / 5 pass / 1 fail | the same miss named: `CUBI .cp-titlebar css=rgb(17, 17, 17) painted=#111111@#0f2747=1.26/2surfaces min 3` - the layered bar replaced its background and kept the inherited ink |
+| 50786253354 | `020dca0f0` | RED 6 / 5 pass / 1 fail | the titlebar repair held (modern cleared) and two more rules of the same class appeared on graphite: `.cp-window-tabs ... =1.25` and `#cp-details ... =1.03` |
+| 50797296728 | `c5a52dbc9` | RED 6 / 5 pass / 1 fail | those pairings held and the mirror image surfaced - correct label ink on the chip's own light paper: `Projects .cp-window-tabs css=rgb(237, 244, 251) painted=#edf4fb@#edf1f6=1.02` |
+| 50808445839 | `6aa5977bf` | RED 7 / 6 pass / 1 fail | the chip repair held, scenario 06 ran for the first time, and it named the next family member: `graphite UI: selected-row-boundary ... #4cc8d8@#d8f3f6=1.71` against a 3:1 floor. It throws on graphite, so midnight stayed ungraded live; the same arithmetic over its own tokens gives 1.67 |
+| 50822151805 | `70e117b07` | RED 8 / 7 pass / 1 fail | the ring repair held on both branches and all six skins, scenario 07 ran for the first time, and the run went red on the instrument: `classic: --cp-ui-critical="#c0392b" is not a painted colour (unparseable_ink:#c0392b)` - the harness was grading authored token text. Reading that properly found the fifth product miss: `--cp-warning` painting text at 4.18:1 under a comment calling it AA, and 1.33:1 from the critical bar tone |
+| 50911258153 | `d24190270` | RED 12 / 11 pass / 1 fail | the painted read fixed, 00-10 green with 07 complete at last, then `dark skin text Not available=2.88 below 4.5` - not a dark skin: the Activity Details empty-state placeholder paints no background of its own, so it sits on the identity strip's `#f7f9fc` on all six skins |
+| 50917104253 | `d3a43dfdf` | refused at `plan`, no browser started | `HARNESS_NOT_ON_TARGET` - the `harness` input is matched verbatim against `apps/web/e2e/<input>`, so it needs its `.mjs`. Recorded so a red line in Actions is not read as a failed witness |
+| 50917893445 | `d3a43dfdf` | GREEN 12 / 12 pass / 0 fail | all six skins, both sweeps, and the reload: 45 text pairs per skin at min 5.14 with `offenders=[]`, UI floors 4.16 / 9.90 / 9.03 / 6.07 / 7.93 / 7.98 against the 3.0 floor, the reload sweep 30 pairs over eight containers, and the repaired placeholder itself printed as `painted=#5f6b7a@#f7f9fc=5.14` |
+| 50926476782 | `832486240` | GREEN 12 / 12 pass / 0 fail | the same harness re-dispatched on the merged tree: `origin/main` at `1650b36a8` moved seven `apps/web` paths over the first green head, `workspace-activity-details.ts` among them, so the certificate was retaken on the DOM this PR actually ships - identical paint, 45 pairs per skin at min 5.14 with `offenders=[]`, UI 4.16 / 9.90 / 9.03 / 6.07 / 7.93 / 7.98, reload sweep 30 pairs |
+
+
+Five of the six repairs are pairings the stylesheet gets by reading a token; the sixth is a token value the run
+itself had measured (`#5f6b7a`, the detail-label ink scenario 05 cleared at 5.14:1 on the failing paper). Each one
+arrives with the instrument that keeps it: `apps/web/src/workspace-contrast.test.ts` at 26 tests, five of them this
+unit's pairing contracts, each carrying its own negative control (a displaced workbench ink that must still fail
+AA, a cascade that must beat the rule it displaces, a ring whose accent-only form must stay below 3:1 on every
+dark skin, a placeholder that must stay 1.6:1 apart from the value ink). `ws010-colour-check.mjs` grades 495
+reference cases out of the shipped sheet, and `ws010-ink-mutants.mjs` plants twenty-one — including `E3`, which
+breaks no ratio at all and is caught only by the separation. Nothing was relaxed to reach green: no floor,
+threshold, token list, container list or sampling cap moved.
+
+Two lessons are now instrument-side rather than note-side. A red run must name every miss in its sweep, because a
+serialised witness queue makes one-colour-per-dispatch unaffordable: scenario 11 asserts on the whole offender
+list, and the samples carry tag, id and classes. And a local host must be able to name an element — `ws010-run-eval-bodies.mjs`
+went red on its own fake node (`el.tagName` undefined), which is a host gap, not a harness defect.
+
+WS-010 moves to VERIFIED. Unlike WS-009, the row had one owed measurement rather than an unwired half, and the
+register row `workspace-theme-contrast-v26` is written from the artifact by `scenario-register-row-sync.mjs` rather
+than typed, and the head that row names is the merge commit `832486240` rather than the commit the merge left
+behind: a witness is only worth the tree its head describes. What the row still does not claim: the placeholder over the white field box (5.44:1) is arithmetic,
+because the served identity strip renders the transparent variant; the walk samples a capped set of visible pairs
+per skin, not every element; and the icon registry's completeness stays with `workspace-icons.test.ts`, which the
+harness does not drive — the browser grades icon *contrast* only.
+
+## ACT-group (2026-12-22): six rows that had 51 real scenarios and no artifact
+
+Five of the six transferred register rows read `VERIFIED` on paper alone. `activity-columns-v26`,
+`activity-filters-v26` and `activity-table-font-v26` recorded `0+1-1` — a triple that says zero scenarios passed and
+one was skipped, under a `passed` column that said 1 — while `activity-wbs-band-v26` recorded `1+1-2`; all four
+carried `evidence_source = spec re-run (isolated runtime)`, dated 2026-12-02/03. `schedule-check-v26` carried a prose
+summary against `docs/workspace/evidence/schedule-check-v26-2026-12-15`, which is a local walk, not a CI witness.
+`edit-find-v26` had no row at all. The harnesses declare 11 / 14 / 6 / 5 / 9 / 6 `await scenario(...)` bodies: 51
+graded checks that the register was scoring as roughly one scenario per row. Nothing here was red — it was stale,
+which is the failure mode a register without artifacts is built to hide.
+
+**What actually blocked it.** Not a missing assertion. `scenario-register-row-sync.mjs` gates scoring through a
+`HARNESS` list: `TARGETS` walks that list, and `pickReports()` can bind a downloaded JSON to a harness only if the
+harness is named there. An unlisted spec was therefore never even a candidate — a full-register run scored the fifteen
+harnesses it knew and printed nothing about these six, which is the silent no-op `--only` turns into an abort.
+an abort. Listing them is the whole change; nothing about what a row may claim was loosened.
+
+**The witnesses.** Six serial dispatches, each downloaded and graded:
+
+| harness | run | scenarios | verdict |
+| --- | --- | --- | --- |
+| `activity-columns-v26` | 50946311406 | 11 pass / 0 fail | GREEN on `8673de2ee` |
+| `activity-filters-v26` | 50946993363 | 14 pass / 0 fail | GREEN on `8673de2ee` |
+| `activity-wbs-band-v26` | 50947704866 | 6 pass / 0 fail | GREEN on `8673de2ee` |
+| `activity-table-font-v26` | 50948670354 | 5 pass / 0 fail | GREEN on `8673de2ee` |
+| `edit-find-v26` | 50949482335 | 9 pass / 0 fail | GREEN on `8673de2ee` |
+| `schedule-check-v26` | 50950523133 | 6 pass / 0 fail | GREEN on `8673de2ee` |
+
+51 scenarios, 0 failures, `fixtures_skipped=0` across all six. Dispatch had to be serial: the first attempt fired all
+six at once and every run came back `completed/cancelled`, because `line5-browser-witness-${{ github.ref }}` drops
+the queued run when a newer dispatch arrives in the same group even with `cancel-in-progress: false`.
+
+**Why the pin is `8673de2ee` and not the run's `head_sha`.** GitHub records these runs at `head_sha` 7346d17fc —
+that is the ref tip the `workflow_dispatch` resolved against — while the harness stamped `gitHead = testedCodeSha =
+8673de2ee`, the checkout it actually walked. The verdict gate compares the artifact against a sha, so the row pins
+the sha the artifact attests. `8673de2ee` is an ancestor of `551c671bd`, and currency was checked rather than
+assumed: the six harness blobs, `apps/web/e2e/witness-boot.mjs` (`5de3d3f57`), `apps/web/e2e/preview-e2e.mjs`
+(`bba86f7d6`) and `.github/workflows/line5-browser-witness.yml` (`fe2a45822`) are byte-identical between the tested
+head and `origin/main`, and the four commits in between (`27b643893`, `7346d17fc`, `e37cc7992`, `551c671bd`) change
+only the budget surface and three unrelated harnesses. So these walks describe behaviour that is on `main` now.
+
+**What the ledger moved to.** Six rows re-scored by `--apply` from their own artifact (`edit-find-v26` appended
+empty first, per the WS-009/WS-010 rule: the row's VERIFIED status is written out of the artifact, never typed).
+`line5-closure-census.mjs` re-pinned in the same PR: line-5 CI-attested rows 15 -> 21, each with its scenario count
+pinned so a re-run that loses one turns the census red; register 82 -> 83 rows; zero-scenario set and the one
+PARTIAL row unchanged. Controls: `LINE5_CENSUS_CONTROL=1` refuses 6/6 planted falsifications, `CB53_SYNC_CONTROL=1`
+refuses 6/6 against an ACT-group artifact (it previously only ever ran against CB-53's), `witness-boot.test.mjs`
+10/10, `scenario-contract-parity.mjs` 10/10 harnesses.
+
+**What this does not claim.** No product code changed, because nothing failed: the six walks passed on the shipped
+behaviour as it stood. The matrix requirement rows for these ids keep their `WIRED_WRITE` grading — a green harness
+closes the register row's evidence, and re-grading a requirement cell belongs to the matrix owner.
+
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
@@ -181,12 +281,15 @@ moved main under it, so they are collected here against the tree they were last 
 | #2618 | CB-56 | `8caa0cb77` | `b7a7111e2` | `1ce9f87df` | `acf2fe3ff075` = `b7a7111e2^{tree}` | 3/3 |
 | #2622 | CB-56's landing line | `95b47ee8a` | `288b0b359` | `822a80c39` | `630bb5610fba` = `288b0b359^{tree}` | 1/1 |
 | #2634 | CB-58 | `05e2ac3a5` | `3ea8a896d` | `11c283e80` | `ad5b31f4bd26` = `3ea8a896d^{tree}` | 28/28 |
+| #2637 | WS-009 | `6ff880e77` | `7ff6c1bf3` (squash) | `2adf26403` | `e5bf644089d` = `7ff6c1bf3^{tree}` = `merge-tree 2adf26403 6ff880e77` | 46/46 |
+| #2676 | TOOLS-004 | `3cbd1a72b` | `1650b36a8` (squash) | `c165cd10b` | `f320b4de22a` = `1650b36a8^{tree}` = `merge-tree c165cd10b 3cbd1a72b` | 13/14 |
+| #2651 | WS-010 | `492327069` | `300b2a908` (merge) | `1d475c16b` + `492327069` | `5ef02df93b0` = `300b2a908^{tree}` = `merge-tree 1d475c16b 492327069` | ancestry, not blobs |
 
 CB-58's row was written when its own proof ran and is re-derived here rather than quoted: `git merge-tree --write-tree
 11c283e80 05e2ac3a5` returns `ad5b31f4bd26`, which is the tree `3ea8a896d` landed with, and the squash touches exactly
-the 28 paths that PR carried. WS-009's row (#2637) cannot be added by the PR it describes — the proof is taken after
-the merge — so it joins this table in the reachability addendum that follows, which is also where CB-58's
-main-reachable artifacts are collected.
+the 28 paths that PR carried. Two shapes of proof sit in that table now, and the difference is the merge strategy rather than the rigour. The four squashes above are proved by tree equality: `git merge-tree --write-tree <pre-merge parent> <branch head>` returns exactly the tree the squash landed with (`f320b4de22a` for #2676, measured again on this checkout), the squash gained precisely the fourteen paths that PR carried, thirteen of them blob-identical to the branch head, and the fourteenth - `src/construction_pm/http/production_composition.py` - is the one file another PR (#2673, `compose_comparisons_service`, +71 lines) also edits; every line this unit added there is present in main's blob. #2651 is deliberately a merge commit instead, because the row it promotes is certified by a CI witness whose `gitHead` is `832486240`: a squash would have landed the bytes and orphaned the certificate, whereas the merge makes both `832486240` and the earlier code head `d3a43dfdf` ancestors of main by id. The merge tree matches the merge-tree prediction to the oid, so nothing was hand-merged into it, and the graded surface is byte-identical between the witnessed head and landed main - `apps/web/styles.css`, `apps/web/public/styles.css`, `apps/web/e2e/workspace-theme-contrast-v26.mjs` and `apps/web/src/workspace-contrast.test.ts` all carry the same blob in `300b2a908` as in `832486240`. What moved in between belongs to other lines and none of it is a style or a workspace renderer: `calendars-jalali-v26.mjs`, `calendars-usage-v26.mjs`, `threshold_persistence.py` and three test files (#2668, #2669, #2675, #2678).
+
+WS-009's row (#2637) could not be added by the PR it describes - its proof is taken after the merge - so it was deferred to the reachability addendum and is written into this table here, measured on the landed history: squash `7ff6c1bf3` on parent `2adf26403`, all 46 paths the branch shipped blob-identical to head `6ff880e77`, and `merge-tree 2adf26403 6ff880e77` = `e5bf644089d` = `7ff6c1bf3^{tree}`, so the squash is the predicted union with nothing hand-added. The branch head is not an ancestor of main, which is what a squash means; for #2651 the merge strategy was chosen instead for exactly that reason, because a CI certificate names a head by id. CB-58's main-reachable artifacts stay in the addendum that follows.
 
 `squash-landing-proof.mjs --prepare` runs while the checks are still on the branch that opened the PR, and the other
 lines merge continuously: by the time #2622 was accepted, main had moved 31 paths (`#2621`, `#2620`, `#2623`), so

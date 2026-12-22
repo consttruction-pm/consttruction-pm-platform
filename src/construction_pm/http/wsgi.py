@@ -61,6 +61,12 @@ class ProjectLifecycleWsgiApp:
             or (path.startswith("/api/projects/") and "/documents/" in path)
             or (path.startswith("/api/projects/") and path.endswith("/budget/lines"))
             or (path.startswith("/api/projects/") and path.endswith("/budget/funding"))
+            # The Spending Plan tab is read per currency (Help v26 pages.txt:42221-42224, printed
+            # p. 62 of 79), so ?currency= has to reach the route. Without it the grid still answers
+            # 200 with 52 months but an empty currency, and the client's parseSpendingPlan refuses
+            # the body as INVALID_SPENDING_PLAN_GRID - a green HTTP response the browser cannot use.
+            or (path.startswith("/api/projects/") and path.endswith("/budget/spending-plan"))
+            or (path.startswith("/api/projects/") and "/budget/spending-plan/" in path)
             or (path.startswith("/api/projects/") and path.endswith("/cost/accounts"))
             or (path.startswith("/api/projects/") and path.endswith("/cost/expenses"))
             or (path.startswith("/api/projects/") and path.endswith("/cost/cash-flow"))

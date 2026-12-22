@@ -20,9 +20,12 @@
   /* Status/KPI colors are semantic and must not be confused with brand accents.
      The three values carry text and 3px status stripes, so they are set to clear
      WCAG 2.1 AA against the light skins and stay separated from the amber bar
-     tone the Bars dialog offers. workspace-contrast.test.ts measures this. */
+     tone the Bars dialog offers. workspace-contrast.test.ts measures this. #A87100 carried
+     text at 4.18:1 on white - under the AA floor this block claims - so the amber is set to
+     #8A5C00 at 5.81:1, and each dark skin lifts it the way its block already lifts the
+     critical path, the bars, the milestone diamond, the status ink and the two siblings. */
   --cp-success: #1B6E45;
-  --cp-warning: #A87100;
+  --cp-warning: #8A5C00;
   --cp-error: #A93226;
   --cp-info: var(--cubi-engineering-blue);
 
@@ -3861,6 +3864,15 @@ a.cp-submenu-item:hover,a.cp-submenu-item:focus-visible{color:var(--cubi-enginee
   --cp-ui-milestone: #1f2937;
   --cp-ui-node: #fff3b0;
   --cp-ui-status: #2b3440;
+  /* Ink for a detail field that holds nothing ("Not available"). It gets its own token because the
+     placeholder never owns its paper: an ordinary field paints the white box declared below it at
+     :4246 and the identity variant strips that box away (:4260) to sit on the strip's #f7f9fc (:6556).
+     Both papers are light on every skin, so the pairing is one value, not a per-skin lift the way
+     --cp-warning needed. CI run 50911258153 measured the placeholder at 2.88:1 on the strip: the two
+     greys that carried it (#97a1ae, #8a95a3) reached 2.62:1 and 3.04:1 on the white field. #5f6b7a
+     measures 5.14:1 on the strip and 5.44:1 on the field, and stays half the weight of a real value.
+     workspace-contrast.test.ts measures this. */
+  --cp-ui-detail-empty: #5f6b7a;
   --cp-bar-height: 16px;
   --cp-chrome-radius: 6px;
 }
@@ -4241,7 +4253,7 @@ a.cp-submenu-item:hover,a.cp-submenu-item:focus-visible{color:var(--cubi-enginee
 .cp-detail-field { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .cp-detail-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .03em; color: #6a7686; }
 .cp-detail-value { min-height: 22px; padding: 2px 6px; border: 1px solid var(--cp-ui-grid); border-radius: 3px; background: #fff; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-detail-value.is-empty { color: #97a1ae; font-style: italic; }
+.cp-detail-value.is-empty { color: var(--cp-ui-detail-empty); font-style: italic; }
 .cp-detail-section + .cp-detail-section { margin-top: 10px; }
 .cp-detail-section h3 { margin: 4px 0 4px; font-size: 11.5px; color: #44536a; }
 .cp-detail-table { width: 100%; border-collapse: collapse; font-size: 11.5px; background: #fff; }
@@ -6542,7 +6554,7 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 .cp-p6 .cp-detail-field { display: grid; grid-template-columns: minmax(88px, 34%) minmax(0, 1fr); gap: 6px; align-items: baseline; padding: 1px 0; border-bottom: 1px dotted #e3e8ee; }
 .cp-p6 .cp-detail-label { color: #5f6b7a; font-size: 9px; }
 .cp-p6 .cp-detail-value { color: #1f2d3d; font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-p6 .cp-detail-value.is-empty { color: #8a95a3; }
+.cp-p6 .cp-detail-value.is-empty { color: var(--cp-ui-detail-empty); }
 .cp-p6 .cp-detail-table { width: 100%; border-collapse: collapse; font-size: 9.5px; background: #fff; }
 .cp-p6 .cp-detail-table th,
 .cp-p6 .cp-detail-table td { padding: 2px 5px; border: 1px solid #d9e0e7; text-align: start; white-space: nowrap; }
@@ -9010,6 +9022,7 @@ html[data-cubi-theme="modern"] {
   --skin-hover: #edf5ff;
   --skin-focus: #1565c0;
   --skin-titlebar: linear-gradient(180deg, #1b4473, #0f2747);
+  --skin-titlebar-text: #ffffff;
   --skin-grid-head: linear-gradient(180deg, #f8fbfe, #edf3fa);
   --skin-radius-card: 10px;
   --skin-radius-control: 6px;
@@ -9046,7 +9059,7 @@ html[data-cubi-theme="graphite"] {
   --skin-bg:#111a27; --skin-surface:#1a2736; --skin-sunken:#121e2c; --skin-chrome:#202f40; --skin-header:#26394d;
   --skin-text:#edf4fb; --skin-muted:#a9bbcd; --skin-border:rgba(174,201,224,.22); --skin-divider:rgba(174,201,224,.13);
   --skin-accent:#4cc8d8; --skin-accent-strong:#8ce8ef; --skin-selection:rgba(76,200,216,.2); --skin-hover:rgba(76,200,216,.11); --skin-focus:#8ce8ef;
-  --skin-titlebar:linear-gradient(180deg,#354b60,#172331); --skin-grid-head:linear-gradient(180deg,#2a3d50,#213245);
+  --skin-titlebar:linear-gradient(180deg,#354b60,#172331); --skin-titlebar-text:#ffffff; --skin-grid-head:linear-gradient(180deg,#2a3d50,#213245);
   --skin-radius-card:12px; --skin-radius-control:7px; --skin-radius-menu:10px;
   --skin-shadow-card:0 2px 5px rgba(0,0,0,.2),0 16px 36px rgba(0,0,0,.24); --skin-shadow-menu:0 20px 48px rgba(0,0,0,.48),0 3px 8px rgba(0,0,0,.2); --skin-shadow-raised:0 2px 4px rgba(0,0,0,.2),0 6px 16px rgba(0,0,0,.2);
   --skin-statusbar:rgba(25,39,54,.96); --skin-menu-bg:rgba(26,39,54,.98); --skin-body-background:radial-gradient(900px 520px at 12% -10%,rgba(76,200,216,.14),transparent 62%),radial-gradient(800px 500px at 100% 0%,rgba(82,106,168,.16),transparent 58%),var(--skin-bg);
@@ -9056,9 +9069,11 @@ html[data-cubi-theme="graphite"] {
   --skin-status-hover-border:rgba(76,200,216,.65); --skin-status-active-border:rgba(76,200,216,.55); --skin-status-muted-bg:#233548; --skin-toolbar-active-border:rgba(76,200,216,.42); --skin-chip-hover-border:rgba(76,200,216,.55); --skin-gantt-selected:rgba(76,200,216,.16);
   /* The shared status palette is tuned for white chrome; on a graphite surface
      the critical path, the bars, the milestone diamond and the primary action all
-     fall below 3:1. These lift each signal back onto the dark skin. */
+     fall below 3:1. These lift each signal back onto the dark skin. The amber needs it for a
+     different reason: it clears 3:1 here but 3.62:1 as text, against the 4.5:1 the root block
+     claims for it, so it comes up to the light end of its own hue. */
   --cp-ui-critical:#e8734f; --cp-ui-bar:#6ba7e8; --cp-ui-milestone:#cfe0ee; --cp-ui-status:#c9d6e2;
-  --cp-ui-primary:#3573c4; --cp-ui-primary-strong:#8fb9ea; --cp-success:#4fd69a; --cp-error:#ff8a80;
+  --cp-ui-primary:#3573c4; --cp-ui-primary-strong:#8fb9ea; --cp-success:#4fd69a; --cp-error:#ff8a80; --cp-warning:#f8d69b;
   --skin-selection-outline:#4cc8d8;
 }
 
@@ -9066,7 +9081,7 @@ html[data-cubi-theme="arctic"] {
   --skin-bg:#eaf2f6; --skin-surface:#fff; --skin-sunken:#f4f9fb; --skin-chrome:#e6f0f3; --skin-header:#dcebef;
   --skin-text:#173443; --skin-muted:#4a6572; --skin-border:rgba(24,75,91,.18); --skin-divider:rgba(24,75,91,.12);
   --skin-accent:#086b76; --skin-accent-strong:#08636b; --skin-selection:#d7eff0; --skin-hover:#ebf8f8; --skin-focus:#087f88;
-  --skin-titlebar:linear-gradient(180deg,#1b6c77,#124650); --skin-grid-head:linear-gradient(180deg,#fbfeff,#e5f1f4);
+  --skin-titlebar:linear-gradient(180deg,#1b6c77,#124650); --skin-titlebar-text:#ffffff; --skin-grid-head:linear-gradient(180deg,#fbfeff,#e5f1f4);
   --skin-radius-card:12px; --skin-radius-control:7px; --skin-radius-menu:10px;
   --skin-shadow-card:0 2px 4px rgba(21,73,88,.06),0 14px 32px rgba(21,73,88,.09); --skin-shadow-menu:0 18px 42px rgba(21,73,88,.2),0 3px 8px rgba(21,73,88,.08); --skin-shadow-raised:0 2px 4px rgba(21,73,88,.08),0 6px 16px rgba(21,73,88,.08);
   --skin-statusbar:rgba(246,251,252,.96); --skin-menu-bg:rgba(255,255,255,.98); --skin-body-background:radial-gradient(980px 520px at 8% -12%,#d9eff4 0%,transparent 60%),radial-gradient(860px 480px at 100% 0%,#e7f5ef 0%,transparent 58%),var(--skin-bg);
@@ -9081,7 +9096,7 @@ html[data-cubi-theme="copper"] {
   --skin-bg:#f2e9df; --skin-surface:#fffdfa; --skin-sunken:#f8f1e9; --skin-chrome:#efe2d4; --skin-header:#ead9c7;
   --skin-text:#392a20; --skin-muted:#6b5342; --skin-border:rgba(91,57,37,.2); --skin-divider:rgba(91,57,37,.13);
   --skin-accent:#964526; --skin-accent-strong:#7d3d25; --skin-selection:#f4ddcf; --skin-hover:#fbefe7; --skin-focus:#bd653e;
-  --skin-titlebar:linear-gradient(180deg,#75452f,#3e2a20); --skin-grid-head:linear-gradient(180deg,#fffaf4,#efdfce);
+  --skin-titlebar:linear-gradient(180deg,#75452f,#3e2a20); --skin-titlebar-text:#ffffff; --skin-grid-head:linear-gradient(180deg,#fffaf4,#efdfce);
   --skin-radius-card:12px; --skin-radius-control:7px; --skin-radius-menu:10px;
   --skin-shadow-card:0 2px 4px rgba(74,45,28,.07),0 14px 30px rgba(74,45,28,.11); --skin-shadow-menu:0 18px 42px rgba(58,35,22,.24),0 3px 8px rgba(58,35,22,.1); --skin-shadow-raised:0 2px 4px rgba(74,45,28,.08),0 6px 16px rgba(74,45,28,.1);
   --skin-statusbar:rgba(250,245,239,.96); --skin-menu-bg:rgba(255,252,247,.98); --skin-body-background:radial-gradient(980px 520px at 10% -12%,#f8e5d2 0%,transparent 60%),radial-gradient(820px 480px at 100% 0%,#efe4d6 0%,transparent 56%),var(--skin-bg);
@@ -9096,7 +9111,7 @@ html[data-cubi-theme="midnight"] {
   --skin-bg:#081727; --skin-surface:#10243a; --skin-sunken:#0b1b2d; --skin-chrome:#142d47; --skin-header:#193954;
   --skin-text:#eaf4ff; --skin-muted:#a6bfd5; --skin-border:rgba(127,177,218,.22); --skin-divider:rgba(127,177,218,.13);
   --skin-accent:#68baff; --skin-accent-strong:#b9e0ff; --skin-selection:rgba(70,151,224,.24); --skin-hover:rgba(70,151,224,.12); --skin-focus:#8acaff;
-  --skin-titlebar:linear-gradient(180deg,#20547e,#091a2d); --skin-grid-head:linear-gradient(180deg,#1b3e5b,#132c44);
+  --skin-titlebar:linear-gradient(180deg,#20547e,#091a2d); --skin-titlebar-text:#ffffff; --skin-grid-head:linear-gradient(180deg,#1b3e5b,#132c44);
   --skin-radius-card:10px; --skin-radius-control:6px; --skin-radius-menu:9px;
   --skin-shadow-card:0 2px 5px rgba(0,0,0,.2),0 16px 38px rgba(0,0,0,.26); --skin-shadow-menu:0 22px 50px rgba(0,0,0,.52),0 3px 8px rgba(0,0,0,.24); --skin-shadow-raised:0 2px 4px rgba(0,0,0,.22),0 6px 16px rgba(0,0,0,.2);
   --skin-statusbar:rgba(13,34,55,.96); --skin-menu-bg:rgba(16,36,58,.98); --skin-body-background:radial-gradient(1000px 540px at 12% -12%,rgba(47,123,184,.24),transparent 62%),radial-gradient(800px 480px at 100% 0%,rgba(88,81,165,.18),transparent 58%),var(--skin-bg);
@@ -9105,9 +9120,10 @@ html[data-cubi-theme="midnight"] {
   --skin-rail-selected-shadow:inset 0 0 0 1px rgba(104,186,255,.3),var(--skin-shadow-raised); --skin-details-bg:linear-gradient(180deg,#193751,var(--skin-surface) 28%); --skin-backdrop:rgba(2,9,18,.76);
   --skin-status-hover-border:rgba(104,186,255,.65); --skin-status-active-border:rgba(104,186,255,.55); --skin-status-muted-bg:#1a344e; --skin-toolbar-active-border:rgba(104,186,255,.4); --skin-chip-hover-border:rgba(104,186,255,.55); --skin-gantt-selected:rgba(104,186,255,.16);
   /* Same reason as graphite: the shared status palette is tuned for white chrome,
-     so each signal is lifted here instead of dimming the whole dark skin. */
+     so each signal is lifted here instead of dimming the whole dark skin. The amber is lifted
+     for the reason graphite states above, and a shade higher again on this darker paper. */
   --cp-ui-critical:#ff7a6e; --cp-ui-bar:#7fb2f0; --cp-ui-milestone:#cfe6ff; --cp-ui-status:#cfe0f0;
-  --cp-ui-primary:#3573c4; --cp-ui-primary-strong:#93c0ee; --cp-success:#56e0a4; --cp-error:#ff9d94;
+  --cp-ui-primary:#3573c4; --cp-ui-primary-strong:#93c0ee; --cp-success:#56e0a4; --cp-error:#ff9d94; --cp-warning:#ffe0ae;
   --skin-selection-outline:#68baff;
 }
 
@@ -9135,6 +9151,16 @@ html[data-cubi-theme-surface="layered"] .cp-titlebar {
   border-bottom: 2px solid var(--skin-titlebar-accent);
   border-radius: 14px 14px 0 0;
   background: var(--skin-titlebar);
+  /* The paper and the ink move together, the way the menubar trigger below takes
+     --skin-text with --skin-chrome. `.cp-p6 .cp-titlebar` paints #111 for the white
+     workbench gradient; this rule replaced that gradient with a dark skin bar and left
+     the ink behind, which CI measured as the brand wordmark at #111111 on #0f2747 —
+     1.26:1 against a 3:1 floor (run 50782596960, modern). White clears 4.5:1 against
+     both stops of all six --skin-titlebar gradients; the weakest pair is #ffffff on
+     arctic's top stop at 6.07:1 (classic 8.19, copper 7.93, midnight 7.98, graphite
+     9.03, modern 9.90), so the token is #ffffff everywhere and each skin
+     still states its own ink rather than inheriting the workbench one. */
+  color: var(--skin-titlebar-text, #fff);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18);
 }
 html[data-cubi-theme-surface="layered"] .cp-titlebar-mark {
@@ -9200,6 +9226,43 @@ html[data-cubi-theme-surface="layered"] .cp-window-tabs {
   background: var(--skin-chrome);
 }
 html[data-cubi-theme-surface="layered"] .cp-window-tab { border-radius: 8px 8px 0 0; }
+/* Run 50797296728 measured graphite's tab text at rgb(237,244,251) sitting on #edf1f6 — 1.02:1.
+   The rail was re-papered by the rule above, but the chips inside it were not: the workbench block
+   gives ".cp-p6 .cp-window-tab" its own #edf1f6 background (line 7746) and
+   ".cp-p6 .cp-window-tab-item .cp-window-tab-close" the same one (line 8105), so the label ink the
+   next rules pair to the rail landed on a light chip nobody re-papered. Re-inking a surface without
+   re-papering it is the same miss seen from the other side, and the strip was the one place this
+   section had both halves half-done. The chip's paper is the skin's sunken surface; the close glyph
+   becomes transparent so it reads on the chip it sits in rather than on a patch of classic chrome. */
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-window-tab {
+  border-color: var(--skin-border);
+  background: var(--skin-sunken);
+  color: var(--skin-muted);
+}
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-window-tab:hover {
+  background: var(--skin-surface);
+  color: var(--skin-text);
+}
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-window-tab-item .cp-window-tab-close {
+  background: transparent;
+}
+/* Run 50786253354 measured the tab label's own ink at rgb(17,17,17) painted on graphite
+   #1a2736 — 1.25:1 against the 4.5:1 text floor. The ink is not the layered section's: the
+   classic engineering workbench block sets ".cp-p6 .cp-window-tab-label" to #111 for white
+   chrome (line 8468) and is unscoped, so it reaches every skin. Every rule in this section
+   that paints a surface pairs its ink, and the label was the one text it re-papered without
+   re-inking. The close glyph is the same miss; its hover keeps the section's own tint rather
+   than the block's #e8edf4, which would have turned a re-inked glyph white-on-white. */
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-window-tab-label {
+  color: var(--skin-text);
+}
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-window-tab-close {
+  color: var(--skin-muted);
+}
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-window-tab-close:hover {
+  background: var(--skin-hover);
+  color: var(--skin-accent-strong);
+}
 html[data-cubi-theme-surface="layered"] .cp-window-tab.is-active {
   border-color: var(--skin-border);
   background: var(--skin-surface);
@@ -9308,6 +9371,23 @@ html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid tbody tr.is-sel
      where no table presentation exists. */
   color: var(--cp-p6-text-color, var(--skin-selected-text));
 }
+html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid tbody tr.is-selected {
+  /* The ring is the third member of the same pair. CI walked past the chip repair and
+     measured the graphite ring at #4cc8d8 on #d8f3f6, 1.71:1 against a 3:1 floor (run
+     50808445839, scenario 06). That run stops at the first skin, so midnight never got
+     measured; the same arithmetic over the tokens the shipped sheet declares for it puts
+     its ring at 1.67:1. The band under the ring is the Table Style dialog's paper, which
+     the workbench block paints on the table element
+     itself at line 6221 - nearer to the row than any skin layer - so a dark skin was
+     drawing its own accent across a user's light table. The ring therefore takes the ink
+     the dialog pairs with that paper, and only falls back to the accent where nobody
+     opened the dialog; that branch needs real paper underneath it, so the table's white
+     fallback is nested the way the wrap at line 9329 and the cells at line 8944 are. */
+  outline-color: var(--cp-p6-text-color, var(--skin-selection-outline, var(--cp-blue)));
+}
+html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid table {
+  background: var(--cp-p6-bg-color, var(--skin-surface, #ffffff));
+}
 html[data-cubi-theme-surface="layered"] .cp-p6 #cp-activity-grid tbody tr:focus-visible {
   outline: 2px solid var(--skin-focus);
   outline-offset: -2px;
@@ -9370,6 +9450,20 @@ html[data-cubi-theme-surface="layered"] .cp-p6 .cp-details-tabs button {
   border-radius: 6px 6px 0 0;
   color: var(--skin-muted);
   transition: background .12s ease, color .12s ease;
+}
+/* The same run's second offender: "Activity Details" painted #1f2d3d on graphite's
+   #202f40 chrome — 1.03:1. Above, the section gives this head a skin chrome surface; the
+   head's ink still came from the unscoped workbench rules ".cp-p6 .cp-details-head h2"
+   (#1f2d3d, line 6501) and ".cp-p6 .cp-activity-details-heading h2/span/small" (#173d68,
+   #68798d, lines 8113-8114), all three written for white pane headers. The tabs directly
+   below this rule already pair their ink; the heading did not. */
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-details-head h2,
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-activity-details-heading h2 {
+  color: var(--skin-text);
+}
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-activity-details-heading span,
+html[data-cubi-theme-surface="layered"] .cp-p6 .cp-activity-details-heading small {
+  color: var(--skin-muted);
 }
 html[data-cubi-theme-surface="layered"] .cp-p6 .cp-activity-detail-tabs button:hover,
 html[data-cubi-theme-surface="layered"] .cp-p6 .cp-details-tabs button:hover {

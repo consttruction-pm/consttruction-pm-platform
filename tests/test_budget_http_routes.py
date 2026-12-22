@@ -26,13 +26,20 @@ class Sessions:
 
 
 class Projects:
+    def __init__(self, start_date: str | None = None) -> None:
+        # The Spending Plan tab is dated from the project start, so the route test needs a record
+        # that carries one (pages.txt:42223-42224). Absent by default: nothing else here reads it.
+        self.start_date = start_date
+
     def list_for_user(self, tenant_id: str, user_id: str):
         return (ProjectSummary("p1", tenant_id, "Project One", 2),)
 
     def get_for_user(self, tenant_id: str, project_id: str, user_id: str):
         if project_id != "p1":
             return None
-        return ProjectSummary("p1", tenant_id, "Project One", 2)
+        return ProjectSummary(
+            "p1", tenant_id, "Project One", 2, start_date=self.start_date
+        )
 
     def create_for_user(self, tenant_id: str, user_id: str, project_id: str, name: str, **_):
         return ProjectSummary(project_id, tenant_id, name, 0)
@@ -42,9 +49,10 @@ def routes(
     roles: frozenset[str] = frozenset({"planner"}),
     *,
     store: SQLiteBudgetStore | None = None,
+    start_date: str | None = None,
 ) -> ProjectLifecycleHttpRoutes:
     session = AuthenticatedSession("s1", "u1", "t1", roles, NOW + timedelta(hours=1))
-    service = ProjectLifecycleService(Sessions(session), Projects(), default_project_policy())
+    service = ProjectLifecycleService(Sessions(session), Projects(start_date), default_project_policy())
     if store is None:
         connection = sqlite3.connect(":memory:")
         store = SQLiteBudgetStore(connection)
@@ -234,4 +242,123 @@ def test_viewer_can_read_but_not_write() -> None:
     status, empty = _call(viewer, "GET", "/api/projects/p1/budget/lines")
     assert status == 200 and empty["budget_lines"] == []
     status, denied = _call(viewer, "POST", "/api/projects/p1/budget/lines", _line())
+    assert status == 403 and denied["code"] == "BUDGET_PERMISSION_DENIED"
+
+
+# -- unit 14: the Spending Plan tab over HTTP -----------------------------
+SPEND_START = "2026-03-17"
+
+
+def _spending(**overrides: object) -> dict[str, object]:
+    payload = {
+        "currency": "USD",
+        "month": "2026-03",
+        "spending_amount": "1000.00",
+        "benefit_amount": "50.00",
+        "expected_revision": 0,
+    }
+    payload.update(overrides)
+    return payload
+
+
+def _seeded(**kwargs: object):
+    """A router on a dated project with one USD budget line, the tab's only precondition."""
+    router = routes(start_date=kwargs.pop("start_date", SPEND_START))
+    status, created = _call(router, "POST", "/api/projects/p1/budget/lines", _line())
+    assert status == 200, created
+    return router
+
+
+def test_spending_plan_route_returns_helps_grid_before_anything_is_typed() -> None:
+    router = _seeded()
+    status, grid = _call(router, "GET", "/api/projects/p1/budget/spending-plan?currency=USD")
+    assert status == 200, grid
+    assert grid["project_start_date"] == SPEND_START
+    assert grid["window"] == {
+        "first_month": "2025-12",
+        "last_month": "2030-03",
+        "month_count": 52,
+    }
+    assert len(grid["months"]) == 52
+    assert grid["months"][0] == {
+        "contract_version": "p6-budget-api.v1",
+        "month": "2025-12",
+        "spending_amount": None,
+        "benefit_amount": None,
+        "revision": 0,
+    }
+
+
+def test_spending_plan_route_records_a_month_and_the_summary_follows_it() -> None:
+    router = _seeded()
+    status, typed = _call(router, "PUT", "/api/projects/p1/budget/spending-plan", _spending())
+    assert status == 200, typed
+    assert typed["revision"] == 1 and typed["spending_amount"] == "1000.00"
+
+    status, revised = _call(
+        router, "PUT", "/api/projects/p1/budget/spending-plan",
+        _spending(spending_amount="1500.00", expected_revision=1),
+    )
+    assert status == 200 and revised["revision"] == 2
+
+    status, stale = _call(
+        router, "PUT", "/api/projects/p1/budget/spending-plan",
+        _spending(spending_amount="9000.00", expected_revision=1),
+    )
+    assert status == 409 and stale["code"] == "BUDGET_REVISION_CONFLICT"
+
+    status, history = _call(router, "GET", "/api/projects/p1/budget/spending-plan/USD/2026-03/history")
+    assert status == 200 and [event["event_type"] for event in history["events"]] == [
+        "created", "updated",
+    ]
+
+    status, summary = _call(router, "GET", "/api/projects/p1/budget/summary")
+    row = summary["currencies"][0]
+    # "Current Variance: Current budget minus the total spending plan" (pages.txt:39673).
+    assert row["current_budget"] == "1000.00"
+    assert row["total_spending_plan"] == "1500.00"
+    assert row["current_variance"] == "-500.00"
+    assert row["total_benefit_plan"] == "50.00"
+    # The tally family is a documented null, never a zero, on a project with no EPS node below it.
+    assert row["undistributed_current_variance"] is None
+
+
+def test_spending_plan_route_refuses_a_month_help_does_not_show() -> None:
+    router = _seeded()
+    for month in ("2030-04", "2025-11", "2026-3"):
+        status, rejected = _call(
+            router, "PUT", "/api/projects/p1/budget/spending-plan", _spending(month=month)
+        )
+        assert status == 400, (month, rejected)
+        assert rejected["code"] in {
+            "SPENDING_PLAN_MONTH_OUTSIDE_HELP_WINDOW",
+            "INVALID_SPENDING_PLAN_MONTH",
+        }, rejected
+    status, grid = _call(router, "GET", "/api/projects/p1/budget/spending-plan?currency=USD")
+    assert status == 200 and [row for row in grid["months"] if row["revision"]] == []
+
+
+def test_spending_plan_route_needs_a_project_start_date_and_a_known_currency() -> None:
+    undated = routes(start_date=None)
+    status, created = _call(undated, "POST", "/api/projects/p1/budget/lines", _line())
+    assert status == 200, created
+    status, refused = _call(undated, "GET", "/api/projects/p1/budget/spending-plan?currency=USD")
+    assert status == 400 and refused["code"] == "SPENDING_PLAN_PROJECT_START_UNSET"
+    status, refused = _call(undated, "PUT", "/api/projects/p1/budget/spending-plan", _spending())
+    assert status == 400 and refused["code"] == "SPENDING_PLAN_PROJECT_START_UNSET"
+
+    router = _seeded()
+    status, refused = _call(
+        router, "PUT", "/api/projects/p1/budget/spending-plan", _spending(currency="EUR")
+    )
+    assert status == 400 and refused["code"] == "SPENDING_PLAN_CURRENCY_UNKNOWN"
+
+
+def test_a_viewer_reads_the_grid_but_cannot_type_into_it() -> None:
+    """The tab is a read for any project member and a write only for a budget author."""
+    router = routes(start_date=SPEND_START, roles=frozenset({"viewer"}))
+    status, grid = _call(router, "GET", "/api/projects/p1/budget/spending-plan?currency=USD")
+    assert status == 200 and len(grid["months"]) == 52
+    assert [row for row in grid["months"] if row["revision"]] == []
+    status, denied = _call(router, "PUT", "/api/projects/p1/budget/spending-plan", _spending())
     assert status == 403 and denied["code"] == "BUDGET_PERMISSION_DENIED"

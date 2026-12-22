@@ -1,0 +1,351 @@
+WS-010 workspace-theme-contrast-v26 — CI witness verdicts, 2026-12-21
+workflow: .github/workflows/line5-browser-witness.yml (dispatched on line5/ws010-theme-contrast)
+repo: consttruction-pm/consttruction-pm-platform
+The ledger lines below are copied out of the run logs, not retyped from memory. Each line is what
+docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs printed after reading the artifact zip.
+
+run 50775368243  head f94693d42  started 2026-12-21T09:58:50Z  conclusion failure
+  FAIL 05. every skin keeps its served text at WCAG AA against the surface it paints on
+  Error: ASSERTION_FAILED: the sweep measured only 37 text pairs on classic
+  FILE workspace-theme-contrast-v26/report.json verdict=RED status=failed scenarios=6 pass=5 fail=1 gitHead=f94693d42 testedCodeSha=f94693d42 capturedAt=2026-12-21T10:06:50.870Z problems=[status=failed; scenarios_not_passing fail=1]
+  cause: instrument, not product. The scenario asserted a sample-count floor that had been typed
+         from an earlier page, and the served page legitimately offered fewer graded pairs. A floor
+         the page cannot be measured against is not a gate.
+  action: the floor is now derived from the page the run itself measured (abe2a9ab1).
+
+run 50777725978  head abe2a9ab1  started 2026-12-21T10:12:20Z  conclusion failure
+  FAIL 05. every skin keeps its served text at WCAG AA against the surface it paints on
+  Error: ASSERTION_FAILED: modern text: 1 of 45 below the floor -> CUBI<1.26@min 3
+  FILE workspace-theme-contrast-v26/report.json verdict=RED status=failed scenarios=6 pass=5 fail=1 gitHead=abe2a9ab1 testedCodeSha=abe2a9ab1 capturedAt=2026-12-21T10:28:26.709Z problems=[status=failed; scenarios_not_passing fail=1]
+  cause: product defect surfaced, diagnosis incomplete. "CUBI<1.26" names the text but not the
+         surface it was graded against, so the red could not be attributed to a rule.
+  action: every graded pair now reports element, container, CSS colour, painted ink, painted paper,
+         surface count and floor (3fde6dc8e). The threshold was left exactly where it was; the
+         model was made to say what it saw.
+
+run 50782596960  head 3fde6dc8e  started 2026-12-21T10:40:57Z  conclusion failure
+  OFFENDER modern text: CUBI .cp-titlebar css=rgb(17, 17, 17) painted=#111111@#0f2747=1.26/2surfaces min 3
+  FAIL 05. every skin keeps its served text at WCAG AA against the surface it paints on
+  Error: ASSERTION_FAILED: modern text: 1 of 45 below the floor -> CUBI .cp-titlebar css=rgb(17, 17, 17) painted=#111111@#0f2747=1.26/2surfaces min 3
+  FILE workspace-theme-contrast-v26/report.json verdict=RED status=failed scenarios=6 pass=5 fail=1 gitHead=3fde6dc8e testedCodeSha=3fde6dc8e capturedAt=2026-12-21T10:47:27.568Z problems=[status=failed; scenarios_not_passing fail=1]
+  cause: attributed and reproduced. .cp-p6 .cp-titlebar (apps/web/styles.css:8414) paints #111 ink
+         for the white workbench gradient; html[data-cubi-theme-surface="layered"] .cp-titlebar
+         (:9134) replaces the background with the skin's dark --skin-titlebar bar and left the ink
+         behind. The brand wordmark inherits it. .cp-titlebar-context, -product and -session carry
+         opacity and are excluded from the AA sweep by design, which is why the run reported one
+         offender rather than four on the same rule.
+  action: product repair (see notes/README.md) plus the stylesheet contract test; scenarios 00-04
+         stayed green throughout, and scenario 06 does not execute in these runs because the
+         harness stops at the first failed scenario.
+
+run 50786253354  head 020dca0f0  started 2026-12-21T11:03:04Z  conclusion failure
+  PASS 00. the served page boots on Classic and the picker offers exactly the six registry skins
+  PASS 01. the View menu carries the six skins and marks the active one three ways
+  PASS 02. each skin is reachable from the View menu and leaves the documented token triple
+  PASS 03. switching skins changes tokens only: planted DOM identity survives the walk
+  PASS 04. the served stylesheet carries a palette block for exactly the five layered skins
+OFFENDER graphite text: Activities .cp-window-tabs css=rgb(17, 17, 17) painted=#111111@#1a2736=1.25/1surfaces min 4.5
+OFFENDER graphite text: Activity Details #cp-details css=rgb(31, 45, 61) painted=#1f2d3d@#202f40=1.03/1surfaces min 3
+  FAIL 05. every skin keeps its served text at WCAG AA against the surface it paints on
+  Error: ASSERTION_FAILED: graphite text: 2 of 45 below the floor -> Activities .cp-window-tabs css=rgb(17, 17, 17) painted=#111111@#1a2736=1.25/1surfaces min 4.5 ; Activity Details #cp-details css=rgb(31, 45, 61) painted=#1f2d3d@#202f40=1.03/1surfaces min 3
+  FILE workspace-theme-contrast-v26/report.json verdict=RED status=failed scenarios=6 pass=5 fail=1 gitHead=020dca0f0 testedCodeSha=020dca0f0 capturedAt=2026-12-21T11:24:02.892Z problems=[status=failed; scenarios_not_passing fail=1]
+  cause: product repair confirmed, two further rules of the same class surfaced. The run's modern
+         titlebar pair cleared the floor, so 020dca0f0's --skin-titlebar-text pairing works; the
+         sweep then reached graphite, its second skin, and stopped there. Both offenders are the
+         unscoped "Classic engineering workbench theme" block (apps/web/styles.css:8407) writing an
+         ink for white chrome that the layered section re-papered without re-inking:
+         .cp-p6 .cp-window-tab-label (styles.css:8468, #111) sits on the layered
+         --skin-chrome/--skin-surface strip, and .cp-p6 .cp-details-head h2 (styles.css:6501,
+         #1f2d3d) plus .cp-p6 .cp-activity-details-heading h2/span (styles.css:8113-8114) sit on the
+         layered --skin-chrome head the section already paints at styles.css:9388-9394.
+  action: ink paired on those five selectors (window-tab label/close, details-head h2,
+         activity-details-heading h2/span/small), the layered tab-close hover moved onto
+         --skin-hover so the re-inked glyph cannot go white-on-white, and the contract test
+         "a layered surface re-inks the workbench text it covers" now holds the pairing for all six
+         skins with a negative control that re-measures the displaced workbench ink. Thresholds
+         untouched again; 43 of 45 graded pairs already passed, so no rule was widened.
+         Scenarios 06-11 still have not executed in any run, for the same first-failure reason.
+
+run 50797296728  head c5a52dbc9  started 2026-12-21T12:08:55Z  conclusion failure
+  PASS 00. the served page boots on Classic and the picker offers exactly the six registry skins
+  PASS 01. the View menu carries the six skins and marks the active one three ways
+  PASS 02. each skin is reachable from the View menu and leaves the documented token triple
+  PASS 03. switching skins changes tokens only: planted DOM identity survives the walk
+  PASS 04. the served stylesheet carries a palette block for exactly the five layered skins
+OFFENDER graphite text: Projects .cp-window-tabs css=rgb(237, 244, 251) painted=#edf4fb@#edf1f6=1.02/1surfaces min 4.5
+  FAIL 05. every skin keeps its served text at WCAG AA against the surface it paints on
+  Error: ASSERTION_FAILED: graphite text: 1 of 45 below the floor -> Projects .cp-window-tabs css=rgb(237, 244, 251) painted=#edf4fb@#edf1f6=1.02/1surfaces min 4.5
+  FILE workspace-theme-contrast-v26/report.json verdict=RED status=failed scenarios=6 pass=5 fail=1 gitHead=c5a52dbc9 testedCodeSha=c5a52dbc9 capturedAt=2026-12-21T12:31:41.286Z problems=[status=failed; scenarios_not_passing fail=1]
+  cause: the previous repair was half a pairing, and this run is the half it left. Both graphite
+         offenders of run 50786253354 cleared their floor, so the re-inked label works; the sweep then
+         measured that label where it actually paints. #edf4fb is graphite's --skin-text, which the
+         repair puts on .cp-p6 .cp-window-tab-label, and #edf1f6 is not the layered rail at all — it
+         is the chip's own background, set by the unscoped workbench block at apps/web/styles.css:7746
+         and again on the close glyph at :8105. The rail re-papering at :9210 covers .cp-window-tabs,
+         not the chips inside it, and the active tab is re-papered separately at :9251, which is why
+         the section had one tab readable and the other at 1.02:1. Re-inking a surface nobody
+         re-papered is the same miss seen from the other side.
+  action: product repair, again with no threshold, floor, sample list or scenario moved. The layered
+         section re-papers the chip with --skin-sunken, keeps its hover on --skin-surface/--skin-text,
+         and makes .cp-p6 .cp-window-tab-item .cp-window-tab-close transparent so the glyph reads on
+         the chip it sits in instead of on a second patch of classic chrome. The stylesheet suite
+         gains its third pairing contract, "the layered tab strip repaints the chrome the served sweep
+         measured", which also proves the layered rules win the cascade against the classic rules they
+         displace (specificity, or equal weight plus later document order) rather than merely existing
+         in the file; 24 tests pass. The arithmetic gate grew from 84 to 107 reference cases — this
+         run's 1.02:1 recomputed from the colours it printed, one presence case per re-papered rule,
+         and --skin-sunken added as a third paper for every paired ink. The mutation gate grew from
+         seven mutants to ten (C1-C3 attack the chip paper) and each mutant still turns only its own
+         named contract red. Scenarios 06-11 remain unexecuted until a run gets past 05.
+
+
+run 50808445839  head 6aa5977bf  started 2026-12-21T13:13:13Z  conclusion failure
+  PASS 00. the served page boots on Classic and the picker offers exactly the six registry skins
+  PASS 01. the View menu carries the six skins and marks the active one three ways
+  PASS 02. each skin is reachable from the View menu and leaves the documented token triple
+  PASS 03. switching skins changes tokens only: planted DOM identity survives the walk
+  PASS 04. the served stylesheet carries a palette block for exactly the five layered skins
+  PASS 05. every skin keeps its served text at WCAG AA against the surface it paints on
+OFFENDER graphite UI: selected-row-boundary css=rgb(0, 0, 0) painted=#4cc8d8@#d8f3f6=1.71/1surfaces min 3
+  FAIL 06. boundaries, icons and the active tab clear 3:1 on every skin
+  Error: ASSERTION_FAILED: graphite UI: 1 of 4 below the floor -> selected-row-boundary css=rgb(0, 0, 0) painted=#4cc8d8@#d8f3f6=1.71/1surfaces min 3
+  FILE workspace-theme-contrast-v26/report.json verdict=RED status=failed scenarios=7 pass=6 fail=1 gitHead=6aa5977bf testedCodeSha=6aa5977bf capturedAt=2026-12-21T13:15:36.265Z problems=[status=failed; scenarios_not_passing fail=1]
+  cause: the chip repair worked — scenario 05 passed on all six skins for the first time in this
+         unit, and the walk reached 06, which no earlier run had executed. The new offender is the
+         same miss from a third direction. #4cc8d8 is graphite's --skin-selection-outline, which
+         apps/web/styles.css:173 puts on every tr.is-selected; #d8f3f6 is that skin's
+         --skin-row-selected (rgba(76,200,216,.22)) laid over the Table Style dialog's paper, which
+         the workbench block paints on the table element itself at :6221 — nearer to the row than any
+         layered surface, and the wrap around it was already re-papered at :9329 while the table was
+         left behind. The pair the run printed recomputes to exactly 1.71:1 from the shipped tokens,
+         and the same arithmetic predicts midnight at 1.67:1, so the ring had not been paired with
+         the paper it is drawn across.
+  action: product repair again with no threshold, floor, object list or scenario moved. The layered
+         section takes the ring in the same pairing the cells already use,
+         outline-color: var(--cp-p6-text-color, var(--skin-selection-outline, var(--cp-blue))), and
+         nests the skin surface under the dialog colour for the table element so the branch where
+         nobody opened the dialog has real paper underneath it. The stylesheet suite gains its fourth
+         pairing contract, "the selection ring pairs with the paper the Table Style dialog paints",
+         which grades both branches for all six skins and keeps a tripwire that refuses the contract
+         if the unpaired accent ever stops being the offender; 25 tests pass. The witness now measures
+         the second branch live instead of by arithmetic: scenario 06 reads the boundary a second time
+         with --cp-p6-bg-color/--cp-p6-text-color taken off the root and restored, and refuses the run
+         if the strip leaves the root recoloured. The arithmetic gate grew from 107 to 124 reference
+         cases (this run's 1.71:1 and the midnight 1.67:1 recomputed from the shipped tokens, the
+         nesting idiom, and both branches per layered skin). The mutation gate grew from ten mutants
+         to fourteen: R1 drops the pairing, R2 deletes the rule, R4 un-nests the paper, and R3 keeps
+         both tokens but swaps their order — the mutant only a resolving test can see, which is caught
+         at 1.71:1 rather than by a grep. Scenarios 07-11 remain unexecuted until a run gets past 06.
+
+
+legs 50808356995 (typecheck apps/web) + 50808357206 (web)  head 6aa5977bf  conclusion failure
+  not ok 1929 - the two stylesheet copies stay byte-identical across the migration
+  not ok 2084 - workspace CSS copies are identical for preview and published assets
+  # fail 2  # pass 2992
+  cause: this one is the unit's miss, not the product's. apps/web/styles.css has a second copy at
+         apps/web/public/styles.css for the published assets, and the two repository tests above pin
+         them to the same bytes. All three CSS commits here (020dca0f0, c5a52dbc9, 6aa5977bf) edited
+         only the served copy, so the mirror fell 5 303 bytes behind. Every local gate stayed green
+         through three pushes because every gate in this unit reads apps/web/styles.css, and the
+         witness leg could not see it either: apps/web/index.html and app.html link ./styles.css,
+         which is the served copy the preview mounts. Two red legs, one cause.
+  action: apps/web/public/styles.css is now a byte-for-byte copy of the served sheet (578 083 bytes,
+         sha256 63fe3e8773620edc1224ea1c84c1ca08817e2d91ea69076f0b13cabbf9b8c547, 11 732 CRLF lines,
+         no bare LF - the same endings the sheet carries in this checkout). The arithmetic gate
+         compares the two files as its first stylesheet case, checked against the pre-repair mirror
+         so it is known to be able to fail (FAIL the published stylesheet is the served one,
+         ARITH 124/125 failures=1); with the copy restored it is ARITH 125/125. Locally the three
+         affected suites now run together: 42 tests, 42 pass. No product rule, floor or threshold was
+         touched, and the ring repair itself is unchanged - the comment inside it was reworded so it
+         no longer credits run 50808445839 with a midnight measurement it never took (the scenario
+         asserts per skin and threw on graphite, so midnight's 1.67:1 is arithmetic over the shipped
+         tokens and is labelled derived, not measured, wherever it appears).
+  also: the same read-back found a decoration in the harness: scenario 06 measured the un-presented
+         ring into `ringless` and logged it, but `offenderLines`/`reportFailures` were still handed
+         `objects`, so that branch could never fail the run. Both helpers now receive `measured`,
+         which is why the floor assert covers the second branch in CI rather than only in arithmetic.
+
+
+run 50822151805  head 70e117b07  started 2026-12-21T14:27:07Z  conclusion failure
+  (dispatched from the serialised line5-browser-witness ref; the run's own head_sha is f7801c985, the main tip
+   it was started against, while the checkout the harness measured and the verdict pinned on is 70e117b07)
+  PASS 00. the served page boots on Classic and the picker offers exactly the six registry skins
+  PASS 01. the View menu carries the six skins and marks the active one three ways
+  PASS 02. each skin is reachable from the View menu and leaves the documented token triple
+  PASS 03. switching skins changes tokens only: planted DOM identity survives the walk
+  PASS 04. the served stylesheet carries a palette block for exactly the five layered skins
+  PASS 05. every skin keeps its served text at WCAG AA against the surface it paints on
+  PASS 06. boundaries, icons and the active tab clear 3:1 on every skin
+  FAIL 07. status signals stay visible and distinct on light and dark skins
+  Error: ASSERTION_FAILED: classic: --cp-ui-critical="#c0392b" is not a painted colour (unparseable_ink:#c0392b)
+  FILE workspace-theme-contrast-v26/report.json verdict=RED status=failed scenarios=8 pass=7 fail=1 gitHead=70e117b07 testedCodeSha=70e117b07 capturedAt=2026-12-21T14:31:02.762Z problems=[status=failed; scenarios_not_passing fail=1]
+  cause: the ring repair worked — scenario 06 passed on all six skins, both branches, for the first time,
+         and the walk reached 07, which no earlier run had executed. The offender this time is the
+         instrument, not the sheet. #c0392b is exactly what apps/web/styles.css types for --cp-ui-critical,
+         and the browser paints it as rgb(192, 57, 43); the scenario read tokens through
+         getComputedStyle(root).getPropertyValue("--name"), which answers with the authored text, and handed
+         that to the parser written for the computed grammar. Every one of the ten signal tokens is a hex
+         literal, so all sixty grades the scenario makes were doomed the same way and the failure would have
+         reappeared on skin two after skin one. Nothing was measured about the palette.
+  action: the scenario now reads the used value where the sheet uses it (a probe span appended inside
+         .cp-app-shell, style.color = var(--name), getComputedStyle(probe).color back), decides "unresolved"
+         by comparing against a token nobody declares rather than a sentinel, keeps the arithmetic over the
+         authored text, and requires the two to agree within 0.02 before it reports a ratio. The row prints
+         both halves (#c0392b→rgb(192, 57, 43)). No floor, threshold, token list or scenario moved to make
+         the run pass; the token split in workspace-contrast.test.ts was made stricter instead, which is what
+         turned the next finding into a failure: --cp-warning was graded at 3:1 from its own one-token bucket,
+         and it is painted as text (.cp-schedule-population[data-schedule-population=difference] sets
+         color: var(--cp-warning) at apps/web/styles.css:2512), so it belongs with --cp-ui-status,
+         --cp-success and --cp-error at 4.5:1 and the 3px stripe duty at :1402 cannot excuse it. Graded at
+         the floor the sheet's own comment claims, the shipped amber #A87100 is 4.18:1 on white (4.11 on
+         copper's #fffdfa), 3.62:1 on graphite's #1a2736 and 3.76:1 on midnight's #10243a - under AA on all
+         six skins. The product takes the repair its own dark-skin blocks already use for the siblings:
+         root #8A5C00 (5.81 on white, 5.73 on copper), graphite #f8d69b at :9067 (10.87) and midnight
+         #ffe0ae at :9117 (12.37), and :root[data-bar-tone=amber] --cp-ui-critical:#d99a00 at :4330 has to
+         stay tellable apart from it, which is the constraint that rejected the first mid-amber (1.33:1
+         apart) and is now graded, not commented. Every ratio quoted is arithmetic over the shipped tokens;
+         this run never reached the arithmetic, so none of them is a browser measurement.
+  also: the painted read rests on an assumption a live browser cannot see - that authored text and
+         substituted value name one colour - so the static half is pinned in ws010-colour-check.mjs: each
+         token per skin must be typed as a literal hash and the hash and the substituted colour must score
+         identically. Written against token() the first time, those cases reported ARITH 328/388 failures=60
+         because token() normalises through toComputed() and cannot tell a literal from an alias; the raw
+         readers fixed the premise check rather than the expectation. scripts/ws010-alias-control.mjs then
+         plants an aliased bar token and a colour keyword in the real sheet - each taken from the shipped
+         declaration, each refused unless the bytes move - and both come back ARITH 431/448 failures=17 with
+         the two premise cases named, RESTORED sha-equal=true, NEGATIVE CONTROLS FIRED. The gate went 125 to
+         448 reference cases, the suite is 25/25, the mutation gate is 18/18 with the four amber mutants, and
+         apps/web/public/styles.css was re-taken from the served sheet (both 578 718 bytes,
+         sha256 60b7606061a3d4eb7c6eda13308a739c84f9d66fa078fa2c2eff57085bea3f7f) because the mirror is the one
+         failure mode this unit has already shipped three times. Scenarios 08-11 remain unexecuted until a run
+         gets past 07.
+
+
+
+run 50911258153  head d24190270  captured 2026-12-21T22:14:38.303Z  conclusion failure
+  (the fifth repair's re-run: the verdict gate accepted the artifact because gitHead = testedCodeSha =
+   d24190270, so the sheet the browser measured is the sheet this branch shipped)
+  PASS 00. the served page boots on Classic and the picker offers exactly the six registry skins
+  PASS 01. the View menu carries the six skins and marks the active one three ways
+  PASS 02. each skin is reachable from the View menu and leaves the documented token triple
+  PASS 03. switching skins changes tokens only: planted DOM identity survives the walk
+  PASS 04. the served stylesheet carries a palette block for exactly the registry skins
+  PASS 05. every skin keeps its served text at WCAG AA against the surfaces it paints (45 pairs, min 5.14)
+  PASS 06. boundaries, icons and the active tab clear 3:1 on every skin (min 4.16)
+  PASS 07. status signals stay visible and distinct on light and dark skins - the scenario the fifth
+         repair was written for, and the first time it ever executed past its own parser
+  PASS 08. bar state survives without colour: kind, shape and title text
+  PASS 09. the picker and the menu share one state, and the menu-wins seam holds
+  PASS 10. every skin label is localized under fa and tr falls back to the English registry
+  FAIL 11. the chosen skin survives a reload and Classic leaves no surface attribute
+         Error: ASSERTION_FAILED: dark skin text Not available=2.88 below 4.5
+  cause: not a dark skin. The string is the empty-state placeholder in Activity Details
+         (apps/web/src/workspace-activity-details.ts:1798 identityCell, :416 field), and the element
+         owns no paper: .cp-detail-value paints the white box at styles.css:4246 while
+         .cp-detail-identity-field .cp-detail-value strips it (:4260), so the placeholder sits on the
+         identity strip's own #f7f9fc (:6556) on every skin. The ink the sheet carried there was
+         #8a95a3 (.cp-p6 .cp-detail-value.is-empty, :6548), 2.88:1 on that paper and 3.04:1 on the
+         white field; the unscoped rule (:4247) was #97a1ae, 2.62:1 on white. Every line number in this
+         paragraph is the sheet as run 50911258153 measured it; the repair lands them at :4255, :4269,
+         :6565, :6557 and :4256. The assert also said
+         "dark skin" because the scenario only reached the sweep after switching to graphite, and it
+         printed neither element nor colours, which is the diagnosability lesson this unit has already
+         paid for twice (run 50777725978 named only "CUBI<1.26", run 50822151805 stopped at a parser
+         error). Scenarios 00-10 never sampled the string because the details panel only renders it for
+         a field with no value, and scenario 05's sweep runs before any reload.
+  action: two changes, one product and one instrument, no floor moved.
+         Product: --cp-ui-detail-empty: #5f6b7a is declared once in the sheet's shared :root UI block
+         (:3875) and read by both empty-state rules (:4256, :6557). The value is not a guess and not
+         arithmetic-only: this same run's scenario 05 measured #5f6b7a on #f7f9fc at 5.14:1 on all six
+         skins (it is the detail-label ink), so the pairing is a browser measurement on the paper the
+         failing sample actually lands on; the field box's #fff is graded in the gates at 5.44:1 until
+         the next served sweep confirms it. The placeholder stays a step lighter than a real value
+         (#1f2d3d), graded at 2.78:1 apart rather than asserted in prose.
+         Instrument: scenario 11 now runs the same offender machinery scenarios 05-07 use -
+         offenderLines, reportFailures, and a paintLog record with the three lowest pairs and the
+         container list - and the sweep samples carry the element itself (tag, id, first two classes)
+         so an offender line reads "Not available #cp-details on <span.cp-detail-value.is-empty>
+         css=… painted=…@…=… min 4.5" instead of a bare count. It asserts on the full offender list
+         rather than on the single worst pair, so one red run names every miss in that sweep and the
+         next fix is not a sequence of single-colour round trips through a serialised witness queue.
+  also: ws010-run-eval-bodies.mjs needed the host to be an element with a name: the descriptor the
+         sweep records reads el.tagName, which the fake node did not carry, so the local gate went red
+         on a host gap and the fake node gained tagName/id plus a positive control that fails if the
+         host stops answering. ws010-colour-check.mjs carries the repair's premises: the two papers and
+         the value ink are read out of the shipped sheet, the token must stay a literal hash, both
+         rules must read the token rather than a copy of it, and the grey CI measured is re-derived at
+         2.88/3.04/2.62 with a planted case that requires #8a95a3 to be refused as AA text.
+
+
+dispatch 50917104253  refused at plan  2026-12-21T22:42:53Z  not a witness verdict
+  The first dispatch of the sixth repair died in the `plan` job before any browser started:
+  `HARNESS_NOT_ON_TARGET: workspace-theme-contrast-v26 is not apps/web/e2e/workspace-theme-contrast-v26`,
+  because the workflow's detect step tests `git cat-file -e "$TARGET:apps/web/e2e/$n"` on the input
+  verbatim, so the `harness` input is a filename, not a stem. Recorded here rather than silently
+  retried because the job shows as a red line in the run history and the next reader of this pack
+  should be able to tell a refused dispatch from a failed witness. The pin it refused was correct
+  (PIN_SHA d3a43dfdf, target_commit d3a43dfdf, comparing 29c2cdeb5..d3a43dfdf); the re-dispatch with
+  `harness=workspace-theme-contrast-v26.mjs` is run 50917893445.
+
+
+run 50917893445  head d3a43dfdf  captured 2026-12-21T22:48:10.019Z  GREEN witness
+  VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=d3a43dfdf
+  FILE workspace-theme-contrast-v26/report.json verdict=GREEN status=passed
+       scenarios=12 pass=12 fail=0 gitHead=d3a43dfdf testedCodeSha=d3a43dfdf
+       capturedAt=2026-12-21T22:48:10.019Z
+  Artifact: workspace-theme-contrast-v26.mjs-witness-ci-50917893445 (4 713 023 bytes,
+  10 screenshots, preview-server.log, harness log). jobs plan + witness both success;
+  run concluded success at 2026-12-21T22:48:49Z. exceptions=0 consoleErrors=0 apiFailures=0.
+  evidence: the reload sweep that failed run 50911258153 now records 30 text pairs on
+         graphite-after-reload, min 5.14, offenders=[], containers=.cp-titlebar,
+         .cp-menubar, .cp-toolbar, .cp-window-tabs, #cp-activity-grid thead,
+         #cp-activity-grid tbody, #cp-details, .cp-app-status. The three lowest pairs are
+         all #5f6b7a@#f7f9fc=5.14, and the middle one is the exact element the red run
+         named: "Not available #cp-details on <span.cp-detail-value.is-empty>
+         css=rgb(95, 107, 122) painted=#5f6b7a@#f7f9fc=5.14/1surfaces min 4.5". So the
+         sixth repair is closed by a served-browser read on the paper it was graded on,
+         not by the local arithmetic alone; the #fff field box stays arithmetic (5.44:1)
+         because the served panel renders the identity strip variant.
+         The six default-skin sweeps each measured 45 text pairs (was fewer before the
+         sampling went element-shaped) with the same min 5.14 and offenders=[]; the six UI
+         sweeps record min 4.16 / 9.90 / 9.03 / 6.07 / 7.93 / 7.98 against the 3.0 floor, so
+         classic is the tightest surface pair and still clears it. Nothing in this run
+         needed a threshold move: the floors are the ones run 50775368243 was graded at.
+  census: ten dispatches, nine witnesses, one refused at plan. Scenario 11 reaches its
+         assert on the first pass, so all 12 scenarios have now executed green on a main-
+         reachable head (d24190270 merged origin/main into this branch before d3a43dfdf).
+
+run 50926476782  head 832486240  captured 2026-12-21T23:37:45.205Z  GREEN witness
+  VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=832486240
+  FILE workspace-theme-contrast-v26/report.json verdict=GREEN status=passed
+       scenarios=12 pass=12 fail=0 gitHead=832486240 testedCodeSha=832486240
+       capturedAt=2026-12-21T23:37:45.205Z
+  Artifact: workspace-theme-contrast-v26.mjs-witness-ci-50926476782 (4 713 048 bytes,
+  10 screenshots, preview-server.log, harness log). jobs plan + witness both success.
+  exceptions=0 consoleErrors=0 apiFailures=0.
+  why a second green run was owed: main moved to 1650b36a8 (TOOLS-004) after the first
+         one, and taking it into this branch brought seven apps/web paths with it -
+         job-services-api.ts, job-services-api.test.ts, workspace-job-services.ts,
+         workspace-expenses.ts, workspace-expenses.test.ts, workspace-activity-details.ts
+         and workspace-activity-details.test.ts. The last one is the file that renders
+         #cp-details, which is where the sixth repair's placeholder lives, so the DOM run
+         50917893445 graded was no longer the DOM this PR ships. A witness is only worth
+         what its head is worth: the row is promoted on the merged tree, not on a head
+         that the merge left behind.
+  evidence: the merged tree paints exactly what the first green run painted - 45 text
+         pairs per skin at min 5.14 with offenders=[] on all six skins, UI minima
+         4.16 / 9.90 / 9.03 / 6.07 / 7.93 / 7.98 against the 3.0 floor, and the reload
+         sweep at 30 pairs over the same eight containers, the repaired placeholder still
+         printed as "Not available #cp-details on <span.cp-detail-value.is-empty>
+         css=rgb(95, 107, 122) painted=#5f6b7a@#f7f9fc=5.14/1surfaces min 4.5". Another
+         line's expense and job-service panels therefore move nothing in this row's paint.
+  gates: re-measured on 832486240 after the merge - workspace-contrast.test.ts 26/26,
+         ws010-colour-check.mjs ARITH 495/495 failures=0, ws010-ink-mutants.mjs RESTORED
+         exit=0 sha=true, ws010-run-eval-bodies.mjs 20 bodies / 0 runtime errors / 6 of 6
+         plants caught, ws010-alias-control.mjs RESTORED sha-equal=true (2ef8b80102ba) and
+         17 named FAILs per plant, apps/web/public/styles.css byte-equal at 579 552 B,
+         line5-closure-census.mjs GREEN at register=82 rows / line-5 verified=15.
+  census: eleven dispatches, ten witnesses, one refused at plan. 832486240 is a merge
+         commit, so merging #2651 (not squashing it) leaves the witnessed head an ancestor
+         of main by id; docs-only commits sit above it, proven empty under apps/, src/,
+         tests/ and shared/.

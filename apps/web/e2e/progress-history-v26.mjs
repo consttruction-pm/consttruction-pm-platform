@@ -161,6 +161,24 @@ const progressState = `(() => {
 })()`;
 
 async function readProgress(page) {
+  // A stored update repaints the history section: renderHistory() swaps the rows for the
+  // "Reading progress history…" placeholder while state.historyStatus is "loading", and the
+  // register body rebuilds the [data-progress-page] node around it. submitProgress waits on the
+  // document-wide row count, which the pre-reload tree already satisfies, so a read taken in
+  // that window walks a panel with no rows: Actions run 50938193357 failed scenario 03 with an
+  // empty historyEventIds on d131c8216 while the same blob passed 8/8 on the same tree three
+  // minutes later in run 50938596598. Settle on the node this read actually walks, and on the
+  // loading placeholder being gone, before evaluating.
+  await page.waitFor(
+    `(() => {
+      const panel = document.querySelector("[data-progress-page]");
+      if (!panel) return false;
+      if ((panel.textContent || "").includes("Reading progress history")) return false;
+      return panel.querySelectorAll("[data-progress-history-row]").length ===
+        document.querySelectorAll("[data-progress-history-row]").length;
+    })()`,
+    "progress history attached to the rebuilt panel",
+  );
   return page.evaluate(progressState);
 }
 

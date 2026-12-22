@@ -281,7 +281,17 @@ async function main() {
       assert(options.form.calendarOptions.some((item) => item.value === `${CALENDAR_ID}|${CALENDAR_VERSION}`), `calendar options ${JSON.stringify(options.form.calendarOptions)}`);
       await page.setInput('input[name="assignment-id"]', assignmentId);
       await page.setSelect('select[name="activity-id"]', "A100");
-      await page.setInput('input[name="resource-id"]', "RPS-CIVIL-CREW");
+      /* The assignment form's Resource control is a register picker (select[name="resource-id"]) rendered from
+         the stored resource dictionary, not a free-text input; wait for the dictionary option before picking. */
+      await page.waitFor(
+        `(() => {
+           const select = document.querySelector('select[name="resource-id"]');
+           return Boolean(select && [...select.options].some((option) => option.value === "RPS-CIVIL-CREW"));
+         })()`,
+        "resource picker options",
+        10000,
+      );
+      await page.setSelect('select[name="resource-id"]', "RPS-CIVIL-CREW");
       await page.setInput('input[name="units"]', "8");
       await page.setSelect('select[name="calendar"]', `${CALENDAR_ID}|${CALENDAR_VERSION}`);
       await page.click('[data-assignment-form] button[type="submit"]');

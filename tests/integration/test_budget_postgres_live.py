@@ -2,8 +2,8 @@
 
 The preview store is SQLite. The production composition now serves the same
 tables through ``PostgresBudgetStore``; this module proves the full register —
-lines, changes, funding, revision CAS, idempotency and the audit trail — over
-real PostgreSQL, not the preview adapter.
+lines, changes, funding, the monthly spending plan, revision CAS, idempotency and the audit
+trail — over real PostgreSQL, not the preview adapter.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ from construction_pm.budget_persistence import (
     BudgetRevisionConflict,
     FundingSource,
     PostgresBudgetStore,
+    SpendingPlanEntry,
 )
 
 pytestmark = pytest.mark.skipif(
@@ -233,3 +234,77 @@ def test_postgres_budget_writes_roll_back_with_the_transaction():
         except RuntimeError:
             conn.rollback()
         assert store.list_lines(tenant, project) == ()
+
+
+def test_postgres_spending_plan_round_trip_revision_and_history():
+    """The monthly cells of the Spending Plan tab survive the same CAS rules as the rest.
+
+    Mirrors ``tests/test_budget_spending_plan.py`` on the durable store: an untyped month is
+    claimed with ``expected_revision=0``, every later edit carries the row's own revision, and the
+    audit trail keeps both events under ``currency:month``.
+    """
+    tenant, project = _scope()
+    with _connect() as conn:
+        store = PostgresBudgetStore(conn)
+        store.initialize()
+
+        def entry(month, spending, benefit="0.00", currency="USD"):
+            return SpendingPlanEntry(
+                tenant_id=tenant,
+                project_id=project,
+                currency=currency,
+                month=month,
+                spending_amount=Decimal(spending),
+                benefit_amount=Decimal(benefit),
+            )
+
+        created = store.put_spending(entry("2026-03", "1000.00", "50.00"), expected_revision=0,
+                                     actor_id="u-1", occurred_at=AT)
+        assert created.revision == 1
+        assert store.get_spending(tenant, project, "USD", "2026-03").entry.spending_amount == Decimal("1000.00")
+
+        revised = store.put_spending(entry("2026-03", "1500.00", "50.00"), expected_revision=1,
+                                     actor_id="u-1", occurred_at=AT, audit_reason="Re-estimate")
+        assert revised.revision == 2
+        with pytest.raises(BudgetRevisionConflict, match="BUDGET_REVISION_CONFLICT"):
+            store.put_spending(entry("2026-03", "9000.00"), expected_revision=1,
+                               actor_id="u-1", occurred_at=AT)
+        with pytest.raises(BudgetRevisionConflict, match="BUDGET_REVISION_CONFLICT"):
+            store.put_spending(entry("2026-04", "100.00"), expected_revision=2,
+                               actor_id="u-1", occurred_at=AT)
+
+        store.put_spending(entry("2026-04", "2000.00"), expected_revision=0, actor_id="u-1", occurred_at=AT)
+        store.put_spending(entry("2026-03", "900.00", currency="EUR"), expected_revision=0,
+                           actor_id="u-1", occurred_at=AT)
+        assert [(item.entry.currency, item.entry.month) for item in store.list_spending(tenant, project)] == [
+            ("EUR", "2026-03"), ("USD", "2026-03"), ("USD", "2026-04"),
+        ]
+        assert [item.entry.month for item in store.list_spending(tenant, project, currency="USD")] == [
+            "2026-03", "2026-04",
+        ]
+
+        events = store.spending_history(tenant, project, "USD", "2026-03")
+        assert [event.event_type for event in events] == ["created", "updated"]
+        assert [event.revision for event in events] == [1, 2]
+        assert events[1].reason == "Re-estimate"
+        assert all(event.entity_id == "USD:2026-03" for event in events)
+        assert all(event.occurred_at.tzinfo is not None for event in events)
+
+
+def test_postgres_spending_plan_writes_roll_back_with_the_transaction():
+    tenant, project = _scope()
+    with _connect() as conn:
+        store = PostgresBudgetStore(conn)
+        store.initialize()
+        try:
+            store.put_spending(
+                SpendingPlanEntry(
+                    tenant_id=tenant, project_id=project, currency="USD", month="2026-03",
+                    spending_amount=Decimal("100.00"),
+                ),
+                expected_revision=0, actor_id="u-1", occurred_at=AT,
+            )
+            raise RuntimeError("force rollback")
+        except RuntimeError:
+            conn.rollback()
+        assert store.list_spending(tenant, project) == ()

@@ -278,15 +278,30 @@ class ThresholdStore(Protocol):
 
 
 def evaluate_threshold_level(threshold: Threshold, observed: Decimal) -> str:
-    """Return ``normal``, ``warning`` or ``issue`` for one observed value."""
+    """Return ``normal``, ``warning`` or ``issue`` for one observed value.
+
+    Help v26 defines the breach test: "To identify issues, project data is evaluated using a
+    less than or equal to algorithm for the lower threshold value and a greater than or equal to
+    algorithm for the upper threshold value" (``pages.txt:16786-16788``), and its example makes
+    both bounds inclusive - "one or more days early or three or more days late" against a lower
+    of -1 and an upper of 3 (``:16789-16791``). A breach is what identifies an issue, so a
+    threshold that carries no issue deviation reads ``issue`` once breached; Help has no
+    deviation levels at all (the word "deviation" appears once in the corpus, at
+    ``:32062-32065``, where a threshold deviation triggers an issue). The ``warning`` band is
+    CUBI's own extension and only applies when an ``issue_level`` is configured, so no shipped
+    state is removed. ``warning_level`` is validated (``issue > warning``) and still does not
+    classify; that stays a named residual of this row rather than a silent repair.
+    """
     deviation: Decimal | None = None
-    if threshold.lower_threshold is not None and observed < threshold.lower_threshold:
+    if threshold.lower_threshold is not None and observed <= threshold.lower_threshold:
         deviation = threshold.lower_threshold - observed
-    elif threshold.upper_threshold is not None and observed > threshold.upper_threshold:
+    elif threshold.upper_threshold is not None and observed >= threshold.upper_threshold:
         deviation = observed - threshold.upper_threshold
     if deviation is None:
         return "normal"
-    if threshold.issue_level is not None and deviation >= threshold.issue_level:
+    if threshold.issue_level is None:
+        return "issue"
+    if deviation >= threshold.issue_level:
         return "issue"
     return "warning"
 

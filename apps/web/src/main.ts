@@ -393,7 +393,7 @@ import {
   isProjectAdmin,
 } from "./workspace-permissions.js";
 import { renderStatusBar, type ChromeLayoutState } from "./workspace-chrome.js";
-import { enhanceActivityDetails } from "./workspace-activity-details.js";
+import { enhanceActivityDetails, invalidateActivityDetailsCache } from "./workspace-activity-details.js";
 import { enhanceWorkspaceComments, openWorkspaceComments } from "./workspace-comments.js";
 import { mountWorkspaceMobile } from "./workspace-mobile.js";
 import { openFormBuilder, type FormBuilderHandle } from "./workspace-forms.js";
@@ -7488,6 +7488,11 @@ function renderApp(
             // The edit is committed; the refreshed grid must not resurrect the
             // closed editor with its pre-save values.
             form.remove();
+            // Activity Details is a separate read model with its own cache, and this editor
+            // writes the same record its Status tab prints (Help v26, printed page 16 of 61:
+            // "In the Status tab, enter a Suspend date"). Drop the cached row so the tab
+            // shows the dates that were just saved instead of the pre-edit ones.
+            invalidateActivityDetailsCache(state.context, activity.activity_id);
             await refreshWorkspaceAfterWbsMutation(wbsId);
           } catch (error) {
             let notice = form.querySelector<HTMLElement>("[data-activity-error]");

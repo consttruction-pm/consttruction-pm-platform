@@ -555,7 +555,7 @@ def test_a_batch_report_service_with_its_batch_reaches_the_executor() -> None:
     # same tick gets as far as this deployment's missing Job Service Server component.
     seen: list[tuple[int, tuple[str, ...]]] = []
 
-    def dispatcher(job, projects):
+    def dispatcher(job, projects, run_as):
         seen.append((job.job_num, tuple(projects)))
         return JobServiceRunResult("ok", "batch delivered")
 
@@ -932,7 +932,7 @@ def test_an_injected_dispatcher_runs_for_real_and_its_outcome_reaches_the_row() 
     # the refusal above is the missing component rather than a missing code path.
     seen: list[tuple[int, tuple[str, ...]]] = []
 
-    def dispatcher(job, projects):
+    def dispatcher(job, projects, run_as):
         seen.append((job.job_num, tuple(projects)))
         return JobServiceRunResult("ok", "scheduled 3 projects")
 
@@ -955,7 +955,7 @@ def test_a_dispatcher_that_returns_the_wrong_shape_cannot_store_a_run_that_never
     # The executor's contract is one object; a dict is a bug in the deployment, not a run. The tick
     # answers a 500 -- the client did nothing wrong -- and leaves Last Run empty rather than recording
     # an outcome it cannot read.
-    routes, store, _session, tick, _audit = build_routes(dispatcher=lambda job, projects: {"state": "ok"})
+    routes, store, _session, tick, _audit = build_routes(dispatcher=lambda job, projects, run_as: {"state": "ok"})
     row = added(routes)
     call(
         routes, "POST", f"{BASE}/{row['job_num']}/assign",
@@ -972,10 +972,37 @@ def test_a_dispatcher_that_returns_the_wrong_shape_cannot_store_a_run_that_never
     assert stored.last_run_status is None, "no attempt is recorded for a run that cannot be read"
 
 
+def test_the_served_tick_hands_the_executor_the_caller_it_authenticated() -> None:
+    # The route is the only place this deployment knows who asked. If the principal stopped at the
+    # route, every leg would answer JOB_SERVICE_LEG_SESSION_REQUIRED and the dictionary would fill
+    # with refusals for work a real operator did ask for.
+    seen: list[Any] = []
+
+    class PrincipalAware:
+        requires_principal = True
+
+        def __call__(self, job, projects, run_as):
+            seen.append(run_as)
+            return JobServiceRunResult("ok", "ran")
+
+    routes, _store, _session, tick, _audit = build_routes(dispatcher=PrincipalAware())
+    row = added(routes)
+    call(
+        routes, "POST", f"{BASE}/{row['job_num']}/assign",
+        body={"add": [{"kind": "project", "node_id": "p-a"}], "remove": [], "revision": 1},
+    )
+    tick.advance(days=8)
+    status, body = call(routes, "POST", f"{BASE}/run-due", body={})
+    assert status == 200, body
+    assert body["ran"] == 1, body
+    assert [item.session_id for item in seen] == ["s-1"]
+    assert [item.actor_user_id for item in seen] == ["ops-1"]
+
+
 def test_the_tick_expands_an_eps_target_only_when_the_deployment_can_name_its_children() -> None:
     asked: list[str] = []
 
-    def dispatcher(job, projects):
+    def dispatcher(job, projects, run_as):
         asked.extend(projects)
         return JobServiceRunResult("ok", "ran")
 
