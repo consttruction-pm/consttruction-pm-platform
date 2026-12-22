@@ -2465,14 +2465,35 @@ async function launchChrome() {
     exited = { code, signal };
   });
 
+  // Every failure below has to retire the browser it just started. On POSIX the
+  // child is detached, so a throw that leaves it alive orphans a Chrome that
+  // still holds the spawn pipes: the harness prints its failure, writes evidence
+  // and then never exits (run 51102205299 burned the whole 30-minute timeout).
+  // Returning the rejection keeps a single exit door for all of them.
+  const bail = async (message) => {
+    try {
+      await stopProcessTree(child);
+    } catch {
+      // Teardown is best-effort; it must not replace the reported failure.
+    }
+    child.stdout?.destroy();
+    child.stderr?.destroy();
+    try {
+      rmSync(userDataDir, { recursive: true, force: true });
+    } catch {
+      // Same reason as removeChromeProfile: the OS temp cleaner finishes the job.
+    }
+    throw new Error(message);
+  };
+
   const activePortFile = join(userDataDir, "DevToolsActivePort");
   const deadline = Date.now() + 20000;
   while (!existsSync(activePortFile)) {
     if (exited) {
-      throw new Error(`CHROME_EXITED: ${JSON.stringify(exited)} ${stderr.slice(-800)}`);
+      return bail(`CHROME_EXITED: ${JSON.stringify(exited)} ${stderr.slice(-800)}`);
     }
     if (Date.now() > deadline) {
-      throw new Error(`CHROME_DID_NOT_START ${stderr.slice(-800)}`);
+      return bail(`CHROME_DID_NOT_START ${stderr.slice(-800)}`);
     }
     await sleep(50);
   }
@@ -2490,10 +2511,10 @@ async function launchChrome() {
     }
     if (debugPort) break;
     if (exited) {
-      throw new Error(`CHROME_EXITED: ${JSON.stringify(exited)} ${stderr.slice(-800)}`);
+      return bail(`CHROME_EXITED: ${JSON.stringify(exited)} ${stderr.slice(-800)}`);
     }
     if (Date.now() > portDeadline) {
-      throw new Error(`CHROME_DEBUG_PORT_UNREADABLE ${stderr.slice(-800)}`);
+      return bail(`CHROME_DEBUG_PORT_UNREADABLE ${stderr.slice(-800)}`);
     }
     await sleep(50);
   }
@@ -2508,19 +2529,25 @@ async function launchChrome() {
     }
     if (!target) await sleep(100);
   }
-  if (!target) {
-    const response = await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, {
-      method: "PUT",
-    });
-    target = await response.json();
+  try {
+    if (!target) {
+      const response = await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, {
+        method: "PUT",
+      });
+      target = await response.json();
+    }
+    assert(target?.webSocketDebuggerUrl, "Chrome page target websocket missing");
+    return {
+      child,
+      userDataDir,
+      cdp: await Cdp.connect(target.webSocketDebuggerUrl),
+      stop: () => stopProcessTree(child),
+    };
+  } catch (error) {
+    // The websocket assert and the CDP connect are failures too: nothing may
+    // leave this function without either a returned handle or a dead browser.
+    return bail(error instanceof Error ? error.message : String(error));
   }
-  assert(target?.webSocketDebuggerUrl, "Chrome page target websocket missing");
-  return {
-    child,
-    userDataDir,
-    cdp: await Cdp.connect(target.webSocketDebuggerUrl),
-    stop: () => stopProcessTree(child),
-  };
 }
 
 async function main() {
@@ -2628,9 +2655,13 @@ async function main() {
     workbench_gate: workbenchGated.status,
   });
 
-  const chrome = await launchChrome();
+  // Declared before the try and assigned inside it: this call used to sit in
+  // front of the try, so a launchChrome failure skipped the finally below and
+  // the booted preview runtime survived the run. Same shape as toolbar-rails.
+  let chrome = null;
   let page;
   try {
+    chrome = await launchChrome();
     page = new Page(chrome.cdp);
     await page.initialize();
     await page.cdp.send("Emulation.setDeviceMetricsOverride", {
@@ -9092,10 +9123,10 @@ async function main() {
     });
   } finally {
     page?.cdp.close();
-    chrome.cdp.close();
-    await chrome.stop();
+    chrome?.cdp?.close();
+    await chrome?.stop();
     try {
-      await removeChromeProfile(chrome.userDataDir);
+      if (chrome) await removeChromeProfile(chrome.userDataDir);
     } catch (error) {
       // A lingering Chrome file lock must not replace the real test result.
       // The OS temp cleaner will remove the isolated profile later.

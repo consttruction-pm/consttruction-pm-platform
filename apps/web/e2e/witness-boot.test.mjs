@@ -799,3 +799,108 @@ test("no harness screenshots into a directory nothing creates", () => {
   for (const file of files) for (const f of screenshotDirFindings(read(file))) findings.push(`${file}: ${f}`);
   assert.deepEqual(findings, [], `${findings.length} harness(es) screenshot into a directory nothing creates: ${findings.join("; ")}`);
 });
+
+
+/**
+ * WB-02 — launchChrome's failure paths, and the runtime that leaked with them.
+ *
+ * Actions run 51102205299 printed `E2E FAILED: CHROME_DID_NOT_START` and then sat until the job's
+ * 30-minute timeout, because the Chrome it had already spawned stayed alive and its stdio pipes kept the
+ * event loop ref'd - the harness had reported its failure and written its evidence, and only the process
+ * exit was missing. A second leak sat behind that one: main() called launchChrome() in front of its `try`,
+ * so a Chrome that refused to start also skipped the `finally` that stops the managed preview runtime, and
+ * the job left a booted server behind. Both shapes are static, so both are guarded here rather than by a
+ * browser that has to fail on demand; the runtime side was walked with a stub Chrome in
+ * docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md.
+ */
+function launchChromeBlock(source) {
+  const at = source.indexOf("async function launchChrome(");
+  if (at < 0) return null;
+  let depth = 0;
+  for (let i = source.indexOf("{", at); i < source.length; i += 1) {
+    if (source[i] === "{") depth += 1;
+    else if (source[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return { start: at, end: i + 1, text: source.slice(at, i + 1) };
+    }
+  }
+  return null;
+}
+
+function chromeBailFindings(source) {
+  const findings = [];
+  const body = launchChromeBlock(source);
+  if (!body) return ["launchChrome is gone from preview-e2e.mjs"];
+  const spawnAt = body.text.indexOf("const child = spawn(");
+  if (spawnAt < 0) return ["launchChrome no longer spawns a child this rule can bound"];
+  const bailAt = body.text.indexOf("const bail = async (message) => {");
+  if (bailAt < 0) return findings.concat("launchChrome has no bail() that retires the browser it started");
+  let bailDepth = 0;
+  let bailEnd = -1;
+  for (let i = body.text.indexOf("{", bailAt); i < body.text.length; i += 1) {
+    if (body.text[i] === "{") bailDepth += 1;
+    else if (body.text[i] === "}") {
+      bailDepth -= 1;
+      if (bailDepth === 0) { bailEnd = i + 1; break; }
+    }
+  }
+  if (bailEnd < 0) return findings.concat("bail() does not close, so the throw census would be meaningless");
+  const lines = body.text.split("\n");
+  for (let n = 0, pos = 0; n < lines.length; n += 1) {
+    const at = pos;
+    pos += lines[n].length + 1;
+    if (at < spawnAt || !/\bthrow new Error\(/.test(lines[n])) continue;
+    if (at >= bailAt && at < bailEnd) continue; // bail's own exit door is allowed to throw
+    findings.push(`throws past a live browser without bail(): ${lines[n].trim().slice(0, 64)}`);
+  }
+  const calls = (body.text.match(/\breturn bail\(/g) || []).length;
+  if (calls < 5) findings.push(`only ${calls} failure paths route through bail(), the census found 5`);
+  if (!/child\.stdout\?\.destroy\(\);/.test(body.text) || !/child\.stderr\?\.destroy\(\);/.test(body.text)) {
+    findings.push("bail() leaves the spawn pipes open, so the runner still cannot exit");
+  }
+  if (!/rmSync\(userDataDir/.test(body.text)) findings.push("bail() leaves the temporary Chrome profile behind");
+  const mainAt = source.indexOf("async function main(");
+  if (mainAt < 0) return findings.concat("main() is gone from preview-e2e.mjs");
+  const call = source.indexOf("chrome = await launchChrome();", mainAt);
+  const guard = source.indexOf("\n  try {", mainAt);
+  if (call < 0 || guard < 0) findings.push("main()'s launch/try shape moved; this rule needs re-reading");
+  else if (call < guard) findings.push("main() launches Chrome before its try, so a failed start skips the runtime teardown");
+  if (/[^?]chrome\.cdp\.close\(\);/.test(source)) findings.push("an unguarded chrome.cdp.close() throws on the way out again");
+  return findings;
+}
+
+test("launchChrome retires the browser and the runtime on every failure path", () => {
+  const findings = chromeBailFindings(read("preview-e2e.mjs"));
+  assert.deepEqual(findings, [], `${findings.length} leak shape(s): ${findings.join("; ")}`);
+});
+
+test("the bail rule fires on the two leaks it was written for", () => {
+  const source = read("preview-e2e.mjs");
+  // Leak one: the pre-WB-02 shape of the CHROME_DID_NOT_START path, a bare rejection with Chrome running.
+  const throwing = source.replace(
+    "return bail(`CHROME_DID_NOT_START ${stderr.slice(-800)}`);",
+    "throw new Error(`CHROME_DID_NOT_START ${stderr.slice(-800)}`);",
+  );
+  if (throwing === source) throw new Error("the bare-throw plant no longer matches the file; the guard is untested");
+  assert.ok(
+    chromeBailFindings(throwing).some((f) => f.startsWith("throws past a live browser without bail()")),
+    "a throw that leaves Chrome alive must be refused",
+  );
+  // Leak two: the call moved back in front of the try, which is how the runtime survived the failed run.
+  const moved = source
+    .replace("    chrome = await launchChrome();\n", "")
+    .replace("  let chrome = null;\n  let page;\n  try {", "  let chrome = null;\n  let page;\n  chrome = await launchChrome();\n  try {");
+  if (moved === source) throw new Error("the ordering plant no longer matches the file; the guard is untested");
+  assert.ok(
+    chromeBailFindings(moved).some((f) => f.includes("before its try")),
+    "launching Chrome outside the teardown's try must be refused",
+  );
+  // Vacuity has two directions: a pipe that is not released must also be caught.
+  const leakyPipes = source.replace("child.stdout?.destroy();\n    child.stderr?.destroy();", "child.stdout?.resume();");
+  if (leakyPipes === source) throw new Error("the pipe plant no longer matches the file; the guard is untested");
+  assert.ok(
+    chromeBailFindings(leakyPipes).some((f) => f.includes("spawn pipes")),
+    "bail() that leaves the pipes open must be refused",
+  );
+  assert.deepEqual(chromeBailFindings(source), [], "the repaired file must read clean");
+});
