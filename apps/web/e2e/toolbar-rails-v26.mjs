@@ -336,13 +336,22 @@ async function openCustomize(page) {
 // The five absent toolbars stay listed in Customize Toolbars, unchecked, and checking a row is the only way
 // back onto the rail while the View menu still carries eleven legacy rows (booked as CB-64). Each read is a
 // fresh query because the dialog rebuilds its body on every apply.
+//
+// Callers other than the first-run scenario may arrive with the toolbar already on the rail - an earlier
+// scenario showed it and the choice is stored per user - so an already-checked row is accepted only when the
+// rail agrees with the dialog. Run 51182415229 pressed the row on the strength of a precondition that only the
+// first run can promise, and died asking `administrator` to be unchecked long after it had been shown.
 async function showHiddenFamilies(page, familyIds) {
   await openCustomize(page);
   for (const familyId of familyIds) {
     const row = `[data-tool-customize-family="${familyId}"] .cp-tool-customize-check`;
     await scrollToElement(page, `[data-tool-customize-family="${familyId}"]`);
     const checked = await page.evaluate(`document.querySelector(${JSON.stringify(row)})?.getAttribute("aria-checked") ?? null`);
-    assert(checked === "false", `${familyId} is not reported unchecked in Customize Toolbars: ${checked}`);
+    if (checked === "true") {
+      assert(await familyVisible(page, familyId), `${familyId} is checked in Customize Toolbars but absent from the rail`);
+      continue;
+    }
+    assert(checked === "false", `${familyId} is listed in neither state in Customize Toolbars: ${checked}`);
     await page.realClick(row);
     await sleep(350);
     assert(await familyVisible(page, familyId), `${familyId} never reached the rail from Customize Toolbars`);
