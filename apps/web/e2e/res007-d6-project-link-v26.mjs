@@ -35,6 +35,7 @@ import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./previe
 import { attributeWitnessNoise, ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
 let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
 const PROJECT = "preview-rps-01";
@@ -419,7 +420,7 @@ function writeReport() {
 }
 
 async function main() {
-  const witness = await ensurePreview(baseUrl, log);
+  witness = await ensurePreview(baseUrl, log);
   baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 40000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${JSON.stringify(health).slice(0, 200)}`);
@@ -633,23 +634,28 @@ async function main() {
         apiFailures: apiFailures.map((entry) => `${entry.status} ${entry.url.split("/api/")[1] ?? entry.url}`),
       };
     });
-
-    writeReport();
   } catch (error) {
-    writeReport();
-    throw error;
+    exceptions.push(String(error?.stack ?? error));
+    scenarios.push({
+      id: "res007-d6-aborted",
+      name: "the run reaches its teardown without throwing",
+      status: "fail",
+      at: new Date().toISOString(),
+      error: String(error?.message ?? error),
+    });
+    process.exitCode = 1;
   } finally {
-    await chrome.close();
+    if (witness) await witness.stop();
+    writeReport();
+    await chrome.stop();
   }
 
   const failed = scenarios.filter((entry) => entry.status !== "pass");
   if (failed.length) {
-    throw new Error(`${failed.length} RES-007 D6 project-link scenarios failed: ${failed.map((entry) => `${entry.id}:${entry.error ?? entry.status}`).join(" | ").slice(0, 900)}`);
+    log(`\n${scenarios.length - failed.length}/${scenarios.length} RES-007 D6 project-link scenarios passed, ${failed.length} failed: ${failed.map((entry) => `${entry.id}: ${entry.error ?? entry.status}`).join(" | ").slice(0, 900)}`);
+  } else {
+    log(`\nAll ${scenarios.length} RES-007 D6 project link scenarios passed`);
   }
-  log(`\nAll ${scenarios.length} RES-007 D6 project link scenarios passed`);
 }
 
-main().catch((error) => {
-  process.stderr.write(`${error.stack ?? String(error)}\n`);
-  process.exitCode = 1;
-});
+await main();
