@@ -20,6 +20,10 @@
  * Run through the TRK-003 preview harness on its own port and its own fresh database:
  *   node apps/web/preview-full.mjs --port 4309 --database <fresh sqlite>
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4309 node apps/web/e2e/localization-rtl-v26.mjs
+ * With CUBI_PREVIEW_URL unset - which is how the CI browser-witness leg runs it - `ensurePreview` boots that preview
+ * itself, on a free port against a fresh temp database, and stops it on the way out. Before HS-005 the same dispatch
+ * launched Chrome at :4309, polled /preview/health against nothing, and died at PREVIEW_DID_NOT_START; the report
+ * it never got to write had no `status` either, which the verdict step refuses on its own.
  * Every selector is now resolved against the served DOM; each "RESOLVED from source" comment names the
  * file:line it came from and the run that measured it. Run history and numbers:
  * docs/workspace/evidence/localization-rtl-v26-2026-12-14/ (runs 25-28, run 29 is the post-fix witness).

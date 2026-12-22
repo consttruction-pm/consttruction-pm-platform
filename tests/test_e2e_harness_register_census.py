@@ -48,6 +48,14 @@ spec files rather than scenarios. Inventing the rule now would rewrite 27 claims
 something else, so the row-writing instrument (`scenario-register-row-sync.mjs`) owns that shape going
 forward and this gate leaves history alone. Nor does this gate score anything: it compares two lists and
 never states that a harness passed.
+
+HS-005 measured a third census over the same directory, because a missing row is not the only way a harness ends up
+unwitnessable. The witness workflow starts no preview, so a harness can only be scored on CI if it opens a server
+itself - through `apps/web/e2e/witness-boot.mjs` (`ensurePreview`) or through the older direct route
+`startManagedRuntime` from `preview-e2e.mjs`. Measured on `5302fffe8`, twelve harnesses do neither, and they are
+pinned by name in `UNBOOTABLE_BASELINE` below for the same reason the other two sets are: converting one is a unit
+on the line that authored it, and a harness written the old way must be caught by a green test rather than by a red
+CI run nobody reads. This unit converts one of the twelve (`localization-rtl-v26`) and books the other eleven.
 """
 
 import pathlib
@@ -148,9 +156,45 @@ UNWITNESSABLE_BASELINE = [
     "schedule-population-v26",
 ]
 
+# Harnesses that neither attach to a preview the CI starts nor start one of their own, so the shared browser-witness
+# leg cannot score them however well the browser walks. Measured on `5302fffe8` by the census itself (`unbootable`
+# below), over the 131 `*-v26.mjs` files the workflow discovers: 98 import `./witness-boot.mjs`, 21 call
+# `startManagedRuntime`, and these twelve do neither. Ten of them resolve a literal `http://127.0.0.1:<port>`
+# fallback, which is the `PREVIEW_DID_NOT_START` death HS-003 recorded on runs 51093235469, 51109016430, 51084644286
+# and 51109703421; `schedule-population-v26` falls back to `null` instead, and `account-password-v26` names no
+# preview target at all, so it never reaches a browser to begin with.
+#
+# The same set carries HS-003's other half: ten of the twelve assemble their `report` literal with no `status` key
+# and never assign one later, so the verdict would still refuse them with `[status_absent]` even with a preview
+# booted. The two exceptions are named rather than smoothed over - `admin-currencies-rail-v26` does assign
+# `report.status`, and `schedule-population-v26` builds its report in a shape this census deliberately does not
+# read, because brace-matching a JS object literal across 131 harnesses is the kind of rule that starts failing on
+# formatting rather than on substance.
+#
+# Conversion is five lines - `ensurePreview` before `launchChrome`, `stampWitnessReport` in the finally,
+# `witness?.stop` after the browser closes - and it belongs to whichever line authored the harness, which is why
+# this is a pinned set and not a fix list. `localization-rtl-v26` left it in this unit; delete a name here in the
+# same PR that boots it.
+UNBOOTABLE_BASELINE = [
+    "account-password-v26",
+    "activity-udf-values-v26",
+    "admin-currencies-rail-v26",
+    "external-applications-v26",
+    "formula-columns-v26",
+    "portfolio-v26",
+    "print-letters-v26",
+    "publish-layouts-v26",
+    "remote-exchange-v26",
+    "report-organizations-v26",
+    "report-wizard-v26",
+    "schedule-population-v26",
+]
+
 _LIT_JOIN = re.compile(r"join\(\s*artifactsDir\s*,\s*[\"']([^\"']+)[\"']")
 _VAR_JOIN = re.compile(r"join\(\s*artifactsDir\s*,\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\)")
 _CONST_STR = re.compile(r"const\s+([A-Za-z0-9_$]+)\s*=\s*[\"']([^\"']+)[\"']")
+_BOOT_IMPORT = re.compile(r"from\s+[\"']\./witness-boot\.mjs[\"']")
+_DIRECT_BOOT = re.compile(r"\bstartManagedRuntime\b")
 
 
 def evidence_dirs(source):
@@ -176,6 +220,22 @@ def unwitnessable(pairs):
         if candidates and name not in candidates:
             out.append(name)
     return sorted(out)
+
+
+def unbootable(pairs):
+    """Harness names that cannot open a preview on CI, read from their own source.
+
+    Two facts, and a harness has to fail both to be listed: no import of the shared boot module, and no reference to
+    `startManagedRuntime`, the direct route the CB-53 harnesses use. Either one alone makes it scorable, because
+    either one means something is listening before the harness polls `/preview/health`. A harness that attaches to a
+    developer's running preview *and* imports the boot still counts as bootable: `ensurePreview` is what makes the
+    attach-or-boot choice, so the import is the fact that matters, not the default in the literal.
+    """
+    return sorted(
+        name
+        for name, source in pairs
+        if not _BOOT_IMPORT.search(source) and not _DIRECT_BOOT.search(source)
+    )
 
 
 def harness_names(dir_names):
@@ -372,3 +432,74 @@ def test_a_harness_writing_upwards_is_not_mistaken_for_a_renamed_one() -> None:
     """Precision control: `join(artifactsDir, "..", ...)` builds an evidence bundle path, not a report directory."""
     up = 'const evidenceDir = join(artifactsDir, "..", "..", "docs", "workspace", "evidence", suite);'
     assert unwitnessable([("gamma-v26", up)]) == []
+
+
+def read_sources(names):
+    """(name, source) pairs for harness names, so a gate can read the thing it is deciding about."""
+    return [(name, (E2E_DIR / (name + ".mjs")).read_bytes().decode("utf-8", "replace")) for name in names]
+
+
+def test_the_unbootable_set_matches_what_was_measured() -> None:
+    """Twelve harnesses boot no preview and reference no boot route, so no CI witness of them can be scored."""
+    found = unbootable(read_sources(read_files()))
+    assert found == sorted(UNBOOTABLE_BASELINE), (
+        "%d harness(es) differ from the pinned set - new, or written without either boot route, so a CI witness of"
+        " it ends at PREVIEW_DID_NOT_START: %s; converted to one of the boot routes, so delete it from"
+        " UNBOOTABLE_BASELINE in the same PR: %s"
+        % (
+            len(set(found) ^ set(UNBOOTABLE_BASELINE)),
+            [f for f in found if f not in set(UNBOOTABLE_BASELINE)],
+            [f for f in UNBOOTABLE_BASELINE if f not in set(found)],
+        )
+    )
+
+
+def test_localization_rtl_v26_boots_before_it_launches_and_stamps_before_it_writes() -> None:
+    """HS-005's own conversion, asserted as a shape rather than as a diff somebody has to eyeball.
+
+    Order is the substance here: a boot that comes after `launchChrome` still leaves the browser pointing at nothing,
+    and a stamp that comes after `writeReport` leaves the artifact the gate reads without a `status` - which is the
+    exact pair of failures HS-003 booked this harness for.
+    """
+    source = (E2E_DIR / "localization-rtl-v26.mjs").read_bytes().decode("utf-8")
+    assert unbootable([("localization-rtl-v26", source)]) == []
+    assert _BOOT_IMPORT.search(source), "the harness no longer imports the shared boot this unit converted it to"
+    assert not re.search(
+        r"(?:const|let)\s+baseUrl\s*=\s*process\.env\.CUBI_PREVIEW_URL\s*\|\|\s*[\"']http", source
+    ), "a localhost default is back, which is the line that made a CI run poll a port nobody had opened"
+    assert source.index("ensurePreview(") < source.index("launchChrome()"), (
+        "the preview has to be booted before Chrome starts, or the browser launches against a port that is closed"
+    )
+    assert source.index("stampWitnessReport(report, scenarios);") < source.rindex("writeReport();"), (
+        "the report must carry `status` before it is written, or the verdict step reads a file that never says"
+        " whether the walk passed"
+    )
+    assert "witness?.stop" in source, "a runtime this harness booted has to be stopped on the way out"
+
+
+def test_a_harness_that_neither_boots_nor_imports_the_boot_is_reported() -> None:
+    """Negative control: the shape HS-003 booked must be catchable from source, with no CI run spent to learn it."""
+    planted = 'const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4309";\n'
+    assert unbootable([("some-new-harness-v26", planted)]) == ["some-new-harness-v26"]
+
+
+def test_either_boot_route_counts_as_a_boot() -> None:
+    """Precision control: a harness with either real route is bootable, and only the one with neither is named.
+
+    Written the other way round at first - the direct route was listed as unbootable - and the assertion caught it,
+    which is the reason this control exists separately from the negative one above.
+    """
+    shared = 'import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";\n'
+    direct = 'import { startManagedRuntime } from "./preview-e2e.mjs";\n'
+    assert unbootable([("alpha-v26", shared), ("beta-v26", direct), ("gamma-v26", "")]) == ["gamma-v26"]
+
+
+def test_the_two_boot_routes_the_census_counts_still_exist() -> None:
+    """The pin is a claim about two modules. If either stops exporting what it names, the census counts a ghost."""
+    boot = (E2E_DIR / "witness-boot.mjs").read_bytes().decode("utf-8", "replace")
+    legacy = (E2E_DIR / "preview-e2e.mjs").read_bytes().decode("utf-8", "replace")
+    for token in ("export async function ensurePreview", "export function stampWitnessReport"):
+        assert token in boot, "witness-boot.mjs no longer has %s, so this gate's criterion needs re-deriving" % token
+    assert "export function startManagedRuntime" in legacy or "startManagedRuntime," in legacy, (
+        "preview-e2e.mjs no longer exports startManagedRuntime, so 21 harnesses would be miscounted as bootable"
+    )
