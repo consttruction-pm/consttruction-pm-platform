@@ -52,6 +52,9 @@ const ALLOW_RED = (argv.find((a) => a.startsWith("--allow-red=")) || "").slice("
 const CONTROL = process.env.CB53_SYNC_CONTROL === "1";
 
 const HARNESS = [
+  // PRO-003c: the Cost window's earned-value measurement is witnessed here, so its scenario
+  // count is scored from the artifact rather than by hand.
+  "cost-capture-v26",
   "toolbars-v26",
   "gantt-fit-v26",
   "gantt-scroll-sync-v26",
@@ -106,6 +109,25 @@ const HARNESS = [
   // ever since. Units 15b and 16 each added a served scenario, so the count in this file is now the artifact's
   // rather than a number someone remembered.
   "expenses-v26",
+  // PUB-001 (line 3, witness governance): `project-website-v26.mjs` has sat on main since line 4's `0b307a370`
+  // (PR #2609) with no register row at all, while the acceptance matrix still said the publish flow had "no
+  // live-browser witness". Under the WS-009/WS-010 rule the row is created empty and this sync writes its status
+  // from the downloaded artifact, so VERIFIED remains the artifact's claim rather than a typed one.
+  "project-website-v26",
+  // HS-001 (line 3, witness governance): the harness ADM-004d's own file carries, landed by line 4 in
+  // `2adf26403` (#2635) and never dispatched through line5-browser-witness, so the register had no row for it
+  // while the matrix cited one. Listed here so its row is written from the downloaded artifact, not typed.
+  "code-separator-ceilings-v26",
+  // HS-001 drift witness (line 3, witness governance): ADM-004l landed this harness on main in `38686dd07` (#2711)
+  // with a matrix row and no register row, and the census gate went red the same afternoon - the ratchet catching a
+  // real case one day after it was written. Scored here from run 51054979471 so the row is the artifact's, not a
+  // transcription of someone else's prose.
+  "admin-preferences-three-tabs-v26",
+  // SC-41 drift witness (line 3, witness governance): line 4 landed this harness on main in `001d260ac`
+  // (#2708) with matrix citations and no register row - the second arrival the census caught the same
+  // afternoon. It is witnessed here too (run 51065488462) and its row is scored from that artifact, so the
+  // numbers are the report's rather than a transcription; the harness file stays line 4's and is not edited.
+  "project-delete-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 
@@ -292,12 +314,18 @@ if (CONTROL) {
   const short = truncated.lines.slice(1).some((l) => l && l.split("\t").length !== COLUMNS.length);
   console.log("CONTROL truncated_row caught=" + short);
   if (short) caught++;
+  // Control mode scores its last three falsifications against the first selected harness that actually has an
+  // artifact here. Read literally, TARGETS[0] is the first name in the HARNESS list, so a control run over an
+  // --artifacts directory that holds one unrelated report died in readFileSync with ERR_INVALID_ARG_TYPE instead
+  // of printing the seven verdicts - measured on 2026-12-22 while scoring code-separator-ceilings-v26.
+  const SYNC_TARGET = TARGETS.find((h) => picked.has(h));
+  if (!SYNC_TARGET) die(2, "control mode needs an artifact for one of the selected harnesses: pass --only=<harness> that is present in --artifacts");
   // The sixth falsification is aimed at this file's own note column rather than at a report: feed buildRow a note
   // that already stacks two superseded claims and require the row it writes to carry exactly one, with the older
   // ones named as history. A sync that quietly appends a level per unit turns the register into a paragraph no
   // reviewer reads, which is the drift the column exists to prevent.
   const deep = "oldest claim. Previously: middle claim. Previously: newer claim.";
-  const chainRow = buildRow([TARGETS[0], "VERIFIED", "1", "0", "1+0-1", "old", "1/1", "1/1", "old-root", deep, ""], TARGETS[0], verdictOf(TARGETS[0], JSON.parse(readFileSync(picked.get(TARGETS[0]), "utf8")), HEAD), HEAD, RUN);
+  const chainRow = buildRow([SYNC_TARGET, "VERIFIED", "1", "0", "1+0-1", "old", "1/1", "1/1", "old-root", deep, ""], SYNC_TARGET, verdictOf(SYNC_TARGET, JSON.parse(readFileSync(picked.get(SYNC_TARGET), "utf8")), HEAD), HEAD, RUN);
   const levels = (chainRow[9].match(/ Previously: /g) || []).length;
   const chained = levels === 1 && /history of this file/.test(chainRow[9]) && chainRow[9].includes("oldest claim.");
   console.log("CONTROL nested_history caught=" + chained + " levels=" + levels);
@@ -306,9 +334,9 @@ if (CONTROL) {
   // it again from the same artifact, and require the second write to be byte-identical. A pass that pushes its own
   // sentence into the history slot erases the superseded claim - which for this unit was the whole finding, the
   // unreachable head the row existed to correct.
-  const v0 = verdictOf(TARGETS[0], JSON.parse(readFileSync(picked.get(TARGETS[0]), "utf8")), HEAD);
-  const once = buildRow([TARGETS[0], "VERIFIED", "1", "0", "1+0-1", "old", "1/1", "1/1", "old-root", "earlier claim on a head nobody can reach", ""], TARGETS[0], v0, HEAD, RUN);
-  const twice = buildRow(once, TARGETS[0], v0, HEAD, RUN);
+  const v0 = verdictOf(SYNC_TARGET, JSON.parse(readFileSync(picked.get(SYNC_TARGET), "utf8")), HEAD);
+  const once = buildRow([SYNC_TARGET, "VERIFIED", "1", "0", "1+0-1", "old", "1/1", "1/1", "old-root", "earlier claim on a head nobody can reach", ""], SYNC_TARGET, v0, HEAD, RUN);
+  const twice = buildRow(once, SYNC_TARGET, v0, HEAD, RUN);
   const noEcho = once.join("\t") === twice.join("\t") && twice[9].includes("earlier claim on a head nobody can reach");
   console.log("CONTROL rescoring_echo caught=" + noEcho + " (a re-score that echoes itself and drops the older claim escapes)");
   if (noEcho) caught++;

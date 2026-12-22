@@ -244,51 +244,53 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    `cubi/project_select` with `revision_id`); without it the refusal is
    `GATEWAY_REVISION_REQUIRED`, which is correct behaviour but is a usability cliff for the plugin.
 5. **What Qoder discovers is the connector's surface, not the assistant's.** The connector now
-   registers 54 capabilities: the 26 `form_*` tools, `project.comparison`, the seven `report.*`
+   registers 55 capabilities: the 26 `form_*` tools, `project.comparison`, the seven `report.*`
    ids added when the report family was composed into `mcp_server_cli.main()`, the 13
    capability-family ids of
    [ASSISTANT_TOOL_REGISTRY.md Table E](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md)
    (`compliance.*`, `risk.*`, `coaching.*`, `procurement.*`, `team.*`), the three
    Work Products and Documents reads (`document.search`, `document.read`, `document.version`),
-   the central audit history read (`audit.read`) and the three knowledge corpus reads
-   (`knowledge.search`, `knowledge.read`, `knowledge.ask`) added 2026-12-20. The Update Progress and
+   the central audit history read (`audit.read`), the three knowledge corpus reads
+   (`knowledge.search`, `knowledge.read`, `knowledge.ask`) added 2026-12-20, and the cost roll-up read
+   (`cost.read`) added 2026-12-22 — the first Table E id since the knowledge family to reach this surface.
+   The Update Progress and
    Tracking reads (`progress.read`, `tracking.read`, added 2026-12-21) are **not** among them and the
-   connector still boots 54: `mcp_server_cli.main()` hands `build_ai_action_tools` no `progress`
+   connector booted 54 on that slice's tree: `mcp_server_cli.main()` hands `build_ai_action_tools` no `progress`
    keyword, because the connector has no lifecycle app to share a tracking object with and the run
    register it would read is the SQLite table the dialog owns. The
    [registry's gap 6](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md)
    carries the three-surface arithmetic this produced (connector 54, preview 58 on the pair's own tree
    and 59 counting SC-43's `scenario.read_reflection`, production 81). The Activity Table read
    (`activity.read`, added 2026-12-21) is absent from the connector for the same reason and for the same
-   price: `mcp_server_cli.py:308` passes no `activity_api` keyword, so the whole activity family —
+   price: `mcp_server_cli.py:309` passes no `activity_api` keyword, so the whole activity family —
    including the mutations the connector has never carried — is composed on preview and production only.
    That slice moved the other two figures to **60** and **82** while leaving this one at **54**, which is
    what the registry's gap 6 re-measurement records. The Workspace control room read (`workspace.read`,
    also 2026-12-21) is absent for the same kind of reason and moves the other two to **61** and **83**:
-   `mcp_server_cli.py:308` hands `build_ai_action_tools` no `workspace_read_service`, because the connector
+   `mcp_server_cli.py:309` hands `build_ai_action_tools` no `workspace_read_service`, because the connector
    composes no published snapshot register, so the early and late dates, float and criticality this read
    exists to answer would come back unavailable on every row. The new architecture wiring test
    (`tests/architecture/test_production_runtime_workspace_wiring.py`) pins that absence by reading the
    call site's keywords rather than letting this sentence stand alone. The Comparisons window read
    (`schedule.compare`, also 2026-12-21) is absent from the connector for the identical reason and moves the
-   preview alone to **62**, leaving this figure at **54** and production at **83**: `mcp_server_cli.py:308`
+   preview alone to **62**, leaving this figure at **54** and production at **83**: `mcp_server_cli.py:309`
    hands `build_ai_action_tools` no `schedule_compare`, because the connector composes no scenario-lifecycle
    app, and that app is what resolves the reflection side of a comparison
    (`test_the_connector_composes_no_comparison_read_and_says_nothing_about_it` reads the keywords instead of
    trusting this). Production is the second half of the same story and the reason the figure does not move:
    the deployed runtime calls the window's own `compose_comparisons_service` at
-   `deployment/production_runtime.py:1847`, that helper answers `None` for a Postgres Activity Master, and so
+   `deployment/production_runtime.py:1859`, that helper answers `None` for a Postgres Activity Master, and so
    neither the `/p6/comparisons` routes nor the assistant id mounts there — `schedule.compare` splits by
    store like `progress.read`, not by surface like `tracking.read`. The two comparison reads are mirror
    images on top of that: `project.comparison` is composed by the connector alone
-   (`mcp_server_cli.py:311`, the one place `ProjectComparisonService(` appears in a composition), and
+   (`mcp_server_cli.py:312`, the one place `ProjectComparisonService(` appears in a composition), and
    `schedule.compare` by preview alone, so no surface today offers both and a Qoder prompt still cannot ask
    for the window's grid. The write half of that pair, `schedule.calculate` (2026-12-22), splits by surface the
    other way and is the first Table E id the deployed runtime composes alone: production moves to **84** while
    this figure stays **54** and the preview stays **62**. `schedule_calculate=` is passed at one call site in
-   `src/` — `deployment/production_runtime.py:1932`, handed the `SchedulingJobApiHolder` built at `:1866` and
+   `src/` — `deployment/production_runtime.py:1944`, handed the `SchedulingJobApiHolder` built at `:1878` and
    filled when the lifecycle app returns its own `SchedulingJobAPI` through `scheduling_job_api_sink` at
-   `:2513`. The other two surfaces have no durable job register, so advertising the id there would queue a run
+   `:2528`. The other two surfaces have no durable job register, so advertising the id there would queue a run
    no worker could ever claim, and `tests/architecture/test_ai_action_tool_contracts.py::TestTheCompositionsExposeRealCapabilities::test_the_durable_run_id_reaches_only_the_surface_with_a_register`
    reads the three composed catalogs rather than trusting that sentence: the id and its `create` action are on
    the durable one, absent from the app and the connector. A recalculation sentence on a surface without the
@@ -296,6 +298,16 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    `schedule.calculate` removed from the 21-id live set every one of the ten primary sentences answers
    `clarification`/`AMBIGUOUS` with no command, measured on 2026-12-22 over the same fixture the routing tests
    use.
+   `cost.read` (2026-12-22) moves all three of those figures by one, and is the reason this section can no
+   longer say that a Qoder session reaches none of the schedule or progress reads: `mcp_server_cli.py:330`
+   hands the builder `cost=CostReadDependencies(cost_api=connector_cost_api, ...)`, the very `CostAPI` this
+   connector had already composed for the risk tools' overrun figures — one object behind both doors, which
+   `test_the_connector_shares_its_risk_cost_api_with_the_assistant` reads out of the built registry. So the
+   boot goes **54 → 55** here, **62 → 63** on the preview (`preview/runtime.py:2909`), and the deployed
+   arithmetic **84 → 85** (`deployment/production_runtime.py:1848` builds `ai_cost_dependencies`, `:1949`
+   passes it as `cost`). What the connector still lacks is not an id but a witness: a cost question asked in a
+   Qoder session is answered on the store that transport boots on, not on the Postgres deployment, so the row
+   stays inside gap 2 of the registry rather than advancing on the strength of this page.
    Of the 47 registered
    before those reads, a `write`-level member discovers 44 — `form_publish`, `form_update` and
    `form_workflow` are withheld by the grant check — and a `read`-level member discovers 40; the
@@ -303,6 +315,10 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    to 51 of 54 and 47 of 54 by arithmetic only: all seven ride grants that both the `write` and the
    `read` bundle already carry (`_LEVEL_PERMISSIONS`, `knowledge.read` at
    [authorization.py:194 and :207](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/application/authorization.py#L194)).
+   `cost.read` rides the same two bundles for the same reason — its canonical permission is
+   `project.read` ([qoder_capability_registration.py:89](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/qoder_capability_registration.py#L89)),
+   which `authorization.py:192` and `:199` both carry — so this slice's arithmetic reads **52 of 55** and
+   **48 of 55**, and it is still arithmetic rather than a discovery run.
    The schedule, calendar and global-change tools — the remainder of
    Table D — still reach the native CUBI assistant and the production composition but not the connector, so a
    Qoder prompt cannot ask for `management.report` today even though the platform can run it.

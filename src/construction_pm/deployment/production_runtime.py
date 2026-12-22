@@ -116,6 +116,7 @@ from ..ai_action_document_tools import DocumentToolDependencies
 from ..ai_action_audit_tools import AuditToolDependencies
 from ..ai_action_knowledge_tools import KnowledgeToolDependencies
 from ..ai_action_progress_tools import ProgressToolDependencies
+from ..ai_action_cost_tools import CostReadDependencies
 from ..coaching_persistence import PostgresCoachingSessionStore
 from ..ai_action_report_intelligence_tools import ReportToolDependencies
 from ..ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
@@ -1839,6 +1840,17 @@ class ProductionRuntime:
             project_access=project_access,
             clock=lambda: datetime.now(timezone.utc),
         )
+        # One Cost API for both surfaces, the same instance the ``/cost/*`` routes are mounted on
+        # below (``cost_api=cost_api`` at the route mount). The deployment builds it at line 1168 over
+        # ``P6ExpenseCostStore`` -- a Postgres store, so unlike the progress and comparisons families
+        # nothing here degrades to ``None`` and ``cost.read`` is published on this side too. The tool
+        # computes no amount of its own: Help's remaining-cost formula lives in
+        # ``Expense.with_costs_resolved()``, which the same service already calls on write.
+        ai_cost_dependencies = CostReadDependencies(
+            cost_api=cost_api,
+            authorization_policy=policy,
+            project_access=project_access,
+        )
         # The same compose helper the Comparisons window's mount uses. On this Postgres deployment
         # it returns None, because the run register is the scenario store on the Activity Master's
         # own SQLite connection and the deployed Activity Master is the request-scoped proxy, so
@@ -1933,6 +1945,9 @@ class ProductionRuntime:
                 schedule_calculate=ScheduleCalculateDependencies(
                     holder=ai_scheduling_job_holder
                 ),
+                # Mounted over the deployment's own Cost API, so ``cost.read`` answers from the rows
+                # the ``/cost/*`` routes serve rather than from a second engine.
+                cost=ai_cost_dependencies,
                 activity_api=activity_api,
                 # ``workspace.read`` answers from the same canonical read model the browser's
                 # control-room route serves (``workspace_read_service`` is composed at line 1465

@@ -78,6 +78,7 @@ from construction_pm.ai_action_document_tools import DocumentToolDependencies
 from construction_pm.ai_action_audit_tools import AuditToolDependencies
 from construction_pm.ai_action_knowledge_tools import KnowledgeToolDependencies
 from construction_pm.ai_action_progress_tools import ProgressToolDependencies
+from construction_pm.ai_action_cost_tools import CostReadDependencies
 from construction_pm.knowledge.runtime import compose_knowledge_services
 from construction_pm.knowledge.sqlite_store import SqliteKnowledgeStore
 from construction_pm.ai_action_report_intelligence_tools import ReportToolDependencies
@@ -1922,6 +1923,10 @@ class PreviewRuntime:
     # ``schedule.compare`` are served by this one object, so a test can prove the identity
     # instead of trusting a comment.
     comparisons_service: object | None = None
+    # Carried for the same reason as the comparison service above: the ``/cost/*`` routes and the
+    # assistant's ``cost.read`` are served by this one CostAPI, so a test can prove that identity
+    # over the booted composition instead of trusting a comment in this file.
+    cost_api: object | None = None
 
     def close(self) -> None:
         self.connection.close()
@@ -2910,6 +2915,15 @@ def open_preview_runtime(
                     audit=ai_audit_dependencies,
                     knowledge=ai_knowledge_dependencies,
                     progress=ai_progress_dependencies,
+                    # The same Cost API the preview's Finance windows answer from (composed at line
+                    # 2516 over ``repositories.cost``), so an assistant expense read and the screen
+                    # show one set of amounts. The preview store is SQLite, where the deployment's is
+                    # Postgres; both are the canonical service, and neither is a second engine.
+                    cost=CostReadDependencies(
+                        cost_api=cost_api,
+                        authorization_policy=policy,
+                        project_access=project_access,
+                    ),
                     # The same Comparisons service the window below is mounted on, so an answered
                     # difference is one the browser can reopen from the run register.
                     schedule_compare=ai_schedule_compare_dependencies,
@@ -3462,6 +3476,7 @@ def open_preview_runtime(
         scenario_differences=scenario_differences,
         scenario_merge=scenario_merge,
         comparisons_service=preview_comparisons_service,
+        cost_api=cost_api,
     )
 
 

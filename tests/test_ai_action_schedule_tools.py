@@ -770,8 +770,12 @@ def test_the_preview_composition_registers_the_comparison_read(runtime) -> None:
     assert TOOL_NAME in {tool.tool_name for tool in runtime.ai_action_tools}
     assert canonical_permission_for(TOOL_NAME) == "project.read"
     # ``schedule.compare`` is the one id this slice added to preview, so the total is stated to
-    # keep a silently missing family from passing as "the composition changed".
-    assert len(names) == 62, sorted(names)
+    # keep a silently missing family from passing as "the composition changed". The number is a
+    # snapshot of the whole catalog rather than of this family, which is why it moves: ``cost.read``
+    # is the first id after this slice to be mounted on preview, and the booted catalog answers 63.
+    # The family's own claim stays the presence assertion above, which no later family can satisfy by
+    # accident.
+    assert len(names) == 63, sorted(names)
 
 
 def test_the_window_mount_and_the_read_are_one_object(runtime) -> None:

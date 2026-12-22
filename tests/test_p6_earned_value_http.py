@@ -31,6 +31,10 @@ from construction_pm.p6_baseline_repository import (
     P6Baseline,
     SQLiteP6BaselineRepository,
 )
+from construction_pm.p6_earned_value_defaults import (
+    EarnedValueDefaults,
+    P6EarnedValueDefaultsPolicy,
+)
 from construction_pm.p6_earned_value_read_model import (
     P6_EARNED_VALUE_READ_MODEL_VERSION,
     P6EarnedValueReadModelService,
@@ -83,7 +87,9 @@ def _resolver() -> WorkingTimeResolver:
 
 
 class Harness:
-    def __init__(self, roles=frozenset({"project_admin"})) -> None:
+    def __init__(
+        self, roles=frozenset({"project_admin"}), defaults_policy=None
+    ) -> None:
         session = AuthenticatedSession(
             "s1", "u1", "t1", roles, NOW + timedelta(hours=1)
         )
@@ -111,6 +117,7 @@ class Harness:
                     expenses=self.expenses,
                     resolver_provider=self._resolver_for,
                     wbs_repository=self.wbs,
+                    defaults_policy=defaults_policy,
                 ),
                 policy,
             ),
@@ -351,3 +358,76 @@ def test_earned_value_payload_matches_the_versioned_contract_schema():
     earned = schema["properties"]["earned_value"]
     assert set(body["earned_value"]) == set(earned["required"])
     assert set(body["earned_value"]) <= set(earned["properties"])
+
+
+# ---------------------------------------------------------------------------
+# PRO-003c: the Cost window's unnamed measurement is answered by the tab
+#
+# Ch. 14 printed p. 57 of 187 calls the Earned Value tab a default - "The Earned Value tab
+# enables you to specify default settings for calculating earned value" - and the glossary at
+# ch. 15 printed p. 6 of 28 sends a measurement that names no technique to it: "the method for
+# computing Estimate to Complete depends on the earned-value technique selected for the
+# activity's WBS". The Cost window used to name REMAINING_COST on every submit, so that page
+# could not be reached over HTTP at all. The cases below measure one seeded register four ways:
+# a request that names nothing, the tab's answer, a caller naming another method, and the blank
+# string the route refuses - which is why the client omits the key rather than emptying it.
+# ---------------------------------------------------------------------------
+
+
+def _tab(**overrides) -> P6EarnedValueDefaultsPolicy:
+    """An Admin Preferences Earned Value tab as the administrator's dialog would store it."""
+
+    fields = {"performance_factor": None}
+    fields.update(overrides)
+    defaults = EarnedValueDefaults(**fields)
+    return P6EarnedValueDefaultsPolicy(lambda tenant_id, project_id: defaults)
+
+
+def test_earned_value_route_without_a_named_method_measures_with_the_stored_tab():
+    harness = Harness(defaults_policy=_tab(etc_technique="PF_ONE"))
+    harness.seed()
+    status, _, raw = harness.request(_payload())
+    assert status == 200, raw
+    earned = json.loads(raw)["earned_value"]
+    # BAC 1500 and EV 1000, so PF = 1 prices ETC at 500 where this register's remaining cost is 400.
+    assert earned["etc_method"] == "PF_ONE"
+    assert Decimal(earned["estimate_to_complete"]) == Decimal("500")
+    assert Decimal(earned["estimate_at_completion"]) == Decimal("1350")
+
+
+def test_earned_value_route_takes_the_tab_factor_only_when_the_tab_answered():
+    harness = Harness(
+        defaults_policy=_tab(etc_technique="USER_PF", performance_factor=Decimal("2"))
+    )
+    harness.seed()
+    status, _, raw = harness.request(_payload())
+    assert status == 200, raw
+    earned = json.loads(raw)["earned_value"]
+    assert earned["etc_method"] == "USER_PF"
+    assert Decimal(earned["performance_factor"]) == Decimal("2")
+    # PF * (BAC - EV) = 2 * 500.
+    assert Decimal(earned["estimate_to_complete"]) == Decimal("1000")
+
+    # A caller that names a method is not handed the administrator's factor either: the pairing
+    # belongs to the tab (p6_earned_value_read_model.py:566-569), so PF_ONE measures with the
+    # factor PF_ONE means - 1 - and not with the stored 2. Same BAC and EV, ETC 500 not 1000.
+    named_status, _, named_raw = harness.request(_payload(etc_method="PF_ONE"))
+    assert named_status == 200, named_raw
+    named = json.loads(named_raw)["earned_value"]
+    assert named["etc_method"] == "PF_ONE"
+    assert Decimal(named["performance_factor"]) == Decimal("1")
+    assert Decimal(named["estimate_to_complete"]) == Decimal("500")
+
+
+def test_earned_value_route_refuses_a_blank_method_so_the_client_omits_it():
+    harness = Harness(defaults_policy=_tab(etc_technique="PF_ONE"))
+    harness.seed()
+    status, _, raw = harness.request(_payload(etc_method=""))
+    assert status == 400
+    assert json.loads(raw)["code"] == "EVM_ETC_METHOD_INVALID"
+
+    # The refusal is about the blank, not about the request: the same payload with the key
+    # removed measures with the tab.
+    ok_status, _, ok_raw = harness.request(_payload())
+    assert ok_status == 200
+    assert json.loads(ok_raw)["earned_value"]["etc_method"] == "PF_ONE"

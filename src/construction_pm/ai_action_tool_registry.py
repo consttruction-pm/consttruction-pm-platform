@@ -69,6 +69,10 @@ from .ai_action_document_tools import (
     DocumentToolDependencies,
     build_document_tools,
 )
+from .ai_action_cost_tools import (
+    CostReadDependencies,
+    build_cost_tools,
+)
 from .ai_action_knowledge_tools import (
     KnowledgeToolDependencies,
     build_knowledge_tools,
@@ -345,6 +349,11 @@ def build_ai_action_tools(
     # durable register at all -- the preview and the stdio connector, which pass neither a
     # repository nor a runner -- leaves this ``None`` and gets no id.
     schedule_calculate: ScheduleCalculateDependencies | None = None,
+    # The composed Cost API - the same object the ``/api/.../cost`` routes answer from. Unlike the
+    # schedule pair this needs no holder: the deployed runtime builds ``CostAPI`` long before it builds
+    # the lifecycle app, so the instance is already there to hand over. A surface without one gets no
+    # id, because a cost read that can only refuse is the worse product.
+    cost: CostReadDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -801,6 +810,17 @@ def build_ai_action_tools(
             )
         )
 
+    if cost is not None:
+        # ``cost.read`` is built over the deployment's own CostAPI instance, the one the HTTP cost
+        # routes are served by, so the assistant and the browser cannot disagree about an expense.
+        tools.extend(
+            build_cost_tools(
+                dependencies=cost,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")
     converted: list[AIActionToolDefinition] = []
@@ -825,6 +845,7 @@ __all__ = [
     "CalendarWorkingDaysUpdateDependencies",
     "CoachingToolDependencies",
     "ComplianceToolDependencies",
+    "CostReadDependencies",
     "DataDateReadDependencies",
     "DataDateUpdateDependencies",
     "DocumentToolDependencies",
