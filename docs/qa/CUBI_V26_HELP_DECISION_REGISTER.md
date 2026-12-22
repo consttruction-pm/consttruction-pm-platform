@@ -1887,7 +1887,7 @@ the inherited revision as the lock) reddens it. The dialog's own application-wid
 control, its use of `scope`, and the browser witness of both stay with ADM-004n; the
 register create, which is the half D-711 left open, is closed here. Topic row 8 moves
 PARTIAL -> MATCH on that closure, and the ledger census against this head reads
-PARTIAL 92, MATCH 55, GAP 44, DOCUMENTED_DIVERGENCE 1, of 192 scored rows.
+PARTIAL 91, MATCH 56, GAP 44, DOCUMENTED_DIVERGENCE 1, of 192 scored rows.
 
 ---
 
