@@ -288,9 +288,16 @@ async function focusSelector(page, selector) {
   await sleep(120);
 }
 
+// The workspace boot opens its project; that POST is session plumbing and appears whenever a
+// scenario reloads the page. It is excluded from the no-write clause on purpose and reported by
+// name, so the clause stays about the grid's own verbs.
+const isOpenHandshake = (url) => /\/api\/projects\/[^/]+\/open$/.test(url);
+
 function assertNoScheduleWrites(label) {
   const writes = writeRequests.splice(0);
-  assert(writes.length === 0, `${label}: collapse issued ${writes.length} schedule write(s): ${writes.map((item) => `${item.method} ${item.url}`).join(", ")}`);
+  const offenders = writes.filter((item) => !isOpenHandshake(item.url));
+  assert(offenders.length === 0, `${label}: collapse issued ${offenders.length} schedule write(s): ${offenders.map((item) => `${item.method} ${item.url}`).join(", ")}`);
+  return { sessionHandshakes: writes.length - offenders.length };
 }
 
 /**
@@ -721,14 +728,26 @@ async function main() {
           === served.activities.map((row) => `${row.id}:${row.wbsId}`).sort().join(","),
         "Collapse To moved an activity between WBS elements",
       );
-      const offenders = writeRequests.filter((item) => !item.url.includes("/p6/layouts/"));
+      // POST /api/projects/<id>/open is the handshake the reloaded page performs on boot; it is a
+      // session verb, not a schedule input, so it is named and counted rather than treated as an
+      // offender or discarded quietly.
+      const offenders = writeRequests.filter(
+        (item) => !item.url.includes("/p6/layouts/") && !isOpenHandshake(item.url)
+      );
+      const handshakes = writeRequests.filter((item) => isOpenHandshake(item.url));
       assert(offenders.length === 0, `Collapse To issued non-layout writes: ${offenders.map((item) => `${item.method} ${item.url}`).join(", ")}`);
       writeRequests.length = 0;
 
       await clickVisible(page, "[data-wbs-expand-all]", "Expand All after Collapse To");
       const restored = await viewState(page);
       assert(restored.activities.length === 14, `Expand All after Collapse To restored ${restored.activities.length} activities`);
-      return { bands: applied.bands.length, collapsed: collapsedIds, members, options: dialog.options.length };
+      return {
+        bands: applied.bands.length,
+        collapsed: collapsedIds,
+        members,
+        options: dialog.options.length,
+        sessionHandshakes: handshakes.map((item) => `${item.method} ${item.url.split("/api/")[1] ?? item.url}`),
+      };
     });
 
     log(`\nAll ${scenarios.length} WBS collapse scenarios passed`);

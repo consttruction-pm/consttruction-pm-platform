@@ -1305,7 +1305,16 @@ async function main() {
         facts = await readWorkspace(page);
       }
       assert(facts.activities.some((row) => row.id === "A900"), "the code-less activity never reached the workspace read");
+      // The create is a raw POST, so the page still renders the fourteen rows it booted with. A
+      // reload is what carries the new activity into the grid; the derivation is re-read after it
+      // so the DOM and the projection it is scored against are the same snapshot.
+      await page.reload("#cp-activity-grid tbody tr[data-activity-id]", "reload after the code-less create");
+      await sleep(1300);
+      facts = await readWorkspace(page);
       const total = facts.activities.length;
+      assert(facts.activities.some((row) => row.id === "A900"), "the reload lost the code-less activity");
+      const booted = await tableState(page);
+      assert(booted.ids.includes("A900"), `the reloaded grid shows ${booted.ids.length} rows and none of them is A900`);
 
       const perField = [];
       for (const fieldId of ["activity_status", "activity_type", "is_critical", "activity_code", "total_float"]) {
@@ -1415,7 +1424,14 @@ async function main() {
         `grouping changed a schedule value: ${during.rows.slice(0, 240)} vs ${before.rows.slice(0, 240)}`,
       );
       const layoutWrites = writeRequests.filter((item) => item.url.includes("/p6/layouts/"));
-      const offenders = writeRequests.filter((item) => !item.url.includes("/p6/layouts/"));
+      // POST /api/projects/<id>/open is the handshake every boot of the workspace performs, so it
+      // says nothing about whether a group plan reaches a schedule input. It is named here and
+      // counted in the report rather than folded into the offenders or dropped silently.
+      const isOpenHandshake = (url) => /\/api\/projects\/[^/]+\/open$/.test(url);
+      const handshakes = writeRequests.filter((item) => isOpenHandshake(item.url));
+      const offenders = writeRequests.filter(
+        (item) => !item.url.includes("/p6/layouts/") && !isOpenHandshake(item.url)
+      );
       assert(
         offenders.length === 0,
         `grouping wrote outside the layout store: ${offenders.map((item) => `${item.method} ${item.url}`).join(", ")}`,
@@ -1442,6 +1458,7 @@ async function main() {
       return {
         activities: reloaded.ids.length,
         layoutWrites: layoutWrites.map((item) => `${item.method} ${item.url.split("/api/")[1] ?? item.url}`),
+        sessionHandshakes: handshakes.map((item) => `${item.method} ${item.url.split("/api/")[1] ?? item.url}`),
         offenders,
         revisionBefore: before.revision,
         revisionAfter: after.revision,
