@@ -86,7 +86,7 @@ ROW auto-reorg-v26 line=122 status=VERIFIED scenarios=7+0-7 evidence=github-acti
 tests/test_help_quote_pairing.py tests/test_witness_ci_boot_contract.py
 tests/test_witness_report_gate_contract.py` -> **45 passed**.
 `node --test apps/web/e2e/witness-boot.test.mjs` -> 12/12, `node --test apps/web/e2e/harness-selectors.test.mjs` ->
-36/36, `node --check` on both harnesses clean, and every touched file at 0 bare LF.
+38/38, `node --check` on both harnesses clean, and every touched file at 0 bare LF.
 
 ## Still open after this unit
 
