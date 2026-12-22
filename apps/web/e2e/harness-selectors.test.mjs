@@ -1079,3 +1079,174 @@ test("the bare-page-helper scan reads the shape it was written for", () => {
   if (rails.includes("await railOrder()")) throw new Error("the rails harness calls railOrder bare again");
   if (barePageHelperCalls(rails).length !== 0) throw new Error("the shipped rails harness must read clean");
 });
+
+/* ------------------------------------------------------------------ *
+ * Row 92 - the write surface of that same dialog: Add, tick, Save, Delete walked in Chromium by
+ * `e2e/security-profile-write-v26.mjs`, and the same two administration routes driven one layer lower by
+ * `tests/test_security_profile_write_surface_v26.py`. Neither file is compiled by the build or imported by
+ * the suite, so four things could move underneath them without a red check: the attributes the driver
+ * selects, the codes it compares, the sentences it matches, and the single asymmetry the row rests on - the
+ * client closes `implies`, the server refuses a missing `requires`. The guards below pin all four, each with
+ * its own negative control, because a scan that finds nothing passes vacuously.
+ * ------------------------------------------------------------------ */
+
+const writeWitnessPath = join(webRoot, "e2e", "security-profile-write-v26.mjs");
+const writeWitness = readFileSync(writeWitnessPath, "utf8");
+const writeSurfacePath = join(repoRoot, "tests", "test_security_profile_write_surface_v26.py");
+const writeSurface = readFileSync(writeSurfacePath, "utf8");
+// The dialog source is checked out with CRLF line endings, so a multi-line extraction needs one shape.
+const adminPanelLines = adminPanelSource.replace(/\r\n/g, "\n");
+const privilegesLines = privilegesSource.replace(/\r\n/g, "\n");
+
+/** Every upper-snake result code the row-92 instruments compare a response against, in either syntax. */
+function assertedCodes(...sources) {
+  const shapes = [
+    /\["code"\]\s*==\s*"([A-Z][A-Z0-9_]+)"/g,
+    /\(\s*\d+,\s*"([A-Z][A-Z0-9_]+)"\s*\)/g,
+    /\bcode\s*===\s*"([A-Z][A-Z0-9_]+)"/g,
+  ];
+  const found = new Set();
+  for (const source of sources) {
+    for (const shape of shapes) {
+      for (const m of source.matchAll(shape)) found.add(m[1]);
+    }
+  }
+  return [...found].sort();
+}
+
+test("row 92's write witness only selects attributes the served tree assigns", () => {
+  const used = witnessAttributes(writeWitness);
+  if (used.length < 12) throw new Error(`attribute scan looks broken: ${used.length} attributes`);
+  const dead = used.filter((item) => !deleteLiveAttrs.has(item.attr));
+  if (dead.length) {
+    throw new Error(
+      `${dead.length} write-witness selector(s) match no data-attribute in the served tree:\n` +
+        dead.map((d) => `  ${d.line}  [data-${d.attr}]  ${d.text}`).join("\n"),
+    );
+  }
+  // The five shapes that make this a write surface rather than a read; without one, a scenario asserts nothing.
+  for (const attr of ["admin-profile-form", "admin-privilege-count", "admin-privilege-blocked",
+    "admin-security-delete", "admin-security-applied"]) {
+    if (!used.some((item) => item.attr === attr)) {
+      throw new Error(`the write witness no longer names [data-${attr}], so this test would pass on nothing`);
+    }
+  }
+  // Negative control: the same scan must notice a renamed row the tree has never defined.
+  const mutated = writeWitness.replace('"[data-admin-security-profile]"', '"[data-admin-security-card]"');
+  if (mutated === writeWitness) throw new Error("the profile-row mutation control no longer matches the driver");
+  const invented = witnessAttributes(mutated)
+    .some((item) => item.attr === "admin-security-card" && !deleteLiveAttrs.has(item.attr));
+  if (!invented) throw new Error("the attribute scan does not notice a selector the tree has never defined");
+});
+
+test("row 92's instruments compare only codes the shipped sources still publish", () => {
+  const corpus = [
+    profilesSource,
+    readFileSync(join(repoRoot, "src", "construction_pm", "administration_api.py"), "utf8"),
+    readFileSync(lifecycleRoutesPath, "utf8"),
+    readFileSync(join(repoRoot, "src", "construction_pm", "privilege_gates.py"), "utf8"),
+  ].join("\n");
+  const codes = assertedCodes(writeWitness, writeSurface);
+  if (codes.length < 8) throw new Error(`code scan looks broken: ${JSON.stringify(codes)}`);
+  const absent = codes.filter((code) => !corpus.includes(code));
+  if (absent.length) {
+    throw new Error(
+      `the row-92 instruments compare codes the shipped sources do not publish: ${JSON.stringify(absent)}\n` +
+        "  (checked in security_profiles.py, administration_api.py, http/project_lifecycle_routes.py)",
+    );
+  }
+  // Each of these is a booked limit of the row, not an incidental assertion.
+  for (const must of ["PROFILE_IS_BUILTIN", "PROFILE_IS_DEFAULT", "PROFILE_IN_USE", "REVISION_CONFLICT",
+    "PRIVILEGE_PREREQUISITE_MISSING"]) {
+    if (!codes.includes(must)) throw new Error(`row 92 stopped asserting ${must}, which its limits depend on`);
+  }
+});
+
+test("the sentences and the payload row 92's driver depends on are still the dialog's own", () => {
+  // Notices the scenarios match as prose. A reworded sentence fails a scenario in CI; failing here instead of
+  // inside a headless Chrome is the whole reason this file exists.
+  for (const sentence of ["Security profile added", "Someone saved this profile first",
+    "Clear the Default checkbox", "requires a privilege that is not selected"]) {
+    if (!adminPanelSource.includes(sentence)) {
+      throw new Error(`the Security Profiles dialog no longer prints ${JSON.stringify(sentence)}`);
+    }
+    if (!writeWitness.includes(sentence)) {
+      throw new Error(`the write witness no longer matches ${JSON.stringify(sentence)}, so the pin is decorative`);
+    }
+  }
+  // The name field caps itself in the DOM, and nothing above it does: row 92's python witness drives exactly
+  // the lengths that cap cannot describe, so a change to either half has to move both.
+  const field = /name="admin-profile-name"[^>]*maxlength="(\d+)"/.exec(adminPanelLines);
+  if (!field) throw new Error("the profile name field no longer declares its own maxlength");
+  if (field[1] !== "80") throw new Error(`the name cap moved to ${field[1]}, which row 92 books as client-only`);
+  if (!writeSurface.includes('"x" * (length - 6)')) {
+    throw new Error("the python witness no longer drives the lengths this cap is the only guard against");
+  }
+  // Scenario 06 races the server with a hand-written PUT, which only means something while it is the body the
+  // dialog itself sends.
+  const update = /export async function updateSecurityProfile\([\s\S]*?\n}\n/.exec(adminPanelLines);
+  if (!update) throw new Error("updateSecurityProfile has left the dialog source");
+  for (const field of ["expected_revision", "privileges", "is_default"]) {
+    if (!update[0].includes(field)) throw new Error(`the served save no longer sends ${field}`);
+    if (!writeWitness.includes(field)) throw new Error(`the write witness no longer sends ${field} in its race`);
+  }
+  // The two buttons the walk clicks by name rather than by position.
+  for (const action of ["new-profile", "cancel-profile"]) {
+    if (!adminPanelSource.includes(`data-admin-action="${action}"`)) {
+      throw new Error(`the profile form no longer emits data-admin-action="${action}"`);
+    }
+    if (!writeWitness.includes(action)) throw new Error(`the write witness stopped clicking ${action}`);
+  }
+});
+
+test("the client still closes implies and the server still refuses requires", () => {
+  // Row 92's fifth scenario exists because of one asymmetry: the form answers a tick by adding what it implies,
+  // and never adds what another box requires, so a dependent-only save reaches p.69 on the server. If either
+  // half moves, the scenario and the row's Guide basis move with it.
+  const closer = /export function autoSelectedPrivileges\([\s\S]*?\n}\n/.exec(adminPanelLines);
+  if (!closer) throw new Error("autoSelectedPrivileges has left the dialog source");
+  if (!/implies/.test(closer[0])) throw new Error("the client no longer closes the implies edge itself");
+  if (/\brequires\b/.test(closer[0])) {
+    throw new Error("the client now closes requires too, so the dialog cannot be driven into p.69's refusal");
+  }
+  if (!profilesSource.includes("PRIVILEGE_PREREQUISITE_MISSING")) {
+    throw new Error("the profile service stopped refusing a save that carries a dependent privilege alone");
+  }
+  // The keys the walk ticks, each still the catalogue row or seeded profile the scenario reads it as.
+  const ids = {};
+  for (const name of ["BOX", "DEPENDENT", "PREREQUISITE", "IMPLIER", "IMPLIED", "BUILTIN", "DEFAULT", "SEALED"]) {
+    const declared = new RegExp(`const ${name} = "([^"]+)"`).exec(writeWitness);
+    if (!declared) throw new Error(`the write witness no longer declares ${name}`);
+    ids[name] = declared[1];
+  }
+  for (const key of [ids.BOX, ids.DEPENDENT, ids.PREREQUISITE, ids.IMPLIER, ids.IMPLIED]) {
+    if (!privilegesSource.includes(`"${key}"`)) throw new Error(`${key} is no longer a privilege catalogue key`);
+  }
+  const edge = new RegExp(
+    `"${ids.DEPENDENT}",[\\s\\S]{0,240}?requires=\\("${ids.PREREQUISITE}",\\)`,
+  );
+  if (!edge.test(privilegesLines)) {
+    throw new Error(`p.69's edge no longer runs from ${ids.DEPENDENT} to ${ids.PREREQUISITE}`);
+  }
+  for (const id of [ids.BUILTIN, ids.DEFAULT]) {
+    if (!profilesSource.includes(`"${id}"`)) throw new Error(`${id} is no longer a seeded profile row`);
+  }
+  const fixtures = readFileSync(join(repoRoot, "src", "construction_pm", "preview", "fixtures.py"), "utf8");
+  if (!fixtures.includes(`"${ids.SEALED}"`)) {
+    throw new Error(`${ids.SEALED} is no longer the sealed reference project the dialog opens on`);
+  }
+  // Negative control: a key measured off the catalogue (row 92's probe was answered PRIVILEGE_NOT_IN_CATALOGUE
+  // for exactly this one) must be refused by this same guard rather than pass through it.
+  if (privilegesSource.includes('"project.edit_project"')) {
+    throw new Error("project.edit_project joined the catalogue, so the control key below proves nothing");
+  }
+  const drifted = writeWitness.replace(
+    `const PREREQUISITE = "${ids.PREREQUISITE}"`,
+    'const PREREQUISITE = "project.edit_project"',
+  );
+  if (drifted === writeWitness) throw new Error("the prerequisite mutation control no longer matches the driver");
+  const driftedKey = /const PREREQUISITE = "([^"]+)"/.exec(drifted)[1];
+  if (privilegesSource.includes(`"${driftedKey}"`)) {
+    throw new Error("the key guard does not notice a driver pointed at a catalogue key that does not exist");
+  }
+});
