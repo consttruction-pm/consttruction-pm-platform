@@ -28,11 +28,15 @@ So the brief's 6 became 23, and the honest remainder became 20 rather than 37.
 
 ## What shipped
 
-1. `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` - 23 rows added by the row-writing instrument, 88 -> 111. Each row was created empty (11 columns, CRLF) and then scored from its own artifact by `scenario-register-row-sync.mjs --only=<harness> --apply`; no number in the register was typed.
+1. `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` - 23 rows added by the row-writing instrument, 88 -> 111 on the cut tree; the merged tree carries 112 because line 5's `project-delete-refusal-v26` landed by #2715 with its own row while this unit was open. Each row was created empty (11 columns, CRLF) and then scored from its own artifact by `scenario-register-row-sync.mjs --only=<harness> --apply`; no number in the register was typed.
 2. `docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs` - the 23 names joined the `HARNESS` list with a comment block that says what a harvested row is and is not, and why two harnesses are absent.
 3. `tests/test_e2e_harness_register_census.py` - `UNREGISTERED_BASELINE` 43 -> 20 names, docstring and comment updated with the harvest arithmetic and the two refusals.
 4. This document, and a `HS-002` row at the head of section 2.1 of `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md`.
 5. The 23 notes each gained one provenance sentence, so a reader cannot mistake a harvested row for a dispatch this unit made. It names the run the artifact came from, the PR that landed the tested head, that landing sha, and whether main's copy of the harness is still the witnessed byte.
+
+## Merging main while the unit was open
+
+`origin/main` moved to `a556e0cd3` (#2715, line 5's project-delete-refusal witness) before this branch was mergeable. The only conflict was the register, append against append: both blocks were kept in file order, which leaves 112 rows with no duplicate `spec`, 11 columns per row and `bareLF 0`. The pin needed no change - a harness that arrives *with* a row is the case the ratchet shrinks on its own, which is the same direction PUB-001w exercised in HS-001. Census on the merged tree: 130 files, 112 rows, 20 unregistered, 2 phantom, `22 passed` with this row's numbers re-stated against it.
 
 ## The harvest, per harness
 
@@ -107,7 +111,7 @@ git diff --numstat docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
 
 The control run against a harvested artifact is the check that the instrument still refuses a foreign gitHead, a hidden failing scenario, a zero-scenario report, a broken runtime, a truncated row, a note that stacks history, and a re-score that echoes itself. Control mode writes nothing, which the 23/0 numstat confirms: the register's whole diff is the 23 rows this unit intends.
 
-Line endings, because this repository mixes them deliberately: register, sync tool and matrix are CRLF with `bareLF 0`; this file and the census test are LF. `node --check` is clean on the instrument.
+Line endings, because this repository mixes them deliberately and a mixed table row merges into its neighbour. In the working copy the register, the sync tool and the matrix are uniformly CRLF - `bareLF 0` measured on each, which is what the guarded edit scripts assert before and after every write - while this document and the census test are LF there. In the objects git stores, all five are LF: `git show HEAD:<path>` reports `CR=0` for the register (113 lines), this matrix (793), the instrument (400), the census test (353) and this file, because `core.autocrlf=true` normalises on checkin and smudges on checkout. `node --check` is clean on the instrument.
 
 ## The 17 that still need a dispatch
 
