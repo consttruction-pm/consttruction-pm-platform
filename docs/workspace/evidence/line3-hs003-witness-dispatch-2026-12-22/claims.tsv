@@ -1,0 +1,51 @@
+run	matrixLine	mentionedInSentence	artifactsSay	verdict
+50447520244	142	activity-suspend-resume-v26,activity-usage-spreadsheet-top-v26,apply-actuals-v26,assistant-document-audit-v26,calendars-jalali-v26,calendars-usage-v26,calendars-v26,chart-box-v26,edit-replace-v26,global-change-v26,help-online-preference-v26,issue-navigator-v26,launcher-open-recovery-v26,level-resources-v26,matrix-chart-box-v26,page-setup-v26,project-delete-refusal-v26,ref001-register-columns-v26,reports-cascade-v26,res006-primary-resource-v26,res007-interval-preference-v26,resource-explorer-v26,schedule-settings-v26,status-updates-v26,summarize-v26,suspend-resume-v26,tools005-summary-periods-v26,top-down-estimation-v26,tracking-layouts-v26,usage-spreadsheet-options-v26,wbs-milestone-row-names-v26	activity-filters-v26,activity-grid-keyboard-v26,activity-group-sort-v26,activity-multi-select-v26,activity-wbs-band-v26,backup-v26,calendars-jalali-v26,calendars-usage-v26,chart-box-v26,documents-binary-v26,documents-v26,edit-find-v26,expenses-v26,field-chooser-v26,gantt-calendar-exceptions-v26,issues-v26,level-resources-v26,project-details-v26,project-register-v26,project-status-v26,project-tabs-v26,projects-v26,reports-v26,resources-v26,risks-v26,roles-v26,tools005-summary-periods-v26,wbs-hierarchy-v26,workspace-responsive-v26,workspace-shell-v26	MATCH
+50523579681	127	ws011-tab-groups-v26	ws011-tab-groups-v26	MATCH
+50523579681	242	ws011-tab-groups-v26	ws011-tab-groups-v26	MATCH
+50524794582	127	ws011-tab-groups-v26	ws011-tab-groups-v26	MATCH
+50524794582	241	ws011-tab-groups-v26	ws011-tab-groups-v26	MATCH
+50528123272	223	wbs-cut-copy-paste-v26,wbs-hierarchy-v26,wbs-status-milestones-v26	wbs-hierarchy-v26	MATCH
+50529263715	82	level-resources-v26	level-resources-v26	MATCH
+50529263715	239	level-resources-v26,top-down-estimation-v26	level-resources-v26	MATCH
+50529272887	117	top-down-estimation-v26	top-down-estimation-v26	MATCH
+50529272887	239	level-resources-v26,top-down-estimation-v26	top-down-estimation-v26	MATCH
+50529631889	223	wbs-cut-copy-paste-v26,wbs-hierarchy-v26,wbs-status-milestones-v26	wbs-status-milestones-v26	MATCH
+50539018915	223	wbs-cut-copy-paste-v26,wbs-hierarchy-v26,wbs-status-milestones-v26	activity-suspend-resume-v26,wbs-cut-copy-paste-v26	MATCH
+50540200971	117	top-down-estimation-v26	top-down-estimation-v26	MATCH
+50540200971	239	level-resources-v26,top-down-estimation-v26	top-down-estimation-v26	MATCH
+50540717457	239	level-resources-v26,top-down-estimation-v26	level-resources-v26	MATCH
+50542556982	117	top-down-estimation-v26	top-down-estimation-v26	MATCH
+50542563934	82	level-resources-v26	level-resources-v26	MATCH
+50697601965	34		activity-multi-select-v26,workspace-window-tabs-v26	LINE_NAMES_NO_HARNESS
+50697601965	36		activity-multi-select-v26,workspace-window-tabs-v26	LINE_NAMES_NO_HARNESS
+50697601965	227	activity-multi-select-v26,context-menus-v26,toolbar-rails-v26,toolbars-v26,workspace-window-tabs-v26	activity-multi-select-v26,workspace-window-tabs-v26	MATCH
+50697644153	32	toolbar-rails-v26,toolbars-v26	toolbars-v26	MATCH
+50697644153	33	toolbar-rails-v26,toolbars-v26	toolbars-v26	MATCH
+50697644153	227	activity-multi-select-v26,context-menus-v26,toolbar-rails-v26,toolbars-v26,workspace-window-tabs-v26	toolbars-v26	MATCH
+50698983191	33	toolbar-rails-v26,toolbars-v26	toolbar-rails-v26	MATCH
+50698983191	227	activity-multi-select-v26,context-menus-v26,toolbar-rails-v26,toolbars-v26,workspace-window-tabs-v26	toolbar-rails-v26	MATCH
+50698993038	35	context-menus-v26	context-menus-v26	MATCH
+50698993038	227	activity-multi-select-v26,context-menus-v26,toolbar-rails-v26,toolbars-v26,workspace-window-tabs-v26	context-menus-v26	MATCH
+50744663156	210	command-surface-locale-v26	command-surface-locale-v26	MATCH
+50773633636	195	engineering-v26		NO_ARTIFACT_RETAINED
+50802582924	142	activity-suspend-resume-v26,activity-usage-spreadsheet-top-v26,apply-actuals-v26,assistant-document-audit-v26,calendars-jalali-v26,calendars-usage-v26,calendars-v26,chart-box-v26,edit-replace-v26,global-change-v26,help-online-preference-v26,issue-navigator-v26,launcher-open-recovery-v26,level-resources-v26,matrix-chart-box-v26,page-setup-v26,project-delete-refusal-v26,ref001-register-columns-v26,reports-cascade-v26,res006-primary-resource-v26,res007-interval-preference-v26,resource-explorer-v26,schedule-settings-v26,status-updates-v26,summarize-v26,suspend-resume-v26,tools005-summary-periods-v26,top-down-estimation-v26,tracking-layouts-v26,usage-spreadsheet-options-v26,wbs-milestone-row-names-v26	calendars-v26	MATCH
+50917104253	185	cubi-workspace-theme-contrast-v26,workspace-theme-contrast-v26		NO_ARTIFACT_RETAINED
+50917893445	40	workspace-theme-contrast-v26	workspace-theme-contrast-v26	MATCH
+50926476782	40	workspace-theme-contrast-v26	workspace-theme-contrast-v26	MATCH
+50944746148	168	budget-v26	budget-v26	MATCH
+50945681395	168	budget-v26	budget-v26	MATCH
+50946311406	167	activity-columns-v26,activity-filters-v26,activity-table-font-v26,activity-wbs-band-v26,edit-find-v26,schedule-check-v26	activity-columns-v26	MATCH
+50963158376	58	context-menus-v26	context-menus-v26	MATCH
+50966528207	127	ws011-tab-groups-v26	ws011-tab-groups-v26	MATCH
+50966528207	127	ws011-tab-groups-v26	ws011-tab-groups-v26	MATCH
+51033856594	147	cost-capture-v26	cost-capture-v26	MATCH
+51040820389	129	engineering-v26,project-website-v26	project-website-v26	MATCH
+51040820389	144	project-website-v26	project-website-v26	MATCH
+51040820389	144	project-website-v26	project-website-v26	MATCH
+51041483649	141	engineering-v26,res007-d6-project-link-v26	res007-d6-project-link-v26	MATCH
+51046911795	142	activity-suspend-resume-v26,activity-usage-spreadsheet-top-v26,apply-actuals-v26,assistant-document-audit-v26,calendars-jalali-v26,calendars-usage-v26,calendars-v26,chart-box-v26,edit-replace-v26,global-change-v26,help-online-preference-v26,issue-navigator-v26,launcher-open-recovery-v26,level-resources-v26,matrix-chart-box-v26,page-setup-v26,project-delete-refusal-v26,ref001-register-columns-v26,reports-cascade-v26,res006-primary-resource-v26,res007-interval-preference-v26,resource-explorer-v26,schedule-settings-v26,status-updates-v26,summarize-v26,suspend-resume-v26,tools005-summary-periods-v26,top-down-estimation-v26,tracking-layouts-v26,usage-spreadsheet-options-v26,wbs-milestone-row-names-v26	help-online-preference-v26	MATCH
+51046911795	143	activities-v26,adm006-industry-tab-v26,admin-preferences-three-tabs-v26,admin-time-abbreviations-v26,code-separator-ceilings-v26,comparisons-window-v26,help-online-preference-v26,launcher-reference-project,project-delete-v26,project-website-v26,schedule-population-v26	help-online-preference-v26	MATCH
+51048871541	143	activities-v26,adm006-industry-tab-v26,admin-preferences-three-tabs-v26,admin-time-abbreviations-v26,code-separator-ceilings-v26,comparisons-window-v26,help-online-preference-v26,launcher-reference-project,project-delete-v26,project-website-v26,schedule-population-v26	code-separator-ceilings-v26	MATCH
+51048871541	149	administration-v26,code-separator-ceilings-v26,engineering-v26,help-online-preference-v26	code-separator-ceilings-v26	MATCH
+51054979471	143	activities-v26,adm006-industry-tab-v26,admin-preferences-three-tabs-v26,admin-time-abbreviations-v26,code-separator-ceilings-v26,comparisons-window-v26,help-online-preference-v26,launcher-reference-project,project-delete-v26,project-website-v26,schedule-population-v26	admin-preferences-three-tabs-v26	MATCH
+51065488462	143	activities-v26,adm006-industry-tab-v26,admin-preferences-three-tabs-v26,admin-time-abbreviations-v26,code-separator-ceilings-v26,comparisons-window-v26,help-online-preference-v26,launcher-reference-project,project-delete-v26,project-website-v26,schedule-population-v26	project-delete-v26	MATCH

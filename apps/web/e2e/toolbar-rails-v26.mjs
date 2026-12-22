@@ -689,6 +689,65 @@ async function main() {
     assert(JSON.stringify(afterReload.leftFamilies) === JSON.stringify(expected.leftFamilies), "left rail arrangement changed after reload");
     await capture(page, "after-reload-1366x768-en");
     record("every toolbar customization survives a full reload", { expected, afterReload });
+    // ------------------------------------------------------------------ reset vs custom
+    //
+    // Help p.18 (pages.txt:2293-2295) draws the line the reset has to honour: "When you
+    // reset toolbars, only P6 Professional toolbars are reset, not custom ones." The
+    // reset-all record above proves the predefined half; this one takes the custom half,
+    // driven entirely through the Customize dialog that ships both rows - the per-family
+    // Show toolbar checkbox (workspace-toolbar-view.ts:757) and Reset All Toolbars (:794).
+    // The toolbar is hidden first, everything is reset, the dialog is read again, and only
+    // then is the toolbar shown, because the dock is where a custom toolbar's own buttons
+    // can actually be counted. Every state claim is taken from a fresh query: the checkbox
+    // row is rebuilt by renderCustomizeDialog on each apply, so a handle kept across a
+    // click would report the value it had before the click.
+    const dockCustom = '[data-toolbar-dock] [data-tool-family^="custom:"]';
+    const toggleSel = `dialog[data-tool-customize-dialog] [data-tool-menu-action="toggle-family"][data-tool-family="${customId}"]`;
+    const heldButtons = () => page.evaluate(`(() => {
+      const family = document.querySelector('[data-toolbar-dock] [data-tool-family^="custom:"]');
+      if (!family) return null;
+      return [...family.querySelectorAll("[data-tool-rail-button]")].map((button) => button.dataset.toolCommandId);
+    })()`);
+    const checkCustom = () => page.evaluate(`(() => document.querySelector(${JSON.stringify(toggleSel)})?.getAttribute("aria-checked") ?? null)()`);
+    const toggleCustom = () => page.evaluate(`(() => {
+      const row = document.querySelector(${JSON.stringify(toggleSel)});
+      if (!row) return false;
+      row.click();
+      return true;
+    })()`);
+    const heldBefore = await heldButtons();
+    assert(JSON.stringify(heldBefore) === JSON.stringify(expected.customButtons), `the custom toolbar lost buttons before the reset: ${JSON.stringify(heldBefore)}`);
+    await closeMenus(page);
+    await openCustomize(page);
+    assert(await toggleCustom(), "the Customize dialog offers no Show toolbar row for the custom toolbar");
+    await sleep(500);
+    assert(await checkCustom() === "false", "the dialog does not report the custom toolbar as hidden");
+    assert(await page.evaluate(`document.querySelector('${dockCustom}') === null`), "hiding the custom toolbar left it on the dock");
+    await page.evaluate(`document.querySelector('dialog[data-tool-customize-dialog] [data-tool-menu-action="reset-all"]').click()`);
+    await sleep(700);
+    const rightAfterReset = await page.evaluate(`document.querySelectorAll('[data-tool-rail="right"] [data-tool-family]').length`);
+    const stayedHidden = await page.evaluate(`(() => {
+      const dock = document.querySelector('${dockCustom}');
+      const row = document.querySelector(${JSON.stringify(toggleSel)});
+      return { onDock: Boolean(dock), checked: row?.getAttribute("aria-checked") ?? null };
+    })()`);
+    assert(await toggleCustom(), "the Show toolbar row stopped answering for the custom toolbar after Reset All");
+    await sleep(600);
+    const heldAfter = await heldButtons();
+    await page.evaluate(`document.querySelector('dialog[data-tool-customize-dialog] [data-tool-customize-close]').click()`);
+    await sleep(300);
+    // Three claims, one per clause of Help's sentence: the predefined families came back,
+    // the reset left the custom toolbar's own content alone, and the hidden state - the
+    // user's choice rather than a P6 Professional setting - survived with it.
+    assert(rightAfterReset === 18, `Reset All did not restore the eighteen predefined right families: ${rightAfterReset}`);
+    assert(stayedHidden.checked === "false" && !stayedHidden.onDock, `Reset All displayed a hidden custom toolbar: ${JSON.stringify(stayedHidden)}`);
+    assert(JSON.stringify(heldAfter) === JSON.stringify(heldBefore), `Reset All changed what the custom toolbar holds: ${JSON.stringify({ heldBefore, heldAfter })}`);
+    record("Reset All Toolbars restores the predefined toolbars and leaves a hidden custom toolbar alone", {
+      heldBefore,
+      heldAfter,
+      rightAfterReset,
+      stayedHidden,
+    });
 
     // Delete the custom toolbar from the rail context menu.
     await scrollToElement(page, '[data-tool-rail="right"] [data-tool-rail-menu]');

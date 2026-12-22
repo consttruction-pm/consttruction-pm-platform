@@ -490,13 +490,17 @@ export function resetFamily(config: ToolbarWorkspaceConfig, familyId: string): T
 }
 
 export function resetAllToolbars(config: ToolbarWorkspaceConfig): ToolbarWorkspaceConfig {
-  // Custom toolbars are user content; a reset restores the predefined families
-  // and keeps custom definitions, emptied rather than deleted.
+  // Help pages.txt:2293-2295 (printed p.18, "Reset toolbars and menus to factory defaults"): "When you
+  // reset toolbars, only P6 Professional toolbars are reset, not custom ones."
+  // A custom toolbar is user content in the fullest sense that sentence allows: Reset All restores every
+  // predefined family to its registry default and leaves a custom family exactly as the user left it -
+  // buttons, separators, style, rail and whether it is displayed. It is neither emptied nor hidden by
+  // the reset, which is what the previous shape did to both.
   const reset = defaultToolbarConfig();
   const custom = config.families.filter((family) => family.custom);
   return {
     locked: false,
-    families: [...reset.families, ...custom.map((family) => ({ ...family, visible: true, buttons: [], separators: [], style: "icon" as ToolbarIconStyle }))],
+    families: [...reset.families, ...custom],
   };
 }
 
