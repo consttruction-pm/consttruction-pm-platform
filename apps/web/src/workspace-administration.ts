@@ -229,7 +229,9 @@ export const EV_CALCULATION_MODES = [
 // The English side is the printed wording of ch. 14 printed p. 57, kept identical to
 // p6_earned_value_defaults.EV_*_LABELS so the panel cannot paraphrase the guide; the
 // acronyms stay in the Persian line because the guide's own formulae use them.
-const EV_CHOICE_LABELS: Record<string, { en: string; fa: string }> = {
+// Exported because the Cost window paints the same five ETC methods (PRO-003c): the guide
+// prints one wording for a choice, so no window may carry a paraphrase of its own.
+export const EV_CHOICE_LABELS: Record<string, { en: string; fa: string }> = {
   ACTIVITY_PERCENT_COMPLETE: {
     en: "Activity % Complete",
     fa: "درصد تکمیل فعالیت",
