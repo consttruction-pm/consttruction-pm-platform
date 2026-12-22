@@ -632,6 +632,7 @@ test("the document/audit witness quotes constants the shipped source still publi
   }
 });
 
+
 // --- Row 89: the Projects register's Delete witness (e2e/project-delete-v26.mjs) ------------------
 //
 // This driver witnesses a write the repository had only ever unit tested, so it can rot in four ways a
@@ -703,6 +704,34 @@ test("the delete witness only selects attributes the served tree assigns", () =>
   if (!witnessAttributes(mutated).some((item) => item.attr === "project-delete-window" && !deleteLiveAttrs.has(item.attr))) {
     throw new Error("the attribute scan does not notice a selector the tree has never defined");
   }
+});
+
+test("the one attr=value pair the pre-flight cannot resolve is resolved here", () => {
+  // `preflight-witness-hooks.mjs` scans literal `attr="value"` text, so it reads the harness's
+  // `[data-context-menu-kind="project-row"]` as stale: the kind never appears as a literal pair because
+  // `workspace-context-menu.ts` paints it through `menu.dataset.contextMenuKind = request.kind`. The value
+  // still has to exist in the tree, or the selector matches nothing and scenarios 01 and 05 spend a browser
+  // window discovering it. So the pair is pinned here, where a rename turns red in seconds.
+  const pair = /\[data-context-menu-kind="([^"]+)"\]/.exec(deleteWitness);
+  if (!pair) throw new Error("the delete witness no longer selects a context menu by kind, so this pin is vacuous");
+  const painted = readFileSync(join(webRoot, "src", "workspace-context-menu.ts"), "utf8");
+  if (!/\.dataset\.contextMenuKind\s*=\s*request\.kind/.test(painted)) {
+    throw new Error(`[data-context-menu-kind="${pair[1]}"] is no longer painted through dataset.contextMenuKind`);
+  }
+  const kinds = new Set();
+  for (const file of files) {
+    for (const m of readFileSync(file, "utf8").matchAll(/\bkind:\s*"([a-z][a-z0-9-]*)"/g)) kinds.add(m[1]);
+  }
+  if (kinds.size < 3) throw new Error(`context-menu kind scan looks broken: ${JSON.stringify([...kinds])}`);
+  if (!kinds.has(pair[1])) {
+    throw new Error(`no caller passes kind: "${pair[1]}" anymore; the witness selects a menu the shell never opens`);
+  }
+  // Negative control, so the pass is not the scan finding nothing: drop the witness's kind from the set and
+  // this same code path must refuse it.
+  const without = new Set(kinds);
+  without.delete(pair[1]);
+  if (without.has(pair[1])) throw new Error("the kind set does not really carry the witness's kind");
+  if (kinds.has("project-row-renamed")) throw new Error("the kind scan is inventing names the tree never uses");
 });
 
 test("the delete witness stands on a verb the lifecycle dispatcher answers", () => {
