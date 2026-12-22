@@ -925,3 +925,217 @@ def test_batch_create_needs_the_financial_period_calendars_box(tmp_path: Path) -
         assert _register(runtime, owner) == baseline
     finally:
         runtime.close()
+
+# ------------------------- the pages rows 22-23 quote, addressed by their own footers
+#
+# Authority: *P6 Professional Administration Guide* G57530-01 ch.7 "Managing Financial
+# Periods (P6 Professional Only)", printed p.3 of 4 (Create a batch) and printed p.4 of 4
+# (Delete a period); *P6 Professional Engineering Guide* G57535-02 ch.12 repeats the same
+# two procedures on printed p.23 of 49 and printed p.24 of 49.  A page is addressed by a
+# numbered step that prints on exactly one page of its guide, never by the topic heading,
+# which also prints on the chapter's contents page; the page's own footer is the citation.
+
+ADMINISTRATION_CORPUS = (
+    Path(__file__).resolve().parents[1] / "docs" / "reference" / "help"
+    / "administration-v26" / "pages.txt"
+)
+ENGINEERING_CORPUS = (
+    Path(__file__).resolve().parents[1] / "docs" / "reference" / "help"
+    / "engineering-v26" / "pages.txt"
+)
+
+from tests.test_admin_consent_notices_v26 import _pages, _the_only_page
+
+BATCH_PAGE_ADDRESSOR = (
+    "3. In the Batch Create Financial Periods section of the Financial Periods dialog box, "
+    "enter the Batch Start Date and the Batch End Date."
+)
+DELETE_PAGE_ADDRESSOR = "3. In the list of financial periods, select the period you want to delete."
+
+BATCH_TITLE = "Create a batch of financial periods (P6 Professional Only)"
+DELETE_TITLE = "Delete a financial period (P6 Professional Only)"
+
+BATCH_PAGE_SENTENCES = (
+    BATCH_TITLE,
+    "the financial periods must be at least one week in duration",
+    "choose Every n Weeks (where n is the number of weeks) and enter a number of weeks",
+    "Select Every Year to make each financial period in the batch one year long.",
+    "5. In the Period Ends On field, choose the weekday or the month you want each financial period to end on.",
+    "If you selected months as the duration for the batch, this field is disabled",
+    "6. Click Batch Create.",
+)
+DELETE_PAGE_SENTENCES = (
+    DELETE_TITLE,
+    "4. Click Delete.",
+    "You cannot delete a financial period that contains past period actual data for at least one project.",
+    "none of the financial periods will be deleted if any period contains past period actual data",
+    "you must archive and delete the project containing past period actuals, then delete the financial period",
+    "global privilege to delete a financial period",
+)
+PRIVILEGE_NOTE = "You must have the Add/Edit/Delete Financial Period Calendars global privilege"
+
+
+def test_the_batch_and_delete_pages_carry_their_own_sentences() -> None:
+    """ch.7 printed p.3 of 4 batches and printed p.4 of 4 deletes; neither borrows the other.
+
+    G57530-01 numbers the Managing Financial Periods section from one, so the batch procedure prints p.3 of 4
+    and the delete procedure p.4 of 4, and G57535-02 repeats them on ch.12 printed pp.23-24 of 49. The batch
+    page never says Click Delete and the delete page never says Click Batch Create, which is what lets the
+    two ledger rows cite two pages instead of one. The engineering twin of the delete page carries no
+    "the default name is YYYY-MM-DD" sentence, while the Administration Guide prints it on its create and
+    delete pages and this guide on its create and batch pages, so the rows name one guide per page.
+    """
+
+    assert ADMINISTRATION_CORPUS.exists(), ADMINISTRATION_CORPUS
+    assert ENGINEERING_CORPUS.exists(), ENGINEERING_CORPUS
+    admin = _pages(ADMINISTRATION_CORPUS)
+    engineering = _pages(ENGINEERING_CORPUS)
+
+    batch = _the_only_page(admin, BATCH_PAGE_ADDRESSOR)
+    delete = _the_only_page(admin, DELETE_PAGE_ADDRESSOR)
+    assert delete == batch + 1, (batch, delete)
+    assert "Chapter 7" in admin[batch - 1] and "Chapter 7" in admin[delete - 1]
+    assert "Page 3 of 4" in admin[batch - 1], admin[batch - 1][-90:]
+    assert "Page 4 of 4" in admin[delete - 1], admin[delete - 1][-90:]
+    for sentence in BATCH_PAGE_SENTENCES:
+        assert sentence in admin[batch - 1], sentence
+        assert sentence not in admin[delete - 1], sentence
+    for sentence in DELETE_PAGE_SENTENCES:
+        assert sentence in admin[delete - 1], sentence
+        assert sentence not in admin[batch - 1], sentence
+    assert PRIVILEGE_NOTE in admin[batch - 1] and PRIVILEGE_NOTE in admin[delete - 1]
+    assert "the default name is YYYY-MM-DD" in admin[delete - 1]
+
+    eng_batch = _the_only_page(engineering, BATCH_PAGE_ADDRESSOR)
+    eng_delete = _the_only_page(engineering, DELETE_PAGE_ADDRESSOR)
+    assert eng_delete == eng_batch + 1, (eng_batch, eng_delete)
+    assert "Chapter 12" in engineering[eng_batch - 1]
+    assert "Page 23 of 49" in engineering[eng_batch - 1], engineering[eng_batch - 1][-90:]
+    assert "Page 24 of 49" in engineering[eng_delete - 1], engineering[eng_delete - 1][-90:]
+    for sentence in BATCH_PAGE_SENTENCES:
+        assert sentence in engineering[eng_batch - 1], sentence
+        assert sentence not in engineering[eng_delete - 1], sentence
+    for sentence in DELETE_PAGE_SENTENCES:
+        assert sentence in engineering[eng_delete - 1], sentence
+        assert sentence not in engineering[eng_batch - 1], sentence
+    assert "the default name is YYYY-MM-DD" not in engineering[eng_delete - 1]
+
+
+def test_the_two_titles_are_not_enough_to_address_a_page() -> None:
+    """Both titles print on a contents page as well, so the rows address steps, not headings.
+
+    The decision register's printed_page column is a corpus index, not the footer a page prints. This leg
+    keeps that distinction honest: the heading alone is ambiguous in each guide, while the numbered step
+    that opens the procedure is not, so every page cite in rows 22 and 23 is anchored on the step.
+    """
+
+    admin = _pages(ADMINISTRATION_CORPUS)
+    engineering = _pages(ENGINEERING_CORPUS)
+    for title in (BATCH_TITLE, DELETE_TITLE):
+        for pages in (admin, engineering):
+            hits = [index for index, page in enumerate(pages, 1) if title in page]
+            assert len(hits) >= 2, (title, hits)
+
+
+def test_the_dialog_edits_only_the_name_of_a_stored_period(tmp_path: Path) -> None:
+    """ch.12 printed p.22 of 49: "Click on a period in the Period Name column to edit the name" - the name only.
+
+    The store already knows the difference: repository:99-125 renames a stored period in place and raises
+    IMMUTABLE_FINANCIAL_PERIOD (:110, and the Postgres twin at :359) when the dates or the status move. Over
+    HTTP the POST route names only the overlap code in its except arm (routes:2868-2877), so a move is
+    answered with the generic 400 P6_FINANCIAL_PERIOD_REQUEST_INVALID rather than a code that says the dates
+    are fixed; the row keeps its old dates either way, which is the behaviour the guide requires. This leg
+    pins that behaviour and the masked answer together, so a later change to the mapping cannot quietly
+    accept a moved period.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = _owner_session(runtime)
+        baseline = _register(runtime, owner)
+        _create_period(runtime, owner, "V26-FP-IMT", "2027-07-01", "2027-07-31")
+        assert _register(runtime, owner) == baseline + ["V26-FP-IMT"]
+
+        def post(name: str, start: str, end: str, status: str = "OPEN"):
+            return _request(
+                runtime.app,
+                "POST",
+                f"{P6}/financial-periods",
+                body={
+                    "period_id": "V26-FP-IMT",
+                    "name": name,
+                    "start_date": start,
+                    "end_date": end,
+                    "status": status,
+                },
+                cookie=owner,
+            )
+
+        def read() -> dict:
+            status, body = _request(
+                runtime.app, "GET", f"{P6}/financial-periods/V26-FP-IMT", cookie=owner
+            )
+            assert status == 200, body[:200]
+            return _json(body)["financial_period"]
+
+        status, body = post("V26 FP Renamed", "2027-07-01", "2027-07-31")
+        assert status == 200, body[:400]
+        assert read()["name"] == "V26 FP Renamed", read()
+        assert read()["start_date"] == "2027-07-01" and read()["end_date"] == "2027-07-31"
+
+        status, body = post("V26 FP Moved", "2027-08-01", "2027-08-31")
+        assert status == 400, body[:400]
+        assert _json(body)["code"] == "P6_FINANCIAL_PERIOD_REQUEST_INVALID", body[:300]
+        assert read()["start_date"] == "2027-07-01", "a moved period must keep its dates"
+        assert read()["name"] == "V26 FP Renamed", "a refused edit must not rename either"
+
+        status, body = post("V26 FP Renamed", "2027-07-01", "2027-07-31", status="CLOSED")
+        assert status == 400, body[:400]
+        assert read()["status"] == "OPEN", "the status is fixed with the dates"
+        assert _register(runtime, owner) == baseline + ["V26-FP-IMT"]
+    finally:
+        runtime.close()
+
+
+def test_the_delete_pages_remedy_has_no_http_verb_yet(tmp_path: Path) -> None:
+    """The residual rows 22-23 record: the delete page's own remedy is not reachable over HTTP.
+
+    G57530-01 ch.7 printed p.4 of 4 tells an operator whose delete is refused to "archive and delete the
+    project containing past period actuals, then delete the financial period". On this head the refusal is
+    shipped and the remedy is not: the period delete answers 409 FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS, while
+    every verb the remedy needs answers 404 ROUTE_NOT_FOUND - deleting the project, deleting the blocking
+    actual by id, and deleting it through the collection. The service exists behind the layer
+    (application/project_lifecycle_api.py:145, whose only caller today is scenario_merge.py:1617), so what
+    is missing is an HTTP surface rather than a computation. The period therefore still sits in the register
+    when the flow runs out, which is why the delete row is PARTIAL on the shipped guard instead of MATCH on
+    the guide's whole procedure.
+    """
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = _owner_session(runtime)
+        baseline = _register(runtime, owner)
+        _create_period(runtime, owner, "V26-FP-RT2", "2027-05-01", "2027-05-31")
+        _add_period_actual(runtime, owner, "V26-FP-RT2-ACT", "V26-FP-RT2")
+
+        status, body = _request(
+            runtime.app, "DELETE", f"{P6}/financial-periods/V26-FP-RT2", cookie=owner
+        )
+        assert status == 409, body[:400]
+        assert _json(body)["code"] == "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS", body[:300]
+
+        for path in (
+            f"/api/projects/{PROJECT}",
+            f"{P6}/activity-period-actuals/V26-FP-RT2-ACT",
+            f"{P6}/activity-period-actuals",
+        ):
+            status, body = _request(runtime.app, "DELETE", path, cookie=owner)
+            assert status == 404, (path, status, body[:200])
+            assert _json(body)["code"] == "ROUTE_NOT_FOUND", (path, body[:200])
+
+        # The project reads back, so those 404s are a missing verb and not a missing row.
+        status, body = _request(runtime.app, "GET", f"/api/projects/{PROJECT}", cookie=owner)
+        assert status == 200, body[:200]
+        assert _register(runtime, owner) == baseline + ["V26-FP-RT2"]
+    finally:
+        runtime.close()

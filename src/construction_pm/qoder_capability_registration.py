@@ -179,6 +179,13 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "risk.register_read": "project.read",
     "schedule.critical_path": "project.read",
     "schedule.health_summary": "project.read",
+    # ``schedule.compare`` answers from ComparisonsService, whose every read authorizes the
+    # session against both sides of the diff (scenario_diff.py:586-616 reads the reflection and
+    # then re-reads the source), so the Gateway grant is the project read the
+    # ``/api/projects/<id>/p6/comparisons`` routes require -- not the ``project.schedule`` a real
+    # recalculation needs, which this family never performs because it records nothing and
+    # applies nothing.
+    "schedule.compare": "project.read",
     "resource.check_availability": "project.read",
     # The reflection read answers from the stored link, the register's own menu state,
     # the saved difference run and the merge journal; it writes nothing and recomputes

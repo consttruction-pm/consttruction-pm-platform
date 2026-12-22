@@ -263,6 +263,13 @@ TOOL_HINTS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     "scenario.read_reflection": ("read", ("reflection",)),
     "scenario.simulate_impact": ("simulate", ("scenario", "duration", "critical_path")),
     "schedule.critical_path": ("analyze", ("critical_path", "float_total")),
+    # The comparison reads answer from the Comparisons window's service, so their subject word is
+    # the grid rather than the link: ``scenario.read_reflection`` keeps any sentence that asks what
+    # a reflection *is*, and ``project.comparison`` keeps one that asks how two projects or a
+    # baseline differ. The verb is the existing ``compare`` cue, and no id-segment fallback is
+    # added for it: ``compare`` is also the last segment of ``procurement.bid_compare``, so a
+    # segment mapping would hand a bid sentence the schedule grid for free.
+    "schedule.compare": ("compare", ("schedule_difference",)),
     "schedule.health_summary": ("analyze", ("critical_path", "progress", "risk", "float_total")),
     "team.briefing_prepare": ("read", ("progress", "role", "activity")),
     "team.collaboration_roster": ("read", ("role", "resource")),

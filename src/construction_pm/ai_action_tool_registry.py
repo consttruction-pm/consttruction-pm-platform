@@ -98,6 +98,10 @@ from .ai_action_scenario_read_tools import (
     ScenarioReadDependencies,
     build_scenario_read_tool,
 )
+from .ai_action_schedule_tools import (
+    ScheduleCompareDependencies,
+    build_schedule_compare_tool,
+)
 from .ai_action_data_date_tools import (
     DataDateReadDependencies,
     DataDateUpdateDependencies,
@@ -327,6 +331,12 @@ def build_ai_action_tools(
     # tool from a display mapping with no canonical WBS behind it, and a silent v1/v2 split
     # between surfaces is worse than the tool being absent.
     workspace_read_service: WorkspaceControlRoomReadService | None = None,
+    # The composed Comparisons-window service - the same object the browser's
+    # ``/api/projects/<id>/p6/comparisons`` routes answer from. A surface that cannot back a
+    # recorded run with the scenario store on the Activity Master's own connection leaves this
+    # ``None``: the tool is absent rather than present and unable to read a difference anybody
+    # stored.
+    schedule_compare: ScheduleCompareDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -743,6 +753,19 @@ def build_ai_action_tools(
                 transaction_manager=transaction_manager,
             )
         )
+    if schedule_compare is not None:
+        # The comparison id is built over the one window service this deployment composed:
+        # the same ComparisonsService that mounts ``/api/projects/<id>/p6/comparisons``. A surface without it
+        # gets no tool, rather than a tool that can only refuse, which is how the schedule
+        # family already behaves on the connector.
+        tools.append(
+            build_schedule_compare_tool(
+                deps=schedule_compare,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
     if progress is not None:
         # The two ids are built only over the canonical object this deployment composed:
         # the same UpdateProgressService that mounts /p6/update-progress and the same

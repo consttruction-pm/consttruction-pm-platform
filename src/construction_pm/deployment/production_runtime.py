@@ -48,6 +48,7 @@ from ..ai_action_tool_registry import (
     WBSReadDependencies,
     build_ai_action_tools,
 )
+from ..ai_action_schedule_tools import ScheduleCompareDependencies
 from ..ai_action_data_date_tools import (
     DataDateReadDependencies,
     DataDateUpdateDependencies,
@@ -220,6 +221,7 @@ from ..backend_p0.workspace_read import WorkspaceControlRoomReadService
 from ..backend_p0.workspace_read_provider import PersistedWorkspaceReadProvider
 from ..http.production_composition import (
     build_project_lifecycle_wsgi_app,
+    compose_comparisons_service,
     compose_tracking_read_api,
     compose_update_progress_service,
 )
@@ -1832,6 +1834,25 @@ class ProductionRuntime:
             project_access=project_access,
             clock=lambda: datetime.now(timezone.utc),
         )
+        # The same compose helper the Comparisons window's mount uses. On this Postgres deployment
+        # it returns None, because the run register is the scenario store on the Activity Master's
+        # own SQLite connection and the deployed Activity Master is the request-scoped proxy, so
+        # neither ``/api/projects/<id>/p6/comparisons`` nor `schedule.compare` is mounted here --
+        # the window and the id are absent together rather than one of them half-bound, exactly as
+        # the deployed runtime carries `tracking.read` and not `progress.read`.
+        ai_comparisons_service = compose_comparisons_service(
+            activities=activity_repository,
+            wbs=wbs_repository,
+            relationships=relationship_repository,
+            lifecycle_api=lifecycle_api,
+            audit_recorder=central_audit_recorder,
+            clock=None,
+        )
+        ai_schedule_compare_dependencies = (
+            ScheduleCompareDependencies(comparisons=ai_comparisons_service)
+            if ai_comparisons_service is not None
+            else None
+        )
 
         ai_action_runtime = AIActionRuntime(
             store=ai_action_store,
@@ -1888,6 +1909,12 @@ class ProductionRuntime:
                 audit=ai_audit_dependencies,
                 knowledge=ai_knowledge_dependencies,
                 progress=ai_progress_dependencies,
+                # None on this deployment, by measurement rather than by design: the window's run
+                # register is the scenario store on a SQLite connection and the deployed Activity
+                # Master is the Postgres proxy, so ``compose_comparisons_service`` above answers
+                # ``None`` and neither ``/api/projects/<id>/p6/comparisons`` nor ``schedule.compare``
+                # exists here. Preview, which runs the same mount on SQLite, carries the id.
+                schedule_compare=ai_schedule_compare_dependencies,
                 activity_api=activity_api,
                 # ``workspace.read`` answers from the same canonical read model the browser's
                 # control-room route serves (``workspace_read_service`` is composed at line 1465
@@ -2247,6 +2274,9 @@ class ProductionRuntime:
         )
         self.api_app = build_project_lifecycle_wsgi_app(
             lifecycle_api=lifecycle_api,
+            # One Comparisons service for both surfaces: this mount and the assistant tool above.
+            # ``None`` on the Postgres deployment, where neither is mounted.
+            comparisons_service=ai_comparisons_service,
             snapshot_repository=snapshot_repository,
             calendar_registry_factory=calendar_registry_factory,
             schedule_snapshot_publication_api=schedule_snapshot_publication_api,

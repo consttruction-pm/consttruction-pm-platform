@@ -88,9 +88,13 @@ def test_level_evaluation_uses_bounds_and_deviation() -> None:
         warning_level=Decimal("2"),
         issue_level=Decimal("2.5"),
     )
-    assert evaluate_threshold_level(item, Decimal("100")) == "normal"
-    assert evaluate_threshold_level(item, Decimal("101")) == "warning"
+    # Help's bound is part of the breach, so the row at exactly 100 is no longer normal; its
+    # deviation is zero, which the configured issue_level of 2.5 does not reach, so it reads
+    # warning. Only a value strictly inside the bound stays normal.
+    assert evaluate_threshold_level(item, Decimal("99.5")) == "normal"
+    assert evaluate_threshold_level(item, Decimal("100")) == "warning"
     assert evaluate_threshold_level(item, Decimal("100.5")) == "warning"
+    assert evaluate_threshold_level(item, Decimal("101")) == "warning"
     assert evaluate_threshold_level(item, Decimal("102.5")) == "issue"
 
     lower_only = threshold(
@@ -101,11 +105,16 @@ def test_level_evaluation_uses_bounds_and_deviation() -> None:
         issue_level=Decimal("5000"),
     )
     assert evaluate_threshold_level(lower_only, Decimal("500")) == "normal"
+    assert evaluate_threshold_level(lower_only, Decimal("0")) == "warning"
     assert evaluate_threshold_level(lower_only, Decimal("-500")) == "warning"
     assert evaluate_threshold_level(lower_only, Decimal("-6000")) == "issue"
 
+    # Without deviation levels - the only shape Help describes - a breach identifies an issue
+    # rather than sitting in the CUBI warning band forever (pages.txt:16786-16791).
     unbounded = threshold(warning_level=None, issue_level=None)
-    assert evaluate_threshold_level(unbounded, Decimal("10001")) == "warning"
+    assert evaluate_threshold_level(unbounded, Decimal("10001")) == "issue"
+    assert evaluate_threshold_level(unbounded, Decimal("10000")) == "issue"
+    assert evaluate_threshold_level(unbounded, Decimal("9999.9999")) == "normal"
 
 
 def test_create_is_idempotent_and_rejects_conflicting_replays(store) -> None:
