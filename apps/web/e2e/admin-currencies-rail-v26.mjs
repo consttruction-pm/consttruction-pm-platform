@@ -25,17 +25,23 @@
  *   - the run issues no exception, console error or 5xx, and no project-data write.
  *
  * Usage:
+ *   node e2e/admin-currencies-rail-v26.mjs                 # starts its own preview on a free port
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4235 \
  *   CUBI_TESTED_CODE_SHA=<sha> \
- *   node e2e/admin-currencies-rail-v26.mjs
+ *   node e2e/admin-currencies-rail-v26.mjs                 # or attach to a preview already serving
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage } from "./preview-e2e.mjs";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage, startManagedRuntime } from "./preview-e2e.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4235";
+// WB-01's finding, applied here: this harness used to wait on a hard-coded 127.0.0.1:4235, which only exists
+// when a developer started one by hand. Actions builds the bundle but sets no CUBI_PREVIEW_URL, so both
+// witness runs of CB-34 on CI died at `PREVIEW_DID_NOT_START: fetch failed` - not a runner shortage, a harness
+// that could not boot what it was about to measure. With no URL in the environment it now starts the same
+// managed preview the other line-5 witnesses use, on a free port with its own temp database.
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-15";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
@@ -368,8 +374,14 @@ async function showFamilyOnRail(page, familyId) {
 }
 
 async function main() {
+  let runtime = null;
+  if (!baseUrl) {
+    runtime = await startManagedRuntime();
+    baseUrl = runtime.baseUrl;
+  }
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
+  log(`preview: ${baseUrl}`);
 
   const chrome = await launchChrome();
   const page = new Page(chrome.cdp);
@@ -705,6 +717,9 @@ async function main() {
     log(`Evidence: ${join(evidenceDir, "admin-currencies-rail-v26.json")}`);
     try { page?.cdp?.close(); chrome?.cdp?.close(); await chrome?.stop?.(); }
     catch (cleanupError) { log(`cleanup: ${cleanupError && cleanupError.message ? cleanupError.message : cleanupError}`); }
+    // WB-02's teardown, for the preview this harness had to start for itself.
+    try { if (runtime) await runtime.stop(); }
+    catch (cleanupError) { log(`preview cleanup: ${cleanupError && cleanupError.message ? cleanupError.message : cleanupError}`); }
   }
 }
 
