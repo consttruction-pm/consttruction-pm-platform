@@ -1166,6 +1166,13 @@ async function main() {
     // thing the teardown does.
     activeCapture = "teardown";
     if (witness?.stop) await witness.stop();
+    // Attributed, not dropped: a reset under the `teardown` tag is this release, and the artifact keeps
+    // `rawConsoleErrors` / `claimedConsoleErrors` beside the judged field.
+    attributeWitnessNoise(report, "consoleErrors", [{
+      scenario: "teardown", token: "ERR_CONNECTION_RESET", count: TEARDOWN_RESET_CAPACITY,
+      reason: "the preview is released before the report is serialised, so a poll the page still holds is reset by this harness's own teardown",
+    }]);
+
     report.servedBundle = servedBundle;
     report.counts = {
       scenarios: scenarios.length,
@@ -1181,13 +1188,15 @@ async function main() {
     };
     // The gate reads `status`; a report that never says what happened is indistinguishable from a run that never
     // reached its report step, which is the other half of why this harness could not be witnessed.
-    // Attributed, not dropped: a reset under the `teardown` tag is this release, and the artifact keeps
-    // `rawConsoleErrors` / `claimedConsoleErrors` beside the judged field.
-    attributeWitnessNoise(report, "consoleErrors", [{
-      scenario: "teardown", token: "ERR_CONNECTION_RESET", count: TEARDOWN_RESET_CAPACITY,
-      reason: "the preview is released before the report is serialised, so a poll the page still holds is reset by this harness's own teardown",
-    }]);
     stampWitnessReport(report, scenarios);
+    // The counters the log echoes and the arrays the gate judges are now written from one source, so pin that they
+    // stay that way: run 51139261638 published `consoleErrors: 2` beside an empty judged array, went GREEN on the
+    // instrument, and exited 1 on its own echo, because the attribution ran below this block instead of above it.
+    for (const field of ["exceptions", "consoleErrors", "apiFailures"]) {
+      if (report.counts[field] !== report[field].length) {
+        throw new Error(`report.counts.${field}=${report.counts[field]} disagrees with the published ${field}[${report[field].length}]`);
+      }
+    }
     report.finishedAt = new Date().toISOString();
     writeReport();
     log(`\nREPORT ${JSON.stringify(report.counts)} status=${report.status}`);
