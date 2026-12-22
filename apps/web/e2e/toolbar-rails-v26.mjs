@@ -1268,7 +1268,7 @@ async function main() {
     await closeMenus(page);
 
     // Every drag path is refused: a button reorder, a family reorder, and the keyboard chord.
-    const frozenOrder = await railOrder();
+    const frozenOrder = await railOrder(page);
     const frozenLayout = await page.evaluate(`[...document.querySelectorAll('[data-tool-family="layout"] [data-tool-rail-button]')].map((button) => button.dataset.toolCommandId)`);
     await realDrag(page, '[data-tool-family="layout"] [data-tool-command-id="layout.open"]', '[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
     await sleep(300);
@@ -1282,7 +1282,7 @@ async function main() {
     assert(lockedHandles === 0, `the locked edit family still exposes a move handle: ${lockedHandles}`);
     await realDrag(page, '[data-tool-family="edit"] .cp-tool-family-head', '[data-tool-family="assign"]');
     await sleep(300);
-    assert(JSON.stringify(await railOrder()) === JSON.stringify(frozenOrder), "a locked rail accepted a family drag");
+    assert(JSON.stringify(await railOrder(page)) === JSON.stringify(frozenOrder), "a locked rail accepted a family drag");
     await scrollToElement(page, '[data-tool-family="layout"] [data-tool-rail-button]');
     const keyboardHeld = await page.evaluate(`(() => {
       const button = document.querySelector('[data-tool-family="layout"] [data-tool-rail-button]');
@@ -1329,10 +1329,10 @@ async function main() {
     const afterUnlockDrag = await page.evaluate(`[...document.querySelectorAll('[data-tool-family="layout"] [data-tool-rail-button]')].map((button) => button.dataset.toolCommandId)`);
     assert(JSON.stringify(afterUnlockDrag) !== JSON.stringify(afterUnlock), "the rail stayed frozen after Help's unlock");
     assert(JSON.stringify([...afterUnlockDrag].sort()) === JSON.stringify([...afterUnlock].sort()), "the recovered drag dropped or duplicated a command");
-    const familyBefore = await railOrder();
+    const familyBefore = await railOrder(page);
     await realDrag(page, '[data-tool-family="layout"] [data-tool-family-handle]', '[data-tool-family="edit"]');
     await sleep(400);
-    const familyAfter = await railOrder();
+    const familyAfter = await railOrder(page);
     assert(JSON.stringify(familyAfter) !== JSON.stringify(familyBefore), "the unlocked family handle drags nowhere, so the locked refusal proved nothing");
     assert(JSON.stringify([...familyAfter].sort()) === JSON.stringify([...familyBefore].sort()), "the family reorder dropped or duplicated a family");
     record("the family handle moves a whole family once the flag is clear", {
