@@ -1,0 +1,215 @@
+"""WB-03: a witness dispatch that queues nothing has to fail, and this test runs the workflow to prove it.
+
+`.github/workflows/line5-browser-witness.yml` decides what to witness in a shell step: it resolves the commit the
+browser will run on, diffs it against a base to find the changed `apps/web/e2e/*-v26.mjs` harnesses, filters that
+list by what exists in the target's tree, and hands the result to a witness job gated on `count != '0'`. Note 2b of
+that file made a *requested* harness missing from the target a refusal, but the road that ends with an empty list
+stayed open, and it is the one that actually burned this line:
+
+* run 51184240741 dispatched a `sha` that a force-push had orphaned. The `--depth=1` fetch resolved it to a
+  parentless graft, so neither `merge-base` nor `TARGET^` produced a base, `BASE_SHA == HEAD_SHA`, the diff named
+  nothing, `detected=[]`, the witness job skipped, and the run finished SUCCESS with no artifact to score.
+* The same shape arrives without any force-push: dispatching a pin that already equals the tip its base was measured
+  against (a merged head, or main itself) is an empty diff by construction.
+
+Both printed `NO_HARNESS_REQUESTED` in a step that returned 0 — an honest log line and a dishonest verdict. These
+tests execute the plan step itself, in a throwaway repository, so the refusal is measured rather than asserted from
+the YAML text: three empty-plan dispatches exit 1 and name their cause, two plans that do have work still exit 0,
+and the guard's own `exit 1` is shown to be load-bearing by a mutation that removes it.
+"""
+
+from __future__ import annotations
+
+import io
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOW = ROOT / ".github" / "workflows" / "line5-browser-witness.yml"
+
+pytestmark = pytest.mark.skipif(
+    shutil.which("bash") is None or shutil.which("git") is None,
+    reason="this test executes the workflow's bash plan step; neither bash nor git is on PATH",
+)
+
+# Enough jq for the plan step (`jq -R .` quotes lines, `jq -sc .` collects them). Written in bash rather than
+# python so the shim needs no interpreter that this host happens to name differently.
+JQ_SHIM = """#!/usr/bin/env bash
+args="$*"
+case "$args" in
+  *-R*) sed -e 's/\\\\/\\\\\\\\/g' -e 's/"/\\\\"/g' -e 's/^/"/' -e 's/$/"/' | grep -v '^""$' ;;
+  *-sc*) printf '['; sep=""; while IFS= read -r l; do printf '%s%s' "$sep" "$l"; sep=","; done; printf ']' ;;
+  *) cat ;;
+esac
+"""
+
+
+def git(cwd: Path, *args: str) -> str:
+    p = subprocess.run(
+        ("git", "-c", "user.email=probe@example.invalid", "-c", "user.name=probe") + args,
+        cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    if p.returncode != 0:
+        raise AssertionError("git %s failed: %s" % (" ".join(args), p.stderr.strip()[:300]))
+    return p.stdout.strip()
+
+
+def plan_step_script() -> str:
+    """The `run:` body of the detect step, dedented, exactly as the runner receives it."""
+    src = WORKFLOW.read_bytes().decode("utf-8").replace("\r\n", "\n")
+    start = src.index("        id: detect\n")
+    end = src.index("\n      - name: ", start)
+    body = src[start:end]
+    m = re.search(r"\n(\s*)run: \|\n", body)
+    assert m, "the detect step no longer has a literal block scalar; this test's anchor must follow the workflow"
+    lines = body[m.end():].split("\n")
+    indent = len(re.match(r"[ \t]*", lines[0]).group(0))
+    return "\n".join(l[indent:] if len(l) >= indent else l for l in lines)
+
+
+class Sandbox:
+    """A bare origin with two commits, cloned completely and shallowly, plus a PATH that supplies jq."""
+
+    def __init__(self, tmp_path: Path) -> None:
+        bin_dir = tmp_path / "bin"
+        bin_dir.mkdir()
+        jq = bin_dir / "jq"
+        jq.write_text(JQ_SHIM, encoding="utf-8", newline="\n")
+        os.chmod(str(jq), 0o755)
+        self.bin = bin_dir
+
+        origin = tmp_path / "origin.git"
+        origin.mkdir()
+        git(origin, "init", "-q", "--bare", "-b", "main")
+        seed = tmp_path / "seed"
+        (seed / "apps" / "web" / "e2e").mkdir(parents=True)
+        git(seed, "init", "-q", "-b", "main")
+        self.harness(seed, "alpha-v26.mjs")
+        self.harness(seed, "beta-v26.mjs")
+        git(seed, "add", "-A")
+        git(seed, "commit", "-q", "-m", "base")
+        self.base = git(seed, "rev-parse", "HEAD")
+        self.harness(seed, "gamma-v26.mjs")
+        git(seed, "add", "-A")
+        git(seed, "commit", "-q", "-m", "adds gamma")
+        self.head = git(seed, "rev-parse", "HEAD")
+        git(seed, "push", "-q", origin, "main")
+
+        # `--no-local` keeps the clones real clones: the shallow case has to be shallow for a reason.
+        self.full = tmp_path / "full"
+        git(tmp_path, "clone", "-q", "--no-local", str(origin), str(self.full))
+        self.shallow = tmp_path / "shallow"
+        git(tmp_path, "clone", "-q", "--depth=1", "--no-local", str(origin), str(self.shallow))
+        self.tmp = tmp_path
+
+    @staticmethod
+    def harness(root: Path, name: str) -> None:
+        (root / "apps" / "web" / "e2e" / name).write_text("export const x = 1;\n", encoding="utf-8", newline="\n")
+
+    def run(self, cwd: Path, script: str, **env_over: str) -> tuple[int, str, dict[str, str]]:
+        plan = self.tmp / "plan.sh"
+        plan.write_text(script, encoding="utf-8", newline="\n")
+        out_file = self.tmp / "github-output"
+        out_file.write_text("", encoding="utf-8")
+        env = dict(os.environ)
+        env["PATH"] = str(self.bin) + os.pathsep + env["PATH"]
+        env["GITHUB_OUTPUT"] = str(out_file)
+        for k in ("BASE_SHA", "HEAD_SHA", "DISPATCH_HARNESS", "PIN_SHA", "REF_HINT"):
+            env.setdefault(k, "")
+        env.update({k: v for k, v in env_over.items()})
+        p = subprocess.run(("bash", str(plan)), cwd=str(cwd), capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", env=env)
+        kv = dict(l.split("=", 1) for l in out_file.read_text(encoding="utf-8").split("\n") if "=" in l)
+        return p.returncode, p.stdout, kv
+
+
+@pytest.fixture(scope="module")
+def script() -> str:
+    return plan_step_script()
+
+
+@pytest.fixture(scope="module")
+def sandbox(tmp_path_factory) -> Sandbox:
+    # One repository set per module: the plan step only reads these clones, and rebuilding six of them per test
+    # cost more than the legs it checks.
+    return Sandbox(tmp_path_factory.mktemp("witness-plan"))
+
+
+def test_the_plan_step_is_still_the_one_this_test_reads(sandbox: Sandbox, script: str) -> None:
+    """A test that silently runs a stale copy of the snippet certifies nothing."""
+    assert "WITNESS_PLAN_EMPTY" in script, "the extract no longer contains the guard WB-03 added"
+    assert "set -uo pipefail" in script
+    rc, out, kv = sandbox.run(sandbox.full, script, PIN_SHA=sandbox.head, DISPATCH_HARNESS="alpha-v26.mjs")
+    assert rc == 0, out
+    assert kv.get("count") == "1" and "alpha-v26.mjs" in kv.get("harnesses", "")
+
+
+def test_changed_harness_on_a_pull_request_is_queued(sandbox: Sandbox, script: str) -> None:
+    rc, out, kv = sandbox.run(sandbox.full, script, BASE_SHA=sandbox.base, HEAD_SHA=sandbox.head)
+    assert rc == 0, out
+    assert kv.get("count") == "1" and "gamma-v26.mjs" in kv.get("harnesses", "")
+
+
+def test_dispatch_with_a_harness_input_is_queued(sandbox: Sandbox, script: str) -> None:
+    """The refusal must not eat the case the operator got right."""
+    rc, out, kv = sandbox.run(sandbox.full, script, PIN_SHA=sandbox.base, DISPATCH_HARNESS="beta-v26.mjs")
+    assert rc == 0, out
+    assert kv.get("count") == "1" and "beta-v26.mjs" in kv.get("harnesses", "")
+
+
+def test_dispatch_on_an_empty_diff_refuses(sandbox: Sandbox, script: str) -> None:
+    """A pin equal to the tip its base was measured against: no diff, so nothing to witness."""
+    rc, out, kv = sandbox.run(sandbox.full, script, PIN_SHA=sandbox.head)
+    assert rc == 1, "an empty dispatch plan finished green: " + out
+    assert "WITNESS_PLAN_EMPTY" in out
+    assert "BASE_SHA equals HEAD_SHA" in out
+    assert kv.get("count") == "0", "the plan still reports its count so the log keeps its shape"
+
+
+def test_shallow_pin_refuses_and_names_the_force_push(sandbox: Sandbox, script: str) -> None:
+    """Run 51184240741's exact shape: the fetched pin has no parents, so no base can be computed."""
+    rc, out, kv = sandbox.run(sandbox.shallow, script, PIN_SHA=sandbox.head)
+    assert rc == 1, "a parentless shallow pin still finished green: " + out
+    assert "WITNESS_PLAN_EMPTY" in out
+    assert "clone is shallow" in out, out
+    assert "ref_hint" in out, "the refusal has to tell the operator what to pass"
+
+
+def test_parentless_pin_in_a_complete_clone_names_the_root_commit(sandbox: Sandbox, script: str) -> None:
+    """The same empty PARENTS field has two causes; the log must not blame a force-push for a root commit."""
+    rc, out, kv = sandbox.run(sandbox.full, script, PIN_SHA=sandbox.base)
+    assert rc == 1, out
+    assert "root commit" in out and "shallow" not in out.split("WITNESS_PLAN_EMPTY")[1]
+
+
+def test_requested_harness_absent_from_target_still_refuses(sandbox: Sandbox, script: str) -> None:
+    rc, out, kv = sandbox.run(sandbox.full, script, PIN_SHA=sandbox.base, DISPATCH_HARNESS="delta-v26.mjs")
+    assert rc == 1, out
+    assert "HARNESS_NOT_ON_TARGET" in out
+
+
+def test_unresolved_target_refuses(sandbox: Sandbox, script: str) -> None:
+    """`git rev-parse HEAD` prints the literal argument and fails on an unborn ref; that is not a witness target."""
+    mutant = script.replace('TARGET="$(git rev-parse HEAD)"', 'TARGET="HEAD"')
+    assert mutant != script, "the target line moved; this mutation no longer tests anything"
+    rc, out, kv = sandbox.run(sandbox.full, mutant)
+    assert rc == 1, "a plan that could not resolve its target walked on green: " + out
+    assert "TARGET_UNRESOLVED" in out
+
+
+def test_the_refusal_is_load_bearing(sandbox: Sandbox, script: str) -> None:
+    """Negative control: remove the guard's exit and the empty dispatch goes green again.
+
+    Without this leg the test only proves the workflow prints a sentence. With it, the sentence is shown to be the
+    thing that stops the run.
+    """
+    mutant, n = re.subn(r'\n(\s+)exit 1\n(\s*fi\n\s*echo "  pull_request mode)', r"\n\1true\n\2", script, count=1)
+    assert n == 1, "the WITNESS_PLAN_EMPTY exit is no longer where this control expects it"
+    rc, out, kv = sandbox.run(sandbox.full, mutant, PIN_SHA=sandbox.head)
+    assert rc == 0, "the mutant still refuses, so the control is not aimed at the guard"
+    assert "WITNESS_PLAN_EMPTY" in out, "the mutant stopped printing the marker; the control found the wrong line"

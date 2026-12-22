@@ -32,6 +32,12 @@ name: Line 5 browser witness (full-stack preview)
 #      count=0 made the witness job skip. That silent-success path is now closed — a requested harness missing
 #      from the target is `HARNESS_NOT_ON_TARGET` (exit 1), and a plan that genuinely requests nothing prints
 #      `NO_HARNESS_REQUESTED` instead of passing quietly.
+#   2c. WB-03 closes the rest of that road. Printing the marker was not refusing: run 51184240741 (a `sha` a
+#      force-push had orphaned, fetched --depth=1 into a parentless graft, so no base could be computed) finished
+#      SUCCESS with `detected=[]`, no witness job and no artifact, exactly like the dispatches whose pin equals the
+#      tip its base was measured against. A dispatch that names no harness now exits 1 with `WITNESS_PLAN_EMPTY`
+#      and the cause, an unresolved target exits 1 with `TARGET_UNRESOLVED`, and the plan step's own output is read
+#      back by `tests/test_witness_plan_refusal_contract.py`, which runs this snippet rather than quoting it.
 #   3. The `sha` input decouples where this file lives from what gets tested: a witness for PR #2505 runs on the
 #      exact PR head while the workflow itself comes from main, so no CI file is pushed onto the product branch and
 #      the artifact's gitHead is that head rather than a commit that only exists to hold the workflow.
@@ -112,7 +118,19 @@ jobs:
             TARGET="$(git rev-parse "${PIN_SHA}^{commit}")"
           fi
           echo "target_commit=$TARGET"
+          # A target that failed to resolve leaves the literal argument in the variable rather than an oid, and every
+          # tree test below then fails quietly into count=0 — the same green-with-no-artifact run that note 2b was
+          # written about, arriving by a different road.
+          printf '%s' "$TARGET" | grep -Eq '^[0-9a-f]{40}$' \
+            || { echo "TARGET_UNRESOLVED: '$TARGET' is not a 40-character commit oid"; exit 1; }
+          # A --depth=1 fetch of a sha that a force-push orphaned yields a parentless graft: the commit's tree is
+          # there, its history is not, so neither merge-base nor TARGET^ can name a base. Recorded here because the
+          # refusal below has to say which of the two empty-diff causes the operator hit.
+          PARENTS="$(git log -1 --format=%P "$TARGET" 2>/dev/null || true)"
+          SHALLOW_REPO="$(git rev-parse --is-shallow-repository 2>/dev/null || echo false)"
+          DISPATCH_MODE=0
           if [ -z "${BASE_SHA:-}" ]; then
+            DISPATCH_MODE=1
             BASE_SHA="$(git merge-base "$TARGET" "$(git rev-parse origin/main 2>/dev/null || echo "HEAD^")" 2>/dev/null \
               || git rev-parse "$TARGET^" 2>/dev/null || git rev-parse "$TARGET")"
             HEAD_SHA="$TARGET"
@@ -146,6 +164,28 @@ jobs:
           echo "harnesses=$json" >> "$GITHUB_OUTPUT"
           echo "count=${#real[@]}" >> "$GITHUB_OUTPUT"
           echo "detected=$json"
+          # WB-03. A dispatch that names no harness witnesses nothing, and until now it finished GREEN doing that:
+          # run 51184240741 (a sha orphaned by a force-push, resolved parentless) and every dispatch whose pin equals
+          # the tip its base was measured against both printed `detected=[]`, skipped the witness job on its `if`, and
+          # uploaded no artifact. `NO_HARNESS_REQUESTED` in the next step only made the log honest, not the verdict.
+          # A dispatch is always operator-directed, so an empty plan is an operator error and the run has to say so
+          # with its exit status; a changed-file plan with nothing to witness stays a legitimate skip.
+          if [ "${#real[@]}" -eq 0 ]; then
+            echo "WITNESS_PLAN_EMPTY: ${#names[@]} candidate(s) considered, ${#real[@]} present on $TARGET"
+            if [ "$DISPATCH_MODE" = "1" ]; then
+              if [ -z "$PARENTS" ] && [ "${SHALLOW_REPO:-false}" = "true" ]; then
+                echo "  cause: $TARGET has no parents and this clone is shallow - a --depth=1 fetch of a sha that no ref points at. Re-dispatch with the harness input (and a ref_hint)."
+              elif [ -z "$PARENTS" ]; then
+                echo "  cause: $TARGET is parentless in a complete clone, i.e. the repository's root commit; no base exists to diff."
+              elif [ "$BASE_SHA" = "$HEAD_SHA" ]; then
+                echo "  cause: BASE_SHA equals HEAD_SHA ($BASE_SHA), so the diff is empty by construction. Re-dispatch with the harness input."
+              else
+                echo "  cause: the harness files changed between $BASE_SHA and $HEAD_SHA are not in $TARGET's tree."
+              fi
+              exit 1
+            fi
+            echo "  pull_request mode: an empty changed-file plan is not a refusal; the witness job skips."
+          fi
 
       - name: Say out loud when a plan witnesses nothing
         if: always()
@@ -153,8 +193,10 @@ jobs:
         env:
           COUNT: ${{ steps.detect.outputs.count }}
         run: |
-          if [ "${COUNT:-}" = "0" ]; then
-            echo "NO_HARNESS_REQUESTED — the witness job will be skipped and this run produces no browser evidence"
+          if [ -z "${COUNT:-}" ]; then
+            echo "PLAN_REFUSED_BEFORE_COUNT - detect exited; no harness was queued and no witness ran"
+          elif [ "${COUNT:-}" = "0" ]; then
+            echo "NO_HARNESS_REQUESTED - the witness job will be skipped and this run produces no browser evidence"
           else
             echo "WITNESS_QUEUED count=$COUNT"
           fi

@@ -782,6 +782,40 @@ icon-level "Displays by default?" column across the toolbar tables is CB-62c; th
 and group is CB-63; the View-menu toolbar rows that still do not read or write the rail document are CB-64; and the
 Action-toolbar divergence above is recorded, not closed, pending the audit line re-grading that row.
 
+## WB-03 (2026-12-23): a dispatch that queues no harness can no longer finish green
+
+CB-62b's own witness trail is what made this unit unavoidable. Run 51184240741 was dispatched with a `sha` that a
+force-push had orphaned: the workflow's `--depth=1` fetch resolved it to a parentless graft, so neither
+`git merge-base` nor `TARGET^` could name a base, `BASE_SHA` came out equal to `HEAD_SHA`, the changed-harness diff
+was empty, `detected=[]` made the witness job's `if` false, and the run finished SUCCESS having started no browser
+and uploaded nothing to score. Note 2b of `.github/workflows/line5-browser-witness.yml` had already closed the case
+where an operator *names* a harness that is absent from the target, and the plan step printed `NO_HARNESS_REQUESTED`
+in a step that returned 0 — an honest log line attached to a dishonest verdict. The same empty diff also arrives
+without any force-push, from any dispatch whose pin equals the tip its base was measured against, which is the
+ordinary way to re-dispatch a witness that has already landed.
+
+Three guards went into the detect step, and they are stated as refusals rather than messages: an unresolved target is
+`TARGET_UNRESOLVED` (a failed `git rev-parse` leaves the literal argument in the variable, and every tree test below
+it then fails quietly into zero), a parentless target is split by whether the clone is actually shallow, so the
+repository's root commit is not misreported as a force-push, and any dispatch that ends with an empty harness list
+prints `WITNESS_PLAN_EMPTY` with the cause that applies and exits 1. A pull-request-shaped plan with nothing changed
+still skips legitimately — this workflow declares no `pull_request` trigger today, and the distinction is what keeps
+the guard from becoming the note 1 warning about widening it.
+
+`tests/test_witness_plan_refusal_contract.py` runs the snippet rather than reading it: it extracts the detect step's
+`run:` block from the YAML, executes it under bash in a throwaway repository (two commits, a complete clone and a
+`--depth=1` clone, a bash `jq` shim because the plan step's only jq use is assembling the array) and asserts nine
+things — that a changed harness is queued in both shapes, that an explicit harness input on a merge head still
+queues, that a requested harness absent from the target still refuses, that the three empty-plan dispatches exit 1
+and each names its own cause, and that removing the guard's `exit 1` puts the green back. That last leg is the point:
+without it the file proves only that the workflow prints a sentence. Locally: 9 passed, and the three witness-adjacent
+contracts (`test_witness_ci_boot_contract.py`, `test_e2e_harness_register_census.py`,
+`test_witness_report_gate_contract.py`) stay green with it at 37 passed total.
+
+What WB-03 owes and does not claim here: the file only judges what runs once it is on main (note 1), so the runner-side
+proof is a post-merge dispatch of an empty-diff pin, expected to end RED naming `WITNESS_PLAN_EMPTY`, recorded in the
+unit after this one alongside the Actions legs that ran the contract.
+
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
