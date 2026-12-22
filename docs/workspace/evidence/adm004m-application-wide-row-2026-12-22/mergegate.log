@@ -1,4 +1,0 @@
-compile gate: 47 files (unit 24, main 26), red 0
-import gate exit=0
-    import gate loaded from this checkout: True modules 15
-    foreign: []

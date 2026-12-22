@@ -1,11 +1,11 @@
-REBASE RE-GATE  head=eaa053c6a origin/main=0c5991f4b merge_base=0c5991f4b ancestor=True
+REBASE RE-GATE  head=0d8790cb6 origin/main=6d67e483a merge_base=6d67e483a ancestor=True
 python=D:\CUBI\Documents\cubi-ci-tools\Python313\python.exe
-[suite] tests/test_e2e_harness_register_census.py exit=0 :: 20 passed in 4.01s :: 8.0s
-[suite] tests/test_scenario_service.py exit=0 :: 51 passed in 33.21s :: 38.7s
-[suite] tests/test_project_lifecycle_http_routes.py exit=0 :: 121 passed in 14.04s :: 17.9s
-[suite] tests/test_administration_production_composition.py exit=0 :: 2 passed in 17.22s :: 21.3s
-[suite] tests/test_global_administration.py exit=0 :: 6 passed, 1 skipped in 2.58s :: 5.7s
-[suite] tests/test_project_lifecycle.py exit=0 :: 34 passed in 1.73s :: 5.5s
+[suite] tests/test_e2e_harness_register_census.py exit=0 :: 20 passed in 2.01s :: 4.8s
+[suite] tests/test_scenario_service.py exit=0 :: 51 passed in 20.52s :: 25.7s
+[suite] tests/test_project_lifecycle_http_routes.py exit=0 :: 121 passed in 7.73s :: 10.4s
+[suite] tests/test_administration_production_composition.py exit=0 :: 2 passed in 24.71s :: 30.4s
+[suite] tests/test_global_administration.py exit=0 :: 6 passed, 1 skipped in 2.49s :: 7.3s
+[suite] tests/test_project_lifecycle.py exit=0 :: 34 passed in 2.00s :: 6.9s
 [ledger] origin/main bytes=264666 sha=65e821da90a01849 scored_rows=192 :: DOCUMENTED_DIVERGENCE=1 GAP=44 MATCH=55 PARTIAL=92 || ID-lengths row sha=e47d7b209f5f verdict=PARTIAL
 [ledger] HEAD bytes=266210 sha=d8bc6ee3c213ecbf scored_rows=192 :: DOCUMENTED_DIVERGENCE=1 GAP=44 MATCH=56 PARTIAL=91 || ID-lengths row sha=706017e21475 verdict=MATCH
 [coverage census] vs origin/main: rows=968 changed_lines=80 :: HS-002 wbs token=48, main's un-regenerated ledger realignment=31, this unit's ID-lengths verdict=1 || my row moved columns [7, 8, 9]
@@ -15,5 +15,5 @@ python=D:\CUBI\Documents\cubi-ci-tools\Python313\python.exe
 [restore] help-coverage-matrix.tsv bytes=641336 identical_to_HEAD=True
 [restore] CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md bytes=8271 identical_to_HEAD=True
 [restore] git status: ['(clean)']
-[merged-tree gate] exit=0 :: MERGE GATE head=eaa053c6a origin/main=0c5991f4b merge_base=0c5991f4b ancestor=True main_span=c2667181f..origin/main | compile gate: 48 files (unit 24, main 27), red 0 | import gate exit=0
+[merged-tree gate] exit=0 :: MERGE GATE head=0d8790cb6 origin/main=6d67e483a merge_base=6d67e483a ancestor=True main_span=c2667181f..origin/main | compile gate: 54 files (unit 26, main 31), red 0 | import gate exit=0
 REGATE-DONE suites red=0

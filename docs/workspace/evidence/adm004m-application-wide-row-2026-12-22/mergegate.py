@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 REPO = Path("D:/CUBI/Documents/GitHub/cubi-line1-pub001")
+BRANCH_POINT = "c2667181f"
 
 IMPORTS = [
     "construction_pm.administration_scope",
@@ -44,16 +45,25 @@ def main() -> int:
     base = sh("git", "rev-parse", "origin/main").strip()
     mb = sh("git", "merge-base", "HEAD", "origin/main").strip()
     print(f"MERGE GATE head={head[:9]} origin/main={base[:9]} merge_base={mb[:9]} ancestor={mb == base} "
-          f"main_span=c2667181f..origin/main", flush=True)
+          f"main_span={BRANCH_POINT}..origin/main", flush=True)
+    # The two sets are read as a diff against the merge base, not against origin/main: a diff the other way
+    # lists every file main ADDED as a deletion on this branch, and those paths are not in this working tree,
+    # so the gate reddened on FileNotFoundError for a file that is main's and not broken (#2734's
+    # tests/test_risk_help_basis_v26.py). What the gate is for is the tree the merge produced, so a path that
+    # does not exist there is not a compile failure - it is out of scope.
+    mb = sh("git", "merge-base", "HEAD", "origin/main").strip()
     files = [
         line.strip()
-        for line in sh("git", "diff", "--name-only", "origin/main..HEAD").splitlines()
-        if line.strip().endswith(".py")
+        for line in sh("git", "diff", "--name-only", f"{mb}..HEAD").splitlines()
+        if line.strip().endswith(".py") and (REPO / line.strip()).exists()
     ]
+    # The main side keeps its original, wider span: c2667181f is where this branch started, so everything
+    # main moved since then is what the merge integrated, and that is the set worth compiling together with
+    # the unit's own files even after a rebase has already put it in the tree.
     moved = [
         line.strip()
-        for line in sh("git", "diff", "--name-only", "c2667181f..origin/main").splitlines()
-        if line.strip().endswith(".py")
+        for line in sh("git", "diff", "--name-only", f"{BRANCH_POINT}..origin/main").splitlines()
+        if line.strip().endswith(".py") and (REPO / line.strip()).exists()
     ]
     broken = 0
     for path in sorted(set(files) | set(moved)):

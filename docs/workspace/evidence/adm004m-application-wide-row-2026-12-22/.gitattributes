@@ -1,6 +1,6 @@
 # Everything below is a byte-for-byte copy of what the gates on this head actually read: the serial
 # suite chain and its module list, the eight mutation plants and their two transcripts, the merged-tree
-# compile and import gate, the ledger census instrument with its before/booking and after/booking reads, the
+# compile and import gate (its transcript is the gate line inside regate-final.log), the ledger census instrument with its before/booking and after/booking reads, the
 # citation instrument, the documentary leg runner with its transcript (builder --check and the row-shape and
 # quote-pairing legs, and the SC-30 census taken twice on this same base), and the re-gate instrument with its
 # transcript - the six suites re-run after the rebases, the ledger buckets read out of both commits, the

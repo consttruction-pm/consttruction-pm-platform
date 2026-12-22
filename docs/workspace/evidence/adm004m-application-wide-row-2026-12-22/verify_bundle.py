@@ -39,15 +39,22 @@ def verify(digests: dict[str, tuple[str, int]]) -> tuple[list[str], list[str]]:
 
 
 def main() -> int:
-    listing = subprocess.run(
-        ["git", "ls-files", str(BUNDLE)], cwd=REPO, capture_output=True, text=True
-    ).stdout.splitlines()
+    # Every path handed to `git show :<path>` is forward-slashed: `str(Path("a/b"))` on Windows is
+    # "a\b", and git reads that as a path that exists on disk but not in the index, which is how the
+    # first pass of this verifier died on its own argument rather than on a digest.
+    listing = [
+        line.replace("\\", "/")
+        for line in subprocess.run(
+            ["git", "ls-files", BUNDLE.as_posix()], cwd=REPO, capture_output=True, text=True
+        ).stdout.splitlines()
+        if line.strip()
+    ]
     print(f"tracked paths in bundle: {len(listing)}")
     digests = {}
-    for line in index_blob(str(BUNDLE / "digests.txt")).decode("utf-8").splitlines():
+    for line in index_blob((BUNDLE / "digests.txt").as_posix()).decode("utf-8").splitlines():
         parts = line.split()
         if len(parts) >= 4 and len(parts[0]) == 64:
-            digests[str(BUNDLE / parts[-1])] = (parts[0], int(parts[1]))
+            digests[(BUNDLE / parts[-1]).as_posix()] = (parts[0], int(parts[1]))
     print(f"digests recorded: {len(digests)}")
     uncovered = [p for p in listing if Path(p).name not in {"digests.txt", ".gitattributes"} and p not in digests]
     print(f"tracked but undigested: {[Path(p).name for p in uncovered] or 'none'}")
