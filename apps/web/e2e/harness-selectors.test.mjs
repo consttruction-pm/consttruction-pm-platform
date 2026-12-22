@@ -816,3 +816,95 @@ test("the one refusal this preview cannot reach is still named where it is decid
     throw new Error(`the witness now compares ${code}; update row 89's limits instead of leaving them stale`);
   }
 });
+
+/* ------------------------------------------------------------------ *
+ * Row 90 - the delete-refusal witness, which is the row that makes the refusal reachable.
+ * Row 89's witness still never stages a shared build, so its limits stay true; the tests below cover the
+ * new driver with the same three guards the row-89 driver lives under: live selectors, published codes,
+ * and a mutation control that proves each guard would actually fire.
+ * ------------------------------------------------------------------ */
+
+const refusalWitnessPath = join(webRoot, "e2e", "project-delete-refusal-v26.mjs");
+const refusalWitness = readFileSync(refusalWitnessPath, "utf8");
+const stagerPath = join(webRoot, "e2e", "stage-shared-reference.py");
+
+test("the refusal witness only selects attributes the served tree assigns", () => {
+  const used = witnessAttributes(refusalWitness);
+  if (used.length < 6) throw new Error(`attribute scan looks broken: ${used.length} attributes`);
+  const dead = used.filter((item) => !deleteLiveAttrs.has(item.attr));
+  if (dead.length) {
+    throw new Error(
+      `${dead.length} refusal-witness selector(s) match no data-attribute in the served tree:\n` +
+        dead.map((d) => `  e2e/project-delete-refusal-v26.mjs:${d.line}  [data-${d.attr}]  ${d.text}`).join("\n"),
+    );
+  }
+  // The register row and the window are the two shapes this row reads; without both the walk is nothing.
+  for (const attr of ["project-row", "project-delete-dialog"]) {
+    if (!used.some((item) => item.attr === attr)) {
+      throw new Error(`the refusal witness no longer names [data-${attr}], so this test would pass on nothing`);
+    }
+  }
+  const mutated = refusalWitness.replace('"tr[data-project-row]"', '"tr[data-project-tile]"');
+  if (mutated === refusalWitness) throw new Error("the row-selector mutation control no longer matches the witness");
+  if (!witnessAttributes(mutated).some((item) => item.attr === "project-tile" && !deleteLiveAttrs.has(item.attr))) {
+    throw new Error("the attribute scan does not notice a selector the tree has never defined");
+  }
+});
+
+test("the refusal witness asserts only codes the shipped Python still raises", () => {
+  const corpus = [
+    readFileSync(lifecycleRoutesPath, "utf8"),
+    readFileSync(lifecycleServicePath, "utf8"),
+    readFileSync(scenarioMergePath, "utf8"),
+  ].join("\n");
+  const codes = [...new Set(
+    [...refusalWitness.matchAll(/["'`]([A-Z][A-Z0-9]{2,}(?:_[A-Z0-9]{2,})+)["'`]/g)].map((m) => m[1]),
+  )];
+  if (codes.length < 3) throw new Error(`code scan looks broken: ${JSON.stringify(codes)}`);
+  const absent = codes.filter((code) => !corpus.includes(code));
+  if (absent.length) {
+    throw new Error(
+      `the refusal witness compares codes the shipped sources do not publish: ${JSON.stringify(absent)}\n` +
+        "  (checked in project_lifecycle_routes.py, application/project_lifecycle.py, scenario_merge.py)",
+    );
+  }
+  if (!codes.includes("PROJECT_SHARED_REFERENCE_READ_ONLY")) {
+    throw new Error("the refusal witness no longer asserts the read-only refusal it exists to witness");
+  }
+});
+
+test("the refusal witness stages the shared build with the instrument that already exists", () => {
+  const stager = readFileSync(stagerPath, "utf8");
+  const declared = stager.match(/SHARED_PROJECT_ID = "([^"]+)"/);
+  if (!declared) throw new Error("stage-shared-reference.py no longer declares the id it stages");
+  const staged = new Set([...stager.matchAll(/"([A-Z0-9-]+)"/g)].map((m) => m[1]));
+  const id = declared[1];
+  const driverWalks = (source) => (source.match(/const SHARED = "([^"]+)"/) ?? [])[1] ?? "";
+  if (driverWalks(refusalWitness) !== id) {
+    throw new Error(`the driver walks ${driverWalks(refusalWitness) || "nothing"}, not ${id}`);
+  }
+  if (!staged.has(id)) throw new Error(`the instrument no longer registers ${id}`);
+  if (!refusalWitness.includes("stage-shared-reference.py")) {
+    throw new Error("the driver invents its own seeding path instead of the product's journal instrument");
+  }
+  if (!refusalWitness.includes("STAGING_TARGET_UNKNOWN")) {
+    throw new Error("the driver no longer refuses to stage a preview it does not own");
+  }
+  // Negative control: an id the instrument never registers must be refused by this same guard.
+  const drifted = refusalWitness.replace(`const SHARED = "${id}"`, `const SHARED = "CUBI-REF-001"`);
+  if (drifted === refusalWitness) throw new Error("the id mutation control no longer matches the driver");
+  if (staged.has("CUBI-REF-001")) throw new Error("the control id is staged after all, so this guard proves nothing");
+  if (driverWalks(drifted) === id || staged.has(driverWalks(drifted))) {
+    throw new Error("the id guard does not notice a driver pointed at an unstaged project");
+  }
+});
+
+test("row 89's limit still belongs to row 89", () => {
+  // The older witness must stay unstaged, otherwise its booked "cannot reach" limit goes stale silently.
+  if (deleteWitness.includes("stage-shared-reference")) {
+    throw new Error("the row-89 witness now stages; its limits and the unreachability test must move together");
+  }
+  if (deleteWitness.includes("PROJECT_SHARED_REFERENCE_READ_ONLY")) {
+    throw new Error("the row-89 witness compares the read-only refusal, which its own limits say it cannot reach");
+  }
+});

@@ -10403,3 +10403,142 @@ red run measured `15d1345` ("Merge `fd8f77963` into `803dbd60a`") and answered 1
 `7d0978468`") and answered 12,160 passed, 27 skipped, 17 subtests in 19:28 / 19:53 / 20:54. The ten-test count
 difference is main's own suite moving under the merge ref, not this row adding tests; the fact that lands is
 that the single failed financial-periods pin stopped failing once `d24bea298` split its claim.
+
+## 2026-12-22 — SC-41's delete refusals are walked in a served preview; the unreachable one is made reachable
+
+**What this row witnesses.** Row 89's *Limits* closed with a sentence this row exists to retire: "The
+shared-reference refusal (`PROJECT_SHARED_REFERENCE_READ_ONLY`) and the no-profile refusal are witnessed in
+Python only, because the preview seeds no shared reference project" (`docs/deploy/PRODUCTION_VERCEL.md:10367`).
+Rows 86 and 88 booked the same debt one level lower (`:9888`, `:10201`). Only one of the two refusals was
+unreachable for that reason, and this row makes exactly that one reachable — then walks it, the session-less
+refusal and the role-policy refusal in Chromium against a preview booted by `e2e/witness-boot.mjs`, so what is
+certified here is the served page's answer rather than a test double's.
+
+**Help authority, and where Help is silent.** Two pages govern this command and neither answers the question
+this row asks. p.24 of 61 (`docs/reference/help/engineering-v26/pages.txt:15646-15647`) answers what happens
+to the *reflection* when a source project is deleted, and says nothing about a build that is shared. p.488's
+privilege box (`pages.txt:26363-26364`) says the "Delete Projects option / Determines whether the profile will
+enable users to delete, cut, and paste projects within the EPS node" — authority over whether a user may, not
+whether a registry row is deletable. That doc never prints "shared reference" at all (0 matches in
+`pages.txt`), and its four uses of "audit" are all the *Auditing Consent Notices* topic (`:1041`, `:24681`,
+`:24686`, `:36648`). So both halves of what this row witnesses are Help-silent: the read-only guarantee the
+window asserts (`apps/web/src/project-delete-dialog.ts:69`) rests on the registry's own semantics plus Line 2's
+staging contract, and the absence of an audit record behind a refusal is booked below as a gap rather than
+repaired into a requirement Help never states.
+
+**What lands.** One harness and one appended guard section, no product code: the new
+`apps/web/e2e/project-delete-refusal-v26.mjs` (477 lines) and the row-90 section of
+`apps/web/e2e/harness-selectors.test.mjs` (+92 lines).
+That is deliberate. The refusal this row witnesses already ships — `application/project_lifecycle.py:1161-1172`
+asks for `Permission.PROJECT_ADMIN`, then raises `PROJECT_SHARED_REFERENCE_READ_ONLY` for a shared build, then
+delegates — and the client already paints it (`apps/web/src/workspace-view.ts:3189`, the disabled
+`project.delete` entry with its reason). What was missing was reachability:
+`src/construction_pm/preview/storage.py:944-948`
+scopes both shared-reference reads to the literal
+`project_id='CUBI-DAM-001'` while `seed_database` registers the
+`CUBI-REF-00x` builds, so the branch could never run on a served page. Line 2 already ships the instrument for
+that — `apps/web/e2e/stage-shared-reference.py`, `SHARED_PROJECT_ID` at `:53` — so this harness calls it
+against its own managed preview's database and refuses out loud (`STAGING_TARGET_UNKNOWN`) on a preview it
+must not write, rather than inventing a fourth way to seed a registry row.
+
+**What the six scenarios prove.** All six pass on the runner and locally. 01 paints the shared row in the served
+register with `badge: "Shared"` and a `Delete` entry that is disabled with a reason, and proves the click behind
+it opens no window (`dialog: false`). 02 sends the administrator's
+`DELETE /api/projects/CUBI-DAM-001` from inside the page and reads back
+`403` + `PROJECT_SHARED_REFERENCE_READ_ONLY` with no `deleted` flag, then compares the register's row list
+before and after (6 rows, identical order), the `/api/shared-projects` list, and the project's own readable
+state. 03 creates `W90-CTRL-<stamp>` in the same runtime and deletes it: `200`,
+`deleted: true`, a cascade over 8 tables, a `403` on the read-back, and the row gone from a reloaded register -
+which is what makes 02 a statement about the registry rather than about the verb. 04 drops the session and gets
+`401 SESSION_REQUIRED`, the shared list unchanged. 05 switches to the Viewer persona and is stopped by
+`AUTHORIZATION_PERMISSION_DENIED`, not by the read-only code, which fixes the order of the two walls; the admin
+session is then re-established and the row is read again to prove the persona switch changed nothing. 06 reads
+`<id>/audit` after all of that and finds `events: []`, then reloads the register in Persian and asserts the
+disabled entry's own words: label `حذف`, reason "پروژه‌های مرجع مشترک فقط‌خواندنی‌اند و حذف نمی‌شوند."
+
+**The oracle is written twice, deliberately.** Every refusal in this row is asserted against the route's answer
+*and* against three independent reads the product also serves — the register's row list, `/api/shared-projects`,
+and the project's own `GET`. A 403 that removed the row, a row that survives while the shared list drops it, or
+a refusal that leaves the project unreadable each fail here, and none of them can be waved through by a
+response-body equality check. The control delete in 03 is the second half of that: it is the same verb, the same
+runtime, the same session, differing only in whether the registry calls the row shared.
+
+**Two behaviours measured before they were asserted.** First, an in-process WSGI probe (`/api/projects` after
+staging lists five rows and does *not* contain `CUBI-DAM-001`; the three personas answer 403 / 403 / 401 with
+`PROJECT_SHARED_REFERENCE_READ_ONLY`, `AUTHORIZATION_PERMISSION_DENIED` and `SESSION_REQUIRED`; the audit read
+returns `{"contract_version": "cubi-central-audit.v1", "events": []}`) — written before any browser assertion so
+that the expected codes were measured rather than guessed. Second, and because of that first read: the served
+register *does* paint the shared row although the register endpoint omits it: the row builder appends the
+`options.sharedProjects` entries that the served list does not already carry
+(`apps/web/src/workspace-view.ts:5129-5131`) and gives them the badge the harness reads (`:5199`). That is why
+02 reloads before comparing rather than trusting the DOM it already has, and why the row being both painted and
+absent from `/api/projects` is a recorded shape rather than a contradiction waiting to be misread as one.
+
+**What the local rehearsals found, and each time it was the harness.** Run 1 was red at 03 with
+`ASSERTION_FAILED: the register still lists the deleted control row`. The product had deleted it — the verb
+answered 200 with a non-empty cascade; the harness had read a register list it never refreshed, which is the
+same class of mistake row 89's run 1 made from the other direction. `reloadRegister` now precedes both reads in
+02 (so its "register unchanged" is a server-side claim, not a DOM screenshot) and the read in 03. Run 2 was
+6/6 green and proved the one number this row would rather not guess: the deleted control row reads back `403`
+and not `404`, so the noise claim pins that status instead of accepting anything, and the assertion itself was
+tightened to match the measured code path. Run 3 re-ran the shipped bytes — the ones in this commit — and
+reported `6/6 scenarios passed`, `HARNESS_EXIT=0`, staging line "CUBI-DAM-001 staged as shared (no membership
+rows)".
+
+**Static instruments.** `node --test e2e/harness-selectors.test.mjs` on the branch head: **26 tests, 26 pass,
+0 fail** in 37.4 s, of which the four new guards are the row-90 section: the harness's selectors are matched
+against every `data-` attribute the served tree assigns (with a mutation control that renames
+`tr[data-project-row]` to a selector the tree has never defined), its compared codes are matched against the
+strings the shipped Python still raises in `http/project_lifecycle_routes.py`,
+`application/project_lifecycle.py` and `scenario_merge.py`, and its staged id is matched against
+`stage-shared-reference.py`'s own `SHARED_PROJECT_ID` (negative control: a driver pointed at `CUBI-REF-001`,
+which that instrument never registers, is convicted). The fourth guard belongs to row 89 rather than row 90: the
+older witness must still never stage and still never name the read-only code, otherwise its booked limits go
+stale silently. `node --check e2e/project-delete-refusal-v26.mjs` is clean. The code commit moves no `.ts` file
+at all (`git diff --name-only` on it = the harness and the guard section), so the TypeScript gates describe
+unchanged sources; `page.evaluate` payloads are covered by the file's existing all-harness IIFE scan
+(`harness-selectors.test.mjs:448`), which reads every `e2e/*.mjs` and so covers this harness without being
+edited for it. One gate main gained while this branch was open changed the house rules:
+`tests/test_e2e_harness_register_census.py` (landed by PUB-001w) ratchets every `apps/web/e2e/*-v26.mjs` file
+against `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`, and it went red on this branch naming exactly one
+file — `project-delete-refusal-v26`. Row 88's stance that "the TSV gains no row here" was still true of *that*
+harness (`assistant-document-audit-v26` sits in that test's unregistered baseline); for this one the ratchet
+decides, and the honest compliance is a scored register row rather than widening the pinned baseline to excuse
+the file — the direction the test was written to forbid. The appended row carries the 11 columns in header
+order, `VERIFIED`, `6+0-6`, and evidence `github-actions run 51076910916 (line5-browser-witness)`; the census
+then reads 15 passed, 0 failed, and the TSV's 88 rows became 89 by append, not by edit.
+
+**CI witness.** Dispatch 51076910916 of `line5-browser-witness.yml` from `main`, with
+`sha=9c9fa489f` and `harness=project-delete-refusal-v26.mjs`, so no CI file rode on this branch and the harness
+was still discovered rather than assumed. Plan job 157711637407 (6 steps) resolved the matrix; witness job
+157712201892 ran 17 steps in 97 s — `started_at 14:04:40Z` to `completed_at 14:06:17Z`, the two timestamps
+subtracted rather than recalled. Its checkout line reads `HEAD is now at 9c9fa489f`, which is what a
+`workflow_dispatch` fetch of a branch tip produces, so this leg certifies the head alone and not the
+head-x-main combination; the combination is what the PR's own Actions legs grade on the final head. Inside the
+job: `witness: shared-reference: CUBI-DAM-001 staged as shared (no membership rows) (database
+/tmp/cubi-preview-e2e-QybMOF/preview-e2e.sqlite3)`, six `PASS` lines, `6/6 scenarios passed`, then the gate -
+`FILE project-delete-refusal-v26/witness.json verdict=GREEN status=passed scenarios=6 pass=6 fail=0
+gitHead=9c9fa489f testedCodeSha=9c9fa489f capturedAt=2026-12-22T14:05:41.097Z` and
+`VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=9c9fa489f`. The identical harness passes locally on
+Windows in Chromium too, which is the reason for both: the runner shows the green is not a workstation artifact
+and the local run shows a developer can reproduce it without one. Both files are byte-identical in the merged
+head this row is booked on (`git rev-parse HEAD:apps/web/e2e/project-delete-refusal-v26.mjs` =
+`9e852d4622b8ec4ec1171b62436981921a14c6e3` at both heads), so the certification travels.
+
+**Limits.** Anonymous reads only, no production writes, no platform-owner session, no secrets; no other line's
+file is rewritten — `harness-selectors.test.mjs` is appended to and `stage-shared-reference.py` is *called*, not
+edited; screenshots stay in the CI artifact; the remote branch is deleted only on proven tip equality plus a
+sentinel blob main's first parent lacks. Five things this row does not close. The no-profile refusal is still
+Python-only: the preview composes its profiles at `preview/runtime.py:2957` rather than from a granted
+enterprise profile, so `PRIVILEGE_DENIED` behind a real profile remains unwalkable in a browser and stays
+booked where row 89 left it. The refusal's missing audit record is a *finding*, not a fix — Help states no
+requirement, the product's own Python pin (`tests/test_project_delete_http_route.py:122`) already reads back
+nothing behind a refusal, and whether a refusal should be journalled is the audit line's decision, so this row
+writes the observation into the register and changes no code. Cut and Paste from the same Chapter 12 box stay
+unwitnessed, and the reason is now measured rather than assumed: the preview *does* compose an operation
+journal at `preview/runtime.py:1993-1995`, but `ActivityOperationStore` lives in
+`src/construction_pm/p6_activity_operations.py:200` and is the *activity*-level journal, so a project-level
+Cut/Paste still needs the EPS-parent model — and any unit that takes it should extend that store rather than
+add a fifth mechanism. The platform-owner audit surface stays unwitnessed because this line witnesses as an
+anonymous, an administrator and a viewer persona only. And `docs/qa/v26-help-parity-audit/` gains no row here,
+for the same reason rows 86-89 gave: the coverage matrix and the decision register belong to the audit line.
