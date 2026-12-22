@@ -981,14 +981,14 @@ class ScenarioService:
         says a change “only applies when you add new codes or edit existing codes”. The
         same procedure prints as the fourth page of G57530-01 ch. 4. Of the
         six codes the tab lists, Project ID was the one CUBI stored without a write path
-        for: the ordinary create has no tab to read yet, because Admin Preferences is
-        keyed on (tenant, project) rather than database-wide, and a project that does not
-        exist has no row. The reflection create does have a row - the source's - and it is
-        the operation the printed Copy Baselines dialog belongs to, so the ceiling is
-        read from the source's tab and compared with the ID the copy is about to write.
-        A project created by hand from the register stays outside the field for that reason,
-        and the decision register records the per-project keying as the open half of the
-        scoping choice rather than pretending the sixth field is fully applied.
+        for: the ordinary create had no tab to read, because Admin Preferences was keyed
+        only on (tenant, project), and a project that does not exist has no row. The
+        reflection create does have a row - the source's - and it is the operation the
+        printed Copy Baselines dialog belongs to, so the ceiling is read from the source's
+        tab and compared with the ID the copy is about to write. A project typed into the
+        register is bounded by the application-wide row of the same tab instead
+        (src/construction_pm/administration_scope.py), which is why the per-project keying
+        is no longer the open half it was when this method was first written.
 
         The check is the tab's, not a number invented here: ``IdLengths.check`` compares
         lengths only, and the platform-owner exemption of ``for_actor`` applies through the

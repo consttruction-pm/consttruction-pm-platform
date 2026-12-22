@@ -85,6 +85,8 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from .administration_scope import resolve_preferences
+
 # The five methods page 57 prints, in the order it prints them, in the storage vocabulary the
 # EVM core already uses (``scheduling/evm_source.py:44-49``). The literals are repeated rather
 # than imported because importing the scheduling package from the administration record would
@@ -446,12 +448,16 @@ class P6EarnedValueDefaultsPolicy:
 
 
 def policy_from_administration_store(store: Any) -> P6EarnedValueDefaultsPolicy:
-    """Bind the policy to the preferences row the Administration window writes."""
+    """Bind the policy to the preferences row the Administration window writes.
+
+    Read through ``resolve_preferences`` so the tab follows the tenant's application-wide row when the
+    project never saved one, which is the tier ch. 12 printed p. 3 of 49 describes.
+    """
 
     return P6EarnedValueDefaultsPolicy(
-        lambda tenant_id, project_id: store.read_preferences(
-            tenant_id, project_id
-        ).earned_value
+        lambda tenant_id, project_id: resolve_preferences(
+            store, tenant_id, project_id
+        )[0].earned_value
     )
 
 

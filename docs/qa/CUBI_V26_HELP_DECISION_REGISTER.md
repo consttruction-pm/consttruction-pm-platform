@@ -1558,7 +1558,11 @@ tab's own `kind`/`limit`/`length` detail, and leaves the platform owner exempt t
 same `for_actor` policy the Administration screen is wired to. The register create stays
 outside the field, and that half is recorded here as the open scoping choice rather than
 pretending the sixth field is fully applied; topic row 8 keeps PARTIAL on that difference
-alone, since its previous reason ("bounds nothing") is now false.
+alone, since its previous reason ("bounds nothing") is now false. **Amended 2026-12-22 by D-720:** the tab now has the application-wide row this
+entry's own quoted sentence describes - one more row of the same table under a
+reserved project id, with no migration and no second preferences engine - so the
+register create is bounded by a ceiling somebody stored, and topic row 8 is MATCH on
+that closure.
 
 ---
 
@@ -1797,6 +1801,93 @@ For every other line this is the general shape to copy: a harness that *expects*
 claim it only through `attributeWitnessNoise`, the claim must name the scenario, the path and the status,
 and the judged field must be left to the attributor - a claimed refusal that survives into the judged
 array is indistinguishable, from CI's side, from a product that broke.
+
+---
+
+### D-720 — ADM-004m: the application-wide row is one more row of the same table, under a reserved key, so the printed tier costs no second engine
+
+G57530-01 §4 printed p. 1 of 7 (chunk 36 of `docs/reference/help/administration-v26/pages.txt`, whose
+own footer is that page) and G57535-02 ch. 12 printed p. 3 of 49 (chunk 457 of
+`docs/reference/help/engineering-v26/pages.txt`) print the same sentences: "Your organization can
+define a series of application-wide parameters and values that apply to all projects." … "While all
+users can view these settings, a user must have special security privileges to edit them." …
+"Application administrators use the Admin Preferences dialog box to establish default settings. You
+can use this dialog box to check the defaults that have been defined." Measured for this unit, the
+lead sentence is not by itself an address: it prints on the Admin Preferences page *and* on the Admin
+Categories page of each guide, and only the sentence naming the dialog splits the two —
+`tests/test_admin_preferences_limit_pages_v26.py::test_the_admin_preferences_lead_page_needs_its_second_sentence_to_be_an_address`
+and
+`::test_the_page_that_borrows_the_lead_differs_by_one_letter_and_one_privilege` measure that, with the
+Help's own doubled "the have Add/Edit/Delete Categories" quoted as printed so the copy is visibly taken
+from the corpus rather than retyped.
+
+D-711 left one half of topic row 8 open on exactly this sentence: the tab is application-wide in the
+Help and per-project in CUBI, so a project that does not exist yet had no tab to read and the register
+create could only ever see the shipped 40. **Help decides the shape, and this unit gives the shape a
+home.** Three ways to carry a tenant-wide row were available and two were refused on principle. A second
+table would be a second preferences engine — its own twenty-four columns, its own `revision` lock, its
+own audit action, a migration step, and five tab policies suddenly choosing between two stores, which is
+the duplicate implementation this platform forbids. A tier column on the existing table would push the
+tiering into every read and every guard, including the guards the tabs already own and have tests for.
+The chosen form is smaller than both: `project_administration_preferences` is keyed on
+`(tenant_id, project_id)` with no foreign key to the projects table, so a reserved project id is a legal
+key in SQLite and Postgres alike. The application-wide row is therefore *one more row of the same table*,
+under `APPLICATION_SCOPE_PROJECT_ID = "__application__"` (`src/construction_pm/administration_scope.py`)
+— same columns, same optimistic lock, same audit action, no migration, and no call site that has to ask
+which store to open. A session cannot reach the key *as* a project either: the
+administration preamble opens the path's project before it dispatches
+(`src/construction_pm/http/project_lifecycle_routes.py:7700-7707`), so a reserved
+id typed there is answered by the register's own
+`PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED` 403 rather than by a guard this unit adds, and
+`test_the_reserved_key_is_not_a_project_the_register_can_open` in
+`tests/test_admin_application_preferences_v26.py` measures that refusal on both verbs
+for an owner and for a viewer while the untouched row stays readable through the
+project the session really has. The row itself is reached through
+`/api/projects/<project>/administration/application-preferences`: the path's project
+authorizes the call, the reserved key owns the row, and the tenant is compared
+explicitly on both verbs.
+
+The second decision was what "no row" means, because D-711's blocker was a content question: a project
+whose stored values *equal* the shipped defaults is not the same case as a project that never saved, and
+the printed order — own row, else application row, else defaults — turns on the distinction. Presence is
+carried on the record itself (`AdministrationPreferences.row_present`), set by both stores on the read
+that found a row, and read through `getattr(own, "row_present", False)` so a hand-built record keeps
+answering exactly as it did before this module existed. Content never decides: a row the administrator
+saved at the shipped values wins over the application-wide row, which is what
+`tests/test_admin_application_preferences_v26.py::test_a_row_saved_at_the_shipped_values_is_not_an_unset_tab`
+pins. Two of this unit's eight mutation controls delete the presence test - P1 in the resolver, P8 in
+the SQLite read - and between them redden that leg, the inheritance leg
+`::test_a_project_without_a_row_follows_the_application_row_then_its_own`, and the one-rule leg
+`::test_one_resolution_rule_answers_the_service_and_the_five_tabs`.
+
+Two consequences were found by the tests rather than designed, and both are booked as findings. The
+inherited row is not the lock: `write_preferences` compares `expected_revision` against the
+*(tenant, project)* row, so a dialog that shows the application row's revision 3 and sends it back as the
+project's is answered 409 on its first save. `preferences()` therefore returns the answering record and
+the tier separately, and the DTO reports the project's own revision — 0 when the project has no row —
+while the values come from the application row; P5 (use the inherited revision as the lock) reddens the
+leg that pins it. And a refusal has to keep the code the tab gave it: wrapping a tab guard's
+`P6IdLengthError` and siblings in a generic message produced `UNKNOWN_ADMIN_ID_LENGTH_FIELD:bogus`, a
+code no page and no client knows, so `_section` lets the original error through and `_tab_refusal` renders
+code plus detail; P6 (re-wrap it) reddens the two legs that compare the application row's refusals with the
+tab's own.
+
+What this unit does not claim: the Administration window still has no control for the
+application-wide row, no served-browser witness of one, and no use of the tier the DTO
+now reports - the client's `AdminPreferences` type in
+`apps/web/src/workspace-administration.ts` has no `scope` field, so the dialog cannot
+yet say which row answered. One half of what D-711 left in the air is closed on the
+client's behalf by accident of design rather than by a client change: the DTO carries
+the *project's* revision (0 on the inheritance path) and the dialog already submits
+`state.preferences.revision` (`apps/web/src/workspace-administration.ts:9014-9019`),
+so a first save on an inherited tab creates the project's row instead of meeting a
+409; the leg that pins that is
+`test_a_project_without_a_row_follows_the_application_row_then_its_own`, and P5 (send
+the inherited revision as the lock) reddens it. The dialog's own application-wide
+control, its use of `scope`, and the browser witness of both stay with ADM-004n; the
+register create, which is the half D-711 left open, is closed here. Topic row 8 moves
+PARTIAL -> MATCH on that closure, and the ledger census against this head reads
+PARTIAL 91, MATCH 56, GAP 44, DOCUMENTED_DIVERGENCE 1, of 192 scored rows.
 
 ---
 

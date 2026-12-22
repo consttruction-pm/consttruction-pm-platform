@@ -1,0 +1,16 @@
+OK  tests/test_admin_application_preferences_v26.py :: 8 passed in 128.41s (0:02:08) :: 132.0s
+OK  tests/test_admin_preferences_limit_pages_v26.py :: 16 passed in 41.87s :: 48.2s
+OK  tests/test_administration_api.py :: 4 passed in 73.18s (0:01:13) :: 80.3s
+OK  tests/test_admin_preferences_v26.py :: 2 passed in 51.28s :: 60.0s
+OK  tests/test_p6_id_lengths_v26.py :: 9 passed in 129.15s (0:02:09) :: 138.0s
+OK  tests/test_p6_data_limits_v26.py :: 11 passed in 153.44s (0:02:33) :: 159.8s
+OK  tests/test_p6_time_periods_v26.py :: 10 passed in 146.18s (0:02:26) :: 156.1s
+OK  tests/test_p6_earned_value_defaults_v26.py :: 14 passed in 39.70s :: 46.6s
+OK  tests/test_admin_general_options_v26.py :: 88 passed in 784.44s (0:13:04) :: 794.1s
+OK  tests/test_project_lifecycle.py :: 34 passed in 2.52s :: 10.8s
+OK  tests/test_project_lifecycle_http_routes.py :: 121 passed in 28.53s :: 35.8s
+OK  tests/test_scenario_service.py :: 51 passed in 19.52s :: 24.8s
+OK  tests/test_administration_production_composition.py :: 2 passed in 12.47s :: 17.3s
+OK  tests/test_global_administration.py :: 6 passed, 1 skipped in 2.11s :: 5.0s
+OK  tests/test_e2e_harness_register_census.py :: 15 passed in 21.20s :: 23.2s
+rollup: 15 suites, red 0

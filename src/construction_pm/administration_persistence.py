@@ -556,6 +556,11 @@ class AdministrationPreferences:
     revision: int = 0
     updated_at: str | None = None
     updated_by: str | None = None
+    # Whether a row was actually read. ``read_preferences`` answers a project that never saved with a record
+    # of shipped defaults, which is the right DTO and the wrong premise: construction code has to know that
+    # nobody chose these values, or the application-wide fallback of ``administration_scope`` could not tell
+    # "unset" from "saved as the defaults". The stores set it; a hand-built record keeps it False.
+    row_present: bool = False
 
     def validate(self) -> None:
         _required_text(self.tenant_id, "INVALID_ADMIN_TENANT")
@@ -2007,6 +2012,8 @@ class SQLiteAdministrationStore:
             # The tab is read last for the same reason the section above it is: every
             # index a reader already relies on keeps its meaning.
             earned_value=EarnedValueDefaults.from_json(row[23]),
+            # A row came back, so the values above are the administrator's and not the shipped defaults.
+            row_present=True,
         )
 
     def write_preferences(
@@ -2140,6 +2147,8 @@ class SQLiteAdministrationStore:
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
+            # The write just stored this row, so the record the caller reads back is a saved one.
+            row_present=True,
         )
 
     def list_dictionary(
@@ -3489,6 +3498,8 @@ class PostgresAdministrationStore:
             # The tab is read last for the same reason the section above it is: every
             # index a reader already relies on keeps its meaning.
             earned_value=EarnedValueDefaults.from_json(row[23]),
+            # A row came back, so the values above are the administrator's and not the shipped defaults.
+            row_present=True,
         )
 
     def write_preferences(
@@ -3618,6 +3629,8 @@ class PostgresAdministrationStore:
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
+            # The write just stored this row, so the record the caller reads back is a saved one.
+            row_present=True,
         )
 
     def list_dictionary(

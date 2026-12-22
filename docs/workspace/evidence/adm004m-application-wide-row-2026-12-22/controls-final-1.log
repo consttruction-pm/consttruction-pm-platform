@@ -1,0 +1,27 @@
+CONTROLS PASS 1 head=0e14cce7c origin/main=3567f156d merge_base=3567f156d ancestor=True
+    blob src/construction_pm/administration_api.py head_sha=f0d1f5b5a2fa
+    blob src/construction_pm/administration_application.py head_sha=c46c159c8e4c
+    blob src/construction_pm/administration_persistence.py head_sha=bc2a8fa87b10
+    blob src/construction_pm/administration_scope.py head_sha=18f9b89eba49
+    blob src/construction_pm/application/project_lifecycle.py head_sha=0ae67da61cf5
+    blob tests/test_admin_application_preferences_v26.py head_sha=ed22e9eca8dc
+    python=D:\CUBI\Documents\cubi-ci-tools\Python313\python.exe
+P1 resolver ignores presence: reddened=2 expected_hit=1/1 restored=True :: 2 failed, 6 passed in 91.27s (0:01:31)
+    - test_a_project_without_a_row_follows_the_application_row_then_its_own
+    - test_one_resolution_rule_answers_the_service_and_the_five_tabs
+P2 create skips the ceiling: reddened=1 expected_hit=1/1 restored=True :: 1 failed, 7 passed in 94.05s (0:01:34)
+    - test_the_register_create_is_bounded_by_the_application_row
+P3 unknown keys dropped not refused: ANCHOR-NOT-UNIQUE count=0 - skipped
+P4 DTO loses its scope: ANCHOR-NOT-UNIQUE count=0 - skipped
+P5 inherited revision used as the lock: reddened=1 expected_hit=1/1 restored=True :: 1 failed, 7 passed in 106.43s (0:01:46)
+    - test_a_project_without_a_row_follows_the_application_row_then_its_own
+P6 tab error wrapped, losing its code: reddened=2 expected_hit=2/2 restored=True :: 2 failed, 6 passed in 115.57s (0:01:55)
+    - test_a_patch_body_merges_over_the_stored_row_and_never_leaves_its_scope
+    - test_the_application_row_refuses_the_values_its_tabs_refuse
+P7 application scope reported as project: reddened=2 expected_hit=2/2 restored=True :: 2 failed, 6 passed in 77.45s (0:01:17)
+    - test_a_project_without_a_row_follows_the_application_row_then_its_own
+    - test_one_resolution_rule_answers_the_service_and_the_five_tabs
+P8 store stops reporting presence: reddened=2 expected_hit=1/1 restored=True :: 2 failed, 6 passed in 94.05s (0:01:34)
+    - test_a_project_without_a_row_follows_the_application_row_then_its_own
+    - test_a_row_saved_at_the_shipped_values_is_not_an_unset_tab
+controls run: 8, wrong: 2

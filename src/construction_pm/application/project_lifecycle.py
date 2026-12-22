@@ -5,6 +5,9 @@ from datetime import date, datetime
 from typing import Protocol
 from urllib.parse import urlsplit
 
+from ..administration_scope import APPLICATION_SCOPE_PROJECT_ID
+from ..p6_id_lengths import P6IdLengthError, P6IdLengthPolicy, limits_or_defaults
+
 from .authorization import (
     ACCOUNT_FREE_USER,
     ACCOUNT_GLOBAL_ADMIN,
@@ -665,6 +668,11 @@ class ProjectLifecycleService:
     The browser never supplies an authoritative tenant/user identity. A transport
     adapter resolves the opaque session first, then this service derives project
     context from that session and the authorized project repository.
+
+    Creating a project also consults the administration store. The sixth field of the Admin Preferences
+    ID Lengths tab is an application-wide parameter - "parameters and values that apply to all projects"
+    (ch. 12 printed p. 3 of 49, administration chunk 36 printed p. 1 of 7) - so the maximum a new project ID
+    is measured against comes from the tenant's application-wide row, which exists before the project does.
     """
 
     def __init__(
@@ -675,6 +683,7 @@ class ProjectLifecycleService:
         cost_accounts: ProjectCostAccountLookup | None = None,
         obs_nodes: ProjectOBSLookup | None = None,
         access: ProjectAccessResolver | None = None,
+        id_lengths: P6IdLengthPolicy | None = None,
     ) -> None:
         self._sessions = sessions
         self._projects = projects
@@ -684,6 +693,10 @@ class ProjectLifecycleService:
         # The project-collaboration store. Absent only in the unit harnesses that
         # predate it, where the legacy role tokens still decide project access.
         self._access = access
+        # The Admin Preferences ID Lengths tab, read live over the preferences store. Absent only where no
+        # Administration window is composed, and an absent policy answers with the tab's widest length -
+        # the same fail-open convention the other five codes follow.
+        self._id_lengths = id_lengths
 
     def _grant_for(
         self, session: AuthenticatedSession, project_id: str
@@ -929,6 +942,22 @@ class ProjectLifecycleService:
                     f"{ACCOUNT_FREE_USER}: PROJECT_CREATE_FORBIDDEN"
                 )
             raise AuthorizationError("authorization denied for permission=project.admin")
+        # The sixth field of the ID Lengths tab, "Project ID maximum characters" (ch. 12 printed p. 6 of 49
+        # prints the field list, ch. 14 printed p. 72 the same tab). A project being created has no
+        # preferences row of its own, so the ceiling is read from the tenant's application-wide row - the
+        # tier ch. 12 printed p. 3 of 49 describes and the half of D-711 that was open until it existed.
+        # Where no application-wide row was ever written, the tab's shipped maximum answers, so an
+        # organization that never set one can still create what it could create before. The platform-owner
+        # exemption rides the same ``for_actor`` predicate the other five codes use.
+        try:
+            limits_or_defaults(
+                self._id_lengths,
+                session.tenant_id,
+                APPLICATION_SCOPE_PROJECT_ID,
+                actor_roles=session.roles,
+            ).check("project_id", project_id.strip())
+        except P6IdLengthError as exc:
+            raise ProjectLifecycleError(exc.code) from exc
         normalized_description = normalize_project_description(description)
         normalized_start_date = normalize_project_start_date(start_date)
         normalized_date_system = normalize_project_date_system(date_system)

@@ -52,7 +52,11 @@ themselves are ``tests/test_exception_sites_v26.py``. This file adds the page ad
 rows 4, 8 and 28 and the one served consequence of row 8 - the sixth field of the ID Lengths
 tab now bounds the project ID that the reflection create writes - which had no test at all
 before it, because the ledger's reason for row 8 was "stored and range-checked but bounds
-nothing". Scenarios that boot a runtime use their own fresh preview database
+nothing". ADM-004m extended the same address work to the sentence row 9 turns on: the
+application-wide lead prints on two pages of each guide, and the two legs named
+``test_the_admin_preferences_lead_page_needs_its_second_sentence_to_be_an_address`` and
+``test_the_page_that_borrows_the_lead_differs_by_one_letter_and_one_privilege`` are what make it
+one page and therefore a cite. Scenarios that boot a runtime use their own fresh preview database
 (``open_preview_runtime(..., reset=True)``), so a reflection created here dies with the
 temporary path; passwords are throwaway test values, never the owner's.
 """
@@ -147,6 +151,22 @@ SITE_EXAMPLE = "the website https://apps. magnacorp.com will be clickable"
 SITE_MARKED = "Marked websites are launchable by users"
 SITE_LIST_FIELD = "Site list: Displays a sortable list of sites"
 PRIVILEGES = "a user must have special security privileges to edit them"
+
+# ---- the sentences that address the Admin Preferences lead page, measured for ADM-004m ----
+APP_LEAD = (
+    "Your organization can define a series of application-wide parameters and values that "
+    "apply to all projects."
+)
+APP_CHECK_DEFAULTS = (
+    "Application administrators use the Admin Preferences dialog box to establish default "
+    "settings. You can use this dialog box to check the defaults that have been defined."
+)
+APP_SINGLE = "customize your project to meet specific"
+APP_PLURAL = "customize your projects to meet specific"
+CATS_PRIVILEGE = (
+    "While all users can view these settings, a user must have the have Add/Edit/Delete "
+    "Categories global privilege to edit them."
+)
 
 # The wording ``src/construction_pm/exception_sites.py`` quotes, measured rather than
 # retyped, together with the four sentences that module used to present as quotations and
@@ -254,6 +274,69 @@ def test_the_id_lengths_step_addresses_exactly_one_page_per_guide() -> None:
     # The order the page lists them is the order CUBI's tab stores them.
     positions = [body.index(label) for label in ID_FIELDS]
     assert positions == sorted(positions), positions
+
+
+def test_the_admin_preferences_lead_page_needs_its_second_sentence_to_be_an_address() -> None:
+    """The application-wide sentence prints on two pages per guide; only the next one splits them.
+
+    ADM-004m's resolution rule inherits the tenant's application-wide row into a project that
+    has none, and the whole design rests on the lead sentence. So the sentence has to be an
+    address, not a slogan: measured here, it prints on *two* pages of each guide, because the
+    Admin Categories chapter opens with the same lead. What narrows it to one page is the
+    sentence that names the dialog, which is also the sentence the two tiers come from.
+    """
+
+    admin, engineering = _corpora()
+
+    assert _count(admin, APP_LEAD) == [36, 43], _count(admin, APP_LEAD)
+    assert _count(engineering, APP_LEAD) == [457, 465], _count(engineering, APP_LEAD)
+
+    # The dialog-naming sentence is unique in each guide, and the page it lands on is the page
+    # the ledger row cites: G57530-01 printed p. 1 of 7, G57535-02 ch. 12 printed p. 3 of 49.
+    admin_page = _the_only_page(admin, APP_CHECK_DEFAULTS)
+    assert admin_page == 36, admin_page
+    assert _footer(admin[36 - 1]) == ("1", "7"), _footer(admin[36 - 1])
+    eng_page = _the_only_page(engineering, APP_CHECK_DEFAULTS)
+    assert eng_page == 457, eng_page
+    assert _footer(engineering[457 - 1]) == ("3", "49"), _footer(engineering[457 - 1])
+
+    # Both halves of the printed model are on that one page and nowhere else: the one row per
+    # organization, and the check-the-defaults view of it from a project.
+    for pages_, index in ((admin, admin_page), (engineering, eng_page)):
+        body = pages_[index - 1]
+        assert APP_LEAD in body and PRIVILEGES in body, body[:120]
+    assert _count(admin, PRIVILEGES) == [36], _count(admin, PRIVILEGES)
+    assert _count(engineering, PRIVILEGES) == [457], _count(engineering, PRIVILEGES)
+
+
+def test_the_page_that_borrows_the_lead_differs_by_one_letter_and_one_privilege() -> None:
+    """Nothing in the lead is a per-project setting; the Categories page is the decoy, not the basis.
+
+    A row that cited the lead sentence alone would be citing a page it had not identified. The
+    two pages differ by one letter - "your project" on the Admin Preferences page, "your
+    projects" on the Admin Categories page - and by who may edit: special security privileges
+    there, the Add/Edit/Delete Categories global privilege here, printed with the Help's own
+    doubled "the have". The Categories wording is quoted as the corpus spells it, which is what
+    makes it evidence the copy was measured rather than retyped.
+    """
+
+    admin, engineering = _corpora()
+
+    assert _count(admin, APP_SINGLE) == [36], _count(admin, APP_SINGLE)
+    assert _count(engineering, APP_SINGLE) == [457], _count(engineering, APP_SINGLE)
+    assert _count(admin, APP_PLURAL) == [43], _count(admin, APP_PLURAL)
+    assert _count(engineering, APP_PLURAL) == [465], _count(engineering, APP_PLURAL)
+
+    # The privilege sentence of the decoy page is on the decoy page only, so the view-and-edit
+    # split ADM-004m enforces cannot be read off the Categories chapter by accident.
+    assert _count(admin, CATS_PRIVILEGE) == [43], _count(admin, CATS_PRIVILEGE)
+    assert _count(engineering, CATS_PRIVILEGE) == [465], _count(engineering, CATS_PRIVILEGE)
+    assert "the have Add/Edit/Delete Categories" in admin[43 - 1], admin[43 - 1][:200]
+
+    # And the Admin Preferences page never mentions that privilege, which is why CUBI gates the
+    # application-wide write on its own privilege rather than on the Categories one.
+    assert "Add/Edit/Delete Categories" not in admin[36 - 1]
+    assert "Add/Edit/Delete Categories" not in engineering[457 - 1]
 
 
 def test_the_data_limits_steps_need_their_own_clause_to_be_an_address() -> None:
