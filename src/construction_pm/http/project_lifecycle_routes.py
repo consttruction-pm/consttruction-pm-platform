@@ -6211,6 +6211,21 @@ class ProjectLifecycleHttpRoutes:
                             ).items()
                         }
 
+                        def _cost_default_account() -> str:
+                            # Help counts "activities or projects" when it decides whether the account is
+                            # in use (:13975-13976), and the project side of that is the default cost
+                            # account pointer, which lives on the project record and not in the cost
+                            # register. Read lazily so a plain list call does not pay for it.
+                            try:
+                                return str(
+                                    self._api.get_project(
+                                        session_id, cost_project_id, now=now
+                                    ).default_cost_account_id
+                                    or ""
+                                )
+                            except ProjectLifecycleError:
+                                return ""
+
                         def _cost_reply(result: dict[str, object]):
                             if "code" not in result or "category" not in result:
                                 return self._json(200, result)
@@ -6326,6 +6341,44 @@ class ProjectLifecycleHttpRoutes:
                                     actor_id=session.user_id,
                                     occurred_at=now,
                                     reason=str(payload.get("reason") or ""),
+                                ))
+                            if (
+                                method == "GET"
+                                and len(parts) == 3
+                                and parts[0] == "accounts"
+                                and parts[2] == "usage"
+                            ):
+                                # What Help's "Cost Account in Use" dialog has to show before it can
+                                # offer either of its two buttons (:13975-13980).
+                                return _cost_reply(self._cost_api.account_usage(
+                                    tenant_id=context.tenant_id,
+                                    project_id=context.project_id,
+                                    account_id=parts[1],
+                                    context=auth,
+                                    project_default_account_id=_cost_default_account(),
+                                ))
+                            if (
+                                method == "POST"
+                                and len(parts) == 3
+                                and parts[0] == "accounts"
+                                and parts[2] == "merge"
+                            ):
+                                expected = payload.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(expected, int):
+                                    raise ValueError("INVALID_EXPECTED_COST_REVISION")
+                                return _cost_reply(self._cost_api.merge_account(
+                                    tenant_id=context.tenant_id,
+                                    project_id=context.project_id,
+                                    account_id=parts[1],
+                                    replacement_account_id=str(
+                                        payload.get("replacement_account_id", "")
+                                    ),
+                                    expected_revision=expected,
+                                    context=auth,
+                                    actor_id=session.user_id,
+                                    occurred_at=now,
+                                    reason=str(payload.get("reason") or ""),
+                                    project_default_account_id=_cost_default_account(),
                                 ))
                             if (
                                 method == "GET"

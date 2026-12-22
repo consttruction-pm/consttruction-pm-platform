@@ -10,8 +10,9 @@
  * Scenarios cover the empty register, cost-account creation with parent links,
  * account copy and project default, expense creation and revision-guarded edit,
  * a stale write conflict, account delete guards, expense deletion, persistence
- * after a full page reload, viewer read-only authorization, and the 1280x720
- * Persian right-to-left layout.
+ * after a full page reload, viewer read-only authorization, the 1280x720
+ * Persian right-to-left layout, and Help's "Cost Account in Use" dialog with
+ * "Select Replacement Account" moving the assignment off the account.
  *
  * Usage:
  *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/expenses-v26.mjs
@@ -593,6 +594,134 @@ async function main() {
       assert(layout.table.x >= 0 && layout.table.x + layout.table.width <= layout.innerWidth + 1, `table overflows: ${JSON.stringify(layout.table)}`);
       await capture(page, "12-expenses-1280x720-fa");
       return layout;
+    });
+
+    await scenario("13", "دیالوگ «حساب در حال استفاده» حساب جایگزین را می‌پذیرد و ارجاع هزینه جابه‌جا می‌شود", async () => {
+      await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+      await loginAs(page, "Planner");
+      await openExpenses(page);
+      await sleep(500);
+      const listed = await api(page, "GET", costUrl("/accounts"));
+      const copyAccount = listed.body.cost_accounts.find((item) => item.account_id.startsWith(`${childAccountId}-COPY-`));
+      assert(copyAccount, `copied account missing from ${JSON.stringify(listed.body.cost_accounts)}`);
+
+      // Help :13975 shows the dialog only for an account rows still name. Scenario 08 refused the
+      // child because it is also the project default, so move the expense onto the copy first: the
+      // merge source is then an in-use account that is not the default.
+      await page.click(`[data-expense-edit="${expenseId}"]`);
+      await page.waitForSelector('[data-expense-form] select[name="cost-account-id"]', "expense account select");
+      await page.setSelect('[data-expense-form] select[name="cost-account-id"]', copyAccount.account_id);
+      await page.click('[data-expense-form] button[type="submit"]');
+      await page.waitFor(
+        `document.querySelector('[data-expense-notice][data-state="ok"]')?.textContent?.includes("Expense saved.") ?? false`,
+        "expense reassigned notice",
+      );
+      await sleep(500);
+      const before = await api(page, "GET", costUrl(`/expenses/${encodeURIComponent(expenseId)}`));
+      assert(
+        before.body.cost_account_id === copyAccount.account_id && before.body.revision === 3,
+        `expense before merge ${JSON.stringify(before.body)}`,
+      );
+
+      // The project default is not a merge target: Help moves that pointer on the Defaults page.
+      const refused = await api(page, "POST", costUrl(`/accounts/${encodeURIComponent(childAccountId)}/merge`), {
+        replacement_account_id: parentAccountId,
+        expected_revision: 2,
+      });
+      assert(refused.status === 409, `default merge status ${refused.status}`);
+      assert(refused.body.code === "COST_ACCOUNT_IS_PROJECT_DEFAULT", `default merge code ${refused.body.code}`);
+      const stillDefault = await api(page, "GET", costUrl(`/accounts/${encodeURIComponent(childAccountId)}`));
+      assert(
+        stillDefault.body.revision === 2 && stillDefault.body.is_default === true,
+        `default account after refusal ${JSON.stringify(stillDefault.body)}`,
+      );
+
+      const usage = await api(page, "GET", costUrl(`/accounts/${encodeURIComponent(copyAccount.account_id)}/usage`));
+      assert(usage.status === 200, `usage status ${usage.status}`);
+      assert(
+        usage.body.in_use === true && usage.body.expenses === 1 && usage.body.activities === 0,
+        `usage before merge ${JSON.stringify(usage.body)}`,
+      );
+      assert(usage.body.is_project_default === false, `default flag ${JSON.stringify(usage.body)}`);
+
+      await page.click(`[data-cost-account-delete="${copyAccount.account_id}"]`);
+      await page.waitForSelector("[data-cost-usage-dialog]", "cost account in-use dialog");
+      await sleep(500);
+      const dialog = await page.evaluate(`(() => {
+        const dialog = document.querySelector("[data-cost-usage-dialog]");
+        return {
+          account: dialog?.querySelector("[data-cost-usage-account]")?.textContent?.trim() ?? null,
+          counts: dialog?.querySelector("[data-cost-usage-counts]")?.textContent?.trim() ?? null,
+          defaultNote: Boolean(dialog?.querySelector("[data-cost-usage-default]")),
+          childrenNote: Boolean(dialog?.querySelector("[data-cost-usage-children]")),
+          replacements: [...(dialog?.querySelectorAll("[data-cost-merge-replacement] option") ?? [])]
+            .map((option) => option.value)
+            .filter(Boolean),
+          merge: Boolean(dialog?.querySelector('[data-cost-account-merge]')),
+          deleteAnyway: Boolean(dialog?.querySelector('[data-cost-account-delete-anyway]')),
+          cancel: Boolean(dialog?.querySelector("[data-cost-usage-cancel]")),
+        };
+      })()`);
+      assert(dialog.account === copyAccount.account_id, `dialog account ${JSON.stringify(dialog)}`);
+      assert(
+        dialog.counts === "Activities: 0 · Expenses: 1 · Budget lines: 0 · Child accounts: 0",
+        `dialog counts ${dialog.counts}`,
+      );
+      assert(dialog.defaultNote === false && dialog.childrenNote === false, `dialog notes ${JSON.stringify(dialog)}`);
+      assert(
+        dialog.replacements.includes(parentAccountId) && !dialog.replacements.includes(copyAccount.account_id),
+        `replacement choices ${JSON.stringify(dialog.replacements)}`,
+      );
+      assert(dialog.merge && dialog.deleteAnyway && dialog.cancel, `dialog buttons ${JSON.stringify(dialog)}`);
+      await capture(page, "13-cost-account-in-use-dialog");
+
+      // P6's second button is the one CUBI refuses, so no number above is silently dropped.
+      await page.click(`[data-cost-account-delete-anyway="${copyAccount.account_id}"]`);
+      await page.waitFor(
+        `document.querySelector('[data-expense-notice][data-state="error"]')?.textContent?.includes("COST_ACCOUNT_IN_USE") ?? false`,
+        "delete-anyway refusal notice",
+      );
+      await sleep(500);
+      let state = await page.evaluate(registerState);
+      assert(state.accounts.some((item) => item.id === copyAccount.account_id), "delete anyway removed an account in use");
+      assert(
+        await page.evaluate('Boolean(document.querySelector("[data-cost-usage-dialog]"))'),
+        "the in-use dialog closed on the refusal",
+      );
+
+      await page.setSelect("[data-cost-merge-replacement]", parentAccountId);
+      await page.click(`[data-cost-account-merge="${copyAccount.account_id}"]`);
+      await page.waitFor(
+        `document.querySelector('[data-expense-notice][data-state="ok"]')?.textContent?.includes("Cost account merged.") ?? false`,
+        "cost account merged notice",
+      );
+      await sleep(700);
+      state = await page.evaluate(registerState);
+      assert(
+        await page.evaluate('document.querySelector("[data-cost-usage-dialog]") === null'),
+        "the in-use dialog survived the merge",
+      );
+      assert(!state.accounts.some((item) => item.id === copyAccount.account_id), `merged account still listed`);
+      assert(state.accounts.length === 2, `accounts after merge ${JSON.stringify(state.accounts)}`);
+      const row = state.expenses.find((item) => item.id === expenseId);
+      assert(row?.account === `${parentAccountId} E2E civil works`, `expense account cell ${JSON.stringify(row)}`);
+      const after = await api(page, "GET", costUrl(`/expenses/${encodeURIComponent(expenseId)}`));
+      assert(
+        after.body.cost_account_id === parentAccountId && after.body.revision === 3,
+        `expense after merge ${JSON.stringify(after.body)}`,
+      );
+      const history = await api(page, "GET", costUrl(`/accounts/${encodeURIComponent(copyAccount.account_id)}/history`));
+      assert(history.status === 200, `merged account history status ${history.status}`);
+      const eventTypes = history.body.events.map((event) => event.event_type);
+      const merged = history.body.events.at(-1);
+      assert(
+        eventTypes.includes("merged") && merged?.reason?.includes(parentAccountId),
+        `merged account event ${JSON.stringify(merged)}`,
+      );
+      const gone = await api(page, "DELETE", costUrl(`/accounts/${encodeURIComponent(copyAccount.account_id)}`), { expected_revision: 1 });
+      assert(gone.body.code === "COST_ACCOUNT_NOT_FOUND", `delete of a merged account ${JSON.stringify(gone)}`);
+      await capture(page, "13-cost-account-merged");
+      return { usage: usage.body, refusal: refused.body.code, accounts: state.accounts.length, eventTypes };
     });
 
     assert(exceptions.length === 0, `uncaught page exceptions: ${JSON.stringify(exceptions.slice(0, 3))}`);

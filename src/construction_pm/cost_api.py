@@ -137,6 +137,64 @@ class CostAPI:
         except Exception as exc:
             return _error(self.service.error_dto(exc))
 
+    def account_usage(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        account_id: str,
+        context: AuthorizationContext,
+        project_default_account_id: str | None = None,
+    ) -> dict[str, Any]:
+        try:
+            usage = self.service.account_usage(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                account_id=account_id,
+                context=context,
+                project_default_account_id=project_default_account_id,
+            )
+            return {"contract_version": COST_API_VERSION, **usage}
+        except Exception as exc:
+            return _error(self.service.error_dto(exc))
+
+    def merge_account(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        account_id: str,
+        replacement_account_id: str,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+        reason: str = "",
+        project_default_account_id: str | None = None,
+    ) -> dict[str, Any]:
+        try:
+            result = self.service.merge_account(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                account_id=account_id,
+                replacement_account_id=replacement_account_id,
+                expected_revision=expected_revision,
+                context=context,
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+                reason=reason,
+                project_default_account_id=project_default_account_id,
+            )
+            return {
+                "contract_version": COST_API_VERSION,
+                "merged_account_id": result["merged_account_id"],
+                "replacement_account_id": result["replacement_account_id"],
+                "moved": result["moved"],
+                "cost_accounts": [_account(item) for item in result["accounts"]],
+            }
+        except Exception as exc:
+            return _error(self.service.error_dto(exc))
+
     def set_default_account(
         self,
         *,

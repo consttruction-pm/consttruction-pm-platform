@@ -421,6 +421,123 @@ export async function deleteCostAccount(
   );
 }
 
+/**
+ * What Help's "Cost Account in Use" dialog counts before it offers its two buttons.
+ *
+ * Engineering Guide G57535-02, "Delete a cost account": "If activities or projects are assigned to the
+ * cost account, the Cost Account in Use dialog box is displayed" (pages.txt:13975-13976). The dialog needs
+ * the numbers, not a yes/no, because the two branches have different consequences for them.
+ */
+export type CostAccountUsage = {
+  accountId: string;
+  activities: number;
+  expenses: number;
+  budgetLines: number;
+  childAccounts: number;
+  inUse: boolean;
+  isProjectDefault: boolean;
+};
+
+export type CostMergeResult = {
+  mergedAccountId: string;
+  replacementAccountId: string;
+  moved: { activities: number; expenses: number; budgetLines: number };
+  accounts: readonly CostAccountRecord[];
+};
+
+function usageCount(value: unknown, code: string): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) throw new Error(code);
+  return value;
+}
+
+export function parseCostAccountUsage(value: unknown): CostAccountUsage {
+  if (!isRecord(value)) throw new Error("INVALID_COST_ACCOUNT_USAGE_RECORD");
+  if (value.contract_version !== COST_API_VERSION) throw new Error("INVALID_COST_ACCOUNT_USAGE_RESPONSE");
+  const { account_id } = value;
+  if (typeof account_id !== "string" || !account_id.trim()) {
+    throw new Error("INVALID_COST_ACCOUNT_USAGE_RECORD");
+  }
+  if (typeof value.in_use !== "boolean" || typeof value.is_project_default !== "boolean") {
+    throw new Error("INVALID_COST_ACCOUNT_USAGE_RECORD");
+  }
+  return {
+    accountId: account_id,
+    activities: usageCount(value.activities, "INVALID_COST_ACCOUNT_USAGE_RECORD"),
+    expenses: usageCount(value.expenses, "INVALID_COST_ACCOUNT_USAGE_RECORD"),
+    budgetLines: usageCount(value.budget_lines, "INVALID_COST_ACCOUNT_USAGE_RECORD"),
+    childAccounts: usageCount(value.child_accounts, "INVALID_COST_ACCOUNT_USAGE_RECORD"),
+    inUse: value.in_use,
+    isProjectDefault: value.is_project_default,
+  };
+}
+
+export async function fetchCostAccountUsage(
+  transport: ApiTransport,
+  context: ProjectContext,
+  accountId: string,
+): Promise<ApiResult<CostAccountUsage>> {
+  const result = await transport.get<unknown>(
+    costAccountPath(context, accountId, "usage"),
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseCostAccountUsage(result.data) };
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "INVALID_COST_ACCOUNT_USAGE_RESPONSE");
+  }
+}
+
+/**
+ * Help's "Select Replacement Account" branch (:13977-13978): the assignments move, then the account goes.
+ *
+ * The answer carries the surviving accounts so the register can be redrawn from the same response the
+ * write produced, exactly like `setDefaultCostAccount` does.
+ */
+export async function mergeCostAccount(
+  transport: ApiTransport,
+  context: ProjectContext,
+  accountId: string,
+  replacementAccountId: string,
+  expectedRevision: number,
+  reason = "",
+): Promise<ApiResult<CostMergeResult>> {
+  if (!replacementAccountId.trim()) return localError("COST_ACCOUNT_REPLACEMENT_REQUIRED");
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    costAccountPath(context, accountId, "merge"),
+    {
+      replacement_account_id: replacementAccountId,
+      expected_revision: expectedRevision,
+      reason,
+    },
+    context,
+    crypto.randomUUID(),
+  );
+  if (!result.ok) return result;
+  const payload = result.data;
+  if (!isRecord(payload) || !Array.isArray(payload.cost_accounts)) {
+    return localError("INVALID_COST_MERGE_RESPONSE");
+  }
+  const moved = isRecord(payload.moved) ? payload.moved : {};
+  try {
+    return {
+      ok: true,
+      data: {
+        mergedAccountId: String(payload.merged_account_id ?? accountId),
+        replacementAccountId: String(payload.replacement_account_id ?? replacementAccountId),
+        moved: {
+          activities: usageCount(moved.activities ?? 0, "INVALID_COST_MERGE_RESPONSE"),
+          expenses: usageCount(moved.expenses ?? 0, "INVALID_COST_MERGE_RESPONSE"),
+          budgetLines: usageCount(moved.budget_lines ?? 0, "INVALID_COST_MERGE_RESPONSE"),
+        },
+        accounts: payload.cost_accounts.map((item) => parseCostAccount(item)),
+      },
+    };
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "INVALID_COST_MERGE_RESPONSE");
+  }
+}
+
 export async function copyCostAccount(
   transport: ApiTransport,
   context: ProjectContext,
@@ -483,6 +600,8 @@ type PageState = {
   accountDraft: CostAccountInput;
   busy: boolean;
   notice: { kind: "ok" | "error"; message: string } | null;
+  /** Help's "Cost Account in Use" dialog, opened by a delete the register refused (:13975-13976). */
+  inUseDialog: { accountId: string; revision: number; usage: CostAccountUsage } | null;
 };
 
 function emptyExpenseDraft(): ExpenseInput {
@@ -566,6 +685,7 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
     accountDraft: emptyAccountDraft(),
     busy: false,
     notice: null,
+    inUseDialog: null,
   };
 
   const say = (en: string, fa: string): string => text(locale, en, fa);
@@ -727,6 +847,45 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
     </div>`;
   }
 
+  function renderCostAccountInUseDialog(): string {
+    const dialog = state.inUseDialog;
+    if (!dialog) return "";
+    const usage = dialog.usage;
+    const counts: [string, number][] = [
+      [say("Activities", "فعالیت‌ها"), usage.activities],
+      [say("Expenses", "هزینه‌ها"), usage.expenses],
+      [say("Budget lines", "سطرهای بودجه"), usage.budgetLines],
+      [say("Child accounts", "حساب‌های فرزند"), usage.childAccounts],
+    ];
+    const candidates = state.accounts
+      .filter((item) => item.accountId !== dialog.accountId)
+      .map((item) => ({ id: item.accountId, label: `${item.accountId} ${item.name}` }));
+    const buttons = canWrite
+      ? `<div class="cp-calendar-panel-actions">` +
+        `<button type="button" data-cost-account-merge="${escapeHtml(dialog.accountId)}" data-cost-account-revision="${dialog.revision}" ${state.busy || !candidates.length ? "disabled" : ""}>` +
+        `${escapeHtml(say("Select Replacement Account", "انتخاب حساب جایگزین"))}</button>` +
+        `<button type="button" data-cost-account-delete-anyway="${escapeHtml(dialog.accountId)}" data-cost-account-revision="${dialog.revision}" ${state.busy ? "disabled" : ""}>` +
+        `${escapeHtml(say("Delete Account(s)", "حذف حساب(ها)"))}</button>` +
+        `<button type="button" data-cost-usage-cancel>${escapeHtml(say("Cancel", "لغو"))}</button></div>`
+      : "";
+    const replacement = candidates.length
+      ? `<label>${escapeHtml(say("Replacement account", "حساب جایگزین"))}<select data-cost-merge-replacement>${selectOptions("", candidates, say("Choose a replacement account", "یک حساب جایگزین انتخاب کنید"))}</select></label>`
+      : "";
+    return `<section class="cp-cost-usage-dialog" data-cost-usage-dialog role="alertdialog" aria-label="${escapeHtml(say("Cost Account in Use", "حساب هزینه در حال استفاده است"))}">` +
+      `<header><strong>${escapeHtml(say("Cost Account in Use", "حساب هزینه در حال استفاده است"))}</strong><span data-cost-usage-account>${escapeHtml(dialog.accountId)}</span></header>` +
+      `<p data-cost-usage-counts>${counts.map(([label, value]) => `${escapeHtml(label)}: ${value}`).join(" · ")}</p>` +
+      (usage.isProjectDefault
+        ? `<p data-cost-usage-default>${escapeHtml(say("This account is the project default. Change it on the project Defaults page first.", "این حساب پیش‌فرض پروژه است؛ نخست آن را در صفحهٔ پیش‌فرض‌های پروژه تغییر دهید."))}</p>`
+        : "") +
+      (usage.childAccounts
+        ? `<p data-cost-usage-children>${escapeHtml(say("Merge moves assignments, not a subtree: move or merge the child accounts first.", "ادغام فقط ارجاع‌ها را جابه‌جا می‌کند، نه درخت: نخست حساب‌های فرزند را جابه‌جا یا ادغام کنید."))}</p>`
+        : "") +
+      `<p class="cp-expense-note" data-cost-usage-basis>${escapeHtml(say("P6 offers both buttons here. CUBI moves assignments to a replacement account and refuses to delete an account that rows still name, so a number above is never silently dropped.", "پی‌سیکس هر دو دکمه را اینجا نشان می‌دهد. کیوبی ارجاع‌ها را به حساب جایگزین منتقل می‌کند و حذف حسابی که سطری هنوز آن را نام می‌برد را رد می‌کند، تا هیچ عددی بی‌صدا حذف نشود."))}</p>` +
+      replacement +
+      buttons +
+      `</section>`;
+  }
+
   function render(): void {
     host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(say("Project Expenses", "هزینه‌های پروژه"))}</strong><div>${canWrite ? `<button type="button" data-expense-action="new" ${state.busy ? "disabled" : ""}>${escapeHtml(say("New Expense", "هزینهٔ جدید"))}</button>` : ""}<button type="button" data-expense-action="reload" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Refresh", "به‌روزرسانی"))}</button></div></div>
       ${renderExpenseRegister()}
@@ -734,6 +893,7 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
       <section class="cp-cost-account-panel" data-cost-accounts-panel>
         <div class="cp-register-toolbar"><strong>${escapeHtml(say("Cost Accounts", "حساب‌های هزینه"))}</strong><div>${canWrite ? `<button type="button" data-cost-account-action="new" ${state.busy ? "disabled" : ""}>${escapeHtml(say("New Cost Account", "حساب هزینهٔ جدید"))}</button>` : ""}<button type="button" data-cost-account-action="reload" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Refresh", "به‌روزرسانی"))}</button></div></div>
         ${renderCostAccountRegister()}
+        ${renderCostAccountInUseDialog()}
         <section class="cp-register-details"><header><strong>${escapeHtml(say("Cost Account Details", "جزئیات حساب هزینه"))}</strong><span>${selectedAccount() ? escapeHtml(selectedAccount()?.accountId ?? "") : escapeHtml(say("No selection", "بدون انتخاب"))}</span></header><div class="cp-register-detail-content">${renderCostAccountDetails()}</div></section>
       </section>
       ${state.notice ? `<p class="cp-calendar-notice" data-expense-notice data-state="${state.notice.kind}" role="status">${escapeHtml(state.notice.message)}</p>` : ""}`;
@@ -814,6 +974,56 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
     await reloadExpenses(null);
   }
 
+  /** Help :13975-13976 - the refusal is the trigger for the dialog, so the dialog reads the counts. */
+  async function openInUseDialog(id: string, expectedRevision: number): Promise<void> {
+    const usage = await fetchCostAccountUsage(transport, context, id);
+    if (!usage.ok) {
+      state.inUseDialog = null;
+      state.notice = {
+        kind: "error",
+        message: `${say("Cost account usage could not be read", "تعداد استفاده از حساب هزینه خوانده نشد")} (${usage.error.code})`,
+      };
+      return;
+    }
+    state.inUseDialog = { accountId: id, revision: expectedRevision, usage: usage.data };
+  }
+
+  async function runAccountMerge(id: string, replacement: string, expectedRevision: number): Promise<void> {
+    if (!replacement.trim()) {
+      state.notice = {
+        kind: "error",
+        message: say("Choose a replacement account first", "نخست یک حساب جایگزین انتخاب کنید"),
+      };
+      render();
+      return;
+    }
+    state.busy = true;
+    render();
+    const result = await mergeCostAccount(transport, context, id, replacement, expectedRevision);
+    state.busy = false;
+    if (!result.ok) {
+      state.notice = {
+        kind: "error",
+        message: `${say("Cost account was not merged", "حساب هزینه ادغام نشد")} (${result.error.code})`,
+      };
+      await openInUseDialog(id, expectedRevision);
+      await reloadAccounts(id);
+      return;
+    }
+    const moved = result.data.moved;
+    state.accounts = result.data.accounts;
+    state.inUseDialog = null;
+    state.selectedAccountId = result.data.replacementAccountId;
+    state.accountMode = "browse";
+    state.notice = {
+      kind: "ok",
+      message: `${say("Cost account merged.", "حساب هزینه ادغام شد.")} ${say("Activities", "فعالیت‌ها")}: ${moved.activities}, ${say("Expenses", "هزینه‌ها")}: ${moved.expenses}, ${say("Budget lines", "سطرهای بودجه")}: ${moved.budgetLines}`,
+    };
+    // The merge moved pointers the expense register still shows, and the merged account no longer
+    // resolves to a name, so read the register back instead of leaving a dead id in the cell.
+    await reloadExpenses(state.selectedExpenseId);
+  }
+
   async function runAccountDelete(id: string, expectedRevision: number): Promise<void> {
     state.busy = true;
     render();
@@ -824,10 +1034,12 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
         kind: "error",
         message: `${say("Cost account was not deleted", "حساب هزینه حذف نشد")} (${result.error.code})`,
       };
+      if (result.error.code === "COST_ACCOUNT_IN_USE") await openInUseDialog(id, expectedRevision);
       await reloadAccounts(id);
       return;
     }
     state.notice = { kind: "ok", message: say("Cost account deleted.", "حساب هزینه حذف شد.") };
+    state.inUseDialog = null;
     state.selectedAccountId = null;
     state.accountMode = "browse";
     await reloadAccounts(null);
@@ -905,6 +1117,31 @@ export function mountWorkspaceExpensesPage(host: HTMLElement, options: ExpensePa
         accountDelete.dataset.costAccountDelete,
         Number(accountDelete.dataset.costAccountRevision),
       );
+      return;
+    }
+    const usageCancel = target.closest<HTMLElement>("[data-cost-usage-cancel]");
+    if (usageCancel) {
+      state.inUseDialog = null;
+      render();
+      return;
+    }
+    const accountMerge = target.closest<HTMLElement>("[data-cost-account-merge]")?.dataset.costAccountMerge;
+    if (accountMerge) {
+      const replacement = host
+        .querySelector<HTMLSelectElement>("[data-cost-merge-replacement]")?.value ?? "";
+      const revision = Number(
+        target.closest<HTMLElement>("[data-cost-account-merge]")?.dataset.costAccountRevision,
+      );
+      void runAccountMerge(accountMerge, replacement, revision);
+      return;
+    }
+    const accountDeleteAnyway =
+      target.closest<HTMLElement>("[data-cost-account-delete-anyway]")?.dataset.costAccountDeleteAnyway;
+    if (accountDeleteAnyway) {
+      const revision = Number(
+        target.closest<HTMLElement>("[data-cost-account-delete-anyway]")?.dataset.costAccountRevision,
+      );
+      void runAccountDelete(accountDeleteAnyway, revision);
       return;
     }
     const accountCopy = target.closest<HTMLElement>("[data-cost-account-copy]")?.dataset.costAccountCopy;

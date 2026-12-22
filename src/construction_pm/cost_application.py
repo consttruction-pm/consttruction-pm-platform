@@ -191,6 +191,78 @@ class CostApplicationService:
                 occurred_at=occurred_at,
             )
 
+    def account_usage(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        account_id: str,
+        context: AuthorizationContext,
+        project_default_account_id: str | None = None,
+    ) -> dict[str, object]:
+        """The counts behind Help's "Cost Account in Use" dialog (:13975-13976).
+
+        Read permission, not write: the dialog is shown while the user still has to choose between
+        "Select Replacement Account" and "Delete Account(s)", so a Viewer has to be able to see why the
+        account cannot simply go.
+        """
+
+        self._check(context, tenant_id, project_id, Permission.PROJECT_READ)
+        usage: dict[str, object] = dict(
+            self.store.account_usage(tenant_id, project_id, account_id)
+        )
+        usage["account_id"] = account_id
+        usage["in_use"] = bool(
+            usage["activities"] or usage["expenses"] or usage["budget_lines"]
+        )
+        usage["is_project_default"] = project_default_account_id == account_id
+        return usage
+
+    def merge_account(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        account_id: str,
+        replacement_account_id: str,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+        reason: str = "",
+        project_default_account_id: str | None = None,
+    ) -> dict[str, object]:
+        """Help's "Select Replacement Account" branch, then the delete.
+
+        The project default is refused here rather than rewritten: ``default_cost_account_id`` lives on the
+        project record and is guarded by that register's own expected revision
+        (``application/project_lifecycle.py:941-947,1275-1289``), and this unit does not write another
+        register's row from the cost transaction. Help's own Defaults page is where that pointer changes.
+        """
+
+        if not str(replacement_account_id or "").strip():
+            raise ValueError("COST_ACCOUNT_REPLACEMENT_REQUIRED")
+        if project_default_account_id == account_id:
+            raise ValueError("COST_ACCOUNT_IS_PROJECT_DEFAULT")
+        self._authorize_write(tenant_id, project_id, context, actor_id)
+        with self.transaction_manager.transaction():
+            moved = self.store.delete_account(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                account_id=account_id,
+                expected_revision=expected_revision,
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+                reason=reason,
+                replacement_account_id=replacement_account_id,
+            )
+            return {
+                "merged_account_id": account_id,
+                "replacement_account_id": replacement_account_id,
+                "moved": dict(moved or {}),
+                "accounts": self.store.list_accounts(tenant_id, project_id),
+            }
+
     def delete_account(
         self,
         *,
@@ -202,6 +274,7 @@ class CostApplicationService:
         actor_id: str,
         occurred_at: datetime,
         reason: str = "",
+        project_default_account_id: str | None = None,
     ) -> None:
         self._authorize_write(tenant_id, project_id, context, actor_id)
         with self.transaction_manager.transaction():
@@ -372,6 +445,9 @@ class CostApplicationService:
             if code.endswith("_ALREADY_EXISTS") or code in {
                 "COST_ACCOUNT_HAS_CHILDREN",
                 "COST_ACCOUNT_IN_USE",
+                # Not a malformed request: the account is the project default, and Help moves that
+                # pointer on the Defaults page rather than through Del./Merge.
+                "COST_ACCOUNT_IS_PROJECT_DEFAULT",
             }:
                 return conflict_error(code, code)
             return validation_error(code, code)

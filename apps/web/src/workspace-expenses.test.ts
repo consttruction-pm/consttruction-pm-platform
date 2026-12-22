@@ -9,7 +9,10 @@ import {
   copyCostAccount,
   deleteCostAccount,
   deleteExpense,
+  fetchCostAccountUsage,
   loadCostAccounts,
+  mergeCostAccount,
+  parseCostAccountUsage,
   loadExpenses,
   mountWorkspaceExpensesPage,
   saveCostAccount,
@@ -575,4 +578,204 @@ test("the register prints Help's at-completion, vendor and auto-compute columns"
   assert.match(fa.host.innerHTML, /<th>فروشنده<\/th>/);
   assert.match(fa.host.innerHTML, /<th>محاسبهٔ خودکار واقعی<\/th>/);
   assert.deepEqual(rowCells(fa.host.innerHTML).slice(10, 13), ["2500.00", "Pars Concrete", "بله"]);
+});
+
+
+test("cost account usage reads Help's dialog counts and fails closed on a foreign shape", async () => {
+  const log = calls();
+  const usage = {
+    contract_version: COST_API_VERSION,
+    account_id: "CA-CIVIL",
+    activities: 1,
+    expenses: 3,
+    budget_lines: 2,
+    child_accounts: 0,
+    in_use: true,
+    is_project_default: false,
+  };
+  const answered = await fetchCostAccountUsage(
+    transportWith({ ok: true, data: usage }, log),
+    CONTEXT,
+    "CA-CIVIL",
+  );
+  if (!answered.ok) throw new Error(`usage read failed: ${answered.error.code}`);
+  assert.equal(log.gets[0], "/api/projects/project-1/cost/accounts/CA-CIVIL/usage");
+  assert.deepEqual(answered.data, {
+    accountId: "CA-CIVIL",
+    activities: 1,
+    expenses: 3,
+    budgetLines: 2,
+    childAccounts: 0,
+    inUse: true,
+    isProjectDefault: false,
+  });
+  assert.throws(() => parseCostAccountUsage({ ...usage, contract_version: "other" }), /INVALID_COST_ACCOUNT_USAGE_RESPONSE/);
+  assert.throws(() => parseCostAccountUsage({ ...usage, expenses: "3" }), /INVALID_COST_ACCOUNT_USAGE_RECORD/);
+  assert.throws(() => parseCostAccountUsage({ ...usage, in_use: undefined }), /INVALID_COST_ACCOUNT_USAGE_RECORD/);
+});
+
+test("cost account merge posts Help's replacement branch and returns the surviving register", async () => {
+  const log = calls();
+  const merged = {
+    contract_version: COST_API_VERSION,
+    merged_account_id: "CA-CIVIL",
+    replacement_account_id: "CA-SUB",
+    moved: { activities: 1, expenses: 3, budget_lines: 2 },
+    cost_accounts: [{ ...ACCOUNT, account_id: "CA-SUB", name: "Subcontract", is_default: false }],
+  };
+  const result = await mergeCostAccount(
+    transportWith({ ok: true, data: merged }, log),
+    CONTEXT,
+    "CA-CIVIL",
+    "CA-SUB",
+    2,
+    "retiring Civil",
+  );
+  if (!result.ok) throw new Error(`merge failed: ${JSON.stringify(result.error)}`);
+  assert.equal(log.posts.length, 1);
+  assert.equal(log.posts[0].path, "/api/projects/project-1/cost/accounts/CA-CIVIL/merge");
+  assert.deepEqual(log.posts[0].request, {
+    replacement_account_id: "CA-SUB",
+    expected_revision: 2,
+    reason: "retiring Civil",
+  });
+  assert.ok(log.posts[0].idempotencyKey);
+  assert.deepEqual(result.data.moved, { activities: 1, expenses: 3, budgetLines: 2 });
+  assert.deepEqual(result.data.accounts.map((item) => item.accountId), ["CA-SUB"]);
+
+  // No replacement named means no request at all: Help's dialog cannot be answered with a blank.
+  const silent = calls();
+  const refused = await mergeCostAccount(
+    transportWith({ ok: true, data: merged }, silent),
+    CONTEXT,
+    "CA-CIVIL",
+    "   ",
+    2,
+  );
+  assert.equal(refused.ok, false, "a blank replacement is refused before the request");
+  assert.equal(silent.posts.length, 0);
+});
+
+test("a refused account delete opens the in-use dialog and the merge closes it", async () => {
+  const accounts = [
+    { ...ACCOUNT, account_id: "CA-CIVIL", name: "Civil", revision: 2 },
+    { ...ACCOUNT, account_id: "CA-SUB", name: "Subcontract", is_default: false, revision: 1 },
+  ];
+  const usage = {
+    contract_version: COST_API_VERSION,
+    account_id: "CA-CIVIL",
+    activities: 0,
+    expenses: 3,
+    budget_lines: 0,
+    child_accounts: 0,
+    in_use: true,
+    is_project_default: false,
+  };
+  const merged = {
+    contract_version: COST_API_VERSION,
+    merged_account_id: "CA-CIVIL",
+    replacement_account_id: "CA-SUB",
+    moved: { activities: 0, expenses: 3, budget_lines: 0 },
+    cost_accounts: [accounts[1]],
+  };
+  const posts: { path: string; request: unknown }[] = [];
+  const gets: string[] = [];
+  const tracked = { ...EXPENSE, expense_id: "EXP-MERGE", cost_account_id: "CA-CIVIL" };
+  let replacement = "";
+  const listeners: Record<string, (event: unknown) => void> = {};
+  const host = {
+    dataset: {} as Record<string, string>,
+    innerHTML: "",
+    addEventListener: (type: string, handler: (event: unknown) => void) => {
+      listeners[type] = handler;
+    },
+    querySelectorAll: () => [] as unknown[],
+    querySelector: (selector: string) =>
+      selector.includes("cost-merge-replacement") ? { value: replacement } : null,
+  };
+  const transport = {
+    async get(path: string) {
+      gets.push(path);
+      if (path.endsWith("/usage")) return { ok: true, data: usage } as never;
+      if (path.includes("/expenses")) {
+        return { ok: true, data: { contract_version: COST_API_VERSION, expenses: [tracked] } } as never;
+      }
+      return { ok: true, data: { contract_version: COST_API_VERSION, cost_accounts: accounts } } as never;
+    },
+    async post(path: string, request: unknown) {
+      posts.push({ path, request });
+      tracked.cost_account_id = "CA-SUB";
+      return { ok: true, data: merged } as never;
+    },
+    async patch() {
+      return { ok: true, data: {} } as never;
+    },
+    async delete() {
+      return {
+        ok: false,
+        error: { code: "COST_ACCOUNT_IN_USE", retryable: false, message_key: "x", available_actions: [] },
+      } as never;
+    },
+  } as unknown as ApiTransport;
+
+  const settle = async (): Promise<void> => {
+    for (let pass = 0; pass < 60; pass += 1) await Promise.resolve();
+  };
+  const click = (dataset: Record<string, string>): void => {
+    const element = { dataset, closest: (selector: string) => {
+      const name = selector.match(/\[data-([a-z-]+)\]/)?.[1];
+      if (!name) return null;
+      const key = name.replace(/-([a-z])/g, (_m, letter: string) => letter.toUpperCase());
+      return key in dataset ? element : null;
+    } };
+    listeners.click?.({ target: element });
+  };
+
+  mountWorkspaceExpensesPage(host as unknown as HTMLElement, {
+    transport,
+    context: CONTEXT,
+    locale: "en",
+    canWrite: true,
+    activities: [],
+    wbsNodes: [],
+  });
+  await settle();
+  assert.ok(!host.innerHTML.includes("data-cost-usage-dialog"), "no dialog before the refusal");
+
+  click({ costAccountDelete: "CA-CIVIL", costAccountRevision: "2" });
+  await settle();
+  assert.ok(gets.some((path) => path.endsWith("/cost/accounts/CA-CIVIL/usage")), gets.join(","));
+  assert.match(host.innerHTML, /data-cost-usage-dialog/);
+  assert.match(host.innerHTML, /Expenses: 3/);
+  assert.match(host.innerHTML, /data-cost-account-merge="CA-CIVIL"/);
+  assert.match(host.innerHTML, /data-cost-account-delete-anyway="CA-CIVIL"/);
+  assert.ok(
+    !host.innerHTML.includes('<option value="CA-CIVIL"'),
+    "the account being deleted is not offered as its own replacement",
+  );
+
+  replacement = "CA-SUB";
+  click({ costAccountMerge: "CA-CIVIL", costAccountRevision: "2" });
+  await settle();
+  assert.deepEqual(posts, [
+    {
+      path: "/api/projects/project-1/cost/accounts/CA-CIVIL/merge",
+      request: { replacement_account_id: "CA-SUB", expected_revision: 2, reason: "" },
+    },
+  ]);
+  assert.match(host.innerHTML, /Cost account merged\. Activities: 0, Expenses: 3, Budget lines: 0/);
+  assert.ok(!host.innerHTML.includes("data-cost-usage-dialog"), "the dialog closes on the merge");
+  assert.match(host.innerHTML, /data-cost-account-id="CA-SUB"/);
+  assert.ok(
+    !host.innerHTML.includes('data-cost-account-id="CA-CIVIL"'),
+    "the merged account leaves the register without another read",
+  );
+  const expenseReads = gets.filter((path) => path.includes("/expenses"));
+  assert.equal(expenseReads.length, 2, `the merge re-reads the expense register: ${expenseReads.length}`);
+  assert.match(host.innerHTML, /data-expense-id="EXP-MERGE"/);
+  assert.match(host.innerHTML, /CA-SUB Subcontract/);
+  assert.ok(
+    !host.innerHTML.includes("CA-CIVIL Civil"),
+    "the expense row still names the account the merge moved away from",
+  );
 });
