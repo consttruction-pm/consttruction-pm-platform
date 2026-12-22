@@ -59,8 +59,13 @@ temporary path; passwords are throwaway test values, never the owner's.
 
 from __future__ import annotations
 
+import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 from construction_pm.exception_sites import ExceptionSite, site_decision
 from construction_pm.preview.runtime import open_preview_runtime
@@ -588,6 +593,15 @@ def test_the_served_project_id_maximum_bounds_the_id_a_reflection_writes(tmp_pat
 
 # ------------------------------------- ADM-004l: the three tabs a browser now paints and submits
 
+GATE = (
+    Path(__file__).resolve().parents[1]
+    / "docs"
+    / "qa"
+    / "tools"
+    / "v26-help-parity-audit"
+    / "literal-syntax-gate.mjs"
+)
+
 HARNESS = (
     Path(__file__).resolve().parents[1]
     / "apps"
@@ -728,3 +742,61 @@ def test_the_witness_file_cites_the_pages_this_file_resolves() -> None:
     # The hint the harness asserts on the painted tab restates the range the page prints.
     assert ID_RANGE in admin[39 - 1] and ID_RANGE in engineering[460 - 1]
     assert "from 1 to 40" in engineering[608 - 1]
+
+
+def _gate(*args: str) -> dict[str, object]:
+    """Run the committed literal-syntax gate and hand back its JSON line."""
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is unavailable on this runner, so the in-page expressions cannot be parsed")
+    assert GATE.is_file(), f"the gate instrument is missing from {GATE}"
+    done = subprocess.run(
+        [node, str(GATE), *args],
+        cwd=str(Path(__file__).resolve().parents[1]),
+        capture_output=True,
+        text=True,
+    )
+    body = json.loads(done.stdout.strip() or "{}")
+    return {"_exit": done.returncode, "_stderr": done.stderr, **body}
+
+
+def test_the_committed_gate_compiles_every_in_page_expression_of_the_harness() -> None:
+    """Every reader string the ADM-004l harness sends to Page.evaluate must parse on its own.
+
+    ``node --check`` passes a harness whose in-page expression is broken, because the broken text sits
+    inside a template literal: run 2 of this unit died on exactly that (`Unexpected token '('` from a
+    closer written `}()` where `})()` belonged), and the served preview reported it only as a page
+    evaluation failure after a browser had been booted. This gate is the cheap layer in front of that.
+    """
+
+    report = _gate("--file", "apps/web/e2e/admin-preferences-three-tabs-v26.mjs")
+    assert report["_exit"] == 0, report
+    assert report["red"] == 0, f"an in-page expression does not compile: {report['reds']}"
+    assert report["total"] >= 8, (
+        f"the gate saw {report['total']} in-page expressions; the harness ships eleven readers, so "
+        "either a reader stopped looking like an IIFE or the scanner is broken"
+    )
+
+
+def test_the_gate_reports_a_broken_closer_as_a_red_it_cannot_miss() -> None:
+    """Negative control: the gate must fail on damage, and on exactly the damage it was given.
+
+    Two classes, both measured rather than asserted: dropping the `)` that closes the arrow wrapper,
+    which is the bug the unit actually shipped once, and opening a stray paren where the body's brace
+    belongs. Each damaged copy has to report one red on the planted line, and the undamaged file has to
+    report none afterwards.
+    """
+
+    report = _gate("--file", "apps/web/e2e/admin-preferences-three-tabs-v26.mjs", "--selftest")
+    assert report["_exit"] == 0, f"selftest red: {report}"
+    variants = {v["name"]: v for v in report["variants"]}
+    assert set(variants) == {"missing-iife-close", "stray-paren"}, sorted(variants)
+    for name, variant in variants.items():
+        assert variant["applied"], f"{name} no longer matches anything in the harness"
+        assert variant["red"] == 1, f"{name} reported {variant['red']} red, expected exactly 1: {variant}"
+        assert variant["expectedLine"] in variant["redLines"], (
+            f"{name} was planted on line {variant['expectedLine']} but the gate blamed "
+            f"{variant['redLines']}"
+        )
+    assert report["restored"]["red"] == 0, "the undamaged copy is not green, so the plant proved nothing"
