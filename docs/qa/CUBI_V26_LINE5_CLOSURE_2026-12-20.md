@@ -216,6 +216,59 @@ because the served identity strip renders the transparent variant; the walk samp
 per skin, not every element; and the icon registry's completeness stays with `workspace-icons.test.ts`, which the
 harness does not drive — the browser grades icon *contrast* only.
 
+## ACT-group (2026-12-22): six rows that had 51 real scenarios and no artifact
+
+Five of the six transferred register rows read `VERIFIED` on paper alone. `activity-columns-v26`,
+`activity-filters-v26` and `activity-table-font-v26` recorded `0+1-1` — a triple that says zero scenarios passed and
+one was skipped, under a `passed` column that said 1 — while `activity-wbs-band-v26` recorded `1+1-2`; all four
+carried `evidence_source = spec re-run (isolated runtime)`, dated 2026-12-02/03. `schedule-check-v26` carried a prose
+summary against `docs/workspace/evidence/schedule-check-v26-2026-12-15`, which is a local walk, not a CI witness.
+`edit-find-v26` had no row at all. The harnesses declare 11 / 14 / 6 / 5 / 9 / 6 `await scenario(...)` bodies: 51
+graded checks that the register was scoring as roughly one scenario per row. Nothing here was red — it was stale,
+which is the failure mode a register without artifacts is built to hide.
+
+**What actually blocked it.** Not a missing assertion. `scenario-register-row-sync.mjs` gates scoring through a
+`HARNESS` list: `TARGETS` walks that list, and `pickReports()` can bind a downloaded JSON to a harness only if the
+harness is named there. An unlisted spec was therefore never even a candidate — a full-register run scored the fifteen
+harnesses it knew and printed nothing about these six, which is the silent no-op `--only` turns into an abort.
+an abort. Listing them is the whole change; nothing about what a row may claim was loosened.
+
+**The witnesses.** Six serial dispatches, each downloaded and graded:
+
+| harness | run | scenarios | verdict |
+| --- | --- | --- | --- |
+| `activity-columns-v26` | 50946311406 | 11 pass / 0 fail | GREEN on `8673de2ee` |
+| `activity-filters-v26` | 50946993363 | 14 pass / 0 fail | GREEN on `8673de2ee` |
+| `activity-wbs-band-v26` | 50947704866 | 6 pass / 0 fail | GREEN on `8673de2ee` |
+| `activity-table-font-v26` | 50948670354 | 5 pass / 0 fail | GREEN on `8673de2ee` |
+| `edit-find-v26` | 50949482335 | 9 pass / 0 fail | GREEN on `8673de2ee` |
+| `schedule-check-v26` | 50950523133 | 6 pass / 0 fail | GREEN on `8673de2ee` |
+
+51 scenarios, 0 failures, `fixtures_skipped=0` across all six. Dispatch had to be serial: the first attempt fired all
+six at once and every run came back `completed/cancelled`, because `line5-browser-witness-${{ github.ref }}` drops
+the queued run when a newer dispatch arrives in the same group even with `cancel-in-progress: false`.
+
+**Why the pin is `8673de2ee` and not the run's `head_sha`.** GitHub records these runs at `head_sha` 7346d17fc —
+that is the ref tip the `workflow_dispatch` resolved against — while the harness stamped `gitHead = testedCodeSha =
+8673de2ee`, the checkout it actually walked. The verdict gate compares the artifact against a sha, so the row pins
+the sha the artifact attests. `8673de2ee` is an ancestor of `551c671bd`, and currency was checked rather than
+assumed: the six harness blobs, `apps/web/e2e/witness-boot.mjs` (`5de3d3f57`), `apps/web/e2e/preview-e2e.mjs`
+(`bba86f7d6`) and `.github/workflows/line5-browser-witness.yml` (`fe2a45822`) are byte-identical between the tested
+head and `origin/main`, and the four commits in between (`27b643893`, `7346d17fc`, `e37cc7992`, `551c671bd`) change
+only the budget surface and three unrelated harnesses. So these walks describe behaviour that is on `main` now.
+
+**What the ledger moved to.** Six rows re-scored by `--apply` from their own artifact (`edit-find-v26` appended
+empty first, per the WS-009/WS-010 rule: the row's VERIFIED status is written out of the artifact, never typed).
+`line5-closure-census.mjs` re-pinned in the same PR: line-5 CI-attested rows 15 -> 21, each with its scenario count
+pinned so a re-run that loses one turns the census red; register 82 -> 83 rows; zero-scenario set and the one
+PARTIAL row unchanged. Controls: `LINE5_CENSUS_CONTROL=1` refuses 6/6 planted falsifications, `CB53_SYNC_CONTROL=1`
+refuses 6/6 against an ACT-group artifact (it previously only ever ran against CB-53's), `witness-boot.test.mjs`
+10/10, `scenario-contract-parity.mjs` 10/10 harnesses.
+
+**What this does not claim.** No product code changed, because nothing failed: the six walks passed on the shipped
+behaviour as it stood. The matrix requirement rows for these ids keep their `WIRED_WRITE` grading — a green harness
+closes the register row's evidence, and re-grading a requirement cell belongs to the matrix owner.
+
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
