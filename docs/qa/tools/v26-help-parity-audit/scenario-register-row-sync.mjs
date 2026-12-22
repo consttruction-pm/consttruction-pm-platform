@@ -149,6 +149,7 @@ const HARNESS = [
   "apply-actuals-v26",
   "assistant-document-audit-v26",
   "chart-box-v26",
+  "documents-v26",
   "global-change-v26",
   "issue-navigator-v26",
   "launcher-open-recovery-v26",
@@ -162,6 +163,11 @@ const HARNESS = [
   "status-updates-v26",
   "summarize-v26",
   "suspend-resume-v26",
+  // Line 2 added these two names on 2026-12-22, not to relax anything: both rows already existed at
+  // `isolated-log`, which is the shape HS-001 exists to retire. Each harness now has a retained Actions
+  // artifact on a main tip (thresholds-v26 run 51105597804, documents-v26 run 51105622852, both on
+  // 399839f07), so the rows are re-scored from those reports instead of from a local transcript.
+  "thresholds-v26",
   "tools005-summary-periods-v26",
   "top-down-estimation-v26",
   "tracking-layouts-v26",
