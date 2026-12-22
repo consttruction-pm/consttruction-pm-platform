@@ -10711,3 +10711,47 @@ EPS-parent model does not exist); whether a refusal *should* be journalled, whic
 platform-owner audit surface; and `docs/qa/v26-help-parity-audit/`, which gains no row here for the same
 reason rows 86-90 gave. The TSV is scored by append-only edit of this line's own row
 (`project-delete-refusal-v26`), never by touching another harness's row.
+
+**Landing.** Squash-merged as `d440cdce9` at 16:32:02Z, gated on the settled head `b06efab73` and handed to
+`gh pr merge 2720 --squash --match-head-commit b06efab73f40ae69d0db4d2e4bf55fc6f701f5e6`, so the commit the
+census read is the commit that merged. The head differs from the certified one for the same reason row 90's
+did — the CI witness tested `2887a0a0b`, and main's `399839f07` was merged into the branch after it — and what
+carries that certificate across the gap is blob identity rather than ancestry: `git rev-parse` answers
+`da4019599509841bf2937383baa2d66fc74cc1ff`, `05e5b866edbc38e25b3663bcd273524aee343306` and
+`03372a40c4df591ccb2df1da9df7347ae2c0d7b4` for the harness, the selector guards and the five HTTP witnesses at
+all three revisions (`2887a0a0b`, `b06efab73`, `d440cdce9`), so the bytes the runner typed into are the bytes
+that landed.
+
+Main moved a second time between the settled census and the merge — `2e9f7bbc0b882bc5c5cd1c61397ac9681eddadd2`
+(#2721, ISSUE-002 D4), which also edits the TSV — and the first readback after that fetch answered `mergeable:
+null` with `mergeable_state: unknown`, which is GitHub recomputing rather than refusing, so the read was
+retaken and answered `MERGEABLE/UNSTABLE` before the merge call was issued. The overlap audit from the new
+merge base `399839f07` compared this row's 5 paths against main's 21 through `comm -12` and found exactly one
+shared file, the TSV, whose two edits are seventeen rows apart — `issue-navigator-v26` at line 96, this
+harness's own row at line 113 — so a second conflict resolution was never needed on this branch.
+
+The landing proof is the tree: `git merge-tree --write-tree 2e9f7bbc0 b06efab73` predicts
+`72d283bdac3ecca7f18338c781dbeccc299b91ab`, which is exactly `d440cdce9^{tree}` — one parent (`2e9f7bbc0`),
+five paths, no conflict information. The sentinel is this file's own row header, present in
+`d440cdce9:docs/deploy/PRODUCTION_VERCEL.md` at blob `5c95ed21c6e03553b0a8697fcf2f8c3d7e03a51d` and absent
+from the parent's blob `1aa8c991f8f1951c33ca00a3a62b937d9db8f9f6`, and the TSV read either side of it answers
+`VERIFIED 7 0 7+0-7` for the landing and `VERIFIED 6 0 6+0-6` for the parent with the 955-character note
+holding exactly one `Previously:` level. That read had to be redone once: the first pass reported "row
+vanished" because `subprocess` with `text=True` translated the blob's CRLF into LF before the split, so the
+lookup was searching for a tab-delimited row inside one 40-kilobyte line — a reader artifact rather than a
+landing defect, corrected by splitting bytes.
+
+Both gate sets were then run on the landing tree itself, at `d440cdce9`, so main's newest code is what the
+witnesses sat on rather than this branch's older merge of it: the four register-and-contract suites together
+with the five HTTP witnesses answered **52 passed in 138.88 s**, and `node --test` on the harness guards
+answered **30 pass / 0 fail**. `git ls-remote` showed the remote tip equal to the local head before `git push
+origin --delete line4/sc41-delete-privilege-gate-witness-2026-12-23` and `git branch -D` left this booking
+branch as the only `line4/sc41*` ref.
+
+The one red Actions row on the landing commit is `build`, whose failing step is `Verify GitHub Pages
+configuration` answering that the repository has no readable Pages site; the identical failure sits on its
+parent `2e9f7bbc0` and on the landings of rows 89 and 90, and `docs/governance/PROJECT_STATE_LEDGER.md`
+records it as a repository-administration block rather than a regression this row introduces — clearing it
+needs Pages enabled or a `PAGES_ADMIN_TOKEN` secret, both of which are outside this line's no-secrets limit.
+`deploy` is `skipped` for the same reason, so the row is booked as standing, watched, and not this row's to
+fix.
