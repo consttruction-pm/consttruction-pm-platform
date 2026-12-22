@@ -56,6 +56,9 @@ CI_CERTIFIABLE = [
     # Group 5's half-open rows: REF-001's Customize Columns dialog is witnessed on the shipped
     # bundle, so it has to boot its own preview like every other CI witness.
     "ref001-register-columns-v26",
+    # Group 4's RES-007 D6: the Planned/Remaining mirror is proved in the browser only if the harness
+    # boots its own preview, so the same four rules guard it.
+    "res007-d6-project-link-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")

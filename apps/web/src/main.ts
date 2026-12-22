@@ -2054,6 +2054,11 @@ function openProjectSettings(
     levelingSave.disabled = true;
     levelingStatus.textContent = labels.settingsSaving;
     levelingStatus.dataset.state = "info";
+    // Only the priority is sent. The rest of the record is echoed because the
+    // input type needs it, and the link option is deliberately left out: it is
+    // Project Details > Calculations' own field (Help v26 Ch.16, engineering-v26
+    // pages.txt:39727-39736), and the route keeps a stored value when the key is
+    // absent, so this window cannot uncheck a project fact it never displays.
     const result = await bootstrap.saveProjectScheduleSettings(
       state.context.project_id,
       {
