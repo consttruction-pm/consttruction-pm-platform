@@ -14,8 +14,9 @@
  *
  * Scenarios cover the empty baseline register, capturing the calculated
  * schedule from the UI, idempotent replay, a stale-revision conflict, measuring
- * earned value from the captured baseline, viewer read-only authorization, and
- * the 1280x720 Persian right-to-left layout.
+ * earned value from the captured baseline, viewer read-only authorization, the
+ * 1280x720 Persian right-to-left layout, and the Earned Value tab answering a
+ * measurement the Cost window leaves unnamed.
  *
  * Usage:
  *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/cost-capture-v26.mjs
@@ -160,6 +161,16 @@ const costState = `(() => {
           dataDate: page.querySelector('[data-cost-evm-form] input[name="evm-data-date"]')?.value ?? null,
           currency: page.querySelector('[data-cost-evm-form] input[name="evm-currency"]')?.value ?? null,
           method: page.querySelector('[data-cost-evm-form] select[name="evm-etc-method"]')?.value ?? null,
+          // The list and its wording, not just the selection: the panel has to say where an
+          // unnamed measurement comes from, and no stored spelling may paint an option (PRO-003c).
+          methodOptions: [...page.querySelectorAll('[data-cost-evm-form] select[name="evm-etc-method"] option')].map(
+            (option) => ({
+              value: option.value,
+              label: option.textContent.trim(),
+              selected: option.selected,
+            }),
+          ),
+          formText: page.querySelector('[data-cost-evm-form]')?.textContent ?? "",
         }
       : null,
     notice: notice ? { kind: notice.dataset.state, text: notice.textContent.trim() } : null,
@@ -228,6 +239,27 @@ async function loginAs(page, label) {
   await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
   await sleep(1400);
   await setLanguage(page, "en");
+}
+
+/**
+ * The Earned Value tab as a PUT body (ch. 14 printed p. 57 of 187, p6_earned_value_defaults.py:299-314).
+ *
+ * A section payload is merged over the stored row field by field, so a key that is absent keeps its
+ * stored value and a key the tab does not have is refused outright. That is why the three technique
+ * fields are only named when the row actually holds one, while the factor is always named: p. 57
+ * leaves the PF cell blank for every method but USER_PF, and a blank is the cleared field the route
+ * reads as ``None`` (_factor_value, p6_earned_value_defaults.py:224-237).
+ */
+function tabPayload(tab, etcTechnique) {
+  const payload = { performance_factor: etcTechnique === "USER_PF" ? (tab.performance_factor ?? null) : null };
+  if (etcTechnique) payload.etc_technique = etcTechnique;
+  if (typeof tab.performance_technique === "string" && tab.performance_technique) {
+    payload.performance_technique = tab.performance_technique;
+  }
+  if (typeof tab.calculation_mode === "string" && tab.calculation_mode) {
+    payload.calculation_mode = tab.calculation_mode;
+  }
+  return payload;
 }
 
 async function main() {
@@ -525,6 +557,185 @@ async function main() {
         viewportWidth: metrics.viewportWidth,
       });
       return { direction, currencyDefault: metrics.currency };
+    });
+
+    // PRO-003c. Ch. 14 printed p. 57 of 187 opens the tab with "The Earned Value tab enables you to
+    // specify default settings for calculating earned value", and the glossary at ch. 15 printed p. 6
+    // of 28 makes that default the answer for a measurement that names no technique. ADM-004f stored
+    // the tab and applied it in the read model (p6_earned_value_read_model.py:560-569, served by
+    // preview/runtime.py:2248), but the Cost window named "REMAINING_COST" on every submit, so the
+    // administrator's cell could never be reached from the one window that measures. What follows is
+    // that half: the panel opens on the tab, an unnamed submit posts without the key, the answer says
+    // who set the method, a named submit still wins, and the tab goes back as it was found.
+    await scenario("10", "an unnamed measurement is answered by the Earned Value tab, not by the window", async () => {
+      await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
+      await loginAs(page, "Project administrator");
+      await openCost(page);
+      await page.setSelect('[data-cost-evm-form] select[name="evm-baseline"]', baselineId);
+      await page.setInput('[data-cost-evm-form] input[name="evm-data-date"]', DATA_DATE);
+      await page.setInput('[data-cost-evm-form] input[name="evm-currency"]', "USD");
+
+      const prefsPath = `/api/projects/${PROJECT}/administration/preferences`;
+      const readTab = async () =>
+        page.evaluate(`(async () => {
+          const response = await fetch(${JSON.stringify(prefsPath)});
+          return { status: response.status, body: await response.json().catch(() => null) };
+        })()`, { awaitPromise: true });
+      const panel = await readCost(page);
+      const options = panel.evmForm?.methodOptions ?? [];
+      assert(options.length > 0, "the earned-value panel offers no ETC method choices");
+      assert(options[0].value === "" && /Earned Value tab default/.test(options[0].label),
+        `the panel does not open on the tab: ${JSON.stringify(options[0])}`);
+      assert(options[0].selected && panel.evmForm.method === "",
+        `the panel opened on ${JSON.stringify(panel.evmForm.method)} instead of on the tab`);
+      assert(options.map((option) => option.value).join(",") === ",REMAINING_COST,PF_ONE,PF_CPI,PF_CPI_SPI,USER_PF",
+        `method list ${JSON.stringify(options.map((option) => option.value))}`);
+      const painted = options.map((option) => option.label).join(" | ");
+      for (const stored of ["REMAINING_COST", "PF_ONE", "PF_CPI", "PF_CPI_SPI", "USER_PF"]) {
+        assert(!painted.includes(stored), `${stored} is painted with its stored spelling: ${painted}`);
+      }
+      await capture(page, "10-panel-opens-on-the-earned-value-tab");
+
+      const found = await readTab();
+      assert(found.status === 200, `preferences read status ${found.status}: ${JSON.stringify(found.body)}`);
+      const row = found.body ?? {};
+      const storedTab = row.earned_value ?? {};
+      const putTab = (tab) =>
+        page.evaluate(`(async () => {
+          const read = await fetch(${JSON.stringify(prefsPath)}).then((response) => response.json());
+          const response = await fetch(${JSON.stringify(prefsPath)}, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              currency: read.currency,
+              unit_of_measure: read.unit_of_measure,
+              date_display: read.date_display,
+              decimal_places: read.decimal_places,
+              fiscal_year_start_month: read.fiscal_year_start_month,
+              wbs_category_name: read.wbs_category_name,
+              earned_value: ${JSON.stringify(tab)},
+              expected_revision: read.revision,
+            }),
+          });
+          return { status: response.status, body: await response.json().catch(() => null) };
+        })()`, { awaitPromise: true });
+      const stored = await putTab(tabPayload(storedTab, "PF_ONE"));
+      assert(stored.status === 200, `tab write status ${stored.status}: ${JSON.stringify(stored.body)}`);
+      assert(stored.body?.earned_value?.etc_technique === "PF_ONE", `stored tab ${JSON.stringify(stored.body?.earned_value)}`);
+
+      await page.click('[data-cost-evm-form] button[type="submit"]');
+      await page.waitFor(
+        `(() => {
+          const labels = [...document.querySelectorAll('[data-cost-evm-result] label')];
+          const setBy = labels.find((label) => (label.firstChild?.textContent ?? "").trim() === "Method set by");
+          return setBy?.querySelector("input")?.value === "Earned Value tab (Admin Preferences)";
+        })()`,
+        "the tab answered the unnamed measurement",
+      );
+      const byTab = await readCost(page);
+      const tabResult = byTab.result ?? {};
+      const pfOne = options.find((option) => option.value === "PF_ONE");
+      assert(byTab.notice === null || byTab.notice.kind !== "error", `tab measurement notice ${JSON.stringify(byTab.notice)}`);
+      assert(tabResult["ETC Method"] === pfOne.label,
+        `the answer is not the panel's own wording for PF_ONE: ${JSON.stringify(tabResult["ETC Method"])}`);
+      assert(tabResult["Method set by"] === "Earned Value tab (Admin Preferences)",
+        `method set by ${JSON.stringify(tabResult["Method set by"])}`);
+      const unnamed = await api(page, "POST", `/api/projects/${PROJECT}/p6/earned-value`, {
+        contract_version: "p6-earned-value-read-model.v1",
+        baseline_id: baselineId,
+        data_date: DATA_DATE,
+        currency: "USD",
+      });
+      assert(unnamed.status === 200, `key-less read model status ${unnamed.status}: ${JSON.stringify(unnamed.body)}`);
+      const unnamedEvm = unnamed.body?.earned_value ?? {};
+      assert(unnamedEvm.etc_method === "PF_ONE", `read model answered ${JSON.stringify(unnamedEvm.etc_method)}`);
+      assert(Math.abs(Number(tabResult["Estimate to Complete"]) - Number(unnamedEvm.estimate_to_complete)) < 0.005,
+        `the page prices ETC ${tabResult["Estimate to Complete"]} where the key-less read model says ${unnamedEvm.estimate_to_complete}`);
+      await capture(page, "10-earned-value-tab-answered-the-window");
+
+      await page.setSelect('[data-cost-evm-form] select[name="evm-etc-method"]', "REMAINING_COST");
+      await page.click('[data-cost-evm-form] button[type="submit"]');
+      await page.waitFor(
+        `(() => {
+          const labels = [...document.querySelectorAll('[data-cost-evm-result] label')];
+          const setBy = labels.find((label) => (label.firstChild?.textContent ?? "").trim() === "Method set by");
+          return setBy?.querySelector("input")?.value === "This measurement";
+        })()`,
+        "the named measurement replaced the tab's answer",
+      );
+      const named = await readCost(page);
+      const namedResult = named.result ?? {};
+      const remaining = options.find((option) => option.value === "REMAINING_COST");
+      assert(namedResult["ETC Method"] === remaining.label,
+        `a named method is not painted the panel's way: ${JSON.stringify(namedResult["ETC Method"])}`);
+      assert(namedResult["Method set by"] === "This measurement",
+        `a named measurement still credits the tab: ${JSON.stringify(namedResult["Method set by"])}`);
+      const explicit = await api(page, "POST", `/api/projects/${PROJECT}/p6/earned-value`, {
+        contract_version: "p6-earned-value-read-model.v1",
+        baseline_id: baselineId,
+        data_date: DATA_DATE,
+        currency: "USD",
+        etc_method: "REMAINING_COST",
+      });
+      assert(explicit.status === 200, `named read model status ${explicit.status}`);
+      assert(Math.abs(Number(namedResult["Estimate to Complete"]) - Number(explicit.body?.earned_value?.estimate_to_complete)) < 0.005,
+        "the named measurement disagrees with the read model it posted");
+      // The blank string the window used to be able to send is refused by the route's own guard
+      // (project_lifecycle_routes.py:12071-12074), which is why an unnamed choice omits the key.
+      const blank = await api(page, "POST", `/api/projects/${PROJECT}/p6/earned-value`, {
+        contract_version: "p6-earned-value-read-model.v1",
+        baseline_id: baselineId,
+        data_date: DATA_DATE,
+        currency: "USD",
+        etc_method: "",
+      });
+      assert(blank.status === 400 && blank.body?.code === "EVM_ETC_METHOD_INVALID",
+        `blank method status ${blank.status}: ${JSON.stringify(blank.body)}`);
+
+      const restored = await putTab(tabPayload(storedTab, storedTab.etc_technique));
+      assert(restored.status === 200, `tab restore status ${restored.status}: ${JSON.stringify(restored.body)}`);
+      const after = await readTab();
+      const backTo = after.body?.earned_value ?? {};
+      assert(backTo.etc_technique === storedTab.etc_technique,
+        `the tab did not go back as it was found: ${JSON.stringify(backTo)} after ${JSON.stringify(storedTab)}`);
+      assert(backTo.performance_factor === (storedTab.performance_factor ?? null),
+        `the restore lost the stored factor: ${JSON.stringify(backTo.performance_factor)}`);
+      const afterRestore = await api(page, "POST", `/api/projects/${PROJECT}/p6/earned-value`, {
+        contract_version: "p6-earned-value-read-model.v1",
+        baseline_id: baselineId,
+        data_date: DATA_DATE,
+        currency: "USD",
+      });
+      assert((afterRestore.body?.earned_value ?? {}).etc_method === backTo.etc_technique,
+        `an unnamed measurement outlived the tab it was answered by: ${JSON.stringify(afterRestore.body?.earned_value?.etc_method)}`);
+
+      await setLanguage(page, "fa");
+      const persian = await readCost(page);
+      const faOptions = persian.evmForm?.methodOptions ?? [];
+      assert(/پیش‌فرض زبانهٔ ارزش کسب‌شده/.test(faOptions[0]?.label ?? ""),
+        `the Persian panel does not name the tab: ${JSON.stringify(faOptions[0]?.label)}`);
+      await capture(page, "10-fa-panel-opens-on-the-tab");
+
+      cells.push({
+        viewport: { width: 1366, height: 768 },
+        locale: "fa",
+        role: "project_admin",
+        tabMethod: "PF_ONE",
+        etcFromTab: tabResult["Estimate to Complete"],
+        etcFromPerformanceFactor: String(unnamedEvm.performance_factor ?? ""),
+        namedMethod: "REMAINING_COST",
+        etcNamed: namedResult["Estimate to Complete"],
+        blankRefused: `${blank.status}/${blank.body?.code}`,
+        tabRestoredTo: backTo.etc_technique,
+      });
+      return {
+        openedOn: options[0].label,
+        tabAnswer: tabResult["ETC Method"],
+        etcFromTab: tabResult["Estimate to Complete"],
+        etcNamed: namedResult["Estimate to Complete"],
+        blank: blank.body?.code,
+        restored: backTo.etc_technique,
+      };
     });
 
     assert(exceptions.length === 0, `runtime exceptions: ${exceptions.join(" | ")}`);

@@ -52,6 +52,9 @@ const ALLOW_RED = (argv.find((a) => a.startsWith("--allow-red=")) || "").slice("
 const CONTROL = process.env.CB53_SYNC_CONTROL === "1";
 
 const HARNESS = [
+  // PRO-003c: the Cost window's earned-value measurement is witnessed here, so its scenario
+  // count is scored from the artifact rather than by hand.
+  "cost-capture-v26",
   "toolbars-v26",
   "gantt-fit-v26",
   "gantt-scroll-sync-v26",
