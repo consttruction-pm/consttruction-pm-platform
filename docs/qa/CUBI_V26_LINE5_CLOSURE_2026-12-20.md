@@ -439,6 +439,83 @@ run directly here and why it is safe to place inside the CI chain. WB-01's own l
 unit, as every row in the table above was.
 
 
+## COV-02 (2026-12-22): the last nineteen Chapter 2 toolbar and menu topics close, three of them as gaps
+
+COV-01 left nineteen topics in `Working with Toolbars and Menus` credited only through the area
+map, which is the weakest class the ledger allows: it says a spec measured the neighbourhood, not
+that this Help passage was examined. COV-02 closes all nineteen with committed verdict rows in
+`docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv`. They are seventeen rows, not
+nineteen, because the builder joins a row to the Help tree by normalised title and printed page, so
+`Customizing Toolbars`/`Customizing toolbars` (both p.47) and `Customizing Menus`/`Customizing
+menus` (both p.52) each credit two outline entries from one row. The measurement is read back from
+the generated ledger rather than asserted: before the batch the matrix carried
+AUDITED_ROW=236 and AREA_REVIEWED=674 (`git show HEAD:.../help-coverage-matrix.tsv`), after it
+255 and 655, and every topic in the section is now `AUDITED_ROW` (48 of 48, with the Publish
+Toolbar table left `OUT_OF_SCOPE` because the deployment has no publishing target).
+
+No row in the batch is graded from the Help prose alone. Each cell names the product file and line
+that carries the behaviour and at least one committed witness for it - either a unit test that the
+web job runs through `npm test` (`apps/web/src/workspace-toolbar-rails.test.ts`, 26 tests, and
+`apps/web/src/workspace-desktop-shell.test.ts`, 87 tests), or a numbered `record()` observation in
+`apps/web/e2e/toolbar-rails-v26.mjs`. That harness sits in the suite register on a head that
+`git merge-base --is-ancestor 58bc5f3a6 origin/main` confirms is reachable from main, and this
+batch re-ran it on its own commit: the CI artifact
+`toolbar-rails-v26.mjs-witness-ci-51033365737` (run 51033365737) reports `verdict=GREEN
+status=passed scenarios=28 pass=28 fail=0 gitHead=401221c6c testedCodeSha=401221c6c`, so the
+witness and the rows graded from it came from the tree that carries these 17 rows rather than
+from an earlier batch head. Verdicts:
+three MATCH (`Show or hide toolbars`, `Show or hide toolbar icons`, `Move toolbar icons`), eleven
+PARTIAL, three GAP.
+
+The three GAP rows are the batch's real findings, and each negative was measured rather than
+assumed. `Set toolbar display options` (p.50) has no surface at all: the persisted document is
+exactly `{locked, families}` (`workspace-toolbar-config.ts:47-53`), `normalizeToolbarConfig`
+(:158-244) has no branch that would preserve such a field, and the Customize dialog renders the two
+rail sections, a create form and the lock/reset buttons with no Options tab
+(`workspace-toolbar-view.ts:752-790`), against Help's steps at `pages.txt:2477-2483`. `Customizing
+menus` (p.52) and `Customize a menu command` (p.53) are the same absence seen from the section and
+from the procedure: menu items are literals built per render by `getDesktopMenus`
+(`workspace-desktop-shell.ts:1717-1795`), and `apps/web/src/workspace-desktop-shell.test.ts:687`
+only holds because that entry set is static.
+
+Three divergences found here turn into work rather than into prose. `Lock toolbars in position`
+(p.49) is a rail-menu entry only: `workspace-toolbar-view.ts:363` swaps the label Lock Toolbars /
+Unlock Toolbars with `checked: locked`, and the Customize dialog repeats it at :793, while the
+checkmarked View-menu row Help `pages.txt:2436-2437` names is absent from `getDesktopMenus` (the
+shell's five `lock` matches are a type-lock comment, File-block prose and a `clock` icon), and the
+grips at :106 and :134 keep rendering although Help's tip (:2453-2455) says a locked toolbar loses
+them. None of the 28 rail observations records
+a locked rail refusing a drag even though the four drag entry points do check the flag
+(`workspace-toolbar-view.ts:949`, :1141, :1243, :1249). `Customize a toolbar icon` (p.50) ships
+Help's Name field, three styles and Begin a Group, but only the label has a per-icon reset
+(:707-709) and the style/group/rename paths rest on unit assertions
+(`workspace-toolbar-rails.test.ts:133-134`, :173, :741-825) with no browser observation. Both belong
+to CB-61. `Reset toolbars and menus to factory defaults` (p.47) and `Administrator Toolbar (P6
+Professional Only)` (p.76) give CB-62 its two concrete jobs: `resetAllToolbars` keeps a custom
+family but empties its buttons (`workspace-toolbar-rails.test.ts:184-187` asserts
+`custom.buttons deepEqual []`) while Help `pages.txt:2294-2295` says custom toolbars are not reset,
+and `defaultFamilyState` hard-codes `visible: true` (`workspace-toolbar-config.ts:85`) with
+`defaultVisible: true` for every command (`workspace-toolbar-registry.ts:123`, :219) so the
+Administrator toolbar and its ten icons show on first run against a column that prints No five
+times - the Top Layout test at `workspace-toolbar-rails.test.ts:587` is the in-suite precedent for
+driving that column.
+
+What this batch does not claim. Nine PARTIAL rows carry named missing halves, and the reference row
+itself states that seven of the eight menu tables and eleven of the seventeen toolbar tables still
+hold GAP or PARTIAL leaf rows. No product code changed here; nothing was re-graded to make a gate
+pass, and no row was added for a topic the ledger could not join.
+
+Gates re-run on this tree: `build-help-coverage-matrix.mjs` then `--check` reports "coverage ledger
+matches its inputs: 974 Help topics"; `line5-closure-census.mjs` is GREEN with its pins unchanged
+(keyboard=136, context=193, search=52, toolbar=139, register=84 with 23 line-5 VERIFIED rows), which
+is the census re-pin this unit owes since no counted ledger moved; `build-toolbar-parity.mjs --check`
+still reports only the single hand-edited reason string PR #2643 left in the derived table, which
+belongs to the audit line and was reported to it rather than repaired here. `witness-boot.test.mjs`
+is now inside `npm test`, but `.github/workflows/web.yml` is path-filtered to `apps/web/**`, so
+this docs-only head does not run that job: the instrument is green on main itself (web run
+51029046806, job 157548053309, `# tests 10  # pass 10  # fail 0`) and re-runs on the next line-5
+PR that touches `apps/web/**` - the WB-01 landing row is booked in the table below.
+
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
@@ -458,6 +535,7 @@ moved main under it, so they are collected here against the tree they were last 
 | #2692 | CB-59 | `77ab7c9ba` | `be2988214` (squash) | `29b5b828e` | `3816b20d6e88` = `be2988214^{tree}` = `merge-tree 29b5b828e 77ab7c9ba` | 4/5 |
 | #2696 | COV-01 | `bbdf8f26a` | `e400ea0b3` (squash) | `5e2d54b09` | `d0e25f52a3a1` = `e400ea0b3^{tree}` = `merge-tree 5e2d54b09 bbdf8f26a` | 4/4 |
 | #2698 | CB-60 | `72319e7f5` | `364919faf` (squash) | `0a6be81c9` | `4aaa06adac0e` = `364919faf^{tree}` = `merge-tree 0a6be81c9 72319e7f5` | 2/2 |
+| #2703 | WB-01 | `6ab33a41c` | `550fe9ccd` (squash) | `c7fddcb07` | `38eb327aee15` = `550fe9ccd^{tree}` = `merge-tree c7fddcb07 6ab33a41c` | 3/3 |
 
 CB-58's row was written when its own proof ran and is re-derived here rather than quoted: `git merge-tree --write-tree
 11c283e80 05e2ac3a5` returns `ad5b31f4bd26`, which is the tree `3ea8a896d` landed with, and the squash touches exactly
