@@ -1962,3 +1962,53 @@ error the citation rule exists to catch — arithmetic written where history was
 CI is re-armed on the head this commit produces, with the same census instrument whose red path is already
 proven: it exited 1 naming the three jobs above on `70387fee0` instead of reporting the green it later has to
 certify, so a `CI_CENSUS verdict=PASS` line is a state that instrument cannot reach by accident.
+
+### Landing proof for #2707 (2026-12-22)
+
+The gate was the census, not a watch: on `26e1ba0da` — the head after the third `origin/main` sync, whose
+paths are disjoint from main's — `CI_CENSUS verdict=PASS rows=8 success=8 failure=0`. The merge ran behind a
+live guard (`guard_2707.py`) that re-fetched `origin/main` and required it to still be
+`001d260ac`, required `pulls/2707 .head.sha` to still be `26e1ba0da`, required `state == open` and exactly
+**1** open PR carrying that head, and only then ran
+`gh pr merge 2707 --squash --match-head-commit 26e1ba0da…`. It printed
+`live_main=001d260ac expected=001d260ac match=True`, `checks rows=8 unfinished=[] red=[]`, merge rc 0, and the
+read-back `{merged: true, state: closed, merge_commit_sha: 26225e172f…}` — so main's tip is the squash.
+
+`land_proof_v2.py` decided the claim, with its exit code taken directly rather than behind a pipe. All of it
+PASS at exit 0: `my_delta=19 landed_delta=19` with `only_in_landed=[] only_in_mine=[]`; **zero** blob
+differences across the 19 shared paths between `head` and `squash`; `squash^{tree}` = `66be6d4c83` equals
+`merge-tree --write-tree pre head`, so the landed content is the predicted content;
+`head_is_ancestor_of_squash=False`, which is what a squash means; `squash_lines=+2273/-57`.
+
+Two defects in the *instrument* are the real finding of this landing, and both came from a red run rather
+than from review. The first script computed `FAIL` on a correct landing: it took `git rev-parse SQ^{tree}`
+and got a commit oid, and its deltas came back empty, because the local clone had not fetched the squash's
+objects — the guard fetched `main` only. Git wrote its complaint to stderr, the script read stdout, and the
+verdict was printed anyway. A proof that cannot distinguish "the landing differs" from "git could not answer"
+is not a proof, so every read in the second script is checked for a clean exit and a non-empty answer before
+it is used, and it refuses on `GIT_READ_FAILED`, `REF_UNRESOLVED` and `EMPTY_DELTA` instead. Two further
+defects surfaced while hardening it: `<sha>{commit}` is not peel syntax (only `<sha>^{commit}` is), and
+`<rev>:<path>^{blob}` fails because a path revision already resolves to a blob oid.
+
+The second defect was worse because it was silent. The first script's wrong-head control was `HEAD~1`, and
+for a merge head that is the first parent — the same file contents — so the control compared equal bytes and
+reported zero mismatches whether or not the comparison worked. A vacuous control is how a false PASS gets
+filed. The wrong head is an argument now, and the proof refuses to certify unless it actually finds
+mismatches — which this landing demonstrated twice over, because the first parent is exactly the commit the
+refused control names.
+
+Four re-runs of the same instrument on the same four shas, so the figures above are reproducible rather than
+a transcript (the two content controls bite in every one of them: `control_planted_path verdict=FAIL
+detected=True` for a path planted into the landed set, `control_dropped_path verdict=FAIL detected=True` for a
+shared path dropped from it): wrong head `0616b4add` (the CI round-2 certified head, i.e. the branch before the third sync) →
+`checked=19 mismatches=0 detected=False`, verdict `LANDING_PROOF verdict=PASS controls=VACUOUS`, **exit 1** —
+the proof refuses to certify on a control that cannot bite, even though the landing itself is sound. Wrong
+heads `fe94722f5` → `mismatches=7`, `106a26d0a` → `mismatches=3`, `a6f945d7b` → `mismatches=7`, each with
+`controls=ok` and exit 0. `0616b4add` returning zero is not a bug in the control: the sync commit `26e1ba0da`
+touched none of this PR's 19 paths, so its own files are byte-identical there, and only a head from before
+`13bec659a` (the catalog-pin fix) or `fe94722f5` (the citation re-pin) differs on them.
+
+The next branch — `feat/ai-assistant-risk-writes-2026-12-22`, the risk register's writes — was cut from
+`26225e172` rather than from a remembered main, and the remote branch `feat/ai-assistant-cost-read-2026-12-22`
+was deleted after the read-back confirmed the squash, so no future leg can silently start on pre-landing
+content.
