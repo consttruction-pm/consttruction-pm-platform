@@ -1431,6 +1431,15 @@ Preferences → open the Data Limits, ID Lengths, Time Periods, Online Help and 
 a served preview, change one field in each, Save, reload, and confirm the value returns.** Until
 that walk exists the row stays `WIRED_WRITE` and the audit records "Not VERIFIED".
 
+Amended 2026-12-22 by ADM-004k, measured rather than inherited: the sentence above is too broad.
+Two ADM-004 units did walk the served dialog in a browser - ADM-004b opened the Online Help pair
+(apps/web/e2e/help-online-preference-v26.mjs) and ADM-004d painted and submitted the General and
+Data Limits tabs (apps/web/e2e/code-separator-ceilings-v26.mjs, line 4's register row 84). What no
+browser has painted and submitted is the ID Lengths, Time Periods and Earned Value tabs, which is
+exactly the scope ADM-004l takes through the dispatchable browser-witness job on a pinned PR head.
+The conclusion does not move: until that walk is booked the row stays WIRED_WRITE and the audit
+records "Not VERIFIED"; what moves is that the residual is three tabs, not five.
+
 ### D-706 — PUB-001: Graphics and Reports tabs are Help requirements; the publish directory genuinely conflicts
 
 The procedure closes with two tabs this build does not offer. ch.10 printed p.3 of 5
