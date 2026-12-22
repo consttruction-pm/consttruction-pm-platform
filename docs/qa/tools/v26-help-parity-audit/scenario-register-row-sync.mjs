@@ -105,6 +105,10 @@ const HARNESS = [
   // row here, so neither claim rests on a hand-typed number.
   "launcher-reference-project",
   "ws011-tab-groups-v26",
+  // COST-002c (line 3): `expenses-v26.mjs` had carried its 2026-12-01 local --reset census as a hand-typed row
+  // ever since. Units 15b and 16 each added a served scenario, so the count in this file is now the artifact's
+  // rather than a number someone remembered.
+  "expenses-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 
