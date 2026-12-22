@@ -10804,8 +10804,11 @@ profile-name length, and no page says *which project* an assignment governs.
 four tests in `apps/web/e2e/harness-selectors.test.mjs` (1,016 → 1,187 lines as authored, 1,252 once main's
 65-line rails-guard block is merged alongside it); and one appended row in
 `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`. The harness reuses rows 89-91's boot and noise attribution
-unchanged (`e2e/witness-boot.mjs`, `e2e/preview-e2e.mjs`) and writes its report to
-`artifacts/security-profile-write-v26/`, the directory name the shared CI verdict step looks for.
+(`e2e/witness-boot.mjs`, `e2e/preview-e2e.mjs`) and writes its report to
+`artifacts/security-profile-write-v26/`, the directory name the shared CI verdict step looks for. The
+second of those modules moved under this row, where #2727 made `launchChrome` retire the browser and the
+runtime on every failure path, so the leg was re-walked on the merged head rather than carried over from
+the branch.
 
 **What the served dialog read.** Locally 8/8 in Chromium against a preview booted on a free port, captured
 2026-12-22T17:12:11Z and finished 2026-12-22T17:13:51Z, with `gitHead` and `testedCodeSha` both `a55495b2b`.
@@ -10849,35 +10852,43 @@ on. 8. A `viewer` is answered 403 `ADMIN_PERMISSION_DENIED` with no `details` ke
 `project_admin` persona can mint a profile carrying all 44 project keys, whose assigned session reads exactly
 those 44 as effective — and then cannot delete that profile while it is in use.
 
-**Static instruments.** `py -3 -m pytest tests/test_security_profile_write_surface_v26.py -q` → **8 passed in
-71.80 s**; `node --test e2e/harness-selectors.test.mjs` → **34 tests, 34 pass, 0 fail** as authored and **36
-tests, 36 pass, 0 fail** on the merged tree; `py -3 -m pytest tests/test_e2e_harness_register_census.py -q` →
-15 passed as authored, 20 passed after the merge brings main's five new census cases, where the four
-register-facing suites together answer **75 passed**. The census gate fired twice while this row was being
-written, both times correctly: once with `security-profile-write-v26` present as a harness and absent from the
-register, and once when a scratch row-editing script appended a second row instead of replacing the first —
-`rows 117 -> 118`, which is the duplicate-spec assertion in `test_register_keeps_its_header_and_column_count`
-doing its job. The register was rebuilt from git and the second script edits a named column in place instead.
-Main moved while this row waited — #2710, #2725 and #2729 landed — and the merge that clears the two shared
-files keeps both sides whole rather than re-cutting either: `harness-selectors.test.mjs` is base plus main's
-65 lines plus this row's 171, and the TSV is main's file with this row appended after it, main's blob a
-byte-prefix of each staged result.
+**Static instruments.** `py -3 -m pytest tests/test_security_profile_write_surface_v26.py -q` → **8 passed**
+(71.80 s as authored, 96.82 s on the merged tree); `node --test e2e/harness-selectors.test.mjs` → **34 tests,
+34 pass, 0 fail** as authored and **36 tests, 36 pass, 0 fail** on the merged tree; `py -3 -m pytest
+tests/test_e2e_harness_register_census.py -q` → 15 passed as authored and 20 passed on each merged tree,
+because HS-005b moves which names the unbootable pin holds without changing how many cases the file carries,
+where the four register-facing suites together answer **75 passed** on both. The census gate fired twice while
+this row was being written, both times correctly: once with `security-profile-write-v26` present as a harness
+and absent from the register, and once when a scratch row-editing script appended a second row instead of
+replacing the first — `rows 117 -> 118`, which is the duplicate-spec assertion in
+`test_register_keeps_its_header_and_column_count` doing its job. The register was rebuilt from git and the
+second script edits a named column in place instead. Main moved twice while this row waited: #2710, #2725 and
+#2729 landed first, then #2727, #2732, #2734 and #2731. Both merges keep the two sides whole rather than
+re-cutting either: `harness-selectors.test.mjs` is base plus main's 65 rails-guard lines plus this row's 171,
+1,252 LF lines untouched by the second merge, and the TSV is main's file with this row appended after its own
+— main's 119 lines verbatim, then `security-profile-write-v26` as spec 119 of 119, 11 columns on every row,
+main's blob a byte-prefix of each staged result.
 
-**CI witness.** `line5-browser-witness` run `51134042718` (plan job `157912068260`, witness job
-`157912936422`), dispatched against `49bb7091032723b50834277f68e12916de1613ac` — the branch's tested commit,
-and its head when the run started — with `harness=security-profile-write-v26.mjs`, and concluded `success`.
-Its gate step printed `FILE security-profile-write-v26/witness.json verdict=GREEN status=passed scenarios=8
-pass=8 fail=0 gitHead=49bb70910 testedCodeSha=49bb70910 capturedAt=2026-12-22T18:20:18.675Z`, and the eight
-`PASS` lines above it in the same log carry the eight scenario titles this row read locally, so the write
-surface is now a CI result pinned to the tested commit and the TSV row moves from `PARTIAL` to `VERIFIED` on
-that evidence rather than on the local one. Two details the dispatch had to learn. The `harness` input must
-include the `.mjs` extension, because the plan step tests the file through `git cat-file -e
-"${TARGET}:apps/web/e2e/${n}"`: the first dispatch, run `51133108503` against the same commit, died at that
-step with `HARNESS_NOT_ON_TARGET`. And the certificate travels with the bytes rather than with the commit.
-Read across the branch as it stands, the harness blob is `de79b2b5b` on every commit of it, and the guards
-blob `0c7fe7517` and the Python witness blob `a781c314a` are identical from the tested commit onward, while
-only the register prose and the TSV row move — what carries a witness across that gap is blob identity, not
-ancestry.
+**CI witness.** Two `line5-browser-witness` runs score this row, both dispatched with
+`harness=security-profile-write-v26.mjs`. Run `51134042718` (plan job `157912068260`, witness job
+`157912936422`) went against `49bb7091032723b50834277f68e12916de1613ac` — the branch's tested commit, and its
+head when the run started — and its gate step printed `verdict=GREEN status=passed scenarios=8 pass=8 fail=0
+gitHead=49bb70910 testedCodeSha=49bb70910 capturedAt=2026-12-22T18:20:18.675Z`. Main then moved twice, and the
+second of those merges carried #2727's `launchChrome` change into the very module this harness imports its
+browser from, so the leg was re-walked rather than quoted: run `51175039062` (plan job `158054520073`, witness
+job `158054880958`) concluded `success` on the head this branch now ends at, printing `FILE
+security-profile-write-v26/witness.json verdict=GREEN status=passed scenarios=8 pass=8 fail=0
+gitHead=f31a67b8a testedCodeSha=f31a67b8a capturedAt=2026-12-22T21:32:44.257Z`, with the eight `PASS` lines
+above it naming the scenario titles this row read locally, and then `VERDICT ok artifacts=1 red=0
+fixtures_skipped=0 expect=f31a67b8a`. So the write surface is a CI result pinned to the branch head, and the
+TSV row moves from `PARTIAL` to `VERIFIED` on that evidence rather than on the local one. Two details the
+dispatch had to learn. The `harness` input must include the `.mjs` extension, because the plan step tests the
+file through `git cat-file -e "${TARGET}:apps/web/e2e/${n}"`: the first dispatch, run `51133108503` against
+the same commit, died at that step with `HARNESS_NOT_ON_TARGET`. And the certificate travels with the bytes
+rather than with the commit: the harness blob is `de79b2b5b` on every commit of this branch including both
+merges, and the Python witness blob `a781c314a` from the tested commit onward, while the guard file's blob
+moves from `0c7fe7517` to `44d1808372` by nothing but main's own 65-line rails block sitting ahead of this
+row's 171 — what carries a witness across that gap is blob identity, not ancestry.
 
 **Limits.** Test-only: no production writes, no platform-owner session, no secrets, and no product behaviour
 changed to make a leg pass. The browser leg writes only inside the sealed preview project `preview-rps-01`,
