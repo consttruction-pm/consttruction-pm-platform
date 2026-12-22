@@ -1075,19 +1075,40 @@ async function main() {
     const beforePaint = await railPaint();
     assert(beforePaint && beforePaint.grip && beforePaint.separators >= 0, "the layout rail is not rendering the witnessed button");
 
+    await scrollToElement(page, '.cp-tool-menu[data-tool-menu="button"] [data-tool-focus-key="rename-apply"]');
     await page.evaluate(`(() => {
       const input = document.querySelector('.cp-tool-menu[data-tool-menu="button"] [data-tool-rename-input]');
       input.value = "Witnessed Columns";
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      // requestSubmit(), not the Apply button's click(): a synthetic click on a type=submit button carries no
-      // activation behaviour, so the form's submit listener (workspace-toolbar-view.ts:572) never runs and the
-      // rename silently does nothing. The CI run on fbc20e5ef is what proved that, and this is the same call the
-      // create-custom form below already uses.
-      input.form.requestSubmit();
       return true;
     })()`);
-    await sleep(500);
-    assert((await railName()) === "Witnessed Columns", `the rename did not reach the rail: ${await railName()}`);
+    // Help p.50's own gesture: type the name, then press Apply. realClick is a trusted CDP click, which is what
+    // a type=submit button needs for its activation behaviour - neither element.click() nor form.requestSubmit()
+    // reached renameButton: runs 51063788131 and 51065409183 both left the rail label at "Columns" with no page
+    // exception and no console error, so the menu's submit listener (workspace-toolbar-view.ts:572) bailed.
+    await page.realClick('.cp-tool-menu[data-tool-menu="button"] [data-tool-focus-key="rename-apply"]');
+    await sleep(600);
+    let railLabelNow = await railName();
+    if (railLabelNow !== "Witnessed Columns") {
+      // Not green yet, so leave the datum that says which half failed: whether the menu is still open, whether
+      // the field still holds the typed text, where focus landed after the press, and what storage recorded.
+      const why = await page.evaluate(`(() => {
+        const menu = document.querySelector('.cp-tool-menu[data-tool-menu="button"]');
+        const input = menu?.querySelector('[data-tool-rename-input]');
+        const docs = Object.keys(localStorage).filter((key) => /toolbar/i.test(key)).map((key) => {
+          try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; }
+        });
+        const stored = docs.find((doc) => doc && doc.workspaces);
+        const workspace = stored ? Object.values(stored.workspaces)[0] : null;
+        const button = workspace?.families?.find((family) => family.id === "layout")?.buttons?.find((item) => item.id === "layout.columns");
+        return {
+          menuStillOpen: Boolean(menu),
+          inputValue: input?.value ?? null,
+          focusKey: document.activeElement?.getAttribute("data-tool-focus-key") ?? null,
+          storedLabel: button?.label ?? null,
+        };
+      })()`);
+      assert(railLabelNow === "Witnessed Columns", `the rename did not reach the rail: ${railLabelNow} ${JSON.stringify(why)}`);
+    }
     record("the icon menu's Name field renames the rail button it was opened on", {
       maxLength: iconSurface.maxLength,
       from: iconSurface.currentName,
