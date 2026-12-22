@@ -1657,6 +1657,112 @@ SC-30's pins in the same diff with a measured note, the way SC-33 and SC-36 did.
 
 ---
 
+### D-715 — ADM-004l: a tab Help prints in both guides is shipped as a fieldset, and the browser witness measures the container instead of renaming it
+
+The Earned Value surface of the Admin Preferences dialog is a tab in the archived Help.
+G57530-01 ch. 4 printed p. 5 of 7 (chunk 40 of `administration-v26/pages.txt`, whose own footer is
+that page) carries the step "Click the Earned Value tab", and G57535-02 ch. 14 printed p. 57 of 187
+(chunk 578) is the field page whose own heading is "Earned Value tab - Admin Preferences dialog box
+(P6 Professional Only)" - the page that prints "The Earned Value tab enables you to specify default
+settings for calculating earned value.", "If you choose this option, type a factor in the PF field."
+and the baseline-mode sentence "When calculating earned value from a baseline use", each unique to
+that chunk. The shipped client offers no `earned-value` button: `renderTabs()`
+(`apps/web/src/workspace-administration.ts:5678-5699`) lists preferences, industry, data-limits,
+id-lengths, time-periods and fifteen others, and paints the three sections as
+`<fieldset data-admin-earned-value-section>` inside the Preferences tab (:6147). The unit walked
+that container in a served browser: scenario 01 measured the fieldset's legend and its control count
+on the tab that holds it, scenario 04 set both techniques, the PF factor and the calculation mode,
+submitted, read the stored row and the repaint after a tab switch, and took the server's own label
+for the stored choice - `earned_value_labels.etc_technique` answers "PF =".
+
+**The answer is that the container stays and the divergence is recorded rather than repaired.**
+Moving the fieldset behind a new tab button would change which element the administrator clicks and
+nothing about the fields, their ranges, the stored row or the labels the route returns, and six
+earlier ADM-004 units' evidence quotes this file's Preferences render by line. The divergence is
+therefore named where a reader meets it - the harness header, this entry and the matrix row - and
+`tests/test_admin_preferences_limit_pages_v26.py::test_the_earned_value_page_is_a_tab_in_help_and_a_fieldset_in_cubi`
+pins both halves, so the day an `["earned-value", ...]` button appears the leg goes red instead of
+the entry being contradicted unnoticed.
+
+---
+
+### D-716 — ADM-004l: three groups merge over the module defaults and two sections over the stored row, and the witness shows which half a sparse body can damage
+
+`src/construction_pm/http/project_lifecycle_routes.py:8186-8194` builds `id_lengths`, `data_limits`
+and `time_periods` as `Class.merged(Class.defaults(), _kept(key, {}))`, while :8202-8214 builds
+`summarize_periods` and `earned_value` as `Class.merged(_stored_...(), _kept(key, {}))`. `_kept` itself (:8085-8088) answers `payload[key]` when the body names the key and the stored row's value when it does not, which is why a body that names no group is safe and a body that names one group partially is not. Measured in a browser
+on one row rather than inferred from those lines: scenario 02 typed one ceiling (activityId 40 -> 7)
+and the five siblings kept 40 because the *client* sends the whole group
+(`workspace-administration.ts:1275-1285` sends each ceiling group whole, its own comment citing the merge rule below it), not because the route
+preserved them; scenario 04 sent a body naming only `earned_value` and `summarize_periods` came back
+byte-equal to the row read before the write, because that section merges over the stored row. A
+sparse `id_lengths` body from any other writer would reset the five fields the body never named to
+the module defaults.
+
+**The answer is that the asymmetry is kept and recorded as a constraint on every future writer of
+those three groups.** No printed page describes a partial save: the procedure is the tab as a whole -
+"Click the ID Lengths tab, then specify the number of characters each code may have. Valid values are
+1-40." (ch. 4 printed p. 4 of 7, chunk 39; the same step on ch. 12 printed p. 6 of 49, chunk 460) -
+and the field page lists six independent maxima (ch. 14 printed p. 87 of 187, chunk 608), so a client
+that always sends the group is Help-conformant and the merge base is CUBI's own choice. The rule this
+leaves the queue: an API client, an import path or a bulk tool that writes ID Lengths, Data Limits or
+Time Periods must read the row first or send the group complete, and the witness's
+`storedActivityId`/`siblingsHeld` fields are the evidence a reviewer reads to see that the shipped
+client does.
+
+---
+
+### D-717 — ADM-004l: the four time-period ranges print on the calendar dialog's page, not the tab's, and the harness cites the page that actually has them
+
+The Time Periods tab's own page is ch. 14 printed p. 173 of 187 (chunk 694, footer "Page 173 of
+187"). It prints the section lead ("Hours per Time Period ... P6 Professional calculates and stores
+time unit values in hourly increments"), both states of the mode checkbox and "For each time period
+increment, specify the abbreviation you want to use", and it prints no range: the string "Valid
+range" does not occur anywhere on that chunk. The four numbers the tab's placeholders show are
+printed one page earlier in the chapter's numbering, on ch. 14 printed p. 86 of 187 (chunk 607),
+under the heading "Hours per Time Period dialog box" - "Valid range is 1-24.", "Valid range is
+1-168.", "Valid range is 1-744.", "Valid range is 1-8784.", each unique to that chunk. p. 86 is not
+an Admin Preferences page at all: its first heading is "Header tab - Page Setup dialog box" and the
+phrase "Admin Preferences" never appears on it, and it is the calendar-level dialog that the p. 173
+text itself sends the administrator to ("...then specify the hours per time period for all defined
+calendars (choose Enterprise, Calendars)").
+
+**The answer is that CUBI's binding of those four numbers to the tab is recorded as a divergence and
+the two addresses are kept split in the evidence.** CUBI has no calendar-level hours dialog, so the
+ranges live on the tab that stores them; the harness header now names p. 86 for the four placeholders
+and p. 173 for the checkbox and the abbreviations, and scenario 01 reads the placeholders the browser
+paints (1-24, 1-168, 1-744, 1-8784) instead of claiming the tab's own page prints them.
+`tests/test_admin_preferences_limit_pages_v26.py::test_the_time_periods_tab_page_prints_the_abbreviations_and_no_range_at_all`
+certifies both halves, including that p. 86's first heading belongs to another dialog, so the split
+cannot be merged back into a single citation by a later edit.
+
+---
+
+### D-718 — ADM-004l: a bound no printed page gives is enforced in three places that behave differently, and the unit keeps all three
+
+p. 173 of 187 asks for one abbreviation per increment and states no length. CUBI bounds the five
+fields at twelve characters in three places: the input attribute `maxlength="12"`
+(`apps/web/src/workspace-administration.ts:5988`), the draft's `target.value.slice(0,
+ADMIN_TIME_PERIOD_ABBREVIATION_MAX)` on every keystroke (:8338), and `TIME_PERIOD_ABBREVIATION_MAX =
+12` in `src/construction_pm/p6_time_periods.py:145`, whose `_abbreviation_value` (`:197`, refusing at `:203-209`) *refuses*
+a longer value with `ADMIN_TIME_PERIOD_ABBREVIATION_TOO_LONG`, mapped to HTTP 400 by the
+`P6TimePeriodError` clause at `http/project_lifecycle_routes.py:8753-8758`. The witness separates the
+layers: thirteen characters typed in the browser stay thirteen in the box while the attribute reads
+12, they store as the twelve-character slice, they survive a tab switch and a reload of the row, and
+the same thirteen PUT straight to the route come back 400 naming `abbreviation_week` and limit 12,
+with the row's revision and stored value unmoved.
+
+**The answer is that the silent client slice stays and the server's refusal is made visible in
+evidence instead of being changed into a trim.** Refusing a keystroke would be hostile for a field
+Help never bounds, and trimming on the server would make the stored value differ silently from what
+a writer sent. What this unit adds is the knowledge that the two layers disagree: an administrator
+who types a thirteenth character loses it without a notice, while any non-browser writer is refused.
+The asymmetry is recorded here for the units behind this one - ADM-004m's application-wide
+preferences row and ADM-004n's Resource Explorer order - so neither mistakes the client's slice for
+the guard itself.
+
+---
+
 ## Rules this register keeps for every future unit
 
 1. No question is returned to the owner; the answer is looked up in the supplied Help.
