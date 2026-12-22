@@ -725,6 +725,21 @@ async function main() {
       // Act 2 - the project's own pointer. Help changes it on the Defaults page (:14021-14026), so neither
       // dialog button may answer for it: the merge would rewrite a project row the cost register does not
       // own, and the delete would leave the project naming an account no register has any more.
+      //
+      // Writing the pointer takes the id to exist in the P6 cost-account master, not merely in the Expenses
+      // register: update_project validates it against p6_cost_account
+      // (application/project_lifecycle.py:1275-1289 -> p6_cost_account_repository.py:144-158, keyed by
+      // tenant, project and project revision) and answers PROJECT_DEFAULT_COST_ACCOUNT_NOT_FOUND otherwise.
+      // That is another register's validation and this unit does not relax it, so the witness names the same
+      // account in both registers and the split is recorded as a finding instead.
+      const mirrored = await api(page, "POST", `/api/projects/${PROJECT}/p6/cost-accounts`, {
+        account_id: copyAccount.account_id,
+        name: copyAccount.name,
+      });
+      assert(
+        mirrored.status === 200,
+        `p6 cost-account mirror ${mirrored.status} ${JSON.stringify(mirrored.body)}`,
+      );
       const pointed = await setProjectDefault(copyAccount.account_id);
       assert(pointed.default_cost_account_id === copyAccount.account_id, `project pointer ${JSON.stringify(pointed)}`);
       const usage = await api(page, "GET", costUrl(`/accounts/${encodeURIComponent(copyAccount.account_id)}/usage`));

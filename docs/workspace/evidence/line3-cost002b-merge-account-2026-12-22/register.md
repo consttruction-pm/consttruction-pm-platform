@@ -151,6 +151,30 @@ Shipped on top of 15:
   belong to their own registers' optimistic concurrency; bumping them from a cost merge would either
   desync a legitimate stale write or silently accept one.
 
+### The second witness run — the pointer validates against a third surface
+
+Run `50972117010` on `f07ea921f` came back `verdict=RED status=failed scenarios=13 pass=12 fail=1` again.
+Act 1 passed: the marker rode the merge and the notice named the survivor. Act 2 could not set the pointer it
+exists to refuse: `ASSERTION_FAILED: project default "E2E-CA-MXY7EQ1Y-CONC-COPY-AO9A" -> 400
+{"code":"PROJECT_DEFAULT_COST_ACCOUNT_NOT_FOUND"}`.
+
+The reason is a third cost-account surface. `update_project` validates `default_cost_account_id` through
+`p6_cost_account_repository.cost_account_exists` (`application/project_lifecycle.py:1275-1289` →
+`p6_cost_account_repository.py:144-158`), which reads `p6_cost_account` keyed by
+`(tenant_id, project_id, project_revision, account_id)` - not the `project_cost_account` rows the Expenses
+window writes. An account created only in the Expenses register cannot become the project default. Probed on a
+fresh preview runtime, both halves: that PATCH returns 400 for a register-only id, and after
+`POST /api/projects/preview-rps-01/p6/cost-accounts` mirrors the same id into the master the PATCH returns 200
+with `usage` answering `is_project_default: true` beside `is_register_default: true`.
+
+Decision, Help being silent: the validation stays. It belongs to the P6 master, and this unit's transaction
+does not rewrite another register's guard. Scenario 13 now names the account in both registers before it
+exercises the refusal, with the citations above in the comment so the reader can see what was worked around
+rather than fixed. Rehearsed at the HTTP level first - mirror, pointer set, both writes 409
+`COST_ACCOUNT_IS_PROJECT_DEFAULT`, the row at its own revision, Help's Clear storing `''`, the unblocked merge
+moving `{'expenses': 1, 'default_marker': 1}`, the survivor left as the register's only default, phantom usage
+404.
+
 ## Witnesses and numbers
 
 | Layer | Result |
@@ -160,7 +184,7 @@ Shipped on top of 15:
 | Mutants | 9 spliced (4 in 15, 5 in 15b), 9 restored byte-identically, `git status` clean afterwards |
 | client | `apps/web/src/workspace-expenses.test.ts` 20 passed / 0 failed (4 new across both passes) |
 | typecheck | `tsc --noEmit` - no error of its own on either changed file (worktree has no `node_modules`, so the `@types/node` module errors remain) |
-| browser harness | `expenses-v26.mjs` +scenario 13 (rewritten in 15b), `node --check` clean, `node --test e2e/harness-selectors.test.mjs` 13 passed; CI verdict recorded below |
+| browser harness | `expenses-v26.mjs` +scenario 13 (rewritten in 15b, act 2 given the master mirror above), `node --check` clean, `node --test e2e/harness-selectors.test.mjs` 13 passed; two CI verdicts recorded below and a third on the fixed head |
 | matrix | row COST-002 (line 93) status cell rewritten twice + section 2.1 rows 141 (15b) and 142 (15); `tests/test_matrix_row_shape.py` 7 passed |
 
 Mutation controls (each clause has to be load-bearing):
@@ -182,22 +206,34 @@ The client's post-merge register read has its own neuter: with `await reloadExpe
 
 ## Not claimed
 
-The browser figure at the time of the 15 commit: `line5-browser-witness.yml` is `workflow_dispatch`-only, so
-the first dispatch on `4dd013769` is what settled scenario 13, and it came back red on the conflated default
-case (recorded in 15b above). Local browser runs remain impossible in this worktree (~1.9 GB free RAM against
-the harness's ~2.5 GB gate).
+No local browser run: `line5-browser-witness.yml` is `workflow_dispatch`-only and this worktree has ~1.9 GB
+free RAM against the harness's ~2.5 GB gate, so every scenario-13 figure below is a CI verdict.
 
-BROWSER_VERDICT_LINE
+- `50960696054` on `4dd013769` - `verdict=RED status=failed scenarios=13 pass=12 fail=1`,
+  `ASSERTION_FAILED: default merge status 200` (the conflated default case; answered by 15b above).
+- `50972117010` on `f07ea921f` - `verdict=RED status=failed scenarios=13 pass=12 fail=1`,
+  `ASSERTION_FAILED: project default "E2E-CA-MXY7EQ1Y-CONC-COPY-AO9A" -> 400
+  PROJECT_DEFAULT_COST_ACCOUNT_NOT_FOUND` (answered by the master mirror above).
+- THIRD_RUN_VERDICT_LINE
 
 Still open for COST-002 after this unit: expense-to-budget-line links, cost periodization and derived
-variance (unit 14's spending plan is the input side of those), Postgres mirror of cost facts, and Help's
+variance (unit 14's spending plan is the input side of those), Postgres mirror of cost facts, Help's
 enterprise-level cost-account maintenance (`:13974` says *Enterprise, Cost Accounts*; CUBI's register is
-project-scoped by design).
+project-scoped by design), and the three-surface reconciliation the second witness run exposed. Help describes
+one list of cost accounts; CUBI stores it in `project_cost_account` (the Expenses register, which holds the
+Default marker and the hierarchy), in `p6_cost_account` (the per-revision master the project pointer is
+validated against), and as one field on the project record. The two lists do not know about each other: a
+merged-away register row leaves its `p6_cost_account` twin behind - probed on a fresh runtime, the master still
+listed the retired id while the register was down to one account - and the pointer accepts only ids the master
+has. Unit 16 inherits the client half of that: a pointer id absent from the Expenses register must mean **no
+prefill**, not a phantom suggestion in the new-expense Cost Account select.
 
 ## Pointers
 
 - Code: `src/construction_pm/cost_persistence.py`, `cost_expense_store.py`, `cost_application.py`,
   `cost_api.py`, `http/project_lifecycle_routes.py`, `apps/web/src/workspace-expenses.ts`
+- Read for the pointer's own register: `application/project_lifecycle.py:1275-1289`,
+  `p6_cost_account_repository.py:144-158`
 - Tests: `tests/test_cost_expense_store.py`, `tests/test_cost_sqlite_store.py`,
   `tests/test_cost_http_routes.py`, `tests/test_preview_cost_register.py`,
   `apps/web/src/workspace-expenses.test.ts`, `apps/web/e2e/expenses-v26.mjs`
