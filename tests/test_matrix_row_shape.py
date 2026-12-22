@@ -17,10 +17,17 @@ fixes the cell count for every row until a blank line ends the table. That gives
 six cells, a section 2.1 evidence row four cells, and the generated witness-reach table seven cells,
 across all eight tables, with no exception list and no row-count constant in this instrument.
 
-Four of the six tests are controls on the instrument itself, because a gate that cannot fail is worse
-than no gate: a planted unclosed row must be reported, an escaped pipe inside a cell must not be, the
-repair path must close an unclosed row while leaving a genuinely too-wide row alone, and a well-shaped
-row planted above its own separator must be caught by the placement check rather than the cell count.
+That derivation is also why cell counting alone cannot see a misplaced row. Landed #2678 appended its
+THR-001a row between the `| Date | ID | New status | Evidence |` header and the `|---|---|---|---|`
+delimiter. A GitHub-Flavoured-Markdown reader stops the header block at the first line that is not the
+delimiter, so it renders the header, the THR-001a row as ordinary paragraph text, and a bodyless table.
+This instrument reads the same lines as `expected is None` - no separator has been seen yet - and skips
+them, which is why the shape gate stayed green on that tree. The placement tests below close that hole:
+the second line of every row block must be its delimiter.
+
+Three of the four original tests are controls on the instrument itself, because a gate that cannot fail is
+worse than no gate: a planted unclosed row must be reported, an escaped pipe inside a cell must not be, and
+the repair path must close an unclosed row while leaving a genuinely too-wide row alone.
 """
 
 import pathlib
@@ -59,6 +66,28 @@ def census(lines):
     return tables, violations
 
 
+def table_starts(lines) -> list[int]:
+    """1-based line numbers of the first line of every contiguous block of row lines."""
+    starts: list[int] = []
+    previous = False
+    for number, line in enumerate(lines, start=1):
+        is_row = line.strip().startswith("|")
+        if is_row and not previous:
+            starts.append(number)
+        previous = is_row
+    return starts
+
+
+def misplaced_delimiters(lines) -> list[tuple[int, str, str]]:
+    """Row blocks whose second line is not a delimiter: (block line, that line, the one after)."""
+    bad: list[tuple[int, str, str]] = []
+    for number in table_starts(lines):
+        following = lines[number] if number < len(lines) else ""
+        if not SEPARATOR.match(following.strip()):
+            bad.append((number, lines[number - 1], following))
+    return bad
+
+
 def _matrix_lines() -> list[str]:
     assert MATRIX.is_file(), (
         "the matrix under test was not found at %s - this checkout at %s does not carry it, so a"
@@ -93,58 +122,6 @@ def test_instrument_reports_a_planted_short_row() -> None:
     assert (number, expected, actual) == (4, 4, 3), violations
 
 
-def tables(lines):
-    """Each maximal run of pipe-initial lines, as (start_line_number, rows)."""
-    found: list[tuple[int, list[str]]] = []
-    run: list[str] = []
-    for number, line in enumerate(lines, start=1):
-        if line.strip().startswith("|"):
-            if not run:
-                found.append((number, run))
-            run.append(line)
-        elif run:
-            run = []
-    return found
-
-
-def header_positions(lines):
-    """Tables whose separator is not the line under their header.
-
-    Markdown renders no row that sits between a header and its separator, and a reader that counts
-    rows from `header + 2` silently skips it - the exact shape defect the 2026-12-22 THR-001a row
-    landed with in section 2.1. Cell counts alone cannot see it, because the row is well-shaped.
-    """
-    misplaced = []
-    for number, rows in tables(lines):
-        if len(rows) < 2 or SEPARATOR.match(rows[0].strip()):
-            continue  # a separator-first table is the rendered form; nothing to check
-        if not SEPARATOR.match(rows[1].strip()):
-            misplaced.append((number + 1, rows[1]))
-    return misplaced
-
-
-def test_matrix_tables_put_their_separator_under_their_header() -> None:
-    misplaced = header_positions(_matrix_lines())
-    detail = "; ".join("line %d is %s" % (n, text[:60]) for n, text in misplaced[:4])
-    assert not misplaced, "%d table row(s) sit above their own separator - %s" % (len(misplaced), detail)
-
-
-def test_header_check_reports_a_row_inserted_above_the_separator() -> None:
-    """Negative control for the placement check: the landed defect must be named, not passed."""
-    planted = [
-        "| Date | ID | New status | Evidence |",
-        "| 2026-12-22 | X-006 | WIRED_WRITE | inserted above the separator |",
-        "|---|---|---|---|",
-        "| 2026-12-21 | X-007 | WIRED_WRITE | a row in its place |",
-    ]
-    hits = header_positions(planted)
-    assert len(hits) == 1, hits
-    number, _ = hits[0]
-    assert number == 2, hits
-    _, violations = census(planted)
-    assert violations == [], "the planted row is well-shaped, so only the placement check can see it"
-
-
 def test_escaped_pipe_inside_a_cell_is_not_a_boundary() -> None:
     """Precision control: a row that quotes a pipe must not be counted as too wide."""
     planted = [
@@ -174,3 +151,53 @@ def test_repair_only_closes_an_unclosed_last_cell() -> None:
     assert fixed == 1, fixed
     _, remaining = census(lines)
     assert len(remaining) == 1 and remaining[0][0] == 4, remaining
+
+
+def test_every_row_block_starts_with_its_delimiter() -> None:
+    """A table's body may not begin above the delimiter row.
+
+    GFM ends the header block at the first line after the header that is not the delimiter, so a row
+    written between the two is not a row at all - the reader shows it as prose and the table has no
+    body. The matrix is append-only and newest-first, and its append point is directly below the
+    delimiter, so this is the shape every one of its tables has always had apart from the #2678 row.
+    """
+    bad = misplaced_delimiters(_matrix_lines())
+    detail = "; ".join(
+        "line %d starts a block with %s and its second line is %s"
+        % (n, head[:60], nxt[:60] if nxt.strip() else "<end of file>")
+        for n, head, nxt in bad[:6]
+    )
+    assert not bad, "%d row block(s) have no delimiter on their second line - %s" % (len(bad), detail)
+
+
+def test_instrument_reports_a_row_written_above_the_delimiter() -> None:
+    """Negative control: the exact #2678 shape must be caught, and the shape gate alone does not catch it."""
+    planted = [
+        "| Date | ID | New status | Evidence |",
+        "| 2026-12-21 | THR-001a | WIRED_WRITE | the row landed above the delimiter |",
+        "|---|---|---|---|",
+        "| 2026-12-21 | X-006 | WIRED_WRITE | a body row |",
+    ]
+    tables, shape_violations = census(planted)
+    assert shape_violations == [], "the shape gate is not what this test is about"
+    bad = misplaced_delimiters(planted)
+    assert len(bad) == 1, bad
+    number, head, following = bad[0]
+    assert (number, head.startswith("| Date"), "THR-001a" in following) == (1, True, True), bad
+
+
+def test_a_well_formed_block_and_a_blank_line_are_not_reported() -> None:
+    """Precision control: the rule is about the block start, not about pipes appearing near a delimiter."""
+    planted = [
+        "| Date | ID | New status | Evidence |",
+        "|---|---|---|---|",
+        "| 2026-12-21 | X-007 | WIRED_WRITE | body row |",
+        "",
+        "some prose between tables",
+        "",
+        "| Harness | Scenarios |",
+        "|---|---|",
+        "| thresholds-v26 | 17 |",
+    ]
+    assert misplaced_delimiters(planted) == [], misplaced_delimiters(planted)
+    assert table_starts(planted) == [1, 7], table_starts(planted)
