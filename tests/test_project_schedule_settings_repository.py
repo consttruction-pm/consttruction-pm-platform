@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import date, datetime, timezone
+import json
 import sqlite3
 
 import pytest
@@ -12,6 +13,8 @@ from construction_pm.project_schedule_settings_repository import (
     ProjectScheduleSettingsPersistenceError,
     PostgresProjectScheduleSettingsRepository,
     SQLiteProjectScheduleSettingsRepository,
+    _from_payload,
+    _payload,
 )
 from construction_pm.scheduling.authoritative_schedule import AuthoritativeScheduleMode
 from construction_pm.scheduling.calendar_context import CalendarReference, RelationshipLagCalendar
@@ -239,3 +242,81 @@ def test_postgres_project_schedule_settings_round_trip(postgres_dsn):
         connection.execute("DELETE FROM project_schedule_settings WHERE tenant_id=%s AND project_id=%s", ("T-1", "P-1"))
         connection.commit()
         connection.close()
+
+
+def test_the_calculations_link_option_round_trips_and_defaults_unmarked():
+    """Help Ch.16 printed p.13 of 79 states the checkbox; the record is what remembers it.
+
+    The default is the unmarked box rather than a guess, and because the option lives on the
+    settings record it travels with the project, not with one window's request (audit decision
+    D6).
+    """
+
+    connection = sqlite3.connect(":memory:")
+    repo = SQLiteProjectScheduleSettingsRepository(connection)
+
+    assert date_settings().link_planned_and_at_completion is False
+    off = repo.save(date_settings(), expected_revision=0)
+    assert off.link_planned_and_at_completion is False
+
+    on = repo.save(
+        replace(date_settings(), link_planned_and_at_completion=True),
+        expected_revision=off.record_revision,
+    )
+    assert on.link_planned_and_at_completion is True
+    assert repo.get(scope()).link_planned_and_at_completion is True
+    # The stored payload states the field, so a reader outside this class sees it too.
+    row = connection.execute(
+        "SELECT canonical_payload FROM project_schedule_settings"
+    ).fetchone()[0]
+    assert json.loads(row)["link_planned_and_at_completion"] is True
+
+
+def test_a_record_written_before_the_option_existed_reads_as_unmarked():
+    """No migration rewrites history: a schema_version 1 payload is Help's unmarked box.
+
+    Refusing it would lock every project that stored settings before this option existed out
+    of its own schedule window, and the option's absence is exactly the state pages.txt:39734
+    describes for a checkbox nobody marked.
+    """
+
+    payload = _payload(date_settings())
+    del payload["link_planned_and_at_completion"]
+    payload["schema_version"] = 1
+    legacy = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+    loaded = _from_payload(scope(), legacy, record_revision=1)
+
+    assert loaded.link_planned_and_at_completion is False
+    assert loaded.scope == scope()
+    assert loaded.project_leveling_priority == 23
+
+
+def test_a_current_record_that_omits_the_option_is_a_truncated_write():
+    """Version 2 always writes the key, so a v2 payload without it is damage, not age."""
+
+    payload = _payload(date_settings())
+    del payload["link_planned_and_at_completion"]
+    raw = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+    with pytest.raises(ProjectScheduleSettingsPersistenceError) as refused:
+        _from_payload(scope(), raw, record_revision=1)
+
+    assert "INVALID_STORED_SETTINGS_PAYLOAD" in str(refused.value)
+
+
+def test_a_foreign_link_value_is_refused_by_validation_and_by_the_stored_payload():
+    """The box has two states; a string, a number or null is a contract mistake either way."""
+
+    with pytest.raises(ProjectScheduleSettingsPersistenceError) as refused:
+        replace(date_settings(), link_planned_and_at_completion="yes").validate()
+    assert "INVALID_LINK_PLANNED_AND_AT_COMPLETION" in str(refused.value)
+
+    payload = _payload(date_settings())
+    payload["link_planned_and_at_completion"] = "yes"
+    raw = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    with pytest.raises(ProjectScheduleSettingsPersistenceError) as stored:
+        _from_payload(scope(), raw, record_revision=1)
+    # A damaged record reports the payload it damaged, the way every other field in this
+    # decoder does; the field-named code above is what a caller writing the setting hears.
+    assert "INVALID_STORED_SETTINGS_PAYLOAD" in str(stored.value)

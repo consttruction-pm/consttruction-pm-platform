@@ -101,6 +101,14 @@ export type ScheduleSettingsDTO = {
   project_finish: string | null;
   schedule_options: Record<string, unknown>;
   project_leveling_priority: number;
+  /**
+   * The Calculations-tab checkbox Help v26 Ch.16 describes (engineering-v26
+   * pages.txt:39727-39736): "When this option is checked, Budgeted or Planned,
+   * Remaining, and At Completion values are set to equal for not started
+   * activities." It is a project fact, so the panel that owns Project Details
+   * is the one that edits it.
+   */
+  link_planned_and_at_completion: boolean;
 };
 
 type SessionInfo = { session_id: string; user_id: string; tenant_id: string; roles: string[] };
@@ -785,6 +793,9 @@ const LABELS = {
     runIntro: "Publish an immutable snapshot from saved project data, then request results from the authoritative schedule service.",
     calendarId: "Project calendar ID", calendarVersion: "Calendar version", chooseCalendar: "Choose an existing project calendar", calendarLoadError: "Could not load project calendars; enter an existing calendar ID and version.", calendarSystem: "Calendar date system",
     start: "Project start", finish: "Project finish (optional)", mode: "Calculation mode", priority: "Project leveling priority",
+    calculations: "Calculations",
+    linkPlanned: "Link Planned or Budget and At Completion for not started activities",
+    linkPlannedHint: "While marked, the Resource Analysis future periods keep Planned and Remaining equal for a not started activity; unmark it to plan the two series independently.",
     jalaliDateHint: "Type a Jalali date, for example ۱۴۰۵/۰۷/۱۵. It is stored as the canonical Gregorian date.",
     save: "Save settings", calculate: "Calculate and show results", saved: "Settings saved.", saving: "Saving…",
     running: "Publishing snapshot and retrieving results…", needSession: "An active sign-in is required.",
@@ -824,6 +835,9 @@ const LABELS = {
     runIntro: "از داده‌های ذخیره‌شده یک تصویر تغییرناپذیر ایجاد می‌شود و سپس نتیجه از سرویس اصلی زمان‌بندی دریافت می‌شود.",
     calendarId: "شناسهٔ تقویم پروژه", calendarVersion: "نسخهٔ تقویم", chooseCalendar: "انتخاب تقویم ثبت‌شدهٔ پروژه", calendarLoadError: "فهرست تقویم‌ها دریافت نشد؛ شناسه و نسخهٔ موجود را وارد کنید.", calendarSystem: "سیستم تاریخ تقویم",
     start: "شروع پروژه", finish: "پایان پروژه (اختیاری)", mode: "روش محاسبه", priority: "اولویت تسطیح منابع پروژه",
+    calculations: "محاسبات",
+    linkPlanned: "پیوند بودجه‌ای/برنامه‌ای با زمان‌اتمام برای فعالیت‌های شروع‌نشده",
+    linkPlannedHint: "تا این گزینه علامت دارد، دوره‌های آیندهٔ تحلیل منابع برای فعالیت شروع‌نشده برنامه‌ای و باقی‌مانده را برابر نگه می‌دارد؛ برای برنامه‌ریزی مستقل این دو، علامت را بردارید.",
     jalaliDateHint: "تاریخ شمسی را مانند ۱۴۰۵/۰۷/۱۵ وارد کنید؛ به‌صورت تاریخ میلادی استاندارد ذخیره می‌شود.",
     save: "ذخیرهٔ تنظیمات", calculate: "محاسبه و نمایش نتیجه", saved: "تنظیمات ذخیره شد.", saving: "در حال ذخیره…",
     running: "در حال انتشار تصویر و دریافت نتیجه…", needSession: "ورود معتبر به سامانه لازم است.",
@@ -1127,6 +1141,11 @@ async function mountSettingsPanel(
     project_start: String(draft?.project_start ?? saved?.project_start ?? localDateString()),
     project_finish: String(draft?.project_finish ?? saved?.project_finish ?? ""),
     project_leveling_priority: Number(draft?.project_leveling_priority ?? saved?.project_leveling_priority ?? 10),
+    // A draft keeps an unchecking that has not been saved yet; with no draft the
+    // stored project fact is what the checkbox shows.
+    link_planned_and_at_completion: draft && Object.hasOwn(draft, "link_planned_and_at_completion")
+      ? draft.link_planned_and_at_completion === "true"
+      : Boolean(saved?.link_planned_and_at_completion),
     schedule_options: {
       ...defaultOptions,
       ...(saved?.schedule_options ?? {}),
@@ -1178,6 +1197,9 @@ async function mountSettingsPanel(
       ${dateField("project_start", initial.project_start, true)}
       ${dateField("project_finish", initial.project_finish, false)}
       <label class="cp-schedule-option"><span>${safe(labels.priority)}</span><input required name="project_leveling_priority" type="number" min="1" max="100" step="1" value="${initial.project_leveling_priority}" /></label>
+      <h3 class="cp-schedule-options-subtitle">${safe(labels.calculations)}</h3>
+      <label class="cp-schedule-option"><span>${safe(labels.linkPlanned)}</span><input name="link_planned_and_at_completion" type="checkbox" data-schedule-link ${initial.link_planned_and_at_completion ? "checked" : ""} /></label>
+      <p class="cp-muted" data-schedule-link-hint>${safe(labels.linkPlannedHint)}</p>
       ${controls ? `<h3 class="cp-schedule-options-subtitle">${safe(locale === "fa" ? "گزینه‌های هستهٔ محاسبه" : "Calculation engine options")}</h3><div class="cp-schedule-options-grid">${controls}</div>` : ""}
       <div class="cp-schedule-actions"><button type="submit">${safe(labels.save)}</button><span role="status" data-settings-status></span></div>
     </form>
@@ -1188,6 +1210,7 @@ async function mountSettingsPanel(
   const finishInput = form?.elements.namedItem("project_finish") as HTMLInputElement | null;
   const calendarRefInput = form?.elements.namedItem("calendar_ref") as HTMLSelectElement | null;
   const calendarSystemInput = form?.elements.namedItem("calendar_system") as HTMLSelectElement | null;
+  const linkInput = form?.elements.namedItem("link_planned_and_at_completion") as HTMLInputElement | null;
   const recordIso = (input: HTMLInputElement) => {
     if (input.dataset.dateSystem === "jalali") {
       // An unparsable entry must not leave the previously valid ISO value
@@ -1244,6 +1267,9 @@ async function mountSettingsPanel(
       recordIso(input);
       nextDraft[input.name] = input.dataset.iso || input.value;
     }
+    // An unchecked checkbox is absent from FormData, which would make an unchecking
+    // invisible to the draft and resurrect the stored mark on the next repaint.
+    if (linkInput) nextDraft.link_planned_and_at_completion = String(linkInput.checked);
     for (const schema of catalog?.schedule_options_schema ?? []) {
       const control = form.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[data-option="${schema.name}"]`);
       if (!control) continue;
@@ -1329,6 +1355,9 @@ async function mountSettingsPanel(
         project_finish: readDate("project_finish", false),
         schedule_options: scheduleOptions,
         project_leveling_priority: Number(data.get("project_leveling_priority") ?? 10),
+        // The panel that owns the Calculations tab is the one allowed to write it, and
+        // it writes the box's real state rather than a guess, so unmarking persists.
+        link_planned_and_at_completion: linkInput ? linkInput.checked : Boolean(saved?.link_planned_and_at_completion),
       };
       const result = await transport.post<typeof request, ScheduleSettingsDTO>(path, request, context, crypto.randomUUID());
       if (!result.ok) {
@@ -1340,6 +1369,7 @@ async function mountSettingsPanel(
       if (revisionField) revisionField.value = String(saved.record_revision);
       if (modeInput) modeInput.value = saved.mode;
       if (calendarSystemInput) calendarSystemInput.value = saved.project_calendar.system;
+      if (linkInput) linkInput.checked = Boolean(saved.link_planned_and_at_completion);
       if (startInput) startInput.dataset.iso = saved.project_start;
       if (finishInput) finishInput.dataset.iso = saved.project_finish ?? "";
       syncDateTypes();
