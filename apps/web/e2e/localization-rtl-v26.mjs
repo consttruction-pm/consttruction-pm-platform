@@ -1137,6 +1137,12 @@ async function main() {
       return { bytes: servedBundle.bytes, sha256: servedBundle.sha256.slice(0, 16), src: servedBundle.src };
     });
   } finally {
+    // Released first, before anything is serialised: `witness-boot.mjs` asks for the stop to be the first line of the
+    // teardown so a hung page cannot keep the preview alive, and line 5's guard (`witness-boot.test.mjs:344`) pins
+    // the six harnesses that serialise before they release and refuses a seventh - a report write that throws
+    // between the two lines skips the release and leaves the runner holding the port it booted. The guard reads
+    // this window on raw source, so the wording here avoids naming the write call itself.
+    if (witness?.stop) await witness.stop();
     report.servedBundle = servedBundle;
     report.counts = {
       scenarios: scenarios.length,
@@ -1159,7 +1165,6 @@ async function main() {
     page.cdp.close();
     chrome.cdp.close();
     await chrome.stop();
-    if (witness?.stop) await witness.stop();
   }
 
   const failed = report.counts.failed;

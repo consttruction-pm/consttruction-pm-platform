@@ -171,10 +171,12 @@ UNWITNESSABLE_BASELINE = [
 # read, because brace-matching a JS object literal across 131 harnesses is the kind of rule that starts failing on
 # formatting rather than on substance.
 #
-# Conversion is five lines - `ensurePreview` before `launchChrome`, `stampWitnessReport` in the finally,
-# `witness?.stop` after the browser closes - and it belongs to whichever line authored the harness, which is why
-# this is a pinned set and not a fix list. `localization-rtl-v26` left it in this unit; delete a name here in the
-# same PR that boots it.
+# Conversion is five lines - `ensurePreview` before `launchChrome`, `witness?.stop` as the first statement of the
+# finally, `stampWitnessReport` before the artifact is serialised - and it belongs to whichever line authored the
+# harness, which is why this is a pinned set and not a fix list. The release order is not a style point:
+# `apps/web/e2e/witness-boot.test.mjs` pins the six harnesses that serialise before they release and refuses a
+# seventh, because a write that throws between the two lines leaves the runner holding the port it booted.
+# `localization-rtl-v26` left this set in this unit; delete a name here in the same PR that boots it.
 UNBOOTABLE_BASELINE = [
     "account-password-v26",
     "activity-udf-values-v26",
@@ -475,6 +477,12 @@ def test_localization_rtl_v26_boots_before_it_launches_and_stamps_before_it_writ
         " whether the walk passed"
     )
     assert "witness?.stop" in source, "a runtime this harness booted has to be stopped on the way out"
+    teardown = source[source.rindex("} finally {"):]
+    assert teardown.index("witness.stop()") < teardown.index("stampWitnessReport("), (
+        "the preview has to be released before the artifact is serialised: a write that throws between the two lines"
+        " skips the release and leaves the runner holding the port, which is why line 5's guard pins the six"
+        " harnesses that already write first and refuses a seventh"
+    )
 
 
 def test_a_harness_that_neither_boots_nor_imports_the_boot_is_reported() -> None:
