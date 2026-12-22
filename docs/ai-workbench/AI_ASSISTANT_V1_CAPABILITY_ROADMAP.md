@@ -1915,3 +1915,50 @@ through and never derives a number; the merged tree re-ran every leg below to pr
   not touch: `cost.*` writes ~0.5, `risk.create` + `risk.update` ~0.75, `decision.*` ~0.75. `project.read` and
   `import.*` stay out of the sum — one waits on a canonical project read service this line does not have, the
   other on an engine.
+
+### CI finding on `70387fee0`, and the gate that missed it
+
+The census armed on that head reported **5** green rows and three red ones — `test (3.11)`, `test (3.12)` and
+`test (3.13)`, one workflow run (51044008861) with one failing statement in each:
+`tests/test_ai_action_schedule_tools.py::test_the_preview_composition_registers_the_comparison_read`, at
+`1 failed, 12236 passed, 27 skipped` (1089.13s, 1121.72s, 611.29s). That test pins the whole booted preview
+catalog — the count assertion sat at `tests/test_ai_action_schedule_tools.py:774` — and it is the only assertion
+on the tree that counts the composition instead of naming an id, which is precisely what this family's mount
+changes. The set it printed was the **63** the record above already carries, and the failure was reproduced
+locally before anything was edited (`1 failed in 52.82s`). The pin moved in `13bec659a`, where the comment now
+says the number snapshots the whole catalog and is bumped by whichever family adds an id while the schedule
+family's own claim stays the presence assertion above it. Nothing else on the tree pins a composition total: the
+capability-registration set (`tests/test_qoder_capability_registration.py:117-121`) is read over three tools the
+test builds by hand at `:105-109`, the risk tests derive theirs from `RISK_TOOL_NAMES`
+(`tests/test_ai_action_risk_tools.py:223`, with `:930` and `:1058` as subset reads), the deployed wiring test
+counts how often one id appears rather than the catalog
+(`tests/architecture/test_production_runtime_cost_wiring.py:342`), and the document family reads a subset
+(`tests/test_ai_action_document_tools.py:758`).
+
+The gate above did not run that file — the merged leg was cost tools, language engine, registry and
+`tests/architecture` — so the red was the gate's blind spot rather than a product defect, and the gate is wider
+now. `origin/main` moved twice while CI ran (`cc22f619d`, then `803dbd60a`, COV-02's help-parity TSVs and the
+acceptance matrix), and the branch carries that merge as `8e1b58fc1` with **no** conflicted file. The merge's
+paths are documentation-only, so the re-run targets what can actually read them. Every leg below exit 0 on
+`8e1b58fc1`, per leg and never summed: schedule family **52** in 60.00s (the CI red, now a named leg),
+help-parity proof drift **12** in 4.03s, the four doc-artefact readers **62** in 14.55s, cost unit **28** in
+28.64s, cost wiring **17** in 72.20s, registry **8** in 27.13s, plugin package **22** in 60.30s, MCP composition
+**22** in 97.56s, and the widened merged gate — cost tools, language engine, registry, `tests/architecture` and
+the schedule family — **644** in 1334.83s (1354.5s wall), which is the earlier 592 plus the 52 the
+schedule file contributes, so the two runs differ by exactly the leg that was missing. The instruments were
+re-run rather than quoted: the connector boots **55** and its id census prints **55** names, the preview boots
+**63** with `cost.read` appearing exactly once and `runtime.cost_api` an instance of `CostAPI`, and the
+published anchor sweep prints `REF=HEAD` → `checked 64 drift 0 [] from working tree []` and `REF=origin/main` →
+`checked 64 drift 0 [] from working tree ['ai_action_cost_tools.py']`, both at exit 0. The preview census was
+re-run a second way by accident worth recording: the same script with `CUBI_AI_ACTIONS_ENABLED` unset in the
+shell prints **31** ids, `cost.read count 0` and no `cost_api` attribute at all, which is the flag gate gap 6
+names rather than a drift in this family.
+
+One prose coordinate the same pass corrected. `INSTALL-AND-VERIFY.md` said the preview figure "the sentence
+above carried as 61 is **63** on the same slice", which folded two slices into one: `schedule.compare` took the
+catalog 61 → 62 on 2026-12-21 and this slice takes it 62 → 63. The sentence now says so. It is the same class of
+error the citation rule exists to catch — arithmetic written where history was meant.
+
+CI is re-armed on the head this commit produces, with the same census instrument whose red path is already
+proven: it exited 1 naming the three jobs above on `70387fee0` instead of reporting the green it later has to
+certify, so a `CI_CENSUS verdict=PASS` line is a state that instrument cannot reach by accident.

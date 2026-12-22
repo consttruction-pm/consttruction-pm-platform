@@ -80,7 +80,8 @@ A cost question is the exception, and the reason this page moved from 54 to **55
 `cost.read` mounts over the `CostAPI` this connector already composes for the risk tools' overrun
 figures (`mcp_server_cli.py:330`), so it needs nothing the transport lacks, and the first Table E id
 since the knowledge family to change the number an install sees. The preview figure the sentence above
-carried as 61 is **63** on the same slice.
+carried as 61 is **63** here, and it moved twice to get there: `schedule.compare` took the booted catalog
+61 → 62 on 2026-12-21 and `cost.read` takes it 62 → 63 on this slice.
 
 Re-run with:
 
