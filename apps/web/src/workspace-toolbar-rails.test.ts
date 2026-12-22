@@ -166,7 +166,7 @@ test("a command moves between families and between rails without duplication", (
   assert.equal(familiesForRail(config, "right").some((family) => family.id === "print"), false);
 });
 
-test("per-toolbar and global reset restore defaults while keeping custom definitions", () => {
+test("per-toolbar and global reset restore the predefined toolbars and leave custom ones alone", () => {
   let config = defaultToolbarConfig();
   config = setFamilyVisible(config, "print", false);
   config = setButtonVisible(config, "print", "print.print", false);
@@ -178,13 +178,20 @@ test("per-toolbar and global reset restore defaults while keeping custom definit
 
   const created = createCustomFamily(config, "My checks");
   config = moveButton(created.config, "print.print", "print", created.familyId, 0);
+  // The user hid the custom toolbar before resetting everything.
+  config = setFamilyVisible(config, created.familyId, false);
   config = resetAllToolbars(config);
   assert.equal(findToolbarFamily(config, "print")?.visible, true);
   assert.equal(findToolbarFamily(config, "schedule")?.rail, "right");
   const custom = findToolbarFamily(config, created.familyId);
   assert.ok(custom, "reset preserves the custom toolbar definition");
   assert.equal(custom?.custom, true);
-  assert.deepEqual(custom?.buttons, []);
+  // Help says a custom toolbar is not reset, so the button moved into it survives and the hidden state
+  // survives with it. Both assertions fail against the previous shape, which emptied and re-showed it.
+  assert.deepEqual(custom?.buttons.map((button) => button.id), ["print.print"],
+    "Reset All emptied a custom toolbar, which Help says it must not touch");
+  assert.equal(custom?.visible, false, "Reset All displayed a custom toolbar the user had hidden");
+  assert.equal(findToolbarFamily(config, "print")?.buttons.find((button) => button.id === "print.print")?.visible, true, "the predefined family did not come back with its own buttons");
   assert.equal(config.locked, false);
 
   config = renameCustomFamily(config, created.familyId, "Renamed");

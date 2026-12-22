@@ -516,6 +516,81 @@ this docs-only head does not run that job: the instrument is green on main itsel
 51029046806, job 157548053309, `# tests 10  # pass 10  # fail 0`) and re-runs on the next line-5
 PR that touches `apps/web/**` - the WB-01 landing row is booked in the table below.
 
+## CB-62a (2026-12-22): Reset All Toolbars stopped emptying the user's custom toolbar
+
+COV-02 found the shape and named it: `resetAllToolbars` restored the predefined families and then
+rewrote every custom family as `{ ...family, visible: true, buttons: [], separators: [], style: "icon" }`,
+and the suite did not merely tolerate that, it asserted it -
+`workspace-toolbar-rails.test.ts:184-187` required `custom.buttons` to deep-equal `[]`. Help says the
+opposite: "When you reset toolbars, only P6 Professional toolbars are reset, not custom ones"
+(`docs/reference/help/engineering-v26/pages.txt:2293-2295`, printed p.47). A custom toolbar is user
+content, so resetting everything deleted the user's work and displayed a toolbar they had hidden.
+
+`apps/web/src/workspace-toolbar-config.ts:492-505` now restores the predefined families from the registry
+default and returns the custom families it was given, untouched: buttons, separators, style, rail and
+whether the toolbar is displayed. Nothing else in the file changed, so the per-family reset
+(`resetFamily`, :472) keeps its own contract of restoring a family's default buttons while preserving rail
+and visible - the distinction Help draws between one toolbar and all of them.
+
+The unit row is `apps/web/src/workspace-toolbar-rails.test.ts:170-195`, and the two lines that carry this
+unit are :191 (`custom.buttons` keeps the button the user moved into the custom toolbar) and :193 (the
+hidden custom toolbar stays hidden). Both were falsified rather than trusted: with the pre-CB-62a body
+hand-planted back into the worktree, `node_modules/tsx/dist/cli.mjs --test
+src/workspace-toolbar-rails.test.ts` reports `tests 25  pass 24  fail 1` with
+`AssertionError: Reset All emptied a custom toolbar, which Help says it must not touch`, and the file was
+restored from HEAD (`git status --porcelain` empty, blob `416743422` unchanged).
+
+The browser observation is the 29th in `apps/web/e2e/toolbar-rails-v26.mjs`: :745 records "Reset All
+Toolbars restores the predefined toolbars and leaves a hidden custom toolbar alone", which clicks the rail
+overflow entry against the served preview and reads the rail back, so the claim is about what a user sees
+rather than what a reducer returns. It is witnessed in CI, not locally. Actions run 51091154847
+(`line5-browser-witness`) on the then head `e9f448e0c` reported `verdict=GREEN scenarios=29 pass=29 fail=0
+gitHead=e9f448e0c0643e90f6eac865dbca8fbbd9fe01b6`; the branch then moved onto main `a55495b2b`, which brought
+in other lines' `apps/web` changes, so the 29 were re-witnessed rather than inherited - Actions run
+51120027668 on `ffcdb1b49` reports `verdict=GREEN scenarios=29 pass=29 fail=0
+gitHead=ffcdb1b494c3900f9d3bc9b2842514fcd44e910a testedCodeSha=ffcdb1b49...`, finished
+2026-12-22T17:17:30.573Z with `exceptions`, `consoleErrors` and `apiFailures` all empty. The artifact from
+that second run is what register row 72 was scored from - `scenario-register-row-sync.mjs --only=toolbar-rails-v26
+--apply` rewrote the row to `VERIFIED 29 0 29+0-29` with the older 28-scenario claim kept as "Previously:",
+after its own control mode (`CB53_SYNC_CONTROL=1`) refused its 7 planted falsifications - a foreign gitHead,
+a hidden failed scenario, a zero-scenario artifact, a truncated row, nested history, a third-level
+"Previously:" stack and a broken clean
+runtime - while reporting the one escape it documents, that a re-score echoing itself and dropping the older
+claim would pass, which is why the rewritten row keeps its "Previously:" history. `line5-closure-census.mjs` then had its pin moved 28 -> 29 in the same PR and is GREEN, with
+`LINE5_CENSUS_CONTROL=1` refusing its 6 planted falsifications first.
+
+The 30 Chapter-2 rows whose evidence cell cited "records 28 observations" were re-pinned to 29, and the
+30 rows that named `51091154847`/`e9f448e0c` were re-pinned again to name the landing head, both by anchor
+script rather than by hand. Every `path:line` cite in those rows into a file this unit moved lines in was
+re-derived from the alignment of the scored head `58bc5f3a6` against this tree, and the check on that sweep
+is now a committed instrument: `docs/qa/tools/v26-help-parity-audit/cite-alignment-check.py` reports
+`rows_scanned=30 legs_checked=89 legs_moved=20 shape_changed_rows=1 bad=0`
+(`workspace-toolbar-config.ts:505/:523/:532` -> `:509/:527/:536`, the harness list in the `Customizing
+toolbars` row gaining `:710` -> `:769`), and `--plant` shows the same checker refusing a leg shifted by three
+lines and a range whose end was dropped. The one shape-changed row is row 178, whose evidence cell was
+rewritten rather than swept, so its four cites were read off `HEAD` line by line: `config.ts:492` is
+`resetAllToolbars`, `rails.test.ts:191`/`:193` are the two survival asserts, `toolbar-rails-v26.mjs:745` is
+the new `record()`, and `view.ts:707-709` is the `reset-rename` case that restores only the label. That row
+("Reset toolbars and menus to factory defaults") keeps PARTIAL: the menu half still has no menu customization
+to reset, and the per-icon Reset Help prints at pages.txt:2517 still restores only the label - CB-63.
+
+Gates on this tree, run from `apps/web`: `tsc --noEmit -p tsconfig.json` and `-p tsconfig.test.json` both
+clean, `src/workspace-toolbar-rails.test.ts` + `src/workspace-toolbars.test.ts` green at 29/29, and the five
+instrument legs green at 75/75 (32 of them `harness-selectors`). The branch was rebased onto main
+`ff1250e5f` (line 3's HS-002 harvest of 23 register rows and its 23 additions to
+`scenario-register-row-sync.mjs`'s harness list) and again onto `a55495b2b` (line 3's THR-002/DOC-002 matrix
+row, its row-91 delete-projects witness and line 2's ISSUE-002 D4). The second rebase touched this unit in
+one place: register row 72's neighbourhood, where both sides had rewritten the adjacent `thresholds-v26` row.
+It was resolved by row identity - main's `thresholds-v26` keeps its 17-scenario CI re-score and
+`toolbar-rails-v26` keeps CB-62a's 29 - and then re-witnessed on the result rather than claimed from the
+pre-rebase run, so `git diff --name-only ffcdb1b49 HEAD -- apps/web` being empty is the whole of the
+identity proof: the tree Actions booted a browser against is the tree this PR lands. The landing row is
+booked in the table below once the squash is read back.
+
+What CB-62a does not close: `Administrator Toolbar` first-run visibility against Help's "Displays by
+default?" column is CB-62b, and `defaultFamilyState`'s hard-coded `visible: true`
+(`workspace-toolbar-config.ts:85`) is untouched by this unit.
+
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
