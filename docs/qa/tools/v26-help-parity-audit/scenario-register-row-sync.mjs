@@ -192,6 +192,15 @@ const HARNESS = [
   // is that run - 51141562646 on 28124aae9, witnessed on the head the conversion landed on - and the row below is written from
   // its artifact rather than typed.
   "localization-rtl-v26",
+  // CB-62b (line 5): these two rails harnesses carried 2026-12-15 local evidence directories while CB-62b was
+  // changing the code under them - `dictionary-codes-v26.mjs` had to show its family first because Chapter 2 keeps
+  // Dictionaries and Publish off a first-run rail, and `admin-currencies-rail-v26.mjs` had to stop waiting on a
+  // hard-coded 127.0.0.1:4235 before Actions could run it at all (both of CB-34's earlier CI attempts died at
+  // `PREVIEW_DID_NOT_START: fetch failed`). Run 51187371611 on 8f6209617 witnesses all three rails harnesses from
+  // one plan, so both rows move onto the CI-judged path with the artifact as their evidence, and their counts stay
+  // 11 and 6 because neither unit added or removed a scenario body.
+  "dictionary-codes-v26",
+  "admin-currencies-rail-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 
