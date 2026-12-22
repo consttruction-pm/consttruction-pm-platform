@@ -244,16 +244,18 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    `cubi/project_select` with `revision_id`); without it the refusal is
    `GATEWAY_REVISION_REQUIRED`, which is correct behaviour but is a usability cliff for the plugin.
 5. **What Qoder discovers is the connector's surface, not the assistant's.** The connector now
-   registers 54 capabilities: the 26 `form_*` tools, `project.comparison`, the seven `report.*`
+   registers 55 capabilities: the 26 `form_*` tools, `project.comparison`, the seven `report.*`
    ids added when the report family was composed into `mcp_server_cli.main()`, the 13
    capability-family ids of
    [ASSISTANT_TOOL_REGISTRY.md Table E](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md)
    (`compliance.*`, `risk.*`, `coaching.*`, `procurement.*`, `team.*`), the three
    Work Products and Documents reads (`document.search`, `document.read`, `document.version`),
-   the central audit history read (`audit.read`) and the three knowledge corpus reads
-   (`knowledge.search`, `knowledge.read`, `knowledge.ask`) added 2026-12-20. The Update Progress and
+   the central audit history read (`audit.read`), the three knowledge corpus reads
+   (`knowledge.search`, `knowledge.read`, `knowledge.ask`) added 2026-12-20, and the cost roll-up read
+   (`cost.read`) added 2026-12-22 — the first Table E id since the knowledge family to reach this surface.
+   The Update Progress and
    Tracking reads (`progress.read`, `tracking.read`, added 2026-12-21) are **not** among them and the
-   connector still boots 54: `mcp_server_cli.main()` hands `build_ai_action_tools` no `progress`
+   connector booted 54 on that slice's tree: `mcp_server_cli.main()` hands `build_ai_action_tools` no `progress`
    keyword, because the connector has no lifecycle app to share a tracking object with and the run
    register it would read is the SQLite table the dialog owns. The
    [registry's gap 6](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md)
@@ -296,6 +298,16 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    `schedule.calculate` removed from the 21-id live set every one of the ten primary sentences answers
    `clarification`/`AMBIGUOUS` with no command, measured on 2026-12-22 over the same fixture the routing tests
    use.
+   `cost.read` (2026-12-22) moves all three of those figures by one, and is the reason this section can no
+   longer say that a Qoder session reaches none of the schedule or progress reads: `mcp_server_cli.py:330`
+   hands the builder `cost=CostReadDependencies(cost_api=connector_cost_api, ...)`, the very `CostAPI` this
+   connector had already composed for the risk tools' overrun figures — one object behind both doors, which
+   `test_the_connector_shares_its_risk_cost_api_with_the_assistant` reads out of the built registry. So the
+   boot goes **54 → 55** here, **62 → 63** on the preview (`preview/runtime.py:2909`), and the deployed
+   arithmetic **84 → 85** (`deployment/production_runtime.py:1848` builds `ai_cost_dependencies`, `:1949`
+   passes it as `cost`). What the connector still lacks is not an id but a witness: a cost question asked in a
+   Qoder session is answered on the store that transport boots on, not on the Postgres deployment, so the row
+   stays inside gap 2 of the registry rather than advancing on the strength of this page.
    Of the 47 registered
    before those reads, a `write`-level member discovers 44 — `form_publish`, `form_update` and
    `form_workflow` are withheld by the grant check — and a `read`-level member discovers 40; the
@@ -303,6 +315,10 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    to 51 of 54 and 47 of 54 by arithmetic only: all seven ride grants that both the `write` and the
    `read` bundle already carry (`_LEVEL_PERMISSIONS`, `knowledge.read` at
    [authorization.py:194 and :207](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/application/authorization.py#L194)).
+   `cost.read` rides the same two bundles for the same reason — its canonical permission is
+   `project.read` ([qoder_capability_registration.py:89](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/qoder_capability_registration.py#L89)),
+   which `authorization.py:192` and `:199` both carry — so this slice's arithmetic reads **52 of 55** and
+   **48 of 55**, and it is still arithmetic rather than a discovery run.
    The schedule, calendar and global-change tools — the remainder of
    Table D — still reach the native CUBI assistant and the production composition but not the connector, so a
    Qoder prompt cannot ask for `management.report` today even though the platform can run it.

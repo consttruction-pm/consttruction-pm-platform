@@ -1181,7 +1181,7 @@ so the slice adds no permission to any surface.
 - Canonical service: `P6ActivityMasterAPI` — `.list` for the `activity_page` mode and `.get` for
   `activity_row` — the same object the Activity Table surface and the three mutation tools use, built
   once per runtime and now handed to the registry as `activity_api`
-  (`production_runtime.py:1518`, `preview/runtime.py:2621`). The tool composes no second repository and
+  (`production_runtime.py:1518`, `preview/runtime.py:2626`). The tool composes no second repository and
   issues no SQL: the rows, the filter and the sort are the service's own.
 - Contract: `ai-action-activity-read.v1`; selectors `activity_id` plus
   `wbs_id/status/status_code/search/sort/direction/limit/offset`; `limit` default 25 and max 100,
