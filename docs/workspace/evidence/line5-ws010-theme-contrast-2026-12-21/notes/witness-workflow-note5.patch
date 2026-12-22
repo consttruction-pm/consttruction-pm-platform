@@ -1,0 +1,34 @@
+diff --git a/.github/workflows/line5-browser-witness.yml b/.github/workflows/line5-browser-witness.yml
+index fe2a45822..97a4e670a 100644
+--- a/.github/workflows/line5-browser-witness.yml
++++ b/.github/workflows/line5-browser-witness.yml
+@@ -58,6 +58,29 @@ on:
+         required: false
+         default: ""
+ 
++# Serialisation, stated because it is a shared property of this file rather than a line-5 detail.
++#
++# The group key is the dispatch ref, and a workflow_dispatch run can only be started from the default
++# branch, so every witness this platform dispatches lands in the SAME group:
++# line5-browser-witness-refs/heads/main. With cancel-in-progress: false a second dispatch therefore
++# queues behind the first instead of running beside it. That is deliberate:
++#   1. The witness is a real Chromium against the served full-stack preview. Two of them on one
++#      runner set contend for the memory this workflow exists to have enough of, and a witness that
++#      dies of contention reports a false red against the product it was sent to certify.
++#   2. The verdict is only worth what its head is worth: ci-witness-verdict.mjs requires
++#      gitHead === testedCodeSha === the expected sha, so a run that queues behind another line's run
++#      is still certifying the exact commit it was dispatched with. Queueing costs time, never
++#      correctness.
++#   3. Concurrency is what makes the dispatch cheap enough to use as a gate. If capacity ever needs
++#      to be spent in parallel, the change is to key the group on the sha input instead of the ref -
++#      one slot per commit, serialised only against re-dispatches of the same commit:
++#          group: line5-browser-witness-${{ inputs.sha || github.ref }}
++#      That is NOT done here, because it lets several full-stack previews run at once on shared
++#      runners, which is the failure mode the current group exists to prevent.
++#
++# Practical consequence for whoever dispatches: a dispatch from another line delays a line-5 witness,
++# and the delay is invisible in the PR (the run is pending, not failed). `gh run list
++# --workflow line5-browser-witness.yml` shows whose run is ahead; a pending queue is not a red.
+ concurrency:
+   group: line5-browser-witness-${{ github.ref }}
+   cancel-in-progress: false
