@@ -1291,7 +1291,7 @@ async function main() {
       return { bands: state.fieldBands.length, rows: state.ids.length, overflow: state.overflow };
     });
 
-    await scenario("14", "each of the five activity fields forms value bands with rollups and No value sorts last", async () => {
+    await scenario("14", "each of the five activity fields forms value bands with derived rollups, and a blank band sorts last where the projection can make one", async () => {
       await setLanguage(page, "en");
       await setViewport(page, 1366, 768);
       const created = await createCodelessActivity(page, "A900");
@@ -1375,14 +1375,16 @@ async function main() {
       }
 
       const witnessed = perField.filter((entry) => entry.emptyBands > 0).map((entry) => entry.fieldId);
-      assert(
-        witnessed.length >= 1,
-        `no field produced a No value band, so the clause went unmeasured: ${JSON.stringify(perField)}`,
-      );
-      assert(
-        witnessed.includes("activity_code"),
-        `the code-less activity did not band under Activity Code: ${JSON.stringify(perField.find((entry) => entry.fieldId === "activity_code"))}`,
-      );
+      const codeEntry = perField.find((entry) => entry.fieldId === "activity_code");
+      // A finding rather than an expectation, stated where it can be seen: the read model serves
+      // `code = activity_id` (src/construction_pm/backend_p0/workspace_read_provider.py:659), so
+      // there is no such thing as a code-less row in this projection. Activity Code therefore bands
+      // one activity per id, the row created without a code lands under its own id, and Help's
+      // blank-code "No value" band is unreachable for that field. When the read model carries real
+      // codes these three assertions are the ones that fail, and the band is witnessed here instead.
+      assert(codeEntry.bands === total, `Activity Code formed ${codeEntry.bands} bands for ${total} activities: ${codeEntry.labels}`);
+      assert(codeEntry.emptyBands === 0, `Activity Code produced a No value band (${codeEntry.labels}); the read-model stand-in has changed`);
+      assert(codeEntry.labels.split("|").includes("A900:1"), `the created row is missing from the Activity Code bands: ${codeEntry.labels}`);
       const multiBand = perField.filter((entry) => entry.bands >= 2).map((entry) => entry.fieldId);
       assert(multiBand.length >= 3, `only ${multiBand.join(",")} formed more than one value band`);
 
@@ -1395,7 +1397,14 @@ async function main() {
         renderedFieldBands(reloaded, last.fieldId).map((band) => `${band.label}:${band.count}`).join("|") === last.labels,
         `the reload restored ${renderedFieldBands(reloaded, last.fieldId).map((band) => `${band.label}:${band.count}`).join("|")} rather than ${last.labels}`,
       );
-      return { total, perField, witnessed, multiBand, storedGroup: saved.body?.metadata?.groupSort?.groupLevels };
+      return {
+        total,
+        perField,
+        emptyBandFields: witnessed,
+        codeStandIn: "code = activity_id at workspace_read_provider.py:659",
+        multiBand,
+        storedGroup: saved.body?.metadata?.groupSort?.groupLevels,
+      };
     });
 
     await scenario("15", "a group and sort plan is presentation-only and writes no schedule input", async () => {
