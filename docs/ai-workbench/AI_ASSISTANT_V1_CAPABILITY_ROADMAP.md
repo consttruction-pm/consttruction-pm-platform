@@ -1792,3 +1792,126 @@ Because the predicted squash tree equals the head tree — `merge-base(head, mai
 after the merge described above — the next unit's branch was cut from `b088959a5` rather than from a stale
 local main, which is the difference between starting a slice on the landed content and starting it on
 something 39 commits behind that later has to be reconciled.
+
+## Delivery record — `cost.read` (2026-12-22)
+
+**PR:** #2707, opened against `main` at `5932faa99` with head `106a26d0a`. The commit this record ships in
+moves that head, which is exactly why the gate on it is a census of check runs for one pinned SHA and never a
+`gh pr checks --watch` exit code: the landing proof appended after the merge names the head CI was gated on
+rather than inferring it from the branch. The work sits on `feat/ai-assistant-cost-read-2026-12-22`, cut from `b088959a5` — the head
+#2690 landed on, so the branch starts on the schedule pair rather than on a main that predates it. Three
+commits carry the slice before the merge described below: the code commit `a6f945d7b` (**14** paths,
+`1891 insertions(+), 3 deletions(-)`), the citation re-pin `fe94722f5` (3 documentation paths), and
+`bf5bbfa74`, which merges `origin/main` at `c7fddcb07` with **one** conflicted file. `origin/main` then moved
+again while this record was being written — `550fe9ccd` (WB-01's witness-boot leg) and then `5932faa99` (line
+3's COST-002c, the project default cost account) — and the branch carries that merge too (`4e0a1c952`, **no**
+conflicted file, `933 insertions(+), 50 deletions(-)` across 16 paths), because a green gate on a stale base is
+not a merge gate.
+
+That second merge is the interesting one for this family, and it was not assumed away: COST-002c grew
+`src/construction_pm/cost_api.py` (+2) and `cost_application.py` (+32) — the very service this read wraps. The
+merge moved `_error` from `cost_api.py:519` to `:521`, which is the coordinate this module's own docstring
+cites twice, and the re-pin commit had missed it: the cite was **wrong on both trees** before this slice
+(`:459` holds `"description": stored.account.description,`), found only by reading the line the sentence named
+rather than trusting the arithmetic that moved the others. Both places now read `:521`, verified against
+`git show HEAD:src/construction_pm/cost_api.py`. The write-side rule COST-002c adds — a default account
+applied to *new* expenses only — changes nothing this read asserts, because the read passes the store's rows
+through and never derives a number; the merged tree re-ran every leg below to prove that rather than argue it.
+
+- Canonical authority: `construction_pm.cost_api.CostAPI`, the object the `/api/…/cost` routes answer from,
+  handed to the registry whole as `cost=CostReadDependencies(cost_api=…, authorization_policy=policy,
+  project_access=…)` (`mcp_server_cli.py:330`, `preview/runtime.py:2909`,
+  `deployment/production_runtime.py:1848` building `ai_cost_dependencies` for the `cost` keyword at `:1949`).
+  No second repository, no SQL in the assistant layer: the four modes are `list_expenses`, `read_expense`,
+  `summary` and `list_accounts` (`ai_action_cost_tools.py:73`), each a method the service already has, and
+  `test_each_surface_composes_exactly_one_cost_api` plus
+  `test_the_assistant_bag_and_the_tools_read_the_same_cost_object` are what make the one-object claim a test
+  rather than a sentence. The connector's copy is the `CostAPI` it had already built for the risk tools'
+  overrun figures (`test_the_connector_shares_its_risk_cost_api_with_the_assistant`), so the family did not add
+  a store to that surface — it added an id.
+- Contract and refusals: `ai-cost-read.v1` (`:70`); seven accepted fields (`:75-77`), anything else refused by
+  name with twelve write-shaped words separated out (`:87-100`, `:188-196`) so `post_cost` cannot read as an
+  accepted key; `mode` bounded to the four (`:291`), `expense_id` required only by the mode that needs it
+  (`:306`) and refused by the others (`:308`), `limit` 1–100 against `DEFAULT_EXPENSE_ROWS` 25 and
+  `MAX_ACCOUNT_ROWS` 200 (`:81-83`, `:318-324`); a scope mismatch (`:102-103`) and a missing session are refused
+  before any store lookup. `action="read"`, `resource_domain="cost"`, `requires_human_approval=False`
+  (`:408-410`) — the row's approval cell is `none` because the module cannot write.
+- Help basis, stated because the id is not a §5 stage item: G57529-01 page 32 (the expense triple, and
+  "P6 Professional does not include expenses when leveling resources"), G57535-02 page 23 (Remaining Cost =
+  Budgeted or Planned Cost − Actual Cost, applied at `cost_persistence.py:215`) and G57535-02 page 58 (the three
+  accrual values, `cost_persistence.py:20`). The eleven §5 capabilities are delivered; this family is the same
+  kind of Help-parity extension as `document.*`, `audit.read`, `knowledge.*`, the progress pair,
+  `activity.read`, `workspace.read` and the schedule pair, and the roadmap's own open list carries it as
+  `cost.*` at `:856`.
+- Composition, measured on the merged tree with the three instruments gap 6 uses: connector **55** — up from 54,
+  the first Table E id since the knowledge family to move that figure, because the `cost` keyword is passed on
+  this leg (14 keywords, none `None`-valued); preview **63**; production **85** by keyword arithmetic, labelled
+  as such because no `P6_TEST_POSTGRES_DSN` exists on this host. The AST probe prints **39 / 39 / 14**, the
+  Table E names tuple prints **25** (`ai_action_cost_tools.py` publishes `COST_TOOL_NAMES`), and the anchor
+  sweep prints `checked 64 drift 0 [] from working tree []` at exit 0 against `REF=HEAD`, and
+  `checked 64 drift 0 [] from working tree ['ai_action_cost_tools.py']` against `REF=origin/main` — that last
+  reading is the published fallback, not upstream support, because `origin/main` carries no such module and
+  the row is therefore checked against the blob that lands it. Red is reachable: the same command against a
+  copy of the registry with this row planted one line off (`#L407` → `#L409`) prints `checked 64 drift 1
+  ['cost.read'] from working tree []` and exits 1. An earlier reading on this slice, before the module's own
+  lines settled, did name the row: `drift 1 ['cost.read'] from working tree ['ai_action_cost_tools.py']` at
+  exit 1, at 10:07 UTC.
+- Routing, in ten languages: **49** ids of the language module's 452 (selector
+  `-k "expense or turkish_accusative or cpi_question"`). Every primary sentence resolves in fa, en, ar, tr, fr,
+  de, es, ru, zh and hi, with the Arabic ask answered in Persian (`COST_ANSWER_LANGUAGE`) because the detector
+  puts both scripts in one bucket — the same engine behaviour the Comparisons record names. Six second spellings
+  reach the same command, the three non-default modes bind from prose where the engine can bind them, and fifteen
+  neighbour sentences were measured before and after: thirteen did not move, two moved correctly (a bare
+  "Zeige die Kosten im Projekt" used to ask `schedule.compare` for a reflection id nobody mentioned).
+- Two measured limits, both pinned rather than smoothed over. The Turkish accusative
+  `proje giderlerini göster` does not reach the read and is not even offered: `resolver.py:222` keeps exact
+  concept hits, «proje» is exact, so the expense noun is discarded before scoring, which costs the read its
+  concept and its subject (15 against six reads tied at 19, `AMBIGUITY_MARGIN` being 2 at `resolver.py:46`,
+  applied at `:812`). `giderlerini göster` — the same suffixes with no exact noun to displace — resolves at 22.
+  The remedy is an agglutinative peel rule, not another alias, because an alias cannot reach a token that was
+  dropped before scoring. Second: a category named in prose is not bound into `category`, so the answer is the
+  unfiltered page; the payload's `category_vocabulary` is what keeps a typo'd category from reading as an empty
+  project. Both are gap 12 of `ASSISTANT_TOOL_REGISTRY.md`.
+- Tests, per leg and never summed, each exit 0 on `4e0a1c952`: cost unit **28** in 15.63s, cost wiring
+  **17** in 56.37s, tool registry **8** in 25.10s, plugin package **22** in 54.75s, MCP composition (both
+  files together) **22** in 67.63s, and the merged run of cost unit + language engine + registry +
+  `tests/architecture` **592** in 947.35s. Alongside them the instruments were re-run rather than quoted:
+  the connector boots **55** capabilities, the preview **63** with `cost.read` appearing exactly once and
+  `runtime.cost_api` an instance of `CostAPI`, and the language module collects **452** ids of which the
+  routing selector picks **49**.
+- Negative controls: eight mutants on this tree, each restoring its file byte-for-byte with the bytes compared
+  after the write-back and `git status` clean of the path afterwards — `TOOL_HINTS` row dropped **1 of 49**
+  (only the annotation test, which is why it exists); `TOOL_SUBJECTS` row dropped **20**; `expense` concept id
+  renamed **21**; hint **and** subject dropped **20**, proved to be the *same* twenty ids rather than a count
+  that happens to match; `evm.summary` subject row dropped **2** (the CPI repair); the write-field refusal
+  removed **5 of 28**; the whole-project filter guard removed **1 of 28**; the connector `cost` bag removed
+  **2 of 47** across the wiring, registry and plugin-package suites
+  (`test_the_assistant_bag_and_the_tools_read_the_same_cost_object[connector-…]` and
+  `test_the_connector_shares_its_risk_cost_api_with_the_assistant`).
+- Docs in the same slice: the 27th Table E row and the 64th row the sweep counts, the new
+  `### The cost roll-up read` family section, gap 12, gap 6's re-measurement, the Table E lead moved from
+  twenty-six ids to the **27** the table now carries, the Derivation and Line-anchors provenance cells, the
+  `QODER-CONNECTION.md` gap 5 append (why 54 → 55 is correct rather than stale) and its per-account arithmetic
+  at **52 of 55** and **48 of 55** — arithmetic, still labelled as such — and `INSTALL-AND-VERIFY.md` moved from
+  54 to **55** in its three live figures. Forty-seven prose coordinates moved under this slice's insertions and
+  were re-pinned across the three documents by hunk arithmetic, then checked a second way: **41** `file:line`
+  pairs read back against `git show HEAD:src/construction_pm/<module>` printed `misses 0` at exit 0, with the
+  checker itself under test — a planted reorder of `cost_persistence.py:20` registers as a miss, and a first
+  version whose prefix lookup returned the dict key instead of its value reported the two language-suite rows
+  as beyond end-of-file before that was caught. Historical A→B lists and
+  dated re-measurement narratives were left exactly as written.
+- Status: `WIRED_READ`. Not `LIVE_VERIFIED`, and the reason is the standing one rather than a new excuse: no
+  Postgres DSN on this host, so the deployed runtime is composed and counted rather than booted, and no cost
+  question has been asked from inside a Qoder session against a named deployment (gap 2's threshold, gap 6's
+  three-surface split, gap 7's evidence rule). Open, each an owner decision: (1) the expense writes
+  (`create_expense`, `update_expense`, `delete_expense`) stay unmounted, so an assistant can read a cost it
+  cannot correct; (2) `BudgetAPI.spending_plan` and the activity-level cost columns are outside this read and
+  named in `omitted_surfaces`; (3) the two gaps above are engine work with a cross-family cost; (4) the read is
+  page-bounded by this module (`MAX_EXPENSE_ROWS`), because `list_expenses` takes no limit, and a caller who
+  needs the whole ledger needs an export rather than a chat answer.
+- Remaining for this line: **2.0 working days**, down from the 2.5 the previous record carried. The `cost.*`
+  entry was estimated at ~1 day for the family; the read is what that day bought, and the three expense writes
+  are a second estimate rather than a remainder, because they run through the proposal lifecycle this read does
+  not touch: `cost.*` writes ~0.5, `risk.create` + `risk.update` ~0.75, `decision.*` ~0.75. `project.read` and
+  `import.*` stay out of the sum — one waits on a canonical project read service this line does not have, the
+  other on an engine.
