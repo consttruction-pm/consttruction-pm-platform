@@ -164,16 +164,15 @@ unless each anchor appears exactly once, the separator sits directly under its h
 keeps its table's cell count (4 for §2.1, 6 for requirement line 94); it is idempotent-guarded on both the
 new row and the new line-94 clause, and re-runs after each fold rather than carrying a stale blob.
 
-## Not claimed yet: a green browser walk
+## The browser walk: closed on the fourth dispatch
 
 `apps/web/e2e/budget-v26.mjs` gained scenarios 12-14 for this tab (summary overflow measured on the scroll
 wrap plus the 52-row assertion; a Project-administrator leg that types one month and re-reads the Budget
 Summary; a viewer read-only leg), and `node --check` passes. It is **not** exercised by pull-request CI:
 `.github/workflows/line5-browser-witness.yml` is `workflow_dispatch`-only and auto-plans from
-`git diff --name-only BASE HEAD -- 'apps/web/e2e/*-v26.mjs'`. Two dispatches on this branch returned red and
-are reported above rather than smoothed over; a third dispatch on the final head is the step that either
-closes this claim or keeps it open, and no browser figure is stated here until one comes back green. The
-local alternative is gated by roughly 2.5 GB of free RAM on this host, against about 1.9 GB available.
+`git diff --name-only BASE HEAD -- 'apps/web/e2e/*-v26.mjs'`. Four dispatches were needed, and the three red
+ones are what made this unit's evidence real rather than assumed. The local alternative is gated by roughly
+2.5 GB of free RAM on this host, against about 1.9 GB available.
 
 The third dispatch, `50944746148` on head `27ca17413`, is the one that proves the fix:
 `verdict=RED status=failed scenarios=13 pass=12 fail=1 gitHead=27ca17413 testedCodeSha=27ca17413`, and
@@ -182,8 +181,20 @@ what the currency-query fix was for. The one remaining failure is the instrument
 13 read 104 spending columns because `budgetState` matched any `[data-budget-spending-month]` element and the
 per-row "Type" button carries the same attribute as its row (`workspace-budget.ts:957`), so a writer's grid
 was counted twice while a viewer's was counted once. All four reads are now scoped to
-`tr[data-budget-spending-month]`, `node --check` passes and `e2e/harness-selectors.test.mjs` is 13 passed. A
-fourth dispatch on that head is what closes the claim; until it is green this section stays open.
+`tr[data-budget-spending-month]`, `node --check` passes and `e2e/harness-selectors.test.mjs` is 13 passed.
+
+Dispatch 4, `50945681395`, on head `2406f7e99`:
+
+```
+verdict=GREEN status=passed scenarios=14 pass=14 fail=0 gitHead=2406f7e99 testedCodeSha=2406f7e99
+```
+
+So the tab is witnessed in a browser at 1280x720 (RTL, Persian) and at 1440x900 (English): 52 columns from
+`2026-06` to `2030-09`, all blank cells rendered as blanks rather than zeros, one month typed through the
+real form, its revision read back as R1, the four EPS-tally columns rendered as dashes, and the Budget
+Summary figures that depend on the plan (`totalSpending 1000.00`, `totalBenefit 50.00`,
+`variance -100.00`) taken from the served page. `testedCodeSha` equals `gitHead`, so the walk ran against
+the code this unit ships.
 
 ## Residuals and status
 
@@ -191,5 +202,6 @@ fourth dispatch on that head is what closes the claim; until it is green this se
 equations it feeds. Named residuals, all recorded in matrix line 94: **actuals** against the spending plan,
 **periodization** of existing amounts to activities/WBS, **bulk import/export**, the three EPS-tally
 figures plus `undistributed_current_variance` (null by the conservative decision above, so a real tally
-needs a Business-Domain rollup rule that Help does not provide), and the browser witness. Requirement row
+needs a Business-Domain rollup rule that Help does not provide). The browser witness is no longer a
+residual - dispatch 4 is green on the shipped head. Requirement row
 COST-003 keeps its status token with a dated clause appended; a new §2.1 row carries the figures above.
