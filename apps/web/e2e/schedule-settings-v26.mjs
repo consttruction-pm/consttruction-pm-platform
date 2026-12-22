@@ -122,32 +122,61 @@ async function loginAs(page, label) {
 
 async function openSchedule(page) {
   await page.evaluate(`(() => { document.querySelector("[data-context-menu-portal]")?.remove(); })()`);
-  const clickMenu = async () => {
-    const clicked = await page.evaluate(`(() => {
-      const buttons = [...document.querySelectorAll('[data-menu="schedule"]')];
+  /* The schedule settings panels (#cp-schedule-options / #cp-schedule-run) live inside the Tools drawer
+     (cp-p6-tools-drawer), which starts hidden; open it first so the form is really on screen, not a hidden
+     DOM node whose handlers still answer programmatic events. */
+  const drawerVisibleExpr = `(() => {
+    const drawer = document.querySelector("[data-tools-drawer]");
+    if (!drawer || drawer.hasAttribute("hidden")) return false;
+    const rect = drawer.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  })()`;
+  const openToolsDrawer = async () => {
+    if (await page.evaluate(drawerVisibleExpr)) return;
+    const clickedTools = await page.evaluate(`(() => {
+      const buttons = [...document.querySelectorAll('[data-rail-action="tools"]')];
       const button = buttons.find((entry) => entry.getClientRects().length > 0) ?? buttons[0];
       if (!button) return false;
       button.click();
       return true;
     })()`);
-    assert(clicked, "Schedule navigation button is missing");
+    assert(clickedTools, "Tools rail action is missing");
+    await page.waitFor(drawerVisibleExpr, "visible Tools drawer", 10000);
+    await sleep(200);
   };
-  /* A language switch re-renders the workspace asynchronously and can land after the click, restoring the
-     default Activities window; wait for the form to be VISIBLE (not merely present in the DOM) and click again
-     when a late render overtook the first activation. */
+  const clickMenu = async () => {
+    /* The classic workspace rail carries data-menu; the desktop shell rail carries data-desktop-window.
+       Every visible candidate is clicked; activation is idempotent (activateWindow never toggles). */
+    const clicked = await page.evaluate(`(() => {
+      let count = 0;
+      for (const selector of ['[data-menu="schedule"]', '[data-desktop-window="schedule"]']) {
+        for (const entry of document.querySelectorAll(selector)) {
+          if (entry.getClientRects().length > 0) { entry.click(); count += 1; }
+        }
+      }
+      return count;
+    })()`);
+    assert(clicked > 0, "Schedule navigation button is missing");
+  };
   const visibleExpr = `(() => {
     const form = document.querySelector("[data-schedule-settings-form]");
     if (!form) return false;
     const rect = form.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0;
   })()`;
-  await clickMenu();
-  try {
-    await page.waitFor(visibleExpr, "visible schedule settings form", 15000);
-  } catch {
+  /* Activating the window re-renders the workspace (which re-creates the drawer hidden), so the drawer is
+     opened AFTER the menu click, never before it. */
+  const activateAndOpen = async () => {
     await clickMenu();
-    await page.waitFor(visibleExpr, "visible schedule settings form after second click", 15000);
-  }
+    await sleep(400);
+    await openToolsDrawer();
+  };
+  if (await page.evaluate(visibleExpr)) { await sleep(150); return; }
+  await activateAndOpen();
+  if (await page.evaluate(visibleExpr)) { await sleep(200); return; }
+  await sleep(600);
+  await activateAndOpen();
+  await page.waitFor(visibleExpr, "visible schedule settings form after retry", 10000);
   await sleep(300);
 }
 
