@@ -1087,7 +1087,7 @@ async function main() {
       window.__cb61Err = [];
       window.addEventListener("error", (event) => {
         if (window.__cb61Err.length < 8) {
-          window.__cb61Err.push(String(event.message) + " @ " + String(event.filename).split("/").pop() + ":" + event.lineno + " " + String(event.error?.stack ?? "").split("\n")[1]?.trim().slice(0, 140));
+          window.__cb61Err.push(String(event.message) + " @ " + String(event.filename).split("/").pop() + ":" + event.lineno + " " + String(event.error?.stack ?? "").split(String.fromCharCode(10))[1]?.trim().slice(0, 140));
         }
       });
       window.__cb61Writes = [];
@@ -1106,11 +1106,11 @@ async function main() {
         const observer = new MutationObserver((records) => {
           for (const record of records) {
             if (window.__cb61Log.length < 24) {
-              window.__cb61Log.push("+" + record.addedNodes.length + "@" + Math.round(performance.now()));
+              window.__cb61Log.push("+" + record.addedNodes.length + " in " + (record.target.id || record.target.tagName || "anon") + "@" + Math.round(performance.now()));
             }
           }
         });
-        observer.observe(host, { childList: true });
+        observer.observe(host, { childList: true, subtree: true });
       }
       return true;
     })()`);
