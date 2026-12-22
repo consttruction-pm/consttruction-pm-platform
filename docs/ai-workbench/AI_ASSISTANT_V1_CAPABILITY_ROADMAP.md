@@ -2039,7 +2039,7 @@ the docs: the code commit `171e5445b` (**6** paths,
   row inside an eleven-key envelope (`:1671-1693`), the row being seventeen fields plus its own
   `contract_version` in `risk_api.py:173-192` — which is why `score` and `exposure_level` arrive already computed
   and are named again by `derived_by_register` as the register's arithmetic. A create adds three envelope keys
-  (`fields_written`, `idempotency_key_source`, `revision_after`, at `:1794-1798`), an update five (`:1957-1963`). Refusals are the canonical service's, measured not transcribed:
+  (`fields_written`, `idempotency_key_source`, `revision_after`, at `:1873-1877`), an update five (`:2036-2042`). Refusals are the canonical service's, measured not transcribed:
   a duplicate id is a plain `RiskPersistenceError` filed as `validation` / `RISK_ALREADY_EXISTS` and answered
   **400** by the window through `_risk_reply` (`http/project_lifecycle_routes.py:6775-6786`), a viewer asking
   for a write is `authorization` / `RISK_PERMISSION_DENIED` (403), a blank key is
@@ -2128,7 +2128,7 @@ the docs: the code commit `171e5445b` (**6** paths,
   `git diff --name-only` sets against `26225e172` are disjoint — so `ab6548a5b` merges clean. It still moves
   every `http/project_lifecycle_routes.py` coordinate sixteen lines down, which re-pins `_risk_reply` to
   `:6791-6802` in the registry's prose, in its `#L` fragment and in the module comment at
-  `ai_action_risk_tools.py:1747`. The same commit `0747c8265` corrects a coordinate that was wrong *before*
+  `ai_action_risk_tools.py:1826`. The same commit `0747c8265` corrects a coordinate that was wrong *before*
   the merge rather than moved by it: the schedule paragraph cited `:10958` for `str(context.revision)`, and
   `:10958` is `params = parse_qs(route.query)` on both trees; the two sites that hold the quoted text are the
   assistant-turn context (`:11090` merged, `:11074` on the base) and the `/ai/actions/…/execute` context
@@ -2222,11 +2222,36 @@ the docs: the code commit `171e5445b` (**6** paths,
   footer 53), user-guide-v26's 141 (`Creating Risks` 189 / footer `Page 48 of 54`, `Responding to a risk` 191 /
   footer `Page 50 of 54`), which is the check that turns "315 next to a footer reading 53" from a discrepancy
   into an arithmetic identity. Both traces are correct as written; what is missing is the
-  document name in the tool's own answer — `help_basis.documented_in_v26` (`ai_action_risk_tools.py:1684`) says
-  `Creating Risks p.189 / Responding to a risk p.191` with no corpus, and the comment at `:1605-1607` asserts
-  that Help v26 has no *Modifying a risk*, which is true of the user guide and false of the engineering guide.
-  Naming the corpus in that string is a one-line repair the next unit carries, and it bears on item (1): the
-  engineering guide documents the delete procedure, so `risk.delete` has Help backing.
+  document name in the tool's own answer. That gap is closed by the unit this record's date turns into:
+  `help_basis` is now `topics` + `fields` + `cubi_extension` (`ai_action_risk_tools.py:1761-1765`), built from
+  `RISK_HELP_TOPICS` (`:1613`) and `RISK_HELP_FIELD_AUDIT` (`:1657`) in the shape `comparisons_api.HELP_BASIS`
+  and `leveling_log_api` already use — document code, chapter, Help title, outline page index, printed footer —
+  and each of the seven cites is re-derived from the archive by `tests/test_risk_help_basis_v26.py`. Two
+  corrections came out of re-reading rather than renaming: the comment's claim that Help v26 has no *Modifying
+  a risk* topic was true of the companion guide and false of G57535-02, whose printed p.53 carries
+  *Responding*, *Deleting* and *Modifying* on one page; and `RISK_HELP_UNDOCUMENTED` (`:1684`, derived from the
+  audit) is now `("title", "impact")` instead of four names, because the Creating Risks procedure asks for
+  `In the Category field` and `In the Probability list` by name — the witness leg is a biconditional on those
+  two input labels, so a verdict flipped to flatter the tuple fails. This bears on item (1): the engineering
+  guide documents the delete procedure at printed p.53, so `risk.delete` has Help backing.
+- Same night, the `help_basis` row of the estimate below closed as its own unit (`988db210c`, branch
+  `feat/ai-assistant-risk-help-basis-2026-12-22`). It shipped more than the naming it was scoped to, because
+  re-reading the corpus is what the naming required: the envelope now answers with `topics`, `fields` and
+  `cubi_extension` (`ai_action_risk_tools.py:1761-1765`) whose seven cites and four verdicts are re-derived
+  from `docs/reference/help/` by `tests/test_risk_help_basis_v26.py` (7 passed, 8.72s), and
+  `RISK_HELP_UNDOCUMENTED` went from four field names to two after the Creating Risks procedure turned out to
+  name Category and Probability as inputs. Gates on this tree: 47 passed `tests/test_ai_action_risk_tools.py`
+  (46.49s), 486 passed `tests/test_intelligence_language_engine.py` (588.91s), 104 passed
+  `tests/architecture` (146.68s); the citation sweep reads `checked 311 bad 5; anchors 44 mismatch 0` with its
+  `CUBI_CITE_SHIFT=1` control at `bad 42`, and eleven registry plus three roadmap coordinates were re-pinned
+  +79 for the lines this unit inserted. Three mutants (`verdict_flipped`, `footer_borrowed`, `corpus_swapped`)
+  each bit, file restored byte-for-byte at digest `695071b18dd02252`.
+  What the estimate below now reads, with this row spent and the `decision.*` survey resolved as a parked
+  finding rather than a 1.0-day unit: **≈3.9** working days -- decision plane ≈2.0 if the owner names the
+  canonical one, gap 13 tie-break ≈0.75, expense writes ≈0.5, `risk.delete` ≈0.25, one live Qoder session
+  ≈0.25. The register-side work the parked unit needed is not lost: it sits on
+  `feat/ai-assistant-decision-register-2026-12-22` (`998aa6223`, pushed, deliberately unopened) with the
+  SQLite sibling, its eleven witnesses and a two-mutant dialect-split control.
 - Remaining for this line: **≈2.9** working days against the 5.0 the line carried when `cost.read` landed.
   `decision.*` ~1.0 — raised from 0.75 by a survey run before this record was written: the canonical surface
   exists (`portfolio_decision_api.py`, 67 lines, `portfolio_decision_application.py`, 167, and
