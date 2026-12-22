@@ -39,7 +39,7 @@ import {
   gitHead,
   pinWorkspaceLanguage,
 } from "./preview-e2e.mjs";
-import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
+import { attributeWitnessNoise, ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
 // HS-005: no localhost default. The witness workflow starts no preview, so a default port here made a CI run
 // boot Chrome, poll /preview/health against nothing, and die at PREVIEW_DID_NOT_START (runs 51093235469 and
@@ -89,6 +89,25 @@ const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
 
+// Which scenario was being walked when a console entry arrived. The teardown sets this to `teardown` before it
+// releases the preview, which is the only way to tell a reset this harness causes from a fault the page hit on
+// its own: `attributeWitnessNoise` only absorbs an entry whose tag matches a live claim, so an error raised
+// during a real scenario stays unclaimed and keeps the run red. Console entries are tagged because console
+// noise is the class this harness's release produces; `exceptions` and `apiFailures` are left untagged, which
+// makes them un-claimable here rather than quietly absorbable. The reason the tag exists at all is CI run
+// 51136112597: twelve scenarios, twelve pass, and two `net::ERR_CONNECTION_RESET` entries, because releasing
+// the preview first closes the server under a page that is still polling it. Those two belong to the harness,
+// the way ADM-004l's four deliberate 400s belonged to its assertions, and an entry tagged with a scenario id
+// can never be absorbed by the teardown claim - so a real console fault still reddens the walk.
+let activeCapture = null;
+
+// Six routes: the workspace re-reads `p6/calendars`, `p6/schedule/settings`, `p6/formula-columns`,
+// `p6/resource-capacities`, one resource's capacity row and the calendar's exceptions on a timer. Measured on
+// run 51136112597's own `preview-server.log`, each of the six was requested 42-44 times over the walk, so six
+// is how many requests a release can catch in flight. A seventh reset is not this teardown's doing, and the
+// claim's capacity is what keeps that arithmetic out of a filter list.
+const TEARDOWN_RESET_CAPACITY = 6;
+
 function log(message) {
   process.stdout.write(`${message}\n`);
 }
@@ -105,6 +124,7 @@ let resetState = async () => {};
 
 async function scenario(id, name, body) {
   log(`\n[${id}] ${name}`);
+  activeCapture = id;
   try {
     const details = (await body()) ?? {};
     record(id, name, "pass", details);
@@ -690,7 +710,9 @@ async function main() {
     exceptions.push(params.exceptionDetails?.text ?? String(params.exceptionDetails?.exception?.description ?? "unknown"));
   });
   page.cdp.on("Log.entryAdded", (params) => {
-    if (params.entry.level === "error") consoleErrors.push(`${params.entry.source}: ${params.entry.text.slice(0, 200)}`);
+    if (params.entry.level === "error") {
+      consoleErrors.push({ scenario: activeCapture, text: `${params.entry.source}: ${params.entry.text.slice(0, 200)}` });
+    }
   });
   page.cdp.on("Network.responseReceived", (params) => {
     const url = params.response.url ?? "";
@@ -1137,11 +1159,12 @@ async function main() {
       return { bytes: servedBundle.bytes, sha256: servedBundle.sha256.slice(0, 16), src: servedBundle.src };
     });
   } finally {
-    // Released first, before anything is serialised: `witness-boot.mjs` asks for the stop to be the first line of the
-    // teardown so a hung page cannot keep the preview alive, and line 5's guard (`witness-boot.test.mjs:344`) pins
-    // the six harnesses that serialise before they release and refuses a seventh - a report write that throws
-    // between the two lines skips the release and leaves the runner holding the port it booted. The guard reads
-    // this window on raw source, so the wording here avoids naming the write call itself.
+    // Released before anything is serialised, first in the teardown: `witness-boot.mjs`'s contract, pinned by
+    // line 5's guard (`witness-boot.test.mjs:344`), which refuses a seventh late releaser.
+    // Tagged first, so anything the release itself provokes is filed under `teardown` and not under the
+    // scenario that happened to finish last. This line is not a teardown step; the release is still the first
+    // thing the teardown does.
+    activeCapture = "teardown";
     if (witness?.stop) await witness.stop();
     report.servedBundle = servedBundle;
     report.counts = {
@@ -1153,11 +1176,17 @@ async function main() {
       observations: observations.length,
       screenshots: screenshots.length,
       exceptions: exceptions.length,
-      consoleErrors: consoleErrors.length,
+      consoleErrors: report.consoleErrors.length,
       apiFailures: apiFailures.length,
     };
     // The gate reads `status`; a report that never says what happened is indistinguishable from a run that never
     // reached its report step, which is the other half of why this harness could not be witnessed.
+    // Attributed, not dropped: a reset under the `teardown` tag is this release, and the artifact keeps
+    // `rawConsoleErrors` / `claimedConsoleErrors` beside the judged field.
+    attributeWitnessNoise(report, "consoleErrors", [{
+      scenario: "teardown", token: "ERR_CONNECTION_RESET", count: TEARDOWN_RESET_CAPACITY,
+      reason: "the preview is released before the report is serialised, so a poll the page still holds is reset by this harness's own teardown",
+    }]);
     stampWitnessReport(report, scenarios);
     report.finishedAt = new Date().toISOString();
     writeReport();
