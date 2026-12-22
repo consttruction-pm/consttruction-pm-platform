@@ -7,7 +7,7 @@ environment and is deliberately not used here (AGENTS.md). Generated tables:
 | file | role |
 | --- | --- |
 | `docs/qa/tools/v26-help-parity-audit/help-toolbar-register.tsv` | the 139 Help toolbar rows (toolbar, menu path, printed page, shortcut) |
-| `docs/qa/tools/v26-help-parity-audit/cubi-command-register.tsv` | the canonical CUBI catalogue: 124 rail commands / 23 families, parsed from `apps/web/src/workspace-toolbar-registry.ts` (recounted by CB-34; see the 2026-12-14 correction) |
+| `docs/qa/tools/v26-help-parity-audit/cubi-command-register.tsv` | the canonical CUBI catalogue: 133 rail commands / 24 families, parsed from `apps/web/src/workspace-toolbar-registry.ts` (re-measured 2026-12-22 by HS-004 with `extract-cubi-commands.mjs --check`; 124 / 23 at CB-34's head, 125 / 23 at CB-32's) |
 | `docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv` | this audit's determination per Help row (status, CUBI target, evidence) |
 | `docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv` | the joined output, rebuilt by `build-toolbar-parity.mjs`; `--check` fails on any drift |
 
@@ -114,6 +114,25 @@ carry `disabledReason: always(...)`. The figures this file carried (125 commands
 its claim with the measured context sentence (`workspace-view.ts:5448`), and CB-34 removes
 `enterprise.currencies` (fix-log CB-34).
 
+**2026-12-22 correction (HS-004).** The tallies above are CB-34's and are kept as what they
+measured. On `c2667181f` the same instrument reports **133 commands in 24 families**, all 133 placed
+in a family. 52 registry lines carry a `disabledReason` - 46 `whenWindow(...)`, 4 `always(...)`, 2
+inline capability predicates - and a 53rd, `display.panels` at `workspace-toolbar-registry.ts:427`,
+carries only an `active` predicate, which is why the register's ninth column reads `yes` on 53 rows:
+it conflates `disabledReason` with `active`. That conflation is booked here rather than changed
+under CB-34's verdicts. The tool gained the `--check` it had never had, so a reviewer can verify the
+register without overwriting it, and an invented flag is refused instead of falling through to the
+write path.
+
+Five passages in two other units' files cite an `extract-cubi-commands.mjs --check` result -
+`docs/governance/PROJECT_STATE_LEDGER.md:2374, 2386, 2389` and
+`docs/workspace/evidence/activity-suspend-resume-v26-2026-12-12/summary.md:246, 285`, each quoting
+"125 commands in 23 families". The mode did not exist when they were written, so those runs were
+regenerations that printed the write-path line: the numbers matched their own heads, but nothing was
+checked. They are booked here rather than rewritten, because those rows belong to their units, and
+the new gate `tests/test_cubi_command_register_check.py` is what makes the citation mean something
+from here on.
+
 The GAP register carried two more rows that other units had already closed. "currency dictionary in
 `administration_persistence.py`" is shipped - `toolbar-verdicts.tsv` line 13 is MATCH on PR #2280 - and the
 `enterprise.currencies` rail command that row had been narrowed to is now gone: Help v26 puts Currencies under
@@ -143,11 +162,13 @@ the ledger's own `note` column:
 | Tools Toolbar > Apply Actuals | GAP | PARTIAL | CB-33 (#2458): `apps/web/src/workspace-apply-actuals.ts` over the served `p6-apply-actuals.v1` register |
 | Top Layout Toolbar > Chart Box Template | GAP | MATCH | CB-22 (#2419): witnessed in `docs/workspace/evidence/line5-chart-box-v26-2026-12-12/summary.md` S9 |
 
-The same recount is what §3 below now reads 124 commands / 51 reasons / 7 unconditional for: CB-32 moved
-`edit.dissolve` off the unconditional list by giving it the measured context reason, and CB-34 deletes the invented
-`enterprise.currencies` row, which was both a command and a disabled reason. No Help row was re-statused by
-CB-34: the Action Toolbar Currencies row was already MATCH on `admin.currencies`, and the regenerated ledger
-differs from the committed one in that row's note text only.
+The same recount is what §3 below read at CB-34's head - 124 commands / 51 reasons / 7
+unconditional, re-measured to 133 / 52 / 4 by the 2026-12-22 correction above - for: CB-32 moved
+`edit.dissolve` off the unconditional list by giving it the measured context reason, and CB-34
+deletes the invented `enterprise.currencies` row, which was both a command and a disabled reason. No
+Help row was re-statused by CB-34: the Action Toolbar Currencies row was already MATCH on
+`admin.currencies`, and the regenerated ledger differs from the committed one in that row's note
+text only.
 
 ## Fixes shipped in this wave
 
@@ -221,20 +242,28 @@ command performs delete-and-join.
 
 ## Inactive commands, all determined (§3)
 
-The catalogue holds 124 rail commands across 23 families; `node docs/qa/tools/v26-help-parity-audit/extract-cubi-commands.mjs` regenerates
-`cubi-command-register.tsv` from `apps/web/src/workspace-toolbar-registry.ts`, and it records 51 of them as carrying a disabled reason.
+The catalogue holds **133 rail commands across 24 families**, measured on `c2667181f`. `node
+docs/qa/tools/v26-help-parity-audit/extract-cubi-commands.mjs --check` verifies
+`cubi-command-register.tsv` against `apps/web/src/workspace-toolbar-registry.ts` without writing
+anything; the same tool without `--check` regenerates it. 52 of the 133 carry a disabled reason.
 Those split into:
 
 | class | count | how it was settled |
 | --- | --- | --- |
-| unconditional (`disabledReason: always(...)`) | 7 | each one is listed below with the surface that owns the behaviour or the contract that is missing |
-| conditional (`whenWindow(...)`, capability callbacks, `adminOnly` role gate) | the remaining 44 | correct by design; a test asserts a window-scoped command states its reason outside its windows ("a command shown outside the window it can act on explains why") and another asserts an administrator command is refused for a non-administrator |
+| unconditional (`disabledReason: always(...)`) | 4 | each one is listed below with the surface that owns the behaviour or the contract that is missing |
+| conditional (`whenWindow(...)`, capability callbacks, `adminOnly` role gate) | the remaining 48, of which 46 state `whenWindow(...)` | correct by design; a test asserts a window-scoped command states its reason outside its windows ("a command shown outside the window it can act on explains why") and another asserts an administrator command is refused for a non-administrator |
 
-The 7 commands that still carry `disabledReason: always(...)` - read out of the registry rather than recalled,
-at `apps/web/src/workspace-toolbar-registry.ts:255, 284, 414, 415, 418, 419, 420` - and their disposition:
-`project.additional-activities` (DIVERGENCE: one canonical Activities window, window tabs), `edit.fill-down`
-(DIVERGENCE: per-record editing in Activity Details), `dict.resource-codes`, `dict.project-codes`
-(GAP: no code dictionaries), `publish.pdf`, `publish.excel`, `publish.web` (ENTERPRISE_SCOPE).
+The 4 commands that still carry `disabledReason: always(...)` - read out of the registry rather than
+recalled, at `apps/web/src/workspace-toolbar-registry.ts:279, 308, 460, 461` - and their
+disposition: `project.additional-activities` (DIVERGENCE: one canonical Activities window, window
+tabs), `edit.fill-down` (DIVERGENCE: per-record editing in Activity Details), `publish.pdf` and
+`publish.excel` (ENTERPRISE_SCOPE, both on `R.publish`). Three rows this file listed as
+unconditional left that list before this unit and were not re-statused here: `dict.resource-codes`
+and `dict.project-codes` now reach `run("dialog.resource-codes")` and `run("dialog.project-codes")`
+with no disabled reason (`workspace-desktop-shell.ts:3422-3423` maps both), and `publish.web`
+reaches `run("tools.publish.site")` (`main.ts:4603`) likewise. The registry line is what this unit
+measured; whether those three surfaces behave as Help describes is their owning rows' claim in
+`toolbar-verdicts.tsv`, not this sentence's.
 
 Eight rows this file counted as permanently disabled no longer carry `disabledReason: always(...)`:
 `enterprise.users` (command:admin.users), `enterprise.audit` (command:admin.audit), `enterprise.udfs` (command:admin.udfs), `dict.activity-codes` (command:tools.activity-codes), `print.page-setup` (command:dialog.page-setup), `reports.wizard` (command:dialog.report-wizard) - each dispositioned by its own verdict row
@@ -298,7 +327,8 @@ every selector change is documented against the markup that renders it, and the 
 
 ```bash
 cd apps/web && npm run build && npx tsx --test src/workspace-toolbar-rails.test.ts
-node docs/qa/tools/v26-help-parity-audit/extract-cubi-commands.mjs
+node docs/qa/tools/v26-help-parity-audit/extract-cubi-commands.mjs --check
+# (no --check: regenerate cubi-command-register.tsv and overwrite the committed copy)
 node docs/qa/tools/v26-help-parity-audit/build-toolbar-parity.mjs --check
 bash docs/qa/tools/v26-help-parity-audit/run-one-spec.sh toolbar-rails-v26 4746 ch2fix6
 bash docs/qa/tools/v26-help-parity-audit/run-one-spec.sh toolbar-rails-v26 4747 ch2confirm1
