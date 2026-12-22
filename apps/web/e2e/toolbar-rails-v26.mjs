@@ -1074,6 +1074,28 @@ async function main() {
     })()`);
     const beforePaint = await railPaint();
     assert(beforePaint && beforePaint.grip && beforePaint.separators >= 0, "the layout rail is not rendering the witnessed button");
+    // Four runs (51065409183, 51067752697, 51076587924, 51079893608) reported the same thing, and the local
+    // chain - renameButton -> writeToolbarConfig -> readToolbarConfig -> renderToolbarRails - does paint the
+    // typed name, so what is left is whether the browser repaints the workspace host at all after Apply. The
+    // stamp marks the exact node the harness read before the click, and the observer counts every rebuild of
+    // #workspace, so the next run names the repaint, the node, and every copy of the button.
+    await page.evaluate(`(() => {
+      const witnessed = document.querySelector('[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
+      if (witnessed) witnessed.__cb61 = "pre";
+      const host = document.getElementById("workspace");
+      window.__cb61Log = [];
+      if (host) {
+        const observer = new MutationObserver((records) => {
+          for (const record of records) {
+            if (window.__cb61Log.length < 24) {
+              window.__cb61Log.push("+" + record.addedNodes.length + "@" + Math.round(performance.now()));
+            }
+          }
+        });
+        observer.observe(host, { childList: true });
+      }
+      return true;
+    })()`);
 
     await scrollToElement(page, '.cp-tool-menu[data-tool-menu="button"] [data-tool-focus-key="rename-apply"]');
     await page.evaluate(`(() => {
@@ -1097,28 +1119,36 @@ async function main() {
       // probe now counts the copies and names the menu's mount instead of only saying it is open.
       stalled = await page.evaluate(`(() => {
         const menu = document.querySelector('.cp-tool-menu[data-tool-menu="button"]');
-        const input = menu?.querySelector('[data-tool-rename-input]');
+        const first = document.querySelector('[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
         const docs = Object.keys(localStorage).filter((key) => /toolbar/i.test(key)).map((key) => {
           try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; }
         });
         const stored = docs.find((doc) => doc && doc.workspaces);
         const workspace = stored ? Object.values(stored.workspaces)[0] : null;
-        // Run 51076587924 settled three things at once: the popover is body-mounted (menuMount BODY), the
-        // document holds exactly one layout button (railCopies length 1) and it reads "Columns", while the
-        // stored document already carries the typed label. A repaint that read that document would have
-        // painted the name, so what is still open is whether the rail renders the same family entry the
-        // rename wrote - an earlier drag could have left a second "layout" in the list, and find() would
-        // take the first while the rail paints the other. This counts them and reads each one's label.
         const layouts = (workspace?.families ?? []).filter((family) => family.id === "layout");
         return {
           menuStillOpen: Boolean(menu),
-          inputValue: input?.value ?? null,
-          storedWorkspaces: stored ? Object.keys(stored.workspaces).length : null,
-          storedLayoutFamilies: layouts.length,
+          inputValue: menu?.querySelector("[data-tool-rename-input]")?.value ?? null,
           storedColumnLabels: layouts.map((family) => family.buttons?.find((item) => item.id === "layout.columns")?.label ?? null),
-          railCopies: [...document.querySelectorAll('[data-tool-family="layout"] [data-tool-command-id="layout.columns"]')]
-            .map((el) => el.getAttribute("aria-label")),
+          firstLabel: first?.getAttribute("aria-label") ?? null,
+          firstIsRailButton: first?.hasAttribute("data-tool-rail-button") ?? null,
+          firstIsStampedNode: first?.__cb61 === "pre",
+          // Every copy of the button in the document, with the surface it belongs to, so a stale duplicate
+          // ahead of the rail in document order cannot be mistaken for the rail itself.
+          copies: [...document.querySelectorAll('[data-tool-command-id="layout.columns"]')].map((el) => ({
+            railButton: el.hasAttribute("data-tool-rail-button"),
+            rail: el.closest("[data-tool-rail]")?.getAttribute("data-tool-rail") ?? null,
+            dialog: Boolean(el.closest("dialog")),
+            menu: Boolean(el.closest(".cp-tool-menu")),
+            host: el.closest("[data-desktop-host]") ? "desktop" : el.closest("#workspace") ? "workspace" : "other",
+            label: el.getAttribute("aria-label"),
+            stamped: el.__cb61 === "pre",
+          })),
+          rebuilds: window.__cb61Log ?? null,
           familyCopies: document.querySelectorAll('[data-tool-family="layout"]').length,
+          dialogs: document.querySelectorAll("dialog").length,
+          openDialogs: document.querySelectorAll("dialog[open]").length,
+          rails: document.querySelectorAll("[data-tool-rail]").length,
         };
       })()`);
       // Help p.50's own gesture is: type the name, press Apply, leave the menu. The rename is claimed
