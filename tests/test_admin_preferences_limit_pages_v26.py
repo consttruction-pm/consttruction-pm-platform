@@ -67,6 +67,7 @@ from construction_pm.preview.runtime import open_preview_runtime
 from construction_pm.preview.storage import DEMO_USERS_BY_ROLE
 from tests.test_admin_consent_notices_v26 import (
     ADMINISTRATION_CORPUS,
+    CLIENT_SOURCE,
     ENGINEERING_CORPUS,
     _pages,
     _the_only_page,
@@ -583,3 +584,147 @@ def test_the_served_project_id_maximum_bounds_the_id_a_reflection_writes(tmp_pat
         assert _read(runtime.app, admin)["id_lengths"]["project_id"] == 10
     finally:
         runtime.close()
+
+
+# ------------------------------------- ADM-004l: the three tabs a browser now paints and submits
+
+HARNESS = (
+    Path(__file__).resolve().parents[1]
+    / "apps"
+    / "web"
+    / "e2e"
+    / "admin-preferences-three-tabs-v26.mjs"
+)
+TIME_PERIODS_TAB_PAGE = "Time Periods tab - Admin Preferences dialog box (P6 Professional Only)"
+TIME_PERIODS_MODE = (
+    "Use assigned calendar to specify the number of work hours for each time period:"
+)
+TIME_PERIODS_ABBREVIATION = (
+    "For each time period increment, specify the abbreviation you want to use"
+)
+TIME_PERIOD_RANGES = (
+    "Valid range is 1-24.",
+    "Valid range is 1-168.",
+    "Valid range is 1-744.",
+    "Valid range is 1-8784.",
+)
+CALENDAR_DIALOG_TITLE = "Hours per Time Period dialog box"
+EARNED_VALUE_TAB_PAGE = "Earned Value tab - Admin Preferences dialog box (P6 Professional Only)"
+EARNED_VALUE_LEAD = (
+    "The Earned Value tab enables you to specify default settings for calculating earned value."
+)
+EARNED_VALUE_PF = "If you choose this option, type a factor in the PF field."
+EARNED_VALUE_BASELINE = "When calculating earned value from a baseline use"
+EARNED_VALUE_STEP = "Click the Earned Value tab"
+
+
+def test_the_time_periods_tab_page_prints_the_abbreviations_and_no_range_at_all() -> None:
+    """ch. 14 printed p. 173 of 187 is the tab's page and prints no range; the ranges are p. 86's.
+
+    The page names the dialog, leads the "Hours per Time Period" section, prints both checkbox
+    modes and the abbreviation sentence - and says nothing about 1-24, 1-168, 1-744 or 1-8784.
+    Those four print on ch. 14 printed p. 86 of 187, the field page for the calendar-level
+    "Hours per Time Period dialog box" that the p. 173 text itself sends the administrator to
+    ("then specify the hours per time period for all defined calendars (choose Enterprise,
+    Calendars)"). p. 86 is a shared page: its first heading is "Header tab - Page Setup dialog
+    box", and it never says "Admin Preferences", so a range quoted beside the tab's page would be
+    an address the corpus does not support. ``apps/web/e2e/admin-preferences-three-tabs-v26.mjs``
+    paints the four placeholders from p. 86 and cites p. 173 for the rest; this leg is what keeps
+    that split honest, because SC-30's checker never reads that file.
+    """
+
+    _, engineering = _corpora()
+
+    tab_page = _the_only_page(engineering, TIME_PERIODS_TAB_PAGE)
+    assert tab_page == 694, tab_page
+    assert _footer(engineering[tab_page - 1]) == ("173", "187")
+    for sentence in (TIME_PERIODS_MODE, TIME_PERIODS_ABBREVIATION):
+        assert _count(engineering, sentence) == [tab_page], _count(engineering, sentence)
+    assert "Valid range" not in engineering[tab_page - 1], engineering[tab_page - 1][-200:]
+
+    range_page = _the_only_page(engineering, TIME_PERIOD_RANGES[0])
+    assert range_page == 607, range_page
+    assert _footer(engineering[range_page - 1]) == ("86", "187")
+    for sentence in TIME_PERIOD_RANGES:
+        assert _count(engineering, sentence) == [range_page], _count(engineering, sentence)
+    body = engineering[range_page - 1]
+    assert body.startswith("Chapter 14 Header tab - Page Setup dialog box"), body[:60]
+    assert "Admin Preferences" not in body, body[-200:]
+
+    # The dialog title is not an address either: the contents page lists it one chapter-earlier.
+    assert _count(engineering, CALENDAR_DIALOG_TITLE) == [550, range_page], (
+        _count(engineering, CALENDAR_DIALOG_TITLE)
+    )
+
+
+def test_the_earned_value_page_is_a_tab_in_help_and_a_fieldset_in_cubi() -> None:
+    """Both guides give Earned Value its own tab; CUBI renders the printed tab as a fieldset.
+
+    G57530-01 ch. 4 printed p. 5 of 7 (chunk 40) carries the procedure step "Click the Earned
+    Value tab", and G57535-02 ch. 14 printed p. 57 of 187 (chunk 578) is the field page titled
+    "Earned Value tab - Admin Preferences dialog box (P6 Professional Only)" - the page that
+    prints "If you choose this option, type a factor in the PF field." and the baseline-mode
+    sentence. So the Help's Earned Value is a tab of the same dialog as ID Lengths and Time
+    Periods. The shipped client puts the three sections and the PF field in a
+    ``<fieldset data-admin-earned-value-section>`` inside the Preferences tab and offers no
+    "earned-value" tab button, which is the divergence this unit records rather than repairs: the
+    fields, their ranges and the stored row are the printed ones, only the container differs.
+    """
+
+    admin, engineering = _corpora()
+    assert CLIENT_SOURCE.exists(), CLIENT_SOURCE
+
+    ev_page = _the_only_page(engineering, EARNED_VALUE_TAB_PAGE)
+    assert ev_page == 578, ev_page
+    assert _footer(engineering[ev_page - 1]) == ("57", "187")
+    for sentence in (EARNED_VALUE_LEAD, EARNED_VALUE_PF, EARNED_VALUE_BASELINE):
+        assert _count(engineering, sentence) == [ev_page], _count(engineering, sentence)
+    assert _count(admin, EARNED_VALUE_STEP) == [40], _count(admin, EARNED_VALUE_STEP)
+    assert _footer(admin[40 - 1]) == ("5", "7"), _footer(admin[40 - 1])
+    # The field page shares its tab status with the other two units of this family.
+    assert _count(engineering, ID_FIELD_LEAD) == [608], _count(engineering, ID_FIELD_LEAD)
+    assert _count(engineering, TIME_PERIODS_TAB_PAGE) == [694]
+
+    source = CLIENT_SOURCE.read_bytes().decode("utf-8", errors="replace")
+    assert '["earned-value",' not in source, "the tab list grew an Earned Value button"
+    assert "data-admin-earned-value-section" in source, "the fieldset the witness reads is gone"
+
+
+def test_the_witness_file_cites_the_pages_this_file_resolves() -> None:
+    """ADM-004l's harness is outside SC-30's 45-file list, so its four cites are pinned here.
+
+    ``enumerate-cites3.py`` keeps only files whose *name* carries scenario/e2e/reflection, so a
+    harness called ``admin-preferences-three-tabs-v26.mjs`` is invisible to it: nothing in CI
+    would notice the header's page numbers drifting. Each of the four numbers the harness quotes
+    is checked against the chunk whose own footer prints it, and the sentence the harness says it
+    reads is checked to be on that chunk and nowhere else in the guide.
+    """
+
+    admin, engineering = _corpora()
+    assert HARNESS.exists(), HARNESS
+    harness = HARNESS.read_bytes().decode("utf-8", errors="replace")
+
+    cited = (
+        ("87", "187", ID_FIELD_LEAD, engineering),
+        ("173", "187", TIME_PERIODS_ABBREVIATION, engineering),
+        ("57", "187", EARNED_VALUE_PF, engineering),
+        ("86", "187", TIME_PERIOD_RANGES[0], engineering),
+        ("4", "7", ID_LENGTHS_STEP, admin),
+        ("6", "49", ID_LENGTHS_STEP, engineering),
+    )
+    for page, size, sentence, pages_ in cited:
+        quoted = f'"Page {page} of {size}"'
+        assert f"p. {page}" in harness or quoted in harness, (
+            f"the harness no longer cites printed p. {page} of {size}"
+        )
+        hits = _count(pages_, sentence)
+        assert len(hits) == 1, f"{sentence[:52]!r} is on {len(hits)} pages: {hits}"
+        assert _footer(pages_[hits[0] - 1]) == (page, size), _footer(pages_[hits[0] - 1])
+    assert _the_only_page(engineering, ID_FIELD_LEAD) == 608
+    assert _the_only_page(engineering, TIME_PERIODS_TAB_PAGE) == 694
+    assert _the_only_page(engineering, EARNED_VALUE_TAB_PAGE) == 578
+    assert _the_only_page(engineering, TIME_PERIOD_RANGES[0]) == 607
+    assert _the_only_page(admin, ID_LENGTHS_STEP) == 39
+    # The hint the harness asserts on the painted tab restates the range the page prints.
+    assert ID_RANGE in admin[39 - 1] and ID_RANGE in engineering[460 - 1]
+    assert "from 1 to 40" in engineering[608 - 1]
