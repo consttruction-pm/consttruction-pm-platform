@@ -12,12 +12,14 @@
  * Run: node docs/qa/tools/v26-help-parity-audit/extract-cubi-commands.mjs          # rewrite the register
  * Run: node docs/qa/tools/v26-help-parity-audit/extract-cubi-commands.mjs --check   # verify, write nothing
  *
- * `--check` exists because the parity document and two units' evidence told reviewers to run it, and until
- * now the script read no arguments at all: the command regenerated the file, overwrote the committed copy,
- * and printed the write-path line - a check that cannot fail. Unknown flags now exit 2 instead of being
- * ignored, so the next invented gate name is refused rather than silently accepted. Comparison is done over
- * newline-normalised bytes, because the checkout is CRLF and this script emits LF; raw-byte equality would
- * report drift on every run for the wrong reason.
+ * `--check` exists because five passages in two ledger files report reviewers running it -
+ * docs/governance/PROJECT_STATE_LEDGER.md:2374, 2386, 2389 and
+ * docs/workspace/evidence/activity-suspend-resume-v26-2026-12-12/summary.md:246, 285, each quoting "125 commands
+ * in 23 families" as a gate they ran. The script read no arguments at all: the command regenerated the file,
+ * overwrote the committed copy, and printed the write-path line, so every one of those reported checks was a
+ * write. Unknown flags now exit 2 instead of being ignored, so the next invented gate name is refused rather
+ * than silently accepted. Comparison is done over newline-normalised bytes, because the checkout is CRLF and
+ * this script emits LF; raw-byte equality would report drift on every run for the wrong reason.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
