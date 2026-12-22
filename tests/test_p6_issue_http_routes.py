@@ -58,11 +58,28 @@ class Register:
         return layout_id
 
 
+class Directory:
+    """Stand-in for Admin > Users, answering the way ``UserDirectoryStore.get_user`` does."""
+
+    def __init__(self, people: dict[str, tuple[str, str] | None]) -> None:
+        self.people = people
+        self.asked: list[tuple[str, str]] = []
+
+    def get_user(self, tenant_id, user_id):
+        self.asked.append((tenant_id, user_id))
+        person = self.people.get(user_id)
+        if person is None:
+            return None
+        name, email = person
+        return type("User", (), {"personal_name": name, "email": email})()
+
+
 def routes(
     roles: frozenset[str] = frozenset({"planner"}),
     *,
     resources: Dictionary | None = None,
     layouts: Register | None = None,
+    directory: Directory | None = None,
 ):
     session = AuthenticatedSession("s1", "u1", "t1", roles, NOW + timedelta(hours=1))
     service = ProjectLifecycleService(Sessions(session), Projects(), default_project_policy())
@@ -71,6 +88,7 @@ def routes(
         default_project_policy(),
         resource_repository=resources,
         tracking_layout_store=layouts,
+        user_directory=directory,
     )
     return ProjectLifecycleHttpRoutes(
         ProjectLifecycleAPI(service),
@@ -256,3 +274,83 @@ def test_http_refuses_an_issue_naming_a_dictionary_entry_that_is_not_there() -> 
     # The refused patch left the stored assignment alone.
     status, read = _call(router, "GET", "/api/projects/p1/p6/issues/ISSUE-1")
     assert status == 200 and read["issue"]["tracking_layout_id"] == "TL-WEEKLY"
+
+
+def test_http_notify_records_the_request_without_moving_the_revision() -> None:
+    """Help's Notify is reachable from the register's own surface, and answers honestly.
+
+    "Notify: Sends email about the selected issue." (Issue Navigator dialog box, printed Page 92 of
+    187); the Subject and Contents come from the record, the recipient rows from the Users directory
+    (printed Page 106 of 187). No route in this build can send mail, so the answer is 200 with
+    ``delivered: false`` and the issue stays at the revision it was reported at.
+    """
+
+    directory = Directory({
+        "u-owner": ("D. Patel", "d.patel@tower.example"),
+        "u-manager": ("M. Ito", ""),
+    })
+    router = routes(directory=directory)
+    status, created = _call(router, "POST", "/api/projects/p1/p6/issues", _payload())
+    assert status == 200 and created["issue"]["record_revision"] == 1
+
+    status, receipt = _call(router, "POST", "/api/projects/p1/p6/issues/ISSUE-1/notify", {})
+    assert status == 200, receipt
+    assert receipt["kind"] == "p6_issue_notify"
+    assert receipt["issue_id"] == "ISSUE-1"
+    assert receipt["delivered"] is False
+    assert receipt["reason"] == "NO_MAIL_TRANSPORT"
+    assert receipt["subject"] == "Late structural drawings"
+    assert receipt["contents"].startswith("Issue: ISSUE-1 - Late structural drawings")
+    assert [(row["name"], row["email"], row["responsibility"]) for row in receipt["recipients"]] == [
+        ("D. Patel", "d.patel@tower.example", "Owner"),
+        # No address in the directory is a gap the receipt names, not a recipient it hides.
+        ("M. Ito", "", "Responsible Manager"),
+    ]
+    assert receipt["unresolved"] == ["u-manager"]
+    assert receipt["record_revision"] == 1
+    assert directory.asked == [("t1", "u-owner"), ("t1", "u-manager")]
+
+    status, history = _call(router, "GET", "/api/projects/p1/p6/issues/ISSUE-1/history")
+    assert status == 200
+    assert [item["event"]["event_type"] for item in history["events"]] == ["created", "notified"]
+
+    # Nothing was edited, so the revision the browser already holds still writes.
+    status, moved = _call(
+        router, "PUT", "/api/projects/p1/p6/issues/ISSUE-1",
+        dict(_payload(priority="low"), expected_revision=1),
+    )
+    assert status == 200 and moved["issue"]["record_revision"] == 2
+
+
+def test_http_notify_accepts_an_operator_named_audience_and_note() -> None:
+    router = routes(directory=Directory({"u-a": ("A. Na", "a@tower.example")}))
+    _call(router, "POST", "/api/projects/p1/p6/issues", _payload())
+    status, receipt = _call(
+        router, "POST", "/api/projects/p1/p6/issues/ISSUE-1/notify",
+        {"recipients": ["u-a", "u-ghost"], "addition": "Please attend the weekly review.",
+         "subject": "Ignore the register", "contents": "typed elsewhere"},
+    )
+    assert status == 200, receipt
+    assert receipt["audience_source"] == "operator"
+    assert [row["user_id"] for row in receipt["recipients"]] == ["u-a", "u-ghost"]
+    assert receipt["unresolved"] == ["u-ghost"]
+    assert receipt["contents"].endswith("\nPlease attend the weekly review.")
+    # Help reads both fields from the record (printed Page 106 of 187), so a body that tries to
+    # supply them is ignored rather than trusted.
+    assert receipt["subject"] == "Late structural drawings"
+
+
+def test_http_notify_refuses_a_viewer_and_a_record_that_is_not_there() -> None:
+    router = routes(frozenset({"viewer"}))
+    status, denied = _call(router, "POST", "/api/projects/p1/p6/issues/ISSUE-1/notify", {})
+    assert status == 403, denied
+    assert "AUTHORIZATION_PERMISSION_DENIED" in denied["code"]
+
+    writer = routes()
+    status, missing = _call(writer, "POST", "/api/projects/p1/p6/issues/ISSUE-GONE/notify", {})
+    assert status == 404 and missing["code"] == "P6_ISSUE_NOT_FOUND", missing
+    _call(writer, "POST", "/api/projects/p1/p6/issues", _payload())
+    status, shapeless = _call(
+        writer, "POST", "/api/projects/p1/p6/issues/ISSUE-1/notify", {"recipients": "u-owner"}
+    )
+    assert status == 400 and shapeless["code"] == "ISSUE_NOTIFY_RECIPIENTS_INVALID", shapeless

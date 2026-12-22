@@ -8,7 +8,10 @@
  * (pages.txt:32776-32789, footed `Page 92 of 187`) says its table "Lists open issues (and
  * associated details)" and that each button displays the selected issue's details in the window
  * that owns them. The acceptance row adds the plural: issues from more than one project list
- * together, and a row lands on that issue's record.
+ * together, and a row lands on that issue's record. The last entry of that same dialog box is
+ * "Notify: Sends email about the selected issue.", whose own dialog (footed `Page 106 of 187`)
+ * carries a recipient list of "email Address"/Name/Responsibility rows, a Subject that "Displays the
+ * selected issue's name" and Contents that "Displays the selected issue's details".
  *
  * So this witness runs the real command against the served build: it creates a second project
  * through POST /api/projects, stores issues in both projects through the p6-issue-api.v1 routes,
@@ -47,6 +50,8 @@ mkdirSync(evidenceDir, { recursive: true });
 
 const PROJECT = "preview-rps-01";
 const NAVIGATOR_PATH = "/api/p6/issue-navigator";
+// Help, Issue Navigator dialog box (printed Page 92 of 187), top to bottom of its button column.
+const FOOTER_ORDER = ["tracking", "activities", "wbs", "resources", "issues", "notify", "close"];
 const stamp = Date.now().toString(36).toUpperCase();
 const otherProject = `E2E-NAV-${stamp}`;
 const linkedIssue = `NAV-LINKED-${stamp}`;
@@ -56,9 +61,10 @@ const foreignIssue = `NAV-OTHER-${stamp}`;
 // reference row can collide with.
 const foreignOwner = "Navigator Owner C";
 const noteToken = `NAVNOTE-${stamp}`;
-// Scenario 01 stores the issue with these ids, and scenarios 07 and 08 require the same records to
-// land in the windows that own them, so they travel as module state instead of being re-read.
-const seed = { activityId: null, wbsId: null };
+// Scenario 01 stores the issue with these ids, and scenarios 06 to 08 require the same records to
+// land in the windows that own them, so they travel as module state instead of being re-read. The
+// two assignment ids stay null when this corpus has no resource master or layout register to name.
+const seed = { activityId: null, wbsId: null, resourceId: null, layoutId: null };
 
 const exceptions = [];
 const consoleErrors = [];
@@ -144,10 +150,32 @@ const navState = `(() => {
       search: dialog.querySelector("[data-nav-filter=search]")?.value ?? null,
     },
     searchPlaceholder: dialog.querySelector("[data-nav-filter=search]")?.placeholder ?? null,
-    jumps: { issues: jump("issues"), activities: jump("activities"), wbs: jump("wbs") },
-    // Help lists five destination buttons; three are deliberately not built (§5 D4), and the window
-    // must not fake them with dead controls.
-    jumpsAbsent: ["tracking", "resources", "notify"].filter((target) => jump(target).present),
+    jumps: {
+      tracking: jump("tracking"),
+      activities: jump("activities"),
+      wbs: jump("wbs"),
+      resources: jump("resources"),
+      issues: jump("issues"),
+    },
+    // Help's Issue Navigator dialog box names six entries, in this order (printed Page 92 of 187):
+    // Tracking, Activities, WBS, Resources, Issue Details, Notify. Notify is not a destination — it
+    // records a request against the selected issue — so it carries its own attribute rather than a
+    // jump target, and the footer list is the proof that no inert control was invented.
+    footer: [...dialog.querySelectorAll(
+      ".cp-dialog-buttons [data-nav-jump], .cp-dialog-buttons [data-nav-notify],"
+      + " .cp-dialog-buttons [data-nav-action=close-dialog]"
+    )].map((node) => node.getAttribute("data-nav-jump")
+      ?? (node.hasAttribute("data-nav-notify") ? "notify" : "close")),
+    notify: (() => {
+      const button = dialog.querySelector("[data-nav-notify]");
+      return button
+        ? { present: true, disabled: Boolean(button.disabled), label: button.textContent.trim() }
+        : { present: false };
+    })(),
+    notice: (() => {
+      const node = dialog.querySelector("[data-nav-notice]");
+      return node ? { kind: node.getAttribute("data-nav-notice"), text: node.textContent.trim() } : null;
+    })(),
     dialogBox: box(dialog),
     tableBox: box(dialog.querySelector(".cp-issue-nav-table")),
     innerWidth,
@@ -278,7 +306,15 @@ async function readReferenceIds(page) {
     const values = (name) => [...document.querySelectorAll("select[name=" + name + "] option")]
       .map((option) => option.value)
       .filter((value) => value);
-    return { wbs: values("issue-wbs"), activities: values("issue-activity") };
+    return {
+      wbs: values("issue-wbs"),
+      activities: values("issue-activity"),
+      // The two assignment picklists the register reads from the resource master and the tracking
+      // layout register (Help, printed Page 44 of 79). They can legitimately be empty here, which is
+      // why the scenarios below assert the disarmed case as well as the armed one.
+      resources: values("issue-resource"),
+      layouts: values("issue-tracking-layout"),
+    };
   })()`);
   await page.click('[data-issue-action="cancel"]');
   await page.waitFor('!document.querySelector("[data-issue-form]")', "issue form closed");
@@ -301,6 +337,8 @@ function issuePayload(issueId, overrides) {
     due_date: "2026-11-20",
     wbs_id: null,
     activity_id: null,
+    resource_id: null,
+    tracking_layout_id: null,
     document_refs: [],
     resolution_note: null,
     ...overrides,
@@ -390,13 +428,24 @@ async function main() {
       assert(refs.activities.length > 0 && refs.wbs.length > 0, `read model has no references: ${JSON.stringify(refs)}`);
       seed.activityId = refs.activities[0];
       seed.wbsId = refs.wbs[0];
+      // Help's two assignment destinations only exist when the record carries the reference, so the
+      // witness stores them when this corpus has a resource master and a layout register to name.
+      // Nothing is invented: an empty dictionary leaves the id null and scenario 06 asserts the
+      // disarmed button instead of pretending the link exists.
+      seed.resourceId = refs.resources[0] ?? null;
+      seed.layoutId = refs.layouts[0] ?? null;
       const writes = [
         [`/api/projects/${PROJECT}/p6/issues`, issuePayload(linkedIssue, {
           title: "Crack in level 3 slab",
           issue_type: "quality",
           owner: "Navigator Owner A",
+          // A directory account as well as a free-text owner, so the Notify receipt below shows one
+          // recipient whose address the Users window really supplied and one it could not.
+          responsible_manager: "preview-planner",
           activity_id: seed.activityId,
           wbs_id: seed.wbsId,
+          resource_id: seed.resourceId,
+          tracking_layout_id: seed.layoutId,
         })],
         [`/api/projects/${PROJECT}/p6/issues`, issuePayload(resolvedIssue, {
           title: "Late structural drawings",
@@ -423,6 +472,15 @@ async function main() {
         });
         assert(stored.status === 200, `issue create ${payload.issue_id} status ${stored.status}: ${JSON.stringify(stored.body)}`);
       }
+      // Help's two assignment destinations only mean something if the ids survive the authoritative
+      // write, so the record is read back from its own route before the window is opened on it.
+      const back = await api(page, `/api/projects/${PROJECT}/p6/issues/${linkedIssue}`);
+      assert(back.status === 200, `linked issue read-back status ${back.status}`);
+      assert(back.body?.issue?.resource_id === seed.resourceId
+        && back.body?.issue?.tracking_layout_id === seed.layoutId,
+      `assignment links did not round-trip: ${JSON.stringify(back.body?.issue)}`);
+      assert(back.body?.issue?.responsible_manager === "preview-planner",
+        `the record did not keep its responsible manager: ${JSON.stringify(back.body?.issue)}`);
       // The shell lists its projects when the session boots, so the new tab exists only after a reload.
       await page.reload(`[data-project-tab="${PROJECT}"]`, "workspace with the second project");
       await sleep(1400);
@@ -469,8 +527,17 @@ async function main() {
         `window lists ${state.rows.length} rows, the read returned ${served.body.issues.length}`);
       assert(state.summary === `${served.body.issues.length} open issues · ${served.body.scanned_projects} projects scanned`,
         `summary is ${JSON.stringify(state.summary)} against ${served.body.issues.length} rows in ${served.body.scanned_projects} projects`);
-      // The three buttons this unit does not build are absent, not present-and-inert.
-      assert(state.jumpsAbsent.length === 0, `the window renders buttons it cannot serve: ${state.jumpsAbsent}`);
+      // The window paints every entry Help names, in Help's order, and nothing else; with no row
+      // selected each one is disarmed rather than hidden, so the shape of the dialog is stable.
+      assert(JSON.stringify(state.footer) === JSON.stringify(FOOTER_ORDER),
+        `footer is ${JSON.stringify(state.footer)}, Help's order is ${JSON.stringify(FOOTER_ORDER)}`);
+      assert(Object.values(state.jumps).every((entry) => entry.present),
+        `a destination button is missing: ${JSON.stringify(state.jumps)}`);
+      assert(state.notify.present, "Help's Notify entry is not on the window at all");
+      assert(state.notify.disabled, "Notify runs with no row selected");
+      assert(Object.values(state.jumps).every((entry) => entry.disabled),
+        `a destination runs with no row selected: ${JSON.stringify(state.jumps)}`);
+      assert(state.notice === null, `the window opens on a receipt it did not ask for: ${JSON.stringify(state.notice)}`);
       await capture(page, "02-navigator-two-projects");
       return { rows: keys, projectCells: state.rows.map((row) => row.projectCell), summary: state.summary, read: calls[0].url };
     });
@@ -585,12 +652,25 @@ async function main() {
       assert(!state.jumps.activities.disabled, `Activities is ${JSON.stringify(state.jumps.activities)}`);
       assert(!state.jumps.wbs.disabled, `WBS is ${JSON.stringify(state.jumps.wbs)}`);
       assert(/Open this issue/.test(state.jumps.activities.title ?? ""), `armed title is ${state.jumps.activities.title}`);
+      // Help's other two destinations are the assignments (printed Page 92 of 187: Resources,
+      // Tracking). This record was stored with both ids when the dictionaries offered them, so the
+      // buttons arm; where this corpus has no resource master the ids are null and the honest
+      // expectation flips to disarmed, which the same assertion proves either way.
+      const linked = seed.resourceId && seed.layoutId;
+      assert(Boolean(state.jumps.resources.disabled) === !linked,
+        `Resources on a row that ${linked ? "carries" : "carries no"} resource id: ${JSON.stringify(state.jumps.resources)}`);
+      assert(Boolean(state.jumps.tracking.disabled) === !linked,
+        `Tracking on a row that ${linked ? "carries" : "carries no"} layout id: ${JSON.stringify(state.jumps.tracking)}`);
+      assert(!state.notify.disabled, "Notify is disarmed on a selected row");
       await armRow(page, foreignIssue);
       state = await page.evaluate(navState);
       assert(state.jumps.issues.present && !state.jumps.issues.disabled,
         "Issue Details asked for a link the record does not need");
       assert(state.jumps.activities.disabled && state.jumps.wbs.disabled,
         `unlinked row left the buttons runnable: ${JSON.stringify(state.jumps)}`);
+      assert(state.jumps.resources.disabled && state.jumps.tracking.disabled,
+        `a row with no assignment armed an assignment button: ${JSON.stringify(state.jumps)}`);
+      assert(!state.notify.disabled, "Notify is disarmed on a selected row with no links");
       assert(/no link for this view/.test(state.jumps.activities.title ?? ""),
         `disabled title does not explain itself: ${state.jumps.activities.title}`);
       // Help's step is "Select the issue you want to review", so the armed row has to be visible as
@@ -859,6 +939,115 @@ async function main() {
       await capture(page, "13-viewer-navigator");
       await closeNavigator(page);
       return { visible: ids, scanned: allRead.body.scanned_projects, rows: state.rows.length, controls };
+    });
+
+    await scenario("14", "Notify درخواست را ثبت می‌کند و هیچ نامه‌ای ارسال‌شدهٔ جعلی نشان نمی‌دهد", async () => {
+      // Help, Issue Navigator dialog box: "Notify: Sends email about the selected issue." (printed
+      // Page 92 of 187). The Notify Issue dialog box then defines what the request holds: an
+      // "email Address"/Name/Responsibility list, a Subject that "Displays the selected issue's name"
+      // and Contents that "Displays the selected issue's details" (printed Page 106 of 187). This
+      // build has no mail transport, so the honest witness is a recorded event, delivered=false, and
+      // a record the notification did not edit.
+      const notifyPath = `/api/projects/${PROJECT}/p6/issues/${linkedIssue}/notify`;
+      const denied = await api(page, notifyPath, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      assert(denied.status === 403, `a reader's notify answered ${denied.status}: ${JSON.stringify(denied.body)}`);
+      assert("AUTHORIZATION_PERMISSION_DENIED" in JSON.stringify(denied.body),
+        `reader refusal is ${JSON.stringify(denied.body)}`);
+
+      await loginAs(page, "Planner", PROJECT);
+      const before = await api(page, `/api/projects/${PROJECT}/p6/issues/${linkedIssue}`);
+      assert(before.status === 200, `linked issue read status ${before.status}`);
+
+      await openNavigator(page);
+      await armRow(page, linkedIssue);
+      let state = await page.evaluate(navState);
+      assert(state.notify.present && !state.notify.disabled, `Notify is ${JSON.stringify(state.notify)}`);
+      const clicked = await page.evaluate(`(() => {
+        const button = document.querySelector("[data-issue-navigator-dialog] [data-nav-notify]");
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`);
+      assert(clicked, "the Notify control vanished between arming and clicking");
+      await page.waitFor(
+        `(() => {
+          const node = document.querySelector("[data-issue-navigator-dialog] [data-nav-notice]");
+          return Boolean(node);
+        })()`,
+        "notify receipt rendered",
+      );
+      await sleep(250);
+      state = await page.evaluate(navState);
+      assert(state.notice?.kind === "ok", `receipt is ${JSON.stringify(state.notice)}`);
+      const text = state.notice.text;
+      assert(/No mail was sent \(NO_MAIL_TRANSPORT\)/.test(text), `receipt does not say nothing went out: ${text}`);
+      assert(/Recorded a notification request/.test(text), `receipt is not a recorded request: ${text}`);
+      // Help's dialog shows the people, so the receipt names them with the responsibility the record
+      // carries rather than a count.
+      assert(/Navigator Owner A \(Owner\)/.test(text) && /\(Responsible Manager\)/.test(text),
+        `receipt does not name the record's own audience: ${text}`);
+      assert(!/\bmail sent\b|\bemail sent\b|\bmessage sent\b/i.test(text), `receipt claims a send: ${text}`);
+      assert(state.notify.label === "Notify", `control stayed on ${JSON.stringify(state.notify.label)}`);
+      await capture(page, "14-notify-recorded-receipt");
+      await closeNavigator(page);
+
+      const read = await api(page, `/api/projects/${PROJECT}/p6/issues/${linkedIssue}`);
+      assert(read.status === 200 && read.body.issue.record_revision === before.body.issue.record_revision,
+        `notify moved the record revision: ${JSON.stringify(read.body.issue)}`);
+      const history = await api(page, `/api/projects/${PROJECT}/p6/issues/${linkedIssue}/history`);
+      assert(history.status === 200, `history read status ${history.status}`);
+      const events = history.body.events.map((entry) => entry.event.event_type);
+      assert(events[events.length - 1] === "notified", `history ends on ${JSON.stringify(events)}`);
+      const stored = history.body.events[history.body.events.length - 1].event.detail;
+      assert(stored.delivered === false, `the stored event claims delivery: ${JSON.stringify(stored)}`);
+      assert(stored.subject === before.body.issue.title, `stored subject is ${JSON.stringify(stored.subject)}`);
+      assert(stored.contents.startsWith(`Issue: ${linkedIssue} - `), `stored contents are ${JSON.stringify(stored.contents).slice(0, 120)}`);
+      assert(stored.recipients.length === 2
+        && stored.recipients.every((row) => typeof row.user_id === "string" && row.user_id),
+      `audience is ${JSON.stringify(stored.recipients)}`);
+      assert(stored.record_revision === before.body.issue.record_revision,
+        `the event recorded a different revision: ${JSON.stringify(stored.record_revision)}`);
+
+      // Help's dialog lets the operator Add people and type their own note (printed Page 106 of 187),
+      // so the same route is asked a second time with a named audience. This is the only place the
+      // boundary's own receipt is read, and it is where the address gap has to be reported.
+      const named = await api(page, notifyPath, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recipients: ["preview-planner", "NAV-GHOST-ACCOUNT"],
+          addition: "Please attend the weekly review.",
+          subject: "typed by a client",
+        }),
+      });
+      assert(named.status === 200, `named-audience notify answered ${named.status}: ${JSON.stringify(named.body)}`);
+      assert(named.body.audience_source === "operator", `source is ${named.body.audience_source}`);
+      assert(named.body.delivered === false && named.body.reason === "NO_MAIL_TRANSPORT",
+        `named receipt is ${JSON.stringify(named.body).slice(0, 160)}`);
+      assert(named.body.recipients.length === 2
+        && named.body.recipients[0]?.user_id === "preview-planner"
+        && named.body.recipients[1]?.user_id === "NAV-GHOST-ACCOUNT",
+      `named audience is ${JSON.stringify(named.body.recipients)}`);
+      // The account the Users window does not hold is named as a gap, not dropped.
+      assert(named.body.unresolved.includes("NAV-GHOST-ACCOUNT"),
+        `unresolved is ${JSON.stringify(named.body.unresolved)}`);
+      assert(named.body.contents.endsWith("\nPlease attend the weekly review."),
+        "the typed addition did not reach the contents");
+      // A client may not choose the subject: Help reads it from the issue's name.
+      assert(named.body.subject === before.body.issue.title, `subject became ${JSON.stringify(named.body.subject)}`);
+      return {
+        readerStatus: denied.status,
+        receipt: text,
+        events,
+        revision: read.body.issue.record_revision,
+        recipients: stored.recipients.map((row) => `${row.name}:${row.email || "no address"}`),
+        unresolved: named.body.unresolved,
+        namedRecipients: named.body.recipients.map((row) => `${row.user_id}:${row.email || "no address"}`),
+      };
     });
 
     assert(exceptions.length === 0, `uncaught page exceptions: ${JSON.stringify(exceptions.slice(0, 3))}`);

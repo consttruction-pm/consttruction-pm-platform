@@ -444,3 +444,126 @@ def test_a_register_written_before_the_links_existed_is_widened_not_refused() ->
     assert repository.get(SCOPE, "LEGACY-1").resource_id == "R-CIVIL"
     # The columns really exist now, so a second open of the same database is a no-op.
     assert SQLiteP6IssueRepository(connection).get(SCOPE, "LEGACY-1").resource_id == "R-CIVIL"
+
+
+def test_a_notification_is_recorded_and_edits_nothing() -> None:
+    """Help's Notify writes an event, not a record edit.
+
+    "Notify: Sends email about the selected issue." (Issue Navigator dialog box, printed Page 92 of
+    187) and the Notify Issue dialog box, whose list rows are "email Address", "Name" and
+    "Responsibility" and whose Subject "Displays the selected issue's name" (printed Page 106 of 187).
+    Nothing in either page edits the issue, so the record has to come back unchanged — including its
+    revision — while the audience, the composed text and the honest ``delivered: false`` land in the
+    audit trail where the History tab can read them.
+    """
+
+    repository = repo()
+    created = repository.create(issue(), actor_id="u1", occurred_at=AT)
+    event = repository.record_notification(
+        SCOPE,
+        "ISSUE-1",
+        recipients=[
+            {"user_id": "u-owner", "name": "D. Patel", "email": "d.patel@tower.example",
+             "responsibility": "Owner"},
+            {"user_id": "u-manager", "name": "M. Ito", "responsibility": "Responsible Manager"},
+        ],
+        subject="Late structural drawings",
+        contents="Issue: Late structural drawings\nOwner: u-owner",
+        actor_id="u-planner",
+        occurred_at="2026-11-12T12:00:00+00:00",
+    )
+    assert event.event_type == "notified"
+    assert event.event_sequence == 2
+    assert event.detail["delivered"] is False
+    assert event.detail["subject"] == "Late structural drawings"
+    # A row the caller gave no address for keeps the empty string rather than a guess.
+    assert [(row["user_id"], row["email"], row["responsibility"]) for row in event.detail["recipients"]] == [
+        ("u-owner", "d.patel@tower.example", "Owner"),
+        ("u-manager", "", "Responsible Manager"),
+    ]
+    # The revision the request was made against is stored with it, so a later read can tell which
+    # state of the record the composed Contents described.
+    assert event.detail["record_revision"] == created.record_revision
+
+    read_back = repository.get(SCOPE, "ISSUE-1")
+    assert read_back == created, "a notification must not move the record it reports on"
+    history = repository.history(SCOPE, "ISSUE-1")
+    assert [entry.event_type for entry in history] == ["created", "notified"]
+    assert history[-1].actor_id == "u-planner"
+    assert history[-1].detail["contents"].startswith("Issue: Late structural drawings")
+
+
+def test_a_notify_audience_is_normalised_and_refused_before_any_write() -> None:
+    repository = repo()
+    repository.create(issue(), actor_id="u1", occurred_at=AT)
+
+    # A plain id is what the navigator's button hands over; it becomes a row named by itself.
+    single = repository.record_notification(
+        SCOPE, "ISSUE-1", recipients=["u-owner"], subject="s", contents="c",
+        actor_id="u1", occurred_at=AT,
+    )
+    assert single.detail["recipients"] == [
+        {"user_id": "u-owner", "name": "u-owner", "email": "", "responsibility": ""}
+    ]
+    # The same person twice is one recipient, because the dialog's list would show one row.
+    deduped = repository.record_notification(
+        SCOPE, "ISSUE-1",
+        recipients=[{"user_id": "u-a"}, {"user_id": "u-a", "name": "A"}, "u-a"],
+        subject="s", contents="c", actor_id="u1", occurred_at=AT,
+    )
+    assert [row["user_id"] for row in deduped.detail["recipients"]] == ["u-a"]
+
+    for bad, code in (
+        ([], "ISSUE_NOTIFY_RECIPIENTS_REQUIRED"),
+        ([{"user_id": "u-a", "phone": "+1"}], "ISSUE_NOTIFY_RECIPIENTS_INVALID"),
+        ([{"email": "   "}], "ISSUE_NOTIFY_RECIPIENTS_INVALID"),
+        (["   "], "ISSUE_NOTIFY_RECIPIENTS_INVALID"),
+        ("u-owner", "ISSUE_NOTIFY_RECIPIENTS_INVALID"),
+        ({("user_id", "u-owner")}, "ISSUE_NOTIFY_RECIPIENTS_INVALID"),
+    ):
+        with pytest.raises(P6IssuePersistenceError) as refused:
+            repository.record_notification(
+                SCOPE, "ISSUE-1", recipients=bad, subject="s", contents="c",
+                actor_id="u1", occurred_at=AT,
+            )
+        assert str(refused.value) == code
+
+    with pytest.raises(P6IssuePersistenceError, match="ISSUE_NOT_FOUND"):
+        repository.record_notification(
+            SCOPE, "ISSUE-GONE", recipients=["u-a"], subject="s", contents="c",
+            actor_id="u1", occurred_at=AT,
+        )
+    with pytest.raises(P6IssuePersistenceError, match="ISSUE_ACTOR_REQUIRED"):
+        repository.record_notification(
+            SCOPE, "ISSUE-1", recipients=["u-a"], subject="s", contents="c",
+            actor_id=" ", occurred_at=AT,
+        )
+    with pytest.raises(P6IssuePersistenceError, match="ISSUE_ACTOR_REQUIRED"):
+        repository.record_notification(
+            SCOPE, "ISSUE-1", recipients=["u-a"], subject="s", contents="c",
+            actor_id="u1", occurred_at="",
+        )
+    # Nothing above reached the trail, so the only events left are the two writes that did.
+    assert [entry.event_type for entry in repository.history(SCOPE, "ISSUE-1")] == [
+        "created", "notified", "notified"
+    ]
+
+
+def test_the_postgres_twin_refuses_a_notify_it_cannot_name_before_it_queries() -> None:
+    class Connection:
+        def execute(self, sql, params=()):  # pragma: no cover - must never run
+            raise AssertionError("an audience the dialog cannot show must reject before any SQL is sent")
+
+    repository = PostgresP6IssueRepository(Connection())
+    with pytest.raises(P6IssuePersistenceError) as refused:
+        repository.record_notification(
+            SCOPE, "ISSUE-1", recipients="u-owner", subject="s", contents="c",
+            actor_id="u1", occurred_at=AT,
+        )
+    assert str(refused.value) == "ISSUE_NOTIFY_RECIPIENTS_INVALID"
+    with pytest.raises(P6IssuePersistenceError) as refused:
+        repository.record_notification(
+            SCOPE, "ISSUE-1", recipients=[], subject="s", contents="c",
+            actor_id="u1", occurred_at=AT,
+        )
+    assert str(refused.value) == "ISSUE_NOTIFY_RECIPIENTS_REQUIRED"

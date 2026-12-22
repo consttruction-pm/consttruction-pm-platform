@@ -2927,13 +2927,16 @@ def open_preview_runtime(
 
     # Both dictionaries are wired here, not just in production: the browser witness that certifies
     # Help's "Assign an issue to a resource" and "Assign a tracking layout to an issue" runs against
-    # this runtime, and a refusal it never sees is a rule it cannot certify.
+    # this runtime, and a refusal it never sees is a rule it cannot certify. The Users directory is
+    # handed over for the same reason: Help's Notify Issue dialog reads each recipient's email
+    # address and responsibility from it (printed Page 106 of 187).
     issue_api = P6IssueAPI(
         repositories.issues,
         policy,
         repositories.transaction_manager,
         resource_repository=repositories.resources,
         tracking_layout_store=repositories.issue_tracking_layouts,
+        user_directory=repositories.user_directory,
     )
 
     def _threshold_issue_writer(issue, *, context, occurred_at):

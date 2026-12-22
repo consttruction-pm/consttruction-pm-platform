@@ -503,6 +503,141 @@ export async function deleteIssue(
   return { ok: true, data: { deleted: true } };
 }
 
+/**
+ * One row of Help's Notify Issue dialog box, whose columns are "email Address", "Name" and
+ * "Responsibility" (printed Page 106 of 187). Every field is read from the record and the Users
+ * directory by the write boundary; the browser never supplies an address.
+ */
+export type IssueNotifyRecipient = {
+  userId: string;
+  name: string;
+  email: string;
+  responsibility: string;
+};
+
+/**
+ * Help, Issue Navigator dialog box: "Notify: Sends email about the selected issue." (printed Page 92
+ * of 187). The receipt is a recorded request: this product has no mail transport, so `delivered` is
+ * false and `reason` says why.
+ */
+export type IssueNotifyReceipt = {
+  issueId: string;
+  /** Help: "Subject: Displays the selected issue's name." */
+  subject: string;
+  /** Help: "Contents: Displays the selected issue's details." */
+  contents: string;
+  recipients: readonly IssueNotifyRecipient[];
+  audienceSource: string;
+  /** Names this product could not put an address on, reported rather than dropped. */
+  unresolved: readonly string[];
+  // The route answers this false on purpose: the product has no mail transport, so the receipt is a
+  // recorded request and the window must not read it as a sent message.
+  delivered: boolean;
+  reason: string | null;
+  eventSequence: number | null;
+  recordRevision: number | null;
+};
+
+function notifyRecipientRow(value: unknown): IssueNotifyRecipient | null {
+  if (!isRecord(value)) return null;
+  const userId = typeof value.user_id === "string" ? value.user_id.trim() : "";
+  if (!userId) return null;
+  const text = (key: string): string => (typeof value[key] === "string" ? (value[key] as string) : "");
+  return {
+    userId,
+    name: text("name").trim() || userId,
+    email: text("email").trim(),
+    responsibility: text("responsibility").trim(),
+  };
+}
+
+export async function notifyIssue(
+  transport: ApiTransport,
+  context: ProjectContext,
+  issueId: string,
+  recipients: readonly string[] = [],
+  addition: string | null = null,
+): Promise<ApiResult<IssueNotifyReceipt>> {
+  const body: Record<string, unknown> = {};
+  if (recipients.length) body.recipients = recipients.map((item) => item.trim()).filter(Boolean);
+  if (addition && addition.trim()) body.addition = addition.trim();
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    issuePath(context, issueId, "notify"),
+    body,
+    context,
+    crypto.randomUUID(),
+  );
+  if (!result.ok) return result;
+  const payload = result.data;
+  if (
+    !isRecord(payload)
+    || payload.contract_version !== ISSUE_API_VERSION
+    || payload.kind !== "p6_issue_notify"
+    || payload.delivered !== false
+    // A receipt that claims a delivery this product cannot make is refused, not displayed.
+    || typeof payload.subject !== "string"
+    || typeof payload.contents !== "string"
+    || !Array.isArray(payload.unresolved)
+    || payload.unresolved.some((item) => typeof item !== "string")
+  ) {
+    return localError("INVALID_ISSUE_NOTIFY_RESPONSE");
+  }
+  if (!Array.isArray(payload.recipients)) {
+    return localError("INVALID_ISSUE_NOTIFY_RESPONSE");
+  }
+  const audience = (payload.recipients as unknown[]).map(notifyRecipientRow);
+  if (audience.some((row) => row === null)) {
+    return localError("INVALID_ISSUE_NOTIFY_RESPONSE");
+  }
+  return {
+    ok: true,
+    data: {
+      issueId: typeof payload.issue_id === "string" ? payload.issue_id : issueId,
+      subject: payload.subject,
+      contents: payload.contents,
+      recipients: audience as IssueNotifyRecipient[],
+      audienceSource: typeof payload.audience_source === "string" ? payload.audience_source : "",
+      unresolved: (payload.unresolved as string[]).filter((item) => item.trim()),
+      delivered: false,
+      reason: typeof payload.reason === "string" ? payload.reason : null,
+      eventSequence:
+        typeof payload.event_sequence === "number" && Number.isInteger(payload.event_sequence)
+          ? payload.event_sequence
+          : null,
+      recordRevision:
+        typeof payload.record_revision === "number" && Number.isInteger(payload.record_revision)
+          ? payload.record_revision
+          : null,
+    },
+  };
+}
+
+/**
+ * The History line for a recorded Notify, in the window's own words. Help's dialog promises an email
+ * (printed Page 106 of 187), so the stored event has to say out loud that none was sent; naming the
+ * audience the record carried is what makes a later operator able to audit who was meant to be told.
+ */
+export function issueNotifyHistoryLine(detail: Record<string, unknown>): string {
+  const rows = Array.isArray(detail.recipients) ? (detail.recipients as unknown[]) : [];
+  const audience = rows
+    .map(notifyRecipientRow)
+    .filter((row): row is IssueNotifyRecipient => row !== null)
+    .map((row) => (row.responsibility ? `${row.name} (${row.responsibility})` : row.name));
+  const missing = Array.isArray(detail.unresolved)
+    ? (detail.unresolved as unknown[]).filter((item) => typeof item === "string")
+    : [];
+  const parts = [
+    audience.length
+      ? `notified ${audience.join(", ")}${missing.length ? `, no address for ${missing.join(", ")}` : ""}`
+      : "no recipients recorded",
+    detail.delivered === true ? "delivery claimed" : "no mail transport",
+  ];
+  if (typeof detail.subject === "string" && detail.subject.trim()) {
+    parts.push(`subject "${detail.subject.trim()}"`);
+  }
+  return parts.join("; ");
+}
+
 type PageState = {
   status: "loading" | "loaded" | "error";
   errorCode: string | null;
@@ -784,9 +919,11 @@ export function mountWorkspaceIssuesPage(host: HTMLElement, options: IssuePageOp
             ? event.detail.comment
             : event.eventType === "status_changed"
               ? `${String(event.detail.from_status ?? "?")} → ${String(event.detail.to_status ?? "?")}`
-              : Array.isArray(event.detail.fields)
-                ? (event.detail.fields as unknown[]).join(", ")
-                : "";
+              : event.eventType === "notified"
+                ? issueNotifyHistoryLine(event.detail)
+                : Array.isArray(event.detail.fields)
+                  ? (event.detail.fields as unknown[]).join(", ")
+                  : "";
           return `<li data-issue-event="${escapeHtml(event.eventType)}"><strong>${escapeHtml(event.eventType)}</strong><span>${escapeHtml(event.actorId)} · ${escapeHtml(event.occurredAt)}</span><p>${escapeHtml(detail)}</p></li>`;
         }).join("")}</ol>`
       : `<p>${escapeHtml(say("No history events are stored yet.", "هنوز رویدادی در تاریخچه ذخیره نشده است."))}</p>`;

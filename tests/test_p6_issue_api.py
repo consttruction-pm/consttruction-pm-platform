@@ -269,3 +269,165 @@ def test_a_deployment_that_has_not_wired_the_dictionaries_still_answers() -> Non
     )
     assert created["issue"]["resource_id"] == "R-ANYWHERE"
     assert created["issue"]["tracking_layout_id"] == "TL-ANYWHERE"
+
+
+class UserDirectory:
+    """The Users window as the notify boundary sees it: an identity in, a person out.
+
+    ``get_user`` answers the way ``UserDirectoryStore.get_user`` does (user_directory.py:471) - a
+    ``DirectoryUser`` or ``None`` - so an address is taken from the directory rather than typed by
+    the browser, and a name the directory does not hold stays an honest gap.
+    """
+
+    def __init__(self, people: dict[str, object | None]) -> None:
+        self.people = people
+        self.asked: list[tuple[str, str]] = []
+
+    def get_user(self, tenant_id: str, user_id: str):
+        self.asked.append((tenant_id, user_id))
+        return self.people.get(user_id)
+
+
+def api_with_directory(directory: UserDirectory | None = None) -> P6IssueAPI:
+    return P6IssueAPI(
+        SQLiteP6IssueRepository(sqlite3.connect(":memory:")),
+        default_project_policy(),
+        user_directory=directory,
+    )
+
+
+def test_notify_asks_the_record_for_its_audience_and_sends_nothing() -> None:
+    """Help's Issue Navigator button, with no mail transport behind it.
+
+    "Notify: Sends email about the selected issue." (printed Page 92 of 187). This product has no
+    transport - ledger row 113, "Enter email settings", is that gap - so the honest answer is the
+    recorded request, the same shape the Status of User Acceptance tab's Email already gives
+    (administration_api.py:847). The audience comes from the two people the record itself names.
+    """
+
+    service = api_with_directory()
+    service.create(
+        issue(owner="u-owner", responsible_manager="u-mgr"), auth_context=planner(), occurred_at=AT
+    )
+    receipt = service.notify(SCOPE, "ISSUE-API-1", auth_context=planner(), occurred_at=AT)
+    assert receipt["contract_version"] == P6_ISSUE_API_VERSION
+    assert receipt["kind"] == "p6_issue_notify"
+    assert receipt["delivered"] is False
+    assert receipt["reason"] == "NO_MAIL_TRANSPORT"
+    assert receipt["audience_source"] == "issue-owner-and-responsible-manager"
+    assert [
+        (row["user_id"], row["responsibility"]) for row in receipt["recipients"]
+    ] == [("u-owner", "Owner"), ("u-mgr", "Responsible Manager")]
+    # Nothing resolved an address, and saying so is the point: a dropped recipient is invisible.
+    assert receipt["unresolved"] == ["u-mgr", "u-owner"]
+    assert receipt["subject"] == "Utility clash at zone B"
+    assert receipt["contents"].startswith("Issue: ISSUE-API-1 - Utility clash at zone B")
+    assert receipt["contents"].splitlines()[1] == "Type: scope | Status: open | Priority: normal"
+    assert receipt["record_revision"] == 1
+    assert receipt["event_sequence"] == 2
+    history = service.history(SCOPE, "ISSUE-API-1", auth_context=viewer())
+    assert [item["event"]["event_type"] for item in history] == ["created", "notified"]
+    assert history[-1]["event"]["detail"]["delivered"] is False
+
+
+def test_notify_reads_each_address_from_the_users_directory() -> None:
+    directory = UserDirectory({
+        "u-owner": SimpleNamespace(personal_name="D. Patel", email="d.patel@tower.example"),
+        "u-mgr": SimpleNamespace(personal_name="M. Ito", email=""),
+    })
+    service = api_with_directory(directory)
+    service.create(
+        issue(owner="u-owner", responsible_manager="u-mgr"), auth_context=planner(), occurred_at=AT
+    )
+    receipt = service.notify(SCOPE, "ISSUE-API-1", auth_context=planner(), occurred_at=AT)
+    assert directory.asked == [("t1", "u-owner"), ("t1", "u-mgr")]
+    assert receipt["recipients"][0] == {
+        "user_id": "u-owner",
+        "name": "D. Patel",
+        "email": "d.patel@tower.example",
+        "responsibility": "Owner",
+    }
+    # A person the directory holds but has no address for is still a recipient; the gap is named.
+    assert receipt["recipients"][1]["name"] == "M. Ito"
+    assert receipt["unresolved"] == ["u-mgr"]
+
+
+def test_an_operator_may_name_the_audience_and_type_their_own_addition() -> None:
+    """Help: "Contents: Displays the selected issue's details. Type additional details and comments
+    in this field." (printed Page 106 of 187) - the typed part is appended to the record's details,
+    never allowed to replace them, and an operator-named list replaces the derived one."""
+
+    service = api_with_directory(UserDirectory({"u-a": None, "u-b": None}))
+    service.create(
+        issue(
+            owner="u-owner",
+            responsible_manager="u-mgr",
+            resource_id="R-CIVIL",
+            tracking_layout_id="TL-WEEKLY",
+            document_refs=("DOC-1", "DOC-2"),
+        ),
+        auth_context=planner(),
+        occurred_at=AT,
+    )
+    receipt = service.notify(
+        SCOPE,
+        "ISSUE-API-1",
+        recipients=[" u-a ", "u-a", "u-b"],
+        addition="  Please attend the weekly review. ",
+        auth_context=planner(),
+        occurred_at=AT,
+    )
+    assert receipt["audience_source"] == "operator"
+    assert [row["user_id"] for row in receipt["recipients"]] == ["u-a", "u-b"]
+    assert receipt["contents"].endswith("\nPlease attend the weekly review.")
+    # Only the links the record carries are written into the body.
+    assert "Resource: R-CIVIL" in receipt["contents"]
+    assert "Tracking layout: TL-WEEKLY" in receipt["contents"]
+    assert "Documents: DOC-1, DOC-2" in receipt["contents"]
+    assert "WBS:" not in receipt["contents"] and "Activity:" not in receipt["contents"]
+    assert "Resolution:" not in receipt["contents"]
+
+
+def test_notify_refuses_what_help_does_not_offer() -> None:
+    service = api_with_directory(UserDirectory({}))
+    service.create(issue(), auth_context=planner(), occurred_at=AT)
+    with pytest.raises(AuthorizationError):
+        service.notify(SCOPE, "ISSUE-API-1", auth_context=viewer(), occurred_at=AT)
+    with pytest.raises(P6IssuePersistenceError, match="ISSUE_NOT_FOUND"):
+        service.notify(SCOPE, "ISSUE-GONE", auth_context=planner(), occurred_at=AT)
+    # A bare string would read back as single characters, which is an audience nobody chose.
+    for shape in ("u-owner", {"user_id": "u-owner"}, 4):
+        with pytest.raises(P6IssuePersistenceError) as refused:
+            service.notify(SCOPE, "ISSUE-API-1", recipients=shape, auth_context=planner(), occurred_at=AT)
+        assert str(refused.value) == "ISSUE_NOTIFY_RECIPIENTS_INVALID"
+    with pytest.raises(AuthorizationError, match="CROSS_SCOPE_ACCESS"):
+        service.notify(
+            SCOPE, "ISSUE-API-1", auth_context=AuthorizationContext(
+                "t2", "p1", "x", frozenset({"planner"})
+            ),
+            occurred_at=AT,
+        )
+
+
+def test_a_notification_leaves_the_record_at_the_revision_it_reported() -> None:
+    """Notify reports on the issue; it does not edit it.
+
+    Because ``record_revision`` is untouched, an operator who notifies a colleague and then saves a
+    real change still succeeds against the revision the window last read - and the route needs no
+    expected revision for a verb that changes nothing.
+    """
+
+    service = api_with_directory(UserDirectory({"u-owner": None}))
+    service.create(issue(), auth_context=planner(), occurred_at=AT)
+    receipt = service.notify(SCOPE, "ISSUE-API-1", auth_context=planner(), occurred_at=AT)
+    assert receipt["record_revision"] == 1
+    moved = service.update(
+        issue(title="Utility clash at zone B (revised)"),
+        expected_revision=1,
+        auth_context=planner(),
+        occurred_at="2026-11-12T09:00:00+00:00",
+    )
+    assert moved["issue"]["record_revision"] == 2
+    events = service.history(SCOPE, "ISSUE-API-1", auth_context=viewer())
+    assert [item["event"]["event_type"] for item in events] == ["created", "notified", "updated"]
+    assert events[1]["event"]["detail"]["record_revision"] == 1

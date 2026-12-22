@@ -9272,6 +9272,21 @@ class ProjectLifecycleHttpRoutes:
                                 auth_context=auth,
                                 occurred_at=occurred_at,
                             ))
+                        if method == "POST" and len(parts) == 2 and parts[1] == "notify":
+                            # Help's Notify Issue dialog box: "Use the Notify Issue dialog box to send
+                            # email about the selected issue", with Subject taken from the issue's name
+                            # and Contents from its details (printed Page 106 of 187). There is no mail
+                            # transport here, so the route records the request and answers
+                            # delivered=false; no revision is required because a notification edits
+                            # nothing on the record.
+                            return self._json(200, self._p6_issue_api.notify(
+                                scope,
+                                parts[0],
+                                recipients=payload.get("recipients"),
+                                addition=payload.get("addition"),
+                                auth_context=auth,
+                                occurred_at=occurred_at,
+                            ))
                         if method == "DELETE" and len(parts) == 1:
                             expected = payload.get("expected_revision", query.get("expected_revision"))
                             return self._json(200, self._p6_issue_api.delete(

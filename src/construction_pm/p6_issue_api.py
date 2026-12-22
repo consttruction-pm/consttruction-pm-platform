@@ -118,6 +118,55 @@ class IssueTrackingLayoutRegister(Protocol):
     ) -> Any: ...
 
 
+class IssueRecipientDirectory(Protocol):
+    """The Users window's store, read for one account's name and address.
+
+    ``get_user`` is what that window already uses (user_directory.py), and the Notify Issue dialog's
+    first two columns come from it: "email Address" and "Name" (Help, printed Page 106 of 187). The
+    third column, "Responsibility", is not in the directory - it is the person's role on this issue -
+    so :meth:`P6IssueAPI.notify` supplies it from the record instead.
+    """
+
+    def get_user(self, tenant_id: str, user_id: str) -> Any: ...
+
+
+def _issue_digest(issue: P6Issue) -> str:
+    """The issue's own details, which is what Help's Contents field displays.
+
+    Help, Notify Issue dialog box (printed Page 106 of 187): "Contents: Displays the selected issue's
+    details. Type additional details and comments in this field." The line order follows the fields the
+    Project Issues window lists (printed Page 44 of 79), and only links the record actually carries are
+    written, so the body never claims an assignment the issue does not have.
+    """
+
+    lines = [
+        f"Issue: {issue.issue_id} - {issue.title}",
+        f"Type: {issue.issue_type} | Status: {issue.status} | Priority: {issue.priority}",
+        f"Identified: {issue.date_identified}"
+        + (f" | Due: {issue.due_date}" if issue.due_date else ""),
+        f"Owner: {issue.owner}"
+        + (f" | Responsible manager: {issue.responsible_manager}"
+           if issue.responsible_manager else ""),
+    ]
+    if issue.wbs_id:
+        lines.append(f"WBS: {issue.wbs_id}")
+    if issue.activity_id:
+        lines.append(f"Activity: {issue.activity_id}")
+    if issue.resource_id:
+        lines.append(f"Resource: {issue.resource_id}")
+    if issue.tracking_layout_id:
+        lines.append(f"Tracking layout: {issue.tracking_layout_id}")
+    if issue.document_refs:
+        lines.append("Documents: " + ", ".join(issue.document_refs))
+    description = issue.description.strip()
+    if description:
+        lines.append(f"Description: {description}")
+    resolution = (issue.resolution_note or "").strip()
+    if resolution:
+        lines.append(f"Resolution: {resolution}")
+    return "\n".join(lines)
+
+
 @dataclass(frozen=True)
 class P6IssueAPI:
     """Authoritative issue operations with permission and scope enforcement."""
@@ -130,6 +179,9 @@ class P6IssueAPI:
     # wired, an issue cannot name a resource or a layout that does not exist in this project.
     resource_repository: IssueResourceDictionary | None = None
     tracking_layout_store: IssueTrackingLayoutRegister | None = None
+    # Optional for the same reason the other two are: a deployment that composes the register without
+    # the Users window can still record a Notify, it just cannot promise an address for every name.
+    user_directory: IssueRecipientDirectory | None = None
 
     def _transaction(self) -> AbstractContextManager[None]:
         if self.transaction_manager is None:
@@ -385,6 +437,113 @@ class P6IssueAPI:
             )
         return _dto(stored)
 
+    def notify(
+        self,
+        scope: BackendScope,
+        issue_id: str,
+        *,
+        recipients: Sequence[Any] | None = None,
+        addition: str | None = None,
+        auth_context: AuthorizationContext,
+        occurred_at: str,
+    ) -> dict[str, Any]:
+        """Record Help's Notify Issue for one issue, and say plainly that nothing was sent.
+
+        Two Help pages describe this verb. The Issue Navigator dialog box lists "Notify: Sends email
+        about the selected issue." (printed Page 92 of 187); the Notify Issue dialog box then says what
+        the window holds - "Subject: Displays the selected issue's name", "Contents: Displays the
+        selected issue's details. Type additional details and comments in this field", and an Add /
+        Remove list whose columns are "email Address", "Name", "Responsibility" (printed Page 106 of
+        187). Both the subject and the body are therefore read from the record, never typed here.
+
+        This product has no mail transport - ledger row 113, "Enter email settings", is that gap - so
+        the verb stores the request the way the Status of User Acceptance tab's Email does, as one
+        issue event an operator can read back in History, and answers ``delivered: false``. A record
+        edit it is not: the issue's ``record_revision`` is unchanged, which is why no expected revision
+        is accepted.
+
+        The audience defaults to the two people the record itself names, Owner and Responsible Manager
+        (Project Issues window, printed Page 44 of 79), because Help's sentence names the subject of the
+        mail and no one else. An operator who names people is trusted over that fallback rather than
+        merged with it. Names are resolved through the Users window where it is wired, so an address
+        comes from the directory rather than from the browser; a name the directory cannot resolve
+        stays in the receipt under ``unresolved``, because silently dropping a recipient would be the
+        one failure an operator could not see.
+        """
+
+        _require_scope(scope, auth_context)
+        _require_permission(self.authorization_policy, auth_context, Permission.PROJECT_WRITE)
+        current = self.repository.get(scope, issue_id)
+        if current is None:
+            raise P6IssuePersistenceError("ISSUE_NOT_FOUND")
+        # A list of rows, or nothing at all. A bare string would read back as characters and an object
+        # as keys, which is an audience nobody asked for.
+        if recipients is not None and not isinstance(recipients, (list, tuple)):
+            raise P6IssuePersistenceError("ISSUE_NOTIFY_RECIPIENTS_INVALID")
+        if recipients:
+            rows = [
+                item if isinstance(item, dict) else {"user_id": str(item), "name": str(item)}
+                for item in recipients
+            ]
+            source = "operator"
+        else:
+            rows = [{"user_id": current.owner, "name": current.owner, "responsibility": "Owner"}]
+            manager = (current.responsible_manager or "").strip()
+            if manager:
+                rows.append(
+                    {"user_id": manager, "name": manager, "responsibility": "Responsible Manager"}
+                )
+            source = "issue-owner-and-responsible-manager"
+        unresolved: list[str] = []
+        directory = self.user_directory
+        for row in rows:
+            if not isinstance(row, dict):
+                continue  # the repository refuses this shape; the refusal names it
+            identity = (row.get("user_id") or row.get("name") or "").strip()
+            if not identity or row.get("email"):
+                continue
+            if directory is None:
+                unresolved.append(identity)
+                continue
+            user = directory.get_user(scope.tenant_id, identity)
+            if user is None:
+                unresolved.append(identity)
+                continue
+            row["email"] = str(getattr(user, "email", "") or "")
+            row["name"] = str(getattr(user, "personal_name", "") or "") or identity
+            if not row["email"]:
+                unresolved.append(identity)
+        body = _issue_digest(current)
+        extra = addition.strip() if isinstance(addition, str) else ""
+        if extra:
+            body = f"{body}\n{extra}"
+        with self._transaction():
+            event = self.repository.record_notification(
+                scope,
+                issue_id,
+                recipients=rows,
+                subject=current.title,
+                contents=body,
+                actor_id=auth_context.user_id,
+                occurred_at=occurred_at,
+            )
+        return {
+            "contract_version": P6_ISSUE_API_VERSION,
+            "kind": "p6_issue_notify",
+            "issue_id": issue_id,
+            "subject": current.title,
+            "contents": body,
+            "recipients": [dict(row) for row in event.detail["recipients"]],
+            "audience_source": source,
+            # A recipient this product could not put an address on. Help's dialog edits the address per
+            # row, so the gap belongs in the receipt rather than in a guess.
+            "unresolved": sorted(set(unresolved)),
+            "delivered": False,
+            "reason": "NO_MAIL_TRANSPORT",
+            "event_sequence": event.event_sequence,
+            "record_revision": current.record_revision,
+        }
+
     def history(
         self, scope: BackendScope, issue_id: str, *, auth_context: AuthorizationContext
     ) -> tuple[dict[str, Any], ...]:
@@ -409,6 +568,7 @@ def _subject(stored: P6Issue, requested: P6Issue) -> P6Issue:
 
 __all__ = [
     "P6_ISSUE_API_VERSION",
+    "IssueRecipientDirectory",
     "IssueResourceDictionary",
     "IssueTrackingLayoutRegister",
     "P6IssueAPI",

@@ -41,6 +41,12 @@ ISSUE_EVENT_UPDATED = "updated"
 ISSUE_EVENT_STATUS_CHANGED = "status_changed"
 ISSUE_EVENT_COMMENTED = "commented"
 ISSUE_EVENT_DELETED = "deleted"
+# The Issue Navigator dialog box lists "Notify" beside Tracking, Activities, WBS, Resources and
+# Issue Details, and says of it only: "Sends email about the selected issue." (Help, printed Page 92
+# of 187). This product has no mail transport, so the verb records the request the way the consent
+# tab's Email verb does (`email_consent_notice`: "recorded, not delivered") and this event is the
+# receipt an operator can read back in the issue's own history.
+ISSUE_EVENT_NOTIFIED = "notified"
 
 
 class P6IssuePersistenceError(ValueError):
@@ -339,6 +345,10 @@ class P6IssueRepository(Protocol):
         self, scope: BackendScope, issue_id: str, *, comment: str,
         expected_revision: int, actor_id: str, occurred_at: str,
     ) -> P6Issue: ...
+    def record_notification(
+        self, scope: BackendScope, issue_id: str, *, recipients: Sequence[Any],
+        subject: str, contents: str, actor_id: str, occurred_at: str,
+    ) -> P6IssueEvent: ...
     def history(self, scope: BackendScope, issue_id: str) -> tuple[P6IssueEvent, ...]: ...
 
 
@@ -349,6 +359,50 @@ def _validate_filter(name: str, value: str | None, allowed: frozenset[str] | Non
         raise P6IssuePersistenceError(f"INVALID_{name.upper()}_FILTER")
     if allowed is not None and value not in allowed:
         raise P6IssuePersistenceError(f"INVALID_{name.upper()}_FILTER")
+
+
+ISSUE_NOTIFY_KEYS = ("user_id", "name", "email", "responsibility")
+
+
+def _notification_recipients(recipients: Sequence[Any]) -> tuple[dict[str, str], ...]:
+    """The Notify Issue dialog's recipient list, as one ordered list of named rows.
+
+    Help's dialog shows three columns per recipient — "email Address", "Name", "Responsibility" — and
+    offers Add and Remove (printed Page 106 of 187). A caller may hand over a plain user id, which is
+    what the Issue Navigator's own button needs, or a row of those columns. `user_id` travels beside
+    `name` because the dialog's Name is a person's display name while the audit needs the account. An
+    address is kept when given and left empty when not: an empty address is the honest gap, not a guess.
+    """
+
+    if isinstance(recipients, (str, bytes, dict)) or not isinstance(recipients, Sequence):
+        raise P6IssuePersistenceError("ISSUE_NOTIFY_RECIPIENTS_INVALID")
+    rows: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for item in recipients:
+        if isinstance(item, str):
+            identity = item.strip()
+            row = {"user_id": identity, "name": identity, "email": "", "responsibility": ""}
+        elif isinstance(item, dict):
+            if set(item) - set(ISSUE_NOTIFY_KEYS):
+                raise P6IssuePersistenceError("ISSUE_NOTIFY_RECIPIENTS_INVALID")
+            row = {
+                key: (item[key].strip() if isinstance(item.get(key), str) else "")
+                for key in ISSUE_NOTIFY_KEYS
+            }
+            if not row["name"]:
+                row["name"] = row["user_id"]
+        else:
+            raise P6IssuePersistenceError("ISSUE_NOTIFY_RECIPIENTS_INVALID")
+        key = row["user_id"] or row["name"] or row["email"]
+        if not key:
+            raise P6IssuePersistenceError("ISSUE_NOTIFY_RECIPIENTS_INVALID")
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append(row)
+    if not rows:
+        raise P6IssuePersistenceError("ISSUE_NOTIFY_RECIPIENTS_REQUIRED")
+    return tuple(rows)
 
 
 def _changed_fields(before: P6Issue, after: P6Issue) -> list[str]:
@@ -409,7 +463,7 @@ class SQLiteP6IssueRepository:
     def _event(
         self, scope: BackendScope, issue_id: str, event_type: str, actor_id: str,
         occurred_at: str, detail: dict[str, Any],
-    ) -> None:
+    ) -> int:
         row = self.connection.execute(
             "SELECT COALESCE(MAX(event_sequence), 0) FROM p6_issue_event "
             "WHERE tenant_id=? AND project_id=? AND issue_id=?",
@@ -424,6 +478,7 @@ class SQLiteP6IssueRepository:
                 actor_id, occurred_at, json.dumps(detail, sort_keys=True),
             ),
         )
+        return sequence
 
     def create(self, issue: P6Issue, *, actor_id: str, occurred_at: str) -> P6Issue:
         issue.validate()
@@ -652,6 +707,34 @@ class SQLiteP6IssueRepository:
         })
         return stored
 
+    def record_notification(
+        self, scope: BackendScope, issue_id: str, *, recipients: Sequence[Any],
+        subject: str, contents: str, actor_id: str, occurred_at: str,
+    ) -> P6IssueEvent:
+        if not isinstance(actor_id, str) or not actor_id.strip():
+            raise P6IssuePersistenceError("ISSUE_ACTOR_REQUIRED")
+        if not isinstance(occurred_at, str) or not occurred_at.strip():
+            raise P6IssuePersistenceError("ISSUE_ACTOR_REQUIRED")
+        audience = _notification_recipients(recipients)
+        current = self.get(scope, issue_id)
+        if current is None:
+            raise P6IssuePersistenceError("ISSUE_NOT_FOUND")
+        detail: dict[str, Any] = {
+            "recipients": [dict(row) for row in audience],
+            # There is no mail transport in this product, so the honest receipt says the request was
+            # recorded. Claiming a send would be the same invention ledger row 113 exists to stop.
+            "delivered": False,
+            "subject": subject,
+            "contents": contents,
+            "record_revision": current.record_revision,
+        }
+        sequence = self._event(scope, issue_id, ISSUE_EVENT_NOTIFIED, actor_id, occurred_at, detail)
+        return P6IssueEvent(
+            scope=scope, issue_id=issue_id, event_sequence=sequence,
+            event_type=ISSUE_EVENT_NOTIFIED, actor_id=actor_id, occurred_at=occurred_at,
+            detail=detail,
+        )
+
     def history(self, scope: BackendScope, issue_id: str) -> tuple[P6IssueEvent, ...]:
         scope.validate()
         rows = self.connection.execute(
@@ -745,7 +828,7 @@ class PostgresP6IssueRepository:
     def _event(
         self, issue: P6Issue, event_type: str, actor_id: str, occurred_at: str,
         detail: dict[str, Any],
-    ) -> None:
+    ) -> int:
         row = self.connection.execute(
             "SELECT COALESCE(MAX(event_sequence), 0) FROM p6_issue_event "
             "WHERE tenant_id=%s AND project_id=%s AND issue_id=%s",
@@ -760,6 +843,7 @@ class PostgresP6IssueRepository:
                 event_type, actor_id, occurred_at, json.dumps(detail, sort_keys=True),
             ),
         )
+        return sequence
 
     def get(self, scope: BackendScope, issue_id: str) -> P6Issue | None:
         scope.validate()
@@ -935,6 +1019,32 @@ class PostgresP6IssueRepository:
         })
         return stored
 
+    def record_notification(
+        self, scope: BackendScope, issue_id: str, *, recipients: Sequence[Any],
+        subject: str, contents: str, actor_id: str, occurred_at: str,
+    ) -> P6IssueEvent:
+        if not isinstance(actor_id, str) or not actor_id.strip():
+            raise P6IssuePersistenceError("ISSUE_ACTOR_REQUIRED")
+        if not isinstance(occurred_at, str) or not occurred_at.strip():
+            raise P6IssuePersistenceError("ISSUE_ACTOR_REQUIRED")
+        audience = _notification_recipients(recipients)
+        current = self.get(scope, issue_id)
+        if current is None:
+            raise P6IssuePersistenceError("ISSUE_NOT_FOUND")
+        detail: dict[str, Any] = {
+            "recipients": [dict(row) for row in audience],
+            "delivered": False,
+            "subject": subject,
+            "contents": contents,
+            "record_revision": current.record_revision,
+        }
+        sequence = self._event(current, ISSUE_EVENT_NOTIFIED, actor_id, occurred_at, detail)
+        return P6IssueEvent(
+            scope=scope, issue_id=issue_id, event_sequence=sequence,
+            event_type=ISSUE_EVENT_NOTIFIED, actor_id=actor_id, occurred_at=occurred_at,
+            detail=detail,
+        )
+
     def history(self, scope: BackendScope, issue_id: str) -> tuple[P6IssueEvent, ...]:
         scope.validate()
         rows = self.connection.execute(
@@ -957,8 +1067,10 @@ __all__ = [
     "ISSUE_EVENT_COMMENTED",
     "ISSUE_EVENT_CREATED",
     "ISSUE_EVENT_DELETED",
+    "ISSUE_EVENT_NOTIFIED",
     "ISSUE_EVENT_STATUS_CHANGED",
     "ISSUE_EVENT_UPDATED",
+    "ISSUE_NOTIFY_KEYS",
     "ISSUE_OPEN_STATUSES",
     "ISSUE_PRIORITIES",
     "ISSUE_STATUSES",

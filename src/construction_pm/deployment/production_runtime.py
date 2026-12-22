@@ -2143,6 +2143,7 @@ class ProductionRuntime:
         administration_security = SecurityProfileService(
             SecurityProfileStore(connection, dialect="postgres")
         )
+        user_directory_store = UserDirectoryStore(connection, dialect="postgres")
         administration_api = AdministrationAPI(
             AdministrationApplicationService(
                 administration_store, policy, transaction_manager
@@ -2151,7 +2152,7 @@ class ProductionRuntime:
             # Admin > Users edits the same ``identity_users`` rows the login path
             # authenticates against; its extra columns come from migration step 33.
             user_directory=UserDirectoryService(
-                UserDirectoryStore(connection, dialect="postgres"),
+                user_directory_store,
                 administration_security,
             ),
             # Project Access rows live in ``project_lifecycle_memberships``, the
@@ -2215,12 +2216,15 @@ class ProductionRuntime:
         # an issue", "Assign an issue to a resource", printed Page 44 of 79) with references, so
         # the write boundary is given the two dictionaries that decide whether a reference means
         # anything here. Both relations are already durable: the resource master arrives with the
-        # reference-engineering step and the layout register with migrations step 49.
+        # reference-engineering step and the layout register with migrations step 49. The Users
+        # directory is handed over too, because Help's Notify Issue dialog reads each recipient's
+        # email address and responsibility from it (printed Page 106 of 187).
         issue_api = P6IssueAPI(
             issue_repository,
             policy,
             resource_repository=resource_repository,
             tracking_layout_store=PostgresTrackingLayoutStore(connection),
+            user_directory=user_directory_store,
         )
         # Closing and reopening a project is a durable, audited lifecycle
         # operation with its own revision and append-only event log. It is
