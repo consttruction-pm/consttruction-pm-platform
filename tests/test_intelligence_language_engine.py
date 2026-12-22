@@ -293,7 +293,7 @@ def synthetic_tools() -> dict:
 
 @pytest.fixture(scope="module")
 def live_tools(tmp_path_factory):
-    """The real 18-tool registry, built once for this module."""
+    """The real tool registry — 21 ids as of this slice, counted on 2026-12-22 — built once here."""
     from test_ai_action_tool_registry import setup as registry_setup
 
     # ``setup`` is a fixture in the stage-1 registry test; its body is reused here so the
@@ -1617,10 +1617,20 @@ def _rebuild_lexicon_caches(monkeypatch: pytest.MonkeyPatch) -> None:
     ``_FUZZY_ALPHABET`` (:607) and ``_ALPHABET_BY_LANGUAGE`` (:628) are module-level and
     frozen: patching the concept table without them changes nothing the resolver reads, and
     a mutant that changes nothing is a mutant that lies.
+
+    ``resolver._SUBJECT_CACHE`` (:243) is the sixth derived table, and it is keyed by tool name
+    alone. The first request that scores a tool freezes what ``_subject_concepts`` learned from
+    the lexicon *at that moment*, so a mutant that runs after any earlier test has scored the
+    same tool reads the pre-patch concept set. Re-measured by the ``schedule.calculate`` slice:
+    with the cache left warm, the difference mutant legs report fewer red ids than the patched
+    table actually produces. Clearing it here is what makes every mutant in this file a
+    measurement of the patch and not of test order.
     """
 
     from construction_pm.intelligence.language import lexicon
+    from construction_pm.intelligence.language import resolver
 
+    monkeypatch.setattr(resolver, "_SUBJECT_CACHE", {})
     monkeypatch.setattr(lexicon, "_TERM_ENTRIES", lexicon._build_term_index())
     monkeypatch.setattr(lexicon, "_TERM_PARTS", lexicon._build_part_index())
     monkeypatch.setattr(
@@ -1702,9 +1712,12 @@ def test_both_annotations_carry_the_difference_routing(
     # 20-id registry):
     #   * hint row gone  -> 9 ids red: eight AMBIGUOUS, Russian NO_MATCH (its phrase is a part
     #     hit only, so the row is what carries it);
-    #   * concept gone   -> the same 9 ids red, but answering a *different family*: fa/en/ar
-    #     resolve schedule.health_summary and fr/es/ru resolve activity.read from the shared
-    #     window noun — a silently wrong answer, which is the reason the spellings are exact;
+    #   * concept gone   -> the same 9 ids red, but answering a *different family* in eight of
+    #     them: fa/ar resolve schedule.health_summary and es/fr/ru resolve activity.read from the
+    #     shared window noun — a silently wrong answer, which is the reason the spellings are
+    #     exact. English went AMBIGUOUS when ``schedule_run`` was published, and that is the
+    #     better of the two outcomes: «the schedule» now names the run as well as the health of
+    #     it, so the grid is no longer the only candidate left to guess.
     #   * both gone      -> identical to the concept alone, and only then does the tool
     #     signature stop claiming the concept (the hint row names it).
     # Hindi survives all three: its phrase is exact and its verb sits in the id segment, so the
@@ -1727,9 +1740,10 @@ def test_both_annotations_carry_the_difference_routing(
     assert [c for c, w in without_concept.items() if w == "schedule.compare"] == ["hi"], (
         without_concept
     )
-    assert [without_concept[c] for c in ("fa", "en", "ar")] == ["schedule.health_summary"] * 3, (
+    assert [without_concept[c] for c in ("fa", "ar")] == ["schedule.health_summary"] * 2, (
         without_concept
     )
+    assert without_concept["en"] == "AMBIGUOUS", without_concept
     assert [without_concept[c] for c in ("fr", "es", "ru")] == ["activity.read"] * 3, (
         without_concept
     )
@@ -1768,8 +1782,16 @@ def test_the_difference_concept_shares_no_phrase_with_another_concept() -> None:
     assert not [spelling for spelling in shared if " " in spelling], shared
     assert set(shared) == {
         "schedule", "tabla", "tableau", "tablosu", "таблица", "तालिका", "جدول",
+        # The five that ``schedule_run`` added: each one is the plain schedule or plan noun, held
+        # by a spelling of the difference grid that needs it («إعادة حساب الجدولة», «пересчёт
+        # плана», «recálculo del plan», «recalcul de planning», «دوباره‌محاسبه زمان‌بندی»). Both
+        # concepts are schedule-shaped, so sharing the head noun is the taxonomy working as
+        # designed; sharing a *phrase* would not be, and the line above is what forbids it.
+        "plan", "planning", "плана", "الجدولة", "جدولة", "زمانبندي",
     }, shared
-    assert claimed["schedule"] == {"schedule_difference", "spi"}, claimed["schedule"]
+    assert claimed["schedule"] == {
+        "schedule_difference", "schedule_run", "spi",
+    }, claimed["schedule"]
 
 
 def test_the_shared_window_noun_reaches_the_grid_only_as_a_second_word() -> None:
@@ -1840,3 +1862,517 @@ def test_the_difference_is_annotated_on_its_own_subject_words(live_tools: dict) 
     signature = tool_signature(live_tools["schedule.compare"])
     assert "schedule_difference" in signature.concepts, signature.concepts
     assert signature.action == "read", "a read must not look like a write to the grant layer"
+
+
+# --------------------------------------------------------------------------- #
+# The recalculate control: the fifth schedule-shaped surface, and the first write of it.
+# --------------------------------------------------------------------------- #
+
+# One sentence per language naming a run over a snapshot, transcribed off the engine over the
+# shipped registry. Unlike the difference grid, the request has to carry a creating verb: strip it
+# and the same vocabulary is a bare noun, which the engine will not start a write from — pinned by
+# the bare-noun test below. The Arabic answer arrives in Persian for the same measured reason as in
+# the difference block above: «أنشئ صف الحساب لـ» carries no Arabic-only mark, so the detector
+# falls back to the shared script and the reply language follows the detector, not the caller.
+CALC_SENTENCES: dict[str, str] = {
+    "fa": f"یک صف دوباره{ZWNJ}محاسبه زمان{ZWNJ}بندی برای S-PROD بساز",
+    "en": "create a recalculation run for snapshot S-PROD",
+    "ar": "أنشئ صف الحساب لـ S-PROD",
+    "tr": "S-PROD için yeniden hesaplama kuyruğu oluştur",
+    "fr": "crée une file de calcul pour S-PROD",
+    "de": "Berechnungswarteschlange für S-PROD anlegen",
+    "es": "crea una cola de recálculo para S-PROD",
+    "ru": "создать очередь расчёта для S-PROD",
+    "zh": "为 S-PROD 创建计算队列",
+    "hi": "S-PROD के लिए गणना कतार बनाएं",
+}
+CALC_ANSWER_LANGUAGE = {"ar": "fa"}
+
+# The second published spelling of the same request, in every language. Measured on the single
+# spelling this row replaced, the alternate form routes only when it is contiguous (Persian without
+# the queue word) and the verb is the canonical one, so this leg proves the concept is not carrying
+# one accidental phrase.
+CALC_SENTENCES_ALT: dict[str, str] = {
+    "fa": f"یک دوباره{ZWNJ}محاسبه زمان{ZWNJ}بندی برای S-PROD بساز",
+    "en": "create the recalculate schedule for S-PROD",
+    "ar": "أنشئ إعادة حساب الجدولة لـ S-PROD",
+    "tr": "S-PROD için yeniden hesaplama koşusu oluştur",
+    "fr": "crée un recalcul de planning pour S-PROD",
+    "de": "Neuberechnungslauf für S-PROD anlegen",
+    "es": "crea un recálculo del plan para S-PROD",
+    "ru": "создать пересчёт плана для S-PROD",
+    "zh": "为 S-PROD 创建重新计算任务",
+    "hi": "S-PROD के लिए पुनर्गणना रन चलाएँ",
+}
+CALC_ANSWER_LANGUAGE_ALT = {"fr": "es"}
+
+# One field, because the tool takes one field: the snapshot carries its own calculation identity,
+# workload counts, engine version and scope, and a caller-supplied copy would be a second
+# authority. The schema is ``additionalProperties: False`` (ai_action_schedule_tools.py:820), so a
+# second bound key is refused by the tool rather than quietly ignored.
+CALC_PAYLOAD = {"snapshot_id": "S-PROD"}
+
+
+@pytest.mark.parametrize("code", ASSISTANT_LANGUAGES)
+def test_a_recalculation_request_finds_its_registered_command(
+    code: str, live_tools: dict
+) -> None:
+    resolution = resolve_request(
+        CALC_SENTENCES[code], tools=live_tools, language=code, today="2026-12-22"
+    )
+    assert resolution.status == "resolved", (code, resolution.code, resolution.reply)
+    assert resolution.command.command_name == "schedule.calculate"
+    assert resolution.language == CALC_ANSWER_LANGUAGE.get(code, code), (
+        code,
+        resolution.language,
+    )
+    assert dict(resolution.command.payload) == CALC_PAYLOAD
+
+
+@pytest.mark.parametrize("code", ASSISTANT_LANGUAGES)
+def test_the_second_spelling_routes_the_same_request(code: str, live_tools: dict) -> None:
+    resolution = resolve_request(
+        CALC_SENTENCES_ALT[code], tools=live_tools, language=code, today="2026-12-22"
+    )
+    assert resolution.status == "resolved", (code, resolution.code, resolution.reply)
+    assert resolution.command.command_name == "schedule.calculate"
+    assert resolution.language == CALC_ANSWER_LANGUAGE_ALT.get(code, code), (
+        code,
+        resolution.language,
+    )
+    assert dict(resolution.command.payload) == CALC_PAYLOAD
+
+
+@pytest.mark.parametrize("code", ASSISTANT_LANGUAGES)
+def test_the_calculate_answer_survives_the_parsers_json_round_trip(
+    code: str, live_tools: dict
+) -> None:
+    resolution = resolve_request(
+        CALC_SENTENCES[code], tools=live_tools, language=code, today="2026-12-22"
+    )
+    text = resolution.command.command_text()
+    assert text.startswith("/schedule.calculate ")
+    assert json.loads(text.split(" ", 1)[1]) == CALC_PAYLOAD
+
+
+@pytest.mark.parametrize("code", ASSISTANT_LANGUAGES)
+def test_a_recalculation_request_without_a_snapshot_names_the_slot_it_needs(
+    code: str, live_tools: dict
+) -> None:
+    # The run cannot be narrowed to a snapshot the engineer did not name, and it must not take the
+    # one it happens to be able to see: guessing would calculate a schedule nobody chose. All ten
+    # refuse by code and name both the command and the single missing field — measured with the
+    # create verb intact and the id stripped from each sentence above.
+    sentence = " ".join(
+        word for word in CALC_SENTENCES[code].split() if word not in {"S-PROD", "لـ"}
+    )
+    resolution = resolve_request(
+        sentence, tools=live_tools, language=code, today="2026-12-22"
+    )
+    assert resolution.status == "clarification", (code, resolution.status, resolution.reply)
+    assert resolution.code == "MISSING_PARAMETERS", (code, resolution.code, resolution.reply)
+    assert "schedule.calculate" in resolution.reply, (code, resolution.reply)
+    assert "snapshot_id" in resolution.reply, (code, resolution.reply)
+
+
+def _calculate_winners(live_tools: dict) -> dict[str, str]:
+    """What each of the ten languages reaches from the primary sentence, by name or by refusal."""
+    winners = {}
+    for code, sentence in CALC_SENTENCES.items():
+        resolution = resolve_request(
+            sentence, tools=live_tools, language=code, today="2026-12-22"
+        )
+        winners[code] = (
+            resolution.command.command_name
+            if resolution.command is not None
+            else resolution.code
+        )
+    return winners
+
+
+def _unpublish_run(monkeypatch: pytest.MonkeyPatch, *, concept: bool, hint: bool) -> None:
+    """Take the two annotations this unit publishes off the built lexicon."""
+
+    from construction_pm.intelligence import concepts as concept_table
+    from construction_pm.intelligence.language import lexicon
+
+    if concept:
+        table = {
+            spelling: tuple(e for e in entries if e[0] != "schedule_run")
+            for spelling, entries in concept_table._TERM_INDEX.items()
+        }
+        monkeypatch.setattr(concept_table, "_TERM_INDEX", {k: v for k, v in table.items() if v})
+        monkeypatch.setattr(
+            concept_table,
+            "ENGINEERING_CONCEPTS",
+            tuple(
+                c for c in concept_table.ENGINEERING_CONCEPTS if c.concept_id != "schedule_run"
+            ),
+        )
+        monkeypatch.setattr(
+            concept_table,
+            "_CONCEPTS_BY_ID",
+            {
+                k: v
+                for k, v in concept_table._CONCEPTS_BY_ID.items()
+                if k != "schedule_run"
+            },
+        )
+    if hint:
+        monkeypatch.setattr(
+            lexicon,
+            "TOOL_HINTS",
+            {k: v for k, v in lexicon.TOOL_HINTS.items() if k != "schedule.calculate"},
+        )
+    _rebuild_lexicon_caches(monkeypatch)
+
+
+def test_both_annotations_carry_the_run_routing(
+    live_tools: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Both halves of the annotation are load-bearing, and which language each one carries is
+    # measured rather than reasoned about. On the shipped 20-id registry:
+    #   * hint row gone  -> 3 ids red (fa, hi, zh), all AMBIGUOUS: those three reach the tool only
+    #     through the hint row's verbs, because their phrase is a part hit the score cannot win on
+    #     its own;
+    #   * concept gone   -> 4 ids red (fa, hi, tr, zh): Turkish loses its only exact spelling, and
+    #     the tool signature still claims ``schedule_run`` because the hint row is what names it;
+    #   * both gone      -> identical to the concept alone, and only then does the signature stop
+    #     claiming it.
+    # Every red id is a clarification and never a different command, which is the difference
+    # between this unit and the grid above: taking the run vocabulary away makes the engine ask
+    # instead of quietly starting something else.
+    published = _calculate_winners(live_tools)
+    assert set(published.values()) == {"schedule.calculate"}, published
+
+    from construction_pm.intelligence.language import tool_signature
+
+    _unpublish_run(monkeypatch, concept=False, hint=True)
+    without_hint = _calculate_winners(live_tools)
+    assert sorted(c for c, w in without_hint.items() if w == "schedule.calculate") == [
+        "ar", "de", "en", "es", "fr", "ru", "tr",
+    ], without_hint
+    assert [without_hint[c] for c in ("fa", "hi", "zh")] == ["AMBIGUOUS"] * 3, without_hint
+    assert "schedule_run" not in tool_signature(live_tools["schedule.calculate"]).concepts
+    monkeypatch.undo()
+
+    _unpublish_run(monkeypatch, concept=True, hint=False)
+    without_concept = _calculate_winners(live_tools)
+    assert sorted(c for c, w in without_concept.items() if w == "schedule.calculate") == [
+        "ar", "de", "en", "es", "fr", "ru",
+    ], without_concept
+    assert [without_concept[c] for c in ("fa", "hi", "tr", "zh")] == ["AMBIGUOUS"] * 4, (
+        without_concept
+    )
+    assert "schedule_run" in tool_signature(live_tools["schedule.calculate"]).concepts, (
+        "the hint row is what claims the concept once the concept row is gone"
+    )
+    monkeypatch.undo()
+
+    _unpublish_run(monkeypatch, concept=True, hint=True)
+    assert "schedule_run" not in tool_signature(live_tools["schedule.calculate"]).concepts
+    assert _calculate_winners(live_tools) == without_concept
+    monkeypatch.undo()
+
+    # The restore is part of the proof: a derived cache that outlived the patch would leave this
+    # test reading a lexicon that no later test can trust.
+    assert _calculate_winners(live_tools) == published
+    assert "schedule_run" in tool_signature(live_tools["schedule.calculate"]).concepts
+
+
+def test_the_run_concept_shares_no_phrase_with_another_concept() -> None:
+    # The same rule as the grid, for the same reason: every word of a multi-word alias goes into
+    # the parts index, so an alias reaches sentences nobody wrote. What this concept shares is the
+    # schedule noun in five languages and one Spanish preposition — generic words the neighbouring
+    # concepts already live on — and deliberately nothing from the calculation side, which is the
+    # reason the published spellings are the compound «دوباره‌محاسبه» rather than the plain
+    # «محاسبه». A new shared word here is a decision about a generic noun, not a silent hijack.
+    from construction_pm.intelligence.language import lexicon
+
+    claimed: dict[str, set[str]] = {}
+    for index in (lexicon._TERM_ENTRIES, lexicon._TERM_PARTS):
+        for spelling, entries in index.items():
+            for concept_id, _language, _exact in entries:
+                claimed.setdefault(spelling, set()).add(concept_id)
+    mine = {spelling for spelling, owners in claimed.items() if "schedule_run" in owners}
+    assert mine, "the concept publishes nothing, which is why the routing above would be red"
+    shared = sorted(spelling for spelling in mine if claimed[spelling] != {"schedule_run"})
+    assert not [spelling for spelling in shared if " " in spelling], shared
+    assert set(shared) == {
+        "del", "plan", "planning", "schedule", "плана", "الجدولة", "جدولة", "زمانبندي",
+    }, shared
+    assert claimed["زمانبندي"] == {"schedule_difference", "schedule_run"}, claimed["زمانبندي"]
+
+
+def test_english_routes_without_claiming_the_word_run(live_tools: dict) -> None:
+    # The alias shape, proven from both ends. The word «run» stays unclaimed by this concept, which
+    # is what keeps the grid's row-number request (CALC_GRID_LEGS above) inside the grid; and the
+    # English request still reaches the tool in the three measured wordings that a user produces,
+    # including the one that says «run», because the compound and the creating verb carry the route.
+    # The fourth form is a measured miss: «start a recalculation run over S-PROD» answers NO_MATCH,
+    # since neither "start" nor "over" is in the cue set this tool's verbs reach through.
+    from construction_pm.intelligence.language import lexicon
+
+    for index in (lexicon._TERM_ENTRIES, lexicon._TERM_PARTS):
+        assert all(
+            concept_id != "schedule_run"
+            for concept_id, _language, _exact in index.get("run", ())
+        ), index.get("run")
+    for sentence in (
+        "create a recalculation run for snapshot S-PROD",
+        "create a recalculation queue for snapshot S-PROD",
+        "create a run for snapshot S-PROD",
+        "add recalculation queue for S-PROD",
+    ):
+        resolution = resolve_request(
+            sentence, tools=live_tools, language="en", today="2026-12-22"
+        )
+        assert resolution.status == "resolved", (sentence, resolution.code, resolution.reply)
+        assert resolution.command.command_name == "schedule.calculate", sentence
+        assert dict(resolution.command.payload) == CALC_PAYLOAD, sentence
+    missed = resolve_request(
+        "start a recalculation run over S-PROD", tools=live_tools, language="en",
+        today="2026-12-22",
+    )
+    assert missed.status == "clarification", (missed.status, missed.reply)
+    assert missed.command is None, missed.command
+
+
+# Sentences that ask about a calculation without asking to start one: the derivation question, the
+# queue as a thing to look at, and the bare noun. Twenty-seven of them across the ten languages,
+# each measured before and after this concept was published.
+CALC_READ_SENTENCES: list[tuple[str, str]] = [
+    ("en", "what is the calculation"),
+    ("en", "show the queue"),
+    ("en", "how was this number calculated"),
+    ("en", "list the runs"),
+    ("fa", "محاسبه را نشان بده"),
+    ("fa", "صف محاسبه چیست"),
+    ("fa", "چطور حساب می‌شود"),
+    ("fa", "عدد محاسبه چگونه به دست می‌آید"),
+    ("ar", "اعرض الحساب"),
+    ("ar", "ما هو صف الحساب"),
+    ("ar", "كيف يتم حساب الجدولة"),
+    ("tr", "hesap nasıl yapılır"),
+    ("tr", "hesabı göster"),
+    ("tr", "kuyruk nedir"),
+    ("fr", "montre le calcul"),
+    ("fr", "comment est calculé ce chiffre"),
+    ("de", "wie wird das berechnet"),
+    ("de", "die Berechnung anzeigen"),
+    ("es", "mostrar la cola"),
+    ("es", "cómo se calcula"),
+    ("es", "muestra el cálculo"),
+    ("ru", "покажи расчёт"),
+    ("ru", "как считается это число"),
+    ("zh", "查看计算"),
+    ("zh", "计算是怎么来的"),
+    ("hi", "गणना दिखाएँ"),
+    ("hi", "कतार दिखाएँ"),
+]
+
+# The published spellings on their own, with no verb and no snapshot anywhere.
+CALC_BARE_NOUNS: list[tuple[str, str]] = [
+    ("en", "recalculation run"),
+    ("en", "recalculation queue"),
+    ("fa", f"صف دوباره{ZWNJ}محاسبه زمان{ZWNJ}بندی"),
+    ("de", "Berechnungswarteschlange"),
+    ("zh", "计算队列"),
+]
+
+# Sentences this concept sits next to, and the prose imperative that names no queue at all. Both
+# lists carry the winner the engine reports today, so a move is visible as a diff instead of a
+# silent change of answer.
+CALC_NEIGHBOURS: list[tuple[str, str, str]] = [
+    ("en", "what is the critical path", "schedule.critical_path"),
+    ("en", "show the schedule", "schedule.health_summary"),
+    ("de", "wie ist der fortschritt", "schedule.health_summary"),
+    ("en", "activity A-1000", "activity.read"),
+    ("en", "read the activity table", "activity.read"),
+    ("en", "show the workspace", "workspace.read"),
+    ("ru", "покажи критический путь", "schedule.critical_path"),
+    ("fa", "جدول مقایسه بازتاب RPS-01", "schedule.compare"),
+    ("fr", "afficher le planning", "MISSING_PARAMETERS"),
+    ("fa", f"چطور float محاسبه می{ZWNJ}شود", "AMBIGUOUS"),
+]
+CALC_PROSE: list[tuple[str, str, str]] = [
+    ("de", "Berechne den Plan neu", "MISSING_PARAMETERS"),
+    ("tr", "planı yeniden hesapla", "MISSING_PARAMETERS"),
+    ("fr", "recalcule le planning", "MISSING_PARAMETERS"),
+    ("es", "recalcula el plan", "MISSING_PARAMETERS"),
+    ("en", "recalculate the schedule now", "AMBIGUOUS"),
+    ("en", "queue a calculation for S-PROD", "NO_MATCH"),
+    ("fa", f"زمان{ZWNJ}بندی را محاسبه کن", "schedule.health_summary"),
+    ("ru", "пересчитай расписание", "schedule.health_summary"),
+    ("zh", "重新计算进度", "schedule.health_summary"),
+    ("hi", "शेड्यूल की पुनर्गणना करें", "NO_MATCH"),
+]
+
+# The grid's own row-number refusal, which this concept's English alias nearly took: publishing
+# «recalculation run» indexes the bare word «run» beside the run, and measured with it the first
+# sentence below stopped binding RPS-01 and asked for an id the engineer had already written. The
+# aliases are «recalculation queue» and «recalculate schedule» instead, and these three legs are
+# what that choice protects.
+CALC_GRID_LEGS: list[tuple[str, str, str]] = [
+    ("en", "the difference rows of run 7 for RPS-01", "INVALID_PARAMETER"),
+    ("en", "difference history of RPS-01", "schedule.compare"),
+    ("en", "the difference rows for RPS-01", "schedule.compare"),
+]
+
+
+@pytest.mark.parametrize("code,sentence", CALC_READ_SENTENCES)
+def test_a_question_about_a_calculation_never_starts_one(
+    code: str, sentence: str, live_tools: dict
+) -> None:
+    resolution = resolve_request(
+        sentence, tools=live_tools, language=code, today="2026-12-22"
+    )
+    if resolution.status == "resolved":
+        assert resolution.command.command_name != "schedule.calculate", (
+            code,
+            sentence,
+            dict(resolution.command.payload),
+        )
+
+
+def test_the_run_vocabulary_moves_only_clarifications_onto_read_questions(
+    live_tools: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Publishing the calculation nouns costs the read side some of its vagueness and takes it no
+    # answers. Six of the twenty-seven questions above stop being a capability list and start naming
+    # the run as a candidate or refusing, and the one that resolves lands on a read of another
+    # family: Arabic «اعرض الحساب» answers activity.read, the measured price of «حساب» having no
+    # single-word Arabic equivalent for recomputation (recorded on the concept row). Persian is
+    # untouched on every leg — «محاسبه را نشان بده» was measured hijacking toward this write surface
+    # before «دوباره‌محاسبه» replaced «صف محاسبه», which is the whole reason for the compound.
+    # Unpublishing both annotations returns all six to what they were, and nothing on either side of
+    # the comparison resolves to the write.
+    from construction_pm.intelligence.language.resolver import Resolution
+
+    def winners() -> dict[tuple[str, str], Resolution]:
+        return {
+            (code, sentence): resolve_request(
+                sentence, tools=live_tools, language=code, today="2026-12-22"
+            )
+            for code, sentence in CALC_READ_SENTENCES
+        }
+
+    published = winners()
+    _unpublish_run(monkeypatch, concept=True, hint=True)
+    without = winners()
+    moved = sorted(
+        key
+        for key, resolution in published.items()
+        if (resolution.status, resolution.code)
+        != (without[key].status, without[key].code)
+    )
+    assert [key[0] for key in moved] == ["ar", "ar", "es", "es", "fr", "ru"], moved
+    hijacked = [key for key in moved if published[key].status == "resolved"]
+    assert [key[0] for key in hijacked] == ["ar"], moved
+    assert published[hijacked[0]].command.command_name == "activity.read", moved
+    assert all(published[key].code in {"AMBIGUOUS", "NO_MATCH"} for key in moved
+               if published[key].status != "resolved"), moved
+    assert [key for key in moved if key[0] == "fa"] == [], moved
+    assert all(
+        r.status != "resolved" or r.command.command_name != "schedule.calculate"
+        for r in (*published.values(), *without.values())
+    )
+
+
+def test_a_bare_calculation_noun_does_not_start_a_run(live_tools: dict) -> None:
+    # The vocabulary without a verb: English and German say NO_MATCH, Persian and Chinese answer
+    # AMBIGUOUS. Neither state is a write, and that is the property worth pinning — the phrase is
+    # indexed, so the only thing standing between a noun and a queued job is the resolver's need for
+    # an action cue. Measured, and the reason the missing-snapshot leg above is a clarification
+    # rather than a refusal.
+    for code, sentence in CALC_BARE_NOUNS:
+        resolution = resolve_request(
+            sentence, tools=live_tools, language=code, today="2026-12-22"
+        )
+        assert resolution.status == "clarification", (code, sentence, resolution.status)
+        assert resolution.code in {"NO_MATCH", "AMBIGUOUS"}, (code, sentence, resolution.code)
+
+
+def test_a_read_only_session_offers_the_run_no_way_in(live_tools: dict) -> None:
+    # The grant layer's job, exercised at the resolver: with mutations closed, the same sentence
+    # that resolves above cannot even name the command. ``REGISTRY_ACTIONS["schedule.calculate"]``
+    # is a create, and creates are not in the read-only candidate set.
+    for code in ("en", "fa"):
+        resolution = resolve_request(
+            CALC_SENTENCES[code], tools=live_tools, language=code, today="2026-12-22",
+            allow_mutations=False,
+        )
+        assert resolution.command is None, (code, resolution.command)
+        assert resolution.status == "clarification", (code, resolution.status)
+
+
+def test_the_run_leaves_other_questions_with_their_own_tools(live_tools: dict) -> None:
+    # Ten sentences this concept sits next to, each measured before and after it was published and
+    # re-measured with both annotations gone. None of them moved, and none of them should: the run
+    # is a queue over a snapshot, not the critical path, the health of a schedule, a table, a
+    # workspace, or the grid that shows a calculation that already happened.
+    for language, sentence, wanted in CALC_NEIGHBOURS:
+        resolution = resolve_request(
+            sentence, tools=live_tools, language=language, today="2026-12-22"
+        )
+        winner = (
+            resolution.command.command_name
+            if resolution.command is not None
+            else resolution.code
+        )
+        assert winner == wanted, (language, sentence, winner, resolution.reply)
+
+
+def test_the_run_leaves_the_grids_own_row_number_with_the_grid(live_tools: dict) -> None:
+    # The neighbour the vocabulary change actually threatened: a request for «the difference rows of
+    # run 7 for RPS-01» names the grid, a row the engineer counts on screen, and the reflection. The
+    # English alias that carries this concept was chosen so the word «run» never reaches the parts
+    # index, because measured with it there, the request stopped binding RPS-01 at all and the
+    # answer asked the engineer for an id already in the sentence. That is the shape this test
+    # forbids: the grid keeps its own refusal code, and the two clean reads keep their payload.
+    for code, sentence, wanted in CALC_GRID_LEGS:
+        resolution = resolve_request(
+            sentence, tools=live_tools, language=code, today="2026-12-22"
+        )
+        winner = (
+            resolution.command.command_name
+            if resolution.command is not None
+            else resolution.code
+        )
+        assert winner == wanted, (sentence, winner, resolution.reply)
+        if wanted == "schedule.compare":
+            assert resolution.command.payload["reflection_project_id"] == "RPS-01", sentence
+
+
+def test_a_prose_recalculate_imperative_is_still_a_gap_in_three_languages(
+    live_tools: dict,
+) -> None:
+    # Measured, not smoothed over. The run vocabulary is phrase-shaped, so an imperative built from
+    # the plain verb («пересчитай расписание», «زمان‌بندی را محاسبه کن», «重新计算进度») still answers
+    # a read, and that read is exactly the surface whose numbers the imperative wants refreshed.
+    # Six of the ten reach this write: four ask for the snapshot the sentence never named, and two
+    # answer it as a question. Closing the remaining three needs a per-language "recompute" verb cue
+    # in ``lexicon.ACTION_TERMS``, which is a resolver change and not this row's business; pinning
+    # the state here is what stops the next person from reading the ten green ids above as ten
+    # languages fully served.
+    for code, sentence, wanted in CALC_PROSE:
+        resolution = resolve_request(
+            sentence, tools=live_tools, language=code, today="2026-12-22"
+        )
+        winner = (
+            resolution.command.command_name
+            if resolution.command is not None
+            else resolution.code
+        )
+        assert winner == wanted, (code, sentence, winner, resolution.reply)
+
+
+def test_the_run_is_annotated_as_a_write_on_its_own_subject_words(live_tools: dict) -> None:
+    from construction_pm.intelligence.language import tool_signature
+
+    signature = tool_signature(live_tools["schedule.calculate"])
+    assert "schedule_run" in signature.concepts, signature.concepts
+    assert signature.action == "create", (
+        "a write that looks like a read reaches a session with no approval path"
+    )
+    assert "create" in signature.verbs, signature.verbs

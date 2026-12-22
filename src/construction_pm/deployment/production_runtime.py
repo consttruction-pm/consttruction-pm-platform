@@ -48,7 +48,11 @@ from ..ai_action_tool_registry import (
     WBSReadDependencies,
     build_ai_action_tools,
 )
-from ..ai_action_schedule_tools import ScheduleCompareDependencies
+from ..ai_action_schedule_tools import (
+    ScheduleCalculateDependencies,
+    ScheduleCompareDependencies,
+    SchedulingJobApiHolder,
+)
 from ..ai_action_data_date_tools import (
     DataDateReadDependencies,
     DataDateUpdateDependencies,
@@ -1853,6 +1857,13 @@ class ProductionRuntime:
             if ai_comparisons_service is not None
             else None
         )
+        # The durable scheduling run is the opposite case: it exists here and nowhere else, and it
+        # is composed *inside* the lifecycle app below, against the provider that carries the
+        # leveling recorder and the cost-input resolver. Rebuilding one on this side of the seam
+        # would hand the assistant a weaker calculation authority than the operator's click gets,
+        # so the app hands the very instance it mounts on ``/api/v1/schedule/projects/<id>/jobs``
+        # back through this holder -- one object, one job register, one single-flight key.
+        ai_scheduling_job_holder = SchedulingJobApiHolder()
 
         ai_action_runtime = AIActionRuntime(
             store=ai_action_store,
@@ -1915,6 +1926,12 @@ class ProductionRuntime:
                 # ``None`` and neither ``/api/projects/<id>/p6/comparisons`` nor ``schedule.compare``
                 # exists here. Preview, which runs the same mount on SQLite, carries the id.
                 schedule_compare=ai_schedule_compare_dependencies,
+                # Present here and absent on the preview and the connector, which compose no
+                # durable register at all: they pass neither a scheduling-job repository nor a
+                # runner, so ``SchedulingJobAPI`` does not exist to be handed over.
+                schedule_calculate=ScheduleCalculateDependencies(
+                    holder=ai_scheduling_job_holder
+                ),
                 activity_api=activity_api,
                 # ``workspace.read`` answers from the same canonical read model the browser's
                 # control-room route serves (``workspace_read_service`` is composed at line 1465
@@ -2491,6 +2508,9 @@ class ProductionRuntime:
             # Durable rescheduling: submit/status/result/cancel plus a
             # token-guarded worker that runs the one shared scheduling engine.
             scheduling_job_repository=scheduling_job_repository,
+            # The instance built from that repository is handed back to the holder above, so the
+            # assistant's ``schedule.calculate`` and these routes queue and read the same register.
+            scheduling_job_api_sink=ai_scheduling_job_holder.adopt,
             # Inline is required here: every repository is bound to the
             # request-scoped PostgreSQL connection, so the worker must execute
             # on the request thread instead of a spawned thread with no

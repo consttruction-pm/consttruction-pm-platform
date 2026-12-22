@@ -1532,6 +1532,63 @@ def _build_project_website_routes(
     )
 
 
+def compose_scheduling_job_api(
+    *,
+    provider: AuthoritativeScheduleQueryProvider,
+    snapshot_repository: ScheduleInputSnapshotRepository,
+    scheduling_job_repository: SchedulingJobRepository | None = None,
+    scheduling_job_runner: SchedulingEngineJobRunner | None = None,
+    scheduling_execution_mode: str = "thread",
+    scheduling_worker_token: str | None = None,
+    environment: Mapping[str, str] | None = None,
+) -> SchedulingJobAPI | None:
+    """Compose the one durable-scheduling authority: service, runner, worker token, snapshot bind.
+
+    Lifted out of :func:`build_project_lifecycle_wsgi_app` unchanged in behaviour -- the two
+    guard codes, the runner-vs-repository split and the token fallback are its own logic -- so the
+    ``/api/v1/schedule/projects/<id>/jobs`` routes and the native assistant can be handed the *same*
+    object. That matters here more than it does for a read: the single-flight key that turns a
+    double submit into a deduplicated run lives inside ``SchedulingJobService``, so two instances
+    over one register would be two authorities deciding whether a calculation is already running.
+    The three answers are the three deployments: an explicit runner (process mode, where the child
+    builds its own repositories), a repository (thread/inline mode on the live connection), or
+    neither. The preview and the stdio connector pass neither, which is why they carry no durable
+    run at all -- and why ``schedule.calculate`` is absent from their catalogs rather than mounted
+    on an object that cannot execute.
+    """
+    resolved_environment = os.environ if environment is None else environment
+    if scheduling_job_runner is not None:
+        return SchedulingJobAPI(
+            scheduling_job_runner.service,
+            runner=scheduling_job_runner,
+            worker_token=scheduling_worker_token
+            or resolved_environment.get("CONSTRUCTION_PM_SCHEDULING_WORKER_TOKEN"),
+            snapshot_repository=snapshot_repository,
+        )
+    if scheduling_job_repository is None:
+        return None
+    scheduling_job_service = SchedulingJobService(scheduling_job_repository)
+    if scheduling_execution_mode not in ("thread", "process", "inline"):
+        raise ValueError("SCHEDULING_EXECUTION_MODE_INVALID")
+    if scheduling_execution_mode == "process":
+        # Process workers must build their own repositories in the child;
+        # the provider above holds the parent's connection, so composing
+        # process mode here would fork a live database handle.
+        raise ValueError("SCHEDULING_PROCESS_MODE_REQUIRES_RUNNER")
+    runner = SchedulingEngineJobRunner(
+        scheduling_job_service,
+        provider=provider,
+        execution_mode=scheduling_execution_mode,
+    )
+    return SchedulingJobAPI(
+        scheduling_job_service,
+        runner=runner,
+        worker_token=scheduling_worker_token
+        or resolved_environment.get("CONSTRUCTION_PM_SCHEDULING_WORKER_TOKEN"),
+        snapshot_repository=snapshot_repository,
+    )
+
+
 def build_project_lifecycle_wsgi_app(
     *,
     lifecycle_api: ProjectLifecycleAPI,
@@ -1649,6 +1706,7 @@ def build_project_lifecycle_wsgi_app(
     scheduling_job_runner: SchedulingEngineJobRunner | None = None,
     scheduling_execution_mode: str = "thread",
     scheduling_worker_token: str | None = None,
+    scheduling_job_api_sink: Callable[[SchedulingJobAPI | None], None] | None = None,
     ai_action_runtime: AIActionRuntime | None = None,
     ai_action_permission_adapter: AIToolPermissionAdapter | None = None,
     ai_action_transaction_manager: AIActionTransactionManager | None = None,
@@ -1764,36 +1822,20 @@ def build_project_lifecycle_wsgi_app(
             authorization_policy=authorization_policy,
         )
     )
-    scheduling_job_api: SchedulingJobAPI | None = None
-    if scheduling_job_runner is not None:
-        scheduling_job_api = SchedulingJobAPI(
-            scheduling_job_runner.service,
-            runner=scheduling_job_runner,
-            worker_token=scheduling_worker_token
-            or resolved_environment.get("CONSTRUCTION_PM_SCHEDULING_WORKER_TOKEN"),
-            snapshot_repository=snapshot_repository,
-        )
-    elif scheduling_job_repository is not None:
-        scheduling_job_service = SchedulingJobService(scheduling_job_repository)
-        if scheduling_execution_mode not in ("thread", "process", "inline"):
-            raise ValueError("SCHEDULING_EXECUTION_MODE_INVALID")
-        if scheduling_execution_mode == "process":
-            # Process workers must build their own repositories in the child;
-            # the provider above holds the parent's connection, so composing
-            # process mode here would fork a live database handle.
-            raise ValueError("SCHEDULING_PROCESS_MODE_REQUIRES_RUNNER")
-        scheduling_job_runner = SchedulingEngineJobRunner(
-            scheduling_job_service,
-            provider=provider,
-            execution_mode=scheduling_execution_mode,
-        )
-        scheduling_job_api = SchedulingJobAPI(
-            scheduling_job_service,
-            runner=scheduling_job_runner,
-            worker_token=scheduling_worker_token
-            or resolved_environment.get("CONSTRUCTION_PM_SCHEDULING_WORKER_TOKEN"),
-            snapshot_repository=snapshot_repository,
-        )
+    scheduling_job_api = compose_scheduling_job_api(
+        provider=provider,
+        snapshot_repository=snapshot_repository,
+        scheduling_job_repository=scheduling_job_repository,
+        scheduling_job_runner=scheduling_job_runner,
+        scheduling_execution_mode=scheduling_execution_mode,
+        scheduling_worker_token=scheduling_worker_token,
+        environment=resolved_environment,
+    )
+    if scheduling_job_api_sink is not None:
+        # The assistant's catalog is composed by the caller before this app exists, so the object
+        # the routes answer from travels back through this sink instead of being rebuilt on the
+        # other side of the seam. One call, with the very instance mounted on the routes below.
+        scheduling_job_api_sink(scheduling_job_api)
     if tracking_read_api is None:
         # Tracking reads the published schedule FACT projection and persisted
         # assignment facts; it never re-runs CPM or money calculations. The assistant reads the

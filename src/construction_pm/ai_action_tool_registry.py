@@ -99,7 +99,9 @@ from .ai_action_scenario_read_tools import (
     build_scenario_read_tool,
 )
 from .ai_action_schedule_tools import (
+    ScheduleCalculateDependencies,
     ScheduleCompareDependencies,
+    build_schedule_calculate_tool,
     build_schedule_compare_tool,
 )
 from .ai_action_data_date_tools import (
@@ -337,6 +339,12 @@ def build_ai_action_tools(
     # ``None``: the tool is absent rather than present and unable to read a difference anybody
     # stored.
     schedule_compare: ScheduleCompareDependencies | None = None,
+    # The durable-run holder. The deployed runtime composes this catalog before it composes the
+    # lifecycle app that owns ``SchedulingJobAPI``, so what travels here is the holder the app
+    # fills through its ``scheduling_job_api_sink``, not a second job API. A surface with no
+    # durable register at all -- the preview and the stdio connector, which pass neither a
+    # repository nor a runner -- leaves this ``None`` and gets no id.
+    schedule_calculate: ScheduleCalculateDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -761,6 +769,19 @@ def build_ai_action_tools(
         tools.append(
             build_schedule_compare_tool(
                 deps=schedule_compare,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if schedule_calculate is not None:
+        # The write half of the schedule family, over the durable-run object the routes answer
+        # from. Its id is advertised from catalog-composition time and the holder fills a moment
+        # later, when the lifecycle app is built -- which is why the tool carries a named refusal
+        # for an unfilled holder instead of pretending a run was queued.
+        tools.append(
+            build_schedule_calculate_tool(
+                deps=schedule_calculate,
                 idempotency_store=idempotency_store,
                 transaction_manager=transaction_manager,
             )

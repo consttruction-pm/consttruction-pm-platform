@@ -50,8 +50,16 @@ from construction_pm.backend_p0.workspace_read import (
     InMemoryWorkspaceReadProvider,
     WorkspaceControlRoomReadService,
 )
-from construction_pm.ai_action_schedule_tools import ScheduleCompareDependencies
-from construction_pm.http.production_composition import compose_comparisons_service
+from construction_pm.ai_action_schedule_tools import (
+    ScheduleCalculateDependencies,
+    ScheduleCompareDependencies,
+    SchedulingJobApiHolder,
+)
+from construction_pm.http.production_composition import (
+    compose_comparisons_service,
+    compose_scheduling_job_api,
+)
+from construction_pm.scheduling_job_lifecycle import InMemorySchedulingJobRepository
 from construction_pm.calendar_master_repository import (
     CalendarMaster,
     SQLiteCalendarAssignmentRepository,
@@ -152,6 +160,7 @@ EXPECTED_TOOLS = {
     "schedule.critical_path",
     "schedule.health_summary",
     "schedule.compare",
+    "schedule.calculate",
     "baseline.variance",
     "wbs.tree",
     "resource.assignment.create",
@@ -287,6 +296,32 @@ class _UncomposedComparisonGateway:
         return _refuse
 
 
+def _durable_run_holder() -> SchedulingJobApiHolder:
+    """The assistant's seam for ``schedule.calculate``, filled the way the app fills it.
+
+    ``compose_scheduling_job_api`` is the helper :func:`build_project_lifecycle_wsgi_app` calls, so
+    the register here is a real one over :class:`InMemorySchedulingJobRepository`; the provider is
+    this fixture's stand-in because no calculation is executed on it. Executing a durable run end to
+    end, and proving the routes and the assistant read one object, is what
+    ``tests/architecture/test_production_runtime_schedule_wiring.py`` does.
+    """
+
+    holder = SchedulingJobApiHolder()
+    holder.adopt(
+        compose_scheduling_job_api(
+            # The runner keeps this object and never dereferences it unless a run executes, and no
+            # run executes on the fixture's register. ``inline`` mode without any provider at all
+            # would raise THREAD_MODE_REQUIRES_PROVIDER, which is the runner's own guard.
+            provider=type("StandInScheduleProvider", (), {})(),
+            snapshot_repository=None,
+            scheduling_job_repository=InMemorySchedulingJobRepository(),
+            scheduling_execution_mode="inline",
+            scheduling_worker_token="registry-fixture-token",
+        )
+    )
+    return holder
+
+
 @pytest.fixture
 def setup(tmp_path):
     conn = sqlite3.connect(str(tmp_path / "test.db"))
@@ -388,6 +423,10 @@ def setup(tmp_path):
                 clock=None,
             )
         ),
+        # The write half of the family, over the same composition helper the deployed runtime
+        # calls. Routing "recalculate the schedule" here measures the command as the assistant
+        # holds it, on the object the durable register answers from.
+        schedule_calculate=ScheduleCalculateDependencies(holder=_durable_run_holder()),
         baseline_variance=BaselineVarianceReadDependencies(
             baseline_update_api=P6BaselineUpdateAPI(
                 P6BaselineUpdateService(
@@ -514,8 +553,9 @@ def test_registry_carries_reads_and_mutations_apart(setup) -> None:
     for read in ("evm.summary", "schedule.critical_path", "schedule.health_summary", "schedule.compare", "baseline.variance", "wbs.tree", "resource.capacity", "resource.check_availability", "resource.leveling", "activity.read"):
         assert tools[read].requires_human_approval is False
         assert tools[read].action == "read"
-    for mutation in ("activity.create", "activity.delete", "baseline.capture", "resource.assignment.create"):
+    for mutation in ("activity.create", "activity.delete", "baseline.capture", "resource.assignment.create", "schedule.calculate"):
         assert tools[mutation].requires_human_approval is True
+        assert tools[mutation].action != "read"
 
 
 def test_registry_answers_a_critical_path_question_over_one_connection(setup) -> None:
