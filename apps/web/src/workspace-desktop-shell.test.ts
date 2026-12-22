@@ -2777,3 +2777,34 @@ test("a tiled workspace hands its window strip to the tab groups instead of pain
   assert.doesNotMatch(tiledHost.innerHTML, /class="cp-window-tabs"/);
   assert.doesNotMatch(tiledHost.innerHTML, /data-window-tab=/);
 });
+// CB-61: Help p.49 puts the lock on the View menu - "To lock all toolbars in their current positions,
+// choose View, Lock All Toolbars. A checkmark next to Lock All Toolbars indicates that all toolbars are
+// currently locked" (pages.txt:2436-2437) - and makes the same row the unlock (pages.txt:2452). CUBI
+// carried the flag only in the rail customization menu, so the path Help prints did not exist.
+test("the View menu carries Help's checkmarked Lock All Toolbars row", () => {
+  const viewRows = (locked: boolean) => getDesktopMenus({ ...shellState(), toolbarsLocked: locked })
+    .find((menu) => menu.id === "view")!;
+  const row = (locked: boolean) => viewRows(locked).items.find((item) => item.id === "view.lock-all-toolbars");
+
+  const open = row(false);
+  assert.ok(open, "View exposes the lock row Help p.49 names");
+  assert.equal(open!.command, "view.lock-all-toolbars", "the row runs a command rather than opening a window");
+  assert.equal(open!.checked, false, "unlocked toolbars show no checkmark");
+  assert.equal(open!.label.en, "Lock All Toolbars", "the label Help prints, not a CUBI paraphrase");
+  assert.equal(open!.label.fa, "قفل همه نوارهای ابزار");
+
+  const held = row(true);
+  assert.equal(held!.checked, true, "the checkmark reports the persisted flag, as Help says it indicates it");
+  assert.equal(held!.label.en, "Lock All Toolbars", "one label plus a checkmark, not the rail menu's label swap");
+
+  // Placement: with the rows that govern the toolbar area, after the family toggles, before the themes.
+  const ids = viewRows(true).items.map((item) => item.id);
+  assert.ok(
+    ids.indexOf("view.toolbar-tools") < ids.indexOf("view.lock-all-toolbars"),
+    "the lock follows the toolbar family toggles it freezes",
+  );
+  assert.ok(
+    ids.indexOf("view.lock-all-toolbars") < ids.indexOf("view.theme-classic"),
+    "and precedes the theme block",
+  );
+});
