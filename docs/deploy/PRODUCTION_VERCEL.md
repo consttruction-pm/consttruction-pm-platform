@@ -10586,19 +10586,28 @@ turned the sentence into a measured limit, none of them requiring a product chan
 `sp-project-manager-project`, `sp-project-read-only`, `sp-resource-manager-project` and
 `sp-team-member-project` do not carry it), while the same call at `scope=global` lists 55 and does not name it
 — the box is a *project*-scope privilege, which is why Chapter 8 prints it on p.68. What is unreachable is the
-account. Every persona reports `assigned_profile_ids: []`, which is the pre-profile bridge
+account as a caller: a persona is a session with no directory row, and a directory row has no login path.
+Every persona reports `assigned_profile_ids: []`, which is the pre-profile bridge
 (`administration_api.py:79-82`: it "disappears the moment a profile is assigned"); the preview's Users window
 answers `PUT …/users/preview-admin/profiles` with `404 USER_NOT_FOUND` because a persona is not a directory
-row, and `POST …/users` with `login_name: "preview-admin"` answers `400 USER_PERSONAL_NAME_INVALID`, so the
-persona identity cannot be minted either; and `src/construction_pm/preview/server.py` matches `login_name`
-zero times — its own login page states "There is no password and no production identity" (`:884`). Sessions
+row. The Add dialog does mint the persona's *id* as a directory row — `POST …/users` carrying `login_name:
+"preview-admin"`, a `personal_name` and a password answers `200` and creates it — and the `400
+USER_PERSONAL_NAME_INVALID` the probe first saw is only that window field left out of the request body
+(`workspace-administration.ts:4260` always sends `personal_name`), not a refusal of the persona name. What no
+HTTP call can reach is a *session* for that row: `src/construction_pm/preview/server.py` matches `login_name`
+zero times, and its own login page states "There is no password and no production identity" (`:884`). Sessions
 for directory accounts are therefore minted in-process (`runtime.sessions.create`), which is what makes the
 *enforcement* half witnessable over HTTP and not in Chromium, and that is the next unit's shape: the same
 refusal measured against the composition the deployed preview runs answers `403 PRIVILEGE_DENIED` with
 `details.privilege = project.delete_projects`, `privilege_label = "Delete Projects"`, `scope = project`,
 `route = DELETE /api/projects/<id>`, `G57530-01` p.68, `G57535-02` p.488, `retryable: false` — and, unlike the
 read-only refusal this row booked as silent, it writes `privilege.denied` to the target project's audit with
-that same detail object. Two further orderings came out of the same probe and belong to that unit rather than
+that same detail object. One further leg belongs to this row rather than to that unit: the persona session
+itself — zero assigned profiles, the coarse `project_admin` token — answers `200 deleted: true` to the very same
+verb on its own seeded row and writes no `privilege.denied` at all, because `evaluate_gate` returns
+`legacy-role-bridge` (`privilege_gates.py:926-927`) before the matrix is allowed to say no. That is the reason
+row 91's witness mints a directory account before it probes the box: until some profile is assigned the matrix
+never speaks. The two further orderings that came out of the same probe belong to that unit rather than
 to this one: granting a box-carrying profile makes the identical verb answer `200 deleted: true` for the same
 session and the same row, and a box-less profile attached to a project the account cannot open is never
 consulted at all — the scope wall answers `PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED` first, so the walls stand
