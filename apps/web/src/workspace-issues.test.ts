@@ -9,6 +9,8 @@ import {
   bindIssueRevealTarget,
   buildIssuePayload,
   deleteIssue,
+  issueChoiceOptions,
+  issueLinkErrorNotice,
   loadIssueHistory,
   loadIssues,
   parseIssue,
@@ -33,6 +35,8 @@ const ISSUE = {
   due_date: "2026-11-20",
   wbs_id: "WBS-1",
   activity_id: "A100",
+  resource_id: "R-CIVIL",
+  tracking_layout_id: "TL-WEEKLY",
   document_refs: ["DOC-1"],
   resolution_note: null,
   record_revision: 2,
@@ -95,6 +99,8 @@ function input(overrides: Record<string, unknown> = {}) {
     dueDate: "2026-11-20",
     wbsId: "WBS-1",
     activityId: "A100",
+    resourceId: "R-CIVIL",
+    trackingLayoutId: "TL-WEEKLY",
     documentRefs: ["DOC-1"],
     resolutionNote: null,
     ...overrides,
@@ -319,4 +325,75 @@ test("the newest register owns its project, so a reopened tab is not left behind
     assert.equal(requestIssueReveal("nav-p3", "P3-2"), "queued");
     assert.equal(takeIssueReveal("nav-p3"), "P3-2");
   }
+});
+
+// ---------------------------------------------------------------- ISSUE-002: the Related Tasks links
+
+test("the resource and tracking-layout assignments round-trip through the record and the payload", () => {
+  const parsed = parseIssue(envelope());
+  assert.equal(parsed.resourceId, "R-CIVIL");
+  assert.equal(parsed.trackingLayoutId, "TL-WEEKLY");
+
+  const payload = buildIssuePayload(input() as never);
+  assert.equal(payload.resource_id, "R-CIVIL");
+  assert.equal(payload.tracking_layout_id, "TL-WEEKLY");
+
+  // Help's Project Issues window leaves both open, so an unassigned register row must travel as
+  // null rather than as the empty string a cleared select reports.
+  assert.equal(buildIssuePayload(input({ resourceId: "  ", trackingLayoutId: "" }) as never).resource_id, null);
+  assert.equal(buildIssuePayload(input({ trackingLayoutId: null }) as never).tracking_layout_id, null);
+});
+
+test("a link the server would not accept is refused while parsing, not silently dropped", () => {
+  assert.throws(() => parseIssue(envelope({ ...ISSUE, resource_id: 7 })), /INVALID_ISSUE_RECORD/);
+  assert.throws(() => parseIssue(envelope({ ...ISSUE, tracking_layout_id: {} })), /INVALID_ISSUE_RECORD/);
+  // Blank and absent mean the same thing to this window.
+  assert.equal(parseIssue(envelope({ ...ISSUE, tracking_layout_id: "   " })).trackingLayoutId, null);
+});
+
+test("an issue can be saved with its links and the register keeps showing them", async () => {
+  const calls = emptyCalls();
+  const result = await saveIssue(transportWith({ ok: true, data: envelope() }, calls), CONTEXT, input() as never);
+  assert.ok(result.ok);
+  const sent = calls.posts[0].request as Record<string, unknown>;
+  assert.equal(sent.resource_id, "R-CIVIL");
+  assert.equal(sent.tracking_layout_id, "TL-WEEKLY");
+});
+
+test("a select keeps the stored assignment visible while the dictionary is still unknown", () => {
+  const choices = [
+    { id: "R-CIVIL", label: "Civil crew" },
+    { id: "R-ELEC", label: "Electrical crew · unavailable" },
+  ];
+
+  // Known id: the placeholder is the clear choice, so the manager can un-assign the issue.
+  const known = issueChoiceOptions("R-CIVIL", choices, "No resource assigned");
+  assert.match(known, /^<option value="">No resource assigned<\/option>/);
+  assert.equal([...known.matchAll(/selected/g)].length, 1, "only the stored resource may read as selected");
+  assert.match(known, /<option value="R-CIVIL" selected>Civil crew<\/option>/);
+
+  // Unknown id (dictionary refused, or the resource left the project): the record still wins, and
+  // there is no empty option to lose the assignment by accident.
+  const unknown = issueChoiceOptions("R-GONE", choices, "No resource assigned");
+  assert.match(unknown, /^<option value="R-GONE" selected>R-GONE<\/option>/);
+
+  // Nothing assigned yet: one placeholder plus the choices.
+  const none = issueChoiceOptions(null, choices, "No resource assigned");
+  assert.match(none, /^<option value="" selected>No resource assigned<\/option>/);
+
+  // Ids and labels come from server text, so they must not be able to close the select early.
+  assert.match(
+    issueChoiceOptions('x"><script>', [], "p"),
+    /^<option value="x&quot;&gt;&lt;script&gt;" selected>x&quot;&gt;&lt;script&gt;<\/option>$/,
+  );
+});
+
+test("each server refusal of a link explains itself in the register's language", () => {
+  assert.match(issueLinkErrorNotice("ISSUE_RESOURCE_NOT_FOUND", "en") ?? "", /resource dictionary/);
+  assert.match(issueLinkErrorNotice("ISSUE_RESOURCE_INACTIVE", "en") ?? "", /inactive/);
+  assert.match(issueLinkErrorNotice("TRACKING_LAYOUT_NOT_FOUND", "fa-IR") ?? "", /چیدمان رهگیری/);
+  assert.match(issueLinkErrorNotice("INVALID_ISSUE_LINK", "fa") ?? "", /متن/);
+  // Anything else belongs to the fields around it, so the window keeps its own failure sentence.
+  assert.equal(issueLinkErrorNotice("ISSUE_REVISION_CONFLICT", "en"), null);
+  assert.equal(issueLinkErrorNotice("UNKNOWN_CODE", "en"), null);
 });

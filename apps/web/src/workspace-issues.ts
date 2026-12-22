@@ -1,5 +1,13 @@
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import {
+  buildResourceChoices,
+  loadResourceDictionary,
+} from "./resource-dictionary.js";
+import {
+  TRACKING_LAYOUT_LIST_LIMIT_MAX,
+  listTrackingLayouts,
+} from "./tracking-layout-api.js";
+import {
   bindRegisterContextMenus,
   type RegisterRowMenu,
 } from "./workspace-register-context-menu.js";
@@ -36,6 +44,13 @@ export type IssueRecord = {
   dueDate: string | null;
   wbsId: string | null;
   activityId: string | null;
+  // The two assignments Help's Project Issues window teaches under Related Tasks: "Assign an issue
+  // to a resource" and "Assign a tracking layout to an issue" (printed Page 44 of 79). They are
+  // references, not free text: `P6IssueAPI._require_issue_links` asks this project's dictionaries
+  // before it stores one, so an id the server does not know comes back as ISSUE_RESOURCE_NOT_FOUND
+  // or TRACKING_LAYOUT_NOT_FOUND rather than as a row the Issue Navigator would jump to blank.
+  resourceId: string | null;
+  trackingLayoutId: string | null;
   documentRefs: readonly string[];
   resolutionNote: string | null;
   recordRevision: number;
@@ -65,6 +80,8 @@ export type IssueInput = {
   dueDate: string | null;
   wbsId: string | null;
   activityId: string | null;
+  resourceId: string | null;
+  trackingLayoutId: string | null;
   documentRefs: readonly string[];
   resolutionNote: string | null;
 };
@@ -78,6 +95,66 @@ export type IssueFilters = {
 
 export type IssueActivityOption = { id: string; code: string; name: string };
 export type IssueWbsOption = { id: string; code: string; name: string };
+
+/** One entry of an assignment picklist: what the dictionaries offer and what the record stores. */
+export type IssueChoice = { id: string; label: string };
+
+/**
+ * Options for an assignment select, in the window's own words.
+ *
+ * A record can name a resource that this read did not offer — retired between two reads, or
+ * assigned by another account — and the select must still show it, so editing an unrelated field
+ * cannot silently drop the stored reference. That mirrors `buildResourceChoices`, which keeps the
+ * current id visible and marked unavailable for the same reason, and it never bypasses the server:
+ * the write boundary refuses an id its dictionary does not accept.
+ */
+export function issueChoiceOptions(
+  current: string | null,
+  choices: readonly IssueChoice[],
+  placeholder: string,
+): string {
+  const known = current !== null && choices.some((item) => item.id === current);
+  const prefix = known
+    ? `<option value="">${escapeHtml(placeholder)}</option>`
+    : // The stored id leads, so the select reads what the record says even when the dictionary
+      // list is still arriving or refused to load.
+      `<option value="${escapeHtml(current ?? "")}" selected>${escapeHtml(current ?? placeholder)}</option>`;
+  return prefix + choices.map((item) =>
+    `<option value="${escapeHtml(item.id)}"${item.id === current ? " selected" : ""}>${escapeHtml(item.label)}</option>`
+  ).join("");
+}
+
+/**
+ * What the two assignment refusals mean in the window's own words.
+ *
+ * These are the codes `P6IssueAPI._require_issue_links` raises (p6_issue_api.py:139-171), and each
+ * one names a different fix: an id that does not exist here, a resource that exists but is closed,
+ * and a layout this account may not open. The generic notice only prints the code.
+ */
+export function issueLinkErrorNotice(code: string, locale: string): string | null {
+  const fa = locale.split("-")[0] === "fa";
+  switch (code) {
+    case "ISSUE_RESOURCE_NOT_FOUND":
+      return fa
+        ? "این منبع در دفترچهٔ منابع این پروژه وجود ندارد."
+        : "That resource is not in this project's resource dictionary.";
+    case "ISSUE_RESOURCE_INACTIVE":
+      return fa
+        ? "این منبع غیرفعال است و نمی‌تواند کار تازه‌ای بگیرد."
+        : "That resource is inactive, so it cannot take new work.";
+    case "TRACKING_LAYOUT_NOT_FOUND":
+      return fa
+        ? "این چیدمان رهگیری در این پروژه یافت نشد یا برای شما قابل دیدن نیست."
+        : "That tracking layout was not found in this project, or is not visible to you.";
+    case "INVALID_ISSUE_LINK":
+      return fa
+        ? "پیوند مسئله باید متن باشد."
+        : "The issue assignment must be a text reference.";
+    default:
+      return null;
+  }
+}
+
 
 /**
  * The record the Issue Navigator asked this register to show.
@@ -222,6 +299,8 @@ export function parseIssue(value: unknown): IssueRecord {
     dueDate: optionalText(payload.due_date, "INVALID_ISSUE_RECORD"),
     wbsId: optionalText(payload.wbs_id, "INVALID_ISSUE_RECORD"),
     activityId: optionalText(payload.activity_id, "INVALID_ISSUE_RECORD"),
+    resourceId: optionalText(payload.resource_id, "INVALID_ISSUE_RECORD"),
+    trackingLayoutId: optionalText(payload.tracking_layout_id, "INVALID_ISSUE_RECORD"),
     documentRefs: (refs as string[] | undefined) ?? [],
     resolutionNote: optionalText(payload.resolution_note, "INVALID_ISSUE_RECORD"),
     recordRevision: integerValue(payload.record_revision, "INVALID_ISSUE_RECORD"),
@@ -322,6 +401,10 @@ export function buildIssuePayload(input: IssueInput): Record<string, unknown> {
     due_date: input.dueDate,
     wbs_id: input.wbsId?.trim() || null,
     activity_id: input.activityId?.trim() || null,
+    // An empty field is an unassigned link, and the route reads it as `None`, so clearing the
+    // picklist really clears the record instead of leaving the old id in place.
+    resource_id: input.resourceId?.trim() || null,
+    tracking_layout_id: input.trackingLayoutId?.trim() || null,
     document_refs: input.documentRefs.map((ref) => ref.trim()).filter(Boolean),
     resolution_note: input.resolutionNote?.trim() || null,
   };
@@ -434,6 +517,13 @@ type PageState = {
   comment: string;
   filters: IssueFilters;
   busy: boolean;
+  // The two assignment picklists are read from the dictionaries that own them, and the window says
+  // so when a read fails instead of painting an empty list that looks like "this project has no
+  // resources". A record's own stored id is always offered (see `issueChoiceOptions`), so a failed
+  // read never hides what the issue already carries.
+  resources: readonly IssueChoice[];
+  layouts: readonly IssueChoice[];
+  dictionaryError: string | null;
   notice: { kind: "ok" | "error"; message: string } | null;
 };
 
@@ -451,6 +541,8 @@ function emptyDraft(): IssueInput {
     dueDate: null,
     wbsId: null,
     activityId: null,
+    resourceId: null,
+    trackingLayoutId: null,
     documentRefs: [],
     resolutionNote: null,
   };
@@ -470,6 +562,8 @@ function draftFrom(record: IssueRecord): IssueInput {
     dueDate: record.dueDate,
     wbsId: record.wbsId,
     activityId: record.activityId,
+    resourceId: record.resourceId,
+    trackingLayoutId: record.trackingLayoutId,
     documentRefs: [...record.documentRefs],
     resolutionNote: record.resolutionNote,
   };
@@ -493,6 +587,9 @@ export function mountWorkspaceIssuesPage(host: HTMLElement, options: IssuePageOp
     comment: "",
     filters: { status: "", priority: "", issueType: "", search: "" },
     busy: false,
+    resources: [],
+    layouts: [],
+    dictionaryError: null,
     notice: null,
   };
 
@@ -507,6 +604,39 @@ export function mountWorkspaceIssuesPage(host: HTMLElement, options: IssuePageOp
     const node = wbsNodes.find((item) => item.id === id);
     return node ? `${node.code} ${node.name}` : id;
   };
+  const resourceLabel = (id: string): string =>
+    state.resources.find((item) => item.id === id)?.label ?? id;
+  const layoutLabel = (id: string): string =>
+    state.layouts.find((item) => item.id === id)?.label ?? id;
+
+  /**
+   * Read the two dictionaries the assignment fields point into.
+   *
+   * Two reads, because two registers own the two fields: the resource dictionary is what refuses an
+   * unknown or inactive id, and the tracking-layout register is what refuses a layout this account
+   * may not open, so the window offers the lists its own server will accept. A failed read empties
+   * that list and names itself in the form; it never invents a choice, and a record's stored id
+   * still shows, because `issueChoiceOptions` leads with whatever the record already carries.
+   */
+  async function loadDictionaries(): Promise<void> {
+    const [resources, layouts] = await Promise.all([
+      loadResourceDictionary(transport, context),
+      listTrackingLayouts(transport, context, { limit: TRACKING_LAYOUT_LIST_LIMIT_MAX }),
+    ]);
+    state.resources = resources.ok
+      ? buildResourceChoices(resources.data, state.draft.resourceId ?? "").map((choice) => ({
+        id: choice.resourceId,
+        label: choice.isActive
+          ? choice.label
+          : `${choice.label} · ${say("unavailable", "دسترس‌ناپذیر")}`,
+      }))
+      : [];
+    state.layouts = layouts.ok
+      ? layouts.data.layouts.map((entry) => ({ id: entry.layout_id, label: entry.name }))
+      : [];
+    state.dictionaryError = resources.ok ? (layouts.ok ? null : layouts.error.code) : resources.error.code;
+    render();
+  }
   const optionList = (values: readonly string[], current: string): string => {
     const known = values.includes(current);
     const prefix = current && !known ? `<option value="${escapeHtml(current)}" selected>${escapeHtml(current)}</option>` : "";
@@ -570,6 +700,9 @@ export function mountWorkspaceIssuesPage(host: HTMLElement, options: IssuePageOp
   function renderForm(): string {
     const draft = state.draft;
     const creating = state.mode === "create";
+    // Help, Project Issues window ▸ Related Tasks (printed Page 44 of 79): "Assign a tracking layout
+    // to an issue", "Assign an issue to a resource". Both are picklists over this project's own
+    // registers, in that order, and choosing the empty entry clears the stored link.
     return `<form data-issue-form class="cp-expense-fields">
       <label>${escapeHtml(say("Issue ID", "شناسه مسئله"))}<input name="issue-id" value="${escapeHtml(draft.issueId)}" ${creating ? "" : "readonly"} required></label>
       <label>${escapeHtml(say("Title", "عنوان"))}<input name="issue-title" value="${escapeHtml(draft.title)}" required></label>
@@ -582,6 +715,14 @@ export function mountWorkspaceIssuesPage(host: HTMLElement, options: IssuePageOp
       <label>${escapeHtml(say("Due Date", "موعد"))}<input name="issue-due" type="date" value="${escapeHtml(draft.dueDate ?? "")}"></label>
       <label>${escapeHtml(say("WBS", "ساختار شکست"))}<select name="issue-wbs">${referenceOptions(draft.wbsId, wbsNodes.map((item) => ({ id: item.id, label: `${item.code} ${item.name}` })), say("No WBS reference", "بدون ارجاع ساختار شکست"))}</select></label>
       <label>${escapeHtml(say("Activity", "فعالیت"))}<select name="issue-activity">${referenceOptions(draft.activityId, activities.map((item) => ({ id: item.id, label: `${item.code} ${item.name}` })), say("No activity reference", "بدون ارجاع فعالیت"))}</select></label>
+      <label>${escapeHtml(say("Tracking Layout", "چیدمان رهگیری"))}<select name="issue-tracking-layout">${issueChoiceOptions(draft.trackingLayoutId, state.layouts, say("No tracking layout assigned", "بدون چیدمان رهگیری"))}</select></label>
+      <label>${escapeHtml(say("Resource", "منبع"))}<select name="issue-resource">${issueChoiceOptions(draft.resourceId, state.resources, say("No resource assigned", "بدون منبع"))}</select></label>
+      ${state.dictionaryError
+        ? `<p class="cp-issue-dictionary-note" role="status">${escapeHtml(say(
+          `The assignment lists could not be read (${state.dictionaryError}); the record's own value is still shown, and the server refuses an id it does not know.`,
+          `فهرست‌های تخصیص خوانده نشدند (${state.dictionaryError}); مقدار خود رکورد همچنان نمایش داده می‌شود و کارنامه هر شناسهٔ ناشناخته را رد می‌کند.`,
+        ))}</p>`
+        : ""}
       <label class="cp-expense-note">${escapeHtml(say("Description", "شرح"))}<textarea name="issue-description" rows="2">${escapeHtml(draft.description)}</textarea></label>
       <label class="cp-expense-note">${escapeHtml(say("Documents (comma separated)", "اسناد (با کاما جدا کنید)"))}<input name="issue-documents" value="${escapeHtml(draft.documentRefs.join(", "))}"></label>
       <label class="cp-expense-note">${escapeHtml(say("Resolution Note", "یادداشت حل"))}<input name="issue-resolution" value="${escapeHtml(draft.resolutionNote ?? "")}"></label>
@@ -605,9 +746,14 @@ export function mountWorkspaceIssuesPage(host: HTMLElement, options: IssuePageOp
   }
 
   function renderDetailsTab(item: IssueRecord): string {
+    // The read-back of the two Related Tasks assignments. They are reported separately from an
+    // empty field because Help's Issue Navigator jumps to "its assigned tracking layout" and to the
+    // issue's resource details, and both destinations only exist when the record names one.
     return `<div class="cp-expense-fields">
       ${inputRow(say("WBS", "ساختار شکست"), item.wbsId ? wbsLabel(item.wbsId) : null)}
       ${inputRow(say("Activity", "فعالیت"), item.activityId ? activityLabel(item.activityId) : null)}
+      ${inputRow(say("Tracking Layout", "چیدمان رهگیری"), item.trackingLayoutId ? layoutLabel(item.trackingLayoutId) : null)}
+      ${inputRow(say("Resource", "منبع"), item.resourceId ? resourceLabel(item.resourceId) : null)}
       ${inputRow(say("Created", "ایجاد"), item.createdAt)}
       ${inputRow(say("Updated", "به‌روزرسانی"), item.updatedAt)}
       <label class="cp-expense-note">${escapeHtml(say("Description", "شرح"))}<textarea readonly rows="3">${escapeHtml(item.description)}</textarea></label>
@@ -840,6 +986,8 @@ export function mountWorkspaceIssuesPage(host: HTMLElement, options: IssuePageOp
     if (target.name === "issue-priority") state.draft.priority = target.value;
     if (target.name === "issue-wbs") state.draft.wbsId = target.value || null;
     if (target.name === "issue-activity") state.draft.activityId = target.value || null;
+    if (target.name === "issue-tracking-layout") state.draft.trackingLayoutId = target.value || null;
+    if (target.name === "issue-resource") state.draft.resourceId = target.value || null;
   });
 
   host.addEventListener("submit", (event) => {
@@ -856,9 +1004,12 @@ export function mountWorkspaceIssuesPage(host: HTMLElement, options: IssuePageOp
         : await updateIssue(transport, context, state.draft, state.expectedRevision ?? 0);
       state.busy = false;
       if (!result.ok) {
+        // The code alone is what a person who chose from a list needs least: for the two assignment
+        // refusals the window also says which dictionary said no, because the fix differs.
+        const link = issueLinkErrorNotice(result.error.code, locale);
         state.notice = {
           kind: "error",
-          message: `${creating ? say("Issue was not created", "مسئله ایجاد نشد") : say("Issue was not saved", "مسئله ذخیره نشد")} (${result.error.code})`,
+          message: `${creating ? say("Issue was not created", "مسئله ایجاد نشد") : say("Issue was not saved", "مسئله ذخیره نشد")} (${result.error.code})${link ? ` ${link}` : ""}`,
         };
         render();
         if (result.error.code === "ISSUE_REVISION_CONFLICT") {
@@ -953,4 +1104,5 @@ export function mountWorkspaceIssuesPage(host: HTMLElement, options: IssuePageOp
   };
   bindIssueRevealTarget(context.project_id, reveal);
   void reload(null);
+  void loadDictionaries();
 }

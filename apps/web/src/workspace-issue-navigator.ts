@@ -19,8 +19,12 @@ export const ISSUE_NAVIGATOR_PATH = "/api/p6/issue-navigator";
 /** Help, Issue Navigator dialog box: the table "Lists open issues", so open work is the default. */
 export type NavigatorState = "open" | "all";
 
-/** Which of Help's five destination buttons a row runs. */
-export type NavigatorTarget = "activities" | "wbs" | "issues";
+/**
+ * Which of Help's five destination buttons a row runs (Issue Navigator dialog box, printed Page 92
+ * of 187: Tracking, Activities, WBS, Resources, Issue Details — Notify is the sixth and is not a
+ * destination, since it sends mail).
+ */
+export type NavigatorTarget = "tracking" | "activities" | "wbs" | "resources" | "issues";
 
 export type NavigatorRow = {
   project_id: string;
@@ -201,17 +205,22 @@ export function navigatorRowKey(projectId: string, issueId: string): string {
 }
 
 /**
- * Which of Help's buttons the selected row can honestly run. Activities and WBS need the link the
- * issue record carries; Issue Details always works because the register of that project exists.
- * Tracking, Resources and Notify are absent from the layout for the same reason the register's row
- * menu omits Notify: the record has no tracking-layout or resource link, and no mail transport.
+ * Which of Help's buttons the selected row can honestly run. Each one needs the link the issue
+ * record carries: Activities and WBS their activity and WBS reference, Tracking its assigned
+ * tracking layout ("display the selected issue's details with its assigned tracking layout"),
+ * Resources its assigned resource ("display the selected issue's resource details in the Resources
+ * window"). Issue Details always works, because every row came from a register that can show it.
+ * Notify is absent from the layout because the service exposes no mail transport — the row menu
+ * omits it for the same reason — and it stays absent until a recorded-notification route exists.
  */
 export function navigatorRowCommands(
   row: NavigatorRow | null,
 ): Record<NavigatorTarget, boolean> {
   return {
+    tracking: Boolean(row?.issue.trackingLayoutId),
     activities: Boolean(row?.issue.activityId),
     wbs: Boolean(row?.issue.wbsId),
+    resources: Boolean(row?.issue.resourceId),
     issues: Boolean(row),
   };
 }
@@ -372,11 +381,15 @@ export function mountWorkspaceIssueNavigatorPage(
         escapeHtml(say(en, fa))
       }</button>`;
     const summary = summarize(state.result, say, state.scopeAllProjects ? null : context.project_id);
+    // The order is Help's own (printed Page 92 of 187): Tracking, Activities, WBS, Resources,
+    // Issue Details. Notify would follow, and is not offered for the reason the commands say.
     return `<div class="cp-issue-nav-summary" role="status">${escapeHtml(summary)}</div>
       <div class="cp-dialog-buttons">
-        ${button("issues", "Issue Details", "جزئیات مسئله")}
+        ${button("tracking", "Tracking", "رهگیری")}
         ${button("activities", "Activities", "فعالیت‌ها")}
         ${button("wbs", "WBS", "ساختار WBS")}
+        ${button("resources", "Resources", "منابع")}
+        ${button("issues", "Issue Details", "جزئیات مسئله")}
         <button type="button" data-nav-action="close-dialog">${escapeHtml(say("Close", "بستن"))}</button>
       </div>`;
   }

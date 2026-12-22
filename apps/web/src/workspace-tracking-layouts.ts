@@ -128,6 +128,30 @@ import type {
 /** The three panes of the window: the Open dialog, the layout editor, the revision history. */
 export type TrackingLayoutsTab = "open" | "design" | "revisions";
 
+/**
+ * The layout an Issue Navigator jump asked this register to open.
+ *
+ * Help's Tracking button "display[s] the selected issue's details with its assigned tracking
+ * layout" (Issue Navigator dialog box, printed Page 92 of 187), so the jump has to land on a
+ * document, not merely on the list. The register opens from a command rather than from a project
+ * tab, so the request is parked here and claimed by the first read that runs. One register is on
+ * screen at a time, which is why a single slot is enough — and why the request is spent on that
+ * read whether or not the list held the id, exactly as the Project Issues register spends a jump
+ * for a record that was deleted in the meantime.
+ */
+let pendingLayoutReveal: string | null = null;
+
+export function requestTrackingLayoutReveal(layoutId: string): void {
+  pendingLayoutReveal = layoutId.trim() || null;
+}
+
+/** Spend the parked request, so a repaint of the register cannot repeat the same jump. */
+export function takeTrackingLayoutReveal(): string | null {
+  const wanted = pendingLayoutReveal;
+  pendingLayoutReveal = null;
+  return wanted;
+}
+
 export type TrackingLayoutsWindowOptions = {
   transport: ApiTransport;
   context: ProjectContext;
@@ -1100,6 +1124,24 @@ export function mountWorkspaceTrackingLayoutsPage(
     state.truncated = state.list.length >= state.limit;
     if (!state.catalogue.kinds.some((item) => item.kind === state.newKind)) {
       state.newKind = (state.catalogue.kinds[0]?.kind ?? "project-table") as TrackingLayoutKind;
+    }
+    // A jump from the Issue Navigator is claimed here, on the read that first knows which layouts
+    // this account can open. Not finding one is reported rather than ignored: the issue still
+    // carries the reference, and the register is the place that says whether it resolves.
+    const reveal = takeTrackingLayoutReveal();
+    if (reveal && state.list.some((entry) => entry.layout_id === reveal)) {
+      void openLayout(reveal);
+      return;
+    }
+    if (reveal) {
+      state.notice = {
+        kind: "warn",
+        message: say(
+          locale,
+          `The tracking layout the issue names (${reveal}) is not in this project's register.`,
+          `چیدمان رهگیری که مسئله نام می‌برد (${reveal}) در دفترچهٔ این پروژه نیست.`,
+        ),
+      };
     }
     render();
   }

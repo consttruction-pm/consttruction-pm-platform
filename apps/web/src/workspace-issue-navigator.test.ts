@@ -303,14 +303,28 @@ function rowOf(projectId: string, issueId: string, extra: Record<string, unknown
   return { project_id: projectId, project_revision: 2, issue: parseIssue(issueDto(issueId, projectId, 2, extra)) };
 }
 
-test("Activities and WBS are offered only when the record carries that link", () => {
+test("each destination is offered only when the record carries its own link", () => {
+  // Help, Issue Navigator dialog box (printed Page 92 of 187): Tracking names "its assigned tracking
+  // layout", Resources "the selected issue's resource details", Activities and WBS their references.
+  // A button whose link the record does not carry would open a blank window, so it is disarmed.
   assert.deepEqual(navigatorRowCommands(rowOf("p1", "P1-1")), {
-    activities: true, wbs: true, issues: true,
+    tracking: false, activities: true, wbs: true, resources: false, issues: true,
   });
+  assert.deepEqual(
+    navigatorRowCommands(rowOf("p1", "P1-4", { resource_id: "R-CIVIL", tracking_layout_id: "TL-WEEKLY" })),
+    { tracking: true, activities: true, wbs: true, resources: true, issues: true },
+  );
   assert.deepEqual(navigatorRowCommands(rowOf("p1", "P1-9", { activity_id: null, wbs_id: null })), {
-    activities: false, wbs: false, issues: true,
+    tracking: false, activities: false, wbs: false, resources: false, issues: true,
   });
-  assert.deepEqual(navigatorRowCommands(null), { activities: false, wbs: false, issues: false });
+  assert.deepEqual(navigatorRowCommands(null), {
+    tracking: false, activities: false, wbs: false, resources: false, issues: false,
+  });
+  // An assignment stored as blank text is no assignment; the reference parser is what says so.
+  assert.deepEqual(
+    navigatorRowCommands(rowOf("p1", "P1-5", { resource_id: "   ", tracking_layout_id: "" })),
+    { tracking: false, activities: true, wbs: true, resources: false, issues: true },
+  );
 });
 
 test("the scope control only offers projects this scan actually listed", () => {
@@ -536,10 +550,20 @@ test("the window asks for open issues first and the frame names both projects", 
     assert.match(host.innerHTML, />Tower A</);
     assert.match(host.innerHTML, />Tower B</);
     assert.match(host.innerHTML, /2 open issues · 2 projects scanned/);
-    // Help's five buttons are three here; the omitted ones are named in the module's doc comment.
-    assert.doesNotMatch(host.innerHTML, /data-nav-jump="tracking"/);
-    assert.doesNotMatch(host.innerHTML, /data-nav-jump="resources"/);
+    // Help's Issue Navigator names five destination buttons, and the window paints all five in the
+    // order the reference gives them (printed Page 92 of 187: Tracking, Activities, WBS, Resources,
+    // Issue Details). Notify is the sixth entry and stays absent: it sends mail, and the service has
+    // no notification transport to record a send against.
+    const jumps = [...host.innerHTML.matchAll(/data-nav-jump="([a-z]+)"/g)].map((match) => match[1]);
+    assert.deepEqual(jumps, ["tracking", "activities", "wbs", "resources", "issues"]);
     assert.doesNotMatch(host.innerHTML, /data-nav-jump="notify"/);
+    // No row is selected yet, so every destination is disarmed rather than hidden: the buttons are
+    // the window's shape, and the record decides which one a click may run.
+    assert.equal(
+      [...host.innerHTML.matchAll(/data-nav-jump="[a-z]+" disabled/g)].length,
+      5,
+      "an unselected row must leave all five destinations disarmed",
+    );
   }));
 
 test("a cleared filter re-reads without that parameter, and the override adds state=all", () =>
@@ -684,6 +708,41 @@ test("selecting a row arms its buttons and the jump carries the row's own projec
       target: elementWithAttrs("button", { "data-nav-jump": "activities" }),
     });
     assert.deepEqual(jumps[1], { target: "activities", projectId: "p1", issueId: "P1-1" });
+  }));
+
+test("an issue that names a resource and a layout can be jumped to both", () =>
+  withFakeDom(async (body) => {
+    const calls = emptyCalls();
+    const jumps: string[] = [];
+    mountWorkspaceIssueNavigatorDialog({
+      transport: transportWith({
+        ok: true,
+        data: navigatorPayload({
+          scanned_projects: 1,
+          listed_by_project: [{ project_id: "p1", count: 1 }],
+          issues: [issueDto("P1-3", "p1", 2, { resource_id: "R-CIVIL", tracking_layout_id: "TL-WEEKLY" })],
+        }),
+      }, calls),
+      context: CONTEXT,
+      locale: "en",
+      projects: [{ project_id: "p1", name: "Tower A" }],
+      onJump: (target, row) => jumps.push(`${target}:${row.issue.issueId}`),
+    });
+    await settle();
+    const host = body.children[0].children.find((kid) => "issueNavigatorHost" in kid.dataset);
+    assert.ok(host);
+    // Help's two assignment buttons are painted disarmed until the selected row actually carries
+    // the reference; this one carries both, so both become clickable.
+    assert.match(host.innerHTML, /data-nav-jump="tracking" disabled/);
+    host.dispatchEvent({
+      type: "click",
+      target: elementWithAttrs("td", { "data-issue-nav-row": "", "data-nav-key": "p1/P1-3" }),
+    });
+    assert.doesNotMatch(host.innerHTML, /data-nav-jump="tracking" disabled/);
+    assert.doesNotMatch(host.innerHTML, /data-nav-jump="resources" disabled/);
+    host.dispatchEvent({ type: "click", target: elementWithAttrs("button", { "data-nav-jump": "tracking" }) });
+    host.dispatchEvent({ type: "click", target: elementWithAttrs("button", { "data-nav-jump": "resources" }) });
+    assert.deepEqual(jumps, ["tracking:P1-3", "resources:P1-3"]);
   }));
 
 test("a jump dismisses the modal before it hands the record to the shell", () =>
