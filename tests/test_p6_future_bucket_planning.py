@@ -188,8 +188,10 @@ def test_a_reference_bucket_is_still_immutable_to_another_import():
         )
 
     # The same bucket becomes the user's own once the spreadsheet writes it, and an
-    # import can no longer erase that (PDF p. 53: modifying a distribution removes the
-    # curve, so the manual value is the one that stands).
+    # import can no longer erase that (printed p.53 of 68, corpus 13543-13550: "Once you
+    # modify a resource curve's distribution, the curve is removed from the assignment";
+    # printed p.49 of 68, corpus 13301-13309: manual buckets "remain intact" except under
+    # the Update Existing action).
     api.plan_future_bucket(
         scope=scope,
         assignment_id="ra-1",
