@@ -51,8 +51,12 @@
  *     shown as typed and marked by limitFieldHtml's data-admin-limit-outside flag (:5892-5895)
  *     while the stored row keeps its old number. Scenario 05 measures both halves.
  *   - the abbreviation inputs carry maxlength="12" but a scripted value bypasses the attribute;
- *     what bounds it is the draft's own slice to ADMIN_TIME_PERIOD_ABBREVIATION_MAX (:8338) and
- *     the store's TIME_PERIOD_ABBREVIATION_MAX guard. Scenario 03 types thirteen and stores twelve.
+ *     what bounds it is the draft's own slice to ADMIN_TIME_PERIOD_ABBREVIATION_MAX (:8338) -
+ *     and the draft slices silently, so a browser user never sees the server's answer. Sent
+ *     straight to the route the same over-length value is *refused*, not trimmed: TimePeriods.merged
+ *     (http/project_lifecycle_routes.py:8132) runs _abbreviation_value (p6_time_periods.py:203-207)
+ *     and the P6TimePeriodError clause at :8695 answers 400. Scenario 03 measures all three layers:
+ *     thirteen characters typed stay thirteen in the box, store as twelve, and refuse at 400.
  *
  * Run: cd apps/web && CUBI_CHROME_NO_SANDBOX=1 PYTHONPATH=../../src node e2e/admin-preferences-three-tabs-v26.mjs
  *      (or CUBI_PREVIEW_URL=http://127.0.0.1:4193 to attach to an already-served preview)
@@ -116,6 +120,14 @@ const ABBREVIATION_KEYS = [
   "abbreviationMonth",
   "abbreviationYear",
 ];
+/**
+ * Scenario 03's over-long needle and what the guard leaves of it. The typed string is thirteen
+ * characters, one over CUBI's own bound of twelve (p6_time_periods.py:145, mirrored by the client's
+ * ADMIN_TIME_PERIOD_ABBREVIATION_MAX), so the twelve-character prefix is what the draft's slice and
+ * the row hold. p. 173 of 187 prints no length for these five fields, so both numbers are CUBI's.
+ */
+const OVER_LONG_ABBREVIATION = "WEEKS_ABBREVX";
+const TRIMMED_ABBREVIATION = OVER_LONG_ABBREVIATION.slice(0, 12);
 const SCENARIO_IDS = ["01", "02", "03", "04", "05", "06"];
 
 const exceptions = [];
@@ -368,6 +380,46 @@ async function stalePreferencesPut(page, revision) {
   })(${JSON.stringify(revision)})`, { awaitPromise: true });
 }
 
+/**
+ * A write the dialog cannot make on its own: the same route, an abbreviation over CUBI's bound.
+ *
+ * The browser path never produces this request - workspace-administration.ts:8338 slices the draft to
+ * ADMIN_TIME_PERIOD_ABBREVIATION_MAX before the payload is built - so asking the route directly is
+ * the only way to learn whether the store trims the value or refuses it. The body is the read row
+ * fed back with one field lengthened and the row's own revision, so the answer can only be about
+ * that field.
+ */
+async function overLongAbbreviationPut(page, value, revision) {
+  return page.evaluate(`(async (payload) => {
+    const read = await fetch(${JSON.stringify(PREFS_URL)}, { credentials: "same-origin" });
+    const row = await read.json();
+    const derived = ["revision", "contract_version", "updated_by", "updated_at",
+      "earned_value_labels", "summarize_periods_modes", "online_help_enabled",
+      "industry_terminology", "industry_startup_window", "industry_labels"];
+    const body = {};
+    for (const key of Object.keys(row)) if (!derived.includes(key)) body[key] = row[key];
+    body.time_periods = { ...(body.time_periods ?? {}), abbreviation_week: payload.value };
+    body.expected_revision = payload.revision;
+    const response = await fetch(${JSON.stringify(PREFS_URL)}, {
+      method: "PUT",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const text = await response.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch { json = null; }
+    return {
+      status: response.status,
+      code: json?.code ?? null,
+      kind: json?.details?.kind ?? null,
+      limit: json?.details?.limit ?? null,
+      typedLength: payload.value.length,
+      body: text.slice(0, 160),
+    };
+  })(${JSON.stringify({ value, revision })})`, { awaitPromise: true });
+}
+
 async function main() {
   let witness = null;
   let chrome = null;
@@ -428,7 +480,7 @@ async function main() {
       clauses: [
         "the ID Lengths tab paints six ceilings in their printed order at 1-40, the Time Periods tab paints its four factors at 1-24/1-168/1-744/1-8784 with the mode checkbox and five abbreviation fields, and the Earned Value section paints its three selects and PF field inside the Preferences form",
         "one ceiling typed in the browser reaches the stored row, the tab reads it back after a reload, and the five siblings of the same tab keep their values because the client sends the group",
-        "a factor and an abbreviation typed together land in one write, thirteen typed characters store as twelve, and the checkbox state the tab prints is the state the row holds",
+        "a factor and an abbreviation typed together land in one write, thirteen typed characters stay in the box, store as the draft's twelve-character slice, and the same thirteen sent straight to the route are refused at 400 instead of trimmed; the checkbox state the tab prints is the state the row holds",
         "the three Earned Value sections reach the row and the server answers with the printed labels of ch. 14 p. 57 for the choices stored",
         "a number outside the printed range is refused by the served route, the notice names the field, the box is marked, and the stored row and its revision do not move",
         "one row carries all three surfaces under one guard: a stale write is refused as a conflict and the dialog's next save succeeds on the reloaded revision",
@@ -594,18 +646,20 @@ async function main() {
       await page.setInput('[data-administration-page] [data-admin-abbreviation="abbreviationDay"]', "dd");
       // A scripted value bypasses the maxlength attribute on purpose: what has to bound it is the
       // draft's own slice and the store's guard, so the witness tests the guard rather than the attribute.
-      await page.setInput('[data-administration-page] [data-admin-abbreviation="abbreviationWeek"]', "WEEKS_ABBREV13");
+      await page.setInput('[data-administration-page] [data-admin-abbreviation="abbreviationWeek"]', OVER_LONG_ABBREVIATION);
       const beforeSave = await page.evaluate(paintedState);
       const week = beforeSave.abbreviations.find((f) => f.key === "abbreviationWeek");
-      assert(week?.value.length === 13, `the typed field should still hold thirteen until the draft trims it: ${week?.value}`);
+      assert(week?.value === OVER_LONG_ABBREVIATION,
+        `the typed box should still hold all thirteen until a Save: ${JSON.stringify(week)}`);
+      assert(week?.maxlength === "12", `the box lost its printed guard attribute: ${week?.maxlength}`);
       const saved = await saveAdminPreferences(page);
       assert(saved.notices.some((t) => /Preferences saved/i.test(t)), `no saved notice: ${JSON.stringify(saved.notices)}`);
       const afterSave = await readPreferencesRow(page);
       assert(afterSave.revision === revision + 1, `revision moved ${revision} -> ${afterSave.revision}`);
       assert(afterSave.timePeriods?.hours_per_week === 35, `stored hours_per_week: ${JSON.stringify(afterSave.timePeriods)}`);
       assert(afterSave.timePeriods?.abbreviation_day === "dd", `stored abbreviation_day: ${afterSave.timePeriods?.abbreviation_day}`);
-      assert(afterSave.timePeriods?.abbreviation_week === "WEEKS_ABBRE",
-        `thirteen typed characters store as the guard's twelve: ${JSON.stringify(afterSave.timePeriods?.abbreviation_week)}`);
+      assert(afterSave.timePeriods?.abbreviation_week === TRIMMED_ABBREVIATION,
+        `thirteen typed characters store as the draft's twelve-character slice: ${JSON.stringify(afterSave.timePeriods?.abbreviation_week)}`);
       assert(afterSave.timePeriods?.hours_per_day === 8 && afterSave.timePeriods?.hours_per_month === 160
         && afterSave.timePeriods?.hours_per_year === 2080,
         `the merge over defaults reset an untouched factor: ${JSON.stringify(afterSave.timePeriods)}`);
@@ -619,15 +673,32 @@ async function main() {
         `after leaving and returning the factor paints ${JSON.stringify(repainted.timePeriods)}`);
       assert(repainted.abbreviations.find((f) => f.key === "abbreviationDay")?.value === "dd",
         "the abbreviation did not survive the tab switch");
-      assert(repainted.abbreviations.find((f) => f.key === "abbreviationWeek")?.value === "WEEKS_ABBRE",
+      assert(repainted.abbreviations.find((f) => f.key === "abbreviationWeek")?.value === TRIMMED_ABBREVIATION,
         "the trimmed abbreviation did not survive the tab switch");
       assert(repainted.useAssignedCalendar?.checked === true, "the repaint unmarked the stored mode");
+      // The third layer: the box holds thirteen, the draft stored twelve, and the route itself is
+      // never asked the thirteen. Asked directly, it refuses them - so the twelve is a guard CUBI
+      // enforces on the server too, and the client's silent slice is what keeps a browser user from
+      // ever seeing that refusal. p. 173 prints no length for these fields, so both halves are CUBI's.
+      const overLong = await overLongAbbreviationPut(page, OVER_LONG_ABBREVIATION, revision);
+      assert(overLong.status === 400, `a thirteen-character abbreviation answered ${JSON.stringify(overLong)}`);
+      assert(overLong.code === "ADMIN_TIME_PERIOD_ABBREVIATION_TOO_LONG", `over-long code: ${JSON.stringify(overLong)}`);
+      assert(overLong.kind === "abbreviation_week" && overLong.limit === 12,
+        `the refusal does not name the field and its bound: ${JSON.stringify(overLong)}`);
+      const afterRefusal = await readPreferencesRow(page);
+      assert(afterRefusal.revision === revision, `the refused write moved the row to ${afterRefusal.revision}`);
+      assert(afterRefusal.timePeriods?.abbreviation_week === TRIMMED_ABBREVIATION,
+        `the refused write trimmed instead of refusing: ${JSON.stringify(afterRefusal.timePeriods)}`);
       await capture(page, "03-time-periods-after-roundtrip");
       return {
-        typed: ["hoursPerWeek 40 -> 35", 'abbreviationDay "d" -> "dd"', 'abbreviationWeek 13 characters typed'],
+        typed: ["hoursPerWeek 40 -> 35", 'abbreviationDay "d" -> "dd"',
+          `abbreviationWeek ${OVER_LONG_ABBREVIATION.length} characters typed`],
         storedHours: TIME_PERIOD_FACTORS.map(([k, , ]) => `${k}=${afterSave.timePeriods?.[k.replace(/([A-Z])/g, "_$1").toLowerCase()]}`),
         storedAbbreviations: ABBREVIATION_KEYS.map((k) => `${k}="${afterSave.timePeriods?.[k.replace(/([A-Z])/g, "_$1").toLowerCase()]}"`),
         weekLength: afterSave.timePeriods?.abbreviation_week?.length,
+        boxHeldBeforeSave: `${week?.value.length} characters, maxlength ${week?.maxlength}`,
+        routeRefusal: { status: overLong.status, code: overLong.code, kind: overLong.kind, limit: overLong.limit },
+        rowAfterRefusal: `${afterRefusal.timePeriods?.abbreviation_week} at revision ${afterRefusal.revision}`,
         useAssignedCalendar: afterSave.timePeriods?.use_assigned_calendar_hours,
         revisionAfter: afterSave.revision,
         repainted: repainted.timePeriods.map((f) => `${f.key}=${f.value}`),
@@ -755,7 +826,7 @@ async function main() {
       const afterConflict = await readPreferencesRow(page);
       assert(afterConflict.revision === revision, `the refused write moved the row to ${afterConflict.revision}`);
       assert(afterConflict.idLengths?.activity_id === 7, `the refused write rewrote the ceiling: ${JSON.stringify(afterConflict.idLengths)}`);
-      assert(afterConflict.timePeriods?.abbreviation_week === "WEEKS_ABBRE",
+      assert(afterConflict.timePeriods?.abbreviation_week === TRIMMED_ABBREVIATION,
         `the refused write reset the trimmed abbreviation: ${JSON.stringify(afterConflict.timePeriods)}`);
 
       await openAdministration(page);
@@ -841,6 +912,7 @@ async function main() {
       // them against the scenario that asked for them (witness-boot.mjs:140-185); anything left over
       // stays in apiFailures and the gate refuses the artifact.
       const attribution = attributeWitnessNoise(report, "apiFailures", [
+        { scenario: "03", urlPath: PREFS_PATH, status: 400, count: 1, reason: "the over-length abbreviation scenario 03 sends straight to the route to show the guard refuses rather than trims" },
         { scenario: "05", urlPath: PREFS_PATH, status: 400, count: 2, reason: "the ID-length and hours refusals scenario 05 asserts in the notice and on the box" },
         { scenario: "06", urlPath: PREFS_PATH, status: 409, count: 1, reason: "the stale-revision conflict scenario 06 asserts before its dialog save" },
       ]);
