@@ -10,6 +10,7 @@ import {
   cellValue,
   compareDecimalText,
   defaultAssignmentViewPrefs,
+  emptyPeriodDraft,
   filterAssignments,
   formatAssignedRate,
   groupAssignments,
@@ -696,3 +697,14 @@ test("view preferences persist per project and fall back on foreign or corrupt p
   });
 });
 
+test("the future-period form seeds its interval from the stored Resource Analysis preference", () => {
+  // Help printed page 54 of 68 (corpus 13625-13628) makes the interval a user preference, so the
+  // spreadsheet opens at the stored word rather than at the finest bucket.
+  assert.equal(emptyPeriodDraft("week").interval, "week");
+  assert.equal(emptyPeriodDraft("financial_period").interval, "financial_period");
+  assert.equal(emptyPeriodDraft().interval, "hour", "with no stored preference the grid keeps CUBI's unset state");
+  const draft = emptyPeriodDraft("month");
+  assert.equal(draft.timescale, "week", "the entry timescale stays the form default; only the floor changes");
+  assert.equal(draft.editing, null);
+  assert.equal(draft.linkPlannedAndAtCompletion, false);
+});

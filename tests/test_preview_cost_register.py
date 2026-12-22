@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from io import BytesIO
 from pathlib import Path
 
 from construction_pm.preview.runtime import open_preview_runtime
-from construction_pm.preview.storage import DEMO_USERS_BY_ROLE
+from construction_pm.preview.storage import DEMO_USERS_BY_ROLE, PREVIEW_TENANT_ID
 
 PROJECT = "preview-rps-01"
 COST = f"/api/projects/{PROJECT}/cost"
@@ -208,3 +209,178 @@ def test_preview_cost_accounts_expenses_and_summary_persist(tmp_path: Path) -> N
             reopened.close()
     finally:
         runtime.close()
+
+
+def test_preview_cost_merge_moves_the_assignment_and_keeps_the_next_boot_migrating(
+    tmp_path: Path,
+) -> None:
+    """The served Del./Merge pair, witnessed the way the browser reaches it.
+
+    Three things only a served read proves: the WSGI layer has to forward the subpath (wsgi.py:67) or the
+    route sees no account id, the Planner's write and the Viewer's read share one register, and the legacy
+    ``project_expense`` mirror has to move with the authoritative row or the next ``open_preview_runtime``
+    aborts in ``migrate_legacy_expenses`` (preview/runtime.py:1993, cost_expense_store.py:887-894). The
+    mirror is seeded by hand below because the preview register is the authoritative one and no demo row
+    uses it; the deployment that still has pre-migration data is the case being protected.
+    """
+
+    database = tmp_path / "preview.sqlite3"
+    runtime = open_preview_runtime(database, reset=True)
+    writer = runtime.sessions.create(DEMO_USERS_BY_ROLE["planner"])
+    assert _request(
+        runtime.app, "POST", f"{COST}/accounts", body=_account(), cookie=writer.session_id
+    )[0] == 200
+    assert (
+        _request(
+            runtime.app,
+            "POST",
+            f"{COST}/accounts",
+            body=_account(
+                account_id="CA-PREVIEW-2",
+                name="Subcontract",
+                is_default=False,
+                idempotency_key="idem-account-2",
+            ),
+            cookie=writer.session_id,
+        )[0]
+        == 200
+    )
+    assert _request(
+        runtime.app, "POST", f"{COST}/expenses", body=_expense(), cookie=writer.session_id
+    )[0] == 200
+    runtime.close()
+
+    connection = sqlite3.connect(database)
+    try:
+        document = {
+            "tenant_id": PREVIEW_TENANT_ID,
+            "project_id": PROJECT,
+            "expense_id": "EX-PREVIEW-1",
+            "name": "Concrete delivery",
+            "category": "material",
+            "currency": "USD",
+            "activity_id": "A100",
+            "wbs_id": "WBS-RPS-PM",
+            "cost_account_id": "CA-PREVIEW-1",
+            "expense_date": "2026-11-01",
+            "accrual_type": "START",
+            "planned_amount": "1000.00",
+            "actual_amount": "900.00",
+            "remaining_amount": "100.00",
+            "note": "Batch 4",
+        }
+        connection.execute(
+            "INSERT INTO project_expense "
+            "(tenant_id, project_id, expense_id, idempotency_key, fingerprint, revision, expense_json) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                PREVIEW_TENANT_ID,
+                PROJECT,
+                "EX-PREVIEW-1",
+                "seed-legacy-1",
+                "seed-fingerprint",
+                1,
+                json.dumps(document),
+            ),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    reopened = open_preview_runtime(database)
+    planner = reopened.sessions.create(DEMO_USERS_BY_ROLE["planner"])
+    viewer = reopened.sessions.create(DEMO_USERS_BY_ROLE["viewer"])
+    try:
+        status, usage = _request(
+            reopened.app,
+            "GET",
+            f"{COST}/accounts/CA-PREVIEW-1/usage",
+            cookie=viewer.session_id,
+        )
+        assert status == 200, usage[:300]
+        body = json.loads(usage)
+        assert body["expenses"] == 1 and body["in_use"] is True
+        assert body["is_project_default"] is False
+        # CA-PREVIEW-1 is the account the register marks Default, which is the case a merge has to carry
+        # rather than delete.
+        assert body["is_register_default"] is True, body
+
+        # Help's refusal, then the branch the dialog offers.
+        status, refused = _request(
+            reopened.app,
+            "DELETE",
+            f"{COST}/accounts/CA-PREVIEW-1?expected_revision=1",
+            cookie=planner.session_id,
+        )
+        assert status == 409, refused[:300]
+        assert json.loads(refused)["code"] == "COST_ACCOUNT_IN_USE"
+        status, reader_write = _request(
+            reopened.app,
+            "POST",
+            f"{COST}/accounts/CA-PREVIEW-1/merge",
+            body={"replacement_account_id": "CA-PREVIEW-2", "expected_revision": 1},
+            cookie=viewer.session_id,
+        )
+        assert status == 403, reader_write[:300]
+
+        status, merged = _request(
+            reopened.app,
+            "POST",
+            f"{COST}/accounts/CA-PREVIEW-1/merge",
+            body={
+                "replacement_account_id": "CA-PREVIEW-2",
+                "expected_revision": 1,
+                "reason": "retiring Civil",
+            },
+            cookie=planner.session_id,
+        )
+        assert status == 200, merged[:300]
+        answer = json.loads(merged)
+        assert answer["moved"]["expenses"] == 1
+        assert answer["moved"].get("legacy_expenses") == 1
+        assert {item["account_id"] for item in answer["cost_accounts"]} == {"CA-PREVIEW-2"}
+        # The register's one Default marker rode along with the merge instead of disappearing with the
+        # row that held it, and it is the survivor's own row that took the revision for it.
+        assert answer["moved"]["default_marker"] == 1, answer
+        assert answer["cost_accounts"][0]["is_default"] is True, answer
+        assert answer["cost_accounts"][0]["revision"] == 2, answer
+
+        status, expense = _request(
+            reopened.app, "GET", f"{COST}/expenses/EX-PREVIEW-1", cookie=viewer.session_id
+        )
+        assert status == 200, expense[:300]
+        assert json.loads(expense)["cost_account_id"] == "CA-PREVIEW-2"
+
+        status, history = _request(
+            reopened.app,
+            "GET",
+            f"{COST}/accounts/CA-PREVIEW-1/history",
+            cookie=viewer.session_id,
+        )
+        assert status == 200, history[:300]
+        events = json.loads(history)["events"]
+        assert [event["event_type"] for event in events] == ["created", "merged"]
+        assert events[-1]["reason"] == "retiring Civil -> CA-PREVIEW-2"
+
+        connection = sqlite3.connect(database)
+        try:
+            mirror = connection.execute(
+                "SELECT expense_json FROM project_expense WHERE expense_id='EX-PREVIEW-1'"
+            ).fetchone()
+        finally:
+            connection.close()
+        assert json.loads(mirror[0])["cost_account_id"] == "CA-PREVIEW-2"
+
+        # The hazard: a stale mirror aborts the next boot, not just this request.
+        boot_again = open_preview_runtime(database)
+        reader = boot_again.sessions.create(DEMO_USERS_BY_ROLE["viewer"])
+        try:
+            status, expenses = _request(
+                boot_again.app, "GET", f"{COST}/expenses", cookie=reader.session_id
+            )
+            assert status == 200, expenses[:300]
+            assert json.loads(expenses)["expenses"][0]["cost_account_id"] == "CA-PREVIEW-2"
+        finally:
+            boot_again.close()
+    finally:
+        reopened.close()

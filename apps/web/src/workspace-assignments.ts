@@ -9,6 +9,7 @@ import {
   FUTURE_BUCKET_TIMESCALES,
   linkedBucketPair,
   type FutureBucketDraft,
+  type FutureBucketTimescale,
 } from "./future-buckets.js";
 import { buildResourceChoices, loadResourceDictionary, type ResourceDictionaryEntry } from "./resource-dictionary.js";
 import { loadCalendarCatalogue, type WorkspaceCalendarRecord } from "./workspace-calendars.js";
@@ -1052,7 +1053,7 @@ function syncPeriodMirror(host: HTMLElement, draft: PageState["periodDraft"]): v
   }
 }
 
-function emptyPeriodDraft(): PageState["periodDraft"] {
+export function emptyPeriodDraft(interval: FutureBucketTimescale = DEFAULT_BUCKET_INTERVAL): PageState["periodDraft"] {
   return {
     periodStart: "",
     units: "",
@@ -1060,7 +1061,9 @@ function emptyPeriodDraft(): PageState["periodDraft"] {
     remainingUnits: "",
     remainingCost: "",
     timescale: "week",
-    interval: DEFAULT_BUCKET_INTERVAL,
+    // Help printed page 54 of 68 makes this the stored User Preferences > Resource Analysis
+    // interval; DEFAULT_BUCKET_INTERVAL remains only the value before any preference exists.
+    interval,
     linkPlannedAndAtCompletion: false,
     notStarted: false,
     editing: null,
@@ -1143,7 +1146,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
     sort: prefs.sort,
     filters: { query: "", resourceId: "", activityId: "" },
     columns: new Set(prefs.columns),
-    periodDraft: emptyPeriodDraft(),
+    periodDraft: emptyPeriodDraft(pagePresentation.resourceAnalysis.interval),
     periodBusy: false,
     periodNotice: null,
     calendars: [],
@@ -1473,9 +1476,15 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
   assignmentPageRefreshers.set(host, (next) => {
     const presentation = next.presentation ?? DEFAULT_PRESENTATION;
     const calendarMode = next.calendarMode ?? "gregorian";
-    if (presentation.formats === pagePresentation.formats && calendarMode === pageCalendarMode) return;
+    const hadFormats = presentation.formats === pagePresentation.formats;
+    const hadAnalysis = presentation.resourceAnalysis === pagePresentation.resourceAnalysis;
+    if (hadFormats && hadAnalysis && calendarMode === pageCalendarMode) return;
     pagePresentation = presentation;
     pageCalendarMode = calendarMode;
+    // Help printed page 54 of 68: the interval that decides which buckets are editable is the
+    // user's stored preference, so saving it in Edit > User Preferences re-arms the open grid
+    // instead of leaving it on whatever the previous request carried.
+    if (!hadAnalysis) state.periodDraft.interval = presentation.resourceAnalysis.interval;
     render();
   });
 
@@ -1542,7 +1551,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       state.periodNotice = null;
       // Another assignment's bucket inherits the interval the grid is being read at; only
       // the cell itself starts empty.
-      state.periodDraft = { ...emptyPeriodDraft(), ...bucketFormVocabulary(state.periodDraft) };
+      state.periodDraft = { ...emptyPeriodDraft(pagePresentation.resourceAnalysis.interval), ...bucketFormVocabulary(state.periodDraft) };
       render();
       return;
     }
@@ -1574,7 +1583,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
         : undefined;
       if (!period) return;
       state.periodDraft = {
-        ...emptyPeriodDraft(),
+        ...emptyPeriodDraft(pagePresentation.resourceAnalysis.interval),
         ...bucketFormVocabulary(state.periodDraft),
         periodStart: period.periodStart,
         units: period.units,
@@ -1588,7 +1597,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       return;
     }
     if (action === "period-cancel") {
-      state.periodDraft = { ...emptyPeriodDraft(), ...bucketFormVocabulary(state.periodDraft) };
+      state.periodDraft = { ...emptyPeriodDraft(pagePresentation.resourceAnalysis.interval), ...bucketFormVocabulary(state.periodDraft) };
       state.periodNotice = null;
       render();
       return;
@@ -1805,7 +1814,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
           render();
           return;
         }
-        state.periodDraft = { ...emptyPeriodDraft(), ...bucketFormVocabulary(state.periodDraft) };
+        state.periodDraft = { ...emptyPeriodDraft(pagePresentation.resourceAnalysis.interval), ...bucketFormVocabulary(state.periodDraft) };
         state.periodNotice = {
           kind: "ok",
           // PDF p. 248: what arrives in the cell is the assignment's own Unit/Time, which is

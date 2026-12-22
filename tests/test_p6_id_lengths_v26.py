@@ -398,6 +398,11 @@ def test_the_project_id_field_is_stored_yet_scoped_to_its_project(
     exist yet has no tab to read.  Recorded for the owner as a scoping decision
     rather than papered over with a guard that can only ever see 40.
 
+    The field does bound a write now - the reflection create reads the source's
+    tab and refuses a new project ID that is longer than it, in
+    ``tests/test_admin_preferences_limit_pages_v26.py`` - and what stays open is
+    the create from the register, which has no row to consult yet.
+
     The assertions below are what the shipped code does today: the value
     persists on the project it was set for, an out-of-range value is refused,
     and a new project starts from the widest tab.

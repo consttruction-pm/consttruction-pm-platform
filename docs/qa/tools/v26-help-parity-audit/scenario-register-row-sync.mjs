@@ -30,9 +30,10 @@
 //
 // Self-test (never let this instrument be always-green):
 //   CB53_SYNC_CONTROL=1 node scenario-register-row-sync.mjs --artifacts=<dir> --register=<tsv> --head=<sha> --run=<id>
-//     # plants six falsifications in a scratch copy of the inputs (foreign gitHead, a hidden failed scenario, a
-//     # truncated row, a zero-scenario artifact, runtime noise in a clean-looking report, and a note column that
-//     # would stack a third "Previously:" level) and requires each to be refused. With --only the control
+//     # plants seven falsifications in a scratch copy of the inputs (foreign gitHead, a hidden failed scenario, a
+//     # truncated row, a zero-scenario artifact, runtime noise in a clean-looking report, a note column that would
+//     # stack a third "Previously:" level, and a re-score that would echo its own sentence over the older claim) and
+//     # requires each to be refused. With --only the control
 //     # falsifies a named harness's artifact, so the flag cannot be used to dodge it.
 //
 // Exit: 0 = rows written (or proposed, without --apply) and consistent; 1 = a refusal; 2 = unusable input.
@@ -94,6 +95,13 @@ const HARNESS = [
   "activity-table-font-v26",
   "edit-find-v26",
   "schedule-check-v26",
+  // CB-59 (the re-attestation pass): two rows the sync could not previously score at all. `launcher-reference-project`
+  // carried a CI evidence string but sat outside this list, so a --only run naming it aborted instead of re-scoring it;
+  // `ws011-tab-groups-v26` is the WS-011 harness the acceptance matrix cites by blob and run, and it had no register row
+  // until this unit created an empty one. Both are scored from a downloaded artifact on the same head as every other
+  // row here, so neither claim rests on a hand-typed number.
+  "launcher-reference-project",
+  "ws011-tab-groups-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 
@@ -180,11 +188,16 @@ function readRegister(file) {
 // Left unbounded it stacks a chain inside a chain at every re-score — a row re-scored by CB-55 and again by CB-58
 // would carry three, and a note nobody reads stops being evidence. What is dropped is named as history rather than
 // repeated, because the full chain lives in git.
-function chainHistory(note) {
-  const parts = note.split(" Previously: ");
-  if (!parts[0].trim()) return "";
-  const dropped = parts.length > 2 ? " (older notes: the history of this file)" : "";
-  return " Previously: " + parts[0].trim() + dropped;
+//
+// Levels equal to the claim being written now are dropped first, which is what makes this sync idempotent. A lane
+// downloads and scores as artifacts arrive, so the same row is routinely re-scored from the same report; without the
+// filter the second pass pushed its own sentence into the history slot and the row's genuine superseded claim — the
+// unreachable head this unit exists to replace — disappeared behind a self-echo.
+function chainHistory(note, current) {
+  const older = note.split(" Previously: ").map((s) => s.trim()).filter(Boolean).filter((p) => p !== current);
+  if (!older.length) return "";
+  const dropped = older.length > 1 ? " (older notes: the history of this file)" : "";
+  return " Previously: " + older[0] + dropped;
 }
 
 function buildRow(existing, name, v, head, run) {
@@ -196,9 +209,13 @@ function buildRow(existing, name, v, head, run) {
   // "Conversion" is only true of a row that already carried a claim for this witness to replace. WS-009's
   // command-surface-locale-v26 arrived as a new harness with an empty note, and a note that calls it a conversion
   // sends a reviewer looking for a superseded claim that never existed, so the verb follows the row.
-  const previous = chainHistory(existing[9] ?? "");
-  const verb = previous ? "Scenario conversion" : "New harness";
-  const witnessed = `${verb} witnessed in CI on ${head.slice(0, 9)}: ${v.total} scenarios, ${v.pass} pass / ${v.fail} fail${v.finishedAt ? " (" + v.finishedAt + ")" : ""}; ids ${ids || "none"}.`;
+  const note = existing[9] ?? "";
+  const claim = (verb) => `${verb} witnessed in CI on ${head.slice(0, 9)}: ${v.total} scenarios, ${v.pass} pass / ${v.fail} fail${v.finishedAt ? " (" + v.finishedAt + ")" : ""}; ids ${ids || "none"}.`;
+  const carried = note.split(" Previously: ").map((s) => s.trim()).filter(Boolean);
+  const verb = carried.some((p) => p !== claim("Scenario conversion") && p !== claim("New harness"))
+    ? "Scenario conversion" : "New harness";
+  const witnessed = claim(verb);
+  const previous = chainHistory(note, witnessed);
   const redNote = v.clean ? "" : " Red because " + v.problems.join("; ") + (ALLOW_RED ? `; owner-accepted reason: ${ALLOW_RED}` : "");
   return [
     name,
@@ -281,9 +298,19 @@ if (CONTROL) {
   const chained = levels === 1 && /history of this file/.test(chainRow[9]) && chainRow[9].includes("oldest claim.");
   console.log("CONTROL nested_history caught=" + chained + " levels=" + levels);
   if (chained) caught++;
+  // The seventh falsification asks the note column the question a live lane actually poses: score a row, then score
+  // it again from the same artifact, and require the second write to be byte-identical. A pass that pushes its own
+  // sentence into the history slot erases the superseded claim - which for this unit was the whole finding, the
+  // unreachable head the row existed to correct.
+  const v0 = verdictOf(TARGETS[0], JSON.parse(readFileSync(picked.get(TARGETS[0]), "utf8")), HEAD);
+  const once = buildRow([TARGETS[0], "VERIFIED", "1", "0", "1+0-1", "old", "1/1", "1/1", "old-root", "earlier claim on a head nobody can reach", ""], TARGETS[0], v0, HEAD, RUN);
+  const twice = buildRow(once, TARGETS[0], v0, HEAD, RUN);
+  const noEcho = once.join("\t") === twice.join("\t") && twice[9].includes("earlier claim on a head nobody can reach");
+  console.log("CONTROL rescoring_echo caught=" + noEcho + " (a re-score that echoes itself and drops the older claim escapes)");
+  if (noEcho) caught++;
   rmSync(scratch, { recursive: true, force: true });
-  console.log(caught === mutants.length + 2 ? "CONTROL PASS: all " + (mutants.length + 2) + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (mutants.length + 2 - caught));
-  process.exit(caught === mutants.length + 2 ? 0 : 1);
+  console.log(caught === mutants.length + 3 ? "CONTROL PASS: all " + (mutants.length + 3) + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (mutants.length + 3 - caught));
+  process.exit(caught === mutants.length + 3 ? 0 : 1);
 }
 
 for (const r of rows) {

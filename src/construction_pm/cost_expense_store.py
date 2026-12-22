@@ -37,6 +37,8 @@ from typing import Any, Callable
 
 from .backend_p0.models import MAX_SAFE_REVISION
 from .cost_persistence import (
+    cost_account_repoint,
+    cost_account_usage,
     EXPENSE_CATEGORIES,
     CostAccount,
     CostAuditEvent,
@@ -353,6 +355,15 @@ class P6ExpenseCostStore:
     ) -> tuple[CostAuditEvent, ...]:
         return self.accounts.account_history(tenant_id, project_id, account_id)
 
+    def account_usage(self, tenant_id: str, project_id: str, account_id: str) -> dict[str, int]:
+        """What Help's "Cost Account in Use" dialog reports before it offers a choice (:13975-13976).
+
+        The shared carrier count lives in ``cost_persistence`` so the legacy store answers the same
+        question the same way; this is the register-facing half of it.
+        """
+
+        return cost_account_usage(self.connection, self.dialect, tenant_id, project_id, account_id)
+
     def delete_account(
         self,
         *,
@@ -363,14 +374,21 @@ class P6ExpenseCostStore:
         actor_id: str,
         occurred_at: datetime,
         reason: str = "",
-    ) -> None:
-        """Delete an unused account, rejecting children and real expenses.
+        replacement_account_id: str | None = None,
+    ) -> dict[str, int]:
+        """Delete an account: unused, or with Help's replacement account taking its assignments.
 
-        The delegated store only knows the legacy ``project_expense`` table, so
-        the usage check is repeated here against the authoritative register.
-        Legacy rows are still counted by the delegate as well: deleting an
-        account that a pending legacy row references would make that row
-        unattributable after a rollback.
+        The usage count comes from ``cost_persistence.cost_account_usage``, which reads the expense
+        register this database actually owns. Legacy ``project_expense`` rows are not added on top: the
+        boot migration copies them into ``p6_expense`` and leaves them in place
+        (:23, preview/runtime.py:1991), so an account with one migrated expense would otherwise be
+        reported as holding two assignments.
+
+        ``replacement_account_id`` is the "Select Replacement Account" branch of :13977-13978: the
+        assignments move, then the account goes. Without it, an account with assignments answers
+        ``COST_ACCOUNT_IN_USE`` (:13975-13976) so the caller can show the dialog instead of guessing.
+        Children are refused either way - Help names no rule for what a merge does to a subtree, and
+        inventing one is not this store's call.
         """
 
         _validate_audit(actor_id, occurred_at)
@@ -381,25 +399,46 @@ class P6ExpenseCostStore:
         if stored.revision >= MAX_SAFE_REVISION:
             raise CostExpenseRegisterError("COST_REVISION_EXHAUSTED")
         ph = self.placeholder
-        children = self.connection.execute(
-            "SELECT COUNT(*) FROM project_cost_account "
-            f"WHERE tenant_id={ph} AND project_id={ph} AND "
-            + (
-                f"json_extract(account_json, '$.parent_account_id')={ph}"
-                if self.dialect == "sqlite"
-                else f"(account_json::jsonb->>'parent_account_id')={ph}"
-            ),
-            (tenant_id, project_id, account_id),
-        ).fetchone()[0]
-        if int(children) > 0:
+        usage = self.account_usage(tenant_id, project_id, account_id)
+        if usage["child_accounts"] > 0:
             raise ValueError("COST_ACCOUNT_HAS_CHILDREN")
-        used = self.connection.execute(
-            "SELECT COUNT(*) FROM p6_expense "
-            f"WHERE tenant_id={ph} AND project_id={ph} AND cost_account_id={ph}",
-            (tenant_id, project_id, account_id),
-        ).fetchone()[0]
-        if int(used) > 0:
+        assigned = usage["activities"] + usage["expenses"] + usage["budget_lines"]
+        if assigned > 0 and not replacement_account_id:
             raise ValueError("COST_ACCOUNT_IN_USE")
+        moved: dict[str, int] = {}
+        if replacement_account_id:
+            if replacement_account_id == account_id:
+                raise ValueError("COST_ACCOUNT_MERGE_TARGET_IS_SOURCE")
+            self.accounts.get_account(tenant_id, project_id, replacement_account_id)
+            moved = cost_account_repoint(
+                self.connection,
+                self.dialect,
+                tenant_id,
+                project_id,
+                account_id,
+                replacement_account_id,
+            )
+            if moved.get("default_marker"):
+                taken = self.accounts.get_account(
+                    tenant_id, project_id, replacement_account_id
+                )
+                self.connection.execute(
+                    "INSERT INTO project_cost_audit "
+                    "(tenant_id, project_id, entity_type, entity_id, revision, event_type, "
+                    f"actor_id, occurred_at, reason) VALUES ({ph},{ph},{ph},{ph},{ph},{ph},"
+                    f"{ph},{ph},{ph})",
+                    (
+                        tenant_id,
+                        project_id,
+                        "account",
+                        replacement_account_id,
+                        taken.revision,
+                        "default_changed",
+                        actor_id,
+                        occurred_at.isoformat(),
+                        f"default <- {account_id}",
+                    ),
+                )
         next_revision = stored.revision + 1
         self.connection.execute(
             "INSERT INTO project_cost_audit "
@@ -412,10 +451,14 @@ class P6ExpenseCostStore:
                 "account",
                 account_id,
                 next_revision,
-                "deleted",
+                "merged" if replacement_account_id else "deleted",
                 actor_id,
                 occurred_at.isoformat(),
-                reason,
+                (
+                    f"{reason} -> {replacement_account_id}".strip()
+                    if replacement_account_id
+                    else reason
+                ),
             ),
         )
         self.connection.execute(
@@ -423,6 +466,7 @@ class P6ExpenseCostStore:
             f"WHERE tenant_id={ph} AND project_id={ph} AND account_id={ph}",
             (tenant_id, project_id, account_id),
         )
+        return moved
 
     # -- expenses ---------------------------------------------------------
     def create_expense(

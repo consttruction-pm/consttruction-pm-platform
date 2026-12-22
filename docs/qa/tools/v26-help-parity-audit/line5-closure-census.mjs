@@ -85,6 +85,13 @@ const EXPECT = {
       // artifact stamped on 8673de2ee, so a re-run that loses a scenario is this file going red.
       "activity-columns-v26": "11", "activity-filters-v26": "14", "activity-wbs-band-v26": "6",
       "activity-table-font-v26": "5", "edit-find-v26": "9", "schedule-check-v26": "6",
+      // CB-59 (re-attestation): the twelve rows above were scored from CI artifacts whose head was no longer an
+      // ancestor of main, so each certificate named a commit the trunk cannot check out. All twelve were re-witnessed
+      // serially on a main-reachable head and re-scored from the downloaded artifacts; the two pins here are the rows
+      // that had no place in the sync's HARNESS list before this unit and so could not be re-scored at all.
+      // `ws011-tab-groups-v26` is the harness the acceptance matrix cites for WS-011 - it had no register row until
+      // this unit created an empty one and let the artifact fill it.
+      "launcher-reference-project": "10", "ws011-tab-groups-v26": "15",
     },
     partial: { "monitor-thresholds-v26": "docs/workspace/evidence/monitor-thresholds-v26-2026-12-16" },
     zeroScenario: ["activity-details-behavior-v26", "workspace-visual-acceptance-v26"],
