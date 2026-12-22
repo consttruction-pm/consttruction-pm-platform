@@ -1079,7 +1079,12 @@ async function main() {
       const input = document.querySelector('.cp-tool-menu[data-tool-menu="button"] [data-tool-rename-input]');
       input.value = "Witnessed Columns";
       input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.form.querySelector('[data-tool-focus-key="rename-apply"]').click();
+      // requestSubmit(), not the Apply button's click(): a synthetic click on a type=submit button carries no
+      // activation behaviour, so the form's submit listener (workspace-toolbar-view.ts:572) never runs and the
+      // rename silently does nothing. The CI run on fbc20e5ef is what proved that, and this is the same call the
+      // create-custom form below already uses.
+      input.form.requestSubmit();
+      return true;
     })()`);
     await sleep(500);
     assert((await railName()) === "Witnessed Columns", `the rename did not reach the rail: ${await railName()}`);
