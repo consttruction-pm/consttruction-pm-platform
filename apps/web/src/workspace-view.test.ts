@@ -22,6 +22,7 @@ import type { ProjectSummary } from "./session-api.js";
 import type { ScenarioMenuState, ScenarioSourceLink } from "./scenario-api.js";
 import { setCollapsedWbsIds } from "./workspace-wbs-display.js";
 import { DEFAULT_PAGE_SETUP } from "./workspace-page-setup.js";
+import { PROJECT_REGISTER_COLUMNS_STORAGE_KEY } from "./project-register-columns.js";
 import type { FieldRegistry, LayoutDefinition } from "./p6-field-layout-foundation.js";
 
 type RenderContainer = {
@@ -4183,6 +4184,263 @@ test("the register paints the Source Project field as a read-only label", () => 
 test("the Source Project column is named in both register languages", () => {
   assert.match(registerHtml({}), /<th>Source Project<\/th>/);
   assert.match(registerHtml({}, "fa"), /<th>پروژهٔ مبدأ<\/th>/);
+});
+
+/**
+ * REF-001 — Help v26, printed page 24 of 61, steps 2-5: Customize moves a field between the
+ * Available and Selected Options columns, the Up and Down buttons change its position, and OK
+ * answers with the register. So the table has to be painted from a stored selection rather than
+ * from nine unconditional fields, while p.24's read-only Source Project rule holds at every
+ * position. The driver below clicks the dialog's own attributes through the register's delegated
+ * listener, which is the path the browser takes; the pure reorder rules are in
+ * `project-register-columns.test.ts`.
+ */
+interface RegisterHarness {
+  html: () => string;
+  click: (dataset: Record<string, string>) => void;
+  change: (dataset: Record<string, string>, value?: string) => void;
+  stored: () => string[] | null;
+  close: () => void;
+}
+
+function registerColumnsHarness(
+  t: { after: (fn: () => void) => void },
+  options: {
+    locale?: "en" | "fa";
+    stored?: readonly string[];
+    links?: Record<string, ScenarioSourceLink>;
+  },
+): RegisterHarness {
+  const locale = options.locale ?? "en";
+  const listeners = new Map<string, ((event: Event) => void)[]>();
+  const section: { outerHTML: string; querySelector: () => null } = { outerHTML: "", querySelector: () => null };
+  const container = {
+    innerHTML: "",
+    querySelectorAll: () => [],
+    querySelector: (selector: string) => (selector === "[data-project-register]" ? section : null),
+    addEventListener: (type: string, listener: (event: Event) => void) => {
+      listeners.set(type, [...(listeners.get(type) ?? []), listener]);
+    },
+  };
+  const data: Record<string, string> = options.stored
+    ? { [PROJECT_REGISTER_COLUMNS_STORAGE_KEY]: JSON.stringify(options.stored) }
+    : {};
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const cleanup = (): void => {
+    if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+    else delete (globalThis as { window?: unknown }).window;
+    delete (globalThis as { document?: unknown }).document;
+    delete (globalThis as { HTMLInputElement?: unknown }).HTMLInputElement;
+  };
+  // Registered before anything else can throw, so a failing assertion cannot leave the stub behind
+  // for the next test in the file.
+  t.after(cleanup);
+  Object.defineProperty(globalThis, "window", {
+    value: {
+      localStorage: {
+        getItem: (key: string) => data[key] ?? null,
+        setItem: (key: string, value: string) => {
+          data[key] = String(value);
+        },
+      },
+    },
+    configurable: true,
+  });
+  // The register wires its document-level click guard only when a document exists, so the stub has
+  // to answer the calls the real document gets; `activeElement: null` keeps a repaint on its
+  // no-focus-restoration path.
+  (globalThis as { document?: unknown; HTMLInputElement?: unknown }).document = {
+    activeElement: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  (globalThis as { HTMLInputElement?: unknown }).HTMLInputElement = class {};
+
+  const state = {
+    ...createWorkspaceState({ tenant_id: "tenant-1", project_id: "p-1", revision: 3 }, locale),
+    activeMenu: "project" as const,
+  };
+  const listed: ProjectSummary[] = [
+    { project_id: "p-1", tenant_id: "tenant-1", name: "Reflection North", revision: 3, business_domain: "infrastructure", status: "active" },
+    { project_id: "p-2", tenant_id: "tenant-1", name: "Depot", revision: 2, business_domain: "industrial", status: "planned" },
+  ];
+  renderMainWorkspace(container as unknown as HTMLElement, state, {
+    projects: listed,
+    scenarioSourceLink: (projectId) => options.links?.[projectId],
+  });
+
+  const emptyRect = () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 });
+  // The delegated listener reads geometry and attribute helpers off whichever node a click landed
+  // on, so the fake answers with the same surface a real element gives it.
+  const fakeNode = (dataset: Record<string, string>, value?: string) => ({
+    dataset,
+    value,
+    closest: () => fakeNode(dataset, value),
+    matches: () => false,
+    hasAttribute: () => false,
+    getAttribute: () => null,
+    getBoundingClientRect: emptyRect,
+  });
+
+  return {
+    html: () => (section.outerHTML || container.innerHTML),
+    click: (dataset: Record<string, string>) => {
+      const target = fakeNode(dataset);
+      target.closest = () => target;
+      for (const listener of listeners.get("click") ?? []) {
+        listener({ target } as unknown as Event);
+      }
+    },
+    change: (dataset: Record<string, string>, value?: string) => {
+      const target = fakeNode(dataset, value);
+      target.closest = () => target;
+      for (const listener of listeners.get("change") ?? []) {
+        listener({ target } as unknown as Event);
+      }
+    },
+    stored: () => {
+      const raw = data[PROJECT_REGISTER_COLUMNS_STORAGE_KEY];
+      return raw ? (JSON.parse(raw) as string[]) : null;
+    },
+    close: cleanup,
+  };
+}
+
+/** The header text the register currently shows, in the order it shows it. */
+function registerHeaders(html: string): string[] {
+  const start = html.indexOf("cp-project-register-table");
+  const head = html.slice(start, html.indexOf("</thead>", start));
+  return [...head.matchAll(/<th>([^<]*)<\/th>/g)].map((match) => match[1]);
+}
+
+/** The `<td>` count of the first body row, so a column cannot arrive in the header only. */
+function registerRowCells(html: string): number {
+  const bodyStart = html.indexOf("<tbody>", html.indexOf("cp-project-register-table"));
+  const firstRow = html.slice(bodyStart, html.indexOf("</tr>", bodyStart));
+  return (firstRow.match(/<td/g) ?? []).length;
+}
+
+test("the register paints the stored selection instead of the nine fields unconditionally", (t) => {
+  const harness = registerColumnsHarness(t, { stored: ["project_name", "source_project", "status"] });
+  const html = harness.html();
+
+  assert.deepEqual(registerHeaders(html), ["Project Name", "Source Project", "Status"]);
+  assert.equal(registerRowCells(html), 3, "a column entered the header without entering the rows");
+  // The fields left out are not painted in another shape either.
+  assert.doesNotMatch(html, /<th>Start Date<\/th>/);
+  assert.doesNotMatch(html, /data-project-open="p-2"/);
+  // Help's read-only field keeps its own markup in whatever column position it lands.
+  assert.match(html, /<th>Source Project<\/th>/);
+  assert.match(html, /data-project-source-link-empty="p-1"/);
+});
+
+test("nothing is stored, so the register opens exactly as it drew before the dialog existed", (t) => {
+  const harness = registerColumnsHarness(t, {});
+
+  assert.deepEqual(registerHeaders(harness.html()), [
+    "Project ID", "Project Name", "Source Project", "Business Domain", "Start Date",
+    "Date System", "Primary Calendar", "Status", "Open",
+  ]);
+  assert.equal(harness.stored(), null, "rendering a register wrote a preference nobody chose");
+});
+
+test("Customize opens Available and Selected Options without redrawing the table", (t) => {
+  const harness = registerColumnsHarness(t, {});
+
+  harness.click({ projectColumnsOpen: "" });
+  const html = harness.html();
+  assert.match(html, /<dialog [^>]*data-project-columns-dialog[^>]*\bopen\b/);
+  assert.match(html, /Available Options/);
+  assert.match(html, /Selected Options/);
+  assert.deepEqual(registerHeaders(html), registerHeaders(harness.html()), "the draft already reached the table");
+  assert.equal(registerHeaders(html).length, 9, "opening the dialog changed the register behind it");
+});
+
+test("Remove only takes the field out when OK is pressed, and Cancel keeps the stored layout", (t) => {
+  const harness = registerColumnsHarness(t, { stored: ["project_id", "source_project", "status"] });
+
+  harness.click({ projectColumnsOpen: "" });
+  harness.click({ projectColumnsRemove: "source_project" });
+  // The draft is live in the dialog but not in the register: p.24's OK is what answers with a table.
+  assert.deepEqual(registerHeaders(harness.html()), ["Project ID", "Source Project", "Status"]);
+  assert.match(harness.html(), /data-project-columns-add="source_project"/);
+  harness.click({ projectColumnsCancel: "" });
+  assert.deepEqual(registerHeaders(harness.html()), ["Project ID", "Source Project", "Status"]);
+  assert.doesNotMatch(harness.html(), /<dialog [^>]*\bopen\b/);
+  assert.deepEqual(harness.stored(), ["project_id", "source_project", "status"], "Cancel persisted an abandoned customization");
+
+  harness.click({ projectColumnsOpen: "" });
+  harness.click({ projectColumnsRemove: "source_project" });
+  harness.click({ projectColumnsOk: "" });
+  assert.deepEqual(registerHeaders(harness.html()), ["Project ID", "Status"]);
+  assert.deepEqual(harness.stored(), ["project_id", "status"], "step 5 did not survive the visit");
+});
+
+test("step 3 then step 4: Add puts Source Project in the selection and Up moves it", (t) => {
+  const withoutSource = ["project_id", "project_name", "business_domain", "start_date", "date_system", "primary_calendar", "status", "open"];
+  const harness = registerColumnsHarness(t, { stored: withoutSource, links: { "p-1": {
+    project_id: "p-1", source_project_id: "p-0", source_revision: 7, status: "open", created_at: "2026-12-08T00:00:00+00:00",
+  } } });
+
+  // Step 3: the field Help names enters Selected Options at the end.
+  harness.click({ projectColumnsOpen: "" });
+  harness.click({ projectColumnsAdd: "source_project" });
+  harness.click({ projectColumnsOk: "" });
+  assert.equal(registerHeaders(harness.html()).at(-1), "Source Project");
+  assert.deepEqual(harness.stored(), [...withoutSource, "source_project"]);
+
+  // Step 4: one Up click moves it, and the field stays read-only in its new position.
+  harness.click({ projectColumnsOpen: "" });
+  harness.click({ projectColumnsMove: "source_project", delta: "-1" });
+  harness.click({ projectColumnsOk: "" });
+  assert.equal(registerHeaders(harness.html()).at(-2), "Source Project");
+  assert.deepEqual(harness.stored(), [...withoutSource.slice(0, -1), "source_project", "open"]);
+
+  const row = harness.html().slice(harness.html().indexOf('data-project-row="p-1"'));
+  const cell = row.slice(row.indexOf("data-project-source-link="));
+  assert.doesNotMatch(cell.slice(0, cell.indexOf("</td>")), /<input|<select|<button|<textarea|contenteditable/);
+});
+
+test("an arrow at the end of the list does not wrap the column to the top", (t) => {
+  const harness = registerColumnsHarness(t, { stored: ["project_id", "project_name", "source_project"] });
+
+  harness.click({ projectColumnsOpen: "" });
+  harness.click({ projectColumnsMove: "project_id", delta: "-1" });
+  harness.click({ projectColumnsOk: "" });
+  assert.deepEqual(registerHeaders(harness.html()), ["Project ID", "Project Name", "Source Project"]);
+  assert.deepEqual(harness.stored(), ["project_id", "project_name", "source_project"]);
+});
+
+test("a filter repaint carries the custom columns across the outerHTML swap", (t) => {
+  const harness = registerColumnsHarness(t, { stored: ["project_name", "source_project"] });
+
+  // The status filter is the path the register already had: it refreshes the same section, so the
+  // column set a user chose has to survive it rather than fall back to the catalogue.
+  harness.change({ projectStatusFilter: "" }, "planned");
+  assert.match(harness.html(), /1 of 2 projects/);
+  assert.deepEqual(registerHeaders(harness.html()), ["Project Name", "Source Project"], "the repaint reset the layout");
+  assert.equal(registerRowCells(harness.html()), 2);
+});
+
+test("the column dialog answers in Persian", (t) => {
+  const harness = registerColumnsHarness(t, { locale: "fa", stored: ["project_name", "source_project", "status"] });
+
+  assert.deepEqual(registerHeaders(harness.html()), ["نام پروژه", "پروژهٔ مبدأ", "وضعیت"]);
+  harness.click({ projectColumnsOpen: "" });
+  assert.match(harness.html(), /سفارشی‌کردن ستون‌های پروژه/);
+  assert.match(harness.html(), /data-project-columns-remove="source_project">برداشتن</);
+});
+
+test("the Customize control sits in the register toolbar in both languages", (t) => {
+  const en = registerColumnsHarness(t, {});
+  const fa = registerColumnsHarness(t, { locale: "fa" });
+  t.after(() => {
+    en.close();
+    fa.close();
+  });
+
+  assert.match(en.html(), /<button type="button" class="cp-project-columns-open" data-project-columns-open>Customize Columns<\/button>/);
+  assert.match(fa.html(), /data-project-columns-open>سفارشی‌سازی ستون‌ها</);
 });
 
 // CB-31 — the Options tab's print choices arrive as render-time DOM stamps, never injected CSS.
