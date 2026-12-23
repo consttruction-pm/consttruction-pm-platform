@@ -58,7 +58,12 @@ export type GanttBarStyle = {
   bodyColor: string;
   finishColor: string;
   borderColor: string;
+  /** Bar Styles > pattern of the body (Help v26 p.13 step 6, the second field). */
   pattern: GanttBarPattern;
+  /** Bar Styles > pattern of the Start Endpoint (Help v26 p.13 step 6, the first field). */
+  startPattern: GanttBarPattern;
+  /** Bar Styles > pattern of the Finish Endpoint (Help v26 p.13 step 6, the end field). */
+  finishPattern: GanttBarPattern;
   labelField: GanttBarLabelField;
   labelPosition: GanttBarLabelPosition;
   /** Bar Settings > "Calendar nonwork time": neck the bar at nonwork weeks. */
@@ -505,6 +510,8 @@ function bar(style: Partial<GanttBarStyle> & Pick<GanttBarStyle, "bodyColor">): 
     finishColor: style.bodyColor,
     borderColor: style.bodyColor,
     pattern: "solid",
+    startPattern: "solid",
+    finishPattern: "solid",
     labelField: "none",
     labelPosition: "right",
     necking: true,
@@ -636,6 +643,8 @@ export function normalizeBarStyle(value: unknown, fallback: GanttBarStyle): Gant
     finishColor: color(input.finishColor, fallback.finishColor),
     borderColor: color(input.borderColor, fallback.borderColor),
     pattern: oneOf(GANTT_BAR_PATTERNS, input.pattern, fallback.pattern),
+    startPattern: oneOf(GANTT_BAR_PATTERNS, input.startPattern, fallback.startPattern),
+    finishPattern: oneOf(GANTT_BAR_PATTERNS, input.finishPattern, fallback.finishPattern),
     labelField: oneOf(GANTT_LABEL_FIELDS, input.labelField, fallback.labelField),
     labelPosition: oneOf(GANTT_LABEL_POSITIONS, input.labelPosition, fallback.labelPosition),
     necking: boolean(input.necking, fallback.necking),

@@ -7455,10 +7455,10 @@ function renderGanttBar(layer: GanttBarLayer, top: number, height: number, progr
     ? `left:${ganttRound(layer.leftPercent)}%;margin-left:-${ganttRound(width / 2)}px;width:${width}px;top:${top}px;height:${height}px;`
     : `left:${ganttRound(layer.leftPercent)}%;width:${ganttRound(width)}%;top:${top}px;height:${height}px;`;
   const startMarker = style.startShape !== "none" && style.startShape !== "bar"
-    ? `<span class="cp-gantt-endpoint is-start is-${style.startShape}" style="--cp-gantt-endpoint:${style.startColor}"></span>`
+    ? `<span class="cp-gantt-endpoint is-start is-${style.startShape}" data-gantt-endpoint-pattern="${style.startPattern}" style="--cp-gantt-endpoint:${style.startColor}"></span>`
     : "";
   const finishMarker = style.finishShape !== "none" && style.finishShape !== "bar"
-    ? `<span class="cp-gantt-endpoint is-finish is-${style.finishShape}" style="--cp-gantt-endpoint:${style.finishColor}"></span>`
+    ? `<span class="cp-gantt-endpoint is-finish is-${style.finishShape}" data-gantt-endpoint-pattern="${style.finishPattern}" style="--cp-gantt-endpoint:${style.finishColor}"></span>`
     : "";
   const labelText = barLabelText(style.labelField, bar, activity, format);
   const labelPosition = resolveGanttLabelPosition(style.labelPosition, bar);
@@ -7845,15 +7845,15 @@ function renderGroupBandBars(
   const hasSpan = summary.startMs !== null && summary.finishMs !== null && summary.finishMs >= summary.startMs;
   if (!hasSpan) return "";
   const geometry = ganttPercent(summary.startMs as number, summary.finishMs as number, scale);
-  const endpoint = (shape: GanttBarStyle["startShape"], color: string, edge: "start" | "finish"): string =>
+  const endpoint = (shape: GanttBarStyle["startShape"], color: string, pattern: GanttBarStyle["pattern"], edge: "start" | "finish"): string =>
     shape !== "none" && shape !== "bar"
-      ? `<span class="cp-gantt-endpoint is-${edge} is-${shape}" style="--cp-gantt-endpoint:${color}"></span>`
+      ? `<span class="cp-gantt-endpoint is-${edge} is-${shape}" data-gantt-endpoint-pattern="${pattern}" style="--cp-gantt-endpoint:${color}"></span>`
       : "";
   return layers.map(({ kind, style }) => {
     const height = Math.max(3, Math.min(24, style.height));
     const caps = style.startShape === "bar" && style.finishShape === "bar"
       ? `<span class="cp-gantt-summary-cap is-start" aria-hidden="true"></span><span class="cp-gantt-summary-cap is-finish" aria-hidden="true"></span>`
-      : `${endpoint(style.startShape, style.startColor, "start")}${endpoint(style.finishShape, style.finishColor, "finish")}`;
+      : `${endpoint(style.startShape, style.startColor, style.startPattern, "start")}${endpoint(style.finishShape, style.finishColor, style.finishPattern, "finish")}`;
     const labelPosition = resolveGanttLabelPosition(style.labelPosition, geometry);
     const text = kind === primaryKind ? labelText(kind).trim() : "";
     const label = text

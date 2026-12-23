@@ -518,7 +518,9 @@ function barEditor(kind: GanttBarKind, style: GanttBarStyle, locale: string, ava
         <label class="cp-dialog-row"><span>${esc(t(locale, "Filter", "فیلتر"))}</span><select name="bar.${kind}.filter">${selectOptions(GANTT_BAR_FILTERS, FILTER_LABELS, style.filter, locale)}</select></label>
         <label class="cp-dialog-row"><span>${esc(t(locale, "Row", "ردیف"))}</span><select name="bar.${kind}.row">${[1, 2, 3].map((row) => `<option value="${row}"${style.row === row ? " selected" : ""}>${esc(t(locale, `Row ${row}`, `ردیف ${row}`))}</option>`).join("")}</select></label>
         <label class="cp-dialog-row"><span>${esc(t(locale, "Height", "ارتفاع"))}</span><input type="number" name="bar.${kind}.height" min="3" max="24" step="1" value="${style.height}"></label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Start pattern", "الگوی شروع"))}</span><select name="bar.${kind}.startPattern">${selectOptions(GANTT_BAR_PATTERNS, PATTERN_LABELS, style.startPattern, locale)}</select></label>
         <label class="cp-dialog-row"><span>${esc(t(locale, "Pattern", "الگو"))}</span><select name="bar.${kind}.pattern">${selectOptions(GANTT_BAR_PATTERNS, PATTERN_LABELS, style.pattern, locale)}</select></label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Finish pattern", "الگوی پایان"))}</span><select name="bar.${kind}.finishPattern">${selectOptions(GANTT_BAR_PATTERNS, PATTERN_LABELS, style.finishPattern, locale)}</select></label>
         <label class="cp-dialog-row"><span>${esc(t(locale, "Start shape", "شکل شروع"))}</span><select name="bar.${kind}.startShape">${selectOptions(GANTT_BAR_SHAPES, SHAPE_LABELS, style.startShape, locale)}</select></label>
         <label class="cp-dialog-row"><span>${esc(t(locale, "Body shape", "شکل بدنه"))}</span><select name="bar.${kind}.bodyShape">${selectOptions(GANTT_BAR_SHAPES, SHAPE_LABELS, style.bodyShape, locale)}</select></label>
         <label class="cp-dialog-row"><span>${esc(t(locale, "Finish shape", "شکل پایان"))}</span><select name="bar.${kind}.finishShape">${selectOptions(GANTT_BAR_SHAPES, SHAPE_LABELS, style.finishShape, locale)}</select></label>
@@ -4525,6 +4527,8 @@ export function readLayoutPatch(form: HTMLFormElement | FormData, previous?: Wor
         row: data.get(`${prefix}row`),
         height: data.get(`${prefix}height`),
         pattern: data.get(`${prefix}pattern`),
+        startPattern: data.get(`${prefix}startPattern`),
+        finishPattern: data.get(`${prefix}finishPattern`),
         startShape: data.get(`${prefix}startShape`),
         bodyShape: data.get(`${prefix}bodyShape`),
         finishShape: data.get(`${prefix}finishShape`),
