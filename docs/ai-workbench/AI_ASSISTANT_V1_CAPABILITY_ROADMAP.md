@@ -2379,7 +2379,13 @@ the docs: the code commit `171e5445b` (**6** paths,
 
 ## Delivery record — `decision.read` / `decision.record` (2026-12-23)
 
-- Code first, then the docs: **`fbd54886a`**, eight files +1842/−2 over `365e72130` — the new module
+- Code first, then the docs: **`fbd54886a`** then **`abe5376b0`**, eight files +1842/−2 over `365e72130`,
+  landed as PR **#2746** squash **`e024a7a22`** onto `e8dc24ea8` at 01:04 UTC. Those three branch shas are
+  not ancestors of main (a squash does not carry them), so the reachable citation is the squash, and the
+  landing proof reads it as the tree it should be: 12 paths, `blob_mismatch=0`,
+  `tree_equal squash=7c357930c7 merge_tree_pred=7c357930c7`, `head_is_ancestor_of_squash=False` as a squash
+  requires, and both controls firing — the planted path verdict `FAIL detected=True`, a wrong head at
+  `wrong_head_mismatch=4`. The new module
   `ai_action_decision_tools.py` (534 lines, digest `bf5a21f72ce05167`), its suite
   `tests/test_ai_action_decision_tools.py` (1237 lines, digest `8136c98e318ecd7e`), the four compositions
   the family must appear in (`mcp_server_cli.py`, `ai_action_tool_registry.py`,
