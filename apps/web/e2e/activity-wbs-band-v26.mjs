@@ -6,7 +6,11 @@
  * size, text ink, height and label selection, independent of the activity
  * table; that the band remains aligned with its Gantt summary row; that the
  * format is published with the saved layout, survives a reload, and can be
- * reset to the shipped defaults without touching any other presentation value.
+ * reset to the shipped defaults without touching any other presentation value; and that the
+ * level palette
+ * is read out of each band's own painted background and ink - recomputed here from the painted
+ * colour with an independent copy of the contrast rule - rather than off the custom properties
+ * the renderer declares for itself.
  *
  * Usage:
  *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/activity-wbs-band-v26.mjs
@@ -140,22 +144,39 @@ async function bandState(page) {
     const bandRect = first?.getBoundingClientRect();
     const secondRect = second?.getBoundingClientRect();
     return {
-      bands: bands.map((row) => ({
-        id: row.dataset.wbsRow ?? "",
-        depth: Number(row.dataset.wbsDepth ?? 0),
-        level: row.dataset.wbsLevel ?? "",
-        fontFamily: style?.fontFamily ?? "",
-        fontSize: style ? getComputedStyle(row.querySelector("td.cp-p6-tree-cell") ?? row).fontSize : "",
-        colour: style?.color ?? "",
-        height: Math.round(row.getBoundingClientRect().height),
-        title: row.querySelector(".cp-p6-wbs-title")?.textContent?.trim() ?? "",
-        code: row.querySelector(".cp-p6-wbs-code")?.textContent?.trim() ?? "",
-        name: row.querySelector(".cp-p6-wbs-name")?.textContent?.trim() ?? "",
-        top: Math.round(row.getBoundingClientRect().top),
-      })),
+      bands: bands.map((row) => {
+        // Each band is read from its own painted cell. Before this the font, size and ink
+        // came from the first band's cell and were copied onto all seven entries, so the
+        // suite could not tell a per-level renderer from one that painted every band alike.
+        const cell = row.querySelector("td.cp-p6-tree-cell")
+          ?? row.querySelector("td:not(.cp-logic-column):not(.cp-actions-column)") ?? row;
+        const own = getComputedStyle(cell);
+        const rect = row.getBoundingClientRect();
+        return {
+          id: row.dataset.wbsRow ?? row.dataset.fieldGroupRow ?? "",
+          depth: Number(row.dataset.wbsDepth ?? 0),
+          level: row.dataset.wbsLevel ?? "",
+          fontFamily: own.fontFamily,
+          fontSize: own.fontSize,
+          colour: own.color,
+          background: own.backgroundColor,
+          declaredLevel: row.style.getPropertyValue("--cp-wbs-level").trim(),
+          declaredInk: row.style.getPropertyValue("--cp-wbs-ink").trim(),
+          height: Math.round(rect.height),
+          title: row.querySelector(".cp-p6-wbs-title")?.textContent?.trim() ?? "",
+          code: row.querySelector(".cp-p6-wbs-code")?.textContent?.trim() ?? "",
+          name: row.querySelector(".cp-p6-wbs-name")?.textContent?.trim() ?? "",
+          top: Math.round(rect.top),
+        };
+      }),
       gantt: gantt.map((row) => {
         const rect = row.getBoundingClientRect();
-        return { id: row.dataset.ganttWbsId ?? "", depth: Number(row.dataset.ganttDepth ?? 0), top: Math.round(rect.top), height: Math.round(rect.height) };
+        return {
+          id: row.dataset.ganttWbsId ?? "", depth: Number(row.dataset.ganttDepth ?? 0),
+          top: Math.round(rect.top), height: Math.round(rect.height),
+          background: getComputedStyle(row).backgroundColor,
+          declaredLevel: row.style.getPropertyValue("--cp-wbs-level").trim(),
+        };
       }),
       firstFont: style ? style.fontFamily : "",
       firstFontSize: style ? style.fontSize : "",
@@ -201,6 +222,96 @@ function assertGanttAlignment(state, label) {
     const drift = (row.top - band.top) - origin;
     assert(Math.abs(drift) <= 2, `${label}: band ${band.id} drifts ${drift}px from its Gantt row`);
   });
+}
+
+/* ---- level palette maths, authored here rather than imported from the product ----
+ *
+ * `wbsLevelColor` (workspace-presentation.ts:777) fills a band from `wbs.levelColors`
+ * indexed by the clamped depth, and `wbsLevelInk` (:805) picks the text ink: the shipped
+ * pairing for that level when it still clears a 3:1 contrast against that level's own
+ * background, otherwise black or white by the background's relative luminance. The
+ * pairing table is Help's reference set (yellow on blue, black on green, blue on yellow).
+ * A leg that read the answer back off `--cp-wbs-ink` would be reading the renderer's own
+ * declaration, so this file recomputes it from the painted background with its own copy of
+ * the WCAG rule and compares the two.
+ */
+const LEVEL_INK_PAIRS = ["#ffff00", "#000000", "#0000ff", "#000000", "#000000", "#000000"];
+const LEVEL_COLOR_LIMIT = LEVEL_INK_PAIRS.length;
+
+function channelLuminance(value) {
+  const channel = value / 255;
+  return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+}
+
+function hexLuminance(hex) {
+  const value = Number.parseInt(hex.slice(1), 16);
+  return 0.2126 * channelLuminance((value >> 16) & 255)
+    + 0.7152 * channelLuminance((value >> 8) & 255)
+    + 0.0722 * channelLuminance(value & 255);
+}
+
+function contrastRatio(left, right) {
+  const a = hexLuminance(left);
+  const b = hexLuminance(right);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+function rgbToHex(rgb) {
+  const match = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*[\d.]+)?\)$/.exec(String(rgb ?? "").trim());
+  if (!match) return "";
+  return `#${match.slice(1, 4).map((part) => Number(part).toString(16).padStart(2, "0")).join("")}`;
+}
+
+function expectedLevelColor(palette, depth) {
+  const index = Math.max(0, Math.min(palette.length - 1, Math.round(depth)));
+  return palette[index] ?? "";
+}
+
+function expectedLevelInk(backgroundHex, depth) {
+  const index = Math.max(0, Math.min(LEVEL_COLOR_LIMIT - 1, Math.round(depth)));
+  const preferred = LEVEL_INK_PAIRS[index] ?? "#000000";
+  if (contrastRatio(backgroundHex, preferred) >= 3) return preferred;
+  return hexLuminance(backgroundHex) > 0.45 ? "#000000" : "#ffffff";
+}
+
+/** Painted colour and ink of every band, every spine and every Gantt summary row. */
+async function bandPaint(page) {
+  return page.evaluate(`(() => {
+    const cells = (row) => row.querySelector("td.cp-p6-tree-cell")
+      ?? row.querySelector("td:not(.cp-logic-column):not(.cp-actions-column)") ?? row;
+    const bands = [...document.querySelectorAll("#cp-activity-grid tbody tr.cp-p6-wbs-band")];
+    return {
+      bands: bands.map((row) => {
+        const own = getComputedStyle(cells(row));
+        return {
+          id: row.dataset.wbsRow ?? row.dataset.fieldGroupRow ?? "",
+          depth: Number(row.dataset.wbsDepth ?? 0),
+          level: row.dataset.wbsLevel ?? "",
+          background: own.backgroundColor,
+          colour: own.color,
+          declaredLevel: row.style.getPropertyValue("--cp-wbs-level").trim(),
+          declaredInk: row.style.getPropertyValue("--cp-wbs-ink").trim(),
+        };
+      }),
+      spines: [...document.querySelectorAll("#cp-activity-grid .cp-p6-wbs-spine")].map((spine) => ({
+        level: Number(spine.dataset.spineLevel ?? 0),
+        background: getComputedStyle(spine).backgroundColor,
+        declared: spine.style.getPropertyValue("--cp-spine").trim(),
+      })),
+      gantt: [...document.querySelectorAll("#cp-gantt .cp-gantt-group-row[data-gantt-wbs-id]")].map((row) => ({
+        id: row.dataset.ganttWbsId ?? "",
+        depth: Number(row.dataset.ganttDepth ?? 0),
+        background: getComputedStyle(row).backgroundColor,
+        declaredLevel: row.style.getPropertyValue("--cp-wbs-level").trim(),
+      })),
+    };
+  })()`);
+}
+
+async function setPalette(page, palette) {
+  for (let index = 0; index < palette.length; index += 1) {
+    await setControl(page, `input[name="wbs.color.${index}"]`, palette[index]);
+  }
 }
 
 async function dialogState(page) {
@@ -434,6 +545,104 @@ async function main() {
       assertGanttAlignment(state, "1920");
       await capture(page, "06-wbs-band-en-1920");
       return { bands: state.bands.length, overflow: state.overflow };
+    });
+
+    await scenario("07", "each band paints its own level colour and a readable ink recomputed from that colour", async () => {
+      await setViewport(page, 1366, 768);
+      await setLanguage(page, "en");
+      // Six distinct colours, and the first two are chosen to drive both fallback branches of
+      // wbsLevelInk: pale yellow defeats the shipped yellow pairing and is bright enough to take
+      // black ink, near-black defeats the shipped black pairing and takes white.
+      const palette = ["#ffff66", "#101010", "#00d0ff", "#ff00aa", "#7a7a00", "#004080"];
+      await openPreferences(page);
+      await setPalette(page, palette);
+      await submit(page);
+      const applied = await bandPaint(page);
+      assert(applied.bands.length === 7, `bands after the palette write: ${applied.bands.length}`);
+      const depths = [...new Set(applied.bands.map((band) => band.depth))].sort((a, b) => a - b);
+      applied.bands.forEach((band, index) => {
+        const wantColor = expectedLevelColor(palette, band.depth);
+        const wantInk = expectedLevelInk(wantColor, band.depth);
+        assert(rgbToHex(band.background) === wantColor,
+          `band ${index} (${band.id}) paints ${band.background}, expected ${wantColor} for depth ${band.depth}`);
+        assert(rgbToHex(band.colour) === wantInk,
+          `band ${index} (${band.id}) has ink ${band.colour}, expected ${wantInk} against a ${wantColor} background `
+          + `(preferred ${LEVEL_INK_PAIRS[Math.min(LEVEL_COLOR_LIMIT - 1, band.depth)]}, contrast `
+          + `${contrastRatio(wantColor, LEVEL_INK_PAIRS[Math.min(LEVEL_COLOR_LIMIT - 1, band.depth)]).toFixed(2)})`);
+        assert(band.declaredLevel === wantColor,
+          `band ${index} declares --cp-wbs-level ${band.declaredLevel} but paints ${band.background}`);
+      });
+      // The separation is real rather than inherited: the root and its children cannot agree.
+      assert(applied.bands[0].background !== applied.bands[1].background,
+        `depth 0 and depth 1 paint alike: ${applied.bands[0].background}`);
+      assert(applied.bands[0].colour !== applied.bands[1].colour,
+        `depth 0 and depth 1 take the same ink: ${applied.bands[0].colour}`);
+      assert(new Set(applied.bands.map((band) => band.background)).size === depths.length,
+        `expected ${depths.length} distinct painted backgrounds, saw `
+        + `${[...new Set(applied.bands.map((band) => band.background))].join(", ")}`);
+      // The gutter staircase is the second consumer of the palette (styles.css:8707).
+      assert(applied.spines.length > 0, "no hierarchy spine was painted to check against the palette");
+      applied.spines.forEach((spine, index) => {
+        const want = expectedLevelColor(palette, spine.level - 1);
+        assert(rgbToHex(spine.background) === want,
+          `spine ${index} (level ${spine.level}) paints ${spine.background}, expected ${want}`);
+      });
+      // The Gantt summary row declares --cp-wbs-level, but the only rule that consumes it is the
+      // table band rule at styles.css:8674; the shipped summary row stays white. Recorded as the
+      // product behaves, so a change to either the declaration or the rule fails here.
+      applied.gantt.forEach((row, index) => {
+        assert(row.background === "rgb(255, 255, 255)",
+          `Gantt summary row ${index} (${row.id}) paints ${row.background} while it declares ${row.declaredLevel}`);
+      });
+      const stored = await waitForWbsPresence(page, (wbs) => Array.isArray(wbs.levelColors)
+        && wbs.levelColors.length === palette.length
+        && wbs.levelColors.every((color, index) => color === palette[index]));
+      assert(stored, `the layout did not store the palette: ${JSON.stringify(
+        stored?.body?.metadata?.presentation?.wbs?.levelColors ?? null)}`);
+      await capture(page, "07-wbs-band-custom-palette-en-1366");
+
+      // Same bands, a colour whose shipped pairing survives: the ink must stay the pairing rather
+      // than collapse to the luminance fallback.
+      await openPreferences(page);
+      await setPalette(page, ["#00008b", "#80ff80", "#00d0ff", "#ff00aa", "#7a7a00", "#004080"]);
+      await submit(page);
+      const kept = await bandPaint(page);
+      const keptColors = kept.bands.map((band) => rgbToHex(band.background));
+      const keptInks = kept.bands.map((band) => rgbToHex(band.colour));
+      assert(keptColors[0] === "#00008b" && keptInks[0] === "#ffff00",
+        `dark blue band ink is ${keptInks[0]} on ${keptColors[0]}, expected the shipped yellow pairing `
+        + `(contrast ${contrastRatio("#00008b", "#ffff00").toFixed(2)})`);
+      assert(keptInks[1] === "#000000", `green band ink is ${keptInks[1]}, expected the shipped black`);
+      assert(new Set(keptInks).size === 2, `custom ink is uniform across levels: ${keptInks.join(", ")}`);
+
+      await page.reload("#cp-activity-grid tbody tr[data-activity-id]", "reload after a custom palette");
+      await sleep(1200);
+      const reloaded = await bandPaint(page);
+      assert(reloaded.bands.map((band) => rgbToHex(band.background)).join(",")
+        === keptColors.join(","), `the palette did not survive reload: ${reloaded.bands.map((band) => band.background).join(", ")}`);
+
+      // Reset has to put the backgrounds back too, not only the font, ink and height leg 04 reads.
+      await openPreferences(page);
+      await submit(page, "[data-dialog-reset]");
+      const reset = await bandPaint(page);
+      const shipped = ["#0000ff", "#80ff80", "#ffff00", "#ffb3b3", "#b3d9ff", "#d9b3ff"];
+      assert(reset.bands[0].background === "rgb(0, 0, 255)", `reset root background is ${reset.bands[0].background}`);
+      assert(reset.bands[1].background === "rgb(128, 255, 128)", `reset child background is ${reset.bands[1].background}`);
+      assert(reset.bands[0].colour === "rgb(255, 255, 0)" && reset.bands[1].colour === "rgb(0, 0, 0)",
+        `reset inks are ${reset.bands[0].colour} / ${reset.bands[1].colour}`);
+      const storedReset = await waitForWbsPresence(page, (wbs) => Array.isArray(wbs.levelColors)
+        && wbs.levelColors.every((color, index) => color === shipped[index]));
+      assert(storedReset, "the reset did not restore the shipped level palette in the layout");
+      await capture(page, "07b-wbs-band-palette-reset-en-1366");
+
+      return {
+        depths,
+        painted: reset.bands.map((band) => `${band.depth}:${rgbToHex(band.background)}/${rgbToHex(band.colour)}`),
+        fallbacks: applied.bands.map((band) => `${band.depth}:${rgbToHex(band.colour)}`),
+        kept: { root: `${keptColors[0]}/${keptInks[0]}`, child: `${keptColors[1]}/${keptInks[1]}` },
+        spines: applied.spines.length,
+        ganttPainted: [...new Set(applied.gantt.map((row) => row.background))],
+      };
     });
 
     log(`\nAll ${scenarios.length} WBS band scenarios passed`);
