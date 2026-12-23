@@ -51,7 +51,7 @@
  *     write=403 ADMIN_PERMISSION_DENIED - the only combination that shows both printed halves in one session.
  *   - saving either row runs `onPreferencesSaved`, which re-renders the workspace and remounts this window
  *     (apps/web/src/main.ts:8204-8251) with the tab the administrator was on handed back as `initialTab`, if
- *     that tab is in `ADMIN_TAB_KEYS` (:867). The carried tab is therefore observable, and a key missing from
+ *     that tab is in `ADMIN_TAB_KEYS` (:873). The carried tab is therefore observable, and a key missing from
  *     that set shows up here as the dialog falling back to Preferences after its own Save.
  *   - a preferences write repaints TWICE: the same save queues `loadActiveActivityDurationDefault`
  *     (main.ts:8604) and `loadActiveOnlineHelpPreference` (:8678), and each one goes through
@@ -69,8 +69,16 @@
  *     administration has answered, and during the remount there is no `.cp-admin-body` in the document to read
  *     a tab off (run 19 measured `["window-without-tab", ...]`), so the sample is taken off the node that
  *     exists in every state - module memory is not a DOM fact, and a witness cannot read it.
+ *   - run 25 reddened this harness and not the product: the read taken right after `saveAdminForm`
+ *     returned found no form at all (`app=false project=false`) on the assertion run 24 had passed, because
+ *     the second of the two background reads above can resolve after the five quiet samples the settle loop
+ *     measures - the window is then in the loading branch (:7466), where no `[data-admin-body]` exists,
+ *     while the observer's marks for the same save still name the organization's tab on every paint. Every
+ *     post-interaction read now goes through `readSettledPaint`, which waits for *either* form before
+ *     reading the same `paintedState`, and the reads that had to wait are counted in the report as
+ *     `paintGapReads` so the gap stays a measurement rather than becoming something the instrument hides.
  *   - arriving on the organization's tab reads its row (`ensureApplicationPreferences`,
- *     workspace-administration.ts:7513), and so does the Save's own re-read. Scenario 05 therefore opens the
+ *     workspace-administration.ts:7548), and so does the Save's own re-read. Scenario 05 therefore opens the
  *     tab *before* the out-of-band write and asserts the painted guard equals the revision that write spends;
  *     the order the other way round produced a clean save instead of the conflict, because the dialog had
  *     simply read the row after it moved.
@@ -226,7 +234,7 @@ async function openAdminTab(page, key) {
     30000,
   );
   if (key === "application-preferences") {
-    // The tab reads its row when it is clicked (`workspace-administration.ts:7513`), so between the click and
+    // The tab reads its row when it is clicked (`workspace-administration.ts:7548`), so between the click and
     // the answer it paints a status panel instead of a form. A fixed sleep reads that as a missing form, which
     // is what the first local run of this harness did; waiting for one of the two painted outcomes does not.
     await page.waitFor(
@@ -283,6 +291,36 @@ const paintedState = `(() => {
     })),
   };
 })()`;
+
+/** True once the window is showing a preferences form rather than a repaint's loading panel. */
+const FORM_PAINTED = `Boolean(document.querySelector("[data-administration-page] [data-admin-application-preferences-form]"))`
+  + ` || Boolean(document.querySelector("[data-administration-page] [data-admin-preferences-form]"))`;
+
+/** Reads that found the window mid-repaint and had to wait for it to land. Reported, not swallowed. */
+let gapReads = 0;
+
+/**
+ * `paintedState` taken once the window has a form on screen, with the waits counted.
+ *
+ * Found on run 25, not on run 24: the read immediately after `saveAdminForm` answered `app=false
+ * project=false`, because a preferences write queues two background reads (main.ts:8231, :8245), each one
+ * repaints through `renderAppPreservingDrafts` (:2533), and the second can resolve after the five quiet
+ * samples the settle loop measures. In that instant the window is in its loading branch
+ * (workspace-administration.ts:7466) and no `[data-admin-body]` exists to hold a form. The observer's marks
+ * for the same save still show the tab on every paint, so the gap is the sampler's problem and not the
+ * product's. A read that finds nothing therefore waits for either form and reads again; a read that finds
+ * the window never painting one hands the empty state back so the scenario's own assertion still says what
+ * is missing, with its own dump.
+ */
+async function readSettledPaint(page, label) {
+  const state = await page.evaluate(paintedState);
+  if (state.appForm || state.projectForm) return state;
+  gapReads += 1;
+  const landed = await page
+    .waitFor(FORM_PAINTED, `${label} painting one of its forms after its repaint`, 20000)
+    .then(() => true, () => false);
+  return landed ? page.evaluate(paintedState) : state;
+}
 
 /** A row read over the page's own session, in the DTO's own names. */
 async function readRow(page, path) {
@@ -624,14 +662,14 @@ async function main() {
 
     await scenario("01", "the organization's row is its own tab, and reading it writes nothing", async () => {
       await openAdministration(page);
-      const tabs = await page.evaluate(paintedState);
+      const tabs = await readSettledPaint(page, "the window as first opened");
       const button = tabs.tabButtons.find((entry) => entry.key === "application-preferences");
       assert(button, `the dialog paints no application-wide tab: ${JSON.stringify(tabs.tabButtons.map((b) => b.key))}`);
       assert(button.label === "Application-Wide Defaults", `tab caption: ${button.label}`);
       assert(tabs.tabButtons.filter((entry) => entry.key === "application-preferences").length === 1,
         "the organization's row is offered by more than one tab button");
       await openAdminTab(page, "application-preferences");
-      const painted = await page.evaluate(paintedState);
+      const painted = await readSettledPaint(page, "the organization's tab after its click");
       assert(painted.appForm === true,
         `the organization's form did not paint: ${JSON.stringify({
           activeTab: painted.activeTab, painting: painted.appPainting.slice(0, 120),
@@ -696,7 +734,7 @@ async function main() {
       writtenDecimals = String(([0, 1, 2, 3, 4].find((v) => String(v) !== current) ?? 3));
       await page.setSelect(`${APP_FORM} select[name="admin-app-decimals"]`, writtenDecimals);
       await sleep(400);
-      const drafted = await page.evaluate(paintedState);
+      const drafted = await readSettledPaint(page, "the organization's form after the typing");
       assert(drafted.appControls.find((f) => f.name === "admin-app-decimals")?.value === writtenDecimals,
         `the draft lost the typing: ${JSON.stringify(drafted.appControls?.find((f) => f.name === "admin-app-decimals"))}`);
       const saved = await saveAdminForm(page, APP_FORM);
@@ -714,7 +752,7 @@ async function main() {
         "the save remounted the window without the observer seeing a single paint");
       assert(saved.paintedBodies.every((entry) => entry.split(":")[1] === "application-preferences"),
         `the rebuild moved the administrator off their tab along the way: ${JSON.stringify(saved.paintedBodies)}`);
-      const repainted = await page.evaluate(paintedState);
+      const repainted = await readSettledPaint(page, "the organization's form after the rebuild");
       assert(repainted.appForm === true && repainted.projectForm === false,
         `after the rebuild the tab painted the wrong form: app=${repainted.appForm} project=${repainted.projectForm}`);
 
@@ -738,7 +776,7 @@ async function main() {
       await sleep(1500);
       await openAdministration(page);
       await openAdminTab(page, "application-preferences");
-      const reloaded = await page.evaluate(paintedState);
+      const reloaded = await readSettledPaint(page, "the organization's form in the reloaded document");
       // The guard the reloaded document paints has to be the stored one, and it has to name the writer the
       // stored row names - both read off the route rather than assumed from the persona's handle.
       assert(guardProblems(reloaded.appMeta, appRevision, rowAfter.updatedBy).length === 0,
@@ -782,7 +820,7 @@ async function main() {
       // repaint keeps whatever tab the administrator was standing on, and scenario 02 left the window on the
       // organization's tab. Ask for the project's tab by name, then assert the dialog is on it.
       await openAdminTab(page, "preferences");
-      const painted = await page.evaluate(paintedState);
+      const painted = await readSettledPaint(page, "the project tab in the reloaded document");
       assert(painted.activeTab === "preferences", `the dialog opened on ${painted.activeTab}`);
       assert(/the values shown come from the organization's application-wide row/.test(painted.projectScope),
         `the project tab does not name the tier it inherited: ${painted.projectScope.slice(0, 220)}`);
@@ -815,7 +853,7 @@ async function main() {
       const mine = String(([0, 1, 2, 3, 4].find((v) => String(v) !== writtenDecimals) ?? 1));
       await page.setSelect(`${PROJECT_FORM} select[name="admin-decimals"]`, mine);
       await sleep(400);
-      const drafted = await page.evaluate(paintedState);
+      const drafted = await readSettledPaint(page, "the project form after the typing");
       assert(drafted.projectControls.find((f) => f.name === "admin-decimals")?.value === mine,
         "the project draft lost the typing");
       const saved = await saveAdminForm(page, PROJECT_FORM);
@@ -835,7 +873,7 @@ async function main() {
 
       // The two rows now disagree on purpose, and the dialog has to show each one its own numbers.
       await openAdminTab(page, "application-preferences");
-      const painted = await page.evaluate(paintedState);
+      const painted = await readSettledPaint(page, "the organization's tab beside the project's row");
       const orgRow = await readRow(page, APP_PATH);
       assert(orgRow.decimal_places === Number(writtenDecimals),
         `the organization's row lost its own value to the project's write: ${orgRow.decimal_places}`);
@@ -849,7 +887,7 @@ async function main() {
       assert(/no Admin Preferences row of its own/.test(painted.appScope) === false,
         `the organization's tab borrowed the project banner: ${painted.appScope.slice(0, 160)}`);
       await openAdminTab(page, "preferences");
-      const back = await page.evaluate(paintedState);
+      const back = await readSettledPaint(page, "the project tab after the switch back");
       assert(/this project's own Admin Preferences row/.test(back.projectScope),
         `the project tab no longer claims its own row: ${back.projectScope.slice(0, 160)}`);
       assert(back.projectControls.find((f) => f.name === "admin-decimals")?.value === mine,
@@ -873,14 +911,14 @@ async function main() {
 
     await scenario("05", "a second administrator moves the row: the dialog conflicts, reloads, and saves on the guard it re-read", async () => {
       // The tab has to be open before the other write lands. Arriving on the organization's tab reads its
-      // row (workspace-administration.ts:7513 on the tab click, and the save's own re-read after it), so a
+      // row (workspace-administration.ts:7548 on the tab click, and the save's own re-read after it), so a
       // dialog that opens after the write simply holds the new guard and saves cleanly - which is what run 19
       // measured when this leg ordered the two the other way round ("Application-wide defaults saved." where
       // a conflict was asserted). The conflict only exists when the row moves under a tab that is already
       // showing it, so the premise is painted here rather than assumed: the guard on screen must equal the
       // revision the out-of-band write is about to spend.
       await openAdminTab(page, "application-preferences");
-      const held = await page.evaluate(paintedState);
+      const held = await readSettledPaint(page, "the organization's tab before the out-of-band write");
       assert(guardProblems(held.appMeta, appRevision, null).length === 0,
         `the dialog did not hold the guard the stale save is stale against: "${held.appMeta}", the row is at ${appRevision}`);
       const stolen = String((Number(appBefore.fiscal_year_start_month) % 12) + 1);
@@ -902,7 +940,7 @@ async function main() {
 
       // The client's conflict branch re-reads the row it conflicted on, so the tab must now show the other
       // administrator's number and drop the one typed into it - the values, not the typing.
-      const recovered = await page.evaluate(paintedState);
+      const recovered = await readSettledPaint(page, "the organization's tab after the conflict");
       assert(guardProblems(recovered.appMeta, appRevision, null).length === 0,
         `after the conflict the tab still shows ${recovered.appMeta}`);
       const fiscal = recovered.appControls.find((f) => f.name === "admin-app-fiscal-month");
@@ -1089,6 +1127,7 @@ async function main() {
         `noise the walk cannot account for: ${JSON.stringify(attribution)}`);
       assert(report.apiFailures.length === 0,
         `the judged apiFailures field must shrink to the unexplained set, it holds ${report.apiFailures.length}`);
+      report.paintGapReads = gapReads;
       report.scenarios = scenarios;
       report.screenshots = screenshots;
       report.exceptions = exceptions;
@@ -1104,6 +1143,7 @@ async function main() {
       writeFileSync(join(outDir, "witness.json"), JSON.stringify(report, null, 2));
       log(`\nreport: ${join(outDir, "witness.json")}`);
       log(`noise: ${JSON.stringify(attribution)}`);
+      log(`post-write reads that landed in a repaint gap: ${gapReads}`);
     }
     if (releaseFailure) log(`release: ${String(releaseFailure?.message ?? releaseFailure)}`);
   }
