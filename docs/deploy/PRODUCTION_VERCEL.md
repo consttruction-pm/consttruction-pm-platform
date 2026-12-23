@@ -11090,19 +11090,20 @@ on every merged tree, the two extra being main's CB-62b leak guard; `node --test
 without a register row: ['users-profile-assign-v26']`, which is the register-then-harness order the gate
 exists to enforce. With the row appended the gate passes on every tree this row was measured on — 20 cases on
 the head the instruments were authored against, 23 after main's #2740 landed HS-007's three new census cases
-ahead of this row, and 23 again (3.22 s) on the landing tree: #2737 brings two of line 5's harnesses with
-their own TSV rows and #2746 registers no harness, so neither moves a baseline. The four pinned numbers
-therefore move with #2740 and not with this row: 16 → 14 unregistered and 12 → 11 unbootable, phantom 2 and
-unwitnessable 5 untouched. None of the moves names this harness, which is registered from the day it lands and
-imports `./witness-boot.mjs`, so it never needed an unbootable entry at all. Main moved seven times while this
-row waited — #2743, #2739 and #2735 first, then #2740, #2745, #2737 and #2746 — and each merge keeps both
-sides whole rather than re-cutting either: `harness-selectors.test.mjs` is the base plus main's 106 CB-62b
-lines plus this row's 191, 1,549 LF lines untouched by the last four merges, and the TSV is main's file with
-`users-profile-assign-v26` appended after its own, 11 columns on all 123 rows, main's blob a strict prefix of
-this row's at every step. Two of those merges were read before being taken rather than after. #2745's delta is
-three files, none of them this row's and none under `apps/` or `src/`. #2746 is not inert for this row: it
-adds `build_decision_dependencies` inside `open_preview_runtime` in `src/construction_pm/preview/runtime.py`
-and the same in `deployment/production_runtime.py`, which is the composition every leg of this row's Python
+ahead of this row, and 23 again (2.22 s) on the landing tree: #2737 rewrites two harnesses line 5 had
+registered already, in place, editing their own two TSV rows rather than appending any, and #2746 adds no
+harness at all, so neither of them moves a baseline. The four pinned numbers therefore move with #2740 and not
+with this row: 16 → 14 unregistered and 12 → 11 unbootable, phantom 2 and unwitnessable 5 untouched. None of
+the moves names this harness, which is registered from the day it lands and imports `./witness-boot.mjs`, so
+it never needed an unbootable entry at all. Main moved seven times while this row waited — #2743, #2739 and
+#2735 first, then #2740, #2745, #2737 and #2746 — and each merge keeps both sides whole rather than re-cutting
+either: `harness-selectors.test.mjs` is the base plus main's 106 CB-62b lines plus this row's 191, 1,549 LF
+lines untouched by the last four merges, and the TSV is main's file with `users-profile-assign-v26` appended
+after its own, 11 columns on all 123 rows, main's blob a strict prefix of this row's on the tree this row
+lands at. Two of those merges were read before being taken rather than after. #2745's delta is three files,
+none of them this row's and none under `apps/` or `src/`. #2746 is not inert for this row: it adds
+`build_decision_dependencies` inside `open_preview_runtime` in `src/construction_pm/preview/runtime.py` and
+the same in `deployment/production_runtime.py`, which is the composition every leg of this row's Python
 witness boots, so both witnesses were re-walked on the combined tree instead of carried. Each of those merges
 reproduced its own `git merge-tree --write-tree` prediction byte for byte — tree `25f82ff96` for #2745, tree
 `d7952a0df` for #2737 plus #2746 — which is the citable line that git resolved nothing by hand. One repair is
