@@ -603,7 +603,7 @@ observation.
 
 The command now exists end to end: the id `view.lock-all-toolbars` (`apps/web/src/workspace-desktop-shell.ts:431`),
 the state field `toolbarsLocked` (:586), the View row placed after the family toggles and before the theme block
-with `checked: Boolean(state.toolbarsLocked)` (:1682-1687), read and toggled in `apps/web/src/main.ts:3566-3576`,
+with `checked: Boolean(state.toolbarsLocked)` (:1682-1687), read and toggled in `apps/web/src/main.ts:3603-3613`,
 and the row exempted from the View lettering that the Hot Keys table claims
 (`workspace-desktop-shell.ts:1146-1149`) so the keyboard matrix does not move. `docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv`
 was re-scanned from the shipped menus by `scan-shortcut-catalogue.mjs` rather than hand-edited. The rail menu
@@ -899,12 +899,12 @@ command strip's Edit section, and the rail family Edit could only be reached fro
 recorded that as placement; CB-64 fixes it.
 
 What ships is one read model and three entrances. `toolbarFamilyRows` (apps/web/src/workspace-toolbar-config.ts:561-585)
-maps the v2 document to `{id, en, fa, visible, rail, custom}` in rail order, and main.ts:6144 feeds it into the shell
-state (:6186) as `railToolbars` (typed at apps/web/src/workspace-desktop-shell.ts:618). The View menu builds
+maps the v2 document to `{id, en, fa, visible, rail, custom}` in rail order, and main.ts:6181 feeds it into the shell
+state (:6223) as `railToolbars` (typed at apps/web/src/workspace-desktop-shell.ts:618). The View menu builds
 `view.toolbars` with a submenu of exactly those rows (apps/web/src/workspace-desktop-shell.ts:1715-1743) - labelled
 after the toolbar itself in both interface languages, `checked: family.visible`, no invented list - then a separator
 and `view.toolbars-customize`. `view.reset-all-toolbars` sits beside it (:1744-1751). All three commands are handled
-against the stored document (apps/web/src/main.ts:3576-3587, :3589-3592, :3595-3602), through the same
+against the stored document (apps/web/src/main.ts:3613-3624, :3626-3629, :3632-3639), through the same
 `setFamilyVisible` and `resetAllToolbars` the rail menu calls, so hiding a toolbar from the menu and hiding it from
 the rail are one write and CB-62a's rule about what a reset may touch holds on either path. Customize does not open a
 second dialog: `openToolbarCustomizeFromMenu` (apps/web/src/workspace-toolbar-view.ts:1298-1311) asks the rail module
@@ -938,7 +938,7 @@ errors or API failures, and the eight CB-64 records quoted above are in its scen
 `scenario-register-row-sync.mjs` rewrote the register row from that JSON to `VERIFIED 46 0 46+0-46` on run 51232977686,
 `line5-closure-census.mjs`'s pin moved from 38 to 46, and the "records 38 observations" sentence in the thirty ledger rows
 that carry it reads "records 46 observations", each with the run and head appended. The historical clauses in those rows name
-the heads and runs they were written for and were left alone.
+the heads and runs they were written for and were left alone. A second move came from outside: HS-009 (#2748) inserted 37 lines above this unit's `main.ts` anchors in `origin/main` at 7adb541d4, so every `main.ts` cite in line 5's ledger rows and in the CB-64 paragraphs above moved +37 - twelve numbers, four of them written bare (`main.ts:6144`, `(:6186)`, `:3589-3592`, `:3595-3602`) and therefore invisible to a prefix-only sweep - each proved by content rather than arithmetic: the source line the old number named is the line the new number names. CB-61's `main.ts:3566-3576` in the row-184 sweep above is not one of them: it is quoted as measured on its own head.
 
 Run 51225408765 was the first dispatch on this head and it came back RED on the harness, not the product: the gate
 line read `verdict=RED status=failed scenarios=38 pass=37 fail=1 gitHead=fc35e4a8b testedCodeSha=fc35e4a8b`, and the
