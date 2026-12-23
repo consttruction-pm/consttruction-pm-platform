@@ -1,0 +1,368 @@
+{
+  "contract": "cubi-gantt-endpoint-patterns-v26.v1",
+  "baseUrl": "http://127.0.0.1:39129",
+  "gitHead": "41746431862b53982e8a3a98aa652fbba4612171",
+  "testedCodeSha": "41746431862b53982e8a3a98aa652fbba4612171",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-23T08:18:57.705Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "the Bar Styles dialog offers Help's three pattern fields for every bar type",
+      "status": "pass",
+      "at": "2026-12-23T08:19:01.175Z",
+      "kinds": [
+        "task",
+        "critical",
+        "summary",
+        "milestone",
+        "progress",
+        "actual",
+        "baseline"
+      ],
+      "taskFields": [
+        {
+          "field": "startPattern",
+          "options": [
+            "solid",
+            "striped",
+            "hatched",
+            "outline"
+          ],
+          "value": "solid"
+        },
+        {
+          "field": "pattern",
+          "options": [
+            "solid",
+            "striped",
+            "hatched",
+            "outline"
+          ],
+          "value": "solid"
+        },
+        {
+          "field": "finishPattern",
+          "options": [
+            "solid",
+            "striped",
+            "hatched",
+            "outline"
+          ],
+          "value": "solid"
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "name": "the shipped defaults draw no endpoint gradient before any style edit",
+      "status": "pass",
+      "at": "2026-12-23T08:19:01.239Z",
+      "bars": 24,
+      "bandKinds": [
+        "summary",
+        "summary",
+        "summary",
+        "summary",
+        "summary",
+        "summary",
+        "summary"
+      ],
+      "start": {
+        "className": "cp-gantt-endpoint is-start is-triangle-down",
+        "pattern": "solid",
+        "gradient": false,
+        "backgroundImage": "none",
+        "transparentFill": false,
+        "insetRing": false,
+        "clipped": true,
+        "width": 8,
+        "height": 5,
+        "centreOffset": 4
+      },
+      "finish": {
+        "className": "cp-gantt-endpoint is-finish is-triangle-down",
+        "pattern": "solid",
+        "gradient": false,
+        "backgroundImage": "none",
+        "transparentFill": false,
+        "insetRing": false,
+        "clipped": true,
+        "width": 8,
+        "height": 5,
+        "centreOffset": 4
+      }
+    },
+    {
+      "id": "03",
+      "name": "a striped Start Endpoint paints the start glyph and nothing else",
+      "status": "pass",
+      "at": "2026-12-23T08:19:02.502Z",
+      "start": {
+        "className": "cp-gantt-endpoint is-start is-diamond",
+        "pattern": "striped",
+        "gradient": true,
+        "backgroundImage": "repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.34) 0px, rgba(255, 255, 255, 0.34) 2px, r",
+        "transparentFill": false,
+        "insetRing": false,
+        "clipped": false,
+        "width": 9.9,
+        "height": 9.9,
+        "centreOffset": 0
+      },
+      "finish": {
+        "className": "cp-gantt-endpoint is-finish is-diamond",
+        "pattern": "solid",
+        "gradient": false,
+        "backgroundImage": "none",
+        "transparentFill": false,
+        "insetRing": false,
+        "clipped": false,
+        "width": 9.9,
+        "height": 9.9,
+        "centreOffset": 0
+      }
+    },
+    {
+      "id": "04",
+      "name": "an outline Finish Endpoint reads as a ring rather than a fill",
+      "status": "pass",
+      "at": "2026-12-23T08:19:03.651Z",
+      "finish": {
+        "className": "cp-gantt-endpoint is-finish is-diamond",
+        "pattern": "outline",
+        "gradient": false,
+        "backgroundImage": "none",
+        "transparentFill": true,
+        "insetRing": true,
+        "clipped": false,
+        "width": 9.9,
+        "height": 9.9,
+        "centreOffset": 0
+      },
+      "start": {
+        "className": "cp-gantt-endpoint is-start is-diamond",
+        "pattern": "striped",
+        "gradient": true,
+        "backgroundImage": "repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.34) 0px, rgba(255, 255, 255, 0.34) 2px, r",
+        "transparentFill": false,
+        "insetRing": false,
+        "clipped": false,
+        "width": 9.9,
+        "height": 9.9,
+        "centreOffset": 0
+      }
+    },
+    {
+      "id": "05",
+      "name": "a hatched body leaves both endpoints on their own patterns",
+      "status": "pass",
+      "at": "2026-12-23T08:19:04.802Z",
+      "bodyPattern": "hatched",
+      "start": "striped",
+      "finish": "outline"
+    },
+    {
+      "id": "06",
+      "name": "triangle endpoints keep their painted box and centring once patterned",
+      "status": "pass",
+      "at": "2026-12-23T08:19:05.969Z",
+      "start": {
+        "className": "cp-gantt-endpoint is-start is-triangle-down",
+        "pattern": "striped",
+        "gradient": true,
+        "backgroundImage": "repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.34) 0px, rgba(255, 255, 255, 0.34) 2px, r",
+        "transparentFill": false,
+        "insetRing": false,
+        "clipped": true,
+        "width": 8,
+        "height": 5,
+        "centreOffset": 0
+      },
+      "finish": {
+        "className": "cp-gantt-endpoint is-finish is-triangle-up",
+        "pattern": "hatched",
+        "gradient": true,
+        "backgroundImage": "repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.4) 0px, rgba(255, 255, 255, 0.4) 1px, rg",
+        "transparentFill": false,
+        "insetRing": false,
+        "clipped": true,
+        "width": 8,
+        "height": 5,
+        "centreOffset": 0
+      }
+    },
+    {
+      "id": "07",
+      "name": "show bar when collapsed draws the band bar only while the band is collapsed",
+      "status": "pass",
+      "at": "2026-12-23T08:19:09.000Z",
+      "expandedKinds": [
+        "summary",
+        "summary",
+        "summary",
+        "summary",
+        "summary",
+        "summary",
+        "summary"
+      ],
+      "collapsedKinds": [
+        "summary",
+        "task",
+        "summary",
+        "task",
+        "summary",
+        "task",
+        "summary",
+        "task",
+        "summary",
+        "task",
+        "summary",
+        "task",
+        "summary"
+      ],
+      "band": {
+        "start": {
+          "className": "cp-gantt-endpoint is-start is-triangle-down",
+          "pattern": "striped",
+          "gradient": true,
+          "backgroundImage": "repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.34) 0px, rgba(255, 255, 255, 0.34) 2px, r",
+          "transparentFill": false,
+          "insetRing": false,
+          "clipped": true,
+          "width": 8,
+          "height": 5,
+          "centreOffset": 6
+        },
+        "finish": {
+          "className": "cp-gantt-endpoint is-finish is-triangle-up",
+          "pattern": "hatched",
+          "gradient": true,
+          "backgroundImage": "repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.4) 0px, rgba(255, 255, 255, 0.4) 1px, rg",
+          "transparentFill": false,
+          "insetRing": false,
+          "clipped": true,
+          "width": 8,
+          "height": 5,
+          "centreOffset": -6
+        }
+      }
+    },
+    {
+      "id": "08",
+      "name": "grouping-band bars carry their own endpoint patterns",
+      "status": "pass",
+      "at": "2026-12-23T08:19:10.174Z",
+      "band": {
+        "start": {
+          "className": "cp-gantt-endpoint is-start is-diamond",
+          "pattern": "outline",
+          "gradient": false,
+          "backgroundImage": "none",
+          "transparentFill": true,
+          "insetRing": true,
+          "clipped": false,
+          "width": 7,
+          "height": 7,
+          "centreOffset": 3.5
+        },
+        "finish": {
+          "className": "cp-gantt-endpoint is-finish is-triangle-down",
+          "pattern": "striped",
+          "gradient": true,
+          "backgroundImage": "repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.34) 0px, rgba(255, 255, 255, 0.34) 2px, r",
+          "transparentFill": false,
+          "insetRing": false,
+          "clipped": true,
+          "width": 8,
+          "height": 5,
+          "centreOffset": 4
+        },
+        "bodyPattern": "hatched"
+      },
+      "task": "striped"
+    },
+    {
+      "id": "09",
+      "name": "the three pattern fields survive a full reload",
+      "status": "pass",
+      "at": "2026-12-23T08:19:11.693Z",
+      "band": {
+        "start": "outline",
+        "finish": "striped"
+      },
+      "task": {
+        "start": "striped",
+        "finish": "hatched"
+      }
+    },
+    {
+      "id": "10",
+      "name": "the same endpoint patterns render in a Persian RTL cell without overflow",
+      "status": "pass",
+      "at": "2026-12-23T08:19:13.201Z",
+      "dir": "rtl",
+      "overflow": 0,
+      "start": {
+        "className": "cp-gantt-endpoint is-start is-triangle-down",
+        "pattern": "striped",
+        "gradient": true,
+        "backgroundImage": "repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.34) 0px, rgba(255, 255, 255, 0.34) 2px, r",
+        "transparentFill": false,
+        "insetRing": false,
+        "clipped": true,
+        "width": 8,
+        "height": 5,
+        "centreOffset": 0
+      },
+      "finish": {
+        "className": "cp-gantt-endpoint is-finish is-triangle-up",
+        "pattern": "hatched",
+        "gradient": true,
+        "backgroundImage": "repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.4) 0px, rgba(255, 255, 255, 0.4) 1px, rg",
+        "transparentFill": false,
+        "insetRing": false,
+        "clipped": true,
+        "width": 8,
+        "height": 5,
+        "centreOffset": 0
+      }
+    },
+    {
+      "id": "11",
+      "name": "restoring the documented defaults returns solid endpoints and moves no schedule cell",
+      "status": "pass",
+      "at": "2026-12-23T08:19:15.717Z",
+      "bars": 24,
+      "bandKinds": [
+        "summary",
+        "summary",
+        "summary",
+        "summary",
+        "summary",
+        "summary",
+        "summary"
+      ],
+      "rows": 14
+    }
+  ],
+  "screenshots": [
+    "01-bars-dialog-pattern-fields-en-1366.png",
+    "02-default-endpoints-en-1366.png",
+    "03-striped-start-en-1366.png",
+    "04-outline-finish-en-1366.png",
+    "05-hatched-body-solid-intent-en-1366.png",
+    "06-patterned-triangles-en-1366.png",
+    "07-collapsed-band-bar-en-1366.png",
+    "08-grouping-band-caps-en-1366.png",
+    "09-endpoint-patterns-after-reload-en-1366.png",
+    "10-endpoint-patterns-fa-rtl-1366.png",
+    "11-endpoint-patterns-restored-en-1366.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "status": "passed",
+  "passed": 11,
+  "failed": 0
+}

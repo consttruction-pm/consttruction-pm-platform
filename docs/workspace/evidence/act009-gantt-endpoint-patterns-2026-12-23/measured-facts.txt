@@ -1,0 +1,116 @@
+ACT-009 - the measurements, copied out of the tools that produced them, on booked head
+41746431862b53982e8a3a98aa652fbba4612171 (PR #2763, base cb9baed71 = ACT-008's merge).
+
+CI - run 51284752723, workflow .github/workflows/line5-browser-witness.yml,
+job "witness (gantt-bar-endpoint-patterns-v26.mjs)", dispatched workflow_dispatch on ref
+line2/act009-gantt-endpoint-patterns-2026-12-23 with harness=gantt-bar-endpoint-patterns-v26.mjs
+and sha=41746431862b53982e8a3a98aa652fbba4612171:
+
+  CUBI_TESTED_CODE_SHA=41746431862b53982e8a3a98aa652fbba4612171
+  verdict=GREEN status=passed scenarios=11 pass=11 fail=0 gitHead=417464318 testedCodeSha=417464318 capturedAt=2026-12-23T08:18:57.705Z
+  harness_exit=0
+  WITNESS_ACCEPTABLE
+  VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=417464318
+
+CI - run 51284765174, same workflow, job "witness (gantt-bar-styles-v26.mjs)", dispatched on ref
+line2/act009-styles-rewalk-2026-12-23 (a throwaway ref at the identical head, so each run got its own
+concurrency group instead of queueing against the other) with sha=41746431862b53982e8a3a98aa652fbba4612171:
+
+  CUBI_TESTED_CODE_SHA=41746431862b53982e8a3a98aa652fbba4612171
+  verdict=GREEN status=passed scenarios=9 pass=9 fail=0 gitHead=417464318 testedCodeSha=417464318 capturedAt=2026-12-23T08:19:11.304Z
+  harness_exit=0
+  WITNESS_ACCEPTABLE
+  VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=417464318
+
+Local re-judgement of the downloaded artifacts, root pointed at the inner directory the gate reads:
+
+  node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs <root>/apps/web/e2e/artifacts/gantt-bar-endpoint-patterns-v26 --expect=417464318...
+    FILE gantt-bar-endpoint-patterns-v26/gantt-bar-endpoint-patterns-v26.json verdict=GREEN status=passed scenarios=11 pass=11 fail=0 gitHead=417464318 testedCodeSha=417464318 capturedAt=2026-12-23T08:18:57.705Z
+    VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=417464318
+  node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs <root>/apps/web/e2e/artifacts/gantt-bar-styles-v26 --expect=417464318...
+    FILE gantt-bar-styles-v26/gantt-bar-styles-v26.json verdict=GREEN status=passed scenarios=9 pass=9 fail=0 gitHead=417464318 testedCodeSha=417464318 capturedAt=2026-12-23T08:19:11.304Z
+    VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=417464318
+
+Artifact fields, read out of the two JSONs in this directory:
+
+  gantt-bar-endpoint-patterns-v26  contract cubi-gantt-endpoint-patterns-v26.v1  status passed
+    passed 11  failed 0  exceptions []  consoleErrors []  apiFailures []  screenshots 11
+    ids 01 02 03 04 05 06 07 08 09 10 11, each status pass
+  gantt-bar-styles-v26             contract cubi-gantt-bar-styles-v26.v1  status passed
+    passed 9  failed 0  exceptions []  consoleErrors []  apiFailures []  screenshots 7
+    ids 01..09, each status pass
+
+Register sync, which is what wrote the two rows:
+
+  node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --artifacts=D:/Temp/act009/artE \
+    --register=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv --head=417464318... --run=51284752723 \
+    --only=gantt-bar-endpoint-patterns-v26 --apply
+    ROW gantt-bar-endpoint-patterns-v26 line=131 status=VERIFIED scenarios=11+0-11 ... harnesses=1 (only) rows_ready=1 refusals=0
+  node .../scenario-register-row-sync.mjs --artifacts=D:/Temp/act009/artF ... --run=51284765174 --only=gantt-bar-styles-v26 --apply
+    ROW gantt-bar-styles-v26 line=45 status=VERIFIED scenarios=9+0-9 ... harnesses=1 (only) rows_ready=1 refusals=0
+  CB53_SYNC_CONTROL=1 on the first invocation:
+    CONTROL foreign_gitHead caught=true
+    CONTROL hidden_failed_scenario caught=true
+    CONTROL zero_scenarios caught=true
+    CONTROL clean_runtime_broken caught=true
+    CONTROL truncated_row caught=true
+    CONTROL nested_history caught=true levels=1
+    CONTROL rescoring_echo caught=true
+    CONTROL PASS: all 7 planted falsifications were refused
+
+Local gates on the booked head:
+
+  npx tsc --noEmit                                  exit 0
+  npx tsc -p tsconfig.test.json --noEmit            exit 0
+  npx tsx --test src/*.test.ts                      tests 3110  pass 3110  fail 0
+  npx tsx --test src/workspace-presentation.test.ts src/workspace-dialogs.test.ts
+                 src/workspace-view.test.ts src/workspace-presentation-css.test.ts
+                                                  tests 258  pass 258  fail 0
+  node --test e2e/harness-selectors.test.mjs        tests 46  pass 46  fail 0
+  py -3 -m pytest tests/test_witness_ci_boot_contract.py tests/test_e2e_harness_register_census.py
+                                                  29 passed
+
+Census, re-pinned on this tree (the numbers quoted in the section 2.1 row):
+
+  register data rows                     130   (131 lines including the header)
+  git ls-files apps/web/e2e ending -v26.mjs   138
+  CI_CERTIFIABLE entries                 26
+  section 2.1 date-led rows              263   (including this unit's row)
+
+Read set: fifteen paths in blob-carry.txt; 14 identical between cb9baed71 and 71021ac1c, 1 created by
+this unit, 0 moved by main. Cross-check with ACT-008's certified column: main.ts is ccb76fa0 and
+preview-e2e.mjs ee8aa220 and witness-boot.mjs 5de3d3f5 in both bundles, which is what an unchanged
+boot path looks like from two different units.
+
+
+== Second rebase, measured on the booking head c60a270b6 ==
+
+main moved three more times after the witnesses were booked (#2765 `2df0f7181`, #2766 `a91c5c0e1`, #2767 `4ad3dc99a`).
+The branch was rebased onto `4ad3dc99a` and every number in the section above was re-measured on the new tree:
+
+  git rev-parse HEAD                                       c60a270b666bbbde79de226aeadf95390d286d73
+  booking commit over the witness head: git diff --name-only 417464318..bcc38c364 -- apps/web/ tests/  -> ''
+  the same range against the rebased head c60a270b6 -> 17 paths, and those are main's arrivals, not this branch's work:
+    portfolio-v26.mjs, print-letters-v26.mjs, publish-layouts-v26.mjs, toolbar-rails-v26.mjs, test_ai_action_audit_tools.py, test_ai_action_coaching_tools.py, test_ai_action_compliance_tools.py, test_ai_action_decision_tools.py, test_ai_action_document_tools.py, test_ai_action_expense_tools.py, test_ai_action_knowledge_tools.py, test_ai_action_risk_tools.py, test_e2e_harness_register_census.py, test_mcp_server_composition.py, test_mcp_server_lazy_composition.py, test_qoder_plugin_package.py, test_witness_ci_boot_contract.py
+    `417464318..HEAD` spans the rebase, which is why the docs-only claim is tested between two commits and not
+    against a branch head. What the rebase itself moved under this unit's read set: fifteen paths re-resolved on
+    the booking head, 15 of 15 byte-identical to the witness head (table in blob-carry.txt).
+  apps/web/e2e/*-v26.mjs on HEAD                            137
+  read-set blobs identical witness head -> booking head      15 of 15
+
+  py -3 -m pytest tests/test_witness_ci_boot_contract.py tests/test_e2e_harness_register_census.py   31 passed
+  py -3 -m pytest <those two> + test_matrix_row_shape + test_witness_report_gate_contract
+                 + test_key_matrix_check                                                             48 passed
+  npx tsc --noEmit / npx tsc -p tsconfig.test.json --noEmit                                          exit 0 / exit 0
+  npx tsx --test src/*.test.ts                                                                       tests 3110 pass 3110 fail 0
+  node --test e2e/harness-selectors.test.mjs                                                         tests 46 pass 46 fail 0
+
+Census, re-pinned on the booking head: register 133 data rows (was 130 on `417464318`; #2767 appended three),
+`*-v26.mjs` under `git ls-tree -r HEAD -- apps/web/e2e` 137 (the first booking of this row said 138, which was a
+miscount - 137 measures on `cb9baed71`, on `417464318` and on the booking head alike), `CI_CERTIFIABLE` 29 entries
+(was 26; #2767 added portfolio, print-letters and publish-layouts), §2.1 263 date-led rows (this unit's row, re-pinned in place, is the only line-2 change).
+
+The two CI witnesses are unchanged by all of this because their inputs are unchanged: runs 51284752723 (11/11) and
+51284765174 (9/9) stamped `gitHead=417464318 testedCodeSha=417464318`, and the fifteen paths above carry that tree's
+bytes into c60a270b6. The witnesses were not re-taken; the carry is the measured blob table, which is the same test
+ACT-008's nine moves rested on.

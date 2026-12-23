@@ -91,6 +91,10 @@ CI_CERTIFIABLE = [
     "portfolio-v26",
     "print-letters-v26",
     "publish-layouts-v26",
+    # ACT-009: Help p.13 step 6 puts a pattern on the Start Endpoint and the Finish Endpoint as well as the
+    # body, and steps 7's two band flags were wired in `groupBandBarLayers` but had never been read out of a
+    # browser. This unit's harness therefore has to own its boot and stamp its own verdict, like ACT-008's.
+    "gantt-bar-endpoint-patterns-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")

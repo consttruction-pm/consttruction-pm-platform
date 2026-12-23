@@ -232,6 +232,13 @@ const HARNESS = [
   "portfolio-v26",
   "print-letters-v26",
   "publish-layouts-v26",
+  // ACT-009 (line 2): this unit's own harness, and the sibling its change invalidated. Both were witnessed on
+  // the same head `417464318` - runs 51284752723 (11 legs) and 51284765174 (9 scenarios) - so neither row is
+  // typed. The endpoint row is scored from its first CI witness; `gantt-bar-styles-v26` leaves `isolated-log`
+  // because this unit moved `apps/web/styles.css`, `apps/web/public/styles.css` and `workspace-view.ts`, all
+  // three of which that harness boots and reads, so its 2026-11-12 claim no longer describes this tree.
+  "gantt-bar-endpoint-patterns-v26",
+  "gantt-bar-styles-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 
