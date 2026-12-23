@@ -212,7 +212,9 @@ function pickTask(state) {
 
 function assertGlyph(glyph, expected, label) {
   assert(glyph, `${label}: the endpoint element is not in the DOM`);
-  assert(glyph.pattern === expected.pattern, `${label}: endpoint pattern attribute ${glyph.pattern} != ${expected.pattern}`);
+  if (expected.pattern !== undefined) {
+    assert(glyph.pattern === expected.pattern, `${label}: endpoint pattern attribute ${glyph.pattern} != ${expected.pattern}`);
+  }
   if (expected.gradient !== undefined) {
     assert(glyph.gradient === expected.gradient, `${label}: gradient painted ${glyph.gradient}, expected ${expected.gradient} (${glyph.backgroundImage})`);
   }
@@ -386,8 +388,11 @@ async function main() {
       });
       const state = await page.evaluate(glyphState);
       const bar = pickTask(state);
-      for (const [label, glyph, shape] of [["start", bar.start, "is-triangle-down"], ["finish", bar.finish, "is-triangle-up"]]) {
-        assertGlyph(glyph, { gradient: true, shapeClass: shape }, label);
+      for (const [label, glyph, shape, pattern] of [
+        ["start", bar.start, "is-triangle-down", "striped"],
+        ["finish", bar.finish, "is-triangle-up", "hatched"],
+      ]) {
+        assertGlyph(glyph, { pattern, gradient: true, shapeClass: shape, transparentFill: false }, label);
         assert(glyph.clipped, `${label}: the triangle is not a clipped box (${glyph.className})`);
         assert(Math.abs(glyph.width - 8) <= 0.6, `${label}: painted width ${glyph.width}px, expected the 8px box the border trick drew`);
         assert(Math.abs(glyph.height - 5) <= 0.6, `${label}: painted height ${glyph.height}px, expected the 5px box the border trick drew`);
