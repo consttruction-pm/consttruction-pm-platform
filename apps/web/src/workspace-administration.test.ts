@@ -9316,6 +9316,55 @@ test("the application-wide read and write travel the reserved path under their o
   assert.equal(stub.calls.length, 2);
 });
 
+test("the organization's Save drops the one key its row cannot carry", async () => {
+  // The two writes share `preferencesBody` on purpose, and the shared shape is a problem: a parsed record
+  // always holds a *string* in `viewCurrency` (an absent §6 column reads as `""`), the builder names the key
+  // for any string, and `REFUSED_APPLICATION_FIELDS` (src/construction_pm/administration_api.py:167-169)
+  // refuses that key by name on the reserved route - Admin, Currencies is keyed on (tenant, project), so an
+  // application-wide row has no list a selection could belong to. Measured on a fresh preview
+  // (D:/Temp/adm004n/view_currency_probe.py): the dialog's body answered 400, the same body without the key
+  // answered 200 at revision 1, and the project route accepted the identical body at 200. The client legs
+  // above could not see this because a fake transport echoes the body it is handed instead of applying the
+  // route's rule, which is what the served witness is for.
+  const mounted = generalMount({}, null, undefined, "en");
+  await settled();
+  // Both forms of the same dialog are submitted, because the claim is about the two bodies: the draft the
+  // organization's Save sends is the one `inputFrom` built from the read row, which is exactly where the
+  // `""` view currency comes from.
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+  mounted.click("application-preferences");
+  await settled();
+  mounted.submit("[data-admin-application-preferences-form]");
+  await settled();
+
+  const put = mounted.calls.filter((call) => call.method === "PUT");
+  const project = put.find((call) => call.path === `${BASE}/preferences`)?.body as
+    | Record<string, unknown>
+    | undefined;
+  const application = put.find((call) => call.path.endsWith("/application-preferences"))?.body as
+    | Record<string, unknown>
+    | undefined;
+  assert.ok(
+    project && application,
+    `the two rows were not both written: ${JSON.stringify(put.map((call) => call.path))}`,
+  );
+  // The project write still names it: clearing a project's view currency is an edit that route understands.
+  assert.equal("view_currency" in project, true);
+  assert.equal("view_currency" in application, false);
+  // Dropping that one key is the only difference between the payloads, so this is not the organization's
+  // write quietly becoming a smaller request: same guard, no invented tier, the row's own General values.
+  assert.equal(
+    JSON.stringify(Object.keys(project).filter((key) => key !== "view_currency").sort()),
+    JSON.stringify(Object.keys(application).sort()),
+  );
+  assert.equal(application.expected_revision, 4);
+  assert.equal(project.expected_revision, 1);
+  assert.equal("scope" in application, false);
+  assert.equal(application.currency, "JPY");
+  assert.equal(application.decimal_places, 3);
+});
+
 test("the organization's row is its own tab in the Admin Preferences dialog", async () => {
   for (const locale of ["en", "fa"] as const) {
     const mounted = generalMount({}, null, undefined, locale);
@@ -9361,8 +9410,60 @@ test("the Application-Wide Defaults tab paints the organization's row, not the p
   assert.doesNotMatch(html, /data-admin-summarize-section/);
   // Its own guard, from its own row: the project's revision is 1, the organization's is 4.
   assert.match(html, /data-admin-application-preferences-meta[^]*Revision 4/);
-  assert.match(html, /data-admin-application-scope[^]*no Admin Preferences row of its own/);
+  assert.match(html, /data-admin-application-scope[^]*These are the organization&#39;s application-wide row/);
+  // The banner speaks as the organization's own tab, not as the project looking up. The sentence the project
+  // tab uses for the same tier is a true statement *there* and a wrong one here, and the served walk is what
+  // caught the dialog borrowing it (adm004n scenario 04): the tab that had just been written introduced itself
+  // as a project that had never been written.
+  assert.doesNotMatch(html, /This project has no Admin Preferences row of its own/);
   assert.match(html, /data-admin-application-hint[^]*administration_scope.py/);
+});
+
+test("the organization's banner names the tier its own row answered", async () => {
+  // The project tab's `scopeNotice` answers a question a project asks ("is this mine or the
+  // organization's?"). The organization tab has no such question, so it needs its own three sentences -
+  // and the served walk is what caught the tab borrowing the wrong set.
+  const noRow = generalMount({}, null, undefined, "en", {
+    read: { ok: true, data: applicationPreferences({ scope: "defaults", revision: 0 }) },
+  });
+  await settled();
+  noRow.click("application-preferences");
+  await settled();
+  const fresh = noRow.host.innerHTML;
+  assert.match(fresh, /data-admin-application-scope[^]*The organization has no application-wide row yet/);
+  assert.doesNotMatch(fresh, /These are the organization&#39;s application-wide row/);
+
+  const namedRow = generalMount({}, null, undefined, "en", {
+    read: { ok: true, data: applicationPreferences({ scope: "application" }) },
+  });
+  await settled();
+  namedRow.click("application-preferences");
+  await settled();
+  assert.match(
+    namedRow.host.innerHTML,
+    /data-admin-application-scope[^]*These are the organization&#39;s application-wide row/,
+  );
+
+  // An older runtime answers the reserved route without a tier at all. The tab must then say what it is
+  // holding rather than claim the organization has no row, which is the one thing a `defaults`-less read
+  // cannot prove.
+  const untyped = applicationPreferences();
+  delete untyped.scope;
+  const legacy = generalMount({}, null, undefined, "en", { read: { ok: true, data: untyped } });
+  await settled();
+  legacy.click("application-preferences");
+  await settled();
+  const legacyHtml = legacy.host.innerHTML;
+  assert.match(legacyHtml, /data-admin-application-scope[^]*without naming its tier/);
+  assert.doesNotMatch(legacyHtml, /has no application-wide row yet/);
+
+  const persian = generalMount({}, null, undefined, "fa", {
+    read: { ok: true, data: applicationPreferences({ scope: "defaults", revision: 0 }) },
+  });
+  await settled();
+  persian.click("application-preferences");
+  await settled();
+  assert.match(persian.host.innerHTML, /data-admin-application-scope[^]*سازمان هنوز ردیف سراسری ندارد/);
 });
 
 test("saving the organization tab writes that row and never the project row", async () => {
@@ -9616,4 +9717,49 @@ test("every tab the dialog paints is one the shell can carry across a rebuild", 
     assert.equal(carried.has(tab), true, `the shell drops the ${tab} tab on a rebuild`);
   }
   assert.deepEqual([...carried].filter((key) => !painted.has(key)), []);
+});
+
+test("the repaint that rebuilds the window recaptures the tab it is about to lose", () => {
+  // The census above proves the shell is willing to carry the organization's tab. It cannot prove the carry
+  // survives, because the handoff is one-shot: `renderApp` builds a fresh empty host for the window on every
+  // render (workspace-view.ts:5654), the mount consumes `pendingAdminTab` and clears it (main.ts:8147), and a
+  // preferences write queues two background reads that each repaint the workspace through
+  // `renderAppPreservingDrafts` (main.ts:8521, :8646). Measured in the served browser, the first repaint
+  // reopened the window on the administrator's tab and the second dropped them to Preferences with their
+  // confirmation line gone (apps/web/e2e/adm004n-application-wide-prefs-v26.mjs scenario 02, bodies
+  // ["application-preferences", "preferences"]). So the tab has to be recaptured where the repaint happens,
+  // from the DOM that is about to be replaced, and not only in `onPreferencesSaved`. No fake-host leg can
+  // watch two rebuilds: the dialog is mounted once per call in this file, which is exactly the blind spot the
+  // served walk exists to close.
+  const main = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
+  const repaint = /function renderAppPreservingDrafts\([\s\S]*?\n\}/.exec(main);
+  assert.ok(repaint, "main.ts must keep the repaint that preserves what the administrator was looking at");
+  const body = repaint[0];
+  assert.match(
+    body,
+    /querySelector<HTMLElement>\("\[data-administration-page\]"\)/,
+    "the repaint must read the tab off the window node it is about to replace",
+  );
+  assert.match(body, /\.dataset\?\.adminTab/, "the repaint must read the tab attribute, not a cached copy");
+  assert.match(body, /ADMIN_TAB_KEYS\.has\(openedTab\)/, "the repaint must carry only tabs the dialog paints");
+  assert.ok(
+    body.indexOf("pendingAdminTab = openedTab") < body.indexOf("const drafts = captureWorkspaceDrafts(container)"),
+    "the tab must be captured before renderApp replaces the window, alongside the drafts it preserves",
+  );
+  // The other half: the attribute has to live on the node that survives the read. The body carries
+  // `data-admin-active-tab` too, but only once administration has answered - and the capture runs while the
+  // fresh mount is still loading, which is precisely when a body read comes back empty.
+  const product = readFileSync(new URL("./workspace-administration.ts", import.meta.url), "utf8");
+  const render = /function render\(\): void \{([\s\S]*?)\n  \}/.exec(product);
+  assert.ok(render, "the dialog must keep one render function");
+  const painted = render[1].indexOf("host.dataset.adminTab = state.tab;");
+  assert.ok(painted >= 0, "the dialog must mirror its tab onto the window node");
+  assert.ok(
+    painted < render[1].indexOf('if (state.status === "loading")'),
+    "the window node must carry the tab before the loading branch returns, or the gap this fixes is back",
+  );
+  // The one-shot clear stays: with the recapture in place it no longer strands the administrator, and without
+  // it a tab would be forced onto every later mount of the window, including one the user asks for afresh.
+  assert.match(main, /mountWorkspaceAdministrationPage\(administrationPage,[\s\S]*?\n    pendingAdminTab = null;/,
+    "the mount must still spend the carried tab it was handed");
 });

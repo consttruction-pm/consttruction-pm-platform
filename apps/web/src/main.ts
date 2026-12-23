@@ -2538,6 +2538,21 @@ function renderAppPreservingDrafts(
   persistence?: ReturnType<typeof createP6LayoutPersistence>,
   preserveLayoutNotice = false,
 ): void {
+  // ADM-004n: the Administration window is an empty host on every render (workspace-view.ts:5654), so the tab
+  // it stood on has to be recaptured with the drafts rather than handed over once. `onPreferencesSaved` below
+  // does capture it, and the mount consumes it (:8147) - but a preferences write queues two independent
+  // background reads, and each one repaints the workspace through this function (:8521, :8646). The first
+  // repaint reopened the window on the administrator's tab; the second remounted it with nothing pending and
+  // landed them on Preferences, with the confirmation line they had just read gone with it. Measured in the
+  // served browser (apps/web/e2e/adm004n-application-wide-prefs-v26.mjs scenario 02), which recorded the
+  // bodies this session painted after the Save as ["application-preferences", "preferences"] - the carrier
+  // worked exactly once, and no fake-host leg could see the second repaint because none of them renders twice.
+  // The read is the window node's own `data-admin-tab` (workspace-administration.ts:7431-7437) rather than the
+  // body's `data-admin-active-tab`: while the fresh mount is still reading administration there is no body.
+  const openedTab = container
+    .querySelector<HTMLElement>("[data-administration-page]")
+    ?.dataset?.adminTab;
+  if (openedTab && ADMIN_TAB_KEYS.has(openedTab)) pendingAdminTab = openedTab as AdminTab;
   const drafts = captureWorkspaceDrafts(container);
   // HS-009: the drafts below survive this render because they are read out of the DOM before it is
   // rebuilt. The open Administration tab is the same kind of state and was only preserved for the write

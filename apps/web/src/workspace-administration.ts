@@ -1403,9 +1403,22 @@ export async function saveApplicationPreferences(
   expectedRevision: number,
 ): Promise<ApiResult<AdminPreferences>> {
   if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  const body = preferencesBody(input, expectedRevision);
+  // One builder, then this one key removed. The reserved route refuses `view_currency` *by name* rather
+  // than ignoring it (`REFUSED_APPLICATION_FIELDS`, src/construction_pm/administration_api.py:167-169),
+  // because Admin, Currencies is keyed on (tenant, project) and an application-wide row has no currency
+  // list a selection could be a member of. The dialog's draft always carries a string there -
+  // `parsePreferences` reads an absent column as `""` and `inputFrom` passes it on - so sending the
+  // shared shape unchanged makes every served Save of this tab a refusal. Measured on a fresh preview
+  // (D:/Temp/adm004n/view_currency_probe.py): the dialog's body answered 400
+  // ADMIN_APPLICATION_VIEW_CURRENCY_UNSUPPORTED, the same body without that key answered 200 at
+  // revision 1, and the project route took the identical body at 200 - the rule is the reserved row's,
+  // not a validator that rejects an empty string. `savePreferences` keeps naming the key, because
+  // clearing a project's view currency is an edit that route understands.
+  delete body.view_currency;
   const result = await transport.put<Record<string, unknown>, unknown>(
     adminPath(context, APPLICATION_PREFERENCES_SUFFIX),
-    preferencesBody(input, expectedRevision),
+    body,
     context,
   );
   if (!result.ok) return result;
@@ -6417,6 +6430,35 @@ export function mountWorkspaceAdministrationPage(
     );
   }
 
+  /**
+   * Which row the organization's tab is showing.
+   *
+   * Not `scopeNotice`, whose `application` sentence is written *to a project* - "this project has no row of its
+   * own" - and on the organization's own tab it states the wrong thing about the wrong row. Measured in the
+   * served browser, where the tab the administrator had just written answered with that project sentence
+   * (apps/web/e2e/adm004n-application-wide-prefs-v26.mjs scenario 04). The tiers the reserved route can answer
+   * are the two it does (D:/Temp/adm004n/view_currency_probe.py: `defaults` at revision 0, `application` once
+   * written), and an answer that names neither stays named as unnamed rather than borrowed from the project.
+   */
+  function applicationScopeNotice(scope: AdminPreferencesScope | undefined): string {
+    if (scope === "application") {
+      return say(
+        "These are the organization's application-wide row - ch. 12 printed p. 3: \"a series of application-wide parameters and values that apply to all projects\". A project that has saved its own Admin Preferences row keeps its own numbers; one that has not reads these.",
+        "این‌ها ردیف سراسریِ خودِ سازمان‌اند - ص ۳ فصل ۱۲: «مجموعه‌ای از پارامترها و مقدارهای سراسری که بر همهٔ پروژه‌ها حاکم‌اند». پروژه‌ای که ردیف ترجیحات مدیریتی خویش را ذخیره کرده مقدارهای خودش را نگه می‌دارد؛ پروژه‌ای که نکرده همین‌ها را می‌خواند.",
+      );
+    }
+    if (scope === "defaults") {
+      return say(
+        "The organization has no application-wide row yet, so these are the defaults CUBI ships; saving this tab creates the organization's row.",
+        "سازمان هنوز ردیف سراسری ندارد، پس این‌ها مقدارهای پیش‌فرض کیوبی‌اند؛ ذخیرهٔ این برگه ردیف سراسری سازمان را می‌سازد.",
+      );
+    }
+    return say(
+      "The row came back without naming its tier, so these are the application-wide values exactly as this runtime served them.",
+      "ردیف، سطح خویش را نام نگرفته است، پس این‌ها مقدارهای سراسری دقیقاً همان‌گونه‌اند که این اجرا پاسخ داده است.",
+    );
+  }
+
   /** The form tail of the application-wide tab: its own Save, its own guard, its own revision. */
   function applicationFormTail(app: AdminPreferences): string {
     return `<div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save application-wide defaults", "ذخیرهٔ تنظیمات سراسری"))}</button>` : ""}<span data-admin-application-preferences-meta>${escapeHtml(say("Revision", "نسخه"))} ${app.revision}${app.updatedBy ? ` · ${escapeHtml(app.updatedBy)}` : ""}</span></div>`;
@@ -6452,7 +6494,7 @@ export function mountWorkspaceAdministrationPage(
       ${generalFieldsHtml(draft, disabled, "app-")}
       ${applicationFormTail(app)}
     </form>
-    <p class="cp-register-notice" data-admin-application-scope>${escapeHtml(scopeNotice(app.scope))}</p>
+    <p class="cp-register-notice" data-admin-application-scope>${escapeHtml(applicationScopeNotice(app.scope))}</p>
     <p class="cp-register-notice" data-admin-application-hint>${escapeHtml(
       say(
         "What is saved here is the row a project with no row of its own reads. A project that has saved its own tab keeps it: `resolve_preferences` answers own row, else application row, else shipped defaults, by presence rather than by content (src/construction_pm/administration_scope.py), and ch. 12 printed p. 3 keeps the edit behind the named security privilege while leaving the view open to all users.",
@@ -7415,6 +7457,12 @@ export function mountWorkspaceAdministrationPage(
   }
 
   function render(): void {
+    // The tab the window is on, kept on the window node itself and not only on the body the loaded branch
+    // paints below (:7480). The shell rebuilds this host on every workspace render (workspace-view.ts:5654)
+    // and the fresh mount then reads the administration routes, so for the length of that read the document
+    // holds no `[data-admin-body]` at all - and that is the moment main.ts asks which tab to carry
+    // (renderAppPreservingDrafts, ADM-004n). Reading `host` answers it in every state, loading included.
+    host.dataset.adminTab = state.tab;
     if (state.status === "loading") {
       host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(say("Administration", "مدیریت"))}</strong></div><div class="cp-calendar-empty" role="status">${escapeHtml(say("Reading project administration…", "در حال خواندن مدیریت پروژه…"))}</div>`;
       return;
