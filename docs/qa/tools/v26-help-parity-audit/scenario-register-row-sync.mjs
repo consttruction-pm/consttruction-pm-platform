@@ -243,6 +243,9 @@ const HARNESS = [
   // local re-run at a head with 205 files dirty in the worktree, and this unit adds the leg that reads every
   // progress point back out of the drawn path, so the harness bytes change and only a CI artifact can book it.
   "activity-gantt-overlays-v26",
+  // HS-013: converted onto the shared boot in the same shape as the trio above, so its row is scored from the
+  // downloaded CI artifact rather than typed.
+  "remote-exchange-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 
@@ -411,12 +414,20 @@ for (const name of TARGETS) {
 }
 
 if (CONTROL) {
-  // Four planted falsifications, each aimed at one claim above. A sync that accepts any of them would happily
+  // Eight planted falsifications, each aimed at one claim above. A sync that accepts any of them would happily
   // publish a VERIFIED row for a run that never happened on this head.
   const scratch = path.join(tmpdir(), "cubi-sync-control-" + process.pid);
   rmSync(scratch, { recursive: true, force: true });
   mkdirSync(scratch, { recursive: true });
   let caught = 0;
+  // One helper owns both numbers a control run reports. Before this, each falsification printed its own verdict
+  // and the closing lines compared `caught` to a total written twice, once in a sentence and once in an exit code.
+  let planted = 0;
+  const control = (tag, ok, extra = "") => {
+    planted++;
+    console.log("CONTROL " + tag + " caught=" + ok + extra);
+    if (ok) caught++;
+  };
   const mutants = [
     ["foreign_gitHead", (r) => { r.gitHead = "1".repeat(40); }],
     ["hidden_failed_scenario", (r) => { r.scenarios = r.scenarios.map((s, i) => (i === 0 ? { ...s, status: "fail", error: "planted" } : s)); r.status = "passed"; }],
@@ -433,16 +444,13 @@ if (CONTROL) {
     const report = JSON.parse(readFileSync(picked.get(name), "utf8"));
     mutate(report);
     const v = verdictOf(name, report, HEAD);
-    const hit = v.problems.length > 0;
-    if (hit) caught++;
-    console.log("CONTROL " + tag + " caught=" + hit + " problems=" + v.problems.length + " first=" + (v.problems[0] || "none").slice(0, 70));
+    control(tag, v.problems.length > 0, " problems=" + v.problems.length + " first=" + (v.problems[0] || "none").slice(0, 70));
   }
   const badRegister = path.join(scratch, "short.tsv");
   writeFileSync(badRegister, COLUMNS.join("\t") + "\n" + TARGETS.map((h) => [h, "VERIFIED", "1"].join("\t")).join("\n") + "\n");
   const truncated = readRegister(badRegister);
   const short = truncated.lines.slice(1).some((l) => l && l.split("\t").length !== COLUMNS.length);
-  console.log("CONTROL truncated_row caught=" + short);
-  if (short) caught++;
+  control("truncated_row", short);
   // Control mode scores its last three falsifications against the first selected harness that actually has an
   // artifact here. Read literally, TARGETS[0] is the first name in the HARNESS list, so a control run over an
   // --artifacts directory that holds one unrelated report died in readFileSync with ERR_INVALID_ARG_TYPE instead
@@ -457,8 +465,7 @@ if (CONTROL) {
   const chainRow = buildRow([SYNC_TARGET, "VERIFIED", "1", "0", "1+0-1", "old", "1/1", "1/1", "old-root", deep, ""], SYNC_TARGET, verdictOf(SYNC_TARGET, JSON.parse(readFileSync(picked.get(SYNC_TARGET), "utf8")), HEAD), HEAD, RUN);
   const levels = (chainRow[9].match(/ Previously: /g) || []).length;
   const chained = levels === 1 && /history of this file/.test(chainRow[9]) && chainRow[9].includes("oldest claim.");
-  console.log("CONTROL nested_history caught=" + chained + " levels=" + levels);
-  if (chained) caught++;
+  control("nested_history", chained, " levels=" + levels);
   // The seventh falsification asks the note column the question a live lane actually poses: score a row, then score
   // it again from the same artifact, and require the second write to be byte-identical. A pass that pushes its own
   // sentence into the history slot erases the superseded claim - which for this unit was the whole finding, the
@@ -467,8 +474,7 @@ if (CONTROL) {
   const once = buildRow([SYNC_TARGET, "VERIFIED", "1", "0", "1+0-1", "old", "1/1", "1/1", "old-root", "earlier claim on a head nobody can reach", ""], SYNC_TARGET, v0, HEAD, RUN);
   const twice = buildRow(once, SYNC_TARGET, v0, HEAD, RUN);
   const noEcho = once.join("\t") === twice.join("\t") && twice[9].includes("earlier claim on a head nobody can reach");
-  console.log("CONTROL rescoring_echo caught=" + noEcho + " (a re-score that echoes itself and drops the older claim escapes)");
-  if (noEcho) caught++;
+  control("rescoring_echo", noEcho, " (a re-score that echoes itself and drops the older claim escapes)");
   rmSync(scratch, { recursive: true, force: true });
   // The eighth falsification is aimed at the row, not the report: a red scenario whose error is a stack trace has
   // to come out as ONE physical line. HS-012 learned this by breaking the register, and the census guard that
@@ -484,10 +490,12 @@ if (CONTROL) {
   const stackRow = buildRow([SYNC_TARGET, "PARTIAL", "0", "1", "0+1-1", "old", "1/1", "1/1", "old-root", "", ""], SYNC_TARGET, verdictOf(SYNC_TARGET, stacky, HEAD), HEAD, RUN);
   const stackCells = stackRow.join("\t");
   const oneLineRow = stackCells.split("\n").length === 1 && stackRow[10].includes(" | at assert");
-  console.log("CONTROL multiline_cell caught=" + oneLineRow + " lines=" + stackCells.split("\n").length);
-  if (oneLineRow) caught++;
-  console.log(caught === mutants.length + 4 ? "CONTROL PASS: all " + (mutants.length + 4) + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (mutants.length + 4 - caught));
-  process.exit(caught === mutants.length + 3 ? 0 : 1);
+  control("multiline_cell", oneLineRow, " lines=" + stackCells.split("\n").length);
+  // The sentence and the exit now read the same variable, and `planted >= 8` is the floor HS-012's drift needed:
+  // a control that lost a falsification fails with its real tally instead of passing on seven of seven.
+  const complete = planted >= 8 && caught === planted;
+  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 8 planted)");
+  process.exit(complete ? 0 : 1);
 }
 
 for (const r of rows) {

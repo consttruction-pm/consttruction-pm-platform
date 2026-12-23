@@ -36,15 +36,27 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4377";
+// HS-013: no localhost default. The witness workflow exports no CUBI_PREVIEW_URL, so this file resolved port 4377,
+// launched Chrome against it, polled /preview/health into nothing and died before S1 - the shape
+// tests/test_witness_ci_boot_contract.py is written around, and the reason its register row could not be scored
+// from CI. With an empty target ensurePreview boots a managed preview on a free port against its own temp sqlite,
+// which is what the harness always said it wanted in its own Usage block. A developer who exports
+// CUBI_PREVIEW_URL still attaches to their own server, and then nothing here is booted or stopped.
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
 const projectId = process.env.CUBI_PREVIEW_PROJECT || "preview-rps-01";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-11";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const outDir = join(artifactsDir, "remote-exchange-v26");
 const evidenceDir = join(artifactsDir, "..", "..", "..", "..", "docs", "workspace", "evidence", `util-002c-remote-exchange-${evidenceDate}`);
+// `outDir` is the directory the CI verdict step reads. `evidenceDir` is the committed copy that the run its name
+// dates produced, and a CI walk runs inside a checkout where that file is tracked - writing it there would
+// overwrite dated evidence with today's numbers, so it is gated rather than deleted.
+const writesCommittedEvidence = process.env.CI !== "true" && process.env.CI !== "1";
 mkdirSync(outDir, { recursive: true });
-mkdirSync(evidenceDir, { recursive: true });
+if (writesCommittedEvidence) mkdirSync(evidenceDir, { recursive: true });
 
 const ROUTE_MARK = "/p6/remote-exchange";
 const DIALOG = "[data-remote-exchange-dialog]";
@@ -147,9 +159,11 @@ async function capture(page, name) {
   });
   const bytes = Buffer.from(result.data, "base64");
   writeFileSync(join(outDir, `${name}.png`), bytes);
-  try {
-    writeFileSync(join(evidenceDir, `${name}.png`), bytes);
-  } catch { /* the browser copy is still the artifact */ }
+  if (writesCommittedEvidence) {
+    try {
+      writeFileSync(join(evidenceDir, `${name}.png`), bytes);
+    } catch { /* the browser copy is still the artifact */ }
+  }
   const md5 = createHash("md5").update(bytes).digest("hex");
   if (screenshots.some((shot) => shot.md5 === md5)) {
     console.log(`  WARNING ${name}.png is byte-identical to an earlier frame (${md5})`);
@@ -484,6 +498,12 @@ async function loginAs(page, role) {
 }
 
 async function main() {
+  // The boot comes first: the health poll below is the first request in this file that needs a runtime, and in CI
+  // there was none. report.url is filled at module scope, before any address is known, so it is refreshed here.
+  witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
+  report.url = baseUrl;
+  report.previewBooted = witness.runtime ? "managed" : "attached";
   const health = await waitForHttp(`${baseUrl}/preview/health`, 40000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
   const chrome = await launchChrome();
@@ -1172,35 +1192,62 @@ async function main() {
   report.finishedAt = new Date().toISOString();
   writeReports();
   console.log(JSON.stringify({ ...report, scenarios: scenarios.map((entry) => `${entry.id}:${entry.status}`) }, null, 2));
-  // A passed run has to leave the machine. The CDP sockets are handles on the event loop, so a run that
-  // only fired chrome.stop() without them stayed alive with its browser attached and every gate queued
-  // behind it waited forever; the failure path was the one that always exited.
-  harness.page?.cdp?.close();
-  harness.chrome?.cdp?.close();
-  await chrome.stop();
 }
 
 /** One copy next to the browser artifacts, one in the committed evidence directory. */
 function writeReports() {
   const json = JSON.stringify(report, null, 2);
   writeFileSync(join(outDir, "report.json"), json);
+  if (!writesCommittedEvidence) return;
   try {
     writeFileSync(join(evidenceDir, "remote-exchange-v26.json"), json);
   } catch { /* the artifacts copy is still on disk */ }
 }
 
-main().catch(async (error) => {
+/**
+ * HS-013: one teardown for every exit path, in the order the witness guards score.
+ *
+ * Before this, the runtime was stopped only where main() reached its own last lines, the report was serialised
+ * before any of that, and the module-level catch wrote an unstamped JSON - so a CI walk that threw left the runner
+ * holding the port it booted, and a walk that finished left an artifact the verdict step refuses with
+ * `status_absent`. Wrapping main rather than re-indenting its 640 walked lines keeps the diff to the teardown.
+ * The CDP sockets stay closed first because they are handles on the event loop: a run that released the preview but
+ * kept the browser attached never exited, which is the bug the old success tail was written for.
+ */
+async function witnessRun() {
   try {
+    await main();
+  } catch (error) {
+    const fatal = String(error && error.stack ? error.stack : error);
+    report.error = error instanceof Error ? error.message : String(error);
+    report.fatal = fatal;
+    report.abortedAt = new Date().toISOString();
+    // HS-007's crash record: a fatal raised outside a scored leg has to reach the list the stamp scores, or the
+    // artifact of a run that never finished reads `status: passed`. Only when no leg already failed, so an
+    // ordinary red walk keeps its own scenario count.
+    if (!scenarios.some((entry) => entry.status === "fail")) {
+      record("fatal", "the walk threw outside its recorded legs", "fail", { error: fatal });
+    }
+    console.error(error);
+    process.exitCode = 1;
+  } finally {
     harness.page?.cdp?.close();
     harness.chrome?.cdp?.close();
-    await harness.chrome?.stop?.();
-  } catch { /* cleanup must not hide the real error */ }
-  report.error = error instanceof Error ? error.message : String(error);
-  report.scenarios = scenarios;
-  report.abortedAt = new Date().toISOString();
-  try {
-    writeReports();
-  } catch { /* best effort */ }
-  console.error(error);
+    // Released before anything is serialised, and after the last call that needs the preview: a write that threw
+    // between these lines would leave the runner holding the port it booted, which is the ordering
+    // apps/web/e2e/witness-boot.test.mjs refuses a seventh of.
+    if (witness?.stop) await witness.stop();
+    stampWitnessReport(report, scenarios);
+    try {
+      writeReports();
+    } catch { /* the stamp is on the object; a full disk is not this unit's defect */ }
+    if (harness.chrome?.stop) await harness.chrome.stop().catch(() => {});
+  }
+}
+
+// The paths that never reach main()'s teardown - a boot whose health check throws, a Chrome that will not start -
+// are covered by that same finally, because witnessRun owns it. Nothing runs after the walk but this.
+witnessRun().catch((error) => {
+  console.error(String(error && error.stack ? error.stack : error));
   process.exitCode = 1;
 });
