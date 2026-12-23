@@ -11434,3 +11434,182 @@ StatusContext rows read deployment-failed and gate nothing, `Vercel – cubi-web
 this line's boot contract is scored against, and it read success. The witness branch was deleted from the
 remote once these proofs were in hand, and this booking rides its own follow-up PR, as rows 89-93 booked
 theirs.
+
+## 2026-12-23 — the Admin Categories dialog is walked in Chromium, and two seams it exposed are fixed
+
+**What this row witnesses.** §5 of G57530-01 (printed pp. 43-51) had routes and a client and no witness:
+`tests/test_admin_categories_v26.py` drove the handlers and `apps/web/src/workspace-administration.ts`
+rendered the tab, but nobody had pressed the panel's own Add, Rename, Shift Up, Shift Right or Delete in a
+browser. `apps/web/e2e/admin-categories-v26.mjs` (1,469 LF lines, contract `cubi-admin-categories-v26.v1`)
+opens Admin > Admin Categories in Chromium and walks the nine things §5 tells an operator to do there: the
+ten-tab strip, a Baseline Type added through the dialog's own form, the Shift Up Tip, the Risk Categories
+nest and its cascading delete, the in-use Unit of Measure, the four Notebook view columns, the WBS rename, a
+rename that loses its revision race, and the search filter that shares one sentence with an empty category.
+Claims about *which verb the panel chose* are read off the wire (CDP `Network.requestWillBeSent` /
+`Network.responseReceived` fill `netWrites` and `netReads`, and every request this harness issues itself is
+tagged `X-CUBI-Witness: row95` and filtered out), and each read and write carries one `eventSeq`, because
+"the reload that follows this write" is a different question from "any reload new since the last read" — the
+first is a fact about the application, the second is a race. The finished artifact publishes the capture at
+the point the walk ends: 20 of its 22 recorded writes are the panel's own (nine POST adds, two POST moves,
+four DELETEs, three PATCHes, two preferences PUTs) against 184 reads, 35 of them on the two administration
+routes this row reasons about. `tests/test_admin_categories_v26_wire.py` (631 LF lines, 16 legs) drives the
+same routes one layer lower against `open_preview_runtime`, each leg on its own throwaway database. This row
+is not test-only on the instrument side: the walk found two seams where the served page and the served reply
+disagreed, and both are fixed in `src/` here.
+
+**Help authority, and where Help is silent.** Every page cited is a printed page of G57530-01 read with
+`py -3 tools/help_pdf_lookup.py page <N> --doc administration-v26`, the supported reader named by
+`docs/reference/help/README.md`. p. 43 opens the dialog ("Choose Admin, Admin Categories") and owns the
+Add/Edit/Delete Categories privilege, catalogue p. 61 `global.add_edit_delete_categories`
+(`administration_api.py:96`); p. 44 gives Baseline Types its Add, its "Click Yes" delete and the Tip "To
+change the order in which … categories are listed, select the … click Shift Up or Shift Down"; p. 45 says
+the WBS tab "displays the current name of the WBS category, for example Project Phase" and "(This name will
+appear in the associated tab on the left side of this dialog box)", with the Note that "values and value
+assignments do not change"; pp. 46-48 repeat the double-click rename and the same Tip for Document
+Categories and Document Status; p. 49 gives the four Shift commands and the Note "Deleting a risk category
+deletes all children and their assignments"; p. 50's step 4 marks "the checkbox in the appropriate column"
+for EPS, Project, WBS and Activity; pp. 50-51 name Unit Abbreviation and Unit Name and print the in-use
+prompt with its own "Click Yes". The WBS rename additionally needs catalogue p. 66
+`global.edit_admin_preferences`, because it is a preferences write rather than a dictionary write
+(`workspace-administration.ts:1717-1729`).
+
+Six readings are booked rather than smoothed. First, Help's "Click Yes" is never a modal on this surface:
+the walk enables the CDP `Page` domain and records every `Page.javascriptDialogOpening`, and the capture is
+empty across all nine scenarios; the confirmation is a paragraph inside the tab (`data-admin-cat-confirm`,
+`workspace-administration.ts:6319-6330`) raised from the grid the panel already holds (7332-7346), so only
+the two cases §5 flags — p. 49's children and p. 51's in-use unit — stop at all, and every other Delete is a
+single click. Second, Help renames by double-clicking the row; the served dialog offers a Rename button and
+locks the identity field. Third, the rename re-sends the whole entry — `parent_entry_id` and the view
+columns included (`:1466-1475`) — because the service rebuilds the row from the payload, so a notebook
+checkbox and a label share one revision. Fourth, the Admin, Categories command does not land on Categories:
+`main.ts:3862-3918` maps the command to `pendingAdminTab="dictionaries"`, so §5's opening sentence costs the
+operator one extra click, which is why scenario 01's title says "one click past the menu's own tab". Fifth,
+the tab renders one sentence for two states: `:6294` prints "This category has no values yet." both when a
+category is empty and when a search matches nothing, so an over-strict filter is silent. Sixth, Help is
+silent on the whole concurrency and ordering half — no page says what a Shift Up costs, what a refused
+rename reloads, or that a reply must name the contract it answers — so those findings below are booked as
+product facts, not as conformance results.
+
+**What lands.** Seven paths on one branch, two of them product code. `apps/web/e2e/admin-categories-v26.mjs`
+(new, 1,469 lines) and `tests/test_admin_categories_v26_wire.py` (new, 631 lines) are the instruments; a
+row-95 guard section of four tests is appended to `apps/web/e2e/harness-selectors.test.mjs` (1,758 → 1,996
+lines); this register and one appended suite-ledger row are the bookings. The product halves are small and
+both belong to the categories wire: `src/construction_pm/administration_api.py` (+17) stamps
+`contract_version` on every row of a dictionary grid reply, and
+`src/construction_pm/administration_application.py` (+8) stamps `has_references` on the tab that the same
+reply carries. Nothing in `apps/web/src` moves — the client was already asking for both facts.
+
+**What the served dialog read.** Locally 9 pass / 0 fail in Chromium against a preview booted on a free
+port, captured 2026-12-23T09:43:49.826Z and finished 09:45:13.589Z, with `gitHead` and `testedCodeSha` both
+``ca643b82c``. 01: the command paints the strip the ten codes §5 names — `baseline_type` through
+`issue_type` — with `baseline_type` selected and a count strip of "0 values", and the WBS tab titled
+"Project Phase" from the preference rather than a fixed label; where the window actually lands is measured,
+not asserted (`landBeats`, `mountCount`, `holdBeats`), because the remount race is real and the only honest
+claim is that the tab the body reports is one its own strip offers and marks selected. 02: the form's own
+Add mints `cat-`-prefixed idempotency key, sends POST with
+`attributes, dictionary_code, entry_id, is_active, label, parent_entry_id, sequence`, answers "Category
+value saved.", and the row appears at Revision 1 — and the raw grid reply the panel parsed is read beside
+it, naming the contract on the envelope and on each of its rows. That second half is finding one:
+`dictionary_grid` stamped the envelope only, while `parseDictionaryEntry` refuses an unstamped row
+(`workspace-administration.ts:1122-1125, 1618-1644`), so any category holding a value collapsed to "Admin
+Categories are not available (INVALID_ADMIN_CATEGORY_GRID)" beside a successful save sentence. 03: a second
+Add followed by Shift Up reorders the grid and the panel reloads it; both rows answer the next revision,
+because the resequence changes both numbers. 04: `risk_category` is the one tab with hierarchy, a fresh row
+starts at `padding-inline-start:0px` and offers `up,down,right,left`, nesting moves it to 14px and the
+parent reports `data-children="1"`; deleting the parent raises the in-tab prompt naming the value, No writes
+nothing, Yes sends `cascade_children: true` and the children follow. 05: the Units tab's grid reply is read
+twice — the row attribute and the painted cell — because the attribute is on every row whatever the header
+does; that is finding two, and it is why the assertion is on `inUseColumn`, measured "1", with every other
+row's cell empty. `category_tabs` published `has_references` (`administration_application.py:945`) and
+`dictionary_grid` answered the catalogue copy without it (:1616), while the panel prefers the grid's tab
+over the strip's entry (`:6252`) and switches both the "In use" header and its cell on that flag (:6261,
+:6289) — measured before the fix as headers `["Unit Abbreviation", "Unit Name", "Revision", ""]` beside a
+row whose `data-refs` read "1". On the shipped head the same probe reads
+`["Unit Abbreviation", "Unit Name", "In use", "Revision", ""]`, so the header, the cell and the cell count
+agree. A minted material resource makes p. 51's "in use" true; the prompt appears, nothing reaches the
+server before the answer, Yes sends `confirm_in_use: true`, the notice says the unit was detached, the
+resource keeps existing with a blank unit, and the walk deletes the resource it minted. 06: the notebook row
+carries exactly `eps,project,wbs,activity`, and so does the value form before the row exists (p. 50 step 4);
+ticking one column is one PATCH that re-sends the whole entry with the box's own revision. 07: renaming the
+WBS category writes `/administration/preferences` — not a dictionary write — the tab's own label follows the
+new name, the values keep their `entry_id` order, and the preference is read back and restored to "Project
+Phase" before the scenario closes. 08: Rename opens the form with the identity field readonly and seeded to
+the stored id, the submit is a PATCH that omits `entry_id` and carries `expected_revision`,
+`parent_entry_id` and `attributes`; a harness-side writer that spends the revision first produces exactly
+one 409 `ADMIN_DICTIONARY_REVISION_CONFLICT`, the panel prints "The value was not saved…" beside it, drops
+out of edit mode, reloads, and shows the *other* writer's label — the refused text is what disappears. 09:
+the search field issues its own `?search=` request, the count strip follows the filter, a filter that
+matches nothing paints the same "no values yet" sentence an empty category paints, and the two unreferenced
+deletes go through with one click and no prompt at all. Then every value the walk created is removed through
+the same routes and read back tab by tab, so the dialog is left as the opening found it: ten mints in the
+artifact's ledger (nine category values plus the material resource p. 51 needs), `createdDuringRun` empty,
+the six touched tabs reading back clean, and the project audit trail closing on `created, deleted, updated`.
+
+**What the composition read.** All sixteen legs run over WSGI against `open_preview_runtime`, one throwaway
+database each. Re-run beside the ten handler legs `tests/test_admin_categories_v26.py` already carried, the
+pair answers 26 passed in 308.69 s on ``3e60a71ae``; the one commit since touches only the walk's own
+`.mjs`, not the sources these legs drive. The tabs answer carries every flag the dialog switches on, and the
+grid answer names the keys the row parser reads — including the per-row `contract_version` that finding one
+spends itself on, and the `has_references` that finding two does. Idempotency is witnessed in both
+directions: the header replays the first write byte for byte at the same revision, and one key cannot carry
+two different values. The route refuses a write that names no revision, a revision that is not digits, and a
+revision that is a boolean, before the service runs. An unknown tab code is refused on every verb; a
+direction outside the four §5 names, and a nest request on a flat tab, are refused by code; a parent chain
+deeper than the store allows is refused rather than truncated. The reorder cost leg now shows both shapes —
+a fixture where two values share the number 1 and only the sibling is spent, and the served shape where
+three values numbered 1..3 swap and both renumbered rows answer the next revision while the untouched row
+does not move. A search answer narrows the rows and keeps the tab. The single-entry read refuses to invent
+the reference flag the grid owns.
+
+**Static instruments.** Four tests were appended to `apps/web/e2e/harness-selectors.test.mjs`: the witness
+selects only attributes the served dialog paints, its instruments compare only codes the shipped services
+still publish, the sentences and fields the driver depends on are still the Categories tab's own, and its
+measured findings still belong to the sources that decide them. Because the guard reads the harness's own
+selector strings, it also catches the walk drifting: the empty-state pin is the literal stem "no values
+yet", which is the sentence `:6294` renders for both empty and unmatched states, and a walk that paraphrases
+it loses its own proof. 50 pass / 0 fail on the shipped head, `node --test e2e/witness-boot.test.mjs`
+answers 12 pass / 0 fail, and the HS-007 census answers 27 passed with this row's ledger line present
+against 26 passed / 1 failed without it - the single failure naming exactly `admin-categories-v26`, which
+is the pairing that makes a register row and a harness the same claim.
+
+**CI witness.** One dispatch of `.github/workflows/line5-browser-witness.yml` scores this row, with
+`harness=admin-categories-v26.mjs`, the workflow read from `main` and the tested commit passed as the `sha`
+input, so no CI file rides on this branch. Run `51300611582` (plan job `158474448938`, witness job
+`158474784003`) went against `ca643b82cb8f21009da1820acd258b3534995d07` - the instrument head, carrying
+every byte of `src/`, `tests/` and `apps/web/` this row walks - and printed the nine `PASS` lines this row
+read locally, naming the same nine titles, then
+`FILE admin-categories-v26/witness.json verdict=GREEN status=passed scenarios=9 pass=9 fail=0
+gitHead=ca643b82c testedCodeSha=ca643b82c capturedAt=2026-12-23T09:43:51.701Z`
+and `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=ca643b82c`. Two dispatches sit either side of it
+and belong in the booking rather than in the noise. `51287934522` (witness job `158431932089`) came back on
+`3363fbc8d` with `verdict=RED status=failed scenarios=4 pass=2 fail=2`, and the leg that stopped the walk
+was scenario 03's `the moved value answered revision 2` - a claim this row had written from a wire fixture
+rather than from the move implementation. CI reproduced it where the local run had merely been flaky about
+it, which is the whole argument for a runner witness. The assertion that ships is the measured one:
+`_resequence_categories` renumbers the level, so both rows a swap touches answer a new revision, and the
+walk reports `movedRevision 2 / displacedRevision 2`. `51297910837` (`7b0e08ccd`) and `51298892878`
+(`3e60a71ae`) then went GREEN on the arrival-order settling and the report fixes, so the ordering work is
+certified under runner timing and not only on this workstation. The gap between the certified head and the
+head this row ships on is `git diff --name-only ca643b82c HEAD` - this register and this suite ledger,
+nothing under `src/`, `apps/web/src`, `tests/` or `apps/web/e2e` - and the instrument blobs are the same at
+both: `e3b82950e` on the harness, `0b5fd0c33` on the Python witness, `4f17ec9e6` on the selector guards, so
+the certificate travels with the bytes rather than with the commit. One detail rows 92-94 left holds again:
+the `harness` input must carry the `.mjs` extension, because the plan step tests the file with
+`git cat-file -e "${TARGET}:apps/web/e2e/${n}"`.
+
+**Limits.** Test-only: anonymous reads and preview sessions only, no production writes, no platform-owner
+session, no secrets. Every write is the served "Project administrator" persona, whose coarse role carries
+both privilege boxes (§8 pp. 61, 66); no scenario needs a box the persona lacks, so the refusal paths of
+§5's privilege gates stay unmeasured on the browser side and are witnessed only at the route layer. The two
+product fixes are scoped to the categories wire and to the two replies the tab reads: roughly twenty other
+client parsers impose the same per-row contract rule on other administration replies, and none of them was
+audited here — this row proves the seam for the grid it walked, not for the family. The landing race in
+`main.ts:913-934, 8183-8234` is measured and worked around, not fixed: the walk records how many beats it
+spent holding the window on the Categories tab and says nothing about why a shell render drops it. The
+double-click rename (p. 45's gesture) is not witnessed because the served dialog has no double-click path,
+so the finding is about the product's choice, not about equivalence. `revision` is asserted where a write
+should cost one and where a refusal should not; `expected_revision` remains optional in the route, so a
+client that omits it is not protected by anything in this row. The register's
+`docs/qa/v26-help-parity-audit/` directory gains no row here for the reason rows 86-94 gave. The TSV is
+scored by append-only edit of this line's own row (`admin-categories-v26`), never by touching another
+harness's row.
