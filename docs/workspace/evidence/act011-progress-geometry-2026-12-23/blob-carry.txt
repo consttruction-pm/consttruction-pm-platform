@@ -41,18 +41,22 @@ Booking instrument: docs/qa/tools/v26-help-parity-audit/scenario-register-row-sy
 this unit added `activity-gantt-overlays-v26` to. Control mode on both inputs refused all 8 planted
 falsifications (`CONTROL PASS: all 8 planted falsifications were refused`).
 
-== the two booking commits on top of the witnessed heads, measured the same way ==
+== what sits on top of the witnessed heads, and how far it carries ==
 
-  9d0e2e3db docs(qa): book the two rows + write this bundle       (register, matrix row, evidence)
+  9d0e2e3db docs(qa): book the two rows, write this bundle          (register, matrix row, evidence)
   88967d9ea docs(evidence): take the bundle out of line-ending conversion
-  HEAD = 88967d9ea30b47d2dd918c84366dfaa38033ad2c
+  0d06b61f7 docs(evidence): record the carry measured below
+  770849663 docs(evidence): drop a duplicate copy of the voided 51301376724 report
 
-  git diff --name-only 5e52a627f..HEAD -- apps/web/ tests/  ->  empty (documentation only)
+Every one of these is documentation. That is stated rather than asserted, and the way to check it is
+path-shaped rather than sha-shaped so it stays true at whatever tip this pull request lands on:
+
+  git diff --name-only 5e52a627f..HEAD -- apps/web/ tests/   ->  empty
   overlays read set: 12 of 12 paths byte-identical between 5e52a627f and HEAD
   baseline read set: 11 of 11 paths byte-identical between 38d3f4400 and HEAD
       (the twelfth is apps/web/e2e/activity-gantt-overlays-v26.mjs, which the baseline harness
        neither boots nor imports; it is the one file the leg-08 rename commit changed)
 
-So neither certificate was carried on a reading of the changelog: the tree the two green runs executed is
-the tree this PR lands, path for path.
-
+Measured on the tip as of 770849663 and re-measurable on any later docs commit with the four commands
+above. Neither certificate is carried on a reading of the changelog: the tree the two green runs
+executed is the tree this PR lands, path for path.
