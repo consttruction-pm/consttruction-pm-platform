@@ -400,6 +400,10 @@ async function saveAdminForm(page, selector) {
     // administration has answered, the window node's data-admin-tab (:7465) exists in every
     // state - and the gap between them is exactly where the carry has to hold.
     window.__awnBodies = [];
+    // The sequence above collapses repeats on purpose; this tally does not, because a repaint that
+    // re-adds a body under the same tab is invisible in the sequence and is exactly the paint the
+    // claim "the tab held through every mount" has to count.
+    window.__awnPaints = 0;
     const read = (records) => {
       const node = document.querySelector("[data-administration-page] [data-admin-notice]");
       const text = (node?.textContent ?? "").replace(/\\s+/g, " ").trim();
@@ -420,6 +424,7 @@ async function saveAdminForm(page, selector) {
             ...windows.map((w) => "host:" + (w.dataset.adminTab ?? "window-without-tab")),
             ...bodies.map((b) => "body:" + (b.dataset.adminActiveTab ?? "body-without-tab")),
           ];
+          window.__awnPaints += marks.length;
           for (const mark of marks) {
             if (window.__awnBodies[window.__awnBodies.length - 1] !== mark) window.__awnBodies.push(mark);
           }
@@ -462,6 +467,7 @@ async function saveAdminForm(page, selector) {
         form: Boolean(body?.querySelector(${JSON.stringify(selector)})),
         notices: window.__awnNotices ?? [],
         bodies: window.__awnBodies ?? [],
+        paints: window.__awnPaints ?? 0,
         error: text(host?.querySelector('[data-admin-application-error]')),
         painting: text(body?.querySelector('.cp-calendar-empty')),
         paintedMeta: text(host?.querySelector('[data-admin-application-preferences-meta]')),
@@ -485,6 +491,7 @@ async function saveAdminForm(page, selector) {
   return {
     notices: settled.notices,
     activeTab: settled.tab,
+    paintedPaints: settled.paints,
     paintedBodies: settled.bodies,
     tabHistory: history,
     paintedMeta: settled.paintedMeta,
@@ -750,6 +757,8 @@ async function main() {
       // mounted has to have held the organization's tab, none of them excluded.
       assert(saved.paintedBodies.length > 0,
         "the save remounted the window without the observer seeing a single paint");
+      assert(saved.paintedPaints >= saved.paintedBodies.length,
+        `the observer dropped more paints than it recorded: ${saved.paintedPaints} nodes seen, ${JSON.stringify(saved.paintedBodies)}`);
       assert(saved.paintedBodies.every((entry) => entry.split(":")[1] === "application-preferences"),
         `the rebuild moved the administrator off their tab along the way: ${JSON.stringify(saved.paintedBodies)}`);
       const repainted = await readSettledPaint(page, "the organization's form after the rebuild");
@@ -790,6 +799,7 @@ async function main() {
         typed: `decimals ${current} -> ${writtenDecimals}`,
         notices: saved.notices,
         bodiesAfterSave: saved.paintedBodies,
+        paintsAfterSave: saved.paintedPaints,
         tierAfterWrite: rowAfter.scope,
         revisionAfterWrite: rowAfter.revision,
         carriedTabAfterRebuild: saved.activeTab,
