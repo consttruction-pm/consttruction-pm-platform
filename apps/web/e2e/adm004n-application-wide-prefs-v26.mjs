@@ -64,11 +64,12 @@
  *     same shape found on the Industry tab), which re-reads the open tab on every repaint and remembers it
  *     across the gap where nothing is painted. ADM-004n's own half of that seam is `ADMIN_TAB_KEYS` (:875)
  *     learning `application-preferences`, without which the carrier refuses this tab.
- *   - what the walk can see is the window node's own `data-admin-tab` (workspace-administration.ts:7471),
- *     mirrored by `render()` before its loading branch. The body carries `data-admin-active-tab` only once
- *     administration has answered, and during the remount there is no `.cp-admin-body` in the document to read
- *     a tab off (run 19 measured `["window-without-tab", ...]`), so the sample is taken off the node that
- *     exists in every state - module memory is not a DOM fact, and a witness cannot read it.
+ *   - what the walk can see is the window node's own `data-admin-tab` (workspace-administration.ts:7471), mirrored by
+ *     `render()` before its loading branch. The body carries `data-admin-active-tab` only once administration has
+ *     answered, and during the remount there is no `.cp-admin-body` in the document to read a tab off - the mark the
+ *     observer files for a window node whose own `data-admin-tab` is unset is the literal `window-without-tab`, built
+ *     in the same expression that prefixes the host marks - which is why the sample is taken off the node that exists
+ *     in every state: module memory is not a DOM fact, and a witness cannot read it.
  *   - run 25 reddened this harness and not the product: the read taken right after `saveAdminForm`
  *     returned found no form at all (`app=false project=false`) on the assertion run 24 had passed, because
  *     the second of the two background reads above can resolve after the five quiet samples the settle loop
@@ -76,15 +77,18 @@
  *     while the observer's marks for the same save still name the organization's tab on every paint. Every
  *     post-interaction read now goes through `readSettledPaint`, which waits for *either* form before
  *     reading the same `paintedState`, and the reads that had to wait are counted in the report as
- *     `paintGapReads` so the gap stays a measurement rather than becoming something the instrument hides.
- *     Runs 26 and 27 each needed it once and run 28 not at all, which is the shape of an intermittent repaint
- *     rather than a fixed sequence: the walk asserts the tab the product carries, not the timing of its reads.
- *     The same reruns made a second blindness visible in the marks themselves. They collapse consecutive
- *     identical values, which is right for "which tabs did the window hold, in order" and blind for "how many
- *     paints said so": run 26 recorded a single body mark where run 28 recorded three, so the leg could not
- *     tell a save that never remounted the window from one that remounted it twice and carried the tab both
- *     times. The observer now tallies every tab-carrying node it saw added (`paintedPaints`, asserted against
- *     the length of the sequence it collapses) beside the sequence.
+ *     `paintGapReads` so the gap stays a measurement rather than becoming something the instrument hides. Runs 26, 27
+ *     and 29 each needed the settled read once, runs 28 and 30 and the booked walk not at all - every one of those
+ *     transcripts is in this unit's evidence bundle, so the census is repeatable - which is the shape of an
+ *     intermittent repaint rather than a fixed sequence: the walk asserts the tab the product carries, not the timing
+ *     of its reads. The reruns made a second blindness visible in the marks themselves. They collapse consecutive
+ *     identical values, which is right for "which tabs did the window hold, in order" and blind for "how many paints
+ *     said so": a save that never remounted the window and one that remounted it twice and carried the tab both times
+ *     print the same sequence, and no transcript from either run survives to show it. So the observer reports the
+ *     tally of tab-carrying nodes it saw added (`paintedPaints`, emitted as `paintsAfterSave` and asserted against
+ *     the length of the sequence it collapses before the scenario passes) beside the sequence: the booked walk
+ *     tallied 6 tab-carrying paints and collapsed them into three marks, which is the pair `count_marks.py` prints
+ *     out of the artifact.
  *   - arriving on the organization's tab reads its row (`ensureApplicationPreferences`,
  *     workspace-administration.ts:7548), and so does the Save's own re-read. Scenario 05 therefore opens the
  *     tab *before* the out-of-band write and asserts the painted guard equals the revision that write spends;
@@ -93,19 +97,23 @@
  *   - switching persona needs the session spent first: `/preview/login` answers a signed-in browser with the
  *     "You are signed in" card and no persona forms (src/construction_pm/preview/server.py:845-851), so
  *     scenario 06 POSTs `/preview/logout` and reloads, the sequence activity-udf-values-v26.mjs:96-104 uses.
- *   - run 28, the booked green walk on `9fd11a16c`, the head whose bundle it tested (`npm run build` runs
- *     first because `witness-boot.mjs` does not build, so the report's gitHead and testedCodeSha are the same
- *     commit): 19 tabs painted, no row at revision 0 behind a reply of 32 keys, one reserved PUT 0 -> 1 by
+ *   - the booked green walk is `witness_final.log` in `docs/workspace/evidence/adm004n-app-wide-window-2026-12-23`,
+ *     beside its artifact `witness_final.json` (`npm run build` runs first because `witness-boot.mjs` does not build,
+ *     so the report's gitHead and testedCodeSha are the same commit). The head sha is not copied into this comment on
+ *     purpose: the comment outlives every rebase, the artifact is rewritten by the pass that serves the tree, and a
+ *     sha quoted here would be a second home for a fact the first field of `witness.json` already carries - what it
+ *     measured: 19 tabs painted, no row at revision 0 behind a reply of 32 keys, one reserved PUT 0 -> 1 by
  *     `preview-admin`, the project's own guard still 0 while its General controls answered the organization's
- *     numbers, two tabs disagreeing on screen (`admin-decimals=1`, `admin-app-decimals=0`), one 409 on the
- *     wire recovering to revision 3, `menuForViewer: {trigger: false, command: false}` with read=200 and
- *     write=403, five reserved-path writes and one project write - each one a scenario's own - sixteen reserved
- *     reads, seventy-seven project reads, zero other writes, zero exceptions, zero console errors,
- *     noise `{claimed: 2, unclaimed: 0, unusedClaims: 0}`, `paintGapReads: 0`. Scenario 02's numbers are the
- *     interesting pair: six tab-carrying nodes added, collapsing to
- *     `["body:application-preferences", "host:application-preferences", "body:application-preferences"]` - the
- *     body answers on both repaints, the `host:` mark between them is the loading gap where only the window
- *     node knows the tab, and the tally is what proves the collapse was a dedupe rather than a quiet save.
+ *     numbers, two tabs disagreeing on screen (`admin-decimals=1`, `admin-app-decimals=0`), one 409 on the wire
+ *     recovering to revision 3, `menuForViewer: {trigger: false, command: false}` with read=200 and write=403.
+ *     Scenario 02's numbers are the interesting pair: 6 tab-carrying nodes added, collapsing to
+ *     `["body:application-preferences", "host:application-preferences", "body:application-preferences"]` - the body
+ *     answers on both repaints, the `host:` mark between them is the loading gap where only the window node knows the
+ *     tab, and the tally is what proves the collapse was a dedupe rather than a quiet save. The wire census is
+ *     deliberately not restated here either: read and write counts per path, exceptions, console errors,
+ *     `noiseAttribution` and `paintGapReads` are printed by the run into that artifact, and `count_marks.py` in the
+ *     same directory reads them back out of it, so the numbers have one home a reviewer can open instead of two that
+ *     can disagree.
  *
  * Run: cd apps/web && CUBI_CHROME_NO_SANDBOX=1 PYTHONPATH=../../src node e2e/adm004n-application-wide-prefs-v26.mjs
  *      (or CUBI_PREVIEW_URL=http://127.0.0.1:4193 to attach to an already-served preview)
