@@ -11601,10 +11601,11 @@ walk reports `movedRevision 2 / displacedRevision 2`. `51297910837` ( `7b0e08ccd
 `3e60a71ae`) then went GREEN on the arrival-order settling and the report fixes, and `51303107378` (
 `a1f40565d`) went GREEN across the first merge of main, so the ordering work and the merged composition
 are certified under runner timing and not only on this workstation. The gap between the certified head and
-the head this row ships on is `git diff --name-only 9d15e86dc HEAD` - this register and this suite ledger,
-nothing under `src/`, `apps/web/src`, `tests/` or `apps/web/e2e` - and the instrument blobs are the same
-at both: `231303560` on the harness, `0b5fd0c33` on the Python witness, `4f17ec9e6` on the selector
-guards, so the certificate travels with the bytes rather than with the commit. One detail rows 92-94 left
+the head this row ships on is docs alone - this register, this suite ledger, and main's own `32d57dcb7`
+and `0aa8d2feb` roadmap and identity commits merged over them - and nothing under `src/`, `apps/web/src`,
+`tests/` or `apps/web/e2e` moves, so the instrument blobs are the same at both: `231303560` on the
+harness, `0b5fd0c33` on the Python witness, `4f17ec9e6` on the selector guards, and the certificate
+travels with the bytes rather than with the commit. One detail rows 92-94 left
 holds again: the `harness` input must carry the `.mjs` extension, because the plan step tests the file
 with `git cat-file -e "${TARGET}:apps/web/e2e/${n}"`.
 
