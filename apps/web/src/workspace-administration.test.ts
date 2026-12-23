@@ -9722,8 +9722,8 @@ test("every tab the dialog paints is one the shell can carry across a rebuild", 
 test("the repaint that rebuilds the window recaptures the tab it is about to lose", () => {
   // The census above proves the shell is willing to carry the organization's tab. It cannot prove the carry
   // survives two rebuilds: `renderApp` builds a fresh empty host for the window on every render
-  // (workspace-view.ts:5654), the mount spends `pendingAdminTab` and clears it (main.ts:8209), and a
-  // preferences write queues two independent background reads (main.ts:8189, :8203) that each repaint the
+  // (workspace-view.ts:5654), the mount spends `pendingAdminTab` and clears it (main.ts:8251), and a
+  // preferences write queues two independent background reads (main.ts:8231, :8245) that each repaint the
   // workspace through `renderAppPreservingDrafts`. Measured in the served browser, the first repaint reopened
   // the window on the administrator's tab and the second dropped them to Preferences with their confirmation
   // line gone (apps/web/e2e/adm004n-application-wide-prefs-v26.mjs scenario 02, run 18, bodies

@@ -50,19 +50,19 @@
  *     personas (D:/Temp/adm004n/persona_probe.py): `viewer` gets menu=false, read=200 with a tier, and
  *     write=403 ADMIN_PERMISSION_DENIED - the only combination that shows both printed halves in one session.
  *   - saving either row runs `onPreferencesSaved`, which re-renders the workspace and remounts this window
- *     (apps/web/src/main.ts:8160-8207) with the tab the administrator was on handed back as `initialTab`, if
+ *     (apps/web/src/main.ts:8204-8251) with the tab the administrator was on handed back as `initialTab`, if
  *     that tab is in `ADMIN_TAB_KEYS` (:867). The carried tab is therefore observable, and a key missing from
  *     that set shows up here as the dialog falling back to Preferences after its own Save.
  *   - a preferences write repaints TWICE: the same save queues `loadActiveActivityDurationDefault`
- *     (main.ts:8560) and `loadActiveOnlineHelpPreference` (:8634), and each one goes through
- *     `renderAppPreservingDrafts` (:2527), which rebuilds the window node (workspace-view.ts:5654) while the
- *     mount spends `pendingAdminTab` and clears it (:8207). Measured on run 18, before the repair: the paint
+ *     (main.ts:8604) and `loadActiveOnlineHelpPreference` (:8678), and each one goes through
+ *     `renderAppPreservingDrafts` (:2533), which rebuilds the window node (workspace-view.ts:5654) while the
+ *     mount spends `pendingAdminTab` and clears it (:8251). Measured on run 18, before the repair: the paint
  *     sequence after the organization's Save was `["application-preferences", "preferences"]` - the hand-off
  *     carried the tab once and the second repaint dropped it. That is why scenario 02 asserts the whole
  *     observed sequence rather than only the end state. The answer the tree carries is now one carrier:
- *     `renderAppPreservingDrafts` asks `preserveAdminTabAcrossRender` (:2550, landed on main by #2748 for the
+ *     `renderAppPreservingDrafts` asks `preserveAdminTabAcrossRender` (:2556, landed on main by #2748 for the
  *     same shape found on the Industry tab), which re-reads the open tab on every repaint and remembers it
- *     across the gap where nothing is painted. ADM-004n's own half of that seam is `ADMIN_TAB_KEYS` (:867)
+ *     across the gap where nothing is painted. ADM-004n's own half of that seam is `ADMIN_TAB_KEYS` (:873)
  *     learning `application-preferences`, without which the carrier refuses this tab.
  *   - what the walk can see is the window node's own `data-admin-tab` (workspace-administration.ts:7465),
  *     mirrored by `render()` before its loading branch. The body carries `data-admin-active-tab` only once
