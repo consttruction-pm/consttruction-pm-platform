@@ -22,6 +22,7 @@ from .ai_action_bid_tools import build_bid_dependencies
 from .ai_action_compliance_tools import build_compliance_dependencies
 from .ai_action_coaching_tools import build_coaching_dependencies
 from .ai_action_risk_tools import build_risk_dependencies
+from .ai_action_decision_tools import build_decision_dependencies
 from .ai_action_team_tools import build_team_dependencies
 from .ai_action_document_tools import DocumentToolDependencies
 from .ai_action_audit_tools import AuditToolDependencies
@@ -47,6 +48,7 @@ from .cost_api import CostAPI
 from .cost_application import CostApplicationService
 from .cost_persistence import SQLiteCostStore
 from .enterprise_task_sqlite_repository import SQLiteEnterpriseTaskRepository
+from .enterprise_workbench_http import EnterpriseWorkbenchStore
 from .form_builder_api import FormBuilderAPI
 from .form_builder_repository import SQLiteFormBuilderRepository
 from .gateway_audit_sqlite import SQLiteGatewayAuditSink
@@ -219,6 +221,17 @@ def main() -> None:
         budget_api=connector_budget_api,
         cost_api=connector_cost_api,
     )
+    # The approval-decision plane, on the database this connector was pointed at and the same
+    # transaction manager as its risk register, so a decision the assistant records is the row the
+    # workbench surface would have written. initialize() is correct here: unlike the deployed
+    # builder, this function runs with a real connection it owns.
+    connector_enterprise = EnterpriseWorkbenchStore(conn)
+    connector_enterprise.initialize()
+    connector_decisions = build_decision_dependencies(
+        enterprise_store=connector_enterprise,
+        authorization_policy=policy,
+        project_access=project_access,
+    )
     # Coaching is the one capability that does not read the engineer's project: it measures the
     # approved reference bundle and appends its own journal, so it needs the store on the
     # connection this connector was pointed at and nothing else.
@@ -318,6 +331,7 @@ def main() -> None:
         ),
         compliance=connector_compliance,
         risks=connector_risks,
+        decisions=connector_decisions,
         coaching=connector_coaching,
         bids=connector_bids,
         teams=connector_teams,
