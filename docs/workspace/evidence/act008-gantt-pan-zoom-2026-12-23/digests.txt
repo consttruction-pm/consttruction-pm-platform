@@ -1,0 +1,10 @@
+sha256 of every file in this bundle, taken on the tree this unit lands on:
+
+b649a6c0b1396d48e6ebd19df12e93622bf2e0f8c2db7f55b3ed31d150263032  .gitattributes
+9ca95f23e3d2d722566be44463fb0351be79872b27d9d656860ae2afc755595b  blob-carry.txt
+22fe542f0a0ac4b278b969112fd073ea4e447c0c2ce238739488299baaf4482d  measured-facts.txt
+3ce2447a4c1b6da288ff50fbb13bd6ef8c329782d93f5acd7acb444da1a76b60  witness-green-51232078813.json
+f8dc913f57916a4ecc0a8433bc781c2f08e9c4043709150dcb0ff7bfec8d0f44  witness-green-51241004036.json
+36610eadc2bcd72eb47d11a015aa854ba12cfe35a25a9b6bc1bdf07452134192  witness-green-51251704818.json
+994233edc465be455212b3f337e4ca8d715d0f7c6951c1ca21cb7ac54a3ce6e0  witness-red-51230784685.json
+3a8bdb952055eacd1c95fcd3e89559a1c55e4208fc3bfd3960b701effada34a7  witness.md

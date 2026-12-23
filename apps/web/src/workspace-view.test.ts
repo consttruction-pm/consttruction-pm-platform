@@ -22,6 +22,7 @@ import type { ProjectSummary } from "./session-api.js";
 import type { ScenarioMenuState, ScenarioSourceLink } from "./scenario-api.js";
 import { setCollapsedWbsIds } from "./workspace-wbs-display.js";
 import { DEFAULT_PAGE_SETUP } from "./workspace-page-setup.js";
+import { GANTT_CONTENT_WIDTH, GANTT_DAY_MS, GANTT_ZOOM_MAX } from "./workspace-gantt.js";
 import { PROJECT_REGISTER_COLUMNS_STORAGE_KEY } from "./project-register-columns.js";
 import type { FieldRegistry, LayoutDefinition } from "./p6-field-layout-foundation.js";
 
@@ -1245,6 +1246,86 @@ test("interactive Gantt board is exposed as a region instead of an image", () =>
   assert.doesNotMatch(container.innerHTML, /class="cp-gantt-board" role="img"/);
 });
 
+
+test("Help's timescale drags move the window and the width only", () => {
+  const base = {
+    ...createWorkspaceState(
+      { tenant_id: "tenant-1", project_id: "project-1", revision: 3 },
+      "en",
+    ),
+    activities: [{
+      id: "A-1", wbsId: "W-1", code: "01", name: "Foundation",
+      gantt: { start: "2026-09-01T00:00:00Z", finish: "2026-09-10T00:00:00Z", progressPercent: 25, critical: false },
+    }],
+    ganttScale: "day" as const,
+  };
+  const paint = (patch: { ganttPanDays?: number; ganttZoom?: number }): string => {
+    const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+    renderMainWorkspace(container as unknown as HTMLElement, { ...base, ...patch });
+    return container.innerHTML;
+  };
+  const tickDates = (markup: string): string[] =>
+    [...markup.matchAll(/data-gantt-tick="(\d{4}-\d{2}-\d{2})"/g)].map((match) => match[1] ?? "");
+  const windowOf = (markup: string): { start: string; end: string; days: number } => {
+    const match = /data-gantt-days="([\d.]+)" data-gantt-window-start="([^"]*)" data-gantt-window-end="([^"]*)"/.exec(markup);
+    if (!match) throw new Error("board carries no measured window");
+    return { days: Number(match[1]), start: match[2] ?? "", end: match[3] ?? "" };
+  };
+  // The bar is read out of its own box, so the assertion is arithmetic against
+  // the window the board publishes rather than a copied pixel figure.
+  const barBox = (markup: string): { left: number; width: number } => {
+    const match = /class="cp-gantt-bar cp-gantt-bar-task[^"]*"[^>]{0,400}?style="left:([-\d.]*)%;width:([-\d.]+)%/.exec(markup);
+    if (!match) throw new Error("task bar carries no box");
+    return { left: Number(match[1]), width: Number(match[2]) };
+  };
+  const contentWidth = (markup: string): number =>
+    Number(/--cp-gantt-content-width:(\d+)px/.exec(markup)?.[1] ?? Number.NaN);
+
+  const plain = paint({});
+  // Help's two gestures each have an owner row in the markup, so the affordance
+  // exists without a hover, and the board states the gesture it currently carries.
+  assert.match(plain, /class="cp-gantt-timescale-groups" data-timescale-group-unit="[a-z]+" data-gantt-axis-pan="/);
+  assert.match(plain, /class="cp-gantt-timescale-ticks" data-gantt-axis-stretch="true"/);
+  assert.match(plain, /data-gantt-pan-days="0" data-gantt-zoom="1"/);
+  const plainWindow = windowOf(plain);
+  const plainTicks = tickDates(plain);
+  assert.equal(plainWindow.start, "2026-09-01");
+  assert.equal(plainTicks.length >= 9, true, `expected a daily axis, got ${plainTicks.length} ticks`);
+  assert.deepEqual(barBox(plain), { left: 0, width: 100 });
+
+  // The major-unit drag: the printed dates and the drawn window move by exactly
+  // the dragged days, and the bar leaves the view because the window passed it,
+  // not because its stored dates changed.
+  const panned = paint({ ganttPanDays: -5 });
+  const pannedWindow = windowOf(panned);
+  assert.equal(pannedWindow.start, "2026-08-27");
+  assert.equal(pannedWindow.end, "2026-09-05");
+  assert.equal(pannedWindow.days, plainWindow.days);
+  assert.match(panned, /data-gantt-pan-days="-5"/);
+  const pannedTicks = tickDates(panned);
+  assert.equal(pannedTicks.length, plainTicks.length);
+  pannedTicks.forEach((date, index) => {
+    const shift = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${plainTicks[index]}T00:00:00Z`)) / GANTT_DAY_MS);
+    assert.equal(shift, -5, `tick ${index} moved ${shift} days`);
+  });
+  const expectedShift = (5 / plainWindow.days) * 100;
+  const box = barBox(panned);
+  assert.equal(Math.abs(box.left - barBox(plain).left - expectedShift) < 0.01, true, `pan moved the bar by ${box.left}%, expected ${expectedShift}`);
+  assert.equal(box.width < barBox(plain).width, true, "clipping a scrolled-past bar is the whole point of a pan");
+  // The same gesture in the other direction reaches the later dates instead.
+  assert.equal(windowOf(paint({ ganttPanDays: 4 })).start, "2026-09-05");
+
+  // The minor-unit drag buys width and nothing else: the axis still names the same
+  // dates and the bar keeps its percentages, so it is a stretch rather than a zoom level.
+  const stretched = paint({ ganttZoom: 2 });
+  assert.equal(contentWidth(plain), GANTT_CONTENT_WIDTH.day);
+  assert.equal(contentWidth(stretched), GANTT_CONTENT_WIDTH.day * 2);
+  assert.match(stretched, /data-gantt-zoom="2"/);
+  assert.deepEqual(tickDates(stretched), plainTicks);
+  assert.deepEqual(barBox(stretched), barBox(plain));
+  // Past the bound the board stops widening, so a wild drag cannot grow the page.
+  assert.equal(contentWidth(paint({ ganttZoom: 999 })), Math.round(GANTT_CONTENT_WIDTH.day * GANTT_ZOOM_MAX));
+});
 
 test("details complementary landmark is named by its heading", () => {
   const state = createWorkspaceState(

@@ -11,6 +11,7 @@ import type { WorkspaceInspection, WorkspaceQualityRecord, WorkspaceSafetyObserv
 import type { WorkspaceSmartGuide } from "./workspace-smart-guide.js";
 import type { FieldRegistry, LayoutDefinition } from "./p6-field-layout-foundation.js";
 import { addField, removeField, reorderFields, updateFieldPresentation } from "./p6-field-layout-foundation.js";
+import { clampGanttPanDays, clampGanttZoom } from "./workspace-gantt.js";
 import { getWorkspaceLocaleDirection, localizeWorkspaceLabel, translateWorkspaceText } from "./workspace-localization.js";
 
 export type WorkspaceLocale = string;
@@ -275,6 +276,17 @@ export type WorkspaceState = {
   calendarCatalog: WorkspaceCalendarCatalog;
   projectCalendar: WorkspaceProjectCalendar;
   ganttScale: WorkspaceGanttScale;
+  /**
+   * Help v26 "Move around a Gantt Chart" (user-guide printed p.9 of 37,
+   * `pages.txt` 10908-10922) gives two pointer gestures on the timescale that
+   * are neither a scale change: dragging the **major** time unit moves through
+   * time, dragging the **minor** time unit expands or contracts the visible
+   * area. They are carried here as presentation-only numbers: a whole-day shift
+   * of the drawn window and a multiplier on its width. No schedule value, bar,
+   * or relationship depends on either one.
+   */
+  ganttPanDays: number;
+  ganttZoom: number;
   showGanttRelationships: boolean;
   activeMenu: WorkspaceMenuKey;
   visiblePanels: Record<WorkspacePanel, boolean>;
@@ -365,6 +377,8 @@ export function createWorkspaceState(
     calendarCatalog: { status: "not-loaded", calendars: [], errorCode: null },
     projectCalendar: { status: "not-loaded", calendarId: null, calendarVersion: null, workingWeekdays: [], holidays: [], workingDates: [], nonWorkingDates: [], factors: EMPTY_CALENDAR_FACTORS, errorCode: null, dayFactsErrorCode: null },
     ganttScale: "month",
+    ganttPanDays: 0,
+    ganttZoom: 1,
     showGanttRelationships: true,
     activeMenu: "schedule",
     visiblePanels: {
@@ -633,8 +647,36 @@ export function setGanttScale(
   return { ...state, ganttScale };
 }
 
+/**
+ * Help's major-time-unit drag, expressed as the whole-day shift it applied to
+ * the drawn window. Clamped rather than refused: the gesture is continuous and
+ * its limit is a drawing bound, not an input the operator can be wrong about.
+ */
+export function setGanttPanDays(
+  state: WorkspaceState,
+  ganttPanDays: number,
+): WorkspaceState {
+  const next = clampGanttPanDays(ganttPanDays);
+  if (state.ganttPanDays === next) return state;
+  return { ...state, ganttPanDays: next };
+}
+
+/**
+ * Help's minor-time-unit drag, expressed as the multiplier on the visible area.
+ * It never touches ``ganttScale``: expanding the area past the widest drawn
+ * scale is still the same scale, only wider.
+ */
+export function setGanttZoom(state: WorkspaceState, ganttZoom: number): WorkspaceState {
+  const next = clampGanttZoom(ganttZoom);
+  if (state.ganttZoom === next) return state;
+  return { ...state, ganttZoom: next };
+}
+
 /** Toggles relationship-link drawing only; it never alters schedule relationships. */
-export function setGanttRelationshipsVisible(state: WorkspaceState, visible: boolean): WorkspaceState {
+export function setGanttRelationshipsVisible(
+  state: WorkspaceState,
+  visible: boolean,
+): WorkspaceState {
   if (typeof visible !== "boolean") throw new Error("INVALID_GANTT_RELATIONSHIP_VISIBILITY");
   if (state.showGanttRelationships === visible) return state;
   return { ...state, showGanttRelationships: visible };

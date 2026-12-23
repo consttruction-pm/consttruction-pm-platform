@@ -76,6 +76,9 @@ CI_CERTIFIABLE = [
     # `artifactsDir/adm-006-industry-tab`, so the verdict step read an empty directory. Both moved in
     # this unit: `ensurePreview` + `stampWitnessReport` + the harness's own stem as the artifact dir.
     "adm006-industry-tab-v26",
+    # ACT-008's two timescale drags: the harness drives real pointer events over the axis rows, so it has
+    # to reach a preview it owns and stamp the field the verdict step reads, like every other CI witness.
+    "gantt-pan-zoom-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")

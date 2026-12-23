@@ -65,6 +65,8 @@ import {
   setLocale,
   setCalendarMode,
   setGanttScale,
+  setGanttPanDays,
+  setGanttZoom,
   setGanttRelationshipsVisible,
   type WorkspaceActivityRow,
   type WorkspaceActivityGroupLevel,
@@ -7765,6 +7767,21 @@ function renderApp(
     },
     onGanttScaleChange: (ganttScale) => {
       renderApp(container, setGanttScale(state, ganttScale), persistence);
+    },
+    onGanttAxisChange: (patch) => {
+      // Help v26's timescale drags (user-guide printed p.9 of 37). The state
+      // change redraws the axis, which rebuilds the scroll container, so the
+      // horizontal position is carried across by hand: a pan must read as the
+      // content following the pointer, not as the view jumping back to the start.
+      let next = state;
+      if (Number.isFinite(patch.ganttPanDays)) next = setGanttPanDays(next, patch.ganttPanDays);
+      if (Number.isFinite(patch.ganttZoom)) next = setGanttZoom(next, patch.ganttZoom);
+      if (next === state) return;
+      const chart = container.querySelector<HTMLElement>("#cp-gantt .cp-gantt-chart");
+      const scrollLeft = chart?.scrollLeft ?? 0;
+      renderApp(container, next, persistence);
+      const nextChart = container.querySelector<HTMLElement>("#cp-gantt .cp-gantt-chart");
+      if (nextChart && chart) nextChart.scrollLeft = scrollLeft;
     },
     onGanttRelationshipsChange: (visible) => {
       renderApp(container, setGanttRelationshipsVisible(state, visible), persistence);
