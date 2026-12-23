@@ -333,8 +333,9 @@ async function openCustomize(page) {
   await sleep(300);
 }
 
-// The five absent toolbars stay listed in Customize Toolbars, unchecked, and checking a row is the only way
-// back onto the rail while the View menu still carries eleven legacy rows (booked as CB-64). Each read is a
+// The five absent toolbars stay listed in Customize Toolbars, unchecked, and checking a row is one of the two
+// shipped ways back onto the rail: the dialog (Help's own multi-toolbar procedure, pages.txt:2347-2348) and,
+// since CB-64, the View > Toolbars flyout, which the end of this harness drives. Each read is a
 // fresh query because the dialog rebuilds its body on every apply.
 //
 // Callers other than the first-run scenario may arrive with the toolbar already on the rail - an earlier
@@ -1411,6 +1412,366 @@ async function main() {
       releasedRow,
       before: afterUnlock.slice(0, 3),
       after: afterUnlockDrag.slice(0, 3),
+    });
+
+    // ------------------------------------------ CB-64: View > Toolbars, the entrance Help actually prints
+    //
+    // "To show or hide a toolbar: 1. On the menu bar, click View. 2. Point to Toolbars. 3. Select the toolbar
+    // you want to show or hide. A checkmark next to the toolbar name indicates that it is currently displayed.
+    // After selecting the toolbar you want to show or hide, the menu closes" (pages.txt:2341-2345), and the
+    // multi-toolbar procedure runs through "View, Toolbars, Customize" (pages.txt:2347-2348). Every one of the
+    // 38 observations above reaches the same state through the rail menu or the Customize dialog; none of them
+    // could follow those steps, because the View menu carried only CUBI's eleven command-strip rows. This block
+    // drives the documented entrance and reads the visibility flag from three surfaces that are written
+    // independently: the menu markup, the Customize dialog, the painted rails - plus the stored document.
+    const flyoutState = () => page.evaluate(`(() => {
+      const sub = document.querySelector('[data-desktop-submenu-popup="view.toolbars"]');
+      if (!sub) return null;
+      const trigger = document.querySelector('[data-desktop-submenu-trigger="view.toolbars"]');
+      const iconOf = (row) => row.querySelector("[data-cp-icon]")?.getAttribute("data-cp-icon") ?? "";
+      return {
+        hidden: sub.hidden,
+        trigger: trigger ? {
+          expanded: trigger.getAttribute("aria-expanded"),
+          label: (trigger.querySelector(".cp-menubar-item-label")?.textContent ?? "").trim(),
+          icon: iconOf(trigger),
+        } : null,
+        order: [...sub.children].map((child) => child.getAttribute("data-desktop-item")
+          ?? (child.matches('[role="separator"]') ? "separator" : child.className)),
+        rows: [...sub.querySelectorAll("[data-desktop-item]")].map((row) => ({
+          id: row.getAttribute("data-desktop-item") ?? "",
+          command: row.getAttribute("data-desktop-command") ?? "",
+          label: (row.querySelector(".cp-menubar-item-label")?.textContent ?? "").trim(),
+          checked: row.getAttribute("aria-checked") === "true",
+          glyph: (row.querySelector(".cp-menubar-item-check")?.textContent ?? "").trim(),
+          icon: iconOf(row),
+        })),
+      };
+    })()`);
+    const openToolbarFlyout = async () => {
+      await openViewMenu();
+      const opened = await page.evaluate(`(() => {
+        const sub = document.querySelector('[data-desktop-submenu-popup="view.toolbars"]');
+        const trigger = document.querySelector('[data-desktop-submenu-trigger="view.toolbars"]');
+        if (!sub || !trigger) return false;
+        if (sub.hidden) trigger.click();
+        return !sub.hidden;
+      })()`);
+      assert(opened, "the View > Toolbars flyout does not open");
+      await sleep(250);
+    };
+    // The document the rails paint, read straight out of storage: `toolbarWorkspaceKey` keys it by project, and
+    // the witness has only ever had preview-rps-01 open under this user.
+    const railDocument = () => page.evaluate(`(() => {
+      const raw = localStorage.getItem("cubi:workspace-toolbars:v2");
+      if (!raw) return { ids: [], families: null };
+      const doc = JSON.parse(raw);
+      const workspaces = doc?.workspaces ?? {};
+      const ids = Object.keys(workspaces);
+      const chosen = workspaces["project:preview-rps-01"] ?? (ids.length === 1 ? workspaces[ids[0]] : null);
+      return {
+        ids,
+        families: chosen ? (chosen.families ?? []).map((family) => ({
+          id: family.id,
+          rail: family.rail ?? null,
+          visible: family.visible !== false,
+          custom: Boolean(family.custom),
+          name: family.name ?? null,
+        })) : null,
+      };
+    })()`);
+    const railFamilySets = () => page.evaluate(`(() => {
+      const ids = (selector) => [...document.querySelectorAll(selector)].map((el) => el.dataset.toolFamily);
+      return {
+        left: ids('[data-tool-rail="left"] [data-tool-family]'),
+        right: ids('[data-tool-rail="right"] [data-tool-family]'),
+        dock: ids('[data-toolbar-dock] [data-tool-family]'),
+      };
+    })()`);
+    const railOf = (lists, familyId) => ["left", "right", "dock"].find((rail) => lists[rail].includes(familyId)) ?? null;
+    const allPainted = (lists) => [...lists.left, ...lists.right, ...lists.dock];
+    // The rail menu's own dialog, which CB-64 does not duplicate: opened through the rail, closed again.
+    const customizeRows = async () => {
+      await openCustomize(page);
+      const rows = await page.evaluate(`[...document.querySelectorAll("dialog[data-tool-customize-dialog] [data-tool-customize-family]")].map((row) => ({
+        id: row.getAttribute("data-tool-customize-family") ?? "",
+        checked: row.querySelector(".cp-tool-customize-check")?.getAttribute("aria-checked") ?? null,
+        name: (row.querySelector(".cp-tool-customize-name")?.textContent ?? "").replace(/\\s*custom\\s*$/, "").trim(),
+      }))`);
+      await page.evaluate(`document.querySelector("dialog[data-tool-customize-dialog] [data-tool-customize-close]").click()`);
+      await sleep(300);
+      return rows;
+    };
+
+    await openToolbarFlyout();
+    const flyout = await flyoutState();
+    await capture(page, "cb64-view-toolbars-flyout");
+    const doc = await railDocument();
+    assert(flyout && !flyout.hidden, "the View > Toolbars flyout is not in the rendered shell");
+    assert(doc.families, `the rail document cannot be read: ${JSON.stringify(doc.ids)}`);
+    const familyRows = flyout.rows.filter((row) => row.id.startsWith("view.rail-toolbar-"));
+    const otherRows = flyout.rows.filter((row) => !row.id.startsWith("view.rail-toolbar-")).map((row) => row.id);
+    assert(JSON.stringify(otherRows) === JSON.stringify(["view.toolbars-customize"]), `the flyout carries rows that are neither a toolbar nor its Customize entry: ${JSON.stringify(otherRows)}`);
+    assert(familyRows.length === doc.families.length, `the flyout lists ${familyRows.length} toolbars while the rail document holds ${doc.families.length}`);
+    assert(JSON.stringify(familyRows.map((row) => row.id.slice("view.rail-toolbar-".length))) === JSON.stringify(doc.families.map((family) => family.id)), "the flyout rows are not the rail document's families in the document's own order");
+    assert(familyRows.every((row) => row.command === row.id), `a toolbar row runs something other than its own toggle: ${JSON.stringify(familyRows.filter((row) => row.command !== row.id))}`);
+    assert(familyRows.every((row) => row.icon && row.label), `a toolbar row reaches the menu without a name or a glyph: ${JSON.stringify(familyRows.filter((row) => !row.icon || !row.label))}`);
+    record("View > Toolbars lists the rail document's own toolbars, in document order, one command each", {
+      toolbars: familyRows.length,
+      left: doc.families.filter((family) => LEFT_FAMILIES.includes(family.id)).length,
+      custom: doc.families.filter((family) => family.custom).map((family) => family.id),
+      unticked: familyRows.filter((row) => !row.checked).map((row) => row.id.slice("view.rail-toolbar-".length)),
+      trigger: flyout.trigger,
+      sample: familyRows.slice(0, 3).map((row) => `${row.id}=${row.checked}`),
+    });
+
+    // Three surfaces, one flag. A checkmark that only the menu believes is the exact defect the eleven legacy
+    // rows used to create, so this is the observation CB-64 exists to make.
+    const dialogRows = await customizeRows();
+    const railSets = await railFamilySets();
+    const onRail = new Set(allPainted(railSets));
+    const dialogMap = new Map(dialogRows.map((row) => [row.id, row]));
+    const disagreements = [];
+    for (const family of doc.families) {
+      const row = familyRows.find((candidate) => candidate.id === `view.rail-toolbar-${family.id}`);
+      const rail = railOf(railSets, family.id);
+      if (row?.checked !== family.visible || dialogMap.get(family.id)?.checked !== String(family.visible) || onRail.has(family.id) !== family.visible) {
+        disagreements.push({ id: family.id, document: family.visible, menu: row?.checked ?? null, dialog: dialogMap.get(family.id)?.checked ?? null, rail });
+      }
+    }
+    assert(disagreements.length === 0, `the menu, the Customize dialog and the rails disagree about visibility: ${JSON.stringify(disagreements.slice(0, 6))}`);
+    const nameGaps = doc.families
+      .map((family) => ({
+        id: family.id,
+        menu: familyRows.find((row) => row.id === `view.rail-toolbar-${family.id}`)?.label ?? null,
+        dialog: dialogMap.get(family.id)?.name ?? null,
+      }))
+      .filter((pair) => !pair.menu || pair.menu !== pair.dialog);
+    assert(nameGaps.length === 0, `the flyout does not name a toolbar the way the toolbar names itself: ${JSON.stringify(nameGaps)}`);
+    record("the flyout's checkmarks and names are the rails' state and the Customize dialog's ticks, for every toolbar", {
+      toolbars: doc.families.length,
+      painted: { left: railSets.left.length, right: railSets.right.length, dock: railSets.dock.length },
+      unticked: doc.families.filter((family) => !family.visible).map((family) => family.id),
+      named: familyRows.slice(0, 4).map((row) => row.label),
+    });
+
+    // Step 3 of Help's procedure, taken on the menu rather than on the rail.
+    const target = doc.families.find((family) => family.visible && !family.custom && family.rail === "right");
+    assert(target, "the rail document offers no right-rail toolbar for the flyout to hide");
+    const targetRow = `view.rail-toolbar-${target.id}`;
+    const targetRail = railOf(railSets, target.id);
+    assert(targetRail, `${target.id} is in the rail document but painted on no rail`);
+    await openToolbarFlyout();
+    const tickedBefore = (await flyoutState())?.rows.find((row) => row.id === targetRow);
+    assert(tickedBefore?.checked === true, `the flyout does not tick ${target.id} while the rail paints it: ${JSON.stringify(tickedBefore)}`);
+    const picked = await page.evaluate(`(() => {
+      const row = document.querySelector('[data-desktop-submenu-popup="view.toolbars"] [data-desktop-item="${targetRow}"]');
+      if (!row) return { found: false };
+      row.click();
+      const open = (selector) => { const el = document.querySelector(selector); return Boolean(el && !el.hidden && el.getClientRects().length > 0); };
+      return {
+        found: true,
+        view: open('[data-desktop-popup="view"]'),
+        sub: open('[data-desktop-submenu-popup="view.toolbars"]'),
+      };
+    })()`);
+    assert(picked.found, "the toolbar row left the flyout before it could be clicked");
+    assert(!picked.view && !picked.sub, `pages.txt:2345 says the menu closes after the pick: ${JSON.stringify(picked)}`);
+    await sleep(700);
+    const hiddenPaint = await railFamilySets();
+    const hiddenDoc = await railDocument();
+    assert(railOf(hiddenPaint, target.id) === null, `${target.id} is still painted on the ${railOf(hiddenPaint, target.id)} rail after the flyout hid it`);
+    assert(hiddenDoc.families?.find((family) => family.id === target.id)?.visible === false, `${target.id} is off the rail while the document still says it is displayed`);
+    for (const rail of ["left", "right", "dock"]) {
+      const delta = hiddenPaint[rail].length - painted[rail].length;
+      assert(delta === (rail === targetRail ? -1 : 0), `hiding ${target.id} moved the ${rail} rail by ${delta}: ${JSON.stringify({ before: painted, after: hiddenPaint })}`);
+    }
+    record("picking a toolbar in the flyout takes it off its rail, closes the menu and writes the document", {
+      toolbar: target.id,
+      rail: targetRail,
+      tickBefore: tickedBefore?.checked ?? null,
+      menusAfterPick: picked,
+      railCounts: { before: [railSets.left.length, railSets.right.length, railSets.dock.length], after: [hiddenPaint.left.length, hiddenPaint.right.length, hiddenPaint.dock.length] },
+    });
+
+    // The pick is a stored preference, not a transient repaint: a reload must show the same toolbar missing and
+    // the same row unticked, and the row must then put it back.
+    await page.reload("#cp-activity-grid tbody tr[data-activity-id]", "reload after the View-menu toolbar hide");
+    await sleep(1400);
+    const reloadedPaint = await railFamilySets();
+    assert(!allPainted(reloadedPaint).includes(target.id), `${target.id} reappeared on the rail across a reload that should have kept it hidden`);
+    await openToolbarFlyout();
+    const reloadedRow = (await flyoutState())?.rows.find((row) => row.id === targetRow);
+    const reloadShot = await capture(page, "cb64-toolbar-hidden-after-reload");
+    await closeMenus(page);
+    assert(reloadedRow && !reloadedRow.checked && reloadedRow.glyph === "", `the flyout still ticks ${target.id} after the reload proved it hidden: ${JSON.stringify(reloadedRow)}`);
+    record("the hidden toolbar stays hidden across a reload and the checkmark follows it", {
+      toolbar: target.id,
+      row: reloadedRow,
+      painted: allPainted(reloadedPaint).length,
+      shot: reloadShot,
+    });
+
+    await openToolbarFlyout();
+    const restoredPick = await page.evaluate(`(() => {
+      const row = document.querySelector('[data-desktop-submenu-popup="view.toolbars"] [data-desktop-item="${targetRow}"]');
+      if (!row) return false;
+      row.click();
+      return true;
+    })()`);
+    assert(restoredPick, "the toolbar row disappeared from the flyout after the reload");
+    await sleep(800);
+    const backPaint = await railFamilySets();
+    assert(railOf(backPaint, target.id) === targetRail, `${target.id} did not come back to the ${targetRail} rail: ${JSON.stringify(backPaint)}`);
+    assert((await railDocument()).families?.find((family) => family.id === target.id)?.visible === true, `${target.id} is painted again while the document still hides it`);
+    const backRows = await customizeRows();
+    assert(backRows.find((row) => row.id === target.id)?.checked === "true", `the Customize dialog does not see ${target.id} back on the rail: ${JSON.stringify(backRows.find((row) => row.id === target.id))}`);
+    record("the same flyout row puts the toolbar back on its rail, and the dialog's tick follows", {
+      toolbar: target.id,
+      rail: railOf(backPaint, target.id),
+      dialogTick: backRows.find((row) => row.id === target.id)?.checked ?? null,
+      unticked: backRows.filter((row) => row.checked === "false").map((row) => row.id),
+    });
+
+    // "To show or hide multiple toolbars: 1. On the menu bar, click View. 2. Point to Toolbars. 3. Click
+    // Customize" - the row has to reach the dialog the rails already own, with the rows it already has.
+    await openToolbarFlyout();
+    const beforeCustomize = await flyoutState();
+    const customizeRow = beforeCustomize?.rows.find((row) => row.id === "view.toolbars-customize");
+    assert(customizeRow?.command === "view.toolbars-customize" && !customizeRow.checked && customizeRow.icon === "settings", `the Customize row is not the plain settings row Help p.47 prints: ${JSON.stringify(customizeRow)}`);
+    const separatorAt = beforeCustomize.order.indexOf("separator");
+    const customizeAt = beforeCustomize.order.indexOf("view.toolbars-customize");
+    assert(separatorAt >= 0 && customizeAt === separatorAt + 1 && beforeCustomize.order.slice(0, separatorAt).every((entry) => String(entry).startsWith("view.rail-toolbar-")), `Customize is not the row Help separates under the toolbars: ${JSON.stringify(beforeCustomize.order)}`);
+    await page.evaluate(`document.querySelector('[data-desktop-submenu-popup="view.toolbars"] [data-desktop-item="view.toolbars-customize"]').click()`);
+    await page.waitForSelector("dialog[data-tool-customize-dialog]", "Customize dialog opened from the View menu", 6000);
+    await sleep(500);
+    const viaMenu = await page.evaluate(`(() => {
+      const dialog = document.querySelector("dialog[data-tool-customize-dialog]");
+      return {
+        open: Boolean(dialog?.hasAttribute("open")),
+        rows: [...(dialog?.querySelectorAll("[data-tool-customize-family]") ?? [])].map((row) => row.dataset.toolCustomizeFamily + "=" + (row.querySelector(".cp-tool-customize-check")?.getAttribute("aria-checked") ?? "missing")),
+      };
+    })()`);
+    const menusOverDialog = await page.evaluate(`(() => {
+      const open = (selector) => { const el = document.querySelector(selector); return Boolean(el && !el.hidden && el.getClientRects().length > 0); };
+      return { view: open('[data-desktop-popup="view"]'), sub: open('[data-desktop-submenu-popup="view.toolbars"]') };
+    })()`);
+    const menuShot = await capture(page, "cb64-customize-from-view-menu");
+    await page.evaluate(`document.querySelector("dialog[data-tool-customize-dialog] [data-tool-customize-close]").click()`);
+    await sleep(400);
+    assert(viaMenu.open, "View > Toolbars > Customize opened a dialog that is not showing");
+    assert(!menusOverDialog.view && !menusOverDialog.sub, `the menus stayed open over the dialog: ${JSON.stringify(menusOverDialog)}`);
+    assert(JSON.stringify(viaMenu.rows) === JSON.stringify(backRows.map((row) => `${row.id}=${row.checked}`)), `View > Toolbars > Customize opens a different list from the rail menu's dialog: ${JSON.stringify({ viaMenu: viaMenu.rows, viaRail: backRows.map((row) => `${row.id}=${row.checked}`) })}`);
+    record("View > Toolbars > Customize opens the rail dialog itself, with the same rows and the same ticks", {
+      rows: viaMenu.rows.length,
+      separatorBeforeCustomize: beforeCustomize.order.slice(separatorAt - 1, separatorAt + 2),
+      menusOverDialog,
+      shot: menuShot,
+    });
+
+    // "To reset all toolbars and menus, choose View, Reset All Toolbars" (pages.txt:2296). The row has to run
+    // the same reset as the rail menu, which means Ch.2's first-run split coming back and the custom toolbar
+    // of Help p.18 staying where it is.
+    const dirty = doc.families.find((family) => family.visible && !family.custom && family.rail === "right" && family.id !== target.id);
+    assert(dirty, "no second right-rail toolbar to hide before the reset");
+    await openToolbarFlyout();
+    const dirtyPick = await page.evaluate(`(() => {
+      const row = document.querySelector('[data-desktop-submenu-popup="view.toolbars"] [data-desktop-item="view.rail-toolbar-${dirty.id}"]');
+      if (!row) return false;
+      row.click();
+      return true;
+    })()`);
+    assert(dirtyPick, `the flyout has no row for ${dirty.id}`);
+    await sleep(800);
+    const beforeReset = await railFamilySets();
+    assert(!allPainted(beforeReset).includes(dirty.id), `${dirty.id} was never hidden, so the reset would witness nothing`);
+    const customBefore = beforeReset.dock.filter((id) => id.startsWith("custom:"));
+    await openViewMenu();
+    const resetRow = await page.evaluate(`(() => {
+      const row = document.querySelector('[data-desktop-popup="view"] [data-desktop-item="view.reset-all-toolbars"]');
+      if (!row) return null;
+      const out = {
+        label: (row.querySelector(".cp-menubar-item-label")?.textContent ?? "").trim(),
+        checked: row.getAttribute("aria-checked") === "true",
+        glyph: (row.querySelector(".cp-menubar-item-check")?.textContent ?? "").trim(),
+        icon: row.querySelector("[data-cp-icon]")?.getAttribute("data-cp-icon") ?? "",
+        command: row.getAttribute("data-desktop-command") ?? "",
+      };
+      row.click();
+      return out;
+    })()`);
+    assert(resetRow && resetRow.command === "view.reset-all-toolbars" && !resetRow.checked && resetRow.glyph === "" && resetRow.icon === "undo", `View > Reset All Toolbars is not the plain action row pages.txt:2296 prints: ${JSON.stringify(resetRow)}`);
+    await sleep(1100);
+    const afterReset = await railFamilySets();
+    const resetDoc = await railDocument();
+    const hiddenAfter = (resetDoc.families ?? []).filter((family) => !family.visible).map((family) => family.id);
+    assert(JSON.stringify([...hiddenAfter].sort()) === JSON.stringify([...FIRST_RUN_HIDDEN].sort()), `the View reset did not restore Ch.2's first-run split: ${JSON.stringify({ hiddenAfter, expected: FIRST_RUN_HIDDEN })}`);
+    assert(afterReset.right.length === RIGHT_FAMILIES.length - FIRST_RUN_HIDDEN.length && afterReset.left.length === LEFT_FAMILIES.length, `the View reset repainted a different number of toolbars: ${JSON.stringify(afterReset)}`);
+    const customAfter = afterReset.dock.filter((id) => id.startsWith("custom:"));
+    assert(JSON.stringify(customAfter) === JSON.stringify(customBefore) && afterReset.dock.length === beforeReset.dock.length, `the View reset touched the custom toolbar: ${JSON.stringify({ customBefore, customAfter, dock: afterReset.dock })}`);
+    await openToolbarFlyout();
+    const resetFlyout = await flyoutState();
+    const resetShot = await capture(page, "cb64-reset-all-toolbars-from-view");
+    await closeMenus(page);
+    const resetUnticked = resetFlyout.rows
+      .filter((row) => row.id.startsWith("view.rail-toolbar-") && !row.checked)
+      .map((row) => row.id.slice("view.rail-toolbar-".length));
+    assert(JSON.stringify([...resetUnticked].sort()) === JSON.stringify([...FIRST_RUN_HIDDEN].sort()), `after the View reset the flyout still ticks a toolbar Ch.2 leaves off, or hides one it shows: ${JSON.stringify(resetUnticked)}`);
+    record("View > Reset All Toolbars restores Ch.2's first-run split and leaves the custom toolbar alone", {
+      toolbar: dirty.id,
+      hidden: hiddenAfter,
+      railCounts: { left: afterReset.left.length, right: afterReset.right.length, dock: afterReset.dock.length },
+      custom: customAfter,
+      row: resetRow,
+      shot: resetShot,
+    });
+
+    // The eleven legacy rows stay what they always were - CUBI's own command strip - and touching one of them
+    // must not disturb a single rail toolbar. This is the boundary CB-64 chose not to blur.
+    const stripProbe = () => page.evaluate(`(() => ({
+      groups: [...document.querySelectorAll(".cp-toolbar [data-toolbar-group]")].map((el) => el.dataset.toolbarGroup),
+      rows: [...document.querySelectorAll('[data-desktop-popup="view"] [data-desktop-item^="view.toolbar-"]')].map((row) => ({
+        id: row.getAttribute("data-desktop-item") ?? "",
+        label: (row.querySelector(".cp-menubar-item-label")?.textContent ?? "").trim(),
+        checked: row.getAttribute("aria-checked") === "true",
+        icon: row.querySelector("[data-cp-icon]")?.getAttribute("data-cp-icon") ?? "",
+      })),
+    }))`);
+    const stripBefore = await stripProbe();
+    assert(stripBefore.groups.length > 0, "the desktop command strip is not painted, so its View rows govern nothing");
+    const legacyRows = stripBefore.rows.filter((row) => !row.id.startsWith("view.toolbars"));
+    assert(legacyRows.length === 11, `the View menu carries ${legacyRows.length} command-strip rows instead of the eleven CUBI ships`);
+    assert(legacyRows.every((row) => row.label.startsWith("Main Toolbar: ") || row.label.startsWith("نوار ابزار اصلی: ")), `a command-strip row does not say which surface it governs: ${JSON.stringify(legacyRows.filter((row) => !/^Main Toolbar: |^نوار ابزار اصلی: /.test(row.label)).map((row) => row.label))}`);
+    const overlapWithFlyout = legacyRows.map((row) => row.id).filter((id) => familyRows.some((row) => row.id === id));
+    assert(overlapWithFlyout.length === 0, `one id governs two surfaces: ${JSON.stringify(overlapWithFlyout)}`);
+    const stripPick = legacyRows.find((row) => row.checked && stripBefore.groups.includes(row.id.slice("view.toolbar-".length)) && row.icon);
+    assert(stripPick, `no command-strip row both paints a group and carries a glyph: ${JSON.stringify(stripPick)}`);
+    const stripGroup = stripPick.id.slice("view.toolbar-".length);
+    const stripPaintBefore = await railFamilySets();
+    const stripClick = async () => page.evaluate(`(() => {
+      const row = document.querySelector('[data-desktop-popup="view"] [data-desktop-item="${stripPick.id}"]');
+      if (!row) return false;
+      row.click();
+      return true;
+    })()`);
+    await closeMenus(page);
+    await openViewMenu();
+    assert(await stripClick(), "the command-strip row disappeared from the View menu");
+    await sleep(800);
+    const stripAfter = await stripProbe();
+    assert(!stripAfter.groups.includes(stripGroup) && stripAfter.groups.length === stripBefore.groups.length - 1, `hiding ${stripGroup} changed the strip differently: ${JSON.stringify({ before: stripBefore.groups, after: stripAfter.groups })}`);
+    assert(JSON.stringify(await railFamilySets()) === JSON.stringify(stripPaintBefore), `a command-strip row moved rail toolbars: ${JSON.stringify({ strip: stripGroup, before: stripPaintBefore })}`);
+    await openViewMenu();
+    assert(await stripClick(), "the command-strip row disappeared while hidden");
+    await sleep(800);
+    const stripRestored = await stripProbe();
+    await closeMenus(page);
+    assert(stripRestored.groups.includes(stripGroup) && JSON.stringify([...stripRestored.groups].sort()) === JSON.stringify([...stripBefore.groups].sort()), `the command-strip row did not give its group back: ${JSON.stringify({ before: stripBefore.groups, after: stripRestored.groups })}`);
+    record("CUBI's own command-strip rows name their surface and leave every rail toolbar alone", {
+      rows: legacyRows.length,
+      pick: { id: stripPick.id, label: stripPick.label, icon: stripPick.icon },
+      groups: { before: stripBefore.groups.length, hidden: stripAfter.groups.length, restored: stripRestored.groups.length },
+      railToolbars: allPainted(stripPaintBefore).length,
     });
 
     if (exceptions.length > 0) throw new Error(`UNCAUGHT_PAGE_EXCEPTIONS: ${JSON.stringify(exceptions.slice(0, 5))}`);

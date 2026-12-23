@@ -444,11 +444,17 @@ import {
 import {
   setToolbarsLocked,
   defaultToolbarConfig,
+  findToolbarFamily,
   readToolbarConfig,
+  resetAllToolbars,
+  setFamilyVisible,
+  toolbarFamilyRows,
   toolbarWorkspaceKey,
   writeToolbarConfig,
   type ToolbarWorkspaceConfig,
 } from "./workspace-toolbar-config.js";
+// CB-64: View > Toolbars > Customize opens the dialog the rail module owns.
+import { openToolbarCustomizeFromMenu } from "./workspace-toolbar-view.js";
 import {
   rememberWorkspaceDetailsVisible,
   resolveWorkspaceDetailsVisible,
@@ -3563,6 +3569,37 @@ function renderApp(
       }
       return;
     }
+    // CB-64: View > Toolbars lists Help's toolbars, and Help's toolbars are the rails. The row therefore writes the
+    // same `visible` flag the rail markup and the Customize dialog read (workspace-toolbar-config.ts:314), the one
+    // document the rail menu's own family toggle already uses (workspace-toolbar-view.ts:621). Hiding a toolbar
+    // never removes its commands: they stay on the menus, in the command palette and on the other rail.
+    if (command.startsWith("view.rail-toolbar-")) {
+      const familyId = command.slice("view.rail-toolbar-".length);
+      if (activeWorkspaceUserId && familyId) {
+        const key = toolbarWorkspaceKey(state.context.project_id);
+        const cfg = readToolbarConfig(activeWorkspaceUserId, key);
+        const family = findToolbarFamily(cfg, familyId);
+        if (!family) return;
+        writeToolbarConfig(activeWorkspaceUserId, key, setFamilyVisible(cfg, familyId, !family.visible));
+        renderAppPreservingDrafts(container, state, persistence);
+      }
+      return;
+    }
+    // "To show or hide multiple toolbars: Choose View, Toolbars, Customize" (pages.txt:2347-2348).
+    if (command === "view.toolbars-customize") {
+      openToolbarCustomizeFromMenu();
+      return;
+    }
+    // "To reset all toolbars and menus, choose View, Reset All Toolbars" (pages.txt:2296). Same document, same
+    // function as the rail menu's entry, so CB-62a's rule about what a reset may touch holds on either path.
+    if (command === "view.reset-all-toolbars") {
+      if (activeWorkspaceUserId) {
+        const key = toolbarWorkspaceKey(state.context.project_id);
+        writeToolbarConfig(activeWorkspaceUserId, key, resetAllToolbars(readToolbarConfig(activeWorkspaceUserId, key)));
+        renderAppPreservingDrafts(container, state, persistence);
+      }
+      return;
+    }
     // CB-61: View > Lock All Toolbars toggles the same flag the rail menu's Lock/Unlock entry writes
     // (`workspace-toolbar-view.ts:363`); the rails themselves refuse every drag while it is set
     // (`workspace-toolbar-view.ts:949`, :1141, :1243, :1249). Help pages.txt:2452 makes the second
@@ -6099,6 +6136,13 @@ function renderApp(
     store({ draft });
   };
 
+  // CB-64 / CB-61: one read of the rail document feeds both the View > Toolbars rows and the lock checkmark, so a
+  // menu can never report a state the toolbars themselves do not have.
+  const railToolbarConfig: ToolbarWorkspaceConfig = activeWorkspaceUserId
+    ? readToolbarConfig(activeWorkspaceUserId, toolbarWorkspaceKey(state.context.project_id))
+    : defaultToolbarConfig();
+  const railToolbars = toolbarFamilyRows(railToolbarConfig);
+
   renderDesktopShell(
     desktopHost,
     {
@@ -6137,9 +6181,9 @@ function renderApp(
       hiddenToolbarGroups: activeWorkspaceUserId ? readHiddenToolbarGroups(activeWorkspaceUserId) : [],
       // CB-61: the View-menu checkmark and the rails read one persisted document, so the row cannot
       // drift from what the rail menu is actually enforcing.
-      toolbarsLocked: activeWorkspaceUserId
-        ? readToolbarConfig(activeWorkspaceUserId, toolbarWorkspaceKey(state.context.project_id)).locked
-        : false,
+      toolbarsLocked: railToolbarConfig.locked,
+      // CB-64: Help's View > Toolbars rows are the same document's families, in the order the rails paint them.
+      railToolbars,
       ganttVisible: state.visiblePanels.gantt,
       autoReorgDisabled: autoReorg.disabledWindows(),
       dirtyWindows: workspaceHasPendingEdits(container) ? [state.activeMenu] : [],
