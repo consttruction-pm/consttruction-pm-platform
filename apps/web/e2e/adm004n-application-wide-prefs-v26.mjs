@@ -100,8 +100,8 @@
  *   - switching persona needs the session spent first: `/preview/login` answers a signed-in browser with the
  *     "You are signed in" card and no persona forms (src/construction_pm/preview/server.py:845-851), so
  *     scenario 06 POSTs `/preview/logout` and reloads, the sequence activity-udf-values-v26.mjs:96-104 uses.
- *   - the booked green walk is `witness_ci51320608687.log` in
- *     `docs/workspace/evidence/adm004n-app-wide-window-2026-12-23`, beside its artifact `witness_ci51320608687.json`
+ *   - the booked green walk is `witness_ci51328166350.log` in
+ *     `docs/workspace/evidence/adm004n-app-wide-window-2026-12-23`, beside its artifact `witness_ci51328166350.json`
  *     (the lane runs `npm run build` before the harness because `witness-boot.mjs` does not build, so the report's
  *     gitHead and testedCodeSha are the same commit). The served walk this unit found its three defects on ships
  *     beside it as `witness_final.log` with `witness_final.json`, counted among the earlier passes rather than as the
