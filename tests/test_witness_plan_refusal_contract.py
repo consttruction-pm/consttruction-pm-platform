@@ -16,6 +16,11 @@ Both printed `NO_HARNESS_REQUESTED` in a step that returned 0 — an honest log 
 tests execute the plan step itself, in a throwaway repository, so the refusal is measured rather than asserted from
 the YAML text: three empty-plan dispatches exit 1 and name their cause, two plans that do have work still exit 0,
 and the guard's own `exit 1` is shown to be load-bearing by a mutation that removes it.
+
+WB-03b added the other half. Run 51207289860, the first dispatch WB-03 refused, went RED for the right reason and
+labelled itself for the wrong one, because the detect step writes `count` before it exits 1 — so the closing step
+saw a zero count and said "no harness was requested" about a plan it had just refused. The verdict step is therefore
+read from its own outcome, and these tests execute that step with the environment pairs the runner passes.
 """
 
 from __future__ import annotations
@@ -61,15 +66,41 @@ def git(cwd: Path, *args: str) -> str:
 
 def plan_step_script() -> str:
     """The `run:` body of the detect step, dedented, exactly as the runner receives it."""
+    return step_run_body("        id: detect\n")
+
+
+def verdict_step_script() -> str:
+    """The `run:` body of the WB-03b verdict step, dedented, exactly as the runner receives it.
+
+    That step is the run's last words about what it measured, so it is part of the same contract: a refusal and a
+    legitimate skip may not leave the log wearing the same sentence.
+    """
+    return step_run_body("      - name: Say out loud when a plan witnesses nothing\n", stop="\n  witness:")
+
+
+def step_run_body(anchor: str, stop: str = "\n      - name: ") -> str:
     src = WORKFLOW.read_bytes().decode("utf-8").replace("\r\n", "\n")
-    start = src.index("        id: detect\n")
-    end = src.index("\n      - name: ", start)
+    start = src.index(anchor)
+    end = src.index(stop, start + len(anchor))
     body = src[start:end]
     m = re.search(r"\n(\s*)run: \|\n", body)
-    assert m, "the detect step no longer has a literal block scalar; this test's anchor must follow the workflow"
+    assert m, "the step at %r no longer has a literal block scalar; this test's anchor must follow the workflow" % anchor
     lines = body[m.end():].split("\n")
     indent = len(re.match(r"[ \t]*", lines[0]).group(0))
     return "\n".join(l[indent:] if len(l) >= indent else l for l in lines)
+
+
+def run_plain(tmp_path: Path, script: str, **env_over: str) -> tuple[int, str]:
+    """Execute a workflow step body with only the environment the runner would give it."""
+    plan = tmp_path / "verdict.sh"
+    plan.write_text(script, encoding="utf-8", newline="\n")
+    env = dict(os.environ)
+    for k in ("COUNT", "DETECT_OUTCOME"):
+        env.setdefault(k, "")
+    env.update(env_over)
+    p = subprocess.run(("bash", str(plan)), cwd=str(tmp_path), capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", env=env)
+    return p.returncode, p.stdout
 
 
 class Sandbox:
@@ -131,6 +162,11 @@ class Sandbox:
 @pytest.fixture(scope="module")
 def script() -> str:
     return plan_step_script()
+
+
+@pytest.fixture(scope="module")
+def verdict() -> str:
+    return verdict_step_script()
 
 
 @pytest.fixture(scope="module")
@@ -213,3 +249,70 @@ def test_the_refusal_is_load_bearing(sandbox: Sandbox, script: str) -> None:
     rc, out, kv = sandbox.run(sandbox.full, mutant, PIN_SHA=sandbox.head)
     assert rc == 0, "the mutant still refuses, so the control is not aimed at the guard"
     assert "WITNESS_PLAN_EMPTY" in out, "the mutant stopped printing the marker; the control found the wrong line"
+
+
+# WB-03b: the verdict step. The detect step writes its outputs before it refuses, so run 51207289860 arrived with
+# count="0" and outcome="failure" and the closing step called a refusal "NO_HARNESS_REQUESTED". These legs execute
+# that step with the pairs the runner actually passes, and the last leg shows the outcome branch is load-bearing.
+
+def test_the_verdict_step_is_still_the_one_this_test_reads(tmp_path: Path, verdict: str) -> None:
+    assert "DETECT_OUTCOME" in verdict, "the extract no longer contains the WB-03b outcome read"
+    assert "PLAN_MISSING_OUTPUT" in verdict
+
+
+def test_a_refusal_with_a_count_is_not_called_a_skip(tmp_path: Path, verdict: str) -> None:
+    rc, out = run_plain(tmp_path, verdict, COUNT="0", DETECT_OUTCOME="failure")
+    assert rc == 0, out
+    assert "PLAN_REFUSED" in out, out
+    assert "NO_HARNESS_REQUESTED" not in out, "a refusal is wearing the skip's sentence again: " + out
+
+
+def test_a_refusal_before_any_output_keeps_its_own_words(tmp_path: Path, verdict: str) -> None:
+    rc, out = run_plain(tmp_path, verdict, COUNT="", DETECT_OUTCOME="failure")
+    assert rc == 0, out
+    assert "PLAN_REFUSED_BEFORE_COUNT" in out, out
+
+
+def test_a_legitimate_skip_still_reads_as_a_skip(tmp_path: Path, verdict: str) -> None:
+    """The unrefused empty plan is a normal skip; WB-03b must not turn it into a refusal either."""
+    rc, out = run_plain(tmp_path, verdict, COUNT="0", DETECT_OUTCOME="success")
+    assert rc == 0, out
+    assert "NO_HARNESS_REQUESTED" in out and "PLAN_REFUSED" not in out, out
+
+
+def test_a_queued_plan_reports_its_count(tmp_path: Path, verdict: str) -> None:
+    rc, out = run_plain(tmp_path, verdict, COUNT="2", DETECT_OUTCOME="success")
+    assert rc == 0, out
+    assert out.strip() == "WITNESS_QUEUED count=2", out
+
+
+def test_a_step_that_never_ran_says_so(tmp_path: Path, verdict: str) -> None:
+    rc, out = run_plain(tmp_path, verdict, COUNT="", DETECT_OUTCOME="skipped")
+    assert rc == 0, out
+    assert "PLAN_MISSING_OUTPUT" in out, out
+
+
+def test_the_refused_plan_and_its_verdict_agree(sandbox: Sandbox, script: str, verdict: str, tmp_path: Path) -> None:
+    """Feed the verdict step the count the refusing plan really emitted, not a hand-written one."""
+    rc, out, kv = sandbox.run(sandbox.shallow, script, PIN_SHA=sandbox.head)
+    assert rc == 1 and kv.get("count") == "0", out
+    rc2, out2 = run_plain(tmp_path, verdict, COUNT=kv.get("count", ""), DETECT_OUTCOME="failure")
+    assert rc2 == 0, out2
+    assert "PLAN_REFUSED" in out2 and "NO_HARNESS_REQUESTED" not in out2, out2
+
+
+def test_the_outcome_read_is_load_bearing(tmp_path: Path, verdict: str) -> None:
+    """Negative control: drop the two outcome branches and the old mislabel comes back.
+
+    The mutant is WB-03's step, which passed run 51207289860's log. Proving the refusal is labelled correctly
+    because of the outcome read, and not because of the count, is what makes this fix rather than cosmetics.
+    """
+    head, sep, rest = verdict.partition('if [ "${DETECT_OUTCOME')
+    assert sep, "the outcome read moved; this control no longer aims at it"
+    junk, sep2, tail = rest.partition('elif [ -z "${COUNT:-}" ]; then')
+    assert sep2, "the missing-output branch moved; this control no longer rebuilds WB-03's step"
+    mutant = head + 'if [ -z "${COUNT:-}" ]; then' + tail
+    assert "DETECT_OUTCOME" not in mutant, "the mutation did not remove the outcome read it claims to remove"
+    rc, out = run_plain(tmp_path, mutant, COUNT="0", DETECT_OUTCOME="failure")
+    assert rc == 0, out
+    assert "NO_HARNESS_REQUESTED" in out, "the mutant still separates the two cases, so this control misses the fix: " + out
