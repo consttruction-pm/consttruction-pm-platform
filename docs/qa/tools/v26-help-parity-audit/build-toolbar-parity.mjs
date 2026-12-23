@@ -19,6 +19,12 @@
  * Output: help-toolbar-parity.tsv - one row per Help button: what Help documents, what CUBI has, and
  * the verdict with its evidence.
  *
+ * A row's `note` is that row's `reason` in toolbar-verdicts.tsv, copied verbatim (see the `rows.push`
+ * below). Prose that documents landed behaviour therefore belongs in the verdict table, never in this
+ * generated file: an edit on this side is invisible to the verdict diff and is the first thing a
+ * regeneration destroys. PR #2643 enriched row 104 here, and main carried a red `--check` until the
+ * sentence moved back - which is also why the verdict's own wording has to stay measured, not remembered.
+ *
  * The join only *proposes* a mapping; the verdict always comes from toolbar-verdicts.tsv. `--check`
  * fails when a Help row has no verdict, when a verdict names a command id that neither the registry nor
  * the shell defines (a typo would claim a target that does not exist), and when the committed TSV
@@ -29,6 +35,9 @@
  *   node docs/qa/tools/v26-help-parity-audit/build-toolbar-parity.mjs            # write the TSV
  *   node docs/qa/tools/v26-help-parity-audit/build-toolbar-parity.mjs --check     # fail if untriaged/drifted
  *   node docs/qa/tools/v26-help-parity-audit/build-toolbar-parity.mjs --skeleton  # emit the verdict table header
+ *
+ * Any other argument exits 2 before an input is read. Silently ignoring a flag would let a mistyped
+ * `--check` take the write path and still report success, which is the failure this tool exists to catch.
  */
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -44,6 +53,14 @@ const MODEL = join(REPO, "apps/web/src/workspace-model.ts");
 const OUT = join(HERE, "help-toolbar-parity.tsv");
 const CHECK = process.argv.includes("--check");
 const SKELETON = process.argv.includes("--skeleton");
+const KNOWN_FLAGS = new Set(["--check", "--skeleton"]);
+const unknownFlags = process.argv.slice(2).filter((flag) => !KNOWN_FLAGS.has(flag));
+if (unknownFlags.length) {
+  console.error(
+    `unknown arguments: ${unknownFlags.join(" ")} - expected --check, --skeleton, or no argument at all`,
+  );
+  process.exit(2);
+}
 
 /** Normalize a printed name so "Save Layout…" and "Save Layout" join, and RTL marks disappear. */
 function normalize(value) {
