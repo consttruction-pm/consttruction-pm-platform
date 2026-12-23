@@ -7464,7 +7464,7 @@ export function mountWorkspaceAdministrationPage(
 
   function render(): void {
     // The tab the window is on, kept on the window node itself and not only on the body the loaded branch
-    // paints below (:7480). The shell rebuilds this host on every workspace render (workspace-view.ts:5654)
+    // paints below (:7480). The shell rebuilds this host on every workspace render (workspace-view.ts:5763)
     // and the fresh mount then reads the administration routes, so for the length of that read the document
     // holds no `[data-admin-body]` at all - and that is the moment main.ts asks which tab to carry
     // (renderAppPreservingDrafts, ADM-004n). Reading `host` answers it in every state, loading included.

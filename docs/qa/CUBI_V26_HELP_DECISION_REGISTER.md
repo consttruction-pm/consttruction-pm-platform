@@ -1997,21 +1997,21 @@ is the part worth keeping.
    and `the organization's Save drops the one key its row cannot carry` reads the payload instead
    of the reply; P7 removes the delete and reddens exactly that leg.
 2. *A rebuild that spends the tab twice.* A preferences write queues two independent background
-   reads — `loadActiveActivityDurationDefault` (apps/web/src/main.ts:8604) and
-   `loadActiveOnlineHelpPreference` (:8678) — because `onPreferencesSaved` nulls the caches they
+   reads — `loadActiveActivityDurationDefault` (apps/web/src/main.ts:8621) and
+   `loadActiveOnlineHelpPreference` (:8695) — because `onPreferencesSaved` nulls the caches they
    would otherwise answer from, and each repaints the workspace through
-   `renderAppPreservingDrafts` (:2533), which rebuilds the window node (`workspace-view.ts:5654`)
+   `renderAppPreservingDrafts` (:2535), which rebuilds the window node (`workspace-view.ts:5763`)
    and main.ts consumes
-   `pendingAdminTab` (:8251). The hand-off happened once, so the first repaint
+   `pendingAdminTab` (:8268). The hand-off happened once, so the first repaint
    reopened the dialog on the administrator's tab and the second dropped them to Preferences with
    their own confirmation line gone with it. Run 18 recorded the bodies painted after one Save as
    `["application-preferences", "preferences"]`. No fake-host leg renders the dialog twice, so no
    leg could see it. The answer this branch carries is main's rather than a second one of this
    unit's own: HS-009 found the same shape on the Industry tab and landed a carrier in #2748 while
-   this unit was in review, and because `preserveAdminTabAcrossRender` (:2556) re-answers the
+   this unit was in review, and because `preserveAdminTabAcrossRender` (:2558) re-answers the
    question on every repaint instead of spending a one-shot hand-off, this unit's duplicate read
    was deleted in favour of it (`fb264fcfc`). What is still ADM-004n's at that seam is what makes
-   the carrier able to answer for this tab at all — `ADMIN_TAB_KEYS` (:873) learning
+   the carrier able to answer for this tab at all — `ADMIN_TAB_KEYS` (:875) learning
    `application-preferences`, without which the carrier refuses it — and the window node's mirror
    (`workspace-administration.ts:7471`), which stays because a served sampler can read a DOM fact
    and cannot read a module's memory. The census leg (`the repaint that rebuilds the window

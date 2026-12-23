@@ -2545,13 +2545,13 @@ function renderAppPreservingDrafts(
   //
   // ADM-004n measured that same shape from the other side of it, on the organization's row: saving the
   // application-wide tab runs `onPreferencesSaved`, which nulls two caches and queues two independent
-  // background reads (:8231, :8245), and each one repaints the workspace through this function - so a carrier
+  // background reads (:8248, :8262), and each one repaints the workspace through this function - so a carrier
   // that hands the tab over once still drops the administrator to Preferences on the second repaint with their
   // own confirmation line gone with it. Run 18 of apps/web/e2e/adm004n-application-wide-prefs-v26.mjs recorded
   // the bodies after one Save as ["application-preferences", "preferences"]. This unit first repaired it here
   // with its own read of the window node's `data-admin-tab`; #2748 then landed the carrier below on main, and
   // because it re-answers the question on every repaint instead of once, the duplicate read was dropped in
-  // favour of it. Two things still belong to ADM-004n: `ADMIN_TAB_KEYS` (:873) learning
+  // favour of it. Two things still belong to ADM-004n: `ADMIN_TAB_KEYS` (:875) learning
   // `application-preferences` is what lets this carrier answer for the organization's tab at all, and the
   // window node's mirror (workspace-administration.ts:7471) stays because a served sampler can read a DOM fact
   // and cannot read this module's memory - which is how the walk knows the tab survived.
