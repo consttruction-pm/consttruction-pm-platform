@@ -11,10 +11,14 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 // Portable: this file is committed five levels below the checkout root.
 const repo = resolve(fileURLToPath(import.meta.url), "..", "..", "..", "..", "..");
-const ses = "C:/Users/SAAM FF/AppData/Roaming/com.qoder.app.stable/remote-control/sessions/ab035c3893eaa42ed689ffd7eed8f502/ee9c41d79577471e912998db";
+// Where the reading lands. The tool used to default to one remote-control session's scratch directory on
+// one Windows host; that path is gone on every other checkout, so the default is now the host temp dir and
+// any caller that wants the pair elsewhere exports CB39_OUT_DIR, exactly as before.
+const ses = resolve(tmpdir(), "cubi-ci-gate");
 const branch = process.argv[2] || "line5/cb39-monitor-thresholds-dialog-2026-12-16";
 const SHA = process.argv[3] || "";
 if (SHA.length < 7) { console.log("usage: node cb39-ci-gate.mjs <branch> <head-sha>"); process.exit(2); }
@@ -67,6 +71,7 @@ for (const r of out.runs) for (const j of r.jobs) {
   }
 }
 const OUT = process.env.CB39_OUT_DIR || ses;
+mkdirSync(OUT, { recursive: true });
 writeFileSync(OUT + "/cb39-ci-gate.json", JSON.stringify(out, null, 2) + "\n");
 const lines = ["# CI gate reading for " + SHA, "# pulled " + out.pulledAt, ""];
 for (const r of out.runs) { lines.push("run " + r.runId + " " + r.name + " conclusion=" + r.conclusion); for (const j of r.jobs) lines.push("  job " + j.job + " " + j.status + "/" + (j.conclusion || "-") + (j.checkout ? "  tested=" + j.checkout : "") + (j.summaries.length ? "\n    " + j.summaries.join("\n    ") : "")); }
