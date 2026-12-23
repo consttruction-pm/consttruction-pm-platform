@@ -1,0 +1,1609 @@
+{
+  "test": "toolbar-rails-v26",
+  "base_url": "http://127.0.0.1:34229",
+  "tested_code_sha": "2df0f7181406d5765eb9a5b9df5cbdb5ecec93d5",
+  "gitHead": "2df0f7181406d5765eb9a5b9df5cbdb5ecec93d5",
+  "testedCodeSha": "2df0f7181406d5765eb9a5b9df5cbdb5ecec93d5",
+  "evidence_date": "ci-51287311747",
+  "started_at": "2026-12-23T08:32:40.495Z",
+  "checks": [
+    {
+      "name": "a first-run workspace paints the thirteen toolbars Ch.2 displays and none of the five it hides",
+      "detail": {
+        "painted": 13,
+        "absent": [
+          "administrator",
+          "dictionaries",
+          "find",
+          "publish",
+          "standard-reports"
+        ],
+        "left": 6
+      },
+      "at": "2026-12-23T08:32:59.713Z"
+    },
+    {
+      "name": "Customize Toolbars shows the five hidden toolbars back onto the rail",
+      "detail": {
+        "painted": 18,
+        "shown": [
+          "administrator",
+          "dictionaries",
+          "find",
+          "publish",
+          "standard-reports"
+        ]
+      },
+      "at": "2026-12-23T08:33:05.074Z"
+    },
+    {
+      "name": "both independent rails render with the eighteen right families and an Add or Remove control per family",
+      "detail": {
+        "rect": {
+          "left": 1326,
+          "top": 139,
+          "right": 1366,
+          "bottom": 708,
+          "width": 40,
+          "height": 569
+        },
+        "families": [
+          "project-tools",
+          "assign",
+          "edit",
+          "layout",
+          "print",
+          "action",
+          "administrator",
+          "bottom-layout",
+          "top-layout",
+          "display",
+          "find",
+          "dictionaries",
+          "publish",
+          "standard-reports",
+          "tools",
+          "activity",
+          "critical-check",
+          "schedule"
+        ],
+        "addRemove": 18
+      },
+      "at": "2026-12-23T08:33:05.137Z"
+    },
+    {
+      "name": "every left and right family hides and restores independently without closing the Customize dialog",
+      "detail": {
+        "families": 24
+      },
+      "at": "2026-12-23T08:33:36.054Z"
+    },
+    {
+      "name": "Add or Remove toggles multiple buttons in one open menu with immediate updates",
+      "detail": {
+        "first": "tools.schedule",
+        "second": "tools.check-schedule"
+      },
+      "at": "2026-12-23T08:33:37.656Z"
+    },
+    {
+      "name": "Reset Toolbar restores one family without touching the others",
+      "detail": {
+        "family": "schedule"
+      },
+      "at": "2026-12-23T08:33:38.216Z"
+    },
+    {
+      "name": "an empty toolbar stays restorable and its first button can be added from the same menu",
+      "detail": {
+        "family": "print"
+      },
+      "at": "2026-12-23T08:33:41.237Z"
+    },
+    {
+      "name": "right-clicking a toolbar and an icon opens distinct real customization menus",
+      "detail": {
+        "kind": "button",
+        "actions": [
+          "move-button",
+          "move-button",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "hide-button",
+          "reset-rename",
+          "style-family",
+          "style-family",
+          "style-family",
+          "toggle-separator",
+          "reset-family"
+        ]
+      },
+      "at": "2026-12-23T08:33:44.475Z"
+    },
+    {
+      "name": "the icon menu hides a command and Reset Toolbar restores it",
+      "detail": {},
+      "at": "2026-12-23T08:33:44.475Z"
+    },
+    {
+      "name": "pointer drag reorders icons inside a family",
+      "detail": {
+        "before": [
+          "layout.open",
+          "view.tracking-layouts",
+          "layout.save"
+        ],
+        "after": [
+          "view.tracking-layouts",
+          "layout.save",
+          "layout.save-as"
+        ]
+      },
+      "at": "2026-12-23T08:33:46.396Z"
+    },
+    {
+      "name": "pointer drag moves a button between two toolbar families without duplication",
+      "detail": {
+        "ghost": "Schedule",
+        "hitFamily": "critical-check",
+        "grab": {
+          "family": "tools",
+          "command": "tools.schedule",
+          "handle": false,
+          "tag": "svg"
+        },
+        "toolsBefore": 18,
+        "toolsAfter": 17,
+        "criticalBefore": 4,
+        "criticalAfter": 5
+      },
+      "at": "2026-12-23T08:33:49.660Z"
+    },
+    {
+      "name": "pointer drag moves a command between the left and right rails",
+      "detail": {
+        "from": "left",
+        "to": "right",
+        "hitFamily": "activity"
+      },
+      "at": "2026-12-23T08:33:52.838Z"
+    },
+    {
+      "name": "a complete toolbar can be dragged out of the rail and docked above the workspace",
+      "detail": {},
+      "at": "2026-12-23T08:33:54.311Z"
+    },
+    {
+      "name": "a docked toolbar re-docks to a rail and the dock stays recoverable",
+      "detail": {},
+      "at": "2026-12-23T08:33:55.597Z"
+    },
+    {
+      "name": "pointer drag reorders whole toolbar rows inside a rail",
+      "detail": {
+        "before": [
+          "project-tools",
+          "assign",
+          "edit",
+          "print",
+          "layout"
+        ],
+        "after": [
+          "project-tools",
+          "assign",
+          "edit",
+          "layout",
+          "print"
+        ]
+      },
+      "at": "2026-12-23T08:33:57.177Z"
+    },
+    {
+      "name": "keyboard Alt+Arrow reorders the focused toolbar button",
+      "detail": {},
+      "at": "2026-12-23T08:33:58.383Z"
+    },
+    {
+      "name": "Reset All Toolbars restores every predefined family and layout",
+      "detail": {},
+      "at": "2026-12-23T08:34:00.840Z"
+    },
+    {
+      "name": "a custom toolbar is created by name and accepts commands from the shared registry",
+      "detail": {
+        "customId": "custom:mxzvm303-1",
+        "commands": 133
+      },
+      "at": "2026-12-23T08:34:03.616Z"
+    },
+    {
+      "name": "a custom toolbar can be renamed",
+      "detail": {
+        "name": "Renamed checks"
+      },
+      "at": "2026-12-23T08:34:04.990Z"
+    },
+    {
+      "name": "every toolbar customization survives a full reload",
+      "detail": {
+        "expected": {
+          "customId": "custom:mxzvm303-1",
+          "customName": "Renamed checks",
+          "customButtons": [
+            "layout.open",
+            "print.print"
+          ],
+          "leftFamilies": [
+            "navigation",
+            "project",
+            "planning",
+            "resources-cost",
+            "information",
+            "administration"
+          ],
+          "rightCount": 13,
+          "navWidth": 48
+        },
+        "afterReload": {
+          "customId": "custom:mxzvm303-1",
+          "customName": "Renamed checks",
+          "customButtons": [
+            "layout.open",
+            "print.print"
+          ],
+          "leftFamilies": [
+            "navigation",
+            "project",
+            "planning",
+            "resources-cost",
+            "information",
+            "administration"
+          ],
+          "rightCount": 13
+        }
+      },
+      "at": "2026-12-23T08:34:06.799Z"
+    },
+    {
+      "name": "Reset All Toolbars restores the predefined toolbars and leaves a hidden custom toolbar alone",
+      "detail": {
+        "heldBefore": [
+          "layout.open",
+          "print.print"
+        ],
+        "heldAfter": [
+          "layout.open",
+          "print.print"
+        ],
+        "rightAfterReset": 13,
+        "stayedHidden": {
+          "onDock": false,
+          "checked": "false"
+        }
+      },
+      "at": "2026-12-23T08:34:10.832Z"
+    },
+    {
+      "name": "Reset All returns the five Ch.2 toolbars to absent and Customize Toolbars shows them again",
+      "detail": {
+        "rightAfterReset": 13,
+        "repainted": 18
+      },
+      "at": "2026-12-23T08:34:16.194Z"
+    },
+    {
+      "name": "a custom toolbar can be deleted and stays deleted after reload",
+      "detail": {
+        "customId": "custom:mxzvm303-1"
+      },
+      "at": "2026-12-23T08:34:18.801Z"
+    },
+    {
+      "name": "toolbar configuration is isolated per user",
+      "detail": {
+        "customInDock": false,
+        "rightCount": 13,
+        "printVisible": true
+      },
+      "at": "2026-12-23T08:34:22.464Z"
+    },
+    {
+      "name": "permissions disable administrator commands in the menu and on the rail",
+      "detail": {
+        "viewerAdmin": {
+          "disabled": true,
+          "aria": "true"
+        },
+        "viewerButton": {
+          "ariaDisabled": "true",
+          "hasTarget": false
+        }
+      },
+      "at": "2026-12-23T08:34:29.060Z"
+    },
+    {
+      "name": "a rail icon that names a window activates that window",
+      "detail": {
+        "window": "resources",
+        "mounted": true,
+        "rows": 1,
+        "actions": 2
+      },
+      "at": "2026-12-23T08:34:34.148Z"
+    },
+    {
+      "name": "the Baselines rail command reaches the stored-baseline and capture surface",
+      "detail": {
+        "hasSection": true,
+        "captureLabel": "Capture baseline",
+        "baselineReadModel": true
+      },
+      "at": "2026-12-23T08:34:35.083Z"
+    },
+    {
+      "name": "the Security Profiles rail command opens the permission matrix it documents",
+      "detail": {
+        "selected": true,
+        "table": true
+      },
+      "at": "2026-12-23T08:34:38.466Z"
+    },
+    {
+      "name": "Persian RTL mirrors the rail controls and keeps every menu inside the viewport",
+      "detail": {},
+      "at": "2026-12-23T08:34:40.420Z"
+    },
+    {
+      "name": "both rails keep all families with no page overflow at 1280x720, 1366x768 and 1920x1080",
+      "detail": {},
+      "at": "2026-12-23T08:34:41.803Z"
+    },
+    {
+      "name": "the Tools rail's Store Period Performance button activates the shipped period command",
+      "detail": {
+        "command": "tools.period-performance",
+        "activeMenu": "progress",
+        "controls": 9,
+        "focusedInside": true,
+        "focusedOn": {
+          "tag": "input",
+          "name": null,
+          "command": null,
+          "disabled": false,
+          "inPeriodSection": true,
+          "painted": true
+        },
+        "firstControl": {
+          "tag": "input",
+          "name": null,
+          "command": null,
+          "disabled": false,
+          "inPeriodSection": true,
+          "painted": true
+        },
+        "focusEvents": [
+          "focusin 14312ms button",
+          "focusout 14402ms body",
+          "focusin 14402ms input in-period"
+        ]
+      },
+      "at": "2026-12-23T08:34:45.468Z"
+    },
+    {
+      "name": "the icon menu's Name field renames the rail button it was opened on",
+      "detail": {
+        "maxLength": "80",
+        "from": "Columns",
+        "neededTheMenuDismissed": false,
+        "railCopiesWhileOpen": null,
+        "storedLabelWhileOpen": null,
+        "to": "Witnessed Columns"
+      },
+      "at": "2026-12-23T08:34:47.922Z"
+    },
+    {
+      "name": "Begin a Group and the style choices change both the rail and the menu's own checkmarks",
+      "detail": {
+        "separators": 1,
+        "toolbarDefault": "icon",
+        "applied": {
+          "columns": "text",
+          "save": "both"
+        },
+        "style": "text",
+        "labelShown": true,
+        "groupChecked": "true",
+        "styles": [
+          [
+            "icon",
+            "false"
+          ],
+          [
+            "text",
+            "true"
+          ],
+          [
+            "both",
+            "false"
+          ]
+        ]
+      },
+      "at": "2026-12-23T08:34:54.221Z"
+    },
+    {
+      "name": "two icons of one toolbar keep two different styles across the reload that stores them",
+      "detail": {
+        "toolbarDefault": "icon",
+        "columns": "text",
+        "save": "both",
+        "labelShown": {
+          "columns": true,
+          "save": true
+        },
+        "name": "Witnessed Columns",
+        "separators": 1
+      },
+      "at": "2026-12-23T08:34:55.810Z"
+    },
+    {
+      "name": "the icon menu's Reset restores that icon's name, style and group and nothing else",
+      "detail": {
+        "toolbarDefault": "icon",
+        "name": "Columns",
+        "style": "icon",
+        "labelShown": false,
+        "separators": 0,
+        "neighbourStyle": "both"
+      },
+      "at": "2026-12-23T08:34:57.315Z"
+    },
+    {
+      "name": "Reset Toolbar still restores the whole toolbar, including an icon the per-icon Reset never touched",
+      "detail": {
+        "separators": 0,
+        "style": "icon",
+        "labelShown": false
+      },
+      "at": "2026-12-23T08:34:58.796Z"
+    },
+    {
+      "name": "View, Lock All Toolbars freezes every rail drag and takes the grips away",
+      "detail": {
+        "row": {
+          "label": "Lock All Toolbars",
+          "checked": false,
+          "glyph": "",
+          "icon": "lock",
+          "command": "view.lock-all-toolbars"
+        },
+        "lockedRow": {
+          "label": "Lock All Toolbars",
+          "checked": true,
+          "glyph": "✓",
+          "icon": "lock",
+          "command": "view.lock-all-toolbars"
+        },
+        "affordances": {
+          "free": {
+            "grips": 168,
+            "handles": 24,
+            "addRemove": 24,
+            "families": 24
+          },
+          "locked": {
+            "grips": 0,
+            "handles": 0,
+            "addRemove": 24,
+            "families": 24
+          }
+        },
+        "railMenu": {
+          "label": "Unlock Toolbars",
+          "checked": "true"
+        },
+        "buttonDragRefused": true,
+        "familyDragRefused": true,
+        "keyboardRefused": true
+      },
+      "at": "2026-12-23T08:35:05.280Z"
+    },
+    {
+      "name": "the family handle moves a whole family once the flag is clear",
+      "detail": {
+        "before": [
+          "project-tools",
+          "assign",
+          "edit",
+          "layout"
+        ],
+        "after": [
+          "project-tools",
+          "assign",
+          "edit",
+          "print"
+        ]
+      },
+      "at": "2026-12-23T08:35:10.695Z"
+    },
+    {
+      "name": "the same View row unlocks the rails and the pointer drag works again",
+      "detail": {
+        "released": {
+          "grips": 168,
+          "handles": 24,
+          "addRemove": 24,
+          "families": 24
+        },
+        "releasedRow": {
+          "label": "Lock All Toolbars",
+          "checked": false,
+          "glyph": "",
+          "icon": "lock",
+          "command": "view.lock-all-toolbars"
+        },
+        "before": [
+          "layout.open",
+          "view.tracking-layouts",
+          "layout.save"
+        ],
+        "after": [
+          "view.tracking-layouts",
+          "layout.save",
+          "layout.save-as"
+        ]
+      },
+      "at": "2026-12-23T08:35:10.695Z"
+    },
+    {
+      "name": "View > Toolbars lists the rail document's own toolbars, in document order, one command each",
+      "detail": {
+        "toolbars": 24,
+        "left": 6,
+        "custom": [],
+        "unticked": [],
+        "trigger": {
+          "expanded": "true",
+          "label": "Toolbars",
+          "icon": "workspace"
+        },
+        "sample": [
+          "view.rail-toolbar-navigation=true",
+          "view.rail-toolbar-project=true",
+          "view.rail-toolbar-planning=true"
+        ]
+      },
+      "at": "2026-12-23T08:35:11.466Z"
+    },
+    {
+      "name": "the flyout's checkmarks and names are the rails' state and the Customize dialog's ticks, for every toolbar",
+      "detail": {
+        "toolbars": 24,
+        "painted": {
+          "left": 6,
+          "right": 18,
+          "dock": 0
+        },
+        "unticked": [],
+        "named": [
+          "Navigation",
+          "Project",
+          "Planning",
+          "Resources & Cost"
+        ]
+      },
+      "at": "2026-12-23T08:35:13.020Z"
+    },
+    {
+      "name": "picking a toolbar in the flyout takes it off its rail, closes the menu and writes the document",
+      "detail": {
+        "toolbar": "project-tools",
+        "rail": "right",
+        "tickBefore": true,
+        "menusAfterPick": {
+          "found": true,
+          "view": false,
+          "sub": false
+        },
+        "railCounts": {
+          "before": [
+            6,
+            18,
+            0
+          ],
+          "after": [
+            6,
+            17,
+            0
+          ]
+        }
+      },
+      "at": "2026-12-23T08:35:14.495Z"
+    },
+    {
+      "name": "the hidden toolbar stays hidden across a reload and the checkmark follows it",
+      "detail": {
+        "toolbar": "project-tools",
+        "row": {
+          "id": "view.rail-toolbar-project-tools",
+          "command": "view.rail-toolbar-project-tools",
+          "label": "Project Tools",
+          "checked": false,
+          "glyph": "",
+          "icon": "workspace"
+        },
+        "painted": 23,
+        "shot": "toolbar-rails-v26/cb64-toolbar-hidden-after-reload.png"
+      },
+      "at": "2026-12-23T08:35:17.295Z"
+    },
+    {
+      "name": "the same flyout row puts the toolbar back on its rail, and the dialog's tick follows",
+      "detail": {
+        "toolbar": "project-tools",
+        "rail": "right",
+        "dialogTick": "true",
+        "unticked": []
+      },
+      "at": "2026-12-23T08:35:20.477Z"
+    },
+    {
+      "name": "View > Toolbars > Customize opens the rail dialog itself, with the same rows and the same ticks",
+      "detail": {
+        "rows": 24,
+        "separatorBeforeCustomize": [
+          "view.rail-toolbar-schedule",
+          "separator",
+          "view.toolbars-customize"
+        ],
+        "menusOverDialog": {
+          "view": false,
+          "sub": false
+        },
+        "shot": "toolbar-rails-v26/cb64-customize-from-view-menu.png"
+      },
+      "at": "2026-12-23T08:35:22.187Z"
+    },
+    {
+      "name": "View > Reset All Toolbars restores Ch.2's first-run split and leaves the custom toolbar alone",
+      "detail": {
+        "toolbar": "assign",
+        "hidden": [
+          "administrator",
+          "find",
+          "dictionaries",
+          "publish",
+          "standard-reports"
+        ],
+        "railCounts": {
+          "left": 6,
+          "right": 13,
+          "dock": 0
+        },
+        "custom": [],
+        "row": {
+          "label": "Reset All Toolbars",
+          "checked": false,
+          "glyph": "",
+          "icon": "undo",
+          "command": "view.reset-all-toolbars"
+        },
+        "shot": "toolbar-rails-v26/cb64-reset-all-toolbars-from-view.png"
+      },
+      "at": "2026-12-23T08:35:26.476Z"
+    },
+    {
+      "name": "CUBI's own command-strip rows name their surface and leave every rail toolbar alone",
+      "detail": {
+        "rows": 11,
+        "pick": {
+          "id": "view.toolbar-workspace",
+          "label": "Main Toolbar: Workspace",
+          "icon": "workspace"
+        },
+        "groups": {
+          "before": 10,
+          "hidden": 9,
+          "restored": 10
+        },
+        "railToolbars": 19
+      },
+      "at": "2026-12-23T08:35:29.597Z"
+    },
+    {
+      "name": "no uncaught browser exceptions or API 5xx responses",
+      "detail": {
+        "consoleErrorCount": 0
+      },
+      "at": "2026-12-23T08:35:29.597Z"
+    }
+  ],
+  "screenshots": [
+    "rails-first-run-1366x768-en.png",
+    "rails-both-1366x768-en.png",
+    "customize-dialog-1366x768-en.png",
+    "add-remove-menu-1366x768-en.png",
+    "empty-family-restored-1366x768-en.png",
+    "right-click-toolbar-1366x768-en.png",
+    "right-click-icon-1366x768-en.png",
+    "moved-between-families-1366x768-en.png",
+    "drag-out-1366x768-en.png",
+    "docked-1366x768-en.png",
+    "family-reordered-1366x768-en.png",
+    "custom-toolbar-1366x768-en.png",
+    "after-reload-1366x768-en.png",
+    "rails-navigation-window.png",
+    "rails-baseline-command.png",
+    "rails-security-matrix.png",
+    "rails-1366x768-fa.png",
+    "rails-1280x720-fa.png",
+    "rails-1366x768-fa.png",
+    "rails-1920x1080-fa.png",
+    "final-rails-1366x768-en.png",
+    "cb43-store-period-performance-button.png",
+    "cb61-icon-style-and-group.png",
+    "cb61-view-lock-checkmark.png",
+    "cb64-view-toolbars-flyout.png",
+    "cb64-toolbar-hidden-after-reload.png",
+    "cb64-customize-from-view-menu.png",
+    "cb64-reset-all-toolbars-from-view.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finished_at": "2026-12-23T08:35:32.808Z",
+  "capturedAt": "2026-12-23T08:35:32.808Z",
+  "appsWebStatusAtCapture": [],
+  "failure": null,
+  "scenarios": [
+    {
+      "id": "rail-01",
+      "name": "a first-run workspace paints the thirteen toolbars Ch.2 displays and none of the five it hides",
+      "status": "pass",
+      "at": "2026-12-23T08:32:59.713Z",
+      "details": {
+        "painted": 13,
+        "absent": [
+          "administrator",
+          "dictionaries",
+          "find",
+          "publish",
+          "standard-reports"
+        ],
+        "left": 6
+      }
+    },
+    {
+      "id": "rail-02",
+      "name": "Customize Toolbars shows the five hidden toolbars back onto the rail",
+      "status": "pass",
+      "at": "2026-12-23T08:33:05.074Z",
+      "details": {
+        "painted": 18,
+        "shown": [
+          "administrator",
+          "dictionaries",
+          "find",
+          "publish",
+          "standard-reports"
+        ]
+      }
+    },
+    {
+      "id": "rail-03",
+      "name": "both independent rails render with the eighteen right families and an Add or Remove control per family",
+      "status": "pass",
+      "at": "2026-12-23T08:33:05.137Z",
+      "details": {
+        "rect": {
+          "left": 1326,
+          "top": 139,
+          "right": 1366,
+          "bottom": 708,
+          "width": 40,
+          "height": 569
+        },
+        "families": [
+          "project-tools",
+          "assign",
+          "edit",
+          "layout",
+          "print",
+          "action",
+          "administrator",
+          "bottom-layout",
+          "top-layout",
+          "display",
+          "find",
+          "dictionaries",
+          "publish",
+          "standard-reports",
+          "tools",
+          "activity",
+          "critical-check",
+          "schedule"
+        ],
+        "addRemove": 18
+      }
+    },
+    {
+      "id": "rail-04",
+      "name": "every left and right family hides and restores independently without closing the Customize dialog",
+      "status": "pass",
+      "at": "2026-12-23T08:33:36.054Z",
+      "details": {
+        "families": 24
+      }
+    },
+    {
+      "id": "rail-05",
+      "name": "Add or Remove toggles multiple buttons in one open menu with immediate updates",
+      "status": "pass",
+      "at": "2026-12-23T08:33:37.656Z",
+      "details": {
+        "first": "tools.schedule",
+        "second": "tools.check-schedule"
+      }
+    },
+    {
+      "id": "rail-06",
+      "name": "Reset Toolbar restores one family without touching the others",
+      "status": "pass",
+      "at": "2026-12-23T08:33:38.216Z",
+      "details": {
+        "family": "schedule"
+      }
+    },
+    {
+      "id": "rail-07",
+      "name": "an empty toolbar stays restorable and its first button can be added from the same menu",
+      "status": "pass",
+      "at": "2026-12-23T08:33:41.237Z",
+      "details": {
+        "family": "print"
+      }
+    },
+    {
+      "id": "rail-08",
+      "name": "right-clicking a toolbar and an icon opens distinct real customization menus",
+      "status": "pass",
+      "at": "2026-12-23T08:33:44.475Z",
+      "details": {
+        "kind": "button",
+        "actions": [
+          "move-button",
+          "move-button",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "move-to-family",
+          "hide-button",
+          "reset-rename",
+          "style-family",
+          "style-family",
+          "style-family",
+          "toggle-separator",
+          "reset-family"
+        ]
+      }
+    },
+    {
+      "id": "rail-09",
+      "name": "the icon menu hides a command and Reset Toolbar restores it",
+      "status": "pass",
+      "at": "2026-12-23T08:33:44.475Z",
+      "details": {}
+    },
+    {
+      "id": "rail-10",
+      "name": "pointer drag reorders icons inside a family",
+      "status": "pass",
+      "at": "2026-12-23T08:33:46.396Z",
+      "details": {
+        "before": [
+          "layout.open",
+          "view.tracking-layouts",
+          "layout.save"
+        ],
+        "after": [
+          "view.tracking-layouts",
+          "layout.save",
+          "layout.save-as"
+        ]
+      }
+    },
+    {
+      "id": "rail-11",
+      "name": "pointer drag moves a button between two toolbar families without duplication",
+      "status": "pass",
+      "at": "2026-12-23T08:33:49.660Z",
+      "details": {
+        "ghost": "Schedule",
+        "hitFamily": "critical-check",
+        "grab": {
+          "family": "tools",
+          "command": "tools.schedule",
+          "handle": false,
+          "tag": "svg"
+        },
+        "toolsBefore": 18,
+        "toolsAfter": 17,
+        "criticalBefore": 4,
+        "criticalAfter": 5
+      }
+    },
+    {
+      "id": "rail-12",
+      "name": "pointer drag moves a command between the left and right rails",
+      "status": "pass",
+      "at": "2026-12-23T08:33:52.838Z",
+      "details": {
+        "from": "left",
+        "to": "right",
+        "hitFamily": "activity"
+      }
+    },
+    {
+      "id": "rail-13",
+      "name": "a complete toolbar can be dragged out of the rail and docked above the workspace",
+      "status": "pass",
+      "at": "2026-12-23T08:33:54.311Z",
+      "details": {}
+    },
+    {
+      "id": "rail-14",
+      "name": "a docked toolbar re-docks to a rail and the dock stays recoverable",
+      "status": "pass",
+      "at": "2026-12-23T08:33:55.597Z",
+      "details": {}
+    },
+    {
+      "id": "rail-15",
+      "name": "pointer drag reorders whole toolbar rows inside a rail",
+      "status": "pass",
+      "at": "2026-12-23T08:33:57.177Z",
+      "details": {
+        "before": [
+          "project-tools",
+          "assign",
+          "edit",
+          "print",
+          "layout"
+        ],
+        "after": [
+          "project-tools",
+          "assign",
+          "edit",
+          "layout",
+          "print"
+        ]
+      }
+    },
+    {
+      "id": "rail-16",
+      "name": "keyboard Alt+Arrow reorders the focused toolbar button",
+      "status": "pass",
+      "at": "2026-12-23T08:33:58.383Z",
+      "details": {}
+    },
+    {
+      "id": "rail-17",
+      "name": "Reset All Toolbars restores every predefined family and layout",
+      "status": "pass",
+      "at": "2026-12-23T08:34:00.840Z",
+      "details": {}
+    },
+    {
+      "id": "rail-18",
+      "name": "a custom toolbar is created by name and accepts commands from the shared registry",
+      "status": "pass",
+      "at": "2026-12-23T08:34:03.616Z",
+      "details": {
+        "customId": "custom:mxzvm303-1",
+        "commands": 133
+      }
+    },
+    {
+      "id": "rail-19",
+      "name": "a custom toolbar can be renamed",
+      "status": "pass",
+      "at": "2026-12-23T08:34:04.990Z",
+      "details": {
+        "name": "Renamed checks"
+      }
+    },
+    {
+      "id": "rail-20",
+      "name": "every toolbar customization survives a full reload",
+      "status": "pass",
+      "at": "2026-12-23T08:34:06.799Z",
+      "details": {
+        "expected": {
+          "customId": "custom:mxzvm303-1",
+          "customName": "Renamed checks",
+          "customButtons": [
+            "layout.open",
+            "print.print"
+          ],
+          "leftFamilies": [
+            "navigation",
+            "project",
+            "planning",
+            "resources-cost",
+            "information",
+            "administration"
+          ],
+          "rightCount": 13,
+          "navWidth": 48
+        },
+        "afterReload": {
+          "customId": "custom:mxzvm303-1",
+          "customName": "Renamed checks",
+          "customButtons": [
+            "layout.open",
+            "print.print"
+          ],
+          "leftFamilies": [
+            "navigation",
+            "project",
+            "planning",
+            "resources-cost",
+            "information",
+            "administration"
+          ],
+          "rightCount": 13
+        }
+      }
+    },
+    {
+      "id": "rail-21",
+      "name": "Reset All Toolbars restores the predefined toolbars and leaves a hidden custom toolbar alone",
+      "status": "pass",
+      "at": "2026-12-23T08:34:10.832Z",
+      "details": {
+        "heldBefore": [
+          "layout.open",
+          "print.print"
+        ],
+        "heldAfter": [
+          "layout.open",
+          "print.print"
+        ],
+        "rightAfterReset": 13,
+        "stayedHidden": {
+          "onDock": false,
+          "checked": "false"
+        }
+      }
+    },
+    {
+      "id": "rail-22",
+      "name": "Reset All returns the five Ch.2 toolbars to absent and Customize Toolbars shows them again",
+      "status": "pass",
+      "at": "2026-12-23T08:34:16.194Z",
+      "details": {
+        "rightAfterReset": 13,
+        "repainted": 18
+      }
+    },
+    {
+      "id": "rail-23",
+      "name": "a custom toolbar can be deleted and stays deleted after reload",
+      "status": "pass",
+      "at": "2026-12-23T08:34:18.801Z",
+      "details": {
+        "customId": "custom:mxzvm303-1"
+      }
+    },
+    {
+      "id": "rail-24",
+      "name": "toolbar configuration is isolated per user",
+      "status": "pass",
+      "at": "2026-12-23T08:34:22.464Z",
+      "details": {
+        "customInDock": false,
+        "rightCount": 13,
+        "printVisible": true
+      }
+    },
+    {
+      "id": "rail-25",
+      "name": "permissions disable administrator commands in the menu and on the rail",
+      "status": "pass",
+      "at": "2026-12-23T08:34:29.060Z",
+      "details": {
+        "viewerAdmin": {
+          "disabled": true,
+          "aria": "true"
+        },
+        "viewerButton": {
+          "ariaDisabled": "true",
+          "hasTarget": false
+        }
+      }
+    },
+    {
+      "id": "rail-26",
+      "name": "a rail icon that names a window activates that window",
+      "status": "pass",
+      "at": "2026-12-23T08:34:34.148Z",
+      "details": {
+        "window": "resources",
+        "mounted": true,
+        "rows": 1,
+        "actions": 2
+      }
+    },
+    {
+      "id": "rail-27",
+      "name": "the Baselines rail command reaches the stored-baseline and capture surface",
+      "status": "pass",
+      "at": "2026-12-23T08:34:35.083Z",
+      "details": {
+        "hasSection": true,
+        "captureLabel": "Capture baseline",
+        "baselineReadModel": true
+      }
+    },
+    {
+      "id": "rail-28",
+      "name": "the Security Profiles rail command opens the permission matrix it documents",
+      "status": "pass",
+      "at": "2026-12-23T08:34:38.466Z",
+      "details": {
+        "selected": true,
+        "table": true
+      }
+    },
+    {
+      "id": "rail-29",
+      "name": "Persian RTL mirrors the rail controls and keeps every menu inside the viewport",
+      "status": "pass",
+      "at": "2026-12-23T08:34:40.420Z",
+      "details": {}
+    },
+    {
+      "id": "rail-30",
+      "name": "both rails keep all families with no page overflow at 1280x720, 1366x768 and 1920x1080",
+      "status": "pass",
+      "at": "2026-12-23T08:34:41.803Z",
+      "details": {}
+    },
+    {
+      "id": "rail-31",
+      "name": "the Tools rail's Store Period Performance button activates the shipped period command",
+      "status": "pass",
+      "at": "2026-12-23T08:34:45.468Z",
+      "details": {
+        "command": "tools.period-performance",
+        "activeMenu": "progress",
+        "controls": 9,
+        "focusedInside": true,
+        "focusedOn": {
+          "tag": "input",
+          "name": null,
+          "command": null,
+          "disabled": false,
+          "inPeriodSection": true,
+          "painted": true
+        },
+        "firstControl": {
+          "tag": "input",
+          "name": null,
+          "command": null,
+          "disabled": false,
+          "inPeriodSection": true,
+          "painted": true
+        },
+        "focusEvents": [
+          "focusin 14312ms button",
+          "focusout 14402ms body",
+          "focusin 14402ms input in-period"
+        ]
+      }
+    },
+    {
+      "id": "rail-32",
+      "name": "the icon menu's Name field renames the rail button it was opened on",
+      "status": "pass",
+      "at": "2026-12-23T08:34:47.922Z",
+      "details": {
+        "maxLength": "80",
+        "from": "Columns",
+        "neededTheMenuDismissed": false,
+        "railCopiesWhileOpen": null,
+        "storedLabelWhileOpen": null,
+        "to": "Witnessed Columns"
+      }
+    },
+    {
+      "id": "rail-33",
+      "name": "Begin a Group and the style choices change both the rail and the menu's own checkmarks",
+      "status": "pass",
+      "at": "2026-12-23T08:34:54.221Z",
+      "details": {
+        "separators": 1,
+        "toolbarDefault": "icon",
+        "applied": {
+          "columns": "text",
+          "save": "both"
+        },
+        "style": "text",
+        "labelShown": true,
+        "groupChecked": "true",
+        "styles": [
+          [
+            "icon",
+            "false"
+          ],
+          [
+            "text",
+            "true"
+          ],
+          [
+            "both",
+            "false"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "rail-34",
+      "name": "two icons of one toolbar keep two different styles across the reload that stores them",
+      "status": "pass",
+      "at": "2026-12-23T08:34:55.810Z",
+      "details": {
+        "toolbarDefault": "icon",
+        "columns": "text",
+        "save": "both",
+        "labelShown": {
+          "columns": true,
+          "save": true
+        },
+        "name": "Witnessed Columns",
+        "separators": 1
+      }
+    },
+    {
+      "id": "rail-35",
+      "name": "the icon menu's Reset restores that icon's name, style and group and nothing else",
+      "status": "pass",
+      "at": "2026-12-23T08:34:57.315Z",
+      "details": {
+        "toolbarDefault": "icon",
+        "name": "Columns",
+        "style": "icon",
+        "labelShown": false,
+        "separators": 0,
+        "neighbourStyle": "both"
+      }
+    },
+    {
+      "id": "rail-36",
+      "name": "Reset Toolbar still restores the whole toolbar, including an icon the per-icon Reset never touched",
+      "status": "pass",
+      "at": "2026-12-23T08:34:58.796Z",
+      "details": {
+        "separators": 0,
+        "style": "icon",
+        "labelShown": false
+      }
+    },
+    {
+      "id": "rail-37",
+      "name": "View, Lock All Toolbars freezes every rail drag and takes the grips away",
+      "status": "pass",
+      "at": "2026-12-23T08:35:05.280Z",
+      "details": {
+        "row": {
+          "label": "Lock All Toolbars",
+          "checked": false,
+          "glyph": "",
+          "icon": "lock",
+          "command": "view.lock-all-toolbars"
+        },
+        "lockedRow": {
+          "label": "Lock All Toolbars",
+          "checked": true,
+          "glyph": "✓",
+          "icon": "lock",
+          "command": "view.lock-all-toolbars"
+        },
+        "affordances": {
+          "free": {
+            "grips": 168,
+            "handles": 24,
+            "addRemove": 24,
+            "families": 24
+          },
+          "locked": {
+            "grips": 0,
+            "handles": 0,
+            "addRemove": 24,
+            "families": 24
+          }
+        },
+        "railMenu": {
+          "label": "Unlock Toolbars",
+          "checked": "true"
+        },
+        "buttonDragRefused": true,
+        "familyDragRefused": true,
+        "keyboardRefused": true
+      }
+    },
+    {
+      "id": "rail-38",
+      "name": "the family handle moves a whole family once the flag is clear",
+      "status": "pass",
+      "at": "2026-12-23T08:35:10.695Z",
+      "details": {
+        "before": [
+          "project-tools",
+          "assign",
+          "edit",
+          "layout"
+        ],
+        "after": [
+          "project-tools",
+          "assign",
+          "edit",
+          "print"
+        ]
+      }
+    },
+    {
+      "id": "rail-39",
+      "name": "the same View row unlocks the rails and the pointer drag works again",
+      "status": "pass",
+      "at": "2026-12-23T08:35:10.695Z",
+      "details": {
+        "released": {
+          "grips": 168,
+          "handles": 24,
+          "addRemove": 24,
+          "families": 24
+        },
+        "releasedRow": {
+          "label": "Lock All Toolbars",
+          "checked": false,
+          "glyph": "",
+          "icon": "lock",
+          "command": "view.lock-all-toolbars"
+        },
+        "before": [
+          "layout.open",
+          "view.tracking-layouts",
+          "layout.save"
+        ],
+        "after": [
+          "view.tracking-layouts",
+          "layout.save",
+          "layout.save-as"
+        ]
+      }
+    },
+    {
+      "id": "rail-40",
+      "name": "View > Toolbars lists the rail document's own toolbars, in document order, one command each",
+      "status": "pass",
+      "at": "2026-12-23T08:35:11.466Z",
+      "details": {
+        "toolbars": 24,
+        "left": 6,
+        "custom": [],
+        "unticked": [],
+        "trigger": {
+          "expanded": "true",
+          "label": "Toolbars",
+          "icon": "workspace"
+        },
+        "sample": [
+          "view.rail-toolbar-navigation=true",
+          "view.rail-toolbar-project=true",
+          "view.rail-toolbar-planning=true"
+        ]
+      }
+    },
+    {
+      "id": "rail-41",
+      "name": "the flyout's checkmarks and names are the rails' state and the Customize dialog's ticks, for every toolbar",
+      "status": "pass",
+      "at": "2026-12-23T08:35:13.020Z",
+      "details": {
+        "toolbars": 24,
+        "painted": {
+          "left": 6,
+          "right": 18,
+          "dock": 0
+        },
+        "unticked": [],
+        "named": [
+          "Navigation",
+          "Project",
+          "Planning",
+          "Resources & Cost"
+        ]
+      }
+    },
+    {
+      "id": "rail-42",
+      "name": "picking a toolbar in the flyout takes it off its rail, closes the menu and writes the document",
+      "status": "pass",
+      "at": "2026-12-23T08:35:14.495Z",
+      "details": {
+        "toolbar": "project-tools",
+        "rail": "right",
+        "tickBefore": true,
+        "menusAfterPick": {
+          "found": true,
+          "view": false,
+          "sub": false
+        },
+        "railCounts": {
+          "before": [
+            6,
+            18,
+            0
+          ],
+          "after": [
+            6,
+            17,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "rail-43",
+      "name": "the hidden toolbar stays hidden across a reload and the checkmark follows it",
+      "status": "pass",
+      "at": "2026-12-23T08:35:17.295Z",
+      "details": {
+        "toolbar": "project-tools",
+        "row": {
+          "id": "view.rail-toolbar-project-tools",
+          "command": "view.rail-toolbar-project-tools",
+          "label": "Project Tools",
+          "checked": false,
+          "glyph": "",
+          "icon": "workspace"
+        },
+        "painted": 23,
+        "shot": "toolbar-rails-v26/cb64-toolbar-hidden-after-reload.png"
+      }
+    },
+    {
+      "id": "rail-44",
+      "name": "the same flyout row puts the toolbar back on its rail, and the dialog's tick follows",
+      "status": "pass",
+      "at": "2026-12-23T08:35:20.477Z",
+      "details": {
+        "toolbar": "project-tools",
+        "rail": "right",
+        "dialogTick": "true",
+        "unticked": []
+      }
+    },
+    {
+      "id": "rail-45",
+      "name": "View > Toolbars > Customize opens the rail dialog itself, with the same rows and the same ticks",
+      "status": "pass",
+      "at": "2026-12-23T08:35:22.187Z",
+      "details": {
+        "rows": 24,
+        "separatorBeforeCustomize": [
+          "view.rail-toolbar-schedule",
+          "separator",
+          "view.toolbars-customize"
+        ],
+        "menusOverDialog": {
+          "view": false,
+          "sub": false
+        },
+        "shot": "toolbar-rails-v26/cb64-customize-from-view-menu.png"
+      }
+    },
+    {
+      "id": "rail-46",
+      "name": "View > Reset All Toolbars restores Ch.2's first-run split and leaves the custom toolbar alone",
+      "status": "pass",
+      "at": "2026-12-23T08:35:26.476Z",
+      "details": {
+        "toolbar": "assign",
+        "hidden": [
+          "administrator",
+          "find",
+          "dictionaries",
+          "publish",
+          "standard-reports"
+        ],
+        "railCounts": {
+          "left": 6,
+          "right": 13,
+          "dock": 0
+        },
+        "custom": [],
+        "row": {
+          "label": "Reset All Toolbars",
+          "checked": false,
+          "glyph": "",
+          "icon": "undo",
+          "command": "view.reset-all-toolbars"
+        },
+        "shot": "toolbar-rails-v26/cb64-reset-all-toolbars-from-view.png"
+      }
+    },
+    {
+      "id": "rail-47",
+      "name": "CUBI's own command-strip rows name their surface and leave every rail toolbar alone",
+      "status": "pass",
+      "at": "2026-12-23T08:35:29.597Z",
+      "details": {
+        "rows": 11,
+        "pick": {
+          "id": "view.toolbar-workspace",
+          "label": "Main Toolbar: Workspace",
+          "icon": "workspace"
+        },
+        "groups": {
+          "before": 10,
+          "hidden": 9,
+          "restored": 10
+        },
+        "railToolbars": 19
+      }
+    },
+    {
+      "id": "rail-48",
+      "name": "no uncaught browser exceptions or API 5xx responses",
+      "status": "pass",
+      "at": "2026-12-23T08:35:29.597Z",
+      "details": {
+        "consoleErrorCount": 0
+      }
+    }
+  ],
+  "status": "passed",
+  "passed": 48,
+  "failed": 0
+}

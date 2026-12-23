@@ -1143,6 +1143,7 @@ moved main under it, so they are collected here against the tree they were last 
 | #2755 | CB-64's certificate re-pin | `5b9b008e8` | `14fc0095b` (squash) | `7ae4ad628` | `f0543bb8978f` = `14fc0095b^{tree}` = `merge-tree 7ae4ad628 5b9b008e8` | 3/3 |
 | #2759 | CB-63 | `2d323e8e2` | `2f0be5c4b` (squash) | `cb9baed71` | `06a4feefad52` = `2f0be5c4b^{tree}` = `merge-tree cb9baed71 2d323e8e2` | 8/8 |
 | #2762 | CB-65a | `3401b7d07` | `d85a360f6` (squash) | `02d48e2e1` | `b1bd93458aa5` = `d85a360f6^{tree}` = `merge-tree 02d48e2e1 3401b7d07` | 3/3 |
+| #2765 | CB-63b | `5c6cca329` | `2df0f7181` (squash) | `71021ac1c` | `3be48c4af0d3` = `2df0f7181^{tree}` = `merge-tree 71021ac1c 5c6cca329` | 8/8 |
 
 CB-61's and WB-02's rows were measured on the landed history after their merges, the way WS-009's was. CB-61: squash
 `3567f156d` has the single parent `945c9f15a`, `git merge-tree --write-tree 945c9f15a 6b0a898e4` returns
@@ -1353,6 +1354,52 @@ would move another scoring pass's prose without its measurements): ledger row 18
 blank line and a closing brace because they name the surrounding block, and row 192's
 `(/:65/:66/:67/:68)` are printed pages 65-68 written in a form that reads like line cites. The next pass
 that scores those rows re-pins them the way CB-63's rows were re-pinned here.
+### CB-63b landed as `2df0f7181` at 08:29:46Z, and its witness is what row 186 was waiting on
+
+The unit was a record fix, not a rail fix, and the chain it had to close was three runs long. Two CB-63 witness
+attempts - run 51266875169 on `073fad7ce` and run 51272163320 on the landed tip `2f0be5c4b` - each reached 32 of 33
+scenarios and reddened on the same assertion, `the style rows do not name the icon the menu was opened on:
+{"anchor":"layout.columns","scope":"button","checked":["text"]}`. Both deaths were in `apps/web/e2e/toolbar-rails-v26.mjs`:
+`rightClick` waited for any `.cp-tool-menu`, and CUBI leaves the icon menu open after a style click, so the read looked at
+the previous icon's menu; and the checked style was compared to the constant `"icon"` when an untouched icon reports its
+toolbar's default, which on the served preview is `"text"`. CB-63b replaced both assumptions with `openIconMenu`
+(:244) - dismiss whatever menu the earlier gesture left, then wait until the style rows name this icon - and
+`iconMenuStyles` (:255), and every comparison at :1264-1298 now runs against the default the read returns (:1274)
+rather than a style the file picks. `node --test e2e/harness-selectors.test.mjs e2e/witness-boot.test.mjs
+e2e/witness-control.test.mjs` was 76 green and `npx --yes tsx@4 --test src/workspace-toolbar-rails.test.ts` 34 green on
+the head, and the merged tree typechecked.
+
+The landing proof is the usual three measurements: squash `2df0f7181` has the single parent `71021ac1c`;
+`git merge-tree --write-tree 71021ac1c 5c6cca329` returns `3be48c4af0d3ecdc3b18f19af8b1609e7e72f7bb`, which is that
+commit's tree; and `git diff --name-only 71021ac1c 2df0f7181` is the three paths the branch carried - the harness, this
+journal, and `help-topic-verdicts.tsv`.
+
+Then the witness, dispatched against the new main tip so the row could not rest on an unreachable head:
+`line5-browser-witness.yml` run **51287311747**, `sha=2df0f7181406d5765eb9a5b9df5cbdb5ecec93d5`,
+`harness=toolbar-rails-v26.mjs`, every step green including "Gate the artifact on the tested commit", 08:31:17Z to
+08:35:41Z. The artifact is committed at `docs/workspace/evidence/toolbar-rails-v26-ci-51287311747/` (29 files: the
+report, 28 screenshots, the harness log, and a `summary.md` that states what the run does and does not prove):
+`status=passed`, **48 scenarios, 48 pass / 0 fail**, `exceptions=[]`, `consoleErrors=[]`, `apiFailures=[]`,
+`gitHead = testedCodeSha = 2df0f7181`. The five CB-63 records are in that count at
+:1252, :1314, :1334, :1359 and :1372.
+
+From that artifact, not from memory:
+
+- `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` row 72 went 46+0-46 on `714a139ea` to **48+0-48 on `2df0f7181`**,
+  written only by `scenario-register-row-sync.mjs --apply` after its dry proposal and its 8 planted falsifications were
+  refused (`CONTROL PASS: all 8 planted falsifications were refused`).
+- `line5-closure-census.mjs` re-pinned `toolbar-rails-v26` 46 to 48 and says which artifact moved it; the census is
+  GREEN and its 6 controls still refuse.
+- `help-topic-verdicts.tsv` row 186 (Customize a toolbar icon, printed p.50) moved **PARTIAL to
+  DOCUMENTED_DIVERGENCE**. The gap that held it open was the CI witness - the row said so in its own words - and that is
+  green now. What remains is two named product divergences, kept in the row with their citations rather than smoothed
+  over: Help's captions "Default Style" / "Text Only (Always)" (pages.txt:2506/:2508) against CUBI's
+  "Default Style (Icon)" / "Text Only" (apps/web/src/workspace-toolbar-view.ts:465/:467), and Help's "Default Style"
+  clearing the override against `setButtonStyle` writing an explicit icon style
+  (apps/web/src/workspace-toolbar-config.ts:455), which is why inheriting the toolbar default takes Reset. Help's Delete
+  as removal stays scored on row 184, where it was already. The move is honest in the other direction too: the row does
+  not claim parity on captions, and no row in this file became green because a tally needed it.
+
 ## What reopens the line
 
 Only the ledgers' own owners can move a row, and any move makes `line5-closure-census.mjs` red: the totals, the
