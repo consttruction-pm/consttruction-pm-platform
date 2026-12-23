@@ -816,6 +816,61 @@ What WB-03 owes and does not claim here: the file only judges what runs once it 
 proof is a post-merge dispatch of an empty-diff pin, expected to end RED naming `WITNESS_PLAN_EMPTY`, recorded in the
 unit after this one alongside the Actions legs that ran the contract.
 
+### WB-03 landed and the proof it promised (PR #2743, 2026-12-23)
+
+The Actions legs ran on head `bdfd9a1b4`: `test (3.11)`, `test (3.12)`, `test (3.13)` (`python -m pytest -q`, so
+`test_witness_plan_refusal_contract.py` executed in all three matrices) and the four `typecheck` legs all pass, and the
+rollup was green with the usual three red `Vercel – *` status contexts, which never gate. Squash `ece5bb0e1` has the
+single parent `548a2cd99`; `git merge-tree --write-tree 548a2cd99 bdfd9a1b4` returns the tree `ece5bb0e1` carries
+(`0e3a33f2a…`), and the landed diff against that parent is exactly the three paths the branch shipped, all three
+blob-identical to the certified head - so the guard main now holds is byte-for-byte the guard the CI legs executed.
+Reading the landed tree rather than the working copy, `TARGET_UNRESOLVED`, `WITNESS_PLAN_EMPTY` and
+`PLAN_REFUSED_BEFORE_COUNT` are all present, and the contract on main is the 215-line executing version with its
+negative control intact.
+
+The promised runner proof then ran on that main: `workflow_dispatch` of `line5-browser-witness.yml` at
+`sha=ece5bb0e1…` with no `harness` input, i.e. the exact shape that had gone silently green. Run **51207289860** ended
+`completed / failure`, and the detect step printed
+
+```
+WITNESS_PLAN_EMPTY: 0 candidate(s) considered, 0 present on ece5bb0e1…
+  cause: BASE_SHA equals HEAD_SHA (ece5bb0e1…), so the diff is empty by construction.
+##[error]Process completed with exit code 1.
+```
+
+and no witness job started. That is the refusal WB-03 claimed, measured on the runner rather than in the sandbox.
+
+## WB-03b (2026-12-23): a refusal and a skip may not share the run's last sentence
+
+Run 51207289860 arrived RED for the right reason and described itself with the wrong words. Its log ended
+
+```
+NO_HARNESS_REQUESTED - the witness job will be skipped and this run produces no browser evidence
+```
+
+which is the sentence WB-03 left for a plan that legitimately requested nothing. The cause is an ordering fact inside
+the detect step: it writes `harnesses` and `count` to `$GITHUB_OUTPUT` before it refuses, so the `always()` status step
+receives `count=0` and has nothing in hand that distinguishes "nobody asked" from "the plan was refused". Both readings
+matter to whoever triages a witness run, and the second is the one that used to be invisible.
+
+The status step now reads `steps.detect.outcome` next to the count and has five branches instead of three:
+`PLAN_REFUSED_BEFORE_COUNT` when detect failed before reporting a count, `PLAN_REFUSED - detect refused the plan it
+computed (count=N)` when it failed after, `PLAN_MISSING_OUTPUT` when the step never ran at all, and only then
+`NO_HARNESS_REQUESTED` versus `WITNESS_QUEUED count=N`. The count itself is untouched: WB-03's contract test asserts
+`count=0` on a refusal, and the witness job's `if` still skips on it, so this changes what the run says, not what it
+does.
+
+`tests/test_witness_plan_refusal_contract.py` grew eight legs on the same principle as the nine already there - execute
+the step, do not quote it. It extracts the status step's `run:` block and runs it under bash with the four
+`(COUNT, DETECT_OUTCOME)` pairs the runner passes plus the skipped-step pair: `("0","failure")` must say
+`PLAN_REFUSED` and must *not* say `NO_HARNESS_REQUESTED`; `("","failure")` keeps `PLAN_REFUSED_BEFORE_COUNT`;
+`("0","success")` still reads as the legitimate skip; `("2","success")` reports its count; `("","skipped")` admits the
+step never ran. One leg feeds the verdict step the count that a real refusing plan emitted from the shallow sandbox
+clone, so the pairing is measured rather than hand-written. The last leg is the control: rebuild the WB-03 step by
+deleting the two outcome branches and the `NO_HARNESS_REQUESTED` mislabel returns for `("0","failure")`, which is what
+shows the fix load-bearing rather than decorative. Locally: 17 passed for this file, and the witness-adjacent
+contracts stay green with it.
+
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
@@ -840,6 +895,7 @@ moved main under it, so they are collected here against the tree they were last 
 | #2717 | CB-62a | `24ed318d7` | `f6a66983e` (squash) | `5302fffe8` | `2912fc6c0` = `f6a66983e^{tree}` = `merge-tree 5302fffe8 24ed318d7` | 7/8 |
 | #2727 | WB-02 | `ea6e3d852` | `014988bcd` (squash) | `0c5991f4b` | `87177a7a0a6f` = `014988bcd^{tree}` = `merge-tree 0c5991f4b ea6e3d852` | 2/2 |
 | #2735 | CB-62b | `b4e765273` | `ae76024cd` (squash) | `51e316c5f` | `10a2c115b20d` = `ae76024cd^{tree}` = `merge-tree 51e316c5f b4e765273` | 13/14 |
+| #2743 | WB-03 | `bdfd9a1b4` | `ece5bb0e1` (squash) | `548a2cd99` | `0e3a33f2a…` = `ece5bb0e1^{tree}` = `merge-tree 548a2cd99 bdfd9a1b4` | 3/3 |
 
 CB-61's and WB-02's rows were measured on the landed history after their merges, the way WS-009's was. CB-61: squash
 `3567f156d` has the single parent `945c9f15a`, `git merge-tree --write-tree 945c9f15a 6b0a898e4` returns
