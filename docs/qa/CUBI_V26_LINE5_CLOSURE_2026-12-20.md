@@ -1113,24 +1113,31 @@ merge before a run on a main-reachable head is green with `scenarios=33 pass=33 
 Only then is the `toolbar-rails-v26` register row re-synced from the downloaded artifact and row 186
 re-graded on that evidence.
 
-## CB-66 / CB-66b (2026-12-23): the Replace witness died three ways before it reached the engine, and each death owned a different layer
+## CB-66 / CB-66b (2026-12-23): five dispatches died before the Replace witness reached the engine, and each death named the layer that owned it
 
 `ENG-KEY-K037` was the keyboard ledger's only BLOCKED row whose surface had already shipped. HS-002 left
-`edit-replace-v26` in the unregistered pin because its newest retained artifact was a RED witness, HS-006 spent two
-dispatches on the same head and got `WAIT_TIMEOUT: first load document` twice, and the row's own premise - "Replace
+`edit-replace-v26` in the unregistered pin because its newest retained artifact was a RED witness, three dispatches on `main`
+heads died with `WAIT_TIMEOUT: first load document` and no frame at all, and the row's own premise - "Replace
 has no surface", citing `workspace-dialog-inventory.md` row 34 as Missing - had been falsified by PR #2351 a week
 earlier. So the unit was not a ledger edit waiting on a product decision: it was a harness that had never produced a
 scorable artifact, over a dialog nobody had ever driven to the engine.
 
-| run | head | outcome | what it localised |
-| --- | --- | --- | --- |
-| 51170493961 | `6d67e483a` | RED, 1 leg / 0 pass / 1 exception | `WAIT_TIMEOUT: first load document` - kept as history: WB-02 had retired the launch flake and the document still never arrived |
-| 51301455792 | `7ddd9d43b` | RED, 0 screenshots | the harness waited on `/app?view=live` before it authenticated; the preview answers 302 to `/login`, and `Page.navigate` resolves by waiting for `location.href` (`preview-e2e.mjs:2173-2180`) |
-| 51307016330 | `7ddd9d43b` | RED at scenario 03 | `ASSERTION_FAILED: the Edit > Replace menu row is missing or disabled` - the rows render inside the popup (`workspace-desktop-shell.ts:2360-2361`), which the visible-row filter read while it was closed |
-| 51319868914 | `4a37680e4` | RED at 5 of 7, **0** apiFailures | `ASSERTION_FAILED: the apply button is missing or disabled` - `press` waited a flat 900 ms for a region the awaited preview fills in |
-| 51322411837 | `e6338947e` | GREEN 8 / 8 pass / 0 fail, 5 frames | the artifact this row is scored from |
+| run | dispatched from | tested | outcome | what it localised |
+| --- | --- | --- | --- | --- |
+| 51170493961 | `main` @ `6d67e483a` | `6d67e483a` | RED, 1 leg / 0 pass / 1 exception / 0 frames | `WAIT_TIMEOUT: first load document` - kept as history: WB-02 had retired the launch flake and the document still never arrived |
+| 51286857201 | `main` @ `71021ac1c` | `d85a360f6` | RED, 1 leg / 0 pass / 1 exception / 0 frames | the same `WAIT_TIMEOUT` on a second `main` head, which is what ruled out a one-commit flake |
+| 51301455792 | `main` @ `fc2b69f64` | `4ad3dc99a` | RED, 1 leg / 0 pass / 1 exception / 0 frames | the harness waited on `/app?view=live` before it authenticated; the preview answers 302 to `/login`, and `Page.navigate` resolves by waiting for `location.href` - `preview-e2e.mjs:2173-2180` on the head it tested, which is `:2229-2232` from `7ddd9d43b` to this one |
+| 51307016330 | this branch @ `7ddd9d43b` | `7ddd9d43b` | RED, 4 legs / 2 pass / 2 fail / 1 frame | `ASSERTION_FAILED: the Edit > Replace menu row is missing or disabled` - the rows render inside the popup (`workspace-desktop-shell.ts:2360-2361`), which the visible-row filter read while it was closed |
+| 51319868914 | this branch @ `4a37680e4` | `4a37680e4` | RED, 7 legs / 5 pass / 2 fail / 4 frames, **0** apiFailures | `ASSERTION_FAILED: the apply button is missing or disabled` - `press` waited a flat 900 ms for a region the awaited preview fills in |
+| 51322411837 | this branch @ `e6338947e` | `e6338947e` | GREEN 8 / 8 pass / 0 fail, 5 frames | the artifact this row is scored from |
 
-Between the second and the fourth dispatch the served walk found the product defect. `replacePreviewBody` carried the
+The last four columns are read out of each run's own artifact (`gh run download`, then `report.json`), not from the
+dispatch notes that used to hold this table. The two head columns are separate because they are separate facts:
+`head_sha` is the branch tip the dispatch ran against, `gitHead`/`testedCodeSha` is the commit the preview served,
+and they differ on the first three rows - which is also why a line number quoted from an artifact has to say which
+head it is valid on.
+
+Between the fourth dispatch and the fifth the served walk found the product defect. `replacePreviewBody` carried the
 find/replace pair in a sibling key with `value: null`, while the engine validates the pair *as* `value`
 (`src/construction_pm/global_change_api.py:532-534` into `_validate_replacement` :352-363), so every Replace preview
 the shipped dialog sent answered **400**. `4a37680e4` puts the pair on `value`, widens
@@ -1154,31 +1161,42 @@ list in `scenario-register-row-sync.mjs` (with the exclusion sentence rewritten 
 deliberately absent), an honest empty 11-column placeholder went onto the register, the sync was run dry, then in
 control mode, then with `--apply`, and what it wrote into the register's new row is the artifact's own numbers:
 `edit-replace-v26 VERIFIED 8 0 8+0-8 github-actions run 51322411837 (line5-browser-witness) 8/8 8/8
-verified-ci-witness`. The keyboard disposition flipped by counted in-place edit - whole-file regeneration is still
-unsafe, since `build-key-matrix.mjs --check` is red on pristine main for the stage41/stage23c drift CB-65a booked -
-so `K037` now reads `RESOLVED_BY_CB66` with the measured `why` and the generator's own carry chain, and the `.md`
-mirror's row and `Status tally:` line were rewritten by the same clip rule and recounted from the TSV. The census
+verified-ci-witness`. The keyboard disposition flipped through the generator rather than by counted in-place edit.
+`build-key-matrix.mjs` publishes `K037`'s verdict, citation, basis and `why`; the five cells only this unit measured
+went in as their own commit (`1d7691132`) so `key-matrix-drift-provenance.mjs --emit` could blame them and derive the
+carry from it instead of from this journal, and `--verify` re-derives all of them. What got installed is the
+regenerated pair: `K037` reads `RESOLVED_BY_CB66`, and the `.md` mirror's row, `Status tally:` line, divergence-class
+list and post-stage-corrections line came out of the same rule. `--check` is GREEN on this head
+(`written=0 compared=3 eol_only=1`) while it stays red on pristine main for the stage41/stage23c drift CB-65a booked
+- the difference is this branch's overrides, not a change in the tool's verdict on main. The census
 re-pinned with it (`line5-closure-census.mjs` GREEN, and `LINE5_CENSUS_CONTROL=1` refuses all 6 planted
 falsifications with exit 0):
 
 ```
 census keyboard=136 ({"VERIFIED":97,"BLOCKED":10,"DOCUMENTED DIVERGENCE":29}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})
-census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=134 rows, line-5 verified=26 partial=1 zero-scenario=2
+census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=135 rows, line-5 verified=26 partial=1 zero-scenario=2
 GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
 ```
 
-Three documents that asserted the old state were recounted from the ledger, not edited by hand:
-`CUBI_V26_BLOCKED_AND_DIVERGENCE_INVENTORY_2026-12-09.md` (its header still said 95/12 of the row closures it had
-never absorbed, so it now carries the measured 97/10/29, `BLOCKED_MISSING_SURFACE` drops 4 to 2, and two headings
-become closure notes - `K037` here, and `K134`, which TOOLS-002 closed and this file had not been told about), and
-`workspace-dialog-inventory.md` row 34, whose `Missing` becomes a `Partial` that names what the walk measured and what
-it did not (direction and match case). `tests/test_e2e_harness_register_census.py` lost `edit-replace-v26` from
-`UNREGISTERED_BASELINE` and the stale "newest witness is RED" bullet became the CB-66 record above.
+Three documents that asserted the old state were recounted from the ledger, not edited by hand.
+`CUBI_V26_BLOCKED_AND_DIVERGENCE_INVENTORY_2026-12-09.md` carried CB-65b's recount of 96/11/29, which was right on
+the tree it was written on and stale on this one: its header now states the measured 97/10/29 and keeps 96/11 as the
+figure that earlier recount produced, `BLOCKED_MISSING_WITNESS` falls 1 to 0 with `K037` out of it, and
+`BLOCKED_MISSING_SURFACE` stays at the 2 CB-65b measured rather than the 4 the pre-merge branch still carried. Two
+headings there became closure notes - `K037` here, and `K134`, which TOOLS-002 closed and that file had not been told
+about. `workspace-dialog-inventory.md` row 34 had its `Missing` become a `Partial` that names what the walk measured
+and what it did not (direction and match case). `tests/test_e2e_harness_register_census.py` lost `edit-replace-v26`
+from `UNREGISTERED_BASELINE` and the stale "newest witness is RED" bullet became the CB-66 record above.
 
-**What this does not claim.** The definitions window's own `replace_text` round trip: `driveStepBody`
-(`apps/web/src/workspace-global-changes.ts:326-328`) still hands `parseAssignment`'s
-`{value: null, replacement: pair}` to the endpoint this unit measured answering 400 from the dialog, no witness
-drives a `replace_text` statement through that window, and it is booked as CB-66c rather than folded into this diff.
+**What this does not claim.** The definitions window's own `replace_text` round trip, booked as CB-66c - and
+booked as unmeasured, not as known-broken. This unit first read it as posting the sibling-key shape the engine
+refuses, and that reading was wrong: `assignmentDocument` (`apps/web/src/global-change-contract.ts:307-318`) puts the
+pair on `value`, which is where `src/construction_pm/global_change_api.py:254-257` reads it, and no `replace_text`
+plan body in `src/construction_pm` carries a `replacement` key at all. What is actually open is which shape the wire
+carries after a round trip: the window sends `step.preview.body` from the server's plan (`parsePlannedStep` at
+`apps/web/src/global-change-api.ts:598`, forwarded unchanged by `driveStepBody` at
+`apps/web/src/workspace-global-changes.ts:335-336`), and `assignmentFromDocument` at `:546-559` reads a stored
+document back as `{value: "", replacement: pair}`. No witness drives a `replace_text` statement through that window.
 Neither does it claim `Ctrl+R` opens Replace: the Edit row prints that chord
 (`apps/web/src/workspace-desktop-shell.ts:1514`) while the shortcut catalogue gives the same chord to the
 browser-reserved refresh substitute (`:2487`), a conflict this walk surfaced for the first time and booked against
@@ -1187,10 +1205,23 @@ the row records as a field-scope divergence rather than parity. The walk pins En
 for 08, so the other six locales stay on WS-009's row. And the local served runs that found defects 3, 4 and 5 are
 rehearsals: their artifacts are not committed and none of them scores a row.
 
-Measured on this head: `line5-closure-census.mjs` GREEN plus 6/6 controls refused;
-`py -3 -m pytest -q tests/test_e2e_harness_register_census.py tests/test_witness_ci_boot_contract.py
-tests/test_key_matrix_check.py` = 37 passed; `node --check` on the three tools this unit rewrote; the register and
-both keyboard matrices are single-file CRLF with zero bare LF and their column counts re-measured after the write.
+Measured on this head, after both merges and re-run rather than carried: `node --check` clean on the five
+tools and the three harness files; `line5-closure-census.mjs` GREEN with `LINE5_CENSUS_CONTROL=1` refusing all 6
+planted falsifications; `build-key-matrix.mjs --check` GREEN at `written=0 compared=3 eol_only=1`;
+`key-matrix-drift-provenance.mjs --verify` GREEN on 82 carried cells across 11 commits;
+`scenario-register-row-sync.mjs` dry GREEN against the committed row with `CB53_SYNC_CONTROL=1` refusing all 8
+planted falsifications; `node harness-selectors.test.mjs`, `node witness-boot.test.mjs` and
+`node witness-control.test.mjs` all exit 0; `py -3 -m pytest -q tests/test_e2e_harness_register_census.py
+tests/test_witness_ci_boot_contract.py tests/test_key_matrix_check.py` = 59 passed and
+`tests/test_witness_report_gate_contract.py tests/test_witness_plan_refusal_contract.py` = 21 passed. File hygiene
+was re-measured after the writes and it is not uniform, so it is recorded rather than smoothed: the register TSV is
+CRLF with zero bare LF, `key-matrix-overrides.tsv` is LF, the generated keyboard `.tsv` and `.md` are LF-only because
+that is what `build-key-matrix.mjs` emits, and the tools, the tests and this journal are CRLF with zero bare LF.
+Column counts on every row touched re-measure at the header's 15. One instrument this line owns is not green
+here, and this unit leaves it as it found it: CB-51's `launcher-reference-project-row-cites.mjs` reports `red=35` on
+this head and `red=35` on `origin/main`, because main moved `workspace-desktop-shell.ts`, `workspace-view.ts`,
+`workspace-command-help.ts`, `preview/server.py` and `preview-e2e.mjs` under the coordinates it pins. That is a
+re-derivation unit of its own, not a paragraph to smooth over in a Replace witness.
 
 ## How the line landed
 

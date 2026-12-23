@@ -4,10 +4,11 @@ Recounted straight from `docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv`
 from the cut: **136 rows** - **97 VERIFIED**, **10 BLOCKED**, **29 DOCUMENTED DIVERGENCE**. The register was cut on `e79f1f220`; rows have left BLOCKED on functional
 witnesses since, most recently `K037` on the CB-66 Replace witness (CI run 51322411837 on `e6338947e`) recorded under
 `## The BLOCKED rows` below. CB-65b recounted the two figures above by tool, from the committed TSV's own `status`
-column: the tally is `VERIFIED 96, BLOCKED 11, DOCUMENTED DIVERGENCE 29`, and the `BLOCKED` rows' cause prefixes give the
-table below. What the recount moved is the cause of one row, not the tally: `K037` is re-classified under a new
-`BLOCKED_MISSING_WITNESS` code, so `BLOCKED_MISSING_SURFACE` drops to the two rows that still have no surface behind the
-key. The one row between the cut's 12 and the 11 here is `K134`, closed by TOOLS-002 and recorded in its own section
+column, and the tally on the tree it recounted was `VERIFIED 96, BLOCKED 11, DOCUMENTED DIVERGENCE 29`; CB-66's served
+witness then moved `K037` out of the 11, which is the 97/10 in the first line above. What that recount changed was the
+cause of one row, not the tally: `K037` was re-classified under a new `BLOCKED_MISSING_WITNESS` code, so
+`BLOCKED_MISSING_SURFACE` dropped to the two rows that still have no surface behind the key - and the witness has now
+cleared the code it was moved into. The one row between the cut's 12 and the 11 here is `K134`, closed by TOOLS-002 and recorded in its own section
 below, not by this re-read.
 
 The mission rule behind this file is that a row may stay BLOCKED only when the Help reference
@@ -127,9 +128,13 @@ and its retired ask, also verbatim: "Approve the find/replace slice with a scope
 answered above: there is a surface, it is tested on both sides of the wire, the write is preview-then-confirm through
 `/p6/global-changes/preview` into `/p6/global-changes`, and no owner approval was outstanding.
 
-What the row does not claim stays named. The definitions window's own `replace_text` round trip is CB-66c:
-`driveStepBody` (`apps/web/src/workspace-global-changes.ts:326-328`) still hands `parseAssignment`'s
-`{value: null, replacement: pair}` to the endpoint this unit measured answering 400 from the dialog. The printed chord
+What the row does not claim stays named. The definitions window's own `replace_text` round trip is CB-66c, and
+it is open as a question rather than as a defect: `assignmentDocument` (`apps/web/src/global-change-contract.ts:307-318`)
+puts the pair on `value`, where `src/construction_pm/global_change_api.py:254-257` reads it, while `driveStepBody`
+(`apps/web/src/workspace-global-changes.ts:335-336`) forwards the server's own `step.preview.body` unchanged and
+`assignmentFromDocument` at `:546-559` reads a stored document back as `{value: "", replacement: pair}`. Which of the
+two the wire really carries is the measurement CB-66c owes; this unit first read it as the refused shape and that
+reading was wrong. The printed chord
 on the Edit row is "Ctrl+R" (`apps/web/src/workspace-desktop-shell.ts:1514`) against the shortcut catalogue's
 browser-reserved refresh substitute (`:2487`) - the label-versus-decision conflict this walk surfaced for the first
 time, booked against the `ENG-KEY-K129` DOCUMENTED DIVERGENCE row below rather than resolved here. Help keeps Replace

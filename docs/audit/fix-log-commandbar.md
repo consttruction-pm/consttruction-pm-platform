@@ -3649,13 +3649,21 @@ empty and all three noise arrays unclaimed, graded by `ci-witness-verdict.mjs` r
 **Ledger moves, written from the downloaded artifact.** The register gains an `edit-replace-v26` row: VERIFIED 8+0-8 (placeholder
 first, then `scenario-register-row-sync.mjs` dry, control, `--apply`); `HARNESS` allow list and its exclusion sentence;
 `UNREGISTERED_BASELINE` loses the name; keyboard `K037` BLOCKED to VERIFIED as `RESOLVED_BY_CB66` through
-`build-key-matrix.mjs`'s own `applyDisposition` carry, with the `.md` mirror and its tally recounted from the TSV;
+`build-key-matrix.mjs`'s published disposition, with the five cells only this unit measured carried by
+`key-matrix-drift-provenance.mjs --emit` from the commit that wrote them (`1d7691132`) and `--verify` re-deriving
+them, and the `.md` mirror regenerated from the same rule;
 `line5-closure-census.mjs` re-pinned to 97/10/29 and 26 CI-attested register rows; the blocked inventory recounted to
 the same numbers with `K037` and the stale `K134` heading turned into closure notes; `workspace-dialog-inventory.md`
 row 34 Missing to Partial.
 
-**What stays open.** CB-66c (`driveStepBody` at `apps/web/src/workspace-global-changes.ts:326-328` posts the same
-refused shape through the definitions window) and the chord the Edit row prints, "Ctrl+R"
-(`workspace-desktop-shell.ts:1514`) against the catalogue's browser-reserved refresh substitute (`:2487`), which
-belongs to `ENG-KEY-K129`. No row here is VERIFIED to make a matrix green: the keyboard tally moves because a served
+**What stays open.** CB-66c, which an earlier draft of this entry stated too strongly: it claimed the
+definitions window posts the refused sibling-key shape. `assignmentDocument` at
+`apps/web/src/global-change-contract.ts:307-318` puts the pair on `value`, where
+`src/construction_pm/global_change_api.py:254-257` reads it, so the honest booking is the round trip -
+`parsePlannedStep` at `apps/web/src/global-change-api.ts:598` hands `driveStepBody`
+(`apps/web/src/workspace-global-changes.ts:335-336`) the server's own preview body, and `assignmentFromDocument` at
+`:546-559` reads a stored document back as `{value: "", replacement: pair}`, and no witness has driven a
+`replace_text` statement through that window to say which of the two the wire carries. Then the chord the Edit row
+prints, "Ctrl+R" (`workspace-desktop-shell.ts:1514`) against the catalogue's browser-reserved refresh substitute
+(`:2487`), which belongs to `ENG-KEY-K129`. No row here is VERIFIED to make a matrix green: the keyboard tally moves because a served
 browser wrote through the engine and painted the result, and the run id beside it can be re-opened.

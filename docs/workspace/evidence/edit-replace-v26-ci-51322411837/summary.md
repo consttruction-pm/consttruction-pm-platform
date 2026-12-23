@@ -9,6 +9,10 @@
   `edit-replace-v26-ci-51322411837.log.txt` (the harness's own stdout, renamed to the `logs`-style suffix this
   repository's witness directories use), plus this file - 8 files in all, counted against the tree that carries
   them rather than from memory.
+- Authored-companion correction, recorded here rather than silently: the CB-66c bullet under "What this run
+  does not prove" first claimed the definitions window posts the shape this run measured the engine refusing. It does
+  not, as written there - see the corrected bullet. `report.json`, the 5 frames and the log are the workflow's own
+  output and are unmodified.
 - Report: `status=passed`, `scenarios=8`, `passed=8`, `failed=0`, `exceptions=[]`, `consoleErrors=[]`,
   `apiFailures=[]`, `gitHead=testedCodeSha=e6338947e66d...`. The noise attribution this harness publishes is
   `claimed=0 / unclaimed=0 / unusedClaims=0` on all three arrays, so nothing was cleared to make the run readable:
@@ -42,20 +46,27 @@ which is the request whose answer the apply button waits on (defect 6).
 ## What this run was paid for
 
 Six failures, each found by the layer below it, are recorded in the PR body and the closure journal
-(`docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md`): a route waited on before it was authenticated (run 51301455792),
-a menu row clicked inside a closed popup (run 51307016330), the pair posted where the engine cannot read it
+(`docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md`): a route waited on before it was authenticated (run 51301455792 on `4ad3dc99a`),
+a menu row clicked inside a closed popup (run 51307016330 on `7ddd9d43b`, 4 legs / 2 pass / 2 fail), the pair posted
+where the engine cannot read it
+where the engine cannot read it
 (the 400, fixed in `4a37680e4`), an unpinned boot language, a needle the project does not hold plus a
-close-triggered repaint, and a fixed 900 ms sleep the runner lost (run 51319868914, RED at 5 of 7 with zero
-apiFailures - the run that localised the last one). HS-006's older attempts on `6d67e483a` (run 51170493961) are
-kept as history rather than hidden: WB-02 retired the launch flake there and the report still said
-`WAIT_TIMEOUT: first load document`, which is what booked this unit.
+close-triggered repaint, and a fixed 900 ms sleep the runner lost (run 51319868914, 7 legs / 5 pass / 2 fail with
+zero apiFailures - the run that localised the last one). Three earlier dispatches from `main` are kept as history
+rather than hidden, each of them `WAIT_TIMEOUT: first load document` with 0 frames: run 51170493961 on `6d67e483a`,
+run 51286857201 on `d85a360f6` and run 51301455792 above. WB-02 had already retired the launch flake on the first of
+them, which is what booked this unit.
 
 ## What this run does not prove
 
-- The definitions window's own `replace_text` round trip. `driveStepBody`
-  (`apps/web/src/workspace-global-changes.ts:326-328`) still posts the pair as `{value: null, replacement: pair}`,
-  the shape this unit measured the engine refusing from the dialog. No witness drives a `replace_text` statement
-  through that window, so it is booked as CB-66c rather than folded into this artifact.
+- The definitions window's own `replace_text` round trip. This unit first called it the refused shape and that
+  reading was wrong: `assignmentDocument` (`apps/web/src/global-change-contract.ts:307-318`) puts the pair on `value`,
+  which is where `src/construction_pm/global_change_api.py:254-257` reads it. What is open is the round trip -
+  `parsePlannedStep` (`apps/web/src/global-change-api.ts:598`) hands `driveStepBody`
+  (`apps/web/src/workspace-global-changes.ts:335-336`) the server's own preview body, and `assignmentFromDocument` at
+  `:546-559` reads a stored document back as `{value: "", replacement: pair}`. No witness drives a `replace_text`
+  statement through that window, so which shape the wire carries stays booked as CB-66c rather than folded into this
+  artifact.
 - That `Ctrl+R` opens Replace. The Edit row prints it (`apps/web/src/workspace-desktop-shell.ts:1514`) while the
   shortcut catalogue gives the same chord to the refresh substitute with its browser-reservation reason
   (`:2487`), and scenario 01 only reads the printed text. The chord's own row is `ENG-KEY-K129`
