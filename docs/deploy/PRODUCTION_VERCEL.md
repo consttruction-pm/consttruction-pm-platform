@@ -11372,11 +11372,17 @@ users-edit-save-v26/witness.json verdict=GREEN status=passed scenarios=9 pass=9 
 testedCodeSha=855b46829 capturedAt=2026-12-23T04:26:40.341Z`, the same nine `PASS` lines this row read
 locally above it and naming the same nine titles, then `VERDICT ok artifacts=1 red=0 fixtures_skipped=0
 expect=855b46829`. The certificate is pinned to that instrument head rather than to the head this row ships
-on, because everything between them is this row's booking prose: the three blobs are `e9326c438` on the
-harness, `4bf95cd9a` on the Python witness and `00ae83809` on the selector guards on the local head, on
-`35fdd8807` and on `855b46829` alike, so the certificate travels with the bytes rather than with the commit,
-and `git diff --name-only 855b46829 HEAD` returns this register and the suite TSV alone - no instrument byte
-and nothing under `src/` or `apps/web/src`. The run also postdates #2748, which rewrote this very workflow's
+on, and the gap between them is measured rather than assumed: `git diff --name-only 855b46829 HEAD` returns
+this register, this suite ledger, and four paths that are main's own - #2752's three
+`docs/qa/tools/v26-help-parity-audit` files plus the new `tests/test_toolbar_parity_check.py`, which line 3
+landed while this branch was open and which this branch merged as `b5482e55b` rather than rebasing over -
+and nothing under `src/` or `apps/web/src`, so no byte any leg of this row reads moved. That merge was run
+rather than carried: `py -3 -m pytest tests/test_toolbar_parity_check.py -q` answers 4 passed in 13.51s on
+the merged tree, the census answers 23 passed with this row's ledger line present and 22 without it (the one
+failure naming exactly `users-edit-save-v26`), the Python witness answers 14 passed in 193.01s, and the
+three instrument blobs are `e9326c438` on the harness, `4bf95cd9a` on the Python witness and `00ae83809` on
+the selector guards at `35fdd8807`, at `855b46829` and at the shipped head alike, so the certificate travels
+with the bytes rather than with the commit. The run also postdates #2748, which rewrote this very workflow's
 plan step, so the verdict lines were produced by the plan-refusal logic as it now stands rather than
 inherited across it. One detail rows 92-93 left holds again: the `harness` input must carry the `.mjs`
 extension, because the plan step tests the file through `git cat-file -e "${TARGET}:apps/web/e2e/${n}"`.
