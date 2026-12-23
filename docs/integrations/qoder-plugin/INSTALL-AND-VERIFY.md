@@ -79,7 +79,7 @@ by its own family suite. The three-surface arithmetic is gap 6 of
 A cost question is the exception, and the reason this page moved from 54 to 57 on 2026-12-22 and to
 **58** on 2026-12-23:
 `cost.read` mounts over the `CostAPI` this connector already composes for the risk tools' overrun
-figures (`mcp_server_cli.py:330`), so it needs nothing the transport lacks, and the first Table E id
+figures (`mcp_server_cli.py:344`), so it needs nothing the transport lacks, and the first Table E id
 since the knowledge family to change the number an install sees, and the risk register's two writes take
 it two further steps: `cost.read` moved 54 → 55, `risk.create` with `risk.update` moved 55 → 57, and
 `risk.delete` takes 57 → **58**, each one measured by booting `mcp_server_cli.main()` in-process rather
@@ -88,7 +88,7 @@ carried as 61 is **66** here, and it moved four times to get there: `schedule.co
 catalog 61 → 62 on 2026-12-21, `cost.read` took it 62 → 63, the two writes took it 63 → 65 because
 `build_risk_tools` answered four ids where it answered two, and the family's destructive member takes it
 65 → **66** on the same single call — counted by the census leg in
-`tests/test_ai_action_schedule_tools.py:780`, which is a test rather than a document.
+`tests/test_ai_action_schedule_tools.py:782`, which is a test rather than a document.
 
 Re-run with:
 
