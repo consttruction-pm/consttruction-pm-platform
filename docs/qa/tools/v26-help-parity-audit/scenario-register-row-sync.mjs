@@ -152,10 +152,12 @@ const HARNESS = [
   // typed and no dispatch is spent. The harvest table under
   // docs/workspace/evidence/line3-hs002-artifact-harvest-2026-12-22/ names, per harness, the run id, the
   // tested sha, the PR that landed that sha, and whether the harness file on main is still the byte the
-  // witness ran. Two pinned harnesses are deliberately absent - edit-replace-v26 and page-setup-v26 -
-  // because their newest retained artifact is a RED witness (a scenario that fails, and for edit-replace an
-  // uncaught exception); harvesting an older green artifact for either would bury a live failure, so they
-  // stay in the baseline and are booked in that document instead.
+  // witness ran. One pinned harness is deliberately absent - page-setup-v26 - because its newest retained
+  // artifact is a RED witness (a scenario that fails); harvesting an older green artifact for it would bury a
+  // live failure, so it stays in the baseline and is booked in that document instead. edit-replace-v26 was
+  // absent for the same reason, and CB-66 is the unit that changed that: its newest artifact was a RED witness
+  // with an uncaught exception, and the fix went into the harness rather than into this list. See the entry at
+  // the foot of the array.
   "activity-suspend-resume-v26",
   "activity-usage-spreadsheet-top-v26",
   "apply-actuals-v26",
@@ -239,6 +241,16 @@ const HARNESS = [
   // three of which that harness boots and reads, so its 2026-11-12 claim no longer describes this tree.
   "gantt-bar-endpoint-patterns-v26",
   "gantt-bar-styles-v26",
+  // CB-66 (line 5, ENG-KEY-K037): the Replace witness HS-002 left above because it could not be scored. Two
+  // dispatched runs died at WAIT_TIMEOUT: first load document and then at a closed Edit popup, and the served
+  // runs behind them found a product defect under the harness - the shipped dialog posted the find/replace pair
+  // in a sibling key where the engine validates it as value (src/construction_pm/global_change_api.py:532-534
+  // into _validate_replacement :352-363), so every Replace preview it sent answered 400. The unit repaired the
+  // boot order, the popup, the locale pin, the invented needle and the fixed-sleep race, and run 51322411837 on
+  // e6338947e came back 8 scenarios / 8 pass / 0 fail with 5 screenshots, 0 apiFailures and 0 unclaimed noise.
+  // Listed so this row is written from that downloaded artifact: the local served runs were rehearsals and are
+  // not committed as evidence, and a row scored from one would be exactly the typed VERIFIED this list refuses.
+  "edit-replace-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 

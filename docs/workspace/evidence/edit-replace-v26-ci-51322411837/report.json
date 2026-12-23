@@ -1,0 +1,157 @@
+{
+  "kind": "edit-replace-v26",
+  "help": "G57535-02 v26 pages.txt:3030-3032 and 5074-5076",
+  "command": "edit.replace",
+  "registerKey": "K037",
+  "baseUrl": "http://127.0.0.1:43959",
+  "project": "preview-rps-01",
+  "gitHead": "e6338947e66dc80e668ead6cd29e7d8cda75a65d",
+  "testedCodeSha": "e6338947e66dc80e668ead6cd29e7d8cda75a65d",
+  "generatedAt": "2026-12-23T11:39:36.832Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "Edit > Replace reaches the menu and the Find toolbar",
+      "status": "pass",
+      "at": "2026-12-23T11:39:20.890Z",
+      "menu": "Replace…\n    Ctrl+R",
+      "access": "r",
+      "toolbar": "Replace"
+    },
+    {
+      "id": "02",
+      "name": "Alt+E then R opens the dialog",
+      "status": "pass",
+      "at": "2026-12-23T11:39:22.294Z",
+      "fields": [
+        "name",
+        "short_name",
+        "wbs_id"
+      ]
+    },
+    {
+      "id": "03",
+      "name": "the dialog starts from the text the Find box holds",
+      "status": "pass",
+      "at": "2026-12-23T11:39:23.608Z",
+      "find": "Project",
+      "buttons": [
+        "preview:on",
+        "apply:off",
+        "close:on"
+      ]
+    },
+    {
+      "id": "04",
+      "name": "Preview is the engine's preview, not a client-side guess",
+      "status": "pass",
+      "at": "2026-12-23T11:39:24.877Z",
+      "matched": "2",
+      "changed": "2",
+      "rows": 2,
+      "previewBody": "{\"contract_version\":\"p6-global-change-api.v1\",\"subject\":\"activities\",\"filter\":{\"match\":\"any\",\"conditions\":[{\"field\":\"name\",\"operator\":\"contains\",\"value\":\"Project\"}]},\"action\":{\"kind\":\"assign\",\"assignments\":[{\"field\":\"name\",\"operator\":\"replace_text\",\"value\":{\"find\":\"Project\",\"replace\":\"Project-preview\"}}]},\"expected_revision\":7,\"preview_limit\":100}"
+    },
+    {
+      "id": "05",
+      "name": "editing the draft invalidates the preview token",
+      "status": "pass",
+      "at": "2026-12-23T11:39:25.483Z",
+      "note": "Preview the change before replacing anything."
+    },
+    {
+      "id": "06",
+      "name": "Replace All writes through the engine and repaints the grid",
+      "status": "pass",
+      "at": "2026-12-23T11:39:31.054Z",
+      "original": "Project kickoff",
+      "marked": "Project-cb23",
+      "affected": "2",
+      "runCount": 1
+    },
+    {
+      "id": "07",
+      "name": "an empty search never reaches the engine",
+      "status": "pass",
+      "at": "2026-12-23T11:39:33.112Z",
+      "block": "Enter the text to find; Replace never rewrites every row."
+    },
+    {
+      "id": "08",
+      "name": "the Persian dialog reads right-to-left without overflow",
+      "status": "pass",
+      "at": "2026-12-23T11:39:36.727Z",
+      "dir": "rtl",
+      "labels": [
+        "متن مورد جست‌وجو",
+        "جایگزینی با",
+        "جست‌وجو در"
+      ],
+      "matched": "2"
+    }
+  ],
+  "screenshots": [
+    "01-edit-replace-reach.png",
+    "03-edit-replace-dialog.png",
+    "04-edit-replace-preview.png",
+    "06-edit-replace-applied.png",
+    "08-edit-replace-fa-rtl.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "writes": [
+    {
+      "url": "http://127.0.0.1:43959/api/projects/preview-rps-01/p6/global-changes/preview",
+      "post": "{\"contract_version\":\"p6-global-change-api.v1\",\"subject\":\"activities\",\"filter\":{\"match\":\"any\",\"conditions\":[{\"field\":\"name\",\"operator\":\"contains\",\"value\":\"Project\"}]},\"action\":{\"kind\":\"assign\",\"assignments\":[{\"field\":\"name\",\"operator\":\"replace_text\",\"value\":{\"find\":\"Project\",\"replace\":\"Project-preview\"}}]},\"expected_revision\":7,\"preview_limit\":100}"
+    },
+    {
+      "url": "http://127.0.0.1:43959/api/projects/preview-rps-01/p6/global-changes/preview",
+      "post": "{\"contract_version\":\"p6-global-change-api.v1\",\"subject\":\"activities\",\"filter\":{\"match\":\"any\",\"conditions\":[{\"field\":\"name\",\"operator\":\"contains\",\"value\":\"Project\"}]},\"action\":{\"kind\":\"assign\",\"assignments\":[{\"field\":\"name\",\"operator\":\"replace_text\",\"value\":{\"find\":\"Project\",\"replace\":\"Project-cb23\"}}]},\"expected_revision\":7,\"preview_limit\":100}"
+    },
+    {
+      "url": "http://127.0.0.1:43959/api/projects/preview-rps-01/p6/global-changes",
+      "post": "{\"contract_version\":\"p6-global-change-api.v1\",\"kind\":\"global_change_apply\",\"preview_token\":\"-CMO_3wPTCI_7jPgkYb1jSlcfbQxVMje\",\"idempotency_key\":\"replace-1798025966694\"}"
+    },
+    {
+      "url": "http://127.0.0.1:43959/api/projects/preview-rps-01/p6/global-changes/preview",
+      "post": "{\"contract_version\":\"p6-global-change-api.v1\",\"subject\":\"activities\",\"filter\":{\"match\":\"any\",\"conditions\":[{\"field\":\"name\",\"operator\":\"contains\",\"value\":\"Project-cb23\"}]},\"action\":{\"kind\":\"assign\",\"assignments\":[{\"field\":\"name\",\"operator\":\"replace_text\",\"value\":{\"find\":\"Project-cb23\",\"replace\":\"Project\"}}]},\"expected_revision\":7,\"preview_limit\":100}"
+    },
+    {
+      "url": "http://127.0.0.1:43959/api/projects/preview-rps-01/p6/global-changes",
+      "post": "{\"contract_version\":\"p6-global-change-api.v1\",\"kind\":\"global_change_apply\",\"preview_token\":\"dydpOppG9tqximWW5SzVRvz83c_AfSSI\",\"idempotency_key\":\"replace-1798025969730\"}"
+    },
+    {
+      "url": "http://127.0.0.1:43959/api/projects/preview-rps-01/p6/global-changes/preview",
+      "post": "{\"contract_version\":\"p6-global-change-api.v1\",\"subject\":\"activities\",\"filter\":{\"match\":\"any\",\"conditions\":[{\"field\":\"name\",\"operator\":\"contains\",\"value\":\"Project\"},{\"field\":\"short_name\",\"operator\":\"contains\",\"value\":\"Project\"},{\"field\":\"wbs_id\",\"operator\":\"contains\",\"value\":\"Project\"}]},\"action\":{\"kind\":\"assign\",\"assignments\":[{\"field\":\"name\",\"operator\":\"replace_text\",\"value\":{\"find\":\"Project\",\"replace\":\"\"}},{\"field\":\"short_name\",\"operator\":\"replace_text\",\"value\":{\"find\":\"Project\",\"replace\":\"\"}},{\"field\":\"wbs_id\",\"operator\":\"replace_text\",\"value\":{\"find\":\"Project\",\"replace\":\"\"}}]},\"expected_revision\":7,\"preview_limit\":100}"
+    }
+  ],
+  "rawApiFailures": [],
+  "claimedApiFailures": [],
+  "unclaimedApiFailures": [],
+  "rawConsoleErrors": [],
+  "claimedConsoleErrors": [],
+  "unclaimedConsoleErrors": [],
+  "rawExceptions": [],
+  "claimedExceptions": [],
+  "unclaimedExceptions": [],
+  "noiseAttribution": {
+    "apiFailures": {
+      "claimed": 0,
+      "unclaimed": 0,
+      "unusedClaims": 0
+    },
+    "consoleErrors": {
+      "claimed": 0,
+      "unclaimed": 0,
+      "unusedClaims": 0
+    },
+    "exceptions": {
+      "claimed": 0,
+      "unclaimed": 0,
+      "unusedClaims": 0
+    }
+  },
+  "status": "passed",
+  "passed": 8,
+  "failed": 0
+}

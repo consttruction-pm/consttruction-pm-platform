@@ -1113,6 +1113,85 @@ merge before a run on a main-reachable head is green with `scenarios=33 pass=33 
 Only then is the `toolbar-rails-v26` register row re-synced from the downloaded artifact and row 186
 re-graded on that evidence.
 
+## CB-66 / CB-66b (2026-12-23): the Replace witness died three ways before it reached the engine, and each death owned a different layer
+
+`ENG-KEY-K037` was the keyboard ledger's only BLOCKED row whose surface had already shipped. HS-002 left
+`edit-replace-v26` in the unregistered pin because its newest retained artifact was a RED witness, HS-006 spent two
+dispatches on the same head and got `WAIT_TIMEOUT: first load document` twice, and the row's own premise - "Replace
+has no surface", citing `workspace-dialog-inventory.md` row 34 as Missing - had been falsified by PR #2351 a week
+earlier. So the unit was not a ledger edit waiting on a product decision: it was a harness that had never produced a
+scorable artifact, over a dialog nobody had ever driven to the engine.
+
+| run | head | outcome | what it localised |
+| --- | --- | --- | --- |
+| 51170493961 | `6d67e483a` | RED, 1 leg / 0 pass / 1 exception | `WAIT_TIMEOUT: first load document` - kept as history: WB-02 had retired the launch flake and the document still never arrived |
+| 51301455792 | `7ddd9d43b` | RED, 0 screenshots | the harness waited on `/app?view=live` before it authenticated; the preview answers 302 to `/login`, and `Page.navigate` resolves by waiting for `location.href` (`preview-e2e.mjs:2173-2180`) |
+| 51307016330 | `7ddd9d43b` | RED at scenario 03 | `ASSERTION_FAILED: the Edit > Replace menu row is missing or disabled` - the rows render inside the popup (`workspace-desktop-shell.ts:2360-2361`), which the visible-row filter read while it was closed |
+| 51319868914 | `4a37680e4` | RED at 5 of 7, **0** apiFailures | `ASSERTION_FAILED: the apply button is missing or disabled` - `press` waited a flat 900 ms for a region the awaited preview fills in |
+| 51322411837 | `e6338947e` | GREEN 8 / 8 pass / 0 fail, 5 frames | the artifact this row is scored from |
+
+Between the second and the fourth dispatch the served walk found the product defect. `replacePreviewBody` carried the
+find/replace pair in a sibling key with `value: null`, while the engine validates the pair *as* `value`
+(`src/construction_pm/global_change_api.py:532-534` into `_validate_replacement` :352-363), so every Replace preview
+the shipped dialog sent answered **400**. `4a37680e4` puts the pair on `value`, widens
+`GlobalChangeAssignmentValue` to say the pair belongs in that domain, and pins both halves in
+`apps/web/src/workspace-replace.test.ts`, which had previously asserted the deviant shape and so proved nothing about
+the wire. Two more served-run findings were harness bugs with product-shaped causes: the boot took its locale from
+`navigator.language` (`apps/web/src/main.ts:9547`), so the walk witnessed Persian captions on this desktop and English
+in CI until it pinned the locale after login; and scenarios 03-05 searched for the literal "activity", which is the
+*field's* name, so the engine's correct **404 `GLOBAL_CHANGE_NO_MATCHES`** was being read as a failure - the needle
+now comes off the first painted row, and scenario 04 additionally asserts a non-zero *changed* count, the half that
+says the pair reached `_apply_assignment` rather than only producing a hit list.
+
+Two instruments came out of it, not just a green run. `edit-replace-v26` joins `CI_CERTIFIABLE` in
+`tests/test_witness_ci_boot_contract.py`, and because that file's four rules were satisfied by the broken harness,
+`apps/web/e2e/harness-selectors.test.mjs` gained the rule **no witness harness waits on the guarded /app route before
+it authenticates**, with the two legitimate escapes (`edit-find-v26.mjs:515`'s `.catch`, `workspace-shell-v26.mjs:149`'s
+expected redirect) allowed by name and both negative controls live.
+
+The row moved through the registration chain rather than by hand. `edit-replace-v26` joined `CI_CERTIFIABLE`'s twin
+list in `scenario-register-row-sync.mjs` (with the exclusion sentence rewritten so only `page-setup-v26` stays
+deliberately absent), an honest empty 11-column placeholder went onto the register, the sync was run dry, then in
+control mode, then with `--apply`, and what it wrote into the register's new row is the artifact's own numbers:
+`edit-replace-v26 VERIFIED 8 0 8+0-8 github-actions run 51322411837 (line5-browser-witness) 8/8 8/8
+verified-ci-witness`. The keyboard disposition flipped by counted in-place edit - whole-file regeneration is still
+unsafe, since `build-key-matrix.mjs --check` is red on pristine main for the stage41/stage23c drift CB-65a booked -
+so `K037` now reads `RESOLVED_BY_CB66` with the measured `why` and the generator's own carry chain, and the `.md`
+mirror's row and `Status tally:` line were rewritten by the same clip rule and recounted from the TSV. The census
+re-pinned with it (`line5-closure-census.mjs` GREEN, and `LINE5_CENSUS_CONTROL=1` refuses all 6 planted
+falsifications with exit 0):
+
+```
+census keyboard=136 ({"VERIFIED":97,"BLOCKED":10,"DOCUMENTED DIVERGENCE":29}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})
+census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=134 rows, line-5 verified=26 partial=1 zero-scenario=2
+GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
+```
+
+Three documents that asserted the old state were recounted from the ledger, not edited by hand:
+`CUBI_V26_BLOCKED_AND_DIVERGENCE_INVENTORY_2026-12-09.md` (its header still said 95/12 of the row closures it had
+never absorbed, so it now carries the measured 97/10/29, `BLOCKED_MISSING_SURFACE` drops 4 to 2, and two headings
+become closure notes - `K037` here, and `K134`, which TOOLS-002 closed and this file had not been told about), and
+`workspace-dialog-inventory.md` row 34, whose `Missing` becomes a `Partial` that names what the walk measured and what
+it did not (direction and match case). `tests/test_e2e_harness_register_census.py` lost `edit-replace-v26` from
+`UNREGISTERED_BASELINE` and the stale "newest witness is RED" bullet became the CB-66 record above.
+
+**What this does not claim.** The definitions window's own `replace_text` round trip: `driveStepBody`
+(`apps/web/src/workspace-global-changes.ts:326-328`) still hands `parseAssignment`'s
+`{value: null, replacement: pair}` to the endpoint this unit measured answering 400 from the dialog, no witness
+drives a `replace_text` statement through that window, and it is booked as CB-66c rather than folded into this diff.
+Neither does it claim `Ctrl+R` opens Replace: the Edit row prints that chord
+(`apps/web/src/workspace-desktop-shell.ts:1514`) while the shortcut catalogue gives the same chord to the
+browser-reserved refresh substitute (`:2487`), a conflict this walk surfaced for the first time and booked against
+`ENG-KEY-K129`'s own row. Help keeps Replace with Find over the search results (pages.txt:3030-3032, 5074-5076), which
+the row records as a field-scope divergence rather than parity. The walk pins English for scenarios 01-07 and Persian
+for 08, so the other six locales stay on WS-009's row. And the local served runs that found defects 3, 4 and 5 are
+rehearsals: their artifacts are not committed and none of them scores a row.
+
+Measured on this head: `line5-closure-census.mjs` GREEN plus 6/6 controls refused;
+`py -3 -m pytest -q tests/test_e2e_harness_register_census.py tests/test_witness_ci_boot_contract.py
+tests/test_key_matrix_check.py` = 37 passed; `node --check` on the three tools this unit rewrote; the register and
+both keyboard matrices are single-file CRLF with zero bare LF and their column counts re-measured after the write.
+
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
@@ -1312,11 +1391,15 @@ contract):
 | `Edit Toolbar > Private/Public Document` | a stored per-document visibility field and a privacy contract |
 | `Enterprise Toolbar > EPS`, `OBS` | a server model; projects are flat records with their own WBS today |
 | `Top Layout Toolbar > Arrange/Align Children` | free-form child offsets in the layout document |
-| `Edit Toolbar > Replace` (K037), `Fill Down` (K033) | bulk field writes and editable grid cells (other line) |
+| `Edit Toolbar > Fill Down` (K033) | editable grid cells and the bulk write path (other line) |
 | `Admin: Users` (K106), `Security Profiles` (K107) | Global Administration ownership |
 | `File: Commit Change(s)` (K014, K119) | a staged-write buffer and the portfolio/commit binding decision |
 | `Tools: Activity/Tracking Layouts` (K104, K105) | not a surface gap: Help's chord is answered by the Publish submenu (`Alt-T, B, A/T`) and the ledger keeps them BLOCKED_SURFACE_PARTIAL pending the audit line's re-grade |
 | `context menus` 9 BLOCKED rows | `DATA_SAFETY_SCOPE` / `EMPTY_REGISTER_SCOPE`: they ship and run against fixtures; directive 6 forbids pointing them at real data |
+
+`Edit Toolbar > Replace` (K037) left this table in CB-66: the row is VERIFIED on CI run 51322411837
+(`docs/workspace/evidence/edit-replace-v26-ci-51322411837/`), and the label it carried here was the keyboard
+register's row wearing a toolbar name - the toolbar ledger has always graded its Replace row MATCH.
 
 **Owner decisions** (documented with costed options in the ledgers, not line-5 calls):
 

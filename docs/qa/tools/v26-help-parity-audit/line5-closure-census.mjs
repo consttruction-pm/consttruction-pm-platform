@@ -44,8 +44,11 @@ const FILES = {
 const EXPECT = {
   keyboard: {
     rows: 136,
-    statuses: { VERIFIED: 96, BLOCKED: 11, "DOCUMENTED DIVERGENCE": 29 },
-    blocked: ["ENG-KEY-K005", "ENG-KEY-K014", "ENG-KEY-K023", "ENG-KEY-K033", "ENG-KEY-K037", "ENG-KEY-K104",
+    // CB-66 took ENG-KEY-K037 out of the blocked set on the CI witness for the Replace dialog
+    // (run 51322411837 on e6338947e, 8 scenarios / 8 pass / 0 fail); the recount is what the tool measures,
+    // so this line moves only with a witnessed row.
+    statuses: { VERIFIED: 97, BLOCKED: 10, "DOCUMENTED DIVERGENCE": 29 },
+    blocked: ["ENG-KEY-K005", "ENG-KEY-K014", "ENG-KEY-K023", "ENG-KEY-K033", "ENG-KEY-K104",
       "ENG-KEY-K105", "ENG-KEY-K106", "ENG-KEY-K107", "ENG-KEY-K119", "ENG-KEY-K130"],
   },
   context: {
@@ -61,7 +64,8 @@ const EXPECT = {
   },
   // The harness rows line 5 made CI-attestable (the six CB-53 conversions, the three CB-52 re-scores, the two
   // CB-55 conversions, the two CB-58 conversions, the WS-009/WS-010 new harnesses, the six ACT-group rows and the
-  // two rails harnesses CB-62b moved off their 2026-12-15 local directories)
+  // two rails harnesses CB-62b moved off their 2026-12-15 local directories, and the CB-66 Replace harness
+  // that its own unit had to repair before any artifact could score it)
   // plus the one line-5 product row that is PARTIAL by design rather than by a red witness.
   register: {
     verified: {
@@ -110,6 +114,14 @@ const EXPECT = {
       // `ws011-tab-groups-v26` is the harness the acceptance matrix cites for WS-011 - it had no register row until
       // this unit created an empty one and let the artifact fill it.
       "launcher-reference-project": "10", "ws011-tab-groups-v26": "15",
+      // CB-66 (ENG-KEY-K037): `edit-replace-v26` is a new harness row, not a re-score - HS-002 left it in the
+      // unregistered pin because its newest artifact was a RED witness, and two further dispatches died at the
+      // boot and at a closed Edit popup. The unit repaired the harness and the wire shape the walk exposed, and
+      // this pin is the scenario count the green artifact stamped: run 51322411837 on e6338947e, 8 pass / 0 fail,
+      // 0 apiFailures, committed under docs/workspace/evidence/edit-replace-v26-ci-51322411837/. The row was
+      // written by scenario-register-row-sync.mjs --apply from that downloaded artifact, so a re-run that loses a
+      // scenario is this file going red rather than a claim nobody can re-open.
+      "edit-replace-v26": "8",
     },
     partial: { "monitor-thresholds-v26": "docs/workspace/evidence/monitor-thresholds-v26-2026-12-16" },
     zeroScenario: ["activity-details-behavior-v26", "workspace-visual-acceptance-v26"],
