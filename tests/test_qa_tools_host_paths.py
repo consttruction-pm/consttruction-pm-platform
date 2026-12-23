@@ -25,6 +25,7 @@ in the directory list cannot pass as "nothing to check".
 
 import pathlib
 import re
+import subprocess
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 
@@ -106,3 +107,38 @@ def test_the_detector_finds_a_planted_path_and_leaves_the_archive_alone(tmp_path
 def test_the_scan_actually_walks_the_live_tree():
     n = scanned_files(REPO)
     assert n > 200, "only %d files scanned; LIVE_TOOL_DIRS has stopped pointing at the tools" % n
+
+
+def test_the_converted_drivers_resolve_the_real_checkout_root():
+    """`$HERE/../../..` vs `../../../..` is invisible to every other assertion here, so it is executed.
+
+    Each driver's assignments are replayed up to its `REPO=` line, from a copy that sits at the same depth as the
+    original, and the copy is asked whether `$REPO` is the root of this checkout - by git, in bash, so the answer
+    does not depend on how this host mounts its drives.
+    """
+    tools = REPO / "docs" / "qa" / "tools" / "v26-help-parity-audit"
+    checked = 0
+    for script in sorted(tools.glob("run-*.sh")):
+        lines = script.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n").split("\n")
+        cut = next((i for i, l in enumerate(lines) if l.startswith("REPO=") and "CUBI_REPO" in l), None)
+        if cut is None:
+            continue
+        probe = tools / ("hs015-probe-%s.sh" % script.stem)
+        probe.write_text(
+            "\n".join(lines[: cut + 1])
+            + '\ntop="$(git -C "$REPO" rev-parse --show-toplevel 2>/dev/null)"\n'
+            'here="$(cd "$REPO" && (pwd -W 2>/dev/null || pwd))"\n'
+            'top="${top//\\\\/}"; here="${here//\\\\/}"\n'
+            '[ -n "$REPO" ] && [ "$top" = "$here" ] && [ -d "$REPO/apps/web/e2e" ] '
+            '&& echo ROOT_OK || echo "ROOT_BAD repo=$REPO top=$top here=$here"\n',
+            encoding="utf-8",
+            newline="\n",
+        )
+        try:
+            out = subprocess.run(["bash", probe.name], cwd=str(tools), capture_output=True, text=True)
+        finally:
+            probe.unlink()
+        checked += 1
+        assert out.stdout.strip() == "ROOT_OK", "%s: %s" % (script.name, out.stdout.strip() or out.stderr[-200:])
+    assert checked == 15, "expected the 15 converted drivers, saw %d" % checked
+

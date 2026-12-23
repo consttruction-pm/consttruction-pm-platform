@@ -23,7 +23,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Was a hardcoded checkout under one Windows user's session-scratch directory, which no other host has. This
 # file sits four levels below the checkout root, so the driver resolves its own repo instead; an explicit
 # CUBI_REPO still wins.
-REPO="${CUBI_REPO:-$(cd "$HERE/../../.." && pwd)}"
+REPO="${CUBI_REPO:-$(cd "$HERE/../../../.." && pwd)}"
 LOGDIR="$HERE/logs"
 mkdir -p "$LOGDIR"
 LOG="$LOGDIR/stage37-serial.log"

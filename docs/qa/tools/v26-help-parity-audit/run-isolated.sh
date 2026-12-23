@@ -12,7 +12,7 @@ set -u
 # from this file; WORK only ever held the run's own outputs, so it lands in the host temp unless CUBI_WORK says
 # otherwise.
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO="${CUBI_REPO:-$(cd "$HERE/../../.." && pwd)}"
+REPO="${CUBI_REPO:-$(cd "$HERE/../../../.." && pwd)}"
 WORK="${CUBI_WORK:-/tmp/line3-parity-audit}"
 RUNDIR="$WORK/e2e-isolated"
 SUMMARY="$RUNDIR/summary-isolated.tsv"

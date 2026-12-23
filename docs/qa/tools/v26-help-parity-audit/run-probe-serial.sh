@@ -7,7 +7,7 @@
 # it. Those three relatives only existed there. The driver now runs from the checkout and calls the committed
 # probe by path, so the same sweep is reproducible anywhere.
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO="${CUBI_REPO:-$(cd "$HERE/../../.." && pwd)}"
+REPO="${CUBI_REPO:-$(cd "$HERE/../../../.." && pwd)}"
 cd "$REPO" || exit 1
 ART=apps/web/e2e/artifacts/stage23b
 LOG="$HERE/logs/probe-serial.log"

@@ -5,7 +5,7 @@ set -u
 # Was a hardcoded repo path under one Windows user's session-scratch directory, with HERE rebuilt from it. The
 # tool directory is this file's own directory, so the pair is resolved from it and CUBI_REPO still wins.
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO="${CUBI_REPO:-$(cd "$HERE/../../.." && pwd)}"
+REPO="${CUBI_REPO:-$(cd "$HERE/../../../.." && pwd)}"
 NAME="${1:?spec name}"
 PORT="${2:-4731}"
 LABEL="${3:-manual}"
