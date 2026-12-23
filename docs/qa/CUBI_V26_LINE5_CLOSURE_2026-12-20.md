@@ -1199,6 +1199,29 @@ departs from and the reason. The 27 PARTIAL toolbar rows are shipped surfaces th
 window (for example, the code dictionaries state that the stored contract has no edit/delete/max-length), and each
 is already the best honest state the shipped contract allows.
 
+
+**Reported to another line, deliberately not edited from here**:
+
+- CB-63 kept the rail icon menu's DOM action ids `style-family` and `reset-rename` and gave the three
+  style rows `data-tool-menu-scope="button"` (apps/web/src/workspace-toolbar-view.ts:469-474), because
+  line 3's generator-owned matrix selects those rows by id
+  (docs/qa/CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.md:166-169 for ENG-CTX-115..118 and :198-202 for
+  ENG-CTX-147..150). Their `rail-style:+text/text/text/...` and `rail-style:+both/both/...` evidence
+  describes toolbar-scoped painting - every icon of the rail reporting one style - which is exactly the
+  behaviour CB-63 replaced: those ids now write the single icon the menu was opened on
+  (apps/web/src/workspace-toolbar-config.ts:446/:455). The rows need line 3's own probe re-run, not a
+  hand edit from this line, and the re-run can now assert the granularity it could not see before
+  through the scope attribute. Ledger row 186 carries the same divergence with its citations.
+- `docs/qa/tools/v26-help-parity-audit/probe-v2.mjs:1085` and `:1457` select those rows by
+  `data-tool-family` alone, so a re-run reads one icon's menu; `data-tool-menu-scope` is the hook that
+  lets it state per-icon behaviour instead of inferring it from a caption.
+
+**Approximate cites left named rather than nudged** (they predate this unit, so rewriting them here
+would move another scoring pass's prose without its measurements): ledger row 184's
+`workspace-toolbar-rails.test.ts:308` and rows 185/187's `workspace-toolbar-config.ts:174` land on a
+blank line and a closing brace because they name the surrounding block, and row 192's
+`(/:65/:66/:67/:68)` are printed pages 65-68 written in a form that reads like line cites. The next pass
+that scores those rows re-pins them the way CB-63's rows were re-pinned here.
 ## What reopens the line
 
 Only the ledgers' own owners can move a row, and any move makes `line5-closure-census.mjs` red: the totals, the
