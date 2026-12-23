@@ -129,6 +129,9 @@ const holds = [];
 // Which write each panel read followed, whether the application's own reload was seen on the wire, and
 // how long the walk waited for it. The register quotes these numbers instead of a sleep constant.
 const settles = [];
+// One counter shared by the read and the write capture, stamped onto every answer the CDP listener
+// records, so the walk can tell a reload that followed its own write from one that followed the last.
+let eventSeq = 0;
 let current = "boot";
 let report = null;
 
@@ -295,15 +298,18 @@ const PANEL_SETTLE_MS = 8000;
 const panelMarks = { writes: 0, reads: 0 };
 
 async function settleAfterWrite() {
+  const newest = netWrites[netWrites.length - 1] ?? null;
   const wroteSince = netWrites.length > panelMarks.writes;
-  const sinceReads = panelMarks.reads;
   panelMarks.writes = netWrites.length;
   panelMarks.reads = netReads.length;
-  if (!wroteSince) return null;
+  if (!wroteSince || !newest) return null;
   const beganAt = Date.now();
   let hit = null;
+  // The reload has to *follow* the write, which is what `seq` orders. Reading "any grid answer new
+  // since the last panel read" settled the WBS restore on the first rename's reload and painted the
+  // old tab label: two writes in a row leave one stale reload in `netReads` behind.
   while (Date.now() - beganAt < PANEL_SETTLE_MS) {
-    hit = netReads.slice(sinceReads).find((entry) => entry.path.startsWith(GRID_API)) ?? null;
+    hit = netReads.find((entry) => entry.seq > newest.seq && entry.path.startsWith(GRID_API)) ?? null;
     if (hit) break;
     await sleep(200);
   }
@@ -801,8 +807,11 @@ async function main() {
     const status = params.response?.status ?? 0;
     const seen = inFlight.get(params.requestId);
     if (seen && !seen.witness) {
-      if (seen.method === "GET") netReads.push({ ...seen, status });
-      if (seen.method !== "GET" && seen.method !== "HEAD") netWrites.push({ ...seen, status });
+      // One arrival order for both lists, so "the reload that follows this write" is a question the
+      // harness can actually answer rather than one it guesses from list lengths.
+      const seq = (eventSeq += 1);
+      if (seen.method === "GET") netReads.push({ ...seen, status, seq });
+      if (seen.method !== "GET" && seen.method !== "HEAD") netWrites.push({ ...seen, status, seq });
     }
     if (seen && seen.method !== "GET") inFlight.delete(params.requestId);
     if (!url.includes("/api/") || status < 400) return;
@@ -847,6 +856,18 @@ async function main() {
       createdDuringRun: created,
       shellHolds: holds,
       repaintWaits: settles,
+      // The shared gate needs these three arrays to exist before it can attribute them, and
+      // `ci-witness-verdict.mjs` counts every entry left in them as a reason to refuse the artifact.
+      apiFailures,
+      exceptions,
+      consoleErrors,
+      nativeDialogs: dialogs,
+      // The panel's own traffic, without the whole-body copies the walk parses internally.
+      wireWrites: netWrites.map((entry) => ({
+        scenario: entry.scenario, method: entry.method, path: entry.path, status: entry.status,
+        seq: entry.seq, idempotencyKey: entry.idempotencyKey, body: entry.body,
+      })),
+      wireReads: netReads.length,
     };
 
     await scenario("01", "the strip paints the ten categories Help names, one click past the menu's own tab", async () => {
@@ -1187,8 +1208,16 @@ async function main() {
       assert(typed, "the WBS rename form could not be filled or submitted");
       const said = await waitNoticeWritten(page, "ok", "WBS category renamed", tick);
       assert(said.includes("values keep their assignments"), `the served sentence is ${JSON.stringify(said)}`);
-      // p. 45: the new name becomes the tab's own label and the values stay put.
-      const strip = (await readCategoriesPanel(page)).tabs.find((tab) => tab.code === "wbs_category");
+      // p. 45: the new name becomes the tab's own label and the values stay put. The label comes from
+      // the tabs answer rather than from the grid this write reloads, so the walk waits it in beats
+      // instead of reading the strip once.
+      let strip = (await readCategoriesPanel(page)).tabs.find((tab) => tab.code === "wbs_category");
+      let renameBeats = 0;
+      while (strip.text !== renamed && renameBeats < 10) {
+        await sleep(500);
+        renameBeats += 1;
+        strip = (await readCategoriesPanel(page)).tabs.find((tab) => tab.code === "wbs_category");
+      }
       assert(strip.text === renamed, `the tab still reads ${JSON.stringify(strip.text)}`);
       const after = await grid(page, "wbs_category");
       assert(after.rows.map((row) => row.entry_id).join(",") === before.rows.map((row) => row.entry_id).join(","),
@@ -1211,12 +1240,19 @@ async function main() {
       })()`);
       assert(restored, "the rename form vanished before the walk could restore the default");
       await waitNoticeWritten(page, "ok", "WBS category renamed", backTick);
-      const settled = (await readCategoriesPanel(page)).tabs.find((tab) => tab.code === "wbs_category");
-      assert(settled.text === WBS_DEFAULT, `the tab was left reading ${JSON.stringify(settled.text)}`);
+      let back = (await readCategoriesPanel(page)).tabs.find((tab) => tab.code === "wbs_category");
+      let restoreBeats = 0;
+      while (back.text !== WBS_DEFAULT && restoreBeats < 10) {
+        await sleep(500);
+        restoreBeats += 1;
+        back = (await readCategoriesPanel(page)).tabs.find((tab) => tab.code === "wbs_category");
+      }
+      assert(back.text === WBS_DEFAULT, `the tab was left reading ${JSON.stringify(back.text)}`);
       await capture(page, "09-wbs-renamed");
       return {
         from: panel.wbsValue, to: renamed, tabLabel: strip.text, notice: said, verb: write.method,
-        valuesUntouched: true, restoredTo: settled.text, preferenceRevision: pref.preferences.revision,
+        valuesUntouched: true, restoredTo: back.text, preferenceRevision: pref.preferences.revision,
+        renameBeats, restoreBeats, bodyBytes: (write.bodyFull ?? "").length,
       };
     });
 
