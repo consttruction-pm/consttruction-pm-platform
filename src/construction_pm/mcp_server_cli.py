@@ -28,6 +28,7 @@ from .ai_action_document_tools import DocumentToolDependencies
 from .ai_action_audit_tools import AuditToolDependencies
 from .ai_action_knowledge_tools import KnowledgeToolDependencies
 from .ai_action_cost_tools import CostReadDependencies
+from .ai_action_expense_tools import build_expense_dependencies
 from .knowledge.runtime import compose_knowledge_services
 from .knowledge.sqlite_store import SqliteKnowledgeStore
 from .ai_action_report_intelligence_tools import ReportToolDependencies
@@ -342,6 +343,14 @@ def main() -> None:
         # ``cost.read`` mounts over that same object. Unlike the progress family, which this
         # connector declines because it has no lifecycle app, nothing here is half-built.
         cost=CostReadDependencies(
+            cost_api=connector_cost_api,
+            authorization_policy=policy,
+            project_access=project_access,
+        ),
+        # The write half of the same register, over the same ``CostAPI`` the read mounts on and the
+        # connector's own transaction manager, so an approved expense proposal writes the row the
+        # Expenses tab would have written. Nothing here composes a second cost service.
+        expenses=build_expense_dependencies(
             cost_api=connector_cost_api,
             authorization_policy=policy,
             project_access=project_access,

@@ -73,6 +73,10 @@ from .ai_action_cost_tools import (
     CostReadDependencies,
     build_cost_tools,
 )
+from .ai_action_expense_tools import (
+    ExpenseWriteDependencies,
+    build_expense_tools,
+)
 from .ai_action_knowledge_tools import (
     KnowledgeToolDependencies,
     build_knowledge_tools,
@@ -359,6 +363,10 @@ def build_ai_action_tools(
     # the lifecycle app, so the instance is already there to hand over. A surface without one gets no
     # id, because a cost read that can only refuse is the worse product.
     cost: CostReadDependencies | None = None,
+    # The write half of the same register: a bag over the deployment's own ``CostAPI``, which the
+    # Expenses tab's POST/PUT/DELETE routes are served by. A surface that cannot answer a write with
+    # the register's own revision codes gets no expense tools rather than a tool that can only refuse.
+    expenses: ExpenseWriteDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -838,6 +846,19 @@ def build_ai_action_tools(
             )
         )
 
+    if expenses is not None:
+        # The three expense writes go through the same CostAPI the Expenses tab posts to, so a
+        # proposal and a window edit cannot disagree about a row, a revision or a remaining cost. Each
+        # one is prepared as a proposal and reaches the register only when a human approves it, which
+        # is why the family joins the registry on one call beside its read.
+        tools.extend(
+            build_expense_tools(
+                dependencies=expenses,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")
     converted: list[AIActionToolDefinition] = []
@@ -867,6 +888,7 @@ __all__ = [
     "DataDateUpdateDependencies",
     "DocumentToolDependencies",
     "EarnedValueReadDependencies",
+    "ExpenseWriteDependencies",
     "FormToolDependencies",
     "KnowledgeToolDependencies",
     "ResourceAssignmentDependencies",

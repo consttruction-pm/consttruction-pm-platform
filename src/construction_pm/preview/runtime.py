@@ -80,6 +80,7 @@ from construction_pm.ai_action_audit_tools import AuditToolDependencies
 from construction_pm.ai_action_knowledge_tools import KnowledgeToolDependencies
 from construction_pm.ai_action_progress_tools import ProgressToolDependencies
 from construction_pm.ai_action_cost_tools import CostReadDependencies
+from construction_pm.ai_action_expense_tools import build_expense_dependencies
 from construction_pm.knowledge.runtime import compose_knowledge_services
 from construction_pm.knowledge.sqlite_store import SqliteKnowledgeStore
 from construction_pm.ai_action_report_intelligence_tools import ReportToolDependencies
@@ -2940,6 +2941,16 @@ def open_preview_runtime(
                         cost_api=cost_api,
                         authorization_policy=policy,
                         project_access=project_access,
+                    ),
+                    # The three expense writes over that same Cost API and the same
+                    # ``repositories.transaction_manager`` the runtime hands the registry below, so
+                    # an approved proposal journals its audit event on the connection the preview
+                    # store was built on rather than a second one.
+                    expenses=build_expense_dependencies(
+                        cost_api=cost_api,
+                        authorization_policy=policy,
+                        project_access=project_access,
+                        clock=lambda: datetime.now(timezone.utc),
                     ),
                     # The same Comparisons service the window below is mounted on, so an answered
                     # difference is one the browser can reopen from the run register.
