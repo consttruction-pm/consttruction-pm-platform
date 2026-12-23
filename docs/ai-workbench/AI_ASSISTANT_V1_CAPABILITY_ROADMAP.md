@@ -2685,7 +2685,8 @@ machine file carrying them.
   revert is one file copy and the unit is reversible without touching git. The sparse set is `src apps
   shared scripts tools tests evidence skills` — **2 864 files, 50.1 MB** — chosen because `docs/` alone is
   575.8 of the tree's 637.9 compressed MB and D was already under the 15 GB floor at 14.2; the census
-  composing **63** on that lean tree is what proved the exclusion safe. `HEAD` and the branch of the old
+  composing **63** on that lean tree — and `tests/test_mcp_server_lazy_composition.py` passing **8/8** in it,
+  3.84 s — is what proved the exclusion safe. `HEAD` and the branch of the old
   clone are unchanged (`3d9bf29c7` on `feat/qoder-oauth-pkce-identity`), and its 63 dirty entries are all
   `apps/web/e2e/*.mjs` with zero under `src/construction_pm`, so no server-side work of the owner's moved
   out of the served path.
