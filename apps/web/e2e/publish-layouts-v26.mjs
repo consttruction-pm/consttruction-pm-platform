@@ -72,8 +72,15 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4216";
+// HS-012: no localhost default. The witness workflow starts no preview of its own, so a default port here made a
+// CI run launch Chrome, poll /preview/health against nothing and die before scenario one - the shape
+// tests/test_witness_ci_boot_contract.py is written around. With an empty target `ensurePreview` boots a managed
+// preview on a free port; a developer who exports CUBI_PREVIEW_URL still attaches to their own server and nothing
+// is booted or stopped here.
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const outDir = join(artifactsDir, "publish-layouts-v26");
 const downloadDir = join(artifactsDir, "publish-layouts-v26-downloads");
@@ -834,6 +841,10 @@ async function openProject(page) {
 }
 
 async function main() {
+  // The boot comes first: a browser against a port nobody is listening on is the failure these files carried in
+  // CI, and the health check below is the first request that needs the runtime.
+  witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${JSON.stringify(health)}`);
   await verifyServedBundles();
@@ -1416,12 +1427,31 @@ async function main() {
     writeReport();
     log(`\n${report.passed} pass / ${report.failed} fail — ${join(outDir, "publish-layouts-v26.json")}`);
   } catch (error) {
-    writeReport();
-    log(`\nFAIL ${String(error && error.stack ? error.stack : error)}`);
+    const fatal = String(error && error.stack ? error.stack : error);
+    report.fatal = fatal;
+    // A fatal that escapes outside a recorded leg has to reach the list the stamp scores, or the artifact of a run
+    // that never finished reads `status: passed` - the shape HS-007 booked for `edit-replace-v26`. Only when no
+    // recorded leg already failed, so an ordinary red run keeps its own scenario count.
+    if (!scenarios.some((entry) => entry.status === "fail")) {
+      record("fatal", "the walk threw outside its recorded legs", "fail", { error: fatal });
+    }
+    log(`\nFAIL ${fatal}`);
     process.exitCode = 1;
   } finally {
+    // Released before anything is serialised, and after the last call that needs the preview: a write that threw
+    // between these two lines would leave the runner holding the port it booted, which is the ordering
+    // apps/web/e2e/witness-boot.test.mjs refuses a seventh of.
+    if (witness?.stop) await witness.stop();
+    stampWitnessReport(report, scenarios);
+    writeReport();
     await chrome.stop().catch(() => undefined);
   }
 }
 
-await main();
+await main().catch(async (error) => {
+  // main() records its own failures; this clause is only for the paths that never reach its teardown, so a boot
+  // that throws on an unhealthy health check cannot leave the runner holding the port it booted.
+  log(`\nBOOT OR TEARDOWN FAILED ${String(error && error.stack ? error.stack : error)}`);
+  if (witness?.stop) await witness.stop().catch(() => {});
+  process.exitCode = 1;
+});
