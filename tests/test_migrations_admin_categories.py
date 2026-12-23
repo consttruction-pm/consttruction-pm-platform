@@ -137,8 +137,8 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
     # register), 50 (the leveling-log register), 51 (the OAuth authorization server), 52
     # (the proposals idempotency column), 53 (the external-application dictionary), 54 (the AI
     # coaching-session register), 55 (the summarize store registers), 56 (the Admin Preferences
-    # summarization-periods cell) then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register), 60 (the field-operation register) and 61 (the change-claim register) and 62 (the procurement register) and 63 (the Project Checker register) and 64 (the drift-settlement register) and 65 (the top-down estimation register) and 66 (the status-update register) and 67 (the Job Services register) are pending too, and the registry runs the
-    # steps in version order, so a boot past step 31 converges on all thirty-five.
+    # summarization-periods cell) then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register), 60 (the field-operation register) and 61 (the change-claim register) and 62 (the procurement register) and 63 (the Project Checker register) and 64 (the drift-settlement register) and 65 (the top-down estimation register) and 66 (the status-update register) and 67 (the Job Services register), 68 (the project website publisher register), 69 (the Admin earned-value defaults cell) then 70 (the stored notebook-note register) are pending too, and the registry runs the
+    # steps in version order, so a boot past step 31 converges on all thirty-nine (39 pending versions, counted from the list below).
     assert [step["version"] for step in report.applied] == [
         32,
         33,
@@ -178,6 +178,7 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
         67,
         68,
         69,
+        70,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 32))
@@ -204,6 +205,13 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
     # never created here; the new version is what converges an old database.
     assert "CREATE TABLE IF NOT EXISTS project_report_group" in sql
     assert "CREATE TABLE IF NOT EXISTS project_report_batch" in sql
+    # Step 70 gives a deployed database the notebook row that ch. 14 printed p. 67 of 68
+    # writes and the Activity Details tab reads. Additive only: the table and its subject
+    # index arrive, no stored row is read, rewritten or dropped.
+    assert (
+        "CREATE TABLE IF NOT EXISTS project_administration_notebook_note" in sql
+    )
+    assert "CREATE INDEX IF NOT EXISTS admin_notebook_note_subject" in sql
 
 
 def test_a_database_at_the_current_step_stays_converged_on_the_next_boot() -> None:

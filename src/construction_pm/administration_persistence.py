@@ -1197,6 +1197,112 @@ class ConsentAcceptance:
         }
 
 
+# ---------------------------------------------------------------- the Notebook
+#
+# ch. 12 printed p. 17 of 49 ("Use notebooks to set up general categories for
+# activity, project, EPS, and WBS notes") and p. 50 ("Mark the checkbox in the
+# appropriate column to make the new notebook available in EPS, Project, WBS, or
+# Activity views") define the topic half of the notebook, which this module has
+# stored as ``notebook_topic`` for a long time. The note itself was never stored:
+# it lived in one browser's ``cubi:workspace-comments:v1`` (the register's
+# D-702), so ch. 14 printed p. 67 of 68's Notebook tab showed a colleague's
+# notebook as empty on the next machine, and the double-click gesture of printed
+# p. 4 could not reach a website nobody else had written down. ``NotebookNote``
+# is that missing half. Its ``entity_kind`` is deliberately the topic
+# dictionary's own view-flag vocabulary, so "this topic is not offered to the
+# Activity view" and "this activity cannot carry this note" are one fact read
+# from one place rather than two rules that can drift apart.
+NOTEBOOK_ENTITY_KINDS: tuple[str, ...] = ENTRY_ATTRIBUTE_SCHEMA["notebook_topic"]
+NOTEBOOK_ID_MAX = 32
+NOTEBOOK_BODY_MAX = 4000
+NOTEBOOK_AUTHOR_MAX = 80
+NOTEBOOK_SUBJECT_MAX = 120
+# No printed page caps how many notes one record carries. The number below is
+# the request-guard convention its neighbour already uses for a batch of urls
+# (``SITE_URL_LIST_TOO_LONG`` at 200 in project_lifecycle_routes.py), not a
+# printed limit: it bounds one caller, never a recorded fact.
+NOTEBOOKS_PER_SUBJECT_MAX = 200
+
+
+@dataclass(frozen=True)
+class NotebookNote:
+    """One stored notebook entry: a topic, its text, and who wrote it when.
+
+    ``topic_code`` is a ``notebook_topic`` entry id rather than free text,
+    because printed p. 17 makes the categories the thing an administrator sets
+    up and printed p. 67 shows the note under its topic column. Whether the
+    topic is active and marked for ``entity_kind`` is a dictionary question, so
+    the service that can read the dictionary answers it; this record answers the
+    shape questions only, which is what lets a stored row be read back by a
+    connection that has no administration rows loaded.
+    """
+
+    tenant_id: str
+    project_id: str
+    note_id: str
+    entity_kind: str
+    entity_id: str
+    topic_code: str
+    body: str
+    author: str
+    created_at: str = ""
+    revision: int = 1
+    updated_at: str | None = None
+    updated_by: str | None = None
+
+    def validate(self) -> None:
+        _required_text(self.tenant_id, "INVALID_ADMIN_TENANT")
+        _required_text(self.project_id, "INVALID_ADMIN_PROJECT")
+        _notebook_id(self.note_id, "INVALID_NOTEBOOK_ID")
+        if self.entity_kind not in NOTEBOOK_ENTITY_KINDS:
+            raise AdministrationPersistenceError("INVALID_NOTEBOOK_ENTITY_KIND")
+        _required_text(self.entity_id, "INVALID_NOTEBOOK_SUBJECT", NOTEBOOK_SUBJECT_MAX)
+        _notebook_id(self.topic_code, "INVALID_NOTEBOOK_TOPIC")
+        # The tab's Add command writes a note, so an empty body is not a note.
+        # Whitespace counts as empty here for the same reason the consent
+        # message at ADMIN_CONSENT_MESSAGE_REQUIRED refuses it: the row would
+        # paint an entry the reader has nothing to read.
+        if not isinstance(self.body, str) or not self.body.strip():
+            raise AdministrationPersistenceError("INVALID_NOTEBOOK_BODY")
+        if len(self.body) > NOTEBOOK_BODY_MAX:
+            raise AdministrationPersistenceError("INVALID_NOTEBOOK_BODY")
+        _required_text(self.author, "INVALID_NOTEBOOK_AUTHOR", NOTEBOOK_AUTHOR_MAX)
+        if (
+            isinstance(self.revision, bool)
+            or not isinstance(self.revision, int)
+            or self.revision < 1
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "note_id": self.note_id,
+            "entity_kind": self.entity_kind,
+            "entity_id": self.entity_id,
+            "topic_code": self.topic_code,
+            "body": self.body,
+            "author": self.author,
+            "created_at": self.created_at,
+            "revision": self.revision,
+            "updated_at": self.updated_at,
+            "updated_by": self.updated_by,
+        }
+
+
+def _notebook_id(value: object, code: str) -> str:
+    """A note id or a topic code: the dictionary-entry shape, not a free string.
+
+    Both are ids the administrator or the server types into a field that other
+    surfaces quote back (the topic column of a note, the delete confirmation of
+    a dictionary row), so they take the same alphabet the entry id above takes.
+    """
+
+    text = _required_text(value, code, NOTEBOOK_ID_MAX)
+    if not all(character.isalnum() or character in "_-" for character in text):
+        raise AdministrationPersistenceError(code)
+    return text
+
+
 @dataclass(frozen=True)
 class AdministrationAuditEvent:
     tenant_id: str
@@ -1238,7 +1344,10 @@ class ReferenceSource:
 # G57530-01 §5 p.51 prompts when a unit of measure "is still in use", and the
 # risk/document sections assign these codes, so the Admin Categories grid has to
 # count the real assignments instead of guessing. Codes without a stored
-# assignment column in this build (cost_category, notebook_topic, wbs_category)
+# assignment column in this build (cost_category, wbs_category). notebook_topic
+# had none until HS-010 stored the note itself, and now counts the notes that
+# choose it (project_administration_notebook_note.topic_code), so deleting a
+# topic that is in use asks instead of guessing.
 # are intentionally absent: their count is unknown, never zero.
 REFERENCE_SOURCES: dict[str, tuple[ReferenceSource, ...]] = {
     "unit_of_measure": (
@@ -1270,6 +1379,11 @@ REFERENCE_SOURCES: dict[str, tuple[ReferenceSource, ...]] = {
             "document_json",
             "documents",
             json_field="status",
+        ),
+    ),
+    "notebook_topic": (
+        ReferenceSource(
+            "project_administration_notebook_note", "topic_code", "notebook notes"
         ),
     ),
 }
@@ -1567,6 +1681,42 @@ class AdministrationStore(Protocol):
         occurred_at: datetime,
     ) -> None: ...
 
+    def list_notebook_notes(
+        self, tenant_id: str, project_id: str, entity_kind: str, entity_id: str
+    ) -> tuple[NotebookNote, ...]: ...
+
+    def read_notebook_note(
+        self, tenant_id: str, project_id: str, note_id: str
+    ) -> NotebookNote | None: ...
+
+    def count_notebook_notes(
+        self, tenant_id: str, project_id: str, entity_kind: str, entity_id: str
+    ) -> int: ...
+
+    def create_notebook_note(
+        self, note: NotebookNote, *, actor_id: str, occurred_at: datetime
+    ) -> NotebookNote: ...
+
+    def update_notebook_note(
+        self,
+        note: NotebookNote,
+        *,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> NotebookNote: ...
+
+    def delete_notebook_note(
+        self,
+        tenant_id: str,
+        project_id: str,
+        note_id: str,
+        *,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> None: ...
+
     def audit_history(
         self, tenant_id: str, project_id: str
     ) -> tuple[AdministrationAuditEvent, ...]: ...
@@ -1634,6 +1784,27 @@ _CONSENT_COLUMNS = """consent_type, message, is_enabled, revision, updated_at,
 
 _CONSENT_ACCEPTANCE_COLUMNS = """consent_type, user_id, decision, responded_at,
                                 responded_by, accepted_text_hash"""
+
+
+_NOTEBOOK_COLUMNS = """note_id, entity_kind, entity_id, topic_code, body, author,
+                       created_at, revision, updated_at, updated_by"""
+
+
+def _notebook_from_row(tenant_id: str, project_id: str, row: Any) -> NotebookNote:
+    return NotebookNote(
+        tenant_id=tenant_id,
+        project_id=project_id,
+        note_id=row[0],
+        entity_kind=row[1],
+        entity_id=row[2],
+        topic_code=row[3],
+        body=row[4],
+        author=row[5],
+        created_at=row[6],
+        revision=row[7],
+        updated_at=row[8] or None,
+        updated_by=row[9] or None,
+    )
 
 
 def _consent_from_row(tenant_id: str, project_id: str, row: Any) -> ConsentNotice:
@@ -1844,6 +2015,24 @@ class SQLiteAdministrationStore:
                 response_json TEXT NOT NULL,
                 PRIMARY KEY (tenant_id, project_id, idempotency_key)
             );
+            CREATE TABLE IF NOT EXISTS project_administration_notebook_note (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                note_id TEXT NOT NULL,
+                entity_kind TEXT NOT NULL,
+                entity_id TEXT NOT NULL,
+                topic_code TEXT NOT NULL,
+                body TEXT NOT NULL,
+                author TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                revision INTEGER NOT NULL,
+                updated_at TEXT NOT NULL DEFAULT '',
+                updated_by TEXT NOT NULL DEFAULT '',
+                PRIMARY KEY (tenant_id, project_id, note_id)
+            );
+            CREATE INDEX IF NOT EXISTS admin_notebook_note_subject
+                ON project_administration_notebook_note
+                   (tenant_id, project_id, entity_kind, entity_id, created_at);
             """
         )
         # Databases created before the Admin Categories work carry neither the
@@ -3241,6 +3430,213 @@ class SQLiteAdministrationStore:
             )
         return len(recipients)
 
+    def list_notebook_notes(
+        self, tenant_id: str, project_id: str, entity_kind: str, entity_id: str
+    ) -> tuple[NotebookNote, ...]:
+        """One subject's notebook, oldest entry first (printed p. 67's row order)."""
+
+        rows = self.connection.execute(
+            f"""SELECT {_NOTEBOOK_COLUMNS}
+               FROM project_administration_notebook_note
+               WHERE tenant_id = ? AND project_id = ?
+                 AND entity_kind = ? AND entity_id = ?
+               ORDER BY created_at, note_id""",
+            (tenant_id, project_id, entity_kind, entity_id),
+        ).fetchall()
+        return tuple(_notebook_from_row(tenant_id, project_id, row) for row in rows)
+
+    def read_notebook_note(
+        self, tenant_id: str, project_id: str, note_id: str
+    ) -> NotebookNote | None:
+        row = self.connection.execute(
+            f"""SELECT {_NOTEBOOK_COLUMNS}
+               FROM project_administration_notebook_note
+               WHERE tenant_id = ? AND project_id = ? AND note_id = ?""",
+            (tenant_id, project_id, note_id),
+        ).fetchone()
+        return None if row is None else _notebook_from_row(tenant_id, project_id, row)
+
+    def count_notebook_notes(
+        self, tenant_id: str, project_id: str, entity_kind: str, entity_id: str
+    ) -> int:
+        return int(
+            self.connection.execute(
+                """SELECT COUNT(*) FROM project_administration_notebook_note
+                   WHERE tenant_id = ? AND project_id = ?
+                     AND entity_kind = ? AND entity_id = ?""",
+                (tenant_id, project_id, entity_kind, entity_id),
+            ).fetchone()[0]
+        )
+
+    def create_notebook_note(
+        self, note: NotebookNote, *, actor_id: str, occurred_at: datetime
+    ) -> NotebookNote:
+        """Add one entry to a subject's notebook (p. 67: "Click Add")."""
+
+        note.validate()
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        with self.connection:
+            if self.count_notebook_notes(
+                note.tenant_id, note.project_id, note.entity_kind, note.entity_id
+            ) >= NOTEBOOKS_PER_SUBJECT_MAX:
+                raise AdministrationPersistenceError("NOTEBOOK_NOTE_LIMIT_REACHED")
+            stored = replace(
+                note, created_at=stamp, updated_at=stamp, updated_by=actor, revision=1
+            )
+            self.connection.execute(
+                """INSERT INTO project_administration_notebook_note
+                       (tenant_id, project_id, note_id, entity_kind, entity_id,
+                        topic_code, body, author, created_at, revision,
+                        updated_at, updated_by)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    stored.tenant_id,
+                    stored.project_id,
+                    stored.note_id,
+                    stored.entity_kind,
+                    stored.entity_id,
+                    stored.topic_code,
+                    stored.body,
+                    stored.author,
+                    stored.created_at,
+                    stored.revision,
+                    stored.updated_at,
+                    stored.updated_by,
+                ),
+            )
+            self._append_audit(
+                stored.tenant_id,
+                stored.project_id,
+                "notebook_note",
+                stored.note_id,
+                "created",
+                actor,
+                stamp,
+                stored.revision,
+                f"{stored.entity_kind}:{stored.entity_id} topic={stored.topic_code}",
+            )
+        return stored
+
+    def update_notebook_note(
+        self,
+        note: NotebookNote,
+        *,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> NotebookNote:
+        """Modify one stored entry, guarded on the revision the caller read."""
+
+        note.validate()
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        if (
+            isinstance(expected_revision, bool)
+            or not isinstance(expected_revision, int)
+            or expected_revision < 1
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
+        with self.connection:
+            current = self.read_notebook_note(
+                note.tenant_id, note.project_id, note.note_id
+            )
+            if current is None:
+                raise AdministrationPersistenceError("NOTEBOOK_NOTE_NOT_FOUND")
+            if current.revision != expected_revision:
+                raise AdministrationRevisionConflict("NOTEBOOK_NOTE_REVISION_CONFLICT")
+            # The subject is not editable from the tab: a note belongs to the
+            # record it was written on, and moving one between records would
+            # make the row's own identity depend on a click order no page prints.
+            stored = replace(
+                note,
+                entity_kind=current.entity_kind,
+                entity_id=current.entity_id,
+                created_at=current.created_at,
+                author=current.author,
+                revision=current.revision + 1,
+                updated_at=stamp,
+                updated_by=actor,
+            )
+            cursor = self.connection.execute(
+                """UPDATE project_administration_notebook_note
+                      SET topic_code = ?, body = ?, revision = ?,
+                          updated_at = ?, updated_by = ?
+                   WHERE tenant_id = ? AND project_id = ?
+                     AND note_id = ? AND revision = ?""",
+                (
+                    stored.topic_code,
+                    stored.body,
+                    stored.revision,
+                    stamp,
+                    actor,
+                    note.tenant_id,
+                    note.project_id,
+                    note.note_id,
+                    current.revision,
+                ),
+            )
+            if getattr(cursor, "rowcount", 1) != 1:
+                raise AdministrationRevisionConflict("NOTEBOOK_NOTE_REVISION_CONFLICT")
+            self._append_audit(
+                stored.tenant_id,
+                stored.project_id,
+                "notebook_note",
+                stored.note_id,
+                "updated",
+                actor,
+                stamp,
+                stored.revision,
+                f"{stored.entity_kind}:{stored.entity_id} topic={stored.topic_code}",
+            )
+        return stored
+
+    def delete_notebook_note(
+        self,
+        tenant_id: str,
+        project_id: str,
+        note_id: str,
+        *,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> None:
+        """Remove one entry (p. 67: "Click Delete"). The audit row survives it."""
+
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        if (
+            isinstance(expected_revision, bool)
+            or not isinstance(expected_revision, int)
+            or expected_revision < 1
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
+        with self.connection:
+            current = self.read_notebook_note(tenant_id, project_id, note_id)
+            if current is None:
+                raise AdministrationPersistenceError("NOTEBOOK_NOTE_NOT_FOUND")
+            if current.revision != expected_revision:
+                raise AdministrationRevisionConflict("NOTEBOOK_NOTE_REVISION_CONFLICT")
+            cursor = self.connection.execute(
+                """DELETE FROM project_administration_notebook_note
+                   WHERE tenant_id = ? AND project_id = ?
+                     AND note_id = ? AND revision = ?""",
+                (tenant_id, project_id, note_id, current.revision),
+            )
+            if getattr(cursor, "rowcount", 1) != 1:
+                raise AdministrationRevisionConflict("NOTEBOOK_NOTE_REVISION_CONFLICT")
+            self._append_audit(
+                tenant_id,
+                project_id,
+                "notebook_note",
+                note_id,
+                "deleted",
+                actor,
+                stamp,
+                current.revision,
+                f"{current.entity_kind}:{current.entity_id} topic={current.topic_code}",
+            )
+
     def _append_audit(
         self,
         tenant_id: str,
@@ -3403,6 +3799,32 @@ class PostgresAdministrationStore:
                 PRIMARY KEY (tenant_id, project_id, idempotency_key)
             )"""
         )
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS project_administration_notebook_note (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                note_id TEXT NOT NULL,
+                entity_kind TEXT NOT NULL,
+                entity_id TEXT NOT NULL,
+                topic_code TEXT NOT NULL,
+                body TEXT NOT NULL,
+                author TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                revision INTEGER NOT NULL,
+                updated_at TEXT NOT NULL DEFAULT '',
+                updated_by TEXT NOT NULL DEFAULT '',
+                PRIMARY KEY (tenant_id, project_id, note_id)
+            )"""
+        )
+        self.connection.execute(
+            """CREATE INDEX IF NOT EXISTS admin_notebook_note_subject
+               ON project_administration_notebook_note
+                  (tenant_id, project_id, entity_kind, entity_id, created_at)"""
+        )
+        # Databases created before the Notebook work have neither the table nor
+        # its index. CREATE ... IF NOT EXISTS is the whole convergence: the note
+        # is a new object with no older shape to migrate from, so an existing
+        # project keeps its rows and simply starts storing the next one.
         self.connection.execute(
             """CREATE INDEX IF NOT EXISTS idx_admin_audit_scope
                ON project_administration_audit
@@ -4709,6 +5131,209 @@ class PostgresAdministrationStore:
         )
         return len(recipients)
 
+    def list_notebook_notes(
+        self, tenant_id: str, project_id: str, entity_kind: str, entity_id: str
+    ) -> tuple[NotebookNote, ...]:
+        """One subject's notebook, oldest entry first (printed p. 67's row order)."""
+
+        rows = self.connection.execute(
+            f"""SELECT {_NOTEBOOK_COLUMNS}
+               FROM project_administration_notebook_note
+               WHERE tenant_id = %s AND project_id = %s
+                 AND entity_kind = %s AND entity_id = %s
+               ORDER BY created_at, note_id""",
+            (tenant_id, project_id, entity_kind, entity_id),
+        ).fetchall()
+        return tuple(_notebook_from_row(tenant_id, project_id, row) for row in rows)
+
+    def read_notebook_note(
+        self, tenant_id: str, project_id: str, note_id: str
+    ) -> NotebookNote | None:
+        row = self.connection.execute(
+            f"""SELECT {_NOTEBOOK_COLUMNS}
+               FROM project_administration_notebook_note
+               WHERE tenant_id = %s AND project_id = %s AND note_id = %s""",
+            (tenant_id, project_id, note_id),
+        ).fetchone()
+        return None if row is None else _notebook_from_row(tenant_id, project_id, row)
+
+    def count_notebook_notes(
+        self, tenant_id: str, project_id: str, entity_kind: str, entity_id: str
+    ) -> int:
+        return int(
+            self.connection.execute(
+                """SELECT COUNT(*) FROM project_administration_notebook_note
+                   WHERE tenant_id = %s AND project_id = %s
+                     AND entity_kind = %s AND entity_id = %s""",
+                (tenant_id, project_id, entity_kind, entity_id),
+            ).fetchone()[0]
+        )
+
+    def create_notebook_note(
+        self, note: NotebookNote, *, actor_id: str, occurred_at: datetime
+    ) -> NotebookNote:
+        """Add one entry to a subject's notebook (p. 67: "Click Add")."""
+
+        note.validate()
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        if self.count_notebook_notes(
+            note.tenant_id, note.project_id, note.entity_kind, note.entity_id
+        ) >= NOTEBOOKS_PER_SUBJECT_MAX:
+            raise AdministrationPersistenceError("NOTEBOOK_NOTE_LIMIT_REACHED")
+        stored = replace(
+            note, created_at=stamp, updated_at=stamp, updated_by=actor, revision=1
+        )
+        self.connection.execute(
+            """INSERT INTO project_administration_notebook_note
+                   (tenant_id, project_id, note_id, entity_kind, entity_id,
+                    topic_code, body, author, created_at, revision,
+                    updated_at, updated_by)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+            (
+                stored.tenant_id,
+                stored.project_id,
+                stored.note_id,
+                stored.entity_kind,
+                stored.entity_id,
+                stored.topic_code,
+                stored.body,
+                stored.author,
+                stored.created_at,
+                stored.revision,
+                stored.updated_at,
+                stored.updated_by,
+            ),
+        )
+        self._append_audit(
+            stored.tenant_id,
+            stored.project_id,
+            "notebook_note",
+            stored.note_id,
+            "created",
+            actor,
+            stamp,
+            stored.revision,
+            f"{stored.entity_kind}:{stored.entity_id} topic={stored.topic_code}",
+        )
+        return stored
+
+    def update_notebook_note(
+        self,
+        note: NotebookNote,
+        *,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> NotebookNote:
+        """Modify one stored entry, guarded on the revision the caller read."""
+
+        note.validate()
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        if (
+            isinstance(expected_revision, bool)
+            or not isinstance(expected_revision, int)
+            or expected_revision < 1
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
+        current = self.read_notebook_note(
+            note.tenant_id, note.project_id, note.note_id
+        )
+        if current is None:
+            raise AdministrationPersistenceError("NOTEBOOK_NOTE_NOT_FOUND")
+        if current.revision != expected_revision:
+            raise AdministrationRevisionConflict("NOTEBOOK_NOTE_REVISION_CONFLICT")
+        # The subject is not editable from the tab: a note belongs to the
+        # record it was written on, and moving one between records would
+        # make the row's own identity depend on a click order no page prints.
+        stored = replace(
+            note,
+            entity_kind=current.entity_kind,
+            entity_id=current.entity_id,
+            created_at=current.created_at,
+            author=current.author,
+            revision=current.revision + 1,
+            updated_at=stamp,
+            updated_by=actor,
+        )
+        cursor = self.connection.execute(
+            """UPDATE project_administration_notebook_note
+                  SET topic_code = %s, body = %s, revision = %s,
+                      updated_at = %s, updated_by = %s
+               WHERE tenant_id = %s AND project_id = %s
+                 AND note_id = %s AND revision = %s""",
+            (
+                stored.topic_code,
+                stored.body,
+                stored.revision,
+                stamp,
+                actor,
+                note.tenant_id,
+                note.project_id,
+                note.note_id,
+                current.revision,
+            ),
+        )
+        if getattr(cursor, "rowcount", 1) != 1:
+            raise AdministrationRevisionConflict("NOTEBOOK_NOTE_REVISION_CONFLICT")
+        self._append_audit(
+            stored.tenant_id,
+            stored.project_id,
+            "notebook_note",
+            stored.note_id,
+            "updated",
+            actor,
+            stamp,
+            stored.revision,
+            f"{stored.entity_kind}:{stored.entity_id} topic={stored.topic_code}",
+        )
+        return stored
+
+    def delete_notebook_note(
+        self,
+        tenant_id: str,
+        project_id: str,
+        note_id: str,
+        *,
+        expected_revision: int,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> None:
+        """Remove one entry (p. 67: "Click Delete"). The audit row survives it."""
+
+        actor = _actor(actor_id)
+        stamp = _iso(occurred_at)
+        if (
+            isinstance(expected_revision, bool)
+            or not isinstance(expected_revision, int)
+            or expected_revision < 1
+        ):
+            raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
+        current = self.read_notebook_note(tenant_id, project_id, note_id)
+        if current is None:
+            raise AdministrationPersistenceError("NOTEBOOK_NOTE_NOT_FOUND")
+        if current.revision != expected_revision:
+            raise AdministrationRevisionConflict("NOTEBOOK_NOTE_REVISION_CONFLICT")
+        cursor = self.connection.execute(
+            """DELETE FROM project_administration_notebook_note
+               WHERE tenant_id = %s AND project_id = %s
+                 AND note_id = %s AND revision = %s""",
+            (tenant_id, project_id, note_id, current.revision),
+        )
+        if getattr(cursor, "rowcount", 1) != 1:
+            raise AdministrationRevisionConflict("NOTEBOOK_NOTE_REVISION_CONFLICT")
+        self._append_audit(
+            tenant_id,
+            project_id,
+            "notebook_note",
+            note_id,
+            "deleted",
+            actor,
+            stamp,
+            current.revision,
+            f"{current.entity_kind}:{current.entity_id} topic={current.topic_code}",
+        )
     def _append_audit(
         self,
         tenant_id: str,

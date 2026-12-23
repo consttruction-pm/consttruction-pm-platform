@@ -18,6 +18,7 @@ from .administration_persistence import (
     AdministrationPreferences,
     ConsentNotice,
     DictionaryEntry,
+    NotebookNote,
 )
 from .application.authorization import (
     ACCOUNT_FREE_USER,
@@ -286,6 +287,12 @@ def _tab_refusal(exc: Exception) -> dict[str, Any]:
 
 def _entry_dto(entry: DictionaryEntry) -> dict[str, Any]:
     return {"contract_version": ADMIN_API_VERSION, **entry.as_dict()}
+
+
+def _note_dto(note: NotebookNote) -> dict[str, Any]:
+    """One Activity Details notebook row, on the wire beside the entry it names."""
+
+    return {"contract_version": ADMIN_API_VERSION, **note.as_dict()}
 
 
 def _currency_dto(currency: AdminCurrency) -> dict[str, Any]:
@@ -721,6 +728,133 @@ class AdministrationAPI:
                 "children_removed": list(result.get("children_removed", [])),
                 "references": dict(result.get("references", {})),
                 "detached_assignments": dict(result.get("detached", {})),
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    # ------------------------------------------------ the Notebook (ADM-005b)
+    #
+    # The notebook tab of Activity Details (ch. 14 printed p. 67) and its EPS twin
+    # are served here so the row lives in the store instead of one browser's
+    # ``cubi:workspace-comments:v1``. Reads answer with the same envelope every
+    # other administration surface uses; refusals keep the code the service raised
+    # so the dialog can say what to fix.
+
+    def notebook_notes(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        entity_kind: str,
+        entity_id: str,
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "entity_kind": entity_kind,
+                "entity_id": entity_id,
+                "notes": [
+                    _note_dto(note)
+                    for note in self.service.notebook_notes(
+                        tenant_id=tenant_id,
+                        project_id=project_id,
+                        entity_kind=entity_kind,
+                        entity_id=entity_id,
+                        context=context,
+                    )
+                ],
+            }
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def add_notebook_note(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        entity_kind: str,
+        entity_id: str,
+        topic_code: str,
+        body: str,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+        note_id: str | None = None,
+    ) -> dict[str, Any]:
+        try:
+            return _note_dto(
+                self.service.add_notebook_note(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    entity_kind=entity_kind,
+                    entity_id=entity_id,
+                    topic_code=topic_code,
+                    body=body,
+                    note_id=note_id,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                )
+            )
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def modify_notebook_note(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        note_id: str,
+        topic_code: str,
+        body: str,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            return _note_dto(
+                self.service.modify_notebook_note(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    note_id=note_id,
+                    topic_code=topic_code,
+                    body=body,
+                    expected_revision=expected_revision,
+                    context=context,
+                    actor_id=actor_id,
+                    occurred_at=occurred_at,
+                )
+            )
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def remove_notebook_note(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        note_id: str,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            self.service.remove_notebook_note(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                note_id=note_id,
+                expected_revision=expected_revision,
+                context=context,
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+            )
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "deleted": True,
+                "note_id": note_id,
             }
         except Exception as exc:
             return self.service.error_dto(exc)

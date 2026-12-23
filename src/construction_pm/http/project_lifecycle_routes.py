@@ -8785,6 +8785,97 @@ class ProjectLifecycleHttpRoutes:
                                             ),
                                         )
                                     )
+                            # ADM-005b: the notebook tab's rows are stored, so the tab
+                            # reads and writes them here. ch. 14 printed p. 67 of 68 is
+                            # the Add/Modify/Delete gesture; ch. 12 printed p. 50 is
+                            # what decides which topics the tab offers at all, and the
+                            # service refuses a note whose topic was never marked for
+                            # this subject rather than letting the route invent one.
+                            if parts == ["notebook", "notes"]:
+                                if method == "GET":
+                                    return _admin_reply(
+                                        self._administration_api.notebook_notes(
+                                            tenant_id=context.tenant_id,
+                                            project_id=context.project_id,
+                                            entity_kind=str(
+                                                query.get("entity_kind") or ""
+                                            ),
+                                            entity_id=str(
+                                                query.get("entity_id") or ""
+                                            ),
+                                            context=auth,
+                                        )
+                                    )
+                                if method == "POST":
+                                    wanted = payload.get("note_id")
+                                    return _admin_reply(
+                                        self._administration_api.add_notebook_note(
+                                            tenant_id=context.tenant_id,
+                                            project_id=context.project_id,
+                                            entity_kind=str(
+                                                payload.get("entity_kind") or ""
+                                            ),
+                                            entity_id=str(
+                                                payload.get("entity_id") or ""
+                                            ),
+                                            topic_code=str(
+                                                payload.get("topic_code") or ""
+                                            ),
+                                            body=str(payload.get("body") or ""),
+                                            note_id=(
+                                                str(wanted)
+                                                if wanted is not None
+                                                and str(wanted).strip()
+                                                else None
+                                            ),
+                                            context=auth,
+                                            actor_id=session.user_id,
+                                            occurred_at=now,
+                                        )
+                                    )
+                            if (
+                                len(parts) == 3
+                                and parts[0] == "notebook"
+                                and parts[1] == "notes"
+                            ):
+                                note_id = parts[2]
+                                expected = payload.get(
+                                    "expected_revision"
+                                ) or query.get("expected_revision")
+                                if isinstance(expected, str) and expected.isdigit():
+                                    expected = int(expected)
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    raise ValueError("INVALID_ADMIN_REVISION")
+                                if method in {"PUT", "PATCH"}:
+                                    return _admin_reply(
+                                        self._administration_api.modify_notebook_note(
+                                            tenant_id=context.tenant_id,
+                                            project_id=context.project_id,
+                                            note_id=note_id,
+                                            topic_code=str(
+                                                payload.get("topic_code") or ""
+                                            ),
+                                            body=str(payload.get("body") or ""),
+                                            expected_revision=expected,
+                                            context=auth,
+                                            actor_id=session.user_id,
+                                            occurred_at=now,
+                                        )
+                                    )
+                                if method == "DELETE":
+                                    return _admin_reply(
+                                        self._administration_api.remove_notebook_note(
+                                            tenant_id=context.tenant_id,
+                                            project_id=context.project_id,
+                                            note_id=note_id,
+                                            expected_revision=expected,
+                                            context=auth,
+                                            actor_id=session.user_id,
+                                            occurred_at=now,
+                                        )
+                                    )
                             if method == "GET" and parts == ["history"]:
                                 return _admin_reply(
                                     self._administration_api.history(
