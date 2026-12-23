@@ -11440,7 +11440,7 @@ theirs.
 **What this row witnesses.** §5 of G57530-01 (printed pp. 43-51) had routes and a client and no witness:
 `tests/test_admin_categories_v26.py` drove the handlers and `apps/web/src/workspace-administration.ts`
 rendered the tab, but nobody had pressed the panel's own Add, Rename, Shift Up, Shift Right or Delete in a
-browser. `apps/web/e2e/admin-categories-v26.mjs` (1,469 LF lines, contract `cubi-admin-categories-v26.v1`)
+browser. `apps/web/e2e/admin-categories-v26.mjs` (1,469 lines, contract `cubi-admin-categories-v26.v1`)
 opens Admin > Admin Categories in Chromium and walks the nine things §5 tells an operator to do there: the
 ten-tab strip, a Baseline Type added through the dialog's own form, the Shift Up Tip, the Risk Categories
 nest and its cascading delete, the in-use Unit of Measure, the four Notebook view columns, the WBS rename, a
@@ -11451,8 +11451,8 @@ tagged `X-CUBI-Witness: row95` and filtered out), and each read and write carrie
 "the reload that follows this write" is a different question from "any reload new since the last read" — the
 first is a fact about the application, the second is a race. The finished artifact publishes the capture at
 the point the walk ends: 20 of its 22 recorded writes are the panel's own (nine POST adds, two POST moves,
-four DELETEs, three PATCHes, two preferences PUTs) against 173 reads, 35 of them on the two administration
-routes this row reasons about. `tests/test_admin_categories_v26_wire.py` (631 LF lines, 16 legs) drives the
+four DELETEs, three PATCHes, two preferences PUTs) against 179 reads, 35 of them on the two administration
+routes this row reasons about. `tests/test_admin_categories_v26_wire.py` (631 lines, 16 legs) drives the
 same routes one layer lower against `open_preview_runtime`, each leg on its own throwaway database. This row
 is not test-only on the instrument side: the walk found two seams where the served page and the served reply
 disagreed, and both are fixed in `src/` here.
@@ -11500,8 +11500,10 @@ both belong to the categories wire: `src/construction_pm/administration_api.py` 
 reply carries. Nothing in `apps/web/src` moves — the client was already asking for both facts.
 
 **What the served dialog read.** Locally 9 pass / 0 fail in Chromium against a preview booted on a free
-port, captured 2026-12-23T10:08:59.046Z and finished 10:10:17.366Z, with `gitHead` and `testedCodeSha` both
-``9d15e86dc`` - the code head, main `f2e15cac3` merged under this row's two `src/` fixes. 01: the command
+port, captured 2026-12-23T10:46:09.388Z and finished 10:47:40.337Z, with `gitHead` and
+`testedCodeSha` both ``badf3d2a0`` - the head this row lands on, main `c6f1509c4` merged under
+this row's two `src/` fixes. The tree one merge earlier read the same 9 pass / 0, at capturedAt
+10:08:59.046Z and finishedAt 10:10:17.366Z. 01: the command
 paints the strip the ten codes §5 names — `baseline_type` through
 `issue_type` — with `baseline_type` selected and a count strip of "0 values", and the WBS tab titled
 "Project Phase" from the preference rather than a fixed label; where the window actually lands is measured,
@@ -11548,8 +11550,9 @@ the six touched tabs reading back clean, and the project audit trail closing on 
 
 **What the composition read.** All sixteen legs run over WSGI against `open_preview_runtime`, one throwaway
 database each. Re-run beside the ten handler legs `tests/test_admin_categories_v26.py` already carried, the
-pair answers 26 passed in 262.05 s on ``9d15e86dc`` - the merged head, so these legs drive the composition
-main publishes. The tabs answer carries every flag the dialog switches on, and the
+pair answers 26 passed in 312.16 s on ``badf3d2a0`` - the head this row lands on, so these legs
+drive the composition main publishes; the same pair on the CI-certified ``9d15e86dc`` answered 26
+passed in 262.05 s. The tabs answer carries every flag the dialog switches on, and the
 grid answer names the keys the row parser reads — including the per-row `contract_version` that finding one
 spends itself on, and the `has_references` that finding two does. Idempotency is witnessed in both
 directions: the header replays the first write byte for byte at the same revision, and one key cannot carry
@@ -11575,9 +11578,13 @@ is the pairing that makes a register row and a harness the same claim. Two instr
 own gates caught are booked rather than tidied away. The harness carried eleven cp1252 bytes - four em
 dashes, three ellipses, four section signs - and `tests/test_witness_ci_boot_contract.py` reads every
 `apps/web/e2e/*-v26.mjs` as UTF-8, so that gate raised `UnicodeDecodeError` on it; the re-encode changes no
-byte below 0x80 and the file stays at 1,469 LF lines. And the merged ledger had to be resolved back to LF,
-because a CRLF blob makes the census read wrong-column rows out of it: the census and boot-contract pair
-answers 31 passed here, where the tree first merged answered 3 failed.
+byte below 0x80 and leaves the harness at 1,469 lines - stored, like every text blob in this clone,
+with CRLF endings, because `core.autocrlf=true` runs in it with no root `.gitattributes` to overrule
+it. And the merged ledger conflict had to be resolved line-wise, because it was the conflict markers
+themselves the census read as rows, not the endings: `tests/test_e2e_harness_register_census.py:340`
+decodes the register bytes and replaces `\r\n` with `\n` before it splits, so a CRLF blob cannot shift
+a column. The census and boot-contract pair answers 31 passed here, where the tree first merged
+answered 3 failed.
 
 **CI witness.** Dispatches of `.github/workflows/line5-browser-witness.yml` score this row, with
 `harness=admin-categories-v26.mjs`, the workflow read from `main` and the tested commit passed as the
@@ -11601,11 +11608,13 @@ walk reports `movedRevision 2 / displacedRevision 2`. `51297910837` ( `7b0e08ccd
 `3e60a71ae`) then went GREEN on the arrival-order settling and the report fixes, and `51303107378` (
 `a1f40565d`) went GREEN across the first merge of main, so the ordering work and the merged composition
 are certified under runner timing and not only on this workstation. The gap between the certified head and
-the head this row ships on is docs alone - this register, this suite ledger, and main's own `32d57dcb7`
-and `0aa8d2feb` roadmap and identity commits merged over them - and nothing under `src/`, `apps/web/src`,
-`tests/` or `apps/web/e2e` moves, so the instrument blobs are the same at both: `231303560` on the
-harness, `0b5fd0c33` on the Python witness, `4f17ec9e6` on the selector guards, and the certificate
-travels with the bytes rather than with the commit. One detail rows 92-94 left
+the head this row ships on is four merges of main - `32d57dcb7`, `0aa8d2feb`, then `9d3ae3c4d` and
+`c6f1509c4`, line 5's keyboard-matrix generator and line 2's ACT-009 read-back - merged over this
+row's own register and ledger commits. They add `.github/workflows/line5-key-matrix-repro.yml` and
+rewrite `tests/test_key_matrix_check.py`, and move nothing under `src/` or `apps/web/`, so the three
+instrument blobs are the same at both heads: `231303560` on the harness, `0b5fd0c33` on the Python
+witness, `4f17ec9e6` on the selector guards, and the certificate travels with those bytes rather
+than with the commit. One detail rows 92-94 left
 holds again: the `harness` input must carry the `.mjs` extension, because the plan step tests the file
 with `git cat-file -e "${TARGET}:apps/web/e2e/${n}"`.
 
@@ -11613,9 +11622,13 @@ with `git cat-file -e "${TARGET}:apps/web/e2e/${n}"`.
 session, no secrets. Every write is the served "Project administrator" persona, whose coarse role carries
 both privilege boxes (§8 pp. 61, 66); no scenario needs a box the persona lacks, so the refusal paths of
 §5's privilege gates stay unmeasured on the browser side and are witnessed only at the route layer. The two
-product fixes are scoped to the categories wire and to the two replies the tab reads: roughly twenty other
-client parsers impose the same per-row contract rule on other administration replies, and none of them was
-audited here — this row proves the seam for the grid it walked, not for the family. The landing race in
+product fixes are scoped to the categories wire and to the two replies the tab reads. In
+`apps/web/src/workspace-administration.ts` the client holds 33 `contract_version` mentions - 32
+comparisons over 31 functions - of which five run on any one row (the entry parser, the list and
+grid entry maps, the move reply, and the calendar row), four of them satisfied by handlers that
+stamp each row, plus two lists that build rows with `as_dict()` and are safe only because their
+parsers stop at the envelope (`administration_api.py:531-538, 1139-1147`). No other member of that
+family was audited here - this row proves the seam for the grid it walked. The landing race in
 `main.ts:913-934, 8183-8234` is measured and worked around, not fixed: the walk records how many beats it
 spent holding the window on the Categories tab and says nothing about why a shell render drops it. The
 double-click rename (p. 45's gesture) is not witnessed because the served dialog has no double-click path,
