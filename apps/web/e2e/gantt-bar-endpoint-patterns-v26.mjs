@@ -196,7 +196,8 @@ const patternFields = `(() => {
   const perKind = {};
   for (const kind of kinds) {
     const fields = ["startPattern", "pattern", "finishPattern"].map((field) => {
-      const select = form.querySelector('[name="bar.' + kind + '.' + field + '"]');
+      const name = ["bar", kind, field].join(".");
+      const select = form.querySelector('[name="' + name + '"]');
       return select ? { field, options: [...select.options].map((option) => option.value), value: select.value } : null;
     });
     perKind[kind] = fields;
