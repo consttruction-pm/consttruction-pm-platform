@@ -26,7 +26,9 @@ apps/web/src/workspace-view.test.ts   dde9518c  dde9518c  dde9518c    same blob 
 apps/web/e2e/witness-boot.mjs         5de3d3f5  5de3d3f5  5de3d3f5    line 5's shared boot helper, unedited by this unit
 apps/web/e2e/preview-e2e.mjs          ee8aa220  ee8aa220  ee8aa220    line 5's shared preview helper, unedited by this unit
 
-Eight heads moved under this unit and each is separated by the same measurement, not by judgement.
+Nine heads moved under this unit and each is separated by the same measurement, not by judgement. The
+ninth is the only one this file could not test before the squash, because it landed while the PR waited on
+its legs; it is separated by the read-back below instead, which is the stronger of the two readings.
 
   #2744 (`e166b8023`)  touched none of the twelve - the first green carried.
   #2748 (`7adb541d4`)  moved `apps/web/src/main.ts` - the first green was voided, run 51241004036 walked again.
@@ -38,15 +40,30 @@ Eight heads moved under this unit and each is separated by the same measurement,
   #2753 (`4fd098b8d`)  added `apps/web/src/workspace-notebook.ts`, `workspace-activity-details.ts` and their tests -
                      none of them in this set - carried.
   #2757 (`073fad7ce`)  a `docs/deploy/` booking with nothing under `apps/web/` - carried.
+  #2758 (`7d2cbdadf`)  `feat(assistant): mount the expense writes the Expenses tab already serves`: fourteen
+                     files under `src/construction_pm/`, `tests/` and `docs/`, and
+                     `git diff --name-only 073fad7ce..7d2cbdadf -- apps/web/` is empty - carried.
 
 `main.ts` is the only entry of the twelve that ever moved, and both voids trace to it: the harness boots the
 app through it, so a base change there is a different tree under the same gestures. The other eleven carried
 the same blob across all three walks. Run 51251704818 also lands the whole read set byte-identical on the
 landing tree by construction: after the last rebase the merge base is `073fad7ce`, so the squash commit's tree is
-this head's tree and the twelve blobs land in the e1fb45190 column. If `main` advanced once more before the squash,
-the sentence changes to a test rather than a proof, and the test is the same eight times: the read-back below.
+this head's tree and the twelve blobs land in the e1fb45190 column. `main` did advance once more before the
+squash - #2758 (`7d2cbdadf`) landed while this PR waited on its legs - so the merge base stayed `073fad7ce`, the
+landing tree is main's tip plus this branch's diff, and that last clause became a test rather than a proof. The
+test is the read-back below, and it is the same nine times over: twelve of twelve blobs equal to the
+`e1fb45190` column, `main.ts` included at `ccb76fa0`.
 
-Landing check, run against the merge commit after the squash:
-  for f in <the twelve paths above>; do git rev-parse <landing>:$f; done
-must return the e1fb45190 column byte for byte; the reading is reported with the unit and is not written
-here before it exists.
+Landing check, run after the squash against the merge commit it produced
+(`cb9baed71685f3ebf5533078df7ed178e8b44bd2`, merged 2026-12-23T06:56:10Z, single parent `7d2cbdadf` = #2758,
+booked head `f7f590922`):
+  for f in <the twelve paths above>; do git rev-parse cb9baed71:$f; done
+returned the e1fb45190 column byte for byte, 12 of 12, zero moved entries:
+  5adc38b2 gantt-pan-zoom-v26.mjs   e3926ecf workspace-view.ts      49632086 workspace-gantt.ts
+  99f18a62 workspace-model.ts       ccb76fa0 main.ts               fa668aa6 styles.css
+  fa668aa6 public/styles.css        494e9c39 workspace-gantt.test.ts 6cca2216 workspace-model.test.ts
+  dde9518c workspace-view.test.ts   5de3d3f5 witness-boot.mjs      ee8aa220 preview-e2e.mjs
+Two readings of the same fact close it from both sides: the squash's 22 changed files are 0 of 22 different
+from the booked head `f7f590922`, and the 14 paths that do differ between that head and the landing tree are
+exactly #2758's fourteen, none of them under `apps/web/`. The certificate therefore names the tree this row
+lands on, and no fourth walk was owed for the ninth move.

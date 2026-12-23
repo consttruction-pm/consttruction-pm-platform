@@ -94,6 +94,22 @@
       "destination": "/api/shell?__path=ai-workbench/:path*"
     },
     {
+      "source": "/identity",
+      "destination": "/api/shell?__path=identity"
+    },
+    {
+      "source": "/identity/",
+      "destination": "/api/shell?__path=identity/"
+    },
+    {
+      "source": "/identity/:path*/",
+      "destination": "/api/shell?__path=identity/:path*"
+    },
+    {
+      "source": "/identity/:path*",
+      "destination": "/api/shell?__path=identity/:path*"
+    },
+    {
       "source": "/app.html",
       "destination": "/api/shell?__path=app"
     },
@@ -280,6 +296,24 @@
     },
     {
       "source": "/ai-workbench/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/identity",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/identity/",
       "headers": [
         {
           "key": "Cache-Control",

@@ -528,6 +528,10 @@ test("Bar Styles exposes an independent editor for every bar kind", () => {
     assert.match(html, new RegExp(`data-bar-style="${kind}"`));
     assert.match(html, new RegExp(`name="bar\\.${kind}\\.bodyColor"`));
     assert.match(html, new RegExp(`name="bar\\.${kind}\\.bodyShape"`));
+    // Help p.13 step 6 gives each of the three pattern fields its own control.
+    assert.match(html, new RegExp(`name="bar\\.${kind}\\.pattern"`));
+    assert.match(html, new RegExp(`name="bar\\.${kind}\\.startPattern"`));
+    assert.match(html, new RegExp(`name="bar\\.${kind}\\.finishPattern"`));
     assert.match(html, new RegExp(`name="bar\\.${kind}\\.filter"`));
     assert.match(html, new RegExp(`name="bar\\.${kind}\\.row"`));
     assert.match(html, new RegExp(`name="bar\\.${kind}\\.labelField"`));
@@ -561,6 +565,25 @@ test("bar styles are read independently and keep unrelated styles untouched", ()
   assert.equal(task?.labelField, "activity-name");
   assert.equal(task?.labelPosition, "right");
   assert.deepEqual(patch.presentation?.bars.critical, previous.bars.critical);
+});
+
+test("the three pattern selects are read independently per bar kind", () => {
+  const patch = readLayoutPatch(form({
+    "bar.task.filter": "task",
+    "bar.task.pattern": "striped",
+    "bar.task.startPattern": "hatched",
+    "bar.task.finishPattern": "outline",
+  }), DEFAULT_PRESENTATION);
+  assert.equal(patch.presentation?.bars.task.pattern, "striped");
+  assert.equal(patch.presentation?.bars.task.startPattern, "hatched");
+  assert.equal(patch.presentation?.bars.task.finishPattern, "outline");
+  // Posting only the endpoint field leaves the body pattern on its stored value.
+  const onlyStart = readLayoutPatch(form({ "bar.critical.filter": "critical", "bar.critical.startPattern": "outline" }), DEFAULT_PRESENTATION);
+  assert.equal(onlyStart.presentation?.bars.critical.startPattern, "outline");
+  assert.equal(onlyStart.presentation?.bars.critical.pattern, "solid");
+  assert.equal(onlyStart.presentation?.bars.critical.finishPattern, "solid");
+  // A bar the form never posts keeps its whole stored style.
+  assert.deepEqual(onlyStart.presentation?.bars.milestone, DEFAULT_PRESENTATION.bars.milestone);
 });
 
 test("a hidden bar remains hidden when its editor row is absent from the form", () => {

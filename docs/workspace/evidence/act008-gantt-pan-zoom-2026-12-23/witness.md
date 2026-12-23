@@ -166,10 +166,17 @@ Three dispatches, two voided greens and one lost to a stem-instead-of-filename i
 matrix cell and this bundle all cite `51251704818` as the certificate, because it is the only one of the three
 whose read set equals the tree the row lands on.
 
-## The fifth through eighth head moves: carried, on the same test
+## The fifth through ninth head moves: carried, on the same test
 
 Two more `main` advances landed after run 51251704818 had printed its certificate, while this PR waited on its legs. #2754 (`7ae4ad628`) is line 4's Users-panel Edit half: it adds `apps/web/e2e/users-edit-save-v26.mjs` and edits `apps/web/e2e/harness-selectors.test.mjs`, so the `apps/web` tree hash moved on both sides of it: `main`'s `42c5aa7d` -> `9eb7c758`, and this branch's `bf7bc28f` -> `04e8a440` across the rebase that pulled #2754 in (and -> `972fec34` across the one that pulled #2753 in). Neither file is one of the twelve this harness boots or reads, and `git rev-parse e1fb45190:<path>` equals `git rev-parse HEAD:<path>` for all twelve on the rebased head, so the certificate carried and no fourth walk was dispatched - which is the same verdict #2752 got, and for the same reason: the tree under the gestures has to be the tree the gestures were read against, and it is.
 
-#2755 (`14fc0095b`) is a documentation follow-up under `docs/qa/` and touches nothing under `apps/web/`, so the read set is untouched by construction. The branch was rebased onto it, and twice again after that for #2753 (`4fd098b8d`), which adds `apps/web/src/workspace-notebook.ts`, `workspace-activity-details.ts` and their tests - none of them in this set - and #2757 (`073fad7ce`), a `docs/deploy/` booking with nothing under `apps/web/` at all. Every one of those rebases re-ran the same twelve-blob test and returned zero moved entries, so the certificate never had to be walked a fourth time. The merge base at the last rebase is `073fad7ce`, so the squash tree is this head's tree and the landing check reads
-the `e1fb45190` column back by construction rather than by hope; if `main` moved once more before the squash, that
-read-back is what the record rests on, and the twelve blobs are the test either way.
+#2755 (`14fc0095b`) is a documentation follow-up under `docs/qa/` and touches nothing under `apps/web/`, so the read set is untouched by construction. The branch was rebased onto it, and twice again after that for #2753 (`4fd098b8d`), which adds `apps/web/src/workspace-notebook.ts`, `workspace-activity-details.ts` and their tests - none of them in this set - and #2757 (`073fad7ce`), a `docs/deploy/` booking with nothing under `apps/web/` at all. Every one of those rebases re-ran the same twelve-blob test and returned zero moved entries, so the certificate never had to be walked a fourth time. A ninth move then landed in the window while this PR waited on its legs: #2758 (`7d2cbdadf`),
+`feat(assistant): mount the expense writes the Expenses tab already serves`, fourteen files under
+`src/construction_pm/`, `tests/` and `docs/`, with `git diff --name-only 073fad7ce..7d2cbdadf -- apps/web/`
+empty. It arrived after the last rebase, so the merge base stayed `073fad7ce` and the squash tree is main's tip
+plus this branch's diff rather than this head's tree: the landing check became a test instead of a construction.
+Run against the merge commit `cb9baed71685f3ebf5533078df7ed178e8b44bd2`, that test returns the `e1fb45190`
+column for twelve of the twelve, `main.ts` included at `ccb76fa0`; the squash's 22 files are 0 of 22 different
+from the booked head `f7f590922`, and the 14 paths that do differ between that head and the landing tree are
+#2758's fourteen, none of them in this set. So the ninth move carried without a fourth walk, and the register
+row, the matrix cell and this bundle all rest on that read-back rather than on the rebase name.
