@@ -671,6 +671,7 @@ surface decision, not a decorative control; it is recorded here instead of half-
 V-1 still governs grading: the choice is not a permission and is evaluated from the stored
 row, never from what `GLOBAL_ADMIN` happens to see.
 
+**Closed 2026-12-23 by HS-009, on the served page rather than on this entry's word for it.** Both halves of what was held are delivered: the Industry tab exists in `apps/web/src/workspace-administration.ts` (ADM-006b), the activity surfaces read the derived pair through `industrySayArgs` (`workspace-activity-details.ts`:66, at the two sites this row once named as one neutral label (`:965`, `:1299`)), and `apps/web/e2e/adm006-industry-tab-v26.mjs` now witnesses it end to end in CI - 9 legs, 9 pass, the budgeted and planned paints read out of the painted cells, and the stored choice read back after a save (run 51225868919 on `36fdf5654`). The one clause that survives this closure is the honest one: the confirmation line the save paints is replaced inside the same frame the remount happens, which HS-009 measured and booked in matrix line 132 instead of quietly fixing by widening the mount signature.
 ### D-613 — The Earned Value tab: what an unset cell means, and which call each answer reaches
 
 ch.12 printed p.7 (of 49) walks the administrator to the tab - "2. Click the
@@ -1421,6 +1422,7 @@ the window the shell opens, and obey the Note's per-user effectiveness rather th
 ADM-006 stays `WIRED_WRITE`, and its acceptance clause keeps naming the un-consumed half; this
 entry changes only who decides — Help, not the owner.
 
+Closed 2026-12-23 by HS-009. The engineering ADM-006c was registered as is delivered and witnessed: `industrySayArgs` supplies the stored pair to the activity surfaces (`workspace-activity-details.ts`:66, at the two sites this row once named as one neutral label (`:965`, `:1299`)), the startup-window half is read from the stored row in a served browser, and the per-user effect the Note fixes is what the walk's re-read leg exercises rather than a global switch. Matrix line 132 therefore moves to `VERIFIED` on run 51225868919 (`36fdf5654`, 9 legs, 9 pass / 0 fail, no unattributed noise), and the sentence above - "ADM-006 stays `WIRED_WRITE`, and its acceptance clause keeps naming the un-consumed half" - is the part this entry retires; who decides (Help) and what the requirement was (the printed mapping) do not move.
 ### D-705 — ADM-004: no Help question, one named click step
 
 Nothing in ADM-004's residual is a Help ambiguity: ch.12 printed pp.3-9 and ch.14's field

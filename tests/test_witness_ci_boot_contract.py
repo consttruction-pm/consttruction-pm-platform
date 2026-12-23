@@ -72,6 +72,10 @@ CI_CERTIFIABLE = [
     # under the same four rules rather than only under line 5's corpus guard.
     "auto-reorg-v26",
     "tools005b-baseline-source-v26",
+    # HS-009: ADM-006's walk booted its own runtime all along, but it stamped nothing and wrote to
+    # `artifactsDir/adm-006-industry-tab`, so the verdict step read an empty directory. Both moved in
+    # this unit: `ensurePreview` + `stampWitnessReport` + the harness's own stem as the artifact dir.
+    "adm006-industry-tab-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")

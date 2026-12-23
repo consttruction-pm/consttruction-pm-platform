@@ -10129,7 +10129,7 @@ the parsed turn without a language, whose declared default is `None` at `:95`, s
 `language: null` - measured on the served route for `document.search`, `document.read`,
 `document.version` and `audit.read` alike. Scenario 02 asserts that null and pairs it, on the same route, with
 a spoken request ("what can you do?") that answers `clarification`/`CAPABILITIES` and echoes `language: "en"`
-through `_understand` → `resolve_request` (`intelligence/language/resolver.py:864-866`), so the field is shown
+through `_understand` → `resolve_request` (`intelligence/language/resolver.py:891-893`), so the field is shown
 to be alive rather than dead. Nothing on the client reads it today: the panel's direction comes from its own
 locale (`ai-assistant-chat.ts:231`).
 
@@ -11182,3 +11182,35 @@ from the same Chapter 12 box (row 90 measured why), whether a refusal *should* b
 platform-owner audit surface, and `docs/qa/v26-help-parity-audit/`, which gains no row here for the reason
 rows 86-92 gave. The TSV is scored by append-only edit of this line's own row (`users-profile-assign-v26`),
 never by touching another harness's row.
+
+**Landing.** Squash-merged as `e166b8023` at 2026-12-23T02:52:38Z, gated on the settled head
+`a82dcf224515c74fba5cd6afe0ab3027699b270c` and handed to `gh pr merge 2744 --squash --match-head-commit
+a82dcf224515c74fba5cd6afe0ab3027699b270c`, so the commit whose legs were green is the commit that merged. The
+witnessed head sits below it by this row's booking commits alone - the seventh-witness re-booking and the
+clauses that state the gap as measured - and the certificate crosses that gap by blob identity rather than
+ancestry: `git rev-parse` answers `489f2962b`, `dfbf5dd84`, `9a7ae04a6` and `005101241` for the harness, the
+Python witness and the two guard files at `a82dcf224`, at the landing commit and at the head run `51224030822`
+tested, and `git diff --name-only a82dcf224 HEAD` there returns this register and this TSV alone. Main had not
+moved again when the merge was taken, so the branch's whole footprint over it is five paths, 2,034 insertions
+and zero deletions - main's blob a strict prefix of the landed one at every path, not only at the two
+documents. The landing proof is the tree: `git merge-tree --write-tree f16a71264 a82dcf224` predicts
+`6213ef547`, which is exactly the squash's own tree, one parent and no conflict information, because main was
+already an ancestor of this row's head and nothing had to be resolved. Run `51224030822` (plan `158220782053`,
+witness `158221067351`) is the certificate the TSV cites: `verdict=GREEN status=passed scenarios=9 pass=9
+fail=0 gitHead=389be61df testedCodeSha=389be61df capturedAt=2026-12-23T02:03:26.165Z`, then `VERDICT ok
+artifacts=1 red=0 fixtures_skipped=0 expect=389be61df`. The sentinel is this file's own row header: present
+once in the landed blob, absent from its parent's, with the register moving 10,956 -> 11,184 LF lines and this
+row sitting at 218 non-empty lines with its longest 110. The TSV read either side answers 124 non-empty rows
+on main and 125 landed, this spec last on eleven columns with a 4,419-character note holding exactly one
+`Previously:` level, and every other row byte-identical to main's. Both instrument sets were run again on the
+landing tree: the Python witness answered 14 passed in 167.52s, the census answered 23 passed in 13.23s, `node
+--test e2e/harness-selectors.test.mjs` answered 42 tests, 42 pass, 0 fail and `node --test
+e2e/witness-boot.test.mjs` answered 12/12. The eight tracked Actions legs were green on the settled head when
+the merge was handed: `test (3.11)`, `test (3.12)`, `test (3.13)`, the four `typecheck (apps/...)` rows and
+`web`, read from a head-pinned `statusCheckRollup` census rather than from a watch exit code. The `Vercel –
+cubi-web-preview` StatusContext row stayed outside that tally and gates nothing on this repo, as on every
+recent PR here. Branch cleanup: `gh pr merge` was handed `--match-head-commit
+a82dcf224515c74fba5cd6afe0ab3027699b270c`, the squash `e166b8023` carries exactly one parent `f16a71264`, and
+`line4/sc41-users-profile-assign-2026-12-23` was deleted on the remote only after those proofs (a `git
+ls-remote --heads` read returns no ref) and then locally. No force-push, no push to `main`, no secret, no
+production write, and no other line's instrument rewritten.

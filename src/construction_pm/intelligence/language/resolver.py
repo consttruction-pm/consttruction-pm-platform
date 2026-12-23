@@ -825,17 +825,44 @@ def resolve_request(
                         _payload_for(request, item[2], session_project=session_project)[1],
                     )
                 )
-        runnable = [item for item, gaps in attempts if not gaps]
-        if len(runnable) != 1:
-            return _clarify(
-                request,
-                "AMBIGUOUS",
-                options=tuple(f"/{item[1]}" for item in leaders),
+        # A tie the intent scores cannot separate is decided next by what the request itself
+        # supplied. A candidate whose own required slots the sentence fills is nearer to what was
+        # asked than one that merely fits: "add a new risk RK-LOFT" names the id the register's
+        # write needs and nothing the analyse read needs, so the write is the command the engine
+        # asks about. Only an exact, unique maximum decides, and only ever a candidate that still
+        # has gaps -- a tie may be answered with a question, never with a run. That limit is
+        # measured, not stylistic: before it, "update risk RK-CRANE impact to 4 revision 2" tied
+        # /risk.update with /risk.identify, the supplied slots picked the runnable write, and the
+        # engine resolved /risk.update with expected_revision 4 and impact 2 -- the sentence's two
+        # values transposed, past the validator, into a mutation nobody was asked to confirm. A tie
+        # in supplied slots, or none at all, leaves the request silent and the runnability rule
+        # below stands, so the families that answer cleanly still do.
+        scored: list[
+            tuple[int, tuple[tuple[int, str, object, tuple[str, ...]], tuple[str, ...]]]
+        ] = []
+        for attempt, gaps in attempts:
+            schema = getattr(attempt[2], "input_schema", None)
+            required = (schema.get("required") or ()) if isinstance(schema, Mapping) else ()
+            scored.append((len(required) - len(gaps), (attempt, gaps)))
+        best_supplied = max(supplied for supplied, _pair in scored)
+        chosen = [pair for supplied, pair in scored if supplied == best_supplied]
+        if best_supplied > 0 and len(chosen) == 1 and chosen[0][1]:
+            best_score, best_name, best_definition, basis = chosen[0][0]
+            payload, missing = _payload_for(
+                request, best_definition, session_project=session_project
             )
-        best_score, best_name, best_definition, basis = runnable[0]
-        payload, missing = _payload_for(
-            request, best_definition, session_project=session_project
-        )
+        else:
+            runnable = [item for item, gaps in attempts if not gaps]
+            if len(runnable) != 1:
+                return _clarify(
+                    request,
+                    "AMBIGUOUS",
+                    options=tuple(f"/{item[1]}" for item in leaders),
+                )
+            best_score, best_name, best_definition, basis = runnable[0]
+            payload, missing = _payload_for(
+                request, best_definition, session_project=session_project
+            )
 
     if missing:
         return _clarify(

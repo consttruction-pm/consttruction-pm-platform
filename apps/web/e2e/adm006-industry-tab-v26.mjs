@@ -10,7 +10,8 @@
  * client at all: the choice was storable through the HTTP route (migration step 42) but no served
  * surface could read or write it.
  *
- * Nothing is mocked. The runtime is `startManagedRuntime()` - the same temporary SQLite preview
+ * Nothing is mocked. The runtime comes from `witness-boot.mjs`: `ensurePreview` attaches to
+ * `CUBI_PREVIEW_URL` when a developer sets it and otherwise boots the same temporary SQLite preview
  * `python -m construction_pm.preview.server` builds, on a random port - the session is the product's
  * own persona login, and every value asserted here is either painted in the DOM or read back by a
  * fetch issued *inside the page*, on that session's cookie.
@@ -19,8 +20,11 @@
  *   node e2e/adm006-industry-tab-v26.mjs
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4174 node e2e/adm006-industry-tab-v26.mjs
  *
- * Output: a JSON report under the OS temp dir, plus frames in the gitignored `e2e/artifacts/` tree.
- * Nothing from this run is committed - the probe is the artifact, per the owner's 2026-12-18 directive.
+ * Output: a stamped JSON report in `e2e/artifacts/adm006-industry-tab-v26/`, which is the directory the CI
+ * witness gate judges (`line5-browser-witness.yml:305` reads the harness file's own stem), and a copy under
+ * the OS temp dir for the local reader. Frames go to `e2e/artifacts/adm006-industry-tab-v26/` too, which is
+ * the prefix `capture()` writes and `mkdirSync(outDir)` creates. Nothing from this run is committed - the
+ * probe is the artifact, per the owner's 2026-12-18 directive.
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -32,13 +36,23 @@ import {
   artifactsDir,
   gitHead,
   launchChrome,
-  startManagedRuntime,
   waitForHttp,
 } from "./preview-e2e.mjs";
+import { attributeWitnessNoise, ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
 const baseUrl = process.env.CUBI_PREVIEW_URL || null;
+const TEARDOWN_RESET_CAPACITY = Number(process.env.CUBI_ADM006_TEARDOWN_CAPACITY || 12);
+let witness = null;
 const PROJECT = "preview-rps-01";
-const outDir = join(artifactsDir, "adm-006-industry-tab");
+const PREFS_PATH = `/api/projects/${PROJECT}/administration/preferences`;
+// HS-009: clause 4 of the witness rule - an artifact may only be attributed to a code state if it names that
+// state, and `ci-witness-verdict.mjs:97` marks one that does not red. The CI leg exports the sha it checked out.
+const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
+// The artifact directory is the harness file's own stem: `line5-browser-witness.yml:305` builds the path it
+// judges from the matrix entry, so a shorter suite name here is a green walk the gate cannot see (HS-008
+// measured exactly that on run 51046911795 for two sibling harnesses).
+const outDir = join(artifactsDir, "adm006-industry-tab-v26");
+// Scratch, not evidence: the gate reads `outDir`, so this one keeps its old name on purpose.
 const reportDir = join(tmpdir(), "adm-006-industry-tab");
 mkdirSync(outDir, { recursive: true });
 mkdirSync(reportDir, { recursive: true });
@@ -55,8 +69,15 @@ const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
 const preferencesWrites = [];
+// HS-009: how long each reported outcome stayed on screen, measured by `saveIndustry`. The verdict publishes
+// it so a claim about the confirmation line carries the window it was visible in rather than only the text.
+const noticeLifetime = [];
 const scenarios = [];
 const screenshots = [];
+// HS-009: which leg was running when a console message or a 4xx was captured. `attributeWitnessNoise` only
+// absorbs an entry whose tag matches a live claim, so a deliberate refusal stays explainable and a real one
+// still reddens the walk instead of being quietly forgiven by a claim written for a different scenario.
+let active = null;
 
 function log(message) {
   process.stdout.write(`${message}\n`);
@@ -76,6 +97,7 @@ function record(id, name, status, details = {}) {
 
 async function scenario(id, name, body) {
   log(`\n[${id}] ${name}`);
+  active = id;
   try {
     const details = (await body()) ?? {};
     // A clause with no surface to witness reports itself through this sentinel, so an
@@ -89,11 +111,13 @@ async function scenario(id, name, body) {
   } catch (error) {
     record(id, name, "fail", { error: String(error && error.stack ? error.stack : error) });
     throw error;
+  } finally {
+    active = null;
   }
 }
 
 async function capture(page, name) {
-  const file = `adm-006-industry-tab/${name}.png`;
+  const file = `adm006-industry-tab-v26/${name}.png`;
   await page.screenshot(file);
   screenshots.push(file);
 }
@@ -193,26 +217,42 @@ async function chooseIndustry(page, value) {
 /**
  * Submit the Industry tab's form and collect the notices the client painted.
  *
- * The notice is painted for a moment and then the host's own reload re-renders the
- * workspace, so polling the DOM after the submit races the repaint and can miss it. The
- * observer is installed before the submit and records every text the notice node ever
- * held, which is what "the client reported the outcome" means in a served browser.
+ * The notice is painted for a moment and then the activation read that a preferences save
+ * starts remounts this window in the same frame, so polling the DOM after the submit races
+ * a repaint that is already over: probe 2 sampled the node every 100 ms for 20 s and read it
+ * empty on all 200 samples while the observer held the line. The observer is therefore
+ * installed before the submit, takes its text from the mutation records rather than from a
+ * re-query, and is what "the client reported the outcome" means here. The frame the line
+ * survived in is published as `noticeLifetime` instead of being quietly dropped.
  */
 async function saveIndustry(page) {
   const armed = await page.evaluate(`(() => {
     const root = document.querySelector("[data-administration-page]");
     if (!root) return false;
     window.__adm006Notices = [];
-    const record = () => {
-      const node = root.querySelector("[data-admin-notice]");
-      const text = (node?.textContent ?? "").replace(/\\s+/g, " ").trim();
-      if (text && window.__adm006Notices[window.__adm006Notices.length - 1] !== text) {
-        window.__adm006Notices.push(text);
+    const flat = (node) => (node?.textContent ?? "").replace(/\\s+/g, " ").trim();
+    const push = (value) => {
+      if (value && window.__adm006Notices[window.__adm006Notices.length - 1] !== value) {
+        window.__adm006Notices.push(value);
       }
     };
-    record();
+    const noticeIn = (node) =>
+      node instanceof Element
+        ? (node.matches("[data-admin-notice]") ? node : node.querySelector("[data-admin-notice]"))
+        : null;
+    const record = (mutations) => {
+      for (const change of mutations) {
+        // The text is taken from the record while the node is still in hand: probe 2 measured the confirmation
+        // line living under 100 ms after a preferences save, because the activation read the save starts
+        // remounts this window in the same frame, and a re-query at callback time can already be too late.
+        const hit = noticeIn(change.target) ?? [...change.addedNodes].map(noticeIn).find(Boolean);
+        if (hit) push(flat(hit));
+      }
+      push(flat(root.querySelector("[data-admin-notice]")));
+    };
+    record([]);
     window.__adm006Observer = new MutationObserver(record);
-    window.__adm006Observer.observe(document.body, { childList: true, subtree: true });
+    window.__adm006Observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     return true;
   })()`);
   assert(armed, "the Administration window is missing");
@@ -223,8 +263,11 @@ async function saveIndustry(page) {
     return true;
   })()`);
   assert(submitted, "the Industry tab's preferences form is missing");
+  // Waiting on the observer is not a weaker question than waiting on the node: the text must have been the
+  // client's own notice, with the client's own words, and `unclaimed` still reddens a save that reported
+  // nothing. What the node poll added was a coin toss, because the line it polled is replaced within a frame.
   await page.waitFor(
-    `(() => { const n = document.querySelector('[data-administration-page] [data-admin-notice]'); return Boolean(n) && /saved|not saved/i.test(n.textContent || ""); })()`,
+    `(() => (window.__adm006Notices ?? []).some((t) => /saved|not saved/i.test(t)))()`,
     "preferences save notice",
     15000,
   );
@@ -233,10 +276,14 @@ async function saveIndustry(page) {
     return Boolean(body) && Boolean(body.querySelector('[data-admin-preferences-form]'));
   })()`, "repainted preferences form", 30000);
   await sleep(500);
-  return page.evaluate(`(() => {
+  const reported = await page.evaluate(`(() => {
+    const live = (document.querySelector('[data-administration-page] [data-admin-notice]')?.textContent ?? "")
+      .replace(/\\s+/g, " ").trim();
     window.__adm006Observer?.disconnect();
-    return window.__adm006Notices ?? [];
+    return { notices: window.__adm006Notices ?? [], live };
   })()`);
+  noticeLifetime.push({ scenario: active, reported: reported.notices.length, liveAfterPaint: reported.live });
+  return reported.notices;
 }
 
 /** The stored row as the server answers it, read on the page's own session. */
@@ -248,20 +295,17 @@ async function readPreferencesRow(page) {
 }
 
 async function main() {
-  let managed = null;
   let chrome = null;
   let url = baseUrl?.replace(/\/$/, "") ?? null;
   let threw = null;
   let report = null;
 
   try {
-    if (url) {
-      await waitForHttp(`${url}/preview/health`, 30000);
-    } else {
-      log("Starting an isolated preview runtime (temporary SQLite, random port)");
-      managed = await startManagedRuntime();
-      url = managed.baseUrl;
-    }
+    // HS-009: this harness already booted its own runtime, which is why the walk was green locally and
+    // unwitnessable in CI: the witness workflow starts no preview, and the shared boot is the one place that
+    // decides between attaching to a developer's server and raising a disposable one (witness-boot.mjs:36).
+    witness = await ensurePreview(baseUrl, log);
+    url = witness.baseUrl;
     log(`Preview runtime: ${url}`);
     const health = await waitForHttp(`${url}/preview/health`, 15000);
     assert(health.status === "ok", "preview health status");
@@ -274,7 +318,7 @@ async function main() {
     });
     page.cdp.on("Runtime.consoleAPICalled", (params) => {
       if (params.type !== "error") return;
-      consoleErrors.push((params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
+      consoleErrors.push({ scenario: active, text: (params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" ") });
     });
     page.cdp.on("Network.requestWillBeSent", (params) => {
       const target = params.request?.url ?? "";
@@ -285,7 +329,7 @@ async function main() {
     page.cdp.on("Network.responseReceived", (params) => {
       const target = params.response?.url ?? "";
       if (target.includes("/api/") && params.response.status >= 400) {
-        apiFailures.push({ status: params.response.status, url: target });
+        apiFailures.push({ status: params.response.status, url: target, scenario: active });
       }
     });
 
@@ -293,6 +337,7 @@ async function main() {
       contract: "cubi-adm006-industry-tab.v1",
       baseUrl: url,
       gitHead: gitHead(),
+      testedCodeSha,
       capturedAt: new Date().toISOString(),
       row: "matrix line 132 - ADM-006 Industry tab of Admin Preferences",
       clauses: [
@@ -301,6 +346,8 @@ async function main() {
         "the derived pair is readable after a reload",
         "a value outside the four is refused",
         "the defaults Help ties to the choice",
+        "the terminology default is painted where the work is read",
+        "the startup-window default is the window a fresh session opens",
       ],
       project: PROJECT,
       scenarios,
@@ -309,6 +356,7 @@ async function main() {
       consoleErrors,
       apiFailures,
       preferencesWrites,
+      noticeLifetime,
     };
 
     await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -558,71 +606,249 @@ async function main() {
       return refused;
     });
 
-    await scenario("S7", "the defaults the row's clause asks for: does the stored terminology reach another surface?", async () => {
-      const painted = await page.evaluate(`(() => {
-        const texts = [...document.querySelectorAll("body *")]
-          .filter((node) => node.children.length === 0)
-          .map((node) => (node.textContent || "").trim());
-        return {
-          neutral: texts.filter((text) => text === "Budgeted or Planned").length,
-          plannedOnly: texts.filter((text) => text === "Planned Units").length,
-          budgetedOnly: texts.filter((text) => text === "Budgeted Units").length,
-        };
+    // HS-009 rewrote this leg. The clause it reported as a skip was true when it was written: the tab stored the
+    // choice and printed its two effects, and no surface outside the dialog read them, so the leg said so instead
+    // of asserting a screen it could not raise (Decision Register D-612 held item). ADM-004h landed
+    // `workspace-terminology.ts` (`16857ea68`, PR #2660), which resolves both printed defaults from the stored key
+    // and feeds the painted sites, so that sentence is now stale - and a skip is red to the gate
+    // (`ci-witness-verdict.mjs:18` counts "skipped" among the failures), so this walk could not be witnessed at all
+    // until the clause was actually tested. The three legs below measure the consumption, not the gap.
+    const unitsCostCaption = `(() => {
+      const panel = document.querySelector('#cp-details [data-detail-panel="status"]');
+      const section = [...(panel?.querySelectorAll(".cp-detail-section") ?? [])].find(
+        (node) => (node.querySelector("h3")?.textContent ?? "").replace(/\\s+/g, " ").trim() === "Units and Costs");
+      const text = (node) => (node?.textContent ?? "").replace(/\\s+/g, " ").trim();
+      return {
+        painted: section ? text(section.querySelector(".cp-detail-label")) : null,
+        labels: [...(panel?.querySelectorAll(".cp-detail-label") ?? [])].map(text),
+        neutral: [...(panel?.querySelectorAll(".cp-detail-label") ?? [])]
+          .map(text).filter((value) => value.includes("Budgeted or Planned")).length,
+        hasSection: Boolean(section),
+      };
+    })()`;
+
+    /** Raise the Activity Details pane on a real row, the way an operator does: pick the row, open Status. */
+    async function openActivityStatus() {
+      await page.evaluate(`(() => {
+        const button = document.querySelector('[data-menu="schedule"]');
+        if (button) button.click();
+        return Boolean(button);
       })()`);
-      if (painted.neutral === 0) {
-        // The neutral label lives in the Activity Details window, which this walk does not open.
-        // Say so instead of asserting a surface that is not on screen.
-        return {
-          __skipped:
-            "the served workspace on this walk does not paint a terminology label; the neutral " +
-            '"Budgeted or Planned" strings are at apps/web/src/workspace-activity-details.ts:964 ' +
-            "and :1297, which no industry switch changes (Decision Register D-612 held item)",
-        };
-      }
-      assert(
-        painted.neutral > 0 && painted.plannedOnly === 0 && painted.budgetedOnly === 0,
-        `terminology surfaces: ${JSON.stringify(painted)}`,
+      await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows", 90000);
+      const picked = await page.evaluate(`(() => {
+        const row = document.querySelector("#cp-activity-grid tbody tr[data-activity-id]");
+        if (!row) return null;
+        row.click();
+        return row.dataset.activityId;
+      })()`);
+      assert(picked, "the served activity grid has no row to select");
+      await page.waitFor(
+        `Boolean(document.querySelector('#cp-details [data-detail-tab="status"]'))`,
+        "the Activity Details Status tab",
+        60000,
       );
-      // Passing here is the gap, stated: the row stores the choice, the dialog prints its two
-      // effects, and no other CUBI surface reads them, so p. 9's "defaults change with it" is not
-      // met by this build.
-      return { gapProvenOnScreen: painted };
+      await page.evaluate(`document.querySelector('#cp-details [data-detail-tab="status"]').click()`);
+      await page.waitFor(
+        `(() => {
+          const panel = document.querySelector('#cp-details [data-detail-panel="status"]');
+          return Boolean(panel) && !panel.hidden && /Units and Costs/.test(panel.textContent || "");
+        })()`,
+        "the Units and Costs section of the details pane",
+        30000,
+      );
+      return picked;
+    }
+
+    /** Which window the rail says is open, in the shell's own words, plus what the browser remembers. */
+    const activeRailMenu = `(() => {
+      const on = [...document.querySelectorAll('[data-menu][aria-current="page"]')].map((b) => b.dataset.menu);
+      return { current: on.length === 1 ? on[0] : null, on, remembered: localStorage.getItem("cubi:workspace-menu") };
+    })()`;
+
+    /**
+     * True once the workspace has re-read the administration row on this document.
+     *
+     * `loadActiveOnlineHelpPreference` sets the industry snapshot inside that one read, so "the read landed" is
+     * the only honest way to
+     * know a window claim is about the stored industry rather than about a render still in flight. The harness's
+     * network hook already records every request to the preferences path, GET included, which is what this counts.
+     */
+    function preferencesReadLanded(mark) {
+      return preferencesWrites.filter((call) => call.method === "GET").length > mark;
+    }
+
+    await scenario("S7", "the terminology the stored industry picks is painted where the work is read", async () => {
+      const activity = await openActivityStatus();
+      const caption = await page.evaluate(unitsCostCaption);
+      assert(caption.hasSection, `the details pane paints no Units and Costs section: ${JSON.stringify(caption)}`);
+      // `workspace-activity-details.ts:965` asks for the neutral pair and the terminology module answers it with
+      // the stored industry's own word. `utilities_oil_gas` derives `budgeted`, so the field reads "Budgeted" here
+      // and the neutral spelling survives nowhere in this panel - which is the sentence the old skip denied.
+      assert(caption.painted === "Budgeted", `budgeted caption on ${activity}: ${JSON.stringify(caption)}`);
+      assert(caption.neutral === 0, `the neutral spelling survives beside a stored industry: ${JSON.stringify(caption)}`);
+      await capture(page, "s7-terminology-on-activity-details");
+      return { activity, ...caption };
     });
 
-    report.finishedAt = new Date().toISOString();
+    await scenario("S8", "switching the stored industry to a planned one moves that same painted caption", async () => {
+      await openAdministration(page);
+      await openIndustry(page);
+      await chooseIndustry(page, "government_aerospace_defense");
+      const notices = await saveIndustry(page);
+      assert(notices.some((text) => /Preferences saved\./.test(text)), `notices after the switch: ${JSON.stringify(notices)}`);
+      const row = await readPreferencesRow(page);
+      assert(
+        row.body.industry_type === "government_aerospace_defense" && row.body.industry_terminology === "planned",
+        `derived pair after the switch: ${JSON.stringify({ key: row.body.industry_type, terminology: row.body.industry_terminology })}`,
+      );
+      // Read back on a fresh document, so the caption comes from the stored row rather than from whatever the
+      // render that performed the save happened to hold. The read has to be the one that carries the industry:
+      // `loadActiveOnlineHelpPreference` sets the snapshot and answers after the document is up (S9 documents
+      // the same wait), so asking the pane before it lands asks a shell that has not been told yet.
+      const mark = preferencesWrites.filter((call) => call.method === "GET").length;
+      await page.navigate(`${url}/app?view=live`, null, "reload after the planned switch");
+      await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows", 90000);
+      await page.waitFor(`document.documentElement.lang === "en"`, "English workspace", 120000);
+      for (let attempt = 0; attempt < 40 && !preferencesReadLanded(mark); attempt += 1) await sleep(1500);
+      assert(preferencesReadLanded(mark), "the reloaded session never re-read the administration row");
+      const activity = await openActivityStatus();
+      let caption = null;
+      for (let attempt = 0; attempt < 12; attempt += 1) {
+        caption = await page.evaluate(unitsCostCaption);
+        if (caption.painted === "Planned") break;
+        await sleep(1500);
+      }
+      assert(caption.painted === "Planned", `planned caption on ${activity}: ${JSON.stringify(caption)}`);
+      assert(caption.neutral === 0, `neutral spellings after the switch: ${JSON.stringify(caption)}`);
+      await capture(page, "s8-planned-terminology");
+      return { activity, painted: caption.painted, labels: caption.labels };
+    });
+
+    await scenario("S9", "the startup window the stored industry names is the window an unremembered session opens", async () => {
+      // ch. 12 printed p. 9's third column is a default, so only a session that owns no window yet can prove it.
+      // The shell persists the opened window under `cubi:workspace-menu` (`workspace-preferences.ts:11`), and
+      // `industryStartupMenuWhenUnremembered` returns null the moment one is remembered, so the key is cleared
+      // before each read - that is the state the printed Note's "new users" are in.
+      await page.evaluate(`(() => localStorage.removeItem("cubi:workspace-menu"))()`);
+      let mark = preferencesWrites.filter((call) => call.method === "GET").length;
+      await page.navigate(`${url}/app?view=live`, null, "fresh session, projects industry");
+      await page.waitFor(`Boolean(document.querySelector('[data-menu][aria-current="page"]'))`, "the workspace rail", 90000);
+      for (let attempt = 0; attempt < 40 && !preferencesReadLanded(mark); attempt += 1) await sleep(1500);
+      let withIndustry = null;
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        withIndustry = await page.evaluate(activeRailMenu);
+        if (withIndustry.current && withIndustry.current !== "schedule") break;
+        await sleep(1500);
+      }
+      // The planned industry names the Projects window and the shell's own default is the activity table, so a rail
+      // that reads `project` can only have come from the stored row.
+      assert(preferencesReadLanded(mark), "the fresh session never re-read the administration row");
+      assert(withIndustry?.current === "project", `startup window with a projects industry: ${JSON.stringify(withIndustry)}`);
+      await capture(page, "s9-industry-startup-window");
+
+      await openAdministration(page);
+      await openIndustry(page);
+      await chooseIndustry(page, "");
+      const notices = await saveIndustry(page);
+      assert(notices.some((text) => /Preferences saved\./.test(text)), `notices after clearing: ${JSON.stringify(notices)}`);
+      const cleared = await readPreferencesRow(page);
+      assert((cleared.body.industry_type ?? "") === "", `stored key after clearing: ${JSON.stringify(cleared.body.industry_type)}`);
+      await page.evaluate(`(() => localStorage.removeItem("cubi:workspace-menu"))()`);
+      mark = preferencesWrites.filter((call) => call.method === "GET").length;
+      await page.navigate(`${url}/app?view=live`, null, "fresh session, no industry");
+      await page.waitFor(`Boolean(document.querySelector('[data-menu][aria-current="page"]'))`, "the workspace rail", 90000);
+      for (let attempt = 0; attempt < 40 && !preferencesReadLanded(mark); attempt += 1) await sleep(1500);
+      await sleep(2500);
+      const withoutIndustry = await page.evaluate(activeRailMenu);
+      // D-612's other half: an unset industry names no window, so the shell keeps its own default instead of the
+      // harness inventing one. Without this leg, "it opened on Projects" would be indistinguishable from "it always
+      // opens there", which is the difference the printed column is claiming.
+      assert(preferencesReadLanded(mark), "the cleared session never re-read the administration row");
+      assert(withoutIndustry.current === "schedule", `startup window with no industry: ${JSON.stringify(withoutIndustry)}`);
+      await capture(page, "s9-no-industry-default");
+      return { withIndustry, withoutIndustry };
+    });
     report.passed = scenarios.filter((entry) => entry.status === "pass").length;
     report.skipped = scenarios.filter((entry) => entry.status === "skipped").length;
     report.failed = scenarios.filter((entry) => entry.status === "fail").length;
-    writeFileSync(
-      join(reportDir, "adm006-industry-tab.json"),
-      JSON.stringify(report, null, 2),
-      "utf8",
-    );
-    log(`\nREPORT ${join(reportDir, "adm006-industry-tab.json")}`);
     log(`PASS=${report.passed} SKIP=${report.skipped} FAIL=${report.failed} exceptions=${exceptions.length} consoleErrors=${consoleErrors.length}`);
     assert(report.failed === 0, "a scenario failed");
+    // HS-009: the sentinel is kept so an untested branch still says so, but this walk may no longer leave a clause
+    // untested - the gate reads a skip as a failure, and a green artifact over an unproved clause is the shape the
+    // witness rule exists to refuse.
+    assert(report.skipped === 0, `a leg reported itself untested: ${JSON.stringify(scenarios.filter((entry) => entry.status === "skipped").map((entry) => entry.id))}`);
     assert(exceptions.length === 0, `page exceptions: ${JSON.stringify(exceptions.slice(0, 3))}`);
-    if (baseUrl) {
-      log("apiFailures (an expected 4xx refusal is listed, not a defect): " + JSON.stringify(apiFailures.slice(0, 5)));
-    } else {
-      assert(
-        apiFailures.filter((entry) => entry.status !== 400 && entry.status !== 409 && entry.status !== 422).length === 0,
-        `unexpected API failures: ${JSON.stringify(apiFailures.slice(0, 5))}`,
-      );
-    }
+    assert(
+      apiFailures.filter((entry) => entry.status !== 400 && entry.status !== 409 && entry.status !== 422).length === 0,
+      `unexpected API failures: ${JSON.stringify(apiFailures.slice(0, 5))}`,
+    );
   } catch (error) {
     threw = error;
-    if (report) {
-      report.error = String(error && error.stack ? error.stack : error);
-      writeFileSync(join(reportDir, "adm006-industry-tab.json"), JSON.stringify(report, null, 2), "utf8");
-    }
+    report = report ?? {};
+    report.error = String(error && error.stack ? error.stack : error);
+    // HS-009: the crash joins the scenario list. `stampWitnessReport` grades the verdict from that list alone
+    // (`witness-boot.mjs:74`), so a run that died after every leg passed would otherwise serialise status=passed
+    // over a dead process - exactly the shape `witness-boot.test.mjs:562` walks the corpus for.
+    record("FATAL", "the walk reaches its report step without throwing", "fail", { stack: report.error });
     log(`FAILED ${error}`);
     process.exitCode = 1;
   } finally {
-    await chrome?.close?.().catch(() => {});
-    await managed?.stop?.().catch(() => {});
+    // Released before anything is serialised, and first in the teardown: the contract `witness-boot.test.mjs:335`
+    // pins, which refuses a seventh late releaser. Tagged first so a reset it provokes files under `teardown`.
+    active = "teardown";
+    if (witness) await witness.stop();
+    if (report) {
+      if (Array.isArray(report.apiFailures) && Array.isArray(report.consoleErrors)) {
+        // Attributed, not dropped: an unclaimed failure still reddens the run. The 400 claim is issued only for
+        // a refusal this walk produced, so `unclaimed === 0` still reddens one that arrives without S6 passing.
+        const s6 = scenarios.some((entry) => entry.id === "S6" && entry.status === "pass");
+        const api = attributeWitnessNoise(report, "apiFailures", s6 ? [{
+          scenario: "S6", urlPath: PREFS_PATH, status: 400, count: 1,
+          reason: "the choice outside the printed four that scenario 6 sends to the route to show the refusal keeps the row",
+        }] : []);
+        const noise = attributeWitnessNoise(report, "consoleErrors", [{
+          scenario: "teardown", token: "ERR_CONNECTION_RESET", count: TEARDOWN_RESET_CAPACITY,
+          reason: "the preview is released before the report is serialised, so a poll this page still holds is reset by the harness's own teardown",
+        }]);
+        report.noiseAttribution = { apiFailures: api, consoleErrors: noise };
+        assert(api.unclaimed === 0, `API failures the walk cannot account for: ${JSON.stringify(report.unclaimedApiFailures.slice(0, 3))}`);
+        assert(!s6 || api.unusedClaims === 0, "scenario 6 passed but its refusal never reached the route: " + JSON.stringify(api));
+        assert(noise.unclaimed === 0, `console errors the walk cannot account for: ${JSON.stringify(report.unclaimedConsoleErrors.slice(0, 3))}`);
+      }
+      report.finishedAt = new Date().toISOString();
+      report.exitStatus = threw ? 1 : 0;
+      stampWitnessReport(report, scenarios);
+      // The short sha is bound once, outside the parenthesis-free span both guards read: `witness-boot.test.mjs:446`
+      // may cross a `)` to reach `.json`, `test_witness_ci_boot_contract.py:71` may not, and a write the boot
+      // contract cannot see is a write it cannot certify. The stamp still sits above the serialisation.
+      const witnessStamp = gitHead().slice(0, 9);
+      const json = `${JSON.stringify(report, null, 2)}\n`;
+      writeFileSync(join(reportDir, `${witnessStamp}-adm006-industry-tab.json`), json);
+      writeFileSync(join(outDir, `${witnessStamp}-adm006-industry-tab.json`), json);
+      log(`\nREPORT ${join(outDir, `${witnessStamp}-adm006-industry-tab.json`)}`);
+      // Every field here is optional: a boot that dies before the report literal exists still
+      // serialises, and the teardown may not throw on top of the failure it is reporting.
+      log(`status=${report.status} pass=${report.passed} fail=${report.failed} exceptions=${(report.exceptions ?? []).length} consoleErrors=${(report.consoleErrors ?? []).length} apiFailures=${(report.apiFailures ?? []).length}`);
+    }
+    // HS-009: there is no `close` on the launchChrome handle (`preview-e2e.mjs:2536-2541`), so the call this
+    // teardown carried retired nothing and the browser outlived the walk. Stop the tree and destroy its pipes
+    // the way the shared helper's own `bail` does, or a finished report sits behind an unexited process.
+    try {
+      chrome?.cdp?.close?.();
+    } catch {
+      // The websocket may already be gone; the process tree is the part that has to die.
+    }
+    if (chrome?.stop) {
+      await Promise.race([Promise.resolve(chrome.stop()).catch(() => {}), sleep(20000)]);
+    }
+    chrome?.child?.stdout?.destroy();
+    chrome?.child?.stderr?.destroy();
   }
   if (threw) process.exitCode = 1;
+  // The stamp and the writes are behind this point, so this is the exit `witness-boot.test.mjs:272`
+  // allows - after the teardown, not ahead of it - and it is the reason a hung handle in a helper
+  // cannot spend a witness job's timeout on a run that already published its verdict.
+  process.exit(threw ? 1 : 0);
 }
 
 await main();
