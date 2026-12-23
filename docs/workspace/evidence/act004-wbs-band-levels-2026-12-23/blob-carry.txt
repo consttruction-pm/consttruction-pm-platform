@@ -4,8 +4,8 @@ ACT-004 - the read set the booked witness stands on, taken with `git rev-parse -
   booked head      = 7714d3150   run 51316398717, 7/7, gitHead == testedCodeSha == this
   branch base      = 32d57dcb7   origin/main when the branch was cut
   main (1st rebase)= c6f1509c4   #2772, #2771 and #2774; the branch was rebased here before the booked run
-  main (now)       = c1567958c   #2777 + #2776 landed after the booked run; both are listed below
-  tip measured on  = 9e51e1d03   this branch rebased onto c1567958c; this unit's own commits sit above it
+  main (now)       = 855ed2fdd   #2769 + #2777 + #2776 landed after the booked run; both are listed below
+  tip measured on  = 170e99394   this branch rebased onto 855ed2fdd; this unit's own commits sit above it
 
 Ten paths: the harness, the two helpers line 5 owns, the product modules the leg reads through the
 served bundle, and both stylesheet copies. `first` is the superseded head, `booked` is the tip the run
@@ -40,50 +40,54 @@ What that window touched, path by path:
 
 == booked head -> landing tip: 10 of 10 identical, so the booked run reaches the tree this merges ==
 
-The branch was rebased onto c1567958c after the run was booked, which rewrote the sha of every
+The branch was rebased onto 855ed2fdd after the run was booked, which rewrote the sha of every
 commit on this branch, the booked head included, so `7714d3150` is no longer an ancestor of the tip:
     git merge-base --is-ancestor 7714d3150 HEAD -> false
 Ancestry is not what carries a certificate; byte identity of the read set is, and all ten paths hash the
 same at the booked head and at the tip (the `tip=` column above). What moved above the booked head:
 
-    git diff --name-only 7714d3150..HEAD -- apps/web/  ->  1 path(s): apps/web/e2e/activity-gantt-overlays-v26.mjs
-    git diff --name-only 7714d3150..HEAD -- tests/     ->  1 path(s): tests/test_mcp_server_lazy_composition.py
+    git diff --name-only 7714d3150..HEAD -- apps/web/  ->  2 path(s): apps/web/e2e/activity-gantt-overlays-v26.mjs, apps/web/e2e/remote-exchange-v26.mjs
+    git diff --name-only 7714d3150..HEAD -- tests/     ->  3 path(s): tests/test_e2e_harness_register_census.py, tests/test_mcp_server_lazy_composition.py, tests/test_witness_ci_boot_contract.py
 
 Neither mover is in the read set, and each is attributable to a pull request that landed on main:
         apps/web/e2e/activity-gantt-overlays-v26.mjs   <- 22856a08f line 2 / ACT-011: the progress classification is read out of the drawing; both overlay rows leave local evidence (#2776)
+        apps/web/e2e/remote-exchange-v26.mjs           <- 855ed2fdd HS-013: remote-exchange walks on the witness boot, and the row sync signs its own control (#2769)
+        tests/test_e2e_harness_register_census.py      <- 855ed2fdd HS-013: remote-exchange walks on the witness boot, and the row sync signs its own control (#2769)
         tests/test_mcp_server_lazy_composition.py      <- c1567958c feat(ai-assistant): refuse anonymous callers from identity surface (#2777)
+        tests/test_witness_ci_boot_contract.py         <- 855ed2fdd HS-013: remote-exchange walks on the witness boot, and the row sync signs its own control (#2769)
 
 Every mover sits outside the read set, and the read set is exactly what the leg boots and imports, so
 the certificate carries. Neither mover is one of line 5's two shared helpers (`apps/web/e2e/
 preview-e2e.mjs`, `apps/web/e2e/witness-boot.mjs`) and neither is a product module the leg reads:
 the apps/web/ entry is a sibling harness this leg never boots, and the tests/ entry is a server-side
 pytest the browser never loads.
-Splitting that 28-file window by who moved it:
-    this unit's commits (git diff --name-only c1567958c..HEAD): 12 file(s); 10 under docs/, and 2 that are
+Splitting that 32-file window by who moved it:
+    this unit's commits (git diff --name-only 855ed2fdd..HEAD): 12 file(s); 10 under docs/, and 2 that are
         this unit's own intended code edits: apps/web/e2e/activity-wbs-band-v26.mjs, tests/test_witness_ci_boot_contract.py.
         Both of those are already inside the booked head, which is exactly why the 10/10 line above
         holds: the certificate reaches the tip because the tip's copy of them is byte-identical to the
         copy CI tested, not because this pull request leaves them untouched.
-    main's commits since c6f1509c4: 20 file(s), of which 2 under apps/web/ or tests/: apps/web/e2e/activity-gantt-overlays-v26.mjs, tests/test_mcp_server_lazy_composition.py
+    main's commits since c6f1509c4: 24 file(s), of which 5 under apps/web/ or tests/: apps/web/e2e/activity-gantt-overlays-v26.mjs, apps/web/e2e/remote-exchange-v26.mjs, tests/test_e2e_harness_register_census.py, tests/test_mcp_server_lazy_composition.py, tests/test_witness_ci_boot_contract.py
 So outside docs/ this pull request moves exactly two paths, and it moves nothing else above the booked
 head on account of itself:
-    git diff --name-only c1567958c..HEAD -- apps/web/ tests/  ->  2 path(s): apps/web/e2e/activity-wbs-band-v26.mjs, tests/test_witness_ci_boot_contract.py
+    git diff --name-only 855ed2fdd..HEAD -- apps/web/ tests/  ->  2 path(s): apps/web/e2e/activity-wbs-band-v26.mjs, tests/test_witness_ci_boot_contract.py
 and the query that decides the carry - the same window restricted to the read set itself - is empty,
 which is the last command in this file.
-All of that is measured at 9e51e1d03, the tip when this file was written; further docs commits move HEAD again,
+All of that is measured at 170e99394, the tip when this file was written; further docs commits move HEAD again,
 so the loop below is what to re-run at the pull request's head rather than any sha fixed here.
 
 == what main did while this unit was open ==
 
-c6f1509c4 -> c1567958c is #2777 + #2776: 20 file(s), of which 2 sit under apps/web/ or tests/: apps/web/e2e/activity-gantt-overlays-v26.mjs, tests/test_mcp_server_lazy_composition.py.
+c6f1509c4 -> 855ed2fdd is #2769 + #2777 + #2776: 24 file(s), of which 5 sit under apps/web/ or tests/: apps/web/e2e/activity-gantt-overlays-v26.mjs, apps/web/e2e/remote-exchange-v26.mjs, tests/test_e2e_harness_register_census.py, tests/test_mcp_server_lazy_composition.py, tests/test_witness_ci_boot_contract.py.
 The two commits, newest first:
+        855ed2fdd  HS-013: remote-exchange walks on the witness boot, and the row sync signs its own control (#2769)
         c1567958c  feat(ai-assistant): refuse anonymous callers from identity surface (#2777)
         22856a08f  line 2 / ACT-011: the progress classification is read out of the drawing; both overlay rows leave local evidence (#2776)
-The branch was rebased onto c6f1509c4 before the booked run was dispatched, and onto c1567958c after it;
+The branch was rebased onto c6f1509c4 before the booked run was dispatched, and onto 855ed2fdd after it;
 both are measured, not argued, and the second one is the 10/10 line above.
 The landing tip does carry current main:
 
-    git merge-base --is-ancestor c1567958c HEAD -> true
+    git merge-base --is-ancestor 855ed2fdd HEAD -> true
 
 Re-run at whatever tip this lands on:
 

@@ -65,17 +65,18 @@ exceptions=0 consoleErrors=0 apiFailures=0, 8 screenshots) is the booked one.
 Both were gated by `node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs <artifact> --expect=<head>`,
 which returned `verdict=GREEN ... VERDICT ok` for each.
 
-After the booked run, #2776 (ACT-011) landed on main and this branch was rebased onto it, which rewrote
-the sha of the booked commit itself. The certificate survives that because the read set is byte-identical
-at the booked head and at the rebased tip - 10 of 10 paths, measured in `blob-carry.txt`, with the one
-apps/web file that did move above the booked head being `activity-gantt-overlays-v26.mjs`, a sibling
-harness this leg neither boots nor imports. The register row keeps naming `7714d3150` because that is the
+After the booked run, #2776 (ACT-011) and then #2769 (HS-013) landed on main, and this branch was rebased
+onto each of them in turn, which rewrote the sha of the booked commit itself: `git merge-base --is-ancestor
+7714d3150 HEAD` is false at the tip these notes were re-measured on. The certificate survives that because the read set
+is byte-identical at the booked head and at the rebased tip - 10 of 10 paths, measured in `blob-carry.txt` -
+and the 2 apps/web files that did move above the booked head (`activity-gantt-overlays-v26.mjs`, `remote-exchange-v26.mjs`) are both sibling harnesses, which this leg
+neither boots nor imports. The register row keeps naming `7714d3150` because that is the
 sha CI actually stamped; the carry note is where the tip is accounted for, not the row.
 
 == one more thing that changed on this branch ==
 
 `activity-wbs-band-v26` was added to `CI_CERTIFIABLE` in tests/test_witness_ci_boot_contract.py, so the
-list goes 29 -> 30 here. The harness already booted its own preview through `witness-boot.mjs` and
+list goes 30 -> 31 on the tree this lands on, after #2769 put `remote-exchange-v26` in at 30. The harness already booted its own preview through `witness-boot.mjs` and
 stamped the field the verdict step reads, so `violations()` measures empty for it; listing it is what
 stops row 23's VERIFIED from outliving an edit that drops the boot. No other harness's status and no
 product file changed.

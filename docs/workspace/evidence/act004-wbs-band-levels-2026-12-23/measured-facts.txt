@@ -47,19 +47,19 @@ apps/web/src/...fixture: RPS_WBS_NODES      root (depth 0) + six children (depth
      the row's own Previously: field keeps both, so the sequence is readable from the register)
 
 == gates, measured on this tree ==
-    tree: 9e51e1d03 (this branch rebased onto origin/main c1567958c after the booked run, so the
+    tree: 170e99394 (this branch rebased onto origin/main 855ed2fdd after the booked run, so the
     gates below are the landing tree's own numbers; read-set identity across that rebase is in blob-carry.txt)
     node --test apps/web/e2e/harness-selectors.test.mjs  -> 46 tests, 46 pass, 0 fail
     py -3 -m pytest tests/test_matrix_row_shape.py tests/test_e2e_harness_register_census.py \
         tests/test_witness_ci_boot_contract.py tests/test_witness_report_gate_contract.py \
-        tests/test_key_matrix_check.py                   -> 65 passed
+        tests/test_key_matrix_check.py                   -> 69 passed
     node --check apps/web/e2e/activity-wbs-band-v26.mjs   -> clean; 671 CRLF lines, 0 bare LF
 
 == the line-5 closure census pin, moved with the row ==
     docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs pinned activity-wbs-band-v26 at "6",
     the count the 8673de2ee artifact stamped. It reads "7" now - the count artifact 51316398717 stamped.
     node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs
-      -> GREEN exit 0; register=133 rows, line-5 verified=25 partial=1 zero-scenario=2
+      -> GREEN exit 0; register=134 rows, line-5 verified=25 partial=1 zero-scenario=2
     LINE5_CENSUS_CONTROL=1 node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs
       -> CONTROL PASS: all 6 planted falsifications were refused, so the pin still fails a re-run
          that loses leg 07 rather than a re-run that gains one.
@@ -69,9 +69,10 @@ apps/web/src/...fixture: RPS_WBS_NODES      root (depth 0) + six children (depth
     the pin, which is the failure this instrument is built to name. Run 51321003028 holds that red.
 
 == census, measured on this tree ==
-    register data rows: 133
+    register data rows: 134
     *-v26.mjs harnesses under `git ls-files apps/web/e2e`: 137
-    CI_CERTIFIABLE entries: 30  (29 on c6f1509c4; +1 is this unit adding activity-wbs-band-v26)
+    CI_CERTIFIABLE entries: 31  (29 on the cut c6f1509c4, 30 on origin/main 855ed2fdd now; +1 is this unit adding
+        activity-wbs-band-v26, and #2769 added remote-exchange-v26 while this unit was open)
         counted with: awk '/^CI_CERTIFIABLE = \[/,/^\]/' tests/test_witness_ci_boot_contract.py | grep -c '^    "'
     section 2.1 date-led rows: 265 before this unit's row, 266 including it (this file is written after
         the row was inserted, so the second number is what the tree carries)
