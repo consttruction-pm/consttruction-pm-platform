@@ -154,33 +154,48 @@ def test_project_configuration_targets_the_authenticated_runtime():
     assert headers[discovery]["X-Content-Type-Options"] == "nosniff"
 
 
-def test_the_discovery_document_is_mapped_by_every_project_configuration():
+def test_the_discovery_documents_are_mapped_by_every_project_configuration():
     """Two configurations exist; the deployed project reads only one of them.
 
-    A connector is required to probe the issuer root, so a mapping that lives
-    solely in the repository-root copy leaves the deployed app answering the
-    platform's own 404 there - which is what row 74 measured. The mapping also
-    stays narrow on purpose: nothing else under ``/.well-known/`` may be
-    diverted into an authenticated function.
+    A connector probes the issuer root for two documents: RFC 8414 for the authority
+    that issues its token, RFC 9728 for the resource that refuses it. A mapping living
+    solely in the repository-root copy leaves the deployed app answering the platform's
+    own 404 - which is what row 74 measured. The mapping stays narrow on purpose: only
+    these named documents are diverted into an authenticated function, never all of
+    ``/.well-known/``.
     """
-    discovery = "/.well-known/oauth-authorization-server"
+    documents = {
+        "/.well-known/oauth-authorization-server":
+            "/api?__path=.well-known/oauth-authorization-server",
+        "/.well-known/oauth-protected-resource":
+            "/api?__path=.well-known/oauth-protected-resource",
+        "/.well-known/oauth-protected-resource/:path*":
+            "/api?__path=.well-known/oauth-protected-resource/:path*",
+    }
     repo_root = WEB_ROOT.parents[1]
     for name in (repo_root / "vercel.json", WEB_ROOT / "vercel.json"):
         config = json.loads(name.read_text(encoding="utf-8"))
         sources = [entry["source"] for entry in config["rewrites"]]
-        assert sources.count(discovery) == 1, (name, sources)
-        assert [s for s in sources if s.startswith("/.well-known/")] == [discovery], name
-        assert any(
-            entry["source"] == discovery
-            and entry["destination"] == "/api?__path=" + discovery.lstrip("/")
-            for entry in config["rewrites"]
-        ), name
+        for source, destination in documents.items():
+            assert sources.count(source) == 1, (name, source, sources)
+            assert any(
+                entry["source"] == source and entry["destination"] == destination
+                for entry in config["rewrites"]
+            ), (name, source)
+        assert sorted(s for s in sources if s.startswith("/.well-known/")) == sorted(
+            documents
+        ), (name, sources)
         headers = {
             entry["source"]: {item["key"]: item["value"] for item in entry["headers"]}
             for entry in config["headers"]
         }
-        assert headers[discovery]["Cache-Control"] == "no-store", name
-        assert headers[discovery]["X-Content-Type-Options"] == "nosniff", name
+        for source in (
+            "/.well-known/oauth-authorization-server",
+            "/.well-known/oauth-protected-resource",
+            "/.well-known/oauth-protected-resource/(.*)",
+        ):
+            assert headers[source]["Cache-Control"] == "no-store", (name, source)
+            assert headers[source]["X-Content-Type-Options"] == "nosniff", (name, source)
 
 
 

@@ -99,13 +99,20 @@ CI_CERTIFIABLE = [
     # be unwitnessable from the CI job; this one had two of them (no boot it owned, no stamp) and a third the other
     # conversions did not carry - its report was serialised in a module-level catch that stopped nothing.
     "remote-exchange-v26",
+    # ACT-004: the WBS band harness now reads each band's own painted background and ink, and its row in
+    # docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv went 6+0-6 -> 7+0-7 on CI artifact 51310272911. That
+    # row only stays an evidence claim while the harness keeps owning its boot and stamping the field the
+    # verdict step reads, so it belongs under the four rules above; violations() measures empty for it here.
+    "activity-wbs-band-v26",
     # CB-66: `edit-replace-v26` is here because it is the harness these four rules could not save. It imported the
     # shared boot, stamped its report and copied it to the judged directory, so `violations()` measured empty - and
     # it still witnessed nothing, because its first act was a navigation to the guarded `/app` route, which the
-    # preview answers with a redirect to `/login` and `Page.navigate` then waits on forever (run 51301455792 on
-    # 4ad3dc99a: `WAIT_TIMEOUT: first load document`, zero screenshots). Pinned so the boot contract keeps covering
-    # it, and paired with the order rule this unit added to apps/web/e2e/harness-selectors.test.mjs: a harness may
-    # not wait on a guarded route before it authenticates.
+    # preview answers with a redirect to `/login` and `Page.navigate` then waits on forever. Two dispatches died
+    # that way on main - run 51286857201 (tested `d85a360f6`) and run 51301455792 (tested `4ad3dc99a`, report
+    # `WAIT_TIMEOUT: first load document`, 0 screenshots, 1 recorded leg of the 8 the file declares) - and the
+    # third, 51307016330 on `7ddd9d43b`, got past the boot and failed inside the walk. Pinned so the boot contract
+    # keeps covering it, and paired with the order rule this unit added to apps/web/e2e/harness-selectors.test.mjs:
+    # a harness may not wait on a guarded route before it authenticates.
     "edit-replace-v26",
 ]
 

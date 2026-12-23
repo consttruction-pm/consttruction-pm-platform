@@ -111,7 +111,11 @@ const EXPECT = {
       // 2026-12-15 local browser evidence dir) while their harnesses declared far more scenarios than the row
       // recorded, plus edit-find, which had no row at all. Each pin is the scenario count that row's own CI
       // artifact stamped on 8673de2ee, so a re-run that loses a scenario is this file going red.
-      "activity-columns-v26": "11", "activity-filters-v26": "14", "activity-wbs-band-v26": "6",
+      // ACT-004 moved one of those pins UP, and it moved because the row gained a leg rather than because the
+      // register was re-typed: `activity-wbs-band-v26` now reads each band's own painted background and ink, and
+      // CI artifact 51316398717 on 7714d3150 stamped 7 scenarios / 7 pass / 0 fail. Same rule as every pin here -
+      // it is the count a downloaded artifact recorded, so a re-run that drops leg 07 goes red on this line.
+      "activity-columns-v26": "11", "activity-filters-v26": "14", "activity-wbs-band-v26": "7",
       "activity-table-font-v26": "5", "edit-find-v26": "9", "schedule-check-v26": "6",
       // CB-59 (re-attestation): the twelve rows above were scored from CI artifacts whose head was no longer an
       // ancestor of main, so each certificate named a commit the trunk cannot check out. All twelve were re-witnessed

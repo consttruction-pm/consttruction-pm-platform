@@ -1,0 +1,169 @@
+{
+  "contract": "cubi-activity-wbs-band-v26.v1",
+  "baseUrl": "http://127.0.0.1:34011",
+  "gitHead": "7714d3150276b44600d1ff73b347e816cbece4d2",
+  "testedCodeSha": "7714d3150276b44600d1ff73b347e816cbece4d2",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-23T11:07:05.089Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "WBS bands render with code, name and the table-independent defaults",
+      "status": "pass",
+      "at": "2026-12-23T11:07:12.141Z",
+      "bands": 7,
+      "height": 23
+    },
+    {
+      "id": "02",
+      "name": "the dialog writes a band font, ink, height and label selection",
+      "status": "pass",
+      "at": "2026-12-23T11:07:15.053Z",
+      "revision": 2,
+      "wbs": {
+        "chartBackColor": "#ffffff",
+        "chartBoxColor": "#ffffff",
+        "chartBoxSizes": {
+          "activities": {
+            "height": 14,
+            "width": 104
+          },
+          "code": {
+            "height": 14,
+            "width": 92
+          },
+          "name": {
+            "height": 16,
+            "width": 184
+          },
+          "revision": {
+            "height": 14,
+            "width": 72
+          },
+          "sequence": {
+            "height": 14,
+            "width": 80
+          }
+        },
+        "chartBoxTemplate": [
+          "code",
+          "name",
+          "sequence",
+          "revision"
+        ],
+        "fontFamily": "cairo",
+        "fontSize": 14,
+        "inkMode": "custom",
+        "labels": {
+          "code": false,
+          "name": true,
+          "title": true
+        },
+        "levelColors": [
+          "#0000ff",
+          "#80ff80",
+          "#ffff00",
+          "#ffb3b3",
+          "#b3d9ff",
+          "#d9b3ff"
+        ],
+        "rowHeight": 30,
+        "textColor": "#102030"
+      }
+    },
+    {
+      "id": "03",
+      "name": "the saved band format survives a full reload",
+      "status": "pass",
+      "at": "2026-12-23T11:07:16.903Z",
+      "height": 31,
+      "bands": 7
+    },
+    {
+      "id": "04",
+      "name": "Reset band format restores the defaults and keeps the other presentation values",
+      "status": "pass",
+      "at": "2026-12-23T11:07:20.354Z",
+      "revision": 3,
+      "height": 23
+    },
+    {
+      "id": "05",
+      "name": "the band dialog and hierarchy render in Persian RTL at 1280",
+      "status": "pass",
+      "at": "2026-12-23T11:07:22.659Z",
+      "title": "ترجیحات کاربر",
+      "reset": "بازنشانی قالب باند",
+      "legend": "واحدهای زمانی | تاریخ‌ها | واحد پول | برنامه | تحلیل منابع | قلم و رنگ جدول | ارتفاع ردیف | قالب باند WBS | قالب نمودار WBS | نمایش | رمز عبور",
+      "overflow": 0
+    },
+    {
+      "id": "06",
+      "name": "the band format fits a 1920x1080 cell",
+      "status": "pass",
+      "at": "2026-12-23T11:07:23.680Z",
+      "bands": 7,
+      "overflow": 0
+    },
+    {
+      "id": "07",
+      "name": "each band paints its own level colour and a readable ink recomputed from that colour",
+      "status": "pass",
+      "at": "2026-12-23T11:07:32.721Z",
+      "depths": [
+        0,
+        1
+      ],
+      "painted": [
+        "0:#0000ff/#ffff00",
+        "1:#80ff80/#000000",
+        "1:#80ff80/#000000",
+        "1:#80ff80/#000000",
+        "1:#80ff80/#000000",
+        "1:#80ff80/#000000",
+        "1:#80ff80/#000000"
+      ],
+      "fallbacks": [
+        "0:#000000",
+        "1:#ffffff",
+        "1:#ffffff",
+        "1:#ffffff",
+        "1:#ffffff",
+        "1:#ffffff",
+        "1:#ffffff"
+      ],
+      "kept": {
+        "root": "#00008b/#ffff00",
+        "child": "#80ff80/#000000"
+      },
+      "spines": 34,
+      "spineLevels": [
+        1,
+        2
+      ],
+      "paintedPalette": [
+        "#101010",
+        "#ffff66"
+      ],
+      "ganttPainted": [
+        "rgb(255, 255, 255)"
+      ]
+    }
+  ],
+  "screenshots": [
+    "01-wbs-band-defaults-en-1366.png",
+    "02-wbs-band-cairo-30px-en-1366.png",
+    "03-wbs-band-after-reload-en-1366.png",
+    "04-wbs-band-reset-en-1366.png",
+    "05-wbs-band-dialog-fa-rtl-1280.png",
+    "06-wbs-band-en-1920.png",
+    "07-wbs-band-custom-palette-en-1366.png",
+    "07b-wbs-band-palette-reset-en-1366.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "status": "passed",
+  "passed": 7,
+  "failed": 0
+}
