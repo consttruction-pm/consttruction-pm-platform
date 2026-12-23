@@ -10963,7 +10963,7 @@ This row takes the assignment surface itself. `apps/web/e2e/users-profile-assign
 `cubi-users-profile-assign-v26.v1`) opens Admin > Users in Chromium and writes through it — Add, the two
 password fields, the Global Access half, the Project Access half's Assign panel, its element buttons, its
 per-row Remove, the resource-node half, and the panel's own Delete — reading the served directory and the
-served tab back after every step. `tests/test_users_profile_assign_v26.py` (770 lines, 14 legs) drives the
+served tab back after every step. `tests/test_users_profile_assign_v26.py` (769 lines, 14 legs) drives the
 same seven routes one layer lower, on an account that *can* be shown to hold what was written. No product code
 moves in either instrument.
 
@@ -11004,8 +11004,8 @@ becomes of a directory row when the Add that was going to fill it is refused, an
 panel may choose a project profile before the operator does. Both are measured below, and both are the reason
 the row's *Limits* section is longer than the leg list.
 
-**What lands.** Four instruments and this register row, on one branch. The new harness (846 lines); the new
-Python witness (770 lines, 14 tests); a row-93 guard section of four tests in
+**What lands.** Four instruments and this register row, on one branch. The new harness (845 lines); the new
+Python witness (769 lines, 14 tests); a row-93 guard section of four tests in
 `apps/web/e2e/harness-selectors.test.mjs` (1,252 → 1,443 lines as authored, 1,549 once main's 106-line CB-62b
 page-script-leak block is merged ahead of it); and one appended row in
 `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`. The harness reuses rows 89-92's boot and noise attribution
@@ -11081,39 +11081,46 @@ and owner-shaped accounts have no directory rows at all — rows 90-92's asymmet
 side, and the reason leg 10 had to be written with an owner-minted target.
 
 **Static instruments.** `py -3 -m pytest tests/test_users_profile_assign_v26.py -q` → **14 passed** (120.52 s
-as authored on `51e316c5f`, 165.56 s on the merged tree); `node --test e2e/harness-selectors.test.mjs` → **40
-tests, 40 pass, 0 fail** as authored and **42 tests, 42 pass, 0 fail** on the merged tree, the two extra being
-main's CB-62b leak guard; `node --test e2e/witness-boot.test.mjs` → **12/12** on both trees. The census gate
-fired once while this row was being written, and correctly:
+as authored on `51e316c5f`, 165.56 s on the first merged tree, 14 passed in 139.90 s). `node --test
+e2e/harness-selectors.test.mjs` → **40 tests, 40 pass, 0 fail** as authored and **42 tests, 42 pass, 0 fail**
+on every merged tree, the two extra being main's CB-62b leak guard; `node --test e2e/witness-boot.test.mjs` →
+**12/12** throughout. The census gate fired once while this row was being written, and correctly:
 `test_harness_register_census_matches_its_pinned_baseline` answered 1 failed, 19 passed with `newly added
 without a register row: ['users-profile-assign-v26']`, which is the register-then-harness order the gate
-exists to enforce. With the row appended above the gate answers **20 passed**, the four pinned baselines — 16
-unregistered, 2 phantom, 5 unwitnessable, 12 unbootable — unchanged, because this harness imports
-`./witness-boot.mjs` and is neither unregistered nor unbootable. Main moved three times while this row waited:
-#2743, #2739 and #2735 landed first, and the merge keeps both sides whole rather than re-cutting either —
-`harness-selectors.test.mjs` is the base plus main's 106 CB-62b lines plus this row's 191, and the TSV is
-main's file with `users-profile-assign-v26` appended after its own, 11 columns on every row.
+exists to enforce. With the row appended the gate passes on every tree this row was measured on — 20 cases on
+the head the instruments were authored against, 23 after main's #2740 landed HS-007's three new census cases
+ahead of this row — and the four pinned baselines move with that change rather than with this one: 16 → 14
+unregistered and 12 → 11 unbootable, phantom 2 and unwitnessable 5 untouched. None of the moves names this
+harness, which is registered from the day it lands and imports `./witness-boot.mjs`, so it never needed an
+unbootable entry at all. Main moved four times while this row waited: #2743, #2739 and #2735 landed first,
+then #2740, and each merge keeps both sides whole rather than re-cutting either — `harness-selectors.test.mjs`
+is the base plus main's 106 CB-62b lines plus this row's 191, 1,549 LF lines untouched by the second merge,
+and the TSV is main's file with `users-profile-assign-v26` appended after its own, 11 columns on every row.
 
-**CI witness.** Two `line5-browser-witness` dispatches score this row, both with
-`harness=users-profile-assign-v26.mjs` and both running the workflow from `main` against a `sha` input, so no
+**CI witness.** Three `line5-browser-witness` dispatches score this row, all with
+`harness=users-profile-assign-v26.mjs` and all running the workflow from `main` against a `sha` input, so no
 CI file rides on this branch. Run `51207828672` (plan job `158166697390`, witness job `158166981910`) went
 against `3a2d22ff27b93f8ee4847ef6c4005fb626681c65`, the branch's tested commit, and its gate step printed
 `FILE users-profile-assign-v26/witness.json verdict=GREEN status=passed scenarios=9 pass=9 fail=0
 gitHead=3a2d22ff2 testedCodeSha=3a2d22ff2 capturedAt=2026-12-23T00:26:07.796Z`, nine `PASS` lines above it
 naming the same scenario titles this row read locally, then `VERDICT ok artifacts=1 red=0 fixtures_skipped=0
-expect=3a2d22ff2`. Main then moved three times, and the leg was re-walked on the merged head rather than
-quoted: run `51208991600` (plan job `158170585737`, witness job `158170880061`) concluded `success` on
-`729f8d504` with `FILE users-profile-assign-v26/witness.json verdict=GREEN status=passed scenarios=9
-pass=9 fail=0 gitHead=729f8d504 testedCodeSha=729f8d504 capturedAt=2026-12-23T00:33:36.262Z` above its own
-nine `PASS` lines, and then `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=729f8d504`. So the
-assignment path is a CI result pinned to the branch head, and
-the TSV row moves to `VERIFIED` on that evidence rather than on the local one. Two details the dispatch
-inherits from row 92 hold again: the `harness` input must carry the `.mjs` extension, because the plan step
-tests the file through `git cat-file -e "${TARGET}:apps/web/e2e/${n}"`; and the certificate travels with the
-bytes rather than with the commit — the harness blob is `489f2962b` on both heads, while the Python witness's
-blob moves from `bc9370b62` to `dfbf5dd84` between them by nothing but the two Help attributions this row
-corrects above, which is why the browser certificate survives the merge and the Python reading was re-run
-after it.
+expect=3a2d22ff2`. Main then moved, and the leg was re-walked on the merged head rather than quoted: run
+`51208991600` (plan job `158170585737`, witness job `158170880061`) concluded `success` on `729f8d504` with
+`verdict=GREEN status=passed scenarios=9 pass=9 fail=0 gitHead=729f8d504 testedCodeSha=729f8d504
+capturedAt=2026-12-23T00:33:36.262Z` and `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=729f8d504`.
+The row's own booking commit then made the head move twice more — the register row and TSV line above, and
+main's #2740 — so the third dispatch is the one the TSV cites: run `51210988872` (plan job `158177308158`,
+witness job `158177570079`) on `1569016ae`, printing `FILE users-profile-assign-v26/witness.json verdict=GREEN
+status=passed scenarios=9 pass=9 fail=0` with `gitHead` and `testedCodeSha` both `1569016ae` and
+capturedAt=2026-12-23T00:46:21.050Z, and `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=1569016ae`.
+So the assignment path is a CI result pinned to the branch head, and the TSV row moves to `VERIFIED` on that
+evidence rather than on the local one. Two details the dispatch inherits from row 92 hold again: the `harness`
+input must carry the `.mjs` extension, because the plan step tests the file through `git cat-file -e
+"${TARGET}:apps/web/e2e/${n}"`; and the certificate travels with the bytes rather than with the commit — the
+harness blob is `489f2962b` on all three heads, while the Python witness's blob moves from `bc9370b62` to
+`dfbf5dd84` by nothing but the two Help attributions this row corrects in its *Help authority* section, which
+is why the browser certificate survives every merge and the Python reading was re-run after each of them
+instead.
 
 **Limits.** Test-only: anonymous reads and preview sessions only, no production writes, no platform-owner
 session, no secrets, and no product behaviour changed to make a leg pass. The browser leg writes only inside
