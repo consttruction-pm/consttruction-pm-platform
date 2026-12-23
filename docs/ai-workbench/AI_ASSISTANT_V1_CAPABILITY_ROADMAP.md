@@ -2716,7 +2716,10 @@ machine file carrying them.
   `get_server` / `list_tools` / `retry` — a plugin-owned connector has no enable/disable here — and the
   unrelated `plugin:office-docx:office-docx` sits in the identical failed/connectivity state while **five** of
   the seven stdio entries in that list of thirteen read `ready`, so the 30 000 ms wall is not the stdio
-  transport and `cubi-gateway` is not special in it.
+  transport and `cubi-gateway` is not special in it. Re-measured cleanly: with an earlier probe's orphaned
+  child killed and the watch filtered on the command line (`*mcp_server_cli*`) rather than the image name, the
+  baseline was **zero**, a `retry` was accepted, and **30 samples over 102 s** produced **zero** spawns before
+  the entry re-read the same revision and the same `MCP_RUNTIME_NOT_READY`.
 - One connector-side number belongs with it, because it will be the first thing a real spawn hits: the
   request a client waits for after `initialize` is `tools/list`, and that method is protected, so the
   anonymous refusal builds the whole surface at

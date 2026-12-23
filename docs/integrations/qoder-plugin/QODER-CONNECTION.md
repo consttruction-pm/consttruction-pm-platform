@@ -443,7 +443,14 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     conversation confirmed the `.pth` on disk resolves `construction_pm.mcp_server_cli` to the fresh
     checkout. So the connector's boot is no longer the unproven part (3.83 s cold above), and the host-side
     lifecycle is: an accepted `retry` here does not appear to re-spawn a stdio connector that a session has
-    not yet demanded.
+    not yet demanded. That was re-measured cleanly on this host: with the leftovers of an earlier probe
+    killed and the process list filtered on the *command line* (`Win32_Process`, `*mcp_server_cli*`) instead
+    of the image name, the baseline was **zero**, a `retry` was accepted, and **30 samples over 102 seconds**
+    found **zero** spawns — after which the entry still read the same `revision 30196347428521` failure and
+    `list_tools` still returned the bare `MCP_RUNTIME_NOT_READY`. The filter matters: the same window first
+    matched a live `python.exe -B -m construction_pm.mcp_server_cli` that proved to be an orphaned child of
+    this probe's own heredoc, minutes older than the `retry`, and an image-name watch would have read it as
+    the host having spawned the connector.
     Two reads from the same registry put that on the host's side of the line. The managed entry's
     `supportedActions` are `get_server` / `list_tools` / `retry` — there is no enable/disable on a
     plugin-owned connector, so nothing on this surface forces a reload short of toggling the plugin itself.

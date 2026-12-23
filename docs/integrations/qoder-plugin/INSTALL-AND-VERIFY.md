@@ -126,9 +126,11 @@ PYTHONPATH=src py -3 -m pytest tests/test_qoder_plugin_package.py -q
   Measured through the declaration verbatim, the same cold process answers `initialize` at **t+3.83 s** and
   only reaches the anonymous `tools/list` refusal at **t+30.89 s**. What is left is not this tree's boot: the
   same fresh conversation that read `disconnected` watched `python.exe` for 56 seconds and saw the connector
-  **never spawn**, so an accepted `retry` on this host does not re-start a stdio plugin connector by itself
-  (item 10 of §4). So host-side counts will now match the figures here whenever a session does spawn one,
-  but this page still does not prove a connected host surface.
+  **never spawn**, and a clean repeat on this host — leftovers of the probe killed, the watch filtered on the
+  command line (`*mcp_server_cli*`) instead of the image name, baseline zero — produced **zero** spawns across
+  30 samples over 102 seconds after an accepted `retry`, before the same revision and the same
+  `MCP_RUNTIME_NOT_READY` came back (item 10 of §4). So host-side counts will now match the figures here
+  whenever a session does spawn one, but this page still does not prove a connected host surface.
 - No authenticated CUBI session has been completed *from within* Qoder Desktop against a
   deployed runtime, so no capability in `CAPABILITY-STATUS.md` may be raised to
   `LIVE_VERIFIED` on the strength of this file.
