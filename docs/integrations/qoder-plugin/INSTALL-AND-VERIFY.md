@@ -113,16 +113,24 @@ PYTHONPATH=src py -3 -m pytest tests/test_qoder_plugin_package.py -q
 
 ## What this does not prove
 
-- The plugin **is** installed on this host and its managed entry was read on 2026-12-23:
-  `plugin:cubi-engineering-enterprise-assistant:cubi-gateway` came back `status: failed` with
-  `failureCategory: connectivity` — "did not finish connecting within 30000ms" — offering only
-  get_server / list_tools / retry, and the accepted `retry` re-read the identical failure. That
-  is the boot the connector no longer has (item 8 of §4 in
-  [QODER-CONNECTION.md](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/QODER-CONNECTION.md)),
-  but no re-read against the landed tree has happened yet, so this page still does not prove a
-  connected host surface. What the host does spawn is also not this tree: `construction_pm`
-  resolves to a stale sibling clone that registers **34** capabilities (item 9 of the same §4),
-  so host-side counts will not match any figure here until the install is repointed.
+- The plugin **is** installed on this host and its managed entry was read on 2026-12-23, twice more after
+  the install was repointed: `plugin:cubi-engineering-enterprise-assistant:cubi-gateway` still comes back
+  `status: failed` with `failureCategory: connectivity` — "did not finish connecting within 30000ms" —
+  offering only get_server / list_tools / retry, and each accepted `retry` re-reads the identical failure
+  at the same configuration revision, while a separate fresh conversation reads the same entry as
+  `disconnected` with `toolCount: 0`. What changed is *which* build answers that spawn: the editable-install
+  line now names a worktree of landed main, so `construction_pm` resolves to the tree whose surface this
+  page describes — **63** capabilities, not the **34** the stale sibling clone used to register (items 9
+  and 10 of §4 in
+  [QODER-CONNECTION.md](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/QODER-CONNECTION.md)).
+  Measured through the declaration verbatim, the same cold process answers `initialize` at **t+3.83 s** and
+  only reaches the anonymous `tools/list` refusal at **t+30.89 s**. What is left is not this tree's boot: the
+  same fresh conversation that read `disconnected` watched `python.exe` for 56 seconds and saw the connector
+  **never spawn**, and a clean repeat on this host — leftovers of the probe killed, the watch filtered on the
+  command line (`*mcp_server_cli*`) instead of the image name, baseline zero — produced **zero** spawns across
+  30 samples over 102 seconds after an accepted `retry`, before the same revision and the same
+  `MCP_RUNTIME_NOT_READY` came back (item 10 of §4). So host-side counts will now match the figures here
+  whenever a session does spawn one, but this page still does not prove a connected host surface.
 - No authenticated CUBI session has been completed *from within* Qoder Desktop against a
   deployed runtime, so no capability in `CAPABILITY-STATUS.md` may be raised to
   `LIVE_VERIFIED` on the strength of this file.
