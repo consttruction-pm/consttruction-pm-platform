@@ -24,6 +24,8 @@ import sys
 import pytest
 
 from construction_pm.ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
+from construction_pm import mcp_server_cli
+from construction_pm.mcp_authentication import MCPAuthenticatedIdentity, MCPAuthenticationError
 from construction_pm.mcp_server import (
     INTERNAL_ERROR,
     INVALID_REQUEST,
@@ -251,3 +253,218 @@ def test_importing_the_entry_point_does_not_import_the_platform():
     # Measured 14 on the refactored tree against 501 before it; the bound leaves room for the
     # handshake's own imports without letting the old graph come back.
     assert facts["count"] < 60, facts["count"]
+
+
+# ---------------------------------------------------------------------------
+# The second, cheaper factory: refusing an anonymous caller without the platform.
+#
+# ``PROTECTED_METHODS`` used to resolve one bundle, so an anonymous ``tools/list`` paid for the
+# whole surface before it was refused. Measured on the launch the plugin declares, with the
+# identity of the caller missing: the full composition is **18.46 s warm** (11.93 s across the 59
+# platform modules plus 6.53 s of construction) and the identity surface alone is **0.956 s** in a
+# cold process. The refusal is the commonest request a fresh connector answers, and it was the
+# most expensive one.
+# ---------------------------------------------------------------------------
+
+
+class _CountingIdentityConnector:
+    """A stand-in for ``mcp_server_cli._compose_identity`` that records every call."""
+
+    def __init__(self, authenticator=None, config=None):
+        self.calls = 0
+        self.bundle = {
+            "authenticator": authenticator if authenticator is not None else _RefusingAuthenticator(),
+            "config": config if config is not None else MCPServerConfig(),
+        }
+
+    def __call__(self):
+        self.calls += 1
+        return self.bundle
+
+
+class _RefusingAuthenticator:
+    """Resolves nothing: every token is missing, expired or unscoped, as it is for a stranger."""
+
+    def __init__(self, code="MCP_AUTHENTICATION_REQUIRED"):
+        self.code = code
+        self.resolved = 0
+
+    def resolve(self, token):
+        self.resolved += 1
+        raise MCPAuthenticationError(self.code)
+
+    def require_scope(self, identity, scope):  # pragma: no cover - resolve already refused
+        return None
+
+
+class _AdmittingAuthenticator(_RefusingAuthenticator):
+    """Resolves one identity carrying every scope the surface asks for."""
+
+    def __init__(self, identity):
+        super().__init__(code="")
+        self.identity = identity
+
+    def resolve(self, token):
+        self.resolved += 1
+        return self.identity
+
+    def require_scope(self, identity, scope):
+        return None
+
+
+def test_an_anonymous_tools_list_refusal_never_builds_the_gateway():
+    """The unit in one line: say no from the identity surface, and leave the platform imported-not."""
+
+    connector = _CountingConnector(bundle={
+        "gateway": _gateway(),
+        "config": MCPServerConfig(),
+        "authenticator": None,
+        "project_access": None,
+    })
+    identity = _CountingIdentityConnector()
+    server = MCPServer(connector=connector, identity_connector=identity)
+    server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+
+    first = server.handle_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
+    second = server.handle_request({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {}})
+
+    assert connector.calls == 0, "the refusal composed the capability surface"
+    assert server.gateway is None
+    assert identity.calls == 1, "the identity bundle was rebuilt for the second request"
+    assert identity.bundle["authenticator"].resolved == 2
+    assert first["error"]["message"] == "MCP_AUTHENTICATION_REQUIRED"
+    assert second["error"]["message"] == "MCP_AUTHENTICATION_REQUIRED"
+    assert first["error"]["code"] == INVALID_REQUEST
+
+
+def test_the_stdio_loop_takes_both_factories_and_refuses_without_the_gateway():
+    connector = _CountingConnector(bundle={
+        "gateway": _gateway(),
+        "config": MCPServerConfig(),
+        "authenticator": None,
+        "project_access": None,
+    })
+    identity = _CountingIdentityConnector()
+    stdin = io.BytesIO(
+        _request(id=1, method="initialize", params={})
+        + _request(id=2, method="tools/list", params={})
+        + _request(method="shutdown")
+    )
+    stdout = io.BytesIO()
+
+    run_mcp_server(connector, identity_connector=identity, stdin=stdin, stdout=stdout)
+
+    frames = _frames(stdout.getvalue())
+    assert [frame["id"] for frame in frames] == [1, 2], frames
+    assert frames[1]["error"]["message"] == "MCP_AUTHENTICATION_REQUIRED"
+    assert connector.calls == 0, "the loop composed the platform to answer a refusal"
+    assert identity.calls == 1
+
+
+def test_an_authenticated_discovery_composes_the_gateway_exactly_once():
+    """The other half: a caller that passes the identity check does pay for the surface, once."""
+
+    identity = MCPAuthenticatedIdentity(
+        user_id="u-1",
+        tenant_id="t-1",
+        roles=frozenset({"Pro User"}),
+        account_type="pro",
+        scope_key="mcp-u-1",
+    )
+    authenticator = _AdmittingAuthenticator(identity)
+    connector = _CountingConnector(bundle={
+        "gateway": _gateway(),
+        "config": MCPServerConfig(project_id="pinned-by-bundle"),
+        "authenticator": authenticator,
+        "project_access": None,
+    })
+    server = MCPServer(
+        connector=connector, identity_connector=_CountingIdentityConnector(authenticator=authenticator)
+    )
+    server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+
+    listed = server.handle_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
+    again = server.handle_request({"jsonrpc": "2.0", "id": 3, "method": "tools/list", "params": {}})
+
+    assert connector.calls == 1, connector.calls
+    assert listed["result"] == again["result"] == {"tools": []}, (listed, again)
+    assert server.gateway is connector.bundle["gateway"]
+    assert server.config.project_id == "pinned-by-bundle"
+
+
+def test_a_deployment_without_the_identity_factory_still_composes_the_full_bundle():
+    """The fallback keeps every existing declaration working, including ``auth/status``."""
+
+    connector = _CountingConnector()
+    server = MCPServer(connector=connector)
+    server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+
+    status = server.handle_request({"jsonrpc": "2.0", "id": 2, "method": "auth/status", "params": {}})
+
+    assert connector.calls == 1, connector.calls
+    assert status["result"] == {"authenticated": False}, status
+    assert server.gateway is connector.bundle["gateway"]
+
+
+def test_the_cli_hands_both_factories_and_shares_one_identity_bundle():
+    """``main()`` wires the two factories over one connection, one store, one CSRF secret.
+
+    Run in a subprocess against a real SQLite file: the point is object identity between the
+    bundles, which no in-process double can show, plus the census contract that the gateway
+    bundle still returns exactly the four keys ``MCPServer`` reads.
+    """
+
+    code = (
+        "import json, os, pathlib, tempfile\n"
+        "os.environ['CUBI_MCP_DB'] = str(pathlib.Path(tempfile.mkdtemp()) / 'shared.db')\n"
+        "import construction_pm.mcp_server_cli as cli\n"
+        "ident = cli._compose_identity()\n"
+        "full = cli._compose(ident)\n"
+        "print(json.dumps({\n"
+        "    'identity_keys': sorted(ident),\n"
+        "    'bundle_keys': sorted(full),\n"
+        "    'same_authenticator': full['authenticator'] is ident['authenticator'],\n"
+        "    'same_config': full['config'] is ident['config'],\n"
+        "    'store_opened_by_identity': os.path.exists(ident['database_path']),\n"
+        "    'gateway_in_identity': 'gateway' in ident,\n"
+        "}))\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-X", "utf8", "-c", code],
+        cwd=str(REPO_SRC.parent),
+        env=dict(os.environ, PYTHONPATH=str(REPO_SRC)),
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    assert result.returncode == 0, result.stderr[-800:]
+    facts = json.loads(result.stdout.strip())
+
+    assert facts["identity_keys"] == ["authenticator", "config", "connection", "database_path"], facts
+    assert facts["gateway_in_identity"] is False, "the cheap bundle carries the platform again"
+    assert facts["bundle_keys"] == ["authenticator", "config", "gateway", "project_access"], facts
+    assert facts["same_authenticator"] is True, "the gateway rebuilt identity beside the refused one"
+    assert facts["same_config"] is True
+    assert facts["store_opened_by_identity"] is True, "the identity bundle never opened the engineer's file"
+
+
+def test_the_main_wiring_passes_both_factories_to_the_loop():
+    """``main()`` is the deployment: the loop must be handed the connector *and* the identity half."""
+
+    seen = {}
+
+    def fake_loop(connector_or_gateway, config=None, **kwargs):
+        seen["connector"] = connector_or_gateway
+        seen["identity"] = kwargs.get("identity_connector")
+
+    real = mcp_server_cli.run_mcp_server
+    mcp_server_cli.run_mcp_server = fake_loop
+    try:
+        mcp_server_cli.main()
+    finally:
+        mcp_server_cli.run_mcp_server = real
+
+    assert callable(seen["connector"]) and callable(seen["identity"]), seen
+    assert seen["identity"].__name__ == "identity_surface", seen["identity"].__name__
+    assert set(seen["identity"]()) == {"connection", "database_path", "authenticator", "config"}
+    assert seen["identity"]() is seen["identity"](), "the held bundle is rebuilt per request"

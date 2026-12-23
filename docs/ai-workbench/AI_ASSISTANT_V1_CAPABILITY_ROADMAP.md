@@ -1266,7 +1266,7 @@ so the slice adds no permission to any surface.
   `فهرست فعالیت‌ها` carries the same meaning with a head word no question particle comes near.
 - Composition re-measured on the merged tree, the same three ways as gap 6: the stdio connector boots
   **54** (in-process, its stderr printing 54, no activity id among them) because
-  `mcp_server_cli.py:334` passes no `activity_api` keyword; the preview composes **60** (booted with
+  `mcp_server_cli.py:405` passes no `activity_api` keyword; the preview composes **60** (booted with
   `CUBI_AI_ACTIONS_ENABLED=1`, `activity.read` in `runtime.ai_tool_names` beside the three activity
   mutations, `wbs.tree` and `scenario.read_reflection`); production composes **82** by the dependency
   arithmetic, since the `activity_api` it hands the builder is the Postgres-backed object above and
@@ -1407,7 +1407,7 @@ canonical project read service exists to bind a read tool to, only per-window AP
   files is the 52 above; the pair of legs after it in that chain were re-run whole rather than carried.
   CI runs the combined suite on the merge ref, so the whole-tree gate is not this list.
 - Composition, re-measured on the second merged tree by a probe rather than by prose: the connector
-  boots **54** with no workspace id and no activity id (`mcp_server_cli.py:334` passes neither keyword, and
+  boots **54** with no workspace id and no activity id (`mcp_server_cli.py:405` passes neither keyword, and
   `test_the_connector_composes_no_workspace_read_and_says_nothing_about_it` reads that call site);
   preview advertises **61** through `runtime.ai_tool_names`; production composes **83** by the same
   arithmetic as the `activity.read` record (82 + this id, the service already being composed for the
@@ -1820,7 +1820,7 @@ through and never derives a number; the merged tree re-ran every leg below to pr
 
 - Canonical authority: `construction_pm.cost_api.CostAPI`, the object the `/api/…/cost` routes answer from,
   handed to the registry whole as `cost=CostReadDependencies(cost_api=…, authorization_policy=policy,
-  project_access=…)` (`mcp_server_cli.py:356`, `preview/runtime.py:2940`,
+  project_access=…)` (`mcp_server_cli.py:427`, `preview/runtime.py:2940`,
   `deployment/production_runtime.py:1867` building `ai_cost_dependencies` for the `cost` keyword at `:1979`).
   No second repository, no SQL in the assistant layer: the four modes are `list_expenses`, `read_expense`,
   `summary` and `list_accounts` (`ai_action_cost_tools.py:73`), each a method the service already has, and
@@ -2428,7 +2428,7 @@ the docs: the code commit `171e5445b` (**6** paths,
   decisions `ORDER BY occurred_at DESC`, so a join that re-sorted ascending would silently reverse the
   trail; the read preserves store order and a leg names the newest-first expectation
   (`tests/test_ai_action_decision_tools.py:700`). And the connector needs its own decision bag
-  (`mcp_server_cli.py:242-246`, handed to the tools at `:335` in a call that grew from 14 keywords to
+  (`mcp_server_cli.py:313-317`, handed to the tools at `:406` in a call that grew from 14 keywords to
   **15** at `:323-358`) because the connector's SQLite approvals are a different table from the deployed
   workbench's rows — a fourth mount, not a detail. (The expense trio below hands a fifth bag to that same
   call, which is why its keyword count reads 16 and its span `:323-358` here.)
@@ -2593,7 +2593,7 @@ the docs: the code commit `171e5445b` (**6** paths,
   these three ids when `expenses=` is passed and none of them when it is not
   (`ai_action_tool_registry.py:849`); `register_tools_as_capabilities` turns each into the gated proposal
   contract above; the connector Qoder launches prints `cubi-mcp: 63 capabilities registered` with all three
-  present once, mounting over the `CostAPI` it already composes (`mcp_server_cli.py:364`, the read at
+  present once, mounting over the `CostAPI` it already composes (`mcp_server_cli.py:435`, the read at
   `:356`); the preview composition answers **71** names including the trio (`preview/runtime.py:2949`);
   production is **93** by gap 6's one-builder-call arithmetic (`deployment/production_runtime.py:1980`),
   still no `P6_TEST_POSTGRES_DSN` on this host, so that figure stays labelled as derived.
@@ -2723,10 +2723,10 @@ machine file carrying them.
 - One connector-side number belongs with it, because it will be the first thing a real spawn hits: the
   request a client waits for after `initialize` is `tools/list`, and that method is protected, so the
   anonymous refusal builds the whole surface at
-  [mcp_server.py:283](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server.py#L283)
+  [mcp_server.py:318](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server.py#L318)
   before answering at `:424` — **0.89 s** past the budget cold, 18.55 s warm. It cannot be fixed by reordering
-  `_dispatch`, because `mcp_server.py:169-172` assigns the authenticator out of the same bundle; the shape is
-  a second, smaller factory that composes the identity surface alone.
+  `_dispatch`, because `mcp_server.py:176-179` assigns the authenticator out of the same bundle; the shape is
+  a second, smaller factory that composes the identity surface alone — which is the next record.
 - Nothing moved in `CAPABILITY-STATUS.md` on the strength of this: `risk.*` and the expense trio stay
   `WIRED_WRITE`, because a live session has still not listed or called them through the connector — and the
   number a live Qoder session sees through it right now is **0**, not 63 and not 34.
@@ -2734,4 +2734,89 @@ machine file carrying them.
   close (a session that demands the connector, or the app's own support path: ≈0.1 of owner-side decision and
   waiting), the identity-surface unit above once a spawn exists (≈0.15), and the live-session witness itself
   afterwards (≈0.1). The install repoint is no longer in that figure; it is done.
+
+## Delivery record — the anonymous refusal answers from the identity surface (2026-12-23)
+
+- The previous record's landing, read off `main` rather than from its own text: PR **#2768**, certified head
+  **`16e6949dd`** over base `f2e15cac3`, squash **`32d57dcb7`**, three files, `+147 / −20`. The landing proof
+  printed `verdict=PASS … files=3 blob_mismatch=0 control_plant=FAIL wrong_head_mismatch=3` — the planted
+  wrong-head control is the leg that has to fail — with `tree_equal … equal=True`, all three landed blobs
+  byte-identical to the certified head, and `my_delta=3 landed_delta=3`. The branch is gone locally and
+  remotely (remote branch count **0**) and the `cubi-served-repoint-20261223` worktree was removed with it,
+  which returned 0.70 GB and put D back at **15.96 GB**. The served path still resolves through
+  `cubi-served-main`; the stale clone remains untouched.
+- The owner's ruling on the connector witness was "solve it and manage it", with the app restart withheld
+  until an idle window could be coordinated, so this unit took the only half that is code: the shape
+  `QODER-CONNECTION.md` §4 item 10 had named as the requirement — a second, smaller factory composing the
+  identity surface alone.
+- Code: `mcp_server_cli.py` 437 → 497 lines and **72** import statements on both sides of the change, which
+  is the point — nothing was added, six of those statements (`identity_session`, `mcp_authentication`,
+  `oauth_authorization`, `oauth_store`, `os`, `secrets`) moved from `_compose` into the new
+  `_compose_identity` and `_compose` now takes its bundle as an argument (`identity=None` falling back to
+  building one), so the gateway reuses the authenticator, the config and the connection the refusal already
+  opened rather than composing a second identity beside it. `main()` hands both factories to the loop with
+  the identity bundle memoised in the process that owns it. `mcp_server.py` 609 → 656: `identity_connector`
+  beside `connector`, `_resolve_identity` ahead of `_require_identity` and of the protected branch of
+  `_dispatch`, `_require_gateway` now the only path that composes the platform, and `cubi/project_select`
+  resolving the full bundle explicitly because it reads the pin. A deployment that declares only `connector`
+  falls through to it, so every existing caller — including `auth/status` — behaves as before.
+- The census of what each stage costs, measured in one process on this tree: **14** `construction_pm` modules
+  at boot, **15** after `_compose_identity()`, **501** after `_compose()`. That single-module difference *is*
+  the unit: the refusal used to pay the 501. Warm wall split — entry-point import **1.071 s**, identity
+  bundle **0.039 s**, gateway **15.428 s**. Cold, with every `__pycache__` deleted, a fresh store per launch,
+  and the stamp taken from the spawn of the declared command: before (served tree) `initialize` **t+1.10 s**
+  and refusal **t+26.20 s**, **t+45.88 s** on the colder pass; after (this tree) `initialize` **t+2.02 s** and
+  refusal **t+6.07 s**, **t+1.79 s** on the warmer pass, and the repeat `tools/list` answering in the same
+  instant as the first in both runs, which is memoisation and not a second composition. The refusal is still
+  the same refusal: `MCP_AUTHENTICATION_REQUIRED` carried as JSON-RPC `-32600`, `MCPError(INVALID_REQUEST, exc.code)`
+  at [mcp_server.py:264](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server.py#L264).
+- `tests/test_mcp_server_lazy_composition.py` 254 → 470 lines, **eight legs → fourteen**: the anonymous
+  refusal never building the gateway, the stdio loop taking both factories and refusing without it, an
+  authenticated `tools/list` composing the gateway exactly once with the bundle's project pin kept, the
+  no-identity-factory fallback, a subprocess leg proving `_compose_identity` returns exactly
+  `['authenticator', 'config', 'connection', 'database_path']` with no `gateway` key and that `_compose` over
+  it returns the original four keys with the *same* authenticator and config objects, and a leg that runs
+  `main()` against a stub loop to pin the wiring itself. Suites touched by the refactor, on this tree:
+  the seven MCP suites **135 passed**, `tests/test_qoder_plugin_package.py` **22 passed**,
+  `tests/test_ai_action_risk_tools.py` + `tests/test_ai_action_expense_tools.py` **78 passed**, the registry
+  anchor sweep **72 rows / 0 drift** at both `REF=HEAD` and `REF=origin/main`, and the capability census
+  re-run *through the new `main()`*: **63** ids, `side_effect` `{'none': 49, 'write': 12, 'destructive': 2}`.
+  The plugin suite's first five failures in this worktree were cone-mode sparseness rather than code —
+  `.qoder-plugin`, `skills`, `commands` and `rules` are tracked but absent until `git sparse-checkout add`
+  names them, so a fresh worktree reads them as missing files.
+- The witness itself is now attributed, and it is not the connector. The owner's restart-free option A — a
+  **user-scope** row on the declared argv with the live `CUBI_MCP_DB` — did get spawned (PID 18932,
+  13:44:40, matched on its command line, not its image name) and still hit "did not finish connecting within
+  30000ms", with `list_session_servers` holding `cubi-gateway` at `status: disconnected` / `toolCount: 0`
+  across 18 rows. The same launch mirrored in a probe against that same store answers `initialize` at
+  **t+1.05 s** and the refusal at **t+8.02 s**, 22 s inside the wall, stderr empty, 909 312-byte database
+  present. And an **instant** stdio control server, added through that same user-scope path — `initialize` in
+  0.000 s, two tools listed — failed with the identical sentence after two spawns (PID 23628 13:49:37, PID
+  6188 13:49:43) with `MCP_DAEMON_RELOAD_FAILED` logged in the window. A server that answers in a
+  millisecond cannot be the reason a connect times out: this app instance's stdio connect path for rows added
+  after boot is the blocker, and the only lever left is the reload/restart window, which the owner is
+  scheduling. The `cubi-gateway-live` row stays in place for that window; the control row was deleted because
+  this probe created it.
+- Citation hygiene: every coordinate the four documents name inside the changed modules was re-pinned by
+  matching the old line's text, not by arithmetic. The composition region moved **+71** uniformly
+  (`mcp_server_cli.py` 227→298, 242→313, 334→405, 337→408, 346→417, 356→427, 364→435) and the boot
+  block moved per-function (22→22 with the text now `_compose_identity`, 29→104, 105→176, 417→464,
+  425→472, 432→492); `mcp_server.py` moved 147→153, 154→162, 175→206, 283→318, 560→600; the six boot
+  legs of the lazy suite moved +2 each. Three range citations and five bare `:NNN` continuations had to be
+  read by hand, because only the head of a range carries the filename
+  (`:242-246`->`:313-317`, `:227-246`->`:298-317`, `:227-235`->`:298-306`, `:323`->`:394`,
+  `:335`->`:406`), and item 8's sentence quoting `run_mcp_server(_compose)` was rewritten rather than
+  renumbered because that call no longer exists. The sweep over the four documents prints
+  **`checked 417 bad 5; anchors 129 mismatch 0`**, the anchor map now carrying this unit's own coordinates,
+  and the `CUBI_CITE_SHIFT=1` control prints **`bad 66`** — an instrument that never looked at the text could
+  not report that difference. The five bad lines are the same five the previous record carried: three
+  naming line 275 of `ai_action_data_date_tools.py` and two naming line 519 of `cost_api.py`, verified
+  blank in the `HEAD` blobs of files this unit did not touch.
+- Nothing moved in `CAPABILITY-STATUS.md`: `risk.*` and the expense trio stay `WIRED_WRITE`, and a live Qoder
+  session still sees **0** tools through the connector — the code is no longer why, and now neither is the
+  boot.
+- Remaining for this line after this unit: **≈0.2** working days, down from ≈0.35. The identity-surface half
+  (≈0.15) is spent. What is left is entirely host-side and owner-scheduled: ≈0.1 for the reload/restart window
+  to exist and the row to come up, and ≈0.1 for the live-session witness after it. No code work is queued on
+  this line.
 

@@ -1,0 +1,10 @@
+# The five witness reports are byte-for-byte copies of what
+# docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs read out of the
+# activity-gantt-overlays-v26.mjs-witness-ci-51303228378,
+# activity-baseline-v26.mjs-witness-ci-51301384749 and
+# activity-gantt-overlays-v26.mjs-witness-ci-51301376724 artifacts (plus the two voided
+# 40134b3e9 reports), and digests.txt is the sha256 of every file here. With the repository
+# core.autocrlf=true a plain checkout would rewrite line endings and make each digest describe
+# bytes that no longer exist, so the whole bundle directory is taken out of line-ending
+# conversion, the same way the ACT-008, ACT-009, ADM-004m, CB-58 and WS-009 bundles are.
+* -text
