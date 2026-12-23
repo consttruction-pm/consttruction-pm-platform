@@ -218,6 +218,14 @@ const HARNESS = [
   // `stampWitnessReport`, and replaced the leg that reported itself a skip with three legs that measure the
   // stored industry's consumption. Listed here so its register row is written from the downloaded artifact.
   "adm006-industry-tab-v26",
+  // HS-011 (line 3, witness governance): the CB-15 pair. Both were in the boot pin and the unregistered pin at the
+  // same time - `|| "http://127.0.0.1:4198"` meant a dispatch polled a port nothing had opened, and no stamp meant a
+  // green local walk still serialised an artifact the verdict step refused with `[status_absent]`. This unit moved
+  // both onto `witness-boot.mjs`, and the first judged runs then read three latent harness defects (a stale
+  // disabled-row expectation and four dead `assert` helper calls) that no local run had ever been able to report.
+  // Listed so their rows are written from the downloaded artifacts, not typed.
+  "report-wizard-v26",
+  "report-organizations-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 

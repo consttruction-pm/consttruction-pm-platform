@@ -119,9 +119,13 @@ HARNESS_SUFFIX = "-v26.mjs"
 #   * `portfolio-v26` - no report JSON; the harness log raises: Error: PREVIEW_DID_NOT_START: fetch failed;
 #   * `localization-rtl-v26` - left this pin in HS-005b: it boots through `witness-boot.mjs` now (#2726), was
 #     witnessed on CI run 51141562646, and its row is scored from that artifact rather than typed.
-#   * `publish-layouts-v26`, `remote-exchange-v26`, `report-organizations-v26`, `report-wizard-v26`
-#     - dispatched, but no artifact was retained yet when this comment was written; the pin keeps them so
-#     the register cannot claim a run it has not read.
+#   * `publish-layouts-v26`, `remote-exchange-v26` - dispatched, but no artifact was retained yet when this
+#     comment was written; the pin keeps them so the register cannot claim a run it has not read.
+#   * `report-organizations-v26`, `report-wizard-v26` - left this pin in HS-011: both were converted onto
+#     `witness-boot.mjs`, both were then witnessed on CI (wizard 51260815813 on `9db9492b8`, 9/0; organizations
+#     51265905565 on `2d74d8eb6`, 13/0), and their rows are scored from those artifacts by
+#     `scenario-register-row-sync.mjs` rather than typed - the route `localization-rtl-v26` and
+#     `adm006-industry-tab-v26` took above.
 #   * admin-time-abbreviations-v26, comparisons-window-v26,
 #     schedule-population-v26 - not dispatched, because they are already booked below as writing their
 #     evidence outside the directory the verdict step reads; a dispatch would spend CI minutes to learn
