@@ -998,8 +998,10 @@ test("the notebook tab renders the stored rows in the two columns Help prints", 
   assert.match(html, /<th>Description<\/th>/);
   assert.match(html, /data-notebook-row="note-1"/);
   assert.match(html, /Crane inspection: http:\/\/intranet\/inspection\/2026/);
-  // The double-click gesture of printed p. 4 reaches a URL in a colleague's note.
+  // The double-click gesture of printed p. 4 reaches a URL in a colleague's note; the read-only half
+  // keeps its own marker, and never picks up the edit-mode one.
   assert.match(html, /<span data-website-text>/);
+  assert.doesNotMatch(html, /data-website-field/);
   // The storage stamps the row carries, not a browser's memory of who typed it.
   assert.match(html, /preview-admin · 2026-10-05T09:12:00Z · r2 · edited/);
   assert.match(html, /preview-planner · 2026-10-05T09:12:00Z · r1/);
@@ -1022,6 +1024,10 @@ test("a writer gets the printed Add, Modify and Delete gestures on the stored ro
   assert.match(html, /data-details-form="notebook-modify"/);
   assert.match(html, /<select name="topic:note-1"/);
   assert.match(html, /<input name="body:note-1" type="text" value="Crane inspection/);
+  // Help's second sentence is about a field in edit mode, and `websiteTargetAt` only ever looks for
+  // `data-website-field` there (24738-24739). Without this attribute the row is the one surface whose
+  // typed URL has neither Launch nor Copy, which is what ADM-005c closes.
+  assert.match(html, /<input name="body:note-1"[^>]*data-website-field[^>]*>/);
   assert.match(html, /data-notebook-delete="note-1" data-notebook-revision="2"/);
   assert.match(html, /data-details-form="notebook"/);
   assert.match(html, /<select[^>]*name="topicCode"/);
