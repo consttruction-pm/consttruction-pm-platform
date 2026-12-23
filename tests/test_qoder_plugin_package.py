@@ -229,7 +229,15 @@ class TestTheDeclaredLaunchSpeaksStdio:
             except subprocess.TimeoutExpired:  # pragma: no cover - the child is pipe-driven
                 child.kill()
             note = (child.stderr.read() or b"").decode("utf-8", "replace")
-        assert "capabilities registered" in note, note
+        # The shipped launch never composed the platform, and the note it used to write is
+        # the proof. Before the identity surface, an anonymous ``tools/list`` built the
+        # whole 501-module gateway to answer a refusal, so this line appeared on every
+        # launch; now the refusal is answered from the identity bundle and a caller that
+        # never proved itself never pays for the registry. The positive half - that a
+        # caller which does compose the gateway still says so on stderr - is pinned by
+        # ``TestTheConnectorBootsOnAnEmptyEnvironment``.
+        assert "capabilities registered" not in note, note
+        assert note.strip() == "", f"the anonymous launch wrote to stderr: {note!r}"
 
 
 class TestTheMCPDeclarationLaunchesSomething:
