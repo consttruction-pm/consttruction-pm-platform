@@ -2073,14 +2073,18 @@ the docs: the code commit `171e5445b` (**6** paths,
   452 before this slice, and the whole file passes: `486 passed in 745.88s`). Persian, German, Spanish, Russian
   and Chinese reach the write far enough to be asked for its eight fields in the user's own language; English,
   Turkish, French and Hindi do not, because `risk` is itself an `analyze` cue so `risk.identify` scores the same
-  27 as `risk.create` and the tie is settled by which candidate can run (`resolver.py:812-835`) — the read needs
+  27 as `risk.create` and the tie is settled by which candidate can run (`resolver.py:812-865`, where the
+  runnability rule now sits at `:855-865` behind the supplied-slot step) — the read needs
   nothing and the write needs eight, so the read wins as the single runnable leader. Arabic is the tenth and
   answers neither way: `RISK_CREATE_OUTCOMES["ar"]` is `AMBIGUOUS`, so the engine offers a choice where the other
   four offer a read, and no fields are asked for there either. Nine of the ten update
   sentences say *close*, and no vocabulary in this engine maps *close* to `update`. Both halves are gap 13 of
   `ASSISTANT_TOOL_REGISTRY.md`, and the repair — a parameter-satisfaction rule in the tie-break — is deliberately
   not attempted in this slice because the same tie-break is what the `cost.read`, `schedule.*` and progress
-  routing tests lean on. What the writes do move, they move correctly: "show the risk register" used to resolve
+  routing tests lean on. (Measured against that reason in the gap-13 record at the end of this document: the
+  parameter-satisfaction step moved one routing outcome out of 486 legs — both English create legs, one sentence —
+  and one mutant arm, and `cost.read`, `schedule.*` and progress all kept
+  their answers. English reached the write on 2026-12-23.) What the writes do move, they move correctly: "show the risk register" used to resolve
   `schedule.health_summary` outright and now asks between three, and "change the response owner of RK-CRANE"
   grows from two options to three with `/risk.update` among them.
 - A vocabulary row was mounted, measured, and removed. `tool_signature` already appends
@@ -2194,7 +2198,7 @@ the docs: the code commit `171e5445b` (**6** paths,
   of one historical moved-*from* coordinate and two of another, each verified against its moved-*to* line:
   `ai_action_data_date_tools.py:275` → `:289`, `cost_api.py:519` → `:521`), plus **39** anchor expectations
   that assert the cited line actually holds the text the prose claims (`lexicon.py:941`,
-  `qoder_capability_registration.py:194`, `resolver.py:828`, `risk_api.py:173` and the rest), printing
+  `qoder_capability_registration.py:194`, `resolver.py:855`, `risk_api.py:173` and the rest), printing
   `anchors 27 mismatch 0`. Its own negative control shifts every read one line early and turns 5 hits into **42**,
   so the zero is a comparison rather than a silent pass. Both instruments ran again after the merge with the four
   routes coordinates added to the expectation set (**27 → 30 → 39**), and both still print a zero they earned:
@@ -2469,3 +2473,74 @@ the docs: the code commit `171e5445b` (**6** paths,
 - Remaining for this line: **≈1.5** working days, the 3.0 above less this unit's 1.5: gap 13's tie-break
   ≈0.75, expense writes ≈0.5 (unconditional, ruling (3)'s seam measured), and one live Qoder session ≈0.25
   to move `risk.*` from `WIRED_WRITE` to `LIVE_VERIFIED`. The decision pair is spent.
+
+## Delivery record — the gap-13 supplied-slot tie-break (2026-12-23)
+
+- Branch `feat/ai-assistant-gap13-tiebreak-2026-12-23`, one module and one test file:
+  `src/construction_pm/intelligence/language/resolver.py` (+37/−10) and
+  `tests/test_intelligence_language_engine.py` (+135/−28). No vocabulary row, no lexicon edit, no
+  registry table: the unit is the tie-break step inside `resolve_request` and the legs that hold it.
+  Files touched:
+  `AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md`, `PRODUCTION_VERCEL.md`, `ASSISTANT_TOOL_REGISTRY.md`,
+  `resolver.py`, `test_intelligence_language_engine.py`.
+- The step, in one line: when the intent scores leave two or more commands inside
+  `AMBIGUITY_MARGIN` (`resolver.py:46`, `AMBIGUITY_MARGIN: Final[int] = 2`) and none of them is a
+  clear winner, the candidate whose **own required slots the sentence fills** is the command the
+  engine asks about — but only when that maximum is exact, unique, and the candidate still has gaps
+  (`resolver.py:840-853`). A tie may be answered with a question, never with a run; the runnability
+  rule that was the only tie-break before still stands underneath it (`resolver.py:855-865`).
+- Measured on the 20 risk sentences (22 live ids + 5 risk = 27, the fixture the family's legs use):
+  exactly one of twenty flips, `CREATE en` from `resolved risk.identify` to
+  `clarification MISSING_PARAMETERS` naming `risk.create`, and the update half is unchanged, English
+  included (`update risk RK-CRANE impact to 4` stays `AMBIGUOUS` between `/risk.identify` and
+  `/risk.update`).
+- Why the gaps-only limit is in the rule and not a nicety. The unit first shipped the step with a
+  different guard — ask the candidate's own `validate_payload` whether it accepts what the sentence
+  handed it — which produced the same suite figures (`3 failed, 483 passed in 654.60s`) and the same
+  census, and was still unsafe: "update risk RK-CRANE impact to 4 revision 2" ties `/risk.update`
+  with `/risk.identify`, fills both of the write's slots with the two numbers **transposed**, and the
+  validator accepts it, because all it can see is that a patch exists. Printed from the mutant with
+  the limit lifted, `/risk.update` resolved with:
+  `{'risk_id': 'RK-CRANE', 'expected_revision': 4, 'impact': 2}`
+  Under the shipped rule the same sentence answers `AMBIGUOUS`, and so does the one the first guard
+  was written for.
+- Blast radius, read with the tests untouched so the number means what it says:
+  **3 failed, 483 passed of 486 in 477.95s**. Two of the three legs are this gap closing
+  (`test_the_create_write_is_the_command_the_register_asks_for[en]`,
+  `test_an_english_shaped_create_sentence_answers_the_analyze_read[en]`); the third is one arm of a
+  schedule-difference mutant, where fa and ar used to answer `schedule.health_summary` with the
+  concept unpublished and now ask `evm.summary` for `currency` and `data_date` — same mutant, same
+  nine red ids, a question where a silently wrong command used to be. The published grid and the
+  hint-row arm are byte-for-byte the same ten rows before and after, so nothing that answers cleanly
+  today answers differently. `cost.read`, `schedule.*`, the progress routing, the Turkish accusative
+  and the decision lexicon legs all kept their answers, which is the reason gap 13 could be attempted
+  where the risk slice declined it.
+- Tests: the create table now reads six languages to the write, three to the analyze read, Arabic
+  asking (`RISK_CREATE_OUTCOMES`); the witness leg is retargeted to the three that still lose the tie
+  and renamed `test_a_create_sentence_that_names_no_id_still_answers_the_analyze_read`; three legs
+  added — `test_the_id_the_sentence_names_is_the_command_it_is_asked_about` (the outcome, and that
+  `command is None`), `test_it_is_the_slot_rule_that_moves_english_and_not_the_wording` (the replaced
+  rule run over the same sentence: `runnable` still holds exactly `risk.identify`, `filled` is
+  `{"risk.create": 1, "risk.identify": 0}`), and
+  `test_a_tie_the_slots_cannot_settle_is_never_answered_with_a_mutation` (three sentences, the options
+  pinned in score order, plus the shared-maximum case where three updates each fill one slot with the
+  same token and the rule says nothing). The file goes from 486 legs to 488: three added, and the
+  retargeted witness leg dropping from four languages to three. Whole file: **488 passed in 598.88s**.
+- Instruments: the citation sweep over the four delivery documents carries 68 slice-specific
+  text expectations, 14 of them on `resolver.py` lines, and prints
+  `checked 382 bad 5; anchors 68 mismatch 0` — read with this record in the document, the 5 being the
+  same historical blank-line citations the two records above carried — with the `CUBI_CITE_SHIFT=1`
+  control at `bad 57`. The anchor sweep over Tables D/E prints `checked 69 drift 0`,
+  empty on both sides: no Table row moved under this unit, so the floor stays at 69. Each suite
+  that routes through `resolve_request`, or through a document this unit re-pins, ran on this tree
+  one at a time (legs in seconds):
+  `test_ai_action_schedule_tools` 52 in 72.96s; `test_ai_action_decision_tools` 34 in 67.54s;
+  `test_ai_action_risk_tools` 55 in 64.32s; `test_ai_action_activity_read_tools` 59 in 18.03s;
+  `test_intelligence_footprint_offline` 20 in 104.06s; `test_intelligence_authorization_bypass`
+  53 in 154.98s; `test_ai_assistant_orchestration` 18 in 12.15s;
+  `test_preview_ai_assistant_turn` 7 in 126.78s; `test_ai_action_tool_registry` 8 in 20.66s;
+  `architecture` 104 in 207.90s.
+- Remaining for this line: **≈0.75** working days — expense writes ≈0.5 (unconditional now that the
+  decision seam is measured) and one live Qoder session ≈0.25 to move `risk.*` from `WIRED_WRITE` to
+  `LIVE_VERIFIED`. Gap 13's create half is spent; its Turkish/French/Hindi half and the *close* verb
+  stay open in `ACTION_TERMS`, and gap 16 is untouched by this unit.
