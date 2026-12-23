@@ -26,6 +26,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
+import { gunzipSync } from "node:zlib";
 import { commandContractError, driverCommands, sourceToolContract } from "./assistant-contract.mjs";
 
 const webRoot = fileURLToPath(new URL("..", import.meta.url));
@@ -1356,3 +1357,193 @@ test("the leaked-const scan reads the shape it was written for", () => {
   if (!rails.includes("length === ${painted}")) throw new Error("the Reset All assert no longer interpolates its count");
   if (leakedNodeCounts(rails).length !== 0) throw new Error("the shipped rails harness must read clean");
 });
+
+/* ------------------------------------------------------------------ *
+ * Row 93 - the Users window's assignment surface: Add, the Global Profile select, the Project Access
+ * Assign panel and its Remove buttons, walked in Chromium by `e2e/users-profile-assign-v26.mjs` and driven one
+ * layer lower by `tests/test_users_profile_assign_v26.py`. The same four things can move underneath those two
+ * files without a red check, and here they matter more than in row 92 because the browser half depends on
+ * notices written as prose: the attributes the driver selects, the codes it compares, the sentences it matches,
+ * and the two structural facts the row books as findings - that the panel arms a project profile by itself, and
+ * that the tab's element rows come back ordered by obs_id rather than in assignment order.
+ * ------------------------------------------------------------------ */
+
+const assignWitnessPath = join(webRoot, "e2e", "users-profile-assign-v26.mjs");
+const assignWitness = readFileSync(assignWitnessPath, "utf8");
+const assignPythonPath = join(repoRoot, "tests", "test_users_profile_assign_v26.py");
+const assignPython = readFileSync(assignPythonPath, "utf8");
+const userDirectoryPath = join(repoRoot, "src", "construction_pm", "user_directory.py");
+const userDirectorySource = readFileSync(userDirectoryPath, "utf8");
+
+/** Row 93 states a refusal three ways: `body["code"] == X`, an `_error(x) == {"code": X, ...}` literal, and
+ *  the driver's `answer.code === X`. The shared row-92 helper covers two of them and this one the third. */
+function assignedCodes(...sources) {
+  const shapes = [
+    /\["code"\]\s*==\s*"([A-Z][A-Z0-9_]+)"/g,
+    /"code":\s*"([A-Z][A-Z0-9_]+)"/g,
+    /\bcode\s*===\s*"([A-Z][A-Z0-9_]+)"/g,
+  ];
+  const found = new Set();
+  for (const source of sources) {
+    for (const shape of shapes) for (const match of source.matchAll(shape)) found.add(match[1]);
+  }
+  return [...found].sort();
+}
+
+test("row 93's assign witness only selects attributes the served Users tab assigns", () => {
+  const used = witnessAttributes(assignWitness);
+  if (used.length < 14) throw new Error(`attribute scan looks broken: ${used.length} attributes`);
+  const dead = used.filter((item) => !deleteLiveAttrs.has(item.attr));
+  if (dead.length) {
+    throw new Error(
+      `${dead.length} assign-witness selector(s) match no data-attribute in the served tree:\n` +
+        dead.map((d) => `  e2e/users-profile-assign-v26.mjs:${d.line}  [data-${d.attr}]  ${d.text}`).join("\n"),
+    );
+  }
+  // The shapes that make this an assignment surface. Lose one and a scenario silently asserts nothing.
+  for (const attr of ["admin-user-list", "admin-user-form", "admin-access-assign-panel",
+    "admin-access-element", "admin-access-remove", "admin-access-summary", "admin-user-delete"]) {
+    if (!used.some((item) => item.attr === attr)) {
+      throw new Error(`the assign witness no longer names [data-${attr}], so this test would pass on nothing`);
+    }
+  }
+  // Negative control, run against the real text in memory: the scan must notice a selector the tab has never
+  // defined, or the parity above is a list that can never fail.
+  const mutated = assignWitness.replace('"[data-admin-access-assign]"', '"[data-admin-access-grant]"');
+  if (mutated === assignWitness) throw new Error("the assign-button mutation control no longer matches the driver");
+  const invented = witnessAttributes(mutated)
+    .some((item) => item.attr === "admin-access-grant" && !deleteLiveAttrs.has(item.attr));
+  if (!invented) throw new Error("the attribute scan does not notice a selector the tab has never defined");
+});
+
+test("row 93's instruments compare only codes the shipped directory services still publish", () => {
+  const corpus = [
+    profilesSource,
+    userDirectorySource,
+    readFileSync(join(repoRoot, "src", "construction_pm", "administration_api.py"), "utf8"),
+  ].join("\n");
+  const codes = assignedCodes(assignWitness, assignPython);
+  if (codes.length < 6) throw new Error(`code scan looks broken: ${JSON.stringify(codes)}`);
+  const absent = codes.filter((code) => !corpus.includes(code));
+  if (absent.length) {
+    throw new Error(
+      `the row-93 instruments compare codes the shipped sources do not publish: ${JSON.stringify(absent)}\n` +
+        "  (checked in security_profiles.py, user_directory.py, administration_api.py)",
+    );
+  }
+  // Each of these carries a booked finding or limit of the row, not an incidental assertion.
+  for (const must of ["SUPERUSER_PROFILE_REQUIRES_OWNER", "ADMIN_SUPERUSER_MAINTENANCE_RESTRICTED",
+    "PROFILE_SCOPE_MISMATCH", "OBS_ELEMENT_NOT_FOUND", "USER_RESOURCE_NODES_LIMIT", "USER_NOT_FOUND"]) {
+    if (!codes.includes(must)) throw new Error(`row 93 stopped asserting ${must}, which its limits depend on`);
+  }
+});
+
+test("the sentences and selects row 93's driver depends on are still the Users tab's own", () => {
+  // Each entry is the sentence the tab prints and the words the walk waits for. A reworded notice fails a
+  // scenario inside headless Chrome; failing here is the whole reason this file exists.
+  const pins = [
+    ["Project profile assigned to the OBS element (p. 77).", "Project profile assigned"],
+    ["Project access for that OBS element was removed (p. 75).", "was removed"],
+    ["No project access row is assigned (p. 78).", "p. 78"],
+    ["Only an Admin Superuser can apply the Admin Superuser profile (p. 60).", "Only an Admin Superuser can apply"],
+    ["Select up to five resource nodes for this user (p. 59).", "up to five resource nodes"],
+    ["Assign this OBS element with the selected profile (p. 59, step 5).", "p. 59, step 5"],
+    ["A login name is 1-255 characters and cannot contain spaces (p. 59).", "login name is 1-255 characters"],
+    ["The two passwords do not match (p. 73).", "do not match"],
+  ];
+  for (const [sentence, stem] of pins) {
+    if (!adminPanelSource.includes(sentence)) {
+      throw new Error(`the Users tab no longer prints ${JSON.stringify(sentence)}`);
+    }
+    if (!assignWitness.includes(stem)) {
+      throw new Error(`the assign witness no longer matches ${JSON.stringify(stem)}, so the pin is decorative`);
+    }
+  }
+  // The two selects the walk drives by name, and the field lengths the client refuses inside them.
+  for (const select of ["admin-project-access-profile", "admin-user-profile", "admin-user-nodes",
+    "admin-user-resource-mode"]) {
+    if (!adminPanelSource.includes(`name="${select}"`)) {
+      throw new Error(`the Users tab no longer renders a control named ${select}`);
+    }
+    if (!assignWitness.includes(select)) {
+      throw new Error(`the assign witness stopped driving ${select}, which the pin above cannot see for it`);
+    }
+  }
+  const login = /name="admin-user-login"[^>]*maxlength="(\d+)"/.exec(adminPanelSource.replace(/\r\n/g, "\n"));
+  if (!login) throw new Error("the login field no longer declares its own maxlength");
+  if (login[1] !== "255") throw new Error(`the login cap moved to ${login[1]}, which row 93 books as client-only`);
+  if (!assignWitness.includes("admin-user-login")) {
+    throw new Error("the assign witness no longer types the login field this cap belongs to");
+  }
+  // The element name scenario 05 reads off the painted row, still the seeded element's own words.
+  const elementName = /ELEMENT_NAME = "([^"]+)"/.exec(assignPython);
+  if (!elementName) throw new Error("the python witness no longer names the seeded element it asserts");
+  if (!assignWitness.includes(elementName[1])) {
+    throw new Error("the assign witness stopped matching the element name the python half booked");
+  }
+});
+
+test("row 93's two measured findings still belong to the sources that decide them", () => {
+  // Finding one: the Assign panel is armed before the operator names a profile. workspace-administration.ts
+  // fills assignProfileId from the default project profile when the access read resolves, so scenario 04 reads
+  // one selected option and 24 clickable elements. Remove the fill and the walk's opening claim is a lie.
+  const fill = /if \(!state\.assignProfileId\) \{[\s\S]{0,220}?\bprofileId\b/.exec(adminPanelSource.replace(/\r\n/g, "\n"));
+  if (!fill) throw new Error("the Assign panel no longer arms a project profile by itself");
+  if (!/isDefault/.test(fill[0])) {
+    throw new Error("the pre-selected profile is no longer the default one, so scenario 04 measures a different rule");
+  }
+  // Finding two: element rows come back ordered by obs_id, not in assignment order, which is why the panel
+  // paints CONST before ENG although ENG was assigned first (scenario 06).
+  if (!/ORDER BY obs_id/.test(profilesSource)) {
+    throw new Error("the assignment query no longer orders by obs_id, so row 93's alphabetical finding is stale");
+  }
+  if (!assignPython.includes("ORDER BY obs_id") && !assignPython.includes("alphabetical")) {
+    throw new Error("the python witness stopped naming the order its row assertions depend on");
+  }
+  // The ids the whole row is keyed on, each still the built-in or seeded row the instruments read it as.
+  const ids = {};
+  for (const name of ["SUPERUSER", "PROJECT_READ_ONLY", "GLOBAL_DEFAULT", "ENG", "CONST", "SEALED"]) {
+    const declared = new RegExp(`const ${name} = "([^"]+)"`).exec(assignWitness);
+    if (!declared) throw new Error(`the assign witness no longer declares ${name}`);
+    ids[name] = declared[1];
+  }
+  for (const name of ["PROJECT_SUPERUSER", "PORTFOLIO", "PROJECT"]) {
+    const declared = new RegExp(`^${name} = "([^"]+)"`, "m").exec(assignPython);
+    if (!declared) throw new Error(`the python witness no longer declares ${name}`);
+    ids[name] = declared[1];
+  }
+  if (ids.SEALED !== ids.PROJECT) throw new Error("the two instruments open different projects");
+  if (!profilesSource.includes(`SUPERUSER_GLOBAL_PROFILE_ID = "${ids.SUPERUSER}"`)) {
+    throw new Error(`${ids.SUPERUSER} is no longer the built-in Admin Superuser profile the guard matches`);
+  }
+  if (!profilesSource.includes(`"${ids.PROJECT_SUPERUSER}"`)) {
+    throw new Error(`${ids.PROJECT_SUPERUSER} left the seeded profiles, so D-48 has nothing to decide`);
+  }
+  if (!profilesSource.includes(`"${ids.PORTFOLIO}"`)) {
+    throw new Error(`${ids.PORTFOLIO} is no longer a seeded profile, so the scope-mismatch leg proves nothing`);
+  }
+  // The 24 elements the Assign panel lists are not written anywhere in the sources as text: they arrive with
+  // the gzipped reference bundle. Both instruments count them, so the bundle is decompressed and read here.
+  const bundle = gunzipSync(
+    readFileSync(join(repoRoot, "src", "construction_pm", "importing", "data", "cubi_reference_projects.v1.json.gz")),
+  ).toString("utf8");
+  const seededElements = new Set(bundle.match(/CUBI-REF-00[0-9]-OBS-[A-Z]+/g) ?? []);
+  if (seededElements.size !== 24) {
+    throw new Error(`the reference bundle now carries ${seededElements.size} OBS elements, not the 24 both instruments count`);
+  }
+  for (const element of [ids.ENG, ids.CONST]) {
+    if (!seededElements.has(element)) throw new Error(`${element} is no longer a seeded OBS element`);
+  }
+  // The cap scenario 09 types past, published by the directory rather than by the page.
+  if (!userDirectorySource.includes("RESOURCE_NODE_MAX = 5")) {
+    throw new Error("the served five-node cap is no longer five, which scenario 09's refusal asserts");
+  }
+  // Negative control: a driver pointed at an element the seed never had must fail here, not in CI.
+  const drifted = assignWitness.replace(`const ENG = "${ids.ENG}"`, 'const ENG = "CUBI-REF-999-OBS-NOPE"');
+  if (drifted === assignWitness) throw new Error("the element mutation control no longer matches the driver");
+  const driftedId = /const ENG = "([^"]+)"/.exec(drifted)[1];
+  if (seededElements.has(driftedId)) {
+    throw new Error("the element guard does not notice a driver pointed at an element the seed does not have");
+  }
+});
+
