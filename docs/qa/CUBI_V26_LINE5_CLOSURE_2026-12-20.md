@@ -944,6 +944,15 @@ asked `localStorage` for the bare `cubi:workspace-toolbars:v2`, which is only th
 `typecheck (apps/web)` legs red on the same head, which is what made it cheap to find. The instrument earned its keep:
 the guard wrote the failure, and the fixed block keeps the eight records on the lines the ledger cites.
 
+Run 51230908192 on `1c607d952` then got two records further - `scenarios=40 pass=39 fail=1`, the flyout list and the
+three-way tick equality GREEN - and died at toolbar-rails-v26.mjs:1586 with `Cannot read properties of undefined
+(reading 'length')`. Third defect, again mine: my rail-delta loop read an identifier named `painted`, which the
+first-run scenario at :408 declares as a *number*, so `painted[rail]` was undefined. A scan of the block for
+identifiers read from an outer scope and not declared inside it now names exactly one such use, and it is gone: the
+before-state is the block's own `railSets`. The gate on that head is the same as before - `node --check`, 38/38 in
+`harness-selectors.test.mjs`, 1834 lines and 46 `record(` sites, the eight records still on :1519, :1551, :1589,
+:1608, :1629, :1665, :1720 and :1770.
+
 The ledger work for the same head: +82 lines in workspace-desktop-shell.ts moved every cited line below them, so 121
 path:line cites across the sixteen line-5 rows of `help-topic-verdicts.tsv` were re-pinned from the `git diff -U0`
 hunk map and content-checked against the working tree - each cited range must still be findable, line for line, at

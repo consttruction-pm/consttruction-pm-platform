@@ -1583,8 +1583,8 @@ async function main() {
     assert(railOf(hiddenPaint, target.id) === null, `${target.id} is still painted on the ${railOf(hiddenPaint, target.id)} rail after the flyout hid it`);
     assert(hiddenDoc.families?.find((family) => family.id === target.id)?.visible === false, `${target.id} is off the rail while the document still says it is displayed`);
     for (const rail of ["left", "right", "dock"]) {
-      const delta = hiddenPaint[rail].length - painted[rail].length;
-      assert(delta === (rail === targetRail ? -1 : 0), `hiding ${target.id} moved the ${rail} rail by ${delta}: ${JSON.stringify({ before: painted, after: hiddenPaint })}`);
+      const delta = hiddenPaint[rail].length - railSets[rail].length;
+      assert(delta === (rail === targetRail ? -1 : 0), `hiding ${target.id} moved the ${rail} rail by ${delta}: ${JSON.stringify({ before: railSets, after: hiddenPaint })}`);
     }
     record("picking a toolbar in the flyout takes it off its rail, closes the menu and writes the document", {
       toolbar: target.id,
