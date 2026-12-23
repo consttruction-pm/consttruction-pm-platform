@@ -36,6 +36,10 @@ mkdirSync(evidenceDir, { recursive: true });
 const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
+// Scenario 15 needs the request log, not just the render: the row's clause is that grouping is
+// presentation-only, and the only way to show a group/sort plan never reaches a schedule input is
+// to name every non-GET the run issued. Same shape as activity-wbs-collapse-v26.mjs's recorder.
+const writeRequests = [];
 const scenarios = [];
 const screenshots = [];
 
@@ -486,6 +490,74 @@ function expectedByLevels(facts, ids, levels) {
 }
 
 
+/**
+ * One activity created without an Activity Code. The create form carries no code control (the
+ * twelve controls are pinned by tests/test_res006_primary_resource_decisions.py), so a row added
+ * through the served API is the corpus-shaped blank, and grouping by Activity Code has to put it
+ * in the "No value" band. Returns the served revision it wrote against.
+ */
+async function createCodelessActivity(page, activityId) {
+  return page.evaluate(`(async () => {
+    const scopeResponse = await fetch("/api/projects/${PROJECT_ID}/p6/formula-columns");
+    const scope = await scopeResponse.json();
+    const headers = {
+      "content-type": "application/json",
+      "X-Tenant-Id": scope.scope.tenant_id,
+      "X-Project-Id": "${PROJECT_ID}",
+      "X-Project-Revision": String(scope.scope.project_revision),
+    };
+    const response = await fetch("/api/projects/${PROJECT_ID}/p6/activities", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        contract_version: "p6-activity-master-api.v1",
+        activity_id: ${JSON.stringify(activityId)},
+        name: "Witness blank-code row",
+        duration_value: "2",
+        duration_unit: "working-day",
+        wbs_id: "WBS-RPS-PM",
+        activity_type: "Task Dependent",
+        status: "Not Started",
+        status_code: "Active",
+        percent_complete_type: "DURATION",
+        leveling_priority: "Normal",
+      }),
+    });
+    let body = null;
+    try { body = await response.json(); } catch (error) { body = null; }
+    return { status: response.status, code: body?.code ?? body?.error ?? null, revision: scope.scope.project_revision };
+  })()`, { awaitPromise: true });
+}
+
+/** The schedule inputs the row says grouping must never touch, as the server holds them. */
+async function scheduleFingerprint(page) {
+  return page.evaluate(`(async () => {
+    const scopeResponse = await fetch("/api/projects/${PROJECT_ID}/p6/formula-columns");
+    const scope = await scopeResponse.json();
+    const response = await fetch("/api/v2/workspace/control-room/read", {
+      headers: {
+        "X-Tenant-Id": scope.scope.tenant_id,
+        "X-Project-Id": "${PROJECT_ID}",
+        "X-Project-Revision": String(scope.scope.project_revision),
+      },
+    });
+    const payload = await response.json();
+    const activities = (payload?.workspace?.activities ?? []).map((activity) => {
+      const cells = activity.cells ?? {};
+      return [
+        activity.id,
+        cells["activity.status"] ?? "",
+        cells["activity.early_start"] ?? "",
+        cells["activity.early_finish"] ?? "",
+        cells["activity.total_float"] ?? "",
+        cells["activity.remaining_duration"] ?? "",
+        cells["activity.percent_complete"] ?? "",
+      ].join("~");
+    }).sort();
+    return { status: response.status, rows: activities.join("|"), revision: scope.scope.project_revision };
+  })()`, { awaitPromise: true });
+}
+
 async function main() {
   // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
   // witnesses nothing at all. When the variable is set, this stays the attach path it always was.
@@ -506,6 +578,12 @@ async function main() {
   page.cdp.on("Network.responseReceived", (params) => {
     const url = params.response?.url ?? "";
     if (url.includes("/api/") && params.response.status >= 500) apiFailures.push({ status: params.response.status, url });
+  });
+  page.cdp.on("Network.requestWillBeSent", (params) => {
+    const method = params.request?.method ?? "GET";
+    const url = params.request?.url ?? "";
+    if (method === "GET" || method === "HEAD" || !url.includes("/api/")) return;
+    writeRequests.push({ method, url });
   });
 
   const report = {
@@ -1211,6 +1289,191 @@ async function main() {
       assert(state.ganttIds.join(",") === state.ids.join(","), "the Gantt order differs in the RTL cell");
       await capture(page, "13-three-level-fa-rtl-1440");
       return { bands: state.fieldBands.length, rows: state.ids.length, overflow: state.overflow };
+    });
+
+    await scenario("14", "each of the five activity fields forms value bands with derived rollups, and a blank band sorts last where the projection can make one", async () => {
+      await setLanguage(page, "en");
+      await setViewport(page, 1366, 768);
+      const created = await createCodelessActivity(page, "A900");
+      assert(
+        created.status === 200 || created.status === 201,
+        `creating a code-less activity returned ${created.status} (${created.code})`,
+      );
+      let facts = await readWorkspace(page);
+      for (let attempt = 0; attempt < 20 && !facts.activities.some((row) => row.id === "A900"); attempt += 1) {
+        await sleep(500);
+        facts = await readWorkspace(page);
+      }
+      assert(facts.activities.some((row) => row.id === "A900"), "the code-less activity never reached the workspace read");
+      // The create is a raw POST, so the page still renders the fourteen rows it booted with. A
+      // reload is what carries the new activity into the grid; the derivation is re-read after it
+      // so the DOM and the projection it is scored against are the same snapshot.
+      await page.reload("#cp-activity-grid tbody tr[data-activity-id]", "reload after the code-less create");
+      await sleep(1300);
+      facts = await readWorkspace(page);
+      const total = facts.activities.length;
+      assert(facts.activities.some((row) => row.id === "A900"), "the reload lost the code-less activity");
+      const booted = await tableState(page);
+      assert(booted.ids.includes("A900"), `the reloaded grid shows ${booted.ids.length} rows and none of them is A900`);
+
+      const perField = [];
+      for (const fieldId of ["activity_status", "activity_type", "is_critical", "activity_code", "total_float"]) {
+        await openGroupSort(page);
+        await setSelect(page, "group.field.0", fieldId);
+        await setSelect(page, "group.direction.0", "asc");
+        await setSelect(page, "group.field.1", "");
+        await setSelect(page, "sort.field.0", "activity.name");
+        await setSelect(page, "sort.direction.0", "asc");
+        await setSelect(page, "sort.field.1", "");
+        await submitOk(page);
+        const expected = expectedFieldBands(facts.activities, fieldId, "asc");
+        const state = await tableState(page);
+        const bands = renderedFieldBands(state, fieldId);
+        assert(
+          bands.length === expected.length,
+          `${fieldId}: rendered ${bands.length} bands (${bands.map((band) => band.label).join("|")}), derived ${expected.length} (${expected.map((band) => band.label).join("|")})`,
+        );
+        assert(
+          bands.map((band) => band.label).join("|") === expected.map((band) => band.label).join("|"),
+          `${fieldId}: band order is ${bands.map((band) => band.label).join("|")} vs ${expected.map((band) => band.label).join("|")}`,
+        );
+        assert(
+          bands.map((band) => band.count).join(",") === expected.map((band) => band.count).join(","),
+          `${fieldId}: derived rollups are ${bands.map((band) => band.count).join(",")} vs ${expected.map((band) => band.count).join(",")}`,
+        );
+        assert(
+          bands.every((band) => Number.isFinite(band.count) && band.count > 0),
+          `${fieldId}: a band renders without a member count`,
+        );
+        assert(
+          bands.reduce((sum, band) => sum + band.count, 0) === total,
+          `${fieldId}: rollups cover ${bands.reduce((sum, band) => sum + band.count, 0)} of ${total} activities`,
+        );
+        assert(state.ids.length === total, `${fieldId}: the table shows ${state.ids.length} activities for ${total}`);
+        assert(
+          state.ganttIds.join(",") === state.ids.join(","),
+          `${fieldId}: the Gantt row order differs from the banded table`,
+        );
+        const emptyIndexes = expected
+          .map((band, index) => (band.key === "e:" ? index : -1))
+          .filter((index) => index >= 0);
+        assert(
+          emptyIndexes.every((index) => index === expected.length - 1),
+          `${fieldId}: the No value band sits at ${emptyIndexes.join(",")} of ${expected.length} bands`,
+        );
+        assert(
+          emptyIndexes.length === 0 || bands[emptyIndexes[0]]?.label === "No value",
+          `${fieldId}: the last band is ${bands[emptyIndexes[0]]?.label}, not the blank-value label`,
+        );
+        perField.push({
+          fieldId,
+          bands: bands.length,
+          labels: bands.map((band) => `${band.label}:${band.count}`).join("|"),
+          emptyBands: emptyIndexes.length,
+        });
+        await capture(page, `14-${fieldId}-value-bands-en-1366`);
+      }
+
+      const witnessed = perField.filter((entry) => entry.emptyBands > 0).map((entry) => entry.fieldId);
+      const codeEntry = perField.find((entry) => entry.fieldId === "activity_code");
+      // A finding rather than an expectation, stated where it can be seen: the read model serves
+      // `code = activity_id` (src/construction_pm/backend_p0/workspace_read_provider.py:659), so
+      // there is no such thing as a code-less row in this projection. Activity Code therefore bands
+      // one activity per id, the row created without a code lands under its own id, and Help's
+      // blank-code "No value" band is unreachable for that field. When the read model carries real
+      // codes these three assertions are the ones that fail, and the band is witnessed here instead.
+      assert(codeEntry.bands === total, `Activity Code formed ${codeEntry.bands} bands for ${total} activities: ${codeEntry.labels}`);
+      assert(codeEntry.emptyBands === 0, `Activity Code produced a No value band (${codeEntry.labels}); the read-model stand-in has changed`);
+      assert(codeEntry.labels.split("|").includes("A900:1"), `the created row is missing from the Activity Code bands: ${codeEntry.labels}`);
+      const multiBand = perField.filter((entry) => entry.bands >= 2).map((entry) => entry.fieldId);
+      assert(multiBand.length >= 3, `only ${multiBand.join(",")} formed more than one value band`);
+
+      const saved = await saveLayout(page);
+      await page.reload("#cp-activity-grid tbody tr[data-activity-id]", "reload after the five-field sweep");
+      await sleep(1300);
+      const reloaded = await tableState(page);
+      const last = perField[perField.length - 1];
+      assert(
+        renderedFieldBands(reloaded, last.fieldId).map((band) => `${band.label}:${band.count}`).join("|") === last.labels,
+        `the reload restored ${renderedFieldBands(reloaded, last.fieldId).map((band) => `${band.label}:${band.count}`).join("|")} rather than ${last.labels}`,
+      );
+      return {
+        total,
+        perField,
+        emptyBandFields: witnessed,
+        codeStandIn: "code = activity_id at workspace_read_provider.py:659",
+        multiBand,
+        storedGroup: saved.body?.metadata?.groupSort?.groupLevels,
+      };
+    });
+
+    await scenario("15", "a group and sort plan is presentation-only and writes no schedule input", async () => {
+      await setLanguage(page, "en");
+      const before = await scheduleFingerprint(page);
+      assert(before.status === 200, `the schedule read returned ${before.status}`);
+      writeRequests.length = 0;
+
+      await openGroupSort(page);
+      await setSelect(page, "group.field.0", "wbs");
+      await setSelect(page, "group.direction.0", "asc");
+      await setSelect(page, "group.field.1", "is_critical");
+      await setSelect(page, "group.direction.1", "asc");
+      await setSelect(page, "group.field.2", "activity_status");
+      await setSelect(page, "group.direction.2", "desc");
+      await setSelect(page, "sort.field.0", "activity.early_start");
+      await setSelect(page, "sort.direction.0", "desc");
+      await setSelect(page, "sort.field.1", "");
+      await submitOk(page);
+      const grouped = await tableState(page);
+      assert(grouped.ids.length > 0, "the grouped table lost its rows");
+
+      const during = await scheduleFingerprint(page);
+      assert(
+        during.rows === before.rows,
+        `grouping changed a schedule value: ${during.rows.slice(0, 240)} vs ${before.rows.slice(0, 240)}`,
+      );
+      // POST /api/projects/<id>/open is the handshake every boot of the workspace performs, so it
+      // says nothing about whether a group plan reaches a schedule input. It is named here and
+      // counted in the report rather than folded into the offenders or dropped silently.
+      const isOpenHandshake = (url) => /\/api\/projects\/[^/]+\/open$/.test(url);
+      // The plan is applied to client state and the layout Save is the request that carries it, so the
+      // write log is read after the save; reading it before measured an empty log and passed nothing.
+      const saved = await saveLayout(page);
+      const layoutWrites = writeRequests.filter((item) => item.url.includes("/p6/layouts/"));
+      const handshakes = writeRequests.filter((item) => isOpenHandshake(item.url));
+      const offenders = writeRequests.filter(
+        (item) => !item.url.includes("/p6/layouts/") && !isOpenHandshake(item.url)
+      );
+      assert(
+        offenders.length === 0,
+        `grouping wrote outside the layout store: ${offenders.map((item) => `${item.method} ${item.url}`).join(", ")}`,
+      );
+      assert(layoutWrites.length > 0, "the plan reached the server without a layout write");
+      assert(
+        groupLevelsEqual(saved.body?.metadata?.groupSort?.groupLevels, [
+          { fieldId: "wbs", direction: "asc" },
+          { fieldId: "is_critical", direction: "asc" },
+          { fieldId: "activity_status", direction: "desc" },
+        ]),
+        `the saved plan is ${describeGroupLevels(saved.body?.metadata?.groupSort?.groupLevels)}`,
+      );
+      await page.reload("#cp-activity-grid tbody tr[data-activity-id]", "reload after the presentation-only plan");
+      await sleep(1300);
+      const after = await scheduleFingerprint(page);
+      assert(after.rows === before.rows, "the reload of a grouped layout changed a schedule value");
+      const reloaded = await tableState(page);
+      assert(reloaded.ids.length === grouped.ids.length, `the reload shows ${reloaded.ids.length} activities for ${grouped.ids.length}`);
+      assert(reloaded.ganttIds.join(",") === reloaded.ids.join(","), "the reloaded Gantt order differs from the table");
+      await capture(page, "15-presentation-only-plan-en-1366");
+      return {
+        activities: reloaded.ids.length,
+        layoutWrites: layoutWrites.map((item) => `${item.method} ${item.url.split("/api/")[1] ?? item.url}`),
+        sessionHandshakes: handshakes.map((item) => `${item.method} ${item.url.split("/api/")[1] ?? item.url}`),
+        offenders,
+        revisionBefore: before.revision,
+        revisionAfter: after.revision,
+        unchanged: during.rows === before.rows && after.rows === before.rows,
+      };
     });
 
     log(`\nAll ${scenarios.length} group and sort scenarios passed`);
