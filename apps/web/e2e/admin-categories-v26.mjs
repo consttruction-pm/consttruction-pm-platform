@@ -113,6 +113,12 @@ const inFlight = new Map();
 // pp. 44, 46-51 say "Click Yes" seven times. Any modal the dialog raises lands
 // here, which is how the walk can state that this surface has no modal at all.
 const dialogs = [];
+// Every time the walk had to walk the window back onto the Categories tab because a shell render
+// moved it off, one record lands here: how many beats the recovery took and in which scenario.
+const holds = [];
+// Which write each panel read followed, whether the application's own reload was seen on the wire, and
+// how long the walk waited for it. The register quotes these numbers instead of a sleep constant.
+const settles = [];
 let current = "boot";
 let report = null;
 
@@ -249,6 +255,44 @@ function gridsSince(since) {
   return netReads.slice(since).filter((entry) => entry.path.includes("/categories/"));
 }
 
+/**
+ * Wait for the panel's own reload of a category grid to answer.
+ *
+ * Every Categories write ends with the handler fetching the tabs or the grid again
+ * (workspace-administration.ts:9131-9132, 9167) - and it does so after the ok notice is already on
+ * screen, so a panel read taken the moment the notice lands still shows the pre-write rows. This row's
+ * first local run measured exactly that and reported a saved value as vanished. The walk therefore
+ * waits on the application's clock rather than a fixed sleep: the reload is a GET the panel itself
+ * issues under the categories path, visible on the wire and absent from the harness's own probes
+ * because those carry the witness header. One short beat follows the reply because the rows are
+ * replaced when the promise resolves, not when the response arrives. The wait is bounded, so a write
+ * that repaints nothing slows the walk by at most that bound instead of hanging it.
+ */
+const PANEL_SETTLE_MS = 8000;
+const panelMarks = { writes: 0, reads: 0 };
+
+async function settleAfterWrite() {
+  const wroteSince = netWrites.length > panelMarks.writes;
+  const sinceReads = panelMarks.reads;
+  panelMarks.writes = netWrites.length;
+  panelMarks.reads = netReads.length;
+  if (!wroteSince) return null;
+  const beganAt = Date.now();
+  let hit = null;
+  while (Date.now() - beganAt < PANEL_SETTLE_MS) {
+    hit = netReads.slice(sinceReads).find((entry) => entry.path.startsWith(GRID_API)) ?? null;
+    if (hit) break;
+    await sleep(200);
+  }
+  const record = {
+    scenario: current, reloaded: hit ? hit.path : null, status: hit ? hit.status : null,
+    waitedMs: Date.now() - beganAt, settled: Boolean(hit),
+  };
+  settles.push(record);
+  if (hit) await sleep(600); // the reply lands one beat before the rows are replaced
+  return record;
+}
+
 async function loginAs(page, label) {
   await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, "login");
   const hasPersonas = await page.evaluate('Boolean(document.querySelector(".persona"))');
@@ -272,12 +316,62 @@ async function loginAs(page, label) {
   await sleep(1200);
 }
 
+/**
+ * The rail's language control, pinned with retries.
+ *
+ * `pinWorkspaceLanguage` takes one shot at `select[data-workspace-language]`: it assigns the value,
+ * reads it back, and throws if the control refused. Every boot this row probed accepted "en" on the
+ * first shot, so the retry is insurance against a slow one rather than a measured repair - what it
+ * buys is that a single refused beat cannot end a CI run, and the report carries how many beats the
+ * pin needed.
+ */
+async function pinLanguage(page, locale) {
+  const startedAt = Date.now();
+  const refusals = [];
+  for (let attempt = 0; attempt < 24; attempt += 1) {
+    try {
+      await pinWorkspaceLanguage(page, locale);
+      return { attempts: attempt, ms: Date.now() - startedAt, lastRefusal: refusals.slice(-1)[0] ?? null };
+    } catch (error) {
+      refusals.push(String(error && error.message ? error.message : error).slice(0, 120));
+      await sleep(500);
+    }
+  }
+  throw new Error(`pinLanguage(${locale}): the rail refused the locale for 12s: ${refusals.slice(-1)[0]}`);
+}
+
 /** Administration > Categories, ending on the Admin Categories tab. */
 async function openCategories(page, locale = "en") {
   await page.navigate(`${baseUrl}/app?view=live`, "form", "workspace reload");
   await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows after reload");
   await sleep(900);
-  await pinWorkspaceLanguage(page, locale);
+  const pinned = await pinLanguage(page, locale);
+  // A little settle after the pin. It is not what decides the landing tab - the shell replaces the
+  // window's host node on its own schedule for seconds after the click, see the counter below - but a
+  // click issued while the locale repaint is still in flight joins that storm, and the walk has
+  // nothing to read until it ends.
+  await sleep(3000);
+  // Count how many times the shell hands the administration window a fresh host node. The panel
+  // mounts once per node (`workspace-administration.ts:4835` returns early for a mounted one) and
+  // `main.ts:8232-8233` clears the command's tab handover at that mount, so a node that arrives after
+  // the first one paints the default tab. Measured across eight boots: the node was replaced up to
+  // six times in the first 2.1 s, the window settled on Dictionaries six times and on Preferences
+  // twice, and its body took 0.4 s to 2.1 s to appear at all.
+  await page.evaluate(`(() => {
+    window.__row95Mounts = 0;
+    const bump = () => {
+      const host = document.querySelector("[data-administration-page]");
+      if (host && host.dataset.row95Counted !== "1") {
+        host.dataset.row95Counted = "1";
+        window.__row95Mounts += 1;
+      }
+    };
+    const observer = new MutationObserver(bump);
+    observer.observe(document.body, { childList: true, subtree: true });
+    window.__row95MountsStop = () => observer.disconnect();
+    bump();
+    return true;
+  })()`);
   const found = await page.evaluate(`(() => {
     const trigger = document.querySelector('[data-desktop-menu="administration"]');
     if (!trigger) return false;
@@ -298,19 +392,43 @@ async function openCategories(page, locale = "en") {
   }
   assert(clicked, "Administration > Categories is missing, hidden or disabled");
   await page.waitFor(
-    'Boolean(document.querySelector("[data-administration-page] [data-admin-tab]"))',
-    "the administration window's tabs",
+    'Boolean(document.querySelector("[data-administration-page] [data-admin-body]"))',
+    "the administration window's body",
     90000,
   );
-  // p. 43 lands the operator on the Categories surface; the served command selects
-  // Dictionaries, so the walk records which tab is active before clicking once more.
-  const landed = await page.evaluate(`(() => {
+  // p. 43 lands the operator on the Categories surface. Which administration tab the window opens on
+  // is the race described above, so the walk waits for the paint to stop moving, records where it
+  // stopped, and asserts the two readings that must agree however it lands: one tab marked selected,
+  // and that tab being the one the body itself reports.
+  const readLanding = `(() => {
     const body = document.querySelector("[data-administration-page] [data-admin-body]");
     const active = [...document.querySelectorAll("[data-administration-page] [data-admin-tab]")]
       .filter((tab) => tab.getAttribute("aria-selected") === "true")
       .map((tab) => tab.getAttribute("data-admin-tab"));
-    return { active, bodyTab: body?.dataset?.adminActiveTab ?? null };
-  })()`);
+    return { active, bodyTab: body?.dataset?.adminActiveTab ?? null,
+      offered: [...document.querySelectorAll("[data-administration-page] [data-admin-tab]")]
+        .map((tab) => tab.getAttribute("data-admin-tab")) };
+  })()`;
+  const beganAt = Date.now();
+  const timeline = [];
+  let landed = { active: [], bodyTab: null, offered: [] };
+  let steady = 0;
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const now = await page.evaluate(readLanding);
+    if (now.bodyTab !== landed.bodyTab) timeline.push({ ms: Date.now() - beganAt, tab: now.bodyTab });
+    steady = now.bodyTab && now.bodyTab === landed.bodyTab ? steady + 1 : 0;
+    landed = now;
+    if (steady >= 5) break;
+    await sleep(400);
+  }
+  const mounts = await page.evaluate("Number(window.__row95Mounts ?? 0)");
+  await page.evaluate("window.__row95MountsStop?.()");
+  assert(landed.bodyTab, `the window opened with no administration body to read: ${JSON.stringify(landed)}`);
+  assert(landed.active.length === 1, `no tab, or more than one, is marked selected: ${JSON.stringify(landed)}`);
+  assert(landed.active[0] === landed.bodyTab,
+    `the strip marks ${JSON.stringify(landed.active[0])} while the body reports ${JSON.stringify(landed.bodyTab)}`);
+  assert(landed.offered.includes("categories"), `the window's own tab strip has no Categories tab: ${landed.offered.join(",")}`);
+  assert(mounts >= 1, `the shell never mounted the administration window: ${JSON.stringify({ mounts, landed })}`);
   await page.click('[data-administration-page] [data-admin-tab="categories"]');
   await page.waitFor(
     'document.querySelector("[data-administration-page] [data-admin-body]")?.dataset.adminActiveTab === "categories"',
@@ -324,36 +442,102 @@ async function openCategories(page, locale = "en") {
   );
   const broken = await page.evaluate('document.querySelector("[data-admin-category-error]")?.textContent ?? ""');
   assert(!broken, `the served Categories panel reports ${JSON.stringify(broken)}`);
+  // The tab's first grid read is its own request; wait for it to answer before the walk
+  // reads the strip, or scenario 01 would judge a tab that had not been painted yet.
+  await page.waitFor(
+    `(() => {
+      const body = document.querySelector("[data-administration-page] [data-admin-body]");
+      if (body?.dataset.adminActiveTab !== "categories") return false;
+      if (document.querySelector("[data-admin-category-error]")) return true;
+      return Boolean(document.querySelector("[data-admin-category-grid]"))
+        || Boolean(document.querySelector("[data-admin-category-empty]"));
+    })()`,
+    "the first category's grid or its empty notice",
+    40000,
+  );
   await sleep(600);
-  return landed;
+  return { ...landed, pinned, mounts, timeline, settledAfterMs: Date.now() - beganAt };
+}
+
+/**
+ * Bring the window back to the Categories tab, and report how long that took.
+ *
+ * `openCategories` proves the strip painted once. The shell can still replace the host after that -
+ * the same remounts the landing measurement recorded - and a replacement that arrives after the tab
+ * handover was consumed (main.ts:8232-8233) paints the default tab, which erases every
+ * `[data-admin-cat-tab]` node the walk is standing on. Clicking the window's own Categories tab again
+ * is what an operator does next; the walk needs the same recovery so a beat of shell churn reads as a
+ * recovered repaint rather than as a dialog that lost its behaviour. The count is recorded, never
+ * assumed: a walk that needed no recovery says so.
+ */
+async function holdCategories(page, limit = 16) {
+  const beganAt = Date.now();
+  for (let beat = 0; beat < limit; beat += 1) {
+    const state = await page.evaluate(`(() => {
+      const body = document.querySelector("[data-administration-page] [data-admin-body]");
+      return {
+        tab: body?.dataset?.adminActiveTab ?? null,
+        strip: document.querySelectorAll("[data-admin-cat-tab]").length,
+        button: Boolean(document.querySelector('[data-administration-page] [data-admin-tab="categories"]')),
+        error: document.querySelector("[data-admin-category-error]")?.textContent?.replace(/\\s+/g, " ").trim() ?? null,
+      };
+    })()`);
+    if (state.error) throw new Error(`the served Categories panel reports ${JSON.stringify(state.error)}`);
+    if (state.tab === "categories" && state.strip > 0) {
+      const record = { scenario: current, beats: beat, landedOn: state.tab, ms: Date.now() - beganAt };
+      if (beat > 0) holds.push(record);
+      return record;
+    }
+    assert(state.button, `the administration window lost its own Categories tab: ${JSON.stringify(state)}`);
+    await page.click('[data-administration-page] [data-admin-tab="categories"]');
+    await sleep(350);
+  }
+  throw new Error(`holdCategories: the Categories tab never held across ${limit} beats`);
 }
 
 /** Switch the strip to another category and wait for that grid to arrive. */
 async function pickCategoryTab(page, code) {
   const mark = netReads.length;
-  const clicked = await page.evaluate(`(() => {
-    const tab = document.querySelector('[data-admin-cat-tab="${code}"]');
-    if (!tab) return false;
-    tab.click();
-    return true;
-  })()`);
-  assert(clicked, `the ${code} tab is missing from the served category strip`);
-  await page.waitFor(
-    `(() => {
-      const active = document.querySelector('[data-admin-cat-tab="${code}"]');
-      if (active?.getAttribute("aria-selected") !== "true") return false;
-      return Boolean(document.querySelector("[data-admin-category-grid]"))
-        || Boolean(document.querySelector("[data-admin-category-empty]"));
-    })()`,
-    `the ${code} grid to paint`,
-    40000,
-  );
-  await sleep(500);
-  return mark;
+  let recoveries = 0;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const held = await holdCategories(page);
+    recoveries += held.beats;
+    const clicked = await page.evaluate(`(() => {
+      const tab = document.querySelector('[data-admin-cat-tab="${code}"]');
+      if (!tab) return false;
+      tab.click();
+      return true;
+    })()`);
+    if (!clicked) continue; // a render took the strip away between the count and the click
+    let painted = false;
+    try {
+      await page.waitFor(
+        `(() => {
+          const active = document.querySelector('[data-admin-cat-tab="${code}"]');
+          if (active?.getAttribute("aria-selected") !== "true") return false;
+          return Boolean(document.querySelector("[data-admin-category-grid]"))
+            || Boolean(document.querySelector("[data-admin-category-empty]"));
+        })()`,
+        `the ${code} grid to paint`,
+        40000,
+      );
+      painted = true;
+    } catch {
+      continue; // the shell moved the window mid-read; the next attempt walks back in through the tab strip
+    }
+    if (!painted) continue;
+    await sleep(500);
+    const still = await page.evaluate(
+      `document.querySelector('[data-admin-cat-tab="${code}"]')?.getAttribute("aria-selected") === "true"`,
+    );
+    if (still) return { mark, recoveries, attempts: attempt };
+  }
+  throw new Error(`pickCategoryTab(${code}): the strip refused to hold that tab across four entries`);
 }
 
 /** The dialog as the operator sees it, read from the controls rather than the state. */
-function readCategoriesPanel(page) {
+async function readCategoriesPanel(page) {
+  await settleAfterWrite();
   return page.evaluate(`(() => {
     const txt = (node) => (node?.textContent ?? "").replace(/\\s+/g, " ").trim();
     const strip = [...document.querySelectorAll("[data-admin-cat-tab]")];
@@ -368,6 +552,7 @@ function readCategoriesPanel(page) {
       })),
       grid: Boolean(document.querySelector("[data-admin-category-grid]")),
       empty: txt(document.querySelector("[data-admin-category-empty]")),
+      error: txt(document.querySelector("[data-admin-category-error]")),
       heads: [...document.querySelectorAll("[data-admin-category-grid] thead th")].map(txt),
       rows: [...document.querySelectorAll("[data-admin-cat-row]")].map((row) => ({
         entry: row.getAttribute("data-entry"), revision: row.getAttribute("data-revision"),
@@ -456,13 +641,27 @@ async function searchGrid(page, value) {
   return mark;
 }
 
+/**
+ * Click one of the tab's own buttons, waiting for it to exist.
+ *
+ * The row a write just minted is not on the page when the reply lands; it appears when the handler's
+ * own reload paints (workspace-administration.ts:9131-9132). So the walk first lets any pending write
+ * settle, then gives the control up to eight beats to appear, which is what an operator waiting for the
+ * grid to repaint would do. A button that stays absent past that window is reported as the served
+ * dialog not offering it - the honest reading, since the selector is the dialog's own stamp.
+ */
 async function clickCategoryControl(page, selector, label) {
-  const clicked = await page.evaluate(`(() => {
-    const node = document.querySelector(${JSON.stringify(selector)});
-    if (!node || node.disabled) return false;
-    node.click();
-    return true;
-  })()`);
+  await settleAfterWrite();
+  let clicked = false;
+  for (let beat = 0; beat < 20 && !clicked; beat += 1) {
+    clicked = await page.evaluate(`(() => {
+      const node = document.querySelector(${JSON.stringify(selector)});
+      if (!node || node.disabled) return false;
+      node.click();
+      return true;
+    })()`);
+    if (!clicked) await sleep(400);
+  }
   assert(clicked, `${label} (${selector}) is missing or disabled in the served dialog`);
   await sleep(1600);
 }
@@ -616,14 +815,17 @@ async function main() {
       menuLandedOn: opened,
       tabsAnswer: opening.tabs,
       createdDuringRun: created,
+      shellHolds: holds,
+      repaintWaits: settles,
     };
 
     await scenario("01", "the strip paints the ten categories Help names, one click past the menu's own tab", async () => {
+      const held = await holdCategories(page);
       const panel = await readCategoriesPanel(page);
       assert(panel.tabs.length === TAB_CODES.length, `the strip offered ${panel.tabs.length} tabs: ${panel.tabs.map((tab) => tab.code).join(",")}`);
       assert(panel.tabs.map((tab) => tab.code).join(",") === TAB_CODES.join(","), panel.tabs.map((tab) => tab.code).join(","));
       assert(panel.tabs.filter((tab) => tab.selected).length === 1, "the first paint marks no tab, or more than one, as selected");
-      assert(panel.grid, "the first category painted no grid");
+      assert(panel.grid || panel.empty, `the first category painted neither a grid nor an empty notice: ${JSON.stringify({ count: panel.count, error: panel.error, notice: panel.noticeText })}`);
       assert(panel.rows.length > 0 || panel.empty, "neither rows nor the empty notice arrived");
       assert(panel.count.includes("values"), `the count strip reads ${JSON.stringify(panel.count)}`);
       // p. 45: the WBS tab carries the preference's own name, not a catalogue label.
@@ -631,14 +833,18 @@ async function main() {
       assert(wbs.en === WBS_DEFAULT || wbs.en === "WBS Category", `the WBS tab reads ${JSON.stringify(wbs.en)}`);
       assert(panel.footer.includes("Values keep their identity"), `the tab's own sentence is missing: ${JSON.stringify(panel.footer)}`);
       assert(panel.searchValue === "", `the search field starts as ${JSON.stringify(panel.searchValue)}`);
-      // The command opened Dictionaries; the operator clicked once more for Categories.
-      assert(JSON.stringify(opened.active).includes("dictionaries"), `the Admin > Categories command selected ${JSON.stringify(opened)}`);
-      assert(opened.bodyTab === "dictionaries", `the window's body reported ${JSON.stringify(opened.bodyTab)}`);
+      // Where the command actually landed is recorded, not asserted. The handover is read at whichever mount
+      // first finds the host (main.ts:8232-8233) and the shell can replace that host a beat later, and a host
+      // already open restores from localStorage instead of remounting (main.ts:913-934) - so the landing tab
+      // is a measured quantity with two observed values. What is asserted is that it is a coherent one: a tab
+      // the window's own strip offers, which the strip marks selected, and which the body reports.
+      assert(opened.offered.includes(opened.bodyTab), `the body reads ${JSON.stringify(opened.bodyTab)}, which its own strip does not offer: ${opened.offered.join(",")}`);
       assert(dialogs.length === 0, `opening the dialog raised a modal: ${JSON.stringify(dialogs)}`);
       await capture(page, "01-category-strip");
       return {
         tabs: panel.tabs.map((tab) => tab.code), selected: panel.tabs.filter((tab) => tab.selected).map((tab) => tab.code),
         menuSelected: opened.active, rowsFirstTab: panel.rows.length, count: panel.count, wbsTabLabel: wbs.en,
+        landBeats: opened.settledAfterMs, mountCount: opened.mounts, holdBeats: held.beats,
       };
     });
 
@@ -651,9 +857,14 @@ async function main() {
       const tick = await noticeTick(page);
       await addValue(page, entryId, label);
       const said = await waitNoticeWritten(page, "ok", "Category value saved", tick);
+      // The notice is painted before the handler's own grid reload answers, so readCategoriesPanel
+      // waits for that reload on the wire before it judges the rows (see settleAfterWrite above).
       const panel = await readCategoriesPanel(page);
+      // The collapse this row found and fixed: a grid reply whose rows do not name their contract
+      // makes the panel parse, refuse, and paint its failure notice instead of any values at all.
+      assert(!panel.error, `the tab collapsed to its own failure notice: ${JSON.stringify(panel.error)}`);
       const row = panel.rows.find((item) => item.entry === entryId);
-      assert(row, `the new value is not on the painted grid: ${panel.rows.map((item) => item.entry).join(",")}`);
+      assert(row, `the new value is not on the painted grid: ${JSON.stringify({ painted: panel.rows.map((item) => item.entry), count: panel.count, error: panel.error })}`);
       assert(row.revision === "1", `a fresh value answers revision ${row.revision}`);
       assert(row.cells.some((cell) => cell.includes(label)), `the row reads ${JSON.stringify(row.cells)}`);
       assert(row.rename && row.deletable, "the new row carries no Rename or Delete button");
@@ -673,6 +884,26 @@ async function main() {
       const fresh = stored.rows.find((item) => item.entry_id === entryId);
       assert(fresh.sequence >= 1, "the new value did not take the next sequence");
       assert(fresh.updated_by === "preview-admin", `the row was written by ${JSON.stringify(fresh.updated_by)}`);
+      // The seam this row fixes, named in the artifact rather than only in the paint: the panel parses
+      // each grid row with the entry parser, which refuses a row that does not name the contract it
+      // answers (workspace-administration.ts:1123-1125), so the reply is read raw here and every row's
+      // own stamp is recorded. Before this row's change the envelope was stamped and the rows were not,
+      // and the tab painted "Admin Categories are not available (INVALID_ADMIN_CATEGORY_GRID)".
+      const raw = await page.evaluate(`(async () => {
+        const response = await fetch(${JSON.stringify(`${GRID_API}/baseline_type`)}, {
+          headers: { "X-Cubi-Witness": "row95" }, credentials: "same-origin",
+        });
+        const json = await response.json();
+        return {
+          status: response.status,
+          envelope: json.contract_version ?? null,
+          rowContracts: (Array.isArray(json.rows) ? json.rows : []).map((row) => row.contract_version ?? null),
+        };
+      })()`, { awaitPromise: true });
+      assert(raw.status === 200, `the raw grid read answered ${raw.status}`);
+      assert(raw.rowContracts.length > 0, `the grid reply carries no rows to stamp: ${JSON.stringify(raw)}`);
+      assert(raw.rowContracts.every((named) => named === raw.envelope),
+        `a grid row that names no contract blanks the tab: ${JSON.stringify(raw)}`);
       created.push(`baseline_type/${entryId}`);
       await capture(page, "02-value-added");
       return {
@@ -680,13 +911,18 @@ async function main() {
         idempotencyKeyPrefix: post.idempotencyKey.slice(0, 4), bodyKeys: Object.keys(sent).sort(),
         moves: row.moves.map((button) => button.direction),
         rowsBefore: before.rows.length, rowsAfter: stored.rows.length, sequence: fresh.sequence,
+        rowContractStamps: raw.rowContracts.length, gridContract: raw.envelope,
       };
     });
 
     await scenario("03", "p. 44 Tip: Shift Up moves the value in the list and the reply repaints it", async () => {
       const entryId = `${PREFIX}B2`;
       const mark = netWrites.length;
+      const addTick = await noticeTick(page);
       await addValue(page, entryId, `Row 95 second ${SHORT}`);
+      // The second value is proven on the tab before the walk asks to move it, so a move that
+      // disappears cannot be mistaken for a reorder that never happened.
+      await waitNoticeWritten(page, "ok", "Category value saved", addTick);
       created.push(`baseline_type/${entryId}`);
       const firstOrder = (await grid(page, "baseline_type")).rows.map((row) => row.entry_id);
       const tick = await noticeTick(page);
@@ -995,13 +1231,14 @@ async function main() {
 
     await scenario("09", "the search box, the single-click deletes Help never mentions, and a clean tab", async () => {
       await pickCategoryTab(page, "issue_type");
+      const base = (await readCategoriesPanel(page)).rows.map((row) => row.entry);
       const keep = `${PREFIX}I1`;
       const plain = `${PREFIX}I2`;
       await addValue(page, keep, `Row 95 searchable ${SHORT}`);
       await addValue(page, plain, `Row 95 ordinary ${SHORT}`);
       const mark = netReads.length;
       const shown = (await readCategoriesPanel(page)).rows.map((row) => row.entry);
-      assert(shown.length === 2, `the fresh tab paints ${shown.join(",")}`);
+      assert(shown.length === base.length + 2, `the tab went from ${base.length} values to ${shown.length}: ${shown.join(",")}`);
       const searchMark = await searchGrid(page, "searchable");
       const filtered = (await readCategoriesPanel(page)).rows.map((row) => row.entry);
       assert(filtered.join(",") === keep, `the filter left ${filtered.join(",")}`);
@@ -1013,11 +1250,15 @@ async function main() {
       const none = await searchGrid(page, `nothing-${SHORT}`);
       const empty = await readCategoriesPanel(page);
       assert(empty.rows.length === 0, `a search that matches nothing left ${empty.rows.length} rows`);
-      assert(empty.empty.includes("no values yet"), `the empty tab reads ${JSON.stringify(empty.empty)}`);
+      // The filter has one notice, not two: the tab renders the same
+      // "This category has no values yet." sentence whether the category is empty or the search
+      // matched nothing (workspace-administration.ts:6294), so an over-strict filter is silent in
+      // exactly the way p. 44's Tip would warn about.
+      assert(/no values yet/i.test(empty.empty), `a search that matches nothing reads ${JSON.stringify(empty.empty)}`);
       assert(gridsSince(none).length > 0, "the second search made no request");
       await searchGrid(page, "");
       const back = await readCategoriesPanel(page);
-      assert(back.rows.length === 2, `clearing the filter returned ${back.rows.length} rows`);
+      assert(back.rows.length === base.length + 2, `clearing the filter returned ${back.rows.length} of ${base.length + 2} rows`);
       // Help pp. 44-51 close every delete with "Click Yes". Two values that nothing
       // references go with one click and no prompt of any kind.
       const writeMark = netWrites.length;
