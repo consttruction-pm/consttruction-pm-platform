@@ -567,7 +567,7 @@ async function readCategoriesPanel(page) {
       rows: [...document.querySelectorAll("[data-admin-cat-row]")].map((row) => ({
         entry: row.getAttribute("data-entry"), revision: row.getAttribute("data-revision"),
         children: row.getAttribute("data-children"), refs: row.getAttribute("data-refs"),
-        // The painted column, read apart from the row attribute above: `[data-refs]` is on every
+        // The painted column, read apart from the row attribute above: the attribute is on every
         // row whatever the header does, so only the cell proves the In use column reached the page.
         refCell: row.querySelector("[data-admin-cat-refs]") ? txt(row.querySelector("[data-admin-cat-refs]")) : null,
         indent: row.getAttribute("style") ?? "",
