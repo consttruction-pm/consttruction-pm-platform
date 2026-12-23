@@ -40,3 +40,19 @@ Reproduce: for f in <the twelve paths above>; do git rev-parse <rev>:$f; done
 Booking instrument: docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs, whose HARNESS list
 this unit added `activity-gantt-overlays-v26` to. Control mode on both inputs refused all 8 planted
 falsifications (`CONTROL PASS: all 8 planted falsifications were refused`).
+
+== the two booking commits on top of the witnessed heads, measured the same way ==
+
+  9d0e2e3db docs(qa): book the two rows + write this bundle       (register, matrix row, evidence)
+  88967d9ea docs(evidence): take the bundle out of line-ending conversion
+  HEAD = 88967d9ea30b47d2dd918c84366dfaa38033ad2c
+
+  git diff --name-only 5e52a627f..HEAD -- apps/web/ tests/  ->  empty (documentation only)
+  overlays read set: 12 of 12 paths byte-identical between 5e52a627f and HEAD
+  baseline read set: 11 of 11 paths byte-identical between 38d3f4400 and HEAD
+      (the twelfth is apps/web/e2e/activity-gantt-overlays-v26.mjs, which the baseline harness
+       neither boots nor imports; it is the one file the leg-08 rename commit changed)
+
+So neither certificate was carried on a reading of the changelog: the tree the two green runs executed is
+the tree this PR lands, path for path.
+
