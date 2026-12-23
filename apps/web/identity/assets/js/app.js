@@ -17,7 +17,10 @@ import { validateLink, LAG_LIMIT } from "./cpm.js";
 import { calendarBook, CAL_SCOPES, EX_TYPES, exceptionIdOf } from "./calendars.js";
 import { RES_TYPE_LABEL, RATE_TYPES, RATE_SOURCES } from "./resources.js";
 import { renderEnterprise, renderScenario, renderReports, renderAssistantDrawer, renderAssistantPage, renderSettings, renderSystem } from "./screens-other.js";
-import { MODE_LIVE, environmentDataMode, enterpriseState, loadEnterprise, onModelChange } from "./source.js";
+import {
+  MODE_LIVE, environmentDataMode, enterpriseState, loadEnterprise, onModelChange,
+  scenarioState, loadScenario, createReflection, previewMerge,
+} from "./source.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -93,7 +96,8 @@ const state = {
   /* Which portfolio group the Enterprise screen is scoped to. The group list itself
      comes from the platform (/api/session/portfolio), never from the sample. */
   enterprise: { group: "" },
-  scenario: { assumptions: { crew2: true, overtime: true, resequence: true, buffer: false } },
+  /* Scenario Studio keeps no local view state: the reflection list, the menu gate and the
+     merge readiness are the scenario service's answers, held in source.js. */
   assistant: { compact: false, asked: null },
   columnsOpen: false,
 };
@@ -2778,29 +2782,39 @@ document.addEventListener("click", (e) => {
       toast(t(state.lang, "ai.dismiss"), t(state.lang, "common.demoOnly"), "info");
       break;
     }
-    case "apply-scenario": {
+    case "scenario-refresh":
+      /* A re-read, not a recalculation: the screen repaints from whatever the
+         scenario service answers now. */
+      loadScenario({ force: true });
+      break;
+    case "scenario-create": {
       const L = state.lang;
-      openDialog({
-        title: t(L, "scn.applyTitle"),
-        subtitle: `${t(L, "scn.scenario")} · ${t(L, "scn.simulation")}`,
-        iconName: "alert",
-        tone: "dialog__icon--warning",
-        body: `<p>${esc(t(L, "scn.applyBody"))}</p>
-          <ul class="consequence-list">
-            <li>${icon("flag")}<span>${esc(t(L, "scn.applyConsequences"))}</span></li>
-            <li>${icon("history")}<span>${esc(t(L, "scn.applyConsequences2"))}</span></li>
-            <li>${icon("lock")}<span>${esc(t(L, "scn.applyDemo"))}</span></li>
-          </ul>
-          <div class="permission-line">${icon("lock", "icon-xs")}${esc(t(L, "scn.permission"))}</div>`,
-        confirmLabel: t(L, "common.confirm"),
-        onConfirm: () => toast(t(L, "scn.simulation"), t(L, "scn.applied"), "warning"),
+      const field = $("#scn-reflection-name");
+      const name = field ? String(field.value || "").trim() : "";
+      if (!name) {
+        /* Nothing is posted and no name is invented: the field carries the error. */
+        if (field) {
+          field.classList.add("input--error");
+          field.focus();
+        }
+        break;
+      }
+      field.classList.remove("input--error");
+      createReflection(name).then((result) => {
+        /* A created reflection changes the list, the link state and the merge gate, so
+           the whole environment is read again instead of being patched locally. A
+           refusal keeps the answered code on screen and re-reads nothing. */
+        if (result.ok) loadScenario({ force: true });
+        else toast(t(L, "scn.createCard"), t(L, "scn.actionRefused", { code: result.error.code }), "warning");
       });
       break;
     }
-    case "reset-scenario":
-      state.scenario.assumptions = { crew2: true, overtime: true, resequence: true, buffer: false };
-      render();
-      toast(t(state.lang, "common.reset"), t(state.lang, "common.demoOnly"), "info");
+    case "scenario-preview":
+      previewMerge().then((result) => {
+        if (!result.ok) {
+          toast(t(state.lang, "scn.mergeCard"), t(state.lang, "scn.actionRefused", { code: result.error.code }), "warning");
+        }
+      });
       break;
     case "columns": columnDialog(); break;
     case "add-activity": addActivityDialog(); break;
@@ -2905,7 +2919,12 @@ document.addEventListener("click", (e) => {
       window.location.assign(href);
       break;
     }
-    case "source-retry": loadEnterprise({ force: true }); break;
+    case "source-retry":
+      /* The frame that refused belongs to the environment on screen, so the retry
+         re-reads that environment and nothing else. */
+      if (state.route.name === "scenario") loadScenario({ force: true });
+      else loadEnterprise({ force: true });
+      break;
     case "open-reports": navigateTo("#/reports"); break;
     case "open-resources": navigateTo("#/engineering/resources"); break;
     case "ai-prompt": {
@@ -3028,9 +3047,6 @@ document.addEventListener("change", (e) => {
     /* Pure re-scope: the group and its rows are what the platform already answered,
        so switching it issues no new read and no write. */
     state.enterprise.group = el.value;
-    render();
-  } else if (el.matches('[data-action="assumption"]')) {
-    state.scenario.assumptions[el.dataset.id] = el.checked;
     render();
   } else if (el.matches('[data-action="bar-text"]') || el.matches('[data-action="bar-lock"]')) {
     /* The customiser applies every choice as it is made, so these two ticks are not batched until
@@ -3204,14 +3220,14 @@ function copyText(text, silent = false) {
 
 /* ============================== Boot ============================== */
 
-/* The bound environment reads the platform with the visitor's own session, so the
-   load starts when the screen is entered rather than at document boot: opening the
-   workbench must not spend a portfolio read. One load per document; the retry
-   button forces a fresh one. */
-function ensureEnterpriseData() {
-  if (state.route.name !== "enterprise") return;
-  const st = enterpriseState();
-  if (st.status === "idle") loadEnterprise();
+/* Every bound environment reads the platform with the visitor's own session, so a load
+   starts when its screen is entered rather than at document boot: opening the workbench
+   must not spend a portfolio read or a scenario read. One load per environment per
+   document; the retry and re-read buttons force a fresh one. */
+function ensureEnvironmentData() {
+  const name = state.route.name;
+  if (name === "enterprise" && enterpriseState().status === "idle") loadEnterprise();
+  if (name === "scenario" && scenarioState().status === "idle") loadScenario();
 }
 
 state.route = routeFromHash();
@@ -3233,7 +3249,7 @@ window.addEventListener("hashchange", () => {
   syncViewForRoute();
   closeDialog();
   closeMenu();
-  ensureEnterpriseData();
+  ensureEnvironmentData();
   render();
 });
 
@@ -3241,5 +3257,5 @@ if (!location.hash && !params.get("screen")) {
   history.replaceState(null, "", "#/workbench");
 }
 
-ensureEnterpriseData();
+ensureEnvironmentData();
 render();

@@ -94,6 +94,109 @@ function scriptedRoutes({ evmStatus = 200, registerStatus = 200, selectionStatus
   };
 }
 
+/* Measured scenario surface (docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md
+ * section 2). Two sides of one link are scripted: a plain source project, which the
+ * detail read refuses with SCENARIO_NOT_A_REFLECTION, and a reflection, which answers
+ * with a scenario record, a reflection project and an empty merge history. */
+function scenarioRoutes(projectId, { side = "source", menuStatus = 200 } = {}) {
+  const isReflection = side === "reflection";
+  const menu = {
+    contract_version: "cubi-scenario-menu-state.v1",
+    kind: "scenario_menu_state",
+    tenant_id: "preview",
+    project_id: projectId,
+    what_if_status: isReflection,
+    has_source_link: isReflection,
+    source_project_id: isReflection ? "CUBI-REF-003" : "",
+    link_status: isReflection ? "open" : "",
+    create_reflection: { visible: true, enabled: false, reason_code: "MENU_CREATE_DENIED_PRIVILEGE" },
+    merge_reflection: isReflection
+      ? {
+        visible: true,
+        enabled: true,
+        hidden_reason: null,
+        blockers: [],
+        source: {
+          project_id: "CUBI-REF-003",
+          name: "Advanced Materials Manufacturing Facility",
+          revision: 7,
+          status: "active",
+          checkout_state: "in",
+          checked_out_by: "preview-planner",
+        },
+      }
+      : { visible: false, enabled: false, hidden_reason: "MERGE_SOURCE_NOT_VISIBLE", blockers: ["SCENARIO_NOT_A_REFLECTION"], source: {} },
+    divergences: [
+      { code: "SCENARIO_DIV_UNIQUE_CODES", clause: "Activity codes must stay unique", note: "stated by the service" },
+      { code: "SCENARIO_DIV_NO_CALENDAR_EDITS", clause: "Calendars are read through the source", note: "stated by the service" },
+      { code: "SCENARIO_DIV_RESOURCE_POOL", clause: "Resource pools are not copied", note: "stated by the service" },
+      { code: "SCENARIO_DIV_COST_ACTUALS", clause: "Actuals reset in a reflection", note: "stated by the service" },
+    ],
+  };
+  const source = {
+    tenant_id: "preview",
+    project_id: "CUBI-REF-003",
+    name: "Advanced Materials Manufacturing Facility",
+    revision: 7,
+    settings_revision: 3,
+    status: "active",
+  };
+  const reflectionRecord = {
+    tenant_id: "preview",
+    project_id: "CUBI-REF-003-R1",
+    source_tenant_id: "preview",
+    source_project_id: "CUBI-REF-003",
+    source_revision: 7,
+    created_by: "preview-admin",
+    created_at: "2026-12-01T08:00:00Z",
+    status: "open",
+    merged_at: null,
+    merged_by: null,
+  };
+  return {
+    // Measured: a project the register never released answers this route with 403
+    // PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED and no `retryable` field at all.
+    [`/api/projects/${projectId}/scenario/menu-state`]: () => answer(menuStatus, menuStatus === 200 ? menu : { code: "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED" }),
+    [`/api/projects/${projectId}/scenario`]: () => answer(isReflection ? 200 : 404, isReflection
+      ? { scenario: reflectionRecord, reflection: { project_id: projectId, name: "Late slab crew", revision: 0, settings_revision: 1, status: "what_if" } }
+      : { code: "SCENARIO_NOT_A_REFLECTION" }),
+    [`/api/projects/${projectId}/scenario/reflections`]: () => answer(200, {
+      contract_version: "scenario-service.v1", kind: "scenario_reflection_list", source,
+      reflections: isReflection ? [reflectionRecord] : [],
+    }),
+    [`/api/projects/${projectId}/scenario/copy-baselines`]: () => answer(200, {
+      contract_version: "cubi-scenario-copy-baselines.v1",
+      kind: "scenario_copy_baselines",
+      source,
+      baselines: [{
+        baseline_id: "CUBI-REF-003-BL-001", name: "Primary", baseline_type: "PRIMARY",
+        project_name: source.name, is_project_baseline: true, source_revision: 7, created_at: "2026-10-04T09:00:00Z",
+      }],
+      max_copy: 50,
+    }),
+    [`/api/projects/${projectId}/scenario/merge/history`]: () => answer(200, {
+      contract_version: "scenario-merge.v1", kind: "scenario_merge_history", scenario: reflectionRecord, merges: [],
+    }),
+    ...(!isReflection ? {} : {
+      /* Measured: a reflection with nothing staged answers the dry run with a 409. */
+      [`/api/projects/${projectId}/scenario/merge/preview`]: () => answer(409, {
+        code: "SCENARIO_NOTHING_TO_MERGE",
+        detail: { run_id: "run-1", source_revision: 7, reflection_revision: 0 },
+      }),
+    }),
+    /* Measured on the served preview for the planner persona: the create is refused with
+       a message and no machine code, so the resolver must report HTTP_400 rather than
+       dress up a code the platform never sent. */
+    [`/api/projects/${projectId}/scenario/reflections:POST`]: () => answer(400, {
+      detail: "authorization denied for permission=project.admin",
+    }),
+    "/api/scenario/source-links": () => answer(200, {
+      contract_version: "cubi-scenario-source-links.v1", kind: "scenario_source_links",
+      requested: 2, unlinked: ["preview-rps-01"], orphaned: [], links: {},
+    }),
+  };
+}
+
 let routes = {};
 
 globalThis.window = {
@@ -111,22 +214,23 @@ globalThis.fetch = async (url, init = {}) => {
     body: init.body ? JSON.parse(init.body) : null,
   });
   const path = request.split("?")[0];
-  const handler = routes[path];
-  if (!handler) throw new Error(`unrouted read in test: ${path}`);
-  return handler();
+  const method = init.method || "GET";
+  const handler = (method === "GET" ? null : routes[`${path}:${method}`]) || routes[path];
+  if (!handler) throw new Error(`unrouted ${method} in test: ${path}`);
+  return handler(init);
 };
 
-async function loadResolver(name, options) {
+async function loadResolver(name, options = {}) {
   CALLS.length = 0;
-  routes = scriptedRoutes(options);
+  routes = { ...scriptedRoutes(options), ...(options.scenario ? scenarioRoutes(options.projectId || "CUBI-REF-003", options.scenario) : {}) };
   const mod = await import(`${SOURCE}?case=${name}`);
   return mod;
 }
 
 test("unbound environments stay on the labelled sample mode", async () => {
   const mod = await loadResolver("sample", {});
-  assert.deepEqual(mod.BOUND_ENVIRONMENTS, ["enterprise"], "stage 2 binds one environment at a time");
-  for (const id of ["workbench", "scenario", "reports", "assistant"]) {
+  assert.deepEqual(mod.BOUND_ENVIRONMENTS, ["enterprise", "scenario"], "stage 2 binds one environment at a time");
+  for (const id of ["workbench", "reports", "assistant"]) {
     assert.equal(mod.isEnvironmentBound(id), false, `${id} is not bound yet`);
     assert.equal(mod.environmentDataMode(id), mod.MODE_SAMPLE, `${id} still shows the sample set`);
   }
@@ -280,5 +384,156 @@ test("a project outside the register is gated before any per-project read", asyn
   CONTEXT.projectState = "absent";
   assert.deepEqual(mod.projectReadGate(), { allowed: false, reason: "PROJECT_NOT_IN_REGISTER" });
   CONTEXT.projectState = "unknown";
-  assert.equal(mod.projectReadGate().allowed, true, "an unreadable register is never read as a denial");
+  assert.equal(mod.projectReadGate().allowed, true, "an unreadable register is never read as a denial" );
+  CONTEXT.projectState = "verified";
+});
+
+/* ============================== scenario binding ============================== */
+
+test("the scenario screen reads only the scenario surface, and a source project states it", async () => {
+  const mod = await loadResolver("scenario-source", { scenario: { side: "source" } });
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const state = await mod.loadScenario();
+  assert.equal(state.status, "ready");
+  const view = state.view;
+
+  /* No p6, portfolio or workbench read is spent on the way. */
+  for (const call of CALLS) {
+    assert.match(
+      call.path,
+      /^\/api\/(session|scenario\/source-links|projects\/CUBI-REF-003\/scenario)/,
+      `${call.path} is not a scenario read`,
+    );
+  }
+  /* The history read follows the detail read: a project that is not a reflection has no
+     merge history to ask for, so the resolver does not ask. */
+  assert.equal(
+    CALLS.some((c) => c.path.endsWith("/scenario/merge/history")),
+    false,
+    "no history read is issued for a project the detail read refused",
+  );
+
+  assert.equal(view.synthetic, false, "a bound scenario view is never the sample set");
+  assert.equal(view.contract, "cubi-scenario-menu-state.v1");
+  assert.equal(view.isReflection, false);
+  assert.equal(view.notReflectionCode, "SCENARIO_NOT_A_REFLECTION");
+  assert.equal(view.whatIf, false);
+  assert.equal(view.link.hasSourceLink, false);
+  assert.equal(view.projectName, "Advanced Materials Manufacturing Facility");
+  assert.equal(view.projectRevision, 7);
+
+  /* A refused create is an answer: the control stays disabled with the server's own
+     reason, and the section is ready rather than blocked. */
+  assert.equal(view.create.enabled, false);
+  assert.equal(view.create.reasonCode, "MENU_CREATE_DENIED_PRIVILEGE");
+  assert.equal(state.sections.create.state, "ready");
+  assert.equal(state.sections.link.state, "ready");
+  assert.equal(state.sections.baselines.state, "ready");
+  assert.equal(view.maxCopy, 50);
+  assert.deepEqual(view.baselines, [{
+    id: "CUBI-REF-003-BL-001", name: "Primary", type: "PRIMARY",
+    projectBaseline: true, createdAt: "2026-10-04T09:00:00Z",
+  }]);
+  assert.equal(view.reflections.length, 0);
+  assert.equal(state.sections.reflections.state, "empty", "the list is answered empty, not missing");
+  assert.equal(state.sections.compare.state, "empty");
+  assert.equal(state.sections.compare.code, "SCENARIO_NOT_A_REFLECTION");
+  assert.equal(state.sections.merge.state, "empty");
+  assert.equal(view.merges, null, "no history was read, so no count is shown");
+  assert.equal(view.divergences.length, 4);
+  assert.equal(state.sections.divergences.state, "ready");
+  assert.deepEqual(view.sourceLinks, { requested: 2, unlinked: ["preview-rps-01"], orphaned: [], linked: [] });
+  assert.equal(view.sourceLinksError, null);
+
+  /* Nothing on the view is invented: no cost, no crew, no risk score, no forecast date. */
+  for (const key of ["cost", "peak", "riskScore", "finish", "delta", "assumptions"]) {
+    assert.equal(view[key], undefined, `the view carries no invented ${key}`);
+  }
+
+  assert.equal(CONTEXT.environmentDataMode, mod.MODE_LIVE);
+  assert.equal(CONTEXT.dataDate, null, "no scenario read answers a Data Date");
+});
+
+test("a reflection carries the server's link, merge gate and identity on both sides", async () => {
+  const mod = await loadResolver("scenario-reflection", { scenario: { side: "reflection" } });
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const state = await mod.loadScenario();
+  const view = state.view;
+  assert.equal(view.isReflection, true);
+  assert.equal(view.whatIf, true);
+  assert.equal(view.link.hasSourceLink, true);
+  assert.equal(view.link.sourceProjectId, "CUBI-REF-003");
+  assert.equal(view.link.status, "open");
+  assert.equal(view.merge.visible, true);
+  assert.equal(view.merge.enabled, true);
+  assert.equal(view.merge.source.checkoutState, "in");
+  assert.equal(view.merge.source.checkedOutBy, "preview-planner");
+  assert.equal(view.scenario.createdBy, "preview-admin");
+  assert.equal(view.scenario.mergedAt, null);
+  assert.equal(view.reflection.status, "what_if");
+  assert.equal(view.reflection.revision, 0);
+  assert.equal(view.reflections.length, 1);
+  assert.equal(state.sections.reflections.state, "ready");
+  assert.equal(state.sections.compare.state, "ready");
+  /* The history read ran this time and answered zero merges: the section is empty with no
+     code, and the merge count is a real zero rather than a blank. */
+  assert.equal(CALLS.some((c) => c.path.endsWith("/scenario/merge/history")), true);
+  assert.equal(view.merges, 0);
+  assert.equal(state.sections.merge.state, "empty");
+  assert.equal(state.sections.merge.code, null);
+});
+
+test("a refused menu-state blocks the whole scenario environment with its own code", async () => {
+  // The measured refusal is the permission-denied answer for a project outside the
+  // register, which carries no `retryable` field — so no retry control may appear.
+  const mod = await loadResolver("scenario-blocked", { scenario: { side: "source", menuStatus: 403 } });
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const state = await mod.loadScenario();
+  assert.equal(state.status, "blocked");
+  assert.equal(state.view, null);
+  for (const key of Object.keys(state.sections)) {
+    assert.equal(state.sections[key].state, "blocked", `${key} is blocked too`);
+    assert.equal(state.sections[key].code, "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED");
+    assert.equal(state.sections[key].retryable, false, `${key} may not offer retry on a denial`);
+  }
+  const view = mod.scenarioView();
+  assert.equal(view.synthetic, false, "a refusal never renders sample scenario rows");
+  assert.equal(view.pending, true);
+  assert.equal(CONTEXT.dataCode, "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED");
+  assert.equal(CONTEXT.dataRetryable, false);
+});
+
+test("writes report the platform's answer instead of a simulated success", async () => {
+  const mod = await loadResolver("scenario-writes", { scenario: { side: "reflection" } });
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  await mod.loadScenario();
+  const created = await mod.createReflection("Late slab crew");
+  assert.equal(created.ok, false);
+  /* The refusal body carried no machine code, so the resolver states what the client
+     observed rather than inventing a platform code. */
+  assert.equal(created.error.code, "HTTP_400");
+  assert.equal(mod.scenarioAction().kind, "create");
+  assert.equal(mod.scenarioAction().code, "HTTP_400");
+  assert.equal(mod.scenarioAction().ok, false);
+
+  const preview = await mod.previewMerge();
+  assert.equal(preview.ok, false);
+  assert.equal(preview.error.code, "SCENARIO_NOTHING_TO_MERGE");
+  assert.equal(mod.scenarioAction().kind, "preview");
+  assert.equal(mod.scenarioAction().code, "SCENARIO_NOTHING_TO_MERGE");
+  /* No merge was ever posted: only the dry-run path exists in the resolver. */
+  const posts = CALLS.filter((c) => c.method === "POST").map((c) => c.path);
+  assert.deepEqual(posts, [
+    "/api/projects/CUBI-REF-003/scenario/reflections",
+    "/api/projects/CUBI-REF-003/scenario/merge/preview",
+  ]);
+  assert.equal(
+    posts.some((p) => p.endsWith("/scenario/merge")),
+    false,
+    "a real merge is never attempted from this screen",
+  );
 });

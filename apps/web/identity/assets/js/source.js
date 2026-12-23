@@ -24,7 +24,7 @@ export const MODE_LIVE = "live-cubi";
 /* Environments whose screens are bound to server reads. The connection lands one
    environment at a time in the owner's order (Enterprise, Scenario, Reports,
    Assistant); an unbound environment keeps the sample model and says so. */
-export const BOUND_ENVIRONMENTS = ["enterprise"];
+export const BOUND_ENVIRONMENTS = ["enterprise", "scenario"];
 
 const EVM_READ_CONTRACT = "p6-earned-value-read-model.v1";
 const EVM_PERIOD_CONTRACT = "p6-earned-value-period-series.v1";
@@ -121,15 +121,20 @@ function numberOr(value) {
 
 const SECTION_KEYS = ["groups", "kpi", "table", "curve", "heatmap", "risks", "attention"];
 
-function pendingSections() {
+/* Scenario Studio has its own surfaces, so it carries its own key list: the link
+   state, the two controls the platform really offers, and the three lists it
+   answers. */
+const SCENARIO_SECTION_KEYS = ["link", "create", "reflections", "baselines", "divergences", "compare", "merge"];
+
+function pendingSections(keys = SECTION_KEYS) {
   const sections = {};
-  for (const key of SECTION_KEYS) sections[key] = { state: "loading", code: null, retryable: false };
+  for (const key of keys) sections[key] = { state: "loading", code: null, retryable: false };
   return sections;
 }
 
-function blockedSections(error) {
+function blockedSections(error, keys = SECTION_KEYS) {
   const sections = {};
-  for (const key of SECTION_KEYS) {
+  for (const key of keys) {
     sections[key] = { state: "blocked", code: (error && error.code) || "SOURCE_UNREACHABLE", retryable: Boolean(error && error.retryable) };
   }
   return sections;
@@ -433,19 +438,26 @@ function enterpriseItem(item) {
 const listeners = new Set();
 
 let enterprise = { status: "idle", view: null, sections: pendingSections(), error: null, promise: null };
+let scenario = { status: "idle", view: null, sections: pendingSections(SCENARIO_SECTION_KEYS), error: null, promise: null, action: null };
 
-function publish(reason) {
+/* Whichever environment last answered owns the printed status line, because the line
+   describes the screen the visitor is looking at. */
+let publishedEnvironment = "enterprise";
+
+function publish(reason, environment = publishedEnvironment) {
   /* The bridge owns the printed context line and reads the outcome from the same
      object it already publishes, so no second source of truth appears. */
   const ctx = bridgeContext();
+  publishedEnvironment = environment;
   if (ctx) {
-    const mode = environmentDataMode("enterprise");
-    const blocked = enterprise.status === "blocked";
+    const state = environment === "scenario" ? scenario : enterprise;
+    const mode = environmentDataMode(environment);
+    const blocked = state.status === "blocked";
     ctx.dataMode = mode;
     ctx.environmentDataMode = mode;
-    ctx.dataDate = enterprise.view ? enterprise.view.dataDate : null;
-    ctx.dataCode = blocked && enterprise.error ? enterprise.error.code : null;
-    ctx.dataRetryable = blocked && Boolean(enterprise.error && enterprise.error.retryable);
+    ctx.dataDate = state.view ? state.view.dataDate || null : null;
+    ctx.dataCode = blocked && state.error ? state.error.code : null;
+    ctx.dataRetryable = blocked && Boolean(state.error && state.error.retryable);
   }
   if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
     window.dispatchEvent(new CustomEvent("cubi-identity:data", { detail: { reason } }));
@@ -725,3 +737,274 @@ export function projectReadGate() {
   if (ctx.projectState === "absent") return { allowed: false, reason: "PROJECT_NOT_IN_REGISTER" };
   return { allowed: true, reason: ctx.projectState || "unknown" };
 }
+
+/* ============================== scenario binding ============================== */
+
+/* Scenario Studio's prototype arithmetic — assumption toggles turning into days, cost,
+   peak crew and a risk score — has no counterpart in the platform, so the bound screen
+   carries none of it. What it shows instead is what the scenario service really answers:
+   the reflection state of the selected project, the two controls the server itself
+   enables or refuses with its own reason code, the baselines a create would copy, and
+   the documented divergence clauses. Nothing here is computed on the client. */
+
+function pendingScenarioView() {
+  return {
+    synthetic: false,
+    pending: true,
+    projectId: null,
+    projectName: null,
+    projectRevision: null,
+    projectStatus: null,
+    contract: null,
+    isReflection: false,
+    notReflectionCode: null,
+    whatIf: false,
+    link: { hasSourceLink: false, sourceProjectId: null, status: null },
+    actor: null,
+    create: { visible: false, enabled: false, reasonCode: null },
+    merge: { visible: false, enabled: false, hiddenReason: null, blockers: [], source: null },
+    divergences: [],
+    baselines: [],
+    maxCopy: null,
+    reflections: [],
+    scenario: null,
+    reflection: null,
+    merges: [],
+    sourceLinks: null,
+    sourceLinksError: null,
+    dataDate: null,
+  };
+}
+
+export function scenarioState() {
+  return scenario;
+}
+
+export function scenarioView() {
+  if (scenario.view) return scenario.view;
+  if (isEnvironmentBound("scenario")) return pendingScenarioView();
+  return null;
+}
+
+export function scenarioSections() {
+  return scenario.sections;
+}
+
+function failScenario(error) {
+  scenario = {
+    ...scenario,
+    status: "blocked",
+    view: null,
+    sections: blockedSections(error, SCENARIO_SECTION_KEYS),
+    error,
+  };
+  publish("blocked", "scenario");
+  return scenario;
+}
+
+function scenarioReflection(record) {
+  /* A reflection list entry is the scenario record itself: the platform stores no
+     display name for it, so the screen names it by its project id and says nothing
+     more than the record answers. */
+  if (!record) return null;
+  return {
+    projectId: record.project_id || null,
+    sourceProjectId: record.source_project_id || null,
+    sourceRevision: record.source_revision ?? null,
+    status: record.status || null,
+    createdBy: record.created_by || null,
+    createdAt: record.created_at || null,
+    mergedAt: record.merged_at || null,
+    mergedBy: record.merged_by || null,
+  };
+}
+
+function buildScenarioView({ projectId, menu, detailRead, reflectionsRead, baselinesRead, linksRead, historyRead, session }) {
+  const detail = detailRead.ok ? detailRead.payload : null;
+  const create = menu.create_reflection || {};
+  const merge = menu.merge_reflection || {};
+  /* Measured: on a source project the menu's merge block carries an empty `source`
+     object, while copy-baselines and the reflection list answer a populated one. The
+     first candidate that actually names the project wins, so an empty shell never
+     erases a read the platform gave. */
+  const answers = (candidate) => Boolean(candidate
+    && (candidate.name || candidate.project_id || candidate.revision != null));
+  const source = [
+    merge.source,
+    baselinesRead.ok && baselinesRead.payload.source,
+    reflectionsRead.ok && reflectionsRead.payload.source,
+  ].find(answers) || {};
+  const actor = session.ok && session.payload.session ? session.payload.session : null;
+  return {
+    synthetic: false,
+    projectId: menu.project_id || projectId,
+    projectName: source.name || null,
+    projectRevision: source.revision ?? null,
+    projectStatus: source.status || null,
+    contract: menu.contract_version || null,
+    isReflection: Boolean(detail),
+    notReflectionCode: detailRead.ok ? null : detailRead.error.code,
+    whatIf: Boolean(menu.what_if_status),
+    link: {
+      hasSourceLink: Boolean(menu.has_source_link),
+      sourceProjectId: menu.source_project_id || null,
+      status: menu.link_status || null,
+    },
+    actor: actor ? { userId: actor.user_id || null, roles: actor.roles || [] } : null,
+    create: {
+      visible: create.visible !== false,
+      enabled: Boolean(create.enabled),
+      reasonCode: create.reason_code || null,
+    },
+    merge: {
+      visible: Boolean(merge.visible),
+      enabled: Boolean(merge.enabled),
+      hiddenReason: merge.hidden_reason || null,
+      blockers: merge.blockers || [],
+      source: answers(merge.source)
+        ? {
+          projectId: merge.source.project_id || null,
+          name: merge.source.name || null,
+          revision: merge.source.revision ?? null,
+          status: merge.source.status || null,
+          checkoutState: merge.source.checkout_state || null,
+          checkedOutBy: merge.source.checked_out_by || null,
+        }
+        : null,
+    },
+    divergences: (menu.divergences || []).map((d) => ({ code: d.code, clause: d.clause, note: d.note })),
+    baselines: baselinesRead.ok
+      ? (baselinesRead.payload.baselines || []).map((b) => ({
+        id: b.baseline_id,
+        name: b.name,
+        type: b.baseline_type,
+        projectBaseline: Boolean(b.is_project_baseline),
+        createdAt: b.created_at,
+      }))
+      : [],
+    maxCopy: baselinesRead.ok ? baselinesRead.payload.max_copy ?? null : null,
+    baselinesError: baselinesRead.ok ? null : baselinesRead.error.code,
+    reflections: reflectionsRead.ok ? (reflectionsRead.payload.reflections || []).map(scenarioReflection) : [],
+    reflectionsError: reflectionsRead.ok ? null : reflectionsRead.error.code,
+    scenario: detail ? scenarioReflection(detail.scenario) : null,
+    reflection: detail && detail.reflection
+      ? {
+        projectId: detail.reflection.project_id || null,
+        name: detail.reflection.name || null,
+        revision: detail.reflection.revision ?? null,
+        settingsRevision: detail.reflection.settings_revision ?? null,
+        status: detail.reflection.status || null,
+      }
+      : null,
+    merges: historyRead && historyRead.ok ? (historyRead.payload.merges || []).length : null,
+    sourceLinks: linksRead.ok
+      ? {
+        requested: linksRead.payload.requested ?? null,
+        unlinked: linksRead.payload.unlinked || [],
+        orphaned: linksRead.payload.orphaned || [],
+        linked: Object.keys(linksRead.payload.links || {}),
+      }
+      : null,
+    sourceLinksError: linksRead.ok ? null : linksRead.error.code,
+    /* No scenario read answers a reporting Data Date, and the status line must not
+       borrow the Enterprise one: the screen states the date it was given or none. */
+    dataDate: null,
+  };
+}
+
+function buildScenarioSections({ view, menuRead, detailRead, reflectionsRead, baselinesRead, linksRead, historyRead }) {
+  const refused = (read) => (read && !read.ok ? read.error : null);
+  const state = (read, count) => {
+    const error = refused(read);
+    if (error) return { state: "blocked", code: error.code, retryable: Boolean(error.retryable) };
+    return { state: count ? "ready" : "empty", code: null, retryable: false };
+  };
+  const notReflection = view.notReflectionCode;
+  return {
+    link: { state: menuRead.ok ? "ready" : "blocked", code: menuRead.ok ? null : menuRead.error.code, retryable: Boolean(menuRead.error && menuRead.error.retryable) },
+    /* A disabled control with the server's own reason is an answer, not a failure, so
+       the section is ready; only the refused read blocks it. */
+    create: menuRead.ok
+      ? { state: view.create.visible ? "ready" : "empty", code: null, retryable: false }
+      : { state: "blocked", code: menuRead.error.code, retryable: Boolean(menuRead.error.retryable) },
+    reflections: state(reflectionsRead, view.reflections.length),
+    baselines: state(baselinesRead, view.baselines.length),
+    divergences: { state: view.divergences.length ? "ready" : "empty", code: null, retryable: false },
+    compare: view.isReflection
+      ? { state: "ready", code: null, retryable: false }
+      : { state: "empty", code: notReflection || null, retryable: false },
+    merge: historyRead
+      ? state(historyRead, view.merges)
+      : { state: "empty", code: notReflection || null, retryable: false },
+  };
+}
+
+export function loadScenario({ force = false } = {}) {
+  if (scenario.promise && !force) return scenario.promise;
+  const run = (async () => {
+    scenario = {
+      ...scenario,
+      status: "loading",
+      sections: pendingSections(SCENARIO_SECTION_KEYS),
+      error: null,
+    };
+    publish("loading", "scenario");
+    const gate = projectReadGate();
+    if (!gate.allowed) return failScenario({ code: gate.reason, retryable: false });
+    const ctx = bridgeContext() || {};
+    const projectId = ctx.projectId || "CUBI-REF-001";
+    const base = `/api/projects/${encoded(projectId)}`;
+    const [session, menuRead, detailRead, reflectionsRead, baselinesRead, linksRead] = await Promise.all([
+      readJson("/api/session"),
+      readJson(`${base}/scenario/menu-state`),
+      readJson(`${base}/scenario`),
+      readJson(`${base}/scenario/reflections`),
+      readJson(`${base}/scenario/copy-baselines`),
+      readJson("/api/scenario/source-links", { projects: projectId }),
+    ]);
+    if (!session.ok) return failScenario(session.error);
+    /* The menu state is the spine of the screen: without it there is no honest way to
+       say whether a create or a merge is offered, so the whole environment blocks. */
+    if (!menuRead.ok) return failScenario(menuRead.error);
+    const historyRead = detailRead.ok ? await readJson(`${base}/scenario/merge/history`) : null;
+    const view = buildScenarioView({ projectId, menu: menuRead.payload, detailRead, reflectionsRead, baselinesRead, linksRead, historyRead, session });
+    scenario = {
+      ...scenario,
+      status: "ready",
+      view,
+      sections: buildScenarioSections({ view, menuRead, detailRead, reflectionsRead, baselinesRead, linksRead, historyRead }),
+      error: null,
+    };
+    publish("ready", "scenario");
+    return scenario;
+  })();
+  scenario = { ...scenario, promise: run };
+  return run;
+}
+
+/* The two writes the platform offers from this screen. Both are the server's own
+   operations, and the screen renders the answer it gets — including a refusal — instead
+   of pretending the action succeeded. A real merge is deliberately not wired: it changes
+   the source project and is the owner's decision, not a screen's. */
+export async function createReflection(name) {
+  const ctx = bridgeContext() || {};
+  const projectId = ctx.projectId || "CUBI-REF-001";
+  const result = await postJson(`/api/projects/${encoded(projectId)}/scenario/reflections`, { name });
+  scenario = { ...scenario, action: { kind: "create", ok: result.ok, code: result.ok ? null : result.error.code, retryable: result.ok ? false : Boolean(result.error.retryable) } };
+  publish("action", "scenario");
+  return result;
+}
+
+export async function previewMerge() {
+  const ctx = bridgeContext() || {};
+  const projectId = ctx.projectId || "CUBI-REF-001";
+  const result = await postJson(`/api/projects/${encoded(projectId)}/scenario/merge/preview`, {});
+  scenario = { ...scenario, action: { kind: "preview", ok: result.ok, code: result.ok ? null : result.error.code, retryable: result.ok ? false : Boolean(result.error.retryable) } };
+  publish("action", "scenario");
+  return result;
+}
+
+export function scenarioAction() {
+  return scenario.action;
+}
+

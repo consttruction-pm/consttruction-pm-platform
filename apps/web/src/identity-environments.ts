@@ -361,6 +361,7 @@ const IDENTITY_COPY: Record<WorkbenchLocale, IdentityCopy> = {
  */
 export const IDENTITY_LIVE_ENVIRONMENTS: ReadonlyArray<IdentityEnvironmentId> = [
   "enterprise",
+  "scenario",
 ];
 
 export function identityCopy(locale: WorkbenchLocale): IdentityCopy {

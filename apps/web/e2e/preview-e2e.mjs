@@ -2186,11 +2186,19 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
   );
 
   // The row's real function: opening another register row exits to the address the
-  // Engineering workspace reads at bootstrap, carrying that project.
+  // Engineering workspace reads at bootstrap, carrying that project. A fresh document
+  // load re-reads the whole portfolio, which measured 15.5s to the first painted row on
+  // the CI-class host, so the row wait gets its own budget instead of navigate()'s
+  // default 20s: waiting longer for a real read is a precondition, not a softened claim.
   await page.navigate(
     `${baseUrl}/identity/enterprise?project=${encodeURIComponent(register[0])}`,
-    '#view tr[data-action="open-live-project"]',
+    "[data-cubi-context]",
     "identity Enterprise before the exit",
+  );
+  await page.waitFor(
+    `document.querySelector('#view tr[data-action="open-live-project"]')`,
+    "the live portfolio is re-read before the exit",
+    60000,
   );
   const target = register[register.length - 1];
   await page.waitFor(
@@ -2214,6 +2222,485 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
   );
   assert(exited.root, "the exit must arrive at the real Engineering document");
   record("identity Enterprise exits to /app carrying the chosen register row", exited);
+}
+
+/**
+ * Identity Scenario Studio journey (stage 2 — the real scenario-service binding).
+ *
+ * Same rule as Enterprise: the witness reads the scenario addresses directly and
+ * compares every painted value with the platform's own answer, so it asserts no
+ * fixture of its own. Five things must hold on a served runtime. The environment
+ * states a live read and resolves the carried project against the register. Each of
+ * the seven sections shows what the service said, including a refusal that is an
+ * answer (an empty reflection list, a hidden merge) rather than a failure. The two
+ * write controls stay closed exactly while the server's own menu state says they
+ * must, and a closed control issues no request at all. The screen reads nothing
+ * outside the scenario family, and no prototype arithmetic survives on it. A route
+ * switch to Enterprise and back keeps the project context and the live model, which
+ * is the per-environment isolation rule of §2 witnessed from the browser.
+ */
+async function runIdentityScenarioJourney(page, baseUrl) {
+  const exceptionMark = EXCEPTIONS.length;
+  const consoleMark = CONSOLE_ERRORS.length;
+
+  // The Enterprise leg signs this profile in as the planner, and an authenticated visitor
+  // is redirected away from /login, so the sign-in happens only when the session is
+  // actually missing. The leg stays runnable on its own either way.
+  const signedIn = await page.evaluate(
+    `fetch("/api/session", { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then((response) => response.ok)
+      .catch(() => false)`,
+    { awaitPromise: true },
+  );
+  if (!signedIn) {
+    await page.navigate(`${baseUrl}/login`, 'form[action="/preview/login"]', "identity scenario sign-in");
+    await page.click('button[name="role"][value="planner"]');
+    await page.waitFor(`location.pathname === "/workbench/"`, "planner lands on the Personal Workbench", 30000);
+    record("identity scenario leg signs its own planner session", {});
+  } else {
+    record("identity scenario leg reuses the planner session the Enterprise leg opened", {});
+  }
+
+  // The service answers the witness exactly as it answers the screen, in the same session.
+  const direct = await page.evaluate(`(async () => {
+    const get = (path) => fetch(path, {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    }).then(async (response) => ({ status: response.status, body: await response.json().catch(() => null) }));
+    const register = await get("/api/projects");
+    const ids = (register.body?.projects || []).map((row) => String(row.project_id)).sort();
+    const projectId = ids[0] ?? null;
+    if (!projectId) return { projectId, ids, error: "EMPTY_REGISTER" };
+    const base = "/api/projects/" + encodeURIComponent(projectId);
+    const [menu, detail, reflections, baselines, links] = await Promise.all([
+      get(base + "/scenario/menu-state"),
+      get(base + "/scenario"),
+      get(base + "/scenario/reflections"),
+      get(base + "/scenario/copy-baselines"),
+      get("/api/scenario/source-links?projects=" + encodeURIComponent(projectId)),
+    ]);
+    const source = baselines.body?.source || reflections.body?.source || {};
+    return {
+      projectId,
+      ids,
+      menu_status: menu.status,
+      is_reflection: detail.status >= 200 && detail.status < 300,
+      detail_code: detail.body?.code ?? null,
+      create_visible: menu.body?.create_reflection?.visible ?? null,
+      create_enabled: menu.body?.create_reflection?.enabled ?? null,
+      create_reason: menu.body?.create_reflection?.reason_code || null,
+      merge_visible: menu.body?.merge_reflection?.visible ?? null,
+      merge_enabled: menu.body?.merge_reflection?.enabled ?? null,
+      merge_hidden_reason: menu.body?.merge_reflection?.hidden_reason || null,
+      divergence_codes: (menu.body?.divergences || []).map((row) => String(row.code)).sort(),
+      reflection_ids: (reflections.body?.reflections || []).map((row) => String(row.project_id)).sort(),
+      baseline_ids: (baselines.body?.baselines || []).map((row) => String(row.baseline_id)).sort(),
+      max_copy: baselines.body?.max_copy ?? null,
+      source_name: source.name ?? null,
+      source_revision: source.revision ?? null,
+      contract: menu.body?.contract_version ?? null,
+      links_status: links.status,
+      unlinked: (links.body?.unlinked || []).map((id) => String(id)),
+    };
+  })()`, { awaitPromise: true });
+  assert(direct.projectId, "the planner session must hold a project register for the scenario leg: " + JSON.stringify(direct));
+  assert(direct.menu_status === 200 && direct.contract, "the scenario menu state must answer the witness: " + JSON.stringify(direct));
+
+  await page.navigate(
+    `${baseUrl}/identity/scenario?project=${encodeURIComponent(direct.projectId)}`,
+    "[data-cubi-context]",
+    "identity Scenario document",
+  );
+  // A bound screen is only witnessed once it has *answered*: the environment name and the
+  // live label are static for a bound route, so they would also match the pending paint,
+  // which still shows skeletons and a blank project. The link card is the section that
+  // prints the resolved project, so it decides when the load is over.
+  const answered = `(() => { const c = window.__CUBI_IDENTITY__;
+    const link = document.querySelector('#view [data-scn-section="link"]');
+    return Boolean(c) && c.environment === "scenario" && c.projectState === "verified" && link
+      && !link.querySelector(".skeleton") && link.textContent.includes(c.projectId); })()`;
+  await page.waitFor(
+    answered,
+    "the bound Scenario environment answers from the live model",
+    60000,
+  );
+
+  // Count every request the document makes from here on, so a closed control can be
+  // proven closed by the absence of a request rather than by its styling.
+  await page.evaluate(`(() => {
+    if (window.__scnCalls) return;
+    window.__scnCalls = [];
+    const original = window.fetch;
+    window.fetch = function (input, init) {
+      const url = String(typeof input === "string" ? input : (input?.url ?? ""));
+      const method = String((init && init.method) || (typeof input === "object" && input?.method) || "GET").toUpperCase();
+      if (url.includes("/api/")) window.__scnCalls.push({ method, url });
+      return original.apply(this, arguments);
+    };
+  })()`);
+
+  const observed = await page.evaluate(`(() => {
+    const ctx = window.__CUBI_IDENTITY__;
+    const view = document.querySelector("#view");
+    const codes = (root) => Array.from(root.querySelectorAll(".mono"))
+      .map((node) => node.textContent.trim())
+      .filter((text) => /^[A-Z][A-Z0-9_]{5,}$/.test(text));
+    const cards = {};
+    for (const key of ["link", "create", "merge", "baselines", "reflections", "compare", "divergences"]) {
+      const node = view.querySelector('[data-scn-section="' + key + '"]');
+      cards[key] = node ? {
+        state_box: Boolean(node.querySelector(".state-box")),
+        rows: Array.from(node.querySelectorAll("tbody tr")).map((row) => row.textContent.replace(/\\s+/g, " ").trim()),
+        ids: Array.from(node.querySelectorAll("tbody tr td.mono")).map((cell) => cell.textContent.trim()),
+        codes: codes(node),
+        text: node.textContent.replace(/\\s+/g, " ").trim(),
+        disabled_buttons: Array.from(node.querySelectorAll("button[disabled]")).map((b) => b.dataset.action),
+        buttons: Array.from(node.querySelectorAll("button[data-action]")).map((b) => b.dataset.action),
+      } : null;
+    }
+    const line = document.querySelector("[data-cubi-context]");
+    return {
+      environment: ctx.environment,
+      dataMode: ctx.dataMode,
+      environmentDataMode: ctx.environmentDataMode,
+      dataCode: ctx.dataCode,
+      projectState: ctx.projectState,
+      projectId: ctx.projectId,
+      line_text: line.textContent,
+      line_mode: line.getAttribute("data-cubi-data-mode"),
+      heading: view.querySelector("h1")?.textContent ?? "",
+      banner: view.querySelector(".scn-banner")?.textContent ?? "",
+      cards,
+      name_line: view.querySelector(".page-head__sub")?.textContent ?? "",
+      engineering_bundle: performance.getEntriesByType("resource")
+        .map((entry) => entry.name)
+        .filter((name) => /main\\.bundle\\.js|\\/styles\\.css|\\/dist\\//.test(name)),
+      api_reads: performance.getEntriesByType("resource")
+        .map((entry) => entry.name.replace(/^https?:\\/\\/[^/]+/, ""))
+        .filter((name) => name.includes("/api/"))
+        .sort(),
+      assumption_controls: view.querySelectorAll('[data-action="assumption"]').length,
+      demo_controls: view.querySelectorAll('[data-action="demo-toast"]').length,
+      body_text: view.textContent.replace(/\\s+/g, " "),
+      sample_codes: ["PRJ-2401", "PRJ-2388", "PRJ-2412", "PRJ-2395", "NWX-2"]
+        .filter((code) => view.textContent.includes(code)),
+    };
+  })()`);
+
+  assert(
+    observed.environment === "scenario" && observed.projectId === direct.projectId,
+    "the deep link must resolve the carried project on the scenario environment: " + JSON.stringify(observed),
+  );
+  assert(
+    observed.dataMode === "live-cubi" && observed.environmentDataMode === "live-cubi" && observed.line_mode === "live-cubi",
+    "the bound scenario environment must state a live read: " + JSON.stringify(observed),
+  );
+  assert(
+    /live CUBI data/i.test(observed.line_text) && !/sample/i.test(observed.line_text),
+    "a live read is never labelled sample: " + observed.line_text,
+  );
+  assert(observed.projectState === "verified", "the carried project is checked against the real register: " + observed.projectState);
+  assert(observed.banner.includes("Live") || observed.banner.length > 20, "the bound screen must carry its live banner: " + observed.banner);
+  record("identity Scenario renders from the scenario service", {
+    project: observed.projectId,
+    contract: direct.contract,
+    context_line: observed.line_text,
+    api_reads: observed.api_reads,
+  });
+
+  // Reads stay inside the scenario family plus the bridge's own session/register reads.
+  const outside = observed.api_reads.filter((path) => !/^\/api\/(session|projects$|projects\/[^/]+\/scenario|scenario\/source-links)/.test(path));
+  assert(
+    outside.length === 0,
+    "the bound scenario screen may read nothing outside the scenario service: " + JSON.stringify(outside),
+  );
+  assert(
+    observed.engineering_bundle.length === 0,
+    "the identity document must load no Engineering bundle or stylesheet: " + JSON.stringify(observed.engineering_bundle),
+  );
+  record("identity Scenario reads only the scenario family and no Engineering asset", {
+    api_reads: observed.api_reads.length,
+    outside,
+  });
+
+  // The painted identity of the project is the service's own, never the URL's echo.
+  if (direct.source_name) {
+    assert(
+      observed.body_text.includes(direct.source_name),
+      "the screen must print the project name the service returned: " +
+        JSON.stringify({ painted: observed.name_line, service: direct.source_name }),
+    );
+  }
+  if (direct.contract) {
+    assert(observed.body_text.includes(direct.contract), "the contract version shown must be the served one: " + direct.contract);
+  }
+
+  // The empty reflection list is stated as an answer, not dressed up with a row.
+  const reflectionsCard = observed.cards.reflections;
+  assert(reflectionsCard, "the reflections section must render its own card");
+  if (direct.reflection_ids.length === 0) {
+    assert(
+      reflectionsCard.state_box && reflectionsCard.rows.length === 0,
+      "an empty reflection list must show an empty state, never a synthetic row: " +
+        JSON.stringify(reflectionsCard),
+    );
+  } else {
+    assert(
+      JSON.stringify([...direct.reflection_ids].sort()) ===
+        JSON.stringify(reflectionsCard.ids.map((cell) => cell.split(" · ")[0]).filter((id) => direct.reflection_ids.includes(id)).sort()),
+      "every reflection row must be a reflection the service listed: " + JSON.stringify({ rows: reflectionsCard.rows, service: direct.reflection_ids }),
+    );
+  }
+
+  // Baselines are the copy-baselines read, and the card states the server's own max_copy.
+  const baselinesCard = observed.cards.baselines;
+  assert(baselinesCard, "the baselines section must render its own card");
+  for (const id of direct.baseline_ids) {
+    assert(baselinesCard.text.includes(id), `the served baseline ${id} must be painted: ${baselinesCard.text.slice(0, 160)}`);
+  }
+  if (direct.max_copy != null) {
+    assert(
+      baselinesCard.text.includes(String(direct.max_copy)),
+      "the copy limit on the card must be the server's max_copy: " + JSON.stringify({ painted: baselinesCard.text.slice(0, 160), max_copy: direct.max_copy }),
+    );
+  }
+
+  // Divergences are the menu's own clauses: the same code set, neither wider nor invented.
+  const divergenceCard = observed.cards.divergences;
+  assert(divergenceCard, "the divergences section must render its own card");
+  for (const code of direct.divergence_codes) {
+    assert(divergenceCard.text.includes(code), `the served divergence ${code} must be painted: ${divergenceCard.text.slice(0, 160)}`);
+  }
+  assert(
+    divergenceCard.rows.length === direct.divergence_codes.length,
+      "the divergence table must carry exactly the served clauses: " +
+      JSON.stringify({ painted: divergenceCard.rows.length, served: direct.divergence_codes.length }),
+  );
+
+  // A create the server disabled is displayed disabled and states the server's reason.
+  const createCard = observed.cards.create;
+  assert(createCard, "the create section must render its own card");
+  assert(
+    createCard.disabled_buttons.includes("scenario-create") === (direct.create_enabled === false),
+    "the create button must follow the server's menu state, not a local guess: " +
+      JSON.stringify({ served_enabled: direct.create_enabled, painted: createCard }),
+  );
+  if (direct.create_reason) {
+    assert(
+      createCard.text.includes(direct.create_reason),
+      "a disabled control must carry the reason the platform gave: " +
+        JSON.stringify({ reason: direct.create_reason, painted: createCard.text.slice(0, 200) }),
+    );
+  }
+
+  // The merge gate follows the menu too, and states its hidden_reason verbatim.
+  const mergeCard = observed.cards.merge;
+  assert(mergeCard, "the merge section must render its own card");
+  assert(
+    mergeCard.disabled_buttons.includes("scenario-preview") === !(direct.merge_visible && direct.merge_enabled),
+    "the dry-run control must follow the server's merge gate: " +
+      JSON.stringify({ served: [direct.merge_visible, direct.merge_enabled], painted: mergeCard.disabled_buttons }),
+  );
+  if (direct.merge_hidden_reason) {
+    assert(
+      mergeCard.text.includes(direct.merge_hidden_reason),
+      "a hidden merge must state the platform's own reason: " +
+        JSON.stringify({ reason: direct.merge_hidden_reason, painted: mergeCard.text.slice(0, 200) }),
+    );
+  }
+  if (!direct.is_reflection && direct.detail_code) {
+    assert(
+      observed.cards.compare.text.includes(direct.detail_code),
+      "the comparison must name the code the detail read returned: " +
+        JSON.stringify({ code: direct.detail_code, painted: observed.cards.compare.text.slice(0, 200) }),
+    );
+  }
+
+  // No prototype arithmetic and no fake control survives on the bound screen.
+  assert(
+    observed.assumption_controls === 0 && observed.demo_controls === 0,
+    "the bound screen must carry no prototype assumption toggle or demo toast: " +
+      JSON.stringify(observed),
+  );
+  for (const invented of ["EUR", "riskScore", "Peak crew", "Assumption days"]) {
+    assert(
+      !observed.body_text.includes(invented),
+      `the bound scenario screen must not print invented arithmetic (${invented}): ${observed.body_text.slice(0, 200)}`,
+    );
+  }
+  assert(
+    observed.sample_codes.length === 0,
+    "no labelled-sample project code may survive on the bound screen: " + JSON.stringify(observed.sample_codes),
+  );
+  record("identity Scenario states refusals as answers and carries no invented arithmetic", {
+    detail_code: direct.detail_code,
+    create_enabled: direct.create_enabled,
+    merge_gate: [direct.merge_visible, direct.merge_enabled],
+    empty_sections: ["link", "create", "merge", "baselines", "reflections", "compare", "divergences"]
+      .filter((key) => observed.cards[key]?.state_box),
+  });
+
+  // A closed write control must stay closed: clicking it issues no request at all.
+  await page.click('[data-scn-section="create"] button[data-action="scenario-create"]').catch(() => null);
+  await page.click('[data-scn-section="merge"] button[data-action="scenario-preview"]').catch(() => null);
+  const afterClosedClicks = await page.evaluate(`window.__scnCalls.slice()`);
+  const writes = afterClosedClicks.filter((call) => call.method !== "GET");
+  assert(
+    writes.length === 0,
+    "a control the platform disabled may not issue a write: " + JSON.stringify(writes),
+  );
+  record("identity Scenario issues no request for a control the server disabled", {
+    served_create_enabled: direct.create_enabled,
+    served_merge_gate: [direct.merge_visible, direct.merge_enabled],
+    calls: afterClosedClicks.length,
+  });
+
+  // Refresh is a real re-read: the same addresses are fetched again and the state holds.
+  const readsBefore = afterClosedClicks.filter((call) => call.method === "GET").length;
+  await page.click('[data-action="scenario-refresh"]');
+  await page.waitFor(
+    `window.__scnCalls.filter((call) => call.method === "GET").length > ${readsBefore}`,
+    "the refresh control re-reads the scenario service",
+    30000,
+  );
+  // A re-read repaints the cards as skeletons first, so the row count is only meaningful
+  // once the screen has answered again.
+  await page.waitFor(answered, "the refreshed scenario screen answers again", 60000);
+  const refreshed = await page.evaluate(`(() => ({
+    calls: window.__scnCalls.filter((call) => call.method === "GET").map((call) => call.url),
+    writes: window.__scnCalls.filter((call) => call.method !== "GET").length,
+    mode: window.__CUBI_IDENTITY__.environmentDataMode,
+    rows: document.querySelectorAll('[data-scn-section="divergences"] tbody tr').length,
+  }))()`);
+  assert(
+    refreshed.writes === 0 && refreshed.mode === "live-cubi",
+    "a refresh must re-read without writing and stay live: " + JSON.stringify(refreshed),
+  );
+  assert(
+    refreshed.calls.some((url) => url.includes("/scenario/menu-state")),
+    "the refresh must re-read the menu state that gates the controls: " + JSON.stringify(refreshed.calls),
+  );
+  assert(
+    refreshed.rows === direct.divergence_codes.length,
+      "the refreshed screen must still carry the served clauses: " +
+      JSON.stringify({ painted: refreshed.rows, served: direct.divergence_codes.length }),
+  );
+  record("identity Scenario refresh re-reads the service", { reads: refreshed.calls.length, writes: refreshed.writes });
+
+  await page.screenshot("identity-scenario-live-en.png");
+
+  // Project context survives a route switch into another bound environment and back,
+  // and one environment's load must not disturb the other's (§2 independence).
+  await page.click('[data-nav="enterprise"]');
+  await page.waitFor(
+    `(() => { const c = window.__CUBI_IDENTITY__; return c.environment === "enterprise" && document.querySelector('#view tr[data-action="open-live-project"], #view .state-box'); })()`,
+    "the route switch opens the bound Enterprise environment",
+    60000,
+  );
+  const across = await page.evaluate(`(() => ({
+    project: window.__CUBI_IDENTITY__.projectId,
+    state: window.__CUBI_IDENTITY__.projectState,
+  }))()`);
+  assert(
+    across.project === direct.projectId && across.state === "verified",
+    "the project context must survive the route switch: " + JSON.stringify(across),
+  );
+  await page.click('[data-nav="scenario"]');
+  await page.waitFor(answered, "returning to Scenario keeps the live model and the same project", 60000);
+  const back = await page.evaluate(`(() => ({
+    project: window.__CUBI_IDENTITY__.projectId,
+    mode: window.__CUBI_IDENTITY__.environmentDataMode,
+    rows: document.querySelectorAll('[data-scn-section="divergences"] tbody tr').length,
+  }))()`);
+  assert(
+    back.project === direct.projectId && back.mode === "live-cubi" && back.rows === direct.divergence_codes.length,
+    "the scenario screen must come back intact after the Enterprise leg: " + JSON.stringify(back),
+  );
+  record("identity Scenario keeps its project and model across a route switch", back);
+
+  // Persian keeps the server's own codes verbatim and translates only the UI copy.
+  await page.navigate(
+    `${baseUrl}/identity/scenario?project=${encodeURIComponent(direct.projectId)}&lang=fa`,
+    "[data-cubi-context]",
+    "identity Scenario in Persian",
+  );
+  await page.waitFor(
+    `document.documentElement.dir === "rtl" && (${answered})`,
+    "Persian RTL identity Scenario renders its bound sections",
+    60000,
+  );
+  const persian = await page.evaluate(`(() => {
+    const view = document.querySelector("#view");
+    return {
+      dir: document.documentElement.dir,
+      lang: document.documentElement.lang,
+      heading: view.querySelector("h1")?.textContent ?? "",
+      text: view.textContent.replace(/\\s+/g, " "),
+      mode: window.__CUBI_IDENTITY__.environmentDataMode,
+      project: window.__CUBI_IDENTITY__.projectId,
+    };
+  })()`);
+  assert(persian.dir === "rtl" && persian.lang === "fa", "the identity document must honour the locale: " + JSON.stringify(persian));
+  assert(
+    persian.mode === "live-cubi" && persian.project === direct.projectId,
+    "the Persian leg must read the same live project: " + JSON.stringify(persian),
+  );
+  assert(
+    persian.heading && persian.heading !== observed.heading,
+    "Persian must translate the UI copy, not mirror English: " +
+      JSON.stringify({ persian: persian.heading, english: observed.heading }),
+  );
+  for (const code of [...direct.divergence_codes, direct.create_reason, direct.merge_hidden_reason].filter(Boolean)) {
+    assert(
+      persian.text.includes(code),
+      `a server code must survive untranslated in Persian: ${code}`,
+    );
+  }
+  if (direct.source_name) {
+    assert(persian.text.includes(direct.source_name), "the Persian view keeps the service's own project name: " + direct.source_name);
+  }
+  record("identity Scenario is real RTL Persian over the same live reads", {
+    heading: persian.heading,
+    codes_kept: direct.divergence_codes.length,
+  });
+
+  // Responsive: the bound cards and tables must fit a phone viewport.
+  await page.cdp.send("Emulation.setDeviceMetricsOverride", {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+  await page.waitFor(
+    `document.documentElement.scrollWidth <= window.innerWidth + 1`,
+    "identity Scenario fits a 390px viewport",
+    20000,
+  );
+  const phone = await page.evaluate(
+    `({ scroll_width: document.documentElement.scrollWidth, inner_width: window.innerWidth,
+       sections: document.querySelectorAll("#view [data-scn-section]").length })`,
+  );
+  assert(
+    phone.sections === 7,
+    "all seven scenario sections must exist on a phone viewport: " + JSON.stringify(phone),
+  );
+  record("identity Scenario is responsive at 390px", phone);
+  await page.screenshot("identity-scenario-live-mobile.png");
+  await page.cdp.send("Emulation.clearDeviceMetricsOverride");
+
+  const newExceptions = EXCEPTIONS.slice(exceptionMark);
+  const newConsoleErrors = CONSOLE_ERRORS.slice(consoleMark);
+  assert(
+    newExceptions.length === 0,
+    "the scenario document must throw no page exception: " +
+      JSON.stringify(newExceptions.map((entry) => entry.text.slice(0, 160))),
+  );
+  assert(
+    newConsoleErrors.length === 0,
+    "the scenario document must log no console error: " +
+      JSON.stringify(newConsoleErrors.map((entry) => entry.text.slice(0, 160))),
+  );
 }
 
 async function waitForHttp(url, timeoutMs = 60000) {  const deadline = Date.now() + timeoutMs;
@@ -3898,6 +4385,9 @@ async function main() {
         mobile: false,
       });
       await runIdentityEnterpriseJourney(identityPage, baseUrl);
+      // The scenario leg runs in the same profile on purpose: it must not need a fresh
+      // session, and the project register it compares against is the one this session holds.
+      await runIdentityScenarioJourney(identityPage, baseUrl);
     } finally {
       if (identityPage) identityPage.cdp.close();
       await identityChrome.stop();
@@ -9701,6 +10191,7 @@ export {
   launchChrome,
   runAiWorkbenchJourney,
   runIdentityEnterpriseJourney,
+  runIdentityScenarioJourney,
   waitForHttp,
   startManagedRuntime,
   gitHead,

@@ -28,6 +28,14 @@ under `earned_value` rather than at the top level, and the period-series request
 snapshot request does not carry. §2 now states those three as measured, and `identity-source.test.mjs`
 carries fixtures in exactly these shapes so a regression to a flat read fails the unit gate too.
 
+The Scenario binding was measured the same way before it was written (`D:/Temp/s2_seed_reflection.py`,
+`s2_scenario_answers.py`, `s2_scenario_json.py`, `s2_menu_gate.py`, output kept on scratch). Two things came
+out of that run which the route tables do not say: on a **source** project the menu's `merge_reflection.source`
+is an empty object while `scenario/reflections` and `scenario/copy-baselines` each answer a populated `source`
+(name, revision, status), so a resolver that reads the menu first loses the project's own name; and the two
+writes behave very differently — the dry-run merge `POST` is a pure refusal that changes nothing, while the
+reflection `POST` really adds a project to the register. §4 items 9 and 10 carry the consequences.
+
 ## 2. Real reads, measured
 
 | area | endpoint | contract_version | measured answer |
@@ -50,7 +58,11 @@ carries fixtures in exactly these shapes so a regression to a flat read fails th
 | scenario | `GET /api/scenario/source-links?projects=` | `cubi-scenario-source-links.v1` | 200 `{requested, unlinked[], orphaned[], links{}}` |
 | scenario | `GET /api/projects/{p}/scenario/reflections` | `scenario-service.v1` | 200 `{source{tenant_id,project_id,name,revision,settings_revision,status}, reflections[]}` — list empty |
 | scenario | `GET /api/projects/{p}/scenario/menu-state` | `cubi-scenario-menu-state.v1` | 200 `{what_if_status, has_source_link, source_project_id, link_status, create_reflection{visible,enabled,reason_code}, merge_reflection{visible,enabled,hidden_reason,blockers,source}, divergences[4]{code,clause,note}}` |
+| scenario | `GET /api/projects/{unknown}/scenario/*` | — | **403 `PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED`**, and the body carries **no `retryable` field** — this is the permission-denied state the screen must show without a retry control. The `viewer` persona reads `menu-state`, `copy-baselines` and `source-links` with 200, so its refusal appears only on the write |
+| scenario | `GET /api/projects/{p}/scenario/copy-baselines` | `cubi-scenario-copy-baselines.v1` | 200 `{source{tenant_id,project_id,name,revision,settings_revision,status}, baselines[]{baseline_id,name,baseline_type,project_name,is_project_baseline,source_revision,created_at}, max_copy: 50}` — one PRIMARY baseline on the reference projects |
 | scenario | `GET /api/projects/{p}/scenario`, `…/merge/history` | — | 404 `SCENARIO_NOT_A_REFLECTION` (correct: the probe project is a source, not a reflection) |
+| scenario | `POST /api/projects/{p}/scenario/merge/preview` | — | 404 `SCENARIO_NOT_A_REFLECTION` for **both** planner and admin on a source project, and the register is byte-identical afterwards — a refusal that provably mutates nothing, which is why it is the only write the browser witness is allowed to click |
+| scenario | `POST /api/projects/{p}/scenario/reflections` | `scenario-service.v1` | planner → **400** `{code, message, message_key, detail: "authorization denied for permission=project.admin"}`; admin → **201** `{kind, contract_version, source, reflection, scenario, copy}` **and a new register project** (`CUBI-REF-001` → `CUBI-REF-001-R1`) — a real mutation, so it is exercised by unit tests and the in-process probe only, never on a shared witness database |
 | workbench | `GET /api/projects/{p}/workbench/context` | `cubi-ai-workbench.v1` | 200 `{environment, data_date, actor{roles,user_id}, permissions{can_read,can_propose}, project{…}, studios[5]{id,intent,service,status,can_open,can_execute,blocked_reason,help_status,help_topic,help_url}}` |
 | workbench | `POST /api/projects/{p}/workbench/command` | `cubi-ai-workbench.v1` | 200 (needs `correlation_id`) — envelope with `facts[], questions[], intent, reason, can_open, can_execute` |
 | assistant | `POST /api/projects/{p}/ai/assistant/turn` | `ai-assistant-turn.v1` | **503 `AI_ASSISTANT_NOT_CONFIGURED`, `retryable: true`, `available_actions: ["retry"]`** by default; with `CUBI_AI_ENABLED=true` in the composed runtime: **200** `{kind:"answer", message, proposal{proposal_id,tool_name,action,status,requires_human_approval,evidence_refs,project_revision_id,resource_domain,payload,result{…provenance,help_contract,omitted_surfaces,refusal}}}` |
@@ -75,6 +87,15 @@ carries fixtures in exactly these shapes so a regression to a flat read fails th
   rest of the platform.
 * Assistant turn requires `expected_revision` matching the server's project revision → `409
   AI_ASSISTANT_STALE_REVISION`.
+* The scenario create gate is a server answer, not a UI rule: the same menu route returns
+  `create_reflection{visible: true, enabled: false, reason_code: "MENU_CREATE_DENIED_PRIVILEGE"}` for the
+  planner persona and `{visible: true, enabled: true, reason_code: ""}` for the project-admin persona, while
+  `merge_reflection` is `visible: false, hidden_reason: "MENU_MERGE_HIDDEN_NOT_REFLECTION"` for both on a
+  source project. The screen therefore paints the control closed with the server's code and issues no request
+  for it.
+* Writes carry a real CSRF contract: `identity_session.py:50-51` defines cookie `cubi_csrf` plus header
+  `X-CSRF-Token`, and `csrf_cookie_header()` deliberately omits `HttpOnly` so the browser resolver can read
+  the cookie and echo it. `source.js` sends that header on both scenario POSTs.
 
 ## 4. Gaps registered instead of faked
 
@@ -103,6 +124,17 @@ carries fixtures in exactly these shapes so a regression to a flat read fails th
    per-activity `percent_complete` but no rollup, and `wbs_rollups[]` on the earned-value answer carries
    money only. Deriving a root percent from 180 activity rows would be a second progress engine next to the
    one Engineering owns, so the register's COMPLETE column stays blank and its footnote says why.
+9. **No seeded preview project is a scenario reflection, and none carries a source link.** All five register
+   rows answer `what_if_status: false`, `has_source_link: false`, `source_project_id: ""` and an empty
+   `merge_reflection`. The browser witness therefore sees the *gated* half of the screen — closed controls,
+   an empty reflection list, a hidden merge — and cannot witness an enabled dry-run that returns a real
+   merge plan. That half is proven by `identity-source.test.mjs` against the measured 409
+   `SCENARIO_NOTHING_TO_MERGE` shape plus the in-process admin probe above, and
+   it stays an open acceptance item for a runtime that has a reflection to open.
+10. **Creating a reflection is not a witnessable action on a shared runtime**, because the answer is a new
+    register project. The stage-2 browser leg clicks only the non-mutating dry-run refusal; a create leg needs
+    its own disposable database, which is a decision about witness infrastructure rather than about this
+    screen.
 
 ## 5. The data contract the screens bind to
 
@@ -118,7 +150,9 @@ labelled sample set, and `identity/assets/js/source.js` owns the choice for a lo
   `BOUND_ENVIRONMENTS` in `source.js` and `IDENTITY_LIVE_ENVIRONMENTS` in
   `apps/web/src/identity-environments.ts` are the same list, and `environmentDataMode(env)` answers from it.
   Scenario, Reports and the assistant therefore keep `identity-sample-set` while Enterprise answers
-  `live-cubi`; the Workbench card badge follows the same list.
+  `live-cubi`; the Workbench card badge follows the same list. As of the Scenario leg the list is
+  `["enterprise", "scenario"]`, and the served witness asserts that an *unbound* environment (Reports) still
+  states the sample set in the same build and session.
 * Each bound screen gets four real states per section from that model — `groups`, `kpi`, `table`, `curve`,
   `heatmap`, `risks`, `attention` — as `loading`, `ready`, `empty`, or `blocked` with the
   literal server `code` (`EVM_CURRENCY_REQUIRED`, `EVM_ACTUAL_CURRENCY_MISMATCH:*`,
@@ -140,6 +174,30 @@ labelled sample set, and `identity/assets/js/source.js` owns the choice for a lo
   `cumulative_actual_cost` — normalised by the combined `budget_at_completion`, which keeps it inside the
   server's own stated limitations (`PERIOD_ACTUAL_COST_EXCLUDES_EXPENSES` in particular). It never draws a
   period earned-value line, because that read answers `period_earned_value_available: false`.
+
+The scenario screen binds to `SCENARIO_SECTION_KEYS = [link, create, reflections, baselines, divergences,
+compare, merge]`, one `data-scn-section="<key>"` card per key, which is the address the browser witness uses
+instead of matching on translated headings:
+
+* `loadScenario()` reads the session, the menu state, the detail reflection, the reflection list, the copy
+  baselines and the source-links in parallel, and only asks for `merge/history` when the detail read
+  succeeded — a refused detail has no history to list, and inventing a second read would be a fake control.
+  A refused session or menu state blocks the whole environment, because without the menu there is no honest
+  way to say whether create or merge is offered.
+* The project identity printed on the card (name, revision, status) comes from the first read that actually
+  answers a `source` object, since the menu's own `merge_reflection.source` is empty on a source project.
+  `projectName` is never taken from the URL or from a label.
+* `compare` and `merge` carry the detail read's literal `SCENARIO_NOT_A_REFLECTION` as their *empty* reason.
+  A disabled control with the server's reason is an answer, so `create` stays `ready` while
+  `create.enabled === false`; only a refused read blocks a section.
+* Nothing on the screen is computed. The prototype's assumption toggles, risk scores, peak-crew and day
+  deltas had no backing read, so they are gone rather than re-labelled: `tests/test_identity_environment_routing.py`
+  fails if any of those names returns inside the scenario block, and the witness fails if `EUR`, `riskScore`,
+  "Peak crew" or "Assumption days" appears in the painted text.
+* The two writes are the platform's own: `POST …/scenario/reflections` for a named reflection and
+  `POST …/scenario/merge/preview` for the dry run. Each publishes `action = {kind, ok, code, retryable}` and
+  the screen renders the refusal with the server's code. A real merge is deliberately not wired — it changes
+  the source project, which is the owner's decision.
 
 ## 6. Isolation guardrails held by this stage
 

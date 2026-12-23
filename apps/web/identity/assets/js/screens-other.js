@@ -1,16 +1,18 @@
 /* ==========================================================================
    CUBI identity — environment screens
-   Enterprise Portfolio is bound to the CUBI reads collected in
-   docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md and takes its model
-   from ./source.js. Scenario, Reports and the assistant still read the labelled
-   design sample until their own binding lands; Settings and the design-system
-   gallery are authored pages and stay on the sample module.
+   Enterprise Portfolio and Scenario Studio are bound to the CUBI reads collected in
+   docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md and take their model from
+   ./source.js. Reports and the assistant still read the labelled design sample until
+   their own binding lands; Settings and the design-system gallery are authored pages
+   and stay on the sample module.
    ========================================================================== */
 
-import { t, tr, fmtNum, fmtDate, fmtDateShort, money, pct, addWorkingDays } from "./i18n.js";
-import { project, scenario, reports, wbs, activities } from "./data.js";
-import { portfolioView, portfolioSectionsFor } from "./source.js";
-import { lineChart, groupedBar, waterfall, sparkline, stackedStatusBar } from "./charts.js";
+import { t, tr, fmtNum, fmtDate, fmtDateShort, money, pct } from "./i18n.js";
+import { project, reports, wbs, activities } from "./data.js";
+import {
+  portfolioView, portfolioSectionsFor, scenarioView, scenarioSections, scenarioAction,
+} from "./source.js";
+import { lineChart, groupedBar, sparkline, stackedStatusBar } from "./charts.js";
 import { esc, icon, statusBadge, healthBadge } from "./screens-core.js";
 
 /* ============================== Enterprise ============================== */
@@ -213,115 +215,182 @@ export function renderEnterprise(state) {
 
 /* ============================== Scenario ============================== */
 
-function scenarioMetrics(state) {
-  const on = scenario.assumptions.filter((a) => state.scenario.assumptions[a.id]);
-  const days = on.reduce((s, a) => s + a.days, 0);
-  const costDelta = on.reduce((s, a) => s + a.cost, 0);
-  const peakDelta = on.reduce((s, a) => s + a.peak, 0);
-  const finish = addWorkingDays(scenario.base.finish, days);
-  const cost = scenario.base.cost + costDelta;
-  const peak = scenario.base.peak + peakDelta;
-  const bufferOn = state.scenario.assumptions.buffer;
-  const crew2 = state.scenario.assumptions.crew2;
-  const risk = 62 + (bufferOn ? 9 : 0) - (crew2 ? 3 : 0);
-  return { on, days, costDelta, peakDelta, finish, cost, peak, risk, critical: scenario.base.critical + (bufferOn ? 1 : -1) };
-}
-
+/* Bound to the scenario service in stage 2. The prototype turned assumption toggles into
+   days, cost, peak crew and a risk score that no read in the platform answers, so all of
+   that arithmetic is gone: every value below is a field the service returned, a disabled
+   control carries the server's own reason code, and the two buttons call the platform's
+   own create and dry-run merge. A real merge is deliberately not offered here — it writes
+   to the source project and is the owner's decision, not a screen's. */
 export function renderScenario(state) {
   const L = state.lang;
-  const m = scenarioMetrics(state);
-  const base = scenario.base;
+  const view = scenarioView();
+  const sections = scenarioSections();
+  const action = scenarioAction();
+  const yes = (v) => (v ? t(L, "common.yes") : t(L, "common.no"));
+  const facts = (rows) => `<div class="stack" style="gap:6px">${rows
+    .map(([k, v]) => `<div class="row" style="justify-content:space-between;gap:10px">
+      <span class="tertiary">${esc(k)}</span><span class="mono">${esc(v)}</span>
+    </div>`).join("")}</div>`;
 
-  const deltaChip = (text, good) => `<span class="badge ${good ? "badge--success" : "badge--danger"}">${esc(text)}</span>`;
-  const sign = (v) => (v > 0 ? "+" : v < 0 ? "−" : "");
-  const wd = L === "fa" ? "روز کاری" : "wd";
+  const linkFrame = dataState(L, sections.link, { emptyKey: "scn.linkEmpty" });
+  const createFrame = dataState(L, sections.create, { emptyKey: "scn.createHidden" });
+  const mergeFrame = dataState(L, sections.merge, { emptyKey: "scn.mergeEmpty" });
+  const baselinesFrame = dataState(L, sections.baselines, { emptyKey: "scn.baselinesEmpty" });
+  const reflectionsFrame = dataState(L, sections.reflections, { emptyKey: "scn.reflectionsEmpty" });
+  const compareFrame = dataState(L, sections.compare, { emptyKey: "scn.compareEmpty", vars: { code: view.notReflectionCode || "—" } });
+  const divergenceFrame = dataState(L, sections.divergences, { emptyKey: "common.none" });
 
-  const metrics = [
-    ["scn.finish", fmtDate(L, base.finish), fmtDate(L, m.finish), `${sign(m.days)}${fmtNum(L, Math.abs(m.days))} ${wd}`, m.days <= 0],
-    ["scn.cost", money(L, base.cost, { compact: true }), money(L, m.cost, { compact: true }), `${sign(m.costDelta)}€ ${fmtNum(L, Math.abs(m.costDelta) / 1000)}k`, m.costDelta <= 0],
-    ["scn.peak", fmtNum(L, base.peak), fmtNum(L, m.peak), `${sign(m.peakDelta)}${fmtNum(L, Math.abs(m.peakDelta))}`, m.peakDelta <= 0],
-    ["scn.critical", fmtNum(L, base.critical), fmtNum(L, m.critical), `${sign(m.critical - base.critical)}${fmtNum(L, Math.abs(m.critical - base.critical))}`, m.critical <= base.critical],
-  ];
-
-  const waterfallItems = [
-    { label: t(L, "scn.base"), value: base.cost / 1e6, kind: "base" },
-    ...m.on.filter((a) => a.cost !== 0).map((a) => ({ label: tr(L, a.title).split(" ").slice(0, 3).join(" "), value: a.cost / 1e6, kind: "delta" })),
-  ];
+  const actionLine = action
+    ? `<div class="context-note" style="margin-top:10px">${icon(action.ok ? "check" : "alert", "icon-sm")}<span>${esc(
+      action.ok ? t(L, "scn.actionOk", { kind: action.kind }) : t(L, "scn.actionRefused", { code: action.code || "REFUSED" }),
+    )}</span></div>`
+    : "";
 
   return `<div class="page">
     <div class="page-head">
       <div>
         <div class="caps-label page-head__eyebrow">${esc(t(L, "nav.scenario"))}</div>
-        <h1 class="page-head__title">${esc(t(L, "scn.title"))} <span class="badge badge--copper">${esc(t(L, "scn.simulation"))}</span></h1>
-        <p class="page-head__sub">${esc(t(L, "scn.sub"))}</p>
+        <h1 class="page-head__title">${esc(t(L, "scn.title"))} <span class="badge badge--copper">${esc(t(L, "scn.liveBadge"))}</span></h1>
+        <p class="page-head__sub">${esc(t(L, "scn.liveSub", { project: view.projectId || "—" }))}</p>
       </div>
       <div class="page-head__actions">
-        <button class="btn btn--sm" type="button" data-action="reset-scenario">${icon("undo", "icon-xs")}${esc(t(L, "common.reset"))}</button>
-        <button class="btn btn--sm btn--copper" type="button" data-action="apply-scenario">${icon("check", "icon-xs")}${esc(t(L, "scn.apply"))}</button>
+        <button class="btn btn--sm" type="button" data-action="scenario-refresh">${icon("redo", "icon-xs")}${esc(t(L, "scn.refresh"))}</button>
       </div>
     </div>
 
-    <div class="scn-banner">${icon("alert", "icon-sm")}<span><strong>${esc(t(L, "scn.simulation"))}:</strong> ${esc(t(L, "scn.assumptionNote"))} ${esc(t(L, "common.demoOnly"))}</span></div>
+    <div class="scn-banner">${icon("info", "icon-sm")}<span><strong>${esc(t(L, "scn.liveBadge"))}:</strong> ${esc(t(L, "scn.liveNote"))}</span></div>
 
     <div class="scn-grid">
-      <section class="card">
-        <div class="card__head"><h2 class="card__title">${icon("branch", "icon-sm")}${esc(t(L, "scn.assumptions"))}</h2><span class="caps-label">${esc(t(L, "scn.current"))}: SC-03</span></div>
+      <section class="card" data-scn-section="link">
+        <div class="card__head"><h2 class="card__title">${icon("branch", "icon-sm")}${esc(t(L, "scn.stateCard"))}</h2><span class="caps-label">${esc(t(L, "scn.stateSub"))}</span></div>
         <div class="card__body">
-          <p class="field-hint" style="margin-bottom:8px">${esc(t(L, "scn.assumptionsSub"))}</p>
-          <div class="assumption-list">
-            ${scenario.assumptions.map((a) => `<div class="assumption">
-              <label class="check"><input type="checkbox" data-action="assumption" data-id="${a.id}" ${state.scenario.assumptions[a.id] ? "checked" : ""} aria-label="${esc(tr(L, a.title))}" />
-              <span class="assumption__text"><span class="t">${esc(tr(L, a.title))}</span><span class="s">${esc(tr(L, a.detail))} · ${a.days > 0 ? "+" : ""}${fmtNum(L, a.days)} ${esc(t(L, "scn.assumptionDays"))}</span></span></label>
-            </div>`).join("")}
-          </div>
-          <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "scn.assumptionNote"))}</span></div>
+          ${linkFrame || facts([
+            [t(L, "common.project"), view.projectId || "—"],
+            [t(L, "common.name"), view.projectName || t(L, "common.none")],
+            [t(L, "scn.revisionCol"), view.projectRevision == null ? "—" : String(view.projectRevision)],
+            [t(L, "scn.whatIfCol"), yes(view.whatIf)],
+            [t(L, "scn.sourceLinkCol"), view.link.sourceProjectId || t(L, "scn.unlinked")],
+            [t(L, "scn.linkStatusCol"), view.link.status || "—"],
+            [t(L, "scn.contractCol"), view.contract || "—"],
+          ])}
+          <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "scn.sourceLinksNote", {
+            requested: view.sourceLinks ? String(view.sourceLinks.requested ?? "—") : "—",
+            unlinked: view.sourceLinks ? String((view.sourceLinks.unlinked || []).length) : "—",
+            orphaned: view.sourceLinks ? String((view.sourceLinks.orphaned || []).length) : "—",
+          }))}${view.sourceLinksError ? ` · ${esc(view.sourceLinksError)}` : ""}</span></div>
         </div>
       </section>
 
       <div class="stack">
-        <section class="card">
-          <div class="card__head">
-            <h2 class="card__title">${esc(t(L, "scn.base"))} <span class="tertiary" style="font-weight:400;font-size:11px">${esc(t(L, "scn.baselineName"))}</span></h2>
-            <span class="badge badge--outline">v12</span>
-          </div>
+        <section class="card" data-scn-section="create">
+          <div class="card__head"><h2 class="card__title">${icon("plus", "icon-sm")}${esc(t(L, "scn.createCard"))}</h2><span class="caps-label">${esc(t(L, "scn.createSub"))}</span></div>
           <div class="card__body">
-            <div class="compare-cards">
-              ${metrics.map(([labelKey, baseV, scnV, deltaTxt, good]) => `<div class="compare-card">
-                <div class="compare-card__k">${esc(t(L, labelKey))}</div>
-                <div class="compare-card__v">${scnV}</div>
-                <div class="compare-card__sub">${esc(t(L, "scn.base"))}: ${baseV}</div>
-                <div style="margin-top:6px">${deltaChip(deltaTxt, good)}</div>
-              </div>`).join("")}
+            ${createFrame || `<label class="field-label" for="scn-reflection-name">${esc(t(L, "scn.nameLabel"))}</label>
+            <input class="input" id="scn-reflection-name" type="text" autocomplete="off" placeholder="${esc(t(L, "scn.namePlaceholder"))}" ${view.create.enabled ? "" : "disabled"} />
+            <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+              <button class="btn btn--sm btn--copper" type="button" data-action="scenario-create" ${view.create.enabled ? "" : "disabled"}>${esc(t(L, "scn.createBtn"))}</button>
+              ${view.create.enabled
+    ? `<span class="badge badge--outline">${esc(t(L, "scn.createAllowed"))}</span>`
+    : `<span class="badge badge--warning mono">${esc(view.create.reasonCode || "MENU_CREATE_DENIED")}</span>`}
             </div>
-            <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
-              <span class="context-pill">${icon("flag", "icon-xs")}${esc(t(L, "scn.scenario"))}: ${esc(tr(L, scenario.current.name))}</span>
-              <span class="context-pill">${icon("alert", "icon-xs")}${esc(t(L, "scn.riskScore"))}: ${fmtNum(L, m.risk)} / 100</span>
-            </div>
+            <p class="field-hint" style="margin-top:8px">${esc(t(L, "scn.createHint"))}</p>`}
+            ${action && action.kind === "create" ? actionLine : ""}
           </div>
         </section>
 
-        <section class="card">
-          <div class="card__head"><h2 class="card__title">${icon("chart", "icon-sm")}${esc(t(L, "scn.costDelta"))}</h2><span class="caps-label">${esc(t(L, "common.estimate"))}</span></div>
+        <section class="card" data-scn-section="merge">
+          <div class="card__head"><h2 class="card__title">${icon("collapse", "icon-sm")}${esc(t(L, "scn.mergeCard"))}</h2><span class="caps-label">${esc(t(L, "scn.mergeSub"))}</span></div>
           <div class="card__body">
-            ${waterfall({ items: waterfallItems, width: 640, height: 230, unit: "€M", title: "Scenario cost waterfall", yMin: Math.max(0, base.cost / 1e6 - 1) })}
+            ${mergeFrame || facts([
+              [t(L, "scn.mergeVisibleCol"), yes(view.merge.visible)],
+              [t(L, "scn.mergeEnabledCol"), yes(view.merge.enabled)],
+              [t(L, "scn.hiddenReasonCol"), view.merge.hiddenReason || "—"],
+              [t(L, "scn.blockersCol"), String((view.merge.blockers || []).length)],
+              [t(L, "scn.sourceCheckoutCol"), view.merge.source ? `${view.merge.source.checkoutState || "—"}${view.merge.source.checkedOutBy ? ` · ${view.merge.source.checkedOutBy}` : ""}` : "—"],
+              [t(L, "scn.historyCol"), view.merges == null ? "—" : fmtNum(L, view.merges)],
+            ])}
+            <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+              <button class="btn btn--sm" type="button" data-action="scenario-preview" ${view.merge.visible && view.merge.enabled ? "" : "disabled"}>${esc(t(L, "scn.previewBtn"))}</button>
+              <span class="badge badge--outline">${esc(t(L, "scn.noWriteBadge"))}</span>
+            </div>
+            ${(view.merge.blockers || []).length
+    ? `<div class="dt-wrap" style="margin-top:10px"><table class="dt"><tbody>${view.merge.blockers
+      .map((b) => `<tr><td class="mono">${esc(typeof b === "string" ? b : (b && (b.code || b.reason)) || JSON.stringify(b))}</td></tr>`)
+      .join("")}</tbody></table></div>`
+    : ""}
+            ${mergeFrame ? `<div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "scn.mergeGateNote", {
+              visible: yes(view.merge.visible),
+              enabled: yes(view.merge.enabled),
+              reason: view.merge.hiddenReason || view.notReflectionCode || "—",
+            }))}</span></div>` : ""}
+            ${action && action.kind === "preview" ? actionLine : ""}
           </div>
         </section>
       </div>
     </div>
 
-    <section class="card" style="margin-top:14px">
-      <div class="card__head"><h2 class="card__title">${esc(t(L, "scn.impact"))} — ${esc(t(L, "scn.scenario"))}</h2><span class="caps-label">${esc(t(L, "common.estimate"))}</span></div>
-      <div class="dt-wrap" style="max-height:none">
-        <table class="scn-table">
-          <thead><tr><th>WBS</th><th>${esc(t(L, "common.name"))}</th><th class="num">${esc(t(L, "common.baseline"))} (€M)</th><th class="num">${esc(t(L, "scn.scenario"))} (€M)</th><th class="num">${esc(t(L, "common.variance"))}</th><th>${esc(t(L, "common.finish"))}</th></tr></thead>
+    <section class="card" data-scn-section="baselines" style="margin-top:14px">
+      <div class="card__head"><h2 class="card__title">${icon("layers", "icon-sm")}${esc(t(L, "scn.baselinesCard"))}</h2><span class="caps-label">${esc(t(L, "scn.baselinesSub", { max: view.maxCopy == null ? "—" : fmtNum(L, view.maxCopy) }))}</span></div>
+      ${baselinesFrame || `<div class="dt-wrap" style="max-height:none">
+        <table class="dt">
+          <thead><tr><th>${esc(t(L, "common.name"))}</th><th>${esc(t(L, "scn.baselineTypeCol"))}</th><th>${esc(t(L, "scn.projectBaselineCol"))}</th><th>${esc(t(L, "scn.createdCol"))}</th><th class="mono">ID</th></tr></thead>
           <tbody>
-            ${scenario.wbsCompare.map((r) => {
-              const d = r.scnCost - r.baseCost;
-              return `<tr><td class="mono">${r.code}</td><td>${esc(tr(L, r.name))}</td><td class="num">${fmtNum(L, r.baseCost, { minimumFractionDigits: 3 })}</td><td class="num">${fmtNum(L, r.scnCost, { minimumFractionDigits: 3 })}</td><td class="num ${d > 0 ? "delta-pos" : d < 0 ? "delta-neg" : ""}">${d === 0 ? "—" : `${d > 0 ? "+" : "−"}${fmtNum(L, Math.abs(d), { minimumFractionDigits: 3 })}`}</td><td>${esc(fmtDate(L, r.scnFinish))}</td></tr>`;
-            }).join("")}
+            ${view.baselines.map((b) => `<tr>
+              <td>${esc(b.name || "—")}</td>
+              <td><span class="badge badge--neutral">${esc(b.type || "—")}</span></td>
+              <td>${yes(b.projectBaseline)}</td>
+              <td class="mono">${esc(b.createdAt ? String(b.createdAt).slice(0, 10) : "—")}</td>
+              <td class="mono tertiary">${esc(b.id || "—")}</td>
+            </tr>`).join("")}
           </tbody>
         </table>
+      </div>`}
+    </section>
+
+    <section class="card" data-scn-section="reflections" style="margin-top:14px">
+      <div class="card__head"><h2 class="card__title">${icon("table", "icon-sm")}${esc(t(L, "scn.reflectionsCard"))}</h2><span class="caps-label">${esc(t(L, "scn.reflectionsSub"))}</span></div>
+      ${reflectionsFrame || `<div class="dt-wrap" style="max-height:none">
+        <table class="dt">
+          <thead><tr><th>${esc(t(L, "scn.reflectionCol"))}</th><th>${esc(t(L, "scn.sourceLinkCol"))}</th><th class="num">${esc(t(L, "scn.revisionCol"))}</th><th>${esc(t(L, "common.status"))}</th><th>${esc(t(L, "scn.createdByCol"))}</th><th>${esc(t(L, "scn.mergedCol"))}</th></tr></thead>
+          <tbody>
+            ${view.reflections.map((r) => `<tr>
+              <td class="mono">${esc(r.projectId || "—")}</td>
+              <td class="mono tertiary">${esc(r.sourceProjectId || "—")}</td>
+              <td class="num">${r.sourceRevision == null ? "—" : fmtNum(L, r.sourceRevision)}</td>
+              <td><span class="badge badge--neutral">${esc(r.status || "—")}</span></td>
+              <td class="mono">${esc(r.createdBy || "—")}</td>
+              <td class="mono">${esc(r.mergedAt ? String(r.mergedAt).slice(0, 10) : t(L, "scn.notMerged"))}</td>
+            </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>`}
+    </section>
+
+    <section class="card" data-scn-section="compare" style="margin-top:14px">
+      <div class="card__head"><h2 class="card__title">${icon("columns", "icon-sm")}${esc(t(L, "scn.compareCard"))}</h2><span class="caps-label">${esc(t(L, "scn.compareSub"))}</span></div>
+      <div class="card__body">
+        ${compareFrame || facts([
+          [t(L, "scn.sourceCol"), `${view.scenario ? view.scenario.sourceProjectId : "—"} · ${esc(view.projectName || "")}`],
+          [t(L, "scn.reflectionCol"), `${view.reflection ? view.reflection.projectId : "—"} · ${esc((view.reflection && view.reflection.name) || "")}`],
+          [t(L, "scn.reflectionRevisionCol"), view.reflection && view.reflection.revision != null ? fmtNum(L, view.reflection.revision) : "—"],
+          [t(L, "scn.reflectionStatusCol"), (view.reflection && view.reflection.status) || "—"],
+          [t(L, "scn.linkStatusCol"), (view.scenario && view.scenario.status) || "—"],
+          [t(L, "scn.createdCol"), view.scenario && view.scenario.createdAt ? String(view.scenario.createdAt).slice(0, 10) : "—"],
+        ])}
       </div>
+    </section>
+
+    <section class="card" data-scn-section="divergences" style="margin-top:14px">
+      <div class="card__head"><h2 class="card__title">${icon("cite", "icon-sm")}${esc(t(L, "scn.divergenceCard"))}</h2><span class="caps-label">${esc(t(L, "scn.divergenceSub"))}</span></div>
+      ${divergenceFrame || `<div class="dt-wrap" style="max-height:none">
+        <table class="dt">
+          <thead><tr><th>${esc(t(L, "state.serverCode"))}</th><th>${esc(t(L, "scn.clauseCol"))}</th><th>${esc(t(L, "scn.noteCol"))}</th></tr></thead>
+          <tbody>
+            ${view.divergences.map((d) => `<tr><td class="mono">${esc(d.code)}</td><td>${esc(d.clause || "—")}</td><td class="tertiary">${esc(d.note || "—")}</td></tr>`).join("")}
+          </tbody>
+        </table>
+      </div>`}
+      <div style="padding:10px 12px;border-top:1px solid var(--cubi-border-subtle)" class="context-note">${icon("info", "icon-sm")}<span>${esc(t(L, "scn.divergenceNote"))}</span></div>
     </section>
   </div>`;
 }
