@@ -38,6 +38,12 @@ name: Line 5 browser witness (full-stack preview)
 #      tip its base was measured against. A dispatch that names no harness now exits 1 with `WITNESS_PLAN_EMPTY`
 #      and the cause, an unresolved target exits 1 with `TARGET_UNRESOLVED`, and the plan step's own output is read
 #      back by `tests/test_witness_plan_refusal_contract.py`, which runs this snippet rather than quoting it.
+#   2d. WB-03b fixes what that refusal then said. Run 51207289860, the first dispatch WB-03 refused, ended RED with
+#      `WITNESS_PLAN_EMPTY` and `cause: BASE_SHA equals HEAD_SHA`, and still closed with `NO_HARNESS_REQUESTED`: the
+#      detect step writes `harnesses` and `count` before it exits 1, so the always() step could only see a zero count
+#      and could not tell "nobody asked" from "we refused to plan". A refusal and a legitimate skip are different
+#      findings for whoever reads the run, so the verdict is read from `steps.detect.outcome` as well as the count:
+#      `PLAN_REFUSED_BEFORE_COUNT`, `PLAN_REFUSED`, `PLAN_MISSING_OUTPUT`, `NO_HARNESS_REQUESTED`, `WITNESS_QUEUED`.
 #   3. The `sha` input decouples where this file lives from what gets tested: a witness for PR #2505 runs on the
 #      exact PR head while the workflow itself comes from main, so no CI file is pushed onto the product branch and
 #      the artifact's gitHead is that head rather than a commit that only exists to hold the workflow.
@@ -192,9 +198,19 @@ jobs:
         shell: bash
         env:
           COUNT: ${{ steps.detect.outputs.count }}
+          # WB-03b. Run 51207289860 (the first dispatch WB-03 refused) came back RED for the right reason and
+          # labelled itself for the wrong one: the detect step writes `harnesses` and `count` before it refuses, so
+          # COUNT reached this step as "0" and the log ended with `NO_HARNESS_REQUESTED - the witness job will be
+          # skipped`, which is the sentence a legitimate skip is entitled to and a refusal is not. The step's own
+          # outcome is the fact that separates them, so the verdict is read from it rather than from the count.
+          DETECT_OUTCOME: ${{ steps.detect.outcome }}
         run: |
-          if [ -z "${COUNT:-}" ]; then
-            echo "PLAN_REFUSED_BEFORE_COUNT - detect exited; no harness was queued and no witness ran"
+          if [ "${DETECT_OUTCOME:-success}" = "failure" ] && [ -z "${COUNT:-}" ]; then
+            echo "PLAN_REFUSED_BEFORE_COUNT - detect exited before it could report a count; no witness ran"
+          elif [ "${DETECT_OUTCOME:-success}" = "failure" ]; then
+            echo "PLAN_REFUSED - detect refused the plan it computed (count=$COUNT); no harness was queued and no witness ran"
+          elif [ -z "${COUNT:-}" ]; then
+            echo "PLAN_MISSING_OUTPUT - the detect step never completed, so no plan was reported"
           elif [ "${COUNT:-}" = "0" ]; then
             echo "NO_HARNESS_REQUESTED - the witness job will be skipped and this run produces no browser evidence"
           else

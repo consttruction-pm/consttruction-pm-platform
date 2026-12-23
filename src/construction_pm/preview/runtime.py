@@ -71,6 +71,7 @@ from construction_pm.ai_action_compliance_tools import (
     build_compliance_dependencies,
 )
 from construction_pm.ai_action_risk_tools import build_risk_dependencies
+from construction_pm.ai_action_decision_tools import build_decision_dependencies
 from construction_pm.ai_action_coaching_tools import build_coaching_dependencies
 from construction_pm.ai_action_bid_tools import build_bid_dependencies
 from construction_pm.ai_action_team_tools import build_team_dependencies
@@ -2696,6 +2697,16 @@ def open_preview_runtime(
             budget_api=budget_api,
             cost_api=cost_api,
         )
+        # Over the same connection the workbench store at the end of this function is built on.
+        # Two instances is deliberate and inert: __init__ only assigns the connection
+        # (enterprise_workbench_http.py:173-174) and initialize()/seed stay where the middleware
+        # mount puts them, so the assistant answers from the rows the approvals page writes.
+        # Mounting beside the risk bag also keeps the families' availability identical.
+        ai_decision_dependencies = build_decision_dependencies(
+            enterprise_store=EnterpriseWorkbenchStore(connection),
+            authorization_policy=policy,
+            project_access=project_access,
+        )
         # Coaching runs its pre-flight over the immutable reference bundle and appends only the
         # coach's own journal, on this connection, so the session the answer cites is the one a
         # read-back finds.
@@ -2908,6 +2919,9 @@ def open_preview_runtime(
                     # The canonical risk register behind the Risks window, on the same
                     # connection and transaction manager, so a read-back proves the answer.
                     risks=ai_risk_dependencies,
+                    # The approval-decision plane on this connection and transaction manager, so a
+                    # recorded decision and its read-back are the same database the page serves.
+                    decisions=ai_decision_dependencies,
                     # Coaching over the reference bundle and the session journal on this same
                     # connection: an assistant session is readable by the next call, and the
                     # projects it measured stay exactly as imported.

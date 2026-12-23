@@ -86,6 +86,10 @@ from .backend_p0.workspace_read import WorkspaceControlRoomReadService
 from .ai_action_field_tools import (
     build_log_field_event_tool,
 )
+from .ai_action_decision_tools import (
+    DecisionToolDependencies,
+    build_decision_tools,
+)
 from .ai_action_risk_tools import (
     RiskToolDependencies,
     build_risk_tools,
@@ -324,6 +328,7 @@ def build_ai_action_tools(
     report_intelligence: ReportToolDependencies | None = None,
     compliance: ComplianceToolDependencies | None = None,
     risks: RiskToolDependencies | None = None,
+    decisions: DecisionToolDependencies | None = None,
     coaching: CoachingToolDependencies | None = None,
     bids: BidToolDependencies | None = None,
     teams: TeamToolDependencies | None = None,
@@ -702,6 +707,16 @@ def build_ai_action_tools(
         tools.extend(
             build_risk_tools(
                 dependencies=risks,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+    if decisions is not None:
+        # The approval-decision plane the workbench serves, on the same connection the middleware
+        # writes through, so an assistant decision and an approvals-page decision are one row.
+        tools.extend(
+            build_decision_tools(
+                dependencies=decisions,
                 idempotency_store=idempotency_store,
                 transaction_manager=transaction_manager,
             )
