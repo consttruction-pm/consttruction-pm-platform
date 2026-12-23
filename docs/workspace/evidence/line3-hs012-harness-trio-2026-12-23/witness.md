@@ -97,7 +97,12 @@ The three rows were authored as `0+0-0` / `pending:` and rewritten by
 `node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs --apply` reading the downloaded artifacts,
 one `--only=<harness>` pass per run. `portfolio-v26` `VERIFIED 8+0-8`, `publish-layouts-v26` `VERIFIED 10+0-10`,
 `print-letters-v26` `PARTIAL 2+1-3`; `tests/test_e2e_harness_register_census.py` and
-`tests/test_witness_ci_boot_contract.py` are 31/31 on this head.
+`tests/test_witness_ci_boot_contract.py` are 31/31 on this head. The branch was then rebased onto `71021ac1c`
+(#2764's squash), which rewrites the commit ids but not the witnessed bytes: on the rebased head `portfolio-v26.mjs`
+is still blob `23d7e83808eb15c7f0a97e3e4ce1761c8fbe1efe`, `print-letters-v26.mjs` still
+`486cd663b17c20fff73f4ffb0ffb8a3c2be33efc` and `publish-layouts-v26.mjs` still
+`5214f8ee49c80a012af59921e8273349287f1585` - the three files exactly as the artifacts carry them - so no row was
+re-scored after the rebase.
 
 Still pinned, still honest: `remote-exchange-v26` writes its report twice from module scope and its teardown is a
 module-level catch rather than a `finally`, so it needs this conversion plus a decision about the mid-walk copy -
