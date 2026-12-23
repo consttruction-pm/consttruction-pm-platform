@@ -118,6 +118,7 @@ from ..ai_action_audit_tools import AuditToolDependencies
 from ..ai_action_knowledge_tools import KnowledgeToolDependencies
 from ..ai_action_progress_tools import ProgressToolDependencies
 from ..ai_action_cost_tools import CostReadDependencies
+from ..ai_action_expense_tools import build_expense_dependencies
 from ..coaching_persistence import PostgresCoachingSessionStore
 from ..ai_action_report_intelligence_tools import ReportToolDependencies
 from ..ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
@@ -1868,6 +1869,16 @@ class ProductionRuntime:
             authorization_policy=policy,
             project_access=project_access,
         )
+        # The write half, over the identical ``CostAPI`` instance the ``/cost/*`` routes serve. The
+        # deployed store is ``P6ExpenseCostStore``, which validates the activity and WBS links and
+        # stamps the project revision, so an approved proposal is refused by the same codes the
+        # browser's Expenses tab is refused by -- this composes no second engine and restates no rule.
+        ai_expense_dependencies = build_expense_dependencies(
+            cost_api=cost_api,
+            authorization_policy=policy,
+            project_access=project_access,
+            clock=lambda: datetime.now(timezone.utc),
+        )
         # The same compose helper the Comparisons window's mount uses. On this Postgres deployment
         # it returns None, because the run register is the scenario store on the Activity Master's
         # own SQLite connection and the deployed Activity Master is the request-scoped proxy, so
@@ -1966,6 +1977,7 @@ class ProductionRuntime:
                 # Mounted over the deployment's own Cost API, so ``cost.read`` answers from the rows
                 # the ``/cost/*`` routes serve rather than from a second engine.
                 cost=ai_cost_dependencies,
+                expenses=ai_expense_dependencies,
                 activity_api=activity_api,
                 # ``workspace.read`` answers from the same canonical read model the browser's
                 # control-room route serves (``workspace_read_service`` is composed at line 1465

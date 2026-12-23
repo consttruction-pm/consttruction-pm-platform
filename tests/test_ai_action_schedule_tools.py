@@ -775,11 +775,13 @@ def test_the_preview_composition_registers_the_comparison_read(runtime) -> None:
     # took it to 63 and the risk register's two writes take it to 65, because one call composes the
     # whole family and ``build_risk_tools`` returned four tools where it returned two. The family's
     # destructive member took it to 66 on the same single call, and the approval-decision plane takes
-    # it to 68 with exactly two ids. They are named below rather than left to arithmetic, so the
+    # it to 68 with exactly two ids. The three expense writes take it to 71 on that same call, because
+    # ``preview/runtime.py`` mounts ``build_expense_tools`` over the preview composition's own CostAPI.
+    # They are named below rather than left to arithmetic, so the
     # figure cannot move again without saying which family moved it.
     # The family's own claim stays the presence assertion above, which no later family can satisfy by
     # accident.
-    assert len(names) == 68, sorted(names)
+    assert len(names) == 71, sorted(names)
     assert {"decision.read", "decision.record"} <= names, sorted(names)
 
 
