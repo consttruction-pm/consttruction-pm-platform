@@ -345,7 +345,16 @@ async function main() {
   });
 
   try {
-    await page.navigate(`${baseUrl}/app?view=live`, null, "first load");
+    // CB-66: this line used to be `page.navigate(`${baseUrl}/app?view=live`, null, "first load")`, and it
+    // made the harness unable to witness anything. Page.navigate waits for `location.href` to start with the
+    // URL it was handed (apps/web/e2e/preview-e2e.mjs:2173-2180), and the preview guards `/app` with a
+    // redirect to the sign-in page, so a wait for `/app` before a session exists can never resolve. Actions
+    // run 51301455792 on 4ad3dc99a showed exactly that: `/preview/health` answered, then the log reads
+    // "GET /app?view=live 302" and "GET /login?next=%2Fapp%3Fview%3Dlive 200", and the report carried the
+    // single record `edit-replace-aborted / WAIT_TIMEOUT: first load document` with no screenshots. The
+    // authentication belongs first, and loginAsPlanner is the stronger wait of the two: it drives the
+    // persona form and then waits for [data-project-id] and for activity rows, which is the served
+    // document the scenarios actually need rather than a bare readyState.
     await loginAsPlanner(page);
 
     await scenario("01", "Edit > Replace reaches the menu and the Find toolbar", async () => {

@@ -95,6 +95,14 @@ CI_CERTIFIABLE = [
     # body, and steps 7's two band flags were wired in `groupBandBarLayers` but had never been read out of a
     # browser. This unit's harness therefore has to own its boot and stamp its own verdict, like ACT-008's.
     "gantt-bar-endpoint-patterns-v26",
+    # CB-66: `edit-replace-v26` is here because it was the harness the four rules could not save. It imported
+    # the shared boot, stamped its report and copied it to the judged directory, so `violations()` measured
+    # empty - and it still witnessed nothing, because its first act was a navigation to the guarded `/app`
+    # route, which the preview answers with a redirect and `Page.navigate` then waits on forever (Actions run
+    # 51301455792 on 4ad3dc99a: one `edit-replace-aborted` scenario, `WAIT_TIMEOUT: first load document`, zero
+    # screenshots). Pinned so the boot contract keeps covering it, and paired with the order-sensitive guard
+    # in apps/web/e2e/harness-selectors.test.mjs, which is the half that was missing.
+    "edit-replace-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")
