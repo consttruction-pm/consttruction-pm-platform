@@ -1,9 +1,14 @@
 # P6 v26 keyboard parity: the open rows, with cause and what closes each
 
 Recounted straight from `docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv` at this commit rather than
-from the cut: **136 rows** - **95 VERIFIED**, **12 BLOCKED**, **29 DOCUMENTED DIVERGENCE**. The register was cut on `e79f1f220`; rows have left BLOCKED on functional
+from the cut: **136 rows** - **96 VERIFIED**, **11 BLOCKED**, **29 DOCUMENTED DIVERGENCE**. The register was cut on `e79f1f220`; rows have left BLOCKED on functional
 witnesses since, most recently `K051` on the 2026-12-12 Chart Box Template cascade recorded under
-`## The BLOCKED rows` below.
+`## The BLOCKED rows` below. CB-65b recounted the two figures above by tool, from the committed TSV's own `status`
+column: the tally is `VERIFIED 96, BLOCKED 11, DOCUMENTED DIVERGENCE 29`, and the `BLOCKED` rows' cause prefixes give the
+table below. What the recount moved is the cause of one row, not the tally: `K037` is re-classified under a new
+`BLOCKED_MISSING_WITNESS` code, so `BLOCKED_MISSING_SURFACE` drops to the two rows that still have no surface behind the
+key. The one row between the cut's 12 and the 11 here is `K134`, closed by TOOLS-002 and recorded in its own section
+below, not by this re-read.
 
 The mission rule behind this file is that a row may stay BLOCKED only when the Help reference
 it is scored against does not exist, and that case has to be said out loud rather than left as a
@@ -18,11 +23,12 @@ the labels actually mean, counted from the cause strings:
 
 | Cause code | Rows | What it blocks on |
 | --- | --- | --- |
-| `BLOCKED_MISSING_SURFACE` | 4 | Help names a command with no CUBI surface behind it: nothing to bind the key to. |
+| `BLOCKED_MISSING_SURFACE` | 2 | Help names a command with no CUBI surface behind it: nothing to bind the key to. K107 (Security Profiles) and K130 (Spell Check) after CB-65b's re-read took K037 out of this code. |
 | `BLOCKED_WRITE_CONTRACT` | 4 | The surface exists but the authoritative write operation it would have to call is not built. |
 | `BLOCKED_SURFACE_PARTIAL` | 2 | A surface answers the key but does not carry the control or the result Help describes. |
 | `BLOCKED_MISSING_DEPENDENCY` | 1 | The command exists and reaches a real path, but the surface Help scores it against (a printer and its properties behind Print Setup) is not in the product, and no browser API enumerates printers. |
 | `BLOCKED_ENVIRONMENT_SPLIT` | 1 | The command is served by a different surface than the preview the matrix probes, so the chord cannot be observed end to end. |
+| `BLOCKED_MISSING_WITNESS` | 1 | New with CB-65b, for K037: the surface exists and is tested, and the only thing absent is the operational witness this register's own queue rule requires. The cut called this row `MISSING_SURFACE`, which PR #2351 falsified. |
 
 ## The BLOCKED rows
 
@@ -103,12 +109,25 @@ control level (S3, counted over 18 control nodes), and no printer is chosen anyw
 
 - Help reference: Using Hot Keys, PDF p.43 / printed p.14
 - Expected: Alt+E then R executes "Replace"
-- Cause: `BLOCKED_MISSING_SURFACE`
-- Measured: menu opened by Alt+E: yes | row on R: edit.redo (disabled) | "Replace" is modelled as edit.undo on U | reason shown: No layout change to reapply | selection precondition: 1 row(s)
-- CUBI side today: menu "edit" (17 rows) opens on Alt+E via apps/web/src/workspace-desktop-shell.ts; the row bound to R is edit.redo command=edit.redo
-- Needed to close: Approve the find/replace slice with a scoped, preview-then-confirm write.
-- Cite: docs/workspace/architecture/workspace-dialog-inventory.md row 34 "Find / Replace" - Missing + apps/web/src/workspace-desktop-shell.ts (REASONS table, shipped as the menu row's disabledReason) entry replace
-- Disposition: build queue - implementation + test + operational witness
+- Cause: `BLOCKED_MISSING_WITNESS` (re-read by CB-65b; the register was cut with `BLOCKED_MISSING_SURFACE`, and PR #2351 falsified that premise)
+- Measured: menu opened by Alt+E: yes | row on R: edit.redo (disabled) | "Replace" is modelled as edit.undo on U | reason shown: No layout change to reapply | selection precondition: 1 row(s) - all of it read on stage41, `gitHead 203ea5cfa`, 2026-12-02, seven days before #2351 merged, so it describes the pre-feature build rather than the shipped one
+- CUBI side today: Edit > Replace is shipped - `apps/web/src/workspace-replace.ts` with `apps/web/src/global-change-api.ts` in front of `src/construction_pm/global_change_api.py`, preview then apply over `POST /p6/global-changes/preview` and the same endpoint with `apply=true`, on the writable text set (name, short_name, wbs_id), reached by Alt+E,R. Ctrl+R stays Refresh, which is its own DOCUMENTED DIVERGENCE row (K129).
+- Needed to close: nothing from the owner - no approval is outstanding. One operational witness: `apps/web/e2e/edit-replace-v26.mjs` booted on the served preview, probing Alt+E,R on a head that contains #2351. Booked as CB-66.
+- Cite: PR #2351 (merge `18f32bd14`, 2026-12-09) with 8/8 in `apps/web/src/workspace-replace.test.ts` and 42 passed in `tests/test_global_change_api.py`; the disposition was recorded by PR #2372 (`3cbc94f79`); the witness attempt that does not attest it is line5-browser-witness run 51286857201 on `d85a360f6`, `WAIT_TIMEOUT: first load document`, scenarios=1 pass=0 fail=1.
+- Disposition: build queue - implementation and test are delivered, the witness is not, and the row leaves BLOCKED on CB-66's green artifact rather than on the merge that shipped the feature.
+
+Re-read, not closed: CB-65b made the keyboard register reproducible from tracked inputs, and the regeneration turned this
+row VERIFIED - `3cbc94f79` had re-statused it in the generator's `ROW_DISPOSITIONS` on merged code and tests without
+rewriting the artefact, so the tool's edit outranked the file it should describe. The flip is held. Its retired premise,
+quoted verbatim from the divergence cell this re-read replaces:
+
+> BLOCKED_MISSING_SURFACE — Replace has no surface: the inventory records the dialog as Missing and the shipped row states 'Replace is not available in this workspace yet'.
+
+and its retired ask, also verbatim: "Approve the find/replace slice with a scoped, preview-then-confirm write." Both are
+falsified by `18f32bd14`: there is a surface, it is tested on both sides of the wire, and no owner approval is needed for
+it. What the row still does not claim is that the shipped build answers Alt+E,R. Under the rule this file states for the
+queue - a row may leave BLOCKED only with implementation, test and operational witness - two of three is a BLOCKED row,
+so the register keeps it there and CB-66 owns the third.
 
 Closed by witness since this register was cut: `K051` is now VERIFIED on `docs/workspace/evidence/line5-chart-box-v26-2026-12-12/summary.md` - the
 `chart-box-v26.mjs` cascade on `5c9439c76`, 9 scenarios / 0 failures, apiFailures 0, consoleErrors 0, exceptions 0, confirmPrompts 0, framesMissing 0,
@@ -415,7 +434,7 @@ local preview, and a row may leave BLOCKED only with all three.
 4. K013 - File: Select Project Portfolio
 5. K014 - File: Commit Change
 6. K119 - File: Commit Changes
-7. K037 - Edit: Replace
+7. K037 - Edit: Replace - implementation and test merged in PR #2351; only the witness is left, booked as CB-66
 8. K051 - View: Chart Box Template
 9. K130 - Edit: Spell Check
 10. K134 - Tools: Disable Auto-Reorganization
