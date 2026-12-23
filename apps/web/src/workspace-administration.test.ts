@@ -9319,7 +9319,7 @@ test("the application-wide read and write travel the reserved path under their o
 test("the organization's Save drops the one key its row cannot carry", async () => {
   // The two writes share `preferencesBody` on purpose, and the shared shape is a problem: a parsed record
   // always holds a *string* in `viewCurrency` (an absent §6 column reads as `""`), the builder names the key
-  // for any string, and `REFUSED_APPLICATION_FIELDS` (src/construction_pm/administration_api.py:167-169)
+  // for any string, and `REFUSED_APPLICATION_FIELDS` (src/construction_pm/administration_api.py:168-170)
   // refuses that key by name on the reserved route - Admin, Currencies is keyed on (tenant, project), so an
   // application-wide row has no list a selection could belong to. Measured on a fresh preview
   // (D:/Temp/adm004n/view_currency_probe.py): the dialog's body answered 400, the same body without the key

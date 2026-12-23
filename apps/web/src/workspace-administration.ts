@@ -1405,7 +1405,7 @@ export async function saveApplicationPreferences(
   if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
   const body = preferencesBody(input, expectedRevision);
   // One builder, then this one key removed. The reserved route refuses `view_currency` *by name* rather
-  // than ignoring it (`REFUSED_APPLICATION_FIELDS`, src/construction_pm/administration_api.py:167-169),
+  // than ignoring it (`REFUSED_APPLICATION_FIELDS`, src/construction_pm/administration_api.py:168-170),
   // because Admin, Currencies is keyed on (tenant, project) and an application-wide row has no currency
   // list a selection could be a member of. The dialog's draft always carries a string there -
   // `parsePreferences` reads an absent column as `""` and `inputFrom` passes it on - so sending the

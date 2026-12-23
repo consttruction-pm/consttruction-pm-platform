@@ -1988,7 +1988,7 @@ is the part worth keeping.
 1. *A payload a fake transport cannot reject.* `preferencesBody` is shared by both rows, and a
    parsed record always holds a string in `viewCurrency` — an absent §6 column reads as `""` —
    so the builder named `view_currency` on the organization's write, which
-   `REFUSED_APPLICATION_FIELDS` (src/construction_pm/administration_api.py:167, applied at :190)
+   `REFUSED_APPLICATION_FIELDS` (src/construction_pm/administration_api.py:168, applied at :191)
    refuses by name: the currency dictionary is keyed on (tenant, project), so an application-wide
    row has no list a selection could belong to. The stub transport echoes whatever body it is
    handed, so every payload leg passed. Measured with `view_currency_probe.py`, kept in the evidence
