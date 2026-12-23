@@ -230,14 +230,23 @@ UNWITNESSABLE_BASELINE = [
 # also stamped nothing, so they were in `UNREGISTERED_BASELINE` at the same time; each leaves that pin with this
 # unit too, with a CI witness behind its row. The pairing is the point: a harness that boots nothing cannot be
 # scored, and a harness with no row cannot be cited.
+#
+# HS-012 took `portfolio-v26`, `print-letters-v26` and `publish-layouts-v26`, the three that carried the same two
+# defects on `02d48e2e1`. Re-measured on the converted head the census walks 136 `*-v26.mjs` files, 111 importing
+# `./witness-boot.mjs`, 22 calling `startManagedRuntime`, and 6 doing neither - the six pinned below. What the
+# walks proved is asymmetric, and the pin does not hide it: portfolio finished 8/8 and publish-layouts 10/10, while
+# print-letters fails its S3 on `a scaling control exists: 1 hit(s)`. That leg asserts four absences the app has
+# since filled - CB-29 (scaling), CB-30 (header/footer bands) and CB-31 (Options tab) - against an artifact of its
+# own (`docs/workspace/evidence/line5-print-letters-v26-2026-12-11/print-letters-v26.json`, head `edcd33637`) that
+# recorded `scaling: 0, header: 0, footer: 0, options: 0, tabs: []`. CB-42 corrected the *register row* for that
+# drift and left the harness asserting the old reading, and the reason nobody noticed is this pin: the harness could
+# not run in CI because it booted nothing. The assertion refresh is booked as CB-42's harness-side half, so this
+# unit ships the trio booted and scores print-letters red rather than quietly rewriting what its row will claim.
 UNBOOTABLE_BASELINE = [
     "account-password-v26",
     "activity-udf-values-v26",
     "external-applications-v26",
     "formula-columns-v26",
-    "portfolio-v26",
-    "print-letters-v26",
-    "publish-layouts-v26",
     "remote-exchange-v26",
     "schedule-population-v26",
 ]
@@ -830,4 +839,116 @@ def test_the_two_boot_routes_the_census_counts_still_exist() -> None:
         assert token in boot, "witness-boot.mjs no longer has %s, so this gate's criterion needs re-deriving" % token
     assert "export function startManagedRuntime" in legacy or "startManagedRuntime," in legacy, (
         "preview-e2e.mjs no longer exports startManagedRuntime, so 21 harnesses would be miscounted as bootable"
+    )
+
+
+HS012_CONVERTED = ("portfolio-v26", "print-letters-v26", "publish-layouts-v26")
+
+# Same slicing rule as HS-011: the window runs from the last `} finally {` to end-of-file, so it also covers the
+# module-level catch. `witness.stop();` is spelled with its semicolon because the module release is
+# `witness.stop().catch(() => {})`, and `writeReport();` is the call rather than the `writeFileSync(` it wraps
+# because these three define `writeReport` above the teardown, outside the window.
+_HS012_RELEASE = "witness.stop();"
+_HS012_STAMP = "stampWitnessReport(report, scenarios);"
+_HS012_WRITE = "writeReport();"
+
+
+def _hs012_window(source: str) -> str:
+    return source[source.rindex("} finally {") :]
+
+
+def test_hs012_trio_boots_before_the_health_check_and_stamps_before_the_bytes() -> None:
+    """HS-012's three conversions, as a shape rather than as a diff somebody has to eyeball.
+
+    All three resolved `process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4216"` and stamped no `status`, so they sat
+    in the unbootable pin and the unregistered one at once: a CI dispatch launched Chrome at a port nobody had
+    opened, and a green local walk still serialised an artifact the verdict step refused with `[status_absent]`.
+    The order below is what turns a walk into a witness - the boot before the browser and before the health check,
+    the release before the stamp, the stamp before the bytes.
+    """
+    for name in HS012_CONVERTED:
+        source = _hs011_source(name)
+        assert unbootable([(name, source)]) == [], (
+            name + ": the boot census still counts this harness as opening no server"
+        )
+        assert unwitnessable([(name, source)]) == [], (
+            name + ": the report does not land in the directory the CI verdict step reads"
+        )
+        assert _BOOT_IMPORT.search(source), name + ": the shared boot import this unit added is gone"
+        assert not _DIRECT_BOOT.search(source), name + ": the direct route survives, so the boot census counts it twice"
+        defaults = [ln for ln in source.splitlines() if "baseUrl = process.env.CUBI_PREVIEW_URL" in ln]
+        assert defaults and not any("http" in ln for ln in defaults), (
+            name + ": a localhost default is back, which is the line that made a CI run boot Chrome against a"
+            " closed port"
+        )
+        boot = source.index("witness = await ensurePreview(baseUrl, log);")
+        assert boot < source.index("launchChrome("), name + ": the browser starts before any preview exists"
+        assert boot < source.index("waitForHttp(`${baseUrl}/preview/health`"), (
+            name + ": the health check runs against a baseUrl no boot has established"
+        )
+        assert "baseUrl = witness.baseUrl;" in source, (
+            name + ": the walk still addresses the environment default instead of the runtime it booted"
+        )
+        window = _hs012_window(source)
+        for token in (_HS012_RELEASE, _HS012_STAMP, _HS012_WRITE):
+            assert window.count(token) == 1, "%s: %r is not unique in the teardown window this test compares" % (name, token)
+        assert window.index(_HS012_RELEASE) < window.index(_HS012_STAMP), (
+            name + ": a write that throws between the stamp and the release leaves the runner holding the port it"
+            " booted - the ordering apps/web/e2e/witness-boot.test.mjs pins six harnesses for and refuses a seventh"
+        )
+        assert window.index(_HS012_STAMP) < window.index(_HS012_WRITE), (
+            name + ": the bytes on disk are taken before the verdict is stamped in, which is what the verdict step"
+            " reads as status_absent"
+        )
+        assert source.count("await chrome.stop()") == 1, (
+            name + ": Chrome is stopped on more than one path again, which is the pair of tails this unit folded into"
+            " the single finally the assertions above are made against"
+        )
+        crash = _hs007_crash_catch(source)
+        assert _CRASH_RECORD.search(crash), (
+            name + ": a fatal raised outside the recorded legs never reaches the scenario list the stamp scores,"
+            " so the artifact of a crashed run serialises status=passed"
+        )
+        assert "witness?.stop" in _hs011_module_tail(source), (
+            name + ": a boot that throws, or a Chrome that will not start, leaves the runner holding a booted"
+            " preview because no module-level clause releases it"
+        )
+
+
+def test_hs012_orders_break_on_the_mutations_they_describe() -> None:
+    """Two index comparisons above; each has to be able to flip, or it certifies nothing.
+
+    The release mutant is the one a reader would miss: the artifact stays complete and stamped, the walk stays green,
+    and the runner simply keeps the port it booted. The stamp mutant is the defect these three were pinned for.
+    """
+    name = HS012_CONVERTED[0]
+    source = _hs011_source(name)
+    cut = source.rindex("} finally {")
+    head, teardown = source[:cut], source[cut:]
+    release_line = "    if (witness?.stop) await witness.stop();" + chr(10)
+    stamp_line = "    " + _HS012_STAMP + chr(10)
+    for label, line in (("release", release_line), ("stamp", stamp_line)):
+        assert line in teardown, "%s: the harness shape moved away from the assertions above" % label
+    clean = _hs012_window(source)
+    assert (
+        clean.index(_HS012_RELEASE) < clean.index(_HS012_STAMP) < clean.index(_HS012_WRITE)
+    ), "the unmutated teardown already breaks the order, so this is not the shape HS-012 shipped"
+    for label, mutated, pair in (
+        ("release", teardown.replace(release_line, "", 1) + release_line, (_HS012_RELEASE, _HS012_STAMP)),
+        ("stamp", teardown.replace(stamp_line, "", 1) + stamp_line, (_HS012_STAMP, _HS012_WRITE)),
+    ):
+        window = _hs012_window(head + mutated)
+        for token in pair:
+            assert window.count(token) == 1, "%s: the mutation duplicated %r instead of moving it" % (label, token)
+        assert window.index(pair[0]) > window.index(pair[1]), (
+            "moving the %s line did not break exactly the order the gate asserts about it, so that assertion is"
+            " vacuous on this tree" % label
+        )
+    module_line = "  if (witness?.stop) await witness.stop().catch(() => {});" + chr(10)
+    no_module_release = source.replace(module_line, "", 1)
+    assert "witness?.stop" not in _hs011_module_tail(no_module_release), (
+        "deleting the module release did not empty the tail the gate reads, so that assertion scores the finally"
+    )
+    assert "witness?.stop" in _hs012_window(no_module_release), (
+        "the mutant also removed the release inside the teardown, so the pair above is not independent"
     )
