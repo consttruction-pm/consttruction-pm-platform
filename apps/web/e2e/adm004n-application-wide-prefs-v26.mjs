@@ -58,8 +58,8 @@
  *     `renderAppPreservingDrafts` (:2535), which rebuilds the window node (workspace-view.ts:5763) while the
  *     mount spends `pendingAdminTab` and clears it (:8268). Which tab a repaint carries is therefore a DOM fact with
  *     a DOM check, and scenario 02 asserts the whole observed sequence rather than only the end state: every window
- *     the save mounted has to name the organization's tab (:788), and the tally of tab-carrying nodes has to cover
- *     the marks that sequence collapses (:786), because a final-state read cannot tell a repaint that dropped the tab
+ *     the save mounted has to name the organization's tab (:790), and the tally of tab-carrying nodes has to cover
+ *     the marks that sequence collapses (:788), because a final-state read cannot tell a repaint that dropped the tab
  *     from a rebuild that never carried it. The answer the tree carries is now one carrier:
  *     `renderAppPreservingDrafts` asks `preserveAdminTabAcrossRender` (:2558, landed on main by #2748 for the
  *     same shape found on the Industry tab), which re-reads the open tab on every repaint and remembers it
@@ -80,17 +80,18 @@
  *     reading the same `paintedState`, and the reads that had to wait are counted in the report as
  *     `paintGapReads` so the gap stays a measurement rather than becoming something the instrument hides. Runs 26, 27
  *     and 29 each needed the settled read once and runs 28 and 30 not at all, and the booked run's own count is the
- *     artifact's `paintGapReads` printed beside those transcripts - every one of them is in this unit's evidence
+ *     artifact's `paintGapReads` printed beside those transcripts - the Actions lane's own witness of this harness
+ *     printed its count beside them, and it is not the booked one - every one of them is in this unit's evidence
  *     bundle, so the census is repeatable - which is the shape of an intermittent repaint rather than a fixed
  *     sequence: the walk asserts the tab the product carries, not the timing of its reads. The reruns made a second
  *     blindness visible in the marks themselves. They collapse consecutive identical values, which is right for
  *     "which tabs did the window hold, in order" and blind for "how many paints said so": a save that never remounted
  *     the window and one that remounted it twice and carried the tab both times print the same sequence. So the
  *     observer reports the tally of tab-carrying nodes it saw added (`paintedPaints`, emitted as `paintsAfterSave`
- *     and asserted against the length of the sequence it collapses at :786) beside the sequence. Which pair a run
- *     recorded is left to the artifact, and `count_marks.py` in the evidence directory prints it out of there: the
- *     tally is the measurement, the collapsed sequence is its shadow, and neither belongs in a comment that has to
- *     outlive the run which wrote it.
+ *     and asserted against the length of the sequence it collapses at :788) beside the sequence. Which pair a run
+ *     recorded is left to the artifact, and `read_marks.py` in the evidence directory prints it out of there into
+ *     `marks-census.log`: the tally is the measurement, the collapsed sequence is its shadow, and neither belongs in
+ *     a comment that has to outlive the run which wrote it.
  *   - arriving on the organization's tab reads its row (`ensureApplicationPreferences`,
  *     workspace-administration.ts:7548), and so does the Save's own re-read. Scenario 05 therefore opens the
  *     tab *before* the out-of-band write and asserts the painted guard equals the revision that write spends;
@@ -105,20 +106,21 @@
  *     are copied into this comment: the sha is the first field of that artifact and the tallies are printed into it
  *     by the pass, so quoting either here would give a moving fact a second home that no gate keeps honest
  *   - what the scenarios assert, and therefore what a rerun cannot move: the reserved route answers the first read
- *     with no row (:689), exactly one organization tab is offered (:702) and it paints its own form and not the
- *     project's (:707, :711), the fiscal month offers twelve options and the currency box takes three characters
- *     (:740, :742), the organization's Save spends exactly one reserved PUT and never reaches the project route
- *     (:804, :806), the project's Save spends its own single write and leaves the organization's count where it was
- *     (:905, :907), one stale Save reaches the wire as exactly one 409 and the conflict scenario spends three writes
- *     on the reserved path (:975, :1095), a viewer sees neither the Administration trigger nor the command and its
- *     write is refused with the row left where it was (:1075, :1084, :1088), five PUTs cross the reserved path in all
- *     (:1093), and the run records no page exception and no console error (:1104, :1105).
+ *     with no row (:691), exactly one organization tab is offered (:704) and it paints its own form and not the
+ *     project's (:709, :713), the fiscal month offers twelve options and the currency box takes three characters
+ *     (:742, :744), the organization's Save spends exactly one reserved PUT and never reaches the project route
+ *     (:806, :808), the project's Save spends its own single write and leaves the organization's count where it was
+ *     (:907, :909), one stale Save reaches the wire as exactly one 409 and the conflict scenario spends three writes
+ *     on the reserved path (:977, :1097), a viewer sees neither the Administration trigger nor the command and its
+ *     write is refused with the row left where it was (:1077, :1086, :1090), five PUTs cross the reserved path in all
+ *     (:1095), and the run records no page exception and no console error (:1106, :1107).
  *   - what a rerun is free to change stays in the artifact and is read back from it: the head sha, the tab and key
  *     counts of the first paint, `paintsAfterSave` and `bodiesAfterSave`, `paintGapReads`, the per-path wire census
- *     and `noiseAttribution` are all printed into `witness.json`, and `count_marks.py` beside it prints the pair the
- *     two repaint instruments were written to separate. This header once named two of those pairs; a later pass on
- *     unchanged product code moved both, and the sentence that quoted them was false from then on - which is the
- *     defect this rule exists to close.
+ *     and `noiseAttribution` are all printed into `witness.json`, and `read_marks.py` beside it prints the pair the
+ *     two repaint instruments were written to separate, into `marks-census.log`. This header once named two of those
+ *     pairs; a later pass moved both on byte-identical product - the bundle carries a served-browser witness of this
+ *     harness on one product recording one pair and another recording another, which is the defect this rule exists
+ *     to close.
  *
  * Run: cd apps/web && CUBI_CHROME_NO_SANDBOX=1 PYTHONPATH=../../src node e2e/adm004n-application-wide-prefs-v26.mjs
  *      (or CUBI_PREVIEW_URL=http://127.0.0.1:4193 to attach to an already-served preview)
