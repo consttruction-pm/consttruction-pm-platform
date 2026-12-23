@@ -135,15 +135,18 @@ keyword are one line each, and the ten-line `ai_expense_dependencies` block at `
 citation below it, so those move +11 — the deployed `build_ai_action_tools(` call and its `store=` keyword
 are `:1913`/`:1910` from `:1902`/`:1899`, and `:1937`/`:1938` are `:1948`/`:1949`. `mcp_server_cli.py`
 carries one inserted import line and an eight-line `expenses=` block below `:350`, so each coordinate
-this file cites there moves +1. Fourteen coordinates in the *earlier* records turned out to be wrong
+this file cites there moves +1. Fifteen coordinates in the *earlier* records turned out to be wrong
 rather than moved — found by asking what line each citation now reads, which in every case was a comment
 above the call the sentence names — and are corrected here: `compose_comparisons_service(` at
 `production_runtime.py:1888` (four sites), `ai_cost_dependencies = CostReadDependencies(` at `:1867` with
 its `cost_api=` at `:1868` and the `cost=` keyword at `:1979` (three sites), `build_risk_dependencies(` at
-`:1711` with its `risks=` keyword at `:1948`, the deployed `build_ai_action_tools(` at `:1913`, and
-`workspace_read_service = WorkspaceControlRoomReadService(` at `:1495` passed at `:1986`. The citation
-sweep over all four documents now prints `checked 398 bad 5` — five blank-line hits, all of them in the
-roadmap, being the superseded history coordinates its own data-date and cost-api re-pin lists carry (the
+`:1711` with its `risks=` keyword at `:1948`, the deployed `build_ai_action_tools(` at `:1913`,
+`workspace_read_service = WorkspaceControlRoomReadService(` at `:1495` passed at `:1986`, and the preview's
+own `cost=CostReadDependencies(` at `preview/runtime.py:2940` (three sites), which three records cited at
+`:2921` — a line inside the comment block above the decision mount at `:2925`, nineteen lines above the cost
+mount. The citation sweep over all four documents now prints `checked 400 bad 5` — five blank-line hits, all
+of them in the roadmap, being the superseded history coordinates its own data-date and cost-api re-pin lists
+carry (the
 live lines there are `289` and `521`) —
 with the `CUBI_CITE_SHIFT=1` control at `bad 61`, and **94** coordinates carry a text expectation in the
 same instrument with `mismatch 0`, so every one of them reads back what its prose says it names. |
@@ -1216,7 +1219,7 @@ would hold. Baseline on the merged tree is 34 passed.
    authority, no second store. The id therefore does not behave like `progress.read`, `tracking.read` or
    the two `schedule.*` ids, none of which the connector registers; it joins the document, audit and
    knowledge reads that do. The preview boots **63**, the id appearing once with no `None`-valued
-   dependency behind it (`preview/runtime.py:2921`,
+   dependency behind it (`preview/runtime.py:2940`,
    `test_a_booted_preview_hands_one_cost_object_to_both_doors`), and production reaches **85** by the same
    arithmetic — 84 plus `cost.read`, from `ai_cost_dependencies` built at
    `deployment/production_runtime.py:1867` and handed to the builder at `:1979` — labelled keyword

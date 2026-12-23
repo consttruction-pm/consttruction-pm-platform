@@ -315,7 +315,7 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    hands the builder `cost=CostReadDependencies(cost_api=connector_cost_api, ...)`, the very `CostAPI` this
    connector had already composed for the risk tools' overrun figures — one object behind both doors, which
    `test_the_connector_shares_its_risk_cost_api_with_the_assistant` reads out of the built registry. So the
-   boot goes **54 → 55** here, **62 → 63** on the preview (`preview/runtime.py:2921`), and the deployed
+   boot goes **54 → 55** here, **62 → 63** on the preview (`preview/runtime.py:2940`), and the deployed
    arithmetic **84 → 85** (`deployment/production_runtime.py:1867` builds `ai_cost_dependencies`, `:1979`
    passes it as `cost`). What the connector still lacks is not an id but a witness: a cost question asked in a
    Qoder session is answered on the store that transport boots on, not on the Postgres deployment, so the row

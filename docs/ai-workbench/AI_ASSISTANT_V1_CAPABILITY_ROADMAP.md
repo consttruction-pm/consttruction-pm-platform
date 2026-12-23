@@ -1820,7 +1820,7 @@ through and never derives a number; the merged tree re-ran every leg below to pr
 
 - Canonical authority: `construction_pm.cost_api.CostAPI`, the object the `/api/…/cost` routes answer from,
   handed to the registry whole as `cost=CostReadDependencies(cost_api=…, authorization_policy=policy,
-  project_access=…)` (`mcp_server_cli.py:345`, `preview/runtime.py:2921`,
+  project_access=…)` (`mcp_server_cli.py:345`, `preview/runtime.py:2940`,
   `deployment/production_runtime.py:1867` building `ai_cost_dependencies` for the `cost` keyword at `:1979`).
   No second repository, no SQL in the assistant layer: the four modes are `list_expenses`, `read_expense`,
   `summary` and `list_accounts` (`ai_action_cost_tools.py:73`), each a method the service already has, and
@@ -2611,9 +2611,10 @@ the docs: the code commit `171e5445b` (**6** paths,
   `REF=HEAD` and `checked 72 drift 0 [] from working tree ['ai_action_expense_tools.py']` at
   `REF=origin/main` — the landing-blob fallback, labelled as such — with its floor raised 69 → 72 and the
   planted-mutant control printing `drift 1 ['expense.create']`. The citation sweep prints
-  `checked 398 bad 5; anchors 94 mismatch 0` with the `CUBI_CITE_SHIFT=1` control at `bad 61`; the five are
-  the roadmap's own superseded history coordinates, and fourteen older citations that had landed on
-  comments were corrected to the call their sentence names (the registry record lists them).
+  `checked 400 bad 5; anchors 94 mismatch 0` with the `CUBI_CITE_SHIFT=1` control at `bad 61`; the five are
+  the roadmap's own superseded history coordinates, and fifteen older citations that had landed on
+  comments were corrected to the call their sentence names (the registry record lists them, now including
+  the preview cost mount at `preview/runtime.py:2940`).
 - Still open, recorded rather than gated: `portfolio_decision_*` has no server-side composition so it is not
   the canonical decision plane (ruling (1)); the EPPM corpus stays a freeze, authority remaining the six
   archived corpora (ruling (2)); gap 13's Turkish/French/Hindi halves and the *close* verb stay out of
