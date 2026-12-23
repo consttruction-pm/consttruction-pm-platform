@@ -293,6 +293,33 @@ def test_the_protection_document_answers_both_discovered_names(world) -> None:
     assert bodies[0] == bodies[1]
 
 
+def test_the_documentation_pointers_name_pages_the_site_ships(world) -> None:
+    """A connector must be able to read the page either document advertises.
+
+    The first live witness probed the published documents and got ``/docs/integrations/qoder``
+    back from both - a repository path the deployment never serves: the same host answered it
+    with the platform 404. Rather than restating a route in a test, this leg follows each field
+    out of the composed documents and resolves it the way the static site does -
+    ``<path>/index.html`` under ``apps/web/public``, or the file itself - so pointing at an
+    unserved path fails here.
+    """
+
+    site = Path(__file__).resolve().parents[1] / "apps" / "web" / "public"
+    for path, field in (
+        (PROTECTED_RESOURCE_PATH, "resource_documentation"),
+        (OAUTH_METADATA_PATH, "service_documentation"),
+    ):
+        status, _, text, body = _call(world["app"], "GET", path, origin=None)
+        assert status == 200, (path, text)
+        pointer = body[field]
+        assert pointer.startswith(ORIGIN), (path, pointer)
+        rel = urlsplit(pointer).path.strip("/")
+        resolved = [site / rel / "index.html", site / rel]
+        assert any(candidate.is_file() for candidate in resolved), (
+            f"{field} points at {rel!r}, which the deployed site does not serve"
+        )
+
+
 def test_a_signed_bearer_still_walks_the_endpoint_through_the_boundary(world) -> None:
     token = _bearer(world)
     status, headers, text, body = _call(

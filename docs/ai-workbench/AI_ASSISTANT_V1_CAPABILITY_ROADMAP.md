@@ -2834,11 +2834,11 @@ machine file carrying them.
 - Code, in one seam each. The bearer endpoint leaves the browser gate:
   [production_web.py:567](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_web.py#L567)
   routes `/api/mcp` and the two discovery names with `browser_gate=False` beside the OAuth precedent at
-  `:566`, because the transport reads `Authorization` only (`_bearer`, `mcp_http_routes.py:371`), replaces any
-  body `_cubi_token`, and refuses `auth/login` at `:314` - there is no ambient cookie authority to ride.
+  `:566`, because the transport reads `Authorization` only (`_bearer`, `mcp_http_routes.py:377`), replaces any
+  body `_cubi_token`, and refuses `auth/login` at `:320` - there is no ambient cookie authority to ride.
   Discovery is served by the transport itself: `PROTECTED_RESOURCE_PATH` (`:49`), the RFC 9728 body from
   `protected_resource_metadata` (`:85`), answered at both names with `Access-Control-Allow-Origin: *`
-  (`_resource_metadata`, `:221`), and named from the refusal by `_challenge_for` (`:66`) so a client follows
+  (`_resource_metadata`, `:227`), and named from the refusal by `_challenge_for` (`:66`) so a client follows
   `401 → document → authorization server` without a typed endpoint. `mcp_http_routes.py` 333 → 424 lines.
 - No new deployment knob: the origin is read off the authorization server the composition already built
   (`OAuthAuthorizationService.issuer`, [oauth_authorization.py:406](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/oauth_authorization.py#L406),
@@ -2874,3 +2874,55 @@ machine file carrying them.
   (403→401, 404→200) and the hosted row created in Qoder with the token left in the host's own store. The
   **restart window is ≈ 0.1 d** and is owner-scheduled, not started: nothing was restarted and no `-Arm`/`-Go`
   ran in this unit. Line total after this unit: **≈ 0.25 working days**.
+
+
+## Delivery record — the discovery chain read live, and one dead pointer repaired (2026-12-24)
+
+- Continued from the parked point: the gate on #2780 was re-read on the pinned head and printed
+  `VERDICT=GO` with ten tracked legs green (`postgres`, `test 3.11/3.12/3.13`, four `typecheck (apps/…)`,
+  `web`) and the three `Vercel – *` externals reported apart, never gating. Squash merge with
+  `--match-head-commit` landed `8c5a0eae14094fd2d3f41639ebe95049a5528127` from pre-merge main
+  `855ed2fdd59e97700d413e1a0a9e979ca797240e`, and the landing instrument passed: **13/13** blobs identical,
+  squash tree and merge-parent tree both `c671acd64f`, the planted wrong-path control **FAIL** as it must, the
+  wrong-head control **13 mismatches**, `+965/-28`, file sets equal at 13. The remote branch is gone.
+- `cubi-served-main` was fast-forwarded `c1567958c → 2e843876b` (line 2's ACT-004 landed on top of this unit)
+  and the working tree is clean. Five connector suites there: **96 passed** - 36 transport, 11 deployment,
+  12 composition, 22 plugin package, 15 OAuth web. Six plugin legs failed on the first pass for a reason
+  worth naming rather than fixing silently: that tree's sparse set omitted `.qoder-plugin`, `commands`,
+  `rules` and `docs`, so the legs met `FileNotFoundError`; adding the four paths made them pass without any
+  code change. The witness pieces were then read on that tree: **63** capability ids registered over a
+  throwaway store, **zero** internal-only names in the public surface, and a cold handshake launched from a
+  temporary cwd with a stripped environment in **1.83 s**, answered by `serverInfo=cubi-gateway`, with an
+  anonymous `tools/list` refused as `MCP_AUTHENTICATION_REQUIRED`.
+- The anonymous live census flipped end to end: the request that was `403 CSRF_ORIGIN_MISMATCH` on
+  2026-12-23 is now **401 + `resource_metadata`**, both protection-document names answer **200**, and the
+  chain closes on the authorization-server document whose `issuer` equals `authorization_servers[0]`, with
+  `registration_endpoint` and `code_challenge_methods_supported: ["S256"]`. `GET /api/mcp` is still **405**.
+  No restart was performed and nothing was armed: the Preview rebuilt itself on the merge, which is the proof
+  that the earlier blocker was never the host.
+- Found and fixed by reading the served document instead of trusting the suite: both documents pointed their
+  documentation field at `/docs/integrations/qoder`, a repository path that answers Vercel's **404** on the
+  deployed host. `resource_documentation` (`mcp_http_routes.py`, `protected_resource_metadata`) and
+  `service_documentation` (`oauth_authorization.py`, the metadata body) now name `/integrations/`, which
+  answers **200**; `mcp_http_routes.py` 424 → **430** lines, `oauth_authorization.py` 1022 → **1026**. Nothing
+  had pinned either field, which is the gap this unit closes:
+  `test_the_documentation_pointers_name_pages_the_site_ships` reads both fields out of the composed app and
+  resolves them against `apps/web/public`, so an unserved pointer is now a red leg rather than a live 404.
+  Three anchors in these two records moved with the inserted comments (`:250 → :256`, `:314 → :320`,
+  `:371 → :377`, `:221 → :227`) and were re-read off the tree rather than by arithmetic.
+- Tests: `tests/test_mcp_http_production_web.py` **11 → 12** legs, and the MCP/OAuth/plugin set together
+  reads **218 passed** on the branch (`test_mcp_http_routes`, `test_mcp_http_production_web`,
+  `test_mcp_http_production_composition`, `test_oauth_routes`, `test_oauth_production_web`,
+  `test_oauth_production_composition`, `test_oauth_authorization`, `test_qoder_plugin_package`). Citation
+  hygiene, both instruments aimed at this tree: the document sweep still prints **`checked 434 bad 5;
+  anchors 129 mismatch 0`** - the same five pre-existing blanks in `ai_action_data_date_tools` and `cost_api`,
+  and no new one, because every anchor this edit moved was re-read off the tree - and the registry sweep prints
+  **`checked 72 drift 0`**.
+- Host state for the next window: the owner withheld it again this turn because the other lines are active
+  once more, so the order stands as written - control stub `cubi-lifecycle-control` first, then the CUBI row,
+  then delete the stub - and the free space on D is **20.37 GB** (above the 15 GB floor it was under on
+  2026-12-23). What remains on this line is the row inside Qoder itself and the witness that follows it.
+- Remaining for this line, in the split the owner set: this unit spent **≈ 0.03 working days** (the pointer
+  repair, its leg, and the two records above). The **packaging step** still owns **≈ 0.1 d** - creating the
+  hosted row in Qoder with the token left in the host's own store, and reading the tools-bearing witness off it -
+  and the **restart window ≈ 0.1 d**, owner-scheduled and untouched here. **Line total: ≈ 0.2 working days.**

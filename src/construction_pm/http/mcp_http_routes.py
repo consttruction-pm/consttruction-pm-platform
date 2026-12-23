@@ -91,7 +91,13 @@ def protected_resource_metadata(origin: str, endpoint: str = MCP_ENDPOINT) -> di
         "authorization_servers": [base] if base else [],
         "bearer_methods_supported": ["header"],
         "resource_name": "CUBI Engineering Assistant",
-        "resource_documentation": f"{base}/docs/integrations/qoder",
+        # The repository's own connection note is not a served route: the deployed site
+        # ships the marketing pages under ``apps/web/public``, and it answered this pointer
+        # with the platform 404 when the first witness was probed live on 2026-12-23. A
+        # pointer a connector cannot read is worse than none, so the document names a page
+        # the same deployment serves; ``tests/test_mcp_http_production_web.py`` pins that
+        # the named path really ships.
+        "resource_documentation": f"{base}/integrations/",
         # The four grants §9 issues; a connector asks for exactly these.
         "scopes_supported": list(OAUTH_SCOPES),
     }

@@ -539,12 +539,12 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     failures are different failures, and they needed different fixes.
 
     *Why the 403 was fatal.* The refusal a connector is supposed to read is the transport's
-    `401` + `WWW-Authenticate` ([mcp_http_routes.py:250](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/http/mcp_http_routes.py#L250));
+    `401` + `WWW-Authenticate` ([mcp_http_routes.py:256](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/http/mcp_http_routes.py#L256));
     the deployment's browser gate ([production_web.py:884](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_web.py#L884))
     answered first for every non-`GET` under `/api`, so the transport never saw the request. The gate exists
     to protect the cookie session, and this endpoint cannot ride a cookie: the transport reads only
-    `Authorization` (`_bearer`, `:371`), overwrites any body `_cubi_token`, and refuses `auth/login` outright
-    (`:314`). Exempting it removes no protection, so
+    `Authorization` (`_bearer`, `:377`), overwrites any body `_cubi_token`, and refuses `auth/login` outright
+    (`:320`). Exempting it removes no protection, so
     [production_web.py:567](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_web.py#L567)
     routes `/api/mcp` and the two discovery names with `browser_gate=False`, beside the precedent the OAuth
     family already used at `:566`. Every cookie surface keeps the gate - pinned by
@@ -558,7 +558,7 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     `protected_resource_metadata` (`:85`): the absolute `resource`, the single `authorization_servers`
     origin, `bearer_methods_supported: ["header"]`, and the four §9 scopes. RFC 9728 §3.3 requires that read
     to survive a cross-origin fetch, so it carries `Access-Control-Allow-Origin: *` and nothing secret
-    (`:221`). The 401 points at it through `resource_metadata` (`_challenge_for`, `:66`), and the origin comes
+    (`:227`). The 401 points at it through `resource_metadata` (`_challenge_for`, `:66`), and the origin comes
     from the authorization server the composition already built - `OAuthAuthorizationService.issuer`
     ([oauth_authorization.py:406](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/oauth_authorization.py#L406))
     threaded at [production_composition.py:2284](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/http/production_composition.py#L2284)
@@ -583,6 +583,30 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     prints `capabilities registered`, which stopped being true the moment #2777 made the anonymous refusal
     answer from the identity surface. It reproduces on the untouched served tree, and the leg now pins the
     opposite - an anonymous launch composes no gateway and writes nothing to stderr - which is what §4 item 11
-    claims. Still unclaimed after this unit: a hosted row *inside Qoder* that lists the 63 ids with the token
-    in the host's own store, and therefore every `WIRED_*` row in the registry. That needs the Preview to
-    redeploy with this change and one idle window on the host, which item 11's host-side half still owns.
+    claims.
+
+    *Landed, and read live the next morning.* #2780 squash-landed as `8c5a0eae14094fd2d3f41639ebe95049a5528127`
+    with every tracked leg green, and the same four anonymous requests against the Preview now walk the chain
+    instead of stopping: `POST /api/mcp` → **401** `invalid_token` carrying
+    `resource_metadata="https://…vercel.app/.well-known/oauth-protected-resource"` (the wall was the gate, not
+    the transport), both protection-document names → **200** with `Access-Control-Allow-Origin: *` and
+    `no-store`, and `GET /.well-known/oauth-authorization-server` → **200** whose `issuer` is exactly the origin
+    the resource names, with `token_endpoint`, `authorization_endpoint`, `registration_endpoint`, PKCE
+    `S256` only, and the four §9 scopes. `GET /api/mcp` still answers **405**, so the exemption did not widen
+    the verb surface. On the served tree the same commit reads **96 passed** across the five connector suites
+    after `.qoder-plugin`, `commands`, `rules` and `docs` were added to its sparse set - six plugin legs had
+    failed on absent paths, not on code - with **63** capability ids, no internal-only leak, and a cold
+    handshake from outside the repository in **1.83 s** that ends in `serverInfo=cubi-gateway`.
+
+    *One dead pointer the live read caught.* Both discovery documents advertised a documentation URL the
+    deployment does not serve: `resource_documentation` / `service_documentation` named `/docs/integrations/qoder`,
+    which answers Vercel's **404** while `/integrations/` answers **200**. A connector cannot read a repository
+    path, so both fields now name the served page, and
+    `tests/test_mcp_http_production_web.py::test_the_documentation_pointers_name_pages_the_site_ships` follows
+    each field out of the composed documents and resolves it against `apps/web/public` - pointing at an
+    unserved path fails there instead of in production. No test had pinned the old value, which is how it
+    survived a green suite.
+
+    Still unclaimed after all of this: a hosted row *inside Qoder* that lists the 63 ids with the token kept in
+    the host's own store, and therefore every `WIRED_*` row in the registry. The server half is now proved live;
+    what is open is one idle window on the host, which item 11's host-side half owns.

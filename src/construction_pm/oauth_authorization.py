@@ -432,7 +432,11 @@ class OAuthAuthorizationService:
             "code_challenge_methods_supported": list(SUPPORTED_CHALLENGE_METHODS),
             "token_endpoint_auth_methods_supported": list(SUPPORTED_TOKEN_AUTH_METHODS),
             "scopes_supported": list(OAUTH_SCOPES),
-            "service_documentation": f"{self._issuer}/docs/integrations/qoder",
+            # Same reason as the protection document: the repository's connection note is
+            # not a route the deployment serves, so the document names the integrations
+            # page the marketing site ships. ``tests/test_mcp_http_production_web.py``
+            # resolves both documents against ``apps/web/public``.
+            "service_documentation": f"{self._issuer}/integrations/",
             "response_modes_supported": ["query"],
             "error_codes_supported": [
                 "invalid_request",
