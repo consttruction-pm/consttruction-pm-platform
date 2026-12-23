@@ -239,6 +239,10 @@ const HARNESS = [
   // three of which that harness boots and reads, so its 2026-11-12 claim no longer describes this tree.
   "gantt-bar-endpoint-patterns-v26",
   "gantt-bar-styles-v26",
+  // ACT-011 (line 2): the Gantt overlay harness whose row this unit re-sources. Its VERIFIED claim rested on a
+  // local re-run at a head with 205 files dirty in the worktree, and this unit adds the leg that reads every
+  // progress point back out of the drawn path, so the harness bytes change and only a CI artifact can book it.
+  "activity-gantt-overlays-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 
