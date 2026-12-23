@@ -73,16 +73,16 @@ METHOD_NOT_FOUND = -32601
 INVALID_PARAMS = -32602
 INTERNAL_ERROR = -32603
 
-# Every method below reaches the composed surface: an identity, a grant store, a
-# project pin, or the registry the adapter discovers against. ``initialize``,
-# ``initialized``, ``shutdown``, ``exit`` and ``ping`` need none of them, and that is
-# the whole reason the connector's composition can wait: the host's MCP client will not
-# hold a server it has not finished shaking hands with, and Qoder gives the handshake
-# 30 seconds. Measured on the launch the plugin declares (``py -3 -m
-# construction_pm.mcp_server_cli``, cwd the plugin root), importing that module at all is
-# 21.6 s warm and 28.5 s cold, while importing this module alone is 1.4-2.0 s — so the
-# handshake used to pay for the entire platform graph before it answered a single request,
-# and a cold start missed the budget by about two seconds.
+# Two things live behind this set, at very different prices: the identity surface (a
+# connection, the identity store, the §9 grant service) and the platform behind the gateway.
+# A request in this list resolves the first in ``_dispatch`` and the second only in
+# ``_require_gateway``, because the commonest protected request on a fresh connector is the one
+# it is refused — and a refusal used to pay for the whole surface to say no.
+# ``initialize``, ``initialized``, ``shutdown``, ``exit`` and ``ping`` need neither, and that is
+# the reason the composition can wait at all: the host's MCP client will not hold a server it has
+# not finished shaking hands with, and Qoder gives the handshake 30 seconds. Measured on the launch
+# the plugin declares (``py -3 -m construction_pm.mcp_server_cli``, cwd the plugin root), importing
+# that module at all is 21.6 s warm and 28.5 s cold, while importing this module alone is 1.4-2.0 s.
 PROTECTED_METHODS = frozenset(
     {
         "auth/login",
@@ -135,9 +135,15 @@ class MCPServer:
 
     ``connector`` is how the stdio entry point hands over its composition lazily: a
     zero-argument callable returning the ``gateway``/``config``/``authenticator``/
-    ``project_access`` bundle, resolved once on the first request in
-    ``PROTECTED_METHODS`` rather than before the handshake. A server built with an
-    explicit ``gateway`` — every test and every in-process deployment — never looks at it.
+    ``project_access`` bundle, resolved once on the first request that survives its identity
+    check rather than before the handshake. A server built with an explicit ``gateway`` —
+    every test and every in-process deployment — never looks at it.
+
+    ``identity_connector`` is the cheaper factory beside it: a zero-argument callable
+    returning at least ``authenticator``, built for the first request that needs to resolve a
+    caller rather than to serve a capability. A refusal is such a request, so an anonymous
+    ``tools/list`` never imports the platform behind the surface it was refused from. A server
+    that declares only ``connector`` behaves exactly as it did before this factory existed.
     """
 
     gateway: UniversalCapabilityGateway | None = None
@@ -145,8 +151,10 @@ class MCPServer:
     authenticator: MCPAuthenticator | None = None
     project_access: object | None = None
     connector: Callable[[], Mapping[str, Any]] | None = None
+    identity_connector: Callable[[], Mapping[str, Any]] | None = None
     _initialized: bool = field(default=False, init=False, repr=False)
     _resolved: bool = field(default=False, init=False, repr=False)
+    _identity_resolved: bool = field(default=False, init=False, repr=False)
     _project_scope: dict[str, tuple[str | None, str | None]] = field(
         default_factory=dict, init=False, repr=False
     )
@@ -172,14 +180,40 @@ class MCPServer:
         self.project_access = bundle["project_access"]
         self._resolved = True
 
+    def _resolve_identity(self) -> None:
+        """Build the identity surface, once, on the first request that resolves a caller.
+
+        This is the cheap half of the lazy composition. ``tools/list`` and ``tools/call``
+        refuse an anonymous caller *through the authenticator*, so the refusal needs the real
+        identity store and nothing else; composing the gateway first made every refusal pay
+        for the whole platform. A deployment that declares only ``connector`` falls through to
+        it, which is the behaviour every server had before this factory existed.
+
+        Like the full bundle, a failure is not memoised — the next request tries again.
+        """
+
+        if self.authenticator is not None or self._identity_resolved:
+            return
+        if self.identity_connector is None:
+            self._resolve_connector()
+            return
+        bundle = self.identity_connector()
+        self.authenticator = bundle["authenticator"]
+        if bundle.get("config") is not None:
+            self.config = bundle["config"]
+        self._identity_resolved = True
+
     def _require_gateway(self) -> UniversalCapabilityGateway:
         """The composed surface, or an error that names what is missing.
 
         A server built with neither a gateway nor a connector is a deployment mistake,
         so it fails here with a name rather than as an ``AttributeError`` from inside
-        the adapter.
+        the adapter. Every caller of this method has already passed its identity check,
+        which is what makes composing the platform here rather than in ``_dispatch`` the
+        honest place for the cost.
         """
 
+        self._resolve_connector()
         if self.gateway is None:
             raise MCPError(INTERNAL_ERROR, "MCP_SERVER_HAS_NO_COMPOSED_SURFACE")
         return self.gateway
@@ -214,6 +248,7 @@ class MCPServer:
     def _require_identity(
         self, params: Any, scope: str | None = None
     ) -> MCPAuthenticatedIdentity:
+        self._resolve_identity()
         if self.authenticator is None:
             raise MCPError(
                 INVALID_REQUEST,
@@ -281,10 +316,12 @@ class MCPServer:
         if method == "exit":
             sys.exit(0)
         if method in PROTECTED_METHODS:
-            # Everything below reads an identity, a grant store, a pin or the registry,
-            # so this is the one place the lazy bundle is built. ``ping`` and the
-            # handshake stay free of it on purpose.
-            self._resolve_connector()
+            # Every one of these reads an identity, a grant store, a pin or the registry, so
+            # this is where the *identity* bundle is built. The platform behind the gateway is
+            # not: ``_require_gateway`` composes it for the requests that survive their identity
+            # check, which is the only reason an anonymous refusal costs about a second instead
+            # of the whole surface. ``ping`` and the handshake stay free of both on purpose.
+            self._resolve_identity()
         if method == "auth/login":
             return self._handle_auth_login(params)
         if method == "auth/logout":
@@ -375,6 +412,9 @@ class MCPServer:
         if not isinstance(params, Mapping):
             raise MCPError(INVALID_PARAMS, "Params must be an object")
         identity = self._require_identity(params, SCOPE_PROJECT_SELECT)
+        # Membership lives beside the platform, not in the identity bundle, and this request
+        # has already authenticated — so this is where the full surface is legitimately paid.
+        self._resolve_connector()
         if self.project_access is None:
             raise MCPError(INVALID_REQUEST, "MCP_PROJECT_ACCESS_NOT_CONFIGURED")
         raw_project = params.get("project_id")
@@ -562,14 +602,17 @@ def run_mcp_server(
     *,
     authenticator: MCPAuthenticator | None = None,
     project_access: object | None = None,
+    identity_connector: Callable[[], Mapping[str, Any]] | None = None,
     stdin: IO[bytes] | None = None,
     stdout: IO[bytes] | None = None,
 ) -> None:
     """Run the MCP server loop reading from stdin and writing to stdout.
 
     The stdio entry point passes a zero-argument ``connector`` so the handshake answers
-    before the platform is imported and composed; an in-process caller passes the built
-    ``UniversalCapabilityGateway`` it already holds and nothing about its behaviour moves.
+    before the platform is imported and composed, and the cheaper ``identity_connector``
+    beside it so a refusal is answered without the platform either; an in-process caller
+    passes the built ``UniversalCapabilityGateway`` it already holds and nothing about its
+    behaviour moves.
     """
 
     in_stream = stdin or sys.stdin.buffer
@@ -585,8 +628,12 @@ def run_mcp_server(
         # A connector owns the whole bundle, so nothing passed alongside it is honoured:
         # the identity store and the grant service it composes are the ones the connector
         # returns, and a caller that wanted to override them passes a gateway instead.
+        # ``identity_connector`` is the exception — it is not an override, it is the same
+        # bundle built earlier and cheaper, and a connector that composes identity itself
+        # simply replaces it on the first gateway need.
         server = MCPServer(
             connector=connector_or_gateway,
+            identity_connector=identity_connector,
             config=config or MCPServerConfig(),
         )
 
