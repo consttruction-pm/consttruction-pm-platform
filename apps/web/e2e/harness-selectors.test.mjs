@@ -1547,3 +1547,212 @@ test("row 93's two measured findings still belong to the sources that decide the
   }
 });
 
+
+/* ------------------------------------------------------------------ *
+ * Row 94 - the Users window's Edit half: one Save that can become three writes (account, modules, profile), the
+ * Password button behind its own route, and the Delete that empties the directory. Walked in Chromium by
+ * `e2e/users-edit-save-v26.mjs` and driven one layer lower by `tests/test_users_edit_save_v26.py`. What makes
+ * this row different from row 93 is that its evidence is a count - which halves a given Save reached - so the
+ * guards below pin the seam that count is read off (the wire), the codes both instruments compare, the
+ * sentences the walk waits for, and the four asymmetries the row books as findings.
+ * ------------------------------------------------------------------ */
+
+const editWitnessPath = join(webRoot, "e2e", "users-edit-save-v26.mjs");
+const editWitness = readFileSync(editWitnessPath, "utf8");
+const editPythonPath = join(repoRoot, "tests", "test_users_edit_save_v26.py");
+const editPython = readFileSync(editPythonPath, "utf8");
+const applicationSourcePath = join(repoRoot, "src", "construction_pm", "administration_application.py");
+const applicationSource = readFileSync(applicationSourcePath, "utf8");
+
+/** The three shapes row 94 states a refusal in: a literal in the driver, one in the python dict, one compared. */
+function editCodes(...sources) {
+  const shapes = [
+    /\["code"\]\s*==\s*"([A-Z][A-Z0-9_]+)"/g,
+    /"code":\s*"([A-Z][A-Z0-9_]+)"/g,
+    /\bcode\s*===\s*"([A-Z][A-Z0-9_]+)"/g,
+  ];
+  const found = new Set();
+  for (const source of sources) {
+    for (const shape of shapes) for (const match of source.matchAll(shape)) found.add(match[1]);
+  }
+  return [...found].sort();
+}
+
+test("row 94's edit witness only selects attributes the served Users tab paints", () => {
+  const used = witnessAttributes(editWitness);
+  if (used.length < 14) throw new Error(`attribute scan looks broken: ${used.length} attributes`);
+  const dead = used.filter((item) => !deleteLiveAttrs.has(item.attr));
+  if (dead.length) {
+    throw new Error(
+      `${dead.length} edit-witness selector(s) match no data-attribute in the served tree:\n` +
+        dead.map((d) => `  e2e/users-edit-save-v26.mjs:${d.line}  [data-${d.attr}]  ${d.text}`).join("\n"),
+    );
+  }
+  // The shapes that make this an Edit half. Lose one and the scenario that reads it asserts nothing at all.
+  for (const attr of ["admin-user-form", "admin-user-list", "admin-user", "admin-user-meta",
+    "admin-user-delete", "admin-user-password", "admin-user-module", "admin-user-count",
+    "admin-resource-count", "admin-user-protected", "admin-notice"]) {
+    if (!used.some((item) => item.attr === attr)) {
+      throw new Error(`the edit witness no longer names [data-${attr}], so this test would pass on nothing`);
+    }
+  }
+  // Negative control: the scan has to notice a stamp the tab never renders.
+  const mutated = editWitness.replace('"[data-admin-user-meta]"', '"[data-admin-user-stamp]"');
+  if (mutated === editWitness) throw new Error("the meta-stamp mutation control no longer matches the driver");
+  const invented = witnessAttributes(mutated)
+    .some((item) => item.attr === "admin-user-stamp" && !deleteLiveAttrs.has(item.attr));
+  if (!invented) throw new Error("the attribute scan does not notice a selector the tab has never defined");
+});
+
+test("row 94's instruments compare only codes the shipped directory services still publish", () => {
+  const corpus = [
+    profilesSource,
+    userDirectorySource,
+    readFileSync(join(repoRoot, "src", "construction_pm", "administration_api.py"), "utf8"),
+    applicationSource,
+  ].join("\n");
+  const codes = editCodes(editWitness, editPython);
+  if (codes.length < 8) throw new Error(`code scan looks broken: ${JSON.stringify(codes)}`);
+  const absent = codes.filter((code) => !corpus.includes(code));
+  if (absent.length) {
+    throw new Error(
+      `the row-94 instruments compare codes the shipped sources do not publish: ${JSON.stringify(absent)}\n` +
+        "  (checked in security_profiles.py, user_directory.py, administration_api.py, administration_application.py)",
+    );
+  }
+  // Each of these is a half of the Save, a booked finding, or the route layer beneath the panel's own guard.
+  for (const must of ["USER_NO_UPDATES", "USER_REVISION_CONFLICT", "USER_RESOURCE_NODES_LIMIT",
+    "SUPERUSER_PROFILE_REQUIRES_OWNER", "MODULE_UNKNOWN", "USER_PASSWORD_REJECTED",
+    "USER_PASSWORD_CONFIRM_MISMATCH", "USER_EMAIL_TAKEN", "USER_NOT_FOUND"]) {
+    if (!codes.includes(must)) throw new Error(`row 94 stopped asserting ${must}, which its halves depend on`);
+  }
+});
+
+test("the sentences and fields row 94's driver depends on are still the Users tab's own", () => {
+  const pins = [
+    ["User saved.", "User saved"],
+    ["Account saved, but ", "Account saved, but"],
+    ["Someone saved this account first; the list was reloaded.", "saved this account first"],
+    ["The two passwords do not match (p. 73).", "do not match"],
+    ["Password changed.", "Password changed"],
+    ["Select up to five resource nodes for this user (p. 59).", "up to five resource nodes"],
+    ["nodes (p. 59: select up to five resource nodes).", "/ 5"],
+    ["User ${result.data.loginName} removed.", "removed"],
+  ];
+  for (const [sentence, stem] of pins) {
+    if (!adminPanelSource.includes(sentence)) {
+      throw new Error(`the Users tab no longer prints ${JSON.stringify(sentence)}`);
+    }
+    if (!editWitness.includes(stem)) {
+      throw new Error(`the edit witness no longer matches ${JSON.stringify(stem)}, so the pin is decorative`);
+    }
+  }
+  // Every control the walk types into, selects on, or reads back - each still rendered by the Edit half.
+  for (const field of ["admin-user-login", "admin-user-name", "admin-user-phone", "admin-user-email",
+    "admin-user-state", "admin-user-profile", "admin-user-nodes", "admin-user-resource-mode",
+    "admin-user-password", "admin-user-password-confirm"]) {
+    if (!adminPanelSource.includes(`name="${field}"`)) {
+      throw new Error(`the Users tab no longer renders a control named ${field}`);
+    }
+    if (!editWitness.includes(field)) {
+      throw new Error(`the edit witness stopped driving ${field}, which the pin above cannot see for it`);
+    }
+  }
+  // The login lock (p. 59) is a rendered attribute, not a rule the harness assumes.
+  const readonly = /name="admin-user-login"[^>]*\$\{([^}]*)\}\s*readonly/.exec(adminPanelSource.replace(/\r\n/g, "\n"))
+    ?? /name="admin-user-login"[^>]*readonly/.exec(adminPanelSource.replace(/\r\n/g, "\n"));
+  if (!readonly) throw new Error("the login field is no longer rendered readonly in the Edit half");
+  if (!editWitness.includes("loginReadonly")) {
+    throw new Error("the edit witness stopped reading the readonly attribute it claims to prove");
+  }
+});
+
+test("row 94's four measured findings still belong to the sources that decide them", () => {
+  const panel = adminPanelSource.replace(/\r\n/g, "\n");
+  const directory = userDirectorySource.replace(/\r\n/g, "\n");
+  // Finding one: a Save sends the account object whatever the draft holds, so an untouched Save still writes
+  // it - and still costs a revision (scenarios 02/03).
+  if (!/await updateUser\(\s*transport,\s*context,\s*draft,?\s*\)/.test(panel)) {
+    throw new Error("the Save path no longer sends the whole account draft, which scenarios 02 and 03 count");
+  }
+  // Finding two: expected_revision is optional, so the panel's guard protects a row only against writers that
+  // agree to name one (test_a_writer_that_declines_to_name_a_revision_overwrites_the_row).
+  if (!/if expected_revision is not None and current and revision != expected_revision/.test(directory)) {
+    throw new Error("the revision guard is no longer conditional, so the unnamed-writer finding is stale");
+  }
+  // Finding three: the identity UPDATE is issued before the guarded extras write, which is why a refused Save
+  // keeps its new name (the python leg and scenario 07 both read this ordering).
+  const identity = directory.indexOf("self.store.update_account(actor.tenant_id, user_id, account_fields)");
+  const extras = directory.indexOf("expected_revision=expected_revision,");
+  if (identity < 0 || extras < 0) {
+    throw new Error("the account/extras ordering the row books is no longer readable in update()");
+  }
+  if (identity > extras) {
+    throw new Error("the extras write now precedes the identity write, so the partial-write finding is stale");
+  }
+  if (!editPython.includes("personal_name=\"Row 94 second writer\"") || !editPython.includes("row[\"revision\"] == 2")) {
+    throw new Error("the python witness stopped booking the half that lands on a revision conflict");
+  }
+  if (!editWitness.includes("typedValueKept") || !editWitness.includes("otherWriterLost")) {
+    throw new Error("the edit witness stopped naming the conflict half it proves from the browser");
+  }
+  // Finding four: the p. 60 guard splits one Save, and the panel reports the refused code inside the ok
+  // sentence it paints for the half that landed.
+  if (!/partial\.push\(profile\.error\.code\)/.test(panel)) {
+    throw new Error("the profile refusal is no longer collected into the partial sentence scenario 06 reads");
+  }
+  // The seam the counts are read off: a wire capture that excludes the harness's own tagged probes. If either
+  // half of that disappears, every "exactly one write" claim in the row silently asserts nothing.
+  if (!editWitness.includes("netWrites.push")) {
+    throw new Error("the edit witness no longer counts writes off the wire");
+  }
+  if (!editWitness.includes("x-cubi-witness")) {
+    throw new Error("the edit witness no longer tags its own probes, so its write counts include the harness");
+  }
+  if (!editWitness.includes("return netSince(since).filter")) {
+    throw new Error("wroteTo no longer reads the wire capture, which every half-count in row 94 depends on");
+  }
+  // The delete leg's claim is an absence - p. 76's "Click Yes" never arrives - and an absence needs a listener.
+  if (!editWitness.includes("Page.javascriptDialogOpening") || !editWitness.includes("await page.cdp.send(\"Page.enable\", {})")) {
+    throw new Error("the edit witness stopped listening for the confirmation dialog p. 76 step 3 promises");
+  }
+  if (!editWitness.includes("assert(dialogs.length === 0")) {
+    throw new Error("the delete leg no longer reads the dialog capture it books the missing Yes step from");
+  }
+  // The ids both instruments key on, each still the built-in row the sources publish it as.
+  const ids = {};
+  for (const name of ["SUPERUSER", "SUPERUSER_CODE", "GLOBAL_DEFAULT", "OTHER_GLOBAL", "SEALED"]) {
+    const declared = new RegExp(`const ${name} = "([^"]+)"`).exec(editWitness);
+    if (!declared) throw new Error(`the edit witness no longer declares ${name}`);
+    ids[name] = declared[1];
+  }
+  for (const name of ["SUPERUSER", "GLOBAL_DEFAULT", "PORTFOLIO", "RESOURCE_MANAGER"]) {
+    const declared = new RegExp(`^${name} = "([^"]+)"`, "m").exec(editPython);
+    if (!declared) throw new Error(`the python witness no longer declares ${name}`);
+    if (name !== "PORTFOLIO" && ids[name] && ids[name] !== declared[1]) {
+      throw new Error(`${name} differs between the two instruments: ${ids[name]} vs ${declared[1]}`);
+    }
+  }
+  if (ids.SEALED !== "preview-rps-01") {
+    throw new Error(`the edit witness opens ${ids.SEALED}, not the sealed project this line witnesses`);
+  }
+  if (!profilesSource.includes(`"${ids.SUPERUSER}"`)) {
+    throw new Error(`${ids.SUPERUSER} is no longer the built-in Admin Superuser profile the guard matches`);
+  }
+  if (!profilesSource.includes(`"${ids.OTHER_GLOBAL}"`)) {
+    throw new Error(`${ids.OTHER_GLOBAL} left the seeded profiles, so scenario 05's switch proves nothing`);
+  }
+  if (!profilesSource.includes(`"${ids.GLOBAL_DEFAULT}"`)) {
+    throw new Error(`${ids.GLOBAL_DEFAULT} is no longer a seeded profile, so the fresh-account claim is stale`);
+  }
+  // The cap both halves cite, published by the directory rather than assumed from p. 59.
+  if (!directory.includes("RESOURCE_NODE_MAX = 5")) {
+    throw new Error("the served five-node cap is no longer five, which scenario 09's refusal asserts");
+  }
+  // Negative control: a driver pointed at a profile id the seed never had must fail here, not in CI.
+  const drifted = editWitness.replace(`const OTHER_GLOBAL = "${ids.OTHER_GLOBAL}"`, 'const OTHER_GLOBAL = "sp-nope-94"');
+  if (drifted === editWitness) throw new Error("the profile mutation control no longer matches the driver");
+  if (profilesSource.includes('"sp-nope-94"')) {
+    throw new Error("the profile guard does not notice a driver pointed at a profile the seed does not have");
+  }
+});
