@@ -73,10 +73,13 @@ const EXPECT = {
       // View > Lock All Toolbars rows), and CB-62b adds three first-run rows (the thirteen toolbars Ch.2 displays
       // paint, the five it hides do not, Customize shows them back, and Reset All returns them to absent).
       // CB-64 adds the eight View > Toolbars rows (the flyout, its ticks, the hide, the reload, the restore,
-      // View > Toolbars > Customize, View > Reset All Toolbars and the command-strip boundary). Re-scored
-      // from artifact 51232977686 on 4a65a5138 by scenario-register-row-sync, which is also what re-pins
-      // this number.
-      "toolbar-rails-v26": "46", "context-menus-v26": "95",
+      // View > Toolbars > Customize, View > Reset All Toolbars and the command-strip boundary), and CB-63 adds the
+      // two per-icon rows - one icon styled across a reload, and the icon menu's Reset taking name, style and group
+      // back. Re-scored from artifact 51287311747 on 2df0f7181 (PR #2765's squash, the main tip) by
+      // scenario-register-row-sync, which is also what re-pins this number: 46 observations on 714a139ea became 48
+      // when the CB-63 scenarios joined the suite, and the two earlier CB-63 witness attempts (51266875169,
+      // 51272163320) scored nothing here because each died at 32 of 33.
+      "toolbar-rails-v26": "48", "context-menus-v26": "95",
       // CB-62b had to change these two rails harnesses to show their toolbar before acting on it (a family that
       // Help hides by default is absent on first run), which made their 2026-12-15 local evidence directories
       // describe code that no longer exists. The same scoring run that certified toolbar-rails-v26 produced their
