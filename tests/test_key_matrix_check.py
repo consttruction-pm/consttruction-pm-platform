@@ -8,11 +8,11 @@ the one instrument that could have reported keyboard-matrix drift reported succe
 and it dirtied the checkout it was meant to audit. ``tests/test_toolbar_parity_check.py`` booked exactly
 this class for the sibling tool; the trap was still open here.
 
-Seven things are pinned:
+Twelve things are pinned:
 
 - an argument the tool does not know exits 2 before any input is read or any row is classified;
 - a ``KEY_MATRIX_OUT_DIR`` that does not exist is refused the same way, instead of failing later mid-write;
-- generating with the redirect produces the two versioned artefacts and leaves the committed matrices
+- generating with the redirect produces the three versioned artefacts and leaves the committed copies
   byte-for-byte untouched - the test never makes the checkout its bench, which is why the redirect exists;
 - ``--check`` over that redirected output is GREEN, so the verdict is derived from the comparison rather
   than printed because the tool ran;
@@ -22,18 +22,30 @@ Seven things are pinned:
 - one planted character in the CRLF copy reddens it, naming the file and the first differing line - so
   normalisation cannot become a way to lose a real change;
 - ``--dry`` writes nothing, and in-place ``--check`` on the real checkout leaves both committed
-  matrices byte-identical whatever its verdict is.
+  matrices byte-identical whatever its verdict is;
+- the carry file CB-65b introduced is a *validated* input: a malformed row aborts with exit 1 before a
+  single byte is written, because a silently skipped carry reads to a reviewer as a repaired register;
+- a well-formed carry reaches the register exactly once, and applied / already-matching / premise-moved
+  are counted from the comparison rather than inferred from the length of the file;
+- ``KEY_MATRIX_NO_OVERRIDES=1`` emits what the evidence alone says, which is what keeps a carried cell
+  auditable instead of permanent;
+- the committed carry file and the committed register agree cell-for-cell without running anything, and
+  ``key-matrix-drift-provenance.mjs --verify`` re-proves each carried cell against the commit it names;
+- a row held open for want of an operational witness stays held, in the tool and in the artefact, so no future
+  regeneration can publish a VERIFIED that nobody probed (``ENG-KEY-K037``, the rule the inventory states for the queue).
 
-The in-place check is red on this head, and this file does not pretend otherwise: CB-65b owns
-reconciling that drift (the committed matrix carries stage-41 evidence labels and 36 kB more per-row
-text than the generator now derives from the committed stage). The leg therefore pins the *invariant* -
-no writes - and accepts either verdict, so landing CB-65b turns nothing in here into a stale assertion.
-Every pass writes into a temporary directory and restores the checkout's bytes in a ``finally``.
+The in-place check is GREEN on this head: CB-65b reconciled the drift it used to report, so the register
+regenerates from the committed stage-41 evidence plus the tracked carry file. The leg still pins the
+*invariant* - no writes - and accepts either verdict, so a later unit that moves the register cannot turn
+this file into a stale assertion. Every pass writes into a temporary directory and restores the checkout's
+bytes in a ``finally``.
 """
 
 import hashlib
+import io
 import os
 import pathlib
+import re
 import subprocess
 import tempfile
 
@@ -43,10 +55,44 @@ REPO = pathlib.Path(__file__).resolve().parents[1]
 TOOL_REL = pathlib.Path("docs") / "qa" / "tools" / "v26-help-parity-audit" / "build-key-matrix.mjs"
 TOOL = str(TOOL_REL)
 
-#: The two artefacts the generator owns in the repository.
+#: The three artefacts the generator owns in the repository. The search register joined them in CB-65b: its
+#: passes live in stage34, one below the cascade stage the header cites, and the older-stage fallback is what
+#: finally lets a clean checkout derive them.
+SEARCH_TSV = pathlib.Path("docs") / "workspace" / "evidence" / "v26-keyboard-parity-2026-12-01" / "key-audit-v26" / "search-matrix.tsv"
 MATRIX_TSV = pathlib.Path("docs") / "qa" / "CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv"
 MATRIX_MD = pathlib.Path("docs") / "qa" / "CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md"
-VERSIONED = (MATRIX_TSV, MATRIX_MD)
+VERSIONED = (MATRIX_TSV, MATRIX_MD, SEARCH_TSV)
+
+
+def _read_matrix(path: pathlib.Path) -> dict[str, dict[str, str]]:
+    """The register keyed by row_id, so a test can ask for a cell by name instead of by column offset."""
+
+    lines = io.open(path, encoding="utf-8", newline="").read().replace("\r\n", "\n").split("\n")
+    cols = lines[0].split("\t")
+    out = {}
+    for line in lines[1:]:
+        if line.strip():
+            cells = line.split("\t")
+            out[cells[0]] = dict(zip(cols, cells))
+    return out
+
+
+def _read_carry(path: pathlib.Path, cols: tuple[str, ...]) -> dict[tuple[str, str], str]:
+    lines = io.open(path, encoding="utf-8", newline="").read().replace("\r\n", "\n").split("\n")
+    assert lines[0].split("\t") == list(cols), lines[0]
+    out: dict[tuple[str, str], str] = {}
+    for line in lines[1:]:
+        if not line.strip():
+            continue
+        f = line.split("\t")
+        assert len(f) == len(cols), line[:60]
+        assert (f[0], f[1]) not in out, "duplicate carry for %s.%s" % (f[0], f[1])
+        out[(f[0], f[1])] = f[2]
+    return out
+
+
+#: Column order of the register, read from the committed artefact for the tests that plant a named cell.
+MATRIX_COLS = list(next(iter(_read_matrix(REPO / MATRIX_TSV).values())).keys())
 
 #: Row identity, not position: the planted edit is placed on a row that exists so a matrix that grows
 #: by one row cannot silently move the plant onto a different key.
@@ -65,10 +111,12 @@ def _require_node() -> None:
         pytest.skip("node is not on PATH, so the generator cannot be exercised here")
 
 
-def _run(*args: str, out_dir: str | None = None) -> subprocess.CompletedProcess:
+def _run(*args: str, out_dir: str | None = None, **env_extra: str) -> subprocess.CompletedProcess:
     env = dict(os.environ)
     if out_dir:
         env["KEY_MATRIX_OUT_DIR"] = out_dir.replace("\\", "/")
+    for key, value in env_extra.items():
+        env[key.upper()] = str(value).replace("\\", "/")
     return subprocess.run(
         ["node", TOOL, *args],
         capture_output=True,
@@ -105,7 +153,9 @@ def generated(tmp_path_factory) -> tuple[str, dict[str, bytes]]:
     assert result.returncode == 0, (result.stdout + result.stderr)[-800:]
     assert _committed_state() == before, "a redirected generate still touched the committed matrices"
     names = sorted(os.listdir(stage))
-    assert [pathlib.Path(n).name for n in names] == [MATRIX_MD.name, MATRIX_TSV.name], names
+    assert [pathlib.Path(n).name for n in names] == [MATRIX_MD.name, MATRIX_TSV.name, SEARCH_TSV.name], (
+        "the redirect wrote a different set of artefacts than the generator owns: " + repr(names)
+    )
     files = {n: (pathlib.Path(stage) / n).read_bytes() for n in names}
     return stage, files
 
@@ -144,6 +194,10 @@ def test_the_verdict_is_derived_from_the_comparison(generated) -> None:
     assert result.returncode == 0, (result.stdout + result.stderr)[-800:]
     assert "CHECK RESULT GREEN" in result.stdout, result.stdout[-600:]
     assert "written=0" in result.stdout, result.stdout[-400:]
+    assert "compared=3" in result.stdout, (
+        "the check reported a green verdict over fewer files than the generator emits, so an artefact "
+        "escaped the comparison: " + result.stdout[-400:]
+    )
     assert {n: (pathlib.Path(stage) / n).read_bytes() for n in files} == files, (
         "--check modified the artefacts it was comparing, which makes its own green meaningless"
     )
@@ -155,7 +209,8 @@ def test_line_ending_normalisation_is_not_drift(generated) -> None:
     stage, files = generated
     tsv = pathlib.Path(stage) / MATRIX_TSV.name
     md = pathlib.Path(stage) / MATRIX_MD.name
-    crlf = {p: p.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n") for p in (tsv, md)}
+    search = pathlib.Path(stage) / SEARCH_TSV.name
+    crlf = {p: p.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n") for p in (tsv, md, search)}
     for p, b in crlf.items():
         p.write_bytes(b)
     try:
@@ -166,8 +221,8 @@ def test_line_ending_normalisation_is_not_drift(generated) -> None:
             + result.stdout[-800:]
         )
         notes = [l for l in result.stdout.splitlines() if "CHECK NOTE eol_only" in l]
-        assert len(notes) == 2, result.stdout[-800:]
-        assert "eol_only=2" in result.stdout, result.stdout[-400:]
+        assert len(notes) == 3, result.stdout[-800:]
+        assert "eol_only=3" in result.stdout, result.stdout[-400:]
 
         planted = crlf[tsv].replace(PLANT_ROW_ID, PLANTED_ID, 1)
         assert planted != crlf[tsv], "%s is not in the generated matrix, so the plant tests nothing" % PLANT_ROW_ID
@@ -178,6 +233,7 @@ def test_line_ending_normalisation_is_not_drift(generated) -> None:
         assert "CHECK RESULT RED" in red.stdout and "written=0" in red.stdout
         assert len(drift) == 1, red.stdout[-800:]
         assert MATRIX_TSV.name in drift[0] and MATRIX_MD.name not in drift[0], drift
+        assert SEARCH_TSV.name not in drift[0], "the plant reddened an artefact it did not touch"
         assert "normalised from" in drift[0], drift[0]
         assert "first difference at line 2" in drift[0], drift[0]
     finally:
@@ -229,6 +285,231 @@ def test_in_place_check_cannot_write_the_matrix_it_audits() -> None:
         # longer derives from the committed stage. Either verdict is legal here; silently generating
         # the difference away is not.
         assert "DIFFERS" in result.stdout, verdict[0]
-        assert result.stdout.count("  - ") == len(VERSIONED), result.stdout[-800:]
+        assert result.stdout.count("  - ") >= 1, result.stdout[-800:]
     else:
         assert "CHECK RESULT GREEN" in result.stdout, verdict[0]
+
+
+# --------------------------------------------------------------------------- CB-65b: the carry file
+
+#: The two tracked hand inputs and the tool that keeps them honest.
+CARRY_REL = pathlib.Path("docs") / "qa" / "tools" / "v26-help-parity-audit" / "key-matrix-overrides.tsv"
+NOTES_REL = pathlib.Path("docs") / "qa" / "tools" / "v26-help-parity-audit" / "key-matrix-notes.md"
+PROVENANCE_REL = pathlib.Path("docs") / "qa" / "tools" / "v26-help-parity-audit" / "key-matrix-drift-provenance.mjs"
+CARRY_COLS = ("row_id", "field", "text", "source_commit", "source_note", "prior_hash")
+HEADER = "\t".join(CARRY_COLS)
+#: A commit the register itself cites (merged PR #2351), so a well-formed carry names something real.
+REAL_COMMIT = "18f32bd14"
+
+
+def _cell(row_id="ENG-KEY-K001", field="actual", text="CB-65B PLANTED CARRY", source=REAL_COMMIT,
+          note="planted by tests/test_key_matrix_check.py", prior="sha1:000000000000") -> str:
+    return "\t".join([row_id, field, text, source, note, prior])
+
+
+def _carry(tmp_path: pathlib.Path, lines: list[str], header: str = HEADER) -> str:
+    """Write a carry file outside the checkout and return its path for KEY_MATRIX_OVERRIDES."""
+
+    p = tmp_path / "carry.tsv"
+    p.write_text("\n".join([header, *lines]) + "\n", encoding="utf-8", newline="")
+    return str(p)
+
+
+#: (tag, carry rows, header override, substring the refusal must print). A tab inside the text column is
+#: listed because it arrives as the same field_count shape rather than as a quietly corrupted cell.
+MALFORMED_CARRY = [
+    ("bad_header", [_cell()], "row_id\tfield\ttext\tsource\tnote\thash", "OVERRIDE_ERROR bad_header"),
+    ("field_count", [_cell() + "\textra"], None, "OVERRIDE_ERROR field_count"),
+    ("tab_in_text", [_cell(text="two\tparts")], None, "OVERRIDE_ERROR field_count"),
+    ("unknown_row", [_cell(row_id="ENG-KEY-KZZZ")], None, "OVERRIDE_ERROR unknown_row"),
+    ("unknown_field", [_cell(field="made_up_column")], None, "OVERRIDE_ERROR unknown_field"),
+    ("row_id_is_not_carryable", [_cell(field="row_id")], None, "OVERRIDE_ERROR unknown_field"),
+    ("empty_text", [_cell(text="   ")], None, "OVERRIDE_ERROR empty_text"),
+    ("bad_source_commit", [_cell(source="HEAD")], None, "OVERRIDE_ERROR bad_source_commit"),
+    ("duplicate_pair", [_cell(text="first"), _cell(text="second")], None, "OVERRIDE_ERROR duplicate"),
+]
+
+
+@pytest.mark.parametrize("tag,lines,bad_header,expected", MALFORMED_CARRY, ids=[m[0] for m in MALFORMED_CARRY])
+def test_a_malformed_carry_file_stops_the_generator_before_it_writes(
+    tag: str, lines: list[str], bad_header: str | None, expected: str, tmp_path
+) -> None:
+    """A carry that cannot be honoured must abort: a skipped row would leave the register looking repaired."""
+
+    _require_node()
+    stage = _stage_dir(tmp_path)
+    carry = _carry(tmp_path, lines, header=bad_header or HEADER)
+    before = _committed_state()
+
+    result = _run(out_dir=stage, KEY_MATRIX_OVERRIDES=carry)
+
+    assert result.returncode == 1, (result.stdout + result.stderr)[-700:]
+    assert expected in result.stderr, (tag, result.stderr[-500:])
+    assert os.listdir(stage) == [], tag + ": the refused run wrote the register anyway"
+    assert _committed_state() == before, tag + ": the refused run touched the committed matrices"
+
+
+def test_a_carried_cell_is_applied_once_and_says_what_it_overwrote(tmp_path) -> None:
+    _require_node()
+    stage = _stage_dir(tmp_path)
+    planted = "CB-65B PLANTED CARRY - this replaces the measured cell"
+    carry = _carry(tmp_path, [_cell(text=planted)])
+
+    result = _run(out_dir=stage, KEY_MATRIX_OVERRIDES=carry)
+
+    assert result.returncode == 0, (result.stdout + result.stderr)[-700:]
+    assert "(applied 1, already matching 0, premise moved 1)" in result.stdout, result.stdout[-500:]
+    out = result.stdout
+    assert out.count("OVERRIDE PREMISE_MOVED ENG-KEY-K001.actual") == 1, out[-500:]
+    assert out.index("OVERRIDE PREMISE_MOVED") < out.index("(applied 1,"), (
+        "the moved-premise warning arrived after the tally that reports it, so a reader scanning the "
+        "summary would never see which cell it lost"
+    )
+    tsv = (pathlib.Path(stage) / MATRIX_TSV.name).read_text(encoding="utf-8")
+    row = [l for l in tsv.splitlines() if l.startswith("ENG-KEY-K001\t")][0].split("\t")
+    assert row[MATRIX_COLS.index("actual")] == planted, row[:2]
+
+
+def test_a_carry_that_matches_the_evidence_is_counted_not_double_applied(tmp_path) -> None:
+    """Carrying what the generator already derives must be inert, and must report itself as inert.
+
+    The baseline is a run with no carry file at all: comparing against the module fixture instead would
+    be comparing 1 carried cell against 77, which is a difference the tool is supposed to produce.
+    """
+
+    _require_node()
+    absent = str(tmp_path / "no-carry.tsv")
+    baseline = _stage_dir(tmp_path / "baseline")
+    raw = _run(out_dir=baseline, KEY_MATRIX_OVERRIDES=absent)
+    assert raw.returncode == 0, (raw.stdout + raw.stderr)[-600:]
+    assert "overrides: none - " in raw.stdout, raw.stdout[-400:]
+
+    generated_tsv = (pathlib.Path(baseline) / MATRIX_TSV.name).read_text(encoding="utf-8")
+    row = [l for l in generated_tsv.splitlines() if l.startswith("ENG-KEY-K002\t")][0]
+    value = row.split("\t")[MATRIX_COLS.index("actual")]
+    carry = _carry(tmp_path, [_cell(row_id="ENG-KEY-K002", text=value, prior="")])
+    probe = _stage_dir(tmp_path / "probe")
+
+    result = _run(out_dir=probe, KEY_MATRIX_OVERRIDES=carry)
+
+    assert result.returncode == 0, (result.stdout + result.stderr)[-700:]
+    assert "(applied 0, already matching 1, premise moved 0)" in result.stdout, result.stdout[-500:]
+    norm = lambda p: p.read_bytes().replace(b"\r\n", b"\n")
+    assert norm(pathlib.Path(probe) / MATRIX_TSV.name) == norm(pathlib.Path(baseline) / MATRIX_TSV.name), (
+        "an inert carry moved a cell, so 'already matching' is not the identity it claims to be"
+    )
+
+
+def test_raw_mode_drops_every_carry_and_says_so(tmp_path, generated) -> None:
+    """KEY_MATRIX_NO_OVERRIDES=1 is how the drift is re-measured; it may not half-apply the file."""
+
+    _require_node()
+    stage, files = generated
+    carry = _carry(tmp_path, [_cell(text="CB-65B PLANTED CARRY - raw mode must not show this")])
+    probe = _stage_dir(tmp_path)
+
+    result = _run(out_dir=probe, KEY_MATRIX_OVERRIDES=carry, KEY_MATRIX_NO_OVERRIDES="1")
+
+    assert result.returncode == 0, (result.stdout + result.stderr)[-700:]
+    assert "overrides: disabled (KEY_MATRIX_NO_OVERRIDES=1)" in result.stdout, result.stdout[-500:]
+    assert "CB-65B PLANTED CARRY" not in (pathlib.Path(probe) / MATRIX_TSV.name).read_text(encoding="utf-8"), (
+        "raw mode applied the carry it was told to ignore"
+    )
+    assert "Post-stage corrections:" not in (pathlib.Path(probe) / MATRIX_MD.name).read_text(encoding="utf-8"), (
+        "raw mode printed the header describing the carries it skipped"
+    )
+
+
+def test_a_missing_carry_file_is_reported_rather_than_invented(tmp_path) -> None:
+    _require_node()
+    stage = _stage_dir(tmp_path)
+    absent = str(tmp_path / "no-such-carry.tsv")
+
+    result = _run(out_dir=stage, KEY_MATRIX_OVERRIDES=absent, KEY_MATRIX_NOTES=str(tmp_path / "no-notes.md"))
+
+    assert result.returncode == 0, (result.stdout + result.stderr)[-700:]
+    assert "overrides: none - " in result.stdout, result.stdout[-500:]
+    assert "notes: none - " in result.stdout, result.stdout[-500:]
+    assert "Post-stage corrections:" not in (pathlib.Path(stage) / MATRIX_MD.name).read_text(encoding="utf-8")
+
+
+def test_the_committed_carry_file_matches_the_committed_register() -> None:
+    """The node-free invariant: every carried cell is present in the deliverable it claims to correct."""
+
+    cells = _read_carry(REPO / CARRY_REL, CARRY_COLS)
+    register = _read_matrix(REPO / MATRIX_TSV)
+    assert len(cells) >= 1, "the committed carry file is empty, so the register is not reproducible"
+    for (row_id, field), text in cells.items():
+        assert row_id in register, "%s is not a row of the committed register" % row_id
+        assert field in register[row_id], "%s is not a column of the committed register" % field
+        assert register[row_id][field] == text, (
+            "%s.%s is carried as %r but the register holds %r - the artefact was not regenerated after "
+            "the carry was edited, so --check will report it forever"
+            % (row_id, field, text[:50], register[row_id][field][:50])
+        )
+
+
+def test_the_register_hand_paragraphs_are_tracked() -> None:
+    """Prose that lives only in the deliverable is drift waiting to happen."""
+
+    notes = io.open(REPO / NOTES_REL, encoding="utf-8").read()
+    md = io.open(REPO / MATRIX_MD, encoding="utf-8").read()
+    flat = re.sub(r"\s+", " ", md)
+    paragraphs = [re.sub(r"\s+", " ", p).strip() for p in re.split(r"\n\s*\n", notes) if p.strip()]
+    assert len(paragraphs) >= 2, NOTES_REL + " should carry the CB-42 record and the CB-65b explanation"
+    for p in paragraphs:
+        assert p in flat, p[:70] + " is not in the deliverable"
+    assert "Post-stage corrections:" in md, "the register does not say that it carries hand cells"
+
+
+def test_the_provenance_tool_verifies_the_committed_carry_file() -> None:
+    """--verify asks git whether each named commit exists, touched the register, and carries its own date."""
+
+    _require_node()
+    shallow = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], capture_output=True, text=True,
+                             cwd=str(REPO)).stdout.strip()
+    if shallow == "true":
+        pytest.skip("actions/checkout defaults to fetch-depth 1, and provenance needs the register's history")
+    result = subprocess.run(["node", str(PROVENANCE_REL), "--verify"], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", cwd=str(REPO), timeout=1800)
+    assert result.returncode == 0, (result.stdout + result.stderr)[-900:]
+    assert "PROVENANCE VERIFIED" in result.stdout, result.stdout[-700:]
+    assert "carried cells across" in result.stdout, result.stdout[-700:]
+
+
+def test_a_row_held_for_a_witness_is_held_by_the_tool_and_the_artefact(tmp_path) -> None:
+    """Regeneration must not be able to publish an un-witnessed VERIFIED.
+
+    ``ENG-KEY-K037`` is the case the drift pass produced: `3cbc94f79` (PR #2372) re-statused the row to VERIFIED
+    inside `ROW_DISPOSITIONS` on merged code and tests, which is what regeneration then carried into the register -
+    while the blocked-and-divergence inventory states that a row leaves BLOCKED only with implementation, test
+    *and* operational witness, and the probe the row cites (stage41 on `203ea5cfa`, 2026-12-02) predates the
+    feature by a week. CB-65b therefore held the row open. Pinning it here is what stops the next unit from
+    "reconciling" it back to VERIFIED by re-running the generator: the hold lives in the tool, so the artefact
+    cannot disagree with it, and the text names the unit that owns the witness.
+    """
+
+    _require_node()
+    committed = _read_matrix(REPO / MATRIX_TSV)["ENG-KEY-K037"]
+    assert committed["status"] == "BLOCKED", committed["status"]
+    assert committed["divergence"].startswith("BLOCKED_MISSING_WITNESS"), committed["divergence"][:60]
+    assert committed["actual"].count("CB-66") >= 1 or committed["divergence"].count("CB-66") >= 1, (
+        "the held row does not name the unit that owns its witness"
+    )
+    assert "18f32bd14" in committed["divergence"], "the row does not credit the merged implementation"
+
+    stage = _stage_dir(tmp_path / "hold")
+    result = _run(out_dir=stage)
+    assert result.returncode == 0, (result.stdout + result.stderr)[-700:]
+    regen = _read_matrix(pathlib.Path(stage) / MATRIX_TSV.name)["ENG-KEY-K037"]
+    for field in ("status", "divergence", "actual"):
+        assert regen[field] == committed[field], (
+            "ENG-KEY-K037." + field + " differs between the committed register and a clean regeneration, "
+            "so the hold is written into the artefact rather than derived by the tool"
+        )
+
+    # and the tally the census pins is the tally this row is part of
+    statuses: dict[str, int] = {}
+    for row in _read_matrix(pathlib.Path(stage) / MATRIX_TSV.name).values():
+        statuses[row["status"]] = statuses.get(row["status"], 0) + 1
+    assert statuses == {"VERIFIED": 96, "BLOCKED": 11, "DOCUMENTED DIVERGENCE": 29}, statuses
