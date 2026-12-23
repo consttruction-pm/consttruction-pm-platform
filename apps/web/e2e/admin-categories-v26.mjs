@@ -1,0 +1,1120 @@
+#!/usr/bin/env node
+/**
+ * Row 95 — the Admin Categories dialog, walked in Chromium.
+ *
+ * Rows 93 and 94 walked the Users half of the Administration window. This row
+ * moves to §5 of G57530-01 (printed pp. 43-51), the dialog the guide opens with
+ * "Choose Admin, Admin Categories" and then works tab by tab: ten categories, a
+ * grid of values, Shift Up/Down for order, Shift Right/Left for the one tab the
+ * guide describes as hierarchical, and two deletes (p. 49's risk children,
+ * p. 51's in-use unit) that are supposed to stop and ask. Nothing had walked this
+ * dialog in a browser: the routes were tested
+ * (`tests/test_admin_categories_v26.py`) and the client code existed, but no
+ * witness had pressed the panel's own buttons.
+ *
+ * Help authority (G57530-01, chapter 5):
+ *   - p. 43 "Choose Admin, Admin Categories" and the Add/Edit/Delete Categories
+ *     privilege (catalogue p. 61 `global.add_edit_delete_categories`,
+ *     administration_api.py:96). The WBS rename additionally needs the
+ *     Preferences box (p. 66 `global.edit_admin_preferences`) because it is a
+ *     preferences write (workspace-administration.ts:1717-1729);
+ *   - p. 44 Baseline Types: Add, type the value, Delete then "Click Yes", and the
+ *     Tip "To change the order in which … categories are listed, select the …
+ *     click Shift Up or Shift Down";
+ *   - p. 45 the WBS Category tab "displays the current name of the WBS category,
+ *     for example Project Phase", and "(This name will appear in the associated
+ *     tab on the left side of this dialog box)", with the Note that "values and
+ *     value assignments do not change";
+ *   - pp. 46-48 Document Categories and Document Status: the same double-click
+ *     rename, the same Shift Up/Down Tip, Delete then Yes;
+ *   - p. 49 Risk Categories: "Shift up, Shift down, Shift Right, or Shift Left, as
+ *     applicable", and the Note "Deleting a risk category deletes all children and
+ *     their assignments";
+ *   - p. 50 Notebook Topics: "Mark the checkbox in the appropriate column to make
+ *     the new notebook available in EPS, Project, WBS, or Activity views";
+ *   - pp. 50-51 Units of Measure: Unit Abbreviation is the label, Unit Name the
+ *     name, and "If the units of measure you attempt to delete is in use, a
+ *     message will prompt you … Click Yes to continue deleting. The unit of
+ *     measure is deleted from the resource, but the resource remains."
+ *
+ * What this walk books rather than smooths over, all of it read off the served
+ * page and the wire: the Admin, Categories command opens the window on the
+ * *Dictionaries* tab, so the operator clicks once more to reach the surface the
+ * menu names (main.ts:3906); Help's "Click Yes" is never a modal — no
+ * `Page.javascriptDialogOpening` event arrives anywhere in this walk, and the
+ * confirmation is a paragraph inside the tab (`data-admin-cat-confirm`,
+ * workspace-administration.ts:6319-6330) raised from the grid the panel already
+ * holds (7332-7346), so only the two cases the catalogue flags stop at all and
+ * every other Delete is a single click with no Yes in front of it; Help renames by
+ * double-clicking the row while the served dialog offers a Rename button; the
+ * rename re-sends the whole entry — `parent_entry_id` and the view columns
+ * included (:1466-1475) — because the server rebuilds the row from the payload;
+ * and the notebook columns write through that same entry, so a view checkbox and a
+ * label share one revision.
+ *
+ * Nothing here reaches for a platform-owner session. Every write is the served
+ * "Project administrator" persona, whose coarse role carries both boxes (§8
+ * pp. 61, 66), and each scenario deletes what it created, leaving the ten tabs on
+ * this project as the opening read found them. The one record this walk keeps
+ * beyond the categories is a material resource minted to make p. 51's "in use"
+ * true; its unit is detached exactly as the guide says, and the resource is
+ * deleted at the end of that scenario.
+ *
+ * Usage:
+ *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/admin-categories-v26.mjs
+ *
+ * Boots its own full-stack preview through e2e/witness-boot.mjs and stops it first
+ * in the finally. Set CUBI_PREVIEW_URL to attach to a preview you already serve.
+ */
+
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage } from "./preview-e2e.mjs";
+import { attributeWitnessNoise, ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
+
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
+const outDir = join(artifactsDir, "admin-categories-v26");
+mkdirSync(outDir, { recursive: true });
+
+const SCENARIO_IDS = ["01", "02", "03", "04", "05", "06", "07", "08", "09"];
+const STAMP = Date.now().toString(36).toUpperCase();
+const SHORT = STAMP.slice(-5).toLowerCase();
+const ADMIN = "Project administrator";
+const SEALED = "preview-rps-01";
+const ADMIN_API = `/api/projects/${SEALED}/administration`;
+const GRID_API = `${ADMIN_API}/categories`;
+const DICT_API = `${ADMIN_API}/dictionaries`;
+const RESOURCES_API = `/api/projects/${SEALED}/p6/resources`;
+const TAB_CODES = [
+  "baseline_type", "expense_category", "wbs_category", "document_type", "document_status",
+  "risk_category", "notebook_topic", "unit_of_measure", "cost_category", "issue_type",
+];
+const WBS_DEFAULT = "Project Phase";
+const PREFIX = `W${SHORT}`;
+
+const scenarios = [];
+const screenshots = [];
+const exceptions = [];
+const consoleErrors = [];
+const apiFailures = [];
+const reads = [];
+const writes = [];
+/* The dialog's own writes, off the wire. `writes` only sees the requests this
+ * harness makes, and row 95 is about which verb the *panel* chose for a create, a
+ * checkbox, a rename and a confirmed delete. Every non-GET call under /api/
+ * arrives here with its method, body and, for a create, the Idempotency-Key
+ * header the client minted. Harness probes are tagged out by the X-CUBI-Witness
+ * header below. */
+const netWrites = [];
+const netReads = [];
+const inFlight = new Map();
+// pp. 44, 46-51 say "Click Yes" seven times. Any modal the dialog raises lands
+// here, which is how the walk can state that this surface has no modal at all.
+const dialogs = [];
+let current = "boot";
+let report = null;
+
+function log(message) {
+  process.stdout.write(`${message}\n`);
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
+}
+
+function record(id, name, status, details = {}) {
+  scenarios.push({ ...details, id, name, status, at: new Date().toISOString() });
+  log(`  ${status.toUpperCase()} ${id}. ${name}`);
+}
+
+async function scenario(id, name, body) {
+  current = id;
+  log(`\n[${id}] ${name}`);
+  try {
+    const details = (await body()) ?? {};
+    record(id, name, "pass", details);
+  } catch (error) {
+    record(id, name, "fail", { error: String(error && error.stack ? error.stack : error) });
+    throw error;
+  }
+}
+
+async function capture(page, name) {
+  const file = `admin-categories-v26/${name}.png`;
+  await page.screenshot(file);
+  screenshots.push(`${name}.png`);
+  return file;
+}
+
+/* ------------------------------------------------------------------ *
+ * The seams this row needs
+ * ------------------------------------------------------------------ */
+
+/** One fetch from inside the served page, so it carries the browser's own cookie. */
+async function rest(page, method, path, body = null) {
+  const answer = await page.evaluate(`(async () => {
+    const response = await fetch(${JSON.stringify(path)}, {
+      method: ${JSON.stringify(method)},
+      headers: ${body ? '{ "Content-Type": "application/json", "X-CUBI-Witness": "row95" }' : '{ "X-CUBI-Witness": "row95" }'},
+      body: ${body === null ? "undefined" : JSON.stringify(JSON.stringify(body))},
+      credentials: "same-origin",
+      redirect: "manual",
+    });
+    let json = null;
+    try { json = await response.json(); } catch { json = null; }
+    const entry = (row) => row && ({
+      entry_id: row.entry_id, label: row.label, sequence: row.sequence,
+      revision: row.revision, parent_entry_id: row.parent_entry_id ?? null,
+      attributes: row.attributes ?? null, is_active: row.is_active ?? null,
+      updated_by: row.updated_by ?? null,
+    });
+    return {
+      status: response.status,
+      code: json?.code ?? null,
+      contract_version: json?.contract_version ?? null,
+      tabs: Array.isArray(json?.tabs) ? json.tabs.map((tab) => ({
+        code: tab.code, en: tab.en, fa: tab.fa ?? null,
+        ordering: tab.ordering ?? null, create: tab.create ?? null, rename: tab.rename ?? null,
+        delete: tab.delete ?? null, hierarchy: tab.hierarchy ?? null,
+        renameable_category: tab.renameable_category ?? null, in_use_confirm: tab.in_use_confirm ?? null,
+        cascade_delete: tab.cascade_delete ?? null, references: tab.references ?? null,
+        attributes: Array.isArray(tab.attributes) ? tab.attributes : null,
+      })) : null,
+      grid: json && Array.isArray(json.rows) ? {
+        code: json.dictionary_code ?? null,
+        movable: json.movable ?? null, nestable: json.nestable ?? null,
+        rows: json.rows.map((row) => ({
+          entry_id: row.entry_id, label: row.label, sequence: row.sequence,
+          revision: row.revision, depth: row.depth ?? null, child_count: row.child_count ?? null,
+          parent_entry_id: row.parent_entry_id ?? null, is_active: row.is_active ?? null,
+          attributes: row.attributes ?? null, updated_by: row.updated_by ?? null,
+          reference_count: row.reference_count ?? null, references_known: row.references_known ?? null,
+        })),
+      } : null,
+      entry: typeof json?.entry_id === "string" ? entry(json) : null,
+      entries: Array.isArray(json?.entries) ? json.entries.map((row) => row.entry_id) : null,
+      deleted: json?.deleted ?? null,
+      children_removed: Array.isArray(json?.children_removed) ? json.children_removed : null,
+      detached_assignments: json?.detached_assignments ?? null,
+      references: json?.references ?? null,
+      preferences: typeof json?.wbs_category_name === "string" ? {
+        wbs_category_name: json.wbs_category_name, revision: json.revision,
+      } : null,
+      events: Array.isArray(json?.events) ? json.events.map((event) => ({
+        entity_kind: event.entity_kind ?? null, entity_id: event.entity_id ?? null,
+        action: event.action ?? null, actor_id: event.actor_id ?? null,
+      })) : null,
+      resources: Array.isArray(json?.resources) ? json.resources.map((row) => {
+        const item = row?.resource ?? row;
+        return {
+          resource_id: item?.resource_id ?? null, name: item?.name ?? null,
+          unit_of_measure: item?.unit_of_measure ?? null, record_revision: item?.record_revision ?? null,
+        };
+      }) : null,
+      resource: typeof json?.resource?.resource_id === "string" ? {
+        resource_id: json.resource.resource_id, unit_of_measure: json.resource.unit_of_measure ?? null,
+        record_revision: json.resource.record_revision ?? null,
+      } : null,
+    };
+  })()`, { awaitPromise: true });
+  (method === "GET" ? reads : writes).push({
+    scenario: current, method, path, status: answer.status, code: answer.code,
+  });
+  return answer;
+}
+
+/** The category grid as the store keeps it, read through the same session. */
+async function grid(page, code, search = "") {
+  const query = search ? `?search=${encodeURIComponent(search)}` : "";
+  const answer = await rest(page, "GET", `${GRID_API}/${code}${query}`);
+  assert(answer.status === 200, `the ${code} grid read answered ${answer.status} ${answer.code}`);
+  return answer.grid;
+}
+
+/** The requests the dialog itself issued since `since`. */
+function wroteTo(since, suffix) {
+  return netWrites.slice(since).filter((entry) => typeof entry.path === "string" && entry.path.endsWith(suffix));
+}
+
+function netWrite(since, suffix) {
+  const hits = wroteTo(since, suffix);
+  assert(hits.length > 0, `the dialog issued no ${suffix} request after the walk's mark`);
+  return hits[hits.length - 1];
+}
+
+/** Grid reads the panel made since `since`. */
+function gridsSince(since) {
+  return netReads.slice(since).filter((entry) => entry.path.includes("/categories/"));
+}
+
+async function loginAs(page, label) {
+  await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, "login");
+  const hasPersonas = await page.evaluate('Boolean(document.querySelector(".persona"))');
+  if (!hasPersonas) {
+    await page.evaluate(
+      `fetch("/preview/logout", { method: "POST", redirect: "manual" }).then((response) => response.status)`,
+      { awaitPromise: true },
+    );
+    await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, ".persona", "persona cards after sign out");
+  }
+  const clicked = await page.evaluate(`(() => {
+    const button = [...document.querySelectorAll("form button")].find((item) => (item.textContent || "").trim().startsWith(${JSON.stringify(label)}));
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`);
+  assert(clicked, `${label} login button is missing`);
+  await page.waitForSelector(`[data-project-id="${SEALED}"]`, "project selection");
+  await page.click(`[data-project-id="${SEALED}"]`);
+  await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
+  await sleep(1200);
+}
+
+/** Administration > Categories, ending on the Admin Categories tab. */
+async function openCategories(page, locale = "en") {
+  await page.navigate(`${baseUrl}/app?view=live`, "form", "workspace reload");
+  await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows after reload");
+  await sleep(900);
+  await pinWorkspaceLanguage(page, locale);
+  const found = await page.evaluate(`(() => {
+    const trigger = document.querySelector('[data-desktop-menu="administration"]');
+    if (!trigger) return false;
+    if (trigger.getAttribute("aria-expanded") !== "true") trigger.click();
+    return true;
+  })()`);
+  assert(found, "the administration menu is missing from the served shell");
+  await sleep(300);
+  let clicked = false;
+  for (let attempt = 0; attempt < 12 && !clicked; attempt += 1) {
+    clicked = await page.evaluate(`(() => {
+      const item = document.querySelector('[data-desktop-command="admin.categories"]');
+      if (!item || item.disabled || !item.getClientRects().length) return false;
+      item.click();
+      return true;
+    })()`);
+    if (!clicked) await sleep(200);
+  }
+  assert(clicked, "Administration > Categories is missing, hidden or disabled");
+  await page.waitFor(
+    'Boolean(document.querySelector("[data-administration-page] [data-admin-tab]"))',
+    "the administration window's tabs",
+    90000,
+  );
+  // p. 43 lands the operator on the Categories surface; the served command selects
+  // Dictionaries, so the walk records which tab is active before clicking once more.
+  const landed = await page.evaluate(`(() => {
+    const body = document.querySelector("[data-administration-page] [data-admin-body]");
+    const active = [...document.querySelectorAll("[data-administration-page] [data-admin-tab]")]
+      .filter((tab) => tab.getAttribute("aria-selected") === "true")
+      .map((tab) => tab.getAttribute("data-admin-tab"));
+    return { active, bodyTab: body?.dataset?.adminActiveTab ?? null };
+  })()`);
+  await page.click('[data-administration-page] [data-admin-tab="categories"]');
+  await page.waitFor(
+    'document.querySelector("[data-administration-page] [data-admin-body]")?.dataset.adminActiveTab === "categories"',
+    "the Admin Categories tab to be the active one",
+    60000,
+  );
+  await page.waitFor(
+    'Boolean(document.querySelector("[data-admin-category-tabs]")) || Boolean(document.querySelector("[data-admin-category-error]"))',
+    "the category strip or its failure notice",
+    40000,
+  );
+  const broken = await page.evaluate('document.querySelector("[data-admin-category-error]")?.textContent ?? ""');
+  assert(!broken, `the served Categories panel reports ${JSON.stringify(broken)}`);
+  await sleep(600);
+  return landed;
+}
+
+/** Switch the strip to another category and wait for that grid to arrive. */
+async function pickCategoryTab(page, code) {
+  const mark = netReads.length;
+  const clicked = await page.evaluate(`(() => {
+    const tab = document.querySelector('[data-admin-cat-tab="${code}"]');
+    if (!tab) return false;
+    tab.click();
+    return true;
+  })()`);
+  assert(clicked, `the ${code} tab is missing from the served category strip`);
+  await page.waitFor(
+    `(() => {
+      const active = document.querySelector('[data-admin-cat-tab="${code}"]');
+      if (active?.getAttribute("aria-selected") !== "true") return false;
+      return Boolean(document.querySelector("[data-admin-category-grid]"))
+        || Boolean(document.querySelector("[data-admin-category-empty]"));
+    })()`,
+    `the ${code} grid to paint`,
+    40000,
+  );
+  await sleep(500);
+  return mark;
+}
+
+/** The dialog as the operator sees it, read from the controls rather than the state. */
+function readCategoriesPanel(page) {
+  return page.evaluate(`(() => {
+    const txt = (node) => (node?.textContent ?? "").replace(/\\s+/g, " ").trim();
+    const strip = [...document.querySelectorAll("[data-admin-cat-tab]")];
+    const form = document.querySelector("[data-admin-cat-form]");
+    const field = (named) => form?.querySelector('[name="' + named + '"]');
+    const wbs = document.querySelector("[data-admin-wbs-form]");
+    const confirm = document.querySelector("p[data-admin-cat-confirm]");
+    return {
+      tabs: strip.map((tab) => ({
+        code: tab.getAttribute("data-admin-cat-tab"), text: txt(tab),
+        selected: tab.getAttribute("aria-selected") === "true", active: tab.classList.contains("is-active"),
+      })),
+      grid: Boolean(document.querySelector("[data-admin-category-grid]")),
+      empty: txt(document.querySelector("[data-admin-category-empty]")),
+      heads: [...document.querySelectorAll("[data-admin-category-grid] thead th")].map(txt),
+      rows: [...document.querySelectorAll("[data-admin-cat-row]")].map((row) => ({
+        entry: row.getAttribute("data-entry"), revision: row.getAttribute("data-revision"),
+        children: row.getAttribute("data-children"), refs: row.getAttribute("data-refs"),
+        indent: row.getAttribute("style") ?? "",
+        cells: [...row.querySelectorAll("td")].map(txt),
+        moves: [...row.querySelectorAll("[data-admin-cat-move]")].map((button) => ({
+          direction: button.getAttribute("data-admin-cat-move"), text: txt(button), disabled: button.disabled,
+        })),
+        rename: Boolean(row.querySelector("[data-admin-cat-edit]")),
+        deletable: Boolean(row.querySelector("[data-admin-cat-delete]")),
+        boxes: [...row.querySelectorAll("[data-admin-cat-attr]")].map((box) => ({
+          name: box.getAttribute("data-attr-name"), checked: box.checked, disabled: box.disabled,
+          revision: box.getAttribute("data-attr-revision"), entry: box.getAttribute("data-admin-cat-entry"),
+        })),
+      })),
+      count: txt(document.querySelector("[data-admin-cat-count]")),
+      searchValue: document.querySelector('[name="admin-cat-search"]')?.value ?? null,
+      noticeState: document.querySelector("[data-admin-notice]")?.dataset.state ?? null,
+      noticeText: txt(document.querySelector("[data-admin-notice]")),
+      footer: [...document.querySelectorAll("[data-administration-page] .cp-register-notice")].map(txt).join(" | "),
+      formOpen: Boolean(form),
+      mode: form ? txt(form.querySelector("button[type=submit]")) : null,
+      entryIdValue: field("admin-cat-entry-id")?.value ?? null,
+      entryIdReadonly: field("admin-cat-entry-id")?.hasAttribute("readonly") ?? null,
+      labelValue: field("admin-cat-label")?.value ?? null,
+      submitDisabled: form?.querySelector("button[type=submit]")?.disabled === true,
+      draftBoxes: [...document.querySelectorAll("[data-draft-attr]")].map((box) => ({
+        name: box.getAttribute("data-draft-attr"), checked: box.checked,
+      })),
+      wbsForm: Boolean(wbs),
+      wbsValue: wbs?.querySelector('[name="admin-wbs-name"]')?.value ?? null,
+      confirmText: txt(confirm),
+      confirmYes: Boolean(confirm?.querySelector('[data-admin-cat-confirm="yes"]')),
+      confirmNo: Boolean(confirm?.querySelector('[data-admin-cat-confirm="no"]')),
+    };
+  })()`);
+}
+
+async function setCategoryField(page, name, value) {
+  const typed = await page.evaluate(`(() => {
+    const input = document.querySelector('[data-admin-cat-form] [name="${name}"]');
+    if (!input || input.disabled || input.readOnly) return false;
+    input.value = ${JSON.stringify(value)};
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  })()`);
+  assert(typed, `${name} is missing, disabled or readonly in the served Categories form`);
+  await sleep(220);
+}
+
+async function pressCategorySubmit(page) {
+  const clicked = await page.evaluate(`(() => {
+    const submit = document.querySelector('[data-admin-cat-form] button[type=submit]');
+    if (!submit || submit.disabled) return false;
+    submit.click();
+    return true;
+  })()`);
+  assert(clicked, "the Categories value form could not be submitted (missing or disabled)");
+  await sleep(1700);
+}
+
+/** Add one value through the dialog's own form, ending on the painted grid. */
+async function addValue(page, entryId, label) {
+  const mark = netWrites.length;
+  await setCategoryField(page, "admin-cat-entry-id", entryId);
+  await setCategoryField(page, "admin-cat-label", label);
+  await pressCategorySubmit(page);
+  return mark;
+}
+
+/** Retype the filter box, which is the dialog's own way of re-reading the grid. */
+async function searchGrid(page, value) {
+  const mark = netReads.length;
+  const typed = await page.evaluate(`(() => {
+    const input = document.querySelector('[name="admin-cat-search"]');
+    if (!input) return false;
+    input.value = ${JSON.stringify(value)};
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  })()`);
+  assert(typed, "the Categories search field is missing from the served dialog");
+  await sleep(1600);
+  return mark;
+}
+
+async function clickCategoryControl(page, selector, label) {
+  const clicked = await page.evaluate(`(() => {
+    const node = document.querySelector(${JSON.stringify(selector)});
+    if (!node || node.disabled) return false;
+    node.click();
+    return true;
+  })()`);
+  assert(clicked, `${label} (${selector}) is missing or disabled in the served dialog`);
+  await sleep(1600);
+}
+
+/** The panel repaints the whole tab on every reply, so count repaints as a clock. */
+async function startNoticeClock(page) {
+  await page.waitFor(`(() => {
+    if (window.__row95Notices !== undefined) return true;
+    const host = document.querySelector("[data-admin-body]")?.parentElement;
+    if (!host) return false;
+    window.__row95Notices = 0;
+    new MutationObserver(() => { window.__row95Notices += 1; }).observe(host, { childList: true });
+    return true;
+  })()`, "a repaint clock on the administration panel", 20000);
+}
+
+function noticeTick(page) {
+  return page.evaluate("Number(window.__row95Notices ?? 0)");
+}
+
+async function readNotice(page) {
+  return page.evaluate(`(() => {
+    const node = document.querySelector("[data-admin-notice]");
+    return { state: node?.dataset?.state ?? null, text: (node?.textContent ?? "").replace(/\\s+/g, " ").trim() };
+  })()`);
+}
+
+/** Wait for the notice this write painted, after a repaint the write caused. */
+async function waitNoticeWritten(page, state, pattern, tick, effect = "true") {
+  await page.waitFor(
+    `(() => {
+      const node = document.querySelector("[data-admin-notice]");
+      if (!node || node.dataset.state !== ${JSON.stringify(state)}) return false;
+      const text = (node.textContent ?? "").replace(/\\s+/g, " ").trim();
+      if (Number(window.__row95Notices ?? 0) <= ${tick}) return false;
+      if (!(${effect})) return false;
+      return new RegExp(${JSON.stringify(pattern)}, "i").test(text);
+    })()`,
+    `the ${state} notice matching ${pattern}`,
+    45000,
+  );
+  const seen = await readNotice(page);
+  writes.push({ scenario: current, state, pattern, text: seen.text });
+  return seen.text;
+}
+
+/** Wait for the inline paragraph p. 44/49/51 describe as a message that prompts. */
+async function waitConfirm(page, pattern) {
+  await page.waitFor(
+    `(() => {
+      const node = document.querySelector("p[data-admin-cat-confirm]");
+      if (!node) return false;
+      return new RegExp(${JSON.stringify(pattern)}, "i").test((node.textContent ?? "").replace(/\\s+/g, " "));
+    })()`,
+    `the inline confirmation matching ${pattern}`,
+    20000,
+  );
+  const panel = await readCategoriesPanel(page);
+  writes.push({ scenario: current, confirm: panel.confirmText });
+  return panel;
+}
+
+/* ------------------------------------------------------------------ *
+ * The walk
+ * ------------------------------------------------------------------ */
+
+async function main() {
+  const witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
+  const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
+  if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
+  log(`witness: ${witness.runtime ? "booted" : "attached"} (preview ${baseUrl})`);
+
+  const chrome = await launchChrome();
+  const page = new Page(chrome.cdp);
+  await page.initialize();
+  await page.cdp.send("Network.enable", {});
+  await page.cdp.send("Page.enable", {});
+  page.cdp.on("Page.javascriptDialogOpening", (params) => {
+    dialogs.push({ scenario: current, type: params.type ?? "", message: params.message ?? "" });
+  });
+  page.cdp.on("Runtime.exceptionThrown", (params) => {
+    exceptions.push({ scenario: current, text: params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "unknown exception" });
+  });
+  page.cdp.on("Runtime.consoleAPICalled", (params) => {
+    if (params.type !== "error") return;
+    consoleErrors.push({ scenario: current, text: (params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" ") });
+  });
+  page.cdp.on("Network.requestWillBeSent", (params) => {
+    const request = params.request ?? {};
+    const url = request.url ?? "";
+    if (!url.includes("/api/")) return;
+    const headers = request.headers ?? {};
+    const lower = Object.fromEntries(Object.keys(headers).map((name) => [name.toLowerCase(), headers[name]]));
+    inFlight.set(params.requestId, {
+      method: request.method ?? "?",
+      path: url.replace(baseUrl, "").split("?")[0],
+      query: url.split("?")[1] ?? "",
+      scenario: current,
+      witness: lower["x-cubi-witness"] !== undefined,
+      idempotencyKey: lower["idempotency-key"] ?? null,
+      body: typeof request.postData === "string" ? request.postData.slice(0, 400) : null,
+    });
+  });
+  page.cdp.on("Network.responseReceived", (params) => {
+    const url = params.response?.url ?? "";
+    const status = params.response?.status ?? 0;
+    const seen = inFlight.get(params.requestId);
+    if (seen && !seen.witness) {
+      if (seen.method === "GET") netReads.push({ ...seen, status });
+      if (seen.method !== "GET" && seen.method !== "HEAD") netWrites.push({ ...seen, status });
+    }
+    if (seen && seen.method !== "GET") inFlight.delete(params.requestId);
+    if (!url.includes("/api/") || status < 400) return;
+    apiFailures.push({
+      scenario: seen?.scenario ?? current, status,
+      method: seen?.method ?? "?", url: url.replace(baseUrl, "").split("?")[0],
+    });
+  });
+  page.cdp.on("Network.loadingFailed", (params) => {
+    inFlight.delete(params.requestId);
+  });
+
+  try {
+    await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
+    await loginAs(page, ADMIN);
+    const opened = await openCategories(page);
+    await startNoticeClock(page);
+
+    const opening = await rest(page, "GET", GRID_API);
+    assert(opening.status === 200, `the tabs read answers ${opening.status} ${opening.code}`);
+    assert(opening.contract_version === "p6-administration-api.v1", `contract ${opening.contract_version}`);
+    const created = [];   // "<code>/<entry_id>" this walk stored and has not yet removed
+    const resources = []; // resource ids this walk minted and has not yet removed
+
+    report = {
+      contract: "cubi-admin-categories-v26.v1",
+      baseUrl,
+      gitHead: gitHead(),
+      testedCodeSha,
+      capturedAt: new Date().toISOString(),
+      helpAuthority: {
+        dialog: "G57530-01 §5 pp. 43-51 (Choose Admin, Admin Categories, then one procedure per tab)",
+        privilegeBoxes: "p. 43 Add/Edit/Delete Categories + p. 61 global.add_edit_delete_categories; the WBS rename is a preferences write and also needs p. 66 global.edit_admin_preferences (administration_api.py:96-97, workspace-administration.ts:1717-1729)",
+        yesIsNotAModal: 'pp. 44, 46, 47, 48, 49, 50, 51 all say "Click Yes"; the served dialog answers with p[data-admin-cat-confirm] and only for cascade (p. 49) and in-use (p. 51), decided from the grid it already holds (:7332-7346)',
+        ordering: "p. 44 Tip Shift Up/Down for the flat tabs; p. 49 adds Shift Right/Left for Risk Categories only",
+        identity: "p. 45 Note + pp. 47-50 Tips: a rename reaches every assignment, the value keeps its identity",
+        detach: "p. 51 Note: the in-use unit is deleted from the resource, the resource remains",
+        silentOn: "no tab count, no nesting depth limit, no double-submit rule, no keyboard-only rename",
+      },
+      menuLandedOn: opened,
+      tabsAnswer: opening.tabs,
+      createdDuringRun: created,
+    };
+
+    await scenario("01", "the strip paints the ten categories Help names, one click past the menu's own tab", async () => {
+      const panel = await readCategoriesPanel(page);
+      assert(panel.tabs.length === TAB_CODES.length, `the strip offered ${panel.tabs.length} tabs: ${panel.tabs.map((tab) => tab.code).join(",")}`);
+      assert(panel.tabs.map((tab) => tab.code).join(",") === TAB_CODES.join(","), panel.tabs.map((tab) => tab.code).join(","));
+      assert(panel.tabs.filter((tab) => tab.selected).length === 1, "the first paint marks no tab, or more than one, as selected");
+      assert(panel.grid, "the first category painted no grid");
+      assert(panel.rows.length > 0 || panel.empty, "neither rows nor the empty notice arrived");
+      assert(panel.count.includes("values"), `the count strip reads ${JSON.stringify(panel.count)}`);
+      // p. 45: the WBS tab carries the preference's own name, not a catalogue label.
+      const wbs = opening.tabs.find((tab) => tab.code === "wbs_category");
+      assert(wbs.en === WBS_DEFAULT || wbs.en === "WBS Category", `the WBS tab reads ${JSON.stringify(wbs.en)}`);
+      assert(panel.footer.includes("Values keep their identity"), `the tab's own sentence is missing: ${JSON.stringify(panel.footer)}`);
+      assert(panel.searchValue === "", `the search field starts as ${JSON.stringify(panel.searchValue)}`);
+      // The command opened Dictionaries; the operator clicked once more for Categories.
+      assert(JSON.stringify(opened.active).includes("dictionaries"), `the Admin > Categories command selected ${JSON.stringify(opened)}`);
+      assert(opened.bodyTab === "dictionaries", `the window's body reported ${JSON.stringify(opened.bodyTab)}`);
+      assert(dialogs.length === 0, `opening the dialog raised a modal: ${JSON.stringify(dialogs)}`);
+      await capture(page, "01-category-strip");
+      return {
+        tabs: panel.tabs.map((tab) => tab.code), selected: panel.tabs.filter((tab) => tab.selected).map((tab) => tab.code),
+        menuSelected: opened.active, rowsFirstTab: panel.rows.length, count: panel.count, wbsTabLabel: wbs.en,
+      };
+    });
+
+    await scenario("02", "p. 44 Add: the dialog's own form stores a value under a key it minted", async () => {
+      await pickCategoryTab(page, "baseline_type");
+      const before = await grid(page, "baseline_type");
+      const mark = netWrites.length;
+      const entryId = `${PREFIX}BT`;
+      const label = `Row 95 baseline ${SHORT}`;
+      const tick = await noticeTick(page);
+      await addValue(page, entryId, label);
+      const said = await waitNoticeWritten(page, "ok", "Category value saved", tick);
+      const panel = await readCategoriesPanel(page);
+      const row = panel.rows.find((item) => item.entry === entryId);
+      assert(row, `the new value is not on the painted grid: ${panel.rows.map((item) => item.entry).join(",")}`);
+      assert(row.revision === "1", `a fresh value answers revision ${row.revision}`);
+      assert(row.cells.some((cell) => cell.includes(label)), `the row reads ${JSON.stringify(row.cells)}`);
+      assert(row.rename && row.deletable, "the new row carries no Rename or Delete button");
+      assert(row.moves.map((button) => button.direction).join(",") === "up,down",
+        `the flat tab offered ${JSON.stringify(row.moves.map((button) => button.direction))}`);
+      // The write the panel chose, and the key it generated for it.
+      const post = netWrite(mark, "/administration/dictionaries");
+      assert(post.method === "POST", `the create sent ${post.method}`);
+      assert(typeof post.idempotencyKey === "string" && post.idempotencyKey.startsWith("cat-"),
+        `the create carried Idempotency-Key ${JSON.stringify(post.idempotencyKey)}`);
+      const sent = JSON.parse(post.body ?? "{}");
+      assert(sent.dictionary_code === "baseline_type" && sent.entry_id === entryId, post.body);
+      assert(sent.expected_revision === undefined, `a create should not name a revision: ${post.body}`);
+      assert(sent.parent_entry_id === null, `a value added from the dialog is nested under ${JSON.stringify(sent.parent_entry_id)}`);
+      const stored = await grid(page, "baseline_type");
+      assert(stored.rows.length === before.rows.length + 1, `the grid went from ${before.rows.length} to ${stored.rows.length}`);
+      const fresh = stored.rows.find((item) => item.entry_id === entryId);
+      assert(fresh.sequence >= 1, "the new value did not take the next sequence");
+      assert(fresh.updated_by === "preview-admin", `the row was written by ${JSON.stringify(fresh.updated_by)}`);
+      created.push(`baseline_type/${entryId}`);
+      await capture(page, "02-value-added");
+      return {
+        entryId, label, notice: said, revision: row.revision, verb: post.method,
+        idempotencyKeyPrefix: post.idempotencyKey.slice(0, 4), bodyKeys: Object.keys(sent).sort(),
+        moves: row.moves.map((button) => button.direction),
+        rowsBefore: before.rows.length, rowsAfter: stored.rows.length, sequence: fresh.sequence,
+      };
+    });
+
+    await scenario("03", "p. 44 Tip: Shift Up moves the value in the list and the reply repaints it", async () => {
+      const entryId = `${PREFIX}B2`;
+      const mark = netWrites.length;
+      await addValue(page, entryId, `Row 95 second ${SHORT}`);
+      created.push(`baseline_type/${entryId}`);
+      const firstOrder = (await grid(page, "baseline_type")).rows.map((row) => row.entry_id);
+      const tick = await noticeTick(page);
+      await clickCategoryControl(page, `[data-admin-cat-move="up"][data-admin-cat-entry="${entryId}"]`, "Shift Up");
+      const said = await waitNoticeWritten(page, "ok", "Value moved up", tick);
+      const panel = await readCategoriesPanel(page);
+      const now = panel.rows.map((row) => row.entry);
+      assert(now.indexOf(entryId) === 0, `Shift Up left the value at ${now.indexOf(entryId)} of ${now.join(",")}`);
+      const move = netWrite(mark, `/dictionaries/baseline_type/${entryId}/move`);
+      assert(move.method === "POST", `the reorder sent ${move.method}`);
+      assert(JSON.parse(move.body ?? "{}").direction === "up", move.body);
+      // The grid came back from the panel's own reload rather than a local splice.
+      const reloaded = gridsSince(mark).filter((entry) => entry.path.endsWith("/baseline_type"));
+      assert(reloaded.length > 0, "the dialog did not re-read the grid after the reorder");
+      // The moved row keeps its revision: the swap spends the sibling that absorbed it.
+      const after = (await grid(page, "baseline_type")).rows.find((row) => row.entry_id === entryId);
+      assert(after.revision === 1, `the moved value answered revision ${after.revision}`);
+      const displaced = (await grid(page, "baseline_type")).rows.find((row) => row.entry_id === `${PREFIX}BT`);
+      await capture(page, "03-shift-up");
+      return {
+        orderBefore: firstOrder, orderAfter: now, notice: said, verb: `${move.method} move`,
+        movedRevision: after.revision, displacedRevision: displaced.revision,
+        displacedSequence: displaced.sequence, movedSequence: after.sequence,
+      };
+    });
+
+    await scenario("04", "p. 49 Risk Categories: Shift Right nests and the delete asks about the children", async () => {
+      await pickCategoryTab(page, "risk_category");
+      const parent = `${PREFIX}RP`;
+      const child = `${PREFIX}RC`;
+      const parentLabel = `Row 95 parent ${SHORT}`;
+      await addValue(page, parent, parentLabel);
+      await addValue(page, child, `Row 95 child ${SHORT}`);
+      created.push(`risk_category/${parent}`, `risk_category/${child}`);
+      const before = await readCategoriesPanel(page);
+      const flat = before.rows.find((row) => row.entry === child);
+      assert(flat.moves.map((button) => button.direction).join(",") === "up,down,right,left",
+        `the risk row offers ${JSON.stringify(flat.moves.map((button) => button.direction))}`);
+      assert(flat.indent === "padding-inline-start:0px", `a fresh risk row starts at ${flat.indent}`);
+      await clickCategoryControl(page, `[data-admin-cat-move="right"][data-admin-cat-entry="${child}"]`, "Shift Right");
+      const nested = await readCategoriesPanel(page);
+      const row = nested.rows.find((item) => item.entry === child);
+      assert(row.indent === "padding-inline-start:14px", `the nested row reads ${row.indent}`);
+      assert(nested.rows.find((item) => item.entry === parent).children === "1", "the parent reports no child");
+      const storedChild = await rest(page, "GET", `${DICT_API}/risk_category/${child}`);
+      assert(storedChild.entry.parent_entry_id === parent, `the store keeps parent ${JSON.stringify(storedChild.entry.parent_entry_id)}`);
+      // p. 49 Note: deleting the parent deletes the children, and the dialog asks first.
+      const mark = netWrites.length;
+      const dialogsBefore = dialogs.length;
+      await clickCategoryControl(page, `[data-admin-cat-delete="${parent}"]`, "the parent's Delete");
+      const asked = await waitConfirm(page, "deletes all its children");
+      assert(asked.confirmYes && asked.confirmNo, "the prompt has no Yes/No pair");
+      assert(asked.confirmText.includes(parentLabel), `the prompt does not name the value: ${asked.confirmText}`);
+      assert(wroteTo(mark, `/dictionaries/risk_category/${parent}`).length === 0,
+        "the Delete request went out before the operator answered");
+      await capture(page, "04-child-prompt");
+      // "No" closes the prompt and writes nothing (Help only describes the Yes path).
+      const tickNo = await noticeTick(page);
+      await clickCategoryControl(page, '[data-admin-cat-confirm="no"]', "the prompt's No button");
+      assert((await noticeTick(page)) > tickNo, "the prompt did not repaint the tab");
+      const still = await readCategoriesPanel(page);
+      assert(still.rows.some((item) => item.entry === parent), "answering No deleted the parent anyway");
+      assert(!still.confirmText, "the prompt stayed on the tab after No");
+      assert(wroteTo(mark, `/dictionaries/risk_category/${parent}`).length === 0, "No still issued the DELETE");
+      // "Yes" carries the cascade flag and the reply lists what went with it.
+      await clickCategoryControl(page, `[data-admin-cat-delete="${parent}"]`, "the parent's Delete again");
+      await waitConfirm(page, "deletes all its children");
+      const tickYes = await noticeTick(page);
+      await clickCategoryControl(page, '[data-admin-cat-confirm="yes"]', "the prompt's Yes button");
+      const said = await waitNoticeWritten(page, "ok", "Category value deleted", tickYes);
+      assert(said.includes("children removed"), `the reply sentence is ${JSON.stringify(said)}`);
+      const del = netWrite(mark, `/dictionaries/risk_category/${parent}`);
+      assert(del.method === "DELETE", `the cascade used ${del.method}`);
+      const flags = JSON.parse(del.body ?? "{}");
+      assert(flags.cascade_children === true, `the Yes answer did not carry the cascade flag: ${del.body}`);
+      assert(typeof flags.expected_revision === "number", `the delete arrived without a revision: ${del.body}`);
+      const left = await grid(page, "risk_category");
+      assert(!left.rows.some((item) => item.entry_id === parent || item.entry_id === child),
+        `the cascade left ${left.rows.map((item) => item.entry_id).join(",")}`);
+      created.splice(created.indexOf(`risk_category/${parent}`), 1);
+      created.splice(created.indexOf(`risk_category/${child}`), 1);
+      assert(dialogs.length === dialogsBefore, `a native dialog interrupted the cascade: ${JSON.stringify(dialogs.slice(dialogsBefore))}`);
+      await capture(page, "05-cascade-done");
+      return {
+        moves: flat.moves.map((button) => button.direction), nestedIndent: row.indent, parentChildren: "1",
+        promptText: asked.confirmText.slice(0, 150), wroteBeforeAnswer: false, wroteOnNo: false,
+        yesBodyKeys: Object.keys(flags).sort(), notice: said, rowsLeft: left.rows.length, nativeDialogs: dialogs.length,
+      };
+    });
+
+    await scenario("05", "p. 51 Units of Measure: an in-use unit prompts, detaches, and the resource stays", async () => {
+      await pickCategoryTab(page, "unit_of_measure");
+      const unit = `${PREFIX}UM`;
+      const resourceId = `r95${SHORT}`;
+      await addValue(page, unit, `Row 95 unit ${SHORT}`);
+      created.push(`unit_of_measure/${unit}`);
+      const minted = await rest(page, "POST", RESOURCES_API, {
+        resource_id: resourceId, name: `Row 95 cement ${SHORT}`, resource_type: "material", unit_of_measure: unit,
+      });
+      assert(minted.status === 200, `the resource write answered ${minted.status} ${minted.code}`);
+      resources.push(resourceId);
+      await searchGrid(page, "");
+      const inUse = await grid(page, "unit_of_measure");
+      const stored = inUse.rows.find((row) => row.entry_id === unit);
+      assert(stored.references_known === true, "the units tab does not track references");
+      assert(stored.reference_count === 1, `the fresh unit answers ${stored.reference_count} references`);
+      const panel = await readCategoriesPanel(page);
+      const row = panel.rows.find((item) => item.entry === unit);
+      assert(row.refs === "1", `the In use column prints ${JSON.stringify(row.refs)}`);
+      // p. 50-51: the abbreviation is the first column, the name the second.
+      assert(panel.heads.some((head) => /Unit Abbreviation/i.test(head)), `the first column is ${JSON.stringify(panel.heads)}`);
+      assert(panel.heads.some((head) => /Unit Name/i.test(head)), `the second column is ${JSON.stringify(panel.heads)}`);
+      assert(panel.heads.some((head) => /In use/i.test(head)), `no In use column: ${JSON.stringify(panel.heads)}`);
+      const mark = netWrites.length;
+      await clickCategoryControl(page, `[data-admin-cat-delete="${unit}"]`, "the unit's Delete");
+      const asked = await waitConfirm(page, "still in use");
+      assert(asked.confirmText.includes("records that use it"), `the prompt hides p. 51's promise: ${asked.confirmText}`);
+      assert(wroteTo(mark, `/dictionaries/unit_of_measure/${unit}`).length === 0,
+        "the in-use delete reached the server before the operator answered");
+      await capture(page, "06-in-use-prompt");
+      const tick = await noticeTick(page);
+      await clickCategoryControl(page, '[data-admin-cat-confirm="yes"]', "the prompt's Yes button");
+      const said = await waitNoticeWritten(page, "ok", "Category value deleted", tick);
+      assert(said.includes("detached"), `the detach was not reported to the operator: ${JSON.stringify(said)}`);
+      const forced = netWrite(mark, `/dictionaries/unit_of_measure/${unit}`);
+      assert(forced.status === 200, `the confirmed delete answered ${forced.status}`);
+      const body = JSON.parse(forced.body ?? "{}");
+      assert(body.confirm_in_use === true, `the Yes answer arrived as ${forced.body}`);
+      const after = await rest(page, "GET", RESOURCES_API);
+      const kept = after.resources.find((item) => item.resource_id === resourceId);
+      assert(kept, "p. 51's resource did not survive the delete");
+      assert(!kept.unit_of_measure, `the unit is still on the resource: ${JSON.stringify(kept.unit_of_measure)}`);
+      const gone = (await grid(page, "unit_of_measure")).rows.map((item) => item.entry_id);
+      assert(!gone.includes(unit), "the deleted unit is still listed");
+      // Clean up the resource the walk minted to make p. 51's case real.
+      const removed = await rest(page, "DELETE", `${RESOURCES_API}/${resourceId}`, { expected_revision: kept.record_revision });
+      assert(removed.status === 200, `the resource cleanup answered ${removed.status} ${removed.code}`);
+      const tail = await rest(page, "GET", RESOURCES_API);
+      assert(!tail.resources.some((item) => item.resource_id === resourceId), "the resource stayed behind");
+      resources.splice(resources.indexOf(resourceId), 1);
+      created.splice(created.indexOf(`unit_of_measure/${unit}`), 1);
+      await capture(page, "07-detached");
+      return {
+        inUseColumn: row.refs, heads: panel.heads, promptText: asked.confirmText.slice(0, 150),
+        wroteBeforeAnswer: false, yesBodyKeys: Object.keys(body).sort(), notice: said,
+        resourceKept: true, unitBlanked: !kept.unit_of_measure, resourceGone: true,
+      };
+    });
+
+    await scenario("06", "p. 50 step 4: the notebook view columns write the row they sit on", async () => {
+      await pickCategoryTab(page, "notebook_topic");
+      const topic = `${PREFIX}NT`;
+      await addValue(page, topic, `Row 95 notebook ${SHORT}`);
+      created.push(`notebook_topic/${topic}`);
+      const panel = await readCategoriesPanel(page);
+      const row = panel.rows.find((item) => item.entry === topic);
+      assert(row.boxes.length === 4, `the notebook row carries ${row.boxes.length} view columns`);
+      assert(row.boxes.map((box) => box.name).join(",") === "eps,project,wbs,activity",
+        `the columns are ${row.boxes.map((box) => box.name).join(",")}`);
+      assert(row.boxes.every((box) => !box.checked && !box.disabled), `a fresh topic starts ${JSON.stringify(row.boxes)}`);
+      // The value form offers the same four boxes before the value exists, which is how
+      // p. 50 step 4 can mark them after Add.
+      assert(panel.draftBoxes.map((box) => box.name).join(",") === "eps,project,wbs,activity",
+        `the value form offers ${JSON.stringify(panel.draftBoxes.map((box) => box.name))}`);
+      const mark = netWrites.length;
+      const tick = await noticeTick(page);
+      await clickCategoryControl(page, `[data-admin-cat-attr][data-admin-cat-entry="${topic}"][data-attr-name="eps"]`, "the EPS column");
+      const said = await waitNoticeWritten(page, "ok", "Notebook columns saved", tick);
+      const put = netWrite(mark, `/dictionaries/notebook_topic/${topic}`);
+      assert(put.method === "PATCH" || put.method === "PUT", `the checkbox sent ${put.method}`);
+      const sent = JSON.parse(put.body ?? "{}");
+      assert(sent.attributes?.eps === true, `the write carried ${JSON.stringify(sent.attributes)}`);
+      assert(typeof sent.expected_revision === "number", `the checkbox arrived without a revision: ${put.body}`);
+      assert(sent.label === `Row 95 notebook ${SHORT}`, `the checkbox dropped the label: ${put.body}`);
+      // A view column and a label share one entry, so ticking a box costs a revision.
+      const after = await rest(page, "GET", `${DICT_API}/notebook_topic/${topic}`);
+      assert(after.entry.attributes.eps === true, `the store keeps ${JSON.stringify(after.entry.attributes)}`);
+      assert(after.entry.revision === sent.expected_revision + 1, `revision went ${sent.expected_revision} to ${after.entry.revision}`);
+      const repainted = (await readCategoriesPanel(page)).rows.find((item) => item.entry === topic);
+      assert(repainted.boxes.find((box) => box.name === "eps").checked, "the column did not stay ticked after the reload");
+      assert(repainted.boxes.find((box) => box.name === "project").checked === false, "ticking EPS also ticked Project");
+      assert(repainted.revision === String(after.entry.revision), `the grid still prints revision ${repainted.revision}`);
+      await capture(page, "08-notebook-columns");
+      return {
+        columns: row.boxes.map((box) => box.name), verb: put.method, notice: said,
+        bodyKeys: Object.keys(sent).sort(), revision: after.entry.revision, attributes: after.entry.attributes,
+      };
+    });
+
+    await scenario("07", "p. 45 WBS Category: renaming the tab is a preferences write, values untouched", async () => {
+      await pickCategoryTab(page, "wbs_category");
+      const before = await grid(page, "wbs_category");
+      const mark = netWrites.length;
+      const panel = await readCategoriesPanel(page);
+      assert(panel.wbsForm, "the WBS tab shows no rename form");
+      assert(panel.wbsValue === WBS_DEFAULT || panel.wbsValue === "WBS Category", `the field starts as ${JSON.stringify(panel.wbsValue)}`);
+      const renamed = `Phase ${SHORT}`;
+      const tick = await noticeTick(page);
+      const typed = await page.evaluate(`(() => {
+        const input = document.querySelector('[data-admin-wbs-form] [name="admin-wbs-name"]');
+        if (!input || input.disabled) return false;
+        input.value = ${JSON.stringify(renamed)};
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        const submit = document.querySelector('[data-admin-wbs-form] button[type=submit]');
+        if (!submit || submit.disabled) return false;
+        submit.click();
+        return true;
+      })()`);
+      assert(typed, "the WBS rename form could not be filled or submitted");
+      const said = await waitNoticeWritten(page, "ok", "WBS category renamed", tick);
+      assert(said.includes("values keep their assignments"), `the served sentence is ${JSON.stringify(said)}`);
+      // p. 45: the new name becomes the tab's own label and the values stay put.
+      const strip = (await readCategoriesPanel(page)).tabs.find((tab) => tab.code === "wbs_category");
+      assert(strip.text === renamed, `the tab still reads ${JSON.stringify(strip.text)}`);
+      const after = await grid(page, "wbs_category");
+      assert(after.rows.map((row) => row.entry_id).join(",") === before.rows.map((row) => row.entry_id).join(","),
+        "renaming the category moved its values");
+      const pref = await rest(page, "GET", `${ADMIN_API}/preferences`);
+      assert(pref.preferences?.wbs_category_name === renamed, `the preference reads ${JSON.stringify(pref.preferences)}`);
+      const write = netWrite(mark, "/administration/preferences");
+      assert(["PUT", "PATCH", "POST"].includes(write.method), `the rename sent ${write.method}`);
+      assert(JSON.parse(write.body ?? "{}").wbs_category_name === renamed, write.body);
+      // Put the default back: this row leaves no renamed category behind.
+      const backTick = await noticeTick(page);
+      const restored = await page.evaluate(`(() => {
+        const input = document.querySelector('[data-admin-wbs-form] [name="admin-wbs-name"]');
+        if (!input) return false;
+        input.value = ${JSON.stringify(WBS_DEFAULT)};
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        document.querySelector('[data-admin-wbs-form] button[type=submit]')?.click();
+        return true;
+      })()`);
+      assert(restored, "the rename form vanished before the walk could restore the default");
+      await waitNoticeWritten(page, "ok", "WBS category renamed", backTick);
+      const settled = (await readCategoriesPanel(page)).tabs.find((tab) => tab.code === "wbs_category");
+      assert(settled.text === WBS_DEFAULT, `the tab was left reading ${JSON.stringify(settled.text)}`);
+      await capture(page, "09-wbs-renamed");
+      return {
+        from: panel.wbsValue, to: renamed, tabLabel: strip.text, notice: said, verb: write.method,
+        valuesUntouched: true, restoredTo: settled.text, preferenceRevision: pref.preferences.revision,
+      };
+    });
+
+    await scenario("08", "pp. 45-50 rename: the id is locked, and a stale revision loses the write", async () => {
+      await pickCategoryTab(page, "document_type");
+      const entryId = `${PREFIX}DT`;
+      await addValue(page, entryId, `Row 95 document ${SHORT}`);
+      created.push(`document_type/${entryId}`);
+      const mark = netWrites.length;
+      // Help renames by double-clicking the row; the served dialog offers a button and
+      // locks the identity field, which is what makes p. 45's identity claim real.
+      await clickCategoryControl(page, `[data-admin-cat-edit="${entryId}"]`, "the Rename button");
+      const editing = await readCategoriesPanel(page);
+      assert(editing.formOpen, "Rename did not open the value form");
+      assert(editing.entryIdReadonly === true, "the value field is editable during a rename");
+      assert(editing.entryIdValue === entryId, `the form is seeded with ${JSON.stringify(editing.entryIdValue)}`);
+      assert(editing.mode === "Save value", `the submit reads ${JSON.stringify(editing.mode)}`);
+      assert(editing.draftBoxes.length === 0, "a document type offers notebook columns");
+      const newName = `Row 95 renamed ${SHORT}`;
+      await setCategoryField(page, "admin-cat-label", newName);
+      const tick = await noticeTick(page);
+      await pressCategorySubmit(page);
+      await waitNoticeWritten(page, "ok", "Category value saved", tick);
+      const put = netWrite(mark, `/dictionaries/document_type/${entryId}`);
+      assert(put.method === "PATCH" || put.method === "PUT", `the rename sent ${put.method}`);
+      const sent = JSON.parse(put.body ?? "{}");
+      assert(sent.entry_id === undefined, `the rename carried an id in the body: ${put.body}`);
+      assert(typeof sent.expected_revision === "number", `the rename arrived without a revision: ${put.body}`);
+      assert(sent.parent_entry_id === null && "attributes" in sent,
+        `the rename did not resend the whole row: ${put.body}`);
+      const stored = await rest(page, "GET", `${DICT_API}/document_type/${entryId}`);
+      assert(stored.entry.label === newName && stored.entry.entry_id === entryId, JSON.stringify(stored.entry));
+      // Now a second writer spends the revision the open form is still holding.
+      await clickCategoryControl(page, `[data-admin-cat-edit="${entryId}"]`, "the Rename button again");
+      const raced = await rest(page, "PATCH", `${DICT_API}/document_type/${entryId}`, {
+        label: `Row 95 elsewhere ${SHORT}`, sequence: stored.entry.sequence, is_active: true,
+        attributes: stored.entry.attributes ?? {}, expected_revision: stored.entry.revision,
+      });
+      assert(raced.status === 200, `the other writer answered ${raced.status} ${raced.code}`);
+      await setCategoryField(page, "admin-cat-label", `Row 95 lost ${SHORT}`);
+      const conflictTick = await noticeTick(page);
+      await pressCategorySubmit(page);
+      const refused = await waitNoticeWritten(page, "error", "ADMIN_DICTIONARY_REVISION_CONFLICT", conflictTick);
+      assert(refused.includes("The value was not saved"), `the refusal sentence is ${JSON.stringify(refused)}`);
+      const conflict = wroteTo(mark, `/dictionaries/document_type/${entryId}`).filter((entry) => entry.status === 409);
+      assert(conflict.length === 1, `the refused rename produced ${conflict.length} conflict answers`);
+      // The panel drops the edit mode and reloads, so the operator sees the other text.
+      const back = await readCategoriesPanel(page);
+      assert(back.mode === "Add value", `the form stayed in edit mode: ${JSON.stringify(back.mode)}`);
+      const survivor = await rest(page, "GET", `${DICT_API}/document_type/${entryId}`);
+      assert(survivor.entry.label === `Row 95 elsewhere ${SHORT}`, `the refused writer's text won: ${survivor.entry.label}`);
+      const clean = await rest(page, "DELETE", `${DICT_API}/document_type/${entryId}`, {
+        expected_revision: survivor.entry.revision,
+      });
+      assert(clean.status === 200, `the cleanup delete answered ${clean.status} ${clean.code}`);
+      created.splice(created.indexOf(`document_type/${entryId}`), 1);
+      await capture(page, "10-rename-and-conflict");
+      return {
+        renameGesture: "button", identityReadonly: true, verb: put.method, bodyKeys: Object.keys(sent).sort(),
+        staleRevision: sent.expected_revision, spentBy: raced.entry?.revision ?? survivor.entry.revision,
+        refusedWith: 409, notice: refused, survivorLabel: survivor.entry.label,
+      };
+    });
+
+    await scenario("09", "the search box, the single-click deletes Help never mentions, and a clean tab", async () => {
+      await pickCategoryTab(page, "issue_type");
+      const keep = `${PREFIX}I1`;
+      const plain = `${PREFIX}I2`;
+      await addValue(page, keep, `Row 95 searchable ${SHORT}`);
+      await addValue(page, plain, `Row 95 ordinary ${SHORT}`);
+      const mark = netReads.length;
+      const shown = (await readCategoriesPanel(page)).rows.map((row) => row.entry);
+      assert(shown.length === 2, `the fresh tab paints ${shown.join(",")}`);
+      const searchMark = await searchGrid(page, "searchable");
+      const filtered = (await readCategoriesPanel(page)).rows.map((row) => row.entry);
+      assert(filtered.join(",") === keep, `the filter left ${filtered.join(",")}`);
+      const asked = gridsSince(mark).filter((entry) => entry.query.includes("search="));
+      assert(asked.length > 0, `the search field made no filtered request: ${JSON.stringify(gridsSince(mark).map((entry) => entry.query))}`);
+      assert(asked[asked.length - 1].query.includes("search=searchable"), asked[asked.length - 1].query);
+      const panel = await readCategoriesPanel(page);
+      assert(panel.count.startsWith("1 "), `the count strip reads ${JSON.stringify(panel.count)}`);
+      const none = await searchGrid(page, `nothing-${SHORT}`);
+      const empty = await readCategoriesPanel(page);
+      assert(empty.rows.length === 0, `a search that matches nothing left ${empty.rows.length} rows`);
+      assert(empty.empty.includes("no values yet"), `the empty tab reads ${JSON.stringify(empty.empty)}`);
+      assert(gridsSince(none).length > 0, "the second search made no request");
+      await searchGrid(page, "");
+      const back = await readCategoriesPanel(page);
+      assert(back.rows.length === 2, `clearing the filter returned ${back.rows.length} rows`);
+      // Help pp. 44-51 close every delete with "Click Yes". Two values that nothing
+      // references go with one click and no prompt of any kind.
+      const writeMark = netWrites.length;
+      const dialogsBefore = dialogs.length;
+      const firstTick = await noticeTick(page);
+      await clickCategoryControl(page, `[data-admin-cat-delete="${keep}"]`, "the first Delete");
+      await waitNoticeWritten(page, "ok", "Category value deleted", firstTick);
+      const afterFirst = await readCategoriesPanel(page);
+      assert(!afterFirst.confirmText, "an unreferenced value grew a confirmation prompt");
+      assert(afterFirst.rows.length === 1, `the tab now holds ${afterFirst.rows.length} rows`);
+      const second = wroteTo(writeMark, `/dictionaries/issue_type/${keep}`).slice(-1)[0];
+      assert(second.method === "DELETE", `the click sent ${second.method}`);
+      const flags = JSON.parse(second.body ?? "{}");
+      assert(flags.cascade_children === false && flags.confirm_in_use === false,
+        `a plain delete carried ${JSON.stringify(flags)}`);
+      const lastTick = await noticeTick(page);
+      await clickCategoryControl(page, `[data-admin-cat-delete="${plain}"]`, "the second Delete");
+      await waitNoticeWritten(page, "ok", "Category value deleted", lastTick);
+      assert(dialogs.length === dialogsBefore, `a native dialog interrupted the deletes: ${JSON.stringify(dialogs.slice(dialogsBefore))}`);
+      // Everything the earlier scenarios stored is removed the same way, then read
+      // back tab by tab so the dialog is left exactly as the opening found it.
+      const removedNow = [];
+      for (const item of [...created]) {
+        const [code, entryId] = item.split("/");
+        const view = await rest(page, "GET", `${DICT_API}/${code}/${entryId}`);
+        assert(view.status === 200, `${item} was already gone (${view.status})`);
+        const gone = await rest(page, "DELETE", `${DICT_API}/${code}/${entryId}`, {
+          expected_revision: view.entry.revision,
+        });
+        assert(gone.status === 200, `the cleanup of ${item} answered ${gone.status} ${gone.code}`);
+        removedNow.push(item);
+        created.splice(created.indexOf(item), 1);
+      }
+      const debris = [];
+      for (const code of ["baseline_type", "risk_category", "notebook_topic", "unit_of_measure", "document_type", "issue_type"]) {
+        const rows = (await grid(page, code)).rows.map((row) => row.entry_id);
+        if (rows.some((entryId) => entryId.startsWith(PREFIX))) debris.push(`${code}: ${rows.filter((entryId) => entryId.startsWith(PREFIX)).join(",")}`);
+      }
+      assert(debris.length === 0, `values this walk left behind: ${debris.join(" | ")}`);
+      const asPainted = (await readCategoriesPanel(page)).rows.map((row) => row.entry);
+      assert(asPainted.every((entryId) => !entryId.startsWith(PREFIX)),
+        `the painted tab still shows ${asPainted.join(",")}`);
+      const trail = await rest(page, "GET", `${ADMIN_API}/history`);
+      assert(trail.status === 200, `the trail read answered ${trail.status} ${trail.code}`);
+      const mine = (trail.events ?? []).filter((event) => String(event.entity_id).includes(PREFIX));
+      assert(mine.length > 0, "the trail holds nothing this walk wrote");
+      assert(mine.every((event) => event.actor_id === "preview-admin"),
+        `someone else is in the trail: ${JSON.stringify(mine.slice(0, 2))}`);
+      assert(resources.length === 0, `a resource was left behind: ${resources.join(",")}`);
+      await capture(page, "11-cleanup");
+      return {
+        filteredTo: filtered, searchQuery: asked[asked.length - 1].query, emptyNotice: empty.empty,
+        plainDeleteBodyKeys: Object.keys(flags).sort(), promptForPlainDelete: false,
+        nativeDialogs: dialogs.length, valuesRemoved: removedNow.length, trailEvents: mine.length,
+        trailActions: [...new Set(mine.map((event) => event.action))].sort(),
+      };
+    });
+
+    assert(created.length === 0, `values left in the register: ${created.join(",")}`);
+    assert(resources.length === 0, `resources left in the register: ${resources.join(",")}`);
+    report.mintedDuringRun = [...created, ...resources];
+    report.noiseAttribution = {
+      apiFailures: attributeWitnessNoise(report, "apiFailures", [
+        {
+          scenario: "08", urlPath: `${DICT_API}/document_type/${PREFIX}DT`, status: 409, count: 1,
+          reason: "the harness wrote the same row while the rename form was open, so the form lost its revision",
+        },
+      ]),
+      exceptions: attributeWitnessNoise(report, "exceptions", []),
+      consoleErrors: attributeWitnessNoise(report, "consoleErrors", []),
+    };
+    const unexplained = [report.apiFailures, report.exceptions, report.consoleErrors]
+      .reduce((total, list) => total + (Array.isArray(list) ? list.length : 0), 0);
+    assert(unexplained === 0, `unexplained noise: ${JSON.stringify({ apiFailures: report.apiFailures, exceptions: report.exceptions, consoleErrors: report.consoleErrors })}`);
+    assert(dialogs.length === 0, `the dialog raised ${dialogs.length} native modal(s): ${JSON.stringify(dialogs)}`);
+  } catch (error) {
+    if (report) report.fatal = String(error && error.stack ? error.stack : error);
+    record(current, "the walk stopped", "fail", { error: String(error && error.stack ? error.stack : error) });
+    throw error;
+  } finally {
+    if (witness) await witness.stop();
+    if (report) {
+      stampWitnessReport(report, scenarios);
+      report.finishedAt = new Date().toISOString();
+      writeFileSync(join(outDir, "witness.json"), JSON.stringify(report, null, 2));
+      log(`\nreport: ${join(outDir, "witness.json")}`);
+    }
+    chrome.stop();
+  }
+
+  const failed = scenarios.filter((entry) => entry.status !== "pass");
+  log(`\n${scenarios.length - failed.length}/${SCENARIO_IDS.length} scenarios passed`);
+  for (const entry of failed) log(`FAILED ${entry.id}: ${String(entry.error ?? entry.name).split("\n")[0]}`);
+  if (failed.length || scenarios.length !== SCENARIO_IDS.length) process.exitCode = 1;
+}
+
+main().catch((error) => {
+  process.stderr.write(`${error && error.stack ? error.stack : error}\n`);
+  process.exitCode = 1;
+});
