@@ -10959,9 +10959,9 @@ line4/sc41-profile-write-witness-2026-12-23`, and `git branch -D` left this book
 
 **What this row witnesses.** Row 92 ended on an asymmetry it could only name from below: "a preview persona
 has no directory row to assign a profile to, while an account minted through the Add dialog's own route does".
-This row takes the assignment surface itself. `apps/web/e2e/users-profile-assign-v26.mjs` (846 lines, contract
-`cubi-users-profile-assign-v26.v1`) opens Admin > Users in Chromium and writes through it — Add, the two
-password fields, the Global Access half, the Project Access half's Assign panel, its element buttons, its
+This row takes the assignment surface itself. `apps/web/e2e/users-profile-assign-v26.mjs` (845 LF lines,
+contract `cubi-users-profile-assign-v26.v1`) opens Admin > Users in Chromium and writes through it — Add, the
+two password fields, the Global Access half, the Project Access half's Assign panel, its element buttons, its
 per-row Remove, the resource-node half, and the panel's own Delete — reading the served directory and the
 served tab back after every step. `tests/test_users_profile_assign_v26.py` (769 lines, 14 legs) drives the
 same seven routes one layer lower, on an account that *can* be shown to hold what was written. No product code
