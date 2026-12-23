@@ -2553,7 +2553,7 @@ function renderAppPreservingDrafts(
   // because it re-answers the question on every repaint instead of once, the duplicate read was dropped in
   // favour of it. Two things still belong to ADM-004n: `ADMIN_TAB_KEYS` (:873) learning
   // `application-preferences` is what lets this carrier answer for the organization's tab at all, and the
-  // window node's mirror (workspace-administration.ts:7465) stays because a served sampler can read a DOM fact
+  // window node's mirror (workspace-administration.ts:7471) stays because a served sampler can read a DOM fact
   // and cannot read this module's memory - which is how the walk knows the tab survived.
   preserveAdminTabAcrossRender(container);
   renderApp(container, state, persistence, preserveLayoutNotice);

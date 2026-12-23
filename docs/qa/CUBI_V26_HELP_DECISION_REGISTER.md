@@ -2001,7 +2001,8 @@ is the part worth keeping.
    `loadActiveOnlineHelpPreference` (:8678) — because `onPreferencesSaved` nulls the caches they
    would otherwise answer from, and each repaints the workspace through
    `renderAppPreservingDrafts` (:2533), which rebuilds the window node (`workspace-view.ts:5654`)
-   and consumes `pendingAdminTab` (:8251). The hand-off happened once, so the first repaint
+   and main.ts consumes
+   `pendingAdminTab` (:8251). The hand-off happened once, so the first repaint
    reopened the dialog on the administrator's tab and the second dropped them to Preferences with
    their own confirmation line gone with it. Run 18 recorded the bodies painted after one Save as
    `["application-preferences", "preferences"]`. No fake-host leg renders the dialog twice, so no
@@ -2012,7 +2013,7 @@ is the part worth keeping.
    was deleted in favour of it (`4c7481937`). What is still ADM-004n's at that seam is what makes
    the carrier able to answer for this tab at all — `ADMIN_TAB_KEYS` (:873) learning
    `application-preferences`, without which the carrier refuses it — and the window node's mirror
-   (`workspace-administration.ts:7465`), which stays because a served sampler can read a DOM fact
+   (`workspace-administration.ts:7471`), which stays because a served sampler can read a DOM fact
    and cannot read a module's memory. The census leg (`the repaint that rebuilds the window
    recaptures the tab it is about to lose`) therefore pins the seam instead of an implementation:
    every repaint must ask the carrier before it renders, the carrier must stay gated on the key
@@ -2025,7 +2026,7 @@ is the part worth keeping.
 3. *A banner speaking as the wrong party.* The organization's tab reused `scopeNotice`, which
    answers the question a project asks — is this mine or the organization's — so the tab that had
    just been written introduced itself as "This project has no Admin Preferences row of its own".
-   `applicationScopeNotice` (apps/web/src/workspace-administration.ts:6443) speaks as the
+   `applicationScopeNotice` (apps/web/src/workspace-administration.ts:6448) speaks as the
    organization instead: the `application` tier claims its own row, the `defaults` tier says saving
    the tab creates it, and a read from a runtime that names no tier is reported as untyped rather
    than unwritten, because an absent tier proves nothing about the row. `the organization's banner
@@ -2044,7 +2045,7 @@ and recorded three marks — and the leg asserts the tally against the length of
 collapses. The third lesson is the sampler's own timing: run 25 reddened scenario 02 at the read
 taken straight after a save (`app=false project=false`, five samples after the settle loop had
 confirmed the form), because the second of the two background reads above can resolve after that
-quiet, when the window is in its loading branch (`workspace-administration.ts:7466`) and no
+quiet, when the window is in its loading branch (`workspace-administration.ts:7472`) and no
 `[data-admin-body]` exists. Post-interaction reads now wait for *either* form before taking the same
 `paintedState`, and a read that had to wait is counted in the report as `paintGapReads` rather than
 slept over: runs 26 and 27 each needed it once, the booked run 28 not at all. Ordering is a

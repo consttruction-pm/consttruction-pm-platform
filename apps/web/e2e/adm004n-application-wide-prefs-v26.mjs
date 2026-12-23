@@ -64,7 +64,7 @@
  *     same shape found on the Industry tab), which re-reads the open tab on every repaint and remembers it
  *     across the gap where nothing is painted. ADM-004n's own half of that seam is `ADMIN_TAB_KEYS` (:873)
  *     learning `application-preferences`, without which the carrier refuses this tab.
- *   - what the walk can see is the window node's own `data-admin-tab` (workspace-administration.ts:7465),
+ *   - what the walk can see is the window node's own `data-admin-tab` (workspace-administration.ts:7471),
  *     mirrored by `render()` before its loading branch. The body carries `data-admin-active-tab` only once
  *     administration has answered, and during the remount there is no `.cp-admin-body` in the document to read
  *     a tab off (run 19 measured `["window-without-tab", ...]`), so the sample is taken off the node that
@@ -72,7 +72,7 @@
  *   - run 25 reddened this harness and not the product: the read taken right after `saveAdminForm`
  *     returned found no form at all (`app=false project=false`) on the assertion run 24 had passed, because
  *     the second of the two background reads above can resolve after the five quiet samples the settle loop
- *     measures - the window is then in the loading branch (:7466), where no `[data-admin-body]` exists,
+ *     measures - the window is then in the loading branch (:7472), where no `[data-admin-body]` exists,
  *     while the observer's marks for the same save still name the organization's tab on every paint. Every
  *     post-interaction read now goes through `readSettledPaint`, which waits for *either* form before
  *     reading the same `paintedState`, and the reads that had to wait are counted in the report as
@@ -319,7 +319,7 @@ let gapReads = 0;
  * project=false`, because a preferences write queues two background reads (main.ts:8231, :8245), each one
  * repaints through `renderAppPreservingDrafts` (:2533), and the second can resolve after the five quiet
  * samples the settle loop measures. In that instant the window is in its loading branch
- * (workspace-administration.ts:7466) and no `[data-admin-body]` exists to hold a form. The observer's marks
+ * (workspace-administration.ts:7472) and no `[data-admin-body]` exists to hold a form. The observer's marks
  * for the same save still show the tab on every paint, so the gap is the sampler's problem and not the
  * product's. A read that finds nothing therefore waits for either form and reads again; a read that finds
  * the window never painting one hands the empty state back so the scenario's own assertion still says what
@@ -410,7 +410,7 @@ async function saveAdminForm(page, selector) {
     // mounted and replaced between two reads: the first local run reported "preferences" with no evidence of
     // whether the carried tab had ever been painted at all. Both marks are recorded because the two attributes
     // are not painted at the same moments - the body's data-admin-active-tab (:7515) exists only once
-    // administration has answered, the window node's data-admin-tab (:7465) exists in every
+    // administration has answered, the window node's data-admin-tab (:7471) exists in every
     // state - and the gap between them is exactly where the carry has to hold.
     window.__awnBodies = [];
     // The sequence above collapses repeats on purpose; this tally does not, because a repaint that
@@ -460,7 +460,7 @@ async function saveAdminForm(page, selector) {
   // One sampling loop from the moment of the submit, because the interesting sequence lives in the rebuild the
   // save causes and a harness that waits for the notice first is already looking at the wreckage. What it
   // measures: the remount runs a fresh administration read, and while that is in flight the window paints its
-  // loading panel with no `[data-admin-body]` at all (`workspace-administration.ts:7466`), so a fixed sleep can
+  // loading panel with no `[data-admin-body]` at all (`workspace-administration.ts:7472`), so a fixed sleep can
   // sample the absence and report it as the tab being lost. Nothing here waits for a particular tab value, so
   // the tab-carry claim in scenario 02 stays falsifiable, and the marks record every tab the window held
   // between the submit and the quiet - which distinguishes "the rebuild never reopened the tab" from "the
@@ -698,7 +698,7 @@ async function main() {
       assert(painted.projectForm === false, "the project's form painted inside the organization's tab");
       // Two markers answer the same question at different moments: `data-admin-active-tab` on the body is the
       // rendered `state.tab` (workspace-administration.ts:7515) and exists once administration has answered,
-      // while the window node's own `data-admin-tab` (:7465) is painted before the loading branch and so
+      // while the window node's own `data-admin-tab` (:7471) is painted before the loading branch and so
       // survives the gap between the two repaints. With the mounted marker (:4966) they say this form belongs
       // to the mounted dialog, not a stray fragment.
       assert(painted.activeTab === "application-preferences", `painted tab: ${painted.activeTab}`);
