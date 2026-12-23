@@ -29,7 +29,7 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
-import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
+import { attributeWitnessNoise, ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
 let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-10";
@@ -49,6 +49,17 @@ const writes = [];
 const scenarios = [];
 const screenshots = [];
 
+/**
+ * CB-66: the id of the scenario whose body is running, or "boot" before the first one opens.
+ *
+ * The verdict gate in ci-witness-verdict.mjs counts every apiFailures / consoleErrors / exceptions entry as a
+ * reason to refuse the artifact, and this walk deliberately drives refusals - a needle the project does not
+ * hold, a blank search - so an untagged capture cannot be told apart from an unplanned one. The sibling
+ * project-delete-refusal-v26.mjs:411 stamps the same field; attributeWitnessNoise then consumes an entry only
+ * against a claim made at the assertion, and publishes raw / claimed / unclaimed beside the judged list.
+ */
+let current = "boot";
+
 function log(message) {
   process.stdout.write(`${message}\n`);
 }
@@ -64,6 +75,7 @@ function record(id, name, status, details = {}) {
 
 async function scenario(id, name, body) {
   log(`\n[${id}] ${name}`);
+  current = id;
   try {
     const details = (await body()) ?? {};
     record(id, name, "pass", details);
@@ -167,6 +179,19 @@ async function openDialog(page, via = "menu") {
     await page.waitFor('Boolean(document.querySelector(\'[data-desktop-popup="edit"]:not([hidden])\'))', "Edit menu after Alt+E", 6000);
     await key(page, "r", "KeyR", 82);
   } else {
+    // CB-66 (second dispatch): the Edit rows live inside the popup, and that popup ships `hidden`
+    // until the menu-bar trigger is clicked - apps/web/src/workspace-desktop-shell.ts:2360 is the
+    // trigger and :2361 the popup that holds every row of that menu. The visible-row filter below
+    // therefore matched nothing on a closed menu. Actions run 51307016330 on 7ddd9d43b showed it precisely: scenarios 01 and 02
+    // passed - 01 reads the DOM, 02 goes through the Alt+E chord, which opens the popup itself - and
+    // 03 died on `ASSERTION_FAILED: the Edit > Replace menu row is missing or disabled`, taking 04-08
+    // with it because every one of them reaches the dialog through this pointer path. The sibling
+    // edit-find-v26.mjs:294-295 already does this correctly; this harness was written from it and
+    // dropped the two lines that open the menu.
+    // Opening is conditional: a second call on a menu the previous row-click left open would *close* it,
+    // and the wait below would then time out on a popup that is hidden by this line's own click.
+    await page.evaluate('(() => { const popup = document.querySelector(\'[data-desktop-popup="edit"]\'); if (popup && popup.hidden === false) return "already open"; document.querySelector(\'[data-desktop-menu="edit"]\')?.click(); return "opened"; })()');
+    await page.waitFor('Boolean(document.querySelector(\'[data-desktop-popup="edit"]\')?.hidden === false)', "Edit menu popup", 8000);
     const clicked = await page.evaluate(`(() => {
       const items = [...document.querySelectorAll(${JSON.stringify(`${COMMAND}[data-desktop-item-access]`)})]
         .filter((item) => item.getClientRects().length > 0 && !item.disabled);
@@ -246,13 +271,21 @@ async function fillReplace(page, { find, replace, fields }) {
     if (${JSON.stringify(find !== undefined)} && !type('input[name="replaceFind"]', ${JSON.stringify(find ?? "")})) return false;
     if (${JSON.stringify(replace !== undefined)} && !type('input[name="replaceWith"]', ${JSON.stringify(replace ?? "")})) return false;
     if (${JSON.stringify(fields !== undefined)}) {
+      // CB-66 (local rehearsal): notifying inside the loop made the first deselection the last one.
+      // The dialog answers "input" by reading the form and re-rendering it (apps/web/src/workspace-replace.ts:351-360),
+      // so after the first event the boxes this list holds are detached nodes and the remaining
+      // assignments land on nothing. The served payload showed exactly that: a request for the name
+      // field alone produced conditions on name AND wbs_id. Set every box, then notify the dialog once.
+      const wanted = ${JSON.stringify(fields ?? [])};
+      let touched = null;
       for (const box of dialog.querySelectorAll('input[name="replaceField"]')) {
-        const wanted = ${JSON.stringify(fields ?? [])}.includes(box.value);
-        if (box.checked !== wanted) {
-          box.checked = wanted;
-          box.dispatchEvent(new Event("input", { bubbles: true }));
+        const want = wanted.includes(box.value);
+        if (box.checked !== want) {
+          box.checked = want;
+          touched = box;
         }
       }
+      touched?.dispatchEvent(new Event("input", { bubbles: true }));
     }
     return true;
   })()`);
@@ -286,6 +319,28 @@ async function gridShows(page, text) {
   })()`);
 }
 
+/**
+ * Read the grid until it settles on the shape the scenario expects, then report the last count.
+ *
+ * CB-66 (local rehearsal): scenario 06 read the rows while the modal was still open and went red with
+ * "the grid shows no Project-cb23 after the run" although the write had landed - the apply branch
+ * (apps/web/src/workspace-replace.ts:401-410) only re-renders the dialog's own body, and the workspace
+ * reload is hung on the dialog's close (apps/web/src/main.ts:3855 passes onClosed:
+ * refreshWorkspaceAfterWbsMutation). The repaint is therefore real but close-triggered and asynchronous,
+ * so a single immediate read is a race, not a verdict. Bounded polling that returns whatever the grid
+ * finally shows keeps the assertion honest: if the repaint never comes, the count stays wrong and the
+ * scenario still goes red.
+ */
+async function gridShowsSettled(page, text, want) {
+  let count = await gridShows(page, text);
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    if (want === 0 ? count === 0 : count >= 1) return count;
+    await sleep(250);
+    count = await gridShows(page, text);
+  }
+  return count;
+}
+
 function writeReport() {
   const report = {
     kind: "edit-replace-v26",
@@ -305,6 +360,15 @@ function writeReport() {
     consoleErrors,
     apiFailures,
     writes,
+  };
+  // Claim every refusal this walk asserts, so the judged list is the unexplained remainder. An empty claim
+  // list is deliberate for the shape of this run: 05 never posts (the invalidation is a client-side reset)
+  // and 07 is refused before the transport, so a green walk owes zero 4xx. Any refusal that does appear
+  // therefore stays unclaimed and goes red, which is the point of attributing rather than clearing.
+  report.noiseAttribution = {
+    apiFailures: attributeWitnessNoise(report, "apiFailures", []),
+    consoleErrors: attributeWitnessNoise(report, "consoleErrors", []),
+    exceptions: attributeWitnessNoise(report, "exceptions", []),
   };
   // The verdict is stamped here rather than in main's teardown because `report` is a local of
   // this function: a stamp outside it is a ReferenceError, and the artifact never reaches the gate.
@@ -327,16 +391,18 @@ async function main() {
   const page = new Page(chrome.cdp);
   await page.initialize();
   page.cdp.on("Runtime.exceptionThrown", (params) => {
-    exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "unknown exception");
+    exceptions.push({ scenario: current,
+      text: params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "unknown exception" });
   });
   page.cdp.on("Runtime.consoleAPICalled", (params) => {
     if (params.type !== "error") return;
-    consoleErrors.push((params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
+    consoleErrors.push({ scenario: current,
+      text: (params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" ") });
   });
   page.cdp.on("Network.responseReceived", (params) => {
     const response = params.response ?? {};
     if (response.status < 400) return;
-    apiFailures.push({ url: response.url, status: response.status });
+    apiFailures.push({ scenario: current, url: response.url, status: response.status });
   });
   page.cdp.on("Network.requestWillBeSent", (params) => {
     if (params.request?.method !== "POST") return;
@@ -356,6 +422,15 @@ async function main() {
     // persona form and then waits for [data-project-id] and for activity rows, which is the served
     // document the scenarios actually need rather than a bare readyState.
     await loginAsPlanner(page);
+
+    // CB-66 (local rehearsal): the workspace chooses its language from the browser - apps/web/src/main.ts:9547
+    // reads navigator.language - so an unpinned boot is locale-dependent, and the harness was asserting English
+    // captions. On this Persian Windows desktop the served dialog answered "find what / replace with / find in"
+    // in Persian and scenario 03 failed on its label reads, while CI's Chrome reports en-US and the same code
+    // passes. Pinning the language here is what makes the register's claim testable at all: the row is Help's
+    // English sentence against CUBI's English caption, and scenario 08 remains the one place that switches to
+    // Persian deliberately and back.
+    await setLanguage(page, "en");
 
     await scenario("01", "Edit > Replace reaches the menu and the Find toolbar", async () => {
       const reach = await commandReach(page);
@@ -377,12 +452,25 @@ async function main() {
       return { fields: state.fields.map((field) => field.value) };
     });
 
+    // CB-66 (local rehearsal): the write scenarios took their needle from the literal "activity", which is
+    // what the *field* is called, not what any row holds. The served dataset's names are "Piling and
+    // foundations", "Structural steel procurement", "Site utilities diversion", "Steel erection", "MEP first
+    // fix", "Facade and envelope", "Commissioning" (src/construction_pm/preview/fixtures.py:219-272), none of
+    // which contains that word, so a preview for it is refused before it can answer: the engine evaluates the
+    // filter and raises GLOBAL_CHANGE_NO_MATCHES (404) on an empty match set
+    // (src/construction_pm/global_change_api.py:586-587). That is the correct verdict for a needle that
+    // matches nothing, and scenario 04 was right to go red on it once the wire shape let the request through.
+    // The needle now comes from the first painted row, so the witness exercises the engine's matching instead
+    // of a word the harness invented, and it stays a real substring so the toolbar filter of 03 keeps rows.
+    const seed = await firstActivityName(page);
+    const needle = seed.split(/\s+/u).find((part) => part.length >= 4) ?? seed;
+
     await scenario("03", "the dialog starts from the text the Find box holds", async () => {
-      await page.evaluate(setFilterScript("activity"));
+      await page.evaluate(setFilterScript(needle));
       await sleep(700);
       await openDialog(page);
       const state = await dialogState(page);
-      assert(state.find === "activity", `find field holds ${state.find}`);
+      assert(state.find === needle, `find field holds ${state.find}, the Find box was ${needle}`);
       assert(state.labels.some((label) => /find what/i.test(label)), `labels are ${state.labels.join(", ")}`);
       assert(state.labels.some((label) => /replace with/i.test(label)), `labels are ${state.labels.join(", ")}`);
       assert(state.labels.some((label) => /find in/i.test(label)), `labels are ${state.labels.join(", ")}`);
@@ -395,11 +483,14 @@ async function main() {
     });
 
     await scenario("04", "Preview is the engine's preview, not a client-side guess", async () => {
-      await fillReplace(page, { find: "activity", replace: "activity", fields: ["name"] });
+      await fillReplace(page, { find: needle, replace: `${needle}-preview`, fields: ["name"] });
       await press(page, "preview");
       const state = await dialogState(page);
-      assert(state.matched !== null, "no matched count rendered");
+      assert(state.matched !== null, `no matched count rendered: ${JSON.stringify(state)}`);
       assert(Number(state.matched) >= 1, `the preview matched ${state.matched} rows`);
+      // A hit list alone would also be what a needle-in-a-haystack bug produces; the change count is the
+      // half that says the pair reached _apply_assignment and rewrote a cell.
+      assert(Number(state.changed) >= 1, `the preview promised ${state.changed} changes`);
       assert(state.rows.length >= 1, "the preview listed no rows");
       assert(state.rows.every((row) => row.cells.length === 3), "a preview row lost its before/after pair");
       const apply = state.buttons.find((button) => button.action === "apply");
@@ -411,13 +502,13 @@ async function main() {
     });
 
     await scenario("05", "editing the draft invalidates the preview token", async () => {
-      await fillReplace(page, { find: "activityx" });
+      await fillReplace(page, { find: `${needle}-none` });
       const state = await dialogState(page);
       assert(state.rows.length === 0, "the stale preview rows survived an edit");
       assert(state.note !== null, "the dialog did not fall back to the awaiting message");
       const apply = state.buttons.find((button) => button.action === "apply");
       assert(apply?.disabled, "Replace All stayed live on a plan that was never previewed");
-      await fillReplace(page, { find: "activity" });
+      await fillReplace(page, { find: needle });
       return { note: state.note };
     });
 
@@ -433,8 +524,11 @@ async function main() {
       const applied = await dialogState(page);
       assert(applied.applied !== null, `Replace All reported nothing: ${JSON.stringify(applied)}`);
       assert(Number(applied.applied) >= 1, `the run affected ${applied.applied} rows`);
-      const markedRows = await gridShows(page, marked);
-      assert(markedRows >= 1, `the grid shows no ${marked} after the run`);
+      // Close first, then read: the dialog holds the focus until it closes, and the reload it triggers on
+      // close is what paints the written name into the grid.
+      await closeDialog(page);
+      const markedRows = await gridShowsSettled(page, marked, 1);
+      assert(markedRows >= 1, `the grid shows no ${marked} after the run and its reload`);
       const runs = await apiGet(page, `/api/projects/${PROJECT}/p6/global-changes?limit=5`);
       assert(runs.status === 200, `run history answered ${runs.status}`);
       const listed = JSON.stringify(runs.body);
@@ -446,11 +540,11 @@ async function main() {
       await fillReplace(page, { find: marked, replace: token, fields: ["name"] });
       await press(page, "preview");
       await press(page, "apply");
-      const revertedRows = await gridShows(page, marked);
+      await closeDialog(page);
+      const revertedRows = await gridShowsSettled(page, marked, 0);
       assert(revertedRows === 0, `${revertedRows} rows still hold ${marked} after the revert`);
       const restored = await firstActivityName(page);
       assert(restored === original, `the grid name is ${restored}, it was ${original}`);
-      await closeDialog(page);
       return { original, marked, affected: applied.applied, runCount: runs.body?.total ?? runs.body?.runs?.length ?? null };
     });
 
