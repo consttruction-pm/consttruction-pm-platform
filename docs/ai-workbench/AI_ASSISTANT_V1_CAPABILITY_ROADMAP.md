@@ -2712,7 +2712,11 @@ machine file carrying them.
   56-second process watch in which `python.exe` **never appeared** while the same conversation confirmed the
   `.pth` on disk resolves into `cubi-served-main`. An accepted `retry` on this host does not seem to re-spawn
   a stdio connector the running sessions have not demanded, which is a host-lifecycle question rather than
-  anything in `src/`.
+  anything in `src/`. Two readings from the same connector registry back that: the managed entry offers only
+  `get_server` / `list_tools` / `retry` — a plugin-owned connector has no enable/disable here — and the
+  unrelated `plugin:office-docx:office-docx` sits in the identical failed/connectivity state while **five** of
+  the seven stdio entries in that list of thirteen read `ready`, so the 30 000 ms wall is not the stdio
+  transport and `cubi-gateway` is not special in it.
 - One connector-side number belongs with it, because it will be the first thing a real spawn hits: the
   request a client waits for after `initialize` is `tools/list`, and that method is protected, so the
   anonymous refusal builds the whole surface at

@@ -444,6 +444,14 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     checkout. So the connector's boot is no longer the unproven part (3.83 s cold above), and the host-side
     lifecycle is: an accepted `retry` here does not appear to re-spawn a stdio connector that a session has
     not yet demanded.
+    Two reads from the same registry put that on the host's side of the line. The managed entry's
+    `supportedActions` are `get_server` / `list_tools` / `retry` — there is no enable/disable on a
+    plugin-owned connector, so nothing on this surface forces a reload short of toggling the plugin itself.
+    And an unrelated plugin connector, `plugin:office-docx:office-docx`, sits in the identical state — same
+    `failureCategory: connectivity`, the same 30 000 ms sentence, the same three actions — while the other
+    **five** stdio entries in that list of thirteen read `ready`. Seven stdio connectors boot on this host and
+    two do not, so the wall is not stdio transport; it is these two plugin processes, and `cubi-gateway` is
+    not special.
     One connector-side fact belongs next to that, because it will matter the moment a spawn does happen. The
     request an MCP client waits for after `initialize` is `tools/list`, and `tools/list` is inside
     `PROTECTED_METHODS` ([mcp_server.py:86](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server.py#L86)),
