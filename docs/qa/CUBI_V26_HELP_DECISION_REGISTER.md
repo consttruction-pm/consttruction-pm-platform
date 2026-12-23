@@ -2003,14 +2003,14 @@ is the part worth keeping.
    `renderAppPreservingDrafts` (:2535), which rebuilds the window node (`workspace-view.ts:5763`)
    and main.ts consumes `pendingAdminTab` (:8268). The hand-off happened once, so the first repaint
    reopened the dialog on the administrator's tab and the second dropped them to Preferences with
-   their own confirmation line gone with it. `76043e018` records the bodies painted after one Save as
+   their own confirmation line gone with it. `b7778ff64` records the bodies painted after one Save as
    `["application-preferences", "preferences"]`, which is the walk transcript behind that commit rather than a
    transcript this bundle carries. No fake-host leg renders the dialog twice, so no
    leg could see it. The answer this branch carries is main's rather than a second one of this
    unit's own: HS-009 found the same shape on the Industry tab and landed a carrier in #2748 while
    this unit was in review, and because `preserveAdminTabAcrossRender` (:2558) re-answers the
    question on every repaint instead of spending a one-shot hand-off, this unit's duplicate read
-   was deleted in favour of it (`03e18f466`). What is still ADM-004n's at that seam is what makes
+   was deleted in favour of it (`41a55cdbb`). What is still ADM-004n's at that seam is what makes
    the carrier able to answer for this tab at all — `ADMIN_TAB_KEYS` (:875) learning
    `application-preferences`, without which the carrier refuses it — and the window node's mirror
    (`workspace-administration.ts:7471`), which stays because a served sampler can read a DOM fact
