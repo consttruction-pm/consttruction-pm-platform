@@ -60,3 +60,21 @@ path-shaped rather than sha-shaped so it stays true at whatever tip this pull re
 Measured on the tip as of 770849663 and re-measurable on any later docs commit with the four commands
 above. Neither certificate is carried on a reading of the changelog: the tree the two green runs
 executed is the tree this PR lands, path for path.
+
+== main moved after this pull request opened; measured against the landing tree ==
+
+  origin/main is 32d57dcb7 (PRs #2768 and #2770), not fc2b69f64, when 177bcc6e9 is pushed.
+  git diff --name-only fc2b69f64..32d57dcb7 -> 37 files, 0 of them under apps/web/ or tests/:
+  the register's toolbar-rails-v26 row moved 46+0-46 -> 48+0-48 on artifact 51287311747, plus docs.
+
+  Measured on the prospective merge tree of origin/main x HEAD (git merge-tree --write-tree,
+  a7d6004f2ac49b5cb22be5f9d73ede743a79467d, clean, no conflicted path):
+
+    overlays read set: 12 of 12 paths byte-identical between 5e52a627f and the landing tree
+    baseline read set: 11 of 11 paths byte-identical between 38d3f4400 and the landing tree
+    register data rows 133 | *-v26.mjs harnesses 137 | CI_CERTIFIABLE entries 29 | section 2.1 rows 264
+    (this unit's row is topmost) - identical to the census booked in measured-facts.txt
+
+So the two green runs executed the exact bytes the merged tree will carry for every path either
+harness reads, and no re-dispatch is owed to #2768 or #2770. If main moves again before the squash,
+the same five comparisons are the check.
