@@ -170,6 +170,25 @@ Help row was re-statused by CB-34: the Action Toolbar Currencies row was already
 `admin.currencies`, and the regenerated ledger differs from the committed one in that row's note
 text only.
 
+## Ledger integrity - 2026-12-23 (#2752, the derived table's hand-edit)
+
+`node docs/qa/tools/v26-help-parity-audit/build-toolbar-parity.mjs --check` was red on `main`, reported by line 5
+against BASE's ownership. The cause was not a line-ending artefact - the tool normalises newlines - but a hand-edit
+of the derived table: PR #2643 rewrote line 104 of `help-toolbar-parity.tsv` (`Project Toolbar > Project > Maintain
+Baselines`, printed p. 68) to a longer `note` than `toolbar-verdicts.tsv` carried in that row's `reason`, and the
+generator copies `reason` into `note` verbatim, so the next regeneration erased the richer sentence. The same class
+had already been named in `delivery-scope.mjs` (:118) for CB-39's landed row, and no workflow invoked the check, so
+nothing in CI was watching.
+
+Two halves were repaired, both on the source-of-truth side:
+
+| half | what landed | evidence |
+| --- | --- | --- |
+| the row | `toolbar-verdicts.tsv`'s Maintain Baselines `reason` now carries the sentence, corrected where it contradicted shipped code: Delete is wired end to end (`DELETE /api/projects/{id}/p6/baselines/{baseline_id}`, `p6-baseline-delete.v1` in `src/construction_pm/p6_baseline_delete.py`, gated on `Permission.PROJECT_WRITE`, behind the writer-only Maintain Baselines dialog in `apps/web/src/baseline-dialogs.ts`, with the active-baseline and project-slot refusals); Rename is the part still missing, and slot assignment already ships through `project.baselines` (BASE-002) | `docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv` regenerated at that head: one row, one column changed, and the row's `note` equals its verdict `reason` |
+| the gate | the generator refuses an argument that is not `--check` or `--skeleton` (exit 2, nothing written), and `tests/test_toolbar_parity_check.py` runs the check inside the tracked pytest suite with planted-drift controls | `py -X utf8 -m pytest tests/test_toolbar_parity_check.py` - 4 passed; the fixture asserts the committed tree is green first, so a hand-edit of the derived table fails CI instead of a reviewer's local run |
+
+No status in this ledger changed: the Maintain Baselines row stays PARTIAL for the reason it was PARTIAL at #2643.
+
 ## Fixes shipped in this wave
 
 Each entry follows the audit chain: expected from Help, BEFORE, root cause, fix, AFTER, evidence.
@@ -330,6 +349,8 @@ cd apps/web && npm run build && npx tsx --test src/workspace-toolbar-rails.test.
 node docs/qa/tools/v26-help-parity-audit/extract-cubi-commands.mjs --check
 # (no --check: regenerate cubi-command-register.tsv and overwrite the committed copy)
 node docs/qa/tools/v26-help-parity-audit/build-toolbar-parity.mjs --check
+py -X utf8 -m pytest tests/test_toolbar_parity_check.py
+# since #2752 the same check runs inside the tracked pytest suite, so CI catches a hand-edit of the derived table
 bash docs/qa/tools/v26-help-parity-audit/run-one-spec.sh toolbar-rails-v26 4746 ch2fix6
 bash docs/qa/tools/v26-help-parity-audit/run-one-spec.sh toolbar-rails-v26 4747 ch2confirm1
 node docs/qa/tools/v26-help-parity-audit/build-stage1-doc.mjs --check
