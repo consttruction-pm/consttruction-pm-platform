@@ -85,6 +85,12 @@ CI_CERTIFIABLE = [
     # `violations()` measures empty for them and the four rules above guard them too.
     "report-wizard-v26",
     "report-organizations-v26",
+    # HS-012: three more pinned-on-both-sides harnesses, converted with the same five lines. Their walks now
+    # produce what the verdict step reads; whether each walk is *green* is a separate question, and print-letters
+    # is not green - see the note above `UNBOOTABLE_BASELINE` for the four absences its S3 still asserts.
+    "portfolio-v26",
+    "print-letters-v26",
+    "publish-layouts-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")
