@@ -11081,37 +11081,53 @@ and owner-shaped accounts have no directory rows at all — rows 90-92's asymmet
 side, and the reason leg 10 had to be written with an owner-minted target.
 
 **Static instruments.** `py -3 -m pytest tests/test_users_profile_assign_v26.py -q` → **14 passed** on every
-tree this row was measured on: 120.52 s as authored on `51e316c5f`, then 165.56 s, 139.90 s and 156.12 s on
-the three merged trees before main's #2746, and 186.65 s on the tree this row lands at. `node --test
-e2e/harness-selectors.test.mjs` → **40 tests, 40 pass, 0 fail** as authored and **42 tests, 42 pass, 0 fail**
-on every merged tree, the two extra being main's CB-62b leak guard; `node --test e2e/witness-boot.test.mjs` →
-**12/12** throughout. The census gate fired once while this row was being written, and correctly:
-`test_harness_register_census_matches_its_pinned_baseline` answered 1 failed, 19 passed with `newly added
-without a register row: ['users-profile-assign-v26']`, which is the register-then-harness order the gate
-exists to enforce. With the row appended the gate passes on every tree this row was measured on — 20 cases on
-the head the instruments were authored against, 23 after main's #2740 landed HS-007's three new census cases
-ahead of this row, and 23 again (2.22 s) on the landing tree: #2737 rewrites two harnesses line 5 had
-registered already, in place, editing their own two TSV rows rather than appending any, and #2746 adds no
-harness at all, so neither of them moves a baseline. The four pinned numbers therefore move with #2740 and not
-with this row: 16 → 14 unregistered and 12 → 11 unbootable, phantom 2 and unwitnessable 5 untouched. None of
-the moves names this harness, which is registered from the day it lands and imports `./witness-boot.mjs`, so
-it never needed an unbootable entry at all. Main moved seven times while this row waited — #2743, #2739 and
-#2735 first, then #2740, #2745, #2737 and #2746 — and each merge keeps both sides whole rather than re-cutting
-either: `harness-selectors.test.mjs` is the base plus main's 106 CB-62b lines plus this row's 191, 1,549 LF
-lines untouched by the last four merges, and the TSV is main's file with `users-profile-assign-v26` appended
-after its own, 11 columns on all 123 rows, main's blob a strict prefix of this row's on the tree this row
-lands at. Two of those merges were read before being taken rather than after. #2745's delta is three files,
-none of them this row's and none under `apps/` or `src/`. #2746 is not inert for this row: it adds
-`build_decision_dependencies` inside `open_preview_runtime` in `src/construction_pm/preview/runtime.py` and
-the same in `deployment/production_runtime.py`, which is the composition every leg of this row's Python
-witness boots, so both witnesses were re-walked on the combined tree instead of carried. Each of those merges
-reproduced its own `git merge-tree --write-tree` prediction byte for byte — tree `25f82ff96` for #2745, tree
-`d7952a0df` for #2737 plus #2746 — which is the citable line that git resolved nothing by hand. One repair is
-this row's own: the correction commit that restated the stale census figures dropped the register's closing
-newline, which would have glued the next line's `## ` heading onto this row's last sentence; it is restored,
-with main's register blob asserted a strict prefix of the result — every row above this one byte for byte.
+tree this row was measured on: 120.52 s as authored on `51e316c5f`, then 165.56 s, 139.90 s, 156.12 s and
+186.65 s on the four merged trees before main's #2742, and 154.49 s on the tree this row lands at. `node
+--test e2e/harness-selectors.test.mjs` → **40 tests, 40 pass, 0 fail** as authored and **42 tests, 42 pass, 0
+fail** on every merged tree including this one, the two extra being main's CB-62b leak guard; `node --test
+e2e/witness-boot.test.mjs` → **12/12** throughout, re-read on the landing tree. The census gate fired once
+while this row was being written, and correctly: `test_harness_register_census_matches_its_pinned_baseline`
+answered 1 failed, 19 passed with `newly added without a register row: ['users-profile-assign-v26']`, which is
+the register-then-harness order the gate exists to enforce. With the row appended the gate passes on every
+tree this row was measured on — 20 cases on the head the instruments were authored against, 23 from main's
+#2740 onward, and 23 again on the tree this row lands at (21.72 s at the merge, 2.40 s re-read once this row's
+booking commit was in): #2737 rewrites two harnesses line 5 had registered already, in place, editing their
+own two TSV rows rather than appending any, #2746 adds no harness at all, and #2742 rewrites the census file's
+own comments and two of its baselines without adding or dropping a case, so none of them moves this row's
+reading. Three of the four pinned numbers moved under this row, and none of the moves names this harness:
+unregistered 16 → 14 with #2740 and 14 → 12 with #2742, which appended the two TSV rows
+`admin-time-abbreviations-v26` and `help-online-preference-v26` were missing; unwitnessable 5 → 3 by that same
+commit, because both harnesses now write where the shared CI verdict step looks; unbootable 12 → 11 with
+#2740; phantom 2 throughout. This harness is registered from the day it lands and imports
+`./witness-boot.mjs`, so it never needed an unbootable entry at all. Main moved eight times while this row
+waited — #2743, #2739 and #2735 first, then #2740, #2745, #2737, #2746 and #2742 last — and each merge keeps
+both sides whole rather than re-cutting either: `harness-selectors.test.mjs` is the base plus main's 106
+CB-62b lines plus this row's 191, 1,549 LF lines on that blob unchanged on every head from the first merge to
+this one, and the TSV is main's file with `users-profile-assign-v26` appended after its own, 11 columns on all
+125 rows. #2742's own delta is eight paths — line 3's two harnesses, the census and boot-contract tests, this
+TSV's two rows, and two documents — with nothing under `src/` or `apps/web/src`, so no product byte moved for
+this row's legs to chase; both witnesses were re-walked on the tree anyway. Three merges were read before
+being taken rather than after: #2745's delta is three files, none of them this row's and none under `apps/` or
+`src/`; #2746 adds `build_decision_dependencies` inside `open_preview_runtime` in
+`src/construction_pm/preview/runtime.py` and the same in `deployment/production_runtime.py`, which is the
+composition every leg of this row's Python witness boots; and #2742 edits two harnesses' artifact directories,
+which is the thing the boot contract test ratchets. The merges that came clean reproduced their own `git
+merge-tree --write-tree` prediction byte for byte — tree `25f82ff96` for #2745, tree `d7952a0df` for #2737
+plus #2746 — and this last one is booked as resolved rather than predicted, because it was the only merge that
+did not come clean: `git merge-tree --write-tree ba079dd26 f16a71264` printed tree `84acc679e` with `CONFLICT
+(content): Merge conflict in docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`, one conflicted path and no
+other, and `git diff --name-only 84acc679e HEAD^{tree}` returns that TSV alone, so every other byte of the
+merge is what git had predicted. The resolution was mechanical, not editorial: both sides were asserted pure
+appends over the merge base `e024a7a22` before anything was written, so the union is main's own file — which
+already carries line 3's two rows — with this row appended after them, which leaves main's TSV blob a strict
+prefix of the result and this spec last, and leaves main's register blob `56e47db86` — which #2742 did not
+touch at all — a strict prefix too, 10,956 → 11,163 LF lines at that merge, the figure the register's own
+length then moves by this row's booking alone. One repair is this row's own: the correction commit that
+restated the stale census figures dropped the register's closing newline, which would have glued the next
+line's `## ` heading onto this row's last sentence; it is restored, with main's register blob asserted a
+strict prefix of the result — every row above this one byte for byte.
 
-**CI witness.** Six `line5-browser-witness` dispatches score this row, all with
+**CI witness.** Seven `line5-browser-witness` dispatches score this row, all with
 `harness=users-profile-assign-v26.mjs` and all running the workflow from `main` against a `sha` input, so no
 CI file rides on this branch. Run `51207828672` (plan job `158166697390`, witness job `158166981910`) went
 against `3a2d22ff27b93f8ee4847ef6c4005fb626681c65`, the branch's tested commit, and its gate step printed
@@ -11125,17 +11141,21 @@ printing the same nine-green shape with `gitHead` equal to `testedCodeSha` and t
 red=0 fixtures_skipped=0` against its own `expect`. Three heads came after those: this row's correction commit
 `6615428d8` (run `51212406900`, plan `158182083200`, witness `158182450504`, capturedAt=00:53:07.036Z), the
 tree carrying #2745 `d6a131571` (run `51213563121`, plan `158185941939`, witness `158186177437`,
-capturedAt=01:00:04.310Z), and the tree carrying #2737 and #2746, which is the one the TSV cites — run
-`51215718000` (plan `158193116539`, witness `158193730101`) printing `FILE
-users-profile-assign-v26/witness.json verdict=GREEN status=passed scenarios=9 pass=9 fail=0 gitHead=4e5abefa9
-testedCodeSha=4e5abefa9 capturedAt=2026-12-23T01:12:40.462Z` and then `VERDICT ok artifacts=1 red=0
-fixtures_skipped=0 expect=4e5abefa9`. The last two runs also postdate #2745's rewrite of the witness workflow,
-so this row's verdict lines were produced by the plan-refusal logic as it now stands rather than inherited
-across it, and the sixth run is the one whose tree contains main's new decision-tool mount in the preview
-composition. So the assignment path is a CI result pinned to a head that carries every byte this row ships.
-What sits above `4e5abefa9` is measured rather than assumed: `git diff --name-only 4e5abefa9 HEAD` returns
-this register and the TSV and nothing else, and the harness blob is `489f2962b` on all six heads — the
-certificate travels with the bytes rather than with the commit, which is the same reason it crossed four
+capturedAt=01:00:04.310Z), and the tree carrying #2737 and #2746 `4e5abefa9` (run `51215718000`, plan
+`158193116539`, witness `158193730101`, capturedAt=01:12:40.462Z). The seventh run, and the one the TSV cites,
+is the tree that also carries #2742: run `51224030822` (plan `158220782053`, witness `158221067351`) printing
+`FILE users-profile-assign-v26/witness.json verdict=GREEN status=passed scenarios=9 pass=9 fail=0
+gitHead=389be61df testedCodeSha=389be61df capturedAt=2026-12-23T02:03:26.165Z`, the same nine `PASS` lines
+above it, then `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=389be61df`. The last three runs also
+postdate #2745's rewrite of the witness workflow, so this row's verdict lines were produced by the
+plan-refusal logic as it now stands rather than inherited across it, and the seventh is the one whose tree
+carries line 3's rewritten census baselines. So the assignment path is a CI result pinned to a head that
+carries every byte this row ships. What sits above `4e5abefa9` is measured rather than assumed: `git diff
+--name-only 4e5abefa9 HEAD` returns nine paths — #2742's eight plus this register, which this row's own
+correction commit moved — and all four of this row's instrument blobs are unchanged across it: `489f2962b` on
+the harness, `dfbf5dd84` on the Python witness, `9a7ae04a6` on the selector guards and `005101241` on
+`witness-boot.test.mjs`, which line 3 left alone while it edited the boot contract test beside it. The
+certificate travels with the bytes rather than with the commit, which is the same reason it crossed five
 merges intact while the Python witness's blob moved `bc9370b62` → `dfbf5dd84` by nothing but the two Help
 attributions this row corrects in its *Help authority* section, and had to be re-read after each of them. One
 detail row 92 left holds again: the `harness` input must carry the `.mjs` extension, because the plan step
