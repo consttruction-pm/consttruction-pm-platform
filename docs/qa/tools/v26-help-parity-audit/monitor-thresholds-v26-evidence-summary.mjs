@@ -16,8 +16,8 @@ const derived = (() => {
   const cut = a.indexOf("/docs/workspace/evidence/");
   return cut > 0 ? a.slice(0, cut) : "";
 })();
-# The fallback was one box's working copy. The committed copy sits four directories below the checkout, so when
-# the artifact path says nothing the script asks where it itself lives.
+// The fallback was one box's working copy. The committed copy sits four directories below the checkout, so when
+// the artifact path says nothing the script asks where it itself lives.
 const repo = derived || resolve(fileURLToPath(import.meta.url), "..", "..", "..", "..", "..");
 const artifact = process.argv[2] || (repo + "/docs/workspace/evidence/monitor-thresholds-v26-2026-12-16/monitor-thresholds-v26.json");
 const OUT = artifact.replace(/monitor-thresholds-v26\.json$/, "summary.md");

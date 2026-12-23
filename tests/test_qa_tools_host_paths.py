@@ -18,14 +18,19 @@ winning (`CUBI_REPO`, `CUBI_WORK`, `CB39_SESSION_DIR`).
 Archived evidence is deliberately out of scope and stays untouched: `docs/**/evidence/**` holds transcripts of runs
 that really happened on that host, and rewriting one would forge the record. The scan therefore covers four tool
 roots and only code suffixes, which leaves those bundles and their `.log` / `.out` transcripts alone by construction.
-Its own non-vacuity is pinned three ways: the detector must find a planted path inside a live root, must not find a
-planted path in an evidence-style tree outside the roots, and must walk enough files on this repository that a typo
-in the directory list cannot pass as "nothing to check".
+Its own non-vacuity is pinned four ways: the detector must find a planted path inside a live root, must not find a
+planted path in an evidence-style tree outside the roots, must walk enough files on this repository that a typo in
+the directory list cannot pass as "nothing to check", and must parse every tool it rewrote - the first draft of this
+unit left a bash `#` comment inside two `.mjs` monitors, which no text assertion here can see but `node --check`
+reports on the first line.
 """
 
 import pathlib
 import re
+import shutil
 import subprocess
+
+import pytest
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 
@@ -142,3 +147,54 @@ def test_the_converted_drivers_resolve_the_real_checkout_root():
         assert out.stdout.strip() == "ROOT_OK", "%s: %s" % (script.name, out.stdout.strip() or out.stderr[-200:])
     assert checked == 15, "expected the 15 converted drivers, saw %d" % checked
 
+
+# Standalone node tools: the roots whose `.mjs` files this unit rewrote. `apps/web/e2e` is deliberately not here -
+# those files are browser harnesses whose contract is pinned by `apps/web/e2e/witness-boot.test.mjs` over the whole
+# corpus, and a syntax gate over 174 more spawns would only duplicate that file's claim.
+PARSE_DIRS = ("docs/qa/tools", "docs/workspace/qa", "scripts")
+JS_SUFFIXES = (".mjs", ".cjs", ".js")
+
+
+def unparsed(root: pathlib.Path) -> tuple[list[str], int]:
+    """Ask node, for every JS-suffixed tool under `PARSE_DIRS`, whether the file reads as a program."""
+    found: list[str] = []
+    checked = 0
+    for base in PARSE_DIRS:
+        d = root / base
+        if not d.is_dir():
+            continue
+        for path in sorted(d.rglob("*")):
+            if not path.is_file() or path.suffix not in JS_SUFFIXES:
+                continue
+            checked += 1
+            done = subprocess.run(["node", "--check", str(path)], capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace")
+            if done.returncode:
+                first = next((l for l in done.stderr.splitlines() if l.strip()), "no stderr")
+                found.append("%s: %s" % (path.relative_to(root).as_posix(), first.strip()[:160]))
+    return found, checked
+
+
+def test_every_live_tool_still_parses():
+    if shutil.which("node") is None:
+        pytest.skip("the parse gate is node itself")
+    broken, checked = unparsed(REPO)
+    assert checked >= 50, "only %d tools parsed; PARSE_DIRS has stopped pointing at the tools" % checked
+    assert not broken, "a live tool does not parse:\n  %s" % "\n  ".join(broken)
+
+
+def test_the_parse_gate_reports_a_planted_shell_comment(tmp_path):
+    """The defect this unit actually shipped in its first draft, caught in the guard that would have stopped it."""
+    for base in PARSE_DIRS:
+        (tmp_path / base).mkdir(parents=True)
+    # A bash comment in a JS file: legal text, fatal at load, and invisible to the path detector above.
+    (tmp_path / "docs/qa/tools/planted-broken.mjs").write_text(
+        '# Was the scratch directory of one session on one host\nconst ses = process.env.X || "y";\n', encoding="utf-8"
+    )
+    (tmp_path / "docs/qa/tools/planted-ok.mjs").write_text(
+        "// A JS comment, plus a shebang line, which is legal and must not be reported.\n"
+        "const repo = process.env.CUBI_REPO || \".\";\nexport default repo;\n", encoding="utf-8"
+    )
+    broken, checked = unparsed(tmp_path)
+    assert checked == 2, checked
+    assert broken and broken[0].startswith("docs/qa/tools/planted-broken.mjs:"), broken

@@ -17,8 +17,8 @@ import { tmpdir } from "node:os";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 // Portable: this file is committed five levels below the checkout root.
 const repo = resolve(fileURLToPath(import.meta.url), "..", "..", "..", "..", "..");
-# Was the scratch directory of one remote-control session on one Windows host, which is where ci-gate-reading.mjs
-# happened to write its reading. Both tools now default to the same host temp dir, and CB39_SESSION_DIR still wins.
+// Was the scratch directory of one remote-control session on one Windows host, which is where ci-gate-reading.mjs
+// happened to write its reading. Both tools now default to the same host temp dir, and CB39_SESSION_DIR still wins.
 const ses = process.env.CB39_SESSION_DIR || resolve(tmpdir(), "cubi-ci-gate");
 const HEAD = process.argv[2] || "HEAD";
 const git = (...a) => { const r = spawnSync("git", ["-C", repo, ...a], { encoding: "utf8", maxBuffer: 64e6 }); return r.status === 0 ? r.stdout : null; };
