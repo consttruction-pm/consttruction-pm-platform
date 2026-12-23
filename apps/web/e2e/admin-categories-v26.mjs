@@ -260,6 +260,19 @@ function netWrite(since, suffix) {
   return hits[hits.length - 1];
 }
 
+/** Read a captured request body back. `entry.body` is the artifact's 400-character quote and is
+ *  what a failure message prints; the parse uses the whole postData, because a payload longer
+ *  than the quote is cut mid-string and the truncation would fail the walk instead of the page. */
+function parseBody(entry) {
+  const raw = entry.bodyFull ?? entry.body ?? "{}";
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    assert(false, `the dialog sent a body that is not JSON (${String(error).slice(0, 60)}): ${raw.slice(0, 200)}`);
+    return {};
+  }
+}
+
 /** Grid reads the panel made since `since`. */
 function gridsSince(since) {
   return netReads.slice(since).filter((entry) => entry.path.includes("/categories/"));
@@ -777,6 +790,10 @@ async function main() {
       witness: lower["x-cubi-witness"] !== undefined,
       idempotencyKey: lower["idempotency-key"] ?? null,
       body: typeof request.postData === "string" ? request.postData.slice(0, 400) : null,
+      // The artifact quotes 400 characters, but a body the walk has to read back - the
+      // preferences payload the WBS rename sends is longer than that - is parsed whole, or the
+      // truncation itself becomes the failure ("Unterminated string in JSON at position 400").
+      bodyFull: typeof request.postData === "string" ? request.postData : null,
     });
   });
   page.cdp.on("Network.responseReceived", (params) => {
@@ -888,7 +905,7 @@ async function main() {
       assert(post.method === "POST", `the create sent ${post.method}`);
       assert(typeof post.idempotencyKey === "string" && post.idempotencyKey.startsWith("cat-"),
         `the create carried Idempotency-Key ${JSON.stringify(post.idempotencyKey)}`);
-      const sent = JSON.parse(post.body ?? "{}");
+      const sent = parseBody(post);
       assert(sent.dictionary_code === "baseline_type" && sent.entry_id === entryId, post.body);
       assert(sent.expected_revision === undefined, `a create should not name a revision: ${post.body}`);
       assert(sent.parent_entry_id === null, `a value added from the dialog is nested under ${JSON.stringify(sent.parent_entry_id)}`);
@@ -946,7 +963,7 @@ async function main() {
       assert(now.indexOf(entryId) === 0, `Shift Up left the value at ${now.indexOf(entryId)} of ${now.join(",")}`);
       const move = netWrite(mark, `/dictionaries/baseline_type/${entryId}/move`);
       assert(move.method === "POST", `the reorder sent ${move.method}`);
-      assert(JSON.parse(move.body ?? "{}").direction === "up", move.body);
+      assert(parseBody(move).direction === "up", move.body);
       // The grid came back from the panel's own reload rather than a local splice.
       const reloaded = gridsSince(mark).filter((entry) => entry.path.endsWith("/baseline_type"));
       assert(reloaded.length > 0, "the dialog did not re-read the grid after the reorder");
@@ -1018,7 +1035,7 @@ async function main() {
       assert(said.includes("children removed"), `the reply sentence is ${JSON.stringify(said)}`);
       const del = netWrite(mark, `/dictionaries/risk_category/${parent}`);
       assert(del.method === "DELETE", `the cascade used ${del.method}`);
-      const flags = JSON.parse(del.body ?? "{}");
+      const flags = parseBody(del);
       assert(flags.cascade_children === true, `the Yes answer did not carry the cascade flag: ${del.body}`);
       assert(typeof flags.expected_revision === "number", `the delete arrived without a revision: ${del.body}`);
       const left = await grid(page, "risk_category");
@@ -1083,7 +1100,7 @@ async function main() {
       assert(said.includes("detached"), `the detach was not reported to the operator: ${JSON.stringify(said)}`);
       const forced = netWrite(mark, `/dictionaries/unit_of_measure/${unit}`);
       assert(forced.status === 200, `the confirmed delete answered ${forced.status}`);
-      const body = JSON.parse(forced.body ?? "{}");
+      const body = parseBody(forced);
       assert(body.confirm_in_use === true, `the Yes answer arrived as ${forced.body}`);
       const after = await rest(page, "GET", RESOURCES_API);
       const kept = after.resources.find((item) => item.resource_id === resourceId);
@@ -1128,7 +1145,7 @@ async function main() {
       const said = await waitNoticeWritten(page, "ok", "Notebook columns saved", tick);
       const put = netWrite(mark, `/dictionaries/notebook_topic/${topic}`);
       assert(put.method === "PATCH" || put.method === "PUT", `the checkbox sent ${put.method}`);
-      const sent = JSON.parse(put.body ?? "{}");
+      const sent = parseBody(put);
       assert(sent.attributes?.eps === true, `the write carried ${JSON.stringify(sent.attributes)}`);
       assert(typeof sent.expected_revision === "number", `the checkbox arrived without a revision: ${put.body}`);
       assert(sent.label === `Row 95 notebook ${SHORT}`, `the checkbox dropped the label: ${put.body}`);
@@ -1180,7 +1197,7 @@ async function main() {
       assert(pref.preferences?.wbs_category_name === renamed, `the preference reads ${JSON.stringify(pref.preferences)}`);
       const write = netWrite(mark, "/administration/preferences");
       assert(["PUT", "PATCH", "POST"].includes(write.method), `the rename sent ${write.method}`);
-      assert(JSON.parse(write.body ?? "{}").wbs_category_name === renamed, write.body);
+      assert(parseBody(write).wbs_category_name === renamed, write.body);
       // Put the default back: this row leaves no renamed category behind.
       const backTick = await noticeTick(page);
       const restored = await page.evaluate(`(() => {
@@ -1225,7 +1242,7 @@ async function main() {
       await waitNoticeWritten(page, "ok", "Category value saved", tick);
       const put = netWrite(mark, `/dictionaries/document_type/${entryId}`);
       assert(put.method === "PATCH" || put.method === "PUT", `the rename sent ${put.method}`);
-      const sent = JSON.parse(put.body ?? "{}");
+      const sent = parseBody(put);
       assert(sent.entry_id === undefined, `the rename carried an id in the body: ${put.body}`);
       assert(typeof sent.expected_revision === "number", `the rename arrived without a revision: ${put.body}`);
       assert(sent.parent_entry_id === null && "attributes" in sent,
@@ -1306,7 +1323,7 @@ async function main() {
       assert(afterFirst.rows.length === 1, `the tab now holds ${afterFirst.rows.length} rows`);
       const second = wroteTo(writeMark, `/dictionaries/issue_type/${keep}`).slice(-1)[0];
       assert(second.method === "DELETE", `the click sent ${second.method}`);
-      const flags = JSON.parse(second.body ?? "{}");
+      const flags = parseBody(second);
       assert(flags.cascade_children === false && flags.confirm_in_use === false,
         `a plain delete carried ${JSON.stringify(flags)}`);
       const lastTick = await noticeTick(page);
