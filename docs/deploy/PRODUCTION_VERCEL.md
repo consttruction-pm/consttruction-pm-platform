@@ -11214,3 +11214,192 @@ a82dcf224515c74fba5cd6afe0ab3027699b270c`, the squash `e166b8023` carries exactl
 `line4/sc41-users-profile-assign-2026-12-23` was deleted on the remote only after those proofs (a `git
 ls-remote --heads` read returns no ref) and then locally. No force-push, no push to `main`, no secret, no
 production write, and no other line's instrument rewritten.
+
+## 2026-12-23 — the Users tab's Edit half is walked in Chromium and witnessed one layer lower
+
+**What this row witnesses.** Row 93 ended at the boundary row: an account could be shown *holding* a
+profile, and the half of the Users window that changes one was still unwalked.
+`apps/web/e2e/users-edit-save-v26.mjs` (962 LF lines, contract `cubi-users-edit-save-v26.v1`) opens Admin >
+Users in Chromium, mints one account through the Add dialog, then spends the whole remaining surface on that
+single row — the General tab, the Contact fields, the Module Access checkbox, the Global Access select, the
+Password button, a Save refused on its revision, the five-node cap, and the panel's own Delete. What makes
+this row's evidence different from every user walk before it is that its claims are *counts*: which half of
+a given Save actually fired. Those are read off the wire rather than off the sentence the panel painted —
+CDP `Network.requestWillBeSent` and `Network.responseReceived` fill `netWrites`, and every request this
+harness issues itself carries an `X-CUBI-Witness: row94` header that the capture filters out, so "one write"
+is a statement about the panel's traffic and not about the harness's. `tests/test_users_edit_save_v26.py`
+(724 lines, 14 legs) drives the same five routes one layer lower against `open_preview_runtime`, each leg on
+its own throwaway database. No product code moves in either instrument.
+
+**Help authority, and where Help is silent.** G57530-01 Chapter 8 owns this half too, and the pages are the
+ones row 93 established: p. 59's numbered procedure (step 3 "Enter the user's login name and personal name",
+"Click Password to enter the user's password. The minimum password requirements depend on the status of the
+password policy, and are described in the Change Password dialog box", step 4's "select up to five resource
+nodes" and the All Resource Access checkbox, step 6's Module Access tab), p. 60's two note sentences and its
+"Module access (P6 Professional Only)" section, p. 61's "P6 Professional requires that all users have a
+global profile", p. 73's Add procedure with its "Enter new password, and Confirm new password fields", p.
+74's Count procedure and its three Tips, p. 76's "Enable or disable user access", "Remove users" and "Assign
+global profiles", and p. 79's resource-security modes. Each was read with `py -3 tools/help_pdf_lookup.py
+page <N> --doc administration-v26` — the supported reader named by `docs/reference/help/README.md`, whose
+page 1 is the PDF's title page — and the two sentences this row leans on that the served dialog does not
+cite were found with `search`: "change an Admin Superuser" returns p. 60 alone, and "Confirm new password"
+returns p. 75 alone ("In the Confirm New Password field, enter the password again, to verify it."). The
+mirrored corpus is the same one rows 92-93 used: the twice-typed credential is printed at G57535-02 pp. 493
+and 495, and the footers restart with each sub-manual, so these numbers are corpus numbers, not printed page
+numbers.
+
+Five readings are booked rather than smoothed. First, the served mismatch sentence is "The two passwords do
+not match (p. 73)." while p. 73 only *lists* the two fields — the sentence that makes the second one a
+verification step is p. 75 step 7 — so the citation points at the Add procedure for a rule that belongs to
+the Change Password dialog. Second, p. 76's "Remove users" procedure is three steps and the third is "Click
+Yes"; the served panel takes the account on the first click, which this walk measures rather than assumes —
+it enables the CDP `Page` domain, records every `Page.javascriptDialogOpening`, and asserts the capture is
+empty when the row disappears. Third, p. 76's own Tip prints two sentences that do not agree — "You can
+apply the Admin Superuser profile to as many users as you like." and "Only an Admin Superuser can apply the
+Admin Superuser profile to a user." — and the served guard asks for a third thing neither sentence names:
+the *platform owner* (`SUPERUSER_PROFILE_REQUIRES_OWNER`, refused here at 403 for a persona that is an
+administrator but not the owner). That is the neighbourhood D-48 and the closure register's row 24 already
+track on the unmerged `0334845ae`, and this row records the served state without repeating their argument.
+Fourth, p. 60 describes the module checkboxes as "The P6 Professional module access option" and "The
+Visualizer module access option", while the served catalogue is two keys, `engineering` and `enterprise`
+(`security_privileges.py:1036-1053`), whose own comment explains why Visualizer is absent — no route would
+be gated by it. Fifth, Help is silent on the whole concurrency half: no page says what happens when two
+operators hold the same account, so the conflict reload is a product reading, and the four findings below
+are booked as product facts rather than as conformance results.
+
+**What lands.** Four paths on one branch, and none of them product code. The new harness (962 lines); the
+new Python witness (724 lines, 14 tests); a row-94 guard section of four tests appended to
+`apps/web/e2e/harness-selectors.test.mjs` (1,549 → 1,758 lines, the base being what main's CB-62b block left
+behind); and one appended row in `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`. The harness reuses rows
+89-93's boot and noise attribution (`e2e/witness-boot.mjs`, `e2e/preview-e2e.mjs`) and writes to
+`artifacts/users-edit-save-v26/`, the directory name the shared CI verdict step looks for. It also reuses
+row 93's login helper and the sealed preview project `preview-rps-01`, and it is the first harness on this
+line to open the `Page` CDP domain at all, for the dialog capture above.
+
+**What the served dialog read.** Locally 9/9 in Chromium against a preview booted on a free port, captured
+2026-12-23T04:18:22.933Z and finished 2026-12-23T04:19:32.059Z, with `gitHead` and `testedCodeSha` both
+``e166b8023``. 01: the Add dialog mints `row94.mxzmgkca` — "User row94.mxzmgkca added." — and reopening it
+shows `Revision 1`, a read-only login field (`workspace-administration.ts:6841` renders `${creating ? "" :
+"readonly"}`), the heading "Change Password", `resourceMode: none`, and a Count strip reading "Engineering:
+0 / Enterprise: 0". 02: one edited General field writes exactly one account half (`PUT users/<id> 200`,
+`accountWrites: 1`) and moves the row to Revision 2; the store keeps the new name and the typed phone, and
+the list repaints both. 03: a Save with *nothing* changed is still one write and still costs a revision —
+Revision 3, "User saved.", the profile left at the tenant default `sp-global-read-only`, exactly as p. 74's
+Tip says a new user starts there. Booked as finding one, because the panel sends the whole draft (`await
+updateUser(transport, context, draft)` at `workspace-administration.ts:9347`) and the service does not diff
+it. 04: ticking one module checkbox is its own two writes (`PUT users/<id> 200`, then `PUT
+users/<id>/modules 200`) — the module half is a separate route, so a Save can write both — and the Count
+strip becomes "Engineering: 1 — row94.mxzmgkca", which `GET users?module=engineering` agrees with (p. 74's
+Count procedure, p. 76's Access column). 05: choosing a different global profile is a *third* write (`PUT
+users/<id>/profiles 200`, and the same call repeated answers the 8 effective privileges it granted), while a
+second Save with the select untouched writes no `/profiles` and no `/modules` at all — and still spends
+Revision 6, the account half again. 06: asking for the built-in Admin Superuser profile splits one Save in
+two, and the split is visible in both directions: the account half lands (`PUT users/<id> 200`), the profile
+half answers 403 `SUPERUSER_PROFILE_REQUIRES_OWNER`, the panel prints "Account saved, but
+SUPERUSER_PROFILE_REQUIRES_OWNER was not applied." — a bare code inside an ok-coloured sentence — the select
+re-seeds to what the store holds, and the revision moves by exactly one (6 → 7), so the refusal itself costs
+nothing. Finding three. 07: the headline. A second writer takes the row behind the open dialog (Revision 7 →
+8), the operator's Save is refused *by name* — "Someone saved this account first; the list was reloaded."
+over `PUT users/<id> 409`, `USER_REVISION_CONFLICT` — and the reload really does happen; but the name the
+refused payload carried had already been written, so the field re-seeds onto the operator's own value and
+the *other* writer's rename is what disappears. `user_directory.py:989` issues the identity UPDATE before
+the guarded extras write at `:990`, and a tagged probe with the same stale revision confirms the split from
+below: it is refused 409 and its `office_phone: "9999"` never lands. The retry after the reload goes through
+(Revision 9). Finding four, and the reason this scenario was rewritten from "the typed change is lost" to
+what it actually does. 08: the Password button is a fourth route of its own. A mismatched confirmation is
+refused client-side with "(p. 73)" and sends *nothing* (`mismatchWrites: 0`); a matched pair writes `PUT
+users/<id>/password 200` and answers "Password changed.", both fields are cleared whether or not the save
+worked (`workspace-administration.ts:8019`), and the directory row is untouched — Revision 9 before and
+after, the same name. 09: six typed nodes are refused before any request leaves the page — "Select up to
+five resource nodes for this user (p. 59)." with zero writes against the served cap — two nodes save and
+read back in the field and in the "2 / 5" counter, No Resources empties the list, All Resource Access sets
+the flag and hides the counter without a write, and the panel's Delete takes the row on the first click with
+no dialog recorded, leaving the directory empty again (0 rows, and the Count strip back to zeros). Nine
+scenarios, nine screenshots, one account taken from Revision 1 to Revision 12 through 19 captured writes,
+three 4xx answers all attributed, zero unexplained noise.
+
+**What the composition read.** All fourteen legs run over WSGI against `open_preview_runtime`, the account
+minted through `POST …/administration/users` and every write through the routes the panel calls. 1. The
+General tab is one PUT; the login name is not among its columns and a payload that tries to change it is
+refused, while the personal name and phone move and each accepted Save costs a revision — including the
+unchanged repeat, which is finding one measured below the browser. 2. An empty payload answers
+`USER_NO_UPDATES`, the one rule the served dialog can never reach because it always sends the draft. 3. The
+status pair and the e-mail half each name the value they rejected — and here the row found an asymmetry
+worth booking: a colliding e-mail on the *Add* half answers 409 `USER_EMAIL_TAKEN` with `details: {email:
+…}` (`user_directory.py:893`, mapped at `:130`), while the same collision on the *Edit* half answers 400
+`ADMIN_REQUEST_INVALID` with `details: null`, because the identity index answers first and
+`administration_application.py:1473` flattens anything the service did not name. The refused edit moves
+nothing either way. 4. Six resource nodes are refused by the store (`RESOURCE_NODE_MAX = 5`), naming both
+numbers, and two are kept — the cap is not only the panel's pre-check. 5. All Resources leaves the stored
+node list alone: clearing the flag asks for no nodes, granting it says nothing about them (p. 59 read the
+constructive way). 6. A stale revision is refused naming the live one (`details: {user_id, revision}`) — and
+the leg that first claimed "writes nothing" now books what the route does: the name in the same payload
+lands, the phone does not, the revision stays. 7. `expected_revision` is optional, so a writer that declines
+to name one overwrites a writer that a second writer is refused for — booked as finding two. 8. The module
+half is a write of its own that answers with every key in the catalogue and refuses an unknown one by name.
+9. An ordinary global profile is its own write, moves the effective privileges, and — measured, not assumed
+— does not move the directory revision, which is why the browser half can call the account revision its own.
+10. The Admin-Superuser refusal leaves the account half applied. 11. The password route takes a lone
+credential, because that is what `setUserPassword` sends (`workspace-administration.ts:4308`), and refuses a
+wrong confirmation the same way the dialog does. 12. A weak credential is refused naming the half of the p.
+59 policy it failed (8-20, one alpha, one numeric — a server rule, not the dialog's warning). 13. A password
+change moves no directory byte but the credential. 14. Deleting an edited account takes its extras and
+clears the Count strip in one verb over both tables.
+
+**Static instruments.** Four tests were appended to `apps/web/e2e/harness-selectors.test.mjs`, and because
+this row's evidence is a count they pin the seam the count is read off: the attribute guard requires the
+edit witness to name `[data-admin-user-form]`, `-list`, `admin-user`, `-meta`, `-delete`, `-password`,
+`-module`, `-count`, `[data-admin-resource-count]`, `[data-admin-user-protected]` and `[data-admin-notice]`,
+and its negative control plants a stamp the tab has never defined; the code guard compares every code both
+instruments assert against the four shipped sources that publish them (9 names, including
+`USER_PASSWORD_REJECTED` and `USER_NOT_FOUND`); the sentence guard pins each served sentence and each field
+name the walk types into, including the read-only login attribute; and the findings guard pins the whole
+draft PUT, the *conditional* revision guard text, the identity-before-extras ordering read by index out of
+`update()`, `partial.push(profile.error.code)`, `netWrites.push`, `x-cubi-witness`, `wroteTo`'s read of the
+capture, the `Page.javascriptDialogOpening` listener and its assertion, the cross-instrument profile ids,
+and `RESOURCE_NODE_MAX = 5`. `node --test e2e/harness-selectors.test.mjs` answers 46 tests, 46 pass, 0 fail,
+`py -3 -m pytest tests/test_users_edit_save_v26.py -q` answers 14 passed in 193.01s on the merged tree, the
+census gate answers 23 passed once this row's TSV line exists (and 22 without it, the one failure naming
+exactly `users-edit-save-v26`) and `tests/test_witness_ci_boot_contract.py` answers 4 passed, with `node
+--test e2e/witness-boot.test.mjs` answering 12 tests, 12 pass, 0 fail.
+
+**CI witness.** One dispatch of `.github/workflows/line5-browser-witness.yml` scores this row, with
+`harness=users-edit-save-v26.mjs` and running the workflow from `main` against a `sha` input, so no CI file
+rides on this branch. Run `51246699730` (plan job `158295914652`, witness job `158296135072`) went against
+`855b46829ffb2994f5350d5751c3f16b723a3e64` - the merge of main at `7adb541d4` over the instrument commit
+`35fdd8807`, i.e. the head that carries every byte this row walks - and its gate step printed `FILE
+users-edit-save-v26/witness.json verdict=GREEN status=passed scenarios=9 pass=9 fail=0 gitHead=855b46829
+testedCodeSha=855b46829 capturedAt=2026-12-23T04:26:40.341Z`, the same nine `PASS` lines this row read
+locally above it and naming the same nine titles, then `VERDICT ok artifacts=1 red=0 fixtures_skipped=0
+expect=855b46829`. The certificate is pinned to that instrument head rather than to the head this row ships
+on, because everything between them is this row's booking prose: the three blobs are `e9326c438` on the
+harness, `4bf95cd9a` on the Python witness and `00ae83809` on the selector guards on the local head, on
+`35fdd8807` and on `855b46829` alike, so the certificate travels with the bytes rather than with the commit,
+and `git diff --name-only 855b46829 HEAD` returns this register and the suite TSV alone - no instrument byte
+and nothing under `src/` or `apps/web/src`. The run also postdates #2748, which rewrote this very workflow's
+plan step, so the verdict lines were produced by the plan-refusal logic as it now stands rather than
+inherited across it. One detail rows 92-93 left holds again: the `harness` input must carry the `.mjs`
+extension, because the plan step tests the file through `git cat-file -e "${TARGET}:apps/web/e2e/${n}"`.
+
+**Limits.** Test-only: anonymous reads and preview sessions only, no production writes, no platform-owner
+session, no secrets, and no product behaviour changed to make a leg pass. The browser leg writes only inside
+the sealed preview project `preview-rps-01` and deletes the one account it mints; the Python legs mint their
+own accounts in a throwaway file under pytest's `tmp_path`. Six readings stay open, and each is booked
+rather than argued. The seeded preview offers 3 resource-node checkboxes against a cap of 5, so the over-cap
+leg had to be typed into the field rather than clicked — the click path of the fifth and sixth node is
+unmeasured. The identity-before-extras ordering (finding four) is witnessed on one payload shape; a Save
+whose only change is the name still writes, but a Save whose *extras* are refused while its identity half is
+the only change is a shape this row does not separate. The refusal of a stale Save is witnessed against a
+writer that names a revision: `expected_revision` is optional, so a client that omits it is not protected by
+anything in this row (finding two). The owner case of the p. 60 guard remains unreachable from the served
+directory, exactly as row 93 left it, so the served 403 witnesses the *non*-owner branch only. The dialog
+capture proves there is no `confirm()` step, not that none is *rendered* in-page: an in-page yes/no would
+have to be an element this harness could read, and the delete leg reads the row count instead. And the
+personal-name cap of `maxlength="100"` has no Help sentence at all — "100 characters" returns no match in
+administration-v26 — so it is recorded as a product rule, not as conformance. The citation divergences (p.
+73 for a p. 75 rule, p. 76's missing Yes, p. 76's two-sided Tip against an owner-only guard, p. 60's product
+names against the served keys) are recorded rather than fixed, because the panel and the routes belong to
+the administration line. Still open after this row: Cut and Paste from the same Chapter 12 box (row 90
+measured why), whether a refusal *should* be journalled, the platform-owner audit surface, and
+`docs/qa/v26-help-parity-audit/`, which gains no row here for the reason rows 86-93 gave. The TSV is scored
+by append-only edit of this line's own row (`users-edit-save-v26`), never by touching another harness's row.
