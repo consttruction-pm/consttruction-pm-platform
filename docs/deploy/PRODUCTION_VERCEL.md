@@ -10129,7 +10129,7 @@ the parsed turn without a language, whose declared default is `None` at `:95`, s
 `language: null` - measured on the served route for `document.search`, `document.read`,
 `document.version` and `audit.read` alike. Scenario 02 asserts that null and pairs it, on the same route, with
 a spoken request ("what can you do?") that answers `clarification`/`CAPABILITIES` and echoes `language: "en"`
-through `_understand` → `resolve_request` (`intelligence/language/resolver.py:864-866`), so the field is shown
+through `_understand` → `resolve_request` (`intelligence/language/resolver.py:891-893`), so the field is shown
 to be alive rather than dead. Nothing on the client reads it today: the panel's direction comes from its own
 locale (`ai-assistant-chat.ts:231`).
 

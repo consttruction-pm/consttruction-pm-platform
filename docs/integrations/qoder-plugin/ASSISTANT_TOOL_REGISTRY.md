@@ -1245,25 +1245,47 @@ would hold. Baseline on the merged tree is 34 passed.
     `category_vocabulary` field is what lets a caller see that a typo'd category matched nothing rather than
     that the project holds no such cost.
 
-13. **The risk writes reach the register in five languages and lose the tie in four.** Mounting
-    `risk.create` changes what the engine can answer, but not everywhere, and the family's tests pin the
-    split as measured (`tests/test_intelligence_language_engine.py`, the `RISK_CREATE_OUTCOMES` table).
-    Persian, German, Spanish, Russian and Chinese get the write far enough that the engine asks for its
-    eight required fields in the user's own language — «I need more information to run risk.create…» —
+13. **The risk writes reach the register in six languages and lose the tie in three.** Mounting
+    `risk.create` changes what the engine can answer, and the family's tests pin the split as measured
+    (`tests/test_intelligence_language_engine.py`, the `RISK_CREATE_OUTCOMES` table). Persian, German,
+    Spanish, Russian, Chinese and English get the write far enough that the engine asks for its
+    required fields in the user's own language — «I need more information to run risk.create…» —
     which is the correct outcome, because a proposal with no title and no rating cannot be prepared.
-    English, Turkish, French and Hindi do not: `risk` is itself an `analyze` cue in `ACTION_TERMS`, so
-    `risk.identify` scores the same 27 as `risk.create` on "add a new risk RK-LOFT to the register", and
-    the tie is then decided by which candidate can run (`resolver.py:812-835`). The read requires nothing
-    and the write requires eight fields, so the read is the single runnable leader and the user is handed
-    a risk analysis they did not ask for. Arabic asks between five commands and names `/risk.create` as
-    one of them. Second half of the family: nine of the ten update sentences say *close*, and no
-    vocabulary in this engine maps *close* to `update`, so `/risk.update` is offered only for the English
-    sentence that names a field ("update risk RK-CRANE impact to 4"), where it ties the read at 27 and
-    the engine asks rather than guessing. The repair for both halves is an engine decision about
-    parameter satisfaction — a candidate whose required slots the sentence fills should outrank one that
-    merely fits — and it is deliberately not attempted in this slice, because the same tie-break is what
-    the `cost.read`, `schedule.*` and progress routing tests rely on. Pinned by
-    `test_an_english_shaped_create_sentence_answers_the_analyze_read`, `test_the_word_close_belongs_to_the_family_no_yet`
+    Arabic asks between five commands and names `/risk.create` as one of them. English did not until
+    2026-12-23: `risk` is itself an `analyze` cue in `ACTION_TERMS`, so `risk.identify` scored the same
+    27 as `risk.create` on "add a new risk RK-LOFT to the register", and the tie was decided by which
+    candidate can run. The read requires nothing and the write requires eight fields, so the read was
+    the single runnable leader and the user was handed a risk analysis they had not asked for.
+
+    That step is now preceded by a second one in `resolve_request` (`resolver.py:840-853`): a tie the
+    intent scores cannot separate is decided by the required slots the sentence itself fills, and only
+    by an exact, unique maximum. "add a new risk RK-LOFT" fills `risk_id`, which only the write wants,
+    so the engine asks the write for its seven remaining fields rather than answering with the read
+    (`test_the_id_the_sentence_names_is_the_command_it_is_asked_about`, and
+    `test_it_is_the_slot_rule_that_moves_english_and_not_the_wording` runs the replaced rule over the
+    same sentence to show the two disagree). The rule may re-point a question; it may not pick a
+    command to run, so it applies only to a candidate that still has gaps (`resolver.py:849`). That
+    limit is measured rather than stylistic: the same step without that limit — an earlier shape of this
+    very unit, kept in the tree only long enough to print it — resolved
+    "update risk RK-CRANE impact to 4 revision 2" as `/risk.update` with `expected_revision` 4 and
+    `impact` 2 — the sentence's two numbers transposed, through a validator that can only see that a
+    patch exists — where the shipped rule answers `AMBIGUOUS` with both ids
+    (`test_a_tie_the_slots_cannot_settle_is_never_answered_with_a_mutation`). Blast radius, read on the
+    unchanged suite before any table moved: **3 failed, 483 passed of 486**. Two of the three are this
+    gap closing; the third is a schedule mutant arm where fa and ar stop answering
+    `schedule.health_summary` and start asking `evm.summary` for `currency` and `data_date` — same
+    mutant, same nine red ids, a question in place of a wrong command. Nothing in `cost.read`,
+    `schedule.*` or the progress routing changed answer, which is the reason the tie-break could be
+    attempted at all.
+
+    What stays open is the rest of the family's own cause. Turkish, French and Hindi say *add a risk*
+    with no id, so there is no supplied slot to count and the runnability rule (`resolver.py:855-865`)
+    hands their tie back to `risk.identify`; the lever there is the `risk`-as-`analyze` cue in
+    `ACTION_TERMS`, not a slot count. Second half of the family is untouched and still open: nine of
+    the ten update sentences say *close*, and no vocabulary in this engine maps *close* to `update`, so
+    `/risk.update` is offered only for the English sentence that names a field ("update risk RK-CRANE
+    impact to 4"), where it ties the read at 27 and the engine asks rather than guessing. Pinned by
+    `test_a_create_sentence_that_names_no_id_still_answers_the_analyze_read`, `test_the_word_close_belongs_to_the_family_no_yet`
     and `test_the_update_write_joins_the_english_ambiguity_it_is_offered_in`.
 14. **A `TOOL_HINTS` row for the two writes was mounted, measured and removed.** The verbs are already
     in the signature: `tool_signature` appends `_VERB_OF_REGISTRY_ACTION.get(action, "read")` for every

@@ -1708,21 +1708,22 @@ def test_both_annotations_carry_the_difference_routing(
     live_tools: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Neither half of the annotation is decoration here, and the counts differ per language,
-    # which is why both mutants are run rather than one. Measured on this fixture (the shipped
-    # 20-id registry):
+    # which is why both mutants are run rather than one. Measured on this fixture (22 ids):
     #   * hint row gone  -> 9 ids red: eight AMBIGUOUS, Russian NO_MATCH (its phrase is a part
     #     hit only, so the row is what carries it);
-    #   * concept gone   -> the same 9 ids red, but answering a *different family* in eight of
-    #     them: fa/ar resolve schedule.health_summary and es/fr/ru resolve activity.read from the
-    #     shared window noun — a silently wrong answer, which is the reason the spellings are
-    #     exact. English went AMBIGUOUS when ``schedule_run`` was published, and that is the
-    #     better of the two outcomes: «the schedule» now names the run as well as the health of
-    #     it, so the grid is no longer the only candidate left to guess.
+    #   * concept gone   -> the same 9 ids red. Three answer a *different family* outright — es/fr/ru
+    #     resolve activity.read from the shared window noun — and two ask a different family for a
+    #     field (fa/ar, pinned on the line below); the remaining four ask which command. A silently
+    #     wrong answer is the reason the spellings are exact. (The comment is reprinted 2026-12-23; it
+    #     said eight ids answered a different family, which was a count of the ids off target rather
+    #     than of the ones that answered.) English went AMBIGUOUS when ``schedule_run`` was published,
+    #     and that is the better of the two outcomes: «the schedule» now names the run as well as the
+    #     health of it, so the grid is no longer the only candidate left to guess.
     #   * both gone      -> identical to the concept alone, and only then does the tool
     #     signature stop claiming the concept (the hint row names it).
     # Hindi survives all three: its phrase is exact and its verb sits in the id segment, so the
     # joint mutant is 9 ids, not 10. Every figure below is printed, none is quoted from a
-    # previous unit.
+    # previous unit. The one line the supplied-slot tie-break moved is marked where it sits.
     published = _difference_winners(live_tools)
     assert set(published.values()) == {"schedule.compare"}, published
 
@@ -1740,7 +1741,11 @@ def test_both_annotations_carry_the_difference_routing(
     assert [c for c, w in without_concept.items() if w == "schedule.compare"] == ["hi"], (
         without_concept
     )
-    assert [without_concept[c] for c in ("fa", "ar")] == ["schedule.health_summary"] * 2, (
+    # Was ``schedule.health_summary`` for both, until the tie-break unit: ``evm.summary`` ties the
+    # read at 25/22 and holds the one required slot these two phrases fill (a date), so the engine now
+    # asks for ``currency`` and ``data_date`` instead of answering a wrong command. Same mutant, same
+    # redness count, and the shape the rule is allowed to take: a question, never a run.
+    assert [without_concept[c] for c in ("fa", "ar")] == ["MISSING_PARAMETERS"] * 2, (
         without_concept
     )
     assert without_concept["en"] == "AMBIGUOUS", without_concept
@@ -2787,16 +2792,19 @@ RISK_CREATE_SENTENCES: dict[str, str] = {
     "hi": "एक नया जोखिम जोड़ें",
 }
 
-# (what the engine answers, what a clarification names). Printed 2026-12-22 over the merged 26-id
-# registry: five languages reach the write, four answer the analyze read, Arabic asks.
+# (what the engine answers, what a clarification names). Printed 2026-12-22 over the merged registry:
+# five languages reach the write, four answer the analyze read, Arabic asks. Amended 2026-12-23 by the
+# tie-break unit and reprinted over this tree's merged registry (22 live ids + 5 risk = 27): six
+# reach the write, three answer the analyze read, Arabic still asks. English moved out of the read
+# column because its sentence names the id only the write wants.
 RISK_CREATE_OUTCOMES: dict[str, tuple[str, str | None]] = {
     "fa": ("MISSING_PARAMETERS", "risk.create"),
+    "en": ("MISSING_PARAMETERS", "risk.create"),
     "de": ("MISSING_PARAMETERS", "risk.create"),
     "es": ("MISSING_PARAMETERS", "risk.create"),
     "ru": ("MISSING_PARAMETERS", "risk.create"),
     "zh": ("MISSING_PARAMETERS", "risk.create"),
     "ar": ("AMBIGUOUS", None),
-    "en": ("risk.identify", None),
     "tr": ("risk.identify", None),
     "fr": ("risk.identify", None),
     "hi": ("risk.identify", None),
@@ -3016,14 +3024,14 @@ def test_the_create_write_is_the_command_the_register_asks_for(
     assert winner == wanted, (code, winner, resolution.reply, resolution.options)
     if named is None:
         return
-    # Five languages get the write far enough to be asked for its fields, in their own language, and
+    # Six languages get the write far enough to be asked for its fields, in their own language, and
     # the fields named are the register's own required list -- not a paraphrase of it.
     assert resolution.status == "clarification", (code, resolution.status)
     assert named in resolution.reply, (code, resolution.reply)
     assert resolution.missing is not None
     stated = set(resolution.missing)
     assert stated <= set(risk_tools["risk.create"].input_schema["required"]), (code, stated)
-    if code == "fa":
+    if code in ("en", "fa"):
         # «RK-LOFT» is in the sentence, so the id is not asked for. Everything else is.
         assert "risk_id" not in stated, (code, stated)
         assert stated == {"category", "date_identified", "impact", "owner", "probability",
@@ -3032,19 +3040,19 @@ def test_the_create_write_is_the_command_the_register_asks_for(
         assert stated == set(risk_tools["risk.create"].input_schema["required"]), (code, stated)
 
 
-@pytest.mark.parametrize("code", ["en", "tr", "fr", "hi"])
-def test_an_english_shaped_create_sentence_answers_the_analyze_read(
+@pytest.mark.parametrize("code", ["tr", "fr", "hi"])
+def test_a_create_sentence_that_names_no_id_still_answers_the_analyze_read(
     code: str, live_tools: dict, risk_tools: dict
 ) -> None:
-    # The measured gap, filed as a witness rather than smoothed over. ``risk`` is itself an ``analyze``
-    # cue in ``ACTION_TERMS``, so ``risk.identify`` scores the same 27 as ``risk.create`` on "add a new
-    # risk RK-LOFT to the register" (English, Turkish, French and Hindi reach that tie). A tie is then
-    # decided by which candidate can run: the read requires nothing, the write requires eight fields,
-    # so ``runnable`` holds exactly the read and the write is dropped without a question
-    # (resolver.py:812-835). The register is still reachable -- Persian, German, Spanish, Russian and
-    # Chinese all get the clarification above -- but an English user is handed a risk analysis they did
-    # not ask for. The repair is an engine decision about parameter satisfaction, not another
-    # vocabulary row, and it is recorded as a follow-up unit in the roadmap rather than attempted here.
+    # The half of the gap the slot rule cannot reach, kept as a witness. ``risk`` is itself an
+    # ``analyze`` cue in ``ACTION_TERMS``, so ``risk.identify`` scores the same 27 as ``risk.create``
+    # on these three sentences. They name no row, so the write is not filled a single slot and the
+    # supplied-slot rule stays silent (best_supplied is zero), and the runnability rule then hands
+    # the tie to the read, which requires nothing: ``runnable`` holds exactly it
+    # (resolver.py:855-865). The remedy is not another slot count -- there is nothing supplied to
+    # count -- it is the ``risk``-as-``analyze`` cue itself, and that belongs to a vocabulary slice.
+    # English left this set on 2026-12-23; it is pinned by
+    # ``test_the_id_the_sentence_names_is_the_command_it_is_asked_about``.
     registry = {**live_tools, **risk_tools}
     resolution = resolve_request(
         RISK_CREATE_SENTENCES[code], tools=registry, language=code, today="2026-12-22"
@@ -3053,6 +3061,102 @@ def test_an_english_shaped_create_sentence_answers_the_analyze_read(
     assert resolution.command.command_name == "risk.identify", resolution.command
     assert resolution.command.payload["domains"] == ("schedule", "cost", "resource", "quality")
     assert not [option for option in (resolution.options or ()) if "risk.create" in option]
+
+
+def test_the_id_the_sentence_names_is_the_command_it_is_asked_about(
+    live_tools: dict, risk_tools: dict
+) -> None:
+    # The repaired half of gap 13, on the sentence the gap was filed for. ``risk.create`` and
+    # ``risk.identify`` tie at 27 on "add a new risk RK-LOFT to the register"; the write holds the
+    # one required slot the sentence fills (``risk_id``) and the read holds none, so the tie is no
+    # longer settled by which candidate can run -- the engine asks about the command the request
+    # supplied a value for. Asking, not running: the turn is a clarification and ``command`` is
+    # ``None``, so the write is still not executed on a tie the intent scores could not separate.
+    registry = {**live_tools, **risk_tools}
+    resolution = resolve_request(
+        RISK_CREATE_SENTENCES["en"], tools=registry, language="en", today="2026-12-22"
+    )
+    assert resolution.status == "clarification", (resolution.code, resolution.reply)
+    assert resolution.code == "MISSING_PARAMETERS", resolution.code
+    assert resolution.command is None, resolution.command
+    assert "risk.create" in resolution.reply, resolution.reply
+    asked = set(risk_tools["risk.create"].input_schema["required"])
+    assert set(resolution.missing) == asked - {"risk_id"}, resolution.missing
+    assert resolution.options == (), resolution.options
+
+
+def test_it_is_the_slot_rule_that_moves_english_and_not_the_wording(
+    live_tools: dict, risk_tools: dict
+) -> None:
+    # The mutant for the line above, run rather than asserted about. Over the same sentence and the
+    # same registry, the rule this unit replaced -- one runnable leader decides the tie -- still names
+    # ``risk.identify`` as the only candidate it can run. So what moved English was the tie-break, not
+    # a re-worded probe, and the two rules genuinely disagree on this sentence.
+    from construction_pm.intelligence.language.resolver import (
+        AMBIGUITY_MARGIN,
+        _candidates,
+        _payload_for,
+        _understood_request,
+    )
+
+    registry = {**live_tools, **risk_tools}
+    sentence = RISK_CREATE_SENTENCES["en"]
+    request = _understood_request(sentence, language="en", today="2026-12-22")
+    ranked = _candidates(request, registry, allow_mutations=True)
+    top = ranked[0][0]
+    leaders = [item for item in ranked if top - item[0] < AMBIGUITY_MARGIN]
+    assert len(leaders) > 1, "no tie, and the rule below has nothing to decide"
+    assert sorted(name for _score, name, _defn, _basis in leaders) == [
+        "risk.create",
+        "risk.identify",
+    ], leaders
+    runnable = [
+        name
+        for _score, name, defn, _basis in leaders
+        if not _payload_for(request, defn, session_project=None)[1]
+    ]
+    assert runnable == ["risk.identify"], runnable
+    filled = {
+        name: len((getattr(defn, "input_schema", {}) or {}).get("required") or ())
+        - len(_payload_for(request, defn, session_project=None)[1])
+        for _score, name, defn, _basis in leaders
+    }
+    assert filled == {"risk.create": 1, "risk.identify": 0}, filled
+
+
+def test_a_tie_the_slots_cannot_settle_is_never_answered_with_a_mutation(
+    live_tools: dict, risk_tools: dict
+) -> None:
+    # Two shapes of the same sentence, both measured: "update risk RK-CRANE impact to 4" fills the
+    # write's two slots with the number in the wrong place, and "…impact to 4 revision 2" fills both
+    # slots with the two numbers transposed -- ``expected_revision`` 4, ``impact`` 2 -- which its own
+    # ``validate_payload`` accepts, because all the validator can see is that a patch exists. Both
+    # tie with ``risk.identify`` inside ``AMBIGUITY_MARGIN`` and both are runnable, so a rule that let
+    # supplied slots pick among runnable candidates would issue the mutation. The rule does not: it
+    # only ever re-points the *question*, so each sentence is still an ``AMBIGUOUS`` ask, and the
+    # option order is the score order, which is why the two lines differ.
+    registry = {**live_tools, **risk_tools}
+    for sentence, options in (
+        ("update risk RK-CRANE impact to 4", ("/risk.identify", "/risk.update")),
+        ("update risk RK-CRANE impact to 4 revision 2", ("/risk.update", "/risk.identify")),
+        ("set risk RK-CRANE probability to 3, expected revision 2",
+         ("/risk.identify", "/risk.update")),
+    ):
+        resolution = resolve_request(sentence, tools=registry, language="en", today="2026-12-22")
+        assert resolution.status == "clarification", (sentence, resolution.reply)
+        assert resolution.code == "AMBIGUOUS", (sentence, resolution.code, resolution.reply)
+        assert resolution.command is None, (sentence, resolution.command)
+        assert tuple(resolution.options) == options, (sentence, resolution.options)
+    # The unique-maximum half of the same limit: three updates tie at 20 on
+    # "change the response owner of RK-CRANE" and each of them fills exactly one slot with the same
+    # token, so the maximum is shared and the rule says nothing.
+    owner = resolve_request(
+        "change the response owner of RK-CRANE", tools=registry, language="en", today="2026-12-22"
+    )
+    assert owner.code == "AMBIGUOUS", owner.code
+    assert tuple(owner.options) == ("/activity.update", "/relationship.update", "/risk.update"), (
+        owner.options
+    )
 
 
 @pytest.mark.parametrize(
@@ -3104,7 +3208,8 @@ def test_a_caller_that_refuses_mutations_is_never_offered_the_write(
     live_tools: dict, risk_tools: dict
 ) -> None:
     # ``allow_mutations`` is the engine's own gate over ``requires_human_approval``: the filter sits in
-    # ``_candidates`` and drops the two write ids outright. Measured consequence -- the five languages
+    # ``_candidates`` and drops the two write ids outright, before any tie-break runs, so the
+    # supplied-slot rule has nothing to name either. Measured consequence -- the five languages
     # whose only candidate was the write now answer NO_MATCH instead of inventing a read, and the four
     # that were already tied with ``risk.identify`` keep answering it.
     registry = {**live_tools, **risk_tools}
@@ -3138,7 +3243,9 @@ def test_the_update_write_joins_the_english_ambiguity_it_is_offered_in(
     # field ("impact to 4"), and ``risk.update`` needs only ``risk_id`` and ``expected_revision``: the
     # sentence supplies the id and the patch, so both candidates are runnable and the engine asks
     # rather than guessing. Refusing mutations removes the tie and the same sentence resolves to the
-    # read -- which is what proves the write, not a wording accident, put the question there.
+    # read -- which is what proves the write, not a wording accident, put the question there. The
+    # supplied-slot rule reaches neither candidate here: it may re-point a question, never pick a
+    # command to run, and this sentence fills the write's slots with the number in the wrong field.
     registry = {**live_tools, **risk_tools}
     sentence = "update risk RK-CRANE impact to 4"
     offered = resolve_request(sentence, tools=registry, language="en", today="2026-12-22")
