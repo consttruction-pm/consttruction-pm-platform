@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Row 95 — the Admin Categories dialog, walked in Chromium.
+ * Row 95 â€” the Admin Categories dialog, walked in Chromium.
  *
  * Rows 93 and 94 walked the Users half of the Administration window. This row
- * moves to §5 of G57530-01 (printed pp. 43-51), the dialog the guide opens with
+ * moves to Â§5 of G57530-01 (printed pp. 43-51), the dialog the guide opens with
  * "Choose Admin, Admin Categories" and then works tab by tab: ten categories, a
  * grid of values, Shift Up/Down for order, Shift Right/Left for the one tab the
  * guide describes as hierarchical, and two deletes (p. 49's risk children,
@@ -19,7 +19,7 @@
  *     Preferences box (p. 66 `global.edit_admin_preferences`) because it is a
  *     preferences write (workspace-administration.ts:1717-1729);
  *   - p. 44 Baseline Types: Add, type the value, Delete then "Click Yes", and the
- *     Tip "To change the order in which … categories are listed, select the …
+ *     Tip "To change the order in which â€¦ categories are listed, select the â€¦
  *     click Shift Up or Shift Down";
  *   - p. 45 the WBS Category tab "displays the current name of the WBS category,
  *     for example Project Phase", and "(This name will appear in the associated
@@ -34,21 +34,21 @@
  *     the new notebook available in EPS, Project, WBS, or Activity views";
  *   - pp. 50-51 Units of Measure: Unit Abbreviation is the label, Unit Name the
  *     name, and "If the units of measure you attempt to delete is in use, a
- *     message will prompt you … Click Yes to continue deleting. The unit of
+ *     message will prompt you â€¦ Click Yes to continue deleting. The unit of
  *     measure is deleted from the resource, but the resource remains."
  *
  * What this walk books rather than smooths over, all of it read off the served
  * page and the wire: the Admin, Categories command opens the window on the
  * *Dictionaries* tab, so the operator clicks once more to reach the surface the
- * menu names (main.ts:3906); Help's "Click Yes" is never a modal — no
+ * menu names (main.ts:3906); Help's "Click Yes" is never a modal â€” no
  * `Page.javascriptDialogOpening` event arrives anywhere in this walk, and the
  * confirmation is a paragraph inside the tab (`data-admin-cat-confirm`,
  * workspace-administration.ts:6319-6330) raised from the grid the panel already
  * holds (7332-7346), so only the two cases the catalogue flags stop at all and
  * every other Delete is a single click with no Yes in front of it; Help renames by
  * double-clicking the row while the served dialog offers a Rename button; the
- * rename re-sends the whole entry — `parent_entry_id` and the view columns
- * included (:1466-1475) — because the server rebuilds the row from the payload;
+ * rename re-sends the whole entry â€” `parent_entry_id` and the view columns
+ * included (:1466-1475) â€” because the server rebuilds the row from the payload;
  * and the notebook columns write through that same entry, so a view checkbox and a
  * label share one revision.
  *
@@ -63,7 +63,7 @@
  * 05 read them off the served page rather than off the source.
  *
  * Nothing here reaches for a platform-owner session. Every write is the served
- * "Project administrator" persona, whose coarse role carries both boxes (§8
+ * "Project administrator" persona, whose coarse role carries both boxes (Â§8
  * pp. 61, 66), and each scenario deletes what it created, leaving the ten tabs on
  * this project as the opening read found them. The one record this walk keeps
  * beyond the categories is a material resource minted to make p. 51's "in use"
@@ -852,7 +852,7 @@ async function main() {
       testedCodeSha,
       capturedAt: new Date().toISOString(),
       helpAuthority: {
-        dialog: "G57530-01 §5 pp. 43-51 (Choose Admin, Admin Categories, then one procedure per tab)",
+        dialog: "G57530-01 Â§5 pp. 43-51 (Choose Admin, Admin Categories, then one procedure per tab)",
         privilegeBoxes: "p. 43 Add/Edit/Delete Categories + p. 61 global.add_edit_delete_categories; the WBS rename is a preferences write and also needs p. 66 global.edit_admin_preferences (administration_api.py:96-97, workspace-administration.ts:1717-1729)",
         yesIsNotAModal: 'pp. 44, 46, 47, 48, 49, 50, 51 all say "Click Yes"; the served dialog answers with p[data-admin-cat-confirm] and only for cascade (p. 49) and in-use (p. 51), decided from the grid it already holds (:7332-7346)',
         ordering: "p. 44 Tip Shift Up/Down for the flat tabs; p. 49 adds Shift Right/Left for Risk Categories only",
@@ -995,7 +995,7 @@ async function main() {
       // The grid came back from the panel's own reload rather than a local splice.
       const reloaded = gridsSince(mark).filter((entry) => entry.path.endsWith("/baseline_type"));
       assert(reloaded.length > 0, "the dialog did not re-read the grid after the reorder");
-      // A swap spends one revision on every row whose number it changes, and §5 pp.44-51 say
+      // A swap spends one revision on every row whose number it changes, and Â§5 pp.44-51 say
       // nothing about that cost. Both values here came from the panel's own Add, so they are
       // numbered 1 and 2; moving the second one up renumbers both, and both answer revision 2.
       // The wire leg shows the other shape of the same rule: where two values share a number,
