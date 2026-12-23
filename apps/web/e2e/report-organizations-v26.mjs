@@ -212,7 +212,7 @@ const publishState = `(() => {
   for (const [itemId, target] of Object.entries(${JSON.stringify(PUBLISH_TARGETS)})) {
     state[target.key] = win(target.selector);
   }
-  state.publisher.root = Boolean(document.querySelector(${JSON.stringify(PUBLISHER)} [data-pw-root]));
+  state.publisher.root = Boolean(document.querySelector(${JSON.stringify(PUBLISHER + " [data-pw-root]")}));
   return state;
 })()`;
 
