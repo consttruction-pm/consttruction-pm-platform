@@ -30,7 +30,7 @@
  *   node e2e/admin-time-abbreviations-v26.mjs
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4174 node e2e/admin-time-abbreviations-v26.mjs
  *
- * Output: `e2e/artifacts/admin-time-abbreviations/witness.json` (gitignored) plus frames. Nothing
+ * Output: `e2e/artifacts/admin-time-abbreviations-v26/witness.json` (gitignored) plus frames. Nothing
  * from the run is committed - the probe is the artifact, per the owner's 2026-12-18 directive.
  */
 
@@ -51,7 +51,12 @@ import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 const baseUrl = process.env.CUBI_PREVIEW_URL || null;
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const PROJECT = "preview-rps-01";
-const outDir = join(artifactsDir, "admin-time-abbreviations");
+// HS-008: the directory has to be the harness file's own stem. The witness workflow judges
+// `apps/web/e2e/artifacts/<harness>` (`.github/workflows/line5-browser-witness.yml:305`), so writing the report
+// under a shorter name made every CI run refuse it as `no_evidence_json` on top of a walk that had passed -
+// measured on run 51046911795, 6 of 6 scenarios pass with no noise and a still-red verdict step. No document
+// cites the old path, so the rename moves the evidence rather than breaking a pointer to it.
+const outDir = join(artifactsDir, "admin-time-abbreviations-v26");
 const reportDir = join(tmpdir(), "admin-time-abbreviations");
 mkdirSync(outDir, { recursive: true });
 mkdirSync(reportDir, { recursive: true });
@@ -105,7 +110,7 @@ async function scenario(id, name, body) {
 }
 
 async function capture(page, name) {
-  const file = `admin-time-abbreviations/${name}.png`;
+  const file = `admin-time-abbreviations-v26/${name}.png`;
   await page.screenshot(file);
   screenshots.push(file);
 }

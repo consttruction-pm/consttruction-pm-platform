@@ -52,6 +52,12 @@ const ALLOW_RED = (argv.find((a) => a.startsWith("--allow-red=")) || "").slice("
 const CONTROL = process.env.CB53_SYNC_CONTROL === "1";
 
 const HARNESS = [
+  // HS-008: same cause, same fix - run 51046911795 was 6/6 green and still
+  // refused as `no_evidence_json` before the directory moved.
+  "help-online-preference-v26",
+  // HS-008: the harness stamped its report all along; the gate could not see it
+  // because the artifact directory was a shorter suite name than the file stem.
+  "admin-time-abbreviations-v26",
   // HS-007: the walk became a witness when the harness took `ensurePreview` +
   // `stampWitnessReport`; CI run identity, not a local walk, scores the row.
   "auto-reorg-v26",
