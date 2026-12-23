@@ -11409,3 +11409,28 @@ the administration line. Still open after this row: Cut and Paste from the same 
 measured why), whether a refusal *should* be journalled, the platform-owner audit surface, and
 `docs/qa/v26-help-parity-audit/`, which gains no row here for the reason rows 86-93 gave. The TSV is scored
 by append-only edit of this line's own row (`users-edit-save-v26`), never by touching another harness's row.
+
+**Landing.** Row 94 landed on `main` as `7ae4ad628`, the squash of #2754 over pre-merge main `714a139ea`,
+with one parent read rather than assumed: `git rev-list --parents -n 1 origin/main` prints `7ae4ad628
+714a139ea`. The landed tree is the tree that was predicted before the merge — `git merge-tree --write-tree
+714a139ea eb259cf7d` answers `cfe7847e7a15206c7600aee57195ecc5a65b97fc`, equal to the squash's own tree — so
+the merge that ran is the merge that was gated. Five paths move over pre-merge main at 2,091 insertions and
+zero deletions, and four of the five are byte-identical to the reviewed head: harness `e9326c438`, Python
+witness `4bf95cd9a`, selector guards `00ae83809`, register `6f9bbd13f`. The fifth is the suite ledger, and
+its one blob difference is main's own movement rather than this line's edit: diffed line by line against the
+head, exactly one row differs — row 71, `toolbar-rails-v26`, the line-5 row #2747 rewrote while this PR was
+open, carried verbatim — while this row's own line appears once and the ledger goes 125 rows to 126 at 11
+columns. The register's main blob is a strict prefix of the landed one (11,216 LF lines to 11,411) and row
+94's heading is present once landed and absent from the parent. Gates ran again on the landed tree instead
+of being carried: the census, the toolbar-parity check #2752 added and the boot contract answer 31 passed in
+53.67s, the selector guard answers 46 tests / 46 pass / 0 fail, `node --test e2e/witness-boot.test.mjs`
+answers 12 / 12 / 0, and the two Users witnesses together answer 28 passed in 424.73s, which is this row's
+14 legs and row 93's 14 together on one tree. The booked certificate is unmoved by the landing: the
+witnessed head stays `855b46829` (run `51246699730`, `verdict=GREEN status=passed scenarios=9 pass=9
+fail=0`) and the three instrument blobs at the landed head are those same three. The eight Actions legs on
+the pinned head `eb259cf7d` — `test (3.11)`, `test (3.12)`, `test (3.13)`, four `typecheck (apps/…)`, `web`
+— all read success on the head the review saw; the two vendor `Vercel – consttruction-pm-platform-*`
+StatusContext rows read deployment-failed and gate nothing, `Vercel – cubi-web-preview` being the preview
+this line's boot contract is scored against, and it read success. The witness branch was deleted from the
+remote once these proofs were in hand, and this booking rides its own follow-up PR, as rows 89-93 booked
+theirs.
