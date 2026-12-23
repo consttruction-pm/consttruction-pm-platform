@@ -1,0 +1,64 @@
+ACT-009 - the read set that certifies matrix line 50, and the five main advances it has to survive.
+The rule ACT-008 wrote into the record is that a witness carries across a head change on byte identity of the
+harness's read set and on nothing else. This file is that measurement for this unit: fifteen paths, taken with
+`git rev-parse <rev>:<path>` against three trees - this PR's base, the main tip the branch was rebased onto, and
+the booked head the CI runs executed. No entry is remembered.
+
+  base       = cb9baed71  (#2749, ACT-008's merge commit)
+  main tip   = 71021ac1c  (71021ac1c, #2764)
+  booked head= 41746431862b53982e8a3a98aa652fbba4612171
+
+path                                                   base      main      head      moved by main
+------------------------------------------------------------------------------------------------
+apps/web/e2e/gantt-bar-endpoint-patterns-v26.mjs         ABSENT    ABSENT    e3ec228d  created here
+apps/web/e2e/gantt-bar-styles-v26.mjs                    2cf29d48  2cf29d48  2cf29d48  same
+apps/web/e2e/witness-boot.mjs                            5de3d3f5  5de3d3f5  5de3d3f5  same
+apps/web/e2e/preview-e2e.mjs                             ee8aa220  ee8aa220  ee8aa220  same
+apps/web/src/workspace-view.ts                           e3926ecf  e3926ecf  013356ec  same
+apps/web/src/workspace-model.ts                          99f18a62  99f18a62  99f18a62  same
+apps/web/src/workspace-presentation.ts                   e287d494  e287d494  5ffe33b3  same
+apps/web/src/workspace-dialogs.ts                        2ce99b3a  2ce99b3a  ee6eb15b  same
+apps/web/src/main.ts                                     ccb76fa0  ccb76fa0  ccb76fa0  same
+apps/web/styles.css                                      fa668aa6  fa668aa6  3aadb485  same
+apps/web/public/styles.css                               fa668aa6  fa668aa6  3aadb485  same
+apps/web/src/workspace-view.test.ts                      dde9518c  dde9518c  d5016125  same
+apps/web/src/workspace-presentation.test.ts              b17528e6  b17528e6  30076d79  same
+apps/web/src/workspace-dialogs.test.ts                   c032901c  c032901c  2da47931  same
+apps/web/src/workspace-presentation-css.test.ts          269a4ff4  269a4ff4  61c55167  same
+------------------------------------------------------------------------------------------------
+
+15 entries: 14 byte-identical between the base and the main tip, 1 created by this unit, 0 moved by main.
+That is the whole claim the sentence needs: not that the five advances were harmless, but that none of them
+wrote a byte this witness reads. The nine files main did change under `apps/web/` are these:
+
+  apps/web/e2e/report-organizations-v26.mjs
+  apps/web/e2e/report-wizard-v26.mjs
+  apps/web/e2e/toolbar-rails-v26.mjs
+  apps/web/src/workspace-activity-details.test.ts
+  apps/web/src/workspace-activity-details.ts
+  apps/web/src/workspace-toolbar-config.ts
+  apps/web/src/workspace-toolbar-rails.test.ts
+  apps/web/src/workspace-toolbar-view.ts
+  apps/web/src/workspace-website-launch.test.ts
+
+None of the nine appears in the table above. #2760 moved `docs/` only, #2762 moved a `docs/qa/tools/` instrument
+and its own `tests/test_key_matrix_check.py`, and #2761 touched two report harnesses, the register, the boot
+contract and the census test - the last three of which this branch also edits, which is why the rebase resolved
+by keeping both sides' appended rows and both sides' allowlist entries rather than by reconciling a claim.
+
+The branch was rebased onto 71021ac1c in this window, so the booked head's tree is main's tip plus this branch's diff.
+The witness was taken on the booked head, not before it, so the read-set column above is the column the run
+executed; nothing here is carried by hope. If `main` advances once more before the squash, the certificate is
+re-tested rather than re-argued, and the test is this:
+
+  for f in <the fifteen paths above>; do git rev-parse <landing>:$f; done
+  must return the head column byte for byte; the reading is reported with the unit and is not written here
+  before it exists.
+
+The head this bundle is written on is the head the two CI runs executed, so the table's last column is the
+column the witnesses read. The commit that books the unit - the two register rows, matrix line 50, the
+`scenario-register-row-sync.mjs` name list and this directory - moves nothing under `apps/web/` or `tests/`:
+`git diff --name-only <booked head>..<booking commit> -- apps/web/ tests/` returns nothing at all, which is the
+same documentation-only class that carried ACT-008's #2757, and the reason a booking does not owe a walk. The
+landing check above is the one reading that cannot be taken before the merge exists, and it is reported with the
+unit rather than assumed here.
