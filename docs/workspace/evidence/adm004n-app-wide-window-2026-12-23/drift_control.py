@@ -33,8 +33,9 @@ assert len(head) == len(work), (len(head), len(work))
 hdr = head[0].split("\t")
 assert hdr[7] == "audit_evidence", hdr
 rows = [(a.split("\t"), b.split("\t")) for a, b in zip(head, work) if a != b]
-assert rows, ("no row of the working copy differs from HEAD:\'s - the builder has not been run over it, so "
-    "there is no drift to census (run build-help-coverage-matrix.mjs without --check first)")
+# A closed drift is a result, not a missing measurement. The first version of this instrument asserted rows were
+# non-empty because the state it was written for had 81 rows to census; rebase #15 landed main's own repairs under
+# them, so the generator now agrees with the committed file exactly and the honest print is a census of nothing.
 assert all(len(a) == len(b) == len(hdr) for a, b in rows)
 
 cols = sorted({i for a, b in rows for i in range(len(hdr)) if a[i] != b[i]})
@@ -48,11 +49,12 @@ topics = sum("adm004n" in b[7] for a, b in rows)
 anycol = sum(1 for a, b in rows if "adm004n" in ("\t".join(a + b)).lower())
 ev_rows = sum(1 for a, b in rows if a[7] != b[7])
 moved = [(a, b) for a, b in rows if a[8] != b[8] or a[9] != b[9]]
-(top_group, top_rows), = groups.most_common(1)
+(top_group, top_rows) = (groups.most_common(1)[0] if groups else (("no group", "no group"), 0))
 
 print(f"lines: {len(head)} committed, {len(work)} generated: header + {len(head) - 1} topic rows of {len(hdr)} columns")
 print(f"rows that differ: {len(rows)}")
-print(f"columns that differ: {cols} {[hdr[i] for i in cols]}")
+print(f"columns that differ: {cols} {[hdr[i] for i in cols]}"
+      + ("" if cols else " - the generated file is byte-identical to the committed one"))
 print(f"rows differing in the evidence column: {ev_rows} of {len(rows)}")
 print(f"rows also moving row_status or next_action: {len(moved)}")
 for a, b in moved:
@@ -63,7 +65,7 @@ for (ch, sec), n in groups.most_common():
     print(f"  group: {ch} / {sec}: {n} of {len(rows)}")
 print(f"largest group label: {top_group[0]} / {top_group[1]} ({top_rows} of {len(rows)})")
 print(f"merge requests the changed spans quote: {len(pr_count)} "
-      f"({', '.join(f'{p} {n}' for p, n in pr_count.most_common())})")
+      f"({', '.join(f'{p} {n}' for p, n in pr_count.most_common()) if pr_count else 'none'})")
 print(f"changed spans quoting {named} by name: {pr_count[named]} of {len(rows)}")
 print(f"changed spans citing apps/web/e2e/toolbar-rails-v26.mjs: {rails} of {len(rows)}")
 print(f"changed rows naming ADM-004n: {this_unit}; rows whose new span mentions adm004n: {topics}")
@@ -71,17 +73,28 @@ print(f"differing rows mentioning adm004n in any column: {anycol} of {len(rows)}
 print(f"buckets on this tree: " + ", ".join(
     f"{k} {sum(1 for l in work[1:] if l and l.split(chr(9))[6] == k)}"
     for k in ("AREA_REVIEWED", "AUDITED_ROW", "OUT_OF_SCOPE")))
-assert set(cols) <= {7, 8, 9} and 7 in cols, cols
+assert set(cols) <= {7, 8, 9} and (7 in cols or not rows), cols
 assert this_unit == 0 and topics == 0 and anycol == 0, (this_unit, topics, anycol)
 # the whole drift is bookkeeping: every differing row moves its evidence span, and a status may close on at
 # most one row, because a rollup that flips on several would mean the register and the matrix disagree
 assert ev_rows == len(rows) and len(moved) <= 1, (ev_rows, len(moved), len(rows))
 assert all(a[0] != "ADM-004n" for a, b in moved), moved
-assert all(p.startswith("#") for p in pr_count) and sum(pr_count.values()) >= pr_count[named] > 0, pr_count
-print("verdict: the drift is "
-      f"{', '.join(pr_count)} restamping spans under bookings written before they landed"
-      + (f", and {len(moved)} rollup row closing its status as those spans stopped being partial" if moved else "")
-      + "; this unit's row and topics are untouched by it")
+assert all(p.startswith("#") for p in pr_count) and (
+    sum(pr_count.values()) >= pr_count[named] > 0 if pr_count else not rows), pr_count
+tip = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip()
+if rows:
+    verdict = ("the drift is "
+               + ", ".join(pr_count) + " restamping spans under bookings written before they landed"
+               + (f", and {len(moved)} rollup row closing its status as those spans stopped being partial"
+                  if moved else "")
+               + "; this unit's row and topics are untouched by it")
+else:
+    # the closed case is stated as what was measured, on the tree it was measured on, so a later reader can re-take
+    # the census rather than trust this line
+    verdict = (f"no drift to census on this tree: the generator prints the committed matrix byte for byte over "
+               f"{len(head) - 1} topic rows, so whatever main's bookings owed the matrix was settled by the rebase "
+               f"that put this branch on {tip}; this unit's row and topics are untouched by it")
+print("verdict: " + verdict)
 check = subprocess.run(["node", "docs/qa/tools/v26-help-parity-audit/build-help-coverage-matrix.mjs", "--check"],
                        cwd=REPO, capture_output=True, text=True, encoding="utf-8")
 print(f"--check after the regeneration: exit {check.returncode}")

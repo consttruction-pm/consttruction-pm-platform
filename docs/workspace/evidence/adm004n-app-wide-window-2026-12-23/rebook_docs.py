@@ -87,7 +87,12 @@ def grab(pat: str, cast=str):
 
 f["drift_rows"] = grab(r"^rows that differ: (\d+)", int)
 f["drift_total"] = grab(r"header \+ (\d+) topic rows", int)
-f["drift_cols"] = grab(r"^columns that differ: \[[\d, ]+\] \[(.+)\]$")
+def grab_or(pat: str, default):
+    m = re.search(pat, drift_text, re.M)
+    return default if m is None else m.group(1)
+
+
+f["drift_cols"] = grab_or(r"^columns that differ: \[[\d, ]+\] \[(.+?)\]", "")
 f["drift_ev"] = grab(r"^rows differing in the evidence column: (\d+) of", int)
 f["drift_moved"] = grab(r"^rows also moving row_status or next_action: (\d+)", int)
 status_row = re.search(r'^  status row: (.+?): row_status "(.+?)" -> "(.+)"$', drift_text, re.M)
@@ -100,21 +105,47 @@ f["drift_status_detail"] = (
     f"`{status_row.group(3)}`" if status_row else "no row changing status"
 )
 f["drift_groups"] = grab(r"^differing rows belong to: (\d+) chapter/section groups", int)
-f["drift_top"] = grab(r"^largest group label: (.+?) \(\d+ of \d+\)$").strip()
+f["drift_top"] = grab_or(r"^largest group label: (.+?) \(\d+ of \d+\)$", "no group").strip()
 f["drift_top_rows"] = grab(r"^largest group label: .+? \((\d+) of \d+\)$", int)
 f["drift_prs"] = grab(r"^merge requests the changed spans quote: (\d+) ", int)
-f["drift_pr_list"] = grab(r"^merge requests the changed spans quote: \d+ \((.+)\)$")
+f["drift_pr_list"] = grab_or(r"^merge requests the changed spans quote: \d+ \((.+?)\)$", "none")
 f["drift_rails"] = grab(r"toolbar-rails-v26.mjs: (\d+) of", int)
 f["buckets"] = grab(r"^buckets on this tree: (.+)$").strip()
 f["topics"] = grab(r"matches its inputs: (\d+) Help topics", int)
 # the booked sentence says the drift belongs to other lines' bookings, which is only carried by the control's own
 # negative result: rows naming this unit must be zero in every column, and the only cells a differing row may
 # move are the three the generator owns - evidence span, rollup status, and the next action that follows it.
-assert 0 < f["drift_top_rows"] <= f["drift_rows"] < f["drift_total"], f
-assert names[0] == "audit_evidence" and set(names) <= {"audit_evidence", "row_status", "next_action"}, names
-assert f["drift_ev"] == f["drift_rows"] and f["drift_moved"] <= 1, f
-assert (f["drift_moved"] == 1) == bool(status_row), (f["drift_moved"], status_row)
-assert 0 <= f["drift_rails"] <= f["drift_rows"] and f["drift_prs"] >= 1, f
+# The drift clause reads one of two ways depending on whether the census found rows, so the invariants that only
+# mean something for a drift that exists are guarded by its own count rather than dropped.
+assert f["drift_rows"] < f["drift_total"], f
+if f["drift_rows"]:
+    assert 0 < f["drift_top_rows"] <= f["drift_rows"], f
+    assert names[0] == "audit_evidence" and set(names) <= {"audit_evidence", "row_status", "next_action"}, names
+    assert f["drift_ev"] == f["drift_rows"] and f["drift_moved"] <= 1, f
+    assert (f["drift_moved"] == 1) == bool(status_row), (f["drift_moved"], status_row)
+    assert 0 <= f["drift_rails"] <= f["drift_rows"] and f["drift_prs"] >= 1, f
+else:
+    assert f["drift_ev"] == f["drift_top_rows"] == f["drift_prs"] == f["drift_groups"] == 0, f
+    assert not status_row and "byte-identical to the committed one" in drift_text, f
+f["drift_clause"] = (
+    # `string.Template.substitute` expands one pass, so the clause interpolates its own figures here rather than
+    # leaving placeholder tokens that would survive into the booked sentence.
+    f"for drift this unit did not cause: {f['drift_rows']} of its {f['drift_total']} topic rows differ from what the "
+    f"generator prints on this tree, and every differing cell is bookkeeping: the moves sit in the "
+    f"{f['drift_col_span']} only, {f['drift_ev']} of {f['drift_rows']} rewrite their evidence span and "
+    f"{f['drift_moved_word']} also closes a rollup status ({f['drift_status_detail']}), spread over "
+    f"{f['drift_groups']} chapter/section groups whose largest is {f['drift_top']} at {f['drift_top_rows']} rows, and "
+    f"quoting {f['drift_prs']} merge requests ({f['drift_pr_list']}) whose source anchors moved under bookings "
+    f"written before this one landed. None of the differing rows names ADM-004n, which is the control's point: the "
+    f"repair is main's drift this branch carries rather than a claim this unit makes"
+    if f["drift_rows"] else
+    "for drift, and on the tree this row is booked on there is none left to carry: "
+    f"build-help-coverage-matrix.mjs regenerates the committed matrix byte for byte over {f['drift_total']} topic "
+    f"rows, so {f['drift_rows']} rows differ, no evidence span moves, and the census is a measurement of a closed "
+    "drift rather than "
+    "an assumption - the repairs other lines owed the matrix landed on main under this branch, and this unit's row "
+    "and topics sit outside the comparison because they were never the drift's author"
+)
 assert "0; rows whose new span mentions adm004n: 0" in drift_text, "the control does not clear this unit"
 
 # ---------------------------------------------------------------- register (11 columns, cells 5 and 9)
@@ -240,15 +271,7 @@ EVIDENCE_CELL = Template(
     "one that never remounted, which is why the observer now tallies every tab-carrying node it saw added and "
     "asserts the tally against the sequence it collapses. Gates taken with this booking: "
     "build-help-coverage-matrix.mjs --check on the booked tree, after the generated coverage matrix was regenerated "
-    "for drift this unit did not cause: $drift_rows of its $drift_total topic rows differ from what the generator "
-    "prints on this tree, and every differing cell is bookkeeping: the moves sit in the $drift_col_span only, "
-    "$drift_ev of $drift_rows rewrite their evidence span and $drift_moved_word also closes a rollup status "
-    "($drift_status_detail), spread over $drift_groups "
-    "chapter/section groups whose largest is $drift_top at $drift_top_rows rows, and quoting $drift_prs merge "
-    "requests ($drift_pr_list) whose source anchors moved under bookings written before this one landed. None of "
-    "the differing rows names ADM-004n, which is the control's point: the repair is main's drift this branch "
-    "carries rather than a claim this unit makes (drift_control.py and its log in $BUNDLE_REF; $topics Help topics: "
-    "$buckets). "
+    "$drift_clause (drift_control.py and its log in $BUNDLE_REF; $topics Help topics: $buckets). "
     "Plus tests/test_matrix_row_shape.py, tests/test_help_quote_pairing.py, "
     "tests/test_e2e_harness_register_census.py and tests/test_witness_ci_boot_contract.py, and the SC-30 "
     "citation census taken twice on this tree - the unit's four documentary files reverted to origin/main, then "

@@ -1,23 +1,16 @@
 lines: 975 committed, 975 generated: header + 974 topic rows of 10 columns
-rows that differ: 81
-columns that differ: [7, 8, 9] ['audit_evidence', 'row_status', 'next_action']
-rows differing in the evidence column: 81 of 81
-rows also moving row_status or next_action: 1
-  status row: 2 Getting Started / Working with Toolbars and Menus / Customize a toolbar icon: row_status "has partial rows" -> "all rows clean"
-    its next_action: "close the gap rows listed in audit_evidence (see the parity register)" -> "none - the named rows carry the verdict"
-differing rows belong to: 5 chapter/section groups
-  group: 2 Getting Started / Working with Toolbars and Menus: 35 of 81
-  group: 7 Customizing Activity Layouts / Gantt Chart: 27 of 81
-  group: 8 Tracking Projects / Project Gantt/Profile and Resource Analysis: 11 of 81
-  group: 5 Developing Projects / Linking Activities with Relationships: 4 of 81
-  group: 8 Tracking Projects / Project Bar Chart: 4 of 81
-largest group label: 2 Getting Started / Working with Toolbars and Menus (35 of 81)
-merge requests the changed spans quote: 4 (#2735 31, #2747 31, #2643 16, #2765 1)
-changed spans quoting #2735 by name: 31 of 81
-changed spans citing apps/web/e2e/toolbar-rails-v26.mjs: 32 of 81
+rows that differ: 0
+columns that differ: [] [] - the generated file is byte-identical to the committed one
+rows differing in the evidence column: 0 of 0
+rows also moving row_status or next_action: 0
+differing rows belong to: 0 chapter/section groups
+largest group label: no group / no group (0 of 0)
+merge requests the changed spans quote: 0 (none)
+changed spans quoting nothing by name: 0 of 0
+changed spans citing apps/web/e2e/toolbar-rails-v26.mjs: 0 of 0
 changed rows naming ADM-004n: 0; rows whose new span mentions adm004n: 0
-differing rows mentioning adm004n in any column: 0 of 81
+differing rows mentioning adm004n in any column: 0 of 0
 buckets on this tree: AREA_REVIEWED 655, AUDITED_ROW 255, OUT_OF_SCOPE 64
-verdict: the drift is #2735, #2747, #2765, #2643 restamping spans under bookings written before they landed, and 1 rollup row closing its status as those spans stopped being partial; this unit's row and topics are untouched by it
+verdict: no drift to census on this tree: the generator prints the committed matrix byte for byte over 974 topic rows, so whatever main's bookings owed the matrix was settled by the rebase that put this branch on 072c13c81; this unit's row and topics are untouched by it
 --check after the regeneration: exit 0
 coverage ledger matches its inputs: 974 Help topics.

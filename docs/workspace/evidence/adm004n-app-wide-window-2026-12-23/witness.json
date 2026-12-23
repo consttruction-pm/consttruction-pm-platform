@@ -1,9 +1,9 @@
 {
   "contract": "cubi-adm004n-application-wide-prefs-v26.v1",
-  "baseUrl": "http://127.0.0.1:34947",
-  "gitHead": "d2f45807c3d409d8dd626a9c5733bce3f9c81e04",
-  "testedCodeSha": "d2f45807c3d409d8dd626a9c5733bce3f9c81e04",
-  "capturedAt": "2026-12-23T12:09:32.826Z",
+  "baseUrl": "http://127.0.0.1:45485",
+  "gitHead": "3b5596bc7c65a0b7c4250b18a53fc1ca4fad8b1a",
+  "testedCodeSha": "3b5596bc7c65a0b7c4250b18a53fc1ca4fad8b1a",
+  "capturedAt": "2026-12-23T22:47:36.770Z",
   "row": "parity ledger 4/8/28 family - ADM-004m's residual: the organization's row had a served route and no window control, and no browser had shown a project inheriting it",
   "clauses": [
     "the organization's row is its own tab of the same dialog, it paints the eight printed General controls with the values the reserved route answered, and reading it writes nothing",
@@ -19,7 +19,7 @@
     {
       "id": "01",
       "name": "the organization's row is its own tab, and reading it writes nothing",
-      "at": "2026-12-23T12:09:38.596Z",
+      "at": "2026-12-23T22:47:42.981Z",
       "readTier": "defaults",
       "readRevision": 0,
       "readKeys": 32,
@@ -53,7 +53,7 @@
     {
       "id": "02",
       "name": "saving the organization's tab writes that row only, and the tab survives the rebuild it causes",
-      "at": "2026-12-23T12:09:43.677Z",
+      "at": "2026-12-23T22:47:48.522Z",
       "typed": "decimals 2 -> 0",
       "notices": [
         "Application-wide defaults saved."
@@ -88,7 +88,7 @@
     {
       "id": "03",
       "name": "a project with no row of its own reads the organization's numbers, and says so",
-      "at": "2026-12-23T12:09:45.245Z",
+      "at": "2026-12-23T22:47:50.235Z",
       "tier": "application",
       "valuesFrom": "the organization's row at revision 1",
       "ownGuard": 0,
@@ -113,7 +113,7 @@
     {
       "id": "04",
       "name": "a project that saves its own tab keeps it: own row beats the organization's",
-      "at": "2026-12-23T12:09:47.645Z",
+      "at": "2026-12-23T22:47:52.724Z",
       "typed": "project decimals 0 -> 1",
       "notices": [
         "Preferences saved."
@@ -133,7 +133,7 @@
     {
       "id": "05",
       "name": "a second administrator moves the row: the dialog conflicts, reloads, and saves on the guard it re-read",
-      "at": "2026-12-23T12:09:50.793Z",
+      "at": "2026-12-23T22:47:56.085Z",
       "outOfBand": "200 revision 2",
       "refusal": "Application-wide defaults were not saved (ADMIN_PREFERENCES_REVISION_CONFLICT)",
       "conflictsOnTheWire": 1,
@@ -152,7 +152,7 @@
     {
       "id": "06",
       "name": "one row, two printed halves: a viewer reads what the editor wrote and is refused on the write",
-      "at": "2026-12-23T12:09:52.494Z",
+      "at": "2026-12-23T22:47:58.305Z",
       "menuForViewer": {
         "trigger": false,
         "command": false
@@ -190,529 +190,529 @@
   "appWrites": [
     {
       "method": "PUT",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "02"
     },
     {
       "method": "PUT",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "05"
     },
     {
       "method": "PUT",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "05"
     },
     {
       "method": "PUT",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "05"
     },
     {
       "method": "PUT",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "06"
     }
   ],
   "appReads": [
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": null
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "01"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "04"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "04"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "05"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "05"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "05"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "05"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "05"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "05"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "scenario": "06"
     }
   ],
   "projectWrites": [
     {
       "method": "PUT",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "04"
     }
   ],
   "projectReads": [
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": null
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": null
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": null
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "01"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "01"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "02"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "03"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "03"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "03"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "04"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "04"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "04"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "04"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "04"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "04"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "04"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "05"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "05"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "05"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "05"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "05"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "05"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "05"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "05"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences",
       "scenario": "06"
     },
     {
       "method": "GET",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/preferences/exception-sites",
       "scenario": "06"
     }
   ],
   "sessionWrites": [
     {
       "method": "POST",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/open"
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/open"
     },
     {
       "method": "POST",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/open"
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/open"
     },
     {
       "method": "POST",
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/open"
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/open"
     }
   ],
   "otherWrites": [],
   "rawApiFailures": [
     {
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "status": 409,
       "scenario": "05"
     },
     {
-      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
       "status": 403,
       "scenario": "06"
     }
@@ -720,7 +720,7 @@
   "claimedApiFailures": [
     {
       "entry": {
-        "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+        "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
         "status": 409,
         "scenario": "05"
       },
@@ -729,7 +729,7 @@
     },
     {
       "entry": {
-        "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+        "url": "http://127.0.0.1:45485/api/projects/preview-rps-01/administration/application-preferences",
         "status": 403,
         "scenario": "06"
       },
@@ -747,5 +747,5 @@
   "status": "passed",
   "passed": 6,
   "failed": 0,
-  "finishedAt": "2026-12-23T12:09:55.707Z"
+  "finishedAt": "2026-12-23T22:48:01.518Z"
 }

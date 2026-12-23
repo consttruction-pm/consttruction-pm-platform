@@ -1,95 +1,15 @@
-[builder --check] exit=0 secs=0.6 sha=de3b6a10ab677597
+[builder --check] exit=0 secs=0.5 sha=de3b6a10ab677597
     coverage ledger matches its inputs: 974 Help topics.
-[tests/test_matrix_row_shape.py] exit=0 :: 7 passed in 1.58s
-[tests/test_help_quote_pairing.py] exit=0 :: 7 passed in 8.39s
-[tests/test_e2e_harness_register_census.py] exit=0 :: 31 passed in 18.16s
-[tests/test_witness_ci_boot_contract.py] exit=0 :: 4 passed in 3.60s
-[census-before-booking.txt] exit=0 secs=20.7 bytes=28927 :: scanned files 46 | cites 592 | markdown code-span mentions skipped 83
-[census-after-booking.txt] exit=0 secs=25.9 bytes=28927 :: scanned files 46 | cites 592 | markdown code-span mentions skipped 83
+[tests/test_matrix_row_shape.py] exit=0 :: 7 passed in 1.47s
+[tests/test_help_quote_pairing.py] exit=0 :: 7 passed in 6.23s
+[tests/test_e2e_harness_register_census.py] exit=0 :: 31 passed in 9.60s
+[tests/test_witness_ci_boot_contract.py] exit=0 :: 4 passed in 1.19s
+[census-before-booking.txt] exit=0 secs=9.1 bytes=28927 :: scanned files 46 | cites 592 | markdown code-span mentions skipped 83
+[census-after-booking.txt] exit=0 secs=13.8 bytes=28927 :: scanned files 46 | cites 592 | markdown code-span mentions skipped 83
 census before/after identical=True bytes=29155/29155
-[ledger census HEAD vs origin/main] exit=0 secs=3.1 sha=cdb8a1bba5135fd9
+[ledger census HEAD vs origin/main] exit=0 secs=1.0 sha=cdb8a1bba5135fd9
     HEAD bytes=283424 sha=a49f3038ee1754c7 rows=192 verdict_col=4 :: DOCUMENTED_DIVERGENCE=2 GAP=44 MATCH=56 PARTIAL=90
     origin/main bytes=283424 sha=a49f3038ee1754c7 rows=192 verdict_col=4 :: DOCUMENTED_DIVERGENCE=2 GAP=44 MATCH=56 PARTIAL=90
     bucket delta (base -> head): {}
 git status after the documentary gates:
- M docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/ledgercensus.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/audit_anchors.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/build_final.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/bundle.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/count_marks.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/docs_final.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/drift_control.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/drift_control.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/fetch_ci.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/final_pass.sh
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/fix2_provenance.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/fix_cites.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/fix_five.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/fix_harness_cites.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/fix_patch_provenance.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/gap_read.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/header_final.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/header_walk.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/legs_final.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/legs_head.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/legs_run28.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/legs_run30.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/marks-census.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/move_backend.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/move_cites.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/mutate_dialog.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/pass10.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/patch_booking.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/patch_bundle_ci.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/patch_bundle_pass.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/patch_drift_docs.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/patch_legs_provenance.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/patch_prbody.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/patch_provenance.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/patch_verify_claims.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/persona_probe.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/plants_final.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/plants_run26.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/plants_run30.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/pr_body.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/preview_ci51328166350.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/read_marks.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/rebook_docs.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/rebook_facts.json
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/rebook_facts.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/rebook_facts.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/resolve_adm.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/resolve_top.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/resolve_union.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/selectors_final.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/selectors_run28.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/selectors_run30.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/sync_anchors.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/sync_anchors3.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/sync_docs.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/typecheck_final.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/typecheck_run28.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/typecheck_run30.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/verify_bundle.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/verify_head_claims.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/view_currency_probe.py
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/witness_ci51310474236.json
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/witness_ci51310474236.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/witness_ci51320608687.json
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/witness_ci51320608687.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/witness_ci51328166350.json
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/witness_ci51328166350.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/witness_final.json
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/witness_final.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/witness_run17.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/witness_run20.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/witness_run24.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/witness_run25.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/witness_run26.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/witness_run27.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/witness_run28.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/witness_run29.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/witness_run30.log
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/witness_run31.json
-?? docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/witness_run31.log
 

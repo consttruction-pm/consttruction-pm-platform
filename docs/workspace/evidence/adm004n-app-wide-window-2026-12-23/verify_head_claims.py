@@ -100,9 +100,12 @@ def main() -> int:
     # blobs beside the sentence that claims them, the register row names the head and the witness it books, and
     # the decision entries name bundle transcripts only - a head sha there is what a rebase rewrites out, which
     # is the mistake `fb264fcfc` recorded once already.
+    # the register's evidence cell is not hand-written prose: `scenario-register-row-sync.mjs --apply` rewrites it to
+    # the lane stamp every other CI row in the file carries, so asking it for a transcript filename makes the gate
+    # fail the moment the row becomes more authoritative. The stamp is the stronger claim, so ask for that instead.
     NEEDS = {
         "v26-window-traceability-and-acceptance-matrix.md": list(quoted) + ["head", "witness", "run"],
-        "CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv": ["head", "witness", "run"],
+        "CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv": ["head", "stamp", "run"],
         "CUBI_V26_HELP_DECISION_REGISTER.md": ["bundle"],
     }
     witness = json.loads((OUT / 'rebook_facts.json').read_text(encoding='utf-8'))
@@ -112,6 +115,11 @@ def main() -> int:
                 assert walked[:9] in body or walked in body, (name, "walked head not named")
             elif want == "witness":
                 assert witness["booked_log"] in body, (name, witness["booked_log"])
+            elif want == "stamp":
+                lane = "github-actions run " + str(witness["booked_ci"])
+                assert lane in body, (name, lane)
+                assert "(line5-browser-witness)" in body, (name, "the stamp must name the lane")
+                assert "CI stamp pending" not in body, (name, "the row is stamped; the placeholder must be gone")
             elif want == "run":
                 assert witness.get("booked_ci", witness["ci_run"]) in body, (name, "run not named")
             elif want == "bundle":

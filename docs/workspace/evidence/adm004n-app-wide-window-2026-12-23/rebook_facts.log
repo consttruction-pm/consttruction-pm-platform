@@ -1,21 +1,22 @@
-candidate refused (head ae7d81b07): 48 file(s) under apps/web/ differ from HEAD: apps/web/e2e/activity-gantt-overlays-v26.mjs, apps/web/e2e/adm004n-application-wide-prefs-v26.mjs, apps/web/e2e/gantt-bar-endpoint-patterns-v26.mjs, apps/web/e2e/preview-e2e.mjs
-candidate refused (head ae7d81b07): 48 file(s) under apps/web/ differ from HEAD: apps/web/e2e/activity-gantt-overlays-v26.mjs, apps/web/e2e/adm004n-application-wide-prefs-v26.mjs, apps/web/e2e/gantt-bar-endpoint-patterns-v26.mjs, apps/web/e2e/preview-e2e.mjs
-candidate refused (head 116c56c39): 3 file(s) under apps/web/ differ from HEAD: apps/web/e2e/activity-gantt-overlays-v26.mjs, apps/web/e2e/adm004n-application-wide-prefs-v26.mjs, apps/web/e2e/remote-exchange-v26.mjs
-candidate refused (head 268094f02): 2 file(s) under apps/web/ differ from HEAD: apps/web/e2e/adm004n-application-wide-prefs-v26.mjs, apps/web/e2e/remote-exchange-v26.mjs
-candidate (the Actions witness of run 51328166350): head d2f45807c at 2026-12-23T12:09:32.826Z, 0 file(s) under apps/web/ differ from HEAD [witness_ci51328166350.json]
-booking witness: the Actions witness of run 51328166350, artifact witness_ci51328166350.json, transcript witness_ci51328166350.log
+candidate refused (head ae7d81b07): 49 file(s) under apps/web/ differ from HEAD: apps/web/e2e/activity-gantt-overlays-v26.mjs, apps/web/e2e/activity-wbs-band-v26.mjs, apps/web/e2e/adm004n-application-wide-prefs-v26.mjs, apps/web/e2e/gantt-bar-endpoint-patterns-v26.mjs
+candidate refused (head ae7d81b07): 49 file(s) under apps/web/ differ from HEAD: apps/web/e2e/activity-gantt-overlays-v26.mjs, apps/web/e2e/activity-wbs-band-v26.mjs, apps/web/e2e/adm004n-application-wide-prefs-v26.mjs, apps/web/e2e/gantt-bar-endpoint-patterns-v26.mjs
+candidate refused (head 116c56c39): 5 file(s) under apps/web/ differ from HEAD: apps/web/e2e/activity-gantt-overlays-v26.mjs, apps/web/e2e/activity-wbs-band-v26.mjs, apps/web/e2e/adm004n-application-wide-prefs-v26.mjs, apps/web/e2e/remote-exchange-v26.mjs
+candidate refused (head 268094f02): 4 file(s) under apps/web/ differ from HEAD: apps/web/e2e/activity-wbs-band-v26.mjs, apps/web/e2e/adm004n-application-wide-prefs-v26.mjs, apps/web/e2e/remote-exchange-v26.mjs, apps/web/vercel.json
+candidate refused (head d2f45807c): 3 file(s) under apps/web/ differ from HEAD: apps/web/e2e/activity-wbs-band-v26.mjs, apps/web/e2e/adm004n-application-wide-prefs-v26.mjs, apps/web/vercel.json
+candidate (the Actions witness of run 51456460075): head 3b5596bc7 at 2026-12-23T22:47:36.770Z, 0 file(s) under apps/web/ differ from HEAD [witness_ci51456460075.json]
+booking witness: the Actions witness of run 51456460075, artifact witness_ci51456460075.json, transcript witness_ci51456460075.log
 the walked head is an ancestor of HEAD: True
 product blobs identical at the walked head and at HEAD: 9acea11ee 09190149c 1b41f884b
 test(e2e): keep ADM-004n's harness header on figures a rerun cannot move books the pair move: the pass it replaced recorded 6 paints, 3 marks and no gap read -> recorded 2 tab-carrying paints collapsing to 1 mark
 legs/selectors measured at 3cab9f6da; plants/typecheck byte-identical to the copies taken at ae7d81b07, a head this branch no longer carries, on three product blobs HEAD still carries; typecheck clean with 4 identical earlier transcripts
 ledger at HEAD: blob c99a2a8a2, 192 scored rows, buckets GAP 44, PARTIAL 90, MATCH 56, DOCUMENTED_DIVERGENCE 2; Defining Administrative Preferences is rows 3-11 and 26-30: 3, 5-11 and 26-30 MATCH, 4 PARTIAL
 this unit's commits touching the ledger: none; D-720 booked GAP 44, PARTIAL 91, MATCH 56, DOCUMENTED_DIVERGENCE 1 of 192, moved since: {'PARTIAL': (91, 90), 'DOCUMENTED_DIVERGENCE': (1, 2)}; last writer of the file: f2e15cac3 CB-63c: row 186 moves on artifact 51287311747, not on the local suites (#2765 follow-up) (#2770)
-`read_marks.py` prints the pair the header used to quote straight out of the artifacts that hold it: the booked witness `witness_ci51328166350.json` (head d2f45807c) recorded 6 paints, 3 marks and 0 gap reads where `witness_final.json` (head ae7d81b07) recorded 2 paints, 1 mark and 1 gap read, on identical source blobs and on harness bytes that are equal once their comments are stripped - so one instrument on one product gave two answers, which is the shape of the sentence `test(e2e): keep ADM-004n's harness header on figures a rerun cannot move` had to take out of the file
+`read_marks.py` prints the pair the header used to quote straight out of the artifacts that hold it: the booked witness `witness_ci51456460075.json` (head 3b5596bc7) recorded 6 paints, 3 marks and 0 gap reads where `witness_final.json` (head ae7d81b07) recorded 2 paints, 1 mark and 1 gap read, on identical source blobs and on harness bytes that are equal once their comments are stripped - so one instrument on one product gave two answers, which is the shape of the sentence `test(e2e): keep ADM-004n's harness header on figures a rerun cannot move` had to take out of the file
 {
-  "head": "d2f45807c3d409d8dd626a9c5733bce3f9c81e04",
-  "short": "d2f45807c",
-  "tested": "d2f45807c",
-  "base": "855ed2fdd",
+  "head": "3b5596bc7c65a0b7c4250b18a53fc1ca4fad8b1a",
+  "short": "3b5596bc7",
+  "tested": "3b5596bc7",
+  "base": "2e843876b",
   "roles": {
     "dto": "feat(web): the Admin Preferences client learns which row answered",
     "dialog": "feat(web): the Admin Preferences dialog reaches the organization's row (ADM-004n)",
@@ -35,18 +36,18 @@ this unit's commits touching the ledger: none; D-720 booked GAP 44, PARTIAL 91, 
     "marks_reporter": "test(e2e): name the instrument that prints ADM-004n's marks"
   },
   "src_commits": 13,
-  "prose_commits": 3,
-  "prose_shas": "988a99cce, 2ebe6b256, 9a87a24c3",
-  "comment_commits": 6,
-  "harness_walked": "b0d0fdc40",
-  "harness_head": "b0d0fdc40",
+  "prose_commits": 6,
+  "prose_shas": "ab1550eff, 0f05ce96d, 47c67927a, ed55341cf, 036d1518e, 3b5596bc7",
+  "comment_commits": 7,
+  "harness_walked": "6e87cde8d",
+  "harness_head": "6e87cde8d",
   "web_gap": [],
-  "booked_from": "the Actions witness of run 51328166350",
-  "booked_artifact": "witness_ci51328166350.json",
-  "booked_log": "witness_ci51328166350.log",
-  "booked_ci": "51328166350",
-  "booked_run_url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51328166350",
-  "phrase_after_walk": "the merged head differing from d2f45807c only in documentary files",
+  "booked_from": "the Actions witness of run 51456460075",
+  "booked_artifact": "witness_ci51456460075.json",
+  "booked_log": "witness_ci51456460075.log",
+  "booked_ci": "51456460075",
+  "booked_run_url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51456460075",
+  "phrase_after_walk": "the merged head differing from 3b5596bc7 only in documentary files",
   "blobs": {
     "main.ts": "9acea11ee",
     "workspace-administration.ts": "09190149c",
@@ -135,7 +136,7 @@ this unit's commits touching the ledger: none; D-720 booked GAP 44, PARTIAL 91, 
   "passed": 6,
   "failed": 0,
   "register_rows": 135,
-  "matrix_rows": 266,
+  "matrix_rows": 267,
   "ledger_buckets": "GAP 44, PARTIAL 90, MATCH 56, DOCUMENTED_DIVERGENCE 2",
   "ledger_rows": 192,
   "ledger_prior": "GAP 44, PARTIAL 91, MATCH 56, DOCUMENTED_DIVERGENCE 1",
@@ -149,33 +150,33 @@ this unit's commits touching the ledger: none; D-720 booked GAP 44, PARTIAL 91, 
   "ledger_section": "Defining Administrative Preferences",
   "ledger_blob": "c99a2a8a2",
   "matrix_top": "| 2026-12-23 | ADM-004n (the Administration window reaches the organiz",
-  "started": "2026-12-23T12:09:32.826Z",
-  "finished": "2026-12-23T12:09:55.707Z",
+  "started": "2026-12-23T22:47:36.770Z",
+  "finished": "2026-12-23T22:48:01.518Z",
   "gap_runs": "`run 26`, `run 27`, `run 29`, `run 31`",
   "gap_runs_word": 4,
-  "gap_census": "{\"ci run 51310474236\": 0, \"ci run 51320608687\": 0, \"ci run 51328166350\": 0, \"run 26\": 1, \"run 27\": 1, \"run 28\": 0, \"run 29\": 1, \"run 30\": 0, \"run 31\": 1}",
-  "gap_listing": "run 26 read 1, run 27 read 1, run 28 read 0, run 29 read 1, run 30 read 0, run 31 read 1, ci run 51310474236 read 0, ci run 51320608687 read 0, ci run 51328166350 read 0",
-  "phrase_gapcensus": "run 26 read 1, run 27 read 1, run 28 read 0, run 29 read 1, run 30 read 0, run 31 read 1, ci run 51310474236 read 0, ci run 51320608687 read 0 and ci run 51328166350 read 0: 2 distinct values for one line the same harness prints, which is what keeps a tally of that line out of the header it ships in",
+  "gap_census": "{\"ci run 51310474236\": 0, \"ci run 51320608687\": 0, \"ci run 51328166350\": 0, \"ci run 51456460075\": 0, \"run 26\": 1, \"run 27\": 1, \"run 28\": 0, \"run 29\": 1, \"run 30\": 0, \"run 31\": 1}",
+  "gap_listing": "run 26 read 1, run 27 read 1, run 28 read 0, run 29 read 1, run 30 read 0, run 31 read 1, ci run 51310474236 read 0, ci run 51320608687 read 0, ci run 51328166350 read 0, ci run 51456460075 read 0",
+  "phrase_gapcensus": "run 26 read 1, run 27 read 1, run 28 read 0, run 29 read 1, run 30 read 0, run 31 read 1, ci run 51310474236 read 0, ci run 51320608687 read 0, ci run 51328166350 read 0 and ci run 51456460075 read 0: 2 distinct values for one line the same harness prints, which is what keeps a tally of that line out of the header it ships in",
   "gap_distinct": 2,
-  "gap_transcripts": 9,
-  "gap_local_listing": "run 26 read 1, run 27 read 1, run 28 read 0, run 29 read 1, run 30 read 0, run 31 read 1, ci run 51310474236 read 0, ci run 51320608687 read 0 and ci run 51328166350 read 0",
-  "gap_local_runs": 9,
+  "gap_transcripts": 10,
+  "gap_local_listing": "run 26 read 1, run 27 read 1, run 28 read 0, run 29 read 1, run 30 read 0, run 31 read 1, ci run 51310474236 read 0, ci run 51320608687 read 0, ci run 51328166350 read 0 and ci run 51456460075 read 0",
+  "gap_local_runs": 10,
   "walk_blobs": {
     "main.ts": "9acea11ee",
     "workspace-administration.ts": "09190149c",
     "workspace-administration.test.ts": "1b41f884b"
   },
   "pair_commit": "test(e2e): keep ADM-004n's harness header on figures a rerun cannot move",
-  "ci_run": "51328166350",
-  "ci_head": "d2f45807c",
-  "booked_head": "d2f45807c",
+  "ci_run": "51456460075",
+  "ci_head": "3b5596bc7",
+  "booked_head": "3b5596bc7",
   "other_artifact": "witness_final.json",
   "other_head": "ae7d81b07",
   "booked_is_ci": true,
   "pair_before": "2 paints, 1 mark and 1 gap read",
   "pair_now": "6 paints, 3 marks and 0 gap reads",
   "phrase_src": "the three product blobs at the head the walk served are byte-identical to the three this tree carries (9acea11ee 09190149c 1b41f884b), so the booked pass measured this branch's code",
-  "phrase_pairmove": "`read_marks.py` prints the pair the header used to quote straight out of the artifacts that hold it: the booked witness `witness_ci51328166350.json` (head d2f45807c) recorded 6 paints, 3 marks and 0 gap reads where `witness_final.json` (head ae7d81b07) recorded 2 paints, 1 mark and 1 gap read, on identical source blobs and on harness bytes that are equal once their comments are stripped - so one instrument on one product gave two answers, which is the shape of the sentence `test(e2e): keep ADM-004n's harness header on figures a rerun cannot move` had to take out of the file",
+  "phrase_pairmove": "`read_marks.py` prints the pair the header used to quote straight out of the artifacts that hold it: the booked witness `witness_ci51456460075.json` (head 3b5596bc7) recorded 6 paints, 3 marks and 0 gap reads where `witness_final.json` (head ae7d81b07) recorded 2 paints, 1 mark and 1 gap read, on identical source blobs and on harness bytes that are equal once their comments are stripped - so one instrument on one product gave two answers, which is the shape of the sentence `test(e2e): keep ADM-004n's harness header on figures a rerun cannot move` had to take out of the file",
   "marks": 3,
   "paints_after_save": 6,
   "phrase_gap": "the settled read having been needed on 4 of the earlier runs and not at all on this one",

@@ -61,12 +61,17 @@ KEEP = [
     "witness_ci51310474236.json", "witness_ci51310474236.log",
     "witness_ci51320608687.json", "witness_ci51320608687.log",
     "witness_ci51328166350.json", "witness_ci51328166350.log", "preview_ci51328166350.log",
+    # the witness rebase #15 forced: the head run 51328166350 served had been rewritten out of the branch, and main
+    # had moved apps/web/vercel.json and a sibling harness above it, neither of which a booking may ride on
+    "witness_ci51456460075.json", "witness_ci51456460075.log", "preview_ci51456460075.log", "rebase15.log",
     "legs_head.log", "fetch_ci.py", "rebook_facts.log",
     # instruments that each edited one this bundle already ships, so the restamp chain is re-runnable rather than
     # remembered: the booking move, the provenance rule, the drift columns, the PR text, the two verifiers
     "patch_booking.py", "patch_provenance.py", "fix_patch_provenance.py", "fix2_provenance.py",
     "patch_prbody.py", "patch_prbody2.py", "patch_drift.py", "patch_drift_docs.py", "patch_header_walk.py",
-    "patch_stdout.py", "patch_legs_provenance.py", "patch_verify_claims.py", "patch_bundle_extras.py",
+    "patch_stdout.py", "patch_legs_provenance.py", "patch_verify_claims.py", "patch_booked_cell.py",
+    "patch_bundle_extras.py", "patch_bundle_stamp.py", "patch_bundle_r15.py", "patch_drift_closed.py",
+    "stamp_row.py", "resolve15.py", "resolve15_1.py",
     # the anchor audit's own print, and the rebase that moved every number the row had to re-measure
     "audit_anchors.log", "rebase14.log",
     "docs-final.log", "ledgercensus.log", "census-before-booking.txt", "census-after-booking.txt",
@@ -105,7 +110,7 @@ NOT_KEPT = [
      "archives of the pass taken at the head rebase #14 rewrote out of the branch: the `*_final.log` files the row "
      "cites are those same bytes under their working name, an identity `rebook_facts.py` reads rather than remembers, "
      "which is why the row names the transcript and not the sha"),
-    (r"(builder_final|header_walk|rebook_docs|verify_head_claims)\.log",
+    (r"(builder_final|header_walk|rebook_docs|verify_head_claims|verify_bundle)\.log",
      "stdout of an instrument this bundle ships: the file each one wrote is the measurement, and this is a copy of "
      "its print"),
     (r"(matrix|coverage_md)_head_\w+\.(tsv|md)",
@@ -118,6 +123,12 @@ NOT_KEPT = [
     (r"(bundle|pr_body_check|docs-final-stdout)\.log",
      "stdout of an instrument this bundle ships: the file each one wrote is the record (`bundle.py` writes the "
      "README and `digests.txt`, `pr_body.py` writes the PR text, `docs_final.py` writes `docs-final.log`)"),
+    (r"(register_before_stamp|census_before_run15)\.tsv",
+     "the snapshot the stamped row was diffed against, kept so the three cells row-sync moved can be read back; the "
+     "stamped row itself is tracked and digested"),
+    (r"PARK\.md",
+     "the park note the session left when the owner paused the line; it records where work stopped, not what the "
+     "unit measured"),
     (r"rollup_sample\.log",
      "the raw runner log of the suite rollup pass, kept in the scratch directory for the run: its counts are booked "
      "in the register row and the per-suite prints, and a megabyte and a half of runner chatter is not evidence"),
@@ -224,6 +235,13 @@ measurement rather than a narrative of it:
   section-marker replacement in each file's CRLF, re-runnable, refusing to leave any token of its own stale list
   inside this unit's row. The section markers matter: an exact-string restamp can only ever match the head it was
   written at, and main landed under this branch repeatedly while the row was being booked.
+  The register's evidence cell is the one booked place this unit does not own: once the witness run existed,
+  `scenario-register-row-sync.mjs --apply` re-scored the row from `witness_ci51328166350.json` and rewrote that cell
+  to `github-actions run {f['booked_ci']} (line5-browser-witness)` with root_cause `verified-ci-witness`, which is
+  what every other CI-stamped row in the file reads. `verify_head_claims.py` was asking the cell for a transcript
+  filename, so `patch_booked_cell.py` re-points that one question at the stamp the tool writes - a stronger claim
+  than a filename - while the matrix row and the harness header keep naming `{f['booked_log']}` and
+  `{f['booked_artifact']}` where prose is hand-written.
 - `fix_cites.py`, `header_final.py`, `header_walk.py` and `fix_harness_cites.py` are four prose repairs the rebases
   and a citation census forced. The first re-attributes the Help
   claim this unit's own booking had overstated: printed p. 5 of 49 names three of the dialog's eight General
@@ -257,6 +275,9 @@ measurement rather than a narrative of it:
   points at, which is the only check that catches a citation whose file moved underneath it. `sync_anchors3.py` additionally reads each
   old number at the old head before it replaces it, because the instrument that only proves a line exists let a
   `workspace-view.ts` anchor stand for a `main.ts` fact.
+- `rebase15.log` is the same record for the rebase that moved the booking again: main took #2778 and #2780 while
+  the PR sat open, the same matrix row collided at five stops, and `resolve15.py` took each one by union so neither
+  this unit's restamp nor line 2's row was deleted by a paste. It is also why the fourth witness run exists.
 - `rebase14.log` is that rebase's own transcript: which files collided at each of the four stops, and which
   resolver was called for each. The booking crossed fourteen rebases, so the record of a stop where main's restamp
   and this unit's row met in one hunk is evidence rather than recollection.
@@ -280,13 +301,7 @@ measurement rather than a narrative of it:
   header cited the patcher as the reporter, which is a citation no reviewer could follow, and the header's own rule
   (no run-dependent figure in a tracked comment) needed the reporter to exist before the figure could be left to the
   artifact.
-- `drift_control.py` with its transcript is the negative control on the coverage gate: {drift['rows']} of
-  {drift['total']} generated rows differ from what the commit carried, every one of them moving its evidence
-  span in the {drift['col_span']} column{drift['status_clause']}, and spread over {drift['chapters']} chapter/section groups — the largest is {drift['chapter_label']} at
-  {drift['top_rows']} rows — whose changed spans cite {drift['prs']} merge requests ({drift['pr_list']}),
-  {drift['named']} of them quoting {drift['pr']} by name, and none of them naming ADM-004n: the staleness the
-  regeneration repairs is main's, and this is the record that says so rather than a silent rewrite of a generated
-  file.
+- {drift['bullet']}
 - `witness_run17.log` and `witness_run20.log` are the earliest walks kept, and each is kept because it is a red.
   Run 17 is the one that caught the sampler's first blindness — `the save remounted the window without the observer
   seeing a single mount` — which is why the harness counts added nodes with a MutationObserver instead of polling.
@@ -312,7 +327,7 @@ measurement rather than a narrative of it:
   flattens it depending on how the run packed the archive, the transcript lands beside the harness
   directory rather than inside it, and the script copies the pair into the scratch directory under the names
   `rebook_facts.py` looks for, prints what each one claims, and refuses a run whose `gitHead` is not the commit it
-  says it served. Three such witnesses ship here, one per head this unit's booking moved across, with the preview
+  says it served. Four such witnesses ship here, one per head this unit's booking moved across, with the preview
   request log of the booked one.
 - `docs_final.py` with `docs-final.log` runs the documentary gates in order — builder `--check`, the four pytest
   legs, the SC-30 citation census taken twice on this tree, the ledger census read out of both heads — and
@@ -380,33 +395,62 @@ def drift_facts() -> dict:
         assert m, pat
         return cast(m.group(1))
 
+    def grab_or(pat: str, default):
+        # a closed census prints the same lines with zeroes and no merge-request token, so the reads that only mean
+        # something for a drift that exists come back as their empty value here and are checked as such below
+        m = re.search(pat, text, re.M)
+        return default if m is None else m.group(1)
+
     out = {
         "rows": grab(r"^rows that differ: (\d+)", int),
         "total": grab(r"header \+ (\d+) topic rows", int),
-        "named": grab(r"changed spans quoting #\d+ by name: (\d+) of", int),
-        "pr": grab(r"changed spans quoting (#\d+) by name"),
+        "named": grab_or(r"changed spans quoting #\d+ by name: (\d+) of", 0),
+        "pr": grab_or(r"changed spans quoting (#\d+) by name", "nothing"),
         "chapters": grab(r"^differing rows belong to: (\d+) chapter/section groups", int),
-        "chapter_label": grab(r"^largest group label: (.+?) \(\d+ of \d+\)$").strip(),
-        "top_rows": grab(r"^largest group label: .+? \((\d+) of \d+\)$", int),
+        "chapter_label": grab_or(r"^largest group label: (.+?) \(\d+ of \d+\)$", "no group").strip(),
+        "top_rows": grab_or(r"^largest group label: .+? \((\d+) of \d+\)$", 0),
         "prs": grab(r"^merge requests the changed spans quote: (\d+) ", int),
-        "pr_list": grab(r"^merge requests the changed spans quote: \d+ \((.+)\)$"),
+        "pr_list": grab_or(r"^merge requests the changed spans quote: \d+ \((.+?)\)$", "none"),
         "rails": grab(r"toolbar-rails-v26.mjs: (\d+) of", int),
         "ev": grab(r"^rows differing in the evidence column: (\d+) of", int),
         "moved": grab(r"^rows also moving row_status or next_action: (\d+)", int),
-        "cols": grab(r"^columns that differ: \[[\d, ]+\] \[(.+)\]$"),
+        "cols": grab_or(r"^columns that differ: \[[\d, ]+\] \[(.+?)\]", ""),
     }
-    names = [s.strip().strip("'") for s in out["cols"].split(",")]
-    out["col_span"] = (f"`{names[0]}`" if len(names) == 1 else
+    out["top_rows"] = int(out["top_rows"])
+    names = [s.strip().strip("'") for s in out["cols"].split(",") if s.strip()]
+    # with no differing rows there is no column list to read, and a sentence must not index an empty one
+    out["col_span"] = ("no column" if not names else f"`{names[0]}`" if len(names) == 1 else
                        ", ".join(f"`{n}`" for n in names[:-1]) + f" and `{names[-1]}`")
     row = re.search(r'^  status row: (.+?): row_status "(.+?)" -> "(.+)"$', text, re.M)
     out["status_clause"] = (
         f", {out['moved']} of them also closing a rollup status (`{row.group(2)}` -> `{row.group(3)}` on "
         f"`{row.group(1).rsplit(' / ', 1)[-1]}`)" if row else "")
-    assert out["rows"] and out["rows"] <= out["total"], out
-    assert names[0] == "audit_evidence" and set(names) <= {"audit_evidence", "row_status", "next_action"}, names
-    assert out["ev"] == out["rows"] and out["moved"] <= 1 and bool(row) == (out["moved"] == 1), out
-    assert out["chapters"] >= 1 and 0 < out["top_rows"] <= out["rows"], out
-    assert out["named"] <= out["rows"] and out["prs"] >= 1 and out["rails"] <= out["rows"], out
+    if out["rows"]:
+        assert out["rows"] <= out["total"], out
+        assert names and names[0] == "audit_evidence", names
+        assert set(names) <= {"audit_evidence", "row_status", "next_action"}, names
+        assert out["ev"] == out["rows"] and out["moved"] <= 1 and bool(row) == (out["moved"] == 1), out
+        assert out["chapters"] >= 1 and 0 < out["top_rows"] <= out["rows"], out
+        assert out["named"] <= out["rows"] and out["prs"] >= 1 and out["rails"] <= out["rows"], out
+        out["bullet"] = (
+            f"`drift_control.py` with its transcript is the negative control on the coverage gate: {out['rows']} of "
+            f"{out['total']} generated rows differ from what the commit carried, every one of them moving its "
+            f"evidence span in the {out['col_span']} column{out['status_clause']}, and spread over "
+            f"{out['chapters']} chapter/section groups - the largest is {out['chapter_label']} at "
+            f"{out['top_rows']} rows - whose changed spans cite {out['prs']} merge requests ({out['pr_list']}), "
+            f"{out['named']} of them quoting {out['pr']} by name, and none of them naming ADM-004n: the staleness "
+            f"the regeneration repairs is main's, and this is the record that says so rather than a silent rewrite "
+            f"of a generated file.")
+    else:
+        assert out["ev"] == out["moved"] == out["top_rows"] == out["prs"] == out["chapters"] == 0, out
+        assert not names and not row and "byte-identical to the committed one" in text, out
+        out["bullet"] = (
+            f"`drift_control.py` with its transcript reads the coverage gate closed on the tree this row is booked "
+            f"on: regenerating the matrix over it differs from the committed file in {out['rows']} of "
+            f"{out['total']} topic rows, so no evidence span moves and no rollup status changes. The drift this "
+            f"branch used to carry was main's restamping of spans under bookings written before its merges landed; "
+            f"rebase #15 put this branch on the tip that carries those repairs, and the census is the measurement "
+            f"that says so rather than this prose. `build-help-coverage-matrix.mjs --check` exits 0 on the same tree.")
     return out
 
 
