@@ -65,6 +65,13 @@ cpSync(join(root, "styles.css"), join(output, "styles.css"));
 cpSync(join(root, "enterprise.html"), join(output, "enterprise.html"));
 cpSync(join(root, "ai-workbench.html"), join(output, "ai-workbench.html"));
 cpSync(join(root, "ai-workbench.css"), join(output, "ai-workbench.css"));
+// The visual-identity environments ship their design assets statically: the
+// stylesheets, modules, fonts and token file below /identity are plain files of
+// one document family. The document itself (identity.html) is deliberately not
+// copied here — it is staged into the runtime webroot and served by the
+// session-gated function, so no static file can answer /identity and bypass the
+// authentication boundary.
+cpSync(join(root, "identity"), join(output, "identity"), { recursive: true, force: true });
 // The source documents use the flat /dist/<entry>.bundle.js address that the
 // runtime and Vercel rewrites provide. A static Pages artifact has no rewrite,
 // so point the two isolated applications at the emitted build path.

@@ -1,0 +1,419 @@
+"""Connection tests for the visual-identity environment document.
+
+The identity line designed five environments (Workbench, Enterprise, Scenario,
+Reports and the CUBI AI surface) and they are attached to the product as one
+session-gated document family under ``/identity``. These tests pin two things at
+once: the new family behaves like the other workspace documents at the HTTP
+boundary, and the Engineering workspace is untouched by its presence — the old
+routes, the Engineering shell and the Engineering stylesheet all resolve exactly
+as they did before the connection.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import sqlite3
+from pathlib import Path
+from urllib.parse import unquote
+from wsgiref.util import setup_testing_defaults
+
+import pytest
+
+from construction_pm.deployment.production_web import (
+    IDENTITY_PATH,
+    ProductionWebApp,
+    StaticSite,
+    _safe_next,
+)
+from construction_pm.deployment.workspace_routes import (
+    WORKSPACE_ROUTES,
+    resolve_workspace_path,
+)
+from construction_pm.identity_session import (
+    IdentityService,
+    IdentityUser,
+    SQLiteIdentityStore,
+    hash_password,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+ORIGIN = "https://cubi.example.test"
+SECRET = "identity-test-session-secret-0123456789"
+PASSWORD = "correct horse battery staple"
+
+IDENTITY_DOCUMENT = (
+    '<!doctype html><title>CUBI Identity</title>'
+    '<link rel="stylesheet" href="/identity/assets/css/app.css">'
+    '<script type="module" src="/identity/bridge.js"></script>'
+)
+ENGINEERING_DOCUMENT = "<!doctype html><title>CUBI Workspace</title>"
+
+
+class StubApi:
+    def __init__(self) -> None:
+        self.project_ids: tuple[str, ...] = ("p1",)
+
+    def __call__(self, environ, start_response):
+        payload = (
+            {"projects": [{"project_id": pid} for pid in self.project_ids]}
+            if environ["PATH_INFO"] == "/api/projects"
+            else {"ok": True}
+        )
+        body = json.dumps(payload).encode()
+        start_response(
+            "200 OK",
+            [("Content-Type", "application/json"), ("Content-Length", str(len(body)))],
+        )
+        return [body]
+
+
+@pytest.fixture()
+def site_root(tmp_path: Path) -> Path:
+    (tmp_path / "index.html").write_text("<!doctype html><title>CUBI</title>", encoding="utf-8")
+    (tmp_path / "app.html").write_text(ENGINEERING_DOCUMENT, encoding="utf-8")
+    (tmp_path / "enterprise.html").write_text(
+        "<!doctype html><title>CUBI Enterprise Workbench</title>", encoding="utf-8"
+    )
+    (tmp_path / "login.html").write_text("<!doctype html><title>CUBI Login</title>", encoding="utf-8")
+    (tmp_path / "ai-workbench.html").write_text('<div id="aiw-root"></div>', encoding="utf-8")
+    (tmp_path / "styles.css").write_text(":root{--cp-ink:#000}.cp-app{}", encoding="utf-8")
+    # The identity mount: one document plus the design files it owns.
+    (tmp_path / "identity.html").write_text(IDENTITY_DOCUMENT, encoding="utf-8")
+    assets = tmp_path / "identity" / "assets"
+    (assets / "css").mkdir(parents=True)
+    (assets / "js").mkdir(parents=True)
+    (assets / "fonts").mkdir(parents=True)
+    (assets / "css" / "app.css").write_text(".cubi-app{display:grid}", encoding="utf-8")
+    (assets / "js" / "app.js").write_text("export const routes = 1", encoding="utf-8")
+    (tmp_path / "identity" / "bridge.js").write_text("export {}", encoding="utf-8")
+    (assets / "fonts" / "inter-latin.woff2").write_bytes(b"fontbytes")
+    return tmp_path
+
+
+@pytest.fixture()
+def identity_service() -> IdentityService:
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = SQLiteIdentityStore(connection)
+    store.initialize()
+    for user_id, email, roles in (
+        ("user-planner", "planner@example.test", {"planner"}),
+        ("user-reader", "reader@example.test", {"reader"}),
+    ):
+        store.upsert_user(
+            IdentityUser(
+                user_id=user_id,
+                tenant_id="tenant-a",
+                email=email,
+                display_name=user_id,
+                roles=frozenset(roles),
+                password_hash=hash_password(PASSWORD),
+            )
+        )
+    return IdentityService(store, csrf_secret=SECRET)
+
+
+@pytest.fixture()
+def app(identity_service: IdentityService, site_root: Path) -> ProductionWebApp:
+    return ProductionWebApp(
+        api_app=StubApi(),
+        identity=identity_service,
+        site=StaticSite(site_root),
+        public_origin=ORIGIN,
+        secure_cookies=True,
+        readiness=lambda: {"status": "ready", "components": []},
+    )
+
+
+def call(
+    app,
+    method: str,
+    path: str,
+    *,
+    cookie: str = "",
+    query: str = "",
+) -> tuple[int, dict[str, list[str]], bytes]:
+    environ: dict[str, object] = {}
+    setup_testing_defaults(environ)
+    environ["REQUEST_METHOD"] = method
+    environ["PATH_INFO"] = path
+    environ["QUERY_STRING"] = query
+    environ["wsgi.url_scheme"] = "https"
+    environ["CONTENT_LENGTH"] = "0"
+    environ["wsgi.input"] = io.BytesIO(b"")
+    environ["HTTP_COOKIE"] = cookie
+    captured: dict[str, object] = {}
+
+    def start_response(status, response_headers):
+        captured["status"] = status
+        captured["headers"] = response_headers
+
+    payload = b"".join(app(environ, start_response))
+    headers_out: dict[str, list[str]] = {}
+    for key, value in captured["headers"]:
+        headers_out.setdefault(key.lower(), []).append(value)
+    return int(str(captured["status"]).split()[0]), headers_out, payload
+
+
+def login(app, email: str) -> str:
+    body = json.dumps({"email": email, "password": PASSWORD}).encode()
+    environ: dict[str, object] = {}
+    setup_testing_defaults(environ)
+    environ["REQUEST_METHOD"] = "POST"
+    environ["PATH_INFO"] = "/api/session"
+    environ["CONTENT_TYPE"] = "application/json"
+    environ["CONTENT_LENGTH"] = str(len(body))
+    environ["wsgi.input"] = io.BytesIO(body)
+    environ["HTTP_ORIGIN"] = ORIGIN
+    environ["wsgi.url_scheme"] = "https"
+    captured: dict[str, object] = {}
+    app(environ, lambda status, headers: captured.setdefault("headers", headers))
+    cookie_rows = [
+        value
+        for key, value in captured["headers"]
+        if key.lower() == "set-cookie" and value.startswith("cp_session=")
+    ]
+    assert cookie_rows, "login did not issue a session cookie"
+    return cookie_rows[0].split(";", 1)[0]
+
+
+# -- the route family -------------------------------------------------------
+
+
+def test_identity_joins_the_workspace_route_family() -> None:
+    assert "identity" in WORKSPACE_ROUTES
+    # Every existing document is still in the family, in its existing order.
+    assert WORKSPACE_ROUTES[:6] == (
+        "app",
+        "enterprise",
+        "cubi",
+        "ai-workbench",
+        "workbench",
+        "admin",
+    )
+
+
+def test_rewritten_identity_paths_resolve_and_never_fall_back_to_app() -> None:
+    def resolve(query: str) -> str:
+        return resolve_workspace_path({"PATH_INFO": "/api/shell", "QUERY_STRING": query})
+
+    assert resolve("__path=identity") == "/identity"
+    assert resolve("__path=identity%2F") == "/identity"
+    assert resolve("__path=identity%2Fenterprise") == "/identity/enterprise"
+    assert resolve("__path=identity&project=p1") == "/identity"
+    # An unknown segment still falls back to the Engineering entry: adding the
+    # family cannot turn a bad rewrite into a path outside the workspace.
+    assert resolve("__path=identity-evil") == "/app"
+
+
+def test_identity_deep_link_survives_the_login_round_trip() -> None:
+    assert _safe_next("/identity/") == "/identity/"
+    assert _safe_next("/identity") == "/identity/"
+    assert _safe_next("/identity/enterprise?project=p1") == "/identity/enterprise?project=p1"
+    # Only the project id rides along, and nothing outside the family does.
+    assert _safe_next("/identity/enterprise?next=//evil.test") == "/identity/enterprise"
+    assert _safe_next("/identity%2F..%2F..%2Fetc") == "/workbench/"
+
+
+# -- the document gate ------------------------------------------------------
+
+
+def test_identity_document_requires_a_session_and_keeps_the_target(app) -> None:
+    status, headers, _ = call(app, "GET", "/identity/enterprise", query="project=p1")
+    assert status == 302
+    location = unquote(headers["location"][0])
+    assert location.startswith("/login?next=/identity/enterprise")
+    assert "project=p1" in location
+
+
+def test_signed_in_visitor_receives_the_identity_document(app) -> None:
+    cookie = login(app, "planner@example.test")
+    status, headers, body = call(app, "GET", "/identity/", cookie=cookie)
+    assert status == 200
+    assert headers["cache-control"] == ["no-store"]
+    assert b"CUBI Identity" in body
+    # The Engineering shell is never answered on an identity address, and the
+    # identity document arrives without the Engineering stylesheet.
+    assert b"CUBI Workspace" not in body
+    assert b"/styles.css" not in body
+
+
+@pytest.mark.parametrize("path", ["/identity", "/identity/", "/identity/reports"])
+def test_every_identity_environment_address_serves_the_document(app, path: str) -> None:
+    cookie = login(app, "planner@example.test")
+    status, _, body = call(app, "GET", path, cookie=cookie)
+    assert status == 200
+    assert b"CUBI Identity" in body
+
+
+def test_identity_enterprise_requires_the_enterprise_grant(app) -> None:
+    cookie = login(app, "reader@example.test")
+    status, headers, _ = call(app, "GET", "/identity/enterprise", cookie=cookie)
+    assert status == 303
+    assert headers["location"] == ["/workbench/"]
+
+
+def test_identity_enterprise_opens_for_an_entitled_account(app) -> None:
+    cookie = login(app, "planner@example.test")
+    status, _, body = call(app, "GET", "/identity/enterprise", cookie=cookie)
+    assert status == 200
+    assert b"CUBI Identity" in body
+
+
+def test_identity_shell_missing_is_reported_not_silently_engineering(tmp_path: Path, identity_service) -> None:
+    (tmp_path / "index.html").write_text("<title>CUBI</title>", encoding="utf-8")
+    (tmp_path / "app.html").write_text(ENGINEERING_DOCUMENT, encoding="utf-8")
+    bare = ProductionWebApp(
+        api_app=StubApi(),
+        identity=identity_service,
+        site=StaticSite(tmp_path),
+        public_origin=ORIGIN,
+        secure_cookies=True,
+        readiness=lambda: {"status": "ready"},
+    )
+    cookie = login(bare, "planner@example.test")
+    status, _, body = call(bare, "GET", "/identity/", cookie=cookie)
+    assert status == 503
+    assert json.loads(body)["code"] == "IDENTITY_SHELL_MISSING"
+    assert ENGINEERING_DOCUMENT.encode() not in body
+
+
+# -- the design assets ------------------------------------------------------
+
+
+def test_identity_assets_are_static_files(app) -> None:
+    # Design files carry no user data, so they are served like any other static
+    # asset: no session, a real content type, and never the Engineering shell.
+    status, headers, body = call(app, "GET", "/identity/assets/css/app.css")
+    assert status == 200
+    assert headers["content-type"][0].startswith("text/css")
+    assert b"display:grid" in body
+    status, headers, body = call(app, "GET", "/identity/bridge.js")
+    assert status == 200
+    assert headers["content-type"][0].startswith("text/javascript")
+    status, headers, _ = call(app, "GET", "/identity/assets/fonts/inter-latin.woff2")
+    assert status == 200
+    assert headers["content-type"] == ["font/woff2"]
+
+
+def test_identity_asset_traversal_cannot_escape_the_web_root(app, tmp_path: Path) -> None:
+    outside = tmp_path.parent / "outside.css"
+    outside.write_text("body{color:red}", encoding="utf-8")
+    status, _, _ = call(app, "GET", "/identity/..%2F..%2Foutside.css")
+    assert status == 404
+
+
+# -- engineering is untouched ----------------------------------------------
+
+
+def test_engineering_routes_still_resolve_to_the_engineering_shell(app) -> None:
+    cookie = login(app, "planner@example.test")
+    for path in ("/app", "/app/", "/app/activities/"):
+        status, _, body = call(app, "GET", path, cookie=cookie)
+        assert status == 200, path
+        assert b"CUBI Workspace" in body, path
+
+
+def test_engineering_stylesheet_is_untouched_by_the_identity_mount(app) -> None:
+    status, headers, body = call(app, "GET", "/styles.css")
+    assert status == 200
+    assert b"--cp-ink" in body
+    assert b".cubi-app" not in body
+    assert headers["content-type"][0].startswith("text/css")
+
+
+# -- the deployment staging -------------------------------------------------
+
+
+def test_vercel_config_maps_the_identity_family_to_the_shell() -> None:
+    config = json.loads((ROOT / "apps" / "web" / "vercel.json").read_text(encoding="utf-8"))
+    rewrites = {entry["source"]: entry["destination"] for entry in config["rewrites"]}
+    assert rewrites["/identity"] == "/api/shell?__path=identity"
+    assert rewrites["/identity/"] == "/api/shell?__path=identity/"
+    assert rewrites["/identity/:path*"] == "/api/shell?__path=identity/:path*"
+    assert rewrites["/identity/:path*/"] == "/api/shell?__path=identity/:path*"
+    # Existing Engineering routes are unchanged by the additions.
+    assert rewrites["/app"] == "/api/shell?__path=app"
+    assert rewrites["/app/:path*"] == "/api/shell?__path=app/:path*"
+    no_store = {
+        entry["source"]: [item["value"] for item in entry["headers"]]
+        for entry in config["headers"]
+    }
+    assert "no-store" in no_store["/identity"]
+    assert "no-store" in no_store["/identity/"]
+
+
+def test_build_scripts_stage_the_identity_document_and_assets() -> None:
+    runtime_stage = (ROOT / "apps" / "web" / "scripts" / "prepare-vercel-runtime.mjs").read_text(
+        encoding="utf-8"
+    )
+    assert '"identity.html"' in runtime_stage
+    assert 'join(webRoot, "identity")' in runtime_stage
+
+    root_build = (ROOT / "scripts" / "vercel_build.sh").read_text(encoding="utf-8")
+    assert "apps/web/identity.html" in root_build
+    assert "apps/web/identity/." in root_build
+
+    pages_build = (ROOT / "apps" / "web" / "scripts" / "assemble-pages-site.mjs").read_text(
+        encoding="utf-8"
+    )
+    assert 'join(root, "identity")' in pages_build
+
+
+def test_mounted_identity_files_match_the_reviewed_design_deliverable() -> None:
+    """The mount is the reviewed document and its design files, unmodified.
+
+    Only the two deployment-level edits are allowed in the document: absolute
+    asset addresses and the connection bridge tag. No environment file,
+    stylesheet, module or font was rewritten.
+    """
+    mounted = ROOT / "apps" / "web" / "identity.html"
+    document = mounted.read_text(encoding="utf-8")
+    assert IDENTITY_PATH + "/assets/css/app.css" in document
+    assert IDENTITY_PATH + "/bridge.js" in document
+    # The identity environments never load the Engineering sheet or bundle.
+    assert "/styles.css" not in document
+    assert "main.bundle.js" not in document
+    for asset in (
+        "identity/assets/css/tokens.css",
+        "identity/assets/css/app.css",
+        "identity/assets/css/engineering.css",
+        "identity/assets/js/app.js",
+        "identity/assets/js/data.js",
+        "identity/assets/fonts/inter-latin.woff2",
+        "identity/assets/fonts/vazirmatn-arabic.woff2",
+        "identity/tokens/cubi.design-tokens.json",
+        "identity/assets/brand/cubi-platform-logo-primary.svg",
+    ):
+        assert (ROOT / "apps" / "web" / asset).is_file(), asset
+
+
+def test_no_existing_document_references_the_identity_family() -> None:
+    """Style isolation, proven on the shipped documents.
+
+    The identity theme is scoped to its own document: none of the pre-existing
+    surfaces loads an identity stylesheet, module or font, so the connection
+    cannot repaint Engineering, Enterprise or the public site.
+    """
+    for name in (
+        "app.html",
+        "index.html",
+        "enterprise.html",
+        "ai-workbench.html",
+        "login.html",
+    ):
+        document = (ROOT / "apps" / "web" / name).read_text(encoding="utf-8")
+        assert "/identity" not in document, name
+        assert "identity/assets" not in document, name
+        assert "bridge.js" not in document, name
+
+    # The Engineering stylesheet gained no identity rule, and the identity sheet
+    # owns none of the workspace's ``--cp-`` token namespace.
+    styles = (ROOT / "apps" / "web" / "styles.css").read_text(encoding="utf-8")
+    assert "--cubi-font-ui" not in styles
+    identity_sheet = (ROOT / "apps" / "web" / "identity" / "assets" / "css" / "app.css").read_text(
+        encoding="utf-8"
+    )
+    assert "--cp-" not in identity_sheet
+

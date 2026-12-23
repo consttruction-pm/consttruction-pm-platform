@@ -61,6 +61,19 @@ export function resolveRequestFile(requestPath) {
   } else if (pathname === "/cubi" || pathname === "/cubi/" || pathname.startsWith("/cubi/")) {
     // Enterprise Workbench shell; its client router owns every /cubi/* path.
     candidate = join(root, "enterprise.html");
+  } else if (pathname === "/identity" || pathname === "/identity/") {
+    // The visual-identity environments are their own document. The Engineering
+    // shell is never answered here. Both forms serve it because the deployment
+    // rewrite can normalize the trailing slash away, and the document addresses
+    // its design files absolutely inside the family.
+    candidate = join(root, "identity.html");
+  } else if (
+    pathname.startsWith("/identity/") &&
+    !pathname.slice("/identity/".length).includes(".")
+  ) {
+    // A path-shaped environment deep link (/identity/enterprise) is the same
+    // document; the connection bridge turns it into the environment route.
+    candidate = join(root, "identity.html");
   } else if (pathname.startsWith("/dist/")) {
     const rest = pathname.slice("/dist/".length);
     candidate = rest.startsWith("web/") || rest.startsWith("client-sync/")

@@ -42,8 +42,13 @@ for (const file of [
   "enterprise.html",
   "ai-workbench.html",
   "ai-workbench.css",
+  "identity.html",
 ]) {
   cpSync(join(webRoot, file), join(webroot, file));
 }
+// The identity document resolves its assets below /identity/assets; the whole
+// directory goes with it so the session-gated function can answer them without a
+// second copy of the design files.
+cpSync(join(webRoot, "identity"), join(webroot, "identity"), { recursive: true });
 
 console.log("cubi: staged runtime at " + runtime);
