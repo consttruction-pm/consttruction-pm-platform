@@ -18,6 +18,7 @@ import { renderMainWorkspace } from "./workspace-view.js";
 import { createWorkspaceState } from "./workspace-model.js";
 import {
   LEGACY_WORKSPACE_TOOLBAR_KEY,
+  buttonDisplayStyle,
   createCustomFamily,
   defaultToolbarConfig,
   deleteCustomFamily,
@@ -29,13 +30,16 @@ import {
   renameButton,
   renameCustomFamily,
   resetAllToolbars,
+  resetButton,
   resetFamily,
+  setButtonStyle,
   setButtonVisible,
   setFamilyRail,
   setFamilyStyle,
   setFamilyVisible,
   setToolbarsLocked,
   toggleSeparator,
+  toolbarConfigSignature,
   toolbarConfigStorageKey,
   toolbarWorkspaceKey,
   writeToolbarConfig,
@@ -918,7 +922,7 @@ test("the browser witness and the registry name the same right rail", async () =
 // CB-60: the rail's rename field was the one toolbar affordance with no unit witness. Help's rename verb is
 // toolbar-level - View, Toolbars, Customize, "select the custom toolbar, then click Rename or Delete"
 // (docs/reference/help/engineering-v26/pages.txt:2542-2544) - and the shipped rail carries that idea one level
-// down as a per-button input with an 80-character budget (apps/web/src/workspace-toolbar-view.ts:423-424). The
+// down as a per-button input with an 80-character budget (apps/web/src/workspace-toolbar-view.ts:453-454). The
 // corpus has no button-level rename sentence, so no claim below is attributed to Help's wording. What is
 // asserted is the label's whole life - model, stored document, painted markup, reset - not that a function
 // exists.
@@ -975,6 +979,116 @@ test("a renamed rail button carries its label through storage and rendering, and
 
   const afterReset = resetFamily(config, "edit");
   assert.equal(linkButton(afterReset)?.label, undefined, "Reset Toolbar removes the rename with the rest of the overrides");
+});
+
+// CB-63: Help p.50's icon menu (pages.txt:2506-2510) sets the display style of the selected icon, and
+// :2517 closes the menu's maintenance half with "To reset the selected icon to its default settings,
+// choose Reset." Both sentences are about one icon. Before this unit the three style rows wrote
+// family.style, so styling an icon restyled every neighbour, and the menu's Reset could only give the
+// name back - style and group were reachable only through Reset Toolbar (pages.txt:2377).
+test("CB-63: the icon menu styles one icon, and Reset restores name, style, group and visibility", () => {
+  const base = defaultToolbarConfig();
+  const editFamily = (config: ReturnType<typeof defaultToolbarConfig>) => findToolbarFamily(config, "edit")!;
+  const buttonIn = (config: ReturnType<typeof defaultToolbarConfig>, id: string) =>
+    editFamily(config).buttons.find((button) => button.id === id)!;
+
+  const styled = setButtonStyle(base, "edit", "edit.link", "both");
+  assert.equal(buttonIn(styled, "edit.link").style, "both", "the row styles the icon the menu was opened on");
+  assert.equal(editFamily(styled).style, "icon", "an icon's own choice does not rewrite the toolbar's default");
+  const siblings = editFamily(styled).buttons.filter((button) => button.id !== "edit.link");
+  assert.ok(siblings.length >= 3, "the Edit toolbar has neighbours to isolate the write from");
+  assert.ok(siblings.every((button) => button.style === undefined),
+    "styling one icon gave the icons beside it an override they were never asked for");
+  assert.equal(buttonDisplayStyle(editFamily(styled), buttonIn(styled, "edit.link")), "both");
+  assert.equal(buttonDisplayStyle(editFamily(styled), siblings[0]), "icon",
+    "an icon that never chose a style follows the toolbar's default");
+
+  assert.notEqual(toolbarConfigSignature(base), toolbarConfigSignature(styled),
+    "an icon's style is rail content, so the signature the rails diff on must move with it");
+
+  const storage = memoryStorage();
+  const workspace = toolbarWorkspaceKey("cb63-project");
+  writeToolbarConfig("cb63@example.com", workspace, styled, storage);
+  assert.equal(buttonIn(readToolbarConfig("cb63@example.com", workspace, storage), "edit.link").style, "both",
+    "the icon's style survives the versioned document, not just the in-memory edit");
+
+  const junk = normalizeToolbarConfig(JSON.parse(JSON.stringify({
+    ...styled,
+    families: styled.families.map((family) => (family.id === "edit"
+      ? { ...family, buttons: family.buttons.map((button) => (button.id === "edit.link" ? { ...button, style: "compact" } : button)) }
+      : family)),
+  })));
+  assert.equal(buttonIn(junk, "edit.link").style, undefined,
+    "a stored style outside the three Help prints is refused rather than painted");
+
+  let dirty = setButtonStyle(base, "edit", "edit.link", "text");
+  dirty = renameButton(dirty, "edit", "edit.link", "Predecessor Link");
+  dirty = toggleSeparator(dirty, "edit", "edit.link");
+  dirty = setButtonVisible(dirty, "edit", "edit.link", false);
+  assert.ok(editFamily(dirty).separators.includes("edit.link"), "the group was set on the icon being reset");
+  const after = resetButton(dirty, "edit", "edit.link");
+  const restored = buttonIn(after, "edit.link");
+  assert.equal(restored.label, undefined, "Reset gave the icon back its registry name (pages.txt:2517)");
+  assert.equal(restored.style, undefined, "Reset gave the icon back the toolbar's default style");
+  assert.equal(restored.visible, true, "Reset brought the hidden icon back onto the toolbar");
+  assert.equal(editFamily(after).separators.includes("edit.link"), false, "Reset took the group separator off that icon");
+  assert.equal(editFamily(after).style, "icon", "the toolbar's own default is not something an icon's Reset may clear");
+
+  let twoGroups = toggleSeparator(dirty, "edit", "edit.undo");
+  twoGroups = resetButton(twoGroups, "edit", "edit.link");
+  assert.deepEqual(findToolbarFamily(twoGroups, "edit")!.separators, ["edit.undo"],
+    "Reset removed the selected icon's group and left the neighbour's in place");
+
+  // Help's default for an icon is the registry's, not a constant `true`. Activity Usage Spreadsheet is the
+  // case where the two differ (workspace-toolbar-registry.ts:438, pages.txt:6045-6048 "No (hidden until
+  // customized)"), so a resetButton that hardcoded visible: true passes every assertion above and fails here.
+  const layoutFamily = (config: ReturnType<typeof defaultToolbarConfig>) => findToolbarFamily(config, "top-layout")!;
+  const spread = (config: ReturnType<typeof defaultToolbarConfig>) =>
+    layoutFamily(config).buttons.find((button) => button.id === "top.usage-spreadsheet");
+  const shown = setButtonVisible(base, "top-layout", "top.usage-spreadsheet", true);
+  assert.equal(spread(shown)?.visible, true, "the icon can be put on the toolbar by hand");
+  assert.equal(spread(resetButton(shown, "top-layout", "top.usage-spreadsheet"))?.visible, false,
+    "Reset returns an icon to the default Help prints for it, which here is hidden");
+  assert.equal(toolbarCommand("top.usage-spreadsheet")?.defaultVisible, false, "the registry is where that default lives");
+});
+
+// CB-63's other half is what the rail actually paints: one icon's style must show on that icon and
+// nowhere else, and the rail's own shape (name shown, wide width) follows the icons on it rather than
+// only the toolbar default.
+test("CB-63: one icon's style paints that icon, widens the rail, and a Reset paints it away", () => {
+  const markup = (html: string, commandId: string) => {
+    const at = html.indexOf(`data-tool-command-id="${commandId}"`);
+    assert.notEqual(at, -1, `the right rail renders ${commandId}`);
+    const start = html.lastIndexOf("<button", at);
+    const end = html.indexOf("</button>", at);
+    return html.slice(start, end);
+  };
+  const render = (config: ReturnType<typeof defaultToolbarConfig>) => renderToolbarRails({} as HTMLElement, {
+    config,
+    context: context(),
+    translate: (english: string) => english,
+    onChange: () => {},
+    direction: "ltr" as const,
+  });
+
+  const on = setButtonStyle(allFamiliesVisible(defaultToolbarConfig()), "edit", "edit.link", "text");
+  const rendered = render(on);
+  const chosen = markup(rendered.right, "edit.link");
+  assert.match(chosen, /data-tool-style="text"/, "the icon paints the style its menu chose");
+  assert.match(chosen, /class="[^"]*has-text/, "and the markup admits it shows text");
+  assert.match(chosen, /<span class="cp-tool-label">Link<\/span>/, "with the label where an icon-only button has none");
+  const neighbour = markup(rendered.right, "edit.undo");
+  assert.match(neighbour, /data-tool-style="icon"/, "the icon beside it keeps the toolbar default");
+  assert.ok(!neighbour.includes("cp-tool-label"), "and paints no label the user never asked for");
+  assert.equal(rendered.rightWide, true, "a rail carrying an icon that shows text takes the wide width");
+  assert.match(rendered.right, /data-tool-family="edit"[\s\S]*?<span class="cp-tool-family-name">Edit<\/span>/,
+    "the toolbar names itself, because something on it is showing text");
+
+  const back = resetButton(on, "edit", "edit.link");
+  const rest = render(back);
+  assert.match(markup(rest.right, "edit.link"), /data-tool-style="icon"/, "Reset put the icon back to the default style");
+  assert.ok(!markup(rest.right, "edit.link").includes("cp-tool-label"), "and the label away with it");
+  assert.equal(rest.rightWide, false, "the rail is narrow again once no icon on it shows text");
 });
 
 // The budget is enforced in two places with two different jobs: renameButton clips what an operator types in the

@@ -993,6 +993,16 @@ and `scenario-register-row-sync.mjs` rewrote the `toolbar-rails-v26` register ro
 downloaded artifact alone, with the seven `CB53_SYNC_CONTROL` falsifications refused first and the thirty ledger
 attestations naming this run beside the one that scored the branch head.
 
+
+#2755 is the follow-up that pinned CB-64's certificate to the tip it actually landed on, and its own
+landing was measured the same way: squash `14fc0095b` has the single parent `7ae4ad628`,
+`git merge-tree --write-tree 7ae4ad628 5b9b008e8a` returns `f0543bb8978f9ea002de840553df6c5f1b14f610`, which
+is that commit's tree, and the landed diff is exactly the three paths the branch shipped. Two of them are
+blob-identical to head `5b9b008e8a` - this journal and `help-topic-verdicts.tsv`. The third is
+`docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`, which landed as a one-row union: line 4's
+`users-edit-save-v26` row (run 51246699730) came in through `7ae4ad628` while #2755 was open, so the
+squash carries that row beside the `toolbar-rails-v26` row this unit re-synced. Nothing else in the
+register moved, which is what the row-level comparison above measures rather than a line count.
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
@@ -1020,6 +1030,7 @@ moved main under it, so they are collected here against the tree they were last 
 | #2743 | WB-03 | `bdfd9a1b4` | `ece5bb0e1` (squash) | `548a2cd99` | `0e3a33f2a694` = `ece5bb0e1^{tree}` = `merge-tree 548a2cd99 bdfd9a1b4` | 3/3 |
 | #2745 | WB-03b | `a264c454f` | `0e17d180f` (squash) | `e91a22e3d` | `c067045beab8` = `0e17d180f^{tree}` = `merge-tree e91a22e3d a264c454f` | 3/3 |
 | #2747 | CB-64 | `9ea119060` | `714a139ea` (squash) | `fd93e3ffd` | `1939f3d28b` = `714a139ea^{tree}` = `merge-tree fd93e3ffd 9ea119060` | 13/13 |
+| #2755 | CB-64's certificate re-pin | `5b9b008e8` | `14fc0095b` (squash) | `7ae4ad628` | `f0543bb8978f` = `14fc0095b^{tree}` = `merge-tree 7ae4ad628 5b9b008e8` | 3/3 |
 
 CB-61's and WB-02's rows were measured on the landed history after their merges, the way WS-009's was. CB-61: squash
 `3567f156d` has the single parent `945c9f15a`, `git merge-tree --write-tree 945c9f15a 6b0a898e4` returns
@@ -1188,6 +1199,29 @@ departs from and the reason. The 27 PARTIAL toolbar rows are shipped surfaces th
 window (for example, the code dictionaries state that the stored contract has no edit/delete/max-length), and each
 is already the best honest state the shipped contract allows.
 
+
+**Reported to another line, deliberately not edited from here**:
+
+- CB-63 kept the rail icon menu's DOM action ids `style-family` and `reset-rename` and gave the three
+  style rows `data-tool-menu-scope="button"` (apps/web/src/workspace-toolbar-view.ts:469-474), because
+  line 3's generator-owned matrix selects those rows by id
+  (docs/qa/CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.md:166-169 for ENG-CTX-115..118 and :198-202 for
+  ENG-CTX-147..150). Their `rail-style:+text/text/text/...` and `rail-style:+both/both/...` evidence
+  describes toolbar-scoped painting - every icon of the rail reporting one style - which is exactly the
+  behaviour CB-63 replaced: those ids now write the single icon the menu was opened on
+  (apps/web/src/workspace-toolbar-config.ts:446/:455). The rows need line 3's own probe re-run, not a
+  hand edit from this line, and the re-run can now assert the granularity it could not see before
+  through the scope attribute. Ledger row 186 carries the same divergence with its citations.
+- `docs/qa/tools/v26-help-parity-audit/probe-v2.mjs:1085` and `:1457` select those rows by
+  `data-tool-family` alone, so a re-run reads one icon's menu; `data-tool-menu-scope` is the hook that
+  lets it state per-icon behaviour instead of inferring it from a caption.
+
+**Approximate cites left named rather than nudged** (they predate this unit, so rewriting them here
+would move another scoring pass's prose without its measurements): ledger row 184's
+`workspace-toolbar-rails.test.ts:308` and rows 185/187's `workspace-toolbar-config.ts:174` land on a
+blank line and a closing brace because they name the surrounding block, and row 192's
+`(/:65/:66/:67/:68)` are printed pages 65-68 written in a form that reads like line cites. The next pass
+that scores those rows re-pins them the way CB-63's rows were re-pinned here.
 ## What reopens the line
 
 Only the ledgers' own owners can move a row, and any move makes `line5-closure-census.mjs` red: the totals, the

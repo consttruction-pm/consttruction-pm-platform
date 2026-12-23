@@ -29,6 +29,14 @@ export type ToolbarButtonState = {
   visible: boolean;
   /** User rename from the icon context menu, in the current interface language. */
   label?: string;
+  /**
+   * CB-63: Help's icon menu sets the display style of the selected icon - "To display only the icon
+   * on the toolbar, choose Default Style" and its two siblings (pages.txt:2506-2510) - and Help's Reset
+   * on the same menu "reset[s] the selected icon to its default settings" (pages.txt:2517). Both halves
+   * are per icon, so the override is stored here and the family's own `style` stays the default for the
+   * icons that never chose one. Absent means "follow the family".
+   */
+  style?: ToolbarIconStyle;
 };
 
 export type ToolbarFamilyState = {
@@ -111,7 +119,15 @@ function normalizeButton(raw: unknown, familyId: string, custom: boolean): Toolb
   const label = typeof record.label === "string" && record.label.trim() && record.label.trim().length <= 80
     ? record.label.trim()
     : undefined;
-  return label ? { id, visible, label } : { id, visible };
+  // An explicit style is kept even when it is "icon": that is the value Help's "Default Style" row writes,
+  // and dropping it would let a family-level style leak back over an icon the user set deliberately.
+  const style = record.style === "icon" || record.style === "text" || record.style === "both"
+    ? record.style as ToolbarIconStyle
+    : undefined;
+  const button: ToolbarButtonState = { id, visible };
+  if (label) button.label = label;
+  if (style) button.style = style;
+  return button;
 }
 
 function normalizeFamily(raw: unknown): ToolbarFamilyState | null {
@@ -422,6 +438,64 @@ export function setFamilyStyle(config: ToolbarWorkspaceConfig, familyId: string,
   return { ...config, families: config.families.map((family) => (family.id === familyId ? { ...family, style } : family)) };
 }
 
+/**
+ * CB-63: the style a rail button paints with. The icon's own choice wins; the family value is the
+ * default for every icon that never chose one, which is what Help's "Default Style … selected by
+ * default" (pages.txt:2507) means at the toolbar level.
+ */
+export function buttonDisplayStyle(family: ToolbarFamilyState, button: ToolbarButtonState): ToolbarIconStyle {
+  return button.style ?? family.style;
+}
+
+/**
+ * CB-63: Help's icon menu sets the display style of the selected icon - Default Style, Text Only
+ * (Always), Image and Text (pages.txt:2506-2510) - so the write lands on the button, not on the
+ * family, and the icons beside it keep their own state.
+ */
+export function setButtonStyle(
+  config: ToolbarWorkspaceConfig,
+  familyId: string,
+  commandId: string,
+  style: ToolbarIconStyle,
+): ToolbarWorkspaceConfig {
+  return {
+    ...config,
+    families: config.families.map((family) => family.id === familyId
+      ? {
+        ...family,
+        buttons: family.buttons.map((button) => (button.id === commandId ? { ...button, style } : button)),
+      }
+      : family),
+  };
+}
+
+/**
+ * CB-63: "To reset the selected icon to its default settings, choose Reset" (pages.txt:2517). The
+ * defaults are the registry's for that one icon - its name, its display style, whether it is displayed -
+ * plus no separator in front of it. Nothing else in the toolbar moves: the family's own style stays as
+ * the default for the other icons, and Help resets a whole toolbar through the other row,
+ * "Reset Toolbar" (pages.txt:2377), which is `resetFamily`.
+ */
+export function resetButton(
+  config: ToolbarWorkspaceConfig,
+  familyId: string,
+  commandId: string,
+): ToolbarWorkspaceConfig {
+  const definition = toolbarCommand(commandId);
+  return {
+    ...config,
+    families: config.families.map((family) => family.id === familyId
+      ? {
+        ...family,
+        buttons: family.buttons.map((button) => (button.id === commandId
+          ? { id: button.id, visible: definition?.defaultVisible ?? true }
+          : button)),
+        separators: family.separators.filter((id) => id !== commandId),
+      }
+      : family),
+  };
+}
+
 export function renameButton(
   config: ToolbarWorkspaceConfig,
   familyId: string,
@@ -592,8 +666,9 @@ export function toolbarFamilyRows(
  * Object identity cannot say whether the user edited a toolbar, because renderApp reads the preference back
  * from storage on every paint: an untouched preference arrives as a new object each time, and an edited one
  * would otherwise be indistinguishable from it. This signature covers every field rail markup is derived
- * from - the lock, each family's rail, visibility, style, name and custom flag, each button's id, visibility
- * and rename, and the group separators - so an edit always moves it and an untouched preference never does.
+ * from - the lock, each family's rail, visibility, style, name and custom flag, each button's id, visibility,
+ * rename and CB-63 per-icon style, and the group separators - so an edit always moves it and an untouched
+ * preference never does.
  */
 export function toolbarConfigSignature(config: ToolbarWorkspaceConfig | undefined): string {
   if (!config) return "";
@@ -606,7 +681,7 @@ export function toolbarConfigSignature(config: ToolbarWorkspaceConfig | undefine
       family.style,
       family.custom ? "custom" : "predefined",
       family.name ?? "",
-      family.buttons.map((button) => button.id + (button.visible ? "+" : "-") + (button.label ?? "")).join(","),
+      family.buttons.map((button) => button.id + (button.visible ? "+" : "-") + (button.label ?? "") + (button.style ?? "")).join(","),
       family.separators.join("+"),
     ].join("~"));
   }
