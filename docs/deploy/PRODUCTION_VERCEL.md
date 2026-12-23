@@ -11578,13 +11578,13 @@ is the pairing that makes a register row and a harness the same claim. Two instr
 own gates caught are booked rather than tidied away. The harness carried eleven cp1252 bytes - four em
 dashes, three ellipses, four section signs - and `tests/test_witness_ci_boot_contract.py` reads every
 `apps/web/e2e/*-v26.mjs` as UTF-8, so that gate raised `UnicodeDecodeError` on it; the re-encode changes no
-byte below 0x80 and leaves the harness at 1,469 lines - stored, like every text blob in this clone,
-with CRLF endings, because `core.autocrlf=true` runs in it with no root `.gitattributes` to overrule
-it. And the merged ledger conflict had to be resolved line-wise, because it was the conflict markers
-themselves the census read as rows, not the endings: `tests/test_e2e_harness_register_census.py:340`
-decodes the register bytes and replaces `\r\n` with `\n` before it splits, so a CRLF blob cannot shift
-a column. The census and boot-contract pair answers 31 passed here, where the tree first merged
-answered 3 failed.
+byte below 0x80 and leaves the harness at 1,469 lines - LF in the object store, as every blob in this
+clone is, while `core.autocrlf=true` with no root `.gitattributes` still materialises some working
+copies as CRLF. And the merged ledger conflict had to be resolved line-wise, because it was the conflict
+markers themselves the census read as rows, not the endings: the census at
+`tests/test_e2e_harness_register_census.py:340` decodes the register's working-copy bytes and replaces
+`\r\n` with `\n` before it splits, so endings cannot shift a column. The census and boot-contract pair
+answers 31 passed here, where the tree first merged answered 3 failed.
 
 **CI witness.** Dispatches of `.github/workflows/line5-browser-witness.yml` score this row, with
 `harness=admin-categories-v26.mjs`, the workflow read from `main` and the tested commit passed as the
