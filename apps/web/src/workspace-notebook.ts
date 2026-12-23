@@ -1,5 +1,5 @@
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
-import { ADMIN_API_VERSION } from "./workspace-administration.js";
+import { ADMIN_API_VERSION, type DictionaryEntry } from "./workspace-administration.js";
 
 /**
  * Notebook client (ADM-005b).
@@ -75,6 +75,25 @@ function notebookPath(context: ProjectContext, noteId?: string): string {
 
 export function isNotebookEntityKind(value: unknown): value is NotebookEntityKind {
   return typeof value === "string" && (NOTEBOOK_ENTITY_KINDS as readonly string[]).includes(value);
+}
+
+/**
+ * ch. 12 printed p. 50: the topics an administrator marked for one view.
+ *
+ * `notebook_topic` is one dictionary for every view, so the tab's offer is the marking read back -
+ * active entries whose column for this subject is ticked. An entry the administrator switched off
+ * leaves the list with one unticked, because printed p. 50 gives them two different repairs in
+ * Admin Categories; a stored row that keeps a departed topic is handled by the tab's own select,
+ * which adds the row's code back so a save cannot silently retag it.
+ *
+ * This is an offer, never a decision. The service re-asks both questions on every write, so a
+ * topic unticked between this read and the click is still refused with its own code.
+ */
+export function filterNotebookTopics(
+  entries: readonly DictionaryEntry[],
+  entityKind: NotebookEntityKind,
+): DictionaryEntry[] {
+  return entries.filter((entry) => entry.isActive && entry.attributes[entityKind] === true);
 }
 
 /** One stored row of the tab's grid. The server's DTO is flat, so no envelope is unwrapped. */
