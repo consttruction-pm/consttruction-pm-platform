@@ -7,8 +7,11 @@
  * and the Gantt line at the exact same position as its day tick; that the Bars
  * dialog edits draw the line and the progress-point line without writing any
  * schedule data; that the progress points are read against the Data Date the
- * way P6 reads them; that the settings travel with the saved layout and are
- * restored after a full reload; that the baseline editor stays honest when the
+ * way P6 reads them - including reading every point back out of the drawn path
+ * and re-classifying it against the line's own position and the painted tick
+ * spacing, so the behind/on/ahead counts on the layer are checked rather than
+ * trusted; that the settings travel with the saved layout and are restored after
+ * a full reload; that the baseline editor stays honest when the
  * project has no baseline dates; and that the overlays hold in en LTR and fa
  * RTL at 1280, 1366 and 1920 widths.
  *
@@ -246,6 +249,48 @@ async function overlayState(page) {
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       chartLeft: round(document.querySelector("#cp-gantt")?.getBoundingClientRect().left ?? 0),
       chartRight: round(document.querySelector("#cp-gantt")?.getBoundingClientRect().right ?? 0),
+    };
+  })()`);
+}
+
+/**
+ * The progress points as the page actually drew them. The renderer writes each
+ * point into the path's `d` in the layer's viewBox, so a point's horizontal
+ * position is its x as a fraction of that box; the half-day band
+ * `progressPointRelation` treats as "on schedule" is derived from the spacing of
+ * the day ticks on screen rather than from a constant this file carries over from
+ * the source, so a change to either side of that rule shows up here as a
+ * disagreement and not as a passing test.
+ */
+async function progressGeometry(page) {
+  return page.evaluate(`(() => {
+    const svg = document.querySelector(".cp-gantt-progress-line-layer");
+    const path = document.querySelector("[data-gantt-progress-line]");
+    const line = document.querySelector("[data-gantt-data-date]");
+    const round = (value) => Math.round(value * 1000) / 1000;
+    const box = (svg?.getAttribute("viewBox") || "").split(/\\s+/).map(Number);
+    const width = box.length === 4 && Number.isFinite(box[2]) && box[2] > 0 ? box[2] : null;
+    const pairs = (path?.getAttribute("d") || "").split(/[ML]/).map((pair) => pair.trim().split(/\\s+/).map(Number));
+    const points = pairs
+      .filter((pair) => pair.length === 2 && pair.every(Number.isFinite))
+      .map(([x, y]) => ({ xPercent: round((x / width) * 100), y }));
+    const ticks = [...document.querySelectorAll("[data-gantt-tick]")]
+      .map((item) => Number.parseFloat(item.style.left))
+      .filter((value) => Number.isFinite(value))
+      .sort((a, b) => a - b);
+    const gaps = ticks.slice(1).map((left, index) => round(left - ticks[index])).filter((gap) => gap > 0).sort((a, b) => a - b);
+    return {
+      points,
+      viewBoxWidth: width,
+      lineLeftPercent: line ? round(Number.parseFloat(line.style.left)) : null,
+      dayPercent: gaps.length ? gaps[0] : null,
+      tickCount: ticks.length,
+      declared: svg ? {
+        behind: Number(svg.getAttribute("data-gantt-progress-behind")),
+        on: Number(svg.getAttribute("data-gantt-progress-on")),
+        ahead: Number(svg.getAttribute("data-gantt-progress-ahead")),
+      } : null,
+      barRows: document.querySelectorAll("#cp-gantt [data-gantt-activity-id]").length,
     };
   })()`);
 }
@@ -573,6 +618,59 @@ async function main() {
         expectedPercent: Math.round(expectedLeft * 10) / 10,
         criticalBars: state.criticalBars,
         overflow: state.overflow,
+      };
+    });
+    await scenario("08", "the drawn path's own coordinates reproduce the layer's behind/on/ahead counts", async () => {
+      scheduleWrites.length = 0;
+      await setViewport(page, 1366, 768);
+      await setLanguage(page, "en");
+      await selectDayScale(page);
+      const state = await overlayState(page);
+      assert(state.progress, "the progress line is not drawn for the geometry leg");
+      assert(state.line, "the Data Date line is not drawn for the geometry leg");
+      const geo = await progressGeometry(page);
+      assert(geo.viewBoxWidth !== null, "the progress layer carries no viewBox to read point positions out of");
+      assert(geo.points.length === state.progress.points, `the path holds ${geo.points.length} points, the layer declares ${state.progress.points}`);
+      assert(geo.lineLeftPercent !== null, "the Data Date line has no left position to classify against");
+      assert(geo.dayPercent > 0, `the day ticks give no spacing to derive the tolerance from (${geo.tickCount} ticks)`);
+      const tolerance = geo.dayPercent / 2;
+      // The drawn coordinates keep two decimals of a 0..1000 viewBox, so a point is only
+      // classifiable with certainty when it sits further from the band edge than that rounding.
+      const slack = 0.05;
+      const nearEdge = geo.points
+        .map((point) => ({ x: point.xPercent, gap: Math.abs(Math.abs(point.xPercent - geo.lineLeftPercent) - tolerance) }))
+        .filter((point) => point.gap <= slack);
+      assert(nearEdge.length === 0, `points at ${nearEdge.map((point) => `${point.x}%`).join(", ")} sit within ${slack}% of the half-day band edge, where rounding could flip their class`);
+      const tally = { behind: 0, on: 0, ahead: 0 };
+      const inBand = [];
+      for (const point of geo.points) {
+        const relation = point.xPercent < geo.lineLeftPercent - tolerance
+          ? "behind"
+          : point.xPercent > geo.lineLeftPercent + tolerance ? "ahead" : "on";
+        tally[relation] += 1;
+        if (relation === "on") inBand.push(point.xPercent);
+      }
+      assert(tally.behind === geo.declared.behind, `the points sit ${tally.behind} left of the line, the layer declares ${geo.declared.behind} behind`);
+      assert(tally.ahead === geo.declared.ahead, `the points sit ${tally.ahead} right of the line, the layer declares ${geo.declared.ahead} ahead`);
+      assert(tally.on === geo.declared.on, `the points sit ${tally.on} within half a day of the line, the layer declares ${geo.declared.on} on`);
+      assert(geo.declared.behind + geo.declared.on + geo.declared.ahead === geo.points.length, "the three classes do not cover every plotted point");
+      assert(geo.declared.behind >= 3 && geo.declared.ahead >= 5, `the fixture no longer straddles the date: behind ${geo.declared.behind}, ahead ${geo.declared.ahead}`);
+      assert(inBand.length === 0, `points at ${inBand.join("%, ")}% sit within half a day of the line and would classify as on schedule`);
+      const xs = geo.points.map((point) => point.xPercent);
+      assert(Math.min(...xs) < geo.lineLeftPercent, "no plotted point is left of the Data Date");
+      assert(Math.max(...xs) > geo.lineLeftPercent, "no plotted point is right of the Data Date");
+      assertNoScheduleWrites("reading the progress geometry");
+      await capture(page, "08-progress-points-vs-data-date-en-1366");
+      return {
+        points: geo.points.length,
+        lineLeftPercent: geo.lineLeftPercent,
+        dayPercent: geo.dayPercent,
+        tolerancePercent: Math.round(tolerance * 1000) / 1000,
+        behind: geo.declared.behind,
+        on: geo.declared.on,
+        ahead: geo.declared.ahead,
+        leftmost: Math.min(...xs),
+        rightmost: Math.max(...xs),
       };
     });
   } finally {

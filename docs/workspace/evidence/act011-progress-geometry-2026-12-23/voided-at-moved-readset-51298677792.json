@@ -1,0 +1,487 @@
+{
+  "contract": "cubi-activity-baseline-v26.v1",
+  "url": "http://127.0.0.1:38681",
+  "testedCodeSha": "40134b3e9b002abf92a93d981b5e509506836da8",
+  "gitHead": "40134b3e9b002abf92a93d981b5e509506836da8",
+  "capturedAt": "2026-12-23T09:33:48.276Z",
+  "before": {
+    "bars": [],
+    "current": [
+      {
+        "activityId": "A100",
+        "kind": "milestone"
+      },
+      {
+        "activityId": "A110",
+        "kind": "task"
+      },
+      {
+        "activityId": "A210",
+        "kind": "critical"
+      },
+      {
+        "activityId": "A120",
+        "kind": "task"
+      },
+      {
+        "activityId": "A130",
+        "kind": "critical"
+      },
+      {
+        "activityId": "A140",
+        "kind": "task"
+      },
+      {
+        "activityId": "A145",
+        "kind": "task"
+      },
+      {
+        "activityId": "A160",
+        "kind": "critical"
+      },
+      {
+        "activityId": "A150",
+        "kind": "critical"
+      },
+      {
+        "activityId": "A155",
+        "kind": "task"
+      },
+      {
+        "activityId": "A180",
+        "kind": "critical"
+      },
+      {
+        "activityId": "A170",
+        "kind": "task"
+      },
+      {
+        "activityId": "A190",
+        "kind": "critical"
+      },
+      {
+        "activityId": "A200",
+        "kind": "critical"
+      }
+    ],
+    "status": "\n    Project: Riverside Pump Station UpgradeData Date: 2026-10-12Baseline: —User: —Database: Preview\n    Ready · 2 open windows\n  ",
+    "toggle": {
+      "disabled": true,
+      "checked": true
+    }
+  },
+  "capture": {
+    "status": 201,
+    "baselineId": "BL-E2E-P6",
+    "counts": {
+      "activities": 13,
+      "budgeted_cost": "0"
+    }
+  },
+  "afterReload": {
+    "bars": [
+      {
+        "activityId": "A110",
+        "left": 1.37,
+        "width": 2.74,
+        "top": 15,
+        "height": 2,
+        "row": "3",
+        "shape": "line",
+        "rowHeight": 19
+      },
+      {
+        "activityId": "A210",
+        "left": 98.63,
+        "width": 1.37,
+        "top": 13,
+        "height": 3,
+        "row": "3",
+        "shape": "line",
+        "rowHeight": 19
+      },
+      {
+        "activityId": "A120",
+        "left": 5.48,
+        "width": 6.85,
+        "top": 15,
+        "height": 2,
+        "row": "3",
+        "shape": "line",
+        "rowHeight": 19
+      },
+      {
+        "activityId": "A130",
+        "left": 21.92,
+        "width": 12.33,
+        "top": 13,
+        "height": 3,
+        "row": "3",
+        "shape": "line",
+        "rowHeight": 19
+      },
+      {
+        "activityId": "A140",
+        "left": 38.36,
+        "width": 19.18,
+        "top": 13,
+        "height": 3,
+        "row": "3",
+        "shape": "line",
+        "rowHeight": 19
+      },
+      {
+        "activityId": "A145",
+        "left": 38.36,
+        "width": 4.11,
+        "top": 13,
+        "height": 3,
+        "row": "3",
+        "shape": "line",
+        "rowHeight": 19
+      },
+      {
+        "activityId": "A160",
+        "left": 61.64,
+        "width": 10.96,
+        "top": 13,
+        "height": 3,
+        "row": "3",
+        "shape": "line",
+        "rowHeight": 19
+      },
+      {
+        "activityId": "A150",
+        "left": 38.36,
+        "width": 21.92,
+        "top": 13,
+        "height": 3,
+        "row": "3",
+        "shape": "line",
+        "rowHeight": 19
+      },
+      {
+        "activityId": "A155",
+        "left": 43.84,
+        "width": 5.48,
+        "top": 13,
+        "height": 3,
+        "row": "3",
+        "shape": "line",
+        "rowHeight": 19
+      },
+      {
+        "activityId": "A180",
+        "left": 76.71,
+        "width": 5.48,
+        "top": 13,
+        "height": 3,
+        "row": "3",
+        "shape": "line",
+        "rowHeight": 19
+      },
+      {
+        "activityId": "A170",
+        "left": 47.95,
+        "width": 10.96,
+        "top": 13,
+        "height": 3,
+        "row": "3",
+        "shape": "line",
+        "rowHeight": 19
+      },
+      {
+        "activityId": "A190",
+        "left": 86.3,
+        "width": 4.11,
+        "top": 13,
+        "height": 3,
+        "row": "3",
+        "shape": "line",
+        "rowHeight": 19
+      },
+      {
+        "activityId": "A200",
+        "left": 91.78,
+        "width": 5.48,
+        "top": 13,
+        "height": 3,
+        "row": "3",
+        "shape": "line",
+        "rowHeight": 19
+      }
+    ],
+    "current": [
+      {
+        "activityId": "A100",
+        "kind": "milestone"
+      },
+      {
+        "activityId": "A110",
+        "kind": "task"
+      },
+      {
+        "activityId": "A210",
+        "kind": "critical"
+      },
+      {
+        "activityId": "A120",
+        "kind": "task"
+      },
+      {
+        "activityId": "A130",
+        "kind": "critical"
+      },
+      {
+        "activityId": "A140",
+        "kind": "task"
+      },
+      {
+        "activityId": "A145",
+        "kind": "task"
+      },
+      {
+        "activityId": "A160",
+        "kind": "critical"
+      },
+      {
+        "activityId": "A150",
+        "kind": "critical"
+      },
+      {
+        "activityId": "A155",
+        "kind": "task"
+      },
+      {
+        "activityId": "A180",
+        "kind": "critical"
+      },
+      {
+        "activityId": "A170",
+        "kind": "task"
+      },
+      {
+        "activityId": "A190",
+        "kind": "critical"
+      },
+      {
+        "activityId": "A200",
+        "kind": "critical"
+      }
+    ],
+    "status": "\n    Project: Riverside Pump Station UpgradeData Date: 2026-10-12Baseline: E2E primary baselineUser: —Database: Preview\n    Ready · 2 open windows\n  ",
+    "toggle": {
+      "disabled": false,
+      "checked": true
+    }
+  },
+  "details": {
+    "rows": [
+      [
+        "Current",
+        "2026-09-22",
+        "2026-09-24"
+      ],
+      [
+        "Original or Planned",
+        "—",
+        "—"
+      ],
+      [
+        "Actual",
+        "2026-09-22",
+        "2026-09-24"
+      ],
+      [
+        "Remaining",
+        "—",
+        "—"
+      ],
+      [
+        "Early",
+        "2026-09-22",
+        "2026-09-24"
+      ],
+      [
+        "Late",
+        "2026-10-08",
+        "2026-10-08"
+      ],
+      [
+        "Baseline",
+        "2026-09-22",
+        "2026-09-24"
+      ]
+    ],
+    "text": "Date type\tStart\tFinish\nCurrent\t2026-09-22\t2026-09-24\nOriginal or Planned\t—\t—\nActual\t2026-09-22\t2026-09-24\nRemaining\t—\t—\nEarly\t2026-09-22\t2026-09-24\nLate\t2026-10-08\t2026-10-08\nBaseline\t2026-09-22\t2026-09-24"
+  },
+  "toggle": {
+    "hiddenBars": 0,
+    "toggle": {
+      "disabled": false,
+      "checked": false
+    },
+    "afterReloadBars": 0,
+    "afterReloadWaitMs": 400,
+    "afterReloadChecked": false
+  },
+  "screenshots": [
+    "baseline-bars-en-1366.png",
+    "baseline-summary-en-1366.png",
+    "baseline-restored-en-1366.png",
+    "baseline-bars-en-1920.png"
+  ],
+  "scenarios": [
+    {
+      "id": "viewport-attached",
+      "name": "the browser is attached at the report viewport before any geometry is read",
+      "status": "pass",
+      "at": "2026-12-23T09:33:54.695Z",
+      "details": {
+        "viewport": "1366x768"
+      }
+    },
+    {
+      "id": "fresh-project-has-no-baseline",
+      "name": "a project with no stored baseline draws no baseline bars",
+      "status": "pass",
+      "at": "2026-12-23T09:33:54.717Z",
+      "details": {
+        "status": "\n    Project: Riverside Pump Station UpgradeData Date: 2026-10-12Baseline: —User: —Database: Preview\n    Ready · 2 open windows\n  ",
+        "bars": 0,
+        "toggle": {
+          "disabled": true,
+          "checked": true
+        }
+      }
+    },
+    {
+      "id": "baseline-capture",
+      "name": "capturing the open schedule stores activity windows through the documented endpoint",
+      "status": "pass",
+      "at": "2026-12-23T09:33:58.912Z",
+      "details": {
+        "status": 201,
+        "baselineId": "BL-E2E-P6",
+        "activities": 13
+      }
+    },
+    {
+      "id": "baseline-read-contract",
+      "name": "the stored windows come back through the authoritative baseline activity contract",
+      "status": "pass",
+      "at": "2026-12-23T09:33:58.941Z",
+      "details": {
+        "status": 200,
+        "contract": "p6-baseline-activity-api.v1",
+        "kind": "p6_baseline_activity_list",
+        "rows": 13
+      }
+    },
+    {
+      "id": "bars-after-reload",
+      "name": "reopening the project draws one aligned baseline bar per stored window",
+      "status": "pass",
+      "at": "2026-12-23T09:33:58.946Z",
+      "details": {
+        "bars": 13,
+        "storedWindows": 13,
+        "waitMs": 400,
+        "status": "\n    Project: Riverside Pump Station UpgradeData Date: 2026-10-12Baseline: E2E primary baselineUser: —Database: Preview\n    Ready · 2 open windows\n  ",
+        "rowOfEveryBar": [
+          "3"
+        ]
+      }
+    },
+    {
+      "id": "summary-baseline-window",
+      "name": "Summary > Display Dates shows the stored window of the selected activity",
+      "status": "pass",
+      "at": "2026-12-23T09:34:01.622Z",
+      "details": {
+        "activityId": "A110",
+        "painted": [
+          "2026-09-22",
+          "2026-09-24"
+        ],
+        "stored": [
+          "2026-09-22",
+          "2026-09-24"
+        ]
+      }
+    },
+    {
+      "id": "toggle-hides-bars",
+      "name": "Layout Options hides the baseline bars when its toggle is cleared",
+      "status": "pass",
+      "at": "2026-12-23T09:34:03.091Z",
+      "details": {
+        "hiddenBars": 0,
+        "toggle": {
+          "disabled": false,
+          "checked": false
+        }
+      }
+    },
+    {
+      "id": "toggle-persists-through-reload",
+      "name": "the saved layout keeps the baseline bars hidden across a reopen",
+      "status": "pass",
+      "at": "2026-12-23T09:34:04.514Z",
+      "details": {
+        "afterReloadBars": 0,
+        "waitMs": 400,
+        "restoredToggleChecked": false
+      }
+    },
+    {
+      "id": "toggle-restores-bars",
+      "name": "turning the saved toggle back on redraws every stored baseline bar",
+      "status": "pass",
+      "at": "2026-12-23T09:34:08.374Z",
+      "details": {
+        "bars": 13,
+        "expected": 13,
+        "waitMs": 0
+      }
+    },
+    {
+      "id": "bars-survive-a-wider-pane",
+      "name": "the baseline bars and the Gantt scroll survive 1920x1080",
+      "status": "pass",
+      "at": "2026-12-23T09:34:08.443Z",
+      "details": {
+        "bars": 13,
+        "overflow": 0
+      }
+    },
+    {
+      "id": "clean-runtime",
+      "name": "the baseline walk raised no exception, console error or HTTP 5xx",
+      "status": "pass",
+      "at": "2026-12-23T09:34:09.180Z",
+      "details": {
+        "exceptions": 0,
+        "consoleErrors": 0,
+        "apiFailures": 0
+      }
+    }
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "managed_runtime": true,
+  "compare": {
+    "status": 200,
+    "rows": 13
+  },
+  "baselineLoadWaitMs": 400,
+  "wide": {
+    "bars": 13,
+    "overflow": 0
+  },
+  "passed": 11,
+  "failed": 0,
+  "status": "passed",
+  "finishedAt": "2026-12-23T09:34:09.180Z"
+}
