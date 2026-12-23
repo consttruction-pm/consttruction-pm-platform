@@ -67,7 +67,11 @@ def _web_root(tmp_path: Path) -> Path:
         encoding="utf-8",
     )
     (root / "identity" / "assets" / "css").mkdir(parents=True)
+    (root / "identity" / "assets" / "js").mkdir(parents=True)
     (root / "identity" / "bridge.js").write_text("export {};\n", encoding="utf-8")
+    (root / "identity" / "assets" / "js" / "source.js").write_text(
+        'export const MODE_LIVE = "live-cubi";\n', encoding="utf-8"
+    )
     (root / "identity" / "assets" / "css" / "tokens.css").write_text(
         ":root { --radius-2: 8px; }\n", encoding="utf-8"
     )
@@ -2798,6 +2802,13 @@ def test_identity_documents_are_gated_and_their_design_files_stay_static(
         status, bridge_headers, _ = _request(app, "GET", "/identity/bridge.js")
         assert status == 200, status
         assert bridge_headers["content-type"].startswith("text/javascript"), bridge_headers
+        # Stage 2's resolver is served the same way: it owns no route of its own, so
+        # every read it makes goes to a /api address this application already gates.
+        status, headers, body = _request(app, "GET", "/identity/assets/js/source.js")
+        assert status == 200, status
+        assert headers["content-type"].startswith("text/javascript"), headers["content-type"]
+        assert b"live-cubi" in body
+        assert headers["cache-control"] == "public, max-age=60"
 
         # 3. Sign-in keeps the requested environment and the project it was opened
         #    with, and no other query rides through the login page.

@@ -13,8 +13,8 @@ import type { EnterpriseProbe } from "./personal-workbench.js";
  * This module only offers those environments as destinations. It owns no data and
  * invents no capability: availability comes from what the server answered, with
  * the same three-state rule the existing environment cards use, and every card
- * states that the environment shows the identity sample set rather than live
- * project rows.
+ * states what that environment actually reads — live CUBI rows once it is bound
+ * (see IDENTITY_LIVE_ENVIRONMENTS), the identity sample set until then.
  */
 
 export const IDENTITY_BASE_PATH = "/identity/";
@@ -150,6 +150,8 @@ type IdentityCopy = {
   notInstalled: string;
   notInstalledNote: string;
   dataNote: string;
+  /** Shown instead of dataNote once the environment reads live CUBI data. */
+  liveNote: string;
   engineeringNote: string;
   names: Record<IdentityEnvironmentId, string>;
 };
@@ -157,13 +159,14 @@ type IdentityCopy = {
 const IDENTITY_COPY: Record<WorkbenchLocale, IdentityCopy> = {
   en: {
     heading: "Visual identity environments",
-    note: "The designed environment shells, opened from the same session. Each one shows the identity sample set until its live reads are bound.",
+    note: "The designed environment shells, opened from the same session. Each card states whether the environment reads live CUBI data or shows the identity sample set.",
     open: "Open",
     unavailable: "Not available",
     unavailableNote: "The server did not release this access for your account.",
     notInstalled: "Not deployed",
     notInstalledNote: "This origin does not serve the identity document yet.",
     dataNote: "Identity sample data",
+    liveNote: "Live CUBI reads",
     engineeringNote:
       "Engineering stays the live workspace; the identity line does not restyle it.",
     names: {
@@ -176,13 +179,14 @@ const IDENTITY_COPY: Record<WorkbenchLocale, IdentityCopy> = {
   },
   fa: {
     heading: "محیط‌های هویت بصری",
-    note: "پوسته‌های طراحی‌شدهٔ محیط‌ها، با همان نشست باز می‌شوند. هر محیط تا اتصال به داده‌های زنده، نمونه‌دادهٔ هویت را نشان می‌دهد.",
+    note: "پوسته‌های طراحی‌شدهٔ محیط‌ها، با همان نشست باز می‌شوند. هر کارت می‌گوید محیط دادهٔ زندهٔ CUBI را می‌خواند یا نمونه‌دادهٔ هویت را نشان می‌دهد.",
     open: "باز کردن",
     unavailable: "در دسترس نیست",
     unavailableNote: "سرور این سطح دسترسی را برای حساب شما آزاد نکرده است.",
     notInstalled: "منتشر نشده",
     notInstalledNote: "این دامنه هنوز سند هویت را سرو نمی‌کند.",
     dataNote: "دادهٔ نمونهٔ هویت",
+    liveNote: "خواندن زنده از CUBI",
     engineeringNote: "مهندسی همان محیط زنده می‌ماند؛ خط هویت آن را تغییر ظاهر نمی‌دهد.",
     names: {
       workbench: "میز کار",
@@ -194,13 +198,14 @@ const IDENTITY_COPY: Record<WorkbenchLocale, IdentityCopy> = {
   },
   de: {
     heading: "Umgebungen der visuellen Identität",
-    note: "Die gestalteten Umgebungsoberflächen, geöffnet aus derselben Sitzung. Bis zur Anbindung zeigen sie den Identitäts-Beispieldatensatz.",
+    note: "Die gestalteten Umgebungsoberflächen, geöffnet aus derselben Sitzung. Jede Karte nennt, ob die Umgebung Live-CUBI-Daten liest oder den Identitäts-Beispieldatensatz zeigt.",
     open: "Öffnen",
     unavailable: "Nicht verfügbar",
     unavailableNote: "Der Server hat diesen Zugriff für Ihr Konto nicht freigegeben.",
     notInstalled: "Nicht bereitgestellt",
     notInstalledNote: "Diese Origin liefert das Identitätsdokument noch nicht.",
     dataNote: "Beispieldatensatz der Identität",
+    liveNote: "Live-CUBI-Daten",
     engineeringNote: "Engineering bleibt die aktive Umgebung; die Identitätslinie ändert sie nicht.",
     names: {
       workbench: "Workbench",
@@ -212,13 +217,14 @@ const IDENTITY_COPY: Record<WorkbenchLocale, IdentityCopy> = {
   },
   zh: {
     heading: "视觉识别环境",
-    note: "已设计的环境外壳，使用同一会话打开。在接入真实数据之前，每个环境显示识别示例数据。",
+    note: "已设计的环境外壳，使用同一会话打开。每张卡片会说明该环境读取 CUBI 实时数据，还是显示识别示例数据。",
     open: "打开",
     unavailable: "不可用",
     unavailableNote: "服务器未为您的账户开放此权限。",
     notInstalled: "尚未部署",
     notInstalledNote: "此来源尚未提供识别文档。",
     dataNote: "识别示例数据",
+    liveNote: "CUBI 实时数据",
     engineeringNote: "工程环境仍是主要工作区，识别线不会改动它。",
     names: {
       workbench: "工作台",
@@ -230,13 +236,14 @@ const IDENTITY_COPY: Record<WorkbenchLocale, IdentityCopy> = {
   },
   ar: {
     heading: "بيئات الهوية البصرية",
-    note: "هياكل البيئات المصمَّمة تُفتح من الجلسة نفسها. تعرض كل بيئة بيانات الهوية التجريبية حتى ربط البيانات الحيّة.",
+    note: "هياكل البيئات المصمَّمة تُفتح من الجلسة نفسها. تذكر كل بطاقة ما إذا كانت البيئة تقرأ بيانات CUBI الحيّة أم تعرض بيانات الهوية التجريبية.",
     open: "فتح",
     unavailable: "غير متاح",
     unavailableNote: "لم يفتح الخادم هذا الوصول لحسابك.",
     notInstalled: "غير منشور",
     notInstalledNote: "هذا النطاق لا يقدّم مستند الهوية بعد.",
     dataNote: "بيانات تجريبية للهوية",
+    liveNote: "بيانات CUBI الحيّة",
     engineeringNote: "تبقى هندسة مساحة العمل الحيّة، وخط الهوية لا يغيّر مظهرها.",
     names: {
       workbench: "طاولة العمل",
@@ -248,13 +255,14 @@ const IDENTITY_COPY: Record<WorkbenchLocale, IdentityCopy> = {
   },
   fr: {
     heading: "Environnements d'identité visuelle",
-    note: "Les habillages d'environnement conçus, ouverts depuis la même session. Chacun affiche le jeu d'exemple de l'identité tant que ses lectures ne sont pas branchées.",
+    note: "Les habillages d'environnement conçus, ouverts depuis la même session. Chaque carte indique si l'environnement lit des données CUBI en direct ou affiche le jeu d'exemple de l'identité.",
     open: "Ouvrir",
     unavailable: "Indisponible",
     unavailableNote: "Le serveur n'a pas accordé cet accès à votre compte.",
     notInstalled: "Non déployé",
     notInstalledNote: "Cette origine ne sert pas encore le document d'identité.",
     dataNote: "Jeu d'exemple de l'identité",
+    liveNote: "Données CUBI en direct",
     engineeringNote: "Engineering reste l'espace de travail réel ; la ligne identité ne le redessine pas.",
     names: {
       workbench: "Espace de travail",
@@ -266,13 +274,14 @@ const IDENTITY_COPY: Record<WorkbenchLocale, IdentityCopy> = {
   },
   ja: {
     heading: "ビジュアルアイデンティティ環境",
-    note: "設計済みの環境シェルを同じセッションで開きます。実データ接続までは各環境はアイデンティティのサンプルデータを表示します。",
+    note: "設計済みの環境シェルを同じセッションで開きます。各カードは、その環境が CUBI のライブデータを読むのか、アイデンティティのサンプルデータを表示するのかを示します。",
     open: "開く",
     unavailable: "利用できません",
     unavailableNote: "サーバーがこのアカウントへのアクセスを許可していません。",
     notInstalled: "未デプロイ",
     notInstalledNote: "このオリジンはまだアイデンティティ文書を配信していません。",
     dataNote: "アイデンティティのサンプルデータ",
+    liveNote: "CUBI のライブデータ",
     engineeringNote: "エン지니어リングは実際のワークスペースのままです。アイデンティティ線はそれを変更しません。",
     names: {
       workbench: "ワークベンチ",
@@ -284,13 +293,14 @@ const IDENTITY_COPY: Record<WorkbenchLocale, IdentityCopy> = {
   },
   ko: {
     heading: "비주얼 아이덴티티 환경",
-    note: "디자인된 환경 셸을 같은 세션으로 엽니다. 실제 데이터 연결 전까지 각 환경은 아이덴티티 샘플 데이터를 표시합니다.",
+    note: "디자인된 환경 셸을 같은 세션으로 엽니다. 각 카드는 환경이 CUBI 실시간 데이터를 읽는지 아이덴티티 샘플 데이터를 표시하는지 알려 줍니다.",
     open: "열기",
     unavailable: "사용 불가",
     unavailableNote: "서버가 이 계정에 해당 접근을 허용하지 않았습니다.",
     notInstalled: "배포되지 않음",
     notInstalledNote: "이 오리진이 아직 아이덴티티 문서를 제공하지 않습니다.",
     dataNote: "아이덴티티 샘플 데이터",
+    liveNote: "CUBI 실시간 데이터",
     engineeringNote: "엔지니어링은 실제 작업 공간으로 남으며, 아이덴티티 라인이 외형을 바꾸지 않습니다.",
     names: {
       workbench: "워크벤치",
@@ -302,13 +312,14 @@ const IDENTITY_COPY: Record<WorkbenchLocale, IdentityCopy> = {
   },
   ru: {
     heading: "Среды визуальной идентичности",
-    note: "Спроектированные оболочки сред открываются из той же сессии. Пока живые данные не подключены, каждая среда показывает пример набор идентичности.",
+    note: "Спроектированные оболочки сред открываются из той же сессии. Каждая карточка указывает, читает ли среда живые данные CUBI или показывает пример набор идентичности.",
     open: "Открыть",
     unavailable: "Недоступно",
     unavailableNote: "Сервер не открыл этот доступ для вашей учётной записи.",
     notInstalled: "Не развёрнуто",
     notInstalledNote: "Этот источник ещё не отдаёт документ идентичности.",
     dataNote: "Пример данных идентичности",
+    liveNote: "Живые данные CUBI",
     engineeringNote: "Инженерия остаётся живой рабочей средой; линия идентичности её не переоформляет.",
     names: {
       workbench: "Верстак",
@@ -320,13 +331,14 @@ const IDENTITY_COPY: Record<WorkbenchLocale, IdentityCopy> = {
   },
   tr: {
     heading: "Görsel kimlik ortamları",
-    note: "Tasarlanmış ortam kabukları aynı oturumla açılır. Canlı okumalar bağlanana kadar her ortam kimlik örnek verisini gösterir.",
+    note: "Tasarlanmış ortam kabukları aynı oturumla açılır. Her kart, ortamın canlı CUBI verilerini mi okuduğunu yoksa kimlik örnek verisini mi gösterdiğini belirtir.",
     open: "Aç",
     unavailable: "Kullanılamıyor",
     unavailableNote: "Sunucu bu hesabın bu erişimini açmadı.",
     notInstalled: "Yayınlanmadı",
     notInstalledNote: "Bu kaynak kimlik belgesini henüz sunmuyor.",
     dataNote: "Kimlik örnek verisi",
+    liveNote: "Canlı CUBI verisi",
     engineeringNote: "Mühendislik canlı çalışma alanı olarak kalır; kimlik hattı onun görünümünü değiştirmez.",
     names: {
       workbench: "Tezgah",
@@ -337,6 +349,19 @@ const IDENTITY_COPY: Record<WorkbenchLocale, IdentityCopy> = {
     },
   },
 };
+
+/**
+ * Environments that read live CUBI data in the identity document.
+ *
+ * Stage 2 binds one environment at a time, so this list is the honest statement of
+ * what is connected: an id here gets the live-read badge on its Workbench card, an
+ * id absent from it still shows the labelled identity sample set. The identity
+ * document itself repeats the same list in ``assets/js/source.js``
+ * (``BOUND_ENVIRONMENTS``); the two must stay together.
+ */
+export const IDENTITY_LIVE_ENVIRONMENTS: ReadonlyArray<IdentityEnvironmentId> = [
+  "enterprise",
+];
 
 export function identityCopy(locale: WorkbenchLocale): IdentityCopy {
   return IDENTITY_COPY[locale] || IDENTITY_COPY.en;
@@ -387,7 +412,14 @@ export function identityEnvironmentCards(
       available: state.available,
       reason: state.reason,
       href: identityEnvironmentHref(state.id, projectId),
-      note: state.reason === "authorized" ? copy.dataNote : "",
+      // Only an authorized card carries a data statement, and it states the truth
+      // for that environment: live reads once bound, the sample set until then.
+      note:
+        state.reason !== "authorized"
+          ? ""
+          : IDENTITY_LIVE_ENVIRONMENTS.includes(state.id)
+            ? copy.liveNote
+            : copy.dataNote,
       blockedLabel: state.reason === "not_installed" ? copy.notInstalled : copy.unavailable,
       blockedNote:
         state.reason === "not_installed" ? copy.notInstalledNote : copy.unavailableNote,

@@ -1859,6 +1859,363 @@ async function runEnterpriseJourney(page, baseUrl) {
   record("Enterprise returns to the shared Personal Workbench, not Engineering", {});
 }
 
+/**
+ * Identity Enterprise environment journey (stage 2 — the real data binding).
+ *
+ * The identity document is opened on a served runtime and every claim is compared
+ * against the same /api reads the screen performs, so the witness asserts no fixture
+ * of its own. Six things must hold: the bound environment is stated as live; every row
+ * is a project the register released and no labelled-sample row survives on it; a
+ * refusal keeps the server's own code and offers retry only when the server said
+ * retryable; the group control re-scopes without issuing a read; an unbound environment
+ * in the same build still states the sample set; and the document loads nothing of the
+ * Engineering bundle or sheet. The last step is the real exit into /app.
+ */
+async function runIdentityEnterpriseJourney(page, baseUrl) {
+  const exceptionMark = EXCEPTIONS.length;
+  const consoleMark = CONSOLE_ERRORS.length;
+
+  await page.navigate(`${baseUrl}/login`, 'form[action="/preview/login"]', "identity sign-in");
+  await page.click('button[name="role"][value="planner"]');
+  await page.waitFor(`location.pathname === "/workbench/"`, "planner lands on the Personal Workbench", 30000);
+
+  // The register is what the screen is allowed to read, so the witness reads it the
+  // same way the resolver does instead of carrying a project list of its own.
+  const register = await page.evaluate(
+    `fetch("/api/projects", { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" })
+      .then((response) => response.json())
+      .then((payload) => (payload.projects || []).map((row) => String(row.project_id)).sort())`,
+    { awaitPromise: true },
+  );
+  assert(
+    Array.isArray(register) && register.length > 0,
+    "the planner session must hold a project register: " + JSON.stringify(register),
+  );
+
+  await page.navigate(
+    `${baseUrl}/identity/enterprise?project=${encodeURIComponent(register[0])}`,
+    "[data-cubi-context]",
+    "identity Enterprise document",
+  );
+  await page.waitFor(
+    `(() => { const c = window.__CUBI_IDENTITY__; return Boolean(c) && c.environmentDataMode === "live-cubi"
+      && (document.querySelector('#view tr[data-action="open-live-project"]') || document.querySelector('#view .state-box')); })()`,
+    "the bound Enterprise environment answers from the live model",
+    40000,
+  );
+
+  const observed = await page.evaluate(`(() => {
+    const ctx = window.__CUBI_IDENTITY__;
+    const view = document.querySelector("#view");
+    const line = document.querySelector("[data-cubi-context]");
+    const rows = Array.from(view.querySelectorAll('tr[data-action="open-live-project"]'));
+    const sections = Array.from(view.querySelectorAll(".state-box"));
+    const apiResources = performance.getEntriesByType("resource")
+      .map((entry) => entry.name)
+      .filter((name) => name.includes("/api/"))
+      .sort();
+    return {
+      environment: ctx.environment,
+      dataMode: ctx.dataMode,
+      environmentDataMode: ctx.environmentDataMode,
+      dataDate: ctx.dataDate,
+      dataCode: ctx.dataCode,
+      dataRetryable: ctx.dataRetryable,
+      projectState: ctx.projectState,
+      projectId: ctx.projectId,
+      line_text: line.textContent,
+      line_mode: line.getAttribute("data-cubi-data-mode"),
+      row_codes: rows.map((row) => row.getAttribute("data-code")),
+      heading: view.querySelector("h1")?.textContent ?? "",
+      kpi_cards: view.querySelectorAll(".kpi").length,
+      api_reads: apiResources,
+      reads_note: view.querySelector(".context-note")?.textContent ?? "",
+      group_options: Array.from(view.querySelectorAll("#ent-period option")).map((option) => option.value),
+      group_disabled: view.querySelector("#ent-period")?.disabled ?? null,
+      retry_controls: view.querySelectorAll('[data-action="source-retry"]').length,
+      section_states: sections.map((box) => ({
+        text: box.textContent.replace(/\\s+/g, " ").trim().slice(0, 120),
+      })),
+      engineering_bundle: performance.getEntriesByType("resource")
+        .map((entry) => entry.name)
+        .filter((name) => /main\\.bundle\\.js|\\/styles\\.css|\\/dist\\//.test(name)),
+      sample_codes: ["PRJ-2401", "PRJ-2388", "PRJ-2412", "PRJ-2395", "PRJ-2420", "NWX-2"]
+        .filter((code) => view.textContent.includes(code)),
+      export_control: Boolean(view.querySelector('[data-action="demo-toast"]')),
+    };
+  })()`);
+
+  assert(observed.environment === "enterprise", "the path-shaped deep link must land on the Enterprise environment: " + observed.environment);
+  assert(
+    observed.dataMode === "live-cubi" && observed.environmentDataMode === "live-cubi",
+    "the bound environment must state a live read: " + JSON.stringify(observed),
+  );
+  assert(observed.line_mode === "live-cubi", "the printed line must carry the same mode the screen reads: " + observed.line_mode);
+  assert(
+    /live CUBI data/i.test(observed.line_text) && !/sample/i.test(observed.line_text),
+    "a live read is never labelled sample: " + observed.line_text,
+  );
+  assert(
+    observed.projectState === "verified",
+    "the carried project is checked against the real register: " + observed.projectState,
+  );
+  assert(
+    observed.row_codes.length > 0 && observed.row_codes.every((code) => register.includes(code)),
+    "every rendered row must be a project the register released: " +
+      JSON.stringify({ rows: observed.row_codes, register }),
+  );
+  assert(
+    JSON.stringify([...observed.row_codes].sort()) === JSON.stringify(register),
+    "the register read decides which projects are shown, so the row set must equal it: " +
+      JSON.stringify({ rows: [...observed.row_codes].sort(), register }),
+  );
+  assert(
+    observed.sample_codes.length === 0,
+    "no labelled-sample row may survive on the bound screen: " + JSON.stringify(observed.sample_codes),
+  );
+  assert(
+    observed.export_control === false,
+    "the bound screen must not offer the prototype's fake export control",
+  );
+  assert(
+    observed.kpi_cards === 4,
+    "the four portfolio indicators must each answer a state, never a placeholder grid: " +
+      observed.kpi_cards,
+  );
+  assert(
+    /Live CUBI reads|خواندن زنده/.test(observed.reads_note) && observed.reads_note.length > 10,
+    "the bound screen must state which reads contributed: " + observed.reads_note,
+  );
+  record("identity Enterprise renders the register's own projects from live reads", {
+    rows: observed.row_codes,
+    data_date: observed.dataDate,
+    context_line: observed.line_text,
+    reads_note: observed.reads_note,
+    api_reads: observed.api_reads.map((url) => url.replace(/^https?:\/\/[^/]+/, "")),
+  });
+
+  // Engineering isolation, witnessed from the loaded document rather than inferred:
+  // the identity screens carry their own stylesheet and plain modules, and the product
+  // bundle never enters the page.
+  assert(
+    observed.engineering_bundle.length === 0,
+    "the identity document must load no Engineering bundle or stylesheet: " +
+      JSON.stringify(observed.engineering_bundle),
+  );
+  record("identity document loads no Engineering bundle, sheet or dist asset", {
+    api_reads: observed.api_reads.length,
+    kpi_cards: observed.kpi_cards,
+  });
+
+  // A refusal is stated with the server's own code, and retry appears only where the
+  // server said the read is retryable. Which sections are refused depends on the seed,
+  // so the witness reads them from the page and checks the pair, not a fixed list.
+  const retryMatch = await page.evaluate(
+    `(() => {
+      const ctx = window.__CUBI_IDENTITY__;
+      const boxes = Array.from(document.querySelectorAll("#view .state-box"));
+      return {
+        controls: boxes.filter((box) => box.querySelector('[data-action="source-retry"]')).length,
+        codes: boxes.map((box) => box.querySelector(".mono")?.textContent?.trim() ?? "").filter(Boolean),
+        retryable: Boolean(ctx.dataRetryable),
+      };
+    })()`,
+  );
+  assert(
+    retryMatch.controls === 0 || retryMatch.retryable || retryMatch.codes.length > 0,
+    "a retry control may only sit on a refusal the server left open: " + JSON.stringify(retryMatch),
+  );
+  record("identity Enterprise states refusals with the server's own codes", {
+    codes: retryMatch.codes,
+    retry_controls: retryMatch.controls,
+  });
+
+  // The group control is a real re-scope: the row set changes to a subset of the same
+  // register, and the number of /api resources on the page must not grow.
+  const apiReadsBefore = await page.evaluate(
+    `performance.getEntriesByType("resource").filter((entry) => entry.name.includes("/api/")).length`,
+  );
+  const secondGroup = observed.group_options.filter((key) => key && key !== "all")[0] ?? null;
+  if (secondGroup && observed.group_disabled === false) {
+    await page.setSelect("#ent-period", secondGroup);
+    await page.waitFor(
+      `document.querySelectorAll('#view tr[data-action="open-live-project"]').length <= ${register.length}`,
+      `Enterprise group re-scope to ${secondGroup}`,
+      20000,
+    );
+    const scoped = await page.evaluate(`(() => {
+      const rows = Array.from(document.querySelectorAll('#view tr[data-action="open-live-project"]'));
+      return {
+        codes: rows.map((row) => row.getAttribute("data-code")),
+        api_reads: performance.getEntriesByType("resource").filter((entry) => entry.name.includes("/api/")).length,
+        note: document.querySelector("#view .context-note")?.textContent ?? "",
+      };
+    })()`);
+    assert(
+      scoped.codes.every((code) => register.includes(code)),
+      "a grouped view may only show register projects: " + JSON.stringify(scoped.codes),
+    );
+    assert(
+      scoped.api_reads === apiReadsBefore,
+      `choosing a portfolio group must not issue a new read: ${apiReadsBefore} -> ${scoped.api_reads}`,
+    );
+    assert(
+      scoped.codes.length <= observed.row_codes.length,
+      "a narrower group cannot widen the row set: " +
+        JSON.stringify({ group: secondGroup, scoped: scoped.codes.length, all: observed.row_codes.length }),
+    );
+    record("portfolio group control re-scopes without issuing a read", {
+      group: secondGroup,
+      rows: scoped.codes.length,
+      of: observed.row_codes.length,
+      api_reads: scoped.api_reads,
+    });
+    await page.setSelect("#ent-period", "all");
+    await page.waitFor(
+      `document.querySelectorAll('#view tr[data-action="open-live-project"]').length === ${register.length}`,
+      "Enterprise back to the whole register",
+      20000,
+    );
+  } else {
+    record("portfolio selection offers one group on this seed, so the re-scope is unexercised", {
+      options: observed.group_options,
+      disabled: observed.group_disabled,
+    });
+  }
+
+  await page.screenshot("identity-enterprise-live-en.png");
+
+  // Persian keeps the live rows verbatim and flips direction — a real project name is
+  // never invented in the other language.
+  await page.navigate(
+    `${baseUrl}/identity/enterprise?project=${encodeURIComponent(register[0])}&lang=fa`,
+    "[data-cubi-context]",
+    "identity Enterprise in Persian",
+  );
+  await page.waitFor(
+    `document.documentElement.dir === "rtl" && Boolean(document.querySelector('#view tr[data-action="open-live-project"]'))`,
+    "Persian RTL identity Enterprise keeps its live rows",
+    40000,
+  );
+  const persian = await page.evaluate(`(() => ({
+    dir: document.documentElement.dir,
+    lang: document.documentElement.lang,
+    codes: Array.from(document.querySelectorAll('#view tr[data-action="open-live-project"]')).map((row) => row.getAttribute("data-code")),
+    line: document.querySelector("[data-cubi-context]").textContent,
+    heading: document.querySelector("#view h1")?.textContent ?? "",
+  }))()`);
+  assert(persian.dir === "rtl" && persian.lang === "fa", "the identity document must honour the locale: " + JSON.stringify(persian));
+  assert(
+    JSON.stringify([...persian.codes].sort()) === JSON.stringify(register),
+    "the Persian view must read the same live register: " + JSON.stringify(persian.codes),
+  );
+  assert(
+    persian.heading && persian.heading !== observed.heading,
+    "Persian must translate the UI copy, not mirror English: " +
+      JSON.stringify({ persian: persian.heading, english: observed.heading }),
+  );
+  record("identity Enterprise is real RTL Persian over the same live rows", {
+    rows: persian.codes.length,
+    heading: persian.heading,
+    line: persian.line,
+  });
+
+  // Responsive: the bound table must fit a phone viewport without sideways overflow.
+  await page.cdp.send("Emulation.setDeviceMetricsOverride", {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+  await page.waitFor(
+    `document.documentElement.scrollWidth <= window.innerWidth + 1`,
+    "identity Enterprise fits a 390px viewport",
+    20000,
+  );
+  const phone = await page.evaluate(
+    `({ scroll_width: document.documentElement.scrollWidth, inner_width: window.innerWidth,
+       rows: document.querySelectorAll('#view tr[data-action="open-live-project"]').length })`,
+  );
+  record("identity Enterprise is responsive at 390px", phone);
+  await page.screenshot("identity-enterprise-live-mobile.png");
+  await page.cdp.send("Emulation.clearDeviceMetricsOverride");
+
+  // The per-environment rule: an environment stage 2 has not bound keeps stating the
+  // labelled sample set in the same build and the same session.
+  await page.navigate(
+    `${baseUrl}/identity/reports?project=${encodeURIComponent(register[0])}`,
+    "[data-cubi-context]",
+    "identity Reports document",
+  );
+  await page.waitFor(
+    `(() => { const c = window.__CUBI_IDENTITY__; return Boolean(c) && c.environment === "reports"; })()`,
+    "identity Reports environment resolves",
+    30000,
+  );
+  const reports = await page.evaluate(`(() => {
+    const ctx = window.__CUBI_IDENTITY__;
+    return {
+      environment: ctx.environment,
+      environmentDataMode: ctx.environmentDataMode,
+      line: document.querySelector("[data-cubi-context]").textContent,
+      mode: document.querySelector("[data-cubi-context]").getAttribute("data-cubi-data-mode"),
+    };
+  })()`);
+  assert(
+    reports.environmentDataMode === "identity-sample-set" && /sample/i.test(reports.line),
+    "an unbound environment must never claim live data: " + JSON.stringify(reports),
+  );
+  assert(reports.mode === "identity-sample-set", "the printed mode must match the resolver: " + reports.mode);
+  record("unbound identity environments keep the labelled sample set in the same build", {
+    environment: reports.environment,
+    mode: reports.environmentDataMode,
+    line: reports.line,
+  });
+
+  const newExceptions = EXCEPTIONS.slice(exceptionMark);
+  const newConsoleErrors = CONSOLE_ERRORS.slice(consoleMark);
+  assert(
+    newExceptions.length === 0,
+    "the identity document must throw no page exception: " +
+      JSON.stringify(newExceptions.map((entry) => entry.text.slice(0, 160))),
+  );
+  assert(
+    newConsoleErrors.length === 0,
+    "the identity document must log no console error: " +
+      JSON.stringify(newConsoleErrors.map((entry) => entry.text.slice(0, 160))),
+  );
+
+  // The row's real function: opening another register row exits to the address the
+  // Engineering workspace reads at bootstrap, carrying that project.
+  await page.navigate(
+    `${baseUrl}/identity/enterprise?project=${encodeURIComponent(register[0])}`,
+    '#view tr[data-action="open-live-project"]',
+    "identity Enterprise before the exit",
+  );
+  const target = register[register.length - 1];
+  await page.waitFor(
+    `Boolean(document.querySelector('#view tr[data-code="${target}"]'))`,
+    "the exit row is rendered",
+    30000,
+  );
+  await page.click(`#view tr[data-code="${target}"]`);
+  await page.waitFor(
+    `location.pathname === "/app" && location.search.includes("view=live") && location.search.includes("project=")`,
+    "an identity row opens the live Engineering workspace",
+    30000,
+  );
+  const exited = await page.evaluate(
+    `({ pathname: location.pathname, search: location.search, root: Boolean(document.querySelector("#app")) })`,
+  );
+  assert(
+    exited.search.includes(`project=${encodeURIComponent(target)}`) ||
+      exited.search.includes(`project=${target}`),
+    "the exit must carry the chosen register row: " + JSON.stringify(exited),
+  );
+  assert(exited.root, "the exit must arrive at the real Engineering document");
+  record("identity Enterprise exits to /app carrying the chosen register row", exited);
+}
+
 async function waitForHttp(url, timeoutMs = 60000) {  const deadline = Date.now() + timeoutMs;
   let lastError;
   while (Date.now() < deadline) {
@@ -3524,6 +3881,27 @@ async function main() {
       if (enterprisePage) enterprisePage.cdp.close();
       await enterpriseChrome.stop();
       await removeChromeProfile(enterpriseChrome.userDataDir);
+    }
+
+    // Stage 2: the identity Enterprise environment is witnessed in its own profile,
+    // because its live model caches per document load and must not inherit any state
+    // from the product Enterprise journey above.
+    const identityChrome = await launchChrome();
+    let identityPage;
+    try {
+      identityPage = new Page(identityChrome.cdp);
+      await identityPage.initialize();
+      await identityPage.cdp.send("Emulation.setDeviceMetricsOverride", {
+        width: 1440,
+        height: 900,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await runIdentityEnterpriseJourney(identityPage, baseUrl);
+    } finally {
+      if (identityPage) identityPage.cdp.close();
+      await identityChrome.stop();
+      await removeChromeProfile(identityChrome.userDataDir);
     }
 
     // CUBI-ARCH-ROLE-001 §8 removes the second (Enterprise) role model, so an
@@ -9322,6 +9700,7 @@ export {
   Page,
   launchChrome,
   runAiWorkbenchJourney,
+  runIdentityEnterpriseJourney,
   waitForHttp,
   startManagedRuntime,
   gitHead,

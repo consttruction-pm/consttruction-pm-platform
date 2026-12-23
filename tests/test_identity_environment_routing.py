@@ -86,6 +86,10 @@ def site_root(tmp_path: Path) -> Path:
     (assets / "fonts").mkdir(parents=True)
     (assets / "css" / "app.css").write_text(".cubi-app{display:grid}", encoding="utf-8")
     (assets / "js" / "app.js").write_text("export const routes = 1", encoding="utf-8")
+    # Stage 2's second seam: the resolver that decides which dataset a screen reads.
+    (assets / "js" / "source.js").write_text(
+        'export const MODE_LIVE = "live-cubi"', encoding="utf-8"
+    )
     (tmp_path / "identity" / "bridge.js").write_text("export {}", encoding="utf-8")
     (assets / "fonts" / "inter-latin.woff2").write_bytes(b"fontbytes")
     return tmp_path
@@ -292,6 +296,13 @@ def test_identity_assets_are_static_files(app) -> None:
     status, headers, body = call(app, "GET", "/identity/bridge.js")
     assert status == 200
     assert headers["content-type"][0].startswith("text/javascript")
+    # Stage 2 added one module to the family: the data-source resolver. It is an
+    # ordinary static asset, served exactly like the bridge, with no route table of
+    # its own — its reads go to the /api addresses the platform already serves.
+    status, headers, body = call(app, "GET", "/identity/assets/js/source.js")
+    assert status == 200
+    assert headers["content-type"][0].startswith("text/javascript")
+    assert b"CUBI Workspace" not in body
     status, headers, _ = call(app, "GET", "/identity/assets/fonts/inter-latin.woff2")
     assert status == 200
     assert headers["content-type"] == ["font/woff2"]
@@ -362,17 +373,19 @@ def test_build_scripts_stage_the_identity_document_and_assets() -> None:
 
 
 def test_mounted_identity_files_match_the_reviewed_design_deliverable() -> None:
-    """The mount is the reviewed document and its design files, unmodified.
+    """The mount is the reviewed document, its design files and its two seams.
 
     Only the two deployment-level edits are allowed in the document: absolute
     asset addresses and the connection bridge tag. No environment file,
-    stylesheet, module or font was rewritten.
+    stylesheet or font was rewritten. Stage 2 added two modules of its own —
+    ``bridge.js`` for the carried context and ``assets/js/source.js`` for the
+    dataset a screen reads — and neither one is a copy of a design file.
     """
     mounted = ROOT / "apps" / "web" / "identity.html"
     document = mounted.read_text(encoding="utf-8")
     assert IDENTITY_PATH + "/assets/css/app.css" in document
     assert IDENTITY_PATH + "/bridge.js" in document
-    # The identity environments never load the Engineering sheet or bundle.
+    # The environments never load the Engineering sheet or bundle.
     assert "/styles.css" not in document
     assert "main.bundle.js" not in document
     for asset in (
@@ -381,12 +394,27 @@ def test_mounted_identity_files_match_the_reviewed_design_deliverable() -> None:
         "identity/assets/css/engineering.css",
         "identity/assets/js/app.js",
         "identity/assets/js/data.js",
+        "identity/assets/js/source.js",
         "identity/assets/fonts/inter-latin.woff2",
         "identity/assets/fonts/vazirmatn-arabic.woff2",
         "identity/tokens/cubi.design-tokens.json",
         "identity/assets/brand/cubi-platform-logo-primary.svg",
     ):
         assert (ROOT / "apps" / "web" / asset).is_file(), asset
+
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(
+        encoding="utf-8"
+    )
+    # The resolver is a seam rather than a renamed copy of the sample module: it names
+    # both datasets it chooses between, and its reads address the endpoint family the
+    # measured contract documents. It loads nothing of the Engineering sheet or bundle.
+    assert '"identity-sample-set"' in resolver
+    assert '"live-cubi"' in resolver
+    for address in ("/api/session", "/api/projects", "p6/earned-value", "/api/enterprise/"):
+        assert address in resolver, address
+    assert 'BOUND_ENVIRONMENTS = ["enterprise"]' in " ".join(resolver.split())
+    assert "/styles.css" not in resolver
+    assert "main.bundle.js" not in resolver
 
 
 def test_no_existing_document_references_the_identity_family() -> None:

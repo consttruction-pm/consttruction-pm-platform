@@ -1,6 +1,10 @@
 /* ==========================================================================
    CUBI prototype — application controller
-   Hash router, state, interactions, overlays. No network, no writes.
+   Hash router, state, interactions, overlays.
+   Reads go to the CUBI API only through ./source.js, and only for the bound
+   environments (Enterprise today); the rest still render the labelled sample.
+   Nothing in this document writes to the platform: every control that would
+   mutate a project is either absent or states that it is a design sample.
    ========================================================================== */
 
 import { t, tr, fmtDate, fmtNum, money } from "./i18n.js";
@@ -13,6 +17,7 @@ import { validateLink, LAG_LIMIT } from "./cpm.js";
 import { calendarBook, CAL_SCOPES, EX_TYPES, exceptionIdOf } from "./calendars.js";
 import { RES_TYPE_LABEL, RATE_TYPES, RATE_SOURCES } from "./resources.js";
 import { renderEnterprise, renderScenario, renderReports, renderAssistantDrawer, renderAssistantPage, renderSettings, renderSystem } from "./screens-other.js";
+import { MODE_LIVE, environmentDataMode, enterpriseState, loadEnterprise, onModelChange } from "./source.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -85,6 +90,9 @@ const state = {
     /* Which calendar list and month the Calendars page is showing (view state, Help p.161). */
     cal: { scope: "project", sel: null, month: DEMO_CAL_MONTH },
   },
+  /* Which portfolio group the Enterprise screen is scoped to. The group list itself
+     comes from the platform (/api/session/portfolio), never from the sample. */
+  enterprise: { group: "" },
   scenario: { assumptions: { crew2: true, overtime: true, resequence: true, buffer: false } },
   assistant: { compact: false, asked: null },
   columnsOpen: false,
@@ -258,14 +266,23 @@ function applyShell() {
   }
   $$("[data-device-btn]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.deviceBtn === state.device)));
 
+  /* The status line must describe the environment the visitor is actually in. A
+     bound screen reads the platform, so it is not labelled synthetic; the carried
+     project id comes from the real workspace key rather than the sample module. */
+  const liveEnvironment = environmentDataMode(state.route.name) === MODE_LIVE;
+  const bridgeCtx = typeof window !== "undefined" ? window.__CUBI_IDENTITY__ : null;
   const meta = $("#statusbar-meta");
   if (meta) {
     const themeName = state.theme === "light" ? `Titanium Light · ${t(state.lang, "common.light")}` : `Deep Navy · ${t(state.lang, "common.dark")}`;
     const dir = state.lang === "fa" ? "FA-RTL" : "EN-LTR";
-    meta.textContent = `${project.id} · ${themeName} · ${t(state.lang, `common.${state.density}`)} · ${dir} · ${t(state.lang, `common.${state.device}`)} · build proto-1.0`;
+    const subject = liveEnvironment && bridgeCtx && bridgeCtx.projectId ? bridgeCtx.projectId : project.id;
+    meta.textContent = `${subject} · ${themeName} · ${t(state.lang, `common.${state.density}`)} · ${dir} · ${t(state.lang, `common.${state.device}`)} · build proto-1.0`;
   }
   const demo = $(".statusbar__demo");
-  if (demo) demo.innerHTML = `<span class="statusbar__dot" aria-hidden="true"></span> ${esc(t(state.lang, "status.demo"))}`;
+  if (demo) {
+    demo.innerHTML = `<span class="statusbar__dot" aria-hidden="true"></span> ${esc(t(state.lang, liveEnvironment ? "status.live" : "status.demo"))}`;
+    demo.title = t(state.lang, liveEnvironment ? "status.liveHint" : "status.demoHint");
+  }
 }
 
 function screenHtml() {
@@ -2875,6 +2892,20 @@ document.addEventListener("click", (e) => {
       else toast(t(state.lang, "common.project"), t(state.lang, "ent.onlyDemo"), "info");
       break;
     }
+    /* A real register row opens that project in the live workspace. The identity
+       document writes no product preference: the project travels in the address,
+       which is the form the workspace reads at bootstrap, and the bridge owns the
+       only copy of that address shape. */
+    case "open-live-project": {
+      const code = el.dataset.code;
+      const ctx = typeof window !== "undefined" ? window.__CUBI_IDENTITY__ : null;
+      const href = ctx && typeof ctx.projectHref === "function"
+        ? ctx.projectHref(code)
+        : `/app?view=live&project=${encodeURIComponent(code)}`;
+      window.location.assign(href);
+      break;
+    }
+    case "source-retry": loadEnterprise({ force: true }); break;
     case "open-reports": navigateTo("#/reports"); break;
     case "open-resources": navigateTo("#/engineering/resources"); break;
     case "ai-prompt": {
@@ -2992,6 +3023,11 @@ document.addEventListener("change", (e) => {
   } else if (el.matches('[data-action="set-meta-text"]')) {
     pushUndo();
     state.eng.meta[el.dataset.id] = { ...(state.eng.meta[el.dataset.id] || {}), [el.dataset.field]: el.value.trim() };
+    render();
+  } else if (el.matches('[data-action="ent-group"]')) {
+    /* Pure re-scope: the group and its rows are what the platform already answered,
+       so switching it issues no new read and no write. */
+    state.enterprise.group = el.value;
     render();
   } else if (el.matches('[data-action="assumption"]')) {
     state.scenario.assumptions[el.dataset.id] = el.checked;
@@ -3168,6 +3204,16 @@ function copyText(text, silent = false) {
 
 /* ============================== Boot ============================== */
 
+/* The bound environment reads the platform with the visitor's own session, so the
+   load starts when the screen is entered rather than at document boot: opening the
+   workbench must not spend a portfolio read. One load per document; the retry
+   button forces a fresh one. */
+function ensureEnterpriseData() {
+  if (state.route.name !== "enterprise") return;
+  const st = enterpriseState();
+  if (st.status === "idle") loadEnterprise();
+}
+
 state.route = routeFromHash();
 syncViewForRoute();
 
@@ -3177,12 +3223,17 @@ if (params.get("drawer")) {
   overlay.activity = id;
 }
 
+/* Every dataset change repaints: a skeleton becomes the answered table, and a
+   refusal becomes the server's own code. No timer or polling is involved. */
+onModelChange(() => render());
+
 window.addEventListener("hashchange", () => {
   screenOverride = false;
   state.route = routeFromHash();
   syncViewForRoute();
   closeDialog();
   closeMenu();
+  ensureEnterpriseData();
   render();
 });
 
@@ -3190,4 +3241,5 @@ if (!location.hash && !params.get("screen")) {
   history.replaceState(null, "", "#/workbench");
 }
 
+ensureEnterpriseData();
 render();

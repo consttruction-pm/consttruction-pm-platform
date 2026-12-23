@@ -36,9 +36,15 @@ export function lineChart(opts) {
   out += `<line class="axis-line" x1="${pad.l}" x2="${width - pad.r}" y1="${y(0)}" y2="${y(0)}"/>`;
 
   const labelEvery = Math.ceil(n / 7);
-  labels.forEach((label, i) => {
-    if (i % labelEvery !== 0 && i !== n - 1) return;
-    out += `<text class="axis-label" x="${x(i)}" y="${height - 6}" text-anchor="middle">${esc(label)}</text>`;
+  /* The last period is always worth naming, so it is a candidate tick even when it
+     falls between steps — but a candidate that lands inside the previous label's own
+     width is dropped, which is what the live monthly series hits at the right edge. */
+  const ticks = [];
+  for (let i = 0; i < n; i += labelEvery) ticks.push(i);
+  if (ticks[ticks.length - 1] !== n - 1) ticks.push(n - 1);
+  ticks.forEach((i, k) => {
+    if (k < ticks.length - 1 && x(ticks[k + 1]) - x(i) < 46) return;
+    out += `<text class="axis-label" x="${x(i)}" y="${height - 6}" text-anchor="middle">${esc(labels[i])}</text>`;
   });
 
   for (const s of series) {

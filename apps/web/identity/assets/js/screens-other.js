@@ -1,95 +1,157 @@
 /* ==========================================================================
-   CUBI prototype — environment screens (Enterprise, Scenario, Reports,
-   CUBI AI Assistant, Settings, Design-system gallery)
+   CUBI identity — environment screens
+   Enterprise Portfolio is bound to the CUBI reads collected in
+   docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md and takes its model
+   from ./source.js. Scenario, Reports and the assistant still read the labelled
+   design sample until their own binding lands; Settings and the design-system
+   gallery are authored pages and stay on the sample module.
    ========================================================================== */
 
 import { t, tr, fmtNum, fmtDate, fmtDateShort, money, pct, addWorkingDays } from "./i18n.js";
-import { project, portfolio, scenario, reports, wbs, activities } from "./data.js";
+import { project, scenario, reports, wbs, activities } from "./data.js";
+import { portfolioView, portfolioSectionsFor } from "./source.js";
 import { lineChart, groupedBar, waterfall, sparkline, stackedStatusBar } from "./charts.js";
 import { esc, icon, statusBadge, healthBadge } from "./screens-core.js";
 
 /* ============================== Enterprise ============================== */
 
+/* One section frame for every data state a bound screen can be in: the read is
+   running, it answered, it answered with nothing, or the platform refused it and
+   gave a code. A refusal never silently degrades into a number or a sample row. */
+function dataState(L, section, { emptyKey, vars = {}, skeleton = 3, compact = false } = {}) {
+  if (!section || section.state === "ready") return null;
+  if (section.state === "loading") {
+    const row = `<span class="skeleton" style="display:block;height:${compact ? 13 : 20}px;margin-block:4px"></span>`;
+    return `<div aria-busy="true">${Array.from({ length: skeleton }, () => row).join("")}</div>`;
+  }
+  if (section.state === "blocked") {
+    const retry = section.retryable
+      ? `<button class="btn btn--sm" type="button" data-action="source-retry">${icon("redo", "icon-xs")}${esc(t(L, "state.retry"))}</button>`
+      : "";
+    return `<div class="state-box">
+      <span class="state-box__icon">${icon("alert", "icon-sm")}</span>
+      <h3>${esc(t(L, "state.blocked"))}</h3>
+      <p class="mono">${esc(section.code || "SOURCE_UNAVAILABLE")}</p>
+      ${retry}
+    </div>`;
+  }
+  return `<div class="state-box">
+    <span class="state-box__icon">${icon("info", "icon-sm")}</span>
+    <p>${esc(emptyKey ? t(L, emptyKey, vars) : t(L, "common.none"))}</p>
+    ${section.code ? `<p class="mono">${esc(t(L, "state.serverCode"))}: ${esc(section.code)}</p>` : ""}
+  </div>`;
+}
+
+function amountCell(L, value, currency, { decimals = 0 } = {}) {
+  if (value == null) return "—";
+  return `${fmtNum(L, value, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${currency ? ` ${currency}` : ""}`;
+}
+
 export function renderEnterprise(state) {
   const L = state.lang;
-  const p = portfolio;
-  const spark = {
-    active: [2, 3, 3, 4, 4, 5, 5, 6],
-    risk: [1, 1, 2, 1, 2, 2, 2, 2],
-    budget: [360, 372, 380, 388, 396, 404, 409, 413],
-    overrun: [0.6, 0.8, 1.1, 1.3, 1.6, 1.8, 2.0, 2.1],
-  };
+  const view = portfolioView();
+  const sections = portfolioSectionsFor(view);
+  const live = !view.synthetic;
+  const groupKey = state.enterprise.group && view.groups.some((g) => g.key === state.enterprise.group)
+    ? state.enterprise.group
+    : (view.groups[0] ? view.groups[0].key : "all");
+  const group = view.groups.find((g) => g.key === groupKey) || view.groups[0] || { key: "all", label: "All", projectCount: view.rows.length, projectIds: [] };
+  const scoped = group.projectIds && group.projectIds.length
+    ? view.rows.filter((r) => group.projectIds.includes(r.code))
+    : view.rows;
+  const currency = view.currency;
+
+  const kpiCards = view.kpis.map((k) => {
+    const tone = k.tone === "bad" ? "kpi__delta--bad" : k.tone === "good" ? "kpi__delta--good" : "";
+    const shown = k.value == null ? "—" : k.amount ? amountCell(L, Number(k.value), currency) : tr(L, k.value);
+    const delta = k.delta ? `<div class="kpi__delta ${tone}">${icon(k.tone === "bad" ? "alert" : "check", "icon-xs")}${esc(tr(L, k.delta))}</div>` : "";
+    return `<div class="card kpi" title="${esc(t(L, k.basisKey))}">
+      <div class="kpi__label">${esc(tr(L, k.label))}</div>
+      <div class="kpi__value">${esc(shown)}</div>
+      ${delta}
+      ${k.series && k.series.some((v) => v != null) ? `<span class="kpi__spark">${sparkline(k.series.filter((v) => v != null), k.tone === "bad" ? "var(--cubi-danger)" : "var(--cubi-context-accent)")}</span>` : ""}
+    </div>`;
+  }).join("");
+
+  const curveSection = dataState(L, sections.curve, { emptyKey: "ent.curveEmpty", skeleton: 5 });
+  const curveMax = view.curve ? Math.max(25, ...view.curve.series.flatMap((s) => s.data.filter((v) => v != null))) : 100;
+  const yMax = Math.min(200, Math.ceil(curveMax / 25) * 25);
+
+  /* What the load actually did, in the platform's own terms: how many register rows
+     were read, how many answered earned value, the Data Date it reported, and the
+     currency it refused to guess. */
+  const readsNote = live && !view.pending
+    ? [
+      t(L, "ent.readsLine", { projects: view.reads.projects, answered: view.reads.answered }),
+      view.reads.truncated ? t(L, "ent.readsTruncated", { register: view.reads.register, projects: view.reads.projects }) : "",
+      view.dataDate ? t(L, "ent.dataDateNote", { date: view.dataDate }) : `${t(L, "common.dataDate")}: —`,
+      currency ? "" : t(L, "ent.currencyUnknown"),
+    ].filter(Boolean).join(" · ")
+    : "";
 
   return `<div class="page">
     <div class="page-head">
       <div>
         <div class="caps-label page-head__eyebrow">${esc(t(L, "nav.enterprise"))}</div>
         <h1 class="page-head__title">${esc(t(L, "ent.title"))}</h1>
-        <p class="page-head__sub">${esc(tr(L, p.name))} · ${esc(t(L, "ent.sub"))}</p>
+        <p class="page-head__sub">${view.label ? `${esc(tr(L, view.label))} · ` : ""}${esc(t(L, live ? "ent.liveNote" : "ent.sub"))}</p>
       </div>
       <div class="page-head__actions">
-        <label class="sr-only" for="ent-period">${esc(t(L, "common.period"))}</label>
-        <select class="select" id="ent-period" style="width:auto" data-action="demo-toast" data-msg="period" aria-label="${esc(t(L, "common.period"))}">
-          <option>${esc(t(L, "rep.periodOpt"))}</option>
-          <option>${L === "fa" ? "سپتامبر ۲۰۲۶" : "September 2026"}</option>
-          <option>${L === "fa" ? "اوت ۲۰۲۶" : "August 2026"}</option>
+        <label class="sr-only" for="ent-period">${esc(t(L, "ent.groupLabel"))}</label>
+        <select class="select" id="ent-period" style="width:auto" data-action="ent-group" aria-label="${esc(t(L, "ent.groupLabel"))}" ${sections.groups.state !== "ready" ? "disabled" : ""} title="${sections.groups.state === "blocked" ? esc(sections.groups.code || "") : ""}">
+          ${view.groups.length
+            ? view.groups.map((g) => `<option value="${esc(g.key)}" ${g.key === groupKey ? "selected" : ""}>${esc(g.label)} · ${fmtNum(L, g.projectCount)}</option>`).join("")
+            : `<option value="" selected>${esc(sections.groups.state === "blocked" ? (sections.groups.code || t(L, "state.blocked")) : t(L, "state.loading"))}</option>`}
         </select>
-        <button class="btn btn--sm" type="button" data-action="demo-toast" data-msg="export">${icon("download", "icon-xs")}${esc(t(L, "common.export"))}</button>
+        ${live ? "" : `<button class="btn btn--sm" type="button" data-action="demo-toast" data-msg="export">${icon("download", "icon-xs")}${esc(t(L, "common.export"))}</button>`}
       </div>
     </div>
 
-    <div class="kpi-grid">
-      ${p.kpis.map((k) => {
-        const values = spark[k.key] || spark.active;
-        const tone = k.tone === "bad" ? "kpi__delta--bad" : k.tone === "good" ? "kpi__delta--good" : "";
-        return `<div class="card kpi">
-          <div class="kpi__label">${esc(tr(L, k.label))}</div>
-          <div class="kpi__value">${esc(tr(L, k.value))}</div>
-          <div class="kpi__delta ${tone}">${icon(k.tone === "bad" ? "alert" : "check", "icon-xs")}${esc(tr(L, k.delta))}</div>
-          <span class="kpi__spark">${sparkline(values, k.tone === "bad" ? "var(--cubi-danger)" : "var(--cubi-context-accent)")}</span>
-        </div>`;
-      }).join("")}
-    </div>
+    ${readsNote ? `<div class="context-note" style="margin-bottom:10px">${icon("layers", "icon-sm")}<span>${esc(readsNote)}</span></div>` : ""}
+
+    <div class="kpi-grid">${live && sections.kpi.state !== "ready" ? Array.from({ length: 4 }, () => `<div class="card kpi">${dataState(L, sections.kpi, { skeleton: 2, compact: true })}</div>`).join("") : kpiCards}</div>
 
     <div class="ent-grid">
       <div class="stack">
       <section class="card">
         <div class="card__head">
-          <h2 class="card__title">${icon("building", "icon-sm")}${esc(t(L, "common.portfolio"))} · ${fmtNum(L, p.projects.length)} ${esc(t(L, "ent.projects"))}</h2>
+          <h2 class="card__title">${icon("building", "icon-sm")}${esc(t(L, "common.portfolio"))} · ${fmtNum(L, scoped.length)} ${esc(t(L, "ent.projects"))}</h2>
           <span class="caps-label">${esc(t(L, "common.readOnly"))}</span>
         </div>
-        <div class="dt-wrap" style="max-height:none">
+        ${dataState(L, sections.table, { emptyKey: "ent.tableEmpty" }) || `<div class="dt-wrap" style="max-height:none">
           <table class="dt" aria-label="${esc(t(L, "ent.title"))}">
             <thead><tr>
-              <th>${esc(t(L, "common.project"))}</th><th>${esc(t(L, "common.region"))}</th><th>${esc(t(L, "common.health"))}</th>
-              <th class="num">${esc(t(L, "common.pctComplete"))}</th><th class="num">SPI</th><th class="num">CPI</th>
-              <th class="num">${esc(t(L, "ent.finishVar"))}</th><th class="num">${esc(t(L, "ent.budgetM"))}</th>
+              <th>${esc(t(L, "common.project"))}</th><th>${esc(t(L, "ent.domain"))}</th><th>${esc(t(L, "common.baseline"))}</th>
+              <th class="num">${esc(t(L, "ent.completeCol"))}</th><th class="num">SPI</th><th class="num">CPI</th>
+              <th class="num">${esc(t(L, "ent.budgetCol"))}</th><th>${esc(t(L, "common.status"))}</th>
             </tr></thead>
             <tbody>
-              ${p.projects.map((pr) => `<tr data-action="open-project" data-code="${pr.code}" data-ctx-project="${pr.code}" tabindex="0" style="cursor:pointer">
-                <td><span class="mono tertiary">${pr.code}</span><div class="truncate" style="max-width:250px;font-weight:500">${esc(tr(L, pr.name))}</div></td>
-                <td>${esc(pr.region)}</td>
-                <td>${healthBadge(L, pr.health)}</td>
-                <td class="num"><span class="pct-cell"><span>${pct(L, pr.pct)}</span><span class="mini-bar"><span style="width:${pr.pct}%"></span></span></span></td>
-                <td class="num" style="color:${pr.spi < 0.9 ? "var(--cubi-danger)" : "inherit"}">${fmtNum(L, pr.spi, { minimumFractionDigits: 2 })}</td>
-                <td class="num" style="color:${pr.cpi < 0.95 ? "var(--cubi-danger)" : "inherit"}">${fmtNum(L, pr.cpi, { minimumFractionDigits: 2 })}</td>
-                <td class="num">${esc(pr.finishVar)} ${esc(t(L, "ent.month"))}</td>
-                <td class="num">${fmtNum(L, pr.budget, { minimumFractionDigits: 1 })}</td>
+              ${scoped.map((pr) => `<tr data-action="${live ? "open-live-project" : "open-project"}" data-code="${esc(pr.code)}" data-ctx-project="${esc(pr.code)}" tabindex="0" style="cursor:pointer" title="${esc(live ? t(L, "ent.openProject", { code: pr.code }) : "")}">
+                <td><span class="mono tertiary">${esc(pr.code)}</span><div class="truncate" style="max-width:250px;font-weight:500">${esc(tr(L, pr.name))}</div></td>
+                <td>${esc(pr.domain || "—")}</td>
+                <td>${pr.baseline ? `<span class="badge badge--neutral">${esc(pr.baseline)}</span>` : `<span class="tertiary">${esc(t(L, "ent.noBaseline"))}</span>`}</td>
+                <td class="num">${pr.percent == null ? "—" : `<span class="pct-cell"><span>${pct(L, pr.percent)}</span><span class="mini-bar"><span style="width:${Math.max(0, Math.min(100, pr.percent))}%"></span></span></span>`}</td>
+                <td class="num" style="color:${pr.spi != null && pr.spi < 0.9 ? "var(--cubi-danger)" : "inherit"}">${pr.spi == null ? "—" : fmtNum(L, pr.spi, { minimumFractionDigits: 2 })}</td>
+                <td class="num" style="color:${pr.cpi != null && pr.cpi < 0.95 ? "var(--cubi-danger)" : "inherit"}">${pr.cpi == null ? "—" : fmtNum(L, pr.cpi, { minimumFractionDigits: 2 })}</td>
+                <td class="num">${amountCell(L, pr.bac, currency)}</td>
+                <td>${pr.health ? healthBadge(L, pr.health) : statusBadge(L, pr.status || "planned")}</td>
               </tr>`).join("")}
             </tbody>
           </table>
-        </div>
-        <div style="padding:10px 12px;border-top:1px solid var(--cubi-border-subtle)" class="context-note">${icon("info", "icon-sm")}<span>${esc(t(L, "ent.summaryNote"))}</span></div>
+        </div>`}
+        <div style="padding:10px 12px;border-top:1px solid var(--cubi-border-subtle)" class="context-note">${icon("info", "icon-sm")}<span>${esc(live ? t(L, "ent.indexRule", { method: "PF_CPI" }) : t(L, "ent.summaryNote"))}</span></div>
       </section>
 
       <section class="card">
         <div class="card__head"><h2 class="card__title">${icon("alert", "icon-sm")}${esc(t(L, "ent.attention"))}</h2><span class="caps-label">${esc(t(L, "ent.attentionSub"))}</span></div>
         <div class="card__body" style="padding-block:6px">
-          <div class="risk-list">
-            <div class="risk-item"><span class="risk-item__score">16</span><div class="risk-item__body"><div class="t">Metro Line C — recover 3.1 months of systems delay</div><div class="s">Decision owner: Systems board · due 27 Nov</div></div><span class="badge badge--danger">${esc(t(L, "common.atRisk"))}</span></div>
-            <div class="risk-item"><span class="risk-item__score risk-item__score--warn">12</span><div class="risk-item__body"><div class="t">Hydrogen plant permits remain open</div><div class="s">Decision owner: Country director · due 4 Dec</div></div><span class="badge badge--warning">${esc(t(L, "common.watch"))}</span></div>
-            <div class="risk-item"><span class="risk-item__score risk-item__score--warn">9</span><div class="risk-item__body"><div class="t">Northwind Rail — approve steel price mitigation</div><div class="s">Decision owner: Procurement · due 2 Dec</div></div><span class="badge badge--warning">${esc(t(L, "common.watch"))}</span></div>
-          </div>
+          ${dataState(L, sections.attention, { emptyKey: "ent.attentionEmpty" }) || `<div class="risk-list">
+            ${view.attention.map((r) => `<div class="risk-item">
+              <span class="risk-item__score ${r.tone === "warn" ? "risk-item__score--warn" : ""}">${r.score == null ? "—" : fmtNum(L, r.score)}</span>
+              <div class="risk-item__body"><div class="t">${esc(tr(L, r.title || "—"))}</div><div class="s">${esc(tr(L, r.meta || ""))}</div></div>
+              ${r.tone === "danger" ? `<span class="badge badge--danger">${esc(t(L, "common.atRisk"))}</span>` : ""}
+            </div>`).join("")}
+          </div>`}
         </div>
       </section>
       </div>
@@ -98,45 +160,52 @@ export function renderEnterprise(state) {
         <section class="card">
           <div class="card__head"><h2 class="card__title">${icon("chart", "icon-sm")}${esc(t(L, "ent.curve"))}</h2></div>
           <div class="card__body">
-            <div class="row" style="gap:12px;font-size:10px;color:var(--cubi-text-tertiary);margin-bottom:2px">
-              <span class="legend-item"><span class="legend-swatch" style="background:var(--cubi-chart-planned)"></span>${esc(t(L, "common.planned"))}</span>
-              <span class="legend-item"><span class="legend-swatch" style="background:var(--cubi-chart-actual)"></span>${esc(t(L, "common.actual"))}</span>
-              <span class="legend-item"><span class="legend-swatch" style="background:var(--cubi-chart-forecast)"></span>${esc(t(L, "common.forecast"))}</span>
+            ${curveSection || `<div class="row" style="gap:12px;font-size:10px;color:var(--cubi-text-tertiary);margin-bottom:2px">
+              ${view.curve.series.map((s) => `<span class="legend-item"><span class="legend-swatch" style="background:var(--cubi-chart-${s.name})"></span>${esc(t(L, `common.${s.name}`))}</span>`).join("")}
             </div>
             ${lineChart({
-              labels: p.sCurve.labels,
-              series: [
-                { name: "Planned", data: p.sCurve.planned, color: "var(--cubi-chart-planned)", dashed: true, dots: false },
-                { name: "Actual", data: p.sCurve.actual, color: "var(--cubi-chart-actual)" },
-                { name: "Forecast", data: p.sCurve.forecast, color: "var(--cubi-chart-forecast)", dashed: true, dots: false },
-              ],
-              yMax: 100, unit: "%", width: 380, height: 200, padLeft: 30, title: "Portfolio S-curve",
+              labels: view.curve.labels,
+              series: view.curve.series.map((s, i) => ({
+                name: t(L, `common.${s.name}`),
+                data: s.data,
+                color: `var(--cubi-chart-${s.name})`,
+                dashed: s.name !== "actual",
+                dots: s.name === "actual",
+              })),
+              yMax, unit: "%", width: 380, height: 200, padLeft: 30, title: t(L, "ent.curve"),
             })}
-            <p class="caps-label" style="margin-top:2px">${esc(t(L, "ent.curveSub"))}</p>
+            <p class="caps-label" style="margin-top:2px">${esc(t(L, view.curve.basisKey || "ent.curveSub"))}${view.curve.contributing != null ? ` · ${esc(t(L, "ent.curveContributing", { n: view.curve.contributing, total: view.reads.projects }))}` : ""}</p>`}
           </div>
         </section>
 
         <section class="card">
           <div class="card__head"><h2 class="card__title">${icon("grid", "icon-sm")}${esc(t(L, "ent.heatmap"))}</h2></div>
           <div class="card__body">
-            <div class="heatmap">
-              ${p.heatmap.map((lvl, i) => `<span class="heatmap__cell" data-level="${lvl}" title="${esc(`${t(L, "ent.riskScore")}: ${lvl}`)}"></span>`).join("")}
+            ${dataState(L, sections.heatmap, { emptyKey: live ? "ent.heatmapEmpty" : "ent.heatmapSample", skeleton: 2, compact: true }) || `<div class="heatmap">
+              ${view.heatmap.levels.map((lvl) => `<span class="heatmap__cell" data-level="${lvl}" title="${esc(`${t(L, "ent.riskScore")}: ${lvl}`)}"></span>`).join("")}
             </div>
-            <div class="heatmap__legend"><span>${esc(t(L, "ent.low"))}</span><span>${esc(t(L, "ent.heatmapSub"))}</span><span>${esc(t(L, "ent.high"))}</span></div>
+            <div class="heatmap__legend"><span>${esc(t(L, "ent.low"))}</span><span>${esc(t(L, "ent.heatmapSub"))}</span><span>${esc(t(L, "ent.high"))}</span></div>`}
           </div>
         </section>
 
         <section class="card">
           <div class="card__head"><h2 class="card__title">${icon("alert", "icon-sm")}${esc(t(L, "ent.risk"))}</h2><span class="caps-label">${esc(t(L, "ent.riskSub"))}</span></div>
           <div class="card__body" style="padding-block:4px">
-            <div class="risk-list">
-              ${p.risks.map((r) => `<div class="risk-item">
-                <span class="risk-item__score ${r.tone === "warn" ? "risk-item__score--warn" : ""}">${fmtNum(L, r.score)}</span>
-                <div class="risk-item__body"><div class="t">${esc(tr(L, r.title))}</div><div class="s">${esc(tr(L, r.meta))}</div></div>
+            ${dataState(L, sections.risks, { emptyKey: "ent.risksEmpty" }) || `<div class="risk-list">
+              ${view.risks.map((r) => `<div class="risk-item">
+                <span class="risk-item__score ${r.tone === "warn" ? "risk-item__score--warn" : ""}">${r.score == null ? "—" : fmtNum(L, r.score)}</span>
+                <div class="risk-item__body"><div class="t">${esc(tr(L, r.title || "—"))}</div><div class="s">${esc(tr(L, r.meta || ""))}</div></div>
               </div>`).join("")}
-            </div>
+            </div>`}
           </div>
         </section>
+
+        ${live && view.missing.length ? `<section class="card">
+          <div class="card__head"><h2 class="card__title">${icon("info", "icon-sm")}${esc(t(L, "ent.missingHeading"))}</h2></div>
+          <div class="card__body" style="padding-block:6px">
+            ${view.missing.map((m) => `<div class="context-note">${icon("alert", "icon-xs")}<span>${esc(m.kind === "no_baseline" ? t(L, "ent.missingNoBaseline", { project: m.projectId }) : `${esc(m.projectId)}: ${esc(m.code || "")}`)}</span></div>`).join("")}
+          </div>
+        </section>` : ""}
       </div>
     </div>
   </div>`;
