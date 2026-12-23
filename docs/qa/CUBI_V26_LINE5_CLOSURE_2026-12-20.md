@@ -1063,6 +1063,56 @@ witness JSON, or carrying the prose into the side the generator derives from; on
 blocking CI leg run `build-key-matrix.mjs --check`. Wiring that leg now would gate on a red the fix
 cannot resolve, so `tests/test_key_matrix_check.py` pins the no-write invariant and accepts either
 verdict, which keeps this unit's evidence honest and leaves CB-65b nothing to inherit silently.
+## CB-63b (2026-12-23): the CB-63 witness died twice on the served preview, and the record was the bug
+
+CB-63 (#2759, landed as `2f0be5c4b`) was green in every local gate and red in Actions, twice, on one line:
+run 51266875169 on `073fad7ce` and run 51272163320 on the landed tip `2f0be5c4b` both reached 32 of 33
+scenarios and stopped at `ASSERTION_FAILED: the style rows do not name the icon the menu was opened on:
+{"anchor":"layout.columns","scope":"button","checked":["text"]}`. The anchor in that message belongs to the
+icon the *previous* gesture opened, which is the tell: this was never a report about the icon being tested.
+The runs' own gate says the same thing in numbers -
+`FILE toolbar-rails-v26/evidence.json verdict=RED status=failed scenarios=33 pass=32 fail=1 gitHead=2f0be5c4b`.
+
+Two harness assumptions produced it, and neither is the product. First, `rightClick` waits for *any*
+`.cp-tool-menu`, and CUBI leaves the icon menu open after a style click so its checkmarks show live state, so
+the read taken immediately after the next right-click returned the stale menu. Second, the claim "styling
+Columns reached the icon beside it" compared the neighbour's checked style to the constant `icon`, while an
+untouched icon reports the toolbar default resolved through `buttonDisplayStyle` - `text` on the served
+preview, `icon` at the desk that authored the record. That is the WB-01/WB-02/WB-03 class exactly: a
+witness that measures the local document rather than the served one.
+
+The repair is in `apps/web/e2e/toolbar-rails-v26.mjs` only, and it makes the block stricter, not softer:
+
+- `openIconMenu(page, commandId, familyId)` (:244) closes whatever the previous click left open, right-clicks
+  the named icon, and waits until the style rows name *that* icon before anything is read; `iconMenuStyles`
+  (:255) returns the row count, the anchor, the declared `data-tool-menu-scope` and the checked styles.
+- The granularity block (:1264-1298) reads the toolbar default from the neighbour's own untouched menu
+  (:1272, `iconDefault` at :1274) before styling anything, asserts that `beforePaint.style` equals it, and
+  derives `altStyle`/`otherStyle` from it. Applied, independent, kept-across-reload and after-Reset style
+  claims are all now relative to what the rail starts with, so the same assertions hold on a preview whose
+  default differs from this laptop's.
+- Three records gained the values they were measured against (`toolbarDefault`, `applied`); names and count
+  are unchanged, and the patch script asserts 48 `record(` call sites before and after rather than trusting
+  the edit. Worktree 130829 -> 133356 bytes, blobs 128936 -> 131423, +72/-32, pure CRLF, `node --check` clean.
+
+The ledger moved with the harness. `D:/Temp/cb63b-cite-map.py` took each cited line's *text* from the
+pre-commit blob and found it again in the post-commit one - 18 distinct lines, 0 ambiguous, 0 unmapped - so
+rows 160-192 were re-pinned by content (416->447, 450->481, 467->498, 519->550, 532->563, 614->645, 661->692,
+797->828, 866->897, 911->942, 944->975, 959->990, 992->1023, 1221->1252, 1295->1334, 1433->1473, 1578->1618,
+1829->1869), not by a shift rule; 31 rows changed, every one of them inside this line's range, 6 cells and
+193 CRLF records preserved, and a `grep` over rows outside 160-192 confirms no other row cites a line this
+unit moved. Row 186's first outstanding divergence is now the measured pair of runs with their assertion text
+and both root causes instead of a promise that a witness is coming, and its thirteen named record cites were
+read back off the new harness: all thirteen land on `record(` call sites. Row 186 stays PARTIAL.
+
+Measured on `1f989e8cb`: 76 tests across `harness-selectors.test.mjs`, `witness-boot.test.mjs` and
+`witness-control.test.mjs`; 34 in `apps/web/src/workspace-toolbar-rails.test.ts`; `line5-closure-census.mjs`
+GREEN with all 6 planted falsifications refused under `LINE5_CENSUS_CONTROL=1`. None of those is the witness:
+run 51276873713 was dispatched on the pre-rebase head and 51278094170 on this one, and PR #2765 does not
+merge before a run on a main-reachable head is green with `scenarios=33 pass=33 fail=0` in its artifact gate.
+Only then is the `toolbar-rails-v26` register row re-synced from the downloaded artifact and row 186
+re-graded on that evidence.
+
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
@@ -1092,6 +1142,7 @@ moved main under it, so they are collected here against the tree they were last 
 | #2747 | CB-64 | `9ea119060` | `714a139ea` (squash) | `fd93e3ffd` | `1939f3d28b` = `714a139ea^{tree}` = `merge-tree fd93e3ffd 9ea119060` | 13/13 |
 | #2755 | CB-64's certificate re-pin | `5b9b008e8` | `14fc0095b` (squash) | `7ae4ad628` | `f0543bb8978f` = `14fc0095b^{tree}` = `merge-tree 7ae4ad628 5b9b008e8` | 3/3 |
 | #2759 | CB-63 | `2d323e8e2` | `2f0be5c4b` (squash) | `cb9baed71` | `06a4feefad52` = `2f0be5c4b^{tree}` = `merge-tree cb9baed71 2d323e8e2` | 8/8 |
+| #2762 | CB-65a | `3401b7d07` | `d85a360f6` (squash) | `02d48e2e1` | `b1bd93458aa5` = `d85a360f6^{tree}` = `merge-tree 02d48e2e1 3401b7d07` | 3/3 |
 
 CB-61's and WB-02's rows were measured on the landed history after their merges, the way WS-009's was. CB-61: squash
 `3567f156d` has the single parent `945c9f15a`, `git merge-tree --write-tree 945c9f15a 6b0a898e4` returns

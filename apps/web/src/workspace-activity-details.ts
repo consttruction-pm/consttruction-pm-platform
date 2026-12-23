@@ -964,8 +964,10 @@ function notebookFailureText(locale: string, code: string | null | undefined): s
  * G57535-02 ch. 14 printed p. 67 of 68 gives the tab its two columns - Notebook
  * Topic and Description - and its Add/Modify/Delete gestures; ch. 12 printed
  * p. 17 sets the topics up and printed p. 50 marks each one for the views it
- * belongs to. The row body keeps `data-website-text`, which is what lets the
- * double-click gesture of printed p. 4 reach a URL written in a colleague's note.
+ * belongs to. The row body carries both markers printed p. 4 asks for: `data-website-text` on the
+ * stored read-only row, so the double-click gesture reaches a URL written in a colleague's note, and
+ * `data-website-field` on the same row while it is being edited, because the printed sentence covers
+ * "any text field in edit mode" and not only saved records (24735-24739, ADM-005c).
  *
  * Editing is a form over the whole grid, the same shape the UDF tab already uses:
  * every row carries its stored revision, and only the rows whose text actually
@@ -1002,7 +1004,7 @@ function notebookTabMarkup(
     .map((note) => `<tr data-notebook-row="${esc(note.noteId)}" data-notebook-revision="${note.revision}">
       <td>${editable ? topicSelect(`topic:${note.noteId}`, note.topicCode) : esc(topicLabel(note.topicCode))}</td>
       <td>${editable
-      ? `<input name="${esc(`body:${note.noteId}`)}" type="text" value="${esc(note.body)}" aria-label="${esc(t(locale, "Description", "توضیحات"))}">`
+      ? `<input name="${esc(`body:${note.noteId}`)}" type="text" value="${esc(note.body)}" aria-label="${esc(t(locale, "Description", "توضیحات"))}" data-website-field>`
       : `<span data-website-text>${esc(note.body)}</span>`}
         <small>${esc(note.author)} · ${esc(note.createdAt)} · r${note.revision}${note.updatedAt ? ` · ${esc(t(locale, "edited", "ویرایش‌شده"))}` : ""}</small>
         ${editable

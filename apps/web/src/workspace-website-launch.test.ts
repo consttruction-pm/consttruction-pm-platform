@@ -626,6 +626,13 @@ test("every record surface Help names carries a marker, and the shell binds the 
   // Notebook entries: ADM-005b stores them, so the read-only row carries the marker, and the
   // browser-local rail notes listed underneath it keep theirs.
   assert.match(details, /<span data-website-text>\$\{esc\(note\.body\)\}<\/span>/);
+  // ADM-005c: the same notebook row while it is edited. The binder's edit half (websiteTargetAt
+  // :387-395) reads only this attribute, so a marker-free input is a dead gesture no matter what the
+  // saved record carries.
+  assert.match(
+    details,
+    /<input name="\$\{esc\(`body:\$\{note\.noteId\}`\)\}"[^>]*data-website-field/,
+  );
   assert.match(details, /<p data-website-text>\$\{esc\(entry\.body\)\}<\/p>/);
   assert.match(comments, /<p data-website-text>\$\{esc\(entry\.body\)\}<\/p>/);
   assert.match(comments, /<textarea name="body"[^>]*data-website-field/);

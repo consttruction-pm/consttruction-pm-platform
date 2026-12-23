@@ -1338,7 +1338,7 @@ Status: pinned, not implemented. Re-checked 2026-12-22 against main `29c2cdeb5`.
 | TRK-003 (126) | — | تصمیم مالک ندارد؛ سقفش شاهد مرورگر خط ۱ است | شاهد خط ۱ | نه |
 | PUB-001 (129) | دارد/تعارض | Graphics و Reports tabs الزام Help‌اند؛ Publish Directory با مدل استقرار می‌جنگد | PUB-001b/c + یک سؤال مالک | بله (فقط publish directory) |
 | ADM-004 (130) | — | تصمیم Help لازم نیست؛ فقط شاهد مرورگر | کلیک مالک (نام‌گذاری‌شده) | نه |
-| ADM-005 (131) | دارد | D1، D2، D3، D5، D6 با Help بسته شد؛ D4 سکوت Help است با مسیر محافظه‌کارانه | ADM-005b فرود آمد (#2753 → `4fd098b8d`)؛ ماند: ADM-005c، شاهد CI، دانه‌درشتی سطح دسترسی | نه |
+| ADM-005 (131) | دارد | D1، D2، D3، D5، D6 با Help بسته شد؛ D4 سکوت Help است با مسیر محافظه‌کارانه | ADM-005b فرود آمد (#2753 → `4fd098b8d`) و ADM-005c هم (نیمهٔ حالت ویرایش)؛ ماند: شاهد CI، دانه‌درشتی سطح دسترسی | نه |
 | ADM-006 (132) | دارد | جاروب اصطلاحات الزام Help است، نه تصمیم مالک | ADM-006c | نه |
 
 ### D-700 — ADM-005 D1: "launch" یعنی محصول نشانی را باز می‌کند؛ ربطی به اجرای برنامه بیرونی ندارد
@@ -1408,6 +1408,17 @@ convention is enforced by `workspace-website-launch.test.ts:624`, `:631`) - book
 privileges of ch. 14 printed pp. 165-166 but checks `Permission.PROJECT_WRITE`
 (`administration_application.py:611-625`), so a coarse project write currently costs a notebook row. That is
 booked as a privilege-granularity residual on ADM-005b, not quietly widened or narrowed in this unit.
+
+Item (2) closed 2026-12-23 by **ADM-005c**: the editable notebook row body now carries `data-website-field`
+(`apps/web/src/workspace-activity-details.ts:1007`), which is the only selector `websiteTargetAt` consults on the
+edit half (`apps/web/src/workspace-website-launch.ts:387-395`) and the attribute the single app-root bind listens
+for (`apps/web/src/main.ts:2644`, whose comment already named "notebook notes in the Details pane"). A URL typed
+into a notebook row therefore answers a right-click with Launch and Copy before any save, exactly as a UDF text
+field does; a double-click there stays inert by the same convention (`websiteTargetAt` returns the field only for
+the right-click half, and the bind's double-click path skips edit fields on purpose). Two comparisons guard the
+attribute - the rendered editable row in `workspace-activity-details.test.ts`, and the static convention test at
+`workspace-website-launch.test.ts:612` that already enforces the other surfaces - and deleting the attribute fails
+both. (1) and (3) stand, so this entry's status sentence is unchanged: ADM-005 remains `WIRED_WRITE`.
 
 ### D-703 — ADM-005 D4 and D6: server owns availability, and %20 is Help's own encoding
 
