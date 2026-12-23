@@ -874,6 +874,11 @@ let pendingDesktopAction: (() => void) | null = null;
 /** The tab keys `mountWorkspaceAdministrationPage` paints, used to carry one across a render. */
 const ADMIN_TAB_KEYS = new Set<string>([
   "preferences",
+  // ADM-004n: the organization's row of the same dialog (ch. 12 printed p. 3 of 49). It rides here for the
+  // same reason as the three tabs below - saving that row re-reads the project's, which runs
+  // `onPreferencesSaved` and rebuilds the window - and a key outside this set would land the administrator
+  // back on Preferences with the confirmation line they just read gone.
+  "application-preferences",
   "industry",
   // The three tabs ch. 12 printed pp. 6-7 documents. They ride here because the preferences write
   // invalidates the cached default-duration read, which rebuilds the window: a key outside this set
