@@ -1144,6 +1144,8 @@ moved main under it, so they are collected here against the tree they were last 
 | #2759 | CB-63 | `2d323e8e2` | `2f0be5c4b` (squash) | `cb9baed71` | `06a4feefad52` = `2f0be5c4b^{tree}` = `merge-tree cb9baed71 2d323e8e2` | 8/8 |
 | #2762 | CB-65a | `3401b7d07` | `d85a360f6` (squash) | `02d48e2e1` | `b1bd93458aa5` = `d85a360f6^{tree}` = `merge-tree 02d48e2e1 3401b7d07` | 3/3 |
 | #2765 | CB-63b | `5c6cca329` | `2df0f7181` (squash) | `71021ac1c` | `3be48c4af0d3` = `2df0f7181^{tree}` = `merge-tree 71021ac1c 5c6cca329` | 8/8 |
+| #2770 | CB-63c | `44c15bd2b` | `f2e15cac3` (squash) | `fc2b69f64` | `6792344669` = `f2e15cac3^{tree}` = `merge-tree fc2b69f64 44c15bd2b` | 7/7 |
+| #2771 | CB-65b | `903ce644a` | `9d3ae3c4d` (squash) | `0aa8d2feb` | `d75bdf4cd674` = `9d3ae3c4d^{tree}` = `merge-tree 0aa8d2feb 903ce644a` | 8/8 |
 
 CB-61's and WB-02's rows were measured on the landed history after their merges, the way WS-009's was. CB-61: squash
 `3567f156d` has the single parent `945c9f15a`, `git merge-tree --write-tree 945c9f15a 6b0a898e4` returns
@@ -1377,8 +1379,8 @@ journal, and `help-topic-verdicts.tsv`.
 Then the witness, dispatched against the new main tip so the row could not rest on an unreachable head:
 `line5-browser-witness.yml` run **51287311747**, `sha=2df0f7181406d5765eb9a5b9df5cbdb5ecec93d5`,
 `harness=toolbar-rails-v26.mjs`, every step green including "Gate the artifact on the tested commit", 08:31:17Z to
-08:35:41Z. The artifact is committed at `docs/workspace/evidence/toolbar-rails-v26-ci-51287311747/` (29 files: the
-report, 28 screenshots, the harness log, and a `summary.md` that states what the run does and does not prove):
+08:35:41Z. The artifact is committed at `docs/workspace/evidence/toolbar-rails-v26-ci-51287311747/` (30 files: the
+report, 27 screenshots, the harness log, and a `summary.md` that states what the run does and does not prove):
 `status=passed`, **48 scenarios, 48 pass / 0 fail**, `exceptions=[]`, `consoleErrors=[]`, `apiFailures=[]`,
 `gitHead = testedCodeSha = 2df0f7181`. The five CB-63 records are in that count at
 :1252, :1314, :1334, :1359 and :1372.
@@ -1399,6 +1401,86 @@ From that artifact, not from memory:
   (apps/web/src/workspace-toolbar-config.ts:455), which is why inheriting the toolbar default takes Reset. Help's Delete
   as removal stays scored on row 184, where it was already. The move is honest in the other direction too: the row does
   not claim parity on captions, and no row in this file became green because a tally needed it.
+
+### CB-63c landed as `f2e15cac3` at 09:53:58Z: the record half of CB-63, written from the artifact
+
+The unit carried no product code. What it carried was the consequence of CB-63b's green witness, and it was written
+so that the consequence cannot be typed by hand. `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` row 72 moved from
+46+0-46 on `714a139ea` to **48+0-48 on `2df0f7181`** through `scenario-register-row-sync.mjs` against the downloaded
+artifact of run 51287311747 - dry proposal, then `CB53_SYNC_CONTROL=1` refusing all 8 planted falsifications, then
+`--apply` - and `line5-closure-census.mjs` re-pinned `toolbar-rails-v26` from 46 to 48 in the same commit, naming the
+run and the two dead attempts (51266875169, 51272163320) that scored nothing because each stopped at 32 of 33. The
+artifact itself is committed at `docs/workspace/evidence/toolbar-rails-v26-ci-51287311747/` (30 files: `evidence.json`,
+27 screenshots, the harness log, and a `summary.md` that states what the run does and does not prove).
+
+`help-topic-verdicts.tsv` row 186 then moved **PARTIAL to DOCUMENTED_DIVERGENCE**, and the reason is in the row's own
+words: the half that held it open was the CI witness, and the CI witness is green. What remains are two named product
+divergences kept with their citations instead of smoothed into parity - Help's captions "Default Style" /
+"Text Only (Always)" (pages.txt:2506/:2508) against CUBI's "Default Style (Icon)" / "Text Only"
+(apps/web/src/workspace-toolbar-view.ts:465/:467), and Help's "Default Style" clearing the override against
+`setButtonStyle` writing an explicit icon style (apps/web/src/workspace-toolbar-config.ts:455) - plus one mechanical
+divergence booked for line 3. The row's closing sentence records the scoring and the re-grade with the artifact that
+caused it, because no row in this ledger became greener to satisfy a tally.
+
+The landing proof is the same three measurements as every other row in this table: `f2e15cac3` has the single parent
+`fc2b69f64`; `git merge-tree --write-tree fc2b69f64 44c15bd2b` returns `67923446692302ec176e5281c257205a4a3f3005`,
+which is that commit's tree; and the patch is identical on both sides - `git diff 4ad3dc99a 44c15bd2b` and
+`git diff fc2b69f64 f2e15cac3` share patch-id `9d6cb5f582e00c13b69a3530` - across the 34 paths the branch carried.
+GitHub's checks on the pinned head were 7/7 green (four typechecks plus `test (3.11)`, `(3.12)`, `(3.13)`); the only
+red marks on the PR were the external Vercel deployment contexts, which are line 5's standing debt and not a check
+this repository runs.
+
+One sequencing fact is worth keeping, because it is what made two PRs instead of one: `build-key-matrix.mjs` never
+reads the suite-status register, but `line5-closure-census.mjs` does. A branch that re-grades the register and a
+branch that re-pins the census therefore cannot land in either order without the second one carrying a merge of main.
+CB-63c took the register, and CB-65b merged main at `f2e15cac3` and inherited the 48 rather than restating it.
+
+### CB-65b landed as `9d3ae3c4d` at 10:27:02Z: the keyboard register is a function of tracked input again
+
+The unit started as a check that could not fail. CB-65a found `build-key-matrix.mjs --check` falling through to the
+generate path - it exited 0 while shrinking the register by 36 kB - and once the check stopped writing, the committed
+register no longer matched a clean regeneration. The gap was 100 cells, accumulated across eleven units. CB-65b closed
+it by deciding each cell rather than overwriting or hand-keeping the whole file: `key-matrix-drift-provenance.mjs`
+regenerates in raw mode into a temp directory, blames the committed rows against the generator's `ROW_DISPOSITIONS`
+spans on one clock (committer dates, because a merge moves a cell across the boundary otherwise), and splits the drift.
+Measured on `d85a360f6`: **99 drifted cells across 37 rows - 77 carried, 22 refreshed.** The 77 are prose a unit wrote
+after its own witness, from 10 commits. The 22 are the tree measuring freshly: 19 `cubi_impl` cite lines the
+toolbar-rail work moved in `apps/web/src/workspace-desktop-shell.ts` (`:1291` to `:2466` and its neighbours, rows
+K115-K136), K136's divergence sentence, and `ENG-KEY-K037`'s divergence and evidence basis.
+
+K037 is the one refresh this unit judged instead of publishing, and the distinction is the point. The regeneration
+turned the row VERIFIED on merged code and tests - #2351 landed the Replace dialog and its unit tests - while this
+line's queue rule needs implementation plus test plus operational witness, and the stage41 probe the row cited predates
+#2351 by a week. The disposition now reads `BLOCKED_MISSING_WITNESS`, the pinned tally stays 96 VERIFIED / 11 BLOCKED /
+29 DOCUMENTED DIVERGENCE, and `tests/test_key_matrix_check.py::test_a_row_held_for_a_witness_is_held_by_the_tool_and_the_artefact`
+pins the hold inside the generator so no later re-run can publish an un-witnessed VERIFIED. CB-66 is the unit that
+clears it.
+
+The reconciliation is idempotent, which is what makes the carry file maintainable instead of annual: `--emit` again on a
+tree merged with main gives **77 drifted cells across 17 rows, carried 77, refreshed 0**, with the carry file rewritten
+byte-for-byte and `git status --porcelain` empty on it. The property a later unit leans on is that a non-empty diff
+after `--emit` means the tree moved, not that the instrument remembered differently. `--check` on the merged tree reports
+`CHECK RESULT GREEN written=0 compared=3`, the census is GREEN, and `LINE5_CENSUS_CONTROL=1` prints `CONTROL PASS: all
+6 planted falsifications were refused`; `pytest -q tests/test_key_matrix_check.py` is 23 passed.
+
+`.github/workflows/line5-key-matrix-repro.yml` (+80) is the gate that keeps the register regenerable: it runs
+`build-key-matrix.mjs --check`, requires the worktree to still be clean afterwards, and re-runs the closure census, on
+every push or PR that touches the generator, the carry file, the register, or the censused ledgers. It ran green on this
+head as part of the 8/8 below.
+
+The landing proof, measured after the merge rather than before it: `9d3ae3c4d` has the single parent `0aa8d2feb`;
+`git merge-tree --write-tree 0aa8d2feb 903ce644a` returns `d75bdf4cd674364f889478166132024e1b5362fd`, which is that
+commit's tree; and the patch is identical on both sides - `git diff f2e15cac3 903ce644a` and
+`git diff 0aa8d2feb 9d3ae3c4d` share patch-id `dfe42108eeddc771ae2b1896390a846d09decaeb` - across the 11 paths
+(+1,059/-123) the branch carried. Two things make that arithmetic worth stating. The head `903ce644a` is itself the
+branch's merge of main (`5255a2ef0` plus `f2e15cac3`), which is how the census inherited row 72's 48 from #2770 instead
+of restating it; and main moved twice between push and merge - `32d57dcb7` (#2768) and `0aa8d2feb` (#2772), both other
+lines' documentation - so the merge was gated against current main, not the base the branch was authored on. `comm` over
+the two changed-path sets was empty: none of their ten paths touch the keyboard register, the generator, or the censused
+ledgers, so no ledger could contradict another line's landed text. Checks on the pinned head were 8/8 green: `repro`
+(run 51304669680), `test (3.11)`, `(3.12)`, `(3.13)` (51304670163) and the four typechecks (51304670455). The only red
+mark on the PR remained the external `Vercel - cubi-web-preview` status context, which is line 5's standing debt and not
+a check this repository runs.
 
 ## What reopens the line
 
