@@ -9721,45 +9721,55 @@ test("every tab the dialog paints is one the shell can carry across a rebuild", 
 
 test("the repaint that rebuilds the window recaptures the tab it is about to lose", () => {
   // The census above proves the shell is willing to carry the organization's tab. It cannot prove the carry
-  // survives, because the handoff is one-shot: `renderApp` builds a fresh empty host for the window on every
-  // render (workspace-view.ts:5654), the mount consumes `pendingAdminTab` and clears it (main.ts:8147), and a
-  // preferences write queues two background reads that each repaint the workspace through
-  // `renderAppPreservingDrafts` (main.ts:8521, :8646). Measured in the served browser, the first repaint
-  // reopened the window on the administrator's tab and the second dropped them to Preferences with their
-  // confirmation line gone (apps/web/e2e/adm004n-application-wide-prefs-v26.mjs scenario 02, bodies
-  // ["application-preferences", "preferences"]). So the tab has to be recaptured where the repaint happens,
-  // from the DOM that is about to be replaced, and not only in `onPreferencesSaved`. No fake-host leg can
-  // watch two rebuilds: the dialog is mounted once per call in this file, which is exactly the blind spot the
-  // served walk exists to close.
+  // survives two rebuilds: `renderApp` builds a fresh empty host for the window on every render
+  // (workspace-view.ts:5654), the mount spends `pendingAdminTab` and clears it (main.ts:8209), and a
+  // preferences write queues two independent background reads (main.ts:8189, :8203) that each repaint the
+  // workspace through `renderAppPreservingDrafts`. Measured in the served browser, the first repaint reopened
+  // the window on the administrator's tab and the second dropped them to Preferences with their confirmation
+  // line gone (apps/web/e2e/adm004n-application-wide-prefs-v26.mjs scenario 02, run 18, bodies
+  // ["application-preferences", "preferences"]). No fake-host leg can watch two rebuilds: the dialog is
+  // mounted once per call in this file, which is exactly the blind spot the served walk exists to close.
+  //
+  // #2748 landed the carrier that answers this on main while ADM-004n was in review, and it re-answers the
+  // question on every repaint instead of once, so this unit's own duplicate DOM read was dropped in its
+  // favour. What this leg therefore pins is the seam between the two units rather than a second implementation:
+  // the carrier has to be asked from the repaint path before the node is replaced, it has to be able to name
+  // this tab, and the tab has to stay readable off the window node for the witness that proves it survived.
   const main = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
   const repaint = /function renderAppPreservingDrafts\([\s\S]*?\n\}/.exec(main);
   assert.ok(repaint, "main.ts must keep the repaint that preserves what the administrator was looking at");
   const body = repaint[0];
   assert.match(
     body,
-    /querySelector<HTMLElement>\("\[data-administration-page\]"\)/,
-    "the repaint must read the tab off the window node it is about to replace",
+    /preserveAdminTabAcrossRender\(container\);/,
+    "every repaint must ask which tab is open, not only the write path",
   );
-  assert.match(body, /\.dataset\?\.adminTab/, "the repaint must read the tab attribute, not a cached copy");
-  assert.match(body, /ADMIN_TAB_KEYS\.has\(openedTab\)/, "the repaint must carry only tabs the dialog paints");
   assert.ok(
-    body.indexOf("pendingAdminTab = openedTab") < body.indexOf("const drafts = captureWorkspaceDrafts(container)"),
-    "the tab must be captured before renderApp replaces the window, alongside the drafts it preserves",
+    body.indexOf("preserveAdminTabAcrossRender(container);") < body.indexOf("renderApp(container, state,"),
+    "the tab must be read before renderApp replaces the window it is standing in",
   );
-  // The other half: the attribute has to live on the node that survives the read. The body carries
-  // `data-admin-active-tab` too, but only once administration has answered - and the capture runs while the
-  // fresh mount is still loading, which is precisely when a body read comes back empty.
+  assert.doesNotMatch(
+    body,
+    /\?\.dataset\?\.adminTab/,
+    "one carrier answers the question, so the repaint must not keep a second read of its own",
+  );
+  const carrier = /function openAdminTabOf\([\s\S]*?\n\}/.exec(main);
+  assert.ok(carrier, "main.ts must keep one place that answers which administration tab is open");
+  assert.match(carrier[0], /ADMIN_TAB_KEYS\.has\(tab\)/, "the carrier must carry only tabs the dialog paints");
+  // ADM-004n's own half, kept on purpose: a served sampler can read a DOM fact and cannot read this module's
+  // memory, so the window node carries the tab the dialog is on - loading gap included, which is the stretch
+  // where a body-only read comes back empty and the administrator would otherwise look at Preferences.
   const product = readFileSync(new URL("./workspace-administration.ts", import.meta.url), "utf8");
   const render = /function render\(\): void \{([\s\S]*?)\n  \}/.exec(product);
   assert.ok(render, "the dialog must keep one render function");
   const painted = render[1].indexOf("host.dataset.adminTab = state.tab;");
-  assert.ok(painted >= 0, "the dialog must mirror its tab onto the window node");
+  assert.ok(painted >= 0, "the window node must carry the tab the dialog is on");
   assert.ok(
     painted < render[1].indexOf('if (state.status === "loading")'),
     "the window node must carry the tab before the loading branch returns, or the gap this fixes is back",
   );
-  // The one-shot clear stays: with the recapture in place it no longer strands the administrator, and without
-  // it a tab would be forced onto every later mount of the window, including one the user asks for afresh.
+  // The one-shot clear stays: the carrier re-answers it on the next repaint, and a tab that outlived the
+  // window would be forced onto a mount the administrator asks for afresh.
   assert.match(main, /mountWorkspaceAdministrationPage\(administrationPage,[\s\S]*?\n    pendingAdminTab = null;/,
     "the mount must still spend the carried tab it was handed");
 });
