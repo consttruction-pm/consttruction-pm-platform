@@ -104,6 +104,9 @@ CI_CERTIFIABLE = [
     # row only stays an evidence claim while the harness keeps owning its boot and stamping the field the
     # verdict step reads, so it belongs under the four rules above; violations() measures empty for it here.
     "activity-wbs-band-v26",
+    "activity-udf-values-v26",
+    "external-applications-v26",
+    "formula-columns-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")
