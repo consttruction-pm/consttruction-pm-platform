@@ -94,7 +94,8 @@ and the register line this unit appends, none of which the harness reads.
 
 The paragraph above holds for the move to `e166b8023` (#2744). `main` then advanced again to `7adb541d4`
 (#2748, #2751) before this unit landed, and #2748 is not a documentation merge: HS-009's ADM-006 fix
-edits `apps/web/src/main.ts`, taking it from `bad4706d` to `1b2dbd68`. That file is in this harness's read
+edits `apps/web/src/main.ts` on `main`, taking it from `cde52cea` to `1865d178` - which rewrites the copy this
+branch boots from `bad4706d` to `1b2dbd68`. That file is in this harness's read
 set - `gantt-pan-zoom-v26.mjs` boots the app through it, which is exactly why the twelve entries in
 `blob-carry.txt` include it - so run 51232078813 measures a tree that is not the tree this unit lands on.
 
@@ -106,3 +107,69 @@ the rebased head. That dispatch, not this paragraph, is what books the VERIFIED 
 The rule cuts both ways and is stated for the next reader of this bundle: byte identity of the read set is
 the only thing that carries a witness across a head change. A rebase that touches one file the harness
 boots costs a re-run; a rebase that touches nine files none of them reads costs nothing.
+
+## The re-walk, booked from the landing tree
+
+Run `51241004036` was dispatched on `e9cefc7e3` - the rebased head that carries #2748's `main.ts` move -
+with `harness=gantt-pan-zoom-v26.mjs`. The workflow's own gate step printed
+`verdict=GREEN status=passed scenarios=15 pass=15 fail=0 gitHead=e9cefc7e3 testedCodeSha=e9cefc7e3`,
+capturedAt 2026-12-23T03:49:33.320Z, finishedAt 2026-12-23T03:51:00.263Z, and `VERDICT ok artifacts=1 red=0
+fixtures_skipped=0 expect=e9cefc7e3`; the same instrument run locally over the downloaded report
+directory with the full `--expect` sha reproduced that line byte for byte. The report is kept here as
+`witness-green-51241004036.json` and its readings as the last block of `measured-facts.txt`.
+
+The numbers are the same as the voided run's, which is the point of re-walking rather than re-arguing:
+-9 days for 200 px on a 1600 px major row over a 73-day window, +12 days to the left, A110's bar
+13.7% -> 26.03%, a stretch to 1840 px at zoom 1.15 with byte-identical tick dates, the five scales at
+1760/1210/920/768/624 px, contraction saturating at zoom 0.5 / 800 px, the wild pan finishing 0 -> -28 ->
++30 days, and -9 days again in the fa/RTL cell. `exceptions=0 consoleErrors=0 apiFailures=0`, 12 screenshots.
+
+One operator note for the next dispatcher: the `harness` input is the file name with its extension.
+Passing the stem makes the plan job say `HARNESS_NOT_ON_TARGET` and fail before the witness boots - run
+51240697593 in this unit's history is exactly that, and it is not a red witness of anything.
+
+## The third head move: carried, on measurement
+
+`main` advanced once more before this unit landed, to `fd93e3ffd` (#2752, a line-3 toolbar-parity unit).
+The branch was rebased onto it and the certificate carried, because the move does not touch what the walk
+boots: `git diff --name-only 7adb541d4..fd93e3ffd -- apps/web/` returns nothing - #2752's five files are four
+under `docs/qa/tools/v26-help-parity-audit/` plus `tests/test_toolbar_parity_check.py` - and after the rebase
+`git diff --stat e9cefc7e3..<this PR's head> -- apps/web/` is empty, which is stronger than the read-set test this
+bundle normally requires: the whole `apps/web` tree the harness boots, not just its twelve named inputs, is
+byte-identical to the witnessed one. The blobs are listed in `blob-carry.txt` against the walked heads and
+against the landing head. The distinction with #2748 is the same one stated above and is the only
+rule: a head change carries on read-set identity and on nothing else, and this one carries.
+
+## The fourth head move, and the third walk
+
+`main` moved a fourth time under this unit before it landed: #2747 (CB-64, `714a139ea`) is a line-5 unit that
+takes `apps/web/src/main.ts` from `1865d178` to `c6654d89`. That is the file this harness boots the app
+through, so the rebase rewrote the branch copy from `1b2dbd68` to `ccb76fa0` and run 51241004036 became a
+witness of a tree this unit does not land on. The row was voided for scoring on that measurement, exactly as
+#2748 voided its predecessor, and the harness was dispatched a third time.
+
+The other move in that window, #2752 (`fd93e3ffd`), cost nothing: `git diff --name-only 7adb541d4..fd93e3ffd
+-- apps/web/` is empty, so the second green carried across it and only the third had to be re-walked. The
+two are separated by the same line in `blob-carry.txt`, not by judgement.
+
+Run `51251704818` on `e1fb45190` came back `verdict=GREEN status=passed scenarios=15 pass=15 fail=0
+gitHead=e1fb45190 testedCodeSha=e1fb45190 capturedAt=2026-12-23T04:59:08.392Z`, `VERDICT ok artifacts=1 red=0
+fixtures_skipped=0 expect=e1fb45190`, `WITNESS_ACCEPTABLE`, finishedAt 2026-12-23T05:00:14.558Z, 12 screenshots,
+`exceptions=0 consoleErrors=0 apiFailures=0`. Its fifteen scenario id/status/name triples and its whole
+gesture log are byte-identical to run 51241004036's, so the re-walk changed no reading: -9 days for 200 px
+on a 1600 px major row over a 73-day window, +12 to the left, A110's bar 13.7% -> 26.03%, the stretch to
+1840 px at zoom 1.15, the five scales 1760/1210/920/768/624 px, saturation at zoom 0.5 / 800 px, the wild
+pan finishing 0 -> -28 -> +30 days, -9 days in the fa/RTL cell. The report is kept as
+`witness-green-51251704818.json` and its readings as the last block of `measured-facts.txt`.
+
+Three dispatches, two voided greens and one lost to a stem-instead-of-filename input: the register row, the
+matrix cell and this bundle all cite `51251704818` as the certificate, because it is the only one of the three
+whose read set equals the tree the row lands on.
+
+## The fifth through eighth head moves: carried, on the same test
+
+Two more `main` advances landed after run 51251704818 had printed its certificate, while this PR waited on its legs. #2754 (`7ae4ad628`) is line 4's Users-panel Edit half: it adds `apps/web/e2e/users-edit-save-v26.mjs` and edits `apps/web/e2e/harness-selectors.test.mjs`, so the `apps/web` tree hash moved on both sides of it: `main`'s `42c5aa7d` -> `9eb7c758`, and this branch's `bf7bc28f` -> `04e8a440` across the rebase that pulled #2754 in (and -> `972fec34` across the one that pulled #2753 in). Neither file is one of the twelve this harness boots or reads, and `git rev-parse e1fb45190:<path>` equals `git rev-parse HEAD:<path>` for all twelve on the rebased head, so the certificate carried and no fourth walk was dispatched - which is the same verdict #2752 got, and for the same reason: the tree under the gestures has to be the tree the gestures were read against, and it is.
+
+#2755 (`14fc0095b`) is a documentation follow-up under `docs/qa/` and touches nothing under `apps/web/`, so the read set is untouched by construction. The branch was rebased onto it, and twice again after that for #2753 (`4fd098b8d`), which adds `apps/web/src/workspace-notebook.ts`, `workspace-activity-details.ts` and their tests - none of them in this set - and #2757 (`073fad7ce`), a `docs/deploy/` booking with nothing under `apps/web/` at all. Every one of those rebases re-ran the same twelve-blob test and returned zero moved entries, so the certificate never had to be walked a fourth time. The merge base at the last rebase is `073fad7ce`, so the squash tree is this head's tree and the landing check reads
+the `e1fb45190` column back by construction rather than by hope; if `main` moved once more before the squash, that
+read-back is what the record rests on, and the twelve blobs are the test either way.
