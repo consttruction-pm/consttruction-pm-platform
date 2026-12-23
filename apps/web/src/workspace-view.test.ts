@@ -1999,6 +1999,60 @@ test("bar styles change the real bar layers while the schedule facts stay untouc
   assert.match(container.innerHTML, /data-gantt-link="R-FS"/);
 });
 
+test("endpoint patterns paint the two markers separately from the body", () => {
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  const presentation = normalizePresentation({
+    bars: {
+      task: { startShape: "diamond", finishShape: "triangle-up", pattern: "solid", startPattern: "striped", finishPattern: "outline" },
+      critical: { visible: false },
+      milestone: { visible: false },
+      progress: { visible: false },
+      summary: { visible: false },
+      actual: { visible: false },
+      baseline: { visible: false },
+    },
+  });
+  renderMainWorkspace(container as unknown as HTMLElement, scheduledGanttState(), { presentation });
+  // The shape class string stays exactly what the sibling assertions read; the pattern rides on its
+  // own attribute, so Help's three fields each reach the element they name.
+  assert.match(container.innerHTML, /class="cp-gantt-endpoint is-start is-diamond" data-gantt-endpoint-pattern="striped"/);
+  assert.match(container.innerHTML, /class="cp-gantt-endpoint is-finish is-triangle-up" data-gantt-endpoint-pattern="outline"/);
+  assert.match(container.innerHTML, /data-gantt-bar-pattern="solid"/);
+  // A body pattern alone does not leak into either endpoint.
+  const bodyOnly = { innerHTML: "", querySelectorAll: () => [] } as unknown as RenderContainer;
+  renderMainWorkspace(bodyOnly as unknown as HTMLElement, scheduledGanttState(), {
+    presentation: normalizePresentation({
+      bars: {
+        task: { startShape: "circle", finishShape: "circle", pattern: "hatched" },
+        critical: { visible: false }, milestone: { visible: false }, progress: { visible: false },
+        summary: { visible: false }, actual: { visible: false }, baseline: { visible: false },
+      },
+    }),
+  });
+  assert.match(bodyOnly.innerHTML, /class="cp-gantt-endpoint is-start is-circle" data-gantt-endpoint-pattern="solid"/);
+  assert.doesNotMatch(bodyOnly.innerHTML, /data-gantt-endpoint-pattern="hatched"/);
+});
+
+test("grouping-band caps carry their own endpoint patterns", () => {
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  const presentation = normalizePresentation({
+    bars: {
+      task: { visible: false }, critical: { visible: false }, milestone: { visible: false },
+      progress: { visible: false }, actual: { visible: false }, baseline: { visible: false },
+      summary: {
+        visible: true, filter: "summary", bodyShape: "bar", startShape: "diamond", finishShape: "triangle-down",
+        startPattern: "striped", finishPattern: "hatched", showForGroupingBands: true,
+      },
+    },
+  });
+  const state = withWbsNodes(scheduledGanttState(), [
+    { id: "W-1", parentKind: "project", parentWbsId: null, localCode: "1", name: "Substructure", sequenceNumber: 1, recordRevision: 1 },
+  ]);
+  renderMainWorkspace(container as unknown as HTMLElement, state, { presentation });
+  assert.match(container.innerHTML, /class="cp-gantt-endpoint is-start is-diamond" data-gantt-endpoint-pattern="striped"/);
+  assert.match(container.innerHTML, /class="cp-gantt-endpoint is-finish is-triangle-down" data-gantt-endpoint-pattern="hatched"/);
+});
+
 test("bar labels mirror to the left of bars that reach the plotted right edge", () => {
   const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
   const presentation = normalizePresentation({

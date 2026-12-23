@@ -62,6 +62,29 @@ test("normalisation keeps valid presentation values and clamps invalid ones", ()
   assert.equal(normalized.bars.task.row, 3);
   assert.equal(normalized.bars.task.pattern, "hatched");
 });
+test("Help's three pattern fields are stored independently and endpoints default to solid", () => {
+  // V26 Help, printed page 13 of 37, step 6: "To change the pattern of the bar's Start Endpoint
+  // (first field), body (second field), and Finish Endpoint (end field), click each corresponding
+  // field and select a pattern." The model had one field, so a striped body also striped the markers.
+  const defaults = normalizePresentation({});
+  assert.equal(defaults.bars.task.pattern, "solid");
+  assert.equal(defaults.bars.task.startPattern, "solid");
+  assert.equal(defaults.bars.task.finishPattern, "solid");
+  const stored = normalizePresentation({
+    bars: { task: { pattern: "striped", startPattern: "hatched", finishPattern: "outline" } },
+  });
+  assert.equal(stored.bars.task.pattern, "striped");
+  assert.equal(stored.bars.task.startPattern, "hatched");
+  assert.equal(stored.bars.task.finishPattern, "outline");
+  // An unknown pattern keeps the stored value instead of reaching the renderer.
+  assert.equal(normalizePresentation({ bars: { task: { startPattern: "cross-hatch" } } }).bars.task.startPattern, "solid");
+  assert.equal(normalizePresentation({ bars: { task: { finishPattern: "" } } }).bars.task.finishPattern, "solid");
+  // Body and endpoint fields stay independent through a second normalisation, which is what a
+  // re-opened layout is: none of the three may be derived from another.
+  const again = normalizePresentation({ bars: { task: { pattern: "striped", startPattern: "hatched", finishPattern: "outline" } } });
+  assert.equal(normalizePresentation(again).bars.task.startPattern, "hatched");
+});
+
 
 test("a fully invalid presentation falls back to the documented defaults", () => {
   assert.deepEqual(normalizePresentation(null), DEFAULT_PRESENTATION);

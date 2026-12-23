@@ -60,6 +60,31 @@ test("WBS level colour fills the row band and the solid hierarchy spines", () =>
   assert.doesNotMatch(sourceCss, /tr\.cp-p6-wbs-band:hover > td\.cp-p6-wbs-cell-td/);
 });
 
+test("endpoint pattern rules give every drawn endpoint shape a fill to carry the pattern", () => {
+  // Help p.13 step 6 puts a pattern on the Start Endpoint and the Finish Endpoint as well as the
+  // body, so the glyph rules have to be able to paint one: the two triangles are a clipped box
+  // rather than a zero-size border trick, and all four pattern names have endpoint rules.
+  for (const pattern of ["striped", "hatched"]) {
+    assert.match(
+      sourceCss,
+      new RegExp(`\\.cp-p6 \\.cp-gantt-endpoint\\[data-gantt-endpoint-pattern="${pattern}"\\] \\{ background-image: repeating-linear-gradient\\(`),
+    );
+  }
+  assert.match(
+    sourceCss,
+    /\.cp-p6 \.cp-gantt-endpoint\[data-gantt-endpoint-pattern="outline"\] \{ background-color: transparent; box-shadow: inset/,
+  );
+  assert.match(sourceCss, /\.cp-p6 \.cp-gantt-endpoint\.is-triangle-down \{ width: 8px; height: 5px; border: 0; clip-path: polygon\(0 0, 100% 0, 50% 100%\); \}/);
+  assert.match(sourceCss, /\.cp-p6 \.cp-gantt-endpoint\.is-triangle-up \{ width: 8px; height: 5px; border: 0; clip-path: polygon\(50% 0, 100% 100%, 0 100%\); \}/);
+  // The endpoint rules ride after the shape rules, so equal specificity resolves on the pattern.
+  assert.ok(
+    sourceCss.indexOf('.cp-gantt-endpoint[data-gantt-endpoint-pattern="striped"]') > sourceCss.indexOf(".cp-gantt-endpoint.is-triangle-down"),
+    "endpoint pattern rules must follow the shape rules that set the fill",
+  );
+  // "solid" is the absence of a rule, not a rule that redeclares the fill.
+  assert.doesNotMatch(sourceCss, /\.cp-gantt-endpoint\[data-gantt-endpoint-pattern="solid"\]/);
+});
+
 test("the WBS chart paints its back and box colours from the presentation", () => {
   // Chart View reads the two Help v26 p.129 colour switches off custom
   // properties, so the stored layout - not a stylesheet constant - decides.
