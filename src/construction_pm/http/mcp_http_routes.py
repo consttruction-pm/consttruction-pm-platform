@@ -16,6 +16,11 @@ Three rules are enforced here because they belong to the transport, not the serv
   not into a chat, an MCP request, or this process's environment;
 - each ``Mcp-Session-Id`` gets its own server instance, so a pinned project belongs to
   one connection instead of leaking to whoever initializes next.
+
+A fourth piece belongs to the transport as well: the RFC 9728 protected-resource
+document, plus the ``resource_metadata`` pointer in the 401 challenge, so a refused
+connector discovers the authorization server by itself instead of having its endpoints
+typed in. Discovery is what lets Qoder hold the token in its own store.
 """
 from __future__ import annotations
 
@@ -27,7 +32,7 @@ from urllib.parse import urlsplit
 
 from ..mcp_authentication import MCPAuthenticationError, MCPAuthenticator
 from ..mcp_server import MCPServer, MCPServerConfig
-from ..oauth_authorization import ACCESS_TOKEN_PREFIX
+from ..oauth_authorization import ACCESS_TOKEN_PREFIX, OAUTH_SCOPES
 
 
 JSONRPC_INVALID_REQUEST = -32600
@@ -35,6 +40,13 @@ JSONRPC_INVALID_REQUEST = -32600
 MCP_ENDPOINT = "/api/mcp"
 SESSION_HEADER = "Mcp-Session-Id"
 PROTOCOL_VERSION_HEADER = "MCP-Protocol-Version"
+
+# RFC 9728: a connector that is refused with 401 has to learn which authorization
+# server may issue the credential, and the MCP transport spec makes that discovery -
+# not a hand-typed endpoint list - the normal path. The document lives at the issuer
+# root; the suffixed form is what a strict client derives by inserting the well-known
+# segment in front of ``/api/mcp``, so both names answer the same body.
+PROTECTED_RESOURCE_PATH = "/.well-known/oauth-protected-resource"
 
 # A connector that opens sessions and never closes them must not grow the process
 # without bound; a refused session is retried by the client after it disconnects.
@@ -49,6 +61,46 @@ _CHALLENGE = {
     "WWW-Authenticate": 'Bearer error="invalid_token", error_description='
     '"Present the access token issued by the CUBI sign-in flow"'
 }
+
+
+def _challenge_for(origin: str) -> dict[str, str]:
+    """The 401 challenge, naming the RFC 9728 document when the origin is known.
+
+    A deployment that composes the transport without a public origin still gets the
+    bearer error: the client then falls back to deriving the well-known path from the
+    resource URL, which is the same document this handler serves.
+    """
+
+    if not origin:
+        return _CHALLENGE
+    return {
+        "WWW-Authenticate": (
+            'Bearer error="invalid_token", '
+            f'resource_metadata="{origin}{PROTECTED_RESOURCE_PATH}", '
+            'error_description="Present the access token issued by the CUBI sign-in flow"'
+        )
+    }
+
+
+def protected_resource_metadata(origin: str, endpoint: str = MCP_ENDPOINT) -> dict[str, Any]:
+    """The RFC 9728 protection metadata for one MCP endpoint on one origin."""
+
+    base = str(origin or "").rstrip("/")
+    return {
+        "resource": f"{base}{endpoint}",
+        "authorization_servers": [base] if base else [],
+        "bearer_methods_supported": ["header"],
+        "resource_name": "CUBI Engineering Assistant",
+        # The repository's own connection note is not a served route: the deployed site
+        # ships the marketing pages under ``apps/web/public``, and it answered this pointer
+        # with the platform 404 when the first witness was probed live on 2026-12-23. A
+        # pointer a connector cannot read is worse than none, so the document names a page
+        # the same deployment serves; ``tests/test_mcp_http_production_web.py`` pins that
+        # the named path really ships.
+        "resource_documentation": f"{base}/integrations/",
+        # The four grants §9 issues; a connector asks for exactly these.
+        "scopes_supported": list(OAUTH_SCOPES),
+    }
 
 _JSON_HEADERS = {
     "Content-Type": "application/json; charset=utf-8",
@@ -69,6 +121,10 @@ _REFUSAL = {
     ),
     "MCP_STREAM_NOT_SUPPORTED": (
         "This server sends no server-initiated messages. POST a request instead."
+    ),
+    "MCP_RESOURCE_ORIGIN_UNSET": (
+        "This deployment has not published its public origin, so it cannot name the "
+        "authorization server that issues MCP access tokens."
     ),
 }
 
@@ -115,10 +171,12 @@ class MCPHttpRoutes:
         authenticator: MCPAuthenticator,
         project_access: object | None = None,
         path: str = MCP_ENDPOINT,
+        issuer: str | None = None,
     ) -> None:
         if gateway is None or authenticator is None:
             raise ValueError("MCP_HTTP_NEEDS_GATEWAY_AND_AUTHENTICATOR")
         self._route = urlsplit(path).path
+        self._origin = str(issuer or "").rstrip("/")
         self._gateway = gateway
         self._config = config
         self._authenticator = authenticator
@@ -127,7 +185,11 @@ class MCPHttpRoutes:
 
     # -- routing ----------------------------------------------------------
     def owns(self, path: str) -> bool:
-        return urlsplit(path).path == self._route
+        route = urlsplit(path).path
+        return route == self._route or route in self._metadata_routes()
+
+    def _metadata_routes(self) -> tuple[str, ...]:
+        return (PROTECTED_RESOURCE_PATH, PROTECTED_RESOURCE_PATH + self._route)
 
     def handle(
         self,
@@ -138,9 +200,12 @@ class MCPHttpRoutes:
         body: bytes = b"",
         headers: Mapping[str, str] | None = None,
     ) -> tuple[int, dict[str, str], bytes] | None:
-        if urlsplit(path).path != self._route:
-            return None
+        route = urlsplit(path).path
         verb = str(method or "").upper()
+        if route in self._metadata_routes():
+            return self._resource_metadata(verb)
+        if route != self._route:
+            return None
         request_headers = {str(k).lower(): str(v) for k, v in (headers or {}).items()}
         if verb == "GET":
             # Honest, not an omission disguised as a success: no server->client stream.
@@ -159,13 +224,36 @@ class MCPHttpRoutes:
             )
         return self._post(request_headers, body)
 
+    def _resource_metadata(self, verb: str) -> tuple[int, dict[str, str], bytes]:
+        """Answer the RFC 9728 discovery read, which carries no credential."""
+
+        if verb not in {"GET", "HEAD"}:
+            return _json(
+                405,
+                {"error": "invalid_request", "error_description": "Use GET"},
+                {"Allow": "GET"},
+            )
+        if not self._origin:
+            return _json(
+                404,
+                {"error": "MCP_RESOURCE_ORIGIN_UNSET", "message": _REFUSAL["MCP_RESOURCE_ORIGIN_UNSET"]},
+            )
+        extra = dict(_JSON_HEADERS)
+        # A connector discovers this document from the origin it was refused on, which
+        # is a different origin from the one it will authorize against; RFC 9728 §3.3
+        # requires the read to survive that crossing. The body names only the issuer,
+        # the scopes and the endpoint, so widening it to any caller reveals nothing a
+        # 401 challenge would not say anyway.
+        extra["Access-Control-Allow-Origin"] = "*"
+        return _json(200, protected_resource_metadata(self._origin, self._route), extra)
+
     # -- one POST ---------------------------------------------------------
     def _post(self, headers: Mapping[str, str], body: bytes) -> tuple[int, dict, bytes]:
         if len(body) > MAX_BODY_BYTES:
             return _json(413, {"error": "invalid_request", "error_description": "request too large"})
         credential = _bearer(headers.get("authorization", ""))
         if credential is None:
-            return _json(401, _UNAUTHORISED, _CHALLENGE)
+            return _json(401, _UNAUTHORISED, _challenge_for(self._origin))
         try:
             message = json.loads(body.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
@@ -219,7 +307,7 @@ class MCPHttpRoutes:
             try:
                 self._authenticator.resolve(credential)
             except MCPAuthenticationError:
-                return _Refusal(401, _UNAUTHORISED, _CHALLENGE)
+                return _Refusal(401, _UNAUTHORISED, _challenge_for(self._origin))
             if len(self._sessions) >= MAX_SESSIONS:
                 return _Refusal(
                     503, {"error": "MCP_SESSION_LIMIT", "message": _REFUSAL["MCP_SESSION_LIMIT"]}
@@ -312,8 +400,14 @@ def build_mcp_http_routes(
     authenticator: MCPAuthenticator,
     project_access: object | None = None,
     path: str = MCP_ENDPOINT,
+    issuer: str | None = None,
 ) -> MCPHttpRoutes:
-    """Mount the MCP endpoint beside the existing families."""
+    """Mount the MCP endpoint beside the existing families.
+
+    ``issuer`` is the deployment's own public origin. Two discovery answers need it:
+    the RFC 9728 document and the ``resource_metadata`` pointer inside the 401
+    challenge both have to name absolute URLs.
+    """
 
     return MCPHttpRoutes(
         gateway=gateway,
@@ -321,11 +415,14 @@ def build_mcp_http_routes(
         authenticator=authenticator,
         project_access=project_access,
         path=path,
+        issuer=issuer,
     )
 
 
 __all__ = [
     "MCP_ENDPOINT",
+    "PROTECTED_RESOURCE_PATH",
+    "protected_resource_metadata",
     "PROTOCOL_VERSION_HEADER",
     "SESSION_HEADER",
     "MCPHttpRoutes",

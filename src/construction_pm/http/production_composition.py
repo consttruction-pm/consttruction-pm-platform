@@ -2278,6 +2278,10 @@ def build_project_lifecycle_wsgi_app(
             gateway=mcp_gateway,
             authenticator=MCPAuthenticator(identity_service, oauth_service=oauth_service),
             project_access=mcp_project_access,
+            # The issuer is the deployment's public origin, which is what lets the
+            # transport answer RFC 9728 discovery and point its 401 challenge at that
+            # document. Without it a connector would have to be told the endpoints.
+            issuer=str(getattr(oauth_service, "issuer", "") or ""),
         )
 
     oauth_routes = build_oauth_routes(

@@ -1,0 +1,107 @@
+ACT-004 - the read set the booked witness stands on, taken with `git rev-parse --short=8 <rev>:<path>`.
+
+  superseded head  = 0e1feaf98   run 51310272911, 7/7, not booked (see witness.md)
+  booked head      = 7714d3150   run 51316398717, 7/7, gitHead == testedCodeSha == this
+  branch base      = 32d57dcb7   origin/main when the branch was cut
+  main (1st rebase)= c6f1509c4   #2772, #2771 and #2774; the branch was rebased here before the booked run
+  main (now)       = 855ed2fdd   #2769 + #2777 + #2776 landed after the booked run; both are listed below
+  tip measured on  = 170e99394   this branch rebased onto 855ed2fdd; this unit's own commits sit above it
+
+Ten paths: the harness, the two helpers line 5 owns, the product modules the leg reads through the
+served bundle, and both stylesheet copies. `first` is the superseded head, `booked` is the tip the run
+tested, `tip` is the landing tree the certificate has to reach.
+
+apps/web/e2e/activity-wbs-band-v26.mjs         first=67fed0d8 booked=1af81a1c tip=1af81a1c  rewritten by this unit
+apps/web/e2e/preview-e2e.mjs                   first=75c5eee7 booked=75c5eee7 tip=75c5eee7  same
+apps/web/e2e/witness-boot.mjs                  first=5de3d3f5 booked=5de3d3f5 tip=5de3d3f5  same
+apps/web/src/workspace-presentation.ts         first=5ffe33b3 booked=5ffe33b3 tip=5ffe33b3  same
+apps/web/src/workspace-view.ts                 first=013356ec booked=013356ec tip=013356ec  same
+apps/web/src/workspace-dialogs.ts              first=ee6eb15b booked=ee6eb15b tip=ee6eb15b  same
+apps/web/src/workspace-model.ts                first=99f18a62 booked=99f18a62 tip=99f18a62  same
+apps/web/src/main.ts                           first=ccb76fa0 booked=ccb76fa0 tip=ccb76fa0  same
+apps/web/styles.css                            first=3aadb485 booked=3aadb485 tip=3aadb485  same
+apps/web/public/styles.css                     first=3aadb485 booked=3aadb485 tip=3aadb485  same
+
+== superseded head -> booked head: 9 of 10 identical ==
+
+The one path that differs is the harness itself - the commit that added `spineLevels` and
+`paintedPalette` to the report, which is the fact this unit's central residual rests on. That is
+exactly why 51310272911 was not carried: a head change is carried on byte identity of the read set,
+and here the read set moved, so the certificate had to be re-taken rather than re-argued.
+What that window touched, path by path:
+
+    apps/web/ -> apps/web/e2e/activity-wbs-band-v26.mjs
+    tests/    -> tests/test_key_matrix_check.py, tests/test_witness_ci_boot_contract.py
+        of which test_key_matrix_check.py came in with the rebase onto c6f1509c4 (#2771) and is not
+        this unit's edit, and neither tests/ file is in the browser's read set. The CI_CERTIFIABLE
+        listing this unit added is what stops row 23's VERIFIED from outliving an edit that drops the
+        harness's own boot: `violations()` measures empty for it, because the harness already boots its
+        preview through witness-boot.mjs and stamps the field the verdict step reads.
+
+== booked head -> landing tip: 10 of 10 identical, so the booked run reaches the tree this merges ==
+
+The branch was rebased onto 855ed2fdd after the run was booked, which rewrote the sha of every
+commit on this branch, the booked head included, so `7714d3150` is no longer an ancestor of the tip:
+    git merge-base --is-ancestor 7714d3150 HEAD -> false
+Ancestry is not what carries a certificate; byte identity of the read set is, and all ten paths hash the
+same at the booked head and at the tip (the `tip=` column above). What moved above the booked head:
+
+    git diff --name-only 7714d3150..HEAD -- apps/web/  ->  2 path(s): apps/web/e2e/activity-gantt-overlays-v26.mjs, apps/web/e2e/remote-exchange-v26.mjs
+    git diff --name-only 7714d3150..HEAD -- tests/     ->  3 path(s): tests/test_e2e_harness_register_census.py, tests/test_mcp_server_lazy_composition.py, tests/test_witness_ci_boot_contract.py
+
+Neither mover is in the read set, and each is attributable to a pull request that landed on main:
+        apps/web/e2e/activity-gantt-overlays-v26.mjs   <- 22856a08f line 2 / ACT-011: the progress classification is read out of the drawing; both overlay rows leave local evidence (#2776)
+        apps/web/e2e/remote-exchange-v26.mjs           <- 855ed2fdd HS-013: remote-exchange walks on the witness boot, and the row sync signs its own control (#2769)
+        tests/test_e2e_harness_register_census.py      <- 855ed2fdd HS-013: remote-exchange walks on the witness boot, and the row sync signs its own control (#2769)
+        tests/test_mcp_server_lazy_composition.py      <- c1567958c feat(ai-assistant): refuse anonymous callers from identity surface (#2777)
+        tests/test_witness_ci_boot_contract.py         <- 855ed2fdd HS-013: remote-exchange walks on the witness boot, and the row sync signs its own control (#2769)
+
+Every mover sits outside the read set, and the read set is exactly what the leg boots and imports, so
+the certificate carries. Neither mover is one of line 5's two shared helpers (`apps/web/e2e/
+preview-e2e.mjs`, `apps/web/e2e/witness-boot.mjs`) and neither is a product module the leg reads:
+the apps/web/ entry is a sibling harness this leg never boots, and the tests/ entry is a server-side
+pytest the browser never loads.
+Splitting that 32-file window by who moved it:
+    this unit's commits (git diff --name-only 855ed2fdd..HEAD): 12 file(s); 10 under docs/, and 2 that are
+        this unit's own intended code edits: apps/web/e2e/activity-wbs-band-v26.mjs, tests/test_witness_ci_boot_contract.py.
+        Both of those are already inside the booked head, which is exactly why the 10/10 line above
+        holds: the certificate reaches the tip because the tip's copy of them is byte-identical to the
+        copy CI tested, not because this pull request leaves them untouched.
+    main's commits since c6f1509c4: 24 file(s), of which 5 under apps/web/ or tests/: apps/web/e2e/activity-gantt-overlays-v26.mjs, apps/web/e2e/remote-exchange-v26.mjs, tests/test_e2e_harness_register_census.py, tests/test_mcp_server_lazy_composition.py, tests/test_witness_ci_boot_contract.py
+So outside docs/ this pull request moves exactly two paths, and it moves nothing else above the booked
+head on account of itself:
+    git diff --name-only 855ed2fdd..HEAD -- apps/web/ tests/  ->  2 path(s): apps/web/e2e/activity-wbs-band-v26.mjs, tests/test_witness_ci_boot_contract.py
+and the query that decides the carry - the same window restricted to the read set itself - is empty,
+which is the last command in this file.
+All of that is measured at 170e99394, the tip when this file was written; further docs commits move HEAD again,
+so the loop below is what to re-run at the pull request's head rather than any sha fixed here.
+
+== what main did while this unit was open ==
+
+c6f1509c4 -> 855ed2fdd is #2769 + #2777 + #2776: 24 file(s), of which 5 sit under apps/web/ or tests/: apps/web/e2e/activity-gantt-overlays-v26.mjs, apps/web/e2e/remote-exchange-v26.mjs, tests/test_e2e_harness_register_census.py, tests/test_mcp_server_lazy_composition.py, tests/test_witness_ci_boot_contract.py.
+The two commits, newest first:
+        855ed2fdd  HS-013: remote-exchange walks on the witness boot, and the row sync signs its own control (#2769)
+        c1567958c  feat(ai-assistant): refuse anonymous callers from identity surface (#2777)
+        22856a08f  line 2 / ACT-011: the progress classification is read out of the drawing; both overlay rows leave local evidence (#2776)
+The branch was rebased onto c6f1509c4 before the booked run was dispatched, and onto 855ed2fdd after it;
+both are measured, not argued, and the second one is the 10/10 line above.
+The landing tip does carry current main:
+
+    git merge-base --is-ancestor 855ed2fdd HEAD -> true
+
+Re-run at whatever tip this lands on:
+
+    for p in apps/web/e2e/activity-wbs-band-v26.mjs apps/web/e2e/preview-e2e.mjs apps/web/e2e/witness-boot.mjs \
+             apps/web/src/workspace-presentation.ts apps/web/src/workspace-view.ts apps/web/src/workspace-dialogs.ts \
+             apps/web/src/workspace-model.ts apps/web/src/main.ts apps/web/styles.css \
+             apps/web/public/styles.css; do
+      x=$(git rev-parse --short=8 7714d3150:$p); y=$(git rev-parse --short=8 HEAD:$p)
+      [ "$x" = "$y" ] && echo "same  $p" || echo "DIFF  $p  $x  $y"; done
+
+and the single statement that covers all of them at once - the empty diff over the read set itself:
+
+    git diff --name-only 7714d3150..HEAD -- apps/web/e2e/activity-wbs-band-v26.mjs apps/web/e2e/preview-e2e.mjs \
+        apps/web/e2e/witness-boot.mjs apps/web/src/workspace-presentation.ts apps/web/src/workspace-view.ts \
+        apps/web/src/workspace-dialogs.ts apps/web/src/workspace-model.ts apps/web/src/main.ts \
+        apps/web/styles.css apps/web/public/styles.css
+

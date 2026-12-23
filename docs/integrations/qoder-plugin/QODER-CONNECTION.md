@@ -240,7 +240,11 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    remains a quote from the official documentation, not a verified integration.
 3. The plugin's own `.mcp.json` still ships stdio with empty `env`, which cannot carry the bearer.
    Switching it to a hosted Streamable HTTP connector with OAuth is the remaining packaging step, and
-   it changes what is syncable to Qoder Cloud.
+   it changes what is syncable to Qoder Cloud. The *server* half of that step was closed on
+   2026-12-23 (item 12): the hosted endpoint now answers the discovery a connector performs before it
+   holds any credential, so an OAuth row needs no typed endpoints and the token stays in Qoder's own
+   store. What is open is the row itself - it has to be created in Qoder against the Preview origin, and
+   the shipped `.mcp.json` is not going to be replaced until such a row is observed listing tools.
 4. Write tools additionally require a pinned revision (`CUBI_MCP_REVISION` in the connector's
    environment, or
    `cubi/project_select` with `revision_id`); without it the refusal is
@@ -259,7 +263,7 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    plus `risk.create` and `risk.update`, mounted the same day, which take that family's share from 13 to
    15, and `risk.delete` mounted 2026-12-23, which take it to 16; the approval-decision pair and the three
    expense writes, both mounted the same day, are five further ids here, and they arrive differently — the
-   pair needed the connector's own `EnterpriseWorkbenchStore` bag (`mcp_server_cli.py:242-246`) while the
+   pair needed the connector's own `EnterpriseWorkbenchStore` bag (`mcp_server_cli.py:313-317`) while the
    trio mounts over the `CostAPI` that bag's neighbour already builds (`:364`). Those five, the risk trio,
    `report.run` and the six `form_*` writes are the 14 ids this surface registers as anything but a read,
    and the deletes among them — `risk.delete` and `expense.delete` — are the only two the map classes
@@ -277,7 +281,7 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    carries the three-surface arithmetic this produced (connector 54, preview 58 on the pair's own tree
    and 59 counting SC-43's `scenario.read_reflection`, production 81). The Activity Table read
    (`activity.read`, added 2026-12-21) is absent from the connector for the same reason and for the same
-   price: `mcp_server_cli.py:334` passes no `activity_api` keyword, so the whole activity family —
+   price: `mcp_server_cli.py:405` passes no `activity_api` keyword, so the whole activity family —
    including the mutations the connector has never carried — is composed on preview and production only.
    That slice moved the other two figures to **60** and **82** while leaving this one at **54**, which is
    what the registry's gap 6 re-measurement records. The Workspace control room read (`workspace.read`,
@@ -385,14 +389,16 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    honest timestamp of when the composition ran. The import leg is **1.10 s** and **0.74 s** with **14**
    `construction_pm` modules, and neither `openpyxl` — **4.0 s** of that old import's **15.8 s** of self
    time over 924 modules — nor `backend_p0.models` is reachable from it.
-   The mechanism is one factory: `main()` shrank to `run_mcp_server(_compose)`
-   ([mcp_server_cli.py:432](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L432)),
-   and `_compose` (`:22`) holds every import the composition needs — **67** statements, **65** of them
-   relative, from `:29` to `:105` — plus the composition body unchanged, returning the four objects the
-   loop used to be handed (`:417`). `MCPServer` gained a
-   `connector` field ([mcp_server.py:147](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server.py#L147))
-   that `_resolve_connector` (`:154`) memoises, called from `_dispatch` only for
-   `PROTECTED_METHODS` (`:86`, hooked at `:283`) — the six methods that read an identity, a grant store, a
+   The mechanism is one factory handed over as a callable: `main()` shrank to a single
+   `run_mcp_server(connector, identity_connector=identity_surface)`
+   ([mcp_server_cli.py:492](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L492))
+   — item 11 records the second argument, which did not exist here — and the imports the composition needs
+   sit inside the factories rather than above them: **67** statements, **65** of them relative, from `:42` to
+   `:176`, plus the composition body unchanged, returning the four objects the loop used to be handed
+   (`:464`). `MCPServer` gained a
+   `connector` field ([mcp_server.py:153](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server.py#L153))
+   that `_resolve_connector` (`:162`) memoises, called from `_dispatch` only for
+   `PROTECTED_METHODS` (`:86`, hooked at `:318`) — the six methods that read an identity, a grant store, a
    project pin or the registry. `initialize`, `initialized`, `ping`, `shutdown` and `exit` stay outside
    that set, which is what makes the deferral a boundary rather than a trick.
    What it does not buy: the eleven-to-twenty-one seconds moved out of the handshake, not out of the
@@ -400,10 +406,11 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    straight after `auth/login` is the slow call. The surface did not move: **63** ids, the same
    `side_effect` split (49 none / 12 write / 2 destructive), and the id sets the probe wrote for the before
    run and for both after runs are byte-identical.
-   `tests/test_mcp_server_lazy_composition.py` pins the mechanism in eight legs — the handshake with the
+   `tests/test_mcp_server_lazy_composition.py` pins the mechanism — the handshake with the
    factory never called, one composition across two `tools/list` calls, the positional-gateway path kept,
-   a composition that raises retried rather than memoised (`:187`), and the module graph asserted in a
-   subprocess (`:215`) because a wall clock is the one thing this repository cannot promise a runner.
+   a composition that raises retried rather than memoised (`:189`), and the module graph asserted in a
+   subprocess (`:217`) because a wall clock is the one thing this repository cannot promise a runner. Eight
+   legs at this unit; fourteen since item 11.
 9. **The process the plugin spawns here was a stale clone; on 2026-12-23 it was repointed at landed
    main.** With the shipped `cwd` (the plugin cache) and no `PYTHONPATH`, `construction_pm.__path__` used
    to resolve to `D:\CUBI\Documents\GitHub\consttruction-pm-platform\src\construction_pm` — a second clone
@@ -424,7 +431,7 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    the original and in the probe scratch directory.
    Measured through the declaration verbatim — [.mcp.json:4-7](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/.mcp.json#L4)
    means `py -3 -m construction_pm.mcp_server_cli` with `cwd` the installed plugin directory, no
-   `PYTHONPATH`, and `CUBI_MCP_DB` unset, which `mcp_server_cli.py:110` turns into `:memory:`:
+   `PYTHONPATH`, and `CUBI_MCP_DB` unset, which `mcp_server_cli.py:50` turns into `:memory:`:
    **served main before this unit landed** (`71021ac1c`) answered `initialize` at **t+44.91 s** with the
    63-banner at the same instant — the repoint fixes the id set, not the boot; **served main after it**
    (`a91c5c0e1`), on a first launch with no bytecode cache at all, answered `initialize` at **t+3.83 s**
@@ -462,11 +469,144 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     One connector-side fact belongs next to that, because it will matter the moment a spawn does happen. The
     request an MCP client waits for after `initialize` is `tools/list`, and `tools/list` is inside
     `PROTECTED_METHODS` ([mcp_server.py:86](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server.py#L86)),
-    so an anonymous caller builds the entire surface at `:283` before being refused at `:424` — **t+30.89 s**
-    cold, nine hundred milliseconds past the host's budget, **t+18.55 s** warm. Closing that is *not* a reorder
-    inside `_dispatch`: `_resolve_connector` assigns the authenticator itself out of the bundle
-    (`mcp_server.py:169-172`), so an honest cheap anonymous refusal needs a second, smaller factory that
-    composes the identity surface alone and leaves the registry for the first authenticated request.
+    so an anonymous caller built the entire surface at `:283` before being refused at `:424` — **t+30.89 s**
+    cold, nine hundred milliseconds past the host's budget, **t+18.55 s** warm. Those were the coordinates on
+    the tree before item 11: closing that gap is *not* a reorder inside `_dispatch`, because
+    `_resolve_connector` assigns the authenticator itself out of the bundle
+    (`mcp_server.py:176-179`), so an honest cheap anonymous refusal needs a second, smaller factory that
+    composes the identity surface alone and leaves the registry for the first authenticated request. That
+    factory is what item 11 records.
     Nothing in this document moves a capability row on the strength of a probe: `risk.*` and the expense trio
     stay `WIRED_WRITE` until a live Qoder session lists and calls them through the connector.
+11. **The anonymous refusal is cheap now; the witness that is missing belongs to the host.** Two halves,
+    measured the same day.
 
+    *Connector side — the identity-only surface.* `main()` now hands the loop a second, smaller factory
+    ([mcp_server_cli.py:492](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L492)):
+    `identity_surface` (`:484`) memoises `_compose_identity` (`:22`) in the process that owns it, and
+    `connector` (`:489`) composes the gateway *over that same bundle* — `_compose` takes it as an argument now
+    (`:92`) and reuses the authenticator, the config and the already-open connection instead of building a
+    second one. The identity bundle carries four keys and no gateway: `connection`, `database_path`,
+    `authenticator`, `config`, the store being whatever `CUBI_MCP_DB` names (`:50`) else `:memory:`. On the
+    loop side `MCPServer.identity_connector` ([mcp_server.py:162](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server.py#L162))
+    is resolved by `_resolve_identity` (`:183`), which `_require_identity` calls before it resolves a token
+    (`:251`) and `_dispatch` calls for every `PROTECTED_METHODS` method (`:324`); `_require_gateway` (`:216`)
+    is what composes the platform, so only a caller that passed its identity check reaches it, and
+    `cubi/project_select` asks for it directly (`:417`) because it reads the pinned project. A deployment that
+    declares only `connector` falls through to the full bundle, which is why `auth/status` and every existing
+    caller behave unchanged. The refusal did not change shape: an `MCPAuthenticationError` still becomes a
+    JSON-RPC `INVALID_REQUEST` carrying the code as its message
+    (`:264`), so a client reads `-32600` / `MCP_AUTHENTICATION_REQUIRED`, not a transport error.
+    Measured with every `__pycache__` deleted and a fresh temporary store per launch, on the declared command
+    `py -3 -m construction_pm.mcp_server_cli` and timestamped from the spawn: **before**, on the served tree,
+    `initialize` at **t+1.10 s** and the anonymous `tools/list` refusal at **t+26.20 s**, **t+45.88 s** on the
+    colder of two passes; **after**, on this tree, `initialize` at **t+2.02 s** and the refusal at
+    **t+6.07 s**, **t+1.79 s** on the warmer pass. The repeat `tools/list` in each run answers in the same
+    instant as the first, which is the memoisation rather than a second composition. The served surface did
+    not move: **63** ids counted through the new `main()` itself,
+    `tests/test_qoder_plugin_package.py` **22 passed**, the seven MCP suites green including **14** legs in
+    `tests/test_mcp_server_lazy_composition.py`, `tests/test_ai_action_risk_tools.py` with
+    `tests/test_ai_action_expense_tools.py` **78 passed**, and the registry anchor sweep reading **72 rows /
+    0 drift** against both `HEAD` and `origin/main`. One worktree note so a future reader does not misread a
+    regression: the plugin suite's first five failures here were cone-mode sparseness, not code —
+    `.qoder-plugin`, `skills`, `commands` and `rules` are tracked files that no `git sparse-checkout list` in
+    this set named until `git sparse-checkout add` did.
+
+    *Host side — why the witness still has no session.* Option A, the owner's restart-free attempt, put a
+    **user-scope** connector row on the declared argv with
+    `CUBI_MCP_DB=D:/CUBI/AppData/Local/cubi-gateway-live/identity.sqlite3`. It did what the managed plugin
+    entry never did: the process appeared, a `python.exe` PID 18932 started 13:44:40 carrying that command
+    line. It still ended in "did not finish connecting within 30000ms", and `list_session_servers` over its
+    18 rows kept `cubi-gateway` at `status: disconnected`, `toolCount: 0`, the `cubi-named` tool absent. The
+    same launch mirrored in a probe against that same store answers `initialize` at **t+1.05 s** and the
+    refusal at **t+8.02 s** — twenty-two seconds inside the wall, 909 312-byte database written, stderr empty.
+    The decisive control was an *instant* server on the same user-scope path: `initialize` in 0.000 s,
+    `tools/list` returning two tools, and the identical 30 000 ms sentence, after the host spawned it twice
+    (PID 23628 at 13:49:37, PID 6188 at 13:49:43) with `MCP_DAEMON_RELOAD_FAILED` logged in that window. A
+    server that answers in a millisecond cannot be why a connect times out, so the blocker is this app
+    instance's stdio connect path for newly added rows, and there is no restart-free lever in the connector
+    registry that closes it. The `cubi-gateway-live` row is left in place for the idle window the owner is
+    coordinating; the control row was deleted, being this probe's own file. The live-session witness — and
+    with it `risk.*` and the expense trio — stays unclaimed until that window, and the boot is no longer the
+    reason.
+
+12. **A hosted row can now find §9 by itself; the deployment was the wall, not the transport.**
+    Item 3's packaging step died one request earlier than anyone could see from the code. Measured on the
+    Preview on 2026-12-23, with no credential: `GET /api/mcp` → **405** `MCP_STREAM_NOT_SUPPORTED`, which
+    proves the endpoint is mounted and rewritten; `POST /api/mcp` → **403** `{"code":"CSRF_ORIGIN_MISMATCH"}`;
+    `GET /.well-known/oauth-authorization-server` → **200**; both `GET /.well-known/oauth-protected-resource`
+    and `…/api/mcp` → **404** with the *platform's* `NOT_FOUND … fra1::` page, not a CUBI body. The two
+    failures are different failures, and they needed different fixes.
+
+    *Why the 403 was fatal.* The refusal a connector is supposed to read is the transport's
+    `401` + `WWW-Authenticate` ([mcp_http_routes.py:256](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/http/mcp_http_routes.py#L256));
+    the deployment's browser gate ([production_web.py:884](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_web.py#L884))
+    answered first for every non-`GET` under `/api`, so the transport never saw the request. The gate exists
+    to protect the cookie session, and this endpoint cannot ride a cookie: the transport reads only
+    `Authorization` (`_bearer`, `:377`), overwrites any body `_cubi_token`, and refuses `auth/login` outright
+    (`:320`). Exempting it removes no protection, so
+    [production_web.py:567](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_web.py#L567)
+    routes `/api/mcp` and the two discovery names with `browser_gate=False`, beside the precedent the OAuth
+    family already used at `:566`. Every cookie surface keeps the gate - pinned by
+    `tests/test_mcp_http_production_web.py::test_a_non_mcp_post_still_requires_a_browser_origin`, and the
+    exemption itself is controlled by a signed-in browser on a foreign origin posting with a live
+    `cp_session` and no bearer, which still gets **401** and no `Mcp-Session-Id`
+    (`test_a_cross_site_page_with_a_live_cookie_still_gets_no_session`).
+
+    *What discovery now answers.* `PROTECTED_RESOURCE_PATH` (`:49`) is served by the transport at both the
+    issuer-root name and the name a strict client derives from the endpoint, built by
+    `protected_resource_metadata` (`:85`): the absolute `resource`, the single `authorization_servers`
+    origin, `bearer_methods_supported: ["header"]`, and the four §9 scopes. RFC 9728 §3.3 requires that read
+    to survive a cross-origin fetch, so it carries `Access-Control-Allow-Origin: *` and nothing secret
+    (`:227`). The 401 points at it through `resource_metadata` (`_challenge_for`, `:66`), and the origin comes
+    from the authorization server the composition already built - `OAuthAuthorizationService.issuer`
+    ([oauth_authorization.py:406](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/oauth_authorization.py#L406))
+    threaded at [production_composition.py:2284](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/http/production_composition.py#L2284)
+    - so no second deployment knob appears and a deployment without a published origin says
+    `MCP_RESOURCE_ORIGIN_UNSET` instead of inventing one. A leg in
+    `tests/test_mcp_http_production_composition.py::TestTheHostedDiscoveryChainCloses` follows the whole
+    chain - refusal → named document → authorization-server metadata - and asserts the origin the resource
+    names is the origin that issues tokens.
+
+    *The half that is not Python.* `/.well-known/*` sits outside `/api/:path*`, so the document the code
+    serves is unreachable until the platform routes it: two rewrites and two header blocks were added to
+    `apps/web/vercel.json` (`:153`, `:157`) and mirrored in the repository-root copy, because row 74 measured
+    what a mapping that lives only in the unread copy costs. `tests/test_vercel_entrypoints.py::test_the_discovery_documents_are_mapped_by_every_project_configuration`
+    now enumerates all three well-known names in both files and still refuses any wider `/.well-known/`
+    diversion, and `tests/test_mcp_http_production_web.py::test_the_deployed_mapping_reaches_the_resource_document`
+    follows the query the file really sends.
+
+    Legs: `tests/test_mcp_http_routes.py` **28 → 36**, `tests/test_mcp_http_production_composition.py`
+    **8 → 12**, `tests/test_mcp_http_production_web.py` new at **11**, `tests/test_oauth_production_web.py`
+    **15 passed**, `tests/architecture` green. One pre-existing failure was found while measuring and is fixed
+    here rather than papered over: `tests/test_qoder_plugin_package.py` asserted that the shipped launch
+    prints `capabilities registered`, which stopped being true the moment #2777 made the anonymous refusal
+    answer from the identity surface. It reproduces on the untouched served tree, and the leg now pins the
+    opposite - an anonymous launch composes no gateway and writes nothing to stderr - which is what §4 item 11
+    claims.
+
+    *Landed, and read live the next morning.* #2780 squash-landed as `8c5a0eae14094fd2d3f41639ebe95049a5528127`
+    with every tracked leg green, and the same four anonymous requests against the Preview now walk the chain
+    instead of stopping: `POST /api/mcp` → **401** `invalid_token` carrying
+    `resource_metadata="https://…vercel.app/.well-known/oauth-protected-resource"` (the wall was the gate, not
+    the transport), both protection-document names → **200** with `Access-Control-Allow-Origin: *` and
+    `no-store`, and `GET /.well-known/oauth-authorization-server` → **200** whose `issuer` is exactly the origin
+    the resource names, with `token_endpoint`, `authorization_endpoint`, `registration_endpoint`, PKCE
+    `S256` only, and the four §9 scopes. `GET /api/mcp` still answers **405**, so the exemption did not widen
+    the verb surface. On the served tree the same commit reads **96 passed** across the five connector suites
+    after `.qoder-plugin`, `commands`, `rules` and `docs` were added to its sparse set - six plugin legs had
+    failed on absent paths, not on code - with **63** capability ids, no internal-only leak, and a cold
+    handshake from outside the repository in **1.83 s** that ends in `serverInfo=cubi-gateway`.
+
+    *One dead pointer the live read caught.* Both discovery documents advertised a documentation URL the
+    deployment does not serve: `resource_documentation` / `service_documentation` named `/docs/integrations/qoder`,
+    which answers Vercel's **404** while `/integrations/` answers **200**. A connector cannot read a repository
+    path, so both fields now name the served page, and
+    `tests/test_mcp_http_production_web.py::test_the_documentation_pointers_name_pages_the_site_ships` follows
+    each field out of the composed documents and resolves it against `apps/web/public` - pointing at an
+    unserved path fails there instead of in production. No test had pinned the old value, which is how it
+    survived a green suite.
+
+    Still unclaimed after all of this: a hosted row *inside Qoder* that lists the 63 ids with the token kept in
+    the host's own store, and therefore every `WIRED_*` row in the registry. The server half is now proved live;
+    what is open is one idle window on the host, which item 11's host-side half owns.

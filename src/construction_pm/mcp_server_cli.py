@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import sqlite3
 import sys
-from typing import Any
+from typing import Any, Mapping
 
 # Only the loop is imported eagerly. The platform modules the composition needs are imported inside
 # ``_compose`` below instead: this file is the process Qoder spawns, and importing them here measured
@@ -19,8 +19,83 @@ from typing import Any
 from .mcp_server import MCPServerConfig, run_mcp_server
 
 
-def _compose() -> dict[str, Any]:
+def _compose_identity() -> dict[str, Any]:
+    """The identity surface alone — what an anonymous request is refused against.
+
+    ``tools/list`` and ``tools/call`` answer an unauthenticated caller with
+    ``MCP_AUTHENTICATION_REQUIRED``, and that refusal has to be real: it resolves the
+    presented token against the live account, so it needs the connection, the identity
+    store, the CSRF secret, the §9 grant service and the deployment pin. It does not need
+    the gateway, the 63 capabilities, or any of the platform modules behind them.
+
+    That difference is the whole unit. Measured on the launch the plugin declares, the
+    full bundle took 18.46 s warm (11.93 s of imports plus 6.53 s of construction) and the
+    anonymous refusal therefore landed at 30.89 s cold / 18.55 s warm / 9.36 s hot against
+    the host's 30 s connect budget, while this bundle measured **0.956 s** in a cold
+    process. Refusing cheaply is not a weakening of the rule — nothing is read, nothing is
+    invoked, and the same store is consulted.
+
+    The connection is handed back because ``_compose`` composes the platform over the *same*
+    SQLite file: two stores on one file would mean two PRAGMA paths and two schema owners.
+    """
+
+    import os
+    import secrets
+
+    from .identity_session import IdentityService, SQLiteIdentityStore
+    from .mcp_authentication import MCPAuthenticator
+    from .oauth_authorization import OAuthAuthorizationService
+    from .oauth_store import SQLiteOAuthStore
+
+    db_path = (os.environ.get("CUBI_MCP_DB") or "").strip() or ":memory:"
+    conn = sqlite3.connect(db_path)
+    conn.execute("PRAGMA foreign_keys = ON")
+
+    # Real CUBI identity — no hardcoded principal, no AllowAll on the MCP path.
+    identity_store = SQLiteIdentityStore(conn)
+    identity_store.initialize()
+    csrf_secret = os.environ.get("CUBI_MCP_CSRF_SECRET") or secrets.token_hex(32)
+    identity_service = IdentityService(identity_store, csrf_secret=csrf_secret)
+
+    # §9 step 7: a connector may present an OAuth access token instead of a
+    # password. The grant rows live in this same store, so a bearer is resolved
+    # against the live account here rather than trusted. A deployment that names no
+    # public origin has no authorization server to check against, so this server
+    # refuses every bearer (MCP_AUTHENTICATION_BEARER_UNCONFIGURED) instead of
+    # guessing which grants are real.
+    issuer = (os.environ.get("CUBI_PUBLIC_ORIGIN") or "").strip()
+    oauth_service: OAuthAuthorizationService | None = None
+    if issuer:
+        grants = SQLiteOAuthStore(conn)
+        grants.initialize()
+        oauth_service = OAuthAuthorizationService(grants, identity_service, issuer=issuer)
+    authenticator = MCPAuthenticator(identity_service, oauth_service=oauth_service)
+
+    # An operator may pin the deployment to one project. With nothing pinned, a
+    # session discovers nothing until cubi/project_select authorizes a membership.
+    # A connector that finished the §9 browser flow can also be given its bearer in
+    # the environment, so no password ever passes through Qoder or this process.
+    config = MCPServerConfig(
+        project_id=(os.environ.get("CUBI_MCP_PROJECT") or "").strip() or None,
+        revision_id=(os.environ.get("CUBI_MCP_REVISION") or "").strip() or None,
+        credential=(os.environ.get("CUBI_MCP_CREDENTIAL") or "").strip() or None,
+    )
+
+    return {
+        "connection": conn,
+        "database_path": db_path,
+        "authenticator": authenticator,
+        "config": config,
+    }
+
+
+def _compose(identity: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Build the connector surface: gateway, config, authenticator, project access.
+
+    ``identity`` is the bundle ``_compose_identity`` already produced for the request that
+    got here. It is passed rather than rebuilt so one process holds one SQLite connection,
+    one identity store and one CSRF secret; with nothing passed the function composes it
+    itself, which is how every caller behaved before this factory existed.
 
     This is what ``main`` did inline before the loop started, and it stays one function on purpose:
     every object the MCP server reads is composed here, in the order the comment blocks describe, so
@@ -69,10 +144,6 @@ def _compose() -> dict[str, Any]:
     from .form_builder_repository import SQLiteFormBuilderRepository
     from .gateway_audit_sqlite import SQLiteGatewayAuditSink
     from .gateway_engineering_authorization import EngineeringGatewayAuthorizer
-    from .identity_session import IdentityService, SQLiteIdentityStore
-    from .mcp_authentication import MCPAuthenticator
-    from .oauth_authorization import OAuthAuthorizationService
-    from .oauth_store import SQLiteOAuthStore
     from .preview.storage import PreviewStore
     from .p6_baseline_activity_repository import SQLiteP6BaselineActivityRepository
     from .p6_baseline_repository import SQLiteP6BaselineRepository
@@ -104,12 +175,12 @@ def _compose() -> dict[str, Any]:
     )
     from .schedule_input_snapshot_repository import SQLiteScheduleInputSnapshotRepository
 
-    import os
-    import secrets
-
-    db_path = (os.environ.get("CUBI_MCP_DB") or "").strip() or ":memory:"
-    conn = sqlite3.connect(db_path)
-    conn.execute("PRAGMA foreign_keys = ON")
+    # The identity surface is shared, not rebuilt: an anonymous request was already refused
+    # against it (see ``_compose_identity``), and the platform graph below runs on the one
+    # connection it opened rather than a second one to the same file.
+    identity = identity if identity is not None else _compose_identity()
+    conn = identity["connection"]
+    db_path = identity["database_path"]
 
     transaction_manager = SQLiteTransactionManager(conn)
     idempotency_store = SQLiteAIActionExecutionIdempotencyStore(conn)
@@ -384,35 +455,11 @@ def _compose() -> dict[str, Any]:
         flush=True,
     )
 
-    # Real CUBI identity — no hardcoded principal, no AllowAll on the MCP path.
-    identity_store = SQLiteIdentityStore(conn)
-    identity_store.initialize()
-    csrf_secret = os.environ.get("CUBI_MCP_CSRF_SECRET") or secrets.token_hex(32)
-    identity_service = IdentityService(identity_store, csrf_secret=csrf_secret)
-
-    # §9 step 7: a connector may present an OAuth access token instead of a
-    # password. The grant rows live in this same store, so a bearer is resolved
-    # against the live account here rather than trusted. A deployment that names no
-    # public origin has no authorization server to check against, so this server
-    # refuses every bearer (MCP_AUTHENTICATION_BEARER_UNCONFIGURED) instead of
-    # guessing which grants are real.
-    issuer = (os.environ.get("CUBI_PUBLIC_ORIGIN") or "").strip()
-    oauth_service: OAuthAuthorizationService | None = None
-    if issuer:
-        grants = SQLiteOAuthStore(conn)
-        grants.initialize()
-        oauth_service = OAuthAuthorizationService(grants, identity_service, issuer=issuer)
-    authenticator = MCPAuthenticator(identity_service, oauth_service=oauth_service)
-
-    # An operator may pin the deployment to one project. With nothing pinned, a
-    # session discovers nothing until cubi/project_select authorizes a membership.
-    # A connector that finished the §9 browser flow can also be given its bearer in
-    # the environment, so no password ever passes through Qoder or this process.
-    config = MCPServerConfig(
-        project_id=(os.environ.get("CUBI_MCP_PROJECT") or "").strip() or None,
-        revision_id=(os.environ.get("CUBI_MCP_REVISION") or "").strip() or None,
-        credential=(os.environ.get("CUBI_MCP_CREDENTIAL") or "").strip() or None,
-    )
+    # Real CUBI identity and the deployment pin come from the shared identity bundle, so
+    # the surface a caller is refused against is the same authenticator this process would
+    # hand an authenticated session — one store, one set of grant rows, no second path.
+    authenticator = identity["authenticator"]
+    config = identity["config"]
 
     return {
         "gateway": gateway,
@@ -425,11 +472,24 @@ def _compose() -> dict[str, Any]:
 def main() -> None:
     """Run the CUBI MCP Server over stdio.
 
-    The composition is handed as a callable, so ``initialize`` answers from the protocol layer alone
-    and the platform is imported on the first request that needs a capability surface. See
+    Two factories are handed over, in order of cost: ``identity_surface`` is built for the
+    first request that needs to resolve a caller — the anonymous refusal included — and
+    ``connector`` only for a request that survives it and needs a capability surface. The
+    identity bundle is held here, in the process that owns it, so the gateway composes over
+    the connection that was already opened instead of a second one. See
     ``mcp_server.PROTECTED_METHODS``.
     """
-    run_mcp_server(_compose)
+    held: dict[str, Mapping[str, Any]] = {}
+
+    def identity_surface() -> Mapping[str, Any]:
+        if "identity" not in held:
+            held["identity"] = _compose_identity()
+        return held["identity"]
+
+    def connector() -> Mapping[str, Any]:
+        return _compose(identity_surface())
+
+    run_mcp_server(connector, identity_connector=identity_surface)
 
 
 if __name__ == "__main__":

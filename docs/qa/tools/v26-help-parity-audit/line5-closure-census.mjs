@@ -39,11 +39,16 @@ const FILES = {
   register: "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
 };
 
-// Pinned at the CB-56 tree. A count is not decoration: the ledgers are exhaustive over Help's rows, so a total
-// that moves is a ledger edit, and every one of those arrives with a unit that must re-pin this file.
+// Pinned at the CB-56 tree and re-derived by CB-65b, which found the same numbers. A count is not
+// decoration: the ledgers are exhaustive over Help's rows, so a total that moves is a ledger edit, and every one of
+// those arrives with a unit that must re-pin this file.
 const EXPECT = {
   keyboard: {
     rows: 136,
+    // CB-65b re-derived these from a clean regeneration and they did not move. Regenerating had turned
+    // ENG-KEY-K037 from BLOCKED into VERIFIED - `3cbc94f79` re-statused it in `ROW_DISPOSITIONS` on merged code
+    // and tests without ever rewriting the artefact - and the row is held at BLOCKED instead, because the
+    // inventory requires an operational witness and the cited stage41 probe predates PR #2351 by a week.
     statuses: { VERIFIED: 96, BLOCKED: 11, "DOCUMENTED DIVERGENCE": 29 },
     blocked: ["ENG-KEY-K005", "ENG-KEY-K014", "ENG-KEY-K023", "ENG-KEY-K033", "ENG-KEY-K037", "ENG-KEY-K104",
       "ENG-KEY-K105", "ENG-KEY-K106", "ENG-KEY-K107", "ENG-KEY-K119", "ENG-KEY-K130"],
@@ -101,7 +106,11 @@ const EXPECT = {
       // 2026-12-15 local browser evidence dir) while their harnesses declared far more scenarios than the row
       // recorded, plus edit-find, which had no row at all. Each pin is the scenario count that row's own CI
       // artifact stamped on 8673de2ee, so a re-run that loses a scenario is this file going red.
-      "activity-columns-v26": "11", "activity-filters-v26": "14", "activity-wbs-band-v26": "6",
+      // ACT-004 moved one of those pins UP, and it moved because the row gained a leg rather than because the
+      // register was re-typed: `activity-wbs-band-v26` now reads each band's own painted background and ink, and
+      // CI artifact 51316398717 on 7714d3150 stamped 7 scenarios / 7 pass / 0 fail. Same rule as every pin here -
+      // it is the count a downloaded artifact recorded, so a re-run that drops leg 07 goes red on this line.
+      "activity-columns-v26": "11", "activity-filters-v26": "14", "activity-wbs-band-v26": "7",
       "activity-table-font-v26": "5", "edit-find-v26": "9", "schedule-check-v26": "6",
       // CB-59 (re-attestation): the twelve rows above were scored from CI artifacts whose head was no longer an
       // ancestor of main, so each certificate named a commit the trunk cannot check out. All twelve were re-witnessed

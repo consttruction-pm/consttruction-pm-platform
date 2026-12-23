@@ -402,6 +402,17 @@ class OAuthAuthorizationService:
         raw = self._clock() if callable(self._clock) else datetime.now(timezone.utc)
         return _as_utc(raw)
 
+    @property
+    def issuer(self) -> str:
+        """The public origin this server issues against, without a trailing slash.
+
+        The MCP transport needs it to name itself as a protected resource: an RFC 9728
+        document and a bearer challenge both carry absolute URLs, and a deployment that
+        composes the authorization server already knows its own origin.
+        """
+
+        return self._issuer
+
     def metadata(self) -> dict[str, Any]:
         """Authorization server metadata, per RFC 8414.
 
@@ -421,7 +432,11 @@ class OAuthAuthorizationService:
             "code_challenge_methods_supported": list(SUPPORTED_CHALLENGE_METHODS),
             "token_endpoint_auth_methods_supported": list(SUPPORTED_TOKEN_AUTH_METHODS),
             "scopes_supported": list(OAUTH_SCOPES),
-            "service_documentation": f"{self._issuer}/docs/integrations/qoder",
+            # Same reason as the protection document: the repository's connection note is
+            # not a route the deployment serves, so the document names the integrations
+            # page the marketing site ships. ``tests/test_mcp_http_production_web.py``
+            # resolves both documents against ``apps/web/public``.
+            "service_documentation": f"{self._issuer}/integrations/",
             "response_modes_supported": ["query"],
             "error_codes_supported": [
                 "invalid_request",

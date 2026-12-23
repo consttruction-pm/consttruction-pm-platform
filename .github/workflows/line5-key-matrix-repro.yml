@@ -1,0 +1,80 @@
+name: Line 5 keyboard matrix reproducibility
+
+# CB-65b: the keyboard-parity register is generated, so it has to stay regenerable. Two CI legs used to
+# accept an argument that rewrote it (CB-65a's `--check` fell through to the generate path and exited 0
+# while shrinking the file by 36 kB), and the drift it hid - 100 cells on d85a360f6 - accumulated for
+# eleven units. This leg is the gate that keeps that from recurring: the committed artefacts must equal a
+# clean regeneration from tracked inputs, the checkout must still be clean afterwards, and the closure
+# census must still agree with the register's own shape.
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+    paths:
+      - "docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs"
+      - "docs/qa/tools/v26-help-parity-audit/key-matrix-*.tsv"
+      - "docs/qa/tools/v26-help-parity-audit/key-matrix-*.md"
+      - "docs/qa/tools/v26-help-parity-audit/key-matrix-drift-provenance.mjs"
+      - "docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs"
+      - "docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md"
+      - "docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv"
+      - "docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv"
+      - "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv"
+      - "docs/workspace/evidence/v26-keyboard-parity-2026-12-01/**"
+      - ".github/workflows/line5-key-matrix-repro.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs"
+      - "docs/qa/tools/v26-help-parity-audit/key-matrix-*.tsv"
+      - "docs/qa/tools/v26-help-parity-audit/key-matrix-*.md"
+      - "docs/qa/tools/v26-help-parity-audit/key-matrix-drift-provenance.mjs"
+      - "docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs"
+      - "docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md"
+      - "docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv"
+      - "docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv"
+      - "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv"
+      - "docs/workspace/evidence/v26-keyboard-parity-2026-12-01/**"
+      - ".github/workflows/line5-key-matrix-repro.yml"
+
+jobs:
+  repro:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      # No npm install: the generator runs on Node builtins alone, and a leg that needs the dependency
+      # tree would not be evidence that a clean checkout reproduces the register.
+      - name: Regenerate and compare
+        run: node docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs --check
+
+      - name: The audit must not have touched its own checkout
+        run: |
+          git status --porcelain > "$RUNNER_TEMP/dirty.txt"
+          if [ -s "$RUNNER_TEMP/dirty.txt" ]; then
+            echo "MATRIX_CHECK_DIRTY_TREE: --check wrote into the checkout it audits"
+            cat "$RUNNER_TEMP/dirty.txt"
+            exit 1
+          fi
+          echo "MATRIX_CHECK_CLEAN: written=0 is corroborated by an unchanged worktree"
+
+      - name: The register must still carry the shape the census pins
+        run: node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs
+
+      - name: And the census must still be able to fail
+        env:
+          LINE5_CENSUS_CONTROL: "1"
+        run: |
+          node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs | tee "$RUNNER_TEMP/control.txt"
+          grep -qE "CONTROL PASS: all [0-9]+ planted falsifications were refused" "$RUNNER_TEMP/control.txt" \
+            || { echo "CENSUS_CONTROLS_NOT_REFUSED: a planted falsification escaped the census"; exit 1; }

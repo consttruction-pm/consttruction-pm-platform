@@ -94,6 +94,11 @@ API_PREFIX = "/api/"
 # root, so it cannot be moved inside the API namespace.
 OAUTH_API_PREFIX = "/api/oauth/"
 OAUTH_METADATA_PATH = "/.well-known/oauth-authorization-server"
+# §11: the hosted MCP transport and its RFC 9728 discovery document. Both are bearer
+# surfaces - the transport reads the Authorization header and never a cookie - so the
+# browser Origin gate has no credential to protect on them.
+MCP_API_PATH = "/api/mcp"
+OAUTH_RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource"
 LOGIN_BODY_LIMIT = 8_192
 API_BODY_LIMIT = 1_048_576
 
@@ -558,6 +563,18 @@ class ProductionWebApp:
             # token on the consent call and a client credential or a live session on
             # every other state-changing call -- so the transport gate is skipped
             # rather than the protection.
+            return self._api(method, path, environ, browser_gate=False)
+        if path == MCP_API_PATH or path.startswith(OAUTH_RESOURCE_METADATA_PATH):
+            if not self.oauth_enabled:
+                return _json(404, {"code": "OAUTH_SURFACE_DISABLED"}, cache="no-store")
+            # The gate compares a browser Origin against this deployment's own host. A
+            # connector sends neither an Origin nor a Referer, so with the gate applied
+            # the request died as CSRF_ORIGIN_MISMATCH before the transport ever saw it,
+            # and the 401 challenge that tells the client to authorize was unreachable.
+            # Skipping the gate here removes no protection: the MCP transport reads its
+            # credential from the Authorization header, ignores cp_session entirely, and
+            # refuses auth/login outright, so there is no ambient cookie authority for a
+            # cross-site page to ride. Cookie surfaces above and below keep the gate.
             return self._api(method, path, environ, browser_gate=False)
         if path.startswith(API_PREFIX):
             return self._api(method, path, environ)
