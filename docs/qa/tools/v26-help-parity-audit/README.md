@@ -135,6 +135,12 @@ CB-65b replaced that procedure with three tracked inputs and one instrument:
   lives in the generator, so re-running it cannot publish an un-witnessed VERIFIED.
   `--verify` keeps the carry file honest afterwards: every named commit must exist, must have touched the register, and
   must carry the date its own note states.
+* **The reconciliation is idempotent.** Run the same `--emit` after CB-65b's own commit lands on a tree merged with
+  main, and the split collapses to **77 drifted cells across 17 rows, carried 77, refreshed 0**, with the carry file
+  rewritten byte-for-byte (`git status --porcelain` on it is empty). The 22 refreshed cells were the tree catching up
+  with itself, and they stayed caught up; what is left is only prose that no committed stage JSON reproduces. That is
+  the property a later unit can lean on: `--emit` on a reconciled tree changes nothing, so a non-empty diff after it
+  means the tree moved again rather than that the instrument remembered differently.
 
 The register is therefore a function of tracked input again, and `line5-key-matrix-repro.yml` gates it:
 `node build-key-matrix.mjs --check` compares three artefacts, writes nothing, and here reports
