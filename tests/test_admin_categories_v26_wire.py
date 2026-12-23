@@ -196,6 +196,13 @@ def test_the_grid_answer_names_the_keys_the_row_parser_reads(tmp_path: Path) -> 
             "depth", "child_count", "reference_count", "references_known",
         }, sorted(parent)
         assert parent["parent_entry_id"] is None and child["parent_entry_id"] == "W-WIRE"
+        # Each row names the contract it answers, not only the envelope around it. The Categories
+        # tab reads a grid row with the same parser it reads a single-entry reply and refuses one
+        # that stays silent (workspace-administration.ts:1123-1125, 1618-1637), so an envelope-only
+        # stamp paints "Admin Categories are not available" for every category that holds a value -
+        # the collapse row 95 measured in Chromium, not reasoned about.
+        assert parent["contract_version"] == "p6-administration-api.v1", sorted(parent)
+        assert child["contract_version"] == "p6-administration-api.v1", sorted(child)
         assert parent["depth"] == 0 and child["depth"] == 1, (parent["depth"], child["depth"])
         assert parent["child_count"] == 1 and child["child_count"] == 0
         # A flat tab answers the same keys with the nesting switches off, which is
