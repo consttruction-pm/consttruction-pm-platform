@@ -39,7 +39,8 @@ def _web_root(tmp_path: Path) -> Path:
     source.mkdir(parents=True)
     (source / "landing-entry.js").write_text("export {};\n", encoding="utf-8")
     (root / "app.html").write_text(
-        '<!doctype html><html><body><div id="app"></div></body></html>',
+        '<!doctype html><html><body><div id="app" aria-live="polite"></div>'
+        '<script type="module" src="/dist/main.bundle.js"></script></body></html>',
         encoding="utf-8",
     )
     (root / "enterprise.html").write_text(
@@ -57,10 +58,12 @@ def _web_root(tmp_path: Path) -> Path:
         encoding="utf-8",
     )
     # The visual-identity family is one document plus the design files it loads.
-    # The synthetic copies carry a distinct marker each so a test can prove which
-    # document actually answered an /identity address.
+    # The synthetic copies carry the same markers as the real files — the identity
+    # document shares the #app root id with Engineering and differs by its own
+    # bundle — so a test can prove which document actually answered.
     (root / "identity.html").write_text(
-        '<!doctype html><html><body><div id="identity-root"></div></body></html>',
+        '<!doctype html><html><body><div class="cubi-app" id="app"></div>'
+        '<script type="module" src="/identity/assets/js/app.js"></script></body></html>',
         encoding="utf-8",
     )
     (root / "identity" / "assets" / "css").mkdir(parents=True)
@@ -2811,8 +2814,8 @@ def test_identity_documents_are_gated_and_their_design_files_stay_static(
 
         status, headers, body = _request(app, "GET", "/identity/", cookie=planner)
         assert status == 200, status
-        assert b'id="identity-root"' in body
-        assert b'id="app"' not in body, "an /identity address never serves Engineering"
+        assert b'class="cubi-app" id="app"' in body
+        assert b"/dist/main.bundle.js" not in body, "an /identity address never serves Engineering"
         assert b'id="cubi-app"' not in body, "an /identity address never serves Enterprise"
         assert headers["cache-control"] == "no-store"
 
@@ -2821,7 +2824,7 @@ def test_identity_documents_are_gated_and_their_design_files_stay_static(
         # preview has no route table of its own for it.
         status, _, body = _request(app, "GET", "/identity/reports", cookie=planner)
         assert status == 200, status
-        assert b'id="identity-root"' in body
+        assert b'class="cubi-app" id="app"' in body
 
         # 4. One role authority: a Planner opens the identity Enterprise
         #    environment because planner is an Engineering read role, and an
@@ -2829,7 +2832,7 @@ def test_identity_documents_are_gated_and_their_design_files_stay_static(
         #    Workbench, which states the missing grant.
         status, _, body = _request(app, "GET", "/identity/enterprise", cookie=planner)
         assert status == 200, status
-        assert b'id="identity-root"' in body
+        assert b'class="cubi-app" id="app"' in body
 
         outsider = runtime.sessions.create(
             DemoUser(
@@ -2852,7 +2855,7 @@ def test_identity_documents_are_gated_and_their_design_files_stay_static(
         assert "cp_session=" not in headers.get("set-cookie", "")
         status, _, body = _request(app, "GET", "/identity/workbench", cookie=outsider.session_id)
         assert status == 200, status
-        assert b'id="identity-root"' in body
+        assert b'class="cubi-app" id="app"' in body
 
         # 5. A traversal above the family never reaches another document.
         for path in ("/identity/../app.html", "/identity/assets/../../enterprise.html"):
