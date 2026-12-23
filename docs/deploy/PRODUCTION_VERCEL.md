@@ -11451,7 +11451,7 @@ tagged `X-CUBI-Witness: row95` and filtered out), and each read and write carrie
 "the reload that follows this write" is a different question from "any reload new since the last read" — the
 first is a fact about the application, the second is a race. The finished artifact publishes the capture at
 the point the walk ends: 20 of its 22 recorded writes are the panel's own (nine POST adds, two POST moves,
-four DELETEs, three PATCHes, two preferences PUTs) against 184 reads, 35 of them on the two administration
+four DELETEs, three PATCHes, two preferences PUTs) against 173 reads, 35 of them on the two administration
 routes this row reasons about. `tests/test_admin_categories_v26_wire.py` (631 LF lines, 16 legs) drives the
 same routes one layer lower against `open_preview_runtime`, each leg on its own throwaway database. This row
 is not test-only on the instrument side: the walk found two seams where the served page and the served reply
@@ -11500,8 +11500,9 @@ both belong to the categories wire: `src/construction_pm/administration_api.py` 
 reply carries. Nothing in `apps/web/src` moves — the client was already asking for both facts.
 
 **What the served dialog read.** Locally 9 pass / 0 fail in Chromium against a preview booted on a free
-port, captured 2026-12-23T09:43:49.826Z and finished 09:45:13.589Z, with `gitHead` and `testedCodeSha` both
-``ca643b82c``. 01: the command paints the strip the ten codes §5 names — `baseline_type` through
+port, captured 2026-12-23T10:08:59.046Z and finished 10:10:17.366Z, with `gitHead` and `testedCodeSha` both
+``9d15e86dc`` - the code head, main `f2e15cac3` merged under this row's two `src/` fixes. 01: the command
+paints the strip the ten codes §5 names — `baseline_type` through
 `issue_type` — with `baseline_type` selected and a count strip of "0 values", and the WBS tab titled
 "Project Phase" from the preference rather than a fixed label; where the window actually lands is measured,
 not asserted (`landBeats`, `mountCount`, `holdBeats`), because the remount race is real and the only honest
@@ -11547,8 +11548,8 @@ the six touched tabs reading back clean, and the project audit trail closing on 
 
 **What the composition read.** All sixteen legs run over WSGI against `open_preview_runtime`, one throwaway
 database each. Re-run beside the ten handler legs `tests/test_admin_categories_v26.py` already carried, the
-pair answers 26 passed in 308.69 s on ``3e60a71ae``; the one commit since touches only the walk's own
-`.mjs`, not the sources these legs drive. The tabs answer carries every flag the dialog switches on, and the
+pair answers 26 passed in 262.05 s on ``9d15e86dc`` - the merged head, so these legs drive the composition
+main publishes. The tabs answer carries every flag the dialog switches on, and the
 grid answer names the keys the row parser reads — including the per-row `contract_version` that finding one
 spends itself on, and the `has_references` that finding two does. Idempotency is witnessed in both
 directions: the header replays the first write byte for byte at the same revision, and one key cannot carry
@@ -11570,32 +11571,42 @@ yet", which is the sentence `:6294` renders for both empty and unmatched states,
 it loses its own proof. 50 pass / 0 fail on the shipped head, `node --test e2e/witness-boot.test.mjs`
 answers 12 pass / 0 fail, and the HS-007 census answers 27 passed with this row's ledger line present
 against 26 passed / 1 failed without it - the single failure naming exactly `admin-categories-v26`, which
-is the pairing that makes a register row and a harness the same claim.
+is the pairing that makes a register row and a harness the same claim. Two instrument defects this row's
+own gates caught are booked rather than tidied away. The harness carried eleven cp1252 bytes - four em
+dashes, three ellipses, four section signs - and `tests/test_witness_ci_boot_contract.py` reads every
+`apps/web/e2e/*-v26.mjs` as UTF-8, so that gate raised `UnicodeDecodeError` on it; the re-encode changes no
+byte below 0x80 and the file stays at 1,469 LF lines. And the merged ledger had to be resolved back to LF,
+because a CRLF blob makes the census read wrong-column rows out of it: the census and boot-contract pair
+answers 31 passed here, where the tree first merged answered 3 failed.
 
-**CI witness.** One dispatch of `.github/workflows/line5-browser-witness.yml` scores this row, with
-`harness=admin-categories-v26.mjs`, the workflow read from `main` and the tested commit passed as the `sha`
-input, so no CI file rides on this branch. Run `51300611582` (plan job `158474448938`, witness job
-`158474784003`) went against `ca643b82cb8f21009da1820acd258b3534995d07` - the instrument head, carrying
-every byte of `src/`, `tests/` and `apps/web/` this row walks - and printed the nine `PASS` lines this row
-read locally, naming the same nine titles, then
+**CI witness.** Dispatches of `.github/workflows/line5-browser-witness.yml` score this row, with
+`harness=admin-categories-v26.mjs`, the workflow read from `main` and the tested commit passed as the
+`sha` input, so no CI file rides on this branch. The pinned run is `51305406455` (plan job `158490713064`,
+witness job `158491040799`) against `9d15e86dcc571f1cb77f195e70b12e6a77f9d52e` - this row's two `src/`
+fixes, main `f2e15cac3` merged under them, and the harness re-encode - which printed the nine `PASS` lines
+this row read locally, naming the same nine titles, then
 `FILE admin-categories-v26/witness.json verdict=GREEN status=passed scenarios=9 pass=9 fail=0
-gitHead=ca643b82c testedCodeSha=ca643b82c capturedAt=2026-12-23T09:43:51.701Z`
-and `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=ca643b82c`. Two dispatches sit either side of it
-and belong in the booking rather than in the noise. `51287934522` (witness job `158431932089`) came back on
-`3363fbc8d` with `verdict=RED status=failed scenarios=4 pass=2 fail=2`, and the leg that stopped the walk
-was scenario 03's `the moved value answered revision 2` - a claim this row had written from a wire fixture
-rather than from the move implementation. CI reproduced it where the local run had merely been flaky about
-it, which is the whole argument for a runner witness. The assertion that ships is the measured one:
+gitHead=9d15e86dc testedCodeSha=9d15e86dc capturedAt=2026-12-23T10:13:37.979Z`
+and `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=9d15e86dc`. Five dispatches sit behind that
+one and belong in the booking rather than in the noise. `51300611582` (plan job `158474448938`, witness
+job `158474784003`) went against `ca643b82cb8f21009da1820acd258b3534995d07` - the instrument head,
+carrying every byte of `src/`, `tests/` and `apps/web/` this row walks - and was GREEN on the same nine
+titles. `51287934522` (witness job `158431932089`) came back on `3363fbc8d` with
+`verdict=RED status=failed scenarios=4 pass=2 fail=2`, and the leg that stopped the walk was scenario 03's
+`the moved value answered revision 2` - a claim this row had written from a wire fixture rather than from
+the move implementation. CI reproduced it where the local run had merely been flaky about it, which is the
+whole argument for a runner witness. The assertion that ships is the measured one:
 `_resequence_categories` renumbers the level, so both rows a swap touches answer a new revision, and the
-walk reports `movedRevision 2 / displacedRevision 2`. `51297910837` (`7b0e08ccd`) and `51298892878`
-(`3e60a71ae`) then went GREEN on the arrival-order settling and the report fixes, so the ordering work is
-certified under runner timing and not only on this workstation. The gap between the certified head and the
-head this row ships on is `git diff --name-only ca643b82c HEAD` - this register and this suite ledger,
-nothing under `src/`, `apps/web/src`, `tests/` or `apps/web/e2e` - and the instrument blobs are the same at
-both: `e3b82950e` on the harness, `0b5fd0c33` on the Python witness, `4f17ec9e6` on the selector guards, so
-the certificate travels with the bytes rather than with the commit. One detail rows 92-94 left holds again:
-the `harness` input must carry the `.mjs` extension, because the plan step tests the file with
-`git cat-file -e "${TARGET}:apps/web/e2e/${n}"`.
+walk reports `movedRevision 2 / displacedRevision 2`. `51297910837` ( `7b0e08ccd`) and `51298892878` (
+`3e60a71ae`) then went GREEN on the arrival-order settling and the report fixes, and `51303107378` (
+`a1f40565d`) went GREEN across the first merge of main, so the ordering work and the merged composition
+are certified under runner timing and not only on this workstation. The gap between the certified head and
+the head this row ships on is `git diff --name-only 9d15e86dc HEAD` - this register and this suite ledger,
+nothing under `src/`, `apps/web/src`, `tests/` or `apps/web/e2e` - and the instrument blobs are the same
+at both: `231303560` on the harness, `0b5fd0c33` on the Python witness, `4f17ec9e6` on the selector
+guards, so the certificate travels with the bytes rather than with the commit. One detail rows 92-94 left
+holds again: the `harness` input must carry the `.mjs` extension, because the plan step tests the file
+with `git cat-file -e "${TARGET}:apps/web/e2e/${n}"`.
 
 **Limits.** Test-only: anonymous reads and preview sessions only, no production writes, no platform-owner
 session, no secrets. Every write is the served "Project administrator" persona, whose coarse role carries
