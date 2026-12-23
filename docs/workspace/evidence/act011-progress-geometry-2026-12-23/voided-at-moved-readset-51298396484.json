@@ -1,0 +1,138 @@
+{
+  "contract": "cubi-activity-gantt-overlays-v26.v1",
+  "baseUrl": "http://127.0.0.1:34261",
+  "gitHead": "40134b3e9b002abf92a93d981b5e509506836da8",
+  "testedCodeSha": "40134b3e9b002abf92a93d981b5e509506836da8",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-23T09:32:04.305Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "the server Data Date reaches the chrome, Details and the Gantt line",
+      "status": "pass",
+      "at": "2026-12-23T09:32:10.114Z",
+      "linePercent": 28.8,
+      "expectedPercent": 28.8,
+      "statusBar": "Data Date: 2026-10-12",
+      "lineHeight": 427,
+      "criticalBars": 7
+    },
+    {
+      "id": "02",
+      "name": "the Bars dialog is enabled by the real date and draws the progress line",
+      "status": "pass",
+      "at": "2026-12-23T09:32:11.570Z",
+      "points": 14,
+      "behind": 4,
+      "on": 0,
+      "ahead": 10,
+      "stroke": "rgb(255, 136, 0)"
+    },
+    {
+      "id": "03",
+      "name": "Data Date style, thickness and colour reach the drawn line",
+      "status": "pass",
+      "at": "2026-12-23T09:32:14.499Z",
+      "dashed": {
+        "width": "1px",
+        "color": "#00aa55",
+        "className": "cp-gantt-data-date is-dashed"
+      },
+      "solidWidth": "4px",
+      "solidColor": "rgb(17, 34, 51)"
+    },
+    {
+      "id": "04",
+      "name": "the overlay settings survive Save Layout and a full reload",
+      "status": "pass",
+      "at": "2026-12-23T09:32:18.436Z",
+      "layoutRevision": 6,
+      "savedGantt": {
+        "dataDateLine": {
+          "color": "#112233",
+          "style": "solid",
+          "thickness": 3,
+          "visible": true
+        },
+        "labelColor": "#000000",
+        "labelFontSize": 10,
+        "legend": {
+          "position": "bottom",
+          "visible": false
+        },
+        "progressLine": {
+          "color": "#ff8800",
+          "thickness": 2,
+          "visible": true
+        },
+        "showBarLabels": true,
+        "showCalendarNonWorkingTime": true,
+        "sightLines": {
+          "beforeSummaries": false,
+          "minorVertical": false,
+          "rowInterval": 0
+        }
+      },
+      "restoredLineWidth": "3px",
+      "restoredProgressPoints": 14
+    },
+    {
+      "id": "05",
+      "name": "baseline bars stay absent and honest without baseline dates",
+      "status": "pass",
+      "at": "2026-12-23T09:32:19.423Z",
+      "baselineNote": true,
+      "baselineBars": 0
+    },
+    {
+      "id": "06",
+      "name": "the overlays hold in fa RTL at 1280",
+      "status": "pass",
+      "at": "2026-12-23T09:32:21.978Z",
+      "linePercent": 28.8,
+      "expectedPercent": 28.8,
+      "label": "تاریخ داده",
+      "overflow": 0
+    },
+    {
+      "id": "07",
+      "name": "the overlays hold at 1920 with critical bars intact",
+      "status": "pass",
+      "at": "2026-12-23T09:32:24.059Z",
+      "linePercent": 28.8,
+      "expectedPercent": 28.8,
+      "criticalBars": 7,
+      "overflow": 0
+    },
+    {
+      "id": "08",
+      "name": "each drawn point sits on the side of the line its own class claims",
+      "status": "pass",
+      "at": "2026-12-23T09:32:25.918Z",
+      "points": 14,
+      "lineLeftPercent": 28.77,
+      "dayPercent": 1.37,
+      "tolerancePercent": 0.685,
+      "behind": 4,
+      "on": 0,
+      "ahead": 10,
+      "leftmost": 1,
+      "rightmost": 98.63
+    }
+  ],
+  "screenshots": [
+    "01-data-date-line-and-tick-en-1366.png",
+    "02-progress-line-en-1366.png",
+    "03-data-date-solid-4px-en-1366.png",
+    "04-overlays-restored-after-reload-en-1366.png",
+    "06-data-date-line-fa-rtl-1280.png",
+    "07-data-date-line-and-progress-en-1920.png",
+    "08-progress-points-vs-data-date-en-1366.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "status": "passed",
+  "passed": 8,
+  "failed": 0
+}

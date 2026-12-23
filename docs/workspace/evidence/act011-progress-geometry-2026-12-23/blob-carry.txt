@@ -1,0 +1,42 @@
+ACT-011 - the read set both booked witnesses stand on, taken across four trees with `git rev-parse <rev>:<path>`.
+
+  first pair (VOIDED)   = 40134b3e9   runs 51298396484 overlays 8/8, 51298677792 baseline 11/11
+  baseline booked head  = 38d3f4400  run 51301384749 baseline 11/11, gitHead=testedCodeSha here
+  overlays booked head  = 5e52a627f  run 51303228378 overlays 8/8, gitHead=testedCodeSha here
+  main tip              = f2e15cac3  (#2763, ACT-009's squash; the branch sits directly on it)
+
+Twelve paths: the two harnesses, the two helpers line 5 owns, and the six product files these legs read.
+`first` is the tree the voided pair ran on; `baseline` and `overlays` are the two booked trees; `main` is what
+this branch rebased onto.
+
+apps/web/e2e/activity-gantt-overlays-v26.mjs   first=449f2627 baseline=449f2627 overlays=33cb7d7c main=c5e5843a  moved by the rename only
+apps/web/e2e/activity-baseline-v26.mjs         first=05430176 baseline=05430176 overlays=05430176 main=05430176  same
+apps/web/e2e/preview-e2e.mjs                   first=ee8aa220 baseline=75c5eee7 overlays=75c5eee7 main=75c5eee7  VOIDED (main moved it)
+apps/web/e2e/witness-boot.mjs                  first=5de3d3f5 baseline=5de3d3f5 overlays=5de3d3f5 main=5de3d3f5  same
+apps/web/src/workspace-gantt.ts                first=49632086 baseline=49632086 overlays=49632086 main=49632086  same
+apps/web/src/workspace-view.ts                 first=e3926ecf baseline=013356ec overlays=013356ec main=013356ec  VOIDED (main moved it)
+apps/web/src/workspace-model.ts                first=99f18a62 baseline=99f18a62 overlays=99f18a62 main=99f18a62  same
+apps/web/src/workspace-dialogs.ts              first=2ce99b3a baseline=ee6eb15b overlays=ee6eb15b main=ee6eb15b  VOIDED (main moved it)
+apps/web/src/workspace-presentation.ts         first=e287d494 baseline=5ffe33b3 overlays=5ffe33b3 main=5ffe33b3  VOIDED (main moved it)
+apps/web/src/main.ts                           first=ccb76fa0 baseline=ccb76fa0 overlays=ccb76fa0 main=ccb76fa0  same
+apps/web/styles.css                            first=fa668aa6 baseline=3aadb485 overlays=3aadb485 main=3aadb485  VOIDED (main moved it)
+apps/web/public/styles.css                     first=fa668aa6 baseline=3aadb485 overlays=3aadb485 main=3aadb485  VOIDED (main moved it)
+
+6 of the 12 differ between the first pair's head and the rebased tree: apps/web/e2e/preview-e2e.mjs, apps/web/src/workspace-view.ts, apps/web/src/workspace-dialogs.ts, apps/web/src/workspace-presentation.ts, apps/web/styles.css, apps/web/public/styles.css
+
+Why the first pair was voided rather than carried: #2763 (ACT-009) landed as f2e15cac3 while its witnesses were
+being taken, rewriting `workspace-view.ts`, `workspace-dialogs.ts`, `workspace-presentation.ts` and both
+stylesheet copies; #2756 (line 5's identity environments) moved `preview-e2e.mjs` in the same window.
+`workspace-gantt.ts` - the file this unit's new leg actually tests - did not move, and neither did the
+harness, but six of twelve moved and a read set is not judged path by path when the convenient path holds.
+Both harnesses were re-dispatched on the rebased tree and that is what the rows cite.
+
+Why the baseline certificate still carries after the overlays rename: the rename commit 5e52a627f
+changes one file, `apps/web/e2e/activity-gantt-overlays-v26.mjs`, which the baseline harness neither boots
+nor imports. Measured: of the eleven baseline read-set paths, 11 of 11 are byte-identical between 38d3f4400
+and 5e52a627f - the list of any that differ: none.
+
+Reproduce: for f in <the twelve paths above>; do git rev-parse <rev>:$f; done
+Booking instrument: docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs, whose HARNESS list
+this unit added `activity-gantt-overlays-v26` to. Control mode on both inputs refused all 8 planted
+falsifications (`CONTROL PASS: all 8 planted falsifications were refused`).
