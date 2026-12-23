@@ -95,6 +95,61 @@ export function fitGanttScale(viewportWidthPx: number): WorkspaceGanttScale {
 }
 
 /**
+ * Help v26 "Move around a Gantt Chart" (user-guide-v26 printed p.9 of 37, `pages.txt`
+ * 10908-10922) describes two axis gestures that the five zoom buttons cannot produce:
+ * dragging on the **major** time unit moves backward or forward through time, and dragging on
+ * the **minor** time unit expands or contracts the visible area. The five discrete scales give
+ * neither a free window position nor a continuous width, so both gestures are modelled here as
+ * presentation-only numbers: a whole-day shift of the visible window, and one multiplier on the
+ * scale's own width. Neither touches an activity date.
+ */
+export const GANTT_DAY_MS = 86_400_000;
+
+/** A pan further than ten years is a lost-pointer artefact, not a request. */
+export const GANTT_PAN_DAYS_LIMIT = 3_650;
+
+/** The visible area stops contracting at half the scale's own width and stretching at twelve times. */
+export const GANTT_ZOOM_MIN = 0.5;
+export const GANTT_ZOOM_MAX = 12;
+
+export function clampGanttPanDays(days: number): number {
+  if (!Number.isFinite(days)) return 0;
+  return Math.max(-GANTT_PAN_DAYS_LIMIT, Math.min(GANTT_PAN_DAYS_LIMIT, Math.round(days)));
+}
+
+/**
+ * One-twentieth steps mirror the network view's own zoom idiom, so a dragged axis produces the
+ * same grain of change as the zoom the layout already offers elsewhere.
+ */
+export function clampGanttZoom(zoom: number): number {
+  if (!Number.isFinite(zoom)) return 1;
+  return Math.min(GANTT_ZOOM_MAX, Math.max(GANTT_ZOOM_MIN, Math.round(zoom * 20) / 20));
+}
+
+/**
+ * Pixel width the timeline occupies at one zoom. With the multiplier at 1 this is exactly
+ * GANTT_CONTENT_WIDTH, so the five documented scales keep their measured widths.
+ */
+export function ganttContentWidthPx(scale: WorkspaceGanttScale, zoom: number): number {
+  return Math.round(GANTT_CONTENT_WIDTH[scale] * clampGanttZoom(zoom));
+}
+
+/**
+ * Shifts the visible window without changing its length: the bars keep their relative geometry and
+ * empty time appears at the edge the view moved away from, which is what a pan looks like in P6.
+ */
+export function panGanttScale(scale: GanttScale | null, days: number): GanttScale | null {
+  if (!scale) return null;
+  const shift = clampGanttPanDays(days) * GANTT_DAY_MS;
+  if (!shift) return scale;
+  return {
+    startMs: scale.startMs + shift,
+    endMs: scale.endMs + shift,
+    rangeMs: scale.rangeMs,
+  };
+}
+
+/**
  * One row pitch drives the table, the Gantt rows, the bar centre and every
  * relationship anchor. Rows use border-box sizing, so the border is part of
  * the declared height and the pitch equals the row height.

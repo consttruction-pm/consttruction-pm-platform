@@ -1338,7 +1338,7 @@ Status: pinned, not implemented. Re-checked 2026-12-22 against main `29c2cdeb5`.
 | TRK-003 (126) | — | تصمیم مالک ندارد؛ سقفش شاهد مرورگر خط ۱ است | شاهد خط ۱ | نه |
 | PUB-001 (129) | دارد/تعارض | Graphics و Reports tabs الزام Help‌اند؛ Publish Directory با مدل استقرار می‌جنگد | PUB-001b/c + یک سؤال مالک | بله (فقط publish directory) |
 | ADM-004 (130) | — | تصمیم Help لازم نیست؛ فقط شاهد مرورگر | کلیک مالک (نام‌گذاری‌شده) | نه |
-| ADM-005 (131) | دارد | D1، D2، D3، D5، D6 با Help بسته شد؛ D4 سکوت Help است با مسیر محافظه‌کارانه | ADM-005b (notebook notes) | فقط اولویت D3 |
+| ADM-005 (131) | دارد | D1، D2، D3، D5، D6 با Help بسته شد؛ D4 سکوت Help است با مسیر محافظه‌کارانه | ADM-005b فرود آمد (#2753 → `4fd098b8d`) و ADM-005c هم (نیمهٔ حالت ویرایش)؛ ماند: شاهد CI، دانه‌درشتی سطح دسترسی | نه |
 | ADM-006 (132) | دارد | جاروب اصطلاحات الزام Help است، نه تصمیم مالک | ADM-006c | نه |
 
 ### D-700 — ADM-005 D1: "launch" یعنی محصول نشانی را باز می‌کند؛ ربطی به اجرای برنامه بیرونی ندارد
@@ -1389,6 +1389,37 @@ surface. What remains for the owner is priority, not semantics: whether ADM-005b
 the rest of the line-3 queue. ADM-005's matrix status is unchanged by this entry: it stays
 `WIRED_WRITE`, because the gesture still reaches two of Help's three surfaces.
 
+Closed 2026-12-23 by HS-010, which funded the unit this entry named instead of waiting on a priority ruling:
+PR #2753, squash `4fd098b8d`, base `14fc0095b`, branch `feat/line3-hs010-adm005b-notebook-store`. A note is now
+a stored object under a stored topic - migration step 70 `_initialize_notebook_notes`, whose table is
+`project_administration_notebook_note`, served as `p6-notebook-notes.v1` and rendered by
+`apps/web/src/workspace-notebook.ts` into the Activity Details Notebook tab - and the read-mode row body carries
+`data-website-text` (`workspace-activity-details.ts:1006`), which is the attribute
+`workspace-website-launch.ts:470`/`:487` binds the double-click on. D3's semantics are closed on code; the
+scheduling question this paragraph answers by the landing itself.
+
+Three things the landing does not prove, named rather than rounded off. (1) No CI Chromium leg has double-clicked
+a *stored* notebook row and watched the launch, so ADM-005 keeps `WIRED_WRITE` and the matrix row says so.
+(2) Help's sentence covers edit mode too (`:24738-24739`, "For any text field in edit mode..."), and the
+notebook's editable body is a plain `<input>` (`workspace-activity-details.ts:1005`) while the UDF text fields
+and the comments textarea carry the `data-website-field` hook (`:600`, `workspace-comments.ts:155`; the
+convention is enforced by `workspace-website-launch.test.ts:624`, `:631`) - booked as unit **ADM-005c**.
+(3) The write gate is coarser than its own docstring: `_require_notebook_writer` cites the WBS/EPS record
+privileges of ch. 14 printed pp. 165-166 but checks `Permission.PROJECT_WRITE`
+(`administration_application.py:611-625`), so a coarse project write currently costs a notebook row. That is
+booked as a privilege-granularity residual on ADM-005b, not quietly widened or narrowed in this unit.
+
+Item (2) closed 2026-12-23 by **ADM-005c**: the editable notebook row body now carries `data-website-field`
+(`apps/web/src/workspace-activity-details.ts:1007`), which is the only selector `websiteTargetAt` consults on the
+edit half (`apps/web/src/workspace-website-launch.ts:387-395`) and the attribute the single app-root bind listens
+for (`apps/web/src/main.ts:2644`, whose comment already named "notebook notes in the Details pane"). A URL typed
+into a notebook row therefore answers a right-click with Launch and Copy before any save, exactly as a UDF text
+field does; a double-click there stays inert by the same convention (`websiteTargetAt` returns the field only for
+the right-click half, and the bind's double-click path skips edit fields on purpose). Two comparisons guard the
+attribute - the rendered editable row in `workspace-activity-details.test.ts`, and the static convention test at
+`workspace-website-launch.test.ts:612` that already enforces the other surfaces - and deleting the attribute fails
+both. (1) and (3) stand, so this entry's status sentence is unchanged: ADM-005 remains `WIRED_WRITE`.
+
 ### D-703 — ADM-005 D4 and D6: server owns availability, and %20 is Help's own encoding
 
 D4 (who decides a site is launchable) is Help-silent about mechanism, and the conservative reading
@@ -1423,6 +1454,7 @@ ADM-006 stays `WIRED_WRITE`, and its acceptance clause keeps naming the un-consu
 entry changes only who decides — Help, not the owner.
 
 Closed 2026-12-23 by HS-009. The engineering ADM-006c was registered as is delivered and witnessed: `industrySayArgs` supplies the stored pair to the activity surfaces (`workspace-activity-details.ts`:66, at the two sites this row once named as one neutral label (`:965`, `:1299`)), the startup-window half is read from the stored row in a served browser, and the per-user effect the Note fixes is what the walk's re-read leg exercises rather than a global switch. Matrix line 132 therefore moves to `VERIFIED` on run 51225868919 (`36fdf5654`, 9 legs, 9 pass / 0 fail, no unattributed noise), and the sentence above - "ADM-006 stays `WIRED_WRITE`, and its acceptance clause keeps naming the un-consumed half" - is the part this entry retires; who decides (Help) and what the requirement was (the printed mapping) do not move.
+
 ### D-705 — ADM-004: no Help question, one named click step
 
 Nothing in ADM-004's residual is a Help ambiguity: ch.12 printed pp.3-9 and ch.14's field

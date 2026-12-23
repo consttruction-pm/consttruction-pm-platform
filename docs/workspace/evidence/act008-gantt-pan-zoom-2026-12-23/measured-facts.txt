@@ -1,0 +1,183 @@
+ACT-008 gantt-pan-zoom-v26 - what the two CI runs recorded
+
+RED  run 51230784685 head 44741e68e68d79e18211a05832c865a83c743eef  passed=13 failed=2
+  10 a wild drag of the major unit keeps following the pointer and leaves a valid window
+    Error: WAIT_TIMEOUT: the wild gesture finished
+        at Page.waitFor (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/preview-e2e.mjs:2160:11)
+        at async wildDragAxis (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/gantt-pan-zoom-v26.mjs:290:3)
+  13 in the Persian RTL cell the hand still means the same gesture
+    Error: ASSERTION_FAILED: in RTL the window moved -9 days, the drag measures 9
+        at assert (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/gantt-pan-zoom-v26.mjs:76:25)
+        at file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/gantt-pan-zoom-v26.mjs:814:7
+
+GREEN run 51232078813 head 4d3a6ec87c0df12f870905e06a05c1aa4d7ed799  passed=15 failed=0
+verdict line: instrument ci-witness-verdict.mjs files=1 -> gantt-pan-zoom-v26/gantt-pan-zoom-v26.json verdict=GREEN status=passed scenarios=15 pass=15 fail=0 gitHead=4d3a6ec87 testedCodeSha=4d3a6ec87 capturedAt=2026-12-23T02:53:25.069Z
+noise: exceptions=0 consoleErrors=0 apiFailures=0 screenshots=12
+
+scenario stamps (id, name, at, stamped fields):
+  00  2026-12-23T02:53:46.411Z  scaleMode=day  panDays=0  zoom=1  windowDays=73  ticks=38  bars=24
+    the seeded planner session reaches a day-scale Gantt whose axis carries both gestures
+  01  2026-12-23T02:53:46.414Z  ticks=38
+    the board states its own window, and the two gestures sit on two different timescale rows
+  02  2026-12-23T02:53:46.486Z
+    the pointer turns into a hand over the major unit and into a width cursor over the minor one
+  03  2026-12-23T02:53:48.348Z  scaleMode=day  panDays=-9
+    holding the major unit and dragging right moves backward in time by the dragged days
+  04  2026-12-23T02:53:50.181Z  panDays=-18
+    the bars slide with the dates instead of being re-derived, and clip at the new edge
+  05  2026-12-23T02:53:54.956Z  panDays=12
+    holding the major unit and dragging left moves forward in time
+  06  2026-12-23T02:53:58.836Z  panDays=0  zoom=1
+    a plain click holds the major unit and pans nothing
+  07  2026-12-23T02:54:03.665Z  zoom=1 -> 1.15
+    holding the minor unit and dragging right expands the area without moving a single printed date
+  08  2026-12-23T02:54:31.491Z
+    the minor-unit drag is continuous pixel fit, not a sixth zoom level
+  09  2026-12-23T02:54:38.500Z  zoom=1 -> 0.8 -> 0.5 -> 0.5
+    dragging the minor unit left contracts the area and a wild drag stops at the bound
+  10  2026-12-23T02:54:46.233Z  panDays=0 -> -28 -> 30  ticks=38
+    a wild drag of the major unit keeps following the pointer and leaves a valid window
+  11  2026-12-23T02:54:46.251Z
+    the gesture windows wrote nothing and changed no stored schedule cell
+  12  2026-12-23T02:54:49.381Z  zoom=1
+    a reload returns the window Help's data implies, and the gestures carry no layout write
+  13  2026-12-23T02:54:56.592Z  panDays=-9  zoom=1 -> 1.15
+    in the Persian RTL cell the hand still means the same gesture
+  14  2026-12-23T02:54:56.592Z
+    the whole gesture walk raised no exception, console error or HTTP 5xx
+
+gestureLog:
+  right drag: row 1600px, travelled 200px over 73 days, expected -9 days
+  bar A110: 13.7% + 12.33 -> 26.03% (12.33%)
+  reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+  reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+  reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+  stretch: row 1600px, zoom 1 -> 1.15 (pointer model 0.2), width 1600 -> 1840
+  reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+  day: 1600px -> 1760px at zoom 1.1
+  reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+  week: 1100px -> 1210px at zoom 1.1
+  reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+  month: 800px -> 920px at zoom 1.15
+  reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+  quarter: 640px -> 768px at zoom 1.2
+  reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+  year: 520px -> 624px at zoom 1.2
+  reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+  contract: width 1600 -> 1280px at zoom 0.8 (row 1600px)
+  wild contract: zoom 0.8 -> 0.5, width 1280px -> 800px
+  second wild contract: zoom stays 0.5, width stays 800px
+  reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+  wild pan right: 0 -> -28, window 2026-08-24..2026-11-05
+  wild pan left from 1266,237: -28 -> 30
+  rtl right drag: row 1600px, travelled 200px over 73 days, expected -9 days
+
+=== re-walk 51241004036 on e9cefc7e3 (2026-12-23T03:48:11Z dispatch, artifact gantt-pan-zoom-v26.mjs-witness-ci-51241004036) ===
+
+CI's own gate step, and the same instrument run locally against the downloaded report directory with
+--expect=e9cefc7e3a1c7c8268d274399369069773f925ff:
+  FILE gantt-pan-zoom-v26/gantt-pan-zoom-v26.json verdict=GREEN status=passed scenarios=15 pass=15 fail=0 gitHead=e9cefc7e3 testedCodeSha=e9cefc7e3 capturedAt=2026-12-23T03:49:33.320Z
+  VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=e9cefc7e3
+
+counters: exceptions=0 consoleErrors=0 apiFailures=0 screenshots=12 finishedAt=2026-12-23T03:51:00.263Z
+
+per-scenario stamps:
+00 pass   the seeded planner session reaches a day-scale Gantt whose axis 
+01 pass   the board states its own window, and the two gestures sit on two
+02 pass   the pointer turns into a hand over the major unit and into a wid
+03 pass   holding the major unit and dragging right moves backward in time
+04 pass   the bars slide with the dates instead of being re-derived, and c
+05 pass   holding the major unit and dragging left moves forward in time
+06 pass   a plain click holds the major unit and pans nothing
+07 pass   holding the minor unit and dragging right expands the area witho
+08 pass   the minor-unit drag is continuous pixel fit, not a sixth zoom le
+09 pass   dragging the minor unit left contracts the area and a wild drag 
+10 pass   a wild drag of the major unit keeps following the pointer and le
+11 pass   the gesture windows wrote nothing and changed no stored schedule
+12 pass   a reload returns the window Help's data implies, and the gesture
+13 pass   in the Persian RTL cell the hand still means the same gesture
+14 pass   the whole gesture walk raised no exception, console error or HTT
+
+gesture log:
+right drag: row 1600px, travelled 200px over 73 days, expected -9 days
+bar A110: 13.7% + 12.33 -> 26.03% (12.33%)
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+stretch: row 1600px, zoom 1 -> 1.15 (pointer model 0.2), width 1600 -> 1840
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+day: 1600px -> 1760px at zoom 1.1
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+week: 1100px -> 1210px at zoom 1.1
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+month: 800px -> 920px at zoom 1.15
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+quarter: 640px -> 768px at zoom 1.2
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+year: 520px -> 624px at zoom 1.2
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+contract: width 1600 -> 1280px at zoom 0.8 (row 1600px)
+wild contract: zoom 0.8 -> 0.5, width 1280px -> 800px
+second wild contract: zoom stays 0.5, width stays 800px
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+wild pan right: 0 -> -28, window 2026-08-24..2026-11-05
+wild pan left from 1266,237: -28 -> 30
+rtl right drag: row 1600px, travelled 200px over 73 days, expected -9 days
+
+=== third walk 51251704818 on e1fb45190 (dispatch 2026-12-23T04:58:03Z, witness job 04:58:35Z -> 05:00:26Z,
+    artifact gantt-pan-zoom-v26.mjs-witness-ci-51251704818) ===
+
+CI's own gate step, and the same instrument run locally against the downloaded report directory with
+--expect=e1fb451904dcd8e815df84e47564b380cf714910, which repeats the FILE line byte for byte:
+  FILE gantt-pan-zoom-v26/gantt-pan-zoom-v26.json verdict=GREEN status=passed scenarios=15 pass=15 fail=0 gitHead=e1fb45190 testedCodeSha=e1fb45190 capturedAt=2026-12-23T04:59:08.392Z
+  VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=e1fb45190
+  WITNESS_ACCEPTABLE
+
+counters: exceptions=0 consoleErrors=0 apiFailures=0 screenshots=12 finishedAt=2026-12-23T05:00:14.558Z
+read-set comparison with run 51241004036: gestureLog byte-identical =
+  true
+  scenario id/status/name triples identical =
+  true
+
+per-scenario stamps:
+00 pass   the seeded planner session reaches a day-scale Gantt whose axis 
+01 pass   the board states its own window, and the two gestures sit on two
+02 pass   the pointer turns into a hand over the major unit and into a wid
+03 pass   holding the major unit and dragging right moves backward in time
+04 pass   the bars slide with the dates instead of being re-derived, and c
+05 pass   holding the major unit and dragging left moves forward in time
+06 pass   a plain click holds the major unit and pans nothing
+07 pass   holding the minor unit and dragging right expands the area witho
+08 pass   the minor-unit drag is continuous pixel fit, not a sixth zoom le
+09 pass   dragging the minor unit left contracts the area and a wild drag 
+10 pass   a wild drag of the major unit keeps following the pointer and le
+11 pass   the gesture windows wrote nothing and changed no stored schedule
+12 pass   a reload returns the window Help's data implies, and the gesture
+13 pass   in the Persian RTL cell the hand still means the same gesture
+14 pass   the whole gesture walk raised no exception, console error or HTT
+
+gesture log:
+right drag: row 1600px, travelled 200px over 73 days, expected -9 days
+bar A110: 13.7% + 12.33 -> 26.03% (12.33%)
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+stretch: row 1600px, zoom 1 -> 1.15 (pointer model 0.2), width 1600 -> 1840
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+day: 1600px -> 1760px at zoom 1.1
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+week: 1100px -> 1210px at zoom 1.1
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+month: 800px -> 920px at zoom 1.15
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+quarter: 640px -> 768px at zoom 1.2
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+year: 520px -> 624px at zoom 1.2
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+contract: width 1600 -> 1280px at zoom 0.8 (row 1600px)
+wild contract: zoom 0.8 -> 0.5, width 1280px -> 800px
+second wild contract: zoom stays 0.5, width stays 800px
+reset: pan 0, zoom 1, window 2026-09-21..2026-12-03
+wild pan right: 0 -> -28, window 2026-08-24..2026-11-05
+wild pan left from 1266,237: -28 -> 30
+rtl right drag: row 1600px, travelled 200px over 73 days, expected -9 days

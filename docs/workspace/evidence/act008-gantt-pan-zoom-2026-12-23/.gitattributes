@@ -1,0 +1,7 @@
+# The two witness reports are byte-for-byte copies of what
+# docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs read out of the
+# gantt-pan-zoom-v26.mjs-witness-ci-* artifacts, and digests.txt is the sha256 of every file
+# here. With the repository's core.autocrlf=true a plain checkout would rewrite line endings
+# and make each digest describe bytes that no longer exist, so the whole bundle directory is
+# taken out of line-ending conversion, the same way the ADM-004m, CB-58 and WS-009 bundles do.
+* -text

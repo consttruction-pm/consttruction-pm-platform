@@ -265,6 +265,7 @@ def test_the_step_holds_the_tail_of_a_contiguous_registry() -> None:
         "job-service-register",
         "project-website-publisher",
         "admin-earned-value-defaults",
+        "notebook-note-store",
     ]
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
@@ -289,6 +290,7 @@ def test_a_database_recorded_through_the_widening_applies_only_this_register() -
         67,
         68,
         69,
+        70,
     ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
@@ -302,6 +304,7 @@ def test_a_database_recorded_through_the_widening_applies_only_this_register() -
         "job-service-register",
         "project-website-publisher",
         "admin-earned-value-defaults",
+        "notebook-note-store",
     ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift
@@ -400,6 +403,7 @@ def test_a_deployment_without_the_baseline_register_starts_answering_a_baseline_
             67,
             68,
             69,
+            70,
         ]
         assert [step["name"] for step in report.applied] == [
             _STEP_NAME,
@@ -413,6 +417,7 @@ def test_a_deployment_without_the_baseline_register_starts_answering_a_baseline_
             "job-service-register",
             "project-website-publisher",
             "admin-earned-value-defaults",
+            "notebook-note-store",
         ]
         assert not report.failed, [entry["signature"] for entry in report.failed]
         assert report.drift is None, report.drift

@@ -20,27 +20,38 @@
  *
  * Usage:
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4198 node e2e/report-organizations-v26.mjs
+ *   (no CUBI_PREVIEW_URL: the shared witness boot starts a preview of its own, which is how the
+ *    CI browser-witness leg runs this file - see witness-boot.mjs)
  *
- * Status of its output: this script runs its own Chrome, so under the owner's
- * rule of 2026-12-08 it is a debugging harness, not the accepted witness. The
- * accepted CB-15 witness is recorded from the Qoder in-app browser under the
- * owner's account, and neither run writes inside the repository.
+ * Status of its output: since HS-011 this file is a witness, not only a debugging harness. It boots its
+ * own preview through `witness-boot.mjs`, stamps `status` from its scenario list, and serialises the
+ * artifact into `apps/web/e2e/artifacts/report-organizations-v26`, which is the directory
+ * `.github/workflows/line5-browser-witness.yml` judges. The CB-15 walk of 2026-12-08 was recorded from the
+ * Qoder in-app browser and stays the history of that observation; the claim that no run of this file writes
+ * inside the repository was never true - `outDir` and `evidenceDir` are both in-tree paths.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4198";
+// HS-011: no localhost default. The witness workflow starts no preview, so a default port here made a CI run
+// boot Chrome, poll /preview/health against nothing, and die at PREVIEW_DID_NOT_START - the shape
+// tests/test_witness_ci_boot_contract.py is written around. With an empty target `ensurePreview` boots a
+// managed preview on a free port with its own temp database; a developer who exports CUBI_PREVIEW_URL still
+// attaches to their own server and nothing is booted or stopped.
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-08";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
 const outDir = join(artifactsDir, "report-organizations-v26");
-// Owner rule of 2026-12-08: witness artifacts stay outside the repository (the
-// accepted browser witness is recorded from the Qoder in-app browser, and its
-// files are referenced from the fix-log rather than committed). Override with
-// CUBI_EVIDENCE_DIR when a different output location is wanted.
+// The report is written twice: once under `apps/web/e2e/artifacts/<stem>`, which is what the CI
+// witness gate reads, and once under `docs/workspace/evidence/<stem>-<date>`, which is what a
+// register row cites. Both are in the repository, so a run that is meant to be referred to from a
+// fix-log only, and not committed, is what `CUBI_EVIDENCE_DIR` is for.
 const evidenceDir =
   process.env.CUBI_EVIDENCE_DIR ??
   join(
@@ -65,8 +76,27 @@ const memberReportA = `E2E-ORG-A-${stamp}`;
 const memberReportB = `E2E-ORG-B-${stamp}`;
 const GROUPS = 'dialog[data-desktop-dialog="report-groups"]';
 const BATCHES = 'dialog[data-desktop-dialog="report-batches"]';
+// Three different windows, not one announcement: `tools.publish.site` mounts the Project Web Site Publisher over
+// p6-project-website.v1 since `769a45aca` (PR #2606) - see `main.ts:4697` - and the two layout rows each open their
+// own stored-register dialog (`workspace-dialogs.ts:3369` and `:3408`, routed at `main.ts:5169-5170`). The
+// announcement stub below is what all three rows opened when this scenario was written in `c499e8708` (#2297), and
+// the markup is still in the product behind the `dialog.publish-announcement` command, so this file keeps a handle
+// on it to assert the rows are no longer routed there.
 const PUBLISH = 'dialog[data-desktop-dialog="publish-announcement"]';
-
+const PUBLISHER = "[data-project-website-dialog]";
+const PUBLISH_TARGETS = {
+  "tools.publish.site": { name: "Project Web Site", key: "publisher", selector: PUBLISHER },
+  "tools.publish.activity-layouts": {
+    name: "Activity Layouts",
+    key: "activity",
+    selector: 'dialog[data-desktop-dialog="publish-activity-layouts"]',
+  },
+  "tools.publish.tracking-layouts": {
+    name: "Tracking Layouts",
+    key: "tracking",
+    selector: 'dialog[data-desktop-dialog="publish-tracking-layouts"]',
+  },
+};
 const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
@@ -163,14 +193,27 @@ const batchesState = `(() => {
 
 /** The Publish announcement dialog: what it names as missing. */
 const publishState = `(() => {
-  const dialog = document.querySelector(${JSON.stringify(PUBLISH)});
   const text = (node) => (node?.textContent ?? "").trim();
-  return {
-    open: Boolean(dialog?.open),
-    heading: text(dialog?.querySelector("h2")),
-    announcement: text(dialog?.querySelector("[data-publish-announcement]")) || null,
-    missing: text(dialog?.querySelector("[data-publish-missing]")) || null,
+  const win = (selector) => {
+    const dialog = document.querySelector(selector);
+    return { present: Boolean(dialog), open: Boolean(dialog?.open), heading: text(dialog?.querySelector("h2")) };
   };
+  const state = {
+    announcement: win(${JSON.stringify(PUBLISH)}),
+    publisher: win(${JSON.stringify(PUBLISHER)}),
+    rows: [...document.querySelectorAll("[data-desktop-item]")]
+      .filter((row) => (row.dataset.desktopItem ?? "").startsWith("tools.publish."))
+      .map((row) => ({
+        id: row.dataset.desktopItem,
+        disabled: row.hasAttribute("disabled"),
+        visible: row.getClientRects().length > 0,
+      })),
+  };
+  for (const [itemId, target] of Object.entries(${JSON.stringify(PUBLISH_TARGETS)})) {
+    state[target.key] = win(target.selector);
+  }
+  state.publisher.root = Boolean(document.querySelector(${JSON.stringify(PUBLISHER + " [data-pw-root]")}));
+  return state;
 })()`;
 
 async function capture(page, name) {
@@ -277,15 +320,21 @@ async function openBatchesDialog(page) {
   await sleep(600);
 }
 
-async function openPublishDialog(page, itemId) {
+async function openPublishSubmenu(page) {
   await openToolsPopup(page);
   await page.click('[data-desktop-submenu-trigger="tools.publish"]');
-  await sleep(200);
-  await page.click(`[data-desktop-item="${itemId}"]`);
-  await page.waitForSelector(`${PUBLISH}[open]`, "publish announcement dialog", 25000);
-  await sleep(300);
+  await sleep(250);
 }
 
+async function openPublishRow(page, itemId, selector) {
+  await page.click(`[data-desktop-item="${itemId}"]`);
+  await page.waitFor(
+    `Boolean(document.querySelector(${JSON.stringify(selector)})?.open)`,
+    `publish window for ${itemId}`,
+    25000,
+  );
+  await sleep(300);
+}
 async function closeDialog(page, dialog) {
   await page.evaluate(`(() => {
     const element = document.querySelector(${JSON.stringify(dialog)});
@@ -430,6 +479,10 @@ async function finalCleanup(page) {
 }
 
 async function main() {
+  // The boot comes first: a browser against a port nobody is listening on is the failure this
+  // harness carried in CI, and the health call below is the first thing that needs the runtime.
+  witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
 
@@ -658,7 +711,11 @@ async function main() {
         "member A assigned",
       );
       const assigned = await page.evaluate(batchesState);
-      assert.deepEqual(assigned.members, [memberReportB, memberReportA], `members after assign ${assigned.members}`);
+      // `assert` here is the file's own two-argument X; the `deepEqual` this line called was never
+      // attached, so the scenario threw a TypeError instead of reading the list - the leg has been dead since
+      // #2297 landed it, and CI run 51258612381 is the first artifact that could say so. Same claim, string
+      // equality, as every other order assertion in this file.
+      assert(JSON.stringify(assigned.members) === JSON.stringify([memberReportB, memberReportA]), `members after assign ${JSON.stringify(assigned.members)}`);
       await clickUntil(
         page,
         BATCHES,
@@ -667,7 +724,7 @@ async function main() {
         "member reorder applied",
       );
       const reordered = await page.evaluate(batchesState);
-      assert.deepEqual(reordered.members, [memberReportA, memberReportB], `members after reorder ${reordered.members}`);
+      assert(JSON.stringify(reordered.members) === JSON.stringify([memberReportA, memberReportB]), `members after reorder ${JSON.stringify(reordered.members)}`);
       await fillAndClickUntil(
         page,
         BATCHES,
@@ -700,11 +757,13 @@ async function main() {
       );
       const state = await page.evaluate(batchesState);
       assert(state.results, "results table missing");
-      assert.equal(state.results.rows.length, 2, `result rows ${state.results.rows.length}`);
+      // Third instance of the same dead helper (run 51260843594: `assert.equal is not a function`), one leg
+      // after the `deepEqual` pair. Two-argument form, same claim.
+      assert(state.results.rows.length === 2, `result rows ${state.results.rows.length}`);
       const firstRun = parseRunNote(state.results.rows[0]?.[1] ?? "");
       const secondRun = parseRunNote(state.results.rows[1]?.[1] ?? "");
       assert(firstRun && secondRun, `run ids missing: ${JSON.stringify(state.results.rows)}`);
-      assert.notEqual(firstRun, secondRun, "the two members shared one run id");
+      assert(firstRun !== secondRun, "the two members shared one run id");
       const firstRows = Number(state.results.rows[0][2]);
       const secondRows = Number(state.results.rows[1][2]);
       assert(firstRows > 0 && secondRows > 0, `row counts ${firstRows}/${secondRows}`);
@@ -766,24 +825,27 @@ async function main() {
       return { error: state.error };
     });
 
-    await scenario("12", "هر سه ردیف Publish گفت‌وگوی اعلام را باز می‌کنند و پیاده‌سازی را نام می‌برند", async () => {
+    await scenario("12", "هر سه ردیف Publish پنجرهٔ زندهٔ خودشان را باز می‌کنند", async () => {
       await loginAs(page, "Planner");
-      for (const [itemId, name] of [
-        ["tools.publish.site", "Project Web Site"],
-        ["tools.publish.activity-layouts", "Activity Layouts"],
-        ["tools.publish.tracking-layouts", "Tracking Layouts"],
-      ]) {
-        await openPublishDialog(page, itemId);
+      const opened = {};
+      for (const [itemId, target] of Object.entries(PUBLISH_TARGETS)) {
+        await openPublishSubmenu(page);
+        const flyout = await page.evaluate(publishState);
+        const row = flyout.rows.find((entry) => entry.id === itemId);
+        assert(row && !row.disabled && row.visible, `${target.name} row in the Publish flyout: ${JSON.stringify(row)}`);
+        await openPublishRow(page, itemId, target.selector);
         const state = await page.evaluate(publishState);
-        assert(state.open, `publish dialog did not open from ${name}`);
-        assert(state.heading === "Publish", `publish heading ${state.heading}`);
-        assert(/snapshot/i.test(state.announcement ?? ""), "announcement does not state Help's snapshot behaviour");
-        assert(/no publishing endpoint|EPPM web tier/i.test(state.missing ?? ""), `announcement missing statement: ${state.missing}`);
+        assert(state[target.key].present && state[target.key].open, `${target.name}: no window opened from the row`);
+        assert(state[target.key].heading, `${target.name}: the window it opened has no heading`);
+        assert(!state.announcement.open, `${target.name}: the row still routes to the announcement stub`);
+        if (target.key === "publisher") {
+          assert(state.publisher.root, "the Project Web Site row opened a publisher with no listing root");
+        }
+        opened[target.name] = { heading: state[target.key].heading };
         await capture(page, `12-publish-${itemId.split(".").pop()}`);
-        await closeDialog(page, PUBLISH);
+        await closeDialog(page, target.selector);
       }
-      const announcement = await page.evaluate(publishState);
-      return { announcement: announcement.announcement, missing: announcement.missing };
+      return opened;
     });
 
     await scenario("13", "دیالوگ گروه‌ها در 1280×720 فارسی راست‌به‌چپ و بدون سرریز باز می‌شود", async () => {
@@ -820,10 +882,27 @@ async function main() {
     assert(exceptions.length === 0, `uncaught page exceptions: ${JSON.stringify(exceptions.slice(0, 3))}`);
     assert(consoleErrors.length === 0, `console errors: ${JSON.stringify(consoleErrors.slice(0, 3))}`);
     assert(apiFailures.length === 0, `API 5xx responses: ${JSON.stringify(apiFailures.slice(0, 3))}`);
+  } catch (error) {
+    // A fatal has to reach the list the stamp scores. Without this clause the artifact of a run that threw
+    // outside a recorded leg carries `status: passed`, because the legs that did run all passed and the
+    // teardown serialises on its way out - the round-7 shape HS-007 booked for `edit-replace-v26`, where the
+    // fatal was written onto the report instead of into the scenario list.
+    const fatal = String(error && error.stack ? error.stack : error);
+    report.fatal = fatal;
+    record("fatal", "the walk threw outside its recorded legs", "fail", { error: fatal });
+    throw error;
   } finally {
     const cleanup = await finalCleanup(page).catch((error) => ({ error: String(error) }));
     report.cleanup = cleanup;
+    // Released before anything is serialised, and only after the cleanup: those DELETE calls are the
+    // witness talking to the preview it booted. A write that threw between these two lines used to
+    // leave the runner holding the port, which is the ordering line 5's guard refuses a seventh of.
+    if (witness?.stop) await witness.stop();
     report.finishedAt = new Date().toISOString();
+    // The gate reads `status`. Without the stamp the artifact of a run where every scenario passed
+    // is indistinguishable from a run that never reached this line, which is how both files were
+    // booked as `status_absent` rather than as witnessed.
+    stampWitnessReport(report, scenarios);
     writeFileSync(join(outDir, "report-organizations-v26.json"), JSON.stringify(report, null, 2));
     writeFileSync(join(evidenceDir, "report-organizations-v26.json"), JSON.stringify(report, null, 2));
     page.cdp.close();
@@ -838,7 +917,11 @@ async function main() {
   }
 }
 
-main().catch((error) => {
+main().catch(async (error) => {
   process.stderr.write(`${error && error.stack ? error.stack : error}\n`);
+  // The teardown inside main releases what it booted. This clause covers the paths that never reach it - a boot
+  // that throws on an unhealthy health check, or a Chrome that will not start - so a failed run cannot leave the
+  // runner holding the port. On the walked path the runtime is already stopped and a second stop is a no-op.
+  if (witness?.stop) await witness.stop().catch(() => {});
   process.exit(1);
 });

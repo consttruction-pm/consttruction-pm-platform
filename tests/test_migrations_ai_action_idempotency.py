@@ -55,6 +55,7 @@ _PENDING_NAMES = [
     "job-service-register",
     "project-website-publisher",
     "admin-earned-value-defaults",
+    "notebook-note-store",
 ]
 _LEGACY_COLUMNS = 11  # what production answered for ai_action_proposals
 
@@ -179,7 +180,7 @@ def test_the_step_is_registered_at_the_tail_of_a_contiguous_registry() -> None:
     # version 52 rather than being renumbered or re-run.
     assert PRODUCTION_STEPS[51].version == step.version
     assert PRODUCTION_STEPS[-1].version > step.version
-    assert PRODUCTION_STEPS[-1].name == "admin-earned-value-defaults"
+    assert PRODUCTION_STEPS[-1].name == "notebook-note-store"
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )
@@ -224,6 +225,7 @@ def test_a_database_recorded_through_step_51_applies_the_steps_after_it() -> Non
         67,
         68,
         69,
+        70,
     ]
     assert [step["name"] for step in report.applied] == _PENDING_NAMES
     assert not report.failed
@@ -363,7 +365,7 @@ def test_a_production_shaped_database_starts_answering_proposal_writes() -> None
 
         report = apply_migrations(connection)
 
-        assert [step["version"] for step in report.applied] == [52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69]
+        assert [step["version"] for step in report.applied] == [52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70]
         assert [step["name"] for step in report.applied] == _PENDING_NAMES
         assert not report.failed
         # Nothing about the recorded steps changed, so the boot that repairs the gap

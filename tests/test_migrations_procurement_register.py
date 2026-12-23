@@ -167,8 +167,8 @@ def test_the_step_holds_the_tail_of_a_contiguous_registry() -> None:
     # Steps 63 (the Project Checker register) and 64 (the drift-settlement register) and 65 (the top-down estimation register) and 66 (the status-update register) were appended
     # behind this one under rule 2, so the tail claim moves to the new step while this one keeps its
     # own slot.
-    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 7
-    assert PRODUCTION_STEPS[-1].name == "admin-earned-value-defaults"
+    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 8
+    assert PRODUCTION_STEPS[-1].name == "notebook-note-store"
     assert PRODUCTION_STEPS[_STEP_VERSION - 1].name == _STEP_NAME
     # The registers it follows, appended under rule 2 rather than as a revision bump on a recorded
     # step: the change-claim register owns step 61 and the field register 60.
@@ -186,8 +186,9 @@ def test_a_database_recorded_through_step_61_applies_the_register_once() -> None
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    # The Project Checker and drift-settlement registers arrive on the same boot, so the ledger records all
-    # three.
+    # The Project Checker and drift-settlement registers, the top-down, status-update, Job Services, project
+    # website, Admin earned-value and stored notebook-note steps (63 through 70) arrive on the same boot, so the
+    # ledger records all nine.
     assert [step["version"] for step in report.applied] == [
         _STEP_VERSION,
         _STEP_VERSION + 1,
@@ -197,6 +198,7 @@ def test_a_database_recorded_through_step_61_applies_the_register_once() -> None
         _STEP_VERSION + 5,
         _STEP_VERSION + 6,
         _STEP_VERSION + 7,
+        _STEP_VERSION + 8,
     ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
@@ -207,6 +209,7 @@ def test_a_database_recorded_through_step_61_applies_the_register_once() -> None
         "job-service-register",
         "project-website-publisher",
         "admin-earned-value-defaults",
+        "notebook-note-store",
     ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift

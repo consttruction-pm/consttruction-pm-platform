@@ -820,9 +820,9 @@ def test_the_migrations_that_deploy_the_plane_are_already_pinned_and_the_tail_di
     store -- not a second connection -- is the only way in.
     """
 
-    assert len(PRODUCTION_STEPS) == 69
-    assert PRODUCTION_STEPS[-1].version == 69
-    assert PRODUCTION_STEPS[-1].name == "admin-earned-value-defaults"
+    assert len(PRODUCTION_STEPS) == 70
+    assert PRODUCTION_STEPS[-1].version == 70
+    assert PRODUCTION_STEPS[-1].name == "notebook-note-store"
     by_name = {step.name: step for step in PRODUCTION_STEPS}
     assert by_name["reference-enterprise"].version == 15
     source = inspect.getsource(by_name["reference-enterprise"].run)
@@ -930,8 +930,11 @@ def test_the_connector_qoder_launches_discovers_the_decision_family(tmp_path, mo
 
     captured: dict[str, object] = {}
 
-    def _capture(gateway, config, **kwargs) -> None:
-        captured["gateway"] = gateway
+    def _capture(connector, config=None, **kwargs) -> None:
+        # ``main`` hands the loop a factory now, so the bundle is resolved here the way
+        # ``MCPServer._resolve_connector`` resolves it: no registry exists until it is called.
+        bundle = connector() if callable(connector) else {"gateway": connector}
+        captured["gateway"] = bundle["gateway"]
 
     monkeypatch.setenv("CUBI_MCP_DB", str(tmp_path / "cubi-mcp.db"))
     monkeypatch.delenv("CUBI_PUBLIC_ORIGIN", raising=False)
@@ -941,7 +944,12 @@ def test_the_connector_qoder_launches_discovers_the_decision_family(tmp_path, mo
         contract.capability_id: contract for contract in captured["gateway"].registry.snapshot()
     }
     assert {"decision.read", "decision.record"} <= set(contracts), sorted(contracts)
-    assert len(contracts) == 60, len(contracts)
+    # The total is a snapshot of the whole catalog rather than of this family, so it moves when a
+    # later family mounts over the same entry point: the decision pair took it from 58 to 60 and the
+    # three expense writes take it to 63, because ``mcp_server_cli`` composes that family over the
+    # same CostAPI the /cost routes serve. The family's own claim stays the presence assertion above,
+    # which no later family can satisfy by accident.
+    assert len(contracts) == 63, len(contracts)
     assert contracts["decision.read"].side_effect == "none"
     assert contracts["decision.record"].side_effect == "write"
 

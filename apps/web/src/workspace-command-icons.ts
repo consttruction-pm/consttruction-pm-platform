@@ -102,6 +102,13 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   // its own glyph; the rail menu button already draws this lock while the flag is set ("lock" vs
   // "settings" in workspace-toolbar-view.ts).
   "view.lock-all-toolbars": "lock",
+  // CB-64: View > Toolbars > Customize (Help pages.txt:2347-2348) opens the same dialog the rail button does, and
+  // that button draws this glyph whenever the toolbars are unlocked (workspace-toolbar-view.ts:162). The flyout
+  // parent draws the window glyph every other View fly-out uses for a group of surfaces, and its Reset row draws
+  // the restore glyph, because the icon census (workspace-desktop-shell.test.ts:1491) admits no glyphless row.
+  "view.toolbars": "workspace",
+  "view.toolbars-customize": "settings",
+  "view.reset-all-toolbars": "undo",
   "view.fields": "columns",
   "view.filters": "filter",
   "view.group-sort": "sort",
@@ -304,7 +311,9 @@ export function desktopMenuIcon(id: string): WorkspaceIconName | undefined {
   if (id.startsWith("window.")) {
     return WORKSPACE_WINDOW_ICONS[id.slice("window.".length) as WorkspaceMenuKey];
   }
-  if (id.startsWith("view.toolbar-") || id.startsWith("view.theme-")) {
+  // CB-64: the rail family rows are generated from the toolbar document, so they resolve structurally like the
+  // command-strip toggles beside them rather than through the exact map above.
+  if (id.startsWith("view.toolbar-") || id.startsWith("view.rail-toolbar-") || id.startsWith("view.theme-")) {
     return "workspace";
   }
   // File > Recent Projects rows are named after the projects themselves.

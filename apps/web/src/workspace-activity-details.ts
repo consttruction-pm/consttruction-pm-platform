@@ -54,6 +54,15 @@ import type { P6ActivityUdfValue } from "./p6-udf-http.js";
 import type { P6UdfEditorMetadata } from "./p6-field-editor.js";
 import { P6_FIELD_REGISTRY_VERSION } from "./p6-field-layout-foundation.js";
 import { listWorkspaceEntityComments } from "./workspace-comments.js";
+import {
+  createNotebookNote,
+  filterNotebookTopics,
+  loadNotebookNotes,
+  modifyNotebookNote,
+  removeNotebookNote,
+  type NotebookNoteRecord,
+} from "./workspace-notebook.js";
+import { loadDictionaries, type DictionaryEntry } from "./workspace-administration.js";
 import type {
   WorkspaceActivityRow,
   WorkspaceMenuKey,
@@ -357,6 +366,10 @@ export type ActivityDetailsData = {
   codes?: ActivityDetailsLoadState<ActivityCodeRow>;
   /** The dictionary itself; only read when the pane can offer an assignment. */
   codeDictionary?: ActivityDetailsLoadState<P6CodeDefinitionRecord>;
+  /** ADM-005b: the stored notebook entries of one activity (ch. 14 printed p. 67). */
+  notes?: ActivityDetailsLoadState<NotebookNoteRecord>;
+  /** ch. 12 printed p. 50: only the topics an administrator marked for activities. */
+  notebookTopics?: ActivityDetailsLoadState<DictionaryEntry>;
 };
 
 export type ActivityDetailsInput = {
@@ -891,6 +904,190 @@ function suspendResumeMarkup(
     ))}</p>`;
 }
 
+/**
+ * The Help codes this tab can hear back, said in the reader's language.
+ *
+ * The service refuses a notebook write with the question it failed - no such
+ * topic, a topic switched off, a topic that was never marked for this view, a
+ * row someone else edited - and printed p. 50 makes those three dictionary
+ * answers three different repairs in Admin Categories. A bypassed browser still
+ * gets a sentence, because the code arrives from the server either way.
+ */
+const NOTEBOOK_MESSAGES: Record<string, { en: string; fa: string }> = {
+  NOTEBOOK_TOPIC_NOT_FOUND: {
+    en: "That notebook topic is not defined. Add it in Admin > Categories > Notebook.",
+    fa: "این موضوع دفترچه تعریف نشده است. در «مدیریت > دسته‌ها > دفترچه» آن را بیفزایید.",
+  },
+  NOTEBOOK_TOPIC_NOT_ACTIVE: {
+    en: "That notebook topic is switched off, so no new entry may use it.",
+    fa: "این موضوع دفترچه غیرفعال است، پس مدخل تازه‌ای نمی‌تواند از آن استفاده کند.",
+  },
+  NOTEBOOK_TOPIC_NOT_IN_VIEW: {
+    en: "That notebook topic is not marked for the Activity view.",
+    fa: "این موضوع دفترچه برای نمای فعالیت علامت‌گذاری نشده است.",
+  },
+  NOTEBOOK_NOTE_NOT_FOUND: {
+    en: "That notebook entry is no longer in the project.",
+    fa: "این مدخل دفترچه دیگر در پروژه نیست.",
+  },
+  NOTEBOOK_NOTE_REVISION_CONFLICT: {
+    en: "Someone else changed this notebook entry. Reload the tab before editing it again.",
+    fa: "کسی دیگر این مدخل دفترچه را تغییر داده است. پیش از ویرایش دوباره، زبانه را بازخوانی کنید.",
+  },
+  NOTEBOOK_NOTE_LIMIT_REACHED: {
+    en: "This record has reached the number of notebook entries one request may hold.",
+    fa: "این رکورد به سقف مدخل‌های دفترچه برای هر درخواست رسیده است.",
+  },
+  INVALID_NOTEBOOK_BODY: {
+    en: "A notebook entry needs a description before it can be stored.",
+    fa: "یک مدخل دفترچه پیش از ذخیره شدن به توضیح نیاز دارد.",
+  },
+  INVALID_NOTEBOOK_ENTITY_KIND: {
+    en: "This kind of record has no notebook.",
+    fa: "این نوع رکورد دفترچه ندارد.",
+  },
+  ADMIN_PERMISSION_DENIED: {
+    en: "Your profile cannot write notebook entries on this project's records.",
+    fa: "نمای شما نمی‌تواند در رکوردهای این پروژه مدخل دفترچه بنویسد.",
+  },
+};
+
+function notebookFailureText(locale: string, code: string | null | undefined): string | null {
+  if (!code) return null;
+  const known = NOTEBOOK_MESSAGES[code];
+  return known ? t(locale, ...industrySayArgs(known.en, known.fa)) : code;
+}
+
+/**
+ * The Notebook tab, served from the project register (ADM-005b).
+ *
+ * G57535-02 ch. 14 printed p. 67 of 68 gives the tab its two columns - Notebook
+ * Topic and Description - and its Add/Modify/Delete gestures; ch. 12 printed
+ * p. 17 sets the topics up and printed p. 50 marks each one for the views it
+ * belongs to. The row body carries both markers printed p. 4 asks for: `data-website-text` on the
+ * stored read-only row, so the double-click gesture reaches a URL written in a colleague's note, and
+ * `data-website-field` on the same row while it is being edited, because the printed sentence covers
+ * "any text field in edit mode" and not only saved records (24735-24739, ADM-005c).
+ *
+ * Editing is a form over the whole grid, the same shape the UDF tab already uses:
+ * every row carries its stored revision, and only the rows whose text actually
+ * changed are sent. An emptied description is not a modification - printed
+ * p. 67 removes an entry with Delete rather than blanking it.
+ */
+function notebookTabMarkup(
+  input: ActivityDetailsInput,
+  activity: WorkspaceActivityRow | null,
+): string {
+  const locale = input.locale;
+  const notes = loadStateOf(input.data?.notes);
+  const topics = loadStateOf(input.data?.notebookTopics);
+  const editable = input.canWrite && Boolean(input.transport) && Boolean(input.state?.context) && Boolean(activity);
+  const offered = topics.records.map((entry) => entry.entryId);
+  const topicLabel = (code: string): string =>
+    topics.records.find((entry) => entry.entryId === code)?.label || code;
+  // A stored row whose topic has since been switched off, or unticked for this view, keeps its own
+  // option. Without it the select would show another topic as if it were stored, and Modify - which
+  // sends what the field says - would retag the entry on a click that looked like a save.
+  const rowOptions = (selected: string): string[] =>
+    (selected && !offered.includes(selected) ? [...offered, selected] : offered);
+  const topicSelect = (name: string, selected: string): string => {
+    const list = rowOptions(selected);
+    return `<select name="${esc(name)}" aria-label="${esc(t(locale, "Notebook Topic", "موضوع دفترچه"))}">${
+      list.length
+        ? list
+          .map((code) => `<option value="${esc(code)}"${code === selected ? " selected" : ""}>${esc(topicLabel(code))}</option>`)
+          .join("")
+        : `<option value="">${esc(t(locale, "No topic is marked for activities", "هیچ موضوعی برای فعالیت‌ها علامت‌گذاری نشده است"))}</option>`
+    }</select>`;
+  };
+  const rows = notes.records
+    .map((note) => `<tr data-notebook-row="${esc(note.noteId)}" data-notebook-revision="${note.revision}">
+      <td>${editable ? topicSelect(`topic:${note.noteId}`, note.topicCode) : esc(topicLabel(note.topicCode))}</td>
+      <td>${editable
+      ? `<input name="${esc(`body:${note.noteId}`)}" type="text" value="${esc(note.body)}" aria-label="${esc(t(locale, "Description", "توضیحات"))}" data-website-field>`
+      : `<span data-website-text>${esc(note.body)}</span>`}
+        <small>${esc(note.author)} · ${esc(note.createdAt)} · r${note.revision}${note.updatedAt ? ` · ${esc(t(locale, "edited", "ویرایش‌شده"))}` : ""}</small>
+        ${editable
+      ? `<button type="button" class="cp-detail-action" data-notebook-delete="${esc(note.noteId)}" data-notebook-revision="${note.revision}">${esc(t(locale, "Delete", "حذف"))}</button>`
+      : ""}</td>
+    </tr>`)
+    .join("");
+  const grid = `<div class="cp-detail-table-wrap"><table class="cp-detail-table"><thead><tr>
+      <th>${esc(t(locale, "Notebook Topic", "موضوع دفترچه"))}</th>
+      <th>${esc(t(locale, "Description", "توضیحات"))}</th>
+    </tr></thead><tbody>${rows || `<tr><td colspan="2" class="cp-detail-none">${esc(
+      notes.status === "loaded"
+        ? t(locale, "No notebook entries are stored for this activity.", "هیچ مدخل دفترچه‌ای برای این فعالیت ذخیره نشده است.")
+        : t(locale, "No entry is listed before the register answers.", "هیچ مدخلی پیش از پاسخ دفتر ثبت‌شده فهرست نمی‌شود."),
+    )}</td></tr>`}</tbody></table></div>`;
+  const browserLocal = input.state?.context && activity
+    ? listWorkspaceEntityComments({
+      projectId: input.state.context.project_id,
+      entityKind: "activity",
+      entityId: activity.id,
+    })
+    : [];
+  const addForm = offered.length
+    ? detailForm(locale, "notebook", t(locale, "Add", "افزودن"), [
+      { name: "topicCode", label: t(locale, "Notebook Topic", "موضوع دفترچه"), required: true, options: offered },
+      {
+        name: "body",
+        label: t(locale, "Description", "توضیحات"),
+        required: true,
+        wide: true,
+        placeholder: t(locale, "Note for this activity", "یادداشت این فعالیت"),
+      },
+    ])
+    : `<p class="cp-detail-hint">${esc(t(
+      locale,
+      "Admin > Categories > Notebook has no topic marked for the Activity view, so Add has nothing to offer. Printed p. 50 is where a topic is ticked for this view.",
+      "در «مدیریت > دسته‌ها > دفترچه» هیچ موضوعی برای نمای فعالیت علامت‌گذاری نشده است، افزودن چیزی برای پیشنهاد ندارد. صفحهٔ ۵۰ جایی است که یک موضوع برای این نما تیک می‌خورد.",
+    ))}</p>`;
+  return `${loadNotice(
+    locale,
+    notes,
+    t(locale, "Select an activity to read its notebook.", "برای خواندن دفترچه یک فعالیت را انتخاب کنید."),
+  ) ?? ""}
+    ${editable
+    ? `<form class="cp-detail-form" data-details-form="notebook-modify" novalidate>${grid}
+      <div class="cp-detail-form-actions">
+        <button type="submit" class="cp-detail-action">${esc(t(locale, "Modify", "ویرایش"))}</button>
+        <span class="cp-detail-form-message" data-details-form-message role="status"></span>
+      </div>
+    </form>`
+    : grid}
+    ${editable ? addForm : ""}
+    ${controlBar(locale, [
+      disabledControl(
+        locale,
+        t(locale, "Copy", "کپی"),
+        t(locale, "A selected notebook row is copied from the grid's own command.", "یک سطر انتخابی دفترچه از فرمان خودِ جدول کپی می‌شود."),
+      ),
+      disabledControl(
+        locale,
+        t(locale, "Print", "چاپ"),
+        t(locale, "No notebook topic is selected.", "هیچ موضوع دفترچه‌ای انتخاب نشده است."),
+      ),
+      reloadControl(locale, "notebook"),
+    ].join(""))}
+    <p class="cp-detail-hint">${esc(t(
+      locale,
+      "The rows above are project records: each carries the name that wrote it, a revision and an audit entry, and every colleague who opens this activity reads the same list. Notes added from the Comments rail stay in this browser only; they are listed underneath rather than mixed into the register.",
+      "سطرهای بالا رکورد پروژه‌اند: هر یک نام نویسنده، ویرایش و یک مدخل ممیزی را نگه می‌دارند و هر همکاری که این فعالیت را باز کند همان فهرست را می‌خواند. یادداشت‌های افزوده‌شده از نوار یادداشت‌ها فقط در همین مرورگر می‌مانند و به‌جای آمیختن با دفتر، در پایین فهرست می‌شوند.",
+    ))}</p>
+    ${browserLocal.length
+    ? `<h3>${esc(t(locale, "Browser-local notes", "یادداشت‌های محلی مرورگر"))}</h3><div class="cp-detail-notes">${browserLocal
+      .map(
+        (entry) => `<article class="cp-detail-note" data-detail-note="${esc(entry.id)}">
+          <header><strong>${esc(entry.author)}</strong><time datetime="${esc(entry.createdAt)}">${esc(entry.createdAt)}</time></header>
+          <p data-website-text>${esc(entry.body)}</p>
+          ${entry.parentId ? `<small>${esc(t(locale, "Reply", "پاسخ"))}</small>` : ""}
+        </article>`,
+      )
+      .join("")}</div>`
+    : ""}`;
+}
+
 function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput): string {
   const { locale, selectedActivityId, activities, relationships, projectName, dataDate, state } = input;
   const activity = activities.find((row) => row.id === selectedActivityId) ?? null;
@@ -1114,34 +1311,8 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
         "سطرها از فرهنگ واژگان کد پروژه و تخصیص‌های فعالیتی آن خوانده می‌شوند. ستون مقدار، value یا توضیح آن را طبق Edit > User Preferences > Application نمایش می‌دهد؛ خودِ کدها دادهٔ پروژه‌اند، نه یک فهرست نمایشی.",
       ))}</p>`;
     }
-    case "notebook": {
-      const notes = activity && state
-        ? listWorkspaceEntityComments({
-          projectId: state.context.project_id,
-          entityKind: "activity",
-          entityId: activity.id,
-        })
-        : [];
-      const cards = notes.map((note) => `<article class="cp-detail-note" data-detail-note="${esc(note.id)}">
-          <header><strong>${esc(note.author)}</strong><time datetime="${esc(note.createdAt)}">${esc(note.createdAt)}</time></header>
-          <p data-website-text>${esc(note.body)}</p>
-          ${note.parentId ? `<small>${esc(t(locale, "Reply", "پاسخ"))}</small>` : ""}
-        </article>`).join("");
-      return `${notes.length
-        ? `<div class="cp-detail-notes">${cards}</div>`
-        : gridTable(locale,
-          [t(locale, "Notebook Topic", "موضوع دفترچه"), t(locale, "Description", "توضیحات")],
-          [],
-          t(locale, "No browser-local notes have been recorded for this activity.", "هیچ یادداشت محلی برای این فعالیت ثبت نشده است."))}
-        ${controlBar(locale, [
-          disabledControl(locale, t(locale, "Modify", "ویرایش"), t(locale, "Browser-local notes are edited from the Comments rail.", "یادداشت‌های محلی از نوار یادداشت‌ها ویرایش می‌شوند.")),
-          disabledControl(locale, t(locale, "Copy", "کپی"), t(locale, "No notebook topic is selected.", "هیچ موضوع دفترچه‌ای انتخاب نشده است.")),
-          disabledControl(locale, t(locale, "Print", "چاپ"), t(locale, "No notebook topic is selected.", "هیچ موضوع دفترچه‌ای انتخاب نشده است.")),
-          disabledControl(locale, t(locale, "Add", "افزودن"), t(locale, "Add notes from the Comments rail so they are stored with the same browser-local contract.", "یادداشت‌ها را از نوار یادداشت‌ها اضافه کنید تا با همان قرارداد محلی مرورگر ذخیره شوند.")),
-          disabledControl(locale, t(locale, "Delete", "حذف"), t(locale, "No notebook topic is selected.", "هیچ موضوع دفترچه‌ای انتخاب نشده است.")),
-        ].join(""))}
-        <p class="cp-detail-hint">${esc(t(locale, "These notes are stored in this browser only. They are not project database records and are not presented as formal audit history.", "این یادداشت‌ها فقط در همین مرورگر ذخیره می‌شوند. آن‌ها رکورد پایگاه دادهٔ پروژه نیستند و به‌عنوان تاریخچه رسمی ممیزی ارائه نمی‌شوند."))}</p>`;
-    }
+    case "notebook":
+      return notebookTabMarkup(input, activity);
     case "steps": {
       const data = loadStateOf(input.data?.steps);
       const visible = new Set(readDetailColumnVisibility("steps"));
@@ -2046,7 +2217,7 @@ async function readDetailsData(input: ActivityDetailsInput, activityId: string):
   // row can carry a display code as well, so both are offered to the join.
   const row = input.activities.find((item) => item.id === activityId) ?? null;
   const codeOwners = [activityId, row?.code ?? ""].filter((id) => id.trim() !== "");
-  const [assignments, expenses, issues, risks, steps, udfs, udfValues, history, documents, constraints, codes, codeDictionary, suspendResume] = await Promise.all([
+  const [assignments, expenses, issues, risks, steps, udfs, udfValues, history, documents, constraints, codes, codeDictionary, suspendResume, notes, notebookTopics] = await Promise.all([
     loadAssignments(transport, context).then(resultState),
     loadExpenses(transport, context, { activityId }).then(resultState),
     loadIssues(transport, context).then(resultState),
@@ -2077,8 +2248,26 @@ async function readDetailsData(input: ActivityDetailsInput, activityId: string):
           ? { status: "loaded", records: [result.data], errorCode: null }
           : failedDetailsState(result.error.code),
     ),
+    // ch. 14 printed p. 3 keeps viewing a record on the read privilege, so the
+    // notebook is read for every role: a visitor sees the same entries a planner
+    // wrote, which is the whole point of ADM-005b storing them server-side.
+    loadNotebookNotes(transport, context, { entityKind: "activity", entityId: activityId }).then(resultState),
+    // The Add list is the dictionary filtered to what printed p. 50 marks for this
+    // view. It is an offer, never a decision - the service re-asks the checkbox on
+    // every write, so a topic switched off between the read and the click is still
+    // refused with its own code.
+    loadDictionaries(transport, context, { code: "notebook_topic", search: "" }).then(
+      (result): ActivityDetailsLoadState<DictionaryEntry> =>
+        result.ok
+          ? {
+            status: "loaded",
+            records: filterNotebookTopics(result.data.entries, "activity"),
+            errorCode: null,
+          }
+          : failedDetailsState(result.error.code),
+    ),
   ]);
-  return { assignments, expenses, issues, risks, steps, udfs, udfValues, history, documents, constraints, codes, codeDictionary, suspendResume };
+  return { assignments, expenses, issues, risks, steps, udfs, udfValues, history, documents, constraints, codes, codeDictionary, suspendResume, notes, notebookTopics };
 }
 
 function detailsDataKey(input: ActivityDetailsInput): string | null {
@@ -2387,6 +2576,46 @@ export function enhanceActivityDetails(
         await finish(failure);
         return;
       }
+      if (kind === "notebook") {
+        const saved = await createNotebookNote(transport, context, {
+          entityKind: "activity",
+          entityId: activityId,
+          topicCode: value("topicCode"),
+          body: value("body"),
+        });
+        await finish(saved.ok ? null : notebookFailureText(locale, saved.error.code));
+        return;
+      }
+      if (kind === "notebook-modify") {
+        const stored = input.data?.notes?.records ?? [];
+        let failure: string | null = null;
+        let changed = 0;
+        for (const note of stored) {
+          const topic = value(`topic:${note.noteId}`) || note.topicCode;
+          const body = value(`body:${note.noteId}`);
+          // A row left exactly as it was read is not a write, and an emptied
+          // description is not one either: p. 67 removes an entry, it does not
+          // blank it, so sending an empty body would only lose the text.
+          if (!body || (body === note.body && topic === note.topicCode)) continue;
+          changed += 1;
+          const saved = await modifyNotebookNote(transport, context, note.noteId, {
+            topicCode: topic,
+            body,
+            expectedRevision: note.revision,
+          });
+          if (!saved.ok) {
+            failure = notebookFailureText(locale, saved.error.code);
+            break;
+          }
+        }
+        if (!changed) {
+          message(form, t(locale, "No notebook row was changed.", "هیچ سطر دفترچه‌ای تغییر نکرده است."), null);
+          if (submit) submit.disabled = false;
+          return;
+        }
+        await finish(failure);
+        return;
+      }
       if (kind === "constraints") {
         const saved = await saveConstraint(transport, context, {
           constraintId: crypto.randomUUID(),
@@ -2568,6 +2797,35 @@ export function enhanceActivityDetails(
         detailsLoadedKey.set(host, key);
         void loadDetailsInto(host, key, activityId, true);
       }
+      return;
+    }
+
+    const removeNote = target.closest<HTMLButtonElement>("[data-notebook-delete]");
+    if (removeNote?.dataset.notebookDelete) {
+      const transport = input.transport;
+      const context = input.state?.context;
+      const activityId = input.selectedActivityId;
+      const key = detailsDataKey(input);
+      if (!transport || !context || !activityId || !key) return;
+      const revision = Number(removeNote.dataset.notebookRevision);
+      if (!Number.isSafeInteger(revision) || revision < 1) return;
+      removeNote.disabled = true;
+      void (async () => {
+        const result = await removeNotebookNote(
+          transport,
+          context,
+          removeNote.dataset.notebookDelete ?? "",
+          revision,
+        );
+        if (!result.ok) {
+          removeNote.disabled = false;
+          removeNote.textContent =
+            notebookFailureText(input.locale, result.error.code) ?? result.error.code;
+          return;
+        }
+        detailsDataCache.delete(key);
+        await loadDetailsInto(host, key, activityId, true);
+      })();
       return;
     }
 

@@ -1289,6 +1289,41 @@ def _initialize_earned_value_defaults(connection: Any) -> None:
             raise
 
 
+def _initialize_notebook_notes(connection: Any) -> None:
+    """Give a deployed database the table ch. 14 printed p. 67 of 68 reads and writes.
+
+    ADM-005b stores the notebook note itself instead of leaving it in one browser's
+    ``cubi:workspace-comments:v1``, and ``PostgresAdministrationStore.initialize``
+    creates the table beside the other administration rows - but a database that was
+    initialised before this unit has neither the table nor its index, and a recorded
+    step is never replayed. Additive and idempotent, the same shape as step 53 and
+    step 69: no existing row is read, rewritten or dropped.
+    """
+
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS project_administration_notebook_note (
+            tenant_id TEXT NOT NULL,
+            project_id TEXT NOT NULL,
+            note_id TEXT NOT NULL,
+            entity_kind TEXT NOT NULL,
+            entity_id TEXT NOT NULL,
+            topic_code TEXT NOT NULL,
+            body TEXT NOT NULL,
+            author TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            revision INTEGER NOT NULL,
+            updated_at TEXT NOT NULL DEFAULT '',
+            updated_by TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY (tenant_id, project_id, note_id)
+        )"""
+    )
+    connection.execute(
+        """CREATE INDEX IF NOT EXISTS admin_notebook_note_subject
+           ON project_administration_notebook_note
+              (tenant_id, project_id, entity_kind, entity_id, created_at)"""
+    )
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -2218,6 +2253,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "admin-earned-value-defaults",
         1,
         _initialize_earned_value_defaults,
+    ),
+    MigrationStep(
+        70,
+        "notebook-note-store",
+        1,
+        _initialize_notebook_notes,
     ),
 )
 

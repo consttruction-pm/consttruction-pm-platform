@@ -1,0 +1,52 @@
+The twelve files `apps/web/e2e/gantt-pan-zoom-v26.mjs` boots and reads, by blob, on the three heads this unit
+walked a witness against. A certificate carries across a head change on byte identity of this set and on
+nothing else; one moved entry costs a re-run.
+
+  4d3a6ec87  run 51232078813 - green, voided by #2748
+  e9cefc7e3  run 51241004036 - green, voided by #2747
+  e1fb45190  run 51251704818 - the certificate, and the head the twelve blobs below are read from.
+             The booking commits that follow it move documentation only, and the branch was rebased four times
+             more, onto #2754, #2755, #2753 and #2757: all twelve blobs below came back identical on the rebased
+             head, so the walked read set is the read set this row lands on. `apps/web`'s whole tree does differ
+             from the walked head: this branch's went `bf7bc28f` -> `04e8a440` -> `972fec34` over those rebases and
+             `main`'s went `42c5aa7d` -> `9eb7c758` -> `76dd579a` over the same two PRs, every step of it #2754's
+             and #2753's files, none of which this harness boots or reads. A tree hash is not the certificate.
+
+file                                  4d3a6ec87 e9cefc7e3 e1fb45190   what moved it
+apps/web/e2e/gantt-pan-zoom-v26.mjs   5adc38b2  5adc38b2  5adc38b2    this unit's harness; same blob on every walk
+apps/web/src/workspace-view.ts        e3926ecf  e3926ecf  e3926ecf    same blob on all three walks
+apps/web/src/workspace-gantt.ts       49632086  49632086  49632086    same blob on all three walks
+apps/web/src/workspace-model.ts       99f18a62  99f18a62  99f18a62    same blob on all three walks
+apps/web/src/main.ts                  bad4706d  1b2dbd68  ccb76fa0    the entry that moved twice: #2748 took main's copy `cde52cea` -> `1865d178`, #2747 took it `1865d178` -> `c6654d89`, and this unit's axis wiring rides on top (`bad4706d` -> `1b2dbd68` -> `ccb76fa0`)
+apps/web/styles.css                   fa668aa6  fa668aa6  fa668aa6    same blob on all three walks
+apps/web/public/styles.css            fa668aa6  fa668aa6  fa668aa6    same blob on all three walks
+apps/web/src/workspace-gantt.test.ts  494e9c39  494e9c39  494e9c39    same blob on all three walks
+apps/web/src/workspace-model.test.ts  6cca2216  6cca2216  6cca2216    same blob on all three walks
+apps/web/src/workspace-view.test.ts   dde9518c  dde9518c  dde9518c    same blob on all three walks
+apps/web/e2e/witness-boot.mjs         5de3d3f5  5de3d3f5  5de3d3f5    line 5's shared boot helper, unedited by this unit
+apps/web/e2e/preview-e2e.mjs          ee8aa220  ee8aa220  ee8aa220    line 5's shared preview helper, unedited by this unit
+
+Eight heads moved under this unit and each is separated by the same measurement, not by judgement.
+
+  #2744 (`e166b8023`)  touched none of the twelve - the first green carried.
+  #2748 (`7adb541d4`)  moved `apps/web/src/main.ts` - the first green was voided, run 51241004036 walked again.
+  #2752 (`fd93e3ffd`)  `git diff --name-only 7adb541d4..fd93e3ffd -- apps/web/` is empty - the second green carried.
+  #2747 (`714a139ea`)  moved `apps/web/src/main.ts` again - the second green was voided, run 51251704818 walked again.
+  #2754 (`7ae4ad628`)  added `apps/web/e2e/users-edit-save-v26.mjs` and edited `apps/web/e2e/harness-selectors.test.mjs`,
+                     neither of them in this set - the certificate carried, and no fourth walk was dispatched.
+  #2755 (`14fc0095b`)  documentation under `docs/qa/` only, nothing under `apps/web/` - carried on the same test.
+  #2753 (`4fd098b8d`)  added `apps/web/src/workspace-notebook.ts`, `workspace-activity-details.ts` and their tests -
+                     none of them in this set - carried.
+  #2757 (`073fad7ce`)  a `docs/deploy/` booking with nothing under `apps/web/` - carried.
+
+`main.ts` is the only entry of the twelve that ever moved, and both voids trace to it: the harness boots the
+app through it, so a base change there is a different tree under the same gestures. The other eleven carried
+the same blob across all three walks. Run 51251704818 also lands the whole read set byte-identical on the
+landing tree by construction: after the last rebase the merge base is `073fad7ce`, so the squash commit's tree is
+this head's tree and the twelve blobs land in the e1fb45190 column. If `main` advanced once more before the squash,
+the sentence changes to a test rather than a proof, and the test is the same eight times: the read-back below.
+
+Landing check, run against the merge commit after the squash:
+  for f in <the twelve paths above>; do git rev-parse <landing>:$f; done
+must return the e1fb45190 column byte for byte; the reading is reported with the unit and is not written
+here before it exists.
