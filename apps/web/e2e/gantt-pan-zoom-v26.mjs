@@ -809,7 +809,8 @@ async function main() {
       assert(wrongCursor.length === 0, `the major-unit row lost its dragging cursor in RTL: ${before.panRows.map((row) => `${row.unit}:${row.cursor}`).join(", ")}`);
       const drag = await dragAxis(page, "[data-gantt-axis-pan]", 200);
       const after = await readBoard(page);
-      const expectedDays = Math.round((200 / drag.width) * before.windowDays);
+      const expectedDays = -Math.round((drag.travelled / drag.width) * before.windowDays);
+      logLines.push(`rtl right drag: row ${drag.width}px, travelled ${drag.travelled}px over ${before.windowDays} days, expected ${signed(expectedDays)} days`);
       assert(after.panDays < 0, `in RTL a rightward drag did not go back in time (pan ${after.panDays})`);
       assert(after.panDays === expectedDays, `in RTL the window moved ${after.panDays} days, the drag measures ${expectedDays}`);
       assert(after.tickDates.every((date, index) => dayDelta(before.tickDates[index] ?? date, date) === after.panDays), "in RTL some printed dates did not move with the window");
