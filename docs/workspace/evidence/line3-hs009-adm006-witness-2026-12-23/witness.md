@@ -62,10 +62,12 @@ every judged array empty, and the process now returns instead of holding the por
 
 | Instrument | Before | After |
 |---|---|---|
-| register data rows (census convention) | 123 | 124 |
+| register data rows (census convention) | 124 | 125 |
 | `UNREGISTERED_BASELINE` | 12 | 11 |
 | `UNWITNESSABLE_BASELINE` | 3 | 2 |
 | `CI_CERTIFIABLE` | 21 | 22 |
+
+Row counts are read from the rebased tree: `e166b8023` (row 93, `users-profile-assign-v26`) landed on main between the first stamp and this rebase, so this unit's own movement is 124 -> 125 rows, and the four baseline numbers above were re-read after the rebase rather than carried across it (`UNREGISTERED_BASELINE` 11, `UNWITNESSABLE_BASELINE` 2, `CI_CERTIFIABLE` 22, all unchanged by that commit).
 
 Gates on the rebased byte: `node --test apps/web/e2e/witness-boot.test.mjs` 12/12 with the teardown-to-stamp window at
 1946 (limit 2000); `pytest tests/test_witness_ci_boot_contract.py tests/test_e2e_harness_register_census.py -q`
