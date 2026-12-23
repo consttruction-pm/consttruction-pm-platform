@@ -10,6 +10,7 @@ import {
   type ToolbarContext,
 } from "./workspace-toolbar-registry.js";
 import {
+  buttonDisplayStyle,
   createCustomFamily,
   deleteCustomFamily,
   familiesForRail,
@@ -20,13 +21,15 @@ import {
   renameButton,
   renameCustomFamily,
   resetAllToolbars,
+  resetButton,
   resetFamily,
+  setButtonStyle,
   setButtonVisible,
   setFamilyRail,
-  setFamilyStyle,
   setFamilyVisible,
   setToolbarsLocked,
   toggleSeparator,
+  type ToolbarButtonState,
   type ToolbarFamilyState,
   type ToolbarIconStyle,
   type ToolbarRail,
@@ -92,6 +95,7 @@ function targetAttributes(command: ToolbarCommandDefinition, disabled: boolean):
 
 function renderButton(
   family: ToolbarFamilyState,
+  button: ToolbarButtonState,
   command: ToolbarCommandDefinition,
   session: ToolbarRailSession,
 ): string {
@@ -102,17 +106,30 @@ function renderButton(
   const title = disabled && reason
     ? tr(session, reason.en, reason.fa)
     : tr(session, command.tooltip.en, command.tooltip.fa);
-  const icon = family.style === "text" ? "" : workspaceIcon(command.icon);
-  const text = family.style === "icon" ? "" : `<span class="cp-tool-label">${escapeHtml(label)}</span>`;
+  // CB-63: Help's icon menu styles the selected icon (pages.txt:2506-2510), so the paint reads the
+  // icon's own style and falls back to the toolbar's default only when the icon never chose one.
+  const style = buttonDisplayStyle(family, button);
+  const icon = style === "text" ? "" : workspaceIcon(command.icon);
+  const text = style === "icon" ? "" : `<span class="cp-tool-label">${escapeHtml(label)}</span>`;
   // CB-61: Help pages.txt:2453-2455 says locking toolbars removes the move affordances from
   // each toolbar, so a locked rail renders its buttons without a grip; the drag guards below
   // already refuse the gesture, and this keeps the DOM honest about it. The note sits above the
   // return rather than inside the template literal, where it would ship as button text.
-  return `<button type="button" class="cp-tool-btn cp-rail-button${active ? " is-active" : ""}${family.style !== "icon" ? " has-text" : ""}" data-tool-rail-button data-tool-family-id="${escapeHtml(family.id)}" data-tool-command-id="${escapeHtml(command.id)}" data-tool-style="${family.style}"${targetAttributes(command, disabled)} title="${escapeHtml(title)}" aria-label="${escapeHtml(label)}" aria-describedby="cp-tool-reason-${escapeHtml(family.id)}-${escapeHtml(command.id)}"${active ? ' aria-pressed="true"' : ""}${disabled ? ' aria-disabled="true" data-tool-disabled="true"' : ""}>
+  return `<button type="button" class="cp-tool-btn cp-rail-button${active ? " is-active" : ""}${style !== "icon" ? " has-text" : ""}" data-tool-rail-button data-tool-family-id="${escapeHtml(family.id)}" data-tool-command-id="${escapeHtml(command.id)}" data-tool-style="${style}"${targetAttributes(command, disabled)} title="${escapeHtml(title)}" aria-label="${escapeHtml(label)}" aria-describedby="cp-tool-reason-${escapeHtml(family.id)}-${escapeHtml(command.id)}"${active ? ' aria-pressed="true"' : ""}${disabled ? ' aria-disabled="true" data-tool-disabled="true"' : ""}>
     ${session.config.locked ? "" : `<span class="cp-tool-grip" data-tool-grip aria-hidden="true">${workspaceIcon("grip")}</span>`}
     ${icon}${text}
     ${disabled && reason ? `<span class="cp-tool-reason" id="cp-tool-reason-${escapeHtml(family.id)}-${escapeHtml(command.id)}" hidden>${escapeHtml(tr(session, reason.en, reason.fa))}</span>` : ""}
   </button>`;
+}
+
+/**
+ * CB-63: a toolbar shows its name and takes the wide rail width as soon as any icon it carries
+ * paints text - whether because the toolbar default says so or because one icon chose its own
+ * style (pages.txt:2506-2510). Before the per-icon style existed, family.style was the only source.
+ */
+function familyShowsText(family: ToolbarFamilyState): boolean {
+  return family.style !== "icon"
+    || family.buttons.some((button) => button.visible && button.style !== undefined && button.style !== "icon");
 }
 
 function renderFamily(
@@ -129,12 +146,12 @@ function renderFamily(
     const separator = family.separators.includes(button.id)
       ? '<span class="cp-tool-separator" role="separator" aria-orientation="vertical"></span>'
       : "";
-    return `${separator}${renderButton(family, command, session)}`;
+    return `${separator}${renderButton(family, button, command, session)}`;
   }).join("");
   const addRemove = tr(session, "Add or Remove Buttons", "افزودن یا حذف دکمه‌ها");
   const moveName = tr(session, `Move ${name}`, `جابه‌جایی ${name}`);
   const horizontal = rail === "floating";
-  const showName = horizontal || family.style !== "icon";
+  const showName = horizontal || familyShowsText(family);
   return `<div class="cp-tool-family${horizontal ? " is-horizontal" : ""}${custom ? " is-custom" : ""}" data-tool-family="${escapeHtml(family.id)}" data-tool-family-rail="${escapeHtml(family.rail)}"${custom ? ' data-tool-custom="true"' : ""} role="group" aria-label="${escapeHtml(name)}" title="${escapeHtml(name)}">
     <div class="cp-tool-family-head">
       ${session.config.locked ? "" : `<button type="button" class="cp-tool-family-handle" data-tool-family-handle title="${escapeHtml(moveName)}" aria-label="${escapeHtml(moveName)}">${workspaceIcon("grip")}</button>`}
@@ -195,8 +212,8 @@ export function renderToolbarRails(container: HTMLElement, session: ToolbarRailS
     right,
     floating,
     hasFloating: floatingFamilies.length > 0,
-    leftWide: visibleFamilies(session, "left").some((family) => family.style !== "icon"),
-    rightWide: visibleFamilies(session, "right").some((family) => family.style !== "icon"),
+    leftWide: visibleFamilies(session, "left").some(familyShowsText),
+    rightWide: visibleFamilies(session, "right").some(familyShowsText),
   };
 }
 
@@ -398,8 +415,12 @@ function buttonContent(
 ): string {
   const label = buttonLabel(family, command, session);
   const index = family.buttons.findIndex((button) => button.id === command.id);
+  const button = family.buttons.find((item) => item.id === command.id);
   const isCustom = Boolean(family.custom);
-  const currentLabel = family.buttons.find((button) => button.id === command.id)?.label ?? "";
+  const currentLabel = button?.label ?? "";
+  // CB-63: the menu reports the style the selected icon actually paints with - its own override when
+  // it has one, the toolbar default otherwise (pages.txt:2506-2510).
+  const styleNow = button ? buttonDisplayStyle(family, button) : family.style;
   const actions = command.actions ?? ["move", "hide", "rename", "style", "group", "reset"];
   const parts: string[] = [`${menuHeading(`${label} — ${familyName(family, session)}`)}`];
   if (actions.includes("move")) {
@@ -445,7 +466,12 @@ function buttonContent(
         : style === "text"
           ? tr(session, "Text Only", "فقط متن")
           : tr(session, "Image and Text", "نماد و متن");
-      parts.push(menuItem(labelStyle, "style-family", { key: `style:${style}`, checked: family.style === style, dataset: { "tool-family": family.id, "tool-style": style } }));
+      // CB-63 keeps the DOM action id `style-family` - the context-menu matrix
+      // (docs/qa/CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.md:167-169, ENG-CTX-116..118) and
+      // docs/qa/tools/v26-help-parity-audit/probe-v2.mjs:1457 select these rows by that id, and only
+      // line 3's local probe can regenerate them. What changed is the effect: the row writes the
+      // selected icon (pages.txt:2506-2510), and `data-tool-menu-scope` says so in the DOM.
+      parts.push(menuItem(labelStyle, "style-family", { key: `style:${style}`, checked: styleNow === style, dataset: { "tool-family": family.id, "tool-command": command.id, "tool-style": style, "tool-menu-scope": "button" } }));
     }
   }
   if (actions.includes("group")) {
@@ -704,7 +730,9 @@ function handleMenuAction(action: string, dataset: DOMStringMap, focusKey?: stri
       return;
     }
     case "style-family":
-      applyConfig(state.container, setFamilyStyle(session.config, familyId, (dataset.toolStyle as ToolbarIconStyle) ?? "icon"));
+      // CB-63: the icon menu's style rows style the selected icon, not the toolbar
+      // (pages.txt:2506-2510); see the comment at :469-473 for why the action id kept its old name.
+      applyConfig(state.container, setButtonStyle(session.config, familyId, commandId, (dataset.toolStyle as ToolbarIconStyle) ?? "icon"));
       keepFocus(`style:${dataset.toolStyle}`);
       renderMenu();
       return;
@@ -714,7 +742,10 @@ function handleMenuAction(action: string, dataset: DOMStringMap, focusKey?: stri
       renderMenu();
       return;
     case "reset-rename":
-      applyConfig(state.container, renameButton(session.config, familyId, commandId, null));
+      // CB-63: "To reset the selected icon to its default settings, choose Reset" (pages.txt:2517).
+      // The row restores everything Help's menu can change on that icon - name, style, group and
+      // whether it is displayed - through resetButton, and leaves the rest of the toolbar alone.
+      applyConfig(state.container, resetButton(session.config, familyId, commandId));
       keepFocus("rename-reset");
       renderMenu();
       return;

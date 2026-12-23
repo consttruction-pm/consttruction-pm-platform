@@ -993,6 +993,16 @@ and `scenario-register-row-sync.mjs` rewrote the `toolbar-rails-v26` register ro
 downloaded artifact alone, with the seven `CB53_SYNC_CONTROL` falsifications refused first and the thirty ledger
 attestations naming this run beside the one that scored the branch head.
 
+
+#2755 is the follow-up that pinned CB-64's certificate to the tip it actually landed on, and its own
+landing was measured the same way: squash `14fc0095b` has the single parent `7ae4ad628`,
+`git merge-tree --write-tree 7ae4ad628 5b9b008e8a` returns `f0543bb8978f9ea002de840553df6c5f1b14f610`, which
+is that commit's tree, and the landed diff is exactly the three paths the branch shipped. Two of them are
+blob-identical to head `5b9b008e8a` - this journal and `help-topic-verdicts.tsv`. The third is
+`docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`, which landed as a one-row union: line 4's
+`users-edit-save-v26` row (run 51246699730) came in through `7ae4ad628` while #2755 was open, so the
+squash carries that row beside the `toolbar-rails-v26` row this unit re-synced. Nothing else in the
+register moved, which is what the row-level comparison above measures rather than a line count.
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
@@ -1020,6 +1030,7 @@ moved main under it, so they are collected here against the tree they were last 
 | #2743 | WB-03 | `bdfd9a1b4` | `ece5bb0e1` (squash) | `548a2cd99` | `0e3a33f2a694` = `ece5bb0e1^{tree}` = `merge-tree 548a2cd99 bdfd9a1b4` | 3/3 |
 | #2745 | WB-03b | `a264c454f` | `0e17d180f` (squash) | `e91a22e3d` | `c067045beab8` = `0e17d180f^{tree}` = `merge-tree e91a22e3d a264c454f` | 3/3 |
 | #2747 | CB-64 | `9ea119060` | `714a139ea` (squash) | `fd93e3ffd` | `1939f3d28b` = `714a139ea^{tree}` = `merge-tree fd93e3ffd 9ea119060` | 13/13 |
+| #2755 | CB-64's certificate re-pin | `5b9b008e8` | `14fc0095b` (squash) | `7ae4ad628` | `f0543bb8978f` = `14fc0095b^{tree}` = `merge-tree 7ae4ad628 5b9b008e8` | 3/3 |
 
 CB-61's and WB-02's rows were measured on the landed history after their merges, the way WS-009's was. CB-61: squash
 `3567f156d` has the single parent `945c9f15a`, `git merge-tree --write-tree 945c9f15a 6b0a898e4` returns
