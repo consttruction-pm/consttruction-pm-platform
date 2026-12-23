@@ -304,6 +304,30 @@ async function press(page, action) {
   await sleep(900);
 }
 
+/**
+ * Click a button whose effect is a response, then wait for the response to be painted.
+ *
+ * CB-66 (CI run 51319868914 on `4a37680e4`): scenarios 01-05 passed there and 06 died on
+ * `the apply button is missing or disabled`, with zero apiFailures - so nothing was refused. The walk had
+ * already posted its revert preview (the artifact's fourth write) and never looked at the answer: `press`
+ * waits a fixed 900 ms after the click, and Replace All is only enabled once `session.preview` exists
+ * (apps/web/src/workspace-replace.ts:325), which the awaited POST fills in when it lands. Locally the
+ * same code won that race; on the runner the response arrived after the sleep expired. An assertion that
+ * reads a fixed sleep as a verdict is exactly the shape this line's boot instrument was written against, so
+ * the settle is now explicit: wait for the region the response renders, and go red by name if it never comes.
+ */
+async function pressPreview(page) {
+  await press(page, "preview");
+  await page.waitFor(`Boolean(document.querySelector(${JSON.stringify(`${DIALOG} [data-replace-matched]`)}))`,
+    "the preview counts", 20000);
+}
+
+async function pressApply(page) {
+  await press(page, "apply");
+  await page.waitFor(`Boolean(document.querySelector(${JSON.stringify(`${DIALOG} [data-replace-applied]`)}))`,
+    "the apply report", 20000);
+}
+
 async function apiGet(page, path) {
   return page.evaluate(`(async () => {
     const response = await fetch(${JSON.stringify(path)}, { credentials: "same-origin" });
@@ -484,7 +508,7 @@ async function main() {
 
     await scenario("04", "Preview is the engine's preview, not a client-side guess", async () => {
       await fillReplace(page, { find: needle, replace: `${needle}-preview`, fields: ["name"] });
-      await press(page, "preview");
+      await pressPreview(page);
       const state = await dialogState(page);
       assert(state.matched !== null, `no matched count rendered: ${JSON.stringify(state)}`);
       assert(Number(state.matched) >= 1, `the preview matched ${state.matched} rows`);
@@ -517,10 +541,10 @@ async function main() {
       const token = original.split(/\s+/u).find((part) => part.length > 2) ?? original;
       const marked = `${token}-cb23`;
       await fillReplace(page, { find: token, replace: marked, fields: ["name"] });
-      await press(page, "preview");
+      await pressPreview(page);
       const previewed = await dialogState(page);
       assert(Number(previewed.changed) >= 1, `preview promised ${previewed.changed} changes`);
-      await press(page, "apply");
+      await pressApply(page);
       const applied = await dialogState(page);
       assert(applied.applied !== null, `Replace All reported nothing: ${JSON.stringify(applied)}`);
       assert(Number(applied.applied) >= 1, `the run affected ${applied.applied} rows`);
@@ -538,8 +562,8 @@ async function main() {
       // Restore the database to the state the other lines' witnesses expect.
       await openDialog(page);
       await fillReplace(page, { find: marked, replace: token, fields: ["name"] });
-      await press(page, "preview");
-      await press(page, "apply");
+      await pressPreview(page);
+      await pressApply(page);
       await closeDialog(page);
       const revertedRows = await gridShowsSettled(page, marked, 0);
       assert(revertedRows === 0, `${revertedRows} rows still hold ${marked} after the revert`);
@@ -567,7 +591,7 @@ async function main() {
       assert(state.dir === "rtl", `direction is ${state.dir}`);
       assert(/جایگزینی/.test(state.title + state.labels.join(" ")), `labels are ${state.labels.join(", ")}`);
       assert(state.overflow <= 1, `the dialog overflows by ${state.overflow}px`);
-      await press(page, "preview");
+      await pressPreview(page);
       const previewed = await dialogState(page);
       assert(previewed.matched !== null, "the preview lost its counts in Persian");
       await capture(page, "08-edit-replace-fa-rtl");
