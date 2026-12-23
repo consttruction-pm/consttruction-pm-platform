@@ -28,7 +28,7 @@
  * Measured facts this harness depends on (read or probed on the tree it runs on):
  *   - a fresh preview seeds no preferences row at all: `open_preview_runtime` runs only
  *     `administration.initialize()`, so GET on the reserved key answers `scope: "defaults"` at revision 0,
- *     and GET on the project key answers the same tier (D:/Temp/adm004n/view_currency_probe.py, 2026-12-23).
+ *     and GET on the project key answers the same tier (`view_currency_probe.py` in docs/workspace/evidence/adm004n-app-wide-window-2026-12-23, 2026-12-23).
  *   - the reserved route refuses `view_currency` and accepts every other dialog key: the dialog's own body
  *     shape answered 400 ADMIN_APPLICATION_VIEW_CURRENCY_UNSUPPORTED, the same body without that key answered
  *     200 and moved the row 0 -> 1, and the project route accepted the identical body at 200. The client
@@ -47,7 +47,7 @@
  *     menu on `canAdministerProject(roles)` (apps/web/src/workspace-desktop-shell.ts:2012-2016), while the
  *     route spends `global.edit_admin_preferences`
  *     (src/construction_pm/administration_api.py:96, enforced at :2041-2070). Measured over the six preview
- *     personas (D:/Temp/adm004n/persona_probe.py): `viewer` gets menu=false, read=200 with a tier, and
+ *     personas (`persona_probe.py` in docs/workspace/evidence/adm004n-app-wide-window-2026-12-23): `viewer` gets menu=false, read=200 with a tier, and
  *     write=403 ADMIN_PERMISSION_DENIED - the only combination that shows both printed halves in one session.
  *   - saving either row runs `onPreferencesSaved`, which re-renders the workspace and remounts this window
  *     (apps/web/src/main.ts:8204-8251) with the tab the administrator was on handed back as `initialTab`, if
@@ -396,7 +396,7 @@ async function applicationPut(page, changes, expectedRevision) {
 /**
  * Submit whichever preferences form is showing and return the notices the dialog painted.
  *
- * Measured on this family (ADM-004d, D:\\Temp\\row84\\cs-1.log, re-used by ADM-004l): a successful save runs
+ * Measured on this family (ADM-004d, re-used by ADM-004l; the transcript that first run filed was a scratch file and is not in the tree, so the shape is re-measured here by `count_marks.py`): a successful save runs
  * `onPreferencesSaved`, which rebuilds the window, so the confirmation line exists only in the nodes the
  * observer saw. Waiting on the node after the submit races the remount and loses.
  */
