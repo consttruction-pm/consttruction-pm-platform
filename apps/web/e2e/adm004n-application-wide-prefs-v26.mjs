@@ -409,7 +409,7 @@ async function applicationPut(page, changes, expectedRevision) {
 /**
  * Submit whichever preferences form is showing and return the notices the dialog painted.
  *
- * Measured on this family (ADM-004d, re-used by ADM-004l; the transcript that first run filed was a scratch file and is not in the tree, so the shape is re-measured here by `count_marks.py`): a successful save runs
+ * Measured on this family (ADM-004d, re-used by ADM-004l; the transcript that first run filed was a scratch file and is not in the tree, so the shape is re-measured by the tally this harness files, which `read_marks.py` in the evidence directory prints out of the artifact): a successful save runs
  * `onPreferencesSaved`, which rebuilds the window, so the confirmation line exists only in the nodes the
  * observer saw. Waiting on the node after the submit races the remount and loses.
  */
