@@ -4,6 +4,10 @@ import {
   accountPasswordPanelMarkup,
   bindAccountPasswordPanel,
 } from "./account-password.js";
+import {
+  identityEnvironmentsSection,
+  probeIdentityDocument,
+} from "./identity-environments.js";
 
 /**
  * Personal Workbench — the signed-in entry surface that sits between the
@@ -879,7 +883,13 @@ export async function mountPersonalWorkbench(container: HTMLElement, requestedLo
 
   const projectsResult = await sessionApi.listProjects();
   const projects: ProjectSummary[] = projectsResult.ok ? projectsResult.data.projects : [];
-  const [enterpriseOk, adminOk] = await Promise.all([probeEnterprise(), probeAdmin()]);
+  // The identity document is probed beside the two existing entitlements: the
+  // section below never assumes the environments are deployed on this origin.
+  const [enterpriseOk, adminOk, identityOk] = await Promise.all([
+    probeEnterprise(),
+    probeAdmin(),
+    probeIdentityDocument(),
+  ]);
   const environments = resolveEnvironments({ projectsOk: projectsResult.ok && (projects.length > 0 || adminOk === "granted"), enterpriseOk, adminOk });
 
   const environmentSection = element("section", "cp-wb-environments");
@@ -941,6 +951,22 @@ export async function mountPersonalWorkbench(container: HTMLElement, requestedLo
   }
   environmentSection.append(grid);
   shell.append(environmentSection);
+
+  // The visual-identity environments are a separate session-gated document
+  // family (/identity). They are offered here as destinations only: Engineering
+  // keeps the cards above, its own shell and its own stylesheet, and this
+  // section adds no rule to it.
+  shell.append(
+    identityEnvironmentsSection(
+      locale,
+      {
+        documentOk: identityOk,
+        projectsOk: projectsResult.ok && projects.length > 0,
+        enterpriseOk,
+      },
+      projects[0]?.project_id,
+    ),
+  );
 
   const projectSection = element("section", "cp-wb-projects");
   projectSection.append(element("h2", "", copy.projects));

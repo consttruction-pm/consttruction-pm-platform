@@ -1168,25 +1168,38 @@ async function runEnterpriseJourney(page, baseUrl) {
   await page.waitForSelector(".cp-wb-card-enterprise", "Personal Workbench environment cards");
 
   const workbench = await page.evaluate(`(() => {
+    // The product environment census is scoped to the environment section. The
+    // visual-identity section reuses the same card classes by design — it needs no
+    // new stylesheet rule — so a document-wide census would count five design
+    // destinations as product environments.
+    const products = document.querySelector(".cp-wb-environments");
+    const identity = document.querySelector(".cp-wb-identity-envs");
     const enterprise = document.querySelector(".cp-wb-card-enterprise a.cp-wb-button");
     const engineering = document.querySelector(".cp-wb-card-engineering a.cp-wb-button");
     return {
       identity: document.querySelector(".cp-wb-identity dd")?.textContent ?? "",
-      cards: document.querySelectorAll(".cp-wb-card").length,
-      environment_ids: Array.from(document.querySelectorAll(".cp-wb-card")).map((card) =>
+      cards: products ? products.querySelectorAll(".cp-wb-card").length : 0,
+      environment_ids: Array.from(products?.querySelectorAll(".cp-wb-card") ?? []).map((card) =>
         card.className.replace("cp-wb-card cp-wb-card-", ""),
       ),
       enterprise_href: enterprise?.getAttribute("href") ?? null,
       engineering_href: engineering?.getAttribute("href") ?? null,
       projects: Array.from(document.querySelectorAll(".cp-wb-project-list a")).map((a) => a.getAttribute("href")),
       task_link: document.querySelector(".cp-wb-tasks a")?.getAttribute("href") ?? null,
-      restricted: document.querySelectorAll(".cp-wb-restricted").length,
-      restricted_in: Array.from(document.querySelectorAll(".cp-wb-restricted")).map(
+      restricted: products ? products.querySelectorAll(".cp-wb-restricted").length : 0,
+      restricted_in: Array.from(products?.querySelectorAll(".cp-wb-restricted") ?? []).map(
         (note) => (note.closest(".cp-wb-card")?.className ?? "").replace("cp-wb-card cp-wb-card-", ""),
       ),
       admin_open: Boolean(document.querySelector(".cp-wb-card-admin a.cp-wb-button")),
       admin_retry: Boolean(document.querySelector(".cp-wb-card-admin button.cp-wb-button")),
       admin_note: document.querySelector(".cp-wb-card-admin .cp-wb-restricted")?.textContent ?? "",
+      identity_present: Boolean(identity),
+      identity_cards: Array.from(identity?.querySelectorAll(".cp-wb-card") ?? []).map((card) => ({
+        id: card.className.replace("cp-wb-card cp-wb-card-identity-", ""),
+        href: card.querySelector("a.cp-wb-button")?.getAttribute("href") ?? null,
+        note: card.querySelector(":scope > p:not(.cp-wb-restricted):not(.cp-wb-empty)")?.textContent.trim() ?? "",
+        blocked: card.querySelector(".cp-wb-restricted")?.textContent.trim() ?? "",
+      })),
     };
   })()`);
   assert(workbench.identity.includes("preview-enterprise"), "the workbench must show the signed-in identity: " + workbench.identity);
@@ -1236,6 +1249,47 @@ async function runEnterpriseJourney(page, baseUrl) {
     "the preview admin probe must report the capability gap, never an owner denial: " + JSON.stringify(adminProbe),
   );
   ADMIN_NOT_MOUNTED_OBSERVED += 1;
+
+  // The visual-identity section is a destination list, not a second set of product
+  // environments: it offers the five designed shells under /identity, it carries
+  // the selected project, and none of its controls opens the Engineering document.
+  assert(
+    workbench.identity_present,
+    "the Personal Workbench must offer the identity environments as its own section",
+  );
+  assert(
+    JSON.stringify(workbench.identity_cards.map((card) => card.id)) ===
+      JSON.stringify(["workbench", "enterprise", "scenario", "reports", "assistant"]),
+    "the identity section must offer the five designed environments in order: " +
+      JSON.stringify(workbench.identity_cards.map((card) => card.id)),
+  );
+  assert(
+    workbench.identity_cards.some((card) => card.href),
+    "a session that holds the identity document must be able to open it from the workbench: " +
+      JSON.stringify(workbench.identity_cards),
+  );
+  assert(
+    workbench.identity_cards.every(
+      (card) => card.href === null || card.href.startsWith("/identity/"),
+    ),
+    "every identity control must open the /identity document, nothing else: " +
+      JSON.stringify(workbench.identity_cards.map((card) => card.href)),
+  );
+  assert(
+    workbench.identity_cards.every(
+      (card) => card.href === null || !/^\/app(\?|\/|$)/.test(card.href),
+    ),
+    "the identity section must never route a control into the Engineering workspace: " +
+      JSON.stringify(workbench.identity_cards.map((card) => card.href)),
+  );
+  assert(
+    workbench.identity_cards.every((card) =>
+      card.href ? card.note.length > 0 : card.blocked.length > 0,
+    ),
+    "an openable identity card must state what its data is, and a closed one must say " +
+      "why, so no shell can be mistaken for live project rows: " +
+      JSON.stringify(workbench.identity_cards),
+  );
   record("Personal Workbench offers both environments, keeps the unverified Admin card honest and starts no workspace itself", {
     cards: workbench.cards,
     environments: workbench.environment_ids,
@@ -1244,6 +1298,8 @@ async function runEnterpriseJourney(page, baseUrl) {
     enterprise_href: workbench.enterprise_href,
     engineering_href: workbench.engineering_href,
     projects: workbench.projects.length,
+    identity_environments: workbench.identity_cards.map((card) => card.id),
+    identity_hrefs: workbench.identity_cards.map((card) => card.href),
   });
 
   // Open Enterprise from the workbench card, exactly as a user would.

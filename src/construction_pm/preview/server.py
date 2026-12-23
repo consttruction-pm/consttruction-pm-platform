@@ -92,8 +92,9 @@ def _safe_next(raw: object) -> str:
     Engineering workspace: the workbench is where the caller chooses an
     environment. Two explicit destinations survive the round trip: a requested
     Engineering deep link (``/app?view=live`` with an optional project) and a
-    requested Enterprise document (``/cubi/*``). Anything else resolves to the
-    workbench.
+    requested Enterprise document (``/cubi/*``). The AI Workbench and the
+    visual-identity document keep their own address as well, each carrying only
+    the project it was opened with. Anything else resolves to the workbench.
     """
     fallback = "/workbench/"
     value = str(raw or "").strip()
@@ -134,6 +135,21 @@ def _safe_next(raw: object) -> str:
         if project_id:
             preserved["project"] = [project_id]
         return "/ai-workbench" + ("?" + urlencode(preserved, doseq=True) if preserved else "")
+    if parsed.path == "/identity" or parsed.path.startswith("/identity/"):
+        # A requested visual-identity environment survives sign-in, so a deep link
+        # into the document is uninterrupted. Only the project id is carried
+        # through: an arbitrary query must not ride a destination the login page
+        # echoes, which is the constraint the AI Workbench branch above sets.
+        query = parse_qs(parsed.query, keep_blank_values=True)
+        project_values = query.get("project", [])
+        project_id = project_values[0].strip() if len(project_values) == 1 else ""
+        if project_id and (
+            len(project_id) > 200
+            or any(ord(char) < 0x20 or char in "/\\" for char in project_id)
+        ):
+            project_id = ""
+        normalized = "/identity/" if parsed.path == "/identity" else parsed.path
+        return normalized + (f"?{urlencode({'project': project_id})}" if project_id else "")
     if parsed.path not in {"/app", "/app/"}:
         return fallback
     query = parse_qs(parsed.query, keep_blank_values=True)
@@ -172,6 +188,35 @@ def _cookie_header(
 
 def _clear_cookie_header() -> tuple[str, str]:
     return "Set-Cookie", f"{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
+
+
+# The visual-identity environments are one session-gated document (identity.html)
+# and the design files it loads below /identity. Engineering is deliberately not
+# part of this family: it keeps its own document, shell and stylesheet.
+IDENTITY_PATH = "/identity"
+
+
+def _identity_tail(path: str) -> str:
+    """The part of an /identity address that names an environment or a file."""
+    return path[len(IDENTITY_PATH) :].strip("/")
+
+
+def _is_identity_asset(path: str) -> bool:
+    """True when the last segment of an /identity address is a file name.
+
+    A dotted tail is one of the document's own stylesheets, modules or fonts: it
+    carries no user data, so it stays an ordinary static asset rather than being
+    pulled behind the document gate.
+    """
+    tail = _identity_tail(path)
+    return bool(tail) and "." in tail.rsplit("/", 1)[-1]
+
+
+def _is_identity_document_path(path: str) -> bool:
+    """True for the addresses that answer the identity document itself."""
+    if path != IDENTITY_PATH and not path.startswith(IDENTITY_PATH + "/"):
+        return False
+    return not _is_identity_asset(path)
 
 
 def _session_from_environ(runtime: PreviewRuntime, environ: Mapping[str, object]) -> AuthenticatedSession | None:
@@ -253,6 +298,16 @@ class PreviewFrontend:
             # /cubi/* route is resolved by the client router, so all of them
             # serve the same shell.
             return self._file(self.root / "enterprise.html")
+        if segments and segments[0] == "identity":
+            # The visual-identity environments are one document of their own plus
+            # the design files it loads below /identity. A tail with no dot is an
+            # environment route the document's own router resolves, so it serves
+            # the document; a tail with a dot is one of its files. Neither form
+            # can answer with the Engineering shell, because identity.html is a
+            # separate document that ships no Engineering markup.
+            if "." not in segments[-1]:
+                return self._file(self.root / "identity.html")
+            return self._file(self.root.joinpath(*segments))
         if segments[0] == "dist":
             rest = segments[1:]
             if not rest:
@@ -380,6 +435,15 @@ class PreviewApplication:
                     },
                     b"",
                 )
+            elif path == "/identity" or path.startswith("/identity/"):
+                # The visual-identity environments are a session-gated document of
+                # their own. The branch is additive and sits ahead of the /app
+                # family, so an /identity address is never handed to the
+                # Engineering shell and no existing Engineering path is routed
+                # through it.
+                status, headers, body = self._identity_shell(
+                    path, method, environ, session
+                )
             elif path == "/app" or path.startswith("/app/") or path == "/app.html":
                 status, headers, body = self._app_shell(environ, session)
             elif path == "/workbench" or path.startswith("/workbench/"):
@@ -440,6 +504,7 @@ class PreviewApplication:
             if path.startswith(("/api/", "/preview/"))
             or path in {"/app", "/app.html"}
             or path.startswith(("/app/", "/workbench", "/cubi", "/ai-workbench"))
+            or _is_identity_document_path(path)
             or status in {301, 302, 303, 307, 308}
             else "public, max-age=60"
         )
@@ -798,6 +863,62 @@ class PreviewApplication:
             ):
                 shell = shell.replace(f'"{asset}"', f'"{self.asset_base}{remote}"')
         return 200, {"Content-Type": "text/html; charset=utf-8"}, shell.encode("utf-8")
+
+    def _identity_shell(
+        self,
+        path: str,
+        method: str,
+        environ: Mapping[str, object],
+        session: AuthenticatedSession | None,
+    ) -> tuple[int, dict[str, str], bytes]:
+        """Serve the visual-identity environments document behind the demo sign-in.
+
+        The document renders the identity line's own sample set, so this gate
+        decides only the two things the platform already decides elsewhere: whether
+        a visitor has a session at all, and whether the account holds the
+        Enterprise grant that the Enterprise document requires. No new role is
+        invented here — the predicate is the one `/cubi/enterprise` already
+        applies, and a missing grant returns the visitor to the Personal Workbench,
+        which states the gap instead of rendering a screen they cannot use.
+        """
+        if _is_identity_asset(path):
+            return self._static(path, method)
+        if session is None:
+            query = str(environ.get("QUERY_STRING", "") or "")
+            requested_next = path + ("?" + query if query else "")
+            return (
+                302,
+                {
+                    "Content-Type": "text/html; charset=utf-8",
+                    "Location": f"/login?{urlencode({'next': _safe_next(requested_next)})}",
+                    "Set-Cookie": _clear_cookie_header()[1],
+                },
+                b"",
+            )
+        if _identity_tail(path) == "enterprise" and not unified_roles(
+            session.roles
+        ).intersection(ENGINEERING_READ_ROLES | {PLATFORM_OWNER_ROLE}):
+            return (
+                303,
+                {
+                    "Content-Type": "text/html; charset=utf-8",
+                    "Location": "/workbench/",
+                    "Cache-Control": "no-store",
+                },
+                b"",
+            )
+        shell_path = self.frontend.resolve("/identity/")
+        if shell_path is None or not shell_path.is_file():
+            # The document is not installed in this build. That is stated as a
+            # missing shell, never answered with the Engineering or Enterprise
+            # shell, so a preview can never show the wrong environment for an
+            # /identity address.
+            return _json(503, {"code": "IDENTITY_SHELL_MISSING"})
+        return (
+            200,
+            {"Content-Type": "text/html; charset=utf-8"},
+            shell_path.read_bytes(),
+        )
 
     def _static(self, path: str, method: str) -> tuple[int, dict[str, str], bytes]:
         if method not in {"GET", "HEAD"}:
