@@ -893,7 +893,8 @@ That exception was not a shape difference. It was two different surfaces wearing
 The eleven rows in that position were never Help's toolbar list. `WORKSPACE_TOOLBAR_GROUPS` names the sections of
 CUBI's own command strip - the band `renderToolbar` paints above the workspace, persisted under
 `cubi:workspace-toolbars:<user>` and toggled by `[data-toolbar-group]` - while the toolbars a user shows or hides in
-Chapter 2 are the twenty-four rail families of `cubi:workspace-toolbars:v2`. "Toolbar: Edit" therefore meant the
+Chapter 2 are the twenty-four rail families of the user-scoped v2 document `cubi:workspace-toolbars:v2:<user>`
+(`toolbarConfigStorageKey`, workspace-toolbar-config.ts:67-69). "Toolbar: Edit" therefore meant the
 command strip's Edit section, and the rail family Edit could only be reached from the rail itself. The COV-02 scoring
 recorded that as placement; CB-64 fixes it.
 
@@ -931,6 +932,17 @@ command-strip rows leaving every rail toolbar alone - which takes that harness f
 register row, `line5-closure-census.mjs`'s pin and the "records 38 observations" sentence in thirty ledger rows move
 to 46 only from the downloaded artifact, by `scenario-register-row-sync.mjs`, in the same PR's second commit. Nothing
 here scores a row on prose.
+
+Run 51225408765 was the first dispatch on this head and it came back RED on the harness, not the product: the gate
+line read `verdict=RED status=failed scenarios=38 pass=37 fail=1 gitHead=fc35e4a8b testedCodeSha=fc35e4a8b`, and the
+run said `ASSERTION_FAILED: the rail document cannot be read`. Two defects in my own new block caused it. The reader
+asked `localStorage` for the bare `cubi:workspace-toolbars:v2`, which is only the legacy migration source:
+`toolbarConfigStorageKey` (workspace-toolbar-config.ts:67-69) writes the user-scoped key, exactly as
+`admin-currencies-rail-v26.mjs:300` records and `activity-usage-spreadsheet-top-v26.mjs:991` reads. And one
+`page.evaluate` string ended in `}))` with no call, so the page was handed a function instead of a result;
+`harness-selectors.test.mjs`'s un-invoked scan named it at toolbar-rails-v26.mjs:1731 and turned the `web` and
+`typecheck (apps/web)` legs red on the same head, which is what made it cheap to find. The instrument earned its keep:
+the guard wrote the failure, and the fixed block keeps the eight records on the lines the ledger cites.
 
 The ledger work for the same head: +82 lines in workspace-desktop-shell.ts moved every cited line below them, so 121
 path:line cites across the sixteen line-5 rows of `help-topic-verdicts.tsv` were re-pinned from the `git diff -U0`

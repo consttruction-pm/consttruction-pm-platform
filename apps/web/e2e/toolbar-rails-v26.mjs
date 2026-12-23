@@ -1463,20 +1463,20 @@ async function main() {
     // The document the rails paint, read straight out of storage: `toolbarWorkspaceKey` keys it by project, and
     // the witness has only ever had preview-rps-01 open under this user.
     const railDocument = () => page.evaluate(`(() => {
-      const raw = localStorage.getItem("cubi:workspace-toolbars:v2");
-      if (!raw) return { ids: [], families: null };
-      const doc = JSON.parse(raw);
-      const workspaces = doc?.workspaces ?? {};
+      // toolbarConfigStorageKey appends the user id, so the rails read "cubi:workspace-toolbars:v2:<user>";
+      // the bare v2 key is only the legacy migration source. Scan for whichever key actually holds a document.
+      const keys = Object.keys(localStorage).filter((key) => key.indexOf("cubi:workspace-toolbars:v2") === 0);
+      const parsed = keys.map((key) => { try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; } });
+      const held = parsed.filter((doc) => doc && doc.workspaces && Object.keys(doc.workspaces).length);
+      if (!held.length) return { keys, ids: [], families: null };
+      const workspaces = Object.assign({}, ...held.map((doc) => doc.workspaces));
       const ids = Object.keys(workspaces);
       const chosen = workspaces["project:preview-rps-01"] ?? (ids.length === 1 ? workspaces[ids[0]] : null);
       return {
-        ids,
+        keys, ids,
         families: chosen ? (chosen.families ?? []).map((family) => ({
-          id: family.id,
-          rail: family.rail ?? null,
-          visible: family.visible !== false,
-          custom: Boolean(family.custom),
-          name: family.name ?? null,
+          id: family.id, rail: family.rail ?? null, visible: family.visible !== false,
+          custom: Boolean(family.custom), name: family.name ?? null,
         })) : null,
       };
     })()`);
@@ -1508,7 +1508,7 @@ async function main() {
     await capture(page, "cb64-view-toolbars-flyout");
     const doc = await railDocument();
     assert(flyout && !flyout.hidden, "the View > Toolbars flyout is not in the rendered shell");
-    assert(doc.families, `the rail document cannot be read: ${JSON.stringify(doc.ids)}`);
+    assert(doc.families, `the rail document cannot be read: ${JSON.stringify({ keys: doc.keys, ids: doc.ids })}`);
     const familyRows = flyout.rows.filter((row) => row.id.startsWith("view.rail-toolbar-"));
     const otherRows = flyout.rows.filter((row) => !row.id.startsWith("view.rail-toolbar-")).map((row) => row.id);
     assert(JSON.stringify(otherRows) === JSON.stringify(["view.toolbars-customize"]), `the flyout carries rows that are neither a toolbar nor its Customize entry: ${JSON.stringify(otherRows)}`);
@@ -1736,7 +1736,7 @@ async function main() {
         checked: row.getAttribute("aria-checked") === "true",
         icon: row.querySelector("[data-cp-icon]")?.getAttribute("data-cp-icon") ?? "",
       })),
-    }))`);
+    }))()`);
     const stripBefore = await stripProbe();
     assert(stripBefore.groups.length > 0, "the desktop command strip is not painted, so its View rows govern nothing");
     const legacyRows = stripBefore.rows.filter((row) => !row.id.startsWith("view.toolbars"));
@@ -1745,7 +1745,7 @@ async function main() {
     const overlapWithFlyout = legacyRows.map((row) => row.id).filter((id) => familyRows.some((row) => row.id === id));
     assert(overlapWithFlyout.length === 0, `one id governs two surfaces: ${JSON.stringify(overlapWithFlyout)}`);
     const stripPick = legacyRows.find((row) => row.checked && stripBefore.groups.includes(row.id.slice("view.toolbar-".length)) && row.icon);
-    assert(stripPick, `no command-strip row both paints a group and carries a glyph: ${JSON.stringify(stripPick)}`);
+    assert(stripPick, `no command-strip row both paints a group and carries a glyph: ${JSON.stringify({ groups: stripBefore.groups, rows: legacyRows.map((row) => [row.id, row.checked, row.icon]) })}`);
     const stripGroup = stripPick.id.slice("view.toolbar-".length);
     const stripPaintBefore = await railFamilySets();
     const stripClick = async () => page.evaluate(`(() => {
