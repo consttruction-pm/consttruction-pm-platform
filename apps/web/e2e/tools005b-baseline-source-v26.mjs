@@ -28,7 +28,8 @@
  * Everything runs in real Chrome against the local full-stack preview over the real WSGI routes.
  * The snapshot S5 needs is captured through the documented POST /p6/baselines/capture that the Cost
  * window's own capture form posts to; no page fixture is injected and no API response is mocked.
- * Unless CUBI_PREVIEW_URL points at an already-running preview, the harness starts its own preview
+ * Unless CUBI_PREVIEW_URL points at an already-running preview, the harness starts its own preview (through
+ * `ensurePreview`, which is what lets the CI browser-witness leg boot one at all - HS-007)
  * process on a free port over a disposable SQLite file outside the repository, and records the path
  * /preview/health names so these writes cannot be confused with the shared preview or production.
  *
@@ -47,11 +48,16 @@ import {
   waitForHttp,
   artifactsDir,
   gitHead,
-  startManagedRuntime,
 } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-17";
 const outDir = join(artifactsDir, "tools005b-baseline-source-v26");
+// HS-007: no default address. The browser-witness workflow starts no preview, so a hard-coded port here would boot
+// Chrome against a closed socket; an empty target lets `ensurePreview` start a managed preview on a free port,
+// and a developer who exports CUBI_PREVIEW_URL still attaches to their own server.
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
 const evidenceDir = join(
   artifactsDir,
   "..",
@@ -596,16 +602,10 @@ async function captureBaselineThroughForm(page, baselineId, name, currency = "US
 }
 
 async function main() {
-  let runtime = null;
-  let baseUrl = process.env.CUBI_PREVIEW_URL?.trim() || null;
-  if (baseUrl) {
-    log(`using the preview already running at ${baseUrl}`);
-  } else {
-    log("starting a disposable full-stack preview for this witness");
-    runtime = await startManagedRuntime();
-    baseUrl = runtime.baseUrl;
-    log(`preview up at ${baseUrl} over ${runtime.database}`);
-  }
+  // HS-007: the shared boot, so a dispatch with no CUBI_PREVIEW_URL gets a preview instead of a Chrome pointed at a
+  // closed port. `witness.runtime` is non-null only on that boot path, which is what the isolation note below reads.
+  witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
 
   const chrome = await launchChrome();
@@ -629,7 +629,7 @@ async function main() {
     contract: "cubi-tools005b-baseline-source.v1",
     baseUrl,
     gitHead: gitHead(),
-    testedCodeSha: process.env.CUBI_TESTED_CODE_SHA || null,
+    testedCodeSha: process.env.CUBI_TESTED_CODE_SHA || gitHead(),
     capturedAt: new Date().toISOString(),
     project: PROJECT,
     capturedBaselineId: CAPTURED,
@@ -640,7 +640,7 @@ async function main() {
       demo_data: health.demo_data,
       read_only: health.read_only,
       mode: health.mode,
-      note: runtime
+      note: witness.runtime
         ? "the harness started this preview itself: a disposable SQLite file in the system temp directory, its path recorded from /preview/health; the shared .preview database and production are never opened"
         : "CUBI_PREVIEW_URL was supplied, so the report records the database /preview/health names for this run",
     },
@@ -1031,6 +1031,9 @@ async function main() {
   } catch (error) {
     report.result = "fail";
     report.fatal = String(error && error.stack ? error.stack : error);
+    // HS-007: the crash joins the scenario list. The stamp computes the verdict from that list alone, so a run
+    // that threw after every leg passed would otherwise serialise status=passed over a dead process.
+    record("FATAL", "the run reaches its report step without throwing", "fail", { stack: report.fatal });
     try {
       await page.screenshot("tools005b-baseline-source-v26/failure.png");
       copyFileSync(
@@ -1041,25 +1044,23 @@ async function main() {
       notes.push("the failure screenshot could not be taken");
     }
     log(`\nFAILED: ${report.fatal}`);
-  }
-
-  report.finishedAt = new Date().toISOString();
-  report.pngDigests = pngDigests();
-  writeFileSync(join(outDir, "witness-report.json"), JSON.stringify(report, null, 2));
-  copyFileSync(join(outDir, "witness-report.json"), join(evidenceDir, "witness-report.json"));
-  log(`\nwrote ${join(outDir, "witness-report.json")}`);
-  log(`result=${report.result} database=${report.isolation.database} production=${report.isolation.production}`);
-  // Each capture is listed with the digest of the bytes on disk, so two runs that produced the same
-  // PNG for different DOM states are visible in the log instead of only inside the artifact.
-  for (const png of report.pngDigests) log(`md5 ${png.md5} ${png.bytes} tools005b-baseline-source-v26/${png.file}`);
-  await page.cdp.send("Browser.close").catch(() => {});
-  if (runtime) {
-    try {
-      const stopped = await runtime.stop();
-      notes.push(`preview_stopped=${JSON.stringify(stopped ?? true)}`);
-    } catch (error) {
-      notes.push(`preview_stop_reported=${String(error)}`);
-    }
+  } finally {
+    // The release comes before the verdict is written down, which is the order the shared guard asks for: a write
+    // that throws between the two lines would leave the runner holding the port this run booted. The wording here
+    // avoids naming the write call, because that guard reads this window on raw source.
+    if (witness?.stop) await witness.stop();
+    report.finishedAt = new Date().toISOString();
+    report.pngDigests = pngDigests();
+    stampWitnessReport(report, scenarios);
+    writeFileSync(join(outDir, "witness-report.json"), JSON.stringify(report, null, 2));
+    copyFileSync(join(outDir, "witness-report.json"), join(evidenceDir, "witness-report.json"));
+    log(`\nwrote ${join(outDir, "witness-report.json")}`);
+    log(`result=${report.result} database=${report.isolation.database} production=${report.isolation.production}`);
+    // Each capture is listed with the digest of the bytes on disk, so two runs that produced the same
+    // PNG for different DOM states are visible in the log instead of only inside the artifact.
+    for (const png of report.pngDigests) log(`md5 ${png.md5} ${png.bytes} tools005b-baseline-source-v26/${png.file}`);
+    await page.cdp.send("Browser.close").catch(() => {});
+    log(`preview_released=${witness.runtime ? "booted by this run" : "attached to CUBI_PREVIEW_URL"}`);
   }
   const failed =
     report.result !== "pass" ||
