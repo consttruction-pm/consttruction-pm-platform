@@ -44,7 +44,7 @@ expecting project data.
    must carry that file at its root with no wrapper folder.
 3. Enable the plugin at user or project scope, then start a new task.
 4. Confirm the surface: `/cubi-project-status` appears in the slash menu, the two skills
-   are listed, and the `cubi-gateway` MCP server shows as connected with 58 capabilities.
+   are listed, and the `cubi-gateway` MCP server shows as connected with 63 capabilities.
    If the server is red, read its log line: `capabilities registered over an ephemeral
    in-memory store` means it launched but no database was named.
 
@@ -61,7 +61,7 @@ no CUBI variables, and speaks real JSON-RPC to the child:
 | `tools/list` without a credential | `MCP_AUTHENTICATION_REQUIRED` |
 | `tools/call` without a credential | `MCP_AUTHENTICATION_REQUIRED` |
 | exit code after stdin close | 0 |
-| stderr | `cubi-mcp: 58 capabilities registered over an ephemeral in-memory store (set CUBI_MCP_DB to the engineer database)` |
+| stderr | `cubi-mcp: 63 capabilities registered over an ephemeral in-memory store (set CUBI_MCP_DB to the engineer database)` |
 
 Anonymous sessions therefore discover nothing and invoke nothing, which is the owner's
 "هیچ دسترسی ناشناس یا مشترک مجاز نیست" requirement, tested rather than asserted.
@@ -77,18 +77,21 @@ by its own family suite. The three-surface arithmetic is gap 6 of
 [ASSISTANT_TOOL_REGISTRY.md](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md).
 
 A cost question is the exception, and the reason this page moved from 54 to 57 on 2026-12-22 and to
-**58** on 2026-12-23:
+**63** on 2026-12-23:
 `cost.read` mounts over the `CostAPI` this connector already composes for the risk tools' overrun
-figures (`mcp_server_cli.py:344`), so it needs nothing the transport lacks, and the first Table E id
+figures (`mcp_server_cli.py:345`), so it needs nothing the transport lacks, and the first Table E id
 since the knowledge family to change the number an install sees, and the risk register's two writes take
 it two further steps: `cost.read` moved 54 → 55, `risk.create` with `risk.update` moved 55 → 57, and
-`risk.delete` takes 57 → **58**, each one measured by booting `mcp_server_cli.main()` in-process rather
-than counted off a table (`cubi-mcp: 58 capabilities registered`). The preview figure the sentence above
-carried as 61 is **66** here, and it moved four times to get there: `schedule.compare` took the booted
+`risk.delete` 57 → 58; the approval-decision pair needed its own dependency bag and took 58 → 60, and
+the expense trio mounts over the same `CostAPI` to reach the **63** an install sees today — each one
+measured by booting `mcp_server_cli.main()` in-process rather than counted off a table
+(`cubi-mcp: 63 capabilities registered`). The preview figure the sentence above
+carried as 61 is **71** here, and it moved six times to get there: `schedule.compare` took the booted
 catalog 61 → 62 on 2026-12-21, `cost.read` took it 62 → 63, the two writes took it 63 → 65 because
-`build_risk_tools` answered four ids where it answered two, and the family's destructive member takes it
-65 → **66** on the same single call — counted by the census leg in
-`tests/test_ai_action_schedule_tools.py:782`, which is a test rather than a document.
+`build_risk_tools` answered four ids where it answered two, and the family's destructive member took it
+65 → 66 on the same single call, the decision pair 66 → 68 and the three expense writes 68 → **71** —
+counted by the census leg in
+`tests/test_ai_action_schedule_tools.py:784`, which is a test rather than a document.
 
 Re-run with:
 
@@ -112,7 +115,7 @@ PYTHONPATH=src py -3 -m pytest tests/test_qoder_plugin_package.py -q
 - [ ] Plugin appears in Installed and is enabled.
 - [ ] `/cubi-project-status` appears in the slash menu and carries its argument hint.
 - [ ] Both skills are discoverable and each names its activation trigger.
-- [ ] `cubi-gateway` reports connected with 58 capabilities.
+- [ ] `cubi-gateway` reports connected with 63 capabilities.
 - [ ] `CUBI_MCP_DB` names the engineer's database before any report is requested.
 - [ ] No CUBI password, token or API key appears in the package, the host configuration
       written for it, or the server log.

@@ -993,6 +993,76 @@ and `scenario-register-row-sync.mjs` rewrote the `toolbar-rails-v26` register ro
 downloaded artifact alone, with the seven `CB53_SYNC_CONTROL` falsifications refused first and the thirty ledger
 attestations naming this run beside the one that scored the branch head.
 
+
+#2755 is the follow-up that pinned CB-64's certificate to the tip it actually landed on, and its own
+landing was measured the same way: squash `14fc0095b` has the single parent `7ae4ad628`,
+`git merge-tree --write-tree 7ae4ad628 5b9b008e8a` returns `f0543bb8978f9ea002de840553df6c5f1b14f610`, which
+is that commit's tree, and the landed diff is exactly the three paths the branch shipped. Two of them are
+blob-identical to head `5b9b008e8a` - this journal and `help-topic-verdicts.tsv`. The third is
+`docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`, which landed as a one-row union: line 4's
+`users-edit-save-v26` row (run 51246699730) came in through `7ae4ad628` while #2755 was open, so the
+squash carries that row beside the `toolbar-rails-v26` row this unit re-synced. Nothing else in the
+register moved, which is what the row-level comparison above measures rather than a line count.
+
+## CB-65a (2026-12-23): the keyboard matrix had no check, so its verification was a rewrite
+
+`docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs` never implemented `--check`. Measured on
+pristine `origin/main 073fad7ce`: the flag was an unknown argument, the tool fell through to the
+generate path, rewrote both committed matrices and exited 0 - TSV 185017 -> 149142 bytes with 136 of
+138 lines changed, MD 62731 -> 54470 bytes with 122 added and 124 removed. So the instrument that
+should have reported keyboard-matrix drift reported success while causing it, and dirtied the checkout
+it was meant to audit. `tests/test_toolbar_parity_check.py` booked this exact class for the sibling
+tool on 2026-12-22; the trap stayed open here until this unit.
+
+What the tool does now: `--check` classifies, compares each versioned artefact against what the
+generator would write, prints one `DIFFERS` line per artefact with the byte and line counts on both
+sides and the first differing line, and exits 1 on drift without writing (`CHECK RESULT RED
+written=0 compared=2`); `--dry` writes nothing and prints no comparison; an argument the tool does not
+know is refused with exit 2 and `USAGE_ERROR unknown_arguments` before any input is read; and
+`KEY_MATRIX_OUT_DIR` redirects the versioned outputs outside the repository, which is what lets a
+tracked test run the generator without making the checkout its bench.
+
+The redirect exposed a second trap that had to be closed in the same unit. `core.autocrlf` is true on
+this host and the repository carries no `.gitattributes`, so the two matrices are LF blobs that arrive
+as CRLF in the worktree - 185017 -> 185154 and 62731 -> 62883 bytes - while `git status` still calls
+the tree clean. Comparing raw bytes would have made the new flag report "first difference at line 1"
+for a matrix that agrees with the generator on every line, i.e. permanently red and therefore
+unreadable. The comparison is newline-normalised, and a difference that disappears under normalisation
+is printed as `CHECK NOTE eol_only ...` and counted in `eol_only=` rather than treated as drift.
+
+Measured controls (D:/Temp/cb65a-probe2.py, cb65a-probe3.py against the patched tool):
+
+- `--chech` -> exit 2, `USAGE_ERROR unknown_arguments --chech` on stderr, no `matrix rows` line, empty
+  redirect directory, committed matrices unchanged.
+- `KEY_MATRIX_OUT_DIR` pointing at a directory that does not exist -> exit 2, `USAGE_ERROR
+  out_dir_missing`, before any row is classified.
+- in-place `--check` -> exit 1 with `CHECK RESULT RED written=0 compared=2 eol_only=0` and two DIFFERS
+  lines that each say `(normalised from 185154B CRLF on disk)`; the sha256 of both committed matrices
+  and `git status --porcelain` are identical before and after the call.
+- generate into a redirect, then `--check` on its own output -> `CHECK RESULT GREEN written=0
+  compared=2`, so the verdict is derived from the comparison rather than printed because the tool ran.
+- the same two artefacts rewritten with CRLF -> still GREEN, with `eol_only=2` and two `CHECK NOTE
+  eol_only` lines naming 137 and 150 CRLF endings. Normalisation did not mute falsifiability: one
+  planted character in the CRLF copy turned it RED, naming the file, `(normalised from 149279B CRLF on
+  disk)` and `first difference at line 2`, and restoring it returned GREEN.
+- `--dry` -> `DRY RESULT written=0`, an empty redirect directory, and no `CHECK RESULT` line at all.
+- the tracked test `tests/test_key_matrix_check.py` (6 legs) is `6 passed in 9.12s`; as a negative
+  control the tool was reverted to `HEAD` and the same file gave `4 failed, 2 errors`, including the
+  fixture catching an unredirected generate touching the committed matrices, which is the proof the
+  legs exercise the fix and not their own scaffolding.
+
+**CB-65b owns the drift this check now reveals, and it is not "regenerate the matrix".** The committed
+TSV carries per-row cascade evidence from probe stage `stage41`, while the generator on a clean
+checkout prints `Evidence stage: stage23c(missing en-cascades.json)`: `apps/web/e2e/artifacts/` is not
+tracked at all, so the stage that produced the committed rows cannot be re-read here and regeneration
+replaces newer evidence with older. The committed MD also carries hand-written paragraphs the
+generator never emits - line 9 is `Post-stage correction: CB-42 (2026-12-17, head 70f900421)...
+which is where the sibling tool's PR #2643 class of drift lives. Reconciling means either committing
+the stage evidence the way `docs/workspace/evidence/act008-gantt-pan-zoom-2026-12-23/` carries its
+witness JSON, or carrying the prose into the side the generator derives from; only then can a
+blocking CI leg run `build-key-matrix.mjs --check`. Wiring that leg now would gate on a red the fix
+cannot resolve, so `tests/test_key_matrix_check.py` pins the no-write invariant and accepts either
+verdict, which keeps this unit's evidence honest and leaves CB-65b nothing to inherit silently.
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
@@ -1020,6 +1090,8 @@ moved main under it, so they are collected here against the tree they were last 
 | #2743 | WB-03 | `bdfd9a1b4` | `ece5bb0e1` (squash) | `548a2cd99` | `0e3a33f2a694` = `ece5bb0e1^{tree}` = `merge-tree 548a2cd99 bdfd9a1b4` | 3/3 |
 | #2745 | WB-03b | `a264c454f` | `0e17d180f` (squash) | `e91a22e3d` | `c067045beab8` = `0e17d180f^{tree}` = `merge-tree e91a22e3d a264c454f` | 3/3 |
 | #2747 | CB-64 | `9ea119060` | `714a139ea` (squash) | `fd93e3ffd` | `1939f3d28b` = `714a139ea^{tree}` = `merge-tree fd93e3ffd 9ea119060` | 13/13 |
+| #2755 | CB-64's certificate re-pin | `5b9b008e8` | `14fc0095b` (squash) | `7ae4ad628` | `f0543bb8978f` = `14fc0095b^{tree}` = `merge-tree 7ae4ad628 5b9b008e8` | 3/3 |
+| #2759 | CB-63 | `2d323e8e2` | `2f0be5c4b` (squash) | `cb9baed71` | `06a4feefad52` = `2f0be5c4b^{tree}` = `merge-tree cb9baed71 2d323e8e2` | 8/8 |
 
 CB-61's and WB-02's rows were measured on the landed history after their merges, the way WS-009's was. CB-61: squash
 `3567f156d` has the single parent `945c9f15a`, `git merge-tree --write-tree 945c9f15a 6b0a898e4` returns
@@ -1128,6 +1200,25 @@ witness: `git diff --name-only ffcdb1b49 f6a66983e -- apps/web` is empty, so the
 browser against is the tree that landed. Readbacks on the landed tip, run from `apps/web`: the five instrument legs
 green at 75/75, and `line5-closure-census.mjs` GREEN with `register=116 rows, line-5 verified=23 partial=1`.
 
+
+**#2759 (CB-63) landed as `2f0be5c4b` on 2026-12-23T07:03:31Z with all eight check-runs green** -
+`typecheck (apps/web|mobile|desktop|client-sync)`, `web`, `test (3.11)`, `test (3.12)`, `test (3.13)`;
+`mergeStateStatus` read UNSTABLE only because of the external Vercel status context, which is booked
+debt and not a required check. The landing proof is the one the kit prescribes: the squash has a
+single parent `cb9baed71`, `git merge-tree --write-tree cb9baed71 2d323e8e2` returns
+`06a4feefad52cd010ae27798fdcd2df51409dfe6` which is that commit's own tree, the landed diff against
+the parent is exactly the six paths the branch shipped, and all six blobs equal head `2d323e8e2`
+byte for byte (`git rev-parse <ref>:<path>`, not `cat-file -e`, which prints nothing on success).
+The witness leg is not yet green on a main-reachable head: run 51266875169 on `073fad7ce` reached
+32 of 33 scenarios and died on CB-63's own granularity assertion - `the style rows do not name the
+icon the menu was opened on: {"anchor":"layout.columns","scope":"button","checked":["text"]}` - and
+the assertion is the fault, not the product: it read the neighbour icon's checked style as the
+constant `icon` (toolbar-rails-v26.mjs:1258) when `buttonDisplayStyle` legitimately falls back to
+the toolbar's own default, which on the served preview is `text`. The record has to capture that
+default before it styles Columns and assert the neighbour kept it, which is the same claim without
+the environment assumption. Run 51272163320 was dispatched on the landed tip `2f0be5c4b`; ledger row
+186 stays PARTIAL with its "not yet attested in Actions" clause until one of these is green, and the
+harness fix is booked as CB-63b rather than slipped into this unit's report.
 ## The witness envelope line 5 leaves behind
 
 Eleven harness rows were scored from downloaded CI artifacts when this section was written, not from logs or memory: `toolbars-v26`,
@@ -1188,6 +1279,29 @@ departs from and the reason. The 27 PARTIAL toolbar rows are shipped surfaces th
 window (for example, the code dictionaries state that the stored contract has no edit/delete/max-length), and each
 is already the best honest state the shipped contract allows.
 
+
+**Reported to another line, deliberately not edited from here**:
+
+- CB-63 kept the rail icon menu's DOM action ids `style-family` and `reset-rename` and gave the three
+  style rows `data-tool-menu-scope="button"` (apps/web/src/workspace-toolbar-view.ts:469-474), because
+  line 3's generator-owned matrix selects those rows by id
+  (docs/qa/CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.md:166-169 for ENG-CTX-115..118 and :198-202 for
+  ENG-CTX-147..150). Their `rail-style:+text/text/text/...` and `rail-style:+both/both/...` evidence
+  describes toolbar-scoped painting - every icon of the rail reporting one style - which is exactly the
+  behaviour CB-63 replaced: those ids now write the single icon the menu was opened on
+  (apps/web/src/workspace-toolbar-config.ts:446/:455). The rows need line 3's own probe re-run, not a
+  hand edit from this line, and the re-run can now assert the granularity it could not see before
+  through the scope attribute. Ledger row 186 carries the same divergence with its citations.
+- `docs/qa/tools/v26-help-parity-audit/probe-v2.mjs:1085` and `:1457` select those rows by
+  `data-tool-family` alone, so a re-run reads one icon's menu; `data-tool-menu-scope` is the hook that
+  lets it state per-icon behaviour instead of inferring it from a caption.
+
+**Approximate cites left named rather than nudged** (they predate this unit, so rewriting them here
+would move another scoring pass's prose without its measurements): ledger row 184's
+`workspace-toolbar-rails.test.ts:308` and rows 185/187's `workspace-toolbar-config.ts:174` land on a
+blank line and a closing brace because they name the surrounding block, and row 192's
+`(/:65/:66/:67/:68)` are printed pages 65-68 written in a form that reads like line cites. The next pass
+that scores those rows re-pins them the way CB-63's rows were re-pinned here.
 ## What reopens the line
 
 Only the ledgers' own owners can move a row, and any move makes `line5-closure-census.mjs` red: the totals, the

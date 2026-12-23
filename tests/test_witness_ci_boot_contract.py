@@ -76,6 +76,15 @@ CI_CERTIFIABLE = [
     # `artifactsDir/adm-006-industry-tab`, so the verdict step read an empty directory. Both moved in
     # this unit: `ensurePreview` + `stampWitnessReport` + the harness's own stem as the artifact dir.
     "adm006-industry-tab-v26",
+    # ACT-008's two timescale drags: the harness drives real pointer events over the axis rows, so it has
+    # to reach a preview it owns and stamp the field the verdict step reads, like every other CI witness.
+    "gantt-pan-zoom-v26",
+    # HS-011: the CB-15 pair is this file's own defect twice over - a `|| "http://127.0.0.1:4198"` fallback that
+    # made a CI dispatch poll a port nobody had opened, and no stamp at all, so even a green local walk serialised
+    # an artifact the verdict step refused with `[status_absent]`. Both now go through `witness-boot.mjs`, so
+    # `violations()` measures empty for them and the four rules above guard them too.
+    "report-wizard-v26",
+    "report-organizations-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")

@@ -13,6 +13,8 @@ import {
   selectWbs,
   setCalendarMode,
   setGanttScale,
+  setGanttPanDays,
+  setGanttZoom,
   setGanttRelationshipsVisible,
   setLocale,
   setActivityGroupBy,
@@ -34,6 +36,7 @@ import {
   reorderP6Fields,
   updateP6FieldPresentation,
 } from "./workspace-model.js";
+import { GANTT_PAN_DAYS_LIMIT, GANTT_ZOOM_MAX, GANTT_ZOOM_MIN } from "./workspace-gantt.js";
 
 const context = {
   tenant_id: "tenant-1",
@@ -830,6 +833,34 @@ test("Gantt scale is presentation state with validated day/week/month/quarter/ye
   assert.equal(yearly.ganttScale, "year");
   assert.strictEqual(setGanttScale(yearly, "year"), yearly);
   assert.throws(() => setGanttScale(state, "financial-period" as never), /INVALID_GANTT_SCALE/);
+});
+
+test("Help's two timescale drags are clamped presentation numbers", () => {
+  const state = createWorkspaceState(context, "en");
+  assert.equal(state.ganttPanDays, 0);
+  assert.equal(state.ganttZoom, 1);
+
+  // Help's major-unit drag: the window moves, its length and the activities do not.
+  const panned = setGanttPanDays(state, -40);
+  assert.equal(panned.ganttPanDays, -40);
+  assert.equal(panned.ganttZoom, 1);
+  assert.equal(panned.activities, state.activities);
+  assert.strictEqual(setGanttPanDays(panned, -40), panned);
+  assert.strictEqual(setGanttPanDays(panned, -40.2).ganttPanDays, -40);
+  assert.equal(setGanttPanDays(state, Number.NaN).ganttPanDays, 0);
+  assert.equal(setGanttPanDays(state, -99_999).ganttPanDays, -GANTT_PAN_DAYS_LIMIT);
+  assert.equal(setGanttPanDays(state, 99_999).ganttPanDays, GANTT_PAN_DAYS_LIMIT);
+
+  // Help's minor-unit drag: the area grows or shrinks inside a drawing bound, and
+  // it never reaches across into the scale the toolbar owns.
+  const stretched = setGanttZoom(state, 3.7);
+  assert.equal(stretched.ganttZoom, 3.7);
+  assert.equal(stretched.ganttScale, state.ganttScale);
+  assert.equal(stretched.ganttPanDays, state.ganttPanDays);
+  assert.strictEqual(setGanttZoom(stretched, 3.7), stretched);
+  assert.equal(setGanttZoom(state, 0.01).ganttZoom, GANTT_ZOOM_MIN);
+  assert.equal(setGanttZoom(state, 500).ganttZoom, GANTT_ZOOM_MAX);
+  assert.equal(setGanttZoom(state, Number.POSITIVE_INFINITY).ganttZoom, 1);
 });
 
 test("Gantt relationship visibility toggles presentation only and defaults on", () => {

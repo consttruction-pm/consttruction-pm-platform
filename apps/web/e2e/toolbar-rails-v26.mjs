@@ -1127,8 +1127,10 @@ async function main() {
     assert(iconSurface.styles.every(Boolean) && iconSurface.groupRow === "false" && iconSurface.resetRename, `the icon menu is incomplete: ${JSON.stringify(iconSurface)}`);
 
     const railName = () => page.evaluate(`document.querySelector('[data-tool-family="layout"] [data-tool-command-id="layout.columns"]')?.getAttribute("aria-label") ?? null`);
-    const railPaint = () => page.evaluate(`(() => {
-      const button = document.querySelector('[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
+    // CB-63 takes a second icon's paint too, so the reader is parameterised; the default keeps every
+    // earlier call reading the witnessed Columns button.
+    const railPaint = (commandId = "layout.columns") => page.evaluate(`(() => {
+      const button = document.querySelector('[data-tool-family="layout"] [data-tool-command-id="${commandId}"]');
       if (!button) return null;
       const family = button.closest("[data-tool-family]");
       return {
@@ -1235,6 +1237,28 @@ async function main() {
     await clickMenuItem(page, "style-family", { toolStyle: "text", toolFamily: "layout" });
     const styled = await railPaint();
     assert(styled.style === "text" && styled.labelShown, `the Text Only style did not reach the button: ${JSON.stringify(styled)}`);
+    // CB-63: Help's three style rows belong to the icon the menu was opened on (pages.txt:2506-2510), so
+    // the icon beside Columns still reports the toolbar default - in its own menu and on the rail - and
+    // styling it must not reach back into Columns. This is the granularity CUBI did not have before.
+    await scrollToElement(page, '[data-tool-family="layout"] [data-tool-command-id="layout.save"]');
+    await rightClick(page, '[data-tool-family="layout"] [data-tool-command-id="layout.save"]');
+    const neighbourMenu = await page.evaluate(`(() => {
+      const menu = document.querySelector('.cp-tool-menu[data-tool-menu="button"]');
+      const rows = [...(menu?.querySelectorAll('[data-tool-menu-action="style-family"]') ?? [])];
+      return {
+        anchor: rows[0]?.dataset.toolCommand ?? null,
+        scope: rows[0]?.dataset.toolMenuScope ?? null,
+        checked: rows.filter((row) => row.getAttribute("aria-checked") === "true").map((row) => row.dataset.toolStyle),
+      };
+    })()`);
+    assert(neighbourMenu.anchor === "layout.save", `the style rows do not name the icon the menu was opened on: ${JSON.stringify(neighbourMenu)}`);
+    assert(neighbourMenu.scope === "button", `the style rows do not declare the scope Help gives them: ${JSON.stringify(neighbourMenu)}`);
+    assert(neighbourMenu.checked.join() === "icon", `styling Columns reached the icon beside it: ${JSON.stringify(neighbourMenu)}`);
+    await clickMenuItem(page, "style-family", { toolStyle: "both", toolFamily: "layout", toolCommand: "layout.save" });
+    const neighbourStyled = await railPaint("layout.save");
+    const columnsStill = await railPaint("layout.columns");
+    assert(neighbourStyled.style === "both" && neighbourStyled.labelShown, `the neighbour never took its own style: ${JSON.stringify(neighbourStyled)}`);
+    assert(columnsStill.style === "text", `styling the neighbour rewrote Columns: ${JSON.stringify(columnsStill)}`);
     await rightClick(page, '[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
     const groupState = await page.evaluate(`(() => {
       const menu = document.querySelector('.cp-tool-menu[data-tool-menu="button"]');
@@ -1258,22 +1282,57 @@ async function main() {
       styles: groupState.styles,
     });
 
-    // Help's Reset on the same menu restores the label; Reset Toolbar restores style and group. Both
-    // rows are real product rows: the icon menu carries Reset Toolbar (workspace-toolbar-view.ts:450,
-    // Help p.92) and the Customize dialog carries the same action per family (:770), so the rail menu
-    // is the surface Help documents for a single icon and is the one used here.
+    // CB-63: two icons of one toolbar now carry two different styles on top of a rename and a group. That
+    // is a state the family-scoped model could not hold, so the reload that writes the preference has to
+    // bring it back icon by icon.
+    await page.reload("#cp-activity-grid tbody tr[data-activity-id]", "reload after two per-icon styles");
+    const reloadedColumns = await railPaint("layout.columns");
+    const reloadedSave = await railPaint("layout.save");
+    const reloadedName = await railName();
+    assert(reloadedColumns.style === "text" && reloadedSave.style === "both",
+      `the per-icon styles did not survive the reload: ${JSON.stringify({ reloadedColumns, reloadedSave })}`);
+    assert(reloadedName === "Witnessed Columns", `the rename did not survive the reload: ${reloadedName}`);
+    record("two icons of one toolbar keep two different styles across the reload that stores them", {
+      columns: reloadedColumns.style,
+      save: reloadedSave.style,
+      labelShown: { columns: reloadedColumns.labelShown, save: reloadedSave.labelShown },
+      name: reloadedName,
+      separators: reloadedColumns.separators,
+    });
+
+    // Help's Reset on the icon menu returns the selected icon to its default settings (pages.txt:2517),
+    // which after CB-63 means its name, its style and its group; Reset Toolbar is the row that restores the
+    // whole toolbar (pages.txt:2377) and is witnessed on the neighbour the per-icon Reset left styled. Both
+    // rows are real product rows on the rail menu, the surface Help documents for a single icon.
+    await scrollToElement(page, '[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
     await rightClick(page, '[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
     await clickMenuItem(page, "reset-rename", { toolCommand: "layout.columns", toolFamily: "layout" });
     const restoredName = await railName();
+    const iconRestored = await railPaint("layout.columns");
+    const neighbourKept = await railPaint("layout.save");
     assert(restoredName !== "Witnessed Columns" && Boolean(restoredName), `Reset did not restore the registry label: ${restoredName}`);
+    assert(iconRestored.style === "icon" && !iconRestored.labelShown,
+      `the icon menu's Reset left the style behind: ${JSON.stringify(iconRestored)}`);
+    assert(iconRestored.separators === beforePaint.separators,
+      `the icon menu's Reset left the group behind: ${JSON.stringify({ iconRestored, beforePaint })}`);
+    assert(neighbourKept.style === "both",
+      `Reset on one icon reached the icon beside it: ${JSON.stringify(neighbourKept)}`);
+    record("the icon menu's Reset restores that icon's name, style and group and nothing else", {
+      name: restoredName,
+      style: iconRestored.style,
+      labelShown: iconRestored.labelShown,
+      separators: iconRestored.separators,
+      neighbourStyle: neighbourKept.style,
+    });
     await rightClick(page, '[data-tool-family="layout"] [data-tool-command-id="layout.columns"]');
     await clickMenuItem(page, "reset-family", { toolFamily: "layout" });
-    const restored = await railPaint();
-    assert(restored.separators === beforePaint.separators && restored.style === beforePaint.style, `Reset Toolbar left style or group behind: ${JSON.stringify({ restored, beforePaint })}`);
-    record("Reset and Reset Toolbar take the rename, the group and the style back", {
-      name: restoredName,
+    const restored = await railPaint("layout.save");
+    assert(restored.separators === beforePaint.separators && restored.style === beforePaint.style,
+      `Reset Toolbar left the neighbour's style or the group behind: ${JSON.stringify({ restored, beforePaint })}`);
+    record("Reset Toolbar still restores the whole toolbar, including an icon the per-icon Reset never touched", {
       separators: restored.separators,
       style: restored.style,
+      labelShown: restored.labelShown,
     });
 
     // ------------------------------------------ CB-61: Help p.49's View-menu lock, for real

@@ -119,9 +119,13 @@ HARNESS_SUFFIX = "-v26.mjs"
 #   * `portfolio-v26` - no report JSON; the harness log raises: Error: PREVIEW_DID_NOT_START: fetch failed;
 #   * `localization-rtl-v26` - left this pin in HS-005b: it boots through `witness-boot.mjs` now (#2726), was
 #     witnessed on CI run 51141562646, and its row is scored from that artifact rather than typed.
-#   * `publish-layouts-v26`, `remote-exchange-v26`, `report-organizations-v26`, `report-wizard-v26`
-#     - dispatched, but no artifact was retained yet when this comment was written; the pin keeps them so
-#     the register cannot claim a run it has not read.
+#   * `publish-layouts-v26`, `remote-exchange-v26` - dispatched, but no artifact was retained yet when this
+#     comment was written; the pin keeps them so the register cannot claim a run it has not read.
+#   * `report-organizations-v26`, `report-wizard-v26` - left this pin in HS-011: both were converted onto
+#     `witness-boot.mjs`, both were then witnessed on CI (wizard 51260815813 on `9db9492b8`, 9/0; organizations
+#     51265905565 on `2d74d8eb6`, 13/0), and their rows are scored from those artifacts by
+#     `scenario-register-row-sync.mjs` rather than typed - the route `localization-rtl-v26` and
+#     `adm006-industry-tab-v26` took above.
 #   * admin-time-abbreviations-v26, comparisons-window-v26,
 #     schedule-population-v26 - not dispatched, because they are already booked below as writing their
 #     evidence outside the directory the verdict step reads; a dispatch would spend CI minutes to learn
@@ -141,8 +145,6 @@ UNREGISTERED_BASELINE = [
     "print-letters-v26",
     "publish-layouts-v26",
     "remote-exchange-v26",
-    "report-organizations-v26",
-    "report-wizard-v26",
     "schedule-population-v26",
 ]
 
@@ -219,6 +221,15 @@ UNWITNESSABLE_BASELINE = [
 # `localization-rtl-v26` left this set in #2726 and `admin-currencies-rail-v26` left it here, because
 # CB-62b needs a CI witness of that rail and the harness could not boot what it measured. Delete a
 # name here in the same PR that boots it.
+#
+# HS-011 took the CB-15 pair - `report-wizard-v26` and `report-organizations-v26` - the last two names here that
+# died the plain `PREVIEW_DID_NOT_START` death: both resolved `process.env.CUBI_PREVIEW_URL` with a
+# `|| "http://127.0.0.1:4198"` fallback, so a dispatch launched Chrome, polled a closed port and never reached
+# scenario one. Re-measured on that head (`a752fa223`) the census walks 134 `*-v26.mjs` files, 106 importing
+# `./witness-boot.mjs`, 22 calling `startManagedRuntime`, and 9 doing neither - the nine pinned below. Both files
+# also stamped nothing, so they were in `UNREGISTERED_BASELINE` at the same time; each leaves that pin with this
+# unit too, with a CI witness behind its row. The pairing is the point: a harness that boots nothing cannot be
+# scored, and a harness with no row cannot be cited.
 UNBOOTABLE_BASELINE = [
     "account-password-v26",
     "activity-udf-values-v26",
@@ -228,8 +239,6 @@ UNBOOTABLE_BASELINE = [
     "print-letters-v26",
     "publish-layouts-v26",
     "remote-exchange-v26",
-    "report-organizations-v26",
-    "report-wizard-v26",
     "schedule-population-v26",
 ]
 
@@ -483,11 +492,15 @@ def read_sources(names):
 
 
 def test_the_unbootable_set_matches_what_was_measured() -> None:
-    """Thirteen boot no preview and reference no boot route on `5302fffe8`; the eleven left here are what this
-    head measures, after `localization-rtl-v26` was converted in #2726 (measured with `git show` over both heads by
-    `docs/workspace/evidence/line3-hs005-rtl-witness-boot-2026-12-22/boot-census.md`) and
-    `admin-currencies-rail-v26` in this unit, which is the shape the two runs of
-    `PREVIEW_DID_NOT_START: fetch failed` on CB-34 turned out to be."""
+    """Thirteen boot no preview and reference no boot route on `5302fffe8`; the nine left here are what this head
+    measures, after `localization-rtl-v26` was converted in #2726 (measured with `git show` over both heads by
+    `docs/workspace/evidence/line3-hs005-rtl-witness-boot-2026-12-22/boot-census.md`), `admin-currencies-rail-v26`
+    in HS-008, and the CB-15 pair `report-wizard-v26` and `report-organizations-v26` in HS-011 - which is the shape
+    the two runs of `PREVIEW_DID_NOT_START: fetch failed` on CB-34 turned out to be.
+
+    The nine that stay are not one defect: `account-password-v26` throws before any browser without
+    `CONSTRUCTION_PM_POSTGRES_DSN`, `schedule-population-v26` is a line-2 row family whose report never reaches the
+    judged directory either, and the seven others still resolve a localhost fallback and are named in the pin above."""
     found = unbootable(read_sources(read_files()))
     assert found == sorted(UNBOOTABLE_BASELINE), (
         "%d harness(es) differ from the pinned set - new, or written without either boot route, so a CI witness of"
@@ -531,6 +544,7 @@ def test_localization_rtl_v26_boots_before_it_launches_and_stamps_before_it_writ
 
 
 HS007_CONVERTED = ("auto-reorg-v26", "tools005b-baseline-source-v26")
+HS011_CONVERTED = ("report-wizard-v26", "report-organizations-v26")
 _CRASH_RECORD = re.compile(r"scenarios\.push\(|\brecord\(|\bscenario\(")
 
 
@@ -640,7 +654,7 @@ def test_the_crash_claim_breaks_when_the_recording_line_is_removed() -> None:
     pre-HS-007 harness: the fatal was captured onto `report.fatal`, so the artifact described the crash, while the
     list the stamp scores stayed clean and the run serialised status=passed over a dead process.
     """
-    for name in HS007_CONVERTED:
+    for name in HS007_CONVERTED + HS011_CONVERTED:
         crash = _hs007_crash_catch(_hs007_source(name))
         kept = [ln for ln in crash.splitlines() if not _CRASH_RECORD.search(ln)]
         assert len(crash.splitlines()) - len(kept) == 1, (
@@ -655,6 +669,140 @@ def test_the_crash_claim_breaks_when_the_recording_line_is_removed() -> None:
             name + ": a fragment of the deleted call still matches on its own line, so the search above can be"
             " satisfied by an artefact of the formatting rather than by a real record"
         )
+
+
+def _hs011_source(name: str) -> str:
+    """HS-011's pair, read the way HS-007's helper reads its files.
+
+    The carriage returns come off because the ordering below compares literal lines, and a worktree under
+    `core.autocrlf=true` hands these harnesses back CRLF.
+    """
+    return chr(10).join((E2E_DIR / ("%s.mjs" % name)).read_bytes().decode("utf-8").splitlines())
+
+
+def _hs011_module_tail(source: str) -> str:
+    """The module-level `main().catch` - the clause that owns a fatal raised before the teardown opens."""
+    return source[source.index("main().catch(") :]
+
+
+# The teardown window is sliced from `} finally {` to end-of-file, which also covers the module-level catch and the
+# evidence copy written below the judged one, so the comparisons use the longest spelling of each line - the one that
+# occurs exactly once in that window. A bare `witness.stop()` matches the module release too (which is the line
+# HS-011 added on purpose), `finalCleanup(page)` matches its own definition, and a bare `writeFileSync(` matches the
+# `docs/workspace/evidence` copy. Comparing a token the tail uses twice would score the wrong pair of lines.
+_HS011_CLEANUP = "const cleanup = await finalCleanup(page)"
+_HS011_RELEASE = "witness.stop();"
+_HS011_STAMP = "stampWitnessReport(report, scenarios);"
+_HS011_WRITE = 'writeFileSync(join(outDir,'
+
+
+def _hs011_window(source: str) -> str:
+    """The teardown slice, run to end-of-file so a mutant moved past the write is still inside what is compared."""
+    return source[source.rindex("} finally {") :]
+
+
+def test_hs011_pair_boots_before_the_health_check_and_releases_before_the_verdict() -> None:
+    """HS-011's own conversions, asserted as a shape rather than as a diff somebody has to eyeball.
+
+    Both files resolved their target as `process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4198"` and stamped no
+    `status`, so they sat in two pins at once: a CI dispatch booted Chrome, polled a port nobody had opened and
+    died before scenario one, while a local run produced an artifact the verdict step refused with
+    `[status_absent]`. The order asserted below is what turns a walk into a witness - the boot before the browser
+    and before the health check, the cleanup before the release (those DELETE calls are the witness talking to the
+    preview it booted), the release before the stamp, the stamp before the bytes.
+    """
+    for name in HS011_CONVERTED:
+        source = _hs011_source(name)
+        assert unbootable([(name, source)]) == [], (
+            name + ": the boot census still counts this harness as opening no server"
+        )
+        assert unwitnessable([(name, source)]) == [], (
+            name + ": the report does not land in the directory the CI verdict step reads"
+        )
+        assert _BOOT_IMPORT.search(source), name + ": the shared boot import this unit added is gone"
+        assert not _DIRECT_BOOT.search(source), name + ": the direct route survives, so the boot census counts it twice"
+        defaults = [ln for ln in source.splitlines() if "baseUrl = process.env.CUBI_PREVIEW_URL" in ln]
+        assert defaults and not any("http" in ln for ln in defaults), (
+            name + ": a localhost default is back, which is the line that made a CI run boot Chrome against a"
+            " closed port"
+        )
+        boot = source.index("witness = await ensurePreview(baseUrl, log);")
+        assert boot < source.index("launchChrome("), name + ": the browser starts before any preview exists"
+        assert boot < source.index("waitForHttp(`${baseUrl}/preview/health`"), (
+            name + ": the health check runs against a baseUrl no boot has established"
+        )
+        assert "baseUrl = witness.baseUrl;" in source, (
+            name + ": the walk still addresses the environment default instead of the runtime it booted"
+        )
+        window = _hs011_window(source)
+        for token in (_HS011_CLEANUP, _HS011_RELEASE, _HS011_STAMP, _HS011_WRITE):
+            assert window.count(token) == 1, "%s: %r is not unique in the teardown window this test compares" % (name, token)
+        assert window.index(_HS011_CLEANUP) < window.index(_HS011_RELEASE), (
+            name + ": the preview is stopped while the cleanup DELETEs still need it, so the teardown talks to a"
+            " server that is already gone"
+        )
+        assert window.index(_HS011_RELEASE) < window.index(_HS011_STAMP), (
+            name + ": a write that throws between the stamp and the release leaves the runner holding the port it"
+            " booted - the ordering line 5's guard pins six harnesses for and refuses a seventh"
+        )
+        assert window.index(_HS011_STAMP) < window.index(_HS011_WRITE), (
+            name + ": the bytes on disk are taken before the verdict is stamped in, which is what the verdict step"
+            " read as status_absent on both of these files"
+        )
+        crash = _hs007_crash_catch(source)
+        assert _CRASH_RECORD.search(crash), (
+            name + ": a fatal raised outside the recorded legs never reaches the scenario list the stamp scores,"
+            " so the artifact of a crashed run serialises status=passed - the round-7 shape HS-007 booked for"
+            " edit-replace-v26"
+        )
+        assert "witness?.stop" in _hs011_module_tail(source), (
+            name + ": a boot that throws, or a Chrome that will not start, leaves the runner holding a booted"
+            " preview because no module-level clause releases it"
+        )
+
+
+def test_hs011_orders_break_on_the_mutations_they_describe() -> None:
+    """Three index comparisons above; each has to be able to flip, or it certifies nothing.
+
+    Every mutant moves exactly one real teardown line past its pair and must break the claim about that pair and no
+    other. The cleanup mutant is the one nobody would notice by reading: the report stays complete, the stamp stays
+    in place, and the teardown silently addresses a server that has already stopped.
+    """
+    name = HS011_CONVERTED[0]
+    source = _hs011_source(name)
+    cut = source.rindex("} finally {")
+    head, teardown = source[:cut], source[cut:]
+    cleanup_line = "    const cleanup = await finalCleanup(page).catch((error) => ({ error: String(error) }));" + chr(10)
+    stop_line = "    if (witness?.stop) await witness.stop();" + chr(10)
+    stamp_line = "    " + _HS011_STAMP + chr(10)
+    for label, line in (("cleanup", cleanup_line), ("release", stop_line), ("stamp", stamp_line)):
+        assert line in teardown, "%s: the harness shape moved away from the assertions above" % label
+    clean = _hs011_window(source)
+    assert (
+        clean.index(_HS011_CLEANUP)
+        < clean.index(_HS011_RELEASE)
+        < clean.index(_HS011_STAMP)
+        < clean.index(_HS011_WRITE)
+    ), "the unmutated teardown already breaks the order, so this pair is not the shape HS-011 shipped"
+    for label, mutated, pair in (
+        ("release", teardown.replace(stop_line, "", 1) + stop_line, (_HS011_RELEASE, _HS011_STAMP)),
+        ("stamp", teardown.replace(stamp_line, "", 1) + stamp_line, (_HS011_STAMP, _HS011_WRITE)),
+        ("cleanup", teardown.replace(cleanup_line, "", 1) + cleanup_line, (_HS011_CLEANUP, _HS011_RELEASE)),
+    ):
+        window = _hs011_window(head + mutated)
+        for token in pair:
+            assert window.count(token) == 1, "%s: the mutation duplicated %r instead of moving it" % (label, token)
+        assert window.index(pair[0]) > window.index(pair[1]), (
+            "moving the %s line did not break exactly the order the gate asserts about it, so that assertion is"
+            " vacuous on this tree" % label
+        )
+    module_line = "  if (witness?.stop) await witness.stop().catch(() => {});" + chr(10)
+    no_module_release = source.replace(module_line, "", 1)
+    assert no_module_release != source, "the module-level release line this control deletes is not the shape above"
+    assert "witness?.stop" not in _hs011_module_tail(no_module_release), (
+        "deleting the module-level release left another stop in that clause, so the claim above is not about the"
+        " line this unit added"
+    )
 
 
 def test_a_harness_that_neither_boots_nor_imports_the_boot_is_reported() -> None:

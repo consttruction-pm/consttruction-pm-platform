@@ -85,7 +85,8 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "compliance.run_checks": "project.read",
     # ``cost.read`` goes through the canonical CostAPI, whose list/read methods check PROJECT_READ
     # themselves, so the Gateway grant is the same permission the service already decides on rather
-    # than a looser second one. The family mounts no write id, so no project.write entry belongs here.
+    # than a looser second one. ``cost.read`` reads only, so it keeps that grant; the expense writes
+    # this plane now mounts are recorded under their own ids below rather than folded in here.
     "cost.read": "project.read",
     # The decision plane is role-gated in its own middleware
     # (EnterpriseWorkbenchHttpMiddleware._require_read/_require_write,
@@ -101,6 +102,18 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "document.search": "project.read",
     "document.version": "project.read",
     "evm.summary": "project.read",
+    # The three expense writes go through the canonical CostAPI the browser's Expenses tab posts to:
+    # the /api/projects/<id>/cost/expenses routes build an AuthorizationContext from the session roles
+    # (project_lifecycle_routes.py:6226-6240) and every write there lands on
+    # CostApplicationService._authorize_write, whose minimum is Permission.PROJECT_WRITE
+    # (cost_application.py:469/:478). ``_checked_write_scope`` asks that same permission before a
+    # proposal is prepared (ai_action_expense_tools.py:500), so the grant here cannot authorize a call
+    # the served surface would refuse, and the p6 expense routes the same tab writes through carry the
+    # matching privilege rule (privilege_gates.py:401-406). The write class in the contract still comes
+    # from the tool's own registry verb through _SIDE_EFFECT_MAP above, ``delete`` included.
+    "expense.create": "project.write",
+    "expense.delete": "project.write",
+    "expense.update": "project.write",
     "field.log_event": "project.write",
     "form_approval_status": "form.read",
     "form_clone": "form.create",

@@ -6333,6 +6333,11 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
 .cp-p6 .cp-gantt-timescale-groups { position: relative; flex: 0 0 18px; height: 18px; overflow: hidden; border-bottom: 1px solid #000; }
 .cp-p6 .cp-gantt-timescale-group { position: absolute; top: 0; height: 18px; padding-inline: 4px; border-inline-end: 1px solid #000; color: var(--cp-timescale-color, #000); font-size: var(--cp-timescale-font-size, 11px); font-weight: 400; line-height: 18px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
 .cp-p6 .cp-gantt-timescale-ticks { position: relative; flex: 1 1 auto; min-height: 18px; }
+/* Help v26 "Move around a Gantt Chart" (user-guide printed p.9 of 37, pages.txt 10908-10922) promises the pointer itself changes over the timescale: a hand over the major time unit that pans, a horizontal stretch over the minor time unit that resizes the visible area. Cursors only — the axis rows keep their existing layout. */
+.cp-p6 .cp-gantt-timescale-groups[data-gantt-axis-pan] { cursor: grab; }
+.cp-p6 .cp-gantt-timescale-ticks[data-gantt-axis-stretch] { cursor: ew-resize; }
+.cp-p6 .cp-gantt-board[data-gantt-axis-drag] .cp-gantt-timescale-groups[data-gantt-axis-pan], .cp-p6 .cp-gantt-board[data-gantt-axis-drag] .cp-gantt-timescale-ticks[data-gantt-axis-stretch] { cursor: grabbing; }
+.cp-p6 .cp-gantt-board[data-gantt-axis-drag] { user-select: none; }
 .cp-p6 .cp-gantt-axis[data-timescale-lines="2"]:not(:has(.cp-gantt-timescale-groups)) .cp-gantt-timescale-ticks { height: 100%; }
 .cp-p6 .cp-gantt-axis-tick { position: absolute; top: 0; height: 18px; padding-inline-start: 2px; color: var(--cp-timescale-color, #000); font-size: var(--cp-timescale-font-size, 11px); line-height: 18px; white-space: nowrap; transform: translateX(-2px); }
 .cp-p6 .cp-gantt-axis-tick.is-first { transform: none; }
