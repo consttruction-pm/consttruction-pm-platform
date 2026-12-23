@@ -673,7 +673,11 @@ async function main() {
         "member A assigned",
       );
       const assigned = await page.evaluate(batchesState);
-      assert.deepEqual(assigned.members, [memberReportB, memberReportA], `members after assign ${assigned.members}`);
+      // `assert` here is the file's own two-argument X; the `deepEqual` this line called was never
+      // attached, so the scenario threw a TypeError instead of reading the list - the leg has been dead since
+      // #2297 landed it, and CI run 51258612381 is the first artifact that could say so. Same claim, string
+      // equality, as every other order assertion in this file.
+      assert(JSON.stringify(assigned.members) === JSON.stringify([memberReportB, memberReportA]), `members after assign ${JSON.stringify(assigned.members)}`);
       await clickUntil(
         page,
         BATCHES,
@@ -682,7 +686,7 @@ async function main() {
         "member reorder applied",
       );
       const reordered = await page.evaluate(batchesState);
-      assert.deepEqual(reordered.members, [memberReportA, memberReportB], `members after reorder ${reordered.members}`);
+      assert(JSON.stringify(reordered.members) === JSON.stringify([memberReportA, memberReportB]), `members after reorder ${JSON.stringify(reordered.members)}`);
       await fillAndClickUntil(
         page,
         BATCHES,

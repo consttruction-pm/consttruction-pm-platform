@@ -347,8 +347,13 @@ async function main() {
         }));
       })()`);
       const byId = new Map(tools.map((row) => [row.id, row]));
-      assert(byId.get("tools.reports.groups")?.disabled && /no group field|no group route/i.test(byId.get("tools.reports.groups").reason), `groups row ${JSON.stringify(byId.get("tools.reports.groups"))}`);
-      assert(byId.get("tools.reports.batch")?.disabled && /queue/i.test(byId.get("tools.reports.batch").reason), `batch row ${JSON.stringify(byId.get("tools.reports.batch"))}`);
+      // These two rows were disabled when this scenario was written, in CB-15's first half (`57eaa9802`, #2288 -
+      // the flyout and the wizard). CB-15's second half (`c499e8708`, #2297) made both of them stored contracts, so
+      // the reason strings this line used to demand no longer exist on any tree. Liveness is not asserted on the
+      // registry's word alone: `report-organizations-v26` scenario 01 asserts these same two rows are live and its
+      // scenarios 02-09 open both dialogs and store on the contract, witnessed in CI on run 51258612381.
+      assert(byId.get("tools.reports.groups")?.disabled === false && !byId.get("tools.reports.groups").reason, `groups row ${JSON.stringify(byId.get("tools.reports.groups"))}`);
+      assert(byId.get("tools.reports.batch")?.disabled === false && !byId.get("tools.reports.batch").reason, `batch row ${JSON.stringify(byId.get("tools.reports.batch"))}`);
       assert(byId.get("tools.reports.window")?.disabled === false, "the Reports window row must stay reachable");
       await capture(page, "01-wizard-subject");
       return { subjects: state.subjects, tabs: state.tabs, tools };
