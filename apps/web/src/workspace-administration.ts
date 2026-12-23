@@ -6218,11 +6218,16 @@ export function mountWorkspaceAdministrationPage(
   }
 
   /**
-   * The eight General controls of ch. 12 printed p. 5, painted for whichever row is being edited.
+   * The dialog's eight General settings, painted for whichever row is being edited.
    *
-   * Both the project tab and the application-wide tab of the same dialog show exactly these fields, and
+   * Both the project tab and the application-wide tab of the same dialog show exactly these fields - nine
+   * inputs, because the default activity duration paints a number and its unit beside each other - and
    * both rows are the same twenty-four columns of `project_administration_preferences`, so the markup
-   * exists once and takes the draft it edits plus a name prefix. The prefix is not decoration: the field
+   * exists once and takes the draft it edits plus a name prefix. Ch. 12 printed p. 5 of 49 names three of
+   * the eight on this tab: the code separator, the starting day of week, and the default activity duration
+   * with its note that a change reaches only activities added afterwards. The other five are settings the
+   * dialog has carried since before the organization's tab existed, and no page of that chapter is claimed
+   * for them here. The prefix is not decoration: the field
    * listeners below dispatch on `name`, and the two rows are saved through different routes - one shared
    * name would type an organization-wide value into the project's draft.
    */
@@ -6467,7 +6472,8 @@ export function mountWorkspaceAdministrationPage(
   /**
    * The Application-Wide Defaults tab (ch. 12 printed p. 3 of 49, G57530-01 §4 printed p. 1 of 7).
    *
-   * The same eight General controls as the Preferences tab, pointed at the reserved row, and written
+   * The same eight General settings as the project's tab, without that tab's password-policy input, pointed
+   * at the reserved row, and written
    * through `saveApplicationPreferences` - so the tab cannot reach the project's row even by accident.
    * The printed page's two halves both live here: "all users can view these settings" (the section
    * renders and its fields are readable without the edit privilege, which the route spends on the write)
@@ -8602,7 +8608,7 @@ export function mountWorkspaceAdministrationPage(
 
   host.addEventListener("input", (event) => {
     const target = event.target as HTMLInputElement;
-    // Both preferences forms carry the same eight General controls, so a keystroke says which row it drafts
+    // Both preferences forms carry the same eight General settings, so a keystroke says which row drafts
     // by its name: the `admin-app-` prefix is rendered only inside
     // `[data-admin-application-preferences-form]` (`generalFieldsHtml(draft, disabled, "app-")`), and the
     // switch below runs on the prefix stripped back to the shared `admin-` spelling.
@@ -8793,7 +8799,7 @@ export function mountWorkspaceAdministrationPage(
 
   host.addEventListener("change", (event) => {
     const target = event.target as HTMLInputElement | HTMLSelectElement;
-    // Both preferences forms carry the same eight General controls, so a change says which row it drafts by
+    // Both preferences forms carry the same eight General settings, so a change says which row drafts by
     // its name: the `admin-app-` prefix is rendered only inside
     // `[data-admin-application-preferences-form]` (`generalFieldsHtml(draft, disabled, "app-")`), and the
     // switch below runs on the prefix stripped back to the shared `admin-` spelling.

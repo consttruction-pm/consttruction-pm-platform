@@ -77,6 +77,14 @@
  *     post-interaction read now goes through `readSettledPaint`, which waits for *either* form before
  *     reading the same `paintedState`, and the reads that had to wait are counted in the report as
  *     `paintGapReads` so the gap stays a measurement rather than becoming something the instrument hides.
+ *     Runs 26 and 27 each needed it once and run 28 not at all, which is the shape of an intermittent repaint
+ *     rather than a fixed sequence: the walk asserts the tab the product carries, not the timing of its reads.
+ *     The same reruns made a second blindness visible in the marks themselves. They collapse consecutive
+ *     identical values, which is right for "which tabs did the window hold, in order" and blind for "how many
+ *     paints said so": run 26 recorded a single body mark where run 28 recorded three, so the leg could not
+ *     tell a save that never remounted the window from one that remounted it twice and carried the tab both
+ *     times. The observer now tallies every tab-carrying node it saw added (`paintedPaints`, asserted against
+ *     the length of the sequence it collapses) beside the sequence.
  *   - arriving on the organization's tab reads its row (`ensureApplicationPreferences`,
  *     workspace-administration.ts:7548), and so does the Save's own re-read. Scenario 05 therefore opens the
  *     tab *before* the out-of-band write and asserts the painted guard equals the revision that write spends;
@@ -85,17 +93,19 @@
  *   - switching persona needs the session spent first: `/preview/login` answers a signed-in browser with the
  *     "You are signed in" card and no persona forms (src/construction_pm/preview/server.py:845-851), so
  *     scenario 06 POSTs `/preview/logout` and reloads, the sequence activity-udf-values-v26.mjs:96-104 uses.
- *   - run 24, the green walk on the merged tree at `d7a3ea9da` (run 23 was the same six on this unit's own
- *     pre-rebase capture): 19 tabs painted, no row at revision 0, one reserved PUT 0 -> 1 by
+ *   - run 28, the booked green walk on `9fd11a16c`, the head whose bundle it tested (`npm run build` runs
+ *     first because `witness-boot.mjs` does not build, so the report's gitHead and testedCodeSha are the same
+ *     commit): 19 tabs painted, no row at revision 0 behind a reply of 32 keys, one reserved PUT 0 -> 1 by
  *     `preview-admin`, the project's own guard still 0 while its General controls answered the organization's
  *     numbers, two tabs disagreeing on screen (`admin-decimals=1`, `admin-app-decimals=0`), one 409 on the
  *     wire recovering to revision 3, `menuForViewer: {trigger: false, command: false}` with read=200 and
- *     write=403, five reserved-path writes in total - each one a leg's own - one project write, sixteen
- *     reserved reads, zero other writes, zero exceptions, zero console errors,
- *     noise `{claimed: 2, unclaimed: 0, unusedClaims: 0}`. Scenario 02's paint sequence is the interesting
- *     number: `["body:application-preferences", "host:application-preferences", "body:application-preferences"]`
- *     - the body answers on both repaints, and the `host:` mark between them is the loading gap where only the
- *     window node knows the tab, which is the measurement that keeps the mirror honest.
+ *     write=403, five reserved-path writes and one project write - each one a scenario's own - sixteen reserved
+ *     reads, seventy-seven project reads, zero other writes, zero exceptions, zero console errors,
+ *     noise `{claimed: 2, unclaimed: 0, unusedClaims: 0}`, `paintGapReads: 0`. Scenario 02's numbers are the
+ *     interesting pair: six tab-carrying nodes added, collapsing to
+ *     `["body:application-preferences", "host:application-preferences", "body:application-preferences"]` - the
+ *     body answers on both repaints, the `host:` mark between them is the loading gap where only the window
+ *     node knows the tab, and the tally is what proves the collapse was a dedupe rather than a quiet save.
  *
  * Run: cd apps/web && CUBI_CHROME_NO_SANDBOX=1 PYTHONPATH=../../src node e2e/adm004n-application-wide-prefs-v26.mjs
  *      (or CUBI_PREVIEW_URL=http://127.0.0.1:4193 to attach to an already-served preview)
@@ -138,7 +148,10 @@ mkdirSync(outDir, { recursive: true });
 mkdirSync(reportDir, { recursive: true });
 
 /**
- * The eight General controls ch. 12 printed p. 5 lists, as the dialog names them and as the DTO answers them.
+ * Seven of the dialog's eight General settings, as the dialog names them and as the DTO answers them. The
+ * eighth is the default activity duration, compared apart from this list because it paints a number and a
+ * unit; ch. 12 printed p. 5 of 49 names that one here beside the code separator and the starting day of week,
+ * and the five above them in this list are settings the dialog carried before this tab existed.
  *
  * The control name is `admin-` plus the prefix the shared renderer was given - `""` on the project's tab,
  * `"app-"` on the organization's - and the row key is the column. The pair is what lets one comparison judge
@@ -517,9 +530,9 @@ function guardProblems(meta, revision, author) {
 }
 
 /**
- * The eight General controls as painted, compared to the row that answered.
+ * The eight General settings as painted - nine inputs - compared to the row that answered.
  *
- * One function for both tabs, because the printed dialog shows the same eight fields on each and CUBI renders
+ * One function for both tabs, because the dialog shows the same eight settings on each and CUBI renders
  * them from one shared function; the prefix is the only thing the two rows differ by in the markup.
  */
 function paintProblems(controls, prefix, row) {

@@ -9397,7 +9397,7 @@ test("the Application-Wide Defaults tab paints the organization's row, not the p
   );
   assert.match(html, /<form data-admin-application-preferences-form/);
   assert.doesNotMatch(html, /data-admin-preferences-form/);
-  // The eight General controls of ch. 12 printed p. 5, wearing the organization's numbers.
+  // The dialog's eight General settings - nine inputs - wearing the organization's numbers.
   assert.match(html, /<input name="admin-app-currency" maxlength="3" value="JPY"/);
   assert.match(html, /<option value="3" selected>3<\/option>/);
   assert.match(html, /<option value="7" selected>Month 7<\/option>/);
