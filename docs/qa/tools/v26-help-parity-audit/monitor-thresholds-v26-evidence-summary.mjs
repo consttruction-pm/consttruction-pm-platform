@@ -6,7 +6,8 @@
 //   CB39_SHA=<witnessed head> CB39_GATE_JSON=<ci reading> CB39_LANDED=<landed main> DRY=1 ...
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-const ses = "C:/Users/SAAM FF/AppData/Roaming/com.qoder.app.stable/remote-control/sessions/ab035c3893eaa42ed689ffd7eed8f502/ee9c41d79577471e912998db";
+import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 // The committed copy has to run from whatever checkout holds it, so the repository root is derived from the artifact
 // path (the evidence bundle always lives under <repo>/docs/workspace/evidence/) and only falls back to this box's
 // working directory when the path says nothing.
@@ -15,7 +16,9 @@ const derived = (() => {
   const cut = a.indexOf("/docs/workspace/evidence/");
   return cut > 0 ? a.slice(0, cut) : "";
 })();
-const repo = derived || "C:/Users/SAAM FF/Documents/cubi-cb39-thresholds";
+# The fallback was one box's working copy. The committed copy sits four directories below the checkout, so when
+# the artifact path says nothing the script asks where it itself lives.
+const repo = derived || resolve(fileURLToPath(import.meta.url), "..", "..", "..", "..", "..");
 const artifact = process.argv[2] || (repo + "/docs/workspace/evidence/monitor-thresholds-v26-2026-12-16/monitor-thresholds-v26.json");
 const OUT = artifact.replace(/monitor-thresholds-v26\.json$/, "summary.md");
 const DRY = process.env.DRY === "1";

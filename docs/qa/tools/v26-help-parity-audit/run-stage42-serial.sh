@@ -12,8 +12,11 @@
 # Evidence: repo/apps/web/e2e/artifacts/stage42/, log in logs/stage42-serial.log.
 set -u
 
-REPO="C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Was a hardcoded checkout under one Windows user's session-scratch directory, which no other host has. This
+# file sits four levels below the checkout root, so the driver resolves its own repo instead; an explicit
+# CUBI_REPO still wins.
+REPO="${CUBI_REPO:-$(cd "$HERE/../../.." && pwd)}"
 LOGDIR="$HERE/logs"
 mkdir -p "$LOGDIR"
 LOG="$LOGDIR/stage42-serial.log"

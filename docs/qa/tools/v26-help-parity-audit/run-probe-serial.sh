@@ -3,9 +3,15 @@
 # Hard rule: never two Chrome-driven jobs at once. The host only has ~3.6 GiB
 # free, and concurrent headless Chrome instances are what killed the DevTools
 # socket in the earlier attempts (orphaned children survived an aborted run).
-cd "C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44" || exit 1
-ART=repo/apps/web/e2e/artifacts/stage23b
-LOG=probe-serial.log
+# Was a cd into one Windows user's session-scratch directory, with ART=repo/... and a loose probe-v2.mjs next to
+# it. Those three relatives only existed there. The driver now runs from the checkout and calls the committed
+# probe by path, so the same sweep is reproducible anywhere.
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="${CUBI_REPO:-$(cd "$HERE/../../.." && pwd)}"
+cd "$REPO" || exit 1
+ART=apps/web/e2e/artifacts/stage23b
+LOG="$HERE/logs/probe-serial.log"
+mkdir -p "$HERE/logs"
 
 count_busy() {
   powershell -NoProfile -Command "
@@ -40,7 +46,7 @@ run() {
   local label="$1"; shift
   await_idle
   echo "=== $(date +%H:%M:%S) ${label} busy=$(count_busy) ===" >> "$LOG"
-  env "$@" timeout 280 node probe-v2.mjs >> "$LOG" 2>&1
+  env "$@" timeout 280 node docs/qa/tools/v26-help-parity-audit/probe-v2.mjs >> "$LOG" 2>&1
   local ec=$?
   echo "    ${label} exit=${ec}" >> "$LOG"
   cleanup
