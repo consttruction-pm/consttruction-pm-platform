@@ -93,7 +93,8 @@ HARNESS_SUFFIX = "-v26.mjs"
 # `c2667181f`, and each artifact was judged with the repository's own
 # `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs` rather than a rule written inside this script.
 # Three came back GREEN and left the pin with their rows (runs 51086174054, 51086922477, 51087613295), leaving
-# seventeen names - HS-005b has since spent one of them, so the set below is sixteen - none of which stays for the reason "untested":
+# Measured on `5302fffe8` this pin held seventeen names, none of which stayed for the reason "untested". HS-005b,
+# HS-007, HS-008, HS-009, HS-011 and HS-012 have spent eleven of them between them, and the six below remain.
 #   * `edit-replace-v26` - HS-006 re-ran it on `6d67e483a` (run 51170493961, job `witness (edit-replace-v26.mjs)`).
 #     WB-02 (#2727) is an ancestor of that head and it did retire the flake: the retained artifact went from 978 B
 #     of logs to 2312 B carrying `apps/web/e2e/artifacts/edit-replace-v26/report.json`, where the older run could
@@ -121,6 +122,14 @@ HARNESS_SUFFIX = "-v26.mjs"
 #     witnessed on CI run 51141562646, and its row is scored from that artifact rather than typed.
 #   * `publish-layouts-v26`, `remote-exchange-v26` - dispatched, but no artifact was retained yet when this
 #     comment was written; the pin keeps them so the register cannot claim a run it has not read.
+#   * `portfolio-v26`, `print-letters-v26`, `publish-layouts-v26` - left this pin in HS-012: all three were
+#     converted onto `witness-boot.mjs` and witnessed on CI (portfolio run 51280613521, publish-layouts run
+#     51280648445, print-letters run 51281458996), and their rows are scored from those artifacts rather than typed.
+#     Two came back green; print-letters came back red on `a scaling control exists: 1 hit(s)`, which is the harness
+#     asserting a pre-CB-29 world rather than a product defect, and its row says so instead of being repaired here.
+#     The three dispatches went out together and the middle one (51280627116) was cancelled before its jobs started,
+#     so `concurrency: line5-browser-witness-${{ github.ref }}` serialises a ref's witness runs - one dispatch per
+#     ref at a time is the shape that actually retains an artifact.
 #   * `report-organizations-v26`, `report-wizard-v26` - left this pin in HS-011: both were converted onto
 #     `witness-boot.mjs`, both were then witnessed on CI (wizard 51260815813 on `9db9492b8`, 9/0; organizations
 #     51265905565 on `2d74d8eb6`, 13/0), and their rows are scored from those artifacts by
@@ -141,9 +150,6 @@ UNREGISTERED_BASELINE = [
     "comparisons-window-v26",
     "edit-replace-v26",
     "page-setup-v26",
-    "portfolio-v26",
-    "print-letters-v26",
-    "publish-layouts-v26",
     "remote-exchange-v26",
     "schedule-population-v26",
 ]
