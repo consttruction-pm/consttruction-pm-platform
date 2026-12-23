@@ -28,8 +28,10 @@ from construction_pm.ai_gateway import (
 )
 from construction_pm.http.mcp_http_routes import (
     MCP_ENDPOINT,
+    PROTECTED_RESOURCE_PATH,
     SESSION_HEADER,
     build_mcp_http_routes,
+    protected_resource_metadata,
 )
 from construction_pm.identity_session import (
     IdentityService,
@@ -159,7 +161,9 @@ def _bearer(world) -> str:
     ).access_token
 
 
-def _routes(world, *, members: set[tuple[str, str, str]] | None = None) -> dict[str, Any]:
+def _routes(
+    world, *, members: set[tuple[str, str, str]] | None = None, issuer: str | None = ORIGIN
+) -> dict[str, Any]:
     authorizer = _RecordingAuthorizer()
     registry = CapabilityRegistry()
     gateway = UniversalCapabilityGateway(
@@ -171,6 +175,7 @@ def _routes(world, *, members: set[tuple[str, str, str]] | None = None) -> dict[
         config=MCPServerConfig(project_id="project-default"),
         authenticator=MCPAuthenticator(world["identity"], oauth_service=world["service"]),
         project_access=_StubProjectAccess(set(members or set())),
+        issuer=issuer,
     )
     return {"transport": transport, "authorizer": authorizer}
 
@@ -194,6 +199,16 @@ def _post(
         "POST", path, body=body, headers=request_headers
     )
     return status, response_headers, (json.loads(raw.decode("utf-8")) if raw else None)
+
+
+def _get(transport, path: str, *, method: str = "GET"):
+    """One read of a non-JSON-RPC surface, with the body already decoded."""
+
+    answer = transport.handle(method, path, body=b"{}" if method == "POST" else b"")
+    if answer is None:
+        return None
+    status, headers, raw = answer
+    return status, headers, (json.loads(raw.decode("utf-8")) if raw else None)
 
 
 def _rpc(method: str, *, request_id: int = 1, **params: Any) -> dict[str, Any]:
@@ -534,3 +549,83 @@ class TestTheFramingAClientDependsOn:
             )[2],
         ):
             assert token not in json.dumps(answer)
+
+
+class TestTheConnectorDiscoversTheAuthorityItself:
+    """RFC 9728: a refused connector must be able to find §9 without typed endpoints."""
+
+    def test_the_document_names_this_endpoint_and_its_authority(self, world):
+        transport = _routes(world)["transport"]
+        status, headers, body = _get(transport, PROTECTED_RESOURCE_PATH)
+        assert status == 200
+        assert body["resource"] == f"{ORIGIN}{MCP_ENDPOINT}"
+        assert body["authorization_servers"] == [ORIGIN]
+        assert body["bearer_methods_supported"] == ["header"]
+        assert sorted(body["scopes_supported"]) == sorted(OAUTH_SCOPES)
+        assert headers["Cache-Control"] == "no-store"
+
+    def test_the_document_also_answers_the_form_derived_from_the_endpoint(self, world):
+        # A strict client inserts the well-known segment in front of the resource path,
+        # so ``/.well-known/oauth-protected-resource/api/mcp`` has to answer too.
+        transport = _routes(world)["transport"]
+        _, _, by_root = _get(transport, PROTECTED_RESOURCE_PATH)
+        status, _, by_path = _get(transport, PROTECTED_RESOURCE_PATH + MCP_ENDPOINT)
+        assert status == 200
+        assert by_path == by_root
+
+    def test_the_document_survives_a_cross_origin_read(self, world):
+        # RFC 9728 §3.3: discovery happens from the origin the client was refused on.
+        transport = _routes(world)["transport"]
+        _, headers, _ = _get(transport, PROTECTED_RESOURCE_PATH)
+        assert headers["Access-Control-Allow-Origin"] == "*"
+
+    def test_a_write_to_the_document_is_refused(self, world):
+        transport = _routes(world)["transport"]
+        status, headers, _ = _get(transport, PROTECTED_RESOURCE_PATH, method="POST")
+        assert status == 405
+        assert headers["Allow"] == "GET"
+
+    def test_the_refusal_points_at_the_document(self, world):
+        transport = _routes(world)["transport"]
+        status, headers, _ = _post(transport, _rpc("initialize"))
+        assert status == 401
+        assert f'resource_metadata="{ORIGIN}{PROTECTED_RESOURCE_PATH}"' in headers["WWW-Authenticate"]
+
+    def test_a_bearer_the_server_never_issued_gets_the_same_pointer(self, world):
+        transport = _routes(world)["transport"]
+        status, headers, _ = _post(transport, _rpc("initialize"), token=FAKE_BEARER)
+        assert status == 401
+        assert f'resource_metadata="{ORIGIN}{PROTECTED_RESOURCE_PATH}"' in headers["WWW-Authenticate"]
+
+    def test_a_deployment_without_a_published_origin_says_so(self, world):
+        transport = _routes(world, issuer=None)["transport"]
+        status, _, body = _get(transport, PROTECTED_RESOURCE_PATH)
+        assert status == 404
+        assert body["error"] == "MCP_RESOURCE_ORIGIN_UNSET"
+        # The 401 still works: the client derives the well-known path itself.
+        _, headers, _ = _post(transport, _rpc("initialize"))
+        assert headers["WWW-Authenticate"].startswith("Bearer error=")
+        assert "resource_metadata" not in headers["WWW-Authenticate"]
+
+    def test_the_discovery_paths_do_not_widen_the_family(self, world):
+        transport = _routes(world)["transport"]
+        for path in ("/api/mcp/extra", "/.well-known/oauth-authorization-server", "/api/projects"):
+            assert transport.owns(path) is False
+            assert transport.handle("GET", path) is None
+
+    def test_the_document_is_the_same_for_a_relocated_endpoint(self, world):
+        transport = build_mcp_http_routes(
+            gateway=UniversalCapabilityGateway(CapabilityRegistry(), authorizer=_RecordingAuthorizer(), audit_sink=_NoopAudit()),
+            config=MCPServerConfig(),
+            authenticator=MCPAuthenticator(world["identity"], oauth_service=world["service"]),
+            path="/enterprise/api/mcp",
+            issuer=ORIGIN,
+        )
+        status, _, body = _get(transport, PROTECTED_RESOURCE_PATH + "/enterprise/api/mcp")
+        assert status == 200
+        status_root, _, body_root = _get(transport, PROTECTED_RESOURCE_PATH)
+        assert status_root == 200
+        # The document describes the endpoint this transport actually answers, not the
+        # default one it was written against.
+        assert body["resource"] == f"{ORIGIN}/enterprise/api/mcp"
+        assert body_root == protected_resource_metadata(ORIGIN, "/enterprise/api/mcp")
