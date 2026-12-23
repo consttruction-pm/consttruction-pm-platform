@@ -17,14 +17,23 @@
  *
  * Usage:
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4198 node e2e/report-wizard-v26.mjs
+ *   (no CUBI_PREVIEW_URL: the shared witness boot starts a preview of its own, which is how the
+ *    CI browser-witness leg runs this file - see witness-boot.mjs)
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4198";
+// HS-011: no localhost default. The witness workflow starts no preview, so a default port here made a CI run
+// boot Chrome, poll /preview/health against nothing, and die at PREVIEW_DID_NOT_START - the shape
+// tests/test_witness_ci_boot_contract.py is written around. With an empty target `ensurePreview` boots a
+// managed preview on a free port with its own temp database; a developer who exports CUBI_PREVIEW_URL still
+// attaches to their own server and nothing is booted or stopped.
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-08";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
@@ -261,6 +270,10 @@ function parseRunCount(note) {
 }
 
 async function main() {
+  // The boot comes first: a browser against a port nobody is listening on is the failure this
+  // harness carried in CI, and the health call below is the first thing that needs the runtime.
+  witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
 
@@ -684,10 +697,27 @@ async function main() {
     assert(exceptions.length === 0, `uncaught page exceptions: ${JSON.stringify(exceptions.slice(0, 3))}`);
     assert(consoleErrors.length === 0, `console errors: ${JSON.stringify(consoleErrors.slice(0, 3))}`);
     assert(apiFailures.length === 0, `API 5xx responses: ${JSON.stringify(apiFailures.slice(0, 3))}`);
+  } catch (error) {
+    // A fatal has to reach the list the stamp scores. Without this clause the artifact of a run that threw
+    // outside a recorded leg carries `status: passed`, because the legs that did run all passed and the
+    // teardown serialises on its way out - the round-7 shape HS-007 booked for `edit-replace-v26`, where the
+    // fatal was written onto the report instead of into the scenario list.
+    const fatal = String(error && error.stack ? error.stack : error);
+    report.fatal = fatal;
+    record("fatal", "the walk threw outside its recorded legs", "fail", { error: fatal });
+    throw error;
   } finally {
     const cleanup = await finalCleanup(page).catch((error) => ({ error: String(error) }));
     report.cleanup = cleanup;
+    // Released before anything is serialised, and only after the cleanup: those DELETE calls are the
+    // witness talking to the preview it booted. A write that threw between these two lines used to
+    // leave the runner holding the port, which is the ordering line 5's guard refuses a seventh of.
+    if (witness?.stop) await witness.stop();
     report.finishedAt = new Date().toISOString();
+    // The gate reads `status`. Without the stamp the artifact of a run where every scenario passed
+    // is indistinguishable from a run that never reached this line, which is how both files were
+    // booked as `status_absent` rather than as witnessed.
+    stampWitnessReport(report, scenarios);
     writeFileSync(join(outDir, "report-wizard-v26.json"), JSON.stringify(report, null, 2));
     writeFileSync(join(evidenceDir, "report-wizard-v26.json"), JSON.stringify(report, null, 2));
     page.cdp.close();
@@ -719,7 +749,11 @@ async function finalCleanup(page) {
   return { removed };
 }
 
-main().catch((error) => {
+main().catch(async (error) => {
   process.stderr.write(`${error && error.stack ? error.stack : error}\n`);
+  // The teardown inside main releases what it booted. This clause covers the paths that never reach it - a boot
+  // that throws on an unhealthy health check, or a Chrome that will not start - so a failed run cannot leave the
+  // runner holding the port. On the walked path the runtime is already stopped and a second stop is a no-op.
+  if (witness?.stop) await witness.stop().catch(() => {});
   process.exit(1);
 });
