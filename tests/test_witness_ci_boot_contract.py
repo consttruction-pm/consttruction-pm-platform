@@ -95,6 +95,10 @@ CI_CERTIFIABLE = [
     # body, and steps 7's two band flags were wired in `groupBandBarLayers` but had never been read out of a
     # browser. This unit's harness therefore has to own its boot and stamp its own verdict, like ACT-008's.
     "gantt-bar-endpoint-patterns-v26",
+    # HS-013: UTIL-002c's nine-leg remote-exchange walk. `violations()` below measures the four ways a harness can
+    # be unwitnessable from the CI job; this one had two of them (no boot it owned, no stamp) and a third the other
+    # conversions did not carry - its report was serialised in a module-level catch that stopped nothing.
+    "remote-exchange-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")
