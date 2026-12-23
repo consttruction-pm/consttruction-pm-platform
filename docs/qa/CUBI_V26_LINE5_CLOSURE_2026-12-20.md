@@ -1002,7 +1002,6 @@ moved main under it, so they are collected here against the tree they were last 
 | #2735 | CB-62b | `b4e765273` | `ae76024cd` (squash) | `51e316c5f` | `10a2c115b20d` = `ae76024cd^{tree}` = `merge-tree 51e316c5f b4e765273` | 13/14 |
 | #2743 | WB-03 | `bdfd9a1b4` | `ece5bb0e1` (squash) | `548a2cd99` | `0e3a33f2a694` = `ece5bb0e1^{tree}` = `merge-tree 548a2cd99 bdfd9a1b4` | 3/3 |
 | #2745 | WB-03b | `a264c454f` | `0e17d180f` (squash) | `e91a22e3d` | `c067045beab8` = `0e17d180f^{tree}` = `merge-tree e91a22e3d a264c454f` | 3/3 |
-| #2743 | WB-03 | `bdfd9a1b4` | `ece5bb0e1` (squash) | `548a2cd99` | `0e3a33f2a…` = `ece5bb0e1^{tree}` = `merge-tree 548a2cd99 bdfd9a1b4` | 3/3 |
 
 CB-61's and WB-02's rows were measured on the landed history after their merges, the way WS-009's was. CB-61: squash
 `3567f156d` has the single parent `945c9f15a`, `git merge-tree --write-tree 945c9f15a 6b0a898e4` returns
