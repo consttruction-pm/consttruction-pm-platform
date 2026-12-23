@@ -1188,6 +1188,20 @@ why the register total reads 136 where this section said 135: line 4's row moved
 did - `line-5 verified=26`, `partial=1`, `zero-scenario=2`, keyboard 136 = 97 VERIFIED / 10 BLOCKED / 29 DOCUMENTED
 DIVERGENCE, context 193, search 52, toolbar 139 all identical before and after the merge.
 
+Main moved once more before the squash: line 3's HS-014 (`#2779`, landed as `8f4cd94db`) converted
+`activity-udf-values-v26`, `external-applications-v26` and `formula-columns-v26` onto the shared boot and rewrote two of
+the instruments this branch edits, so the branch merged `8f4cd94db` as `71aa2bc9b`. Three paths conflicted, all the same
+shape - both lines appending at one place - and all three resolved by union: the row-sync allow list and the boot
+contract's `CI_CERTIFIABLE` keep line 3's three names and this unit's `edit-replace-v26`; the residue prose in
+`tests/test_e2e_harness_register_census.py` keeps HS-006's reading of `edit-replace-v26` as the history it is and adds
+what CB-66 spent on it. That merge also caught a defect this branch had shipped in its own text: the wrap
+`...have spent twelve of them between them, # HS-012 and HS-013 have spent twelve of them between them, and the four
+below` duplicated a clause and asserted a residue count that main had already moved to two. The merged sentence reads
+fifteen spent by HS-005b through HS-014, the sixteenth by CB-66, one name left in the pin. Neither merge moved a line-5
+number: the census on `71aa2bc9b` still prints `register=136 rows, line-5 verified=26 partial=1 zero-scenario=2`, the
+keyboard matrix TSV is blob-identical to the one on the head the witness ran against, and the three ledger tests are
+61 passed where they were 59 before line 3's two HS-014 tests arrived.
+
 Three documents that asserted the old state were recounted from the ledger, not edited by hand.
 `CUBI_V26_BLOCKED_AND_DIVERGENCE_INVENTORY_2026-12-09.md` carried CB-65b's recount of 96/11/29, which was right on
 the tree it was written on and stale on this one: its header now states the measured 97/10/29 and keeps 96/11 as the
@@ -1215,7 +1229,7 @@ the row records as a field-scope divergence rather than parity. The walk pins En
 for 08, so the other six locales stay on WS-009's row. And the local served runs that found defects 3, 4 and 5 are
 rehearsals: their artifacts are not committed and none of them scores a row.
 
-Measured on this head (`701f6329f`), after all three merges and re-run rather than carried: `node --check` clean on the five
+Measured on this head (`71aa2bc9b`), after all four merges and re-run rather than carried: `node --check` clean on the five
 tools and the three harness files; `line5-closure-census.mjs` GREEN with `LINE5_CENSUS_CONTROL=1` refusing all 6
 planted falsifications; `build-key-matrix.mjs --check` GREEN at `written=0 compared=3 eol_only=1`;
 `key-matrix-drift-provenance.mjs --verify` GREEN on 82 carried cells across 11 commits;
