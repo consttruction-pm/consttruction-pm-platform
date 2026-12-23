@@ -212,6 +212,12 @@ const HARNESS = [
   // 11 and 6 because neither unit added or removed a scenario body.
   "dictionary-codes-v26",
   "admin-currencies-rail-v26",
+  // HS-009 (line 3, witness governance): ADM-006's own walk. It was green locally and unwitnessable in CI -
+  // its report went to `artifactsDir/adm-006-industry-tab`, which the verdict step never reads, and it stamped
+  // no verdict at all. The unit moved the directory to the harness's stem, added `ensurePreview` +
+  // `stampWitnessReport`, and replaced the leg that reported itself a skip with three legs that measure the
+  // stored industry's consumption. Listed here so its register row is written from the downloaded artifact.
+  "adm006-industry-tab-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 
