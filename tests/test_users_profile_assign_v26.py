@@ -26,9 +26,10 @@ Guide basis, quoted verbatim from Administration Guide G57530-01, Chapter 8:
     p. 60 and p. 68, the two sentences this row had to choose between: "Only an Admin Superuser can apply the
      Admin Superuser profile to a user. Any user with the Add/Edit/Delete Users privilege can apply the Project
      Superuser profile to a user." (p. 60, and p. 68's P6-Professional-connected paragraph: "You can apply the
-     Project Superuser profile to as many users and for as many projects as you like.") against p. 68's
-     EPPM-connected paragraph and p. 78: "Only an Admin Superuser can apply the Admin Superuser or Project
-     Superuser profile to a user." The code follows the stricter pair, decision D-48, and leg
+     Project Superuser profile to as many users and for as many projects as you like.") against the stricter
+     pair, each printed on its own page: p. 68's EPPM-connected paragraph, "Only an Admin Superuser can apply
+     the Admin Superuser or Project Superuser profile to a user.", and p. 78's Tip, "Only an Admin Superuser can
+     apply the Project Superuser profile to a user." The code follows the stricter pair, decision D-48, and leg
      :func:`test_the_project_superuser_row_meets_the_stricter_sentence_of_the_guide` witnesses that choice
      rather than arguing with it.
 
@@ -614,10 +615,12 @@ def test_the_project_superuser_row_meets_the_stricter_sentence_of_the_guide(tmp_
     p. 60 prints the pair side by side - "Only an Admin Superuser can apply the Admin Superuser profile to a user.
     Any user with the Add/Edit/Delete Users privilege can apply the Project Superuser profile to a user." - and
     p. 68's P6-Professional-connected paragraph repeats the permission ("You can apply the Project Superuser
-    profile to as many users and for as many projects as you like"). p. 68's EPPM-connected paragraph and p. 78
-    then forbid it outright: "Only an Admin Superuser can apply the Admin Superuser or Project Superuser profile
-    to a user." CUBI follows the stricter pair, so both key shapes of the assignment are refused to a
-    ``project_admin`` actor with the *same* code the Admin Superuser grant draws. The consequence an operator
+    profile to as many users and for as many projects as you like"). p. 68's EPPM-connected paragraph then
+    forbids it outright - "Only an Admin Superuser can apply the Admin Superuser or Project Superuser profile
+    to a user." - and p. 78's Tip repeats the ban for the project half alone: "Only an Admin Superuser can
+    apply the Project Superuser profile to a user." CUBI follows the stricter pair, so both key shapes of the
+    assignment are refused to a ``project_admin`` actor with the *same* code the Admin Superuser grant draws.
+    The consequence an operator
     would feel: a self-described "Add/Edit/Delete Users" holder cannot produce a complete-access project row
     through the served panel at all, and the refusal names the profile rather than the missing box.
     """

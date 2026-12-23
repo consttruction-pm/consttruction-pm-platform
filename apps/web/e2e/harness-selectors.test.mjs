@@ -1252,6 +1252,112 @@ test("the client still closes implies and the server still refuses requires", ()
   }
 });
 
+/**
+ * CB-62b's CI witness (Actions run 51179823034) died at toolbar-rails-v26.mjs:650 with
+ * "ReferenceError: painted is not defined". The harness wrote
+ * `page.evaluate(`... [data-tool-family]').length === painted`)` where `painted` is a Node-side const, so the
+ * identifier reached the browser uninterpolated: the assert never measured the rail, and the whole leg went red.
+ * `node --check` parses that template as valid text, the unit suites never load the harness, and the driver
+ * cannot see either side of the boundary, so nothing but a scan could have caught it.
+ *
+ * The rule is deliberately narrow, because the general version of it is unanswerable: a page script legitimately
+ * contains thousands of identifiers that are not Node-side. It fires only on a const whose value exists solely in
+ * the Node process - one read from `.length` or built by arithmetic, with no string in its initializer - that a
+ * page script then *compares* without an interpolation hole, and it lets the script off when the script declares
+ * that name itself.
+ */
+const PAGE_SCRIPT_KEYS = [
+  /\.(?:evaluate|evaluateAsync|waitFor|waitForFunction)\(\s*`/g,
+  // the four harnesses that wrap the call still hand the template to the browser
+  /pageEval\(\s*[A-Za-z_$][\w$]*\s*,\s*`/g,
+];
+
+function pageScripts(source) {
+  const out = [];
+  for (const re of PAGE_SCRIPT_KEYS) {
+    re.lastIndex = 0;
+    let hit;
+    while ((hit = re.exec(source))) {
+      const read = readTemplateLiteral(source, hit.index + hit[0].length);
+      if (read.text === null) continue;
+      out.push({ start: hit.index + hit[0].length - 1, end: read.end, text: read.text,
+        line: source.slice(0, hit.index).split("\n").length });
+      re.lastIndex = read.end + 1;
+    }
+  }
+  return out;
+}
+
+function nodeSideCounts(source, scripts) {
+  const names = new Set();
+  const decl = /^[ \t]*(?:const|let)[ \t]+([A-Za-z_$][\w$]*)[ \t]*=[ \t]*([^;\n]*)/gm;
+  let hit;
+  while ((hit = decl.exec(source))) {
+    if (scripts.some((script) => hit.index > script.start && hit.index < script.end)) continue;
+    const init = hit[2];
+    if (/["'`]/.test(init)) continue; // a selector or a message is not a count
+    if (!/\.\s*length\b/.test(init) && !/[A-Za-z_$0-9]\s*[-+*]\s*[A-Za-z_$0-9]/.test(init)) continue;
+    names.add(hit[1]);
+  }
+  return names;
+}
+
+function leakedNodeCounts(source) {
+  const scripts = pageScripts(source);
+  const names = nodeSideCounts(source, scripts);
+  const found = [];
+  const compared = new Map();
+  for (const script of scripts) {
+    const declared = new Set();
+    for (const d of script.text.matchAll(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g)) declared.add(d[1]);
+    for (const name of names) {
+      if (declared.has(name)) continue; // the page script holds its own value under that name
+      if (script.text.includes("${" + name)) continue; // interpolated, so the browser receives the number
+      if (!script.text.includes(name)) continue;
+      let cmp = compared.get(name);
+      if (!cmp) {
+        cmp = new RegExp(`(?:===|!==|==|!=|<=|>=|<|>)[ \\t]*${name}\\b|\\b${name}[ \\t]*(?:===|!==|==|!=|<=|>=)`);
+        compared.set(name, cmp);
+      }
+      if (cmp.test(script.text)) found.push({ name, line: script.line });
+    }
+  }
+  return found;
+}
+
+test("no witness harness compares a Node-side count inside a page script", () => {
+  const offenders = [];
+  for (const [name, source] of harnessSources()) {
+    offenders.push(...leakedNodeCounts(source).map((h) => `${name}:${h.line} ${h.name}`));
+  }
+  if (offenders.length !== 0) {
+    throw new Error(`page script compares a Node-side const the browser never receives: ${offenders.join(", ")}`);
+  }
+});
+
+test("the leaked-const scan reads the shape it was written for", () => {
+  const broken = "const painted = FAMILIES.length - HIDDEN.length;\n"
+    + "assert(await page.evaluate(`document.querySelectorAll('[data-tool-rail]').length === painted`), \"x\");\n";
+  const fixed = broken.replace("=== painted`", "=== ${painted}`");
+  if (leakedNodeCounts(broken).length !== 1) throw new Error("the uninterpolated shape must be found");
+  if (leakedNodeCounts(fixed).length !== 0) throw new Error("the interpolated shape must read clean");
+  // A page script that declares the name itself is the browser's business, not a leak.
+  const shadowed = "const painted = FAMILIES.length;\n"
+    + "await page.evaluate(`(() => { const painted = 2; return painted === 1; })()`);\n";
+  if (leakedNodeCounts(shadowed).length !== 0) throw new Error("a page-side const of the same name must stay clean");
+  // A selector string built with arithmetic reads as numeric to a careless initializer test.
+  const selector = "const row = `[data-tool-family=\"${family}\"] .cp-tool-customize-check`;\n"
+    + "await page.evaluate(`document.querySelector(row) === null`);\n";
+  if (leakedNodeCounts(selector).length !== 0) throw new Error("an interpolated selector must not be scored");
+  // The template can close on a later line; the region still has to be judged.
+  const multi = "const want = rows.length;\nawait page.evaluate(`\n  (() => document.querySelectorAll('[data-x]').length === want)()\n`);\n";
+  if (leakedNodeCounts(multi).length !== 1) throw new Error("a multi-line page script must be scanned too");
+  // Self-check against the file that shipped the bug.
+  const rails = readFileSync(join(webRoot, "e2e", "toolbar-rails-v26.mjs"), "utf8").replace(/\r\n/g, "\n");
+  if (!rails.includes("length === ${painted}")) throw new Error("the Reset All assert no longer interpolates its count");
+  if (leakedNodeCounts(rails).length !== 0) throw new Error("the shipped rails harness must read clean");
+});
+
 /* ------------------------------------------------------------------ *
  * Row 93 - the Users window's assignment surface: Add, the Global Profile select, the Project Access
  * Assign panel and its Remove buttons, walked in Chromium by `e2e/users-profile-assign-v26.mjs` and driven one

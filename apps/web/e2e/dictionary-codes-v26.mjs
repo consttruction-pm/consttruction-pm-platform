@@ -464,6 +464,38 @@ function dictionaryWrites(list) {
   return list.filter((entry) => /\/p6\/codes/.test(entry.url));
 }
 
+/**
+ * CB-62b: Help v26 Ch.2 closes the Dictionaries (:4300) and Publish (:5475) toolbar sections with "By default,
+ * this toolbar is not displayed.", and the registry now honours that (workspace-toolbar-registry.ts), so both the
+ * family under test and its control family are off a first-run rail. The harness shows them through the product's
+ * own Customize dialog (workspace-toolbar-view.ts:760-761), the path the chapter describes, rather than writing a
+ * preference key it does not own.
+ */
+async function showFamiliesOnRail(page, familyIds) {
+  await page.evaluate(`(() => { document.querySelectorAll(".cp-tool-menu").forEach((menu) => menu.remove()); return true; })()`);
+  const menuButton = await page.evaluate(`(() => {
+    const menu = document.querySelector('[data-tool-rail="right"] [data-tool-rail-menu]');
+    menu?.scrollIntoView({ block: "center", inline: "nearest" });
+    return Boolean(menu);
+  })()`);
+  assert(menuButton, "the right rail exposes no Customize button");
+  await page.realClick('[data-tool-rail="right"] [data-tool-rail-menu]');
+  await page.waitFor(`Boolean(document.querySelector('[data-tool-menu-action="open-customize"]'))`, "rail customization menu", 5000);
+  await page.evaluate(`(() => { const b = document.querySelector('[data-tool-menu-action="open-customize"]'); b?.scrollIntoView({ block: "center" }); return true; })()`);
+  await page.realClick('[data-tool-menu-action="open-customize"]');
+  await page.waitForSelector("dialog[data-tool-customize-dialog]", "Customize dialog", 6000);
+  for (const familyId of familyIds) {
+    const row = `[data-tool-customize-family="${familyId}"] .cp-tool-customize-check`;
+    await page.evaluate(`(() => { document.querySelector(${JSON.stringify(`[data-tool-customize-family="${familyId}"]`)})?.scrollIntoView({ block: "center" }); return true; })()`);
+    const checked = await page.evaluate(`document.querySelector(${JSON.stringify(row)})?.getAttribute("aria-checked") ?? null`);
+    assert(checked === "false", `${familyId} is not listed unchecked in Customize Toolbars: ${checked}`);
+    await page.realClick(row);
+    await page.waitFor(`Boolean(document.querySelector('[data-tool-family="${familyId}"]'))`, `${familyId} toolbar back on the rail`, 6000);
+  }
+  await page.evaluate(`document.querySelector("dialog[data-tool-customize-dialog] [data-tool-customize-close]").click()`);
+  await sleep(400);
+}
+
 async function main() {
   appsWebStatusAtCapture = appsWebWorktreeStatus();
   assert(
@@ -562,6 +594,8 @@ async function main() {
     await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
     await sleep(1500);
     await pinWorkspaceLanguage(page, "en");
+    // CB-62b: Chapter 2 keeps both toolbars off a first-run rail, so show them before the rail census.
+    await showFamiliesOnRail(page, [FAMILY, CONTROL_FAMILY]);
 
     await scenario("01", "the Dictionaries rail enables both code windows and binds each to its own command", async () => {
       census = await railCensus(page);

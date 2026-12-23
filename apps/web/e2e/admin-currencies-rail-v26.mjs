@@ -25,17 +25,23 @@
  *   - the run issues no exception, console error or 5xx, and no project-data write.
  *
  * Usage:
+ *   node e2e/admin-currencies-rail-v26.mjs                 # starts its own preview on a free port
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4235 \
  *   CUBI_TESTED_CODE_SHA=<sha> \
- *   node e2e/admin-currencies-rail-v26.mjs
+ *   node e2e/admin-currencies-rail-v26.mjs                 # or attach to a preview already serving
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage } from "./preview-e2e.mjs";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage, startManagedRuntime } from "./preview-e2e.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4235";
+// WB-01's finding, applied here: this harness used to wait on a hard-coded 127.0.0.1:4235, which only exists
+// when a developer started one by hand. Actions builds the bundle but sets no CUBI_PREVIEW_URL, so both
+// witness runs of CB-34 on CI died at `PREVIEW_DID_NOT_START: fetch failed` - not a runner shortage, a harness
+// that could not boot what it was about to measure. With no URL in the environment it now starts the same
+// managed preview the other line-5 witnesses use, on a free port with its own temp database.
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-15";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
@@ -338,9 +344,44 @@ async function persistToolbarPreference(page) {
   return { ...hidden, anchor, restored: restored.familyRendered };
 }
 
+/**
+ * CB-62b: Help v26 Ch.2 closes the Administrator Toolbar section with "By default, this toolbar is not
+ * displayed." (pages.txt:4106), and the registry now honours that (workspace-toolbar-registry.ts), so the family
+ * this witness measures is off the rail when a workspace first opens. The harness takes the path the chapter
+ * gives a user rather than seeding a preference key it does not own: the rail's Customize dialog lists every
+ * toolbar with its visibility checkmark (workspace-toolbar-view.ts:760-761), and checking the row writes through
+ * the same applyConfig path the menu does.
+ */
+async function showFamilyOnRail(page, familyId) {
+  await page.evaluate(`(() => { document.querySelectorAll(".cp-tool-menu").forEach((menu) => menu.remove()); return true; })()`);
+  const menuButton = await page.evaluate(`(() => {
+    const menu = document.querySelector('[data-tool-rail="right"] [data-tool-rail-menu]');
+    menu?.scrollIntoView({ block: "center", inline: "nearest" });
+    return Boolean(menu);
+  })()`);
+  assert(menuButton, "the right rail exposes no Customize button");
+  await page.realClick('[data-tool-rail="right"] [data-tool-rail-menu]');
+  await page.waitFor(`Boolean(document.querySelector('[data-tool-menu-action="open-customize"]'))`, "rail customization menu", 5000);
+  await clickRailRow(page, '[data-tool-menu-action="open-customize"]');
+  await page.waitForSelector("dialog[data-tool-customize-dialog]", "Customize dialog", 6000);
+  const row = `[data-tool-customize-family="${familyId}"] .cp-tool-customize-check`;
+  const checked = await page.evaluate(`document.querySelector(${JSON.stringify(row)})?.getAttribute("aria-checked") ?? null`);
+  assert(checked === "false", `${familyId} is not listed unchecked in Customize Toolbars: ${checked}`);
+  await page.realClick(row);
+  await page.waitFor(`Boolean(document.querySelector('[data-tool-family="${familyId}"]'))`, `${familyId} toolbar back on the rail`, 6000);
+  await page.evaluate(`document.querySelector("dialog[data-tool-customize-dialog] [data-tool-customize-close]").click()`);
+  await sleep(400);
+}
+
 async function main() {
+  let runtime = null;
+  if (!baseUrl) {
+    runtime = await startManagedRuntime();
+    baseUrl = runtime.baseUrl;
+  }
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
+  log(`preview: ${baseUrl}`);
 
   const chrome = await launchChrome();
   const page = new Page(chrome.cdp);
@@ -416,6 +457,8 @@ async function main() {
     await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
     await sleep(1500);
     await pinWorkspaceLanguage(page, "en");
+    // CB-62b: Chapter 2 keeps the Administrator toolbar off a first-run rail, so show it before the rail census.
+    await showFamilyOnRail(page, FAMILY);
 
     let census = null;
 
@@ -674,6 +717,9 @@ async function main() {
     log(`Evidence: ${join(evidenceDir, "admin-currencies-rail-v26.json")}`);
     try { page?.cdp?.close(); chrome?.cdp?.close(); await chrome?.stop?.(); }
     catch (cleanupError) { log(`cleanup: ${cleanupError && cleanupError.message ? cleanupError.message : cleanupError}`); }
+    // WB-02's teardown, for the preview this harness had to start for itself.
+    try { if (runtime) await runtime.stop(); }
+    catch (cleanupError) { log(`preview cleanup: ${cleanupError && cleanupError.message ? cleanupError.message : cleanupError}`); }
   }
 }
 

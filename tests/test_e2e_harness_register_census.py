@@ -202,11 +202,12 @@ UNWITNESSABLE_BASELINE = [
 # harness, which is why this is a pinned set and not a fix list. The release order is not a style point:
 # `apps/web/e2e/witness-boot.test.mjs` pins the six harnesses that serialise before they release and refuses a
 # seventh, because a write that throws between the two lines leaves the runner holding the port it booted.
-# `localization-rtl-v26` left this set in this unit; delete a name here in the same PR that boots it.
+# `localization-rtl-v26` left this set in #2726 and `admin-currencies-rail-v26` left it here, because
+# CB-62b needs a CI witness of that rail and the harness could not boot what it measured. Delete a
+# name here in the same PR that boots it.
 UNBOOTABLE_BASELINE = [
     "account-password-v26",
     "activity-udf-values-v26",
-    "admin-currencies-rail-v26",
     "external-applications-v26",
     "formula-columns-v26",
     "portfolio-v26",
@@ -468,9 +469,11 @@ def read_sources(names):
 
 
 def test_the_unbootable_set_matches_what_was_measured() -> None:
-    """Thirteen boot no preview and reference no boot route on `5302fffe8`; the twelve left here are what this
+    """Thirteen boot no preview and reference no boot route on `5302fffe8`; the eleven left here are what this
     head measures, after `localization-rtl-v26` was converted in #2726 (measured with `git show` over both heads by
-    `docs/workspace/evidence/line3-hs005-rtl-witness-boot-2026-12-22/boot-census.md`)."""
+    `docs/workspace/evidence/line3-hs005-rtl-witness-boot-2026-12-22/boot-census.md`) and
+    `admin-currencies-rail-v26` in this unit, which is the shape the two runs of
+    `PREVIEW_DID_NOT_START: fetch failed` on CB-34 turned out to be."""
     found = unbootable(read_sources(read_files()))
     assert found == sorted(UNBOOTABLE_BASELINE), (
         "%d harness(es) differ from the pinned set - new, or written without either boot route, so a CI witness of"
