@@ -402,6 +402,17 @@ class OAuthAuthorizationService:
         raw = self._clock() if callable(self._clock) else datetime.now(timezone.utc)
         return _as_utc(raw)
 
+    @property
+    def issuer(self) -> str:
+        """The public origin this server issues against, without a trailing slash.
+
+        The MCP transport needs it to name itself as a protected resource: an RFC 9728
+        document and a bearer challenge both carry absolute URLs, and a deployment that
+        composes the authorization server already knows its own origin.
+        """
+
+        return self._issuer
+
     def metadata(self) -> dict[str, Any]:
         """Authorization server metadata, per RFC 8414.
 

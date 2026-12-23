@@ -2820,3 +2820,57 @@ machine file carrying them.
   to exist and the row to come up, and ≈0.1 for the live-session witness after it. No code work is queued on
   this line.
 
+
+## Delivery record — the hosted connector discovers its authority (2026-12-23)
+
+- The owner withheld the restart and set the order instead: work §4 item 3's packaging step, build
+  everything a *tools-bearing* witness needs on the served tree, and choose a window only between units.
+  That was the right call, because the packaging step had a blocker the restart could never have cleared,
+  and it was measured rather than inferred. Four requests to the Preview, no credential:
+  `GET /api/mcp` → **405** `MCP_STREAM_NOT_SUPPORTED`; `POST /api/mcp` → **403** `{"code":"CSRF_ORIGIN_MISMATCH"}`;
+  `GET /.well-known/oauth-authorization-server` → **200**; `GET /.well-known/oauth-protected-resource` and
+  its `/api/mcp`-suffixed twin → **404** carrying Vercel's own `NOT_FOUND … fra1::` body. A 403 written by
+  the application and a 404 written by the platform are two different walls.
+- Code, in one seam each. The bearer endpoint leaves the browser gate:
+  [production_web.py:567](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_web.py#L567)
+  routes `/api/mcp` and the two discovery names with `browser_gate=False` beside the OAuth precedent at
+  `:566`, because the transport reads `Authorization` only (`_bearer`, `mcp_http_routes.py:371`), replaces any
+  body `_cubi_token`, and refuses `auth/login` at `:314` - there is no ambient cookie authority to ride.
+  Discovery is served by the transport itself: `PROTECTED_RESOURCE_PATH` (`:49`), the RFC 9728 body from
+  `protected_resource_metadata` (`:85`), answered at both names with `Access-Control-Allow-Origin: *`
+  (`_resource_metadata`, `:221`), and named from the refusal by `_challenge_for` (`:66`) so a client follows
+  `401 → document → authorization server` without a typed endpoint. `mcp_http_routes.py` 333 → 424 lines.
+- No new deployment knob: the origin is read off the authorization server the composition already built
+  (`OAuthAuthorizationService.issuer`, [oauth_authorization.py:406](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/oauth_authorization.py#L406),
+  passed at [production_composition.py:2284](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/http/production_composition.py#L2284)).
+  A deployment that publishes no origin answers `MCP_RESOURCE_ORIGIN_UNSET` and its 401 stays a plain bearer
+  error, which is the RFC's own fallback: the client derives the well-known path from the resource URL.
+- The platform half moved too, because Python cannot answer a path Vercel never routes: two rewrites and two
+  header blocks in `apps/web/vercel.json` plus the same in the repository-root copy. Row 74 is the reason both
+  files carry them - a mapping that lives only in the copy the deployment never reads is no mapping.
+  `tests/test_vercel_entrypoints.py` names all three well-known sources in both copies and still forbids any
+  wider `/.well-known/` diversion.
+- Tests: `tests/test_mcp_http_routes.py` **28 → 36**, `tests/test_mcp_http_production_composition.py`
+  **8 → 12**, `tests/test_mcp_http_production_web.py` new at **11** legs over the real `ProductionWebApp`
+  with a signed-in cookie, `tests/test_oauth_production_web.py` **15 passed**, `tests/architecture`
+  **104 passed** including the route-wiring legs that keep `CSRF_ORIGIN_MISMATCH` required for browser paths.
+  The control that matters is not a green suite: a browser page on a foreign origin, holding a live
+  `cp_session`, POSTing `initialize` with no bearer, is still refused **401** with no `Mcp-Session-Id` -
+  the exemption did not turn the endpoint into a cookie surface.
+- One stale assertion on `main` was found by measuring and is corrected here:
+  `tests/test_qoder_plugin_package.py::…test_the_shipped_argv_completes_the_handshake_and_refuses_an_anonymous_call`
+  required the shipped launch to print `capabilities registered`, which stopped being true when #2777 made the
+  anonymous refusal answer from the identity surface. It fails identically on the untouched served tree, so it
+  is drift from that landing rather than anything in this unit; the leg now pins the new contract (no gateway
+  composed, nothing on stderr) and the file reads **22 passed**.
+- Citation hygiene, both instruments pointed at this worktree (`CUBI_REPO`, `REF=origin/main`): the
+  four-document sweep prints **`checked 434 bad 5; anchors 129 mismatch 0`** - seventeen more citations than
+  the previous record carried, every one of them landing on real text, and the same five pre-existing blanks -
+  three naming line 275 of `ai_action_data_date_tools` and two naming line 519 of `cost_api`, both in files
+  this unit did not touch. The registry anchor sweep reads **72 rows / 0 drift** against `origin/main`, so the
+  63-id census this record cites is still the one the table carries.
+- Remaining for this line, with the split the owner asked for: **packaging step ≈ 0.05 working days spent
+  here**, leaving **≈ 0.15 d** for it - Preview redeploy, then the live re-probe of all four requests above
+  (403→401, 404→200) and the hosted row created in Qoder with the token left in the host's own store. The
+  **restart window is ≈ 0.1 d** and is owner-scheduled, not started: nothing was restarted and no `-Arm`/`-Go`
+  ran in this unit. Line total after this unit: **≈ 0.25 working days**.

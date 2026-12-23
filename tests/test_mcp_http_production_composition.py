@@ -43,7 +43,11 @@ from construction_pm.form_builder_repository import SQLiteFormBuilderRepository
 from construction_pm.gateway_audit_sqlite import SQLiteGatewayAuditSink
 from construction_pm.gateway_engineering_authorization import EngineeringGatewayAuthorizer
 from construction_pm.ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
-from construction_pm.http.mcp_http_routes import MCP_ENDPOINT, SESSION_HEADER
+from construction_pm.http.mcp_http_routes import (
+    MCP_ENDPOINT,
+    PROTECTED_RESOURCE_PATH,
+    SESSION_HEADER,
+)
 from construction_pm.http.production_composition import build_project_lifecycle_wsgi_app
 from construction_pm.identity_session import (
     IdentityService,
@@ -51,7 +55,11 @@ from construction_pm.identity_session import (
     SQLiteIdentityStore,
     hash_password,
 )
-from construction_pm.oauth_authorization import OAUTH_SCOPES, OAuthAuthorizationService
+from construction_pm.oauth_authorization import (
+    ISSUER_PATH,
+    OAUTH_SCOPES,
+    OAuthAuthorizationService,
+)
 from construction_pm.oauth_store import SQLiteOAuthStore
 from construction_pm.project_collaboration import (
     ACCESS_LEVEL_WRITE,
@@ -590,3 +598,95 @@ def world_without_gateway():
         oauth_service=oauth,
     )
     return {"app": app, "token": _bearer(identity, oauth), "conn": conn}
+
+
+class TestTheHostedDiscoveryChainCloses:
+    """What a connector needs before it can hold a token: discovery, not typed URLs.
+
+    Qoder stores the credential itself, which means it has to find §9 on its own. Two
+    answers make that possible on one origin: the RFC 9728 document this family now
+    serves, and the 401 challenge that points at it. The legs below read them through
+    the composed WSGI app, so a mount that only exists on the transport object fails.
+    """
+
+    @staticmethod
+    def _read(app, method: str, path: str, *, token: str | None = None):
+        body = (
+            json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}})
+            .encode("utf-8")
+            if method == "POST"
+            else b""
+        )
+        environ = {
+            "REQUEST_METHOD": method,
+            "PATH_INFO": path,
+            "QUERY_STRING": "",
+            "CONTENT_LENGTH": str(len(body)),
+            "CONTENT_TYPE": "application/json",
+            "wsgi.input": BytesIO(body),
+        }
+        if token is not None:
+            environ["HTTP_AUTHORIZATION"] = f"Bearer {token}"
+        captured: dict[str, Any] = {}
+
+        def start_response(status, headers):
+            captured["status"] = status
+            captured["headers"] = {str(k).lower(): str(v) for k, v in headers}
+
+        raw = b"".join(app(environ, start_response))
+        return (
+            int(captured["status"].split(" ", 1)[0]),
+            captured["headers"],
+            (json.loads(raw.decode("utf-8")) if raw else None),
+        )
+
+    def test_the_composed_app_publishes_the_protection_metadata(self, world_fixture):
+        status, headers, body = self._read(
+            world_fixture["app"], "GET", PROTECTED_RESOURCE_PATH
+        )
+        assert status == 200, body
+        assert body["resource"] == f"{ORIGIN}{MCP_ENDPOINT}"
+        assert body["authorization_servers"] == [ORIGIN]
+        assert sorted(body["scopes_supported"]) == sorted(OAUTH_SCOPES)
+        assert headers["access-control-allow-origin"] == "*"
+        assert headers["cache-control"] == "no-store"
+
+    def test_the_refusal_leads_to_a_document_the_same_app_answers(
+        self, world_fixture
+    ):
+        """Follow the chain a client follows: 401 -> metadata -> authorization server."""
+
+        status, headers, _ = self._read(world_fixture["app"], "POST", MCP_ENDPOINT)
+        assert status == 401
+        challenge = headers["www-authenticate"]
+        pointer = challenge.split('resource_metadata="', 1)[1].split('"', 1)[0]
+        assert pointer == f"{ORIGIN}{PROTECTED_RESOURCE_PATH}"
+        doc_status, _, document = self._read(
+            world_fixture["app"], "GET", PROTECTED_RESOURCE_PATH
+        )
+        assert doc_status == 200
+        assert document["authorization_servers"] == [ORIGIN]
+        as_status, _, metadata = self._read(world_fixture["app"], "GET", ISSUER_PATH)
+        assert as_status == 200
+        # One authority: the origin the resource names is the origin that issues tokens.
+        assert metadata["issuer"] == document["authorization_servers"][0]
+        assert metadata["registration_endpoint"].startswith(ORIGIN)
+
+    def test_a_bearer_only_read_of_the_document_needs_no_credential(
+        self, world_fixture
+    ):
+        """Discovery runs before any account exists, so it must not demand one."""
+
+        for path in (PROTECTED_RESOURCE_PATH, PROTECTED_RESOURCE_PATH + MCP_ENDPOINT):
+            status, _, body = self._read(world_fixture["app"], "GET", path)
+            assert status == 200, (path, body)
+            assert body["resource"] == f"{ORIGIN}{MCP_ENDPOINT}"
+
+    def test_the_document_does_not_shadow_the_lifecycle_router(self, world_fixture):
+        status, _, body = self._read(
+            world_fixture["app"], "GET", "/api/health/ready"
+        )
+        assert status == 200
+        assert body["status"] == "ready"
+        missing = self._read(world_fixture["app"], "GET", "/.well-known/no-such-document")
+        assert missing[0] != 200
