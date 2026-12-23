@@ -50,21 +50,25 @@
  *     personas (D:/Temp/adm004n/persona_probe.py): `viewer` gets menu=false, read=200 with a tier, and
  *     write=403 ADMIN_PERMISSION_DENIED - the only combination that shows both printed halves in one session.
  *   - saving either row runs `onPreferencesSaved`, which re-renders the workspace and remounts this window
- *     (apps/web/src/main.ts:8117-8144) with the tab the administrator was on handed back as `initialTab`, if
+ *     (apps/web/src/main.ts:8160-8207) with the tab the administrator was on handed back as `initialTab`, if
  *     that tab is in `ADMIN_TAB_KEYS` (:867). The carried tab is therefore observable, and a key missing from
  *     that set shows up here as the dialog falling back to Preferences after its own Save.
- *   - a preferences write repaints TWICE, and the tab hand-off is one-shot: the same save queues
- *     `loadActiveActivityDurationDefault` (main.ts:8521) and `loadActiveOnlineHelpPreference` (:8646), and each
- *     one goes through `renderAppPreservingDrafts`, which rebuilds the window node
- *     (workspace-view.ts:5654) and consumes `pendingAdminTab` (main.ts:8147). Measured on run 18, before the
- *     fix: the paint sequence after the organization's Save was `["application-preferences", "preferences"]` -
- *     the first repaint carried the tab and the second dropped it. That is why scenario 02 asserts the whole
- *     observed sequence rather than only the end state, and why `renderAppPreservingDrafts` now recaptures the
- *     tab from the window node it is about to replace.
- *   - the capture reads the window node's own `data-admin-tab`, not the body's `data-admin-active-tab`: during
- *     the remount the fresh mount is still reading administration, so there is no `.cp-admin-body` in the
- *     document to read a tab off (run 19 measured `["window-without-tab", ...]`). `render()` mirrors the tab
- *     onto `host` at the top of the function, which answers it in every state, loading included.
+ *   - a preferences write repaints TWICE: the same save queues `loadActiveActivityDurationDefault`
+ *     (main.ts:8560) and `loadActiveOnlineHelpPreference` (:8634), and each one goes through
+ *     `renderAppPreservingDrafts` (:2527), which rebuilds the window node (workspace-view.ts:5654) while the
+ *     mount spends `pendingAdminTab` and clears it (:8207). Measured on run 18, before the repair: the paint
+ *     sequence after the organization's Save was `["application-preferences", "preferences"]` - the hand-off
+ *     carried the tab once and the second repaint dropped it. That is why scenario 02 asserts the whole
+ *     observed sequence rather than only the end state. The answer the tree carries is now one carrier:
+ *     `renderAppPreservingDrafts` asks `preserveAdminTabAcrossRender` (:2550, landed on main by #2748 for the
+ *     same shape found on the Industry tab), which re-reads the open tab on every repaint and remembers it
+ *     across the gap where nothing is painted. ADM-004n's own half of that seam is `ADMIN_TAB_KEYS` (:867)
+ *     learning `application-preferences`, without which the carrier refuses this tab.
+ *   - what the walk can see is the window node's own `data-admin-tab` (workspace-administration.ts:7465),
+ *     mirrored by `render()` before its loading branch. The body carries `data-admin-active-tab` only once
+ *     administration has answered, and during the remount there is no `.cp-admin-body` in the document to read
+ *     a tab off (run 19 measured `["window-without-tab", ...]`), so the sample is taken off the node that
+ *     exists in every state - module memory is not a DOM fact, and a witness cannot read it.
  *   - arriving on the organization's tab reads its row (`ensureApplicationPreferences`,
  *     workspace-administration.ts:7513), and so does the Save's own re-read. Scenario 05 therefore opens the
  *     tab *before* the out-of-band write and asserts the painted guard equals the revision that write spends;
@@ -73,12 +77,17 @@
  *   - switching persona needs the session spent first: `/preview/login` answers a signed-in browser with the
  *     "You are signed in" card and no persona forms (src/construction_pm/preview/server.py:845-851), so
  *     scenario 06 POSTs `/preview/logout` and reloads, the sequence activity-udf-values-v26.mjs:96-104 uses.
- *   - run 23, the green walk: 19 tabs painted, no row at revision 0, one reserved PUT 0 -> 1 by
+ *   - run 24, the green walk on the merged tree at `d7a3ea9da` (run 23 was the same six on this unit's own
+ *     pre-rebase capture): 19 tabs painted, no row at revision 0, one reserved PUT 0 -> 1 by
  *     `preview-admin`, the project's own guard still 0 while its General controls answered the organization's
  *     numbers, two tabs disagreeing on screen (`admin-decimals=1`, `admin-app-decimals=0`), one 409 on the
  *     wire recovering to revision 3, `menuForViewer: {trigger: false, command: false}` with read=200 and
- *     write=403, five reserved-path writes in total - each one a leg's own - one project write, zero other
- *     writes, zero exceptions, zero console errors, noise `{claimed: 2, unclaimed: 0, unusedClaims: 0}`.
+ *     write=403, five reserved-path writes in total - each one a leg's own - one project write, sixteen
+ *     reserved reads, zero other writes, zero exceptions, zero console errors,
+ *     noise `{claimed: 2, unclaimed: 0, unusedClaims: 0}`. Scenario 02's paint sequence is the interesting
+ *     number: `["body:application-preferences", "host:application-preferences", "body:application-preferences"]`
+ *     - the body answers on both repaints, and the `host:` mark between them is the loading gap where only the
+ *     window node knows the tab, which is the measurement that keeps the mirror honest.
  *
  * Run: cd apps/web && CUBI_CHROME_NO_SANDBOX=1 PYTHONPATH=../../src node e2e/adm004n-application-wide-prefs-v26.mjs
  *      (or CUBI_PREVIEW_URL=http://127.0.0.1:4193 to attach to an already-served preview)
@@ -349,8 +358,8 @@ async function saveAdminForm(page, selector) {
     // The tab the save leaves behind is the claim scenario 02 makes, and a sampler cannot see a window that is
     // mounted and replaced between two reads: the first local run reported "preferences" with no evidence of
     // whether the carried tab had ever been painted at all. Both marks are recorded because the two attributes
-    // are not painted at the same moments - the body's data-admin-active-tab exists only once administration
-    // has answered, the window node's data-admin-tab (workspace-administration.ts:7431-7437) exists in every
+    // are not painted at the same moments - the body's data-admin-active-tab (:7515) exists only once
+    // administration has answered, the window node's data-admin-tab (:7465) exists in every
     // state - and the gap between them is exactly where the carry has to hold.
     window.__awnBodies = [];
     const read = (records) => {
@@ -395,7 +404,7 @@ async function saveAdminForm(page, selector) {
   // One sampling loop from the moment of the submit, because the interesting sequence lives in the rebuild the
   // save causes and a harness that waits for the notice first is already looking at the wreckage. What it
   // measures: the remount runs a fresh administration read, and while that is in flight the window paints its
-  // loading panel with no `[data-admin-body]` at all (`workspace-administration.ts:7431`), so a fixed sleep can
+  // loading panel with no `[data-admin-body]` at all (`workspace-administration.ts:7466`), so a fixed sleep can
   // sample the absence and report it as the tab being lost. Nothing here waits for a particular tab value, so
   // the tab-carry claim in scenario 02 stays falsifiable, and the marks record every tab the window held
   // between the submit and the quiet - which distinguishes "the rebuild never reopened the tab" from "the
@@ -629,9 +638,11 @@ async function main() {
           error: painted.appError.slice(0, 160), retry: painted.retry, notice: painted.notice.slice(0, 120),
         })}`);
       assert(painted.projectForm === false, "the project's form painted inside the organization's tab");
-      // The window has no tab attribute of its own; `data-admin-active-tab` on the body it paints is the
-      // rendered `state.tab` (workspace-administration.ts:7480), and the mounted host is the window's only
-      // own marker (:4966). Together they say this form belongs to the mounted dialog, not a stray fragment.
+      // Two markers answer the same question at different moments: `data-admin-active-tab` on the body is the
+      // rendered `state.tab` (workspace-administration.ts:7515) and exists once administration has answered,
+      // while the window node's own `data-admin-tab` (:7465) is painted before the loading branch and so
+      // survives the gap between the two repaints. With the mounted marker (:4966) they say this form belongs
+      // to the mounted dialog, not a stray fragment.
       assert(painted.activeTab === "application-preferences", `painted tab: ${painted.activeTab}`);
       assert(painted.mounted === "true", `mounted window marker: ${JSON.stringify(painted.mounted)}`);
       assert(guardProblems(painted.appMeta, appRevision, null).length === 0,
