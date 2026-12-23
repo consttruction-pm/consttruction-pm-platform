@@ -1,0 +1,34 @@
+The sixteen files the served identity walk boots and reads, by blob, on the gated head and on the tree
+this unit lands on. A certificate carries across a head change on byte identity of this set and on nothing
+else; one moved entry costs a re-run.
+
+  gated head  a8378f782b38dd1e236b4444173cb84ca07f9036   tree f9d484916f8931126144c55f292765615baf1d2f
+  landed main beab045fd2c8e71c246e4f70b086a07990812239    tree f9d484916f8931126144c55f292765615baf1d2f
+
+The two tree oids are the same object, which is the whole carry argument for this unit: the squash landed
+exactly the tree every gate in measured-facts.txt was taken on. The per-file list below is recorded anyway,
+because a tree hash is not the certificate - it says nothing about which files a harness actually opens.
+
+  e9a7e84d2d  apps/web/identity.html
+  baa68219f7  apps/web/identity/bridge.js
+  e0c729ef00  apps/web/identity/assets/css/tokens.css
+  6cd4ff33a8  apps/web/identity/assets/css/app.css
+  2b37c70e1c  apps/web/identity/assets/css/engineering.css
+  6dccbbe8c9  apps/web/identity/assets/js/app.js
+  d37950b98f  apps/web/preview-server.mjs
+  75c5eee790  apps/web/e2e/preview-e2e.mjs
+  4270375856  apps/web/src/personal-workbench.ts
+  9a555e8206  apps/web/vercel.json
+  5bd3178818  src/construction_pm/preview/server.py
+  c9d8c74c36  src/construction_pm/deployment/workspace_routes.py
+  f0c472f3d4  src/construction_pm/deployment/production_web.py
+  80b261fb83  vercel.json
+  1d52d47f31  tests/test_identity_environment_routing.py
+  678d15af6c  tests/test_preview_runtime.py
+
+Each oid above was read twice, once from each commit, and every pair matched; no entry moved.
+
+What this set deliberately does not include: any Engineering file. `apps/web/app.html`,
+`apps/web/styles.css`, `apps/web/public/styles.css` and `apps/web/src/main.ts` are absent from this unit's
+path set entirely, which is why they appear in measured-facts.txt section 9 as unchanged sentinels rather
+than here as carried blobs.

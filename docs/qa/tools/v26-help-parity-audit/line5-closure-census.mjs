@@ -39,14 +39,20 @@ const FILES = {
   register: "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
 };
 
-// Pinned at the CB-56 tree. A count is not decoration: the ledgers are exhaustive over Help's rows, so a total
-// that moves is a ledger edit, and every one of those arrives with a unit that must re-pin this file.
+// Pinned at the CB-56 tree and re-derived by CB-65b, which found the same numbers. A count is not
+// decoration: the ledgers are exhaustive over Help's rows, so a total that moves is a ledger edit, and every one of
+// those arrives with a unit that must re-pin this file.
 const EXPECT = {
   keyboard: {
     rows: 136,
-    // CB-66 took ENG-KEY-K037 out of the blocked set on the CI witness for the Replace dialog
-    // (run 51322411837 on e6338947e, 8 scenarios / 8 pass / 0 fail); the recount is what the tool measures,
-    // so this line moves only with a witnessed row.
+    // CB-65b re-derived these from a clean regeneration and they did not move. Regenerating had turned
+    // ENG-KEY-K037 from BLOCKED into VERIFIED - `3cbc94f79` re-statused it in `ROW_DISPOSITIONS` on merged code
+    // and tests without ever rewriting the artefact - and the row is held at BLOCKED instead, because the
+    // inventory requires an operational witness and the cited stage41 probe predates PR #2351 by a week.
+    // CB-66 is the witness the sentence above waits for: CI run 51322411837 on e6338947e, 8 scenarios / 8 pass /
+    // 0 fail, committed under docs/workspace/evidence/edit-replace-v26-ci-51322411837/, re-graded by
+    // ci-witness-verdict.mjs. The hold discharges and K037 leaves the blocked set; the recount below is what the
+    // tool measures, so this line moves only with a witnessed row.
     statuses: { VERIFIED: 97, BLOCKED: 10, "DOCUMENTED DIVERGENCE": 29 },
     blocked: ["ENG-KEY-K005", "ENG-KEY-K014", "ENG-KEY-K023", "ENG-KEY-K033", "ENG-KEY-K104",
       "ENG-KEY-K105", "ENG-KEY-K106", "ENG-KEY-K107", "ENG-KEY-K119", "ENG-KEY-K130"],
@@ -64,8 +70,8 @@ const EXPECT = {
   },
   // The harness rows line 5 made CI-attestable (the six CB-53 conversions, the three CB-52 re-scores, the two
   // CB-55 conversions, the two CB-58 conversions, the WS-009/WS-010 new harnesses, the six ACT-group rows and the
-  // two rails harnesses CB-62b moved off their 2026-12-15 local directories, and the CB-66 Replace harness
-  // that its own unit had to repair before any artifact could score it)
+  // two rails harnesses CB-62b moved off their 2026-12-15 local directories, and the CB-66 Replace harness that
+  // its own unit had to repair before any artifact could score it)
   // plus the one line-5 product row that is PARTIAL by design rather than by a red witness.
   register: {
     verified: {
@@ -114,13 +120,12 @@ const EXPECT = {
       // `ws011-tab-groups-v26` is the harness the acceptance matrix cites for WS-011 - it had no register row until
       // this unit created an empty one and let the artifact fill it.
       "launcher-reference-project": "10", "ws011-tab-groups-v26": "15",
-      // CB-66 (ENG-KEY-K037): `edit-replace-v26` is a new harness row, not a re-score - HS-002 left it in the
-      // unregistered pin because its newest artifact was a RED witness, and two further dispatches died at the
-      // boot and at a closed Edit popup. The unit repaired the harness and the wire shape the walk exposed, and
-      // this pin is the scenario count the green artifact stamped: run 51322411837 on e6338947e, 8 pass / 0 fail,
-      // 0 apiFailures, committed under docs/workspace/evidence/edit-replace-v26-ci-51322411837/. The row was
-      // written by scenario-register-row-sync.mjs --apply from that downloaded artifact, so a re-run that loses a
-      // scenario is this file going red rather than a claim nobody can re-open.
+      // CB-66 (ENG-KEY-K037): a new harness row, not a re-score. CB-65b left the name in the unregistered pin
+      // because its newest artifact was a RED witness, and four more dispatches died before one lived. This pin is
+      // the scenario count that green artifact stamped: run 51322411837 on e6338947e, 8 pass / 0 fail, 0
+      // apiFailures, committed under docs/workspace/evidence/edit-replace-v26-ci-51322411837/. The row was written
+      // by scenario-register-row-sync.mjs --apply from that downloaded artifact, so a re-run that loses a scenario
+      // turns this file red instead of leaving a claim nobody can re-open.
       "edit-replace-v26": "8",
     },
     partial: { "monitor-thresholds-v26": "docs/workspace/evidence/monitor-thresholds-v26-2026-12-16" },

@@ -1,0 +1,266 @@
+Identity environments connection - measured facts
+=================================================
+
+Unit: attach the already-built identity environments to CUBI's executable structure.
+Line: visual identity. Worktree: D:/GITHUB/cubi-identity-connect-wt
+Branch (deleted after landing): feat/identity-envs-connect-2026-12-23
+Pull request: #2756 -> squash-merged into main as beab045fd2c8e71c246e4f70b086a07990812239
+Merged at: 2026-12-23T09:35:47Z
+Host for the local runs: Windows, interpreter D:/CUBI/Documents/cubi-ci-tools/Python313/python.exe (pytest 9.2.0)
+
+Every line under a `$` header below is the command that was run; the text under it is its output copied
+verbatim, not a paraphrase. Where a measurement is cited as history rather than as the certificate, the
+head it was taken on names itself.
+
+
+1. The heads this unit walked
+----------------------------
+
+  fa26a4334  feat(identity): connect the ready identity environments  (the connection itself)
+  c14752b13  fix(ci): serve the identity documents from the preview stack + re-scope the witness census
+  befdebdb9  test(preview): make the identity fixture carry the real document markers
+  d6cd78ffb  Merge origin/main (a91c5c0e1)          tree 9016c1068c3054e5c45bb204f9963e2cec48b823
+  a8378f782  Merge origin/main (4ad3dc99a, HS-012)  tree f9d484916f8931126144c55f292765615baf1d2f   <- gated head
+
+  $ git log -1 --format='%H %P %T' a8378f782
+  a8378f782b38dd1e236b4444173cb84ca07f9036 d6cd78ffb0737a4802e455d3bb9b22e4bf1d466c 4ad3dc99a7c42fb4ac2309bff7ab563e7eb01ea1 f9d484916f8931126144c55f292765615baf1d2f
+
+  main moved between the two merges: #2766 landed as a91c5c0e1 and #2767 (line 3, HS-012) landed as
+  4ad3dc99a. Both were merged into this branch rather than landing a behind-main head.
+
+
+2. Path overlap against main and against the other active lines
+---------------------------------------------------------------
+
+  $ git diff --name-only a91c5c0e1 HEAD | sort | wc -l      # HEAD was d6cd78ffb; this line's own files
+  count: 42
+
+  $ git diff --name-only a91c5c0e1 4ad3dc99a | sort      # what line 3 landed while this PR was open
+  apps/web/e2e/portfolio-v26.mjs
+  apps/web/e2e/print-letters-v26.mjs
+  apps/web/e2e/publish-layouts-v26.mjs
+  docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
+  docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs
+  docs/workspace/evidence/line3-hs012-harness-trio-2026-12-23/witness.md
+  tests/test_e2e_harness_register_census.py
+  tests/test_witness_ci_boot_contract.py
+
+  $ comm -12 <(this line's 42) <(line 3's 8)
+  (empty)
+
+  The other open line's PR at the time (#2763, line 2) touches apps/web/styles.css and
+  apps/web/public/styles.css. Neither file is in this line's 42. This unit never edits
+  docs/qa/tools/v26-help-parity-audit/*, the Help register, or the decision matrix.
+
+
+3. Combined tree predicted before the merge commit
+--------------------------------------------------
+
+  $ git merge-tree --write-tree origin/main HEAD      # before the merge commit: HEAD=d6cd78ffb, origin/main=4ad3dc99a
+  f9d484916f8931126144c55f292765615baf1d2f
+  $ git rev-parse a8378f782^{tree}
+  f9d484916f8931126144c55f292765615baf1d2f
+
+  The merge commit's tree equals the prediction, so the gated tree is the tree that was tested.
+
+
+4. Local gates on the combined tree (a8378f782)
+-----------------------------------------------
+
+  $ pytest tests/test_e2e_harness_register_census.py tests/test_witness_ci_boot_contract.py \
+      tests/test_identity_environment_routing.py -q
+  ..................................................                       [100%]
+  50 passed in 20.87s
+
+  $ pytest tests/test_preview_runtime.py -q
+  ...............................                                          [100%]
+  31 passed in 412.57s (0:06:52)
+
+  $ npx tsc -p tsconfig.test.json          # apps/web
+  (no output, exit 0)
+
+  $ node --test preview-server.test.mjs identity-bridge.test.mjs e2e/harness-selectors.test.mjs \
+      e2e/witness-boot.test.mjs e2e/witness-control.test.mjs
+  exit: 0
+  tests 102
+  pass 102
+  fail 0
+
+  Same suite on the previous head, for the record:
+    $ pytest tests/test_preview_runtime.py -q            ->  31 passed in 346.20s (0:05:46)   [d6cd78ffb]
+    $ pytest tests/test_preview_runtime.py -q            ->  31 passed in 381.44s (0:06:21)   [befdebdb9]
+    node gates on d6cd78ffb -> identity-bridge pass 10 / preview-server pass 16 /
+      harness-selectors pass 46 / identity-environments pass 9, all with fail 0.
+
+
+5. Gates on the landed tree (beab045fd, i.e. main itself)
+--------------------------------------------------------
+
+  $ pytest tests/test_vercel_entrypoints.py tests/test_identity_environment_routing.py \
+      tests/test_e2e_harness_register_census.py tests/test_witness_ci_boot_contract.py \
+      tests/test_qoder_plugin_package.py -q
+  ........................................................................ [ 83%]
+  ..............                                                           [100%]
+  86 passed in 80.11s (0:01:20)
+
+
+6. CI on the gated head (all eight tracked Actions legs SUCCESS)
+----------------------------------------------------------------
+
+  Run 51294971286  Client Typecheck          (4 legs)
+  Run 51294971346  ConstructionPM Web CI     (job id 158455306706)
+  Run 51294971420  ConstructionPM CI         (3 python legs)
+
+  $ gh api repos/:owner/:repo/actions/runs/<run>/jobs
+  run 51294971420 | test (3.11) | success | started 2026-12-23T09:12:32Z completed 2026-12-23T09:24:54Z
+  run 51294971420 | test (3.12) | success | started 2026-12-23T09:12:36Z completed 2026-12-23T09:30:29Z
+  run 51294971420 | test (3.13) | success | started 2026-12-23T09:12:32Z completed 2026-12-23T09:34:16Z
+  run 51294971346 | web | success | started 2026-12-23T09:12:30Z completed 2026-12-23T09:15:45Z
+  run 51294971286 | typecheck (apps/mobile) | success | started 2026-12-23T09:12:32Z completed 2026-12-23T09:12:59Z
+  run 51294971286 | typecheck (apps/web) | success | started 2026-12-23T09:12:47Z completed 2026-12-23T09:14:02Z
+  run 51294971286 | typecheck (apps/desktop) | success | started 2026-12-23T09:12:32Z completed 2026-12-23T09:12:57Z
+  run 51294971286 | typecheck (apps/client-sync) | success | started 2026-12-23T09:12:31Z completed 2026-12-23T09:12:53Z
+
+  The web leg's own summary lines, copied from `gh run view 51294971346 --job 158455306706 --log`:
+    CUBI full-stack preview E2E passed (136 recorded checks).
+    Form Builder E2E passed with 14 evidence checks.
+
+  The rollup was read as a census of check-runs on the head SHA, not off a watch exit code. The
+  external `Vercel - cubi-web-preview` StatusContext rows are non-gating and were reported apart;
+  mergeStateStatus read UNSTABLE while mergeable read MERGEABLE, which on this repository is the
+  vendor-red pattern and not a tracked failure.
+
+  Event shape: run 51294971346 was a `pull_request` run whose head_sha is a8378f782, and the witness
+  recorded its own git_head as 8687ce2d608e03d082f7d95aa635de1c34dd9cd0 - GitHub's merge ref for this
+  PR. So the browser witness walked the combined tree (this head over main at 4ad3dc99a), not the
+  branch in isolation.
+
+
+7. RED -> GREEN pair for the CI repair
+--------------------------------------
+
+  Red on the first head fa26a4334:
+    $ gh run view 51253837987 --log-failed
+    FAILED tests/test_vercel_entrypoints.py::test_the_two_project_configurations_diverge_only_in_their_build_fields - AssertionError: ['/dist/ai-workbench-entry.bundle.js', '/dist/enterprise-entry.bundle.js', '/dist/global-assistant-launcher.bundle.js', '/dist/main.bundle.js', '/identity', '/identity/', ...]
+
+    $ gh run view 51253837964 --log-failed
+    E2E FAILED: ASSERTION_FAILED: the workbench must offer both environments plus an honest unverified Admin card: ["engineering","enterprise","admin","identity-workbench","identity-enterprise","identity-scenario",
+
+  Green on the gated head a8378f782: runs 51294971420 and 51294971346, section 6 above.
+
+  The repair added the identity rewrites to the root vercel.json so it stays a deliberate divergence
+  only in build fields, and re-scoped the witness census to `.cp-wb-environments` with a separate
+  census over `.cp-wb-identity-envs` instead of loosening the assertion.
+
+
+8. The witness record that carries this unit's claim
+----------------------------------------------------
+
+  From witness-green-51294971346.json, the check named:
+  "Personal Workbench offers both environments, keeps the unverified Admin card honest and starts no workspace itself"
+
+    "cards": 3,
+    "environments": ["engineering", "enterprise", "admin"],
+    "admin_open": false,
+    "admin_retry": true,
+    "enterprise_href": "/cubi/enterprise/dashboard",
+    "engineering_href": "/app?project=CUBI-REF-003&view=live",
+    "projects": 5,
+    "identity_environments": ["workbench", "enterprise", "scenario", "reports", "assistant"],
+    "identity_hrefs": ["/identity/workbench?project=CUBI-REF-003",
+                       "/identity/enterprise?project=CUBI-REF-003",
+                       "/identity/scenario?project=CUBI-REF-003",
+                       "/identity/reports?project=CUBI-REF-003",
+                       "/identity/ai?project=CUBI-REF-003"]
+
+  The three existing cards keep their existing hrefs and the five identity cards arrive beside them,
+  each carrying the project the served session actually selected (CUBI-REF-003). Engineering is not
+  among the identity environments.
+
+  Same artifact, the separation check that already existed and still passes:
+    {"name":"environments are separate documents with independent session gates",
+     "enterprise_redirect":308,"enterprise_home":200,"enterprise_bundle":"enterprise-entry",
+     "enterprise_gate":302,"workbench_gate":302}
+
+  Whole-run counters: status "passed", 136 checks, exceptions 0.
+
+
+9. Non-interference measurements on the landed tree
+---------------------------------------------------
+
+  $ git diff --name-only 4ad3dc99a beab045fd | sort | wc -l
+  42
+
+  Nothing outside the 42 files changed on main, so every Engineering file is unchanged by
+  construction. Sentinels checked by blob anyway:
+    apps/web/app.html            50c59fa8bc1ffba974a9ae40a7a2ac1620fe49d3  same on both sides
+    apps/web/styles.css          fa668aa6561d5673c35560f0716762870dadd8a1  same on both sides
+    apps/web/public/styles.css   fa668aa6561d5673c35560f0716762870dadd8a1  same on both sides
+    apps/web/src/main.ts         ccb76fa04b2487b3ee269c24ca7b636e38fd0f7c  same on both sides
+
+  $ git grep -l -e "/identity/assets" -e "identity/bridge.js" beab045fd
+  apps/web/identity-bridge.test.mjs
+  apps/web/identity.html
+  tests/test_identity_environment_routing.py
+  tests/test_preview_runtime.py
+
+  Only the identity document links the identity stylesheets:
+  $ git grep -n "identity/assets/css" beab045fd -- apps/web
+  apps/web/identity.html:15:  <link rel="stylesheet" href="/identity/assets/css/tokens.css" />
+  apps/web/identity.html:16:  <link rel="stylesheet" href="/identity/assets/css/app.css" />
+  apps/web/identity.html:17:  <link rel="stylesheet" href="/identity/assets/css/engineering.css" />
+  (plus one pathname literal inside identity-bridge.test.mjs)
+
+  $ npm run build (apps/web) entry list, unchanged by this unit:
+  tsc -p tsconfig.build.json && npx esbuild@0.28.2 src/main.ts src/landing-entry.ts
+      src/global-assistant-launcher.ts src/enterprise-entry.ts src/ai-workbench-entry.ts
+      --bundle --format=esm --target=es2022 --outdir=dist/web/src --entry-names=[name].bundle
+  There is no identity entry point: the identity document is not part of the esbuild graph, and the
+  identity appearance code is plain JS under apps/web/identity/assets/js/.
+
+
+10. Local browser walk-through (recorded as observation, not as a certificate)
+------------------------------------------------------------------------------
+
+  Origin: `npm run preview` in apps/web -> http://127.0.0.1:4173 (apps/web/preview-server.mjs; this
+  static origin serves no /api, which is why its own honesty checks matter).
+
+  /identity/ observed as:
+    url              http://127.0.0.1:4173/identity/#/workbench
+    environment      "workbench"
+    projectId        "north-1"
+    session          null            (anonymous on the static origin; no invented sign-in)
+    dataMode         "identity-sample-set"
+    projectState     "unknown"
+    context line     "Project north-1 - Environment data is the identity sample set"
+    dir/lang         rtl / fa
+    sheets           /identity/assets/css/tokens.css, app.css, engineering.css
+    scripts          /identity/bridge.js, /identity/assets/js/app.js
+    engineering exit href=/app?view=live&project=north-1  data-cubi-exit="engineering"
+                     title "Engineering - opens the live CUBI workspace (/app)"
+    return entry     href=/workbench/  text "CUBI"
+
+  /identity/enterprise?project=north-1 deep link -> ...#/enterprise, 9 rail items, document title
+  "CUBI Design System - Interactive Prototype (synthetic data)".
+
+  /app?view=live&project=north-1 on the same origin, measured after visiting /identity/:
+    identityGlobals  "undefined"
+    identitySheets   []
+    hasIdentityEl    false
+    sheets           /styles.css + Google Fonts only
+    prefs            theme graphite, locale en-US, project north-1,
+                     cubi-design-proto:v1 = {"theme":"light","lang":"fa"}
+    title            "فضای کاری کوبی"
+
+  /workbench/ on the static origin shows no cards and states the failure in its own words
+  ("بارگذاری میزکار انجام نشد. دوباره تلاش..."), because that origin has no /api. It is not a
+  product defect; it is the honesty rule working on a transport that cannot answer.
+
+  Limits of this section, stated plainly:
+    - No screenshot could be produced from the in-app browser on this host (HOST_CALL_FAILED), so the
+      visual claims above rest on DOM reads, not on captured images.
+    - A local full-stack witness run was attempted on c14752b13 and aborted on the host:
+        E2E FAILED: Runtime.evaluate: timeout after 30000ms
+      with 25 checks recorded ok, exceptions: [] and 5 screenshots, stopping after the assistant
+      viewport checks. The same harness passes in CI (section 6), so CI is the authority for the
+      served walk and the local abort is a host/CDP limitation that was not reproduced or root-caused.

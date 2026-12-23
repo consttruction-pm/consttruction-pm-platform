@@ -1,0 +1,98 @@
+ACT-011 - the read set both booked witnesses stand on, taken across four trees with `git rev-parse <rev>:<path>`.
+
+  first pair (VOIDED)   = 40134b3e9   runs 51298396484 overlays 8/8, 51298677792 baseline 11/11
+  baseline booked head  = 38d3f4400  run 51301384749 baseline 11/11, gitHead=testedCodeSha here
+  overlays booked head  = 5e52a627f  run 51303228378 overlays 8/8, gitHead=testedCodeSha here
+  main tip              = f2e15cac3  (#2763, ACT-009's squash; the branch sits directly on it)
+
+Twelve paths: the two harnesses, the two helpers line 5 owns, and the six product files these legs read.
+`first` is the tree the voided pair ran on; `baseline` and `overlays` are the two booked trees; `main` is what
+this branch rebased onto.
+
+apps/web/e2e/activity-gantt-overlays-v26.mjs   first=449f2627 baseline=449f2627 overlays=33cb7d7c main=c5e5843a  moved by the rename only
+apps/web/e2e/activity-baseline-v26.mjs         first=05430176 baseline=05430176 overlays=05430176 main=05430176  same
+apps/web/e2e/preview-e2e.mjs                   first=ee8aa220 baseline=75c5eee7 overlays=75c5eee7 main=75c5eee7  VOIDED (main moved it)
+apps/web/e2e/witness-boot.mjs                  first=5de3d3f5 baseline=5de3d3f5 overlays=5de3d3f5 main=5de3d3f5  same
+apps/web/src/workspace-gantt.ts                first=49632086 baseline=49632086 overlays=49632086 main=49632086  same
+apps/web/src/workspace-view.ts                 first=e3926ecf baseline=013356ec overlays=013356ec main=013356ec  VOIDED (main moved it)
+apps/web/src/workspace-model.ts                first=99f18a62 baseline=99f18a62 overlays=99f18a62 main=99f18a62  same
+apps/web/src/workspace-dialogs.ts              first=2ce99b3a baseline=ee6eb15b overlays=ee6eb15b main=ee6eb15b  VOIDED (main moved it)
+apps/web/src/workspace-presentation.ts         first=e287d494 baseline=5ffe33b3 overlays=5ffe33b3 main=5ffe33b3  VOIDED (main moved it)
+apps/web/src/main.ts                           first=ccb76fa0 baseline=ccb76fa0 overlays=ccb76fa0 main=ccb76fa0  same
+apps/web/styles.css                            first=fa668aa6 baseline=3aadb485 overlays=3aadb485 main=3aadb485  VOIDED (main moved it)
+apps/web/public/styles.css                     first=fa668aa6 baseline=3aadb485 overlays=3aadb485 main=3aadb485  VOIDED (main moved it)
+
+6 of the 12 differ between the first pair's head and the rebased tree: apps/web/e2e/preview-e2e.mjs, apps/web/src/workspace-view.ts, apps/web/src/workspace-dialogs.ts, apps/web/src/workspace-presentation.ts, apps/web/styles.css, apps/web/public/styles.css
+
+Why the first pair was voided rather than carried: #2763 (ACT-009) landed as f2e15cac3 while its witnesses were
+being taken, rewriting `workspace-view.ts`, `workspace-dialogs.ts`, `workspace-presentation.ts` and both
+stylesheet copies; #2756 (line 5's identity environments) moved `preview-e2e.mjs` in the same window.
+`workspace-gantt.ts` - the file this unit's new leg actually tests - did not move, and neither did the
+harness, but six of twelve moved and a read set is not judged path by path when the convenient path holds.
+Both harnesses were re-dispatched on the rebased tree and that is what the rows cite.
+
+Why the baseline certificate still carries after the overlays rename: the rename commit 5e52a627f
+changes one file, `apps/web/e2e/activity-gantt-overlays-v26.mjs`, which the baseline harness neither boots
+nor imports. Measured: of the eleven baseline read-set paths, 11 of 11 are byte-identical between 38d3f4400
+and 5e52a627f - the list of any that differ: none.
+
+Reproduce: for f in <the twelve paths above>; do git rev-parse <rev>:$f; done
+Booking instrument: docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs, whose HARNESS list
+this unit added `activity-gantt-overlays-v26` to. Control mode on both inputs refused all 8 planted
+falsifications (`CONTROL PASS: all 8 planted falsifications were refused`).
+
+== what sits on top of the witnessed heads, and how far it carries ==
+
+  9d0e2e3db docs(qa): book the two rows, write this bundle          (register, matrix row, evidence)
+  88967d9ea docs(evidence): take the bundle out of line-ending conversion
+  0d06b61f7 docs(evidence): record the carry measured below
+  770849663 docs(evidence): drop a duplicate copy of the voided 51301376724 report
+
+Every one of these is documentation. That is stated rather than asserted, and the way to check it is
+path-shaped rather than sha-shaped so it stays true at whatever tip this pull request lands on:
+
+  git diff --name-only 5e52a627f..HEAD -- apps/web/ tests/   ->  empty
+  overlays read set: 12 of 12 paths byte-identical between 5e52a627f and HEAD
+  baseline read set: 11 of 11 paths byte-identical between 38d3f4400 and HEAD
+      (the twelfth is apps/web/e2e/activity-gantt-overlays-v26.mjs, which the baseline harness
+       neither boots nor imports; it is the one file the leg-08 rename commit changed)
+
+Measured on the tip as of 770849663 and re-measurable on any later docs commit with the four commands
+above. Neither certificate is carried on a reading of the changelog: the tree the two green runs
+executed is the tree this PR lands, path for path.
+
+== main moved while this pull request was open; measured against the landing tree ==
+
+  Two rounds. First origin/main went 32d57dcb7 (#2768, #2770), then c6f1509c4 (#2772, #2771, #2774).
+  The branch was rebased onto c6f1509c4, so what lands is this tip's tree exactly, not a merge of two
+  diverged trees.
+
+  main's delta since the branch's original base fc2b69f64 is 60 files. Exactly one of them sits under
+  apps/web/ or tests/: tests/test_key_matrix_check.py (a gate file #2771 extended; it is not booted or
+  imported by either harness). Everything else is docs and evidence.
+
+  Measured at 825ec9e03, the branch tip when the comparison ran, against the two witnessed heads,
+  path by path with `git rev-parse --short=8 <rev>:<path>`:
+
+    overlays read set: 12 of 12 byte-identical between 5e52a627f and this tip
+    baseline read set: 11 of 11 byte-identical between 38d3f4400 and this tip
+    git diff --name-only origin/main..HEAD -- apps/web/src apps/web/styles.css apps/web/public -> empty
+
+  Before the rebase the same comparison was run on the prospective merge tree of 32d57dcb7 x 177bcc6e9
+  (a7d6004f2ac49b5cb22be5f9d73ede743a79467d): 12 of 12, 11 of 11, no conflicted path, census
+  133/137/29/264. After it the census is 133/137/29/265, the extra section 2.1 row being #2774's.
+
+  825ec9e03 is where this measurement ran, not a claim that the tip stops there. The only commits this
+  pull request can add above it touch this evidence directory and section 2.1 of
+  v26-window-traceability-and-acceptance-matrix.md - no path either harness boots or imports - so the
+  two comparisons return the same 12/12 and 11/11 at the landing tip. That is the check to re-run, and
+  the twelve paths are this file's own, so it needs no transcription:
+
+    for p in $(grep -oE '^apps/web/[A-Za-z0-9._/-]+[.](mjs|ts|css)' blob-carry.txt); do
+      a=$(git rev-parse --short=8 5e52a627f:$p); b=$(git rev-parse --short=8 HEAD:$p)
+      if [ "$a" = "$b" ]; then echo "same  $p"; else echo "DIFF  $p  $a  $b"; fi
+    done
+
+  Neither certificate was carried on a reading of a changelog: at every step the tree the two green
+  runs executed was compared to the tree that lands, path for path.
+

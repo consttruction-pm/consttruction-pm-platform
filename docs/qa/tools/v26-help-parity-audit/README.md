@@ -19,7 +19,9 @@ All paths assume they are run from the audit working directory with the reposito
 | `build-context-matrix.mjs` | turns `stageNN/context-menus.json` into the right-click matrix: one row per menu item with icon, enabled/disabled state, the gating condition the app states, the real execution result and one of the six audit statuses; adds the Help-documented items that have no canonical CUBI contract as `DOCUMENTED DIVERGENCE` instead of dropping them | `docs/qa/CUBI_V26_CONTEXT_MENU_MATRIX_2026-12-01.tsv` / `.md` |
 | `run-probe-serial.sh` | serialized driver. The host has ~3.2 GiB free RAM and two concurrent headless Chromes make CDP return `DevTools socket closed`, so this runner never starts a second browser: it waits for an idle slot, retries a phase up to four times, and kills only its own `node`/`construction_pm.preview`/`chrome --headless=new` processes | - |
 | `analyze-stage1.mjs` | joins the batch suite log with the isolated per-spec logs and the specs' own JSON artifacts, extracts scenario-level PASS/FAIL/SKIP, and attributes each failure to a test-side or product cause | `stage1-status.tsv/.json/.md` |
-| `build-key-matrix.mjs` | joins `help-key-register.tsv` (Help side) with `cubi-shortcut-catalogue.tsv` (static side) and every runtime probe, assigns one of the six audit statuses per row, and emits the keyboard matrix | `matrix-keys.tsv`, `matrix-keys.md`, `CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.{tsv,md}` |
+| `build-key-matrix.mjs` | joins `help-key-register.tsv` (Help side) with `cubi-shortcut-catalogue.tsv` (static side) and every runtime probe, assigns one of the six audit statuses per row, applies the tracked carry file, and emits the keyboard matrix | `matrix-keys.tsv`, `matrix-keys.md`, `CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.{tsv,md}`, `key-audit-v26/search-matrix.tsv` |
+| `key-matrix-overrides.tsv` + `key-matrix-notes.md` | the two hand inputs of the keyboard register: per-cell corrections newer than the committed evidence (each naming the commit that measured it, plus a hash of what the generator produced then) and the paragraphs the `.md` header prints | read by `build-key-matrix.mjs` |
+| `key-matrix-drift-provenance.mjs` | regenerates the register in raw mode into a temp dir, blames the committed rows against the tool's `ROW_DISPOSITIONS` spans on one clock (committer dates), and decides per cell whether to carry the hand text or refresh it from the tree; `--verify` then asks git that every named commit exists, touched the register, and carries its own stated date | `key-matrix-overrides.tsv`, console verdict |
 | `build-search-matrix.mjs` | regenerates the shortcut-search deliverable from the newest `search-<pass>-c<chunk>.json` per pass, pairing each query with its translation (and each chord with its case variant) so a verdict states which stage measured it; the file was hand-maintained before, which is how the pre-fix stage31 numbers survived two later passes | `CUBI_V26_SHORTCUT_SEARCH_MATRIX_2026-12-01.{tsv,md}` |
 | `preflight-witness-hooks.mjs` | static pre-flight for any `apps/web/e2e/*-v26.mjs` witness: extracts the selectors, `data-*` pairs, command ids and API paths the harness asserts and checks each against `apps/web/src/*.ts` and the Python route modules, so a hook that a merge renamed is found before the RAM window rather than as a scenario failure inside it. Interpolated attributes (`data-desktop-menu="${menu.id}"`) are matched on their value token, an attribute painted only by a `dataset` assignment (`body.dataset.applyActualsHost = ""` → `[data-apply-actuals-host]`) is matched through that set, and a branch inside an OR selector is satisfied when any sibling resolves | console tally, exit 0 green / 1 stale / 2 unusable; `HOOK_CONTROL=1` exercises the dataset rule |
 | `print-letters-drift-census.mjs` | register-side drift detector for the two print-letter rows (`ENG-KEY-K004`, `ENG-KEY-K005`): parses the absence sentence out of the committed row, re-measures the shipped Page Setup dialog from `workspace-page-setup.ts` + `workspace-dialogs.ts` + `workspace-desktop-shell.ts`, and requires a merged browser witness whose own scenario title names each control the row calls missing. Refuses to report when its scans collect too little, and calibrates itself in both directions, so it stays a regression guard after the row is corrected | console census; `CB42_ASSERT_RESOLVED=1` exits 1 while the row recites a filled absence |
@@ -35,8 +37,15 @@ All paths assume they are run from the audit working directory with the reposito
 # stage 2/3 probes (one browser job at a time - the driver enforces it)
 bash run-probe-serial.sh
 
-# stage 4 matrix (writes docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.{tsv,md} directly)
-STAGE_DIR=stage33 node build-key-matrix.mjs   # also writes matrix-keys.tsv/.md beside the tool
+# stage 4 matrix. CB-65b made it reproducible from tracked inputs: it picks the highest committed stage
+# that carries cascade evidence (stage41 today), then applies key-matrix-overrides.tsv and key-matrix-notes.md.
+node build-key-matrix.mjs                      # writes the keyboard matrix + the search register in place
+node build-key-matrix.mjs --check              # compares those against a clean regeneration, writes nothing
+KEY_MATRIX_OUT_DIR=$TMP node build-key-matrix.mjs        # same bytes, redirected outside the checkout
+KEY_MATRIX_NO_OVERRIDES=1 node build-key-matrix.mjs      # raw evidence output, nothing carried
+node key-matrix-drift-provenance.mjs --emit    # rebuild the carry file from HEAD's blame vs a raw regen
+node key-matrix-drift-provenance.mjs --verify  # prove each carried cell names a real register commit
+STAGE_DIR=stage33 node build-key-matrix.mjs    # the pre-CB-65b pin, still honoured for a deliberate re-audit
 
 # right-click sweep over the 18 surfaces, then its matrix
 STAGE_DIR=stage33 PHASES=ctxmenu REDO_CTX=all node probe-v2.mjs
@@ -83,24 +92,72 @@ Help itself reuses) and re-statuses the row to `BLOCKED` / `DOCUMENTED DIVERGENC
 measured verdict in the divergence column, so nothing is quietly rewritten as if it had never failed.
 `DRY=1` classifies and prints the tallies without touching the committed matrix.
 
-**`build-key-matrix.mjs` cannot be re-run to emit the committed keyboard matrix, and CB-42 measured how badly that
-costs.** Its runtime evidence lives in `apps/web/e2e/artifacts/stage*/en-cascades.json`, which are untracked
-(`git ls-files apps/web/e2e/artifacts` = 0) while the register header cites stage41, and no worktree on this box holds
-stage41 today — so `stageCandidates()` falls back to whatever older stage directory the machine still has and the
-join silently degrades. Re-running the unmodified generator over HEAD picked `stage23c` and emitted a different
-register: 136 rows rewritten on 6 cascades and 107 menu items, 73 FAILED (64 of them `MENU_NOT_RENDERED`) where the
-committed register carries none - its tally is VERIFIED 95, BLOCKED 12, DOCUMENTED DIVERGENCE 29 - and the
-deliverable shrank from
-180181 to 148658 bytes (the `.md` 61944 to 54869). The run was reverted with `git restore` before anything was
-committed (`docs/workspace/evidence/cb42-print-letters-drift-2026-12-17/generator-regeneration-hazard.txt` keeps its
-log), and it is why a keyboard-row correction is applied twice, by counted anchors, instead of by
-regeneration: once to the `ROW_DISPOSITIONS` text in this generator (so a future tree that does hold the artifacts
-emits the corrected row) and once to the emitted `.tsv` (so the register a reviewer reads today is corrected), with
-each anchor required to hit exactly once or nothing is written. The `.md` needs no third pass: it renders only nine
-columns and clips them (`cubi_impl` to 110 characters, the divergence class label to 30), so every corrected
-substring - which lives in `cubi_impl` past the clip and in the 4 971-character `divergence` field - falls outside
-what it prints. Grepping the superseded anchors back that reading up: 0 hits in the `.md`, and the corrected
-sentences appear in the `.tsv` exactly once each.
+**`build-key-matrix.mjs` could not be re-run to emit the committed keyboard matrix; CB-65b measured the drift and made
+the run honest.** CB-42 recorded why it used to be unsafe: the runtime evidence lived in
+`apps/web/e2e/artifacts/stage*/en-cascades.json`, which are untracked (`git ls-files apps/web/e2e/artifacts` = 0) while
+the register header cites stage41, and no worktree on this box held stage41 - so `stageCandidates()` fell back to
+whatever older stage directory the machine still had and the join silently degraded. Re-running the unmodified
+generator over HEAD picked `stage23c` and emitted a different register: 136 rows rewritten on 6 cascades and 107 menu
+items, 73 FAILED (64 of them `MENU_NOT_RENDERED`) where the committed register carries none - its tally VERIFIED 95,
+BLOCKED 12, DOCUMENTED DIVERGENCE 29 - and the deliverable shrank from 180181 to 148658 bytes (the `.md` 61944 to
+54869). That log is kept in `docs/workspace/evidence/cb42-print-letters-drift-2026-12-17/generator-regeneration-hazard.txt`.
+The correction it forced was procedural: apply a keyboard correction twice, by counted anchors, once to
+`ROW_DISPOSITIONS` in the generator and once to the emitted `.tsv`, each anchor required to hit exactly once.
+
+CB-65b replaced that procedure with three tracked inputs and one instrument:
+
+* **Stage discovery reads what is committed.** The cascade JSON for stages 23-42 is tracked under
+  `docs/workspace/evidence/v26-keyboard-parity-2026-12-01/` (203 files), so `stageCandidates()` scans that root as well
+  as `apps/web/e2e/artifacts` and ranks by stage number (`stageRank`) instead of by what the machine happens to keep;
+  a clean checkout announces `evidence stage: stage41 from docs/workspace/evidence/v26-keyboard-parity-2026-12-01
+  (highest-numbered stage with cascade evidence)`, 203 cascades. `stageFile()` then falls back through the
+  older stages per file, which is how the search passes recorded in stage34 (52 rows) join stage23b's 20 instead of
+  vanishing behind the chosen stage.
+* **Hand text is an input, not a second write.** `key-matrix-overrides.tsv` carries, one row per cell, the register
+  prose no committed stage JSON reproduces - each line naming the commit that measured it and a `sha1` of what the
+  generator produced when it was captured - and `key-matrix-notes.md` carries the `.md`'s hand paragraphs. A row whose
+  `row_id` or `field` does not exist, whose text is empty, whose commit is not a hex sha, or which repeats a pair aborts
+  the run with `OVERRIDE_ERROR` and writes nothing, because a silently skipped carry reads as a repaired register.
+* **Carried or refreshed is decided, not remembered.** `key-matrix-drift-provenance.mjs` regenerates in raw mode
+  (`KEY_MATRIX_NO_OVERRIDES=1`) into a temp directory, blames `git log -L` over the committed register against the
+  `ROW_DISPOSITIONS` spans read from `git blame HEAD` of the generator - both on committer dates, because a merge
+  otherwise moves a cell across the boundary - and splits the drift. Measured on `d85a360f6`: **99 drifted cells across
+  37 rows, 77 carried and 22 refreshed.** The 77 are prose a unit wrote after its witness, from 10 commits. The 22 are
+  the tree measuring freshly: 19 `cubi_impl` cite lines that the toolbar-rail work moved in
+  `apps/web/src/workspace-desktop-shell.ts` (`:1291` -> `:2466` and its neighbours, rows K115-K136), K136's divergence
+  sentence, and `ENG-KEY-K037`'s divergence and evidence basis - the row `3cbc94f79` re-statused in
+  `ROW_DISPOSITIONS` (Replace over the global-change engine, merged as PR #2351) without ever regenerating the artefact.
+  K037 is the one refresh CB-65b judged rather than published: the regeneration turned it VERIFIED on merged code and
+  tests, while the inventory's queue rule needs implementation + test + operational witness and the stage41 probe the row
+  cites predates #2351 by a week. The disposition read `BLOCKED_MISSING_WITNESS` so the row stayed open on CB-66 and the
+   pinned tally (96 VERIFIED, 11 BLOCKED, 29 DOCUMENTED DIVERGENCE) did not move.
+  **CB-66 (2026-12-23) is the run that hold was waiting for.** github-actions run 51322411837 on `e6338947e` walked
+  `apps/web/e2e/edit-replace-v26.mjs` scenarios 01-08 on the served preview - 8 pass / 0 fail, 0 apiFailures, 0 unclaimed
+  noise - and committed the artifact at `docs/workspace/evidence/edit-replace-v26-ci-51322411837/`. The disposition now
+  reads `RESOLVED_BY_CB66`, so the generator publishes the verdict, the citation and the basis; the five cells the walk
+  measured (`cubi_impl`, `method`, `precondition`, `actual`, `evidence`) are newer than any stage JSON and are therefore
+  carried in the same file, derived by `--emit` from the commit that measured them rather than typed. The tally moved with
+  the witness to **97 VERIFIED, 10 BLOCKED, 29 DOCUMENTED DIVERGENCE**, and the census re-pinned to it.
+  `tests/test_key_matrix_check.py::test_a_row_held_for_a_witness_is_held_by_the_tool_and_the_artefact` keeps both halves
+  of that rule - the discharged row must be reproducible from the tool plus its carry, and a row still held for a surface
+  nobody built (`ENG-KEY-K107`) must not be flippable by re-running the generator - and
+  `::test_a_verified_row_cannot_cite_an_artifact_that_is_not_in_the_tree` refuses any VERIFIED row whose witness artifact
+  is absent from the tree, with a planted missing directory as its negative control.
+  `--verify` keeps the carry file honest afterwards: every named commit must exist, must have touched the register, and
+  must carry the date its own note states.
+* **The reconciliation is idempotent.** Run the same `--emit` after CB-65b's own commit lands on a tree merged with
+  main, and the split collapses to **77 drifted cells across 17 rows, carried 77, refreshed 0**, with the carry file
+  rewritten byte-for-byte (`git status --porcelain` on it is empty). The 22 refreshed cells were the tree catching up
+  with itself, and they stayed caught up; what is left is only prose that no committed stage JSON reproduces. That is
+  the property a later unit can lean on: `--emit` on a reconciled tree changes nothing, so a non-empty diff after it
+  means the tree moved again rather than that the instrument remembered differently.
+
+The register is therefore a function of tracked input again, and `line5-key-matrix-repro.yml` gates it:
+`node build-key-matrix.mjs --check` compares three artefacts, writes nothing, and here reports
+`CHECK RESULT GREEN written=0 compared=3 eol_only=0`. One honest limit stays: a machine that holds a *newer*
+untracked stage under `apps/web/e2e/artifacts` will see the check refuse, because its evidence outranks the committed
+stage41. The fix in that case is to commit the stage JSON the way `docs/workspace/evidence/act008-gantt-pan-zoom-2026-12-23/`
+carries its witness, then re-emit the carry file - not to edit the register by hand.
 
 ## Known instrument limits (recorded, not hidden)
 

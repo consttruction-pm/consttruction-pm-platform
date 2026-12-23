@@ -23,6 +23,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 
 const NL = String.fromCharCode(10);
 const CONTROL_RE = new RegExp("[" + String.fromCharCode(9) + String.fromCharCode(13) + String.fromCharCode(10) + "]+", "g");
@@ -57,25 +58,60 @@ const EVIDENCE_DIR = join(REPO_ROOT, "docs", "workspace", "evidence", "v26-keybo
 const ARTIFACT_ROOT = join(REPO_ROOT, "apps", "web", "e2e", "artifacts");
 
 /**
- * Builder fix: the default stage was hard-coded, so a re-run silently rebuilt the
- * matrix from the oldest evidence directory and every verdict stayed frozen while
- * the probes were improving. Without STAGE_DIR the newest stage directory that
- * actually contains cascade evidence wins, and the chosen directory is printed in
- * the matrix header so no verdict can be read without its provenance.
+ * Builder fix (CB-58): the default stage was hard-coded, so a re-run silently rebuilt
+ * the matrix from the oldest evidence directory and every verdict stayed frozen while
+ * the probes were improving. Without STAGE_DIR the newest stage directory that actually
+ * contains cascade evidence wins, and the chosen directory is printed in the matrix
+ * header so no verdict can be read without its provenance.
+ *
+ * Builder fix (CB-65b): "newest" was mtime, and the scan only knew the untracked
+ * artifacts root. Two consequences, both measured on a clean checkout of main: the
+ * committed stage JSONs under docs/workspace/evidence/v26-keyboard-parity-2026-12-01
+ * were never seen, so the run fell back to the literal "stage23c" and rebuilt the
+ * matrix from no cascades at all (107 menu items, 6 cascades, 0 search rows against the
+ * committed 373/89/65); and mtime ranking is not reproducible anyway, because a checkout
+ * rewrites it. So both roots are scanned and candidates are ranked by the STAGE NUMBER in
+ * their own name, with the root order breaking ties. The header names the root that won,
+ * because a provenance line that cannot be re-derived is not provenance.
  */
+const STAGE_ROOTS = [ARTIFACT_ROOT, EVIDENCE_DIR];
+
+/** `stage41` outranks `stage9`; the letter suffix breaks ties inside a numbered phase. */
+function stageRank(name) {
+  const m = /^stage(\d+)([a-z]?)$/i.exec(name);
+  if (!m) return -1;
+  return Number(m[1]) * 100 + (m[2] ? m[2].toLowerCase().charCodeAt(0) - 96 : 0);
+}
+
 function stageCandidates() {
-  if (!existsSync(ARTIFACT_ROOT)) return [];
-  return readdirSync(ARTIFACT_ROOT, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && /^stage/i.test(d.name) && !/invalid|quarantine/i.test(d.name))
-    .map((d) => {
-      const evidence = join(ARTIFACT_ROOT, d.name, "en-cascades.json");
-      if (!existsSync(evidence)) return null;
+  const best = new Map();
+  for (const [rootIndex, root] of STAGE_ROOTS.entries()) {
+    if (!existsSync(root)) continue;
+    for (const d of readdirSync(root, { withFileTypes: true })) {
+      if (!d.isDirectory() || !/^stage/i.test(d.name) || /invalid|quarantine/i.test(d.name)) continue;
+      const evidence = join(root, d.name, "en-cascades.json");
+      if (!existsSync(evidence)) continue;
       const cascade = readJsonSafe(evidence);
       const count = (cascade?.cascades_by_letter?.length ?? 0) + (cascade?.cascades?.length ?? 0);
-      return { name: d.name, mtime: statSync(evidence).mtimeMs, count };
-    })
-    .filter(Boolean)
-    .sort((a, b) => b.mtime - a.mtime);
+      const found = { name: d.name, rank: stageRank(d.name), root, rootIndex,
+        mtime: statSync(evidence).mtimeMs, count };
+      const held = best.get(d.name);
+      if (!held || found.rank > held.rank || (found.rank === held.rank && found.rootIndex < held.rootIndex)) {
+        best.set(d.name, found);
+      }
+    }
+  }
+  return [...best.values()].sort((a, b) => b.rank - a.rank || a.rootIndex - b.rootIndex);
+}
+
+/** Which root a chosen stage came from, for the provenance line. */
+function stageRoot(name) {
+  const hit = STAGE_CANDIDATES.find((d) => d.name === name);
+  if (hit) return hit.root;
+  for (const root of STAGE_ROOTS) {
+    if (existsSync(join(root, name, "en-cascades.json"))) return root;
+  }
+  return ARTIFACT_ROOT;
 }
 function readJsonSafe(p) {
   try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; }
@@ -83,11 +119,12 @@ function readJsonSafe(p) {
 
 const STAGE_CANDIDATES = stageCandidates();
 if (STAGE_CANDIDATES.length) {
-  console.log(`stage candidates: ${STAGE_CANDIDATES.slice(0, 5).map((d) => `${d.name}(${d.count} cascades, ${new Date(d.mtime).toISOString().slice(0, 16)})`).join(", ")}`);
+  console.log(`stage candidates: ${STAGE_CANDIDATES.slice(0, 5).map((d) => `${d.name}(${d.count} cascades, ${relativeRoot(d.root)})`).join(", ")}`);
 }
 const STAGE = process.env.STAGE_DIR || STAGE_CANDIDATES[0]?.name || "stage23c";
+const STAGE_ROOT_CHOSEN = stageRoot(STAGE);
 const OLDER_STAGES = STAGE_CANDIDATES.filter((d) => d.name !== STAGE).map((d) => d.name);
-console.log(`evidence stage: ${STAGE}${process.env.STAGE_DIR ? " (STAGE_DIR)" : " (newest stage with cascade evidence)"}`);
+console.log(`evidence stage: ${STAGE} from ${relativeRoot(STAGE_ROOT_CHOSEN)}${process.env.STAGE_DIR ? " (STAGE_DIR)" : " (highest-numbered stage with cascade evidence)"}`);
 
 function dataFile(name, extra = []) {
   for (const p of [...extra, HERE, AUDIT_DIR, EVIDENCE_DIR, join(REPO_ROOT, "..")].map((dir) => join(dir, name))) {
@@ -96,16 +133,50 @@ function dataFile(name, extra = []) {
   return join(HERE, name);
 }
 
-function stageFile(name) {
-  // Newest-first: one matrix normally reads one run, but a phase that this stage
-  // did not re-measure (the multilingual search passes, for example) must not be
-  // dropped. Each reader records the directory it actually used, so the evidence
-  // column names the stage instead of implying a single run.
-  for (const dir of [STAGE, ...OLDER_STAGES]) {
-    const p = join(ARTIFACT_ROOT, dir, name);
-    if (existsSync(p)) return { path: p, dir };
+/**
+ * Every stage directory in either root, ranked - not only the ones with cascade evidence. stage34 holds the
+ * eight search passes and no en-cascades.json, so gating this list on cascades hid it and every search row
+ * fell back to stage23b (CB-65b).
+ */
+function stageDirs() {
+  const found = new Map();
+  for (const [rootIndex, root] of STAGE_ROOTS.entries()) {
+    if (!existsSync(root)) continue;
+    for (const d of readdirSync(root, { withFileTypes: true })) {
+      if (!d.isDirectory() || !/^stage/i.test(d.name) || /invalid|quarantine/i.test(d.name)) continue;
+      const rank = stageRank(d.name);
+      const held = found.get(d.name);
+      if (!held || rank > held.rank || (rank === held.rank && rootIndex < held.rootIndex)) {
+        found.set(d.name, { name: d.name, rank, rootIndex });
+      }
+    }
   }
-  return { path: join(ARTIFACT_ROOT, STAGE, name), dir: `${STAGE}(missing ${name})` };
+  return [...found.values()].sort((a, b) => b.rank - a.rank || a.rootIndex - b.rootIndex).map((d) => d.name);
+}
+
+const STAGE_DIRS = stageDirs();
+const OLDER_STAGE_DIRS = STAGE_DIRS.filter((n) => n !== STAGE);
+
+function stageFile(name) {
+  // Highest-numbered first: one matrix normally reads one run, but a phase that this
+  // stage did not re-measure (the multilingual search passes, for example) must not be
+  // dropped. Each reader records the directory it actually used, so the evidence column
+  // names the stage instead of implying a single run. Both roots are searched so a clean
+  // checkout reads the committed stage JSONs rather than nothing (CB-65b).
+  for (const dir of [STAGE, ...OLDER_STAGE_DIRS]) {
+    for (const root of STAGE_ROOTS) {
+      const p = join(root, dir, name);
+      if (existsSync(p)) return { path: p, dir, root };
+    }
+  }
+  return { path: join(ARTIFACT_ROOT, STAGE, name), dir: `${STAGE}(missing ${name})`, root: ARTIFACT_ROOT };
+}
+
+/** Short, stable label for a stage root, so the provenance line is readable in a diff. */
+function relativeRoot(root) {
+  const base = REPO_ROOT.replace(/\\/g, "/");
+  const here = String(root).replace(/\\/g, "/");
+  return here.startsWith(base + "/") ? here.slice(base.length + 1) : here;
 }
 
 const SHELL = "apps/web/src/workspace-desktop-shell.ts";
@@ -412,14 +483,17 @@ const ROW_DISPOSITIONS = new Map([
     ask: "Approve the bulk-write contract, then lift the gate in REASONS.fillDown.",
   }],
   ["K037", {
+    // CB-65b held this row at BLOCKED because the only claim on it was merged code and tests, and it named the
+    // missing third: "CB-66 owns making apps/web/e2e/edit-replace-v26.mjs boot on the served preview ... the row
+    // moves to VERIFIED on that run's artifact, not before it." Run 51322411837 is that artifact, so the hold is
+    // discharged here rather than in the artefact: the register below is this disposition's output.
     status: "VERIFIED",
     code: "RESOLVED_BY_CB66",
-    cite: `docs/workspace/evidence/edit-replace-v26-ci-51322411837/summary.md scenarios 01-08 (artifact docs/workspace/evidence/edit-replace-v26-ci-51322411837/report.json, gitHead=testedCodeSha=e6338947e, 8 pass / 0 fail, 5 frames, apiFailures/consoleErrors/exceptions all empty, github-actions run 51322411837 on the unit head); the register row edit-replace-v26 in docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv is scored from that artifact by scenario-register-row-sync.mjs; the product half is 4a37680e4 - apps/web/src/workspace-replace.ts replacePreviewBody posts the pair as value, pinned by apps/web/src/workspace-replace.test.ts - against src/construction_pm/global_change_api.py:532-534 with _validate_replacement at :352-363; engineering-v26 pages.txt:3030-3032 and 5074-5076 keep Replace with Find over the search results; apps/web/e2e/edit-replace-v26.mjs:459-601`,
-    why: `The Alt+E, R chord reaches the Replace dialog and the dialog reaches the engine, measured on the served build rather than inferred from the command existing. The Edit popup's row on R is edit.replace, labelled "Replace…" with access key r (:459); real key events on that letter open dialog[data-replace-dialog] whose field set is name, short_name, wbs_id (:470); the Find box arrives holding the text the toolbar filter was given and Replace All starts disabled (:492); Preview posts one contains condition plus one replace_text assignment and paints the engine's own matched 2 / changed 2 over 2 painted rows (:509); editing the draft throws the preview token away and the notice returns to "Preview the change before replacing anything." (:528); Replace All answers affected=2 with one recorded global-change run and the grid cell repaints "Project kickoff" -> "Project-cb23" through the reload the dialog's close triggers, then back again (:539); a blank search is refused client-side before the transport, so the engine is never asked to rewrite every row (:575); and in Persian the dialog reads dir=rtl with its three captions while the preview still counts 2 (:587). The 2026-12-01 reading on this row - "the row bound to R is edit.redo (disabled)" and "Replace has no surface" - is falsified by :459 and :470 of this walk, and the premise it cites (workspace-dialog-inventory.md row 34 "Find / Replace" - Missing) no longer describes a tree whose Edit menu has carried a live Replace row since PR #2351.`,
+    cite: `docs/workspace/evidence/edit-replace-v26-ci-51322411837/summary.md scenarios 01-08 (artifact docs/workspace/evidence/edit-replace-v26-ci-51322411837/report.json, gitHead=testedCodeSha=e6338947e, 8 pass / 0 fail, 5 frames, apiFailures/consoleErrors/exceptions all empty, github-actions run 51322411837 on the head it was dispatched with, re-graded by docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs rather than the harness's self-report); the register row edit-replace-v26 in docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv is scored from that artifact by scenario-register-row-sync.mjs; the product half is 4a37680e4 - apps/web/src/workspace-replace.ts replacePreviewBody posts the pair as value, pinned by apps/web/src/workspace-replace.test.ts - against src/construction_pm/global_change_api.py:532-534 with _validate_replacement at :352-363; engineering-v26 pages.txt:3030-3032 and 5074-5076 keep Replace with Find over the search results; apps/web/e2e/edit-replace-v26.mjs:459-601`,
+    why: `The Alt+E, R chord reaches the Replace dialog and the dialog reaches the engine, measured on the served build rather than inferred from the command existing. The slice it runs is the one 18f32bd14 (PR #2351, merged 2026-12-09) put on the wire; what that left missing was the witness, and CB-65b named nothing else. CB-65b held this row open for one reason, stated in its own disposition: the claim on it was merged code and tests, and the witness it named had died four times before (51170493961, 51286857201, 51301455792, 51307016330) - so the ask was that CB-66 make apps/web/e2e/edit-replace-v26.mjs boot on the served preview and the row move on that run's artifact, not before it. Run 51322411837 is that artifact: a fifth dispatch (51319868914) died at a fixed 900 ms sleep and the unit fixed that too. The Edit popup's row on R is edit.replace, labelled "Replace…" with access key r (:459); real key events on that letter open dialog[data-replace-dialog] whose field set is name, short_name, wbs_id (:470); the Find box arrives holding the text the toolbar filter was given and Replace All starts disabled (:492); Preview posts one contains condition plus one replace_text assignment and paints the engine's own matched 2 / changed 2 over 2 painted rows (:509); editing the draft throws the preview token away and the notice returns to "Preview the change before replacing anything." (:528); Replace All answers affected=2 with one recorded global-change run and the grid cell repaints "Project kickoff" to "Project-cb23" through the reload the dialog's close triggers, then back again (:539); a blank search is refused client-side before the transport, so the engine is never asked to rewrite every row (:575); and in Persian the dialog reads dir=rtl with its three captions while the preview still counts 2 (:587). CB-65b's two standing divergences survive the flip unchanged: Ctrl+R stays Refresh by decision, which is ENG-KEY-K129's row, and the field scope is narrower than browser Find.`,
     ask: `None for this row. Two gaps this witness does not close, both booked rather than glossed: the definitions window's own replace_text round trip (CB-66c - driveStepBody at apps/web/src/workspace-global-changes.ts:326-328 still hands parseAssignment's {value: null, replacement: pair} to the same endpoint this unit measured answering 400 from the dialog), and the chord the menu row prints - "Ctrl+R" at apps/web/src/workspace-desktop-shell.ts:1514 against the shortcut catalogue's browser-reserved refresh substitute at :2487 - which is ENG-KEY-K129's row, not this one.`,
     basis: "PROBED (this cascade, apps/web/e2e/edit-replace-v26.mjs scenarios 01-08 on e6338947e, CI run 51322411837)",
-  }],
-  ["K051", {
+  }],  ["K051", {
     status: "VERIFIED",
     code: "RESOLVED_BY_CB22",
     basis: "PROBED (this cascade, apps/web/e2e/chart-box-v26.mjs S1-S9 on 5c9439c76)",
@@ -1119,6 +1193,129 @@ const emit = (path, text) => {
 };
 
 /**
+ * Post-stage corrections (CB-65b). `key-matrix-overrides.tsv` carries, one row per cell, the register text a unit
+ * wrote after its witness - prose that no committed stage JSON reproduces - together with the commit that measured
+ * it and a hash of what the generator produced when it was captured. The file exists because the drift ran both
+ * ways, and the split is measured, not assumed: `key-matrix-drift-provenance.mjs` on `d85a360f6` found 99 drifted
+ * cells, of which 77 are hand corrections newer than the evidence and 22 are cells the tree measures freshly (source
+ * line numbers read out of `workspace-desktop-shell.ts`, and ENG-KEY-K037, which `3cbc94f79` re-statused in
+ * `ROW_DISPOSITIONS` without regenerating the artefact). Only the first kind is carried; the second is regenerated.
+ * An override whose row or field does not exist aborts the run rather than no-opping, because a silent miss reads
+ * as a repaired register.
+ */
+/** The carried cells, and the hand paragraphs, may be redirected for tests exactly as the outputs are (CB-65b):
+ * a rule that cannot be driven with a malformed file is a rule nobody has seen fire. */
+const OVERRIDE_FILE = process.env.KEY_MATRIX_OVERRIDES ? resolve(process.env.KEY_MATRIX_OVERRIDES) : join(AUDIT_DIR, "key-matrix-overrides.tsv");
+const NOTES_FILE = process.env.KEY_MATRIX_NOTES ? resolve(process.env.KEY_MATRIX_NOTES) : join(AUDIT_DIR, "key-matrix-notes.md");
+const OVERRIDE_COLS = ["row_id", "field", "text", "source_commit", "source_note", "prior_hash"];
+const COMMIT_RE = /^[0-9a-f]{7,40}$/;
+
+function sha1(text) {
+  return createHash("sha1").update(text).digest("hex").slice(0, 12);
+}
+
+function loadOverrides() {
+  if (!existsSync(OVERRIDE_FILE)) {
+    console.log("overrides: none - " + label(OVERRIDE_FILE) + " is absent, so the register carries no post-stage text");
+    return { cells: 0, rows: 0, list: [] };
+  }
+  const lines = readFileSync(OVERRIDE_FILE, "utf8").replace(/\r\n/g, "\n").split("\n").filter((l) => l !== "");
+  const head = (lines.shift() ?? "").split(TAB);
+  if (head.join(TAB) !== OVERRIDE_COLS.join(TAB)) {
+    console.error("OVERRIDE_ERROR bad_header expected " + OVERRIDE_COLS.join("|") + " got " + head.join("|"));
+    process.exit(1);
+  }
+  const known = new Set(rows.map((r) => r.row_id));
+  const list = [];
+  const pairs = new Set();
+  for (const line of lines) {
+    const f = line.split(TAB);
+    if (f.length !== OVERRIDE_COLS.length) {
+      console.error("OVERRIDE_ERROR field_count " + f.length + " in " + label(OVERRIDE_FILE)
+        + " (a carried cell may not contain a tab): " + line.slice(0, 60));
+      process.exit(1);
+    }
+    const [row_id, field, text, source_commit, source_note, prior_hash] = f;
+    if (!known.has(row_id)) {
+      console.error("OVERRIDE_ERROR unknown_row " + row_id + " - this generator emits no such row_id");
+      process.exit(1);
+    }
+    if (!cols.includes(field) || field === "row_id") {
+      console.error("OVERRIDE_ERROR unknown_field " + field + " for " + row_id + " - not a column of the matrix");
+      process.exit(1);
+    }
+    if (!text.trim()) {
+      console.error("OVERRIDE_ERROR empty_text " + row_id + "." + field + " - carry the correction or drop the row");
+      process.exit(1);
+    }
+    if (!COMMIT_RE.test(source_commit)) {
+      console.error("OVERRIDE_ERROR bad_source_commit " + row_id + "." + field + " -> " + source_commit
+        + " - a carried cell must name the commit that measured it");
+      process.exit(1);
+    }
+    const pair = row_id + "." + field;
+    if (pairs.has(pair)) {
+      console.error("OVERRIDE_ERROR duplicate " + pair + " - one carried cell per row and field");
+      process.exit(1);
+    }
+    pairs.add(pair);
+    list.push({ row_id, field, text, source_commit, source_note, prior_hash });
+  }
+  return { cells: list.length, rows: new Set(list.map((o) => o.row_id)).size, list };
+}
+
+function applyOverrides(list) {
+  let applied = 0;
+  let matching = 0;
+  const moved = [];
+  for (const o of list) {
+    const row = rows.find((r) => r.row_id === o.row_id);
+    const before = String(row[o.field] ?? "");
+    if (before === o.text) {
+      matching += 1;
+      continue;
+    }
+    if (o.prior_hash && o.prior_hash !== "sha1:" + sha1(before)) {
+      moved.push(o.row_id + "." + o.field + " was captured against " + o.prior_hash + " but the tree measures "
+        + "sha1:" + sha1(before) + " now: " + before.slice(0, 70));
+    }
+    row[o.field] = o.text;
+    applied += 1;
+  }
+  for (const m of moved) console.log("OVERRIDE PREMISE_MOVED " + m);
+  console.log("overrides: " + list.length + " cells across " + new Set(list.map((o) => o.row_id)).size + " rows read from "
+    + label(OVERRIDE_FILE) + " (applied " + applied + ", already matching " + matching
+    + ", premise moved " + moved.length + ")");
+  return { applied, matching, moved: moved.length };
+}
+
+/** `KEY_MATRIX_NO_OVERRIDES=1` emits what the evidence alone says, which is how the drift is measured again
+ * (CB-65b): without it the carried cells hide the very comparison that justified them. */
+const RAW_ONLY = process.env.KEY_MATRIX_NO_OVERRIDES === "1";
+const OVERRIDES = RAW_ONLY ? { cells: 0, rows: 0, list: [] } : loadOverrides();
+if (RAW_ONLY) console.log("overrides: disabled (KEY_MATRIX_NO_OVERRIDES=1) - raw evidence output, nothing carried");
+else applyOverrides(OVERRIDES.list);
+
+/** The hand paragraphs of the `.md`, kept beside the tool so the deliverable stays a function of tracked input. */
+function loadNotes() {
+  if (!existsSync(NOTES_FILE)) {
+    console.log("notes: none - " + label(NOTES_FILE) + " is absent");
+    return [];
+  }
+  return readFileSync(NOTES_FILE, "utf8").replace(/\r\n/g, "\n").split(/\n\s*\n/)
+    .map((p) => p.replace(CONTROL_RE, " ").replace(/\s+/g, " ").trim()).filter(Boolean);
+}
+const MATRIX_NOTES = loadNotes();
+const NOTES_BLOCK = MATRIX_NOTES.length && !RAW_ONLY ? [
+  `Post-stage corrections: ${OVERRIDES.cells} cells across ${OVERRIDES.rows} rows are carried from `
+    + "`docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv`, which names the commit each was measured on; "
+    + "every other cell is generated from the committed evidence and source.",
+  "",
+  ...MATRIX_NOTES.flatMap((p, n) => (n ? ["", p] : [p])),
+  "",
+] : [];
+
+/**
  * The versioned matrix is the deliverable: writing it straight into docs/qa
  * keeps the committed TSV/MD and this generator in one traceable chain instead
  * of relying on a manual copy that can drift from the evidence.
@@ -1148,6 +1345,7 @@ const md = [
   "",
   `Evidence stage: \`${cascadesFile.dir}\` (probe-v2.mjs with the selection precondition, native-dialog handling and the three-key nested probe).`,
   "",
+  ...NOTES_BLOCK,
   `Status tally: ${Object.entries(tally).map(([k, v]) => `${k} = ${v}`).join(", ")}`,
   "",
   `Divergence classes: ${Object.entries(div).map(([k, v]) => `${k} = ${v}`).join(", ")}`,

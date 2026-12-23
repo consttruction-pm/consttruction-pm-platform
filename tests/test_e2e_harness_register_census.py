@@ -60,8 +60,15 @@ harness written the old way must be caught by a green test rather than by a red 
 converts one of the thirteen (`localization-rtl-v26`) and books the other twelve.
 """
 
+import json
+import os
 import pathlib
 import re
+import shutil
+import subprocess
+import tempfile
+
+import pytest
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 E2E_DIR = REPO / "apps" / "web" / "e2e"
@@ -96,17 +103,18 @@ HARNESS_SUFFIX = "-v26.mjs"
 # `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs` rather than a rule written inside this script.
 # Three came back GREEN and left the pin with their rows (runs 51086174054, 51086922477, 51087613295), leaving
 # Measured on `5302fffe8` this pin held seventeen names, none of which stayed for the reason "untested". HS-005b,
-# HS-007, HS-008, HS-009, HS-011 and HS-012 have spent eleven of them between them, and the five below remain.
-#   * `edit-replace-v26` - left this pin in CB-66, and the reading above is what that unit was booked against.
-#     Two further dispatches failed under it (run 51301455792 at the same `WAIT_TIMEOUT: first load document`,
-#     run 51307016330 at `ASSERTION_FAILED: the Edit > Replace menu row is missing or disabled`), and the served
-#     run behind them found a product defect: the shipped dialog posted the find/replace pair in a sibling key
-#     where `src/construction_pm/global_change_api.py:532-534` validates it as `value`, so every Replace preview
-#     answered 400. CB-66 repaired the boot order, the popup, the locale pin, the invented needle and a fixed-sleep
-#     race, put the pair on `value` (`4a37680e4`), and was witnessed in CI on its own head - run 51322411837 on
-#     `e6338947e`, 8 scenarios / 8 pass / 0 fail, 0 apiFailures, 0 unclaimed noise - with the artifact committed at
-#     `docs/workspace/evidence/edit-replace-v26-ci-51322411837/` and the register row scored from it by
-#     `scenario-register-row-sync.mjs`;
+# HS-007, HS-008, HS-009, HS-011, HS-012 and HS-013 have spent twelve of them between them, # HS-012 and HS-013 have spent twelve of them between them, and the four below
+# remain.
+#   * `edit-replace-v26` - left this pin in CB-66, which is the unit the reading above booked. Two further
+#     dispatches failed under it (run 51301455792 at the same `WAIT_TIMEOUT: first load document`, run 51307016330
+#     at `ASSERTION_FAILED: the Edit > Replace menu row is missing or disabled`), and the served run behind them
+#     found a product defect: the shipped dialog posted the find/replace pair in a sibling key where
+#     `src/construction_pm/global_change_api.py:532-534` validates it as `value`, so every Replace preview answered
+#     400. CB-66 repaired the boot order, the popup, the unpinned boot locale, the invented needle and a
+#     fixed-sleep race, put the pair on `value` (`4a37680e4`), and was witnessed in CI on the head it carried - run
+#     51322411837 on `e6338947e`, 8 scenarios / 8 pass / 0 fail, 0 apiFailures, 0 unclaimed noise - with that
+#     artifact committed at `docs/workspace/evidence/edit-replace-v26-ci-51322411837/` and the register row scored
+#     from it by `scenario-register-row-sync.mjs`;
 #   * `page-setup-v26` - same head, run 51171149475: 13 legs, 12 pass, 1 fail, and the failure is
 #     `ASSERTION_FAILED: cb30-header-all-pages: the printed document has 1 sheet(s); fewer than 2 cannot
 #     distinguish a repeated band from a single one`, raised in `printSheets` at `page-setup-v26.mjs:880` from the
@@ -135,6 +143,29 @@ HARNESS_SUFFIX = "-v26.mjs"
 #     The three dispatches went out together and the middle one (51280627116) was cancelled before its jobs started,
 #     so `concurrency: line5-browser-witness-${{ github.ref }}` serialises a ref's witness runs - one dispatch per
 #     ref at a time is the shape that actually retains an artifact.
+#   * `remote-exchange-v26` - left this pin in HS-013: UTIL-002c's walk was the one the two pins both held that
+#     HS-012 named as next. It carried the same two defects in a third shape - `|| "http://127.0.0.1:4377"`, and no
+#     stamp - plus one HS-011/HS-012 did not have: its `main()` had no `try` at all, so its teardown lived on the
+#     success tail of main and in a module-level `main().catch` that wrote the JSON before anything released the
+#     runtime. Converting it re-indented nothing: the ordered teardown moved into one `witnessRun()` wrapper around
+#     main, whose catch carries HS-007's crash record and whose finally releases, stamps, then writes. Re-measured
+#     on the rebased head the census walks 137 `*-v26.mjs` files, 113 importing `./witness-boot.mjs`, 22 calling
+#     `startManagedRuntime`, and 5 doing neither - the 5 pinned below. The harness also stopped writing its
+#     committed `docs/workspace/evidence/util-002c-remote-exchange-<date>/` copy under CI: that directory is dated
+#     by the run whose numbers it carries, and a witness job runs inside a checkout where the file is tracked, so
+#     the old code would have overwritten 2026-12-11's evidence with today's walk. The gate covers both writers it
+#     shipped with - the report copy and the frame copy in `capture()` - which is why the count below is four.
+#     Witnessed on CI (run 51289530764 on `f559b451a`: 9 scenarios, 9 pass, 0 fail) and scored from that artifact,
+#     so the row's numbers are the witness's own. The first local walk on this Windows host read 6/9, S7 timing out
+#     on `admin project open`; the same head then walked 9/9 in CI and 9/9 again locally on a quiet host, both times
+#     120 exchange calls and 18 frames / 16 distinct - the fingerprint UTIL-002c's archived 2026-12-11 green run
+#     carries - so the red measured a loaded machine rather than the conversion, and no other unit's assertions moved.
+#     Scoring that row also exposed a defect in the instrument itself: `CONTROL` mode printed
+#     `CONTROL PASS: all 8 planted falsifications were refused` and exited 1, because HS-012 raised the sentence to
+#     eight and left the exit comparing to seven. A lane reading the status would abort on a passing control; a lane
+#     reading the line would sail through a failing one. Both numbers now come from one counter that each
+#     falsification increments through a shared helper, with a floor of eight so a lost falsification fails, and the
+#     agreement between message and exit code is pinned behaviourally below.
 #   * `report-organizations-v26`, `report-wizard-v26` - left this pin in HS-011: both were converted onto
 #     `witness-boot.mjs`, both were then witnessed on CI (wizard 51260815813 on `9db9492b8`, 9/0; organizations
 #     51265905565 on `2d74d8eb6`, 13/0), and their rows are scored from those artifacts by
@@ -154,7 +185,6 @@ UNREGISTERED_BASELINE = [
     "account-password-v26",
     "comparisons-window-v26",
     "page-setup-v26",
-    "remote-exchange-v26",
     "schedule-population-v26",
 ]
 
@@ -257,7 +287,6 @@ UNBOOTABLE_BASELINE = [
     "activity-udf-values-v26",
     "external-applications-v26",
     "formula-columns-v26",
-    "remote-exchange-v26",
     "schedule-population-v26",
 ]
 
@@ -962,3 +991,240 @@ def test_hs012_orders_break_on_the_mutations_they_describe() -> None:
     assert "witness?.stop" in _hs012_window(no_module_release), (
         "the mutant also removed the release inside the teardown, so the pair above is not independent"
     )
+
+
+HS013_CONVERTED = "remote-exchange-v26"
+
+# `main()` in this harness has no try, so the ordered teardown lives in `witnessRun()`, the wrapper that awaits it.
+# That is still one `} finally {`, and it is still the last one in the file, so the window is sliced the way
+# HS-011 and HS-012 slice theirs: from that brace to end-of-file. The write token is `writeReports();` because this
+# file names its serialiser in the plural and calls it from three places, only one of which is inside the window.
+_HS013_RELEASE = "witness.stop();"
+_HS013_STAMP = "stampWitnessReport(report, scenarios);"
+_HS013_WRITE = "writeReports();"
+
+
+def _hs013_window(source: str) -> str:
+    return source[source.rindex("} finally {") :]
+
+
+def test_hs013_remote_exchange_boots_before_the_health_check_and_stamps_before_the_bytes() -> None:
+    """HS-013's conversion, asserted as a shape.
+
+    `remote-exchange-v26` sat in the unbootable pin and the unregistered one at once, and it carried a third defect
+    the trio above did not: no try around its walk at all. So the release, the stamp and the write had to move to a
+    block that did not exist before this unit, and the assertions below are about that block - a CI dispatch used to
+    launch Chrome against port 4377, poll `/preview/health` into nothing, and leave the runner holding a booted
+    runtime that only main's success tail knew how to stop.
+    """
+    source = _hs011_source(HS013_CONVERTED)
+    assert unbootable([(HS013_CONVERTED, source)]) == [], "the boot census still counts this harness as opening no server"
+    assert unwitnessable([(HS013_CONVERTED, source)]) == [], (
+        HS013_CONVERTED + ": the report does not land in the directory the CI verdict step reads"
+    )
+    assert _BOOT_IMPORT.search(source), "the shared boot import this unit added is gone"
+    assert not _DIRECT_BOOT.search(source), "the direct route survives, so the boot census counts it twice"
+    defaults = [ln for ln in source.splitlines() if "baseUrl = process.env.CUBI_PREVIEW_URL" in ln]
+    assert defaults and not any("http" in ln for ln in defaults), (
+        "a localhost default is back, which is the line that made a CI run boot Chrome against a closed port"
+    )
+    boot = source.index("witness = await ensurePreview(baseUrl, log);")
+    assert boot < source.index("launchChrome("), "the browser starts before any preview exists"
+    assert boot < source.index("waitForHttp(`${baseUrl}/preview/health`"), (
+        "the health check runs against a baseUrl no boot has established"
+    )
+    assert "baseUrl = witness.baseUrl;" in source, "the walk still addresses the environment default it resolved"
+    # This harness fills `url: baseUrl` in its module-scope report literal, which on the boot path is the empty
+    # string. An artifact whose url is "" cannot be reproduced by the reader, so the adoption has to reach it too.
+    assert "report.url = baseUrl;" in source[source.index("async function main(") :], (
+        "the address the runtime returned never reaches the artifact, which still names the empty default"
+    )
+    window = _hs013_window(source)
+    for token in (_HS013_RELEASE, _HS013_STAMP, _HS013_WRITE):
+        assert window.count(token) == 1, "%r is not unique in the teardown window this test compares" % token
+    assert window.index(_HS013_RELEASE) < window.index(_HS013_STAMP), (
+        "a write that throws between the stamp and the release leaves the runner holding the port it booted - the"
+        " ordering apps/web/e2e/witness-boot.test.mjs pins six harnesses for and refuses a seventh"
+    )
+    assert window.index(_HS013_STAMP) < window.index(_HS013_WRITE), (
+        "the bytes on disk are taken before the verdict is stamped in, which is what the verdict step reads as"
+        " status_absent"
+    )
+    assert source.count("chrome.stop()") == 1, (
+        "Chrome is stopped on more than one path again, which is the shape this unit folded into the wrapper"
+    )
+    crash = _hs007_crash_catch(source)
+    assert _CRASH_RECORD.search(crash), (
+        "a fatal raised outside the recorded legs never reaches the scenario list the stamp scores, so the artifact"
+        " of a run that never finished serialises status=passed"
+    )
+    # The wrapper is this file's module-level release: nothing runs after the walk but `witnessRun()`, so a boot that
+    # throws still passes through the finally that stops the runtime.
+    assert "witness?.stop" in source[source.index("async function witnessRun(") :], (
+        "no clause releases a boot that throws before main's own teardown opens"
+    )
+    assert source.count("writesCommittedEvidence") == 4, (
+        "the gate that keeps a CI walk out of the dated committed evidence directory is no longer the one statement"
+        " and three uses this unit shipped - and a frame written there is the defect HS-013's own local walk caught"
+    )
+    assert "if (!writesCommittedEvidence) return;" in source[source.index("function writeReports(") :], (
+        "the committed evidence copy is written again, so a witness job overwrites the run its directory name dates"
+    )
+
+
+def test_hs013_teardown_order_breaks_on_the_mutations_it_describes() -> None:
+    """Each index comparison above has to be able to flip, or it certifies nothing.
+
+    The release mutant is the one a reader misses: the artifact stays complete and stamped and the runner simply
+    keeps its port. The stamp mutant is the defect this harness was pinned for. The third mutant is the one this
+    conversion existed to remove - a second stop site on the success tail - so the single-site count above is shown
+    to be load-bearing rather than a description of how the file happens to read today.
+    """
+    source = _hs011_source(HS013_CONVERTED)
+    cut = source.rindex("} finally {")
+    head, teardown = source[:cut], source[cut:]
+    release_line = "    if (witness?.stop) await witness.stop();" + chr(10)
+    stamp_line = "    " + _HS013_STAMP + chr(10)
+    for label, line in (("release", release_line), ("stamp", stamp_line)):
+        assert line in teardown, "the harness shape moved away from the assertions above (%s)" % label
+    clean = _hs013_window(source)
+    assert (
+        clean.index(_HS013_RELEASE) < clean.index(_HS013_STAMP) < clean.index(_HS013_WRITE)
+    ), "the unmutated teardown already breaks the order, so this is not the shape HS-013 shipped"
+    for label, mutated, pair in (
+        ("release", teardown.replace(release_line, "", 1) + release_line, (_HS013_RELEASE, _HS013_STAMP)),
+        ("stamp", teardown.replace(stamp_line, "", 1) + stamp_line, (_HS013_STAMP, _HS013_WRITE)),
+    ):
+        window = _hs013_window(head + mutated)
+        for token in pair:
+            assert window.count(token) == 1, "%s: the mutation duplicated %r instead of moving it" % (label, token)
+        assert window.index(pair[0]) > window.index(pair[1]), (
+            "moving the %s line did not break exactly the order the gate asserts about it, so that assertion is"
+            " vacuous on this tree" % label
+        )
+    assert source.count("chrome.stop()") == 1, "the clean file does not have the one stop site this unit shipped"
+    marker = "  console.log(JSON.stringify({ ...report, scenarios:"
+    extra_stop = source.replace(marker, "  await harness.chrome.stop();" + chr(10) + marker, 1)
+    assert extra_stop != source, "the success-tail stop this unit deleted is not the shape the assertion above reads"
+    assert extra_stop.count("chrome.stop()") == 2, (
+        "the mutant added no second stop site, so it says nothing about the count the gate asserts"
+    )
+    assert unbootable([(HS013_CONVERTED, extra_stop)]) == [], (
+        "the mutant stops being a witness for some reason other than the stop site, so the control above is not"
+        " isolating the claim it makes"
+    )
+
+
+# --- HS-013: the row-writing instrument's own control mode -------------------------------
+#
+# A witness unit is only as trustworthy as the tool that turns its artifact into a register row, and that tool has
+# a control mode (CB53_SYNC_CONTROL=1) whose whole job is to refuse eight planted falsifications of its own verdict.
+# HS-013 ran it over the CI artifact of `remote-exchange-v26` and got two different answers at once: stdout said
+# `CONTROL PASS: all 8 planted falsifications were refused` and the process exited 1, because HS-012 raised the
+# sentence from seven falsifications to eight and left the exit comparing to seven. Scoring the row then meant
+# reading a message and ignoring a return code - the exact inversion this register exists to prevent, since a lane
+# that trusts the exit would have aborted on a passing control and a lane that trusts the line would sail through a
+# genuinely failing one.
+#
+# The instrument now counts its falsifications through one helper, so the two cannot disagree. Pinned
+# behaviourally rather than textually: the fixture below is a scenario-bearing report the tool accepts, and the test
+# runs the real node process, because the claim is about a process exit.
+SYNC_TOOL = REPO / "docs" / "qa" / "tools" / "v26-help-parity-audit" / "scenario-register-row-sync.mjs"
+SYNC_FIXTURE_HEAD = "1f5ce666c0990dd46b21e6e3370903c0823b8823"
+
+
+def _sync_control(root: pathlib.Path, tool: pathlib.Path) -> subprocess.CompletedProcess:
+    """Run the sync in control mode over a two-scenario fixture artifact it can call clean.
+
+    The run id is `1` because control mode never writes a row - it exits inside its own block, above every code
+    path that touches the register - so the number is an argument shape, not a claim about an Actions run.
+    """
+    artifacts = root / "artifacts" / HS013_CONVERTED
+    artifacts.mkdir(parents=True)
+    (artifacts / "report.json").write_text(
+        json.dumps(
+            {
+                "scenarios": [{"id": "S1", "status": "pass"}, {"id": "S2", "status": "pass"}],
+                "status": "passed",
+                "passed": 2,
+                "failed": 0,
+                "gitHead": SYNC_FIXTURE_HEAD,
+                "testedCodeSha": SYNC_FIXTURE_HEAD,
+            }
+        ),
+        encoding="utf-8",
+    )
+    return subprocess.run(
+        ["node", str(tool), "--artifacts=%s" % (root / "artifacts"), "--register=%s" % REGISTER,
+         "--head=%s" % SYNC_FIXTURE_HEAD, "--run=1", "--only=%s" % HS013_CONVERTED],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=str(REPO),
+        env={**os.environ, "CB53_SYNC_CONTROL": "1"},
+    )
+
+
+def test_hs013_sync_control_exit_agrees_with_its_control_pass_line() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("the register sync is a node instrument")
+    with tempfile.TemporaryDirectory() as tmp:
+        done = _sync_control(pathlib.Path(tmp), SYNC_TOOL)
+    lines = [l for l in done.stdout.splitlines() if l.startswith("CONTROL ")]
+    verdicts = [l for l in lines if not l.startswith(("CONTROL PASS", "CONTROL FAIL"))]
+    assert done.returncode == 0, "control mode exited %d on a clean fixture:\n%s" % (done.returncode, done.stdout[-700:])
+    assert len(verdicts) >= 8, (
+        "the control printed only %d falsification verdicts, so a passing run would not have measured the eight"
+        " this instrument ships: %s" % (len(verdicts), " | ".join(verdicts))
+    )
+    closing = [l for l in lines if l.startswith(("CONTROL PASS", "CONTROL FAIL"))]
+    assert len(closing) == 1 and closing[0].startswith("CONTROL PASS: all "), (
+        "the control closed with %s while exiting 0, so its message and its status are already telling different"
+        " stories: %s" % (closing or "nothing", done.stdout[-500:])
+    )
+    claimed = int(closing[0].split("CONTROL PASS: all ")[1].split(" planted")[0])
+    assert claimed == len(verdicts), (
+        "the control says it refused %d falsifications but printed %d verdicts, which is how a count moves in one"
+        " of the two places and stays put in the other" % (claimed, len(verdicts))
+    )
+
+
+def test_hs013_sync_control_guard_breaks_on_the_drift_it_describes() -> None:
+    """Both ways the totals can separate have to end non-zero, or the pin above certifies nothing.
+
+    The first mutant is the shipped defect itself: an exit comparing to one less than the sentence printed. The
+    second removes a falsification, which leaves the message and the exit agreeing on seven of seven - the case a
+    count-only guard would wave through, and the reason the helper also keeps a floor.
+    """
+    if shutil.which("node") is None:
+        pytest.skip("the register sync is a node instrument")
+    source = SYNC_TOOL.read_text(encoding="utf-8")
+    assert "const complete = planted >= 8 && caught === planted;" in source, (
+        "the control no longer closes on the one comparison this unit shipped, so the mutants below edit nothing"
+    )
+    mutants = [
+        ("exit below the sentence", "const complete = planted >= 8 && caught === planted;",
+         "const complete = planted >= 8 && caught === planted - 1;"),
+        ("a lost falsification", '  control("truncated_row", short);', ""),
+    ]
+    for label, old, new in mutants:
+        assert source.count(old) == 1, "%s: the anchor is no longer unique in the instrument" % label
+        mutated = source.replace(old, new, 1)
+        assert mutated != source
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            tool = root / "mutant.mjs"
+            tool.write_text(mutated, encoding="utf-8")
+            done = _sync_control(root, tool)
+        closing = [l for l in done.stdout.splitlines() if l.startswith(("CONTROL PASS", "CONTROL FAIL"))]
+        assert done.returncode != 0, (
+            "%s left the control exiting 0, so the instrument can again print one thing and sign for another" % label
+        )
+        assert closing and closing[0].startswith("CONTROL FAIL"), (
+            "%s ended with %s while exiting %d, so a reader of stdout and a reader of the status still get"
+            " different answers: %s" % (label, closing or "no closing line", done.returncode, done.stdout[-400:])
+        )
+        verdicts = [l for l in done.stdout.splitlines() if l.startswith("CONTROL ")
+                    and not l.startswith(("CONTROL PASS", "CONTROL FAIL"))]
+        expected = 8 if label == "exit below the sentence" else 7
+        assert len(verdicts) == expected, (
+            "%s was meant to leave %d falsification verdicts on stdout and printed %d, so it no longer isolates the"
+            " claim it makes: %s" % (label, expected, len(verdicts), " | ".join(verdicts))
+        )

@@ -1,0 +1,78 @@
+ACT-011 - what was measured, where, and by which command. Nothing here is remembered from an earlier head.
+
+== the product the new leg reads (main, unchanged by this unit) ==
+apps/web/src/workspace-gantt.ts:784  progressPointRelation(x, dataDatePercent, rangeMs)
+    tolerance = (86_400_000 / rangeMs) * 100 * 0.5   # half a day, expressed as a percent of the visible range
+    x < line - tol -> behind ; x > line + tol -> ahead ; otherwise on
+apps/web/src/workspace-view.ts:7718-7731  one point per activity row: x = bar.leftPercent + bar.widthPercent * share
+apps/web/src/workspace-view.ts:7733  emits only three aggregate counters on the SVG layer:
+    data-gantt-progress-behind / -on / -ahead, next to data-gantt-progress-data-date
+    -> there is no per-point class or element to compare against; the points are segments of one path 'd'
+apps/web/src/workspace-view.ts:7482  ganttRound keeps two decimals of the 0..1000 viewBox
+
+== leg 08, as recorded by the CI artifact (run 51303228378, head 5e52a627f) ==
+    scenario 08 = {"id": "08", "points": 14, "lineLeftPercent": 28.77, "dayPercent": 1.37, "tolerancePercent": 0.685, "behind": 4, "on": 0, "ahead": 10, "leftmost": 1, "rightmost": 98.63}
+    path points == the layer's declared total: 14 == 4 + 0 + 10
+    tolerance used by the leg = dayPercent / 2 = 0.685, derived from painted tick spacing, not from rangeMs
+    near-edge guard: no point within 0.05% of a band edge, so two-decimal rounding cannot flip a class
+    straddle: leftmost 1% < line 28.77% < rightmost 98.63%
+    assertNoScheduleWrites('reading the progress geometry') -> zero non-GET requests in the leg's window
+    exceptions=0 consoleErrors=0 apiFailures=0 screenshots=7
+
+== what leg 08 does NOT witness, stated in its own terms ==
+    `on` is empty in this fixture (on=0 of 14 points): no progress point falls within half a day of the line,
+    so the leg proves the on-class is reported honestly as zero and never proves a point classified `on`.
+    The leg reads the line's position from the painted [data-gantt-data-date] element, i.e. from the renderer,
+    and derives the tolerance from painted tick spacing; it does not recompute the Data Date percent from
+    schedule_options.data_date and the visible window (legs 01-03 own that half).
+
+== the baseline witness, re-sourced (run 51301384749, head 38d3f4400) ==
+    baseline-capture             {"activities": 13, "baselineId": "BL-E2E-P6", "status": 201}
+    baseline-read-contract       {"contract": "p6-baseline-activity-api.v1", "kind": "p6_baseline_activity_list", "rows": 13, "status": 200}
+    bars-after-reload            {"bars": 13, "rowOfEveryBar": ["3"], "status": "\n    Project: Riverside Pump Station UpgradeData Date: 2026-10-12Baseline: E2E primary baselineUser: \u2014Database: Prev
+    summary-baseline-window      {"activityId": "A110", "painted": ["2026-09-22", "2026-09-24"], "stored": ["2026-09-22", "2026-09-24"]}
+    toggle-hides-bars            {"hiddenBars": 0, "toggle": {"checked": false, "disabled": false}}
+    toggle-persists-through-reload {"afterReloadBars": 0, "restoredToggleChecked": false, "waitMs": 400}
+    toggle-restores-bars         {"bars": 13, "expected": 13, "waitMs": 0}
+    bars-survive-a-wider-pane    {"bars": 13, "overflow": 0}
+    fresh-project-has-no-baseline {"bars": 0, "status": "\n    Project: Riverside Pump Station UpgradeData Date: 2026-10-12Baseline: \u2014User: \u2014Database: Preview\n    Ready \u00b7 2 open windows\n 
+    clean-runtime                {"apiFailures": 0, "consoleErrors": 0, "exceptions": 0}
+
+    This is the evidence that closes the clause the 2026-12-21 row named as the residual: thirteen stored
+    windows come back as thirteen aligned baseline bars after a reload, the toggle hides and restores all
+    thirteen, the hidden state travels with the saved layout, and Summary > Display Dates paints
+    ['2026-09-22', '2026-09-24'] for A110 exactly as stored. The same row also said the progress-point
+    classification 'rests on workspace-activity-gantt.test.ts alone'; after leg 08 it rests on a browser
+    reading of the drawn path as well.
+
+== the register row this unit found stale, before touching it ==
+    activity-gantt-overlays-v26 was VERIFIED with passed=1 failed=0 scenarios='0+1-1' while its own note
+    quoted '7/7 scenarios passed' from logs/localewave3-activity-gantt-overlays-v26.log, evidence_source
+    'spec re-run (isolated runtime)', note text 'at head c6a2098 (205 files dirty in the worktree)'.
+    Counters and note disagreed with each other, and neither was a CI artifact. Both now read 8+0-8 from
+    run 51303228378; the prior chain is kept in the note by the booking instrument, not edited out.
+
+== gates run on this head ==
+    node --test e2e/harness-selectors.test.mjs        -> 46 tests, 46 pass, 0 fail
+    py -3 -m pytest <five register/matrix/gate files> -> 48 passed
+    apps/web/src/*.test.ts (tsx --test)               -> 3119 tests, 3119 pass, 0 fail, 0 skipped (332s)
+    (census is appended by the row script, measured after the row is inserted)
+
+== census, measured after this unit's row is inserted ==
+    register data rows: 133
+    *-v26.mjs harnesses under `git ls-files apps/web/e2e`: 137
+    CI_CERTIFIABLE entries: 29
+    section 2.1 date-led rows: 264 (this row topmost), measured on fc2b69f64 + this unit's row
+    booked heads: overlays 5e52a627f / baseline 38d3f4400 / base fc2b69f64
+
+== re-measured after the branch was rebased onto c6f1509c4 (#2772, #2771, #2774 landed in between) ==
+    register data rows: 133  |  *-v26.mjs harnesses: 137  |  CI_CERTIFIABLE entries: 29   (unchanged)
+    section 2.1 date-led rows: 265 - #2774 added the ACT-009 landing read-back row above this unit's.
+    node --test e2e/harness-selectors.test.mjs        -> 46 tests, 46 pass, 0 fail
+    py -3 -m pytest <the same five files>             -> 65 passed (was 48 on fc2b69f64)
+        cause: main's 60-file delta since fc2b69f64 contains exactly one path under apps/web/ or tests/,
+        tests/test_key_matrix_check.py, and #2771 grew 17 legs inside it. It is a gate file, not a read-set
+        path: neither activity-gantt-overlays-v26.mjs nor activity-baseline-v26.mjs boots or imports it.
+    overlays read set: 12 of 12 byte-identical between 5e52a627f and 825ec9e03, the tip when measured; 825ec9e03
+    baseline read set: 11 of 11 byte-identical between 38d3f4400 and 825ec9e03, the tip when measured; 825ec9e03
+    git diff --name-only origin/main..HEAD -- apps/web/src apps/web/styles.css apps/web/public -> empty
