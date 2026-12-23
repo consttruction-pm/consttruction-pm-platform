@@ -21,7 +21,7 @@
  * VERIFIED when the documented command itself was observed to run.
  */
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const NL = String.fromCharCode(10);
@@ -1053,20 +1053,80 @@ for (const h of help) {
 }
 
 /* ------------------------------------------------------------------- outputs */
-/** `DRY=1` classifies and reports without touching the committed matrix. */
-const DRY = process.env.DRY === "1";
-const emit = (path, text) => { if (!DRY) writeFileSync(path, text); };
+/**
+ * `--check` classifies, compares the committed artefacts against what the generator would write, and
+ * touches nothing: an instrument that "verifies" by regenerating the file it audits reports green for
+ * any drift and leaves the tree it was meant to inspect dirty, which is what this tool did until
+ * CB-65a. `--dry` skips the comparison, `DRY=1` is the same thing from the environment, and an
+ * argument the tool does not know is refused with exit 2 before a byte is written, so a typo cannot
+ * fall through to the write path. `KEY_MATRIX_OUT_DIR` redirects the versioned outputs into a
+ * directory outside the repository, which is how tests/test_key_matrix_check.py runs the generator
+ * without making the checkout its test bench.
+ */
+const ARGS = process.argv.slice(2);
+const UNKNOWN_ARG = ARGS.find((a) => a !== "--check" && a !== "--dry");
+if (UNKNOWN_ARG !== undefined) {
+  console.error("USAGE_ERROR unknown_arguments " + UNKNOWN_ARG
+    + " - build-key-matrix.mjs accepts --check (compare, write nothing, exit 1 on drift),"
+    + " --dry (write nothing) and KEY_MATRIX_OUT_DIR=<dir>");
+  process.exit(2);
+}
+const CHECK = ARGS.includes("--check");
+const DRY = CHECK || ARGS.includes("--dry") || process.env.DRY === "1";
+const OUT_DIR = process.env.KEY_MATRIX_OUT_DIR ? resolve(process.env.KEY_MATRIX_OUT_DIR) : null;
+if (OUT_DIR && !existsSync(OUT_DIR)) {
+  console.error("USAGE_ERROR out_dir_missing " + OUT_DIR);
+  process.exit(2);
+}
+const DRIFT = [];
+const EOL_ONLY = [];
+let COMPARED = 0;
+/** Where a versioned artefact goes: the redirect, or the path it is committed at. */
+function out(name, committedDir) {
+  return OUT_DIR ? join(OUT_DIR, name) : join(committedDir, name);
+}
+function label(path) {
+  if (OUT_DIR && path.startsWith(OUT_DIR)) return path.slice(OUT_DIR.length + 1).replace(/\\/g, "/");
+  if (path.startsWith(REPO_ROOT)) return path.slice(REPO_ROOT.length + 1).replace(/\\/g, "/");
+  return path.replace(/\\/g, "/");
+}
+const emit = (path, text) => {
+  if (!DRY) return void writeFileSync(path, text);
+  if (!CHECK) return;
+  COMPARED += 1;
+  const raw = existsSync(path) ? readFileSync(path, "utf8") : null;
+  if (raw === null) return void DRIFT.push(label(path) + " MISSING - the generator would create it");
+  if (raw === text) return;
+  // core.autocrlf makes an LF artefact arrive here as CRLF while git still reports the worktree clean,
+  // so the comparison is newline-normalised: otherwise a matrix that agrees with the generator on every
+  // line reads as drift starting at line 1, and the flag that exists to be readable never is.
+  const committed = raw.replace(/\r\n/g, "\n");
+  if (committed === text) {
+    EOL_ONLY.push(label(path) + " - committed as LF, checked out with " + (raw.split("\r\n").length - 1)
+      + " CRLF endings (" + Buffer.byteLength(raw) + "B on disk vs " + Buffer.byteLength(committed)
+      + "B committed); normalisation, not drift");
+    return;
+  }
+  const before = committed.split(NL), after = text.split(NL);
+  let first = Math.max(before.length, after.length);
+  for (let i = 0; i < first; i += 1) if (before[i] !== after[i]) { first = i; break; }
+  DRIFT.push(label(path) + " DIFFERS - committed " + Buffer.byteLength(committed) + "B/" + before.length
+    + " lines" + (raw === committed ? "" : " (normalised from " + Buffer.byteLength(raw) + "B CRLF on disk)")
+    + " vs generated " + Buffer.byteLength(text) + "B/" + after.length
+    + " lines, first difference at line " + (first + 1) + ": "
+    + JSON.stringify((before[first] ?? "").slice(0, 72)) + " -> " + JSON.stringify((after[first] ?? "").slice(0, 72)));
+};
 
 /**
  * The versioned matrix is the deliverable: writing it straight into docs/qa
  * keeps the committed TSV/MD and this generator in one traceable chain instead
  * of relying on a manual copy that can drift from the evidence.
  */
-const MATRIX_TSV = join(REPO_ROOT, "docs", "qa", "CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv");
-const MATRIX_MD = join(REPO_ROOT, "docs", "qa", "CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md");
+const MATRIX_TSV = out("CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv", join(REPO_ROOT, "docs", "qa"));
+const MATRIX_MD = out("CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md", join(REPO_ROOT, "docs", "qa"));
 const tsvText = [cols.join(TAB), ...rows.map((r) => cols.map((c) => String(r[c] ?? "").replace(/[\t\n]+/g, " ")).join(TAB))].join(NL) + NL;
 emit(MATRIX_TSV, tsvText);
-if (HERE !== AUDIT_DIR) emit(join(HERE, "matrix-keys.tsv"), tsvText);
+if (!OUT_DIR && HERE !== AUDIT_DIR) emit(join(HERE, "matrix-keys.tsv"), tsvText);
 
 const tally = {};
 const div = {};
@@ -1099,7 +1159,7 @@ const md = [
   }),
 ];
 emit(MATRIX_MD, md.join(NL) + NL);
-if (HERE !== AUDIT_DIR) emit(join(HERE, "matrix-keys.md"), md.join(NL) + NL);
+if (!OUT_DIR && HERE !== AUDIT_DIR) emit(join(HERE, "matrix-keys.md"), md.join(NL) + NL);
 
 /* full-detail TSV is the machine-readable form used for the GitHub attachment */
 const searchFiles = ["search-default-c1", "search-default-c2", "search-en-c1", "search-en-c2", "search-en-reload-c1", "search-en-reload-c2", "search-fa-reload-c1", "search-fa-reload-c2"];
@@ -1124,11 +1184,24 @@ if (searchRows.length) {
     ["pass", "locale", "query", "visible_rows", "row_ids", "evidence_stage"].join(TAB),
     ...searchRows.map((s) => [s.pass, s.locale, s.query, s.visible, s.ids, s.stage].join(TAB)),
   ].join(NL) + NL;
-  emit(join(EVIDENCE_DIR, "key-audit-v26", "search-matrix.tsv"), searchTsv);
-  if (HERE !== AUDIT_DIR) emit(join(HERE, "matrix-search.tsv"), searchTsv);
+  emit(out("search-matrix.tsv", join(EVIDENCE_DIR, "key-audit-v26")), searchTsv);
+  if (!OUT_DIR && HERE !== AUDIT_DIR) emit(join(HERE, "matrix-search.tsv"), searchTsv);
 }
 
 console.log(`matrix rows: ${rows.length}`);
 console.log("status:", JSON.stringify(tally, null, 1));
 console.log("divergence:", JSON.stringify(div, null, 1));
 console.log(`coverage: menus ${runtimeMenus.length}, menu items ${runtimeItems.length}, cascades ${cascadeBySeq.size}, reach ${reachDirect.length}, context ${ctxKeys.length + ctxGrid.length}, search rows ${searchRows.length}, runtime catalogue rows ${ctxCatalogue.length}`);
+
+if (CHECK) {
+  for (const e of EOL_ONLY) console.log("CHECK NOTE eol_only " + e);
+  if (DRIFT.length) {
+    console.log("CHECK DRIFT " + DRIFT.length + " committed artefact(s) disagree with the generator:");
+    for (const d of DRIFT) console.log("  - " + d);
+    console.log("CHECK RESULT RED written=0 compared=" + COMPARED + " eol_only=" + EOL_ONLY.length);
+    process.exit(1);
+  }
+  console.log("CHECK RESULT GREEN written=0 compared=" + COMPARED + " eol_only=" + EOL_ONLY.length);
+} else if (DRY) {
+  console.log("DRY RESULT written=0");
+}
