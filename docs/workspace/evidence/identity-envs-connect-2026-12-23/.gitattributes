@@ -1,0 +1,6 @@
+# witness-green-51294971346.json here is a byte-for-byte copy of the evidence.json carried by the
+# cubi-workspace-visual-evidence artifact of Actions run 51294971346, and digests.txt is the sha256 of
+# every file in this directory. With this repository's core.autocrlf=true a plain checkout would rewrite
+# line endings and make each digest describe bytes that no longer exist, so the whole bundle directory is
+# taken out of line-ending conversion, the same way the act008, ADM-004m, CB-58 and WS-009 bundles are.
+* -text
