@@ -1075,18 +1075,26 @@ function beginGanttAxisDrag(container: HTMLElement, event: PointerEvent, kind: "
   };
   const stop = (stopEvent: PointerEvent): void => {
     if (stopEvent.pointerId !== pointerId) return;
-    container.removeEventListener("pointermove", move);
-    container.removeEventListener("pointerup", stop);
-    container.removeEventListener("pointercancel", stop);
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", stop);
+    window.removeEventListener("pointercancel", stop);
     setMarker(null);
     // A click without a drag is Help's other affordance for the same area: it
     // must not leave the view shifted, so an unmoved gesture writes nothing.
     if (!moved) return;
     send();
   };
-  container.addEventListener("pointermove", move);
-  container.addEventListener("pointerup", stop);
-  container.addEventListener("pointercancel", stop);
+  // Bound on `window`, not on `container` and not by pointer capture. The gesture is
+  // meant to keep following the pointer after it leaves the timescale row, and a release
+  // over the top chrome never reaches the container at all: measured in CI on run
+  // 51230784685, a wild drag released at the viewport's top edge left the board carrying
+  // its drag marker with the listeners still attached, so the chart went on panning under
+  // an unpressed pointer. The other drags in this file solve that with
+  // `setPointerCapture` on the element they drag, which is not available here because
+  // every accepted step rerenders the section and removing the node releases the capture.
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", stop);
+  window.addEventListener("pointercancel", stop);
 }
 
 /** Applies the presentation-only network zoom to the rendered SVG. */
