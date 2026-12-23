@@ -1613,7 +1613,13 @@ class AdministrationApplicationService:
             for entry in _ordered_grid(entries, groups)
         ]
         return {
-            "tab": dict(tab),
+            # The grid's tab descriptor has to carry the same reference fact the tabs route
+            # publishes (:945), because the panel prefers the tab inside this reply over the
+            # strip's own entry (workspace-administration.ts:6252) and switches both the
+            # "In use" header and its cell on tab.hasReferences (:6261, :6289). Answering the
+            # static catalogue here left every reference-tracked tab counting its assignments
+            # into a column that was never painted.
+            "tab": {**tab, "has_references": tracked},
             "dictionary_code": dictionary_code,
             "rows": rows,
             "movable": bool(tab.get("ordering")),
