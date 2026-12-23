@@ -774,10 +774,13 @@ def test_the_preview_composition_registers_the_comparison_read(runtime) -> None:
     # snapshot of the whole catalog rather than of this family, which is why it moves: ``cost.read``
     # took it to 63 and the risk register's two writes take it to 65, because one call composes the
     # whole family and ``build_risk_tools`` returned four tools where it returned two. The family's
-    # destructive member takes it to 66 on the same single call.
+    # destructive member took it to 66 on the same single call, and the approval-decision plane takes
+    # it to 68 with exactly two ids. They are named below rather than left to arithmetic, so the
+    # figure cannot move again without saying which family moved it.
     # The family's own claim stays the presence assertion above, which no later family can satisfy by
     # accident.
-    assert len(names) == 66, sorted(names)
+    assert len(names) == 68, sorted(names)
+    assert {"decision.read", "decision.record"} <= names, sorted(names)
 
 
 def test_the_window_mount_and_the_read_are_one_object(runtime) -> None:

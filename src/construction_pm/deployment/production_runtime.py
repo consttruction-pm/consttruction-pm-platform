@@ -110,6 +110,7 @@ from ..ai_action_bid_tools import build_bid_dependencies
 from ..ai_action_compliance_tools import build_compliance_dependencies
 from ..backend_p0.persistence import PostgresBackendP0Repository
 from ..ai_action_risk_tools import build_risk_dependencies
+from ..ai_action_decision_tools import build_decision_dependencies
 from ..ai_action_coaching_tools import build_coaching_dependencies
 from ..ai_action_team_tools import build_team_dependencies
 from ..ai_action_document_tools import DocumentToolDependencies
@@ -211,6 +212,7 @@ from ..p6_issue_repository import PostgresP6IssueRepository
 from ..risk_api import RiskAPI
 from ..risk_application import RiskApplicationService
 from ..risk_persistence import PostgresRiskStore
+from ..enterprise_workbench_http import PostgresEnterpriseWorkbenchStore
 from ..threshold_api import ThresholdAPI
 from ..threshold_application import ThresholdApplicationService
 from ..threshold_metrics import ProjectMetricReader
@@ -1643,6 +1645,13 @@ class ProductionRuntime:
         # same API: a second ReportAPI over the same stores would give the
         # assistant and the Reports window two registers with one set of rows.
         risk_store = PostgresRiskStore(connection)
+        # The approvals plane already deploys: MigrationStep(15, "reference-enterprise") calls
+        # initialize_reference_enterprise_schema, which runs this class's initialize() through
+        # importing/reference_postgres.py:295, and step 16 revokes the client roles off the schema.
+        # What the deployment never had was the object, so the assistant had no way to reach the
+        # rows the served workbench writes. The constructor only assigns the connection and the
+        # Postgres subclass never commits, so this is inert at build time.
+        enterprise_store = PostgresEnterpriseWorkbenchStore(connection)
         report_store = PostgresReportStore(connection)
         report_schedule_store = PostgresReportScheduleStore(connection)
         report_organization_store = PostgresReportOrganizationStore(connection)
@@ -1706,6 +1715,11 @@ class ProductionRuntime:
             checker=ai_compliance_dependencies.checker,
             budget_api=budget_api,
             cost_api=cost_api,
+        )
+        ai_decision_dependencies = build_decision_dependencies(
+            enterprise_store=enterprise_store,
+            authorization_policy=policy,
+            project_access=project_access,
         )
         # Coaching composes here because nothing about it runs at build time: the Postgres
         # journal store issues no statement from its constructor, and the register itself arrives
@@ -1921,6 +1935,7 @@ class ProductionRuntime:
                 # dialect-rendered checker statements close both halves here.
                 compliance=ai_compliance_dependencies,
                 risks=ai_risk_dependencies,
+                decisions=ai_decision_dependencies,
                 coaching=ai_coaching_dependencies,
                 # Wired, not stubbed: the three procurement capabilities read the canonical P0
                 # record register, which used to have only a SQLite implementation whose

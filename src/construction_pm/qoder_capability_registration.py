@@ -87,6 +87,14 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     # themselves, so the Gateway grant is the same permission the service already decides on rather
     # than a looser second one. The family mounts no write id, so no project.write entry belongs here.
     "cost.read": "project.read",
+    # The decision plane is role-gated in its own middleware
+    # (EnterpriseWorkbenchHttpMiddleware._require_read/_require_write,
+    # enterprise_workbench_http.py:991/:997), which is a different axis from the collaboration
+    # permission these two ids mount on. The tools ask both: PROJECT_READ/PROJECT_WRITE for the
+    # scoped project, and the plane's own role set from the session. The grant recorded here is the
+    # project axis, because that is what a Gateway caller can be denied for.
+    "decision.read": "project.read",
+    "decision.record": "project.write",
     # The Work Products and Documents tools read the document register through the
     # DocumentAPI the Documents window calls, which gates every read on PROJECT_READ.
     "document.read": "project.read",

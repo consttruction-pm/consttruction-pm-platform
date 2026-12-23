@@ -288,9 +288,63 @@ async function focusSelector(page, selector) {
   await sleep(120);
 }
 
+// The workspace boot opens its project; that POST is session plumbing and appears whenever a
+// scenario reloads the page. It is excluded from the no-write clause on purpose and reported by
+// name, so the clause stays about the grid's own verbs.
+const isOpenHandshake = (url) => /\/api\/projects\/[^/]+\/open$/.test(url);
+
 function assertNoScheduleWrites(label) {
   const writes = writeRequests.splice(0);
-  assert(writes.length === 0, `${label}: collapse issued ${writes.length} schedule write(s): ${writes.map((item) => `${item.method} ${item.url}`).join(", ")}`);
+  const offenders = writes.filter((item) => !isOpenHandshake(item.url));
+  assert(offenders.length === 0, `${label}: collapse issued ${offenders.length} schedule write(s): ${offenders.map((item) => `${item.method} ${item.url}`).join(", ")}`);
+  return { sessionHandshakes: writes.length - offenders.length };
+}
+
+/**
+ * The served activity -> WBS mapping, so "Collapse To" can be scored against the projection the
+ * grid is built from rather than against a hand-counted fixture. Same read the group/sort harness
+ * uses: the scope comes from a project endpoint, the rows from the control-room read.
+ */
+async function readActivityWbs(page) {
+  return page.evaluate(`(async () => {
+    const scopeResponse = await fetch("/api/projects/${projectId}/p6/formula-columns");
+    const scope = await scopeResponse.json();
+    const response = await fetch("/api/v2/workspace/control-room/read", {
+      headers: {
+        "X-Tenant-Id": scope.scope.tenant_id,
+        "X-Project-Id": "${projectId}",
+        "X-Project-Revision": String(scope.scope.project_revision),
+      },
+    });
+    const payload = await response.json();
+    const activities = (payload?.workspace?.activities ?? []).map((activity) => ({
+      id: activity.id,
+      wbsId: activity.wbs_id ?? activity.wbsId ?? "",
+    }));
+    return { status: response.status, activities };
+  })()`, { awaitPromise: true });
+}
+
+/** The Collapse To dialog, as rendered: its option list, the pre-selected band, and its note. */
+async function collapseToDialog(page) {
+  return page.evaluate(`(() => {
+    const dialog = document.querySelector("[data-collapse-to-dialog]");
+    if (!dialog) return null;
+    const select = dialog.querySelector("[data-collapse-to-select]");
+    return {
+      open: dialog.open === true || dialog.hasAttribute("open"),
+      label: dialog.getAttribute("aria-label") ?? "",
+      heading: dialog.querySelector(".cp-dialog-head strong")?.textContent?.trim() ?? "",
+      value: select?.value ?? null,
+      options: [...(select?.options ?? [])].map((option) => ({
+        value: option.value,
+        text: option.textContent.trim(),
+      })),
+      note: dialog.querySelector(".cp-dialog-note")?.textContent?.trim() ?? "",
+      apply: Boolean(dialog.querySelector("[data-collapse-to-apply]")),
+      cancel: Boolean(dialog.querySelector("[data-collapse-to-cancel]")),
+    };
+  })()`);
 }
 
 async function main() {
@@ -563,6 +617,137 @@ async function main() {
       assert(state.overflow <= 0, `1920 layout overflows by ${state.overflow}px`);
       await capture(page, "09-collapsed-en-1920");
       return { overflow: state.overflow, activities: state.activities.length };
+    });
+
+    await scenario("10", "Collapse To keeps the chosen band's path open and collapses every other branch", async () => {
+      await setLanguage(page, "en");
+      await setViewport(page, 1366, 768);
+      await clickVisible(page, "[data-wbs-expand-all]", "Expand All before Collapse To");
+      const open = await viewState(page);
+      assert(open.bands.length === 7, `the opened tree shows ${open.bands.length} bands`);
+      assert(open.activities.length === 14, `the opened tree shows ${open.activities.length} activities`);
+      assertAligned(open, "opened before Collapse To");
+
+      const served = await readActivityWbs(page);
+      assert(served.status === 200, `the workspace read returned ${served.status}`);
+      const members = served.activities.filter((row) => row.wbsId === civil).map((row) => row.id).sort();
+      assert(members.length > 0 && members.length < 14, `the chosen band holds ${members.length} of ${served.activities.length} activities`);
+      const outside = served.activities.filter((row) => row.wbsId !== civil).map((row) => row.id);
+
+      // Selecting the band is what pre-fills the dialog, so the click must not toggle anything.
+      const point = await page.evaluate(`(() => {
+        const row = document.querySelector('#cp-activity-grid tr[data-wbs-row="${civil}"]');
+        if (!row) return null;
+        const rect = row.getBoundingClientRect();
+        return {
+          x: Math.round(rect.left + Math.min(320, Math.max(80, rect.width - 60))),
+          y: Math.round(rect.top + rect.height / 2),
+        };
+      })()`);
+      assert(point, "the chosen WBS band row is missing");
+      await clickAt(page, point);
+      const selected = await viewState(page);
+      assert(selected.bands.length === 7 && selected.activities.length === 14, "selecting the band changed the tree");
+      assert(bandById(selected, civil).collapsed === false, "selecting the band collapsed it");
+
+      await clickVisible(page, "[data-wbs-collapse-to]", "Collapse To");
+      const dialog = await collapseToDialog(page);
+      assert(dialog && dialog.open, "the Collapse To dialog did not open");
+      assert(dialog.value === civil, `the dialog pre-selected ${dialog.value} rather than the selected band ${civil}`);
+      // Help printed p.36 of 187 (pages.txt 29881-29884): the list "is based on the grouping bands
+      // displayed in the current layout", so it carries exactly the bands the grid renders.
+      assert(
+        dialog.options.map((option) => option.value).sort().join(",") === open.bands.map((band) => band.id).sort().join(","),
+        `the dialog lists ${dialog.options.map((option) => option.value).join(",")} against ${open.bands.length} displayed bands`,
+      );
+      assert(dialog.options.every((option) => option.text.trim().length > 0), "a Collapse To option carries no band label");
+      assert(dialog.apply && dialog.cancel, "the Collapse To dialog lacks Apply or Cancel");
+      await capture(page, "10-collapse-to-dialog-en-1366");
+
+      await clickVisible(page, "[data-collapse-to-cancel]", "Cancel on the Collapse To dialog");
+      const afterCancel = await viewState(page);
+      assert(afterCancel.bands.length === 7 && afterCancel.activities.length === 14, "Cancel altered the tree");
+      assert(afterCancel.bands.every((band) => !band.collapsed), "Cancel left a branch collapsed");
+
+      await clickVisible(page, "[data-wbs-collapse-to]", "Collapse To after Cancel");
+      const reopened = await collapseToDialog(page);
+      assert(reopened && reopened.open, "the Collapse To dialog did not reopen");
+      await page.evaluate(`(() => {
+        const select = document.querySelector("[data-collapse-to-dialog] [data-collapse-to-select]");
+        select.value = ${JSON.stringify(civil)};
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        return select.value;
+      })()`);
+      await clickVisible(page, "[data-collapse-to-apply]", "Apply on the Collapse To dialog");
+      const applied = await viewState(page);
+      assert(applied.bands.length === 7, `Collapse To left ${applied.bands.length} bands`);
+      const keepPath = [root, civil];
+      assert(
+        applied.bands.filter((band) => keepPath.includes(band.id)).every((band) => !band.collapsed),
+        `Collapse To collapsed the chosen path: ${applied.bands.map((band) => `${band.id}:${band.collapsed}`).join(",")}`,
+      );
+      const collapsedIds = applied.bands.filter((band) => band.collapsed).map((band) => band.id).sort();
+      assert(
+        collapsedIds.join(",") === open.bands.map((band) => band.id).filter((id) => !keepPath.includes(id)).sort().join(","),
+        `Collapse To collapsed ${collapsedIds.join(",")} rather than every branch outside the path`,
+      );
+      const visible = applied.activities.map((row) => row.id).sort();
+      assert(
+        visible.join(",") === members.join(","),
+        `Collapse To shows ${visible.join(",")} for the chosen band, expected ${members.join(",")}`,
+      );
+      assert(outside.every((id) => !visible.includes(id)), "Collapse To left an activity outside the chosen path visible");
+      assertAligned(applied, "collapse-to");
+      assert(applied.ganttBands === 7, `the Gantt renders ${applied.ganttBands} bands after Collapse To`);
+      assert(applied.ganttActivities === members.length, `the Gantt renders ${applied.ganttActivities} rows after Collapse To`);
+      await capture(page, "10-collapse-to-applied-en-1366");
+
+      const saved = await saveLayout(page);
+      const stored = (saved.body?.metadata?.wbsCollapse ?? []).slice().sort();
+      assert(
+        stored.join(",") === collapsedIds.join(","),
+        `the saved layout stores ${stored.join(",")} rather than the Collapse To result ${collapsedIds.join(",")}`,
+      );
+      await page.reload("#cp-activity-grid tbody tr[data-wbs-row]", "reload after Collapse To");
+      await sleep(1300);
+      const reloaded = await viewState(page);
+      assert(
+        reloaded.bands.filter((band) => band.collapsed).map((band) => band.id).sort().join(",") === collapsedIds.join(","),
+        "the reload did not restore the Collapse To state",
+      );
+      assert(
+        reloaded.activities.map((row) => row.id).sort().join(",") === members.join(","),
+        `the reload shows ${reloaded.activities.length} activities rather than the chosen band's ${members.length}`,
+      );
+      await capture(page, "10-collapse-to-after-reload-en-1366");
+
+      // The command is presentation-only: it moves no activity off its WBS and writes no schedule row.
+      const after = await readActivityWbs(page);
+      assert(
+        after.activities.map((row) => `${row.id}:${row.wbsId}`).sort().join(",")
+          === served.activities.map((row) => `${row.id}:${row.wbsId}`).sort().join(","),
+        "Collapse To moved an activity between WBS elements",
+      );
+      // POST /api/projects/<id>/open is the handshake the reloaded page performs on boot; it is a
+      // session verb, not a schedule input, so it is named and counted rather than treated as an
+      // offender or discarded quietly.
+      const offenders = writeRequests.filter(
+        (item) => !item.url.includes("/p6/layouts/") && !isOpenHandshake(item.url)
+      );
+      const handshakes = writeRequests.filter((item) => isOpenHandshake(item.url));
+      assert(offenders.length === 0, `Collapse To issued non-layout writes: ${offenders.map((item) => `${item.method} ${item.url}`).join(", ")}`);
+      writeRequests.length = 0;
+
+      await clickVisible(page, "[data-wbs-expand-all]", "Expand All after Collapse To");
+      const restored = await viewState(page);
+      assert(restored.activities.length === 14, `Expand All after Collapse To restored ${restored.activities.length} activities`);
+      return {
+        bands: applied.bands.length,
+        collapsed: collapsedIds,
+        members,
+        options: dialog.options.length,
+        sessionHandshakes: handshakes.map((item) => `${item.method} ${item.url.split("/api/")[1] ?? item.url}`),
+      };
     });
 
     log(`\nAll ${scenarios.length} WBS collapse scenarios passed`);
