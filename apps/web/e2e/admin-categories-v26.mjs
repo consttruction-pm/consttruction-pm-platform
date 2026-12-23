@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Row 95 â€” the Admin Categories dialog, walked in Chromium.
+ * Row 95 — the Admin Categories dialog, walked in Chromium.
  *
  * Rows 93 and 94 walked the Users half of the Administration window. This row
- * moves to Â§5 of G57530-01 (printed pp. 43-51), the dialog the guide opens with
+ * moves to §5 of G57530-01 (printed pp. 43-51), the dialog the guide opens with
  * "Choose Admin, Admin Categories" and then works tab by tab: ten categories, a
  * grid of values, Shift Up/Down for order, Shift Right/Left for the one tab the
  * guide describes as hierarchical, and two deletes (p. 49's risk children,
@@ -19,7 +19,7 @@
  *     Preferences box (p. 66 `global.edit_admin_preferences`) because it is a
  *     preferences write (workspace-administration.ts:1717-1729);
  *   - p. 44 Baseline Types: Add, type the value, Delete then "Click Yes", and the
- *     Tip "To change the order in which â€¦ categories are listed, select the â€¦
+ *     Tip "To change the order in which … categories are listed, select the …
  *     click Shift Up or Shift Down";
  *   - p. 45 the WBS Category tab "displays the current name of the WBS category,
  *     for example Project Phase", and "(This name will appear in the associated
@@ -34,21 +34,21 @@
  *     the new notebook available in EPS, Project, WBS, or Activity views";
  *   - pp. 50-51 Units of Measure: Unit Abbreviation is the label, Unit Name the
  *     name, and "If the units of measure you attempt to delete is in use, a
- *     message will prompt you â€¦ Click Yes to continue deleting. The unit of
+ *     message will prompt you … Click Yes to continue deleting. The unit of
  *     measure is deleted from the resource, but the resource remains."
  *
  * What this walk books rather than smooths over, all of it read off the served
  * page and the wire: the Admin, Categories command opens the window on the
  * *Dictionaries* tab, so the operator clicks once more to reach the surface the
- * menu names (main.ts:3906); Help's "Click Yes" is never a modal â€” no
+ * menu names (main.ts:3906); Help's "Click Yes" is never a modal — no
  * `Page.javascriptDialogOpening` event arrives anywhere in this walk, and the
  * confirmation is a paragraph inside the tab (`data-admin-cat-confirm`,
  * workspace-administration.ts:6319-6330) raised from the grid the panel already
  * holds (7332-7346), so only the two cases the catalogue flags stop at all and
  * every other Delete is a single click with no Yes in front of it; Help renames by
  * double-clicking the row while the served dialog offers a Rename button; the
- * rename re-sends the whole entry â€” `parent_entry_id` and the view columns
- * included (:1466-1475) â€” because the server rebuilds the row from the payload;
+ * rename re-sends the whole entry — `parent_entry_id` and the view columns
+ * included (:1466-1475) — because the server rebuilds the row from the payload;
  * and the notebook columns write through that same entry, so a view checkbox and a
  * label share one revision.
  *
@@ -63,7 +63,7 @@
  * 05 read them off the served page rather than off the source.
  *
  * Nothing here reaches for a platform-owner session. Every write is the served
- * "Project administrator" persona, whose coarse role carries both boxes (Â§8
+ * "Project administrator" persona, whose coarse role carries both boxes (§8
  * pp. 61, 66), and each scenario deletes what it created, leaving the ten tabs on
  * this project as the opening read found them. The one record this walk keeps
  * beyond the categories is a material resource minted to make p. 51's "in use"
@@ -835,6 +835,15 @@ async function main() {
     assert(opening.contract_version === "p6-administration-api.v1", `contract ${opening.contract_version}`);
     const created = [];   // "<code>/<entry_id>" this walk stored and has not yet removed
     const resources = []; // resource ids this walk minted and has not yet removed
+    // Append-only, because the cleanup below drains the two lists above: an artifact that publishes
+    // them after the walk is finished reads "nothing was created" for a run that minted ten things.
+    // Every push into `created` or `resources` goes through `recordMint`, so this is the ledger the
+    // register quotes and the count the scenario assertions claim.
+    const mintedLedger = [];
+    const recordMint = (list, ...items) => {
+      mintedLedger.push(...items);
+      list.push(...items);
+    };
 
     report = {
       contract: "cubi-admin-categories-v26.v1",
@@ -843,7 +852,7 @@ async function main() {
       testedCodeSha,
       capturedAt: new Date().toISOString(),
       helpAuthority: {
-        dialog: "G57530-01 Â§5 pp. 43-51 (Choose Admin, Admin Categories, then one procedure per tab)",
+        dialog: "G57530-01 §5 pp. 43-51 (Choose Admin, Admin Categories, then one procedure per tab)",
         privilegeBoxes: "p. 43 Add/Edit/Delete Categories + p. 61 global.add_edit_delete_categories; the WBS rename is a preferences write and also needs p. 66 global.edit_admin_preferences (administration_api.py:96-97, workspace-administration.ts:1717-1729)",
         yesIsNotAModal: 'pp. 44, 46, 47, 48, 49, 50, 51 all say "Click Yes"; the served dialog answers with p[data-admin-cat-confirm] and only for cascade (p. 49) and in-use (p. 51), decided from the grid it already holds (:7332-7346)',
         ordering: "p. 44 Tip Shift Up/Down for the flat tabs; p. 49 adds Shift Right/Left for Risk Categories only",
@@ -953,7 +962,7 @@ async function main() {
       assert(raw.rowContracts.length > 0, `the grid reply carries no rows to stamp: ${JSON.stringify(raw)}`);
       assert(raw.rowContracts.every((named) => named === raw.envelope),
         `a grid row that names no contract blanks the tab: ${JSON.stringify(raw)}`);
-      created.push(`baseline_type/${entryId}`);
+      recordMint(created, `baseline_type/${entryId}`);
       await capture(page, "02-value-added");
       return {
         entryId, label, notice: said, revision: row.revision, verb: post.method,
@@ -972,7 +981,7 @@ async function main() {
       // The second value is proven on the tab before the walk asks to move it, so a move that
       // disappears cannot be mistaken for a reorder that never happened.
       await waitNoticeWritten(page, "ok", "Category value saved", addTick);
-      created.push(`baseline_type/${entryId}`);
+      recordMint(created, `baseline_type/${entryId}`);
       const firstOrder = (await grid(page, "baseline_type")).rows.map((row) => row.entry_id);
       const tick = await noticeTick(page);
       await clickCategoryControl(page, `[data-admin-cat-move="up"][data-admin-cat-entry="${entryId}"]`, "Shift Up");
@@ -986,7 +995,7 @@ async function main() {
       // The grid came back from the panel's own reload rather than a local splice.
       const reloaded = gridsSince(mark).filter((entry) => entry.path.endsWith("/baseline_type"));
       assert(reloaded.length > 0, "the dialog did not re-read the grid after the reorder");
-      // A swap spends one revision on every row whose number it changes, and Â§5 pp.44-51 say
+      // A swap spends one revision on every row whose number it changes, and §5 pp.44-51 say
       // nothing about that cost. Both values here came from the panel's own Add, so they are
       // numbered 1 and 2; moving the second one up renumbers both, and both answer revision 2.
       // The wire leg shows the other shape of the same rule: where two values share a number,
@@ -1014,7 +1023,7 @@ async function main() {
       const parentLabel = `Row 95 parent ${SHORT}`;
       await addValue(page, parent, parentLabel);
       await addValue(page, child, `Row 95 child ${SHORT}`);
-      created.push(`risk_category/${parent}`, `risk_category/${child}`);
+      recordMint(created, `risk_category/${parent}`, `risk_category/${child}`);
       const before = await readCategoriesPanel(page);
       const flat = before.rows.find((row) => row.entry === child);
       assert(flat.moves.map((button) => button.direction).join(",") === "up,down,right,left",
@@ -1076,12 +1085,12 @@ async function main() {
       const unit = `${PREFIX}UM`;
       const resourceId = `r95${SHORT}`;
       await addValue(page, unit, `Row 95 unit ${SHORT}`);
-      created.push(`unit_of_measure/${unit}`);
+      recordMint(created, `unit_of_measure/${unit}`);
       const minted = await rest(page, "POST", RESOURCES_API, {
         resource_id: resourceId, name: `Row 95 cement ${SHORT}`, resource_type: "material", unit_of_measure: unit,
       });
       assert(minted.status === 200, `the resource write answered ${minted.status} ${minted.code}`);
-      resources.push(resourceId);
+      recordMint(resources, resourceId);
       await searchGrid(page, "");
       const inUse = await grid(page, "unit_of_measure");
       const stored = inUse.rows.find((row) => row.entry_id === unit);
@@ -1147,7 +1156,7 @@ async function main() {
       await pickCategoryTab(page, "notebook_topic");
       const topic = `${PREFIX}NT`;
       await addValue(page, topic, `Row 95 notebook ${SHORT}`);
-      created.push(`notebook_topic/${topic}`);
+      recordMint(created, `notebook_topic/${topic}`);
       const panel = await readCategoriesPanel(page);
       const row = panel.rows.find((item) => item.entry === topic);
       assert(row.boxes.length === 4, `the notebook row carries ${row.boxes.length} view columns`);
@@ -1258,7 +1267,7 @@ async function main() {
       await pickCategoryTab(page, "document_type");
       const entryId = `${PREFIX}DT`;
       await addValue(page, entryId, `Row 95 document ${SHORT}`);
-      created.push(`document_type/${entryId}`);
+      recordMint(created, `document_type/${entryId}`);
       const mark = netWrites.length;
       // Help renames by double-clicking the row; the served dialog offers a button and
       // locks the identity field, which is what makes p. 45's identity claim real.
@@ -1322,6 +1331,7 @@ async function main() {
       const plain = `${PREFIX}I2`;
       await addValue(page, keep, `Row 95 searchable ${SHORT}`);
       await addValue(page, plain, `Row 95 ordinary ${SHORT}`);
+      mintedLedger.push(`issue_type/${keep}`, `issue_type/${plain}`);
       const mark = netReads.length;
       const shown = (await readCategoriesPanel(page)).rows.map((row) => row.entry);
       assert(shown.length === base.length + 2, `the tab went from ${base.length} values to ${shown.length}: ${shown.join(",")}`);
@@ -1405,7 +1415,7 @@ async function main() {
 
     assert(created.length === 0, `values left in the register: ${created.join(",")}`);
     assert(resources.length === 0, `resources left in the register: ${resources.join(",")}`);
-    report.mintedDuringRun = [...created, ...resources];
+    report.mintedDuringRun = [...mintedLedger];
     report.noiseAttribution = {
       apiFailures: attributeWitnessNoise(report, "apiFailures", [
         {
