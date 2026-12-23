@@ -149,11 +149,18 @@ of them in the roadmap, being the superseded history coordinates its own data-da
 carry (the
 live lines there are `289` and `521`) —
 with the `CUBI_CITE_SHIFT=1` control at `bad 61`, and **94** coordinates carry a text expectation in the
-same instrument with `mismatch 0`, so every one of them reads back what its prose says it names. |
+same instrument with `mismatch 0`, so every one of them reads back what its prose says it names. The
+handshake-only boot ran the same two instruments afterwards over its own re-pin: **23** file citations
+found by matching the old blob's line text against the moved file (a number is applied only on a unique
+hit), **12** bare `:NNN` continuations that inherit the shift from the file named earlier in the same
+sentence, and **2** `deployment/migrations.py` rows that moved with #2753's +35 rather than with this
+unit — 37 tokens in all. The sweep now prints `checked 404 bad 5` with the control at `bad 61` and
+**112** text expectations at `mismatch 0`; the same five blank-line hits are the roadmap's superseded
+history rows named above, not new ones. |
 
-| Derivation | Contracts read from the built registry (`build_ai_action_tools` → `register_tools_as_capabilities` → `CapabilityRegistry.snapshot()`), not from this file. The connector's registrations were re-measured by booting `mcp_server_cli.main()` in-process (its own stderr line prints the same number): 54 across the progress pair, which composes neither service and publishes neither id, and **55** since `cost.read` (2026-12-22), because that read mounts over the `CostAPI` this connector already composes for the risk tools, and **57** since `risk.create` and `risk.update` the same day, because the one `build_risk_tools` call those two reads already come from now answers four ids where it answered two, and **58** since `risk.delete` the next day, when the same call answered five. It boots **60** since the
+| Derivation | Contracts read from the built registry (`build_ai_action_tools` → `register_tools_as_capabilities` → `CapabilityRegistry.snapshot()`), not from this file. The connector's registrations were re-measured by calling `mcp_server_cli.main()` in-process with the loop replaced by a stub that resolves the bundle the way `MCPServer._resolve_connector` does (its stderr line prints the same number): 54 across the progress pair, which composes neither service and publishes neither id, and **55** since `cost.read` (2026-12-22), because that read mounts over the `CostAPI` this connector already composes for the risk tools, and **57** since `risk.create` and `risk.update` the same day, because the one `build_risk_tools` call those two reads already come from now answers four ids where it answered two, and **58** since `risk.delete` the next day, when the same call answered five. It boots **60** since the
 decision pair the same day, and that number needed its own mount: the connector composes its dependency
-bag beside its risk register at `mcp_server_cli.py:216-235` and passes it at the call on `:323`, so the
+bag beside its risk register at `mcp_server_cli.py:227-246` and passes it at the call on `:323`, so the
 first pass — registry, permission map, production, preview — left this leg answering 58 with neither id
 present. Its keyword list grows to 16 for the same reason — 15 with the decision pair, and the expense
 trio's `expenses=` bag is the sixteenth, mounted at `:353` over the `connector_cost_api` the read half
@@ -838,7 +845,7 @@ share one spelling, which is why the test names a set rather than a count.
 | `evm.summary` subject row dropped (`lexicon.py:339`) | **2** red: `test_the_cpi_question_keeps_the_read_that_computes_the_index` and the annotation test | mounting this read gave the shared `cost` concept a subject owner for the first time, which would have stolen the CPI question from the read that computes it; the row is a repair, and it is tested as one |
 | write-field refusal removed (`ai_action_cost_tools.py:193-195`) | **5** of the 28 unit ids red, all five `test_a_write_shaped_request_is_refused_by_name` parametrised fields | the refusal is the product, not the docstring: a dropped raise turns `post_cost` into a quiet read |
 | whole-project filter guard removed (`:308-309`) | **1** of 28 (`test_mode_and_limit_are_validated_rather_than_defaulted_silently`) | `summary` and `accounts` refuse the filters their service does not take, so the tool cannot advertise a narrowing the store lacks |
-| connector `cost` bag removed (`mcp_server_cli.py:345`) | **2** of 47 red across the wiring, registry and plugin-package suites: `test_the_assistant_bag_and_the_tools_read_the_same_cost_object[connector-…]` and `test_the_connector_shares_its_risk_cost_api_with_the_assistant` | the connector figure is read from the built registry, and the family's one-object claim is read from the same boot rather than from prose |
+| connector `cost` bag removed (`mcp_server_cli.py:356`) | **2** of 47 red across the wiring, registry and plugin-package suites: `test_the_assistant_bag_and_the_tools_read_the_same_cost_object[connector-…]` and `test_the_connector_shares_its_risk_cost_api_with_the_assistant` | the connector figure is read from the built registry, and the family's one-object claim is read from the same boot rather than from prose |
 
 Two vocabulary rules came out of the measurements. The concept publishes single-word heads only: a
 multi-word alias indexes its parts, and an English "nonresource cost" would hand the bare word `cost` — the
@@ -965,21 +972,29 @@ separately approved decision on the same approval permanently unwritable.
 
 The connector needed a second mount pass, and the census is what said so. Booting `mcp_server_cli.main()`
 after the first pass still printed `cubi-mcp: 58 capabilities registered`, because this connector composes
-its own dependency bag — the risk register at `mcp_server_cli.py:216-224` and the decision pair beside it
-at `:229-235`, handed over at the `build_ai_action_tools` call on `:323` (309 with 14 keywords before
-the decision slice, 323 with 16 now); it boots **63** with `decision.read` and `decision.record`
+its own dependency bag — the risk register at `mcp_server_cli.py:227-235` and the decision pair beside it
+at `:240-246`, handed over at the `build_ai_action_tools` call on `:334` (309 with 14 keywords before
+the decision slice, 334 with 16 now); it composes **63** with `decision.read` and `decision.record`
 present once each, and its `side_effect` census reads 49 none / 12 write / 2 destructive. Preview boots
 **71** ids, counted by `tests/test_ai_action_schedule_tools.py`, which names the decision pair so the
 figure cannot move silently, while `tests/test_ai_action_expense_tools.py` names the expense trio;
 production is **93** by gap 6's arithmetic across the one `build_ai_action_tools` call, still with no
 `P6_TEST_POSTGRES_DSN` on this host. The three expense writes took 60 to 63 in one pass, because this
 connector already composes a `CostAPI` for the risk tools and the mount needs only the write half of it:
-`expenses=build_expense_dependencies(...)` at `:353` is handed `connector_cost_api`, the same object the
-read mount on `:345` wraps, so there is no second cost service to drift from the served surface. Unlike
-the deployed builder, the connector owns a real SQLite connection at boot, so the
-`EnterpriseWorkbenchStore(conn).initialize()` at `:229-230` follows what this file already does for its
-own stores (`connector_budget_store.initialize()` at `:200`, `connector_cost_store.initialize()` at
-`:202`) rather than the CB-15 shape the production builder warns about.
+`expenses=build_expense_dependencies(...)` at `:364` is handed `connector_cost_api`, the same object the
+read mount on `:356` wraps, so there is no second cost service to drift from the served surface. Unlike
+the deployed builder, the connector owns a real SQLite connection once it composes, so the
+`EnterpriseWorkbenchStore(conn).initialize()` at `:240-241` follows what this file already does for its
+own stores (`connector_budget_store.initialize()` at `:211`, `connector_cost_store.initialize()` at
+`:213`) rather than the CB-15 shape the production builder warns about. None of the coordinates in the
+two paragraphs above moved out of `_compose`, which is where all of them now live: the handshake-only
+boot recorded as item 8 of §4 in
+[QODER-CONNECTION.md](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/QODER-CONNECTION.md)
+wrapped that same body in the `_compose` factory, which moved everything below the module's four eager
+imports down by eleven lines; every `mcp_server_cli.py` number in this file, including the `:334` call
+above, was re-pinned against the tree it now names. The counts are unchanged because
+the surface is unchanged — the census commands at the foot of this file resolve the factory the way
+`MCPServer._resolve_connector` does, and each printed **63** again on this tree.
 
 The verbs are Help's, and the third one is not. *Approving or rejecting timesheets* and *Approving or
 rejecting status updates* are outline entries of `engineering-v26` at chunks 428 and 430, whose own
@@ -1144,7 +1159,7 @@ would hold. Baseline on the merged tree is 34 passed.
    levels differ. Re-measured on 2026-12-21 after the Activity Table read, on the tree that merges
    `origin/main` into this slice: the connector still boots **54** (in-process, its stderr printing 54,
    and the activity ids absent from the set it registers), because
-   [mcp_server_cli.py:323](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L323)
+   [mcp_server_cli.py:334](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L334)
    hands `build_ai_action_tools` no `activity_api` keyword — its thirteen keywords are the ones the AST
    probe below lists — so neither the activity family nor the grant hydration this slice added is
    composed there (the connector does build a
@@ -1158,10 +1173,10 @@ would hold. Baseline on the merged tree is 34 passed.
    call sites prints **35** keywords on production, **36** on preview and **13** on the connector, which
    is what the two figures above are made of. `activity.read` therefore behaves like `tracking.read`
    (present on preview and production, absent from the connector) rather than like `progress.read`.
-   Re-measured on 2026-12-21 after the Workspace control room read: the connector still boots **54** and registers neither id, because `mcp_server_cli.py:323` hands `build_ai_action_tools` no workspace service and no `activity_api` at all — the composition is pinned absent by `test_the_connector_composes_no_workspace_read_and_says_nothing_about_it`, which reads that call site's keywords rather than trusting this sentence; the preview advertises **61**, counted out of `runtime.ai_tool_names` by a boot assertion that CI runs (`test_the_preview_advertises_the_workspace_read_and_none_with_the_flag_off`, 60 before this id and `()` with `CUBI_AI_ACTIONS_ENABLED` unset); production composes **83** by the same arithmetic — 82 plus `workspace.read`, whose `WorkspaceControlRoomReadService` that composition already builds at `deployment/production_runtime.py:1495` for the v2 control-room route and now hands to both surfaces (`workspace_read_service=workspace_read_service` at :1986, the builder call at :1884), so the assistant and the window read one object. The same AST keyword probe prints **36** on production, **37** on preview and **13** on the connector (35 and 36 before this keyword). Preview is the composition that had to be chosen rather than inherited: it builds two control-room services over the same provider class — :2135 on `legacy_workspace_provider`, which is composed with no WBS or relationship repository, and :2149 on the canonical provider, which has both. `workspace_read_provider.py:235` picks the snapshot's `contract_version` by exactly that repository's presence, so the first answers `workspace-control-room-read.v1` with neither `wbs_nodes` nor `relationships` and the second answers `workspace-control-room-read.v2` with both, and the tool is wired to the :2149 object; `test_preview_gives_the_assistant_the_canonical_v2_service` reads the call site rather than trusting this sentence.
+   Re-measured on 2026-12-21 after the Workspace control room read: the connector still boots **54** and registers neither id, because `mcp_server_cli.py:334` hands `build_ai_action_tools` no workspace service and no `activity_api` at all — the composition is pinned absent by `test_the_connector_composes_no_workspace_read_and_says_nothing_about_it`, which reads that call site's keywords rather than trusting this sentence; the preview advertises **61**, counted out of `runtime.ai_tool_names` by a boot assertion that CI runs (`test_the_preview_advertises_the_workspace_read_and_none_with_the_flag_off`, 60 before this id and `()` with `CUBI_AI_ACTIONS_ENABLED` unset); production composes **83** by the same arithmetic — 82 plus `workspace.read`, whose `WorkspaceControlRoomReadService` that composition already builds at `deployment/production_runtime.py:1495` for the v2 control-room route and now hands to both surfaces (`workspace_read_service=workspace_read_service` at :1986, the builder call at :1884), so the assistant and the window read one object. The same AST keyword probe prints **36** on production, **37** on preview and **13** on the connector (35 and 36 before this keyword). Preview is the composition that had to be chosen rather than inherited: it builds two control-room services over the same provider class — :2135 on `legacy_workspace_provider`, which is composed with no WBS or relationship repository, and :2149 on the canonical provider, which has both. `workspace_read_provider.py:235` picks the snapshot's `contract_version` by exactly that repository's presence, so the first answers `workspace-control-room-read.v1` with neither `wbs_nodes` nor `relationships` and the second answers `workspace-control-room-read.v2` with both, and the tool is wired to the :2149 object; `test_preview_gives_the_assistant_the_canonical_v2_service` reads the call site rather than trusting this sentence.
    Re-measured on 2026-12-21 after the Comparisons window read: the connector still boots **54** and registers
-   nothing of this family, because `mcp_server_cli.py:323` hands `build_ai_action_tools` no `schedule_compare`
-   — the keyword probe prints **13** as it did before this slice — while `mcp_server_cli.py:326` is the only
+   nothing of this family, because `mcp_server_cli.py:334` hands `build_ai_action_tools` no `schedule_compare`
+   — the keyword probe prints **13** as it did before this slice — while `mcp_server_cli.py:337` is the only
    place in the composition layer that hands the builder a `project_comparison`, so `project.comparison` is
    connector-only and `schedule.compare` is not. Both halves are read out of the AST by
    `test_the_connector_composes_no_comparison_read_and_says_nothing_about_it`. The preview advertises **62**,
@@ -1185,7 +1200,7 @@ would hold. Baseline on the merged tree is 34 passed.
    MCP composition suites the CI legs run.
    Re-measured on 2026-12-22 after the durable recalculation run write (`schedule.calculate`, the write
    half of that pair): the connector still boots **54** and still registers nothing of the schedule
-   family, because `mcp_server_cli.py:323` hands `build_ai_action_tools` neither `schedule_compare` nor
+   family, because `mcp_server_cli.py:334` hands `build_ai_action_tools` neither `schedule_compare` nor
    `schedule_calculate` — the keyword probe prints **13** as it did before this slice — and the id rides
    the `project.write` grant, which the per-account read bundle does not carry
    (`application/authorization.py:190-196`, the read bundle — three reads and no write — while
@@ -1212,7 +1227,7 @@ would hold. Baseline on the merged tree is 34 passed.
    `schedule.calculate`, whose keyword left the connector unchanged — while the Table E names tuple prints
    **25** ids, `ai_action_cost_tools.py` publishing a `COST_TOOL_NAMES` tuple for this read.
    Measured on 2026-12-22 over the cost roll-up slice, on the tree that merges `origin/main`. The
-   connector boots **55** and advertises `cost.read`: `mcp_server_cli.py:345` hands the builder
+   connector boots **55** and advertises `cost.read`: `mcp_server_cli.py:356` hands the builder
    `cost=CostReadDependencies(...)`, and
    `test_the_connector_shares_its_risk_cost_api_with_the_assistant` shows that its `cost_api` is the very
    `CostAPI` the connector had already built for the risk tools' overrun figures — one object, one cost
@@ -1465,7 +1480,12 @@ from pathlib import Path
 os.environ['CUBI_MCP_DB']=str(Path(tempfile.mkdtemp())/'c.db')
 import construction_pm.mcp_server_cli as cli
 seen={}
-cli.run_mcp_server=lambda g,cfg,**kw: seen.update(tools=tuple(g.registry.snapshot()))
+def loop(factory, cfg=None, **kw):
+    # Since the handshake-only boot, ``main()`` hands the loop ``_compose`` rather than a built
+    # gateway, so the census resolves the bundle the way ``MCPServer._resolve_connector`` does.
+    bundle = factory() if callable(factory) else {'gateway': factory}
+    seen.update(tools=tuple(bundle['gateway'].registry.snapshot()))
+cli.run_mcp_server = loop
 cli.main()
 print('connector', len(seen['tools']), dict(collections.Counter(c.side_effect for c in seen['tools'])))
 print(sorted(c.capability_id for c in seen['tools'] if c.capability_id.startswith('decision.')))"
@@ -1492,11 +1512,14 @@ PYTHONPATH=src py -3 -m pytest tests/test_ai_action_activity_read_tools.py tests
 # The connector's registration total from the gateway the connector itself builds: 47 at `feeb37d8f`,
 # 50 measured 2026-12-20 after the document family, 51 after audit.read, 54 after the knowledge family
 # (26 form_*, 7 report.*, the 13 Table E ids delivered then, project.comparison, the 3 document.* ids,
-# audit.read and the 3 knowledge.* ids), which is also the number its own stderr boot note prints. It is
+# audit.read and the 3 knowledge.* ids), which is also the number its own stderr boot note printed. Every
+# "it boots N" figure in this block was taken on a tree that composed before it answered `initialize`;
+# since the handshake-only boot, the same line prints on the first protected request and the same one-liner
+# below resolves the factory, so the number it prints has not moved. It is
 # still 54 after the progress pair: the connector passes no `progress` keyword to build_ai_action_tools,
 # so neither id is registered there, and this one-liner is what shows that rather than a table. It boots
 # **55** after `cost.read`, measured the same day: that read's `cost` keyword is passed on this leg too
-# (the connector's `build_ai_action_tools` call — `mcp_server_cli.py:323`, 15 keywords since the decision
+# (the connector's `build_ai_action_tools` call — `mcp_server_cli.py:334`, 15 keywords since the decision
 pair (309 with 14 on main before it), none of them `None`-valued), which is the whole reason the
 # connector figure moved for the first time since the knowledge family. It boots **57** after the risk
 # register's two writes, printed by the same one-liner with `risk.create` and `risk.update` each found once
@@ -1505,7 +1528,7 @@ pair (309 with 14 on main before it), none of them `None`-valued), which is the 
 # per-account discovery split —
 # 44 for a write-level member, 40 for a read-level one, form_publish / form_update / form_workflow withheld
 # — is measured by tests/test_mcp_server_composition.py at the branch it ran on, not by this one-liner.
-PYTHONPATH=src py -3 -c "import os, sqlite3, tempfile; from pathlib import Path; os.environ['CUBI_MCP_DB']=str(Path(tempfile.mkdtemp())/'c.db'); import construction_pm.mcp_server_cli as cli; seen={}; cli.run_mcp_server=lambda g,cfg,**kw: seen.update(tools=tuple(g.registry.snapshot())); cli.main(); ids=sorted({c.capability_id for c in seen['tools']}); print(len(ids)); print(ids)"
+PYTHONPATH=src py -3 -c "import os, sqlite3, tempfile; from pathlib import Path; os.environ['CUBI_MCP_DB']=str(Path(tempfile.mkdtemp())/'c.db'); import construction_pm.mcp_server_cli as cli; seen={}; cli.run_mcp_server=lambda f,cfg=None,**kw: seen.update(tools=tuple((f()['gateway'] if callable(f) else f).registry.snapshot())); cli.main(); ids=sorted({c.capability_id for c in seen['tools']}); print(len(ids)); print(ids)"
 
 # Gap 6: the registers each composition hands the builder. A family contributes its ids only when its
 # dependency keyword is present, so this — not any list in a document — is what the counts are made of

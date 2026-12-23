@@ -282,9 +282,10 @@ class TestTheConnectorBootsOnAnEmptyEnvironment:
 
         captured: dict[str, object] = {}
 
-        def _capture(gateway, config, *, authenticator, project_access, **kwargs):
-            captured["tools"] = tuple(gateway.registry.snapshot())
-            captured["gateway"] = gateway
+        def _capture(connector, config=None, *, authenticator=None, project_access=None, **kwargs):
+            bundle = connector() if callable(connector) else {"gateway": connector}
+            captured["tools"] = tuple(bundle["gateway"].registry.snapshot())
+            captured["gateway"] = bundle["gateway"]
 
         monkeypatch.setenv("CUBI_MCP_DB", "   ")
         monkeypatch.delenv("CUBI_MCP_CREDENTIAL", raising=False)

@@ -10,89 +10,100 @@ from __future__ import annotations
 
 import sqlite3
 import sys
+from typing import Any
 
-from .ai_action_activity_tools import SQLiteAIActionExecutionIdempotencyStore
-from .ai_action_comparison_tools import ProjectComparisonDependencies, build_project_comparison_tool
-from .ai_action_form_tools import FormToolDependencies
-from .ai_action_read_tools import (
-    BaselineVarianceReadDependencies,
-    build_baseline_variance_tool,
-)
-from .ai_action_bid_tools import build_bid_dependencies
-from .ai_action_compliance_tools import build_compliance_dependencies
-from .ai_action_coaching_tools import build_coaching_dependencies
-from .ai_action_risk_tools import build_risk_dependencies
-from .ai_action_decision_tools import build_decision_dependencies
-from .ai_action_team_tools import build_team_dependencies
-from .ai_action_document_tools import DocumentToolDependencies
-from .ai_action_audit_tools import AuditToolDependencies
-from .ai_action_knowledge_tools import KnowledgeToolDependencies
-from .ai_action_cost_tools import CostReadDependencies
-from .ai_action_expense_tools import build_expense_dependencies
-from .knowledge.runtime import compose_knowledge_services
-from .knowledge.sqlite_store import SqliteKnowledgeStore
-from .ai_action_report_intelligence_tools import ReportToolDependencies
-from .ai_action_runtime import AIActionRuntimeError
-from .ai_action_tool_registry import build_ai_action_tools
-from .ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
-from .administration_application import AdministrationApplicationService
-from .administration_persistence import SQLiteAdministrationStore
-from .application.authorization import default_project_policy
-from .activity_master_repository import SQLiteActivityMasterRepository
-from .backend_p0.persistence import SQLiteBackendP0Repository
-from .backend_p0.transactions import SQLiteTransactionManager
-from .budget_api import BudgetAPI
-from .budget_application import BudgetApplicationService
-from .budget_persistence import SQLiteBudgetStore
-from .central_audit import CentralAuditAPI, SQLiteCentralAuditStore
-from .cost_api import CostAPI
-from .cost_application import CostApplicationService
-from .cost_persistence import SQLiteCostStore
-from .enterprise_task_sqlite_repository import SQLiteEnterpriseTaskRepository
-from .enterprise_workbench_http import EnterpriseWorkbenchStore
-from .form_builder_api import FormBuilderAPI
-from .form_builder_repository import SQLiteFormBuilderRepository
-from .gateway_audit_sqlite import SQLiteGatewayAuditSink
-from .gateway_engineering_authorization import EngineeringGatewayAuthorizer
-from .identity_session import IdentityService, SQLiteIdentityStore
-from .mcp_authentication import MCPAuthenticator
+# Only the loop is imported eagerly. The platform modules the composition needs are imported inside
+# ``_compose`` below instead: this file is the process Qoder spawns, and importing them here measured
+# 21.6 s warm and 28.5 s cold before the connector could answer ``initialize``, against the host's
+# 30 s budget for finishing the handshake.
 from .mcp_server import MCPServerConfig, run_mcp_server
-from .oauth_authorization import OAuthAuthorizationService
-from .oauth_store import SQLiteOAuthStore
-from .preview.storage import PreviewStore
-from .p6_baseline_activity_repository import SQLiteP6BaselineActivityRepository
-from .p6_baseline_repository import SQLiteP6BaselineRepository
-from .p6_baseline_update import P6BaselineUpdateService
-from .p6_current_activity_value_repository import SQLiteP6CurrentActivityRepository
-from .p6_resource_master_repository import SQLiteP6ResourceRepository
-from .project_collaboration import ProjectAccessService, SqlProjectAccessStore
-from .project_comparison import ProjectComparisonService
-from .qoder_capability_registration import register_tools_as_capabilities
-from .report_api import ReportAPI
-from .report_application import (
-    AuthoritativeReportDataset,
-    ReportApplicationService,
-)
-from .report_organizations import (
-    ReportOrganizationService,
-    SQLiteReportOrganizationStore,
-)
-from .report_persistence import SQLiteReportStore
-from .report_schedules import ReportScheduleService, SQLiteReportScheduleStore
-from .risk_persistence import SQLiteRiskStore
-from .coaching_persistence import SQLiteCoachingSessionStore
-from .document_api import DocumentAPI
-from .document_application import DocumentApplicationService
-from .document_content_repository import SQLiteDocumentContentRepository
-from .document_persistence import (
-    RolePermissionDocumentLifecycleAuthorizer,
-    SQLiteDocumentStore,
-)
-from .schedule_input_snapshot_repository import SQLiteScheduleInputSnapshotRepository
 
 
-def main() -> None:
-    """Run the CUBI MCP Server."""
+def _compose() -> dict[str, Any]:
+    """Build the connector surface: gateway, config, authenticator, project access.
+
+    This is what ``main`` did inline before the loop started, and it stays one function on purpose:
+    every object the MCP server reads is composed here, in the order the comment blocks describe, so
+    a connector that cannot open its stores fails here instead of half-serving a session.
+    """
+    from .ai_action_activity_tools import SQLiteAIActionExecutionIdempotencyStore
+    from .ai_action_comparison_tools import ProjectComparisonDependencies, build_project_comparison_tool
+    from .ai_action_form_tools import FormToolDependencies
+    from .ai_action_read_tools import (
+        BaselineVarianceReadDependencies,
+        build_baseline_variance_tool,
+    )
+    from .ai_action_bid_tools import build_bid_dependencies
+    from .ai_action_compliance_tools import build_compliance_dependencies
+    from .ai_action_coaching_tools import build_coaching_dependencies
+    from .ai_action_risk_tools import build_risk_dependencies
+    from .ai_action_decision_tools import build_decision_dependencies
+    from .ai_action_team_tools import build_team_dependencies
+    from .ai_action_document_tools import DocumentToolDependencies
+    from .ai_action_audit_tools import AuditToolDependencies
+    from .ai_action_knowledge_tools import KnowledgeToolDependencies
+    from .ai_action_cost_tools import CostReadDependencies
+    from .ai_action_expense_tools import build_expense_dependencies
+    from .knowledge.runtime import compose_knowledge_services
+    from .knowledge.sqlite_store import SqliteKnowledgeStore
+    from .ai_action_report_intelligence_tools import ReportToolDependencies
+    from .ai_action_runtime import AIActionRuntimeError
+    from .ai_action_tool_registry import build_ai_action_tools
+    from .ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
+    from .administration_application import AdministrationApplicationService
+    from .administration_persistence import SQLiteAdministrationStore
+    from .application.authorization import default_project_policy
+    from .activity_master_repository import SQLiteActivityMasterRepository
+    from .backend_p0.persistence import SQLiteBackendP0Repository
+    from .backend_p0.transactions import SQLiteTransactionManager
+    from .budget_api import BudgetAPI
+    from .budget_application import BudgetApplicationService
+    from .budget_persistence import SQLiteBudgetStore
+    from .central_audit import CentralAuditAPI, SQLiteCentralAuditStore
+    from .cost_api import CostAPI
+    from .cost_application import CostApplicationService
+    from .cost_persistence import SQLiteCostStore
+    from .enterprise_task_sqlite_repository import SQLiteEnterpriseTaskRepository
+    from .enterprise_workbench_http import EnterpriseWorkbenchStore
+    from .form_builder_api import FormBuilderAPI
+    from .form_builder_repository import SQLiteFormBuilderRepository
+    from .gateway_audit_sqlite import SQLiteGatewayAuditSink
+    from .gateway_engineering_authorization import EngineeringGatewayAuthorizer
+    from .identity_session import IdentityService, SQLiteIdentityStore
+    from .mcp_authentication import MCPAuthenticator
+    from .oauth_authorization import OAuthAuthorizationService
+    from .oauth_store import SQLiteOAuthStore
+    from .preview.storage import PreviewStore
+    from .p6_baseline_activity_repository import SQLiteP6BaselineActivityRepository
+    from .p6_baseline_repository import SQLiteP6BaselineRepository
+    from .p6_baseline_update import P6BaselineUpdateService
+    from .p6_current_activity_value_repository import SQLiteP6CurrentActivityRepository
+    from .p6_resource_master_repository import SQLiteP6ResourceRepository
+    from .project_collaboration import ProjectAccessService, SqlProjectAccessStore
+    from .project_comparison import ProjectComparisonService
+    from .qoder_capability_registration import register_tools_as_capabilities
+    from .report_api import ReportAPI
+    from .report_application import (
+        AuthoritativeReportDataset,
+        ReportApplicationService,
+    )
+    from .report_organizations import (
+        ReportOrganizationService,
+        SQLiteReportOrganizationStore,
+    )
+    from .report_persistence import SQLiteReportStore
+    from .report_schedules import ReportScheduleService, SQLiteReportScheduleStore
+    from .risk_persistence import SQLiteRiskStore
+    from .coaching_persistence import SQLiteCoachingSessionStore
+    from .document_api import DocumentAPI
+    from .document_application import DocumentApplicationService
+    from .document_content_repository import SQLiteDocumentContentRepository
+    from .document_persistence import (
+        RolePermissionDocumentLifecycleAuthorizer,
+        SQLiteDocumentStore,
+    )
+    from .schedule_input_snapshot_repository import SQLiteScheduleInputSnapshotRepository
+
     import os
     import secrets
 
@@ -403,12 +414,22 @@ def main() -> None:
         credential=(os.environ.get("CUBI_MCP_CREDENTIAL") or "").strip() or None,
     )
 
-    run_mcp_server(
-        gateway,
-        config,
-        authenticator=authenticator,
-        project_access=project_access,
-    )
+    return {
+        "gateway": gateway,
+        "config": config,
+        "authenticator": authenticator,
+        "project_access": project_access,
+    }
+
+
+def main() -> None:
+    """Run the CUBI MCP Server over stdio.
+
+    The composition is handed as a callable, so ``initialize`` answers from the protocol layer alone
+    and the platform is imported on the first request that needs a capability surface. See
+    ``mcp_server.PROTECTED_METHODS``.
+    """
+    run_mcp_server(_compose)
 
 
 if __name__ == "__main__":

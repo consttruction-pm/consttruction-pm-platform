@@ -1266,7 +1266,7 @@ so the slice adds no permission to any surface.
   `فهرست فعالیت‌ها` carries the same meaning with a head word no question particle comes near.
 - Composition re-measured on the merged tree, the same three ways as gap 6: the stdio connector boots
   **54** (in-process, its stderr printing 54, no activity id among them) because
-  `mcp_server_cli.py:323` passes no `activity_api` keyword; the preview composes **60** (booted with
+  `mcp_server_cli.py:334` passes no `activity_api` keyword; the preview composes **60** (booted with
   `CUBI_AI_ACTIONS_ENABLED=1`, `activity.read` in `runtime.ai_tool_names` beside the three activity
   mutations, `wbs.tree` and `scenario.read_reflection`); production composes **82** by the dependency
   arithmetic, since the `activity_api` it hands the builder is the Postgres-backed object above and
@@ -1407,7 +1407,7 @@ canonical project read service exists to bind a read tool to, only per-window AP
   files is the 52 above; the pair of legs after it in that chain were re-run whole rather than carried.
   CI runs the combined suite on the merge ref, so the whole-tree gate is not this list.
 - Composition, re-measured on the second merged tree by a probe rather than by prose: the connector
-  boots **54** with no workspace id and no activity id (`mcp_server_cli.py:323` passes neither keyword, and
+  boots **54** with no workspace id and no activity id (`mcp_server_cli.py:334` passes neither keyword, and
   `test_the_connector_composes_no_workspace_read_and_says_nothing_about_it` reads that call site);
   preview advertises **61** through `runtime.ai_tool_names`; production composes **83** by the same
   arithmetic as the `activity.read` record (82 + this id, the service already being composed for the
@@ -1820,7 +1820,7 @@ through and never derives a number; the merged tree re-ran every leg below to pr
 
 - Canonical authority: `construction_pm.cost_api.CostAPI`, the object the `/api/…/cost` routes answer from,
   handed to the registry whole as `cost=CostReadDependencies(cost_api=…, authorization_policy=policy,
-  project_access=…)` (`mcp_server_cli.py:345`, `preview/runtime.py:2940`,
+  project_access=…)` (`mcp_server_cli.py:356`, `preview/runtime.py:2940`,
   `deployment/production_runtime.py:1867` building `ai_cost_dependencies` for the `cost` keyword at `:1979`).
   No second repository, no SQL in the assistant layer: the four modes are `list_expenses`, `read_expense`,
   `summary` and `list_accounts` (`ai_action_cost_tools.py:73`), each a method the service already has, and
@@ -2353,10 +2353,10 @@ the docs: the code commit `171e5445b` (**6** paths,
   (`apps/web/src/enterprise/api.ts:294-301`). `portfolio_decision_*` is **not** canonical and is logged as a
   gap, not a gate: nothing under `src/` constructs a `PortfolioDecisionAPI(`. What the plane lacks is
   **composition, not schema** — the four relations already arrive in a deployed database at
-  `MigrationStep(15, "reference-enterprise")`, whose run (`deployment/migrations.py:1336`) calls
+  `MigrationStep(15, "reference-enterprise")`, whose run (`deployment/migrations.py:1371`) calls
   `initialize_reference_enterprise_schema`, and that calls `PostgresEnterpriseWorkbenchStore(connection).initialize()`
   (`importing/reference_postgres.py:295`); `MigrationStep(16)` then revokes the client roles off
-  `ALL TABLES IN SCHEMA public` (`migrations.py:1366`), which covers them without a per-table list. The ledger
+  `ALL TABLES IN SCHEMA public` (`migrations.py:1401`), which covers them without a per-table list. The ledger
   tail therefore stays `69 admin-earned-value-defaults`, `len(PRODUCTION_STEPS)` stays 69, and the 26 files
   that name `PRODUCTION_STEPS[-1]`/`len(PRODUCTION_STEPS)` plus the 18 that name the tail literally stay
   unpinned — the unit is a production store built over the request-scoped proxy (safe to build there:
@@ -2428,7 +2428,7 @@ the docs: the code commit `171e5445b` (**6** paths,
   decisions `ORDER BY occurred_at DESC`, so a join that re-sorted ascending would silently reverse the
   trail; the read preserves store order and a leg names the newest-first expectation
   (`tests/test_ai_action_decision_tools.py:700`). And the connector needs its own decision bag
-  (`mcp_server_cli.py:231-235`, handed to the tools at `:335` in a call that grew from 14 keywords to
+  (`mcp_server_cli.py:242-246`, handed to the tools at `:335` in a call that grew from 14 keywords to
   **15** at `:323-358`) because the connector's SQLite approvals are a different table from the deployed
   workbench's rows — a fourth mount, not a detail. (The expense trio below hands a fifth bag to that same
   call, which is why its keyword count reads 16 and its span `:323-358` here.)
@@ -2593,8 +2593,8 @@ the docs: the code commit `171e5445b` (**6** paths,
   these three ids when `expenses=` is passed and none of them when it is not
   (`ai_action_tool_registry.py:849`); `register_tools_as_capabilities` turns each into the gated proposal
   contract above; the connector Qoder launches prints `cubi-mcp: 63 capabilities registered` with all three
-  present once, mounting over the `CostAPI` it already composes (`mcp_server_cli.py:353`, the read at
-  `:345`); the preview composition answers **71** names including the trio (`preview/runtime.py:2949`);
+  present once, mounting over the `CostAPI` it already composes (`mcp_server_cli.py:364`, the read at
+  `:356`); the preview composition answers **71** names including the trio (`preview/runtime.py:2949`);
   production is **93** by gap 6's one-builder-call arithmetic (`deployment/production_runtime.py:1980`),
   still no `P6_TEST_POSTGRES_DSN` on this host, so that figure stays labelled as derived.
 - Census, measured on a booted connector rather than added to the last record: **63** contracts,
@@ -2620,4 +2620,54 @@ the docs: the code commit `171e5445b` (**6** paths,
   archived corpora (ruling (2)); gap 13's Turkish/French/Hindi halves and the *close* verb stay out of
   `ACTION_TERMS`. Remaining for this line after this unit: **≈0.25** working days — one live Qoder session
   that moves `risk.*` and this family from `WIRED_WRITE` to `LIVE_VERIFIED`.
+
+## Delivery record — the connector answers the handshake before it composes (2026-12-23)
+
+- The previous unit's landing, read off `main` rather than from its own record: PR **#2758**, certified head
+  **`0418319c9`** (`ecc252fb1` → `8cb870a6c` → `51ec65745` → `0418319c9`), squash **`7d2cbdadf`** over base
+  `073fad7ce`, fourteen files. Thirteen of the fourteen landed blobs are byte-identical to that head; the
+  exception is `tests/test_ai_action_decision_tools.py`, where **#2753**'s `notebook-note-store` step had
+  already raised the pinned migration tail 69 → 70 in three assertions at `:821`, and the squash took main's
+  line for that hunk. Same cause, same fingerprint: the two `deployment/migrations.py` citations this unit
+  re-pins move +35 (`:1336→:1371`, `:1366→:1401`) while everything in `mcp_server_cli.py` moves +11.
+- The owner's instruction split the line into (1) the boot and (2) the live session, with
+  `D:\CUBI\Documents\GitHub\consttruction-pm-platform` untouched either way. This record is (1).
+- Code: `mcp_server_cli.py` 416 → 437 lines — every import the composition needs (**67** statements, **65**
+  relative) moved off module scope into the `_compose` factory and `main()` became `run_mcp_server(_compose)`;
+  `mcp_server.py` 527 → 609 — `MCPServer` gained a `connector` field resolved once by `_resolve_connector`
+  and called from `_dispatch` only for `PROTECTED_METHODS`, with `_require_gateway` naming
+  `MCP_SERVER_HAS_NO_COMPOSED_SURFACE` when a surface was never built. `run_mcp_server` takes either a
+  gateway or a factory, so the ten test stubs that captured `captured["gateway"]` now resolve the bundle the
+  way the server does. New suite `tests/test_mcp_server_lazy_composition.py`, 254 lines, eight legs,
+  including the subprocess leg that asserts the entry point imports no platform module — the durable form of
+  the timing claim, because a wall clock is what this repository cannot promise a runner.
+- Measured with one stdin probe on one host, the connector's own declared launch, twice after and once
+  against landed `main`: `initialize` answered at **t+0.81 s** and **t+2.55 s** against **t+21.19 s**, with the
+  63-capability banner moving from before the handshake to the first protected request (**t+12.11 s**,
+  **t+23.96 s**), and the module's own import leg falling 19.83 s → 1.10 s / 0.74 s with `construction_pm`
+  modules in `sys.modules` 501 → 14. Before, the same launch from a cold cache crossed the host's fixed
+  30 000 ms (28.5 s of import, 31.9 s end to end), which is the failure §3 of
+  [QODER-CONNECTION.md](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/QODER-CONNECTION.md)
+  now records as measured rather than inferred.
+- **63**, re-measured with the two commands
+  [ASSISTANT_TOOL_REGISTRY.md](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md)
+  publishes — executed out of the document rather than retyped, which is the only way a rewritten published
+  command proves itself: `connector 63 {'none': 49, 'write': 12, 'destructive': 2}` with `['decision.read',
+  'decision.record']`, and the one-line total `63` with all sixty-three ids named. Both had to change in this
+  unit, because both reached for `g.registry` on the object the loop is now handed. The id sets the probe
+  wrote before and after are byte-identical, so the surface moved out of the handshake and nothing else moved.
+- Citation hygiene: **23** file citations found by matching the old blob's line text against the moved file,
+  **12** bare `:NNN` continuations that inherit the shift from the sentence they sit in, and **2** migrations
+  rows from #2753 — 37 tokens, all re-pinned by read rather than by arithmetic. The sweep over all four
+  documents prints `checked 404 bad 5; anchors 112 mismatch 0` with the `CUBI_CITE_SHIFT=1` control at
+  `bad 61`; the anchor drift command prints `checked 72 drift 0 [] from working tree []` at both `REF=HEAD`
+  and `REF=origin/main`, the working-tree fallback having gone quiet because the expense module is on main now.
+- Not bought by this change: the eleven-to-twenty-one seconds of composition still exist, they just arrive on
+  the first request that needs a surface, so the first `tools/list` after `auth/login` stays slow on a
+  two-core host. And the process the installed plugin spawns on this machine is still the 482-commits-behind
+  sibling clone registering **34** ids (item 9 of that §4), so (2) cannot be driven from here without the
+  owner either repointing the install or authorising work in that clone. Nothing is claimed `LIVE_VERIFIED`;
+  `risk.*` and the expense trio stay `WIRED_WRITE`.
+- Remaining for this line after this unit: **≈0.25** working days for the live session, plus the install
+  repoint, which is packaging rather than code and is the owner's to cost.
 
