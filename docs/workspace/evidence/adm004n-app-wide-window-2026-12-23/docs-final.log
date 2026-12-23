@@ -1,13 +1,13 @@
-[builder --check] exit=0 secs=0.5 sha=de3b6a10ab677597
+[builder --check] exit=0 secs=0.6 sha=de3b6a10ab677597
     coverage ledger matches its inputs: 974 Help topics.
-[tests/test_matrix_row_shape.py] exit=0 :: 7 passed in 1.47s
-[tests/test_help_quote_pairing.py] exit=0 :: 7 passed in 6.23s
-[tests/test_e2e_harness_register_census.py] exit=0 :: 31 passed in 9.60s
-[tests/test_witness_ci_boot_contract.py] exit=0 :: 4 passed in 1.19s
-[census-before-booking.txt] exit=0 secs=9.1 bytes=28927 :: scanned files 46 | cites 592 | markdown code-span mentions skipped 83
-[census-after-booking.txt] exit=0 secs=13.8 bytes=28927 :: scanned files 46 | cites 592 | markdown code-span mentions skipped 83
+[tests/test_matrix_row_shape.py] exit=0 :: 7 passed in 1.09s
+[tests/test_help_quote_pairing.py] exit=0 :: 7 passed in 5.15s
+[tests/test_e2e_harness_register_census.py] exit=0 :: 31 passed in 2.87s
+[tests/test_witness_ci_boot_contract.py] exit=0 :: 4 passed in 3.16s
+[census-before-booking.txt] exit=0 secs=13.1 bytes=28927 :: scanned files 46 | cites 592 | markdown code-span mentions skipped 83
+[census-after-booking.txt] exit=0 secs=21.7 bytes=28927 :: scanned files 46 | cites 592 | markdown code-span mentions skipped 83
 census before/after identical=True bytes=29155/29155
-[ledger census HEAD vs origin/main] exit=0 secs=1.0 sha=cdb8a1bba5135fd9
+[ledger census HEAD vs origin/main] exit=0 secs=2.5 sha=cdb8a1bba5135fd9
     HEAD bytes=283424 sha=a49f3038ee1754c7 rows=192 verdict_col=4 :: DOCUMENTED_DIVERGENCE=2 GAP=44 MATCH=56 PARTIAL=90
     origin/main bytes=283424 sha=a49f3038ee1754c7 rows=192 verdict_col=4 :: DOCUMENTED_DIVERGENCE=2 GAP=44 MATCH=56 PARTIAL=90
     bucket delta (base -> head): {}

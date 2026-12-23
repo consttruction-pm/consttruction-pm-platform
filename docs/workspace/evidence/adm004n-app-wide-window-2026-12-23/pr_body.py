@@ -6,17 +6,29 @@ asserted against the walk artifact, the transcripts, or the tracked tree. A key 
 than printing an empty cell into a PR description. Two figures live outside that table because their instruments
 run later: the drift census comes from `drift_control.log` and the ledger buckets from `ledgercensus.log`, and both
 are grabbed by pattern with an assert, so a body written before those gates ran fails here instead of quoting the
-previous pass.
+previous pass. The drift bullet has two shapes because the census has two results: a tree whose matrix is stale
+gets the census of the staleness, and a tree whose drift the rebase settled gets the closed measurement, so the
+body never prints "0 differing rows confined to the `audit_evidence` column" as if that were a finding.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import subprocess
 from pathlib import Path
 
 OUT = Path("D:/Temp/adm004n")
 f = json.loads((OUT / "rebook_facts.json").read_text(encoding="utf-8"))
+REPO = Path("D:/CUBI/Documents/GitHub/cubi-line1-pub001")
+
+# `rebook_facts.json` records the gap as of the pass that wrote it, which a later header commit silently widens:
+# the body has to say what the tracked tree actually carries between the booked head and HEAD, so it asks git.
+_web = subprocess.run(["git", "diff", "--name-only", f["head"], "HEAD", "--", "apps/web/"],
+                      cwd=REPO, capture_output=True, text=True).stdout.split()
+_extra = sorted(set(_web) - set(f["web_gap"]))
+assert not _extra or _extra == [p for p in _web if p.endswith(".mjs")], (f["web_gap"], _web)
+f["web_gap"] = _web
 
 
 def grab(name: str, pat: str, cast=str):
@@ -37,11 +49,31 @@ drift_ev = grab("drift_control.log", r"^rows differing in the evidence column: (
 drift_moved = grab("drift_control.log", r"^rows also moving row_status or next_action: (\d+)", int)
 _sr = re.search(r'^  status row: (.+?): row_status "(.+?)" -> "(.+)"$',
                 (OUT / "drift_control.log").read_text(encoding="utf-8", errors="replace"), re.M)
-_cols = re.search(r"^columns that differ: \[([\d, ]+)\]",
+_cols = re.search(r"^columns that differ: \[([\d, ]*)\]",
                   (OUT / "drift_control.log").read_text(encoding="utf-8", errors="replace"), re.M).group(1)
-drift_col_span = ", ".join(f"`{c}`" for c in _cols.replace(" ", "").split(","))
+drift_col_span = ", ".join(f"`{c}`" for c in _cols.replace(" ", "").split(",") if c) or "no column"
 drift_status_clause = (f", {drift_moved} of them also closing a rollup status (`{_sr.group(2)}` -> "
                        f"`{_sr.group(3)}` on `{_sr.group(1).rsplit(' / ', 1)[-1]}`)" if _sr else "")
+# the same census reads two ways depending on whether it found rows, so the body has a sentence for each side of it
+# rather than one sentence with zeroes in it
+DRIFT_BODY = (
+    f"- The coverage-matrix regeneration this branch carries is main's drift, not a claim about ADM-004n:\n"
+    f"  `drift_control.py` prints the {drift_rows} differing rows out of {drift_total} topics, confined to the\n"
+    f"  {drift_col_span} column{drift_status_clause}, all {drift_ev} of them moving an evidence span, spread over\n"
+    f"  {drift_groups} chapter/section groups (largest: {drift_top} at\n"
+    f"  {drift_top_rows}), citing {drift_prs} merge requests ({drift_pr_list}) - and it fails if any differing row names\n"
+    f"  this unit."
+    if drift_rows else
+    f"- The coverage-matrix gate is closed on the tree this row is booked on, and the census says so rather than this\n"
+    f"  prose: `drift_control.py` regenerates the committed matrix over {drift_total} topic rows and finds\n"
+    f"  {drift_rows} differing ones, so no evidence span moves and no rollup status closes, and its\n"
+    f"  verdict line names the tip the rebase put the branch on. `build-help-coverage-matrix.mjs --check` exits 0 on\n"
+    f"  the same tree, which `docs_final.py` re-proves as a gate. The drift this branch used to carry was main's\n"
+    f"  restamping of spans under bookings written before its merges landed, and rebase #15 landed those repairs\n"
+    f"  underneath it; `rebase15.log` is that rebase's transcript.")
+assert drift_rows or (drift_ev == drift_moved == drift_top_rows == drift_prs == drift_groups == 0 and not _sr
+                      and "byte-identical to the committed one"
+                      in (OUT / "drift_control.log").read_text(encoding="utf-8", errors="replace")), drift_rows
 ledger_line = grab("ledgercensus.log", r"^HEAD bytes=(\d+ sha=\S+ rows=\d+ verdict_col=\d+ :: .+)$")
 ledger_buckets = ledger_line.split(":: ")[1].strip()
 ledger_rows = grab("ledgercensus.log", r"^HEAD bytes=\d+ sha=\S+ rows=(\d+)", int)
@@ -155,12 +187,7 @@ head and names the delta ({f["ledger_delta"]}), with `git log` over the ledger p
   Fields, the Options tab's online-help and exception-site controls, and the audit pages still have no browser
   witness. The residual narrows to the surfaces this walk did not enter.
 {CI_CLAIM}
-- The coverage-matrix regeneration this branch carries is main's drift, not a claim about ADM-004n:
-  `drift_control.py` prints the {drift_rows} differing rows out of {drift_total} topics, confined to the
-  {drift_col_span} column{drift_status_clause}, all {drift_ev} of them moving an evidence span, spread over
-  {drift_groups} chapter/section groups (largest: {drift_top} at
-  {drift_top_rows}), citing {drift_prs} merge requests ({drift_pr_list}) - and it fails if any differing row names
-  this unit.
+{DRIFT_BODY}
 
 Evidence bundle: `docs/workspace/evidence/adm004n-app-wide-window-2026-12-23/` - every instrument, every transcript,
 `digests.txt` with a directory-local `.gitattributes` (`* -text`) so the digests describe the bytes a checkout
