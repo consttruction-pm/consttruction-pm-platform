@@ -52,6 +52,16 @@
  * and the notebook columns write through that same entry, so a view checkbox and a
  * label share one revision.
  *
+ * Two seams on this surface turned out to be broken rather than merely unwalked, and
+ * the walk fails if either closes again. The grid reply stamped its contract on the
+ * envelope only while the client refuses an unstamped row, so any category holding a
+ * value blanked the tab; and the grid reply carried the catalogue's tab object with no
+ * `has_references`, which is the flag the "In use" header and cell switch on
+ * (workspace-administration.ts:6252, 6261, 6289) and which only the tabs route injected
+ * (administration_application.py:945) - so a tracked tab counted assignments into a
+ * column the page never painted. Both are fixed in `src/`, and scenario 02 and scenario
+ * 05 read them off the served page rather than off the source.
+ *
  * Nothing here reaches for a platform-owner session. Every write is the served
  * "Project administrator" persona, whose coarse role carries both boxes (§8
  * pp. 61, 66), and each scenario deletes what it created, leaving the ten tabs on
@@ -557,6 +567,9 @@ async function readCategoriesPanel(page) {
       rows: [...document.querySelectorAll("[data-admin-cat-row]")].map((row) => ({
         entry: row.getAttribute("data-entry"), revision: row.getAttribute("data-revision"),
         children: row.getAttribute("data-children"), refs: row.getAttribute("data-refs"),
+        // The painted column, read apart from the row attribute above: `[data-refs]` is on every
+        // row whatever the header does, so only the cell proves the In use column reached the page.
+        refCell: row.querySelector("[data-admin-cat-refs]") ? txt(row.querySelector("[data-admin-cat-refs]")) : null,
         indent: row.getAttribute("style") ?? "",
         cells: [...row.querySelectorAll("td")].map(txt),
         moves: [...row.querySelectorAll("[data-admin-cat-move]")].map((button) => ({
@@ -937,10 +950,19 @@ async function main() {
       // The grid came back from the panel's own reload rather than a local splice.
       const reloaded = gridsSince(mark).filter((entry) => entry.path.endsWith("/baseline_type"));
       assert(reloaded.length > 0, "the dialog did not re-read the grid after the reorder");
-      // The moved row keeps its revision: the swap spends the sibling that absorbed it.
-      const after = (await grid(page, "baseline_type")).rows.find((row) => row.entry_id === entryId);
-      assert(after.revision === 1, `the moved value answered revision ${after.revision}`);
-      const displaced = (await grid(page, "baseline_type")).rows.find((row) => row.entry_id === `${PREFIX}BT`);
+      // A swap spends one revision on every row whose number it changes, and §5 pp.44-51 say
+      // nothing about that cost. Both values here came from the panel's own Add, so they are
+      // numbered 1 and 2; moving the second one up renumbers both, and both answer revision 2.
+      // The wire leg shows the other shape of the same rule: where two values share a number,
+      // the move renumbers one and only that one is spent (tests/test_admin_categories_v26_wire.py::
+      // test_the_write_answer_names_the_actor_the_route_used).
+      const stored = await grid(page, "baseline_type");
+      const after = stored.rows.find((row) => row.entry_id === entryId);
+      const displaced = stored.rows.find((row) => row.entry_id === `${PREFIX}BT`);
+      assert(Number(after.revision) === 2, `a renumbered row answered revision ${after.revision}`);
+      assert(Number(displaced.revision) === 2, `the row it passed answered revision ${displaced.revision}`);
+      assert(Number(after.sequence) === 1 && Number(displaced.sequence) === 2,
+        `the stored order reads ${JSON.stringify(stored.rows.map((row) => [row.entry_id, row.sequence]))}`);
       await capture(page, "03-shift-up");
       return {
         orderBefore: firstOrder, orderAfter: now, notice: said, verb: `${move.method} move`,
@@ -1031,11 +1053,23 @@ async function main() {
       assert(stored.reference_count === 1, `the fresh unit answers ${stored.reference_count} references`);
       const panel = await readCategoriesPanel(page);
       const row = panel.rows.find((item) => item.entry === unit);
-      assert(row.refs === "1", `the In use column prints ${JSON.stringify(row.refs)}`);
+      assert(row.refs === "1", `the row carries no reference count: ${JSON.stringify(row.refs)}`);
       // p. 50-51: the abbreviation is the first column, the name the second.
       assert(panel.heads.some((head) => /Unit Abbreviation/i.test(head)), `the first column is ${JSON.stringify(panel.heads)}`);
       assert(panel.heads.some((head) => /Unit Name/i.test(head)), `the second column is ${JSON.stringify(panel.heads)}`);
+      // The third claim is the one this walk found broken rather than merely unwalked: the tab
+      // switches its "In use" header and cell on tab.hasReferences (workspace-administration.ts:6261,
+      // 6289), and it reads that tab off the grid reply in preference to the strip's entry (:6252).
+      // The grid reply carried the catalogue copy, which never had the flag - only category_tabs
+      // (administration_application.py:945) injected it - so the count lived in the row attribute and
+      // the column was absent. The fix names the flag on the grid's own tab; this proves both halves.
       assert(panel.heads.some((head) => /In use/i.test(head)), `no In use column: ${JSON.stringify(panel.heads)}`);
+      assert(row.refCell === "1", `the In use cell prints ${JSON.stringify(row.refCell)}`);
+      assert(row.cells.length === panel.heads.length,
+        `the row prints ${row.cells.length} cells under ${panel.heads.length} headers: ${JSON.stringify({ heads: panel.heads, cells: row.cells })}`);
+      // Whatever else the tab holds is recorded rather than asserted: the sealed project ships its
+      // own units, and a seeded one may legitimately be in use by a seeded resource.
+      const others = panel.rows.filter((item) => item.entry !== unit).map((item) => [item.entry, item.refCell]);
       const mark = netWrites.length;
       await clickCategoryControl(page, `[data-admin-cat-delete="${unit}"]`, "the unit's Delete");
       const asked = await waitConfirm(page, "still in use");
@@ -1066,7 +1100,8 @@ async function main() {
       created.splice(created.indexOf(`unit_of_measure/${unit}`), 1);
       await capture(page, "07-detached");
       return {
-        inUseColumn: row.refs, heads: panel.heads, promptText: asked.confirmText.slice(0, 150),
+        inUseColumn: row.refCell, refsAttribute: row.refs, otherRefCells: others.slice(0, 4),
+        heads: panel.heads, promptText: asked.confirmText.slice(0, 150),
         wroteBeforeAnswer: false, yesBodyKeys: Object.keys(body).sort(), notice: said,
         resourceKept: true, unitBlanked: !kept.unit_of_measure, resourceGone: true,
       };
