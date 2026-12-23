@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { GANTT_CONTENT_WIDTH, GANTT_SCALE_ORDER, createGanttAxisTicks, createGanttBarGeometry, createGanttLinkGeometry, createGanttNonWorkingBands, createGanttScale, fitGanttScale, ganttDisplayMetrics, ganttRowCenter, ganttRowPitch, ganttRowsHeight, progressPointRelation, relationshipTypeFromEdges, resolveGanttLabelPosition } from "./workspace-gantt.js";
+import { GANTT_CONTENT_WIDTH, GANTT_DAY_MS, GANTT_SCALE_ORDER, GANTT_ZOOM_MAX, GANTT_ZOOM_MIN, clampGanttPanDays, clampGanttZoom, createGanttAxisTicks, createGanttBarGeometry, createGanttLinkGeometry, createGanttNonWorkingBands, createGanttScale, fitGanttScale, ganttContentWidthPx, ganttDisplayMetrics, ganttRowCenter, ganttRowPitch, ganttRowsHeight, panGanttScale, progressPointRelation, relationshipTypeFromEdges, resolveGanttLabelPosition } from "./workspace-gantt.js";
 
 const activities = [
   {
@@ -268,6 +268,39 @@ test("Fit picks the finest zoom that fits the pane instead of a fixed scale", ()
   // A pane that has not been laid out yet keeps the documented month default.
   assert.equal(fitGanttScale(0), "month");
   assert.equal(fitGanttScale(Number.NaN), "month");
+});
+
+test("Help's two axis gestures stay presentation-only numbers", () => {
+  // The minor-unit drag is a continuous multiplier, so at 1 it must reproduce the documented
+  // five widths exactly rather than a re-derived approximation.
+  for (const scale of GANTT_SCALE_ORDER) {
+    assert.equal(ganttContentWidthPx(scale, 1), GANTT_CONTENT_WIDTH[scale]);
+  }
+  assert.equal(ganttContentWidthPx("day", 2), 3200);
+  assert.equal(ganttContentWidthPx("day", 0.1), Math.round(GANTT_CONTENT_WIDTH.day * GANTT_ZOOM_MIN));
+  assert.equal(ganttContentWidthPx("day", 999), Math.round(GANTT_CONTENT_WIDTH.day * GANTT_ZOOM_MAX));
+  // Same grain as the network zoom: a one-twentieth step, never a float drift.
+  assert.equal(clampGanttZoom(1.041), 1.05);
+  assert.equal(clampGanttZoom(Number.NaN), 1);
+
+  // The major-unit drag moves the window without stretching it, and never invents or destroys a day.
+  const scale = {
+    startMs: Date.parse("2026-10-01T00:00:00Z"),
+    endMs: Date.parse("2026-10-31T00:00:00Z"),
+    rangeMs: Date.parse("2026-10-31T00:00:00Z") - Date.parse("2026-10-01T00:00:00Z"),
+  };
+  const panned = panGanttScale(scale, 3);
+  assert.ok(panned);
+  assert.equal(panned.startMs, scale.startMs + 3 * GANTT_DAY_MS);
+  assert.equal(panned.endMs, scale.endMs + 3 * GANTT_DAY_MS);
+  assert.equal(panned.rangeMs, scale.rangeMs);
+  assert.equal(panGanttScale(scale, 0), scale);
+  assert.equal(panGanttScale(null, 5), null);
+  // A drag past ten years is a lost pointer, and fractional days round to whole ones.
+  assert.equal(clampGanttPanDays(99999), 3650);
+  assert.equal(clampGanttPanDays(-99999), -3650);
+  assert.equal(clampGanttPanDays(2.6), 3);
+  assert.equal(clampGanttPanDays(Number.POSITIVE_INFINITY), 0);
 });
 
 test("Gantt axis ticks follow the selected day/week/month/quarter/year scale", () => {

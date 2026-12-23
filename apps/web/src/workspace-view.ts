@@ -19,7 +19,7 @@ import {
   writeStoredProjectRegisterColumns,
   type ProjectRegisterColumnId,
 } from "./project-register-columns.js";
-import { GANTT_CONTENT_WIDTH, createGanttAxisTicks, createGanttBarGeometry, createGanttLinkGeometry, createGanttNonWorkingBands, createGanttPeriodGroups, createGanttScale, ganttDisplayMetrics, ganttRowPitch, isoWeekNumber, ordinalNumberAt, progressPointRelation, relationshipTypeFromEdges, resolveGanttLabelPosition, timescaleMajorUnit, type GanttBarGeometry, type GanttLinkEdge, type GanttPeriodGroup, type GanttRowMetric, type GanttScale } from "./workspace-gantt.js";
+import { GANTT_DAY_MS, clampGanttPanDays, clampGanttZoom, createGanttAxisTicks, createGanttBarGeometry, createGanttLinkGeometry, createGanttNonWorkingBands, createGanttPeriodGroups, createGanttScale, ganttContentWidthPx, ganttDisplayMetrics, ganttRowPitch, isoWeekNumber, ordinalNumberAt, panGanttScale, progressPointRelation, relationshipTypeFromEdges, resolveGanttLabelPosition, timescaleMajorUnit, type GanttBarGeometry, type GanttLinkEdge, type GanttPeriodGroup, type GanttRowMetric, type GanttScale } from "./workspace-gantt.js";
 import { filterAndSortActivities } from "./workspace-filter-sort.js";
 import { applyAutoReorg, type AutoReorgController } from "./workspace-auto-reorg.js";
 import {
@@ -1001,6 +1001,82 @@ function beginGanttLinkDrag(container: HTMLElement, event: PointerEvent, barEl: 
   drag.path.setAttribute("d", `M ${ganttRound(drag.startPercent * 10)} ${ganttRound(startY)} L ${ganttRound(drag.startPercent * 10)} ${ganttRound(startY)}`);
 }
 
+/**
+ * Help v26's two timescale gestures, "Move around a Gantt Chart" (user-guide
+ * printed p.9 of 37, `pages.txt` 10908-10922):
+ *
+ *   - a drag on the **major** time unit moves through time — right is backward,
+ *     left is forward;
+ *   - a drag on the **minor** time unit expands or contracts the visible area —
+ *     right is wider, left is narrower.
+ *
+ * Both are measured from the geometry the board actually rendered, so the
+ * gesture keeps its rate whatever the pane width or the active scale is: the
+ * axis's own pixel width decides how much time one pointer pixel is worth. The
+ * numbers are clamped presentation state (see `setGanttPanDays`/`setGanttZoom`);
+ * nothing here writes a schedule value, and the rerender each accepted step
+ * triggers is why the listeners sit on the container rather than on the axis.
+ */
+function beginGanttAxisDrag(container: HTMLElement, event: PointerEvent, kind: "pan" | "stretch"): void {
+  const record = workspaceRenderRecords.get(container);
+  const track = (event.target as HTMLElement | null)?.closest?.<HTMLElement>(".cp-gantt-axis-track");
+  const board = track?.closest<HTMLElement>(".cp-gantt-board");
+  if (!record || !track || !board) return;
+  event.preventDefault();
+  const renderedWidth = track.getBoundingClientRect?.().width ?? 0;
+  const totalDays = Number.parseFloat(board.dataset.ganttDays ?? "");
+  if (!(renderedWidth > 0) || !(totalDays > 0)) return;
+  const daysPerPx = totalDays / renderedWidth;
+  const startPan = Number.isFinite(record.state.ganttPanDays) ? record.state.ganttPanDays : 0;
+  const startZoom = Number.isFinite(record.state.ganttZoom) ? record.state.ganttZoom : 1;
+  const startX = event.clientX;
+  const pointerId = event.pointerId;
+  let lastPan = startPan;
+  let lastZoom = startZoom;
+  let moved = false;
+  board.dataset.ganttAxisDrag = kind;
+  // Direct manipulation: the content follows the pointer, so a rightward drag
+  // reveals the earlier end of the timeline. The chart's own geometry is
+  // left-to-right in both locales, so the sign never flips with `dir`.
+  const send = (): void => {
+    const latest = workspaceRenderRecords.get(container);
+    if (!latest) return;
+    latest.options.onGanttAxisChange?.(kind === "pan"
+      ? { ganttPanDays: lastPan, ganttZoom: latest.state.ganttZoom }
+      : { ganttPanDays: latest.state.ganttPanDays, ganttZoom: lastZoom });
+  };
+  const move = (moveEvent: PointerEvent): void => {
+    if (moveEvent.pointerId !== pointerId) return;
+    const dx = moveEvent.clientX - startX;
+    if (Math.abs(dx) > 2) moved = true;
+    const next = kind === "pan"
+      ? clampGanttPanDays(startPan - dx * daysPerPx)
+      : clampGanttZoom(startZoom * (1 + dx / renderedWidth));
+    if (kind === "pan") {
+      if (next === lastPan) return;
+      lastPan = next;
+    } else {
+      if (next === lastZoom) return;
+      lastZoom = next;
+    }
+    send();
+  };
+  const stop = (stopEvent: PointerEvent): void => {
+    if (stopEvent.pointerId !== pointerId) return;
+    container.removeEventListener("pointermove", move);
+    container.removeEventListener("pointerup", stop);
+    container.removeEventListener("pointercancel", stop);
+    delete board.dataset.ganttAxisDrag;
+    // A click without a drag is Help's other affordance for the same area: it
+    // must not leave the view shifted, so an unmoved gesture writes nothing.
+    if (!moved) return;
+    send();
+  };
+  container.addEventListener("pointermove", move);
+  container.addEventListener("pointerup", stop);
+  container.addEventListener("pointercancel", stop);
+}
+
 /** Applies the presentation-only network zoom to the rendered SVG. */
 function applyNetworkZoom(section: HTMLElement, nextZoom: number): void {
   const svg = section.querySelector<SVGSVGElement>(".cp-network-svg");
@@ -1501,6 +1577,17 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     // resolved geometrically against the row's primary duration bar. Secondary
     // buttons keep their context-menu behaviour.
     if (event.button !== 0) return;
+    // Help's two timescale gestures: the major unit pans through time, the minor
+    // unit stretches the visible area. Both are hit-tested on their own rows so
+    // a drag that starts on a bar keeps drawing a relationship.
+    if (target?.closest?.("[data-gantt-axis-pan]")) {
+      beginGanttAxisDrag(container, event, "pan");
+      return;
+    }
+    if (target?.closest?.("[data-gantt-axis-stretch]")) {
+      beginGanttAxisDrag(container, event, "stretch");
+      return;
+    }
     // Help Ch.7 :18892-18895 — a box dragged in the Activity Network is positioned by the
     // operator, so Reorganize later leaves it where it was dropped.
     const networkNode = target?.closest?.<Element>("[data-network-view] [data-gantt-activity-id]");
@@ -4232,6 +4319,8 @@ export type WorkspaceRendererOptions = {
   /** Activity right-click commands that belong to the desktop shell. */
   onActivityContextCommand?: (command: ActivityContextCommand, activityId: string) => void;
   onGanttScaleChange?: (ganttScale: WorkspaceGanttScale) => void;
+  /** Help's timescale drag: whole-day pan of the window and/or the visible-area multiplier. */
+  onGanttAxisChange?: (patch: { ganttPanDays: number; ganttZoom: number }) => void;
   onGanttRelationshipsChange?: (visible: boolean) => void;
   /** Persists one Gantt display toggle through the same layout presentation. */
   onGanttDisplayToggle?: (kind: "baseline" | "progress-line" | "data-date-line", visible: boolean) => void;
@@ -4788,7 +4877,7 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
                   <div class="cp-p6-gantt-head">
                     <h2>${escapeHtml(t.gantt)}</h2>
                   </div>
-                  ${renderGantt(displayRows, state.relationships, state.ganttScale, state.calendarMode, scale, t, state.selectedActivityId, state.showGanttRelationships, presentation, state.locale, options.dataDate ?? null, state.projectCalendar, selectedActivityIdList(state), printGroupBreak, timescaleWindow)}
+                  ${renderGantt(displayRows, state.relationships, state.ganttScale, state.calendarMode, scale, t, state.selectedActivityId, state.showGanttRelationships, presentation, state.locale, options.dataDate ?? null, state.projectCalendar, selectedActivityIdList(state), printGroupBreak, timescaleWindow, state.ganttPanDays, state.ganttZoom)}
                 </section>`}`}
               </section>`;
 
@@ -7414,6 +7503,8 @@ function renderGantt(
   selectedActivityIds?: readonly string[],
   printGroupBreak = false,
   printWindow: PageSetupTimescaleWindow | null = null,
+  ganttPanDays = 0,
+  ganttZoom = 1,
 ): string {
   if (!rows.length) {
     return `<div class="cp-gantt-placeholder" role="img" aria-label="${escapeAttribute(t.gantt)}">${escapeHtml(t.noSchedule)}</div>`;
@@ -7422,7 +7513,12 @@ function renderGantt(
   // per table row. There is no timeline to scale, so the rows keep empty tracks
   // under a neutral axis instead of being replaced by a "no schedule" claim.
   const hasTimeline = scale !== null;
-  const viewScale: GanttScale = scale ?? { startMs: 0, endMs: 1, rangeMs: 1 };
+  // Help's axis gestures enter the drawing here and nowhere else: the panned
+  // window feeds every tick, period group, bar, link and grid line below, and
+  // the multiplier only stretches the pixel width they are laid out across.
+  // Neither touches an activity date, and the printed twin is deliberately
+  // called without them so a page-setup window stays anchored to the data.
+  const viewScale: GanttScale = panGanttScale(scale, ganttPanDays) ?? { startMs: 0, endMs: 1, rangeMs: 1 };
   // CB-31 — the Timescale Start/Finish window (Help `:33650-33651`, `:33654-33658`)
   // bounds the PRINTED axis to a date range without filtering rows: when the Options
   // tab sets one, the printed board is a second pass over the same rows with the scale
@@ -7446,7 +7542,7 @@ function renderGantt(
   // cumulative row metric for bars, links, sight lines and the progress line.
   const { metrics: rowMetrics, total: rowsHeight } = ganttDisplayMetrics(rows, rowHeight, presentation.wbs.rowHeight);
   const rowCenters = rowMetrics.map((metric) => metric.center);
-  const contentWidth = GANTT_CONTENT_WIDTH[ganttScale];
+  const contentWidth = ganttContentWidthPx(ganttScale, ganttZoom);
   const activityById = new Map(activities.map((activity) => [activity.id, activity]));
   const barById = new Map(bars.map((bar) => [bar.activityId, bar]));
   const rowIndexByActivity = new Map<string, number>();
@@ -7504,7 +7600,7 @@ function renderGantt(
       renderedGroupUnits.map((unit) => [unit, createGanttPeriodGroups(viewScale, unit)]),
     );
     const axisHeight = Math.max(20, 19 + renderedGroupUnits.length * 18);
-    const groupRows = renderedGroupUnits.map((unit) => `<div class="cp-gantt-timescale-groups" data-timescale-group-unit="${unit}" style="height:18px">${
+    const groupRows = renderedGroupUnits.map((unit) => `<div class="cp-gantt-timescale-groups" data-timescale-group-unit="${unit}" data-gantt-axis-pan="${unit}" style="height:18px">${
       (groupsByUnit.get(unit) ?? []).map((group) => `<span class="cp-gantt-timescale-group" data-timescale-group="${escapeAttribute(group.date)}" title="${escapeAttribute(groupLabel(unit, group))}" style="left:${group.leftPercent}%;width:${group.widthPercent}%">${escapeHtml(groupLabel(unit, group))}</span>`).join("")
     }</div>`).join("");
     const shortMonthLabel = (date: string): string => {
@@ -7540,7 +7636,7 @@ function renderGantt(
           : fullLabel;
     return `<span class="cp-gantt-axis-tick${index === 0 ? " is-first" : tick.leftPercent > 88 ? " is-last" : ""}${compactDay ? " is-day" : ""}${compactMonth ? " is-month" : ""}" data-gantt-tick="${escapeAttribute(tick.date)}"${dayAttribute} title="${escapeAttribute(fullLabel)}" style="left:${tick.leftPercent}%">${escapeHtml(label)}</span>`;
     }).join("");
-    return `<div class="cp-gantt-axis" tabindex="-1" data-timescale-lines="${timescale.lines}" data-timescale-format="${timescale.dateFormat}" data-timescale-interval="${timescale.interval}" data-timescale-type="${timescale.type}" style="height:${axisHeight}px;--cp-timescale-height:${axisHeight}px;--cp-timescale-font-size:${timescale.fontSize}px;--cp-timescale-color:${timescale.textColor};--cp-timescale-bg:${timescale.backgroundColor}"><div class="cp-gantt-axis-track">${groupRows}<div class="cp-gantt-timescale-ticks">${tickMarkup}</div></div></div>`;
+    return `<div class="cp-gantt-axis" tabindex="-1" data-timescale-lines="${timescale.lines}" data-timescale-format="${timescale.dateFormat}" data-timescale-interval="${timescale.interval}" data-timescale-type="${timescale.type}" style="height:${axisHeight}px;--cp-timescale-height:${axisHeight}px;--cp-timescale-font-size:${timescale.fontSize}px;--cp-timescale-color:${timescale.textColor};--cp-timescale-bg:${timescale.backgroundColor}"><div class="cp-gantt-axis-track">${groupRows}<div class="cp-gantt-timescale-ticks" data-gantt-axis-stretch="true">${tickMarkup}</div></div></div>`;
   })() : `<div class="cp-gantt-axis is-unscheduled" aria-hidden="true" style="height:20px;--cp-timescale-height:20px"></div>`;
   const linkSvg = showRelationships && links.length
     ? `<svg class="cp-gantt-links" viewBox="0 0 1000 ${rowsHeight}" preserveAspectRatio="none" role="img" aria-label="${escapeAttribute(t.ganttLinks)}" style="height:${rowsHeight}px"><defs><marker id="cp-gantt-arrow" markerUnits="userSpaceOnUse" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path class="cp-gantt-arrow-head" d="M 0 0 L 6 3 L 0 6 z"></path></marker><marker id="cp-gantt-arrow-critical" markerUnits="userSpaceOnUse" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path class="cp-gantt-arrow-head is-critical" d="M 0 0 L 6 3 L 0 6 z"></path></marker></defs>${links.map((link) => `<path class="cp-gantt-link${link.critical ? " is-critical" : ""}" data-gantt-link="${escapeAttribute(link.relationshipId)}" data-link-type="${link.type}" data-link-from="${escapeAttribute(link.predecessorId)}" data-link-to="${escapeAttribute(link.successorId)}" data-link-from-x="${link.fromX}" data-link-to-x="${link.toX}" data-link-lane-x="${link.laneX}" data-link-from-y="${link.fromY}" data-link-to-y="${link.toY}" d="${escapeAttribute(link.path)}" marker-end="url(#cp-gantt-arrow${link.critical ? "-critical" : ""})" vector-effect="non-scaling-stroke"><title>${escapeHtml(`${link.type} ${link.predecessorId} → ${link.successorId}${link.lag ? ` (${ganttLagText(link.lag)}${link.lag.unit === "percent" ? "" : " " + link.lag.unit})` : ""}`)}</title></path><path class="cp-gantt-link-hit" data-gantt-link-hit="${escapeAttribute(link.relationshipId)}" d="${escapeAttribute(link.path)}" aria-hidden="true"></path>`).join("")}</svg>`
@@ -7634,7 +7730,7 @@ function renderGantt(
   const legendBottom = gantt.legend.visible && gantt.legend.position === "bottom" ? legend : "";
   const rowsMarkup = renderGanttRows(rows, barById, activityById, presentation, rowHeight, rowMetrics, selectedActivityId, t, locale, viewScale, calendarMode, selectedActivityIds ? new Set(selectedActivityIds) : null, showRelationships, formatContext, printGroupBreak);
 
-  const board = `<div class="cp-gantt-board" role="region" aria-label="${escapeAttribute(t.gantt)}" data-gantt-scale-mode="${ganttScale}" data-bar-labels="${gantt.showBarLabels}" style="--cp-gantt-row-height:${rowHeight}px;--cp-gantt-rows-height:${rowsHeight}px;--cp-gantt-content-width:${contentWidth}px;--cp-bar-label-size:${gantt.labelFontSize}px;--cp-bar-label-color:${gantt.labelColor}">${toolbar}${legendTop}<div class="cp-gantt-chart" style="--cp-gantt-rows:${rows.length}" data-gantt-rows="${rows.length}">${axis}<div class="cp-gantt-body" data-gantt-body="${rows.length}" style="height:${rowsHeight}px">${nonWorkingLayer}${gridLines || minorVertical ? `<div class="cp-gantt-grid" aria-hidden="true">${gridLines}${minorVertical}</div>` : ""}${horizontalSight.length ? `<div class="cp-gantt-sight-lines" aria-hidden="true">${horizontalSight.join("")}</div>` : ""}${rowsMarkup}${progressLine}${dataDateLine}${linkSvg}${lagBadges}</div>${legendBottom}</div></div>`;
+  const board = `<div class="cp-gantt-board" role="region" aria-label="${escapeAttribute(t.gantt)}" data-gantt-scale-mode="${ganttScale}" data-gantt-pan-days="${ganttPanDays}" data-gantt-zoom="${ganttZoom}" data-gantt-days="${hasTimeline ? (viewScale.rangeMs / GANTT_DAY_MS).toFixed(4) : "0"}" data-gantt-window-start="${escapeAttribute(hasTimeline ? new Date(viewScale.startMs).toISOString().slice(0, 10) : "")}" data-gantt-window-end="${escapeAttribute(hasTimeline ? new Date(viewScale.endMs).toISOString().slice(0, 10) : "")}" data-bar-labels="${gantt.showBarLabels}" style="--cp-gantt-row-height:${rowHeight}px;--cp-gantt-rows-height:${rowsHeight}px;--cp-gantt-content-width:${contentWidth}px;--cp-bar-label-size:${gantt.labelFontSize}px;--cp-bar-label-color:${gantt.labelColor}">${toolbar}${legendTop}<div class="cp-gantt-chart" style="--cp-gantt-rows:${rows.length}" data-gantt-rows="${rows.length}">${axis}<div class="cp-gantt-body" data-gantt-body="${rows.length}" style="height:${rowsHeight}px">${nonWorkingLayer}${gridLines || minorVertical ? `<div class="cp-gantt-grid" aria-hidden="true">${gridLines}${minorVertical}</div>` : ""}${horizontalSight.length ? `<div class="cp-gantt-sight-lines" aria-hidden="true">${horizontalSight.join("")}</div>` : ""}${rowsMarkup}${progressLine}${dataDateLine}${linkSvg}${lagBadges}</div>${legendBottom}</div></div>`;
   if (!windowedScale) return board;
   // The windowed twin recomputes every bar, tick, link and sight line against the
   // clipped scale; the copy stays out of the screen and the original out of the print.
