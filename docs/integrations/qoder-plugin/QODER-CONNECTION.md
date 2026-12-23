@@ -404,14 +404,69 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    factory never called, one composition across two `tools/list` calls, the positional-gateway path kept,
    a composition that raises retried rather than memoised (`:187`), and the module graph asserted in a
    subprocess (`:215`) because a wall clock is the one thing this repository cannot promise a runner.
-9. **The process the plugin spawns here is not the process these legs ran in.** With the shipped `cwd`
-   (the plugin cache) and no `PYTHONPATH`, `construction_pm.__path__` resolves to
-   `D:\CUBI\Documents\GitHub\consttruction-pm-platform\src\construction_pm` — a second clone on
-   `feat/qoder-oauth-pkce-identity` at `3d9bf29c7`, **482 commits behind** `origin/main` as it stood at
-   `073fad7ce`, with a dirty working tree and no `ai_action_expense_tools.py` — so it registers **34**
-   capabilities rather than the **63** every figure above counts. No number in this document describes
-   that process, and the gap is not closed from here: that clone holds the owner's uncommitted work, and
-   the repair is an install pointed at the landed tree, which is packaging rather than code. Until it is
-   repointed, `risk.*` and the expense trio stay where the map has them, and one live Qoder session
-   remains the witness this surface has never had.
+9. **The process the plugin spawns here was a stale clone; on 2026-12-23 it was repointed at landed
+   main.** With the shipped `cwd` (the plugin cache) and no `PYTHONPATH`, `construction_pm.__path__` used
+   to resolve to `D:\CUBI\Documents\GitHub\consttruction-pm-platform\src\construction_pm` — a second clone
+   on `feat/qoder-oauth-pkce-identity` at `3d9bf29c7`, **482 commits behind** `origin/main` as it stood at
+   `073fad7ce`, with a dirty working tree and no `ai_action_expense_tools.py` — so it registered **34**
+   capabilities rather than the **63** every figure above counts. That resolution came from exactly one
+   machine file: `site-packages\__editable__.construction_pm_platform-0.1.0.pth`, whose whole content is a
+   single path line. On the owner's decision that line now names a fresh detached worktree of landed main
+   (`D:\CUBI\Documents\GitHub\cubi-served-main`, sparse over `src apps shared scripts tools tests evidence
+   skills`: **2 864 files, 50.1 MB**, with `docs/` deliberately out — the surface composes 63 without it and
+   `tests/test_mcp_server_lazy_composition.py` passes **8/8** on that lean tree in 3.84 s, which is the check
+   that made the exclusion safe). The old clone was not pulled, reset, checked out or written; its own 63
+   dirty entries are **50** under `apps/web/e2e/` and **13** other `apps/web/` paths (7 modified, one
+   deleted, 5 untracked) with **zero** under `src/construction_pm`, and every present one carries an mtime
+   of `2026-12-20 19:45` or earlier — three days before this repoint — so nothing server-side of the
+   owner's is hidden by the move. Reverting is one
+   file copy back from `__editable__.construction_pm_platform-0.1.0.pth.orig-2026-12-23.bak`, kept beside
+   the original and in the probe scratch directory.
+   Measured through the declaration verbatim — [.mcp.json:4-7](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/.mcp.json#L4)
+   means `py -3 -m construction_pm.mcp_server_cli` with `cwd` the installed plugin directory, no
+   `PYTHONPATH`, and `CUBI_MCP_DB` unset, which `mcp_server_cli.py:110` turns into `:memory:`:
+   **served main before this unit landed** (`71021ac1c`) answered `initialize` at **t+44.91 s** with the
+   63-banner at the same instant — the repoint fixes the id set, not the boot; **served main after it**
+   (`a91c5c0e1`), on a first launch with no bytecode cache at all, answered `initialize` at **t+3.83 s**
+   and `ping` in the same instant with *no* banner, and printed
+   `cubi-mcp: 63 capabilities registered over an ephemeral in-memory store` only when `tools/list` was
+   refused at **t+30.89 s**; the warm repeat is **t+1.39 s** / **t+18.55 s**. The census taken on that
+   served path is **63** with the same `side_effect` split (49 none / 12 write / 2 destructive), and its
+   id list is byte-identical (`sha256` prefix `55f67dcf4b3d`) to the list the branch wrote.
+10. **What the host calls "connecting" is still not answered, and today the evidence says the host never
+    spawns the process at all.** Two `retry` calls on the managed entry after the repoint left `status: failed`
+    / `failureCategory: connectivity` / "did not finish connecting within 30000ms" word-for-word unchanged at
+    the same configuration revision (`30196347428521`); `list_tools` on that entry returns the bare string
+    `MCP_RUNTIME_NOT_READY` with zero tools; a *separate* fresh conversation reads `cubi-gateway` in its own
+    session surface as `status: disconnected`, `toolCount: 0`, `hasError: false`; and a 56-second watch of
+    `python.exe` in that conversation counted **no spawn at all, ending at zero** — while the same
+    conversation confirmed the `.pth` on disk resolves `construction_pm.mcp_server_cli` to the fresh
+    checkout. So the connector's boot is no longer the unproven part (3.83 s cold above), and the host-side
+    lifecycle is: an accepted `retry` here does not appear to re-spawn a stdio connector that a session has
+    not yet demanded. That was re-measured cleanly on this host: with the leftovers of an earlier probe
+    killed and the process list filtered on the *command line* (`Win32_Process`, `*mcp_server_cli*`) instead
+    of the image name, the baseline was **zero**, a `retry` was accepted, and **30 samples over 102 seconds**
+    found **zero** spawns — after which the entry still read the same `revision 30196347428521` failure and
+    `list_tools` still returned the bare `MCP_RUNTIME_NOT_READY`. The filter matters: the same window first
+    matched a live `python.exe -B -m construction_pm.mcp_server_cli` that proved to be an orphaned child of
+    this probe's own heredoc, minutes older than the `retry`, and an image-name watch would have read it as
+    the host having spawned the connector.
+    Two reads from the same registry put that on the host's side of the line. The managed entry's
+    `supportedActions` are `get_server` / `list_tools` / `retry` — there is no enable/disable on a
+    plugin-owned connector, so nothing on this surface forces a reload short of toggling the plugin itself.
+    And an unrelated plugin connector, `plugin:office-docx:office-docx`, sits in the identical state — same
+    `failureCategory: connectivity`, the same 30 000 ms sentence, the same three actions — while the other
+    **five** stdio entries in that list of thirteen read `ready`. Seven stdio connectors boot on this host and
+    two do not, so the wall is not stdio transport; it is these two plugin processes, and `cubi-gateway` is
+    not special.
+    One connector-side fact belongs next to that, because it will matter the moment a spawn does happen. The
+    request an MCP client waits for after `initialize` is `tools/list`, and `tools/list` is inside
+    `PROTECTED_METHODS` ([mcp_server.py:86](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server.py#L86)),
+    so an anonymous caller builds the entire surface at `:283` before being refused at `:424` — **t+30.89 s**
+    cold, nine hundred milliseconds past the host's budget, **t+18.55 s** warm. Closing that is *not* a reorder
+    inside `_dispatch`: `_resolve_connector` assigns the authenticator itself out of the bundle
+    (`mcp_server.py:169-172`), so an honest cheap anonymous refusal needs a second, smaller factory that
+    composes the identity surface alone and leaves the registry for the first authenticated request.
+    Nothing in this document moves a capability row on the strength of a probe: `risk.*` and the expense trio
+    stay `WIRED_WRITE` until a live Qoder session lists and calls them through the connector.
 
