@@ -1851,3 +1851,241 @@ test("row 94's four measured findings still belong to the sources that decide th
     throw new Error("the profile guard does not notice a driver pointed at a profile the seed does not have");
   }
 });
+
+/* ------------------------------------------------------------------ *
+ * Row 95 - the Admin Categories dialog of G57530-01 §5 (printed pp. 43-51): the
+ * ten-tab strip, the value form, Shift Up/Down and Shift Right/Left, the notebook
+ * view columns, the WBS rename that is really a preferences write, and the two
+ * deletes that p. 49 and p. 51 say must stop and ask. Walked in Chromium by
+ * `e2e/admin-categories-v26.mjs` and one layer lower by
+ * `tests/test_admin_categories_v26_wire.py`. The row's claims are of three kinds -
+ * a selector the painted grid owns, a sentence the walk waits for, and a code the
+ * route answers with - so the four guards below pin one seam of each kind plus the
+ * asymmetries the row books as findings. A drift in any of them turns the browser
+ * walk into a test of nothing, which is the failure this file exists to catch.
+ * ------------------------------------------------------------------ */
+
+const categoryWitnessPath = join(webRoot, "e2e", "admin-categories-v26.mjs");
+const categoryWitness = readFileSync(categoryWitnessPath, "utf8");
+const categoryWirePath = join(repoRoot, "tests", "test_admin_categories_v26_wire.py");
+const categoryWire = readFileSync(categoryWirePath, "utf8");
+const persistencePath = join(repoRoot, "src", "construction_pm", "administration_persistence.py");
+const persistenceSource = readFileSync(persistencePath, "utf8").replace(/\r\n/g, "\n");
+const routesPath = join(repoRoot, "src", "construction_pm", "http", "project_lifecycle_routes.py");
+const routesSource = readFileSync(routesPath, "utf8").replace(/\r\n/g, "\n");
+const shellSource = readFileSync(join(webRoot, "src", "main.ts"), "utf8");
+const transportSource = readFileSync(join(webRoot, "src", "client.ts"), "utf8");
+
+/** Every ADMIN-shaped code either instrument names inside a double-quoted string. */
+function categoryCodes(...sources) {
+  const found = new Set();
+  for (const source of sources) {
+    for (const match of source.matchAll(/"((?:INVALID_)?ADMIN[A-Z0-9_]*)"/g)) found.add(match[1]);
+  }
+  return [...found].sort();
+}
+
+test("row 95's categories witness only selects attributes the served dialog paints", () => {
+  const used = witnessAttributes(categoryWitness);
+  if (used.length < 14) throw new Error(`attribute scan looks broken: ${used.length} attributes`);
+  const dead = used.filter((item) => !deleteLiveAttrs.has(item.attr));
+  if (dead.length) {
+    throw new Error(
+      `${dead.length} categories-witness selector(s) match no data-attribute in the served tree:\n` +
+        dead.map((d) => `  e2e/admin-categories-v26.mjs:${d.line}  [data-${d.attr}]  ${d.text}`).join("\n"),
+    );
+  }
+  // Each of these is a shape a scenario reads rather than clicks. Lose one and that
+  // scenario's assertion runs against `undefined` and still passes.
+  for (const attr of ["admin-cat-tab", "admin-cat-row", "admin-cat-move", "admin-cat-edit",
+    "admin-cat-delete", "admin-cat-attr", "admin-cat-confirm", "admin-cat-count", "admin-cat-entry",
+    "admin-category-tabs", "admin-category-grid", "admin-category-empty", "admin-cat-form",
+    "admin-wbs-form", "draft-attr", "admin-notice", "admin-body", "admin-tab"]) {
+    if (!used.some((item) => item.attr === attr)) {
+      throw new Error(`the categories witness no longer names [data-${attr}], so this test would pass on nothing`);
+    }
+  }
+  // Negative control: the scan has to notice a stamp the dialog never renders.
+  const mutated = categoryWitness.replace('"[data-admin-cat-count]"', '"[data-admin-cat-tally]"');
+  if (mutated === categoryWitness) throw new Error("the count-strip mutation control no longer matches the driver");
+  const invented = witnessAttributes(mutated)
+    .some((item) => item.attr === "admin-cat-tally" && !deleteLiveAttrs.has(item.attr));
+  if (!invented) throw new Error("the attribute scan does not notice a selector the dialog has never defined");
+});
+
+test("row 95's instruments compare only codes the shipped administration services still publish", () => {
+  const corpus = [
+    persistenceSource,
+    readFileSync(join(repoRoot, "src", "construction_pm", "administration_api.py"), "utf8"),
+    readFileSync(join(repoRoot, "src", "construction_pm", "administration_application.py"), "utf8"),
+    routesSource,
+    adminPanelSource,
+  ].join("\n");
+  const codes = categoryCodes(categoryWitness, categoryWire);
+  if (codes.length < 8) throw new Error(`code scan looks broken: ${JSON.stringify(codes)}`);
+  const absent = codes.filter((code) => !corpus.includes(code));
+  if (absent.length) {
+    throw new Error(
+      `the row-95 instruments compare codes the shipped sources do not publish: ${JSON.stringify(absent)}\n` +
+        "  (checked in administration_persistence.py, administration_api.py, administration_application.py," +
+        " project_lifecycle_routes.py, workspace-administration.ts)",
+    );
+  }
+  // The refusal each half of the row turns on: the header key, the unnamed revision,
+  // the two race answers, and the four move/hierarchy refusals p. 49 leans on.
+  for (const must of ["ADMIN_IDEMPOTENCY_KEY_REQUIRED", "ADMIN_IDEMPOTENCY_KEY_REUSE",
+    "ADMIN_REQUEST_INVALID", "INVALID_ADMIN_REVISION", "ADMIN_DICTIONARY_REVISION_CONFLICT",
+    "ADMIN_DICTIONARY_NOT_FOUND", "ADMIN_DICTIONARY_NOT_HIERARCHICAL", "ADMIN_DICTIONARY_TOO_DEEP",
+    "INVALID_ADMIN_MOVE_DIRECTION", "INVALID_ADMIN_DICTIONARY_CODE"]) {
+    if (!codes.includes(must)) {
+      throw new Error(`row 95 stopped asserting ${must}, which its register text and wire legs depend on`);
+    }
+  }
+  // The codes travel to the browser inside the refusal sentence, not as an envelope
+  // field, so a panel that stopped printing them would silently drop scenario 08.
+  if (!categoryWitness.includes("waitNoticeWritten(page, \"error\", \"ADMIN_DICTIONARY_REVISION_CONFLICT\"")) {
+    throw new Error("the categories witness no longer waits for the conflict code inside the painted sentence");
+  }
+});
+
+test("the sentences and fields row 95's driver depends on are still the Categories tab's own", () => {
+  const pins = [
+    ["Category value saved.", "Category value saved"],
+    ["Value moved ${moveDirection}.", "Value moved up"],
+    ["Category value deleted.", "Category value deleted"],
+    ["children removed", "children removed"],
+    ["${say(`${label} detached`", "detached"],
+    ["Notebook columns saved.", "Notebook columns saved"],
+    ["WBS category renamed; its values keep their assignments.", "WBS category renamed"],
+    ["The value was not saved", "The value was not saved"],
+    ["deletes all its children and their assignments", "deletes all its children"],
+    ["is still in use. The value is removed from the records that use it", "still in use"],
+    ["This category has no values yet.", "no values yet"],
+    ["Values keep their identity when they are renamed", "Values keep their identity"],
+  ];
+  for (const [sentence, stem] of pins) {
+    if (!adminPanelSource.includes(sentence)) {
+      throw new Error(`the Categories tab no longer prints ${JSON.stringify(sentence)}`);
+    }
+    if (!categoryWitness.includes(stem)) {
+      throw new Error(`the categories witness no longer matches ${JSON.stringify(stem)}, so the pin is decorative`);
+    }
+  }
+  // Every control the walk types into, ticks, or reads back - each still rendered by the dialog.
+  for (const field of ["admin-cat-entry-id", "admin-cat-label", "admin-cat-search", "admin-wbs-name"]) {
+    if (!adminPanelSource.includes(`name="${field}"`)) {
+      throw new Error(`the Categories tab no longer renders a control named ${field}`);
+    }
+    if (!categoryWitness.includes(field)) {
+      throw new Error(`the categories witness stopped driving ${field}, which the pin above cannot see for it`);
+    }
+  }
+  // The locked identity field is a rendered attribute, not a rule the harness assumes.
+  if (!/name="admin-cat-entry-id"[^\n]*\$\{editing \? "readonly" : ""\}/.test(adminPanelSource)) {
+    throw new Error("the value field is no longer rendered readonly during a rename, which scenario 08 proves");
+  }
+  if (!categoryWitness.includes("entryIdReadonly")) {
+    throw new Error("the categories witness stopped reading the readonly attribute it claims to prove");
+  }
+  // The four notebook columns p. 50 names, published by the catalogue rather than assumed.
+  if (!/("attributes": \("eps", "project", "wbs", "activity"\))/.test(persistenceSource)) {
+    throw new Error("the notebook topic columns are no longer eps/project/wbs/activity");
+  }
+  if (!categoryWitness.includes('"eps,project,wbs,activity"')) {
+    throw new Error("the categories witness stopped asserting the four view columns by name");
+  }
+});
+
+test("row 95's measured findings still belong to the sources that decide them", () => {
+  const panel = adminPanelSource.replace(/\r\n/g, "\n");
+  // Finding one: the Admin, Categories command opens the window on Dictionaries while
+  // the Categories tab exists, so the operator clicks once past the menu's own name.
+  if (!/command === "admin\.categories"\s*\?\s*"dictionaries"/.test(shellSource)) {
+    throw new Error("the menu no longer selects Dictionaries, so the landing finding is stale");
+  }
+  if (!panel.includes('["categories", "Admin Categories"') || !panel.includes('["dictionaries", "Dictionaries"')) {
+    throw new Error("one of the two tabs the finding contrasts is no longer offered by the window");
+  }
+  if (!categoryWitness.includes('[data-administration-page] [data-admin-tab="categories"]')) {
+    throw new Error("the categories witness no longer makes the second click the finding describes");
+  }
+  // Finding two: the Yes step is painted from the grid the panel already holds, so the
+  // server never sees a refused delete - and no native dialog exists to answer.
+  if (!/const inUse = \(row\.referenceCount \?\? 0\) > 0 && tabFlags\?\.inUseConfirm;/.test(panel)) {
+    throw new Error("the in-use prompt is no longer decided client-side, which scenario 05 asserts");
+  }
+  if (!/const hasChildren = row\.childCount > 0 && tabFlags\?\.cascadeDelete;/.test(panel)) {
+    throw new Error("the children prompt is no longer decided client-side, which scenario 04 asserts");
+  }
+  if (!categoryWitness.includes("Page.javascriptDialogOpening") || !categoryWitness.includes('await page.cdp.send("Page.enable", {})')) {
+    throw new Error("the categories witness stopped listening for the modal pp. 44-51 promise seven times");
+  }
+  if (!categoryWitness.includes("assert(dialogs.length === 0")) {
+    throw new Error("the categories witness no longer reads the dialog capture the missing-Yes finding needs");
+  }
+  // Finding three: a rename re-sends the whole entry because the server rebuilds the row,
+  // so a label edit carries the hierarchy and the view columns with it.
+  if (!/parent_entry_id: input\.parentEntryId \?\? null,/.test(panel)) {
+    throw new Error("the rename no longer resends the parent, which scenario 08 reads off the wire");
+  }
+  // Finding four: the create's idempotency key is a header the client mints per submit,
+  // while the refusal lives in the persistence layer that reads it.
+  if (!/`cat-\$\{Date\.now\(\)\.toString\(36\)\}/.test(panel)) {
+    throw new Error("the Categories form no longer mints a per-submit key, so scenario 02's claim is stale");
+  }
+  if (!transportSource.includes('"Idempotency-Key": idempotencyKey')) {
+    throw new Error("the transport no longer publishes the minted key as a header");
+  }
+  if (!persistenceSource.includes("ADMIN_IDEMPOTENCY_KEY_REQUIRED")) {
+    throw new Error("the store stopped demanding the header the panel sends, so the wire leg proves nothing");
+  }
+  // The seam every count in the row is read off: a wire capture that excludes the
+  // harness's own tagged probes. Without both halves, "the dialog issued one write" is vacuous.
+  if (!categoryWitness.includes("netWrites.push")) {
+    throw new Error("the categories witness no longer counts writes off the wire");
+  }
+  if (!categoryWitness.includes('"x-cubi-witness"')) {
+    throw new Error("the categories witness no longer tags its own probes, so its write counts include the harness");
+  }
+  if (!categoryWitness.includes("return netWrites.slice(since).filter")) {
+    throw new Error("wroteTo no longer reads the wire capture, which every verb claim in row 95 depends on");
+  }
+  // The ten tabs are the row's headline count, so the strip order is pinned against the
+  // catalogue that publishes it rather than kept as a copy the walk can drift from.
+  const declared = /const TAB_CODES = \[([\s\S]*?)\];/.exec(categoryWitness);
+  if (!declared) throw new Error("the categories witness no longer declares TAB_CODES");
+  const claimed = [...declared[1].matchAll(/"([a-z_]+)"/g)].map((match) => match[1]);
+  const published = [...persistenceSource
+    .slice(persistenceSource.indexOf("ADMIN_CATEGORY_TABS"), persistenceSource.indexOf("CATEGORY_TAB_CODES"))
+    .matchAll(/^ {8}"code": "([a-z_]+)",$/gm)].map((match) => match[1]);
+  if (published.length !== 10) throw new Error(`the catalogue publishes ${published.length} category tabs: ${published.join(",")}`);
+  if (claimed.join(",") !== published.join(",")) {
+    throw new Error(`the witness strip order differs from ADMIN_CATEGORY_TABS:\n  witness   ${claimed.join(",")}\n  published ${published.join(",")}`);
+  }
+  // The project both instruments write to, and the WBS default p. 45 names as the example.
+  for (const source of [categoryWitness, categoryWire]) {
+    if (!source.includes("preview-rps-01")) {
+      throw new Error("a row-95 instrument no longer points at the sealed preview project");
+    }
+  }
+  if (!categoryWitness.includes('const WBS_DEFAULT = "Project Phase"')) {
+    throw new Error("the categories witness stopped using p. 45's own example name for the WBS category");
+  }
+  if (!/WBS_CATEGORY_DEFAULT_NAME = "Project Phase"/.test(panel)) {
+    throw new Error("the panel no longer defaults the WBS category to the name p. 45 gives as the example");
+  }
+  // The depth cap both halves cite is published by the store, not measured off a guess.
+  if (!/MAX_CATEGORY_DEPTH = 8/.test(persistenceSource)) {
+    throw new Error("MAX_CATEGORY_DEPTH is no longer eight, which the wire leg's chain asserts");
+  }
+  if (!categoryWire.includes("MAX_CATEGORY_DEPTH")) {
+    throw new Error("the wire witness stopped importing the depth cap it claims to reach");
+  }
+  // Negative control: a driver pointed at a tab the catalogue never had must fail here, not in CI.
+  const drifted = categoryWitness.replace('"cost_category"', '"cost_group"');
+  if (drifted === categoryWitness) throw new Error("the tab-order mutation control no longer matches the driver");
+  const driftedCodes = [.../const TAB_CODES = \[([\s\S]*?)\];/.exec(drifted)[1].matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
+  if (driftedCodes.join(",") === published.join(",")) {
+    throw new Error("the tab-order scan does not notice a strip the catalogue never publishes");
+  }
+});

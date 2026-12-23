@@ -886,7 +886,7 @@ class AdministrationAPI:
         search: str | None = None,
     ) -> dict[str, Any]:
         try:
-            return {
+            reply = {
                 "contract_version": ADMIN_API_VERSION,
                 **self.service.dictionary_grid(
                     tenant_id=tenant_id,
@@ -896,6 +896,21 @@ class AdministrationAPI:
                     search=search,
                 ),
             }
+            # Every administration row on this wire names the contract it answers, because the client
+            # reads a grid row with the same entry parser as a single-entry reply and refuses one that
+            # does not (workspace-administration.ts:1123-1125, 1618-1637). The service builds the grid's
+            # rows from the store's own dump, so the stamp belongs to this layer, beside _entry_dto
+            # (:289) and the move reply (:919-931). Without it the Categories tab parses its reply,
+            # throws INVALID_ADMIN_CATEGORY_GRID, and paints "Admin Categories are not available" for
+            # any category that holds a value - which row 95 measured on the served preview rather than
+            # inferred. A reply that carries no list of rows is left exactly as it arrived.
+            if isinstance(reply.get("rows"), list):
+                reply["rows"] = [
+                    {"contract_version": ADMIN_API_VERSION, **row}
+                    for row in reply["rows"]
+                    if isinstance(row, dict)
+                ]
+            return reply
         except Exception as exc:
             return self.service.error_dto(exc)
 
