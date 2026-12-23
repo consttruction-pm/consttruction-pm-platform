@@ -11451,7 +11451,7 @@ tagged `X-CUBI-Witness: row95` and filtered out), and each read and write carrie
 "the reload that follows this write" is a different question from "any reload new since the last read" — the
 first is a fact about the application, the second is a race. The finished artifact publishes the capture at
 the point the walk ends: 20 of its 22 recorded writes are the panel's own (nine POST adds, two POST moves,
-four DELETEs, three PATCHes, two preferences PUTs) against 179 reads, 35 of them on the two administration
+four DELETEs, three PATCHes, two preferences PUTs) against 176 reads, 35 of them on the two administration
 routes this row reasons about. `tests/test_admin_categories_v26_wire.py` (631 lines, 16 legs) drives the
 same routes one layer lower against `open_preview_runtime`, each leg on its own throwaway database. This row
 is not test-only on the instrument side: the walk found two seams where the served page and the served reply
@@ -11500,10 +11500,10 @@ both belong to the categories wire: `src/construction_pm/administration_api.py` 
 reply carries. Nothing in `apps/web/src` moves — the client was already asking for both facts.
 
 **What the served dialog read.** Locally 9 pass / 0 fail in Chromium against a preview booted on a free
-port, captured 2026-12-23T10:46:09.388Z and finished 10:47:40.337Z, with `gitHead` and
-`testedCodeSha` both ``badf3d2a0`` - the tree the walk ran on, main `c6f1509c4` merged under
-this row's two `src/` fixes. The tree one merge earlier read the same 9 pass / 0, at capturedAt
-10:08:59.046Z and finishedAt 10:10:17.366Z. 01: the command
+port, captured 2026-12-23T22:32:35.526Z and finished 22:33:58.672Z, with `gitHead` and `testedCodeSha`
+both ``d0953e46c`` - the tree the row ships on, six merges of main beneath it and this row's two `src/`
+fixes beneath those. The two earlier trees read the same 9 pass / 0, at capturedAt 10:46:09.388Z on
+``badf3d2a0`` and 10:08:59.046Z on ``9d15e86dc``. 01: the command
 paints the strip the ten codes §5 names — `baseline_type` through
 `issue_type` — with `baseline_type` selected and a count strip of "0 values", and the WBS tab titled
 "Project Phase" from the preference rather than a fixed label; where the window actually lands is measured,
@@ -11550,9 +11550,10 @@ the six touched tabs reading back clean, and the project audit trail closing on 
 
 **What the composition read.** All sixteen legs run over WSGI against `open_preview_runtime`, one throwaway
 database each. Re-run beside the ten handler legs `tests/test_admin_categories_v26.py` already carried, the
-pair answers 26 passed in 312.16 s on ``badf3d2a0`` - beneath this row's own docs commits, so these legs
-drive the composition main publishes; the same pair on the CI-certified ``9d15e86dc`` answered 26
-passed in 262.05 s. The tabs answer carries every flag the dialog switches on, and the
+pair answers 26 passed in 319.54 s on ``d0953e46c`` - the tree the row ships on, so these legs drive
+the composition main publishes. The two earlier trees read the same 26 passed, in 312.16 s on
+``badf3d2a0`` and in 262.05 s on the CI-certified ``9d15e86dc``. The tabs answer carries every flag the
+dialog switches on, and the
 grid answer names the keys the row parser reads — including the per-row `contract_version` that finding one
 spends itself on, and the `has_references` that finding two does. Idempotency is witnessed in both
 directions: the header replays the first write byte for byte at the same revision, and one key cannot carry
@@ -11584,7 +11585,8 @@ copies as CRLF. And the merged ledger conflict had to be resolved line-wise, bec
 markers themselves the census read as rows, not the endings: the census at
 `tests/test_e2e_harness_register_census.py:340` decodes the register's working-copy bytes and replaces
 `\r\n` with `\n` before it splits, so endings cannot shift a column. The census and boot-contract pair
-answers 31 passed here, where the tree first merged answered 3 failed.
+answers 35 passed on the sixth merged tree, four more units than the 31 it answered before line 3's
+#2769 grew the census, where the tree first merged answered 3 failed.
 
 **CI witness.** Dispatches of `.github/workflows/line5-browser-witness.yml` score this row, with
 `harness=admin-categories-v26.mjs`, the workflow read from `main` and the tested commit passed as the
@@ -11608,13 +11610,16 @@ walk reports `movedRevision 2 / displacedRevision 2`. `51297910837` ( `7b0e08ccd
 `3e60a71ae`) then went GREEN on the arrival-order settling and the report fixes, and `51303107378` (
 `a1f40565d`) went GREEN across the first merge of main, so the ordering work and the merged composition
 are certified under runner timing and not only on this workstation. The gap between the certified head and
-the head this row ships on sits past four merges of main - `32d57dcb7`, `0aa8d2feb`, `9d3ae3c4d` and
-`c6f1509c4`, line 5's keyboard-matrix generator and line 2's ACT-009 read-back - merged over this
-row's own register and ledger commits. They add `.github/workflows/line5-key-matrix-repro.yml` and
-rewrite `tests/test_key_matrix_check.py`, and move nothing under `src/` or `apps/web/`, so the three
-instrument blobs are the same at both heads: `231303560` on the harness, `0b5fd0c33` on the Python
-witness, `4f17ec9e6` on the selector guards, and the certificate travels with those bytes rather
-than with the commit. One detail rows 92-94 left
+the head this row ships on sits past six merges of main, which carry nine of its commits - among them
+`32d57dcb7`, `0aa8d2feb`, `9d3ae3c4d`, `c6f1509c4`, `22856a08f`, `c1567958c`, `855ed2fdd` and
+`2e843876b` - merged over this row's own register and ledger commits. Line 5's keyboard-matrix generator
+adds `.github/workflows/line5-key-matrix-repro.yml` and rewrites `tests/test_key_matrix_check.py`,
+line 3's HS-013 grows `tests/test_e2e_harness_register_census.py` by 272 lines with four new units, and
+the assistant's connector discovery moves `src/construction_pm/deployment/production_web.py` - inside
+the composition these legs boot, so the witnesses ran again on ``d0953e46c`` rather than being carried:
+9 pass / 0 in Chromium, 26 passed in the pair below, with the instrument blobs unchanged at `231303560`,
+`0b5fd0c33` and `4f17ec9e6`, so the certificate still travels with the bytes and not the commit. One
+detail rows 92-94 left
 holds again: the `harness` input must carry the `.mjs` extension, because the plan step tests the file
 with `git cat-file -e "${TARGET}:apps/web/e2e/${n}"`.
 
