@@ -247,6 +247,10 @@ const HARNESS = [
   // HS-013: converted onto the shared boot in the same shape as the trio above, so its row is scored from the
   // downloaded CI artifact rather than typed.
   "remote-exchange-v26",
+  "activity-udf-values-v26",
+  "external-applications-v26",
+  "formula-columns-v26",
+
   // CB-66 (line 5, ENG-KEY-K037): the Replace witness CB-65b left out of the array above. Five dispatched runs died
   // before one lived - `WAIT_TIMEOUT: first load document` twice, then a row searched for inside a closed Edit
   // popup, then a fixed 900 ms sleep the runner lost - and the served runs behind them found the product defect:

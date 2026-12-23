@@ -104,6 +104,10 @@ CI_CERTIFIABLE = [
     # row only stays an evidence claim while the harness keeps owning its boot and stamping the field the
     # verdict step reads, so it belongs under the four rules above; violations() measures empty for it here.
     "activity-wbs-band-v26",
+    "activity-udf-values-v26",
+    "external-applications-v26",
+    "formula-columns-v26",
+
     # CB-66: `edit-replace-v26` is here because it is the harness these four rules could not save. It imported the
     # shared boot, stamped its report and copied it to the judged directory, so `violations()` measured empty - and
     # it still witnessed nothing, because its first act was a navigation to the guarded `/app` route, which the

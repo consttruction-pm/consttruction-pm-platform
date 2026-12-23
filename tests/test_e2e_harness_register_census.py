@@ -103,18 +103,25 @@ HARNESS_SUFFIX = "-v26.mjs"
 # `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs` rather than a rule written inside this script.
 # Three came back GREEN and left the pin with their rows (runs 51086174054, 51086922477, 51087613295), leaving
 # Measured on `5302fffe8` this pin held seventeen names, none of which stayed for the reason "untested". HS-005b,
-# HS-007, HS-008, HS-009, HS-011, HS-012 and HS-013 have spent twelve of them between them, # HS-012 and HS-013 have spent twelve of them between them, and the four below
-# remain.
-#   * `edit-replace-v26` - left this pin in CB-66, which is the unit the reading above booked. Two further
-#     dispatches failed under it (run 51301455792 at the same `WAIT_TIMEOUT: first load document`, run 51307016330
-#     at `ASSERTION_FAILED: the Edit > Replace menu row is missing or disabled`), and the served run behind them
-#     found a product defect: the shipped dialog posted the find/replace pair in a sibling key where
-#     `src/construction_pm/global_change_api.py:532-534` validates it as `value`, so every Replace preview answered
-#     400. CB-66 repaired the boot order, the popup, the unpinned boot locale, the invented needle and a
-#     fixed-sleep race, put the pair on `value` (`4a37680e4`), and was witnessed in CI on the head it carried - run
-#     51322411837 on `e6338947e`, 8 scenarios / 8 pass / 0 fail, 0 apiFailures, 0 unclaimed noise - with that
-#     artifact committed at `docs/workspace/evidence/edit-replace-v26-ci-51322411837/` and the register row scored
-#     from it by `scenario-register-row-sync.mjs`;
+# HS-007, HS-008, HS-009, HS-011, HS-012, HS-013 and HS-014 have spent fifteen of them between them; CB-66 spent
+# the sixteenth on `edit-replace-v26`, which leaves the one below.
+#   * `edit-replace-v26` - HS-006 re-ran it on `6d67e483a` (run 51170493961, job `witness (edit-replace-v26.mjs)`).
+#     WB-02 (#2727) is an ancestor of that head and it did retire the flake: the retained artifact went from 978 B
+#     of logs to 2312 B carrying `apps/web/e2e/artifacts/edit-replace-v26/report.json`, where the older run could
+#     only print `VERDICT refused reason=no_evidence_json`. What the report says is that Chrome came up and the
+#     document never did: `WAIT_TIMEOUT: first load document` at `preview-e2e.mjs:2160` through `Page.navigate`
+#     from `edit-replace-v26.mjs:348` - 1 recorded leg (the teardown), 0 pass, 1 exception, out of the 8 the file
+#     declares. The cause was this harness's own boot order rather than a fixture question, and CB-66 is the unit
+#     that spent it: two further dispatches failed under the same reading (run 51301455792 at
+#     `WAIT_TIMEOUT: first load document`, run 51307016330 at `ASSERTION_FAILED: the Edit > Replace menu row is
+#     missing or disabled`), and the served run behind them found the product defect - the shipped dialog posted the
+#     find/replace pair in a sibling key where `src/construction_pm/global_change_api.py:532-534` validates it as
+#     `value`, so every Replace preview answered 400. CB-66 repaired the boot order, the popup, the unpinned boot
+#     locale, the invented needle and a fixed-sleep race, put the pair on `value` (`4a37680e4`), and was witnessed
+#     in CI on the head it carried - run 51322411837 on `e6338947e`, 8 scenarios / 8 pass / 0 fail, 0 apiFailures,
+#     0 unclaimed noise - with that artifact committed at
+#     `docs/workspace/evidence/edit-replace-v26-ci-51322411837/` and the register row scored from it by
+#     `scenario-register-row-sync.mjs`;
 #   * `page-setup-v26` - same head, run 51171149475: 13 legs, 12 pass, 1 fail, and the failure is
 #     `ASSERTION_FAILED: cb30-header-all-pages: the printed document has 1 sheet(s); fewer than 2 cannot
 #     distinguish a repeated band from a single one`, raised in `printSheets` at `page-setup-v26.mjs:880` from the
@@ -166,6 +173,18 @@ HARNESS_SUFFIX = "-v26.mjs"
 #     reading the line would sail through a failing one. Both numbers now come from one counter that each
 #     falsification increments through a shared helper, with a floor of eight so a lost falsification fails, and the
 #     agreement between message and exit code is pinned behaviourally below.
+#   * `activity-udf-values-v26`, `external-applications-v26`, `formula-columns-v26` - left this pin in HS-014: the
+#     three shared one shape and two leaks. Each resolved `|| "http://127.0.0.1:<port>"`, polled `/preview/health` as
+#     the first statement of `main()`, built its `report` literal inside main, and ended in a module-level
+#     `main().catch` that exited without a stamped artifact. Each also hard-codes a default `CUBI_EVIDENCE_DATE` that
+#     matches a directory committed to this repository - `activity-udf-values-v26-2026-11-12` (7 tracked files),
+#     `line3-tools003-external-applications-2026-12-15` (103), `formula-columns-v26-2026-11-13` (12) - and writes both
+#     its frames and its JSON into it, so an unconverted witness run overwrites the evidence its own row cites. The
+#     conversion hoists `report` to module scope, moves the serialisation into a `witnessRun()` wrapper (the only
+#     shape that covers a throw before main's `try` without re-indenting 300-500 walked lines), and puts
+#     `writesCommittedEvidence` on the mkdir, the frame copy and the committed JSON copy - four occurrences each, the
+#     count the test below pins. Re-measured on the converted head: 137 `*-v26.mjs`, 116 importing
+#     `./witness-boot.mjs`, 22 calling `startManagedRuntime`, and 2 doing neither - the two pinned below.
 #   * `report-organizations-v26`, `report-wizard-v26` - left this pin in HS-011: both were converted onto
 #     `witness-boot.mjs`, both were then witnessed on CI (wizard 51260815813 on `9db9492b8`, 9/0; organizations
 #     51265905565 on `2d74d8eb6`, 13/0), and their rows are scored from those artifacts by
@@ -284,9 +303,6 @@ UNWITNESSABLE_BASELINE = [
 # unit ships the trio booted and scores print-letters red rather than quietly rewriting what its row will claim.
 UNBOOTABLE_BASELINE = [
     "account-password-v26",
-    "activity-udf-values-v26",
-    "external-applications-v26",
-    "formula-columns-v26",
     "schedule-population-v26",
 ]
 
@@ -1227,4 +1243,111 @@ def test_hs013_sync_control_guard_breaks_on_the_drift_it_describes() -> None:
         assert len(verdicts) == expected, (
             "%s was meant to leave %d falsification verdicts on stdout and printed %d, so it no longer isolates the"
             " claim it makes: %s" % (label, expected, len(verdicts), " | ".join(verdicts))
+        )
+
+
+# --- HS-014: the trio that shared a shape, two evidence leaks, and one stale VERIFIED claim -------------
+#
+# All three files resolved a literal localhost preview address, polled `/preview/health` as the first statement of
+# `main()` (so nothing had booted anything), built their `report` literal *inside* main, and finished with a
+# module-level `main().catch` that wrote stderr and exited without a verdict. Worse than HS-013's case: each pins a
+# default `CUBI_EVIDENCE_DATE` naming a directory that is committed to this repository, and each writes its frames
+# and its JSON into it - an unconverted CI witness would have overwritten the archived evidence its own register row
+# cites (7, 103 and 12 tracked files respectively). `writesCommittedEvidence` now gates the mkdir, the frame copy and
+# the committed JSON copy in every one of them.
+HS014_CONVERTED = ("activity-udf-values-v26", "external-applications-v26", "formula-columns-v26")
+_HS014_RELEASE = "if (witness?.stop) await witness.stop();"
+_HS014_STAMP = "stampWitnessReport(report, scenarios);"
+_HS014_WRITE = "writeArtifacts();"
+
+
+def _hs014_window(source: str) -> str:
+    """The wrapper's own teardown: everything from the file's last `} finally {`."""
+    return source[source.rindex("} finally {") :]
+
+
+def test_hs014_trio_boots_before_the_health_check_and_gates_the_committed_copy() -> None:
+    for name in HS014_CONVERTED:
+        source = _hs011_source(name)
+        assert _BOOT_IMPORT.search(source), name + ": the shared boot import this unit added is gone"
+        defaults = [ln for ln in source.splitlines() if "baseUrl = process.env.CUBI_PREVIEW_URL" in ln]
+        assert defaults and not any("http" in ln for ln in defaults), (
+            name + ": the preview target carries a default address again, which is the line that made a CI run poll"
+            " a port nothing was listening on"
+        )
+        assert "let witness = null;" in source, name + ": the witness handle the teardown releases is gone"
+        assert source.count("writesCommittedEvidence") == 4, (
+            name + ": the gate that keeps a CI walk out of the dated committed evidence directory is no longer the"
+            " declaration, the mkdir, the frame copy and the JSON copy this unit shipped"
+        )
+        assert source.count("join(evidenceDir") == 2, (
+            name + ": the harness reaches into the committed evidence directory %d times, and the gate above cannot"
+            " cover a writer this test never counted" % source.count("join(evidenceDir")
+        )
+        assert "if (writesCommittedEvidence) mkdirSync(evidenceDir, { recursive: true });" in source, (
+            name + ": the mkdir is unguarded again, so a CI run recreates a dated directory it must not touch"
+        )
+        assert "process.exit(" not in source, (
+            name + ": a hard exit came back, and it can cut the teardown that stamps the artifact"
+        )
+        boot = source.index("witness = await ensurePreview(baseUrl, log);")
+        health = source.index("const health = await waitForHttp(")
+        assert boot < health, name + ": the health poll runs before anything boots a preview"
+        assert "baseUrl = witness.baseUrl;" in source, name + ": the walk still reads its own literal target"
+        assert "let report = null;" in source, (
+            name + ": the report left module scope, so the wrapper cannot serialise the run that threw before main's"
+            " try - which is the whole reason this unit is a wrapper and not an indent"
+        )
+        assert "  report = {" in source, name + ": the report literal is declared again instead of assigned"
+        window = _hs014_window(source)
+        for token in (_HS014_RELEASE, _HS014_STAMP, _HS014_WRITE):
+            assert window.count(token) == 1, "%s: %r is not the single call the teardown makes" % (name, token)
+        assert window.index(_HS014_RELEASE) < window.index(_HS014_STAMP) < window.index(_HS014_WRITE), (
+            name + ": the teardown serialises before it releases, or stamps after it writes"
+        )
+
+
+def test_hs014_trio_teardown_order_breaks_on_the_mutation_it_describes() -> None:
+    """Each order claim above has to be able to flip, and the committed-copy gate has to be load-bearing.
+
+    The third mutant is HS-013's lesson: delete the gate on the JSON copy and the harness becomes something the
+    verdict step can no longer certify without repainting dated evidence, so the unit proves the count it pins by
+    breaking it once per file.
+    """
+    for name in HS014_CONVERTED:
+        source = _hs011_source(name)
+        cut = source.rindex("} finally {")
+        head, teardown = source[:cut], source[cut:]
+        release_line = "    " + _HS014_RELEASE + chr(10)
+        stamp_line = "      " + _HS014_STAMP + chr(10)
+        for label, line in (("release", release_line), ("stamp", stamp_line)):
+            assert line in teardown, "%s: the teardown shape moved away from the assertions above (%s)" % (label, name)
+        clean = _hs014_window(source)
+        assert (
+            clean.index(_HS014_RELEASE) < clean.index(_HS014_STAMP) < clean.index(_HS014_WRITE)
+        ), name + ": the unmutated teardown already breaks the order, so this is not the shape HS-014 shipped"
+        for label, mutated, pair in (
+            ("release", teardown.replace(release_line, "", 1) + release_line, (_HS014_RELEASE, _HS014_STAMP)),
+            ("stamp", teardown.replace(stamp_line, "", 1) + stamp_line, (_HS014_STAMP, _HS014_WRITE)),
+        ):
+            window = _hs014_window(head + mutated)
+            for token in pair:
+                assert window.count(token) == 1, "%s: the %s mutation duplicated %r" % (name, label, token)
+            assert window.index(pair[0]) > window.index(pair[1]), (
+                "moving the %s line in %s did not break exactly the order the gate asserts about it, so that"
+                " assertion is vacuous on this tree" % (label, name)
+            )
+        ungated = source.replace(
+            "  if (writesCommittedEvidence) {\n    writeFileSync(join(evidenceDir",
+            "  {\n    writeFileSync(join(evidenceDir",
+            1,
+        )
+        assert ungated != source, name + ": the committed JSON copy is not behind the gate this test counts"
+        assert ungated.count("writesCommittedEvidence") == 3, (
+            name + ": removing the gate did not leave three uses, so the count above is not the one that keeps a CI"
+            " witness out of dated evidence"
+        )
+        assert unbootable([(name, ungated)]) == [], (
+            name + ": dropping the committed-copy gate also made the harness unbootable, so the count above is"
+            " entangled with the boot claim instead of standing on its own"
         )
