@@ -2687,8 +2687,10 @@ machine file carrying them.
   575.8 of the tree's 637.9 compressed MB and D was already under the 15 GB floor at 14.2; the census
   composing **63** on that lean tree — and `tests/test_mcp_server_lazy_composition.py` passing **8/8** in it,
   3.84 s — is what proved the exclusion safe. `HEAD` and the branch of the old
-  clone are unchanged (`3d9bf29c7` on `feat/qoder-oauth-pkce-identity`), and its 63 dirty entries are all
-  `apps/web/e2e/*.mjs` with zero under `src/construction_pm`, so no server-side work of the owner's moved
+  clone are unchanged (`3d9bf29c7` on `feat/qoder-oauth-pkce-identity`), and its 63 dirty entries are **50**
+  under `apps/web/e2e/` plus **13** other `apps/web/` paths — 7 modified, one deleted, 5 untracked — with
+  zero under `src/construction_pm` and every present one last written `2026-12-20 19:45` or earlier, three
+  days before this repoint, so no server-side work of the owner's moved
   out of the served path.
 - Measured with `served_probe.py` (probe scratch), which launches the connector the way
   [.mcp.json:4-7](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/.mcp.json#L4)

@@ -416,8 +416,10 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    skills`: **2 864 files, 50.1 MB**, with `docs/` deliberately out — the surface composes 63 without it and
    `tests/test_mcp_server_lazy_composition.py` passes **8/8** on that lean tree in 3.84 s, which is the check
    that made the exclusion safe). The old clone was not pulled, reset, checked out or written; its own 63
-   dirty entries are all `apps/web/e2e/*.mjs` with **zero** under
-   `src/construction_pm`, so nothing server-side of the owner's is hidden by the move. Reverting is one
+   dirty entries are **50** under `apps/web/e2e/` and **13** other `apps/web/` paths (7 modified, one
+   deleted, 5 untracked) with **zero** under `src/construction_pm`, and every present one carries an mtime
+   of `2026-12-20 19:45` or earlier — three days before this repoint — so nothing server-side of the
+   owner's is hidden by the move. Reverting is one
    file copy back from `__editable__.construction_pm_platform-0.1.0.pth.orig-2026-12-23.bak`, kept beside
    the original and in the probe scratch directory.
    Measured through the declaration verbatim — [.mcp.json:4-7](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/.mcp.json#L4)
