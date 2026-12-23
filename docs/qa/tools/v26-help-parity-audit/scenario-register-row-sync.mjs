@@ -246,6 +246,9 @@ const HARNESS = [
   // HS-013: converted onto the shared boot in the same shape as the trio above, so its row is scored from the
   // downloaded CI artifact rather than typed.
   "remote-exchange-v26",
+  "activity-udf-values-v26",
+  "external-applications-v26",
+  "formula-columns-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 
