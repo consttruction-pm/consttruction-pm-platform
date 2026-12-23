@@ -1953,8 +1953,8 @@ project's row from the organization's tab, silently and with a 200.
 `test_the_dialog_dispatches_its_two_preferences_forms_by_two_distinct_markers` pins that
 dispatch in source rather than in painted HTML, because the fake host answers `matches` from the
 selector the leg hands it instead of from the markup. Two plants measure the claim on the tree this row
-is booked, once at the walked head (`plants_run26.log`) and once at the head this booking lands on
-(`plants_run30.log`, both in the evidence bundle): the application form borrowing the project marker reddens two of the
+is booked, once at the head the first walk served (`plants_run26.log`) and once at the head this
+booking books (`plants_run32.log`, both in the evidence bundle): the application form borrowing the project marker reddens two of the
 five legs that compare the two forms — the paint leg and the viewer leg — and dropping the `app-` prefix
 reddens the one of two that drafts by name.
 
@@ -2010,15 +2010,15 @@ is the part worth keeping.
    unit's own: HS-009 found the same shape on the Industry tab and landed a carrier in #2748 while
    this unit was in review, and because `preserveAdminTabAcrossRender` (:2556) re-answers the
    question on every repaint instead of spending a one-shot hand-off, this unit's duplicate read
-   was deleted in favour of it (`4c7481937`). What is still ADM-004n's at that seam is what makes
+   was deleted in favour of it (`fb264fcfc`). What is still ADM-004n's at that seam is what makes
    the carrier able to answer for this tab at all — `ADMIN_TAB_KEYS` (:873) learning
    `application-preferences`, without which the carrier refuses it — and the window node's mirror
    (`workspace-administration.ts:7471`), which stays because a served sampler can read a DOM fact
    and cannot read a module's memory. The census leg (`the repaint that rebuilds the window
    recaptures the tab it is about to lose`) therefore pins the seam instead of an implementation:
    every repaint must ask the carrier before it renders, the carrier must stay gated on the key
-   set, and the mirror must stay ahead of the loading branch. `plants_run26.log` measures that on
-   the rebased tree: P1 deletes the key and reddens the tab census
+   set, and the mirror must stay ahead of the loading branch. `plants_run32.log` measures that on
+   the head this booking books: P1 deletes the key and reddens the tab census
    (`every tab the dialog paints is one the shell can carry across a rebuild`), P8 deletes the ask
    and P9 the mirror, and each of the two on its own reddens the seam census — and P8's reddening is
    the check that the seam is measured rather than assumed, because deleting the ask leaves this
@@ -2039,16 +2039,16 @@ carried tab that run 18 proved was dropped; the harness now observes added nodes
 MutationObserver and marks `host:` and `body:` paints separately, which is also what showed the tab
 is only knowable on the window node during the loading gap. That observer then lied by omission: its
 mark list collapses consecutive identical values, so run 26 recorded one body mark where run 28
-recorded three, and a save that remounted the window twice was indistinguishable from one that never
-remounted it. The tally `paintedPaints` is what separates them — run 28 saw six tab-carrying nodes
-and recorded three marks — and the leg asserts the tally against the length of the sequence it
+recorded three and the booked run 30 records one again, and a save that remounted the window twice was indistinguishable from one that never
+remounted it. The tally `paintedPaints` is what separates them — the booked run 30 tallied two tab-carrying
+paints and collapsed them into one mark, where run 28 tallied six into three — and the leg asserts the tally against the length of the sequence it
 collapses. The third lesson is the sampler's own timing: run 25 reddened scenario 02 at the read
 taken straight after a save (`app=false project=false`, five samples after the settle loop had
 confirmed the form), because the second of the two background reads above can resolve after that
 quiet, when the window is in its loading branch (`workspace-administration.ts:7472`) and no
 `[data-admin-body]` exists. Post-interaction reads now wait for *either* form before taking the same
 `paintedState`, and a read that had to wait is counted in the report as `paintGapReads` rather than
-slept over: runs 26 and 27 each needed it once, the booked run 28 not at all. Ordering is a
+slept over: runs 26 and 27 each needed it once and the booked run 30 needed it once too. Ordering is a
 measurement too: arriving on the organization's tab
 reads its row (workspace-administration.ts:7548, :5246), so a conflict scenario that writes out of
 band *before* opening the tab produces a clean save instead of a 409 — run 20 found that by
