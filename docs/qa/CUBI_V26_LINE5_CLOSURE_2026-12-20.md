@@ -871,6 +871,83 @@ deleting the two outcome branches and the `NO_HARNESS_REQUESTED` mislabel return
 shows the fix load-bearing rather than decorative. Locally: 17 passed for this file, and the witness-adjacent
 contracts stay green with it.
 
+WB-03b landed the same clean shape, and its proof is measured on the landed history: squash `0e17d180f` has the single
+parent `e91a22e3d`, `git merge-tree --write-tree e91a22e3d a264c454f` returns `c067045beab833f96cf31c7f950878a89e267a7a`
+which is exactly the tree that commit carries, and the landed diff against that parent is the three paths the branch
+shipped - `line5-browser-witness.yml`, this file, `test_witness_plan_refusal_contract.py` - all three blob-identical to
+the certified head `a264c454f`. Three of three, nothing of another line rode in, and the remote branch is gone. That
+matters for the next witness dispatch: the workflow main now runs is the five-branch verdict step, so a refusal cannot
+arrive here wearing a skip's words.
+
+## CB-64 (2026-12-23): the View menu's Toolbars rows read and write the rail document
+
+Chapter 2 shows the user a flyout. "To show or hide a toolbar: 1. Right-click in the toolbar area, or choose View,
+then Toolbars. 2. Point to Toolbars. 3. Select the toolbar you want to show or hide. A checkmark next to the toolbar
+name indicates that it is currently displayed. After selecting the toolbar you want to show or hide, the menu closes"
+(`docs/reference/help/engineering-v26/pages.txt:2341-2345`), and "To show or hide multiple toolbars: Choose View,
+Toolbars, Customize" with a checkbox per toolbar and a Close button (:2347-2351), plus the reset entrance at :2296.
+The row that grades those procedures (`help-topic-verdicts.tsv` row 180, 'Show or hide toolbars') had been left MATCH
+on a stated exception: CUBI put the toggles directly in the View menu as `Toolbar: <name>` rows instead of a flyout.
+That exception was not a shape difference. It was two different surfaces wearing one name.
+
+The eleven rows in that position were never Help's toolbar list. `WORKSPACE_TOOLBAR_GROUPS` names the sections of
+CUBI's own command strip - the band `renderToolbar` paints above the workspace, persisted under
+`cubi:workspace-toolbars:<user>` and toggled by `[data-toolbar-group]` - while the toolbars a user shows or hides in
+Chapter 2 are the twenty-four rail families of `cubi:workspace-toolbars:v2`. "Toolbar: Edit" therefore meant the
+command strip's Edit section, and the rail family Edit could only be reached from the rail itself. The COV-02 scoring
+recorded that as placement; CB-64 fixes it.
+
+What ships is one read model and three entrances. `toolbarFamilyRows` (apps/web/src/workspace-toolbar-config.ts:561-585)
+maps the v2 document to `{id, en, fa, visible, rail, custom}` in rail order, and main.ts:6144 feeds it into the shell
+state (:6186) as `railToolbars` (typed at apps/web/src/workspace-desktop-shell.ts:618). The View menu builds
+`view.toolbars` with a submenu of exactly those rows (apps/web/src/workspace-desktop-shell.ts:1715-1743) - labelled
+after the toolbar itself in both interface languages, `checked: family.visible`, no invented list - then a separator
+and `view.toolbars-customize`. `view.reset-all-toolbars` sits beside it (:1744-1751). All three commands are handled
+against the stored document (apps/web/src/main.ts:3576-3587, :3589-3592, :3595-3602), through the same
+`setFamilyVisible` and `resetAllToolbars` the rail menu calls, so hiding a toolbar from the menu and hiding it from
+the rail are one write and CB-62a's rule about what a reset may touch holds on either path. Customize does not open a
+second dialog: `openToolbarCustomizeFromMenu` (apps/web/src/workspace-toolbar-view.ts:1298-1311) asks the rail module
+for the dialog it owns - it answers false when no rails are mounted, and the caller reports that instead of painting
+an empty window. The eleven legacy rows keep their commands and get the honest label, `Main Toolbar: <name>`
+(workspace-desktop-shell.ts:1752-1760), because that is the surface they govern.
+
+Nine rows of the View alphabet and the icon contract follow from that. The flyout's family rows, Customize and Reset
+All are `letterlessRow` exemptions (workspace-desktop-shell.ts:1183-1191) so the Hot Keys table's View letters do not
+move, and `view.toolbars-customize`/`view.reset-all-toolbars` resolve `settings`/`undo` while the generated
+`view.rail-toolbar-*` ids resolve structurally the way the `view.toolbar-*` rows already do
+(apps/web/src/workspace-command-icons.ts:105-111, :314-316).
+
+Seven unit tests in apps/web/src/workspace-desktop-shell.test.ts (the rows are the document, in document order, one
+command each; each checkmark is the document's own `visible` flag including CB-62b's hidden five; the labels in both
+languages; Customize after the families with Reset All as its own row; the command strip keeping its commands and
+naming its surface; no View letter and one icon each; the *rendered* popup carrying the rail rows and ticking only
+the displayed families) plus one in apps/web/src/workspace-toolbar-rails.test.ts (the Customize entrance refuses to
+invent a dialog over an unmounted rail). The browser half is eight new records in
+apps/web/e2e/toolbar-rails-v26.mjs - :1519 the list, :1551 the three-way tick equality between flyout, rails and
+dialog, :1589 the hide taking a toolbar off its rail and closing the menu, :1608 the hide surviving a reload, :1629
+the same row restoring it, :1665 View > Toolbars > Customize opening the rail dialog with the same rows and ticks,
+:1720 View > Reset All Toolbars restoring Ch.2's first-run split and leaving the custom toolbar alone, and :1770 the
+command-strip rows leaving every rail toolbar alone - which takes that harness from 38 observations to 46. The
+register row, `line5-closure-census.mjs`'s pin and the "records 38 observations" sentence in thirty ledger rows move
+to 46 only from the downloaded artifact, by `scenario-register-row-sync.mjs`, in the same PR's second commit. Nothing
+here scores a row on prose.
+
+The ledger work for the same head: +82 lines in workspace-desktop-shell.ts moved every cited line below them, so 121
+path:line cites across the sixteen line-5 rows of `help-topic-verdicts.tsv` were re-pinned from the `git diff -U0`
+hunk map and content-checked against the working tree - each cited range must still be findable, line for line, at
+the line the ledger now names. Four cites that were already wrong were repaired rather than shifted: the "mirrored in
+the View menu" clause (those lines are the command strip now), `resetFamily` named at workspace-toolbar-config.ts:475
+instead of inheriting the previous file, Help's own pages.txt:2375-2378 named instead of being read as a source cite,
+and the density claim re-pointed to the responsive record at toolbar-rails-v26.mjs:992. Rows 161-193 now carry 275
+code cites, every one of them inside its file and on a non-blank line (four were not, on the previous head);
+`line5-closure-census.mjs` stays green and all six of its planted falsifications stay caught.
+
+No verdict changes. Row 180 was MATCH and is MATCH on true evidence now; rows 178 and 179 stay PARTIAL because of
+what CB-64 does not touch - no menu customization exists to reset, and Help's per-icon Reset still restores the label
+only, which is CB-63. `cubi-shortcut-catalogue.tsv` was regenerated by `scan-shortcut-catalogue.mjs` for the same
+line shift (27 rows, the shell line-number column only, `CHECK OK: 27 shortcut rows match DESKTOP_SHORTCUTS.`), the
+way CB-61's +35 lines did.
+
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
@@ -895,6 +972,8 @@ moved main under it, so they are collected here against the tree they were last 
 | #2717 | CB-62a | `24ed318d7` | `f6a66983e` (squash) | `5302fffe8` | `2912fc6c0` = `f6a66983e^{tree}` = `merge-tree 5302fffe8 24ed318d7` | 7/8 |
 | #2727 | WB-02 | `ea6e3d852` | `014988bcd` (squash) | `0c5991f4b` | `87177a7a0a6f` = `014988bcd^{tree}` = `merge-tree 0c5991f4b ea6e3d852` | 2/2 |
 | #2735 | CB-62b | `b4e765273` | `ae76024cd` (squash) | `51e316c5f` | `10a2c115b20d` = `ae76024cd^{tree}` = `merge-tree 51e316c5f b4e765273` | 13/14 |
+| #2743 | WB-03 | `bdfd9a1b4` | `ece5bb0e1` (squash) | `548a2cd99` | `0e3a33f2a694` = `ece5bb0e1^{tree}` = `merge-tree 548a2cd99 bdfd9a1b4` | 3/3 |
+| #2745 | WB-03b | `a264c454f` | `0e17d180f` (squash) | `e91a22e3d` | `c067045beab8` = `0e17d180f^{tree}` = `merge-tree e91a22e3d a264c454f` | 3/3 |
 | #2743 | WB-03 | `bdfd9a1b4` | `ece5bb0e1` (squash) | `548a2cd99` | `0e3a33f2a…` = `ece5bb0e1^{tree}` = `merge-tree 548a2cd99 bdfd9a1b4` | 3/3 |
 
 CB-61's and WB-02's rows were measured on the landed history after their merges, the way WS-009's was. CB-61: squash
