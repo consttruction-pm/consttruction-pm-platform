@@ -56,6 +56,14 @@ ENTERPRISE_PATH = "/enterprise"
 CUBI_PATH = "/cubi"
 WORKBENCH_PATH = "/workbench"
 AI_WORKBENCH_PATH = "/ai-workbench"
+# The visual-identity environments (Workbench, Enterprise, Scenario, Reports and
+# the CUBI AI surface) are one session-gated document of their own. The document
+# is ``identity.html``; its stylesheets, modules and fonts live below
+# ``/identity/assets`` as ordinary static files. Engineering is deliberately not
+# part of this family: it keeps its own document, shell and stylesheet, and this
+# path family never serves it.
+IDENTITY_PATH = "/identity"
+IDENTITY_DOCUMENT_PATH = "/identity.html"
 WORKSPACE_PATHS = frozenset({APP_PATH, ADMIN_PATH, WORKBENCH_PATH})
 # Public (unauthenticated) documents of the Enterprise application. The login
 # card and the public home page must render before a session exists; every
@@ -74,6 +82,12 @@ PLATFORM_OWNER_ROLE = "global_admin"
 ENTERPRISE_ACCESS_ROLES = ENGINEERING_READ_ROLES | frozenset(
     {"enterprise_admin", "enterprise_user", "enterprise_viewer", PLATFORM_OWNER_ROLE}
 )
+# Deep links inside the identity document that mirror an entitlement the platform
+# already measures. The HTTP boundary cannot see a hash route, so the Enterprise
+# environment is also reachable as ``/identity/enterprise`` and the same server
+# grant that opens /cubi/enterprise is required for it. No new role is invented
+# here: the map reuses the existing authority.
+IDENTITY_ENTITLEMENT_PATHS = {"enterprise": ENTERPRISE_ACCESS_ROLES}
 API_PREFIX = "/api/"
 # §9: the CUBI authorization server. The grant endpoints live under ``/api`` like
 # every other surface, but the RFC 8414 metadata document is fixed at the issuer
@@ -278,6 +292,8 @@ def _safe_next(value: str | None) -> str:
       ``/app/<module>`` path such as ``/app/activities/`` — a requested
       Engineering deep link;
     * ``/cubi/*`` — a requested Enterprise document.
+    * ``/identity`` and ``/identity/<environment>`` — a requested visual-identity
+      environment, so the new document family survives the sign-in round trip.
 
     Everything else resolves to the Workbench.
     """
@@ -315,6 +331,24 @@ def _safe_next(value: str | None) -> str:
         return AI_WORKBENCH_PATH + (
             "?" + urlencode(preserved, doseq=True) if preserved else ""
         )
+    if path in (IDENTITY_PATH, IDENTITY_PATH + "/") or path.startswith(
+        IDENTITY_PATH + "/"
+    ):
+        # A requested identity environment survives sign-in, so entering the
+        # document from a link is uninterrupted. Only the project id is carried:
+        # an arbitrary query must not ride through a destination the login page
+        # echoes, which is the same constraint the AI Workbench branch above
+        # places on itself.
+        query = parse_qs(split.query, keep_blank_values=True)
+        project_values = query.get("project", [])
+        project_id = project_values[0].strip() if len(project_values) == 1 else ""
+        if project_id and (
+            len(project_id) > 200
+            or any(ord(char) < 0x20 or char in "/\\" for char in project_id)
+        ):
+            project_id = ""
+        normalized = path if path != IDENTITY_PATH else IDENTITY_PATH + "/"
+        return normalized + (f"?project={quote(project_id)}" if project_id else "")
     if path.startswith(APP_PATH + "/") and path not in (APP_PATH, APP_PATH + "/"):
         # A module deep link (/app/activities/, /app/wbs/, ...) is a requested
         # Engineering destination too; it must survive the sign-in round trip,
@@ -538,6 +572,12 @@ class ProductionWebApp:
             return self._cubi(method, environ)
         if path == AI_WORKBENCH_PATH or path.startswith(AI_WORKBENCH_PATH + "/"):
             return self._workbench(method, environ)
+        # The visual-identity environments are their own session-gated document.
+        # The branch is additive and sits ahead of the /app family, so it can
+        # never hand an /identity address to the Engineering shell, and no
+        # existing Engineering path is routed through it.
+        if path == IDENTITY_PATH or path.startswith(IDENTITY_PATH + "/"):
+            return self._identity(method, environ)
         # Every /app/<module> address is the same session-gated workspace
         # document. Without this, a deep link or a browser refresh on
         # /app/activities/ (or any other module path) fell through to the
@@ -987,6 +1027,60 @@ class ProductionWebApp:
         page = self.site.resolve(AI_WORKBENCH_PATH)
         if page is None:
             return _json(503, {"code": "AI_WORKBENCH_SHELL_MISSING"}, cache="no-store")
+        return 200, [
+            ("Content-Type", "text/html; charset=utf-8"),
+            ("Cache-Control", "no-store"),
+        ], page.read_bytes()
+
+    def _identity(
+        self, method: str, environ: Mapping[str, Any]
+    ) -> tuple[int, list[tuple[str, str]], bytes]:
+        """Serve the visual-identity environments document with a session gate.
+
+        The document is a design environment: it ships no user data, so its
+        stylesheets, modules, fonts and token file are ordinary static files and
+        stay on the static path. Only the document itself is gated, exactly as
+        the AI Workbench shell is, and every API call the environment makes
+        authorizes the tenant and the project independently on its own.
+
+        ``/identity`` and ``/identity/`` both answer the document: the deployment
+        rewrite normalizes the trailing slash away, and the document addresses its
+        design files absolutely, so neither form can load a missing stylesheet.
+        """
+        if method not in {"GET", "HEAD"}:
+            return _json(405, {"code": "METHOD_NOT_ALLOWED"}, cache="no-store")
+        path = str(environ.get("PATH_INFO", IDENTITY_PATH) or IDENTITY_PATH)
+        query = str(environ.get("QUERY_STRING", "") or "")
+        tail = path[len(IDENTITY_PATH):].strip("/")
+        if tail and "." in tail.rsplit("/", 1)[-1]:
+            # A file below /identity is a design asset. It carries no user data,
+            # so the document gate must not intercept it.
+            return self._static(method, path)
+        cookies = _cookie_values(environ)
+        session = self.identity.resolve(cookies.get(SESSION_COOKIE_NAME, ""))
+        if session is None:
+            # Keep the exact environment the visitor asked for, so the identity
+            # deep link survives sign-in instead of collapsing to the entry.
+            requested = path + (f"?{query}" if query else "")
+            target = _safe_next(requested)
+            return 302, [
+                ("Location", f"{LOGIN_PATH}?{quote('next')}={quote(target)}"),
+                ("Cache-Control", "no-store"),
+            ], b""
+        required = IDENTITY_ENTITLEMENT_PATHS.get(tail)
+        if required:
+            roles = frozenset(getattr(session, "roles", ()) or ())
+            if not roles.intersection(required):
+                # An environment this account cannot read is not offered as if it
+                # were reachable: the visitor returns to the Personal Workbench,
+                # which states the missing grant rather than rendering a shell.
+                return 303, [
+                    ("Location", f"{WORKBENCH_PATH}/"),
+                    ("Cache-Control", "no-store"),
+                ], b""
+        page = self.site.resolve(IDENTITY_DOCUMENT_PATH)
+        if page is None:
+            return _json(503, {"code": "IDENTITY_SHELL_MISSING"}, cache="no-store")
         return 200, [
             ("Content-Type", "text/html; charset=utf-8"),
             ("Cache-Control", "no-store"),

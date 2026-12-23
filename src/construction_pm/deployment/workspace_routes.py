@@ -26,6 +26,10 @@ WORKSPACE_ROUTES = (
     # NOT_FOUND for /workbench/ and /admin before the identity boundary runs.
     "workbench",
     "admin",
+    # The visual-identity environments are their own session-gated document
+    # (/identity). The segment is additive: it joins the family so a rewrite
+    # for /identity/* is resolved, and it can never fall back to /app.
+    "identity",
 )
 FALLBACK_PATH = "/app"
 
