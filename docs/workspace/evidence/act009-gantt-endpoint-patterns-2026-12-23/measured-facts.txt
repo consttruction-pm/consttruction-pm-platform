@@ -81,3 +81,36 @@ Read set: fifteen paths in blob-carry.txt; 14 identical between cb9baed71 and 71
 this unit, 0 moved by main. Cross-check with ACT-008's certified column: main.ts is ccb76fa0 and
 preview-e2e.mjs ee8aa220 and witness-boot.mjs 5de3d3f5 in both bundles, which is what an unchanged
 boot path looks like from two different units.
+
+
+== Second rebase, measured on the booking head c60a270b6 ==
+
+main moved three more times after the witnesses were booked (#2765 `2df0f7181`, #2766 `a91c5c0e1`, #2767 `4ad3dc99a`).
+The branch was rebased onto `4ad3dc99a` and every number in the section above was re-measured on the new tree:
+
+  git rev-parse HEAD                                       c60a270b666bbbde79de226aeadf95390d286d73
+  booking commit over the witness head: git diff --name-only 417464318..bcc38c364 -- apps/web/ tests/  -> ''
+  the same range against the rebased head c60a270b6 -> 17 paths, and those are main's arrivals, not this branch's work:
+    portfolio-v26.mjs, print-letters-v26.mjs, publish-layouts-v26.mjs, toolbar-rails-v26.mjs, test_ai_action_audit_tools.py, test_ai_action_coaching_tools.py, test_ai_action_compliance_tools.py, test_ai_action_decision_tools.py, test_ai_action_document_tools.py, test_ai_action_expense_tools.py, test_ai_action_knowledge_tools.py, test_ai_action_risk_tools.py, test_e2e_harness_register_census.py, test_mcp_server_composition.py, test_mcp_server_lazy_composition.py, test_qoder_plugin_package.py, test_witness_ci_boot_contract.py
+    `417464318..HEAD` spans the rebase, which is why the docs-only claim is tested between two commits and not
+    against a branch head. What the rebase itself moved under this unit's read set: fifteen paths re-resolved on
+    the booking head, 15 of 15 byte-identical to the witness head (table in blob-carry.txt).
+  apps/web/e2e/*-v26.mjs on HEAD                            137
+  read-set blobs identical witness head -> booking head      15 of 15
+
+  py -3 -m pytest tests/test_witness_ci_boot_contract.py tests/test_e2e_harness_register_census.py   31 passed
+  py -3 -m pytest <those two> + test_matrix_row_shape + test_witness_report_gate_contract
+                 + test_key_matrix_check                                                             48 passed
+  npx tsc --noEmit / npx tsc -p tsconfig.test.json --noEmit                                          exit 0 / exit 0
+  npx tsx --test src/*.test.ts                                                                       tests 3110 pass 3110 fail 0
+  node --test e2e/harness-selectors.test.mjs                                                         tests 46 pass 46 fail 0
+
+Census, re-pinned on the booking head: register 133 data rows (was 130 on `417464318`; #2767 appended three),
+`*-v26.mjs` under `git ls-tree -r HEAD -- apps/web/e2e` 137 (the first booking of this row said 138, which was a
+miscount - 137 measures on `cb9baed71`, on `417464318` and on the booking head alike), `CI_CERTIFIABLE` 29 entries
+(was 26; #2767 added portfolio, print-letters and publish-layouts), §2.1 263 date-led rows (this unit's row, re-pinned in place, is the only line-2 change).
+
+The two CI witnesses are unchanged by all of this because their inputs are unchanged: runs 51284752723 (11/11) and
+51284765174 (9/9) stamped `gitHead=417464318 testedCodeSha=417464318`, and the fifteen paths above carry that tree's
+bytes into c60a270b6. The witnesses were not re-taken; the carry is the measured blob table, which is the same test
+ACT-008's nine moves rested on.

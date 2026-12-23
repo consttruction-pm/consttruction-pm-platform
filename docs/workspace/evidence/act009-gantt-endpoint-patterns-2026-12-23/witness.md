@@ -87,6 +87,24 @@ HS-001 added its own - an unlisted spec is skipped quietly, which is the failure
 to refuse. The instrument's self-test was run on this input: `CB53_SYNC_CONTROL=1` planted seven
 falsifications and every one was refused (`CONTROL PASS: all 7 planted falsifications were refused`).
 
+## The second rebase, and what a carry has to be measured on
+
+Three more `main` moves landed after the booking commit was written (#2765 CB-63b's icon-menu reads, #2766 the
+assistant's MCP handshake, #2767 HS-012's boot trio). The branch was rebased onto `4ad3dc99a`, which is the point
+where a witness either carries or does not, and the test is not rhetorical: `git rev-parse` over the fifteen read-set
+paths returns the booking head's bytes for all fifteen, and the booking commit itself is documentation-only over the
+head the witnesses ran (`git diff --name-only 417464318..bcc38c364 -- apps/web/ tests/` is empty), so neither the moves
+nor the booking touched the product the harness reads or the tests that pin it.
+Neither witness was re-taken; runs 51284752723 and 51284765174 still describe the tree that lands, and
+`blob-carry.txt` holds both tables - base against each main tip, and witness head against booking head - because a
+carry that is asserted in prose is the thing this record exists to refuse.
+
+The rebase also re-pinned the census, and one number in it was wrong the first time: the row said 138 `*-v26.mjs`
+harnesses where the tree holds 137 on the base, on the witness head and on the booking head alike. The register went
+130 to 133 and `CI_CERTIFIABLE` 26 to 29 because #2767 appended three rows and three allowlist entries of its own, and
+both sides of those appends were kept. The wrong figure is named here rather than edited out, because a census that is
+only ever restated correctly teaches the next reader nothing about how it is taken.
+
 ## What this unit does not claim
 
 No per-type style preview graphic. No Add/Delete of custom bar rows. Matrix line 50 therefore stays

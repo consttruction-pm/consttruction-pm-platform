@@ -1,64 +1,70 @@
-ACT-009 - the read set that certifies matrix line 50, and the five main advances it has to survive.
+ACT-009 - the read set that certifies matrix line 50, and the eight main advances it has to survive.
 The rule ACT-008 wrote into the record is that a witness carries across a head change on byte identity of the
 harness's read set and on nothing else. This file is that measurement for this unit: fifteen paths, taken with
-`git rev-parse <rev>:<path>` against three trees - this PR's base, the main tip the branch was rebased onto, and
-the booked head the CI runs executed. No entry is remembered.
+`git rev-parse <rev>:<path>` against five trees - this PR's base, the two main tips the branch was rebased onto in
+this window, the head both CI witnesses executed, and the head this PR books. No entry is remembered.
 
-  base       = cb9baed71  (#2749, ACT-008's merge commit)
-  main tip   = 71021ac1c  (71021ac1c, #2764)
-  booked head= 41746431862b53982e8a3a98aa652fbba4612171
+  base          = cb9baed71  (#2749, ACT-008's merge commit)
+  main tip (1)  = 71021ac1c  (#2764, the first rebase)
+  main tip (2)  = 4ad3dc99a  (#2767, the second rebase; #2765 and #2766 sit between them)
+  witness head  = 417464318  (runs 51284752723 and 51284765174 executed here)
+  booking head  = c60a270b666bbbde79de226aeadf95390d286d73  (this PR's head at booking)
 
-path                                                   base      main      head      moved by main
-------------------------------------------------------------------------------------------------
-apps/web/e2e/gantt-bar-endpoint-patterns-v26.mjs         ABSENT    ABSENT    e3ec228d  created here
-apps/web/e2e/gantt-bar-styles-v26.mjs                    2cf29d48  2cf29d48  2cf29d48  same
-apps/web/e2e/witness-boot.mjs                            5de3d3f5  5de3d3f5  5de3d3f5  same
-apps/web/e2e/preview-e2e.mjs                             ee8aa220  ee8aa220  ee8aa220  same
-apps/web/src/workspace-view.ts                           e3926ecf  e3926ecf  013356ec  same
-apps/web/src/workspace-model.ts                          99f18a62  99f18a62  99f18a62  same
-apps/web/src/workspace-presentation.ts                   e287d494  e287d494  5ffe33b3  same
-apps/web/src/workspace-dialogs.ts                        2ce99b3a  2ce99b3a  ee6eb15b  same
-apps/web/src/main.ts                                     ccb76fa0  ccb76fa0  ccb76fa0  same
-apps/web/styles.css                                      fa668aa6  fa668aa6  3aadb485  same
-apps/web/public/styles.css                               fa668aa6  fa668aa6  3aadb485  same
-apps/web/src/workspace-view.test.ts                      dde9518c  dde9518c  d5016125  same
-apps/web/src/workspace-presentation.test.ts              b17528e6  b17528e6  30076d79  same
-apps/web/src/workspace-dialogs.test.ts                   c032901c  c032901c  2da47931  same
-apps/web/src/workspace-presentation-css.test.ts          269a4ff4  269a4ff4  61c55167  same
-------------------------------------------------------------------------------------------------
+path                                            base      m71021    m4ad3d    witness   booking   main moved it
+----------------------------------------------------------------------------------------------------------------
+apps/web/e2e/gantt-bar-endpoint-patterns-v26.mjs ABSENT    ABSENT    ABSENT    e3ec228d  e3ec228d  created here
+apps/web/e2e/gantt-bar-styles-v26.mjs         2cf29d48  2cf29d48  2cf29d48  2cf29d48  2cf29d48  same
+apps/web/e2e/witness-boot.mjs                 5de3d3f5  5de3d3f5  5de3d3f5  5de3d3f5  5de3d3f5  same
+apps/web/e2e/preview-e2e.mjs                  ee8aa220  ee8aa220  ee8aa220  ee8aa220  ee8aa220  same
+apps/web/src/workspace-view.ts                e3926ecf  e3926ecf  e3926ecf  013356ec  013356ec  same
+apps/web/src/workspace-model.ts               99f18a62  99f18a62  99f18a62  99f18a62  99f18a62  same
+apps/web/src/workspace-presentation.ts        e287d494  e287d494  e287d494  5ffe33b3  5ffe33b3  same
+apps/web/src/workspace-dialogs.ts             2ce99b3a  2ce99b3a  2ce99b3a  ee6eb15b  ee6eb15b  same
+apps/web/src/main.ts                          ccb76fa0  ccb76fa0  ccb76fa0  ccb76fa0  ccb76fa0  same
+apps/web/styles.css                           fa668aa6  fa668aa6  fa668aa6  3aadb485  3aadb485  same
+apps/web/public/styles.css                    fa668aa6  fa668aa6  fa668aa6  3aadb485  3aadb485  same
+apps/web/src/workspace-view.test.ts           dde9518c  dde9518c  dde9518c  d5016125  d5016125  same
+apps/web/src/workspace-presentation.test.ts   b17528e6  b17528e6  b17528e6  30076d79  30076d79  same
+apps/web/src/workspace-dialogs.test.ts        c032901c  c032901c  c032901c  2da47931  2da47931  same
+apps/web/src/workspace-presentation-css.test.ts 269a4ff4  269a4ff4  269a4ff4  61c55167  61c55167  same
+----------------------------------------------------------------------------------------------------------------
 
-15 entries: 14 byte-identical between the base and the main tip, 1 created by this unit, 0 moved by main.
-That is the whole claim the sentence needs: not that the five advances were harmless, but that none of them
-wrote a byte this witness reads. The nine files main did change under `apps/web/` are these:
+15 entries: 14 byte-identical across the base and both main tips, 1 created by this unit (ABSENT on all three
+main-side trees, present on both this branch heads), 0 moved by main. Nothing in the table carries a MAYBE.
+15 of the 15 are byte-identical between the witness head and the booking head, which is the whole carry claim:
+the rebase moved the branch, not the product under the witness.
 
-  apps/web/e2e/report-organizations-v26.mjs
-  apps/web/e2e/report-wizard-v26.mjs
-  apps/web/e2e/toolbar-rails-v26.mjs
-  apps/web/src/workspace-activity-details.test.ts
-  apps/web/src/workspace-activity-details.ts
-  apps/web/src/workspace-toolbar-config.ts
-  apps/web/src/workspace-toolbar-rails.test.ts
-  apps/web/src/workspace-toolbar-view.ts
-  apps/web/src/workspace-website-launch.test.ts
+What the eight advances did move, under the paths this witness reads: #2765 wrote `apps/web/e2e/toolbar-rails-v26.mjs`,
+#2767 wrote `apps/web/e2e/{portfolio,print-letters,publish-layouts}-v26.mjs`, `tests/test_witness_ci_boot_contract.py`,
+`tests/test_e2e_harness_register_census.py`, `docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs` and the
+register itself, and #2766 stayed in `src/construction_pm/` and `docs/`. None of those is a read-set path; three of
+them are paths this branch also edits, which is why the rebase resolved by keeping both sides' appended rows and both
+sides' allowlist entries rather than by reconciling a claim. The conflicts were in the register's tail and in
+`CI_CERTIFIABLE`/`HARNESS`; the resolution is measured below rather than asserted.
 
-None of the nine appears in the table above. #2760 moved `docs/` only, #2762 moved a `docs/qa/tools/` instrument
-and its own `tests/test_key_matrix_check.py`, and #2761 touched two report harnesses, the register, the boot
-contract and the census test - the last three of which this branch also edits, which is why the rebase resolved
-by keeping both sides' appended rows and both sides' allowlist entries rather than by reconciling a claim.
+================================================================================================================
+Rebase-2 detail, because this is where a stale witness would hide. The booking commit is documentation-only over the
+witness head: `git diff --name-only 417464318..bcc38c364 -- apps/web/ tests/` returns nothing, so the fifteen-path table above
+is the table both CI runs executed, and the selector fix ahead of it is what the runs ran against. The same range
+taken against the rebased head is not that measurement: it spans the rebase, so it lists main's arrivals - `portfolio-
+v26.mjs`, `print-letters-v26.mjs`, `publish-layouts-v26.mjs`, `toolbar-rails-v26.mjs` and the python test files #2765
+through #2767 landed - which is why the claim above is stated between two commits rather than against a branch head.
+The three paths main did move that this branch also edits merged as:
 
-The branch was rebased onto 71021ac1c in this window, so the booked head's tree is main's tip plus this branch's diff.
-The witness was taken on the booked head, not before it, so the read-set column above is the column the run
-executed; nothing here is carried by hope. If `main` advances once more before the squash, the certificate is
-re-tested rather than re-argued, and the test is this:
+  docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
+    main's three rows kept, this unit's VERIFIED row kept, the
+     superseded PARTIAL placeholder dropped; 133 rows, all 11 columns, no duplicate spec
+
+  tests/test_witness_ci_boot_contract.py
+    both sides' CI_CERTIFIABLE entries kept; 29 entries; the boot contract
+     and census gates pass over the merged list (31 passed)
+
+  docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs
+    both sides' HARNESS entries kept; the
+     instrument still refuses an unlisted spec quietly, which is what the list is for
+
+The landing check the next reader owes, unchanged in shape and re-armed by the second rebase:
 
   for f in <the fifteen paths above>; do git rev-parse <landing>:$f; done
-  must return the head column byte for byte; the reading is reported with the unit and is not written here
+  must return the booking column byte for byte; the reading is reported with the unit and is not written here
   before it exists.
-
-The head this bundle is written on is the head the two CI runs executed, so the table's last column is the
-column the witnesses read. The commit that books the unit - the two register rows, matrix line 50, the
-`scenario-register-row-sync.mjs` name list and this directory - moves nothing under `apps/web/` or `tests/`:
-`git diff --name-only <booked head>..<booking commit> -- apps/web/ tests/` returns nothing at all, which is the
-same documentation-only class that carried ACT-008's #2757, and the reason a booking does not owe a walk. The
-landing check above is the one reading that cannot be taken before the merge exists, and it is reported with the
-unit rather than assumed here.
