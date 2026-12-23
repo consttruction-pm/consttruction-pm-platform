@@ -110,3 +110,37 @@ only ever restated correctly teaches the next reader nothing about how it is tak
 No per-type style preview graphic. No Add/Delete of custom bar rows. Matrix line 50 therefore stays
 `WIRED_WRITE`, and the register's two VERIFIED rows describe eleven and nine browser readings, not a
 closed requirement.
+
+## The landing read-back, and the one path that did not carry
+
+#2763 squash-merged as `fc2b69f64b9eaf404a430a407aa0cd57691815fb` at 2026-12-23T09:38:07Z with
+`--match-head-commit 470e5f83996bf1944654d22e82ccca4de7a06f37`. The merge was authorised on the Actions
+rollup being green on that head: four typechecks, `web`, and `test (3.11)` / `test (3.12)` / `test (3.13)`
+all pass. The only red row is Vercel's `cubi-web-preview`, which fails on `build-rate-limit` and is reported
+apart rather than as a gate.
+
+Then the read-back, which is the part that decides anything: fifteen read-set paths, `git rev-parse` against
+the landing commit and the booking head. Fourteen match. The fifteenth is `apps/web/e2e/preview-e2e.mjs`,
+`ee8aa220` on the witnessed tree and `75c5eee7` on main - moved not by this unit but by #2756 (line 5's
+identity environments), which landed in the same window. Reading the move, all six hunks of
+`git diff -U0 4ad3dc99a origin/main -- apps/web/e2e/preview-e2e.mjs` sit inside `runEnterpriseJourney`, and
+both gantt harnesses import only `Page, launchChrome, waitForHttp, artifactsDir, gitHead` from that file
+with zero occurrences of the changed function (`grep -c` returns 0 for each).
+
+That scoping is a reading of someone else's diff, not a certificate, so it was not relied on. Both harnesses
+were re-witnessed on the landing commit itself: runs 51300520742 (`gantt-bar-endpoint-patterns-v26`,
+`scenarios=11 pass=11 fail=0`, `gitHead=fc2b69f64 testedCodeSha=fc2b69f64`,
+`capturedAt=2026-12-23T09:44:01.004Z`) and 51300543832 (`gantt-bar-styles-v26`, `scenarios=9 pass=9 fail=0`,
+same head, `capturedAt=2026-12-23T09:43:51.606Z`), each re-judged from its downloaded artifact with
+`ci-witness-verdict.mjs --expect=fc2b69f64b9e...` printing `VERDICT ok artifacts=1 red=0
+fixtures_skipped=0`. Both register rows were then rewritten from those artifacts by
+`scenario-register-row-sync.mjs --apply`; the same invocation under `CB53_SYNC_CONTROL=1` refused all eight
+planted falsifications on this input. The instrument's control count is eight here and was seven at the
+booking head - main's copy reads `mutants.length + 4` where `417464318` read `mutants.length + 3`, measured
+with `git show <rev>:docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs`.
+
+The rows therefore now rest on witnesses taken on the commit that ships, and the 417464318 pair - which was
+and remains a true record of what those two harnesses did on that tree - stays in each row's `Previously:`
+chain rather than being edited out. Census re-measured on the landing tree: register 133 data rows,
+`git ls-tree -r HEAD -- apps/web/e2e` 137 `*-v26.mjs` harnesses, `CI_CERTIFIABLE` 29 entries, section 2.1
+263 date-led rows before the row this commit adds. `landing-readback.txt` holds both tables.

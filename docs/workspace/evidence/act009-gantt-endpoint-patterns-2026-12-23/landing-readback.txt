@@ -1,0 +1,50 @@
+ACT-009 - landing read-back, measured after #2763 was squash-merged.
+
+  merge commit   = fc2b69f64b9eaf404a430a407aa0cd57691815fb  (line 2 / ACT-009: Help's three endpoint pattern fields, witnessed in CI (#2763))
+  parent         = beab045fd2c8e71c246e4f70b086a07990812239
+  PR head matched= 470e5f83996bf1944654d22e82ccca4de7a06f37  (gh pr merge --squash --match-head-commit)
+  mergedAt       = 2026-12-23T09:38:07Z
+
+The fifteen-path read-back, `git rev-parse <rev>:<path>` against the landing commit and the booking head:
+
+apps/web/e2e/gantt-bar-endpoint-patterns-v26.mjs main=e3ec228d booking=e3ec228d same
+apps/web/e2e/gantt-bar-styles-v26.mjs         main=2cf29d48 booking=2cf29d48 same
+apps/web/e2e/witness-boot.mjs                 main=5de3d3f5 booking=5de3d3f5 same
+apps/web/e2e/preview-e2e.mjs                  main=75c5eee7 booking=ee8aa220 MOVED ON MAIN
+apps/web/src/workspace-view.ts                main=013356ec booking=013356ec same
+apps/web/src/workspace-model.ts               main=99f18a62 booking=99f18a62 same
+apps/web/src/workspace-presentation.ts        main=5ffe33b3 booking=5ffe33b3 same
+apps/web/src/workspace-dialogs.ts             main=ee6eb15b booking=ee6eb15b same
+apps/web/src/main.ts                          main=ccb76fa0 booking=ccb76fa0 same
+apps/web/styles.css                           main=3aadb485 booking=3aadb485 same
+apps/web/public/styles.css                    main=3aadb485 booking=3aadb485 same
+apps/web/src/workspace-view.test.ts           main=d5016125 booking=d5016125 same
+apps/web/src/workspace-presentation.test.ts   main=30076d79 booking=30076d79 same
+apps/web/src/workspace-dialogs.test.ts        main=2da47931 booking=2da47931 same
+apps/web/src/workspace-presentation-css.test.ts main=61c55167 booking=61c55167 same
+
+14 of the 15 read-set paths are byte-identical between the landing commit and the booking head.
+The exception, and what it is: `apps/web/e2e/preview-e2e.mjs` also moved because #2756 (line 5, identity
+environments) landed on main between the second rebase and this merge, not because anything in ACT-009 touched it.
+
+  every changed hunk of that file since 4ad3dc99a sits in one function: async function runEnterpriseJourney(page, baseUrl) {
+  the two gantt harnesses import from preview-e2e.mjs: import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";; import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+  grep for the changed function in the two harnesses: (no mention in either harness)
+
+That scoping is a reading, not a certificate, so the claim was not carried on it. Both harnesses were re-witnessed on the landing commit itself, at sha=fc2b69f64b9eaf404a430a407aa0cd57691815fb on two throwaway refs, because the workflow's concurrency group is keyed on github.ref and two dispatches on one ref would queue behind each other rather than run.
+
+  51300520742  gantt-bar-endpoint-patterns-v26  verdict=GREEN status=passed scenarios=11 pass=11 fail=0
+               gitHead=fc2b69f64 testedCodeSha=fc2b69f64 capturedAt=2026-12-23T09:44:01.004Z
+  51300543832  gantt-bar-styles-v26             verdict=GREEN status=passed scenarios=9 pass=9 fail=0
+               gitHead=fc2b69f64 testedCodeSha=fc2b69f64 capturedAt=2026-12-23T09:43:51.606Z
+
+Both were re-judged from the downloaded artifacts with ci-witness-verdict.mjs --expect=fc2b69f64b9e...
+(`VERDICT ok artifacts=1 red=0 fixtures_skipped=0`), and both register rows were rewritten from those
+artifacts by scenario-register-row-sync.mjs --apply; the instrument's control mode was run on the same
+input and refused all 8 planted falsifications (`CONTROL PASS: all 8 planted falsifications were refused`).
+The rows therefore now cite a witness taken on the commit that ships, and the earlier 417464318 witness
+stays named in the row's Previously: chain rather than being edited out.
+
+Census re-measured on the landing tree (unchanged from the booking): register 133 data rows,
+git ls-tree -r HEAD -- apps/web/e2e holds 137 `*-v26.mjs` harnesses, CI_CERTIFIABLE holds 29 entries,
+and section 2.1 holds 263 date-led rows.
