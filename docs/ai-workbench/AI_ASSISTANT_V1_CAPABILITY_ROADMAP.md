@@ -2476,7 +2476,9 @@ the docs: the code commit `171e5445b` (**6** paths,
 
 ## Delivery record — the gap-13 supplied-slot tie-break (2026-12-23)
 
-- Branch `feat/ai-assistant-gap13-tiebreak-2026-12-23`, one module and one test file:
+- Landed as PR #2750, squash `258e2c504` on `main` (the branch
+  `feat/ai-assistant-gap13-tiebreak-2026-12-23` was deleted by the merge, so the squash is the handle),
+  one module and one test file:
   `src/construction_pm/intelligence/language/resolver.py` (+37/−10) and
   `tests/test_intelligence_language_engine.py` (+135/−28). No vocabulary row, no lexicon edit, no
   registry table: the unit is the tie-break step inside `resolve_request` and the legs that hold it.
@@ -2540,6 +2542,14 @@ the docs: the code commit `171e5445b` (**6** paths,
   53 in 154.98s; `test_ai_assistant_orchestration` 18 in 12.15s;
   `test_preview_ai_assistant_turn` 7 in 126.78s; `test_ai_action_tool_registry` 8 in 20.66s;
   `architecture` 104 in 207.90s.
+- Landing, read on the merged tree: `e166b8023..258e2c504` names exactly these five files and the
+  squash tree equals `git merge-tree` for that pair, so the merge is the union of the two branches.
+  Four of the five landed blobs are byte-identical to the certified head; the fifth is
+  `PRODUCTION_VERCEL.md`, which differs only by the 228 lines PR #2744 appended to that file's end
+  between this branch's rebase and its merge — below every line number the file cites about itself, so
+  no self-reference moved, and this record's own re-pin sits at line 10132 on `main`. The three
+  `Vercel – *` `StatusContext` rows were red on #2746 and are red here, and report apart rather than
+  gate.
 - Remaining for this line: **≈0.75** working days — expense writes ≈0.5 (unconditional now that the
   decision seam is measured) and one live Qoder session ≈0.25 to move `risk.*` from `WIRED_WRITE` to
   `LIVE_VERIFIED`. Gap 13's create half is spent; its Turkish/French/Hindi half and the *close* verb
