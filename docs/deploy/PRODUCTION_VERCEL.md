@@ -11501,7 +11501,7 @@ reply carries. Nothing in `apps/web/src` moves — the client was already asking
 
 **What the served dialog read.** Locally 9 pass / 0 fail in Chromium against a preview booted on a free
 port, captured 2026-12-23T10:46:09.388Z and finished 10:47:40.337Z, with `gitHead` and
-`testedCodeSha` both ``badf3d2a0`` - the head this row lands on, main `c6f1509c4` merged under
+`testedCodeSha` both ``badf3d2a0`` - the tree the walk ran on, main `c6f1509c4` merged under
 this row's two `src/` fixes. The tree one merge earlier read the same 9 pass / 0, at capturedAt
 10:08:59.046Z and finishedAt 10:10:17.366Z. 01: the command
 paints the strip the ten codes §5 names — `baseline_type` through
@@ -11550,7 +11550,7 @@ the six touched tabs reading back clean, and the project audit trail closing on 
 
 **What the composition read.** All sixteen legs run over WSGI against `open_preview_runtime`, one throwaway
 database each. Re-run beside the ten handler legs `tests/test_admin_categories_v26.py` already carried, the
-pair answers 26 passed in 312.16 s on ``badf3d2a0`` - the head this row lands on, so these legs
+pair answers 26 passed in 312.16 s on ``badf3d2a0`` - beneath this row's own docs commits, so these legs
 drive the composition main publishes; the same pair on the CI-certified ``9d15e86dc`` answered 26
 passed in 262.05 s. The tabs answer carries every flag the dialog switches on, and the
 grid answer names the keys the row parser reads — including the per-row `contract_version` that finding one
@@ -11608,7 +11608,7 @@ walk reports `movedRevision 2 / displacedRevision 2`. `51297910837` ( `7b0e08ccd
 `3e60a71ae`) then went GREEN on the arrival-order settling and the report fixes, and `51303107378` (
 `a1f40565d`) went GREEN across the first merge of main, so the ordering work and the merged composition
 are certified under runner timing and not only on this workstation. The gap between the certified head and
-the head this row ships on is four merges of main - `32d57dcb7`, `0aa8d2feb`, then `9d3ae3c4d` and
+the head this row ships on sits past four merges of main - `32d57dcb7`, `0aa8d2feb`, `9d3ae3c4d` and
 `c6f1509c4`, line 5's keyboard-matrix generator and line 2's ACT-009 read-back - merged over this
 row's own register and ledger commits. They add `.github/workflows/line5-key-matrix-repro.yml` and
 rewrite `tests/test_key_matrix_check.py`, and move nothing under `src/` or `apps/web/`, so the three
