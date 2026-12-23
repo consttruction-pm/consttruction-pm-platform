@@ -537,7 +537,7 @@ merged 2026-12-16 05:19:25Z. Tested head `b860e7258` (this unit + main `586d860c
   through step 61 (2026-12-18), then `compliance` and the `checker` the risk tools read
   through step 63 (2026-12-18, recorded under `check_compliance` above) — one
   `ProjectCheckerService` object, composed over the deployment's own connection, is handed to
-  `build_risk_dependencies` (`src/construction_pm/deployment/production_runtime.py:1707`, whose `checker=`
+  `build_risk_dependencies` (`src/construction_pm/deployment/production_runtime.py:1708`, whose `checker=`
   keyword at `:1701` carries that same object), so
   `risk.identify` no longer takes the `RISK_CHECKER_SERVICE_NOT_COMPOSED` branch on that backend.
   The proof is the composition seam itself — `tests/test_ai_action_compliance_tools.py` builds the
@@ -1181,7 +1181,7 @@ so the slice adds no permission to any surface.
 - Canonical service: `P6ActivityMasterAPI` — `.list` for the `activity_page` mode and `.get` for
   `activity_row` — the same object the Activity Table surface and the three mutation tools use, built
   once per runtime and now handed to the registry as `activity_api`
-  (`production_runtime.py:1520`, `preview/runtime.py:2627`). The tool composes no second repository and
+  (`production_runtime.py:1521`, `preview/runtime.py:2628`). The tool composes no second repository and
   issues no SQL: the rows, the filter and the sort are the service's own.
 - Contract: `ai-action-activity-read.v1`; selectors `activity_id` plus
   `wbs_id/status/status_code/search/sort/direction/limit/offset`; `limit` default 25 and max 100,
@@ -1266,7 +1266,7 @@ so the slice adds no permission to any surface.
   `فهرست فعالیت‌ها` carries the same meaning with a head word no question particle comes near.
 - Composition re-measured on the merged tree, the same three ways as gap 6: the stdio connector boots
   **54** (in-process, its stderr printing 54, no activity id among them) because
-  `mcp_server_cli.py:322` passes no `activity_api` keyword; the preview composes **60** (booted with
+  `mcp_server_cli.py:323` passes no `activity_api` keyword; the preview composes **60** (booted with
   `CUBI_AI_ACTIONS_ENABLED=1`, `activity.read` in `runtime.ai_tool_names` beside the three activity
   mutations, `wbs.tree` and `scenario.read_reflection`); production composes **82** by the dependency
   arithmetic, since the `activity_api` it hands the builder is the Postgres-backed object above and
@@ -1276,8 +1276,8 @@ so the slice adds no permission to any surface.
 - Docs in the same slice: `ASSISTANT_TOOL_REGISTRY.md` gains the 60th Table E row, the twenty-three-id
   text, the family clause, the side-effect paragraph this read forced, the routing table with its five
   mutant counts, the grant-semantics paragraph, gap 6's re-measurement with the new anchors
-  (`build_ai_action_tools(` at `production_runtime.py:1886` on the tree this record lands on, `ai_tracking_api`
-  at `:1812`, `_make_executor`'s proposal construction at `qoder_capability_registration.py:344` — all three had
+  (`build_ai_action_tools(` at `production_runtime.py:1897` on the tree this record lands on, `ai_tracking_api`
+  at `:1812`, `_make_executor`'s proposal construction at `qoder_capability_registration.py:357` — all three had
   drifted and are re-pinned here, again by the `workspace.read` slice below), eight re-anchored rows for the modules this slice grew, and a drift
   command that now takes `REF` so a row can be proven against the landing head before it reaches
   `main`; `QODER-CONNECTION.md` gap 5 and `INSTALL-AND-VERIFY.md` say why the connector staying at 54
@@ -1329,8 +1329,8 @@ delta from `d598b5828` is **3** `apps/web/e2e/*-v26.mjs` files — no `src/`, no
 and zero intersection with this slice's 16 paths, none of which is executed by any leg that ran on
 this PR — so those three commits are a pure carry and are named here instead of bought with another
 head. #2656 is the one whose shape matters: it edits both runtimes and `ai_action_data_date_tools.py`,
-but its two runtime edits are single lines replaced in place (`production_runtime.py:1460`,
-`preview/runtime.py:2265`), so not one prose citation moves, while the fourteen lines it adds above
+but its two runtime edits are single lines replaced in place (`production_runtime.py:1461`,
+`preview/runtime.py:2266`), so not one prose citation moves, while the fourteen lines it adds above
 the data-date builder push exactly one Table anchor from `ai_action_data_date_tools.py:275` to
 `:289`, re-pinned in the same slice. Every number below is measured on the tree of that second merge.
 
@@ -1340,8 +1340,8 @@ as what that list now points at by the `activity.read` record's ordering note at
 canonical project read service exists to bind a read tool to, only per-window APIs.
 
 - Canonical service: `WorkspaceControlRoomReadService.read` — the same object the v2 control-room
-  route serves — handed to the builder as `workspace_read_service` (`production_runtime.py:1490`
-  composed once and passed at :1955 beside the route's `workspace_read_v2_service`; preview's :2149
+  route serves — handed to the builder as `workspace_read_service` (`production_runtime.py:1495`
+  composed once and passed at :1986 beside the route's `workspace_read_v2_service`; preview's :2149
   canonical service, not its :2135 legacy one). The tool computes nothing: the layout, the formula
   columns, the early/late dates, float and criticality come from the provider and the published
   snapshot, and `PROJECT_READ` plus the Limited-WBS narrowing are the service's own
@@ -1407,7 +1407,7 @@ canonical project read service exists to bind a read tool to, only per-window AP
   files is the 52 above; the pair of legs after it in that chain were re-run whole rather than carried.
   CI runs the combined suite on the merge ref, so the whole-tree gate is not this list.
 - Composition, re-measured on the second merged tree by a probe rather than by prose: the connector
-  boots **54** with no workspace id and no activity id (`mcp_server_cli.py:322` passes neither keyword, and
+  boots **54** with no workspace id and no activity id (`mcp_server_cli.py:323` passes neither keyword, and
   `test_the_connector_composes_no_workspace_read_and_says_nothing_about_it` reads that call site);
   preview advertises **61** through `runtime.ai_tool_names`; production composes **83** by the same
   arithmetic as the `activity.read` record (82 + this id, the service already being composed for the
@@ -1436,7 +1436,7 @@ canonical project read service exists to bind a read tool to, only per-window AP
   these two documents had moved under the first merge and are re-pinned on that tree, and the second
   merge moves exactly one more Table anchor (`ai_action_data_date_tools.py:275` → `:289`, #2656's
   fourteen added lines above that builder) while shifting no prose citation, because its edits to
-  `production_runtime.py:1460`, `preview/runtime.py:2265` and `apps/web/src/workspace-view.ts:4094` are
+  `production_runtime.py:1461`, `preview/runtime.py:2266` and `apps/web/src/workspace-view.ts:4094` are
   single lines replaced in place; the client citation this record makes is `workspace-view.ts:2919`, the
   line-numbers toggle, which the merged tree pushed one line below the `:2918` this section first wrote
   (`:2918` is now the `gantt` parameter beside it — re-read on the blob, not guessed). The two runtime
@@ -1506,7 +1506,7 @@ is named rather than bought with a re-gate, and the legs were still re-run on th
   production stays **83**. The third figure is unchanged because this family splits by *store*, not by
   surface: the deployed Activity Master is the request-scoped Postgres proxy, `compose_comparisons_service`
   answers `None` for it, and the runtime then hands the builder `None`, so the window routes and the
-  assistant id are absent together rather than one of them half-mounted (`production_runtime.py:1873`,
+  assistant id are absent together rather than one of them half-mounted (`production_runtime.py:1888`,
   `:1867`). The AST keyword probe prints **37 / 38 / 13** (36 and 37 before this keyword, 13 unchanged),
   and the Table E names tuple prints **23** ids. `schedule.compare` is therefore the mirror image of
   `project.comparison`: the connector composes that one and not this one, the preview composes this one
@@ -1701,7 +1701,7 @@ transport table's `production_composition.py:1007-1053`, which never held the MC
   and are corrected rather than shifted: gap 6's two `build_ai_action_tools(` links (named `:1721` and
   `:1769`, which hold comments — the call exists once, at `:1872`), the workspace-era `activity_api`
   citation that had gone stale by two slices (`:1511` → `:1517`), and this document's own `risk.identify`
-  citation of `production_runtime.py:1659` for `build_risk_dependencies(` — `:1650` holds
+  citation of `production_runtime.py:1660` for `build_risk_dependencies(` — `:1650` holds
   `report_schedule_store,` on `origin/main` and `policy,` on this head, while the call is `:1692`/`:1696`
   with its `checker=` keyword at `:1701`. Five markdown links whose visible text and `#L` fragment disagreed
   after the previous slice are closed, which an audit of every `[…:N](…#Lm)` link in the two files now
@@ -1820,8 +1820,8 @@ through and never derives a number; the merged tree re-ran every leg below to pr
 
 - Canonical authority: `construction_pm.cost_api.CostAPI`, the object the `/api/…/cost` routes answer from,
   handed to the registry whole as `cost=CostReadDependencies(cost_api=…, authorization_policy=policy,
-  project_access=…)` (`mcp_server_cli.py:344`, `preview/runtime.py:2920`,
-  `deployment/production_runtime.py:1862` building `ai_cost_dependencies` for the `cost` keyword at `:1949`).
+  project_access=…)` (`mcp_server_cli.py:345`, `preview/runtime.py:2921`,
+  `deployment/production_runtime.py:1867` building `ai_cost_dependencies` for the `cost` keyword at `:1979`).
   No second repository, no SQL in the assistant layer: the four modes are `list_expenses`, `read_expense`,
   `summary` and `list_accounts` (`ai_action_cost_tools.py:73`), each a method the service already has, and
   `test_each_surface_composes_exactly_one_cost_api` plus
@@ -1905,7 +1905,8 @@ through and never derives a number; the merged tree re-ran every leg below to pr
   question has been asked from inside a Qoder session against a named deployment (gap 2's threshold, gap 6's
   three-surface split, gap 7's evidence rule). Open, each an owner decision: (1) the expense writes
   (`create_expense`, `update_expense`, `delete_expense`) stay unmounted, so an assistant can read a cost it
-  cannot correct; (2) `BudgetAPI.spending_plan` and the activity-level cost columns are outside this read and
+  cannot correct — closed 2026-12-23 by the expense-write record below, which mounts the trio beside this read
+  under its own three ids; (2) `BudgetAPI.spending_plan` and the activity-level cost columns are outside this read and
   named in `omitted_surfaces`; (3) the two gaps above are engine work with a cross-family cost; (4) the read is
   page-bounded by this module (`MAX_EXPENSE_ROWS`), because `list_expenses` takes no limit, and a caller who
   needs the whole ledger needs an export rather than a chat answer.
@@ -1922,7 +1923,8 @@ The census armed on that head reported **5** green rows and three red ones — `
 `test (3.13)`, one workflow run (51044008861) with one failing statement in each:
 `tests/test_ai_action_schedule_tools.py::test_the_preview_composition_registers_the_comparison_read`, at
 `1 failed, 12236 passed, 27 skipped` (1089.13s, 1121.72s, 611.29s). That test pins the whole booted preview
-catalog — the count assertion sat at `tests/test_ai_action_schedule_tools.py:774` then and at `:779` here — and it is the only assertion
+catalog — the count assertion sat at `tests/test_ai_action_schedule_tools.py:774` then and at `:779` on that
+tree (`:784` on this one) — and it is the only assertion
 on the tree that counts the composition instead of naming an id, which is precisely what this family's mount
 changes. The set it printed was the **63** the record above already carries, and the failure was reproduced
 locally before anything was edited (`1 failed in 52.82s`). The pin moved in `13bec659a`, where the comment now
@@ -2027,12 +2029,12 @@ the docs: the code commit `171e5445b` (**6** paths,
 `4a60cbdc5`, which files the #2707 landing proof that could only be written after that merge.
 
 - Canonical authority: the register the Risks window already mounts. The two writes join the family inside the
-  one existing call — `ai_action_tool_registry.py:702-708` composes four ids under a single
+  one existing call — `ai_action_tool_registry.py:710-716` composes four ids under a single
   `if risks is not None:` with no write filter — over `RiskApplicationService`, so no second repository and no
   SQL appears in the assistant layer and an assistant answer cannot disagree with a window edit about a rating.
   The deployed runtime is the same story: `build_risk_dependencies(` is called once at
-  `deployment/production_runtime.py:1706`, the bag is handed to the one `build_ai_action_tools(` at `:1884`
-  through the `risks=` keyword at `:1919`, and nothing in that path filters by side effect.
+  `deployment/production_runtime.py:1711`, the bag is handed to the one `build_ai_action_tools(` at `:1913`
+  through the `risks=` keyword at `:1948`, and nothing in that path filters by side effect.
 - Contract, read off the module rather than asserted from the table: `ai-risk-write.v1`
   (`ai_action_risk_tools.py:1584`), fourteen create fields (`:1589`) of which eight are required (`:1598`) and
   thirteen are patchable (`:1596`), the missing-set computed at `:1712`. An accepted answer is the register's own
@@ -2065,7 +2067,7 @@ the docs: the code commit `171e5445b` (**6** paths,
   `requires_human_approval` True on the writes and False on the reads. Production **87** by keyword arithmetic
   over the 85 the cost record carries, labelled as arithmetic because no `P6_TEST_POSTGRES_DSN` exists on this
   host. Per-account discovery also moves on one side only: the grants ride `project.write`
-  (`qoder_capability_registration.py:194` and `:189`), which the write bundle carries
+  (`qoder_capability_registration.py:207` and `:189`), which the write bundle carries
   (`application/authorization.py:200`) and the read bundle does not (`:190-196`), so a write-level member
   discovers **54 of 57** and a read-level member **48 of 57** — denominator up, numerator not, which is the
   arithmetic shape of a capability withheld rather than absent, and still arithmetic rather than a discovery run.
@@ -2117,7 +2119,7 @@ the docs: the code commit `171e5445b` (**6** paths,
   `test_the_write_tools_are_mounted_beside_the_reads` and
   `test_the_gateway_registers_the_writes_as_gated_proposals`, the leg green again at **46 passed in 71.88s**
   with the file restored byte-for-byte (`restored=True status_clean=True`). The raise is at
-  `qoder_capability_registration.py:238` inside `canonical_permission_for` (226 before this slice moved it four lines), so the lookup is fail-closed rather
+  `qoder_capability_registration.py:251` inside `canonical_permission_for` (226 before this slice moved it four lines), so the lookup is fail-closed rather
   than defaulted. The vacuity was therefore a file-scoping error of mine — I chose the mutant's scope by the
   *name* of the file (`test_qoder_capability_registration.py` converts synthetic tool definitions and never
   imports the map) instead of by where the assertion lives (`tests/test_ai_action_risk_tools.py:236` pins
@@ -2182,7 +2184,8 @@ the docs: the code commit `171e5445b` (**6** paths,
   54-of-57 / 48-of-57 pair; `INSTALL-AND-VERIFY.md` moves its four live figures 55 → **57** and the preview
   history is restated as three moves (61 → 62 → 63 → **65**) rather than two. Two coordinates in the cost
   record's own paragraph moved under this slice and are re-pinned: `tests/test_ai_action_risk_tools.py:223` →
-  `:228` with its subset reads at `:939` and `:1067`, and the schedule catalog assertion `:774` → `:779`.
+  `:228` with its subset reads at `:939` and `:1067`, and the schedule catalog assertion `:774` → `:779`
+  (`:784` since the expense trio).
   Two instruments back the prose. The published anchor sweep — extracted from the registry page and run verbatim,
   not rewritten — prints `REF=HEAD` → `checked 66 drift 0 [] from working tree []` at exit 0 and
   `REF=origin/main` → `checked 66 drift 4 ['risk.register_read', 'risk.identify', 'risk.create',
@@ -2198,7 +2201,7 @@ the docs: the code commit `171e5445b` (**6** paths,
   of one historical moved-*from* coordinate and two of another, each verified against its moved-*to* line:
   `ai_action_data_date_tools.py:275` → `:289`, `cost_api.py:519` → `:521`), plus **39** anchor expectations
   that assert the cited line actually holds the text the prose claims (`lexicon.py:941`,
-  `qoder_capability_registration.py:194`, `resolver.py:855`, `risk_api.py:173` and the rest), printing
+  `qoder_capability_registration.py:207`, `resolver.py:855`, `risk_api.py:173` and the rest), printing
   `anchors 27 mismatch 0`. Its own negative control shifts every read one line early and turns 5 hits into **42**,
   so the zero is a comparison rather than a silent pass. Both instruments ran again after the merge with the four
   routes coordinates added to the expectation set (**27 → 30 → 39**), and both still print a zero they earned:
@@ -2210,10 +2213,14 @@ the docs: the code commit `171e5445b` (**6** paths,
 - Status: `WIRED_WRITE`, not `LIVE_VERIFIED`, on the standing grounds rather than a new excuse — no Postgres DSN
   on this host, so the deployed runtime is composed and counted and not booted, and no risk write has been
   prepared by an assistant and clicked through a real Qoder session against a named deployment (gap 2's
-  threshold, gap 6's split, gap 7's evidence rule). Four things stay open, and the first two are the owner's
-  because they are writes: (1) `risk.delete` stays unmounted, so an assistant can register and correct a risk but
-  cannot retire one; (2) the expense writes stay unmounted for the same reason the cost record names; (3)
-  `decision.*` is the next unit on this line, subject to the survey below; (4) gap 13's tie-break is engine work
+  threshold, gap 6's split, gap 7's evidence rule). Four things were open on that tree, the first two the
+  owner's because they are writes — three of the four are closed by the records that follow, and the fourth is
+  engine work: (1) `risk.delete` stays unmounted, so an assistant can register and correct a risk but
+  cannot retire one, and `decision.*` is the next unit on this line, subject to the survey below — both closed
+  the same day by the records below, `risk.delete` by #2738 and the pair by #2746; (2) the expense writes stay
+  unmounted for the same reason the cost record names, closed by the expense-write record at the end of this
+  file; (3)
+  gap 13's tie-break is engine work
   with a cross-family cost. Closed here rather than carried as a finding is the v26 Help trace this slice's draft
   filed as unresolvable, and it was never one: the corpus
   is committed in this clone (`docs/reference/help/`, six documents with `pages.txt`, `outline.json` and the
@@ -2289,7 +2296,7 @@ the docs: the code commit `171e5445b` (**6** paths,
   does: `RiskAPI.delete_risk` answers `{"contract_version", "deleted": True}` and nothing else
   ([ai_action_risk_tools.py:2195](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L2195) calls it), and the fifth id arrives from
   the one `build_risk_tools` call the two reads already come from
-  (`ai_action_tool_registry.py:702-708`), so no composition seam was invented for it.
+  (`ai_action_tool_registry.py:710-716`), so no composition seam was invented for it.
 - No new authority was claimed. `delete_risk` enters the service's authorization through the same
   `_authorize_write` as the other two writes (risk_application.py:138 → `Permission.PROJECT_WRITE` at
   :172), and the Risks window already serves DELETE on the same privilege line the register names
@@ -2319,7 +2326,8 @@ the docs: the code commit `171e5445b` (**6** paths,
   (`cubi-mcp: 58 capabilities registered`, all five risk ids present exactly once) and its `side_effect`
   census reads 48 none / 9 write / **1 destructive** — the surface gained a class, not a write, because
   `delete → destructive` is the Gateway's own map (`qoder_capability_registration.py:32-40`). Preview
-  **66**, counted by `tests/test_ai_action_schedule_tools.py:782`. Production **88**, arithmetic across
+  **66** then, counted by the census leg that sits at `tests/test_ai_action_schedule_tools.py:784` from
+  this tree on, where it reads `== 71` after the expense trio. Production **88**, arithmetic across
   gap 6's one builder call, still no `P6_TEST_POSTGRES_DSN` on this host. Discovery, replayed against
   `_LEVEL_PERMISSIONS`: 55 of 58 write-level, 48 of 58 read-level.
 - Three mutants, each restored byte-for-byte (`da1346901352bcf2` after the third): publishing the create
@@ -2369,8 +2377,8 @@ the docs: the code commit `171e5445b` (**6** paths,
   `delete_expense` (`:432`) each call `_authorize_write` (`:405`, `:423`, `:444`), which asks
   `Permission.PROJECT_WRITE` (`:478`) — the class the risk writes already ride; the API methods sit at
   `cost_api.py:336`, `:360` and `:382`; `CostAPI` is built in **both** runtimes
-  (`production_runtime.py:1172`, `preview/runtime.py:2540`) and handed to the registry as `cost_api=`
-  (`production_runtime.py:1864`); the route is served under its own privilege line
+  (`production_runtime.py:1173`, `preview/runtime.py:2541`) and handed to the registry as `cost_api=`
+  (`production_runtime.py:1868`); the route is served under its own privilege line
   `project.add_edit_delete_expenses` (`privilege_gates.py:401-406`); and the migration ledger already owns the
   family at `migrations.py:814`, which is why this unit carries no `MigrationStep` and no tail re-pin — the
   opposite of the decision plane above it.
@@ -2420,23 +2428,26 @@ the docs: the code commit `171e5445b` (**6** paths,
   decisions `ORDER BY occurred_at DESC`, so a join that re-sorted ascending would silently reverse the
   trail; the read preserves store order and a leg names the newest-first expectation
   (`tests/test_ai_action_decision_tools.py:700`). And the connector needs its own decision bag
-  (`mcp_server_cli.py:230-234`, handed to the tools at `:334` in a call that grew from 14 keywords to
-  **15** at `:322-349`) because the connector's SQLite approvals are a different table from the deployed
-  workbench's rows — a fourth mount, not a detail.
+  (`mcp_server_cli.py:231-235`, handed to the tools at `:335` in a call that grew from 14 keywords to
+  **15** at `:323-358`) because the connector's SQLite approvals are a different table from the deployed
+  workbench's rows — a fourth mount, not a detail. (The expense trio below hands a fifth bag to that same
+  call, which is why its keyword count reads 16 and its span `:323-358` here.)
 - Gates, one process per suite, exit codes and counts read off the printed logs: the family's own suite
   **34** legs / 24.71 s on the committed tree; `tests/test_intelligence_language_engine.py` 486 / 490.46 s;
   `tests/test_ai_action_risk_tools.py` 55 / 47.11 s — the family alone, which is the **63** in the record
   above less `test_risk_help_basis_v26.py`'s eight legs, the figure this slice's first draft carried wrong;
   `tests/test_ai_action_schedule_tools.py` 52 legs / 38.22 s, green only after its census leg was raised to
-  `== 68` (`:782`, the one coordinate whose referent this slice rewrote rather than moved);
+  `== 68` (`:782` there, `:784` here — the one coordinate whose referent this slice rewrote rather than
+  moved, and which the expense trio rewrote again to `== 71`);
   `tests/test_ai_action_tool_registry.py` 8 / 11.11 s; `tests/test_qoder_capability_registration.py`
   13 / 5.58 s; `tests/test_qoder_plugin_package.py` 22 / 13.86 s; `tests/architecture` 104 / 170.61 s.
-- Numbers, each re-measured here rather than carried: the connector boots **60**
+- Numbers, each re-measured here rather than carried, and each superseded by the expense record below:
+  the connector boots **60**
   (`cubi-mcp: 60 capabilities registered`, both ids present exactly once) with a `side_effect` census of
   **49 none / 10 write / 1 destructive** — the pair added two reads-writes and no new class, unlike the
   slice above it; preview **68**, counted by that census leg; production **90** by gap 6's
-  one-builder-call arithmetic (`tools=build_ai_action_tools(` opens at `:1902` here against `:1888` on the
-  base blob, `store=ai_action_store,` at `:1899`, the family keywords at `:1937-1938`) — still no
+  one-builder-call arithmetic (`tools=build_ai_action_tools(` opens at `:1913` here against `:1888` on the
+  base blob, `store=ai_action_store,` at `:1910`, the family keywords at `:1948-1949`) — still no
   `P6_TEST_POSTGRES_DSN` on this host, so that number stays labelled as derived.
 - Vocabulary measured, not assumed: six arms × thirteen sentences × six languages moved no row of the
   published table — `TOOL_HINTS` prints **50** rows before and after, and each probe arm adds exactly the
@@ -2554,3 +2565,58 @@ the docs: the code commit `171e5445b` (**6** paths,
   decision seam is measured) and one live Qoder session ≈0.25 to move `risk.*` from `WIRED_WRITE` to
   `LIVE_VERIFIED`. Gap 13's create half is spent; its Turkish/French/Hindi half and the *close* verb
   stay open in `ACTION_TERMS`, and gap 16 is untouched by this unit.
+
+## Delivery record — `expense.create` / `expense.update` / `expense.delete` (2026-12-23)
+
+- Code first, then these documents: **`8cb870a6c`** over **`ecc252fb1`**, ten files +2415/−4. The module
+  `ai_action_expense_tools.py` (1119 lines, digest `6873a073da1fe613`), its suite
+  `tests/test_ai_action_expense_tools.py` (841 lines, digest `30c03afb9838daf2`) and
+  `tests/test_expense_help_basis_v26.py` (377 lines), plus the four compositions
+  (`ai_action_tool_registry.py`, `mcp_server_cli.py`, `deployment/production_runtime.py`,
+  `preview/runtime.py`) and the Gateway permission map. This record names the branch shas and leaves its
+  own squash to the next unit's record, which is how gap 13 got the sha above.
+- Ruling (3) resolved to *proceed*, both halves measured before the write: Help covers the path (96 expense
+  hits in the engineering guide, 28 in the user guide) and the seam is the served one — every route the
+  Expenses tab posts to reaches `CostApplicationService._authorize_write`
+  (`cost_application.py:469`, asking `Permission.PROJECT_WRITE` at `:478`), and the tool's own
+  `_checked_write_scope` (`ai_action_expense_tools.py:485`, the same permission at `:500`) asks that class
+  before a proposal is prepared, so the grant in `qoder_capability_registration.py:114-116` cannot authorize
+  a call the surface would refuse. The privilege line the p6 routes carry is
+  `project.add_edit_delete_expenses` (`privilege_gates.py:402-404`).
+- Contracts read off the built registry rather than written here: create and update are `write`, delete is
+  `destructive` — the Gateway's own `_SIDE_EFFECT_MAP` from each tool's registry verb, not a declaration in
+  this document — all three `project.write`, `approval_mode=human`, `revision_required=True`, idempotent,
+  `resource_domain="expense"`, `additionalProperties: False`, money as the string
+  `^\d+\.\d{2}$`, descriptions 428/335/406 characters, and `derived_by_register: ["at_completion_amount"]`
+  so an assistant amount is the register's own arithmetic.
+- The four doors are each proven by execution, not by this prose: `build_ai_action_tools` publishes exactly
+  these three ids when `expenses=` is passed and none of them when it is not
+  (`ai_action_tool_registry.py:849`); `register_tools_as_capabilities` turns each into the gated proposal
+  contract above; the connector Qoder launches prints `cubi-mcp: 63 capabilities registered` with all three
+  present once, mounting over the `CostAPI` it already composes (`mcp_server_cli.py:353`, the read at
+  `:345`); the preview composition answers **71** names including the trio (`preview/runtime.py:2949`);
+  production is **93** by gap 6's one-builder-call arithmetic (`deployment/production_runtime.py:1980`),
+  still no `P6_TEST_POSTGRES_DSN` on this host, so that figure stays labelled as derived.
+- Census, measured on a booted connector rather than added to the last record: **63** contracts,
+  `side_effect` 49 none / 12 write / 2 destructive, 14 gated for a human, no duplicate capability id. The
+  family carries no `MigrationStep` — `migrations.py:814` already owns the expense schema — so no tail
+  re-pin rode this unit.
+- Suites that route through the mount, one process each, all green on this tree: the family's own 23 legs,
+  the Help-basis suite's 12, `test_ai_action_decision_tools` (its connector census leg raised 60 → 63),
+  `test_ai_action_schedule_tools` (its preview leg raised 68 → 71 at `:784`),
+  `test_qoder_capability_registration` 13, `test_ai_action_tool_registry` 8, the `tests/architecture`
+  contract legs, and `test_intelligence_language_engine` 488. The whole-tree numbers are the gate's three
+  test jobs, not a figure copied from a record.
+- Instruments: the anchor sweep over Tables D/E prints `checked 72 drift 0 [] from working tree []` at
+  `REF=HEAD` and `checked 72 drift 0 [] from working tree ['ai_action_expense_tools.py']` at
+  `REF=origin/main` — the landing-blob fallback, labelled as such — with its floor raised 69 → 72 and the
+  planted-mutant control printing `drift 1 ['expense.create']`. The citation sweep prints
+  `checked 398 bad 5; anchors 94 mismatch 0` with the `CUBI_CITE_SHIFT=1` control at `bad 61`; the five are
+  the roadmap's own superseded history coordinates, and fourteen older citations that had landed on
+  comments were corrected to the call their sentence names (the registry record lists them).
+- Still open, recorded rather than gated: `portfolio_decision_*` has no server-side composition so it is not
+  the canonical decision plane (ruling (1)); the EPPM corpus stays a freeze, authority remaining the six
+  archived corpora (ruling (2)); gap 13's Turkish/French/Hindi halves and the *close* verb stay out of
+  `ACTION_TERMS`. Remaining for this line after this unit: **≈0.25** working days — one live Qoder session
+  that moves `risk.*` and this family from `WIRED_WRITE` to `LIVE_VERIFIED`.
+
