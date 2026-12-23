@@ -6,7 +6,8 @@ or `cd` pointed at one session-scratch checkout (`…/Documents/Qoder/2026-12-01
 other host, so re-running a recorded sweep anywhere else fails at the first path it dereferences
 (`run-probe-serial.sh` at its `cd`, on line 6); 2 the CB-39 monitors, whose
 `ses` named one remote-control session's scratch directory; 4 the visual-QA tools, which wrote their Chrome profile
-to one box's short-name temp; and 1 in `ci-gate-reading.mjs`, which HS-014 converts in #2779. Counting archived
+to one box's short-name temp; and 1 in `ci-gate-reading.mjs`, which HS-014 converted in #2779 and which landed on
+`8f4cd94db`, so nothing is pinned here any more. Counting archived
 transcripts too (`*.log`, `*.out`) the same grep reports 518 occurrences in 174 files - those are records of runs
 that really happened on that machine, and the suffix rule keeps them that way.
 
@@ -74,9 +75,11 @@ def scanned_files(root: pathlib.Path) -> int:
     return n
 
 
-# Ratcheted by name, in both directions, the way the harness census pins its baseline. HS-014 (#2779) converts
-# `ci-gate-reading.mjs`; the moment that lands, this set has to shrink to empty or the gate goes red and says so.
-PINNED_OFFENDERS = {"docs/qa/tools/v26-help-parity-audit/ci-gate-reading.mjs"}
+# Ratcheted by name, in both directions, the way the harness census pins its baseline. The one name this set carried
+# was `ci-gate-reading.mjs`, which HS-014 converted in #2779; that landed on `8f4cd94db`, so the pin is empty and the
+# gate now refuses any user-profile path in a live tool. A new offender has to be fixed in place, not pinned here -
+# pinning one is only legitimate with the same written reason HS-014's conversion had.
+PINNED_OFFENDERS: set[str] = set()
 
 
 def test_live_tools_name_only_the_pinned_host_path():
@@ -84,8 +87,7 @@ def test_live_tools_name_only_the_pinned_host_path():
     files = {h.split(":")[0] for h in hits}
     assert files == PINNED_OFFENDERS, (
         "live tools name a machine-specific user-profile path; resolve it from the file's own location "
-        "instead (and if %s has landed, empty PINNED_OFFENDERS in this file):\n  %s"
-        % ("ci-gate-reading.mjs", "\n  ".join(hits))
+        "(HERE, then the checkout above it) instead of pinning it here:\n  %s" % "\n  ".join(hits)
     )
 
 
