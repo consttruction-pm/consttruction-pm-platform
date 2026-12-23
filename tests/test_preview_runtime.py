@@ -56,6 +56,18 @@ def _web_root(tmp_path: Path) -> Path:
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"></svg>\n',
         encoding="utf-8",
     )
+    # The visual-identity family is one document plus the design files it loads.
+    # The synthetic copies carry a distinct marker each so a test can prove which
+    # document actually answered an /identity address.
+    (root / "identity.html").write_text(
+        '<!doctype html><html><body><div id="identity-root"></div></body></html>',
+        encoding="utf-8",
+    )
+    (root / "identity" / "assets" / "css").mkdir(parents=True)
+    (root / "identity" / "bridge.js").write_text("export {};\n", encoding="utf-8")
+    (root / "identity" / "assets" / "css" / "tokens.css").write_text(
+        ":root { --radius-2: 8px; }\n", encoding="utf-8"
+    )
     return root
 
 
@@ -2735,5 +2747,134 @@ def test_workspace_read_stays_200_after_a_level_resources_run_stores_leveling(tm
         status, _, body = _read()
         assert status == 200, body[:400]
         assert json.loads(body)["contract_version"] == "workspace-control-room-read.v2"
+    finally:
+        runtime.close()
+
+
+def test_identity_documents_are_gated_and_their_design_files_stay_static(
+    tmp_path: Path,
+) -> None:
+    """The served preview attaches the identity family without touching Engineering.
+
+    ``/identity`` is the same session-gated document the deployed boundary serves:
+    an anonymous visitor goes to sign-in with the requested environment preserved,
+    a signed-in visitor gets ``identity.html`` and never the Engineering or
+    Enterprise shell, and the files below ``/identity`` stay ordinary static assets
+    because a stylesheet or a font carries no user data. The Enterprise environment
+    reuses the grant the Enterprise document already requires, so the connection
+    invents no role and no second authority.
+    """
+
+    runtime = open_preview_runtime(
+        tmp_path / "cubi-identity-preview.sqlite3",
+        web_root=_web_root(tmp_path),
+        reset=True,
+    )
+    try:
+        app = build_preview_application(runtime)
+
+        # 1. Anonymous: the document is a signed-in surface, so it redirects.
+        for path in ("/identity", "/identity/", "/identity/reports"):
+            status, headers, body = _request(app, "GET", path)
+            assert status == 302, (path, status)
+            assert body == b"", path
+            assert headers["cache-control"] == "no-store", path
+            assert "cp_session=" in headers.get("set-cookie", ""), path
+        status, headers, _ = _request(app, "GET", "/identity/enterprise")
+        assert status == 302
+        assert headers["location"] == "/login?next=%2Fidentity%2Fenterprise"
+
+        # 2. A design file is not a signed-in surface. The document cannot render
+        #    if its own stylesheet were gated, and a stylesheet holds nothing
+        #    private, so it is answered as a static asset with no session.
+        status, headers, body = _request(app, "GET", "/identity/assets/css/tokens.css")
+        assert status == 200, status
+        assert headers["content-type"].startswith("text/css"), headers["content-type"]
+        assert b"--radius-2" in body
+        assert headers["cache-control"] == "public, max-age=60"
+        status, bridge_headers, _ = _request(app, "GET", "/identity/bridge.js")
+        assert status == 200, status
+        assert bridge_headers["content-type"].startswith("text/javascript"), bridge_headers
+
+        # 3. Sign-in keeps the requested environment and the project it was opened
+        #    with, and no other query rides through the login page.
+        status, headers, _ = _request(
+            app,
+            "POST",
+            "/preview/login",
+            body=b"role=planner&next=%2Fidentity%2F%3Fproject%3Dnorth-1%26token%3Dx",
+            content_type="application/x-www-form-urlencoded",
+        )
+        assert status == 303, status
+        assert headers["location"] == "/identity/?project=north-1"
+        planner = _session_cookie(headers)
+
+        status, headers, body = _request(app, "GET", "/identity/", cookie=planner)
+        assert status == 200, status
+        assert b'id="identity-root"' in body
+        assert b'id="app"' not in body, "an /identity address never serves Engineering"
+        assert b'id="cubi-app"' not in body, "an /identity address never serves Enterprise"
+        assert headers["cache-control"] == "no-store"
+
+        # A path-shaped environment deep link is the same document; the connection
+        # bridge turns it into the environment route the document owns, so the
+        # preview has no route table of its own for it.
+        status, _, body = _request(app, "GET", "/identity/reports", cookie=planner)
+        assert status == 200, status
+        assert b'id="identity-root"' in body
+
+        # 4. One role authority: a Planner opens the identity Enterprise
+        #    environment because planner is an Engineering read role, and an
+        #    account with no Engineering read role is moved off it to the
+        #    Workbench, which states the missing grant.
+        status, _, body = _request(app, "GET", "/identity/enterprise", cookie=planner)
+        assert status == 200, status
+        assert b'id="identity-root"' in body
+
+        outsider = runtime.sessions.create(
+            DemoUser(
+                "preview-identity-outsider",
+                "Field worker",
+                "کارگر",
+                "identity-field",
+                frozenset({"field_worker"}),
+            )
+        )
+        status, headers, body = _request(
+            app, "GET", "/identity/enterprise", cookie=outsider.session_id
+        )
+        assert status == 303, status
+        assert headers["location"] == "/workbench/"
+        assert headers["cache-control"] == "no-store"
+        assert body == b""
+        # The same session still reads the environments it is entitled to, and the
+        # redirect did not rotate its cookie.
+        assert "cp_session=" not in headers.get("set-cookie", "")
+        status, _, body = _request(app, "GET", "/identity/workbench", cookie=outsider.session_id)
+        assert status == 200, status
+        assert b'id="identity-root"' in body
+
+        # 5. A traversal above the family never reaches another document.
+        for path in ("/identity/../app.html", "/identity/assets/../../enterprise.html"):
+            status, _, body = _request(app, "GET", path, cookie=planner)
+            assert status == 404, (path, status)
+            assert b'id="app"' not in body, path
+            assert b'id="cubi-app"' not in body, path
+
+        # 6. An uninstalled document is reported as missing, not answered with a
+        #    shell that belongs to a different environment.
+        (runtime.web_root / "identity.html").unlink()
+        status, _, body = _request(app, "GET", "/identity/", cookie=planner)
+        assert status == 503, status
+        assert json.loads(body)["code"] == "IDENTITY_SHELL_MISSING"
+
+        # 7. The Engineering surfaces this branch must not disturb still answer
+        #    their own documents from the same application.
+        status, _, body = _request(app, "GET", "/app?view=live", cookie=planner)
+        assert status == 200, status
+        assert b'id="app"' in body
+        status, _, body = _request(app, "GET", "/cubi")
+        assert status == 200, status
+        assert b'id="cubi-app"' in body
     finally:
         runtime.close()

@@ -229,7 +229,12 @@ test("a path-shaped environment link becomes the document's own environment rout
     documentNodes: identityTree().root,
   });
   assert.equal(globalThis.window.location.hash, "#/enterprise");
+  assert.equal(globalThis.window.__CUBI_IDENTITY__.environment, "enterprise");
   assert.ok(document.querySelector("[data-cubi-return]"), "return entry is present");
+  // The name follows the address even when the document's own router moves the
+  // route without raising a hashchange event.
+  globalThis.window.location.hash = "#/reports";
+  assert.equal(globalThis.window.__CUBI_IDENTITY__.environment, "reports");
 });
 
 test("an asset-shaped path leaves the document route alone", async () => {

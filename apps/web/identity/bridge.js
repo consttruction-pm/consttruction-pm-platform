@@ -306,10 +306,15 @@ async function readProjectMatch(projectId) {
 
 /* Slice 2 and 3 of the connection unit (real read models) consume this object.
    It is the single place the identity document learns about the product, so a
-   data binding cannot accidentally read a different context. */
+   data binding cannot accidentally read a different context. ``environment`` is
+   read from the address rather than stored: the document's own router can move
+   the route with a history call that raises no hashchange, and a stale name
+   would be a wrong claim about where the visitor is. */
 const context = {
   version: 1,
-  environment: resolveEnvironmentRoute(),
+  get environment() {
+    return (window.location.hash.replace(/^#\/?/, "").split("/")[0]) || "";
+  },
   projectId: selectedProjectId(),
   projectState: "unknown",
   engineeringHref: liveEngineeringHref(),
@@ -319,6 +324,8 @@ const context = {
 };
 
 function install() {
+  /* Turn a path-shaped deep link into the route the document's router reads. */
+  resolveEnvironmentRoute();
   document.addEventListener("click", interceptEngineeringLinks, true);
   document.addEventListener("change", interceptEngineeringChoice, true);
   markEngineeringEntry();
@@ -327,7 +334,7 @@ function install() {
   /* Route changes keep the exit target current and refresh the context line. */
   window.addEventListener("hashchange", () => {
     markEngineeringEntry();
-    context.environment = (window.location.hash.replace(/^#\/?/, "").split("/")[0]) || "";
+    context.projectId = selectedProjectId();
     addContextLine(context.session, context.projectState);
   });
 }
