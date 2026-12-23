@@ -641,6 +641,12 @@ async function main() {
         fallbacks: applied.bands.map((band) => `${band.depth}:${rgbToHex(band.colour)}`),
         kept: { root: `${keptColors[0]}/${keptInks[0]}`, child: `${keptColors[1]}/${keptInks[1]}` },
         spines: applied.spines.length,
+        // Which palette slots this walk actually painted is a fact about the fixture, not about the
+        // renderer, and the row has to say it rather than imply it: the spine staircase is the only
+        // consumer that can reach past depth 1, so its levels are recorded alongside the count.
+        spineLevels: [...new Set(applied.spines.map((spine) => spine.level))].sort((a, b) => a - b),
+        paintedPalette: [...new Set([...applied.bands.map((band) => rgbToHex(band.background)),
+          ...applied.spines.map((spine) => rgbToHex(spine.background))])].sort(),
         ganttPainted: [...new Set(applied.gantt.map((row) => row.background))],
       };
     });
