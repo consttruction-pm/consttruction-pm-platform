@@ -1174,9 +1174,19 @@ falsifications with exit 0):
 
 ```
 census keyboard=136 ({"VERIFIED":97,"BLOCKED":10,"DOCUMENTED DIVERGENCE":29}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})
-census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=135 rows, line-5 verified=26 partial=1 zero-scenario=2
+census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=136 rows, line-5 verified=26 partial=1 zero-scenario=2
 GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
 ```
+
+The block is quoted from the merged tree, which the head reached a third time while #2775 waited on its python legs:
+`origin/main` gained `2d05b599f` and line 4's `78b92c16f` (#2773, Admin Categories walked in Chromium), so the branch
+merged `78b92c16f` as `701f6329f`. One path conflicted - the shared register TSV, where both lines had appended a row at
+the end - and the resolution is union in landed order: main's `admin-categories-v26` row first, this unit's
+`edit-replace-v26` row last, each copied byte-for-byte out of the conflict rather than retyped (`crlf=138`,
+`bare_lf=0`, and `git diff --check` flags only a trailing space that is already in line 4's own landed row). That is
+why the register total reads 136 where this section said 135: line 4's row moved the shared count, and no line-5 number
+did - `line-5 verified=26`, `partial=1`, `zero-scenario=2`, keyboard 136 = 97 VERIFIED / 10 BLOCKED / 29 DOCUMENTED
+DIVERGENCE, context 193, search 52, toolbar 139 all identical before and after the merge.
 
 Three documents that asserted the old state were recounted from the ledger, not edited by hand.
 `CUBI_V26_BLOCKED_AND_DIVERGENCE_INVENTORY_2026-12-09.md` carried CB-65b's recount of 96/11/29, which was right on
@@ -1205,7 +1215,7 @@ the row records as a field-scope divergence rather than parity. The walk pins En
 for 08, so the other six locales stay on WS-009's row. And the local served runs that found defects 3, 4 and 5 are
 rehearsals: their artifacts are not committed and none of them scores a row.
 
-Measured on this head, after both merges and re-run rather than carried: `node --check` clean on the five
+Measured on this head (`701f6329f`), after all three merges and re-run rather than carried: `node --check` clean on the five
 tools and the three harness files; `line5-closure-census.mjs` GREEN with `LINE5_CENSUS_CONTROL=1` refusing all 6
 planted falsifications; `build-key-matrix.mjs --check` GREEN at `written=0 compared=3 eol_only=1`;
 `key-matrix-drift-provenance.mjs --verify` GREEN on 82 carried cells across 11 commits;
