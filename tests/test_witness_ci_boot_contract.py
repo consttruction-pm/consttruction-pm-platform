@@ -99,6 +99,11 @@ CI_CERTIFIABLE = [
     # be unwitnessable from the CI job; this one had two of them (no boot it owned, no stamp) and a third the other
     # conversions did not carry - its report was serialised in a module-level catch that stopped nothing.
     "remote-exchange-v26",
+    # ACT-004: the WBS band harness now reads each band's own painted background and ink, and its row in
+    # docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv went 6+0-6 -> 7+0-7 on CI artifact 51310272911. That
+    # row only stays an evidence claim while the harness keeps owning its boot and stamping the field the
+    # verdict step reads, so it belongs under the four rules above; violations() measures empty for it here.
+    "activity-wbs-band-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")
