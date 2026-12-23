@@ -11643,3 +11643,38 @@ client that omits it is not protected by anything in this row. The register's
 `docs/qa/v26-help-parity-audit/` directory gains no row here for the reason rows 86-94 gave. The TSV is
 scored by append-only edit of this line's own row (`admin-categories-v26`), never by touching another
 harness's row.
+
+**Landing.** Row 95 landed on `main` as `78b92c16f`, the squash of #2773 over pre-merge main `2d05b599f`,
+with one parent read rather than assumed: `git rev-list --parents -n 1 origin/main` prints
+`78b92c16f 2d05b599f`. The landed tree is the tree predicted before the merge -
+`git merge-tree --write-tree 2d05b599f ca6764276` answers `83323407e86894f8d9582d0b4f674573fdd548cb`,
+equal to the squash's own tree - so the merge that ran is the merge that was computed. All seven paths are
+byte-identical to the reviewed head (harness `231303560`, wire witness `0b5fd0c33`, selector guards
+`4f17ec9e6`, the two product fixes `272362c35` and `d9badbb5f`, register `025fa9d5f`, ledger `78b8a301b`),
+`git diff --stat 78b92c16f ca6764276` over those paths answers nothing, and the landed ledger carries 135
+data rows at 11 columns whose last row is `admin-categories-v26`, with zero conflict markers left in
+either document. Two things are booked rather than smoothed. First, the merge ran on a `mergeStateStatus`
+read of `UNKNOWN`, because main had advanced from `2e843876b` to `2d05b599f` nine minutes after the rollup
+was read all-green on `ca6764276`, and `UNKNOWN` is a recompute in progress rather than a verdict:
+`--match-head-commit ca6764276` pinned the head, and the tree equality above is what proves the landed
+content is the gated content and nothing else. Second, that movement mattered for the certificate. #2782
+moved `src/construction_pm/http/mcp_http_routes.py` and `src/construction_pm/oauth_authorization.py`, both
+inside the composition these legs boot, so by the carriage rule this row states above the witnesses ran
+again on the landed tree instead of being carried: 9 scenarios, 9 pass / 0 fail, capturedAt
+`2026-12-23T23:42:49.056Z` and finished `23:44:06.757Z` with `gitHead` and `testedCodeSha` both
+`78b92c16f`, 175 wire reads - one fewer than the 176 above, and the same 35 of them on the two
+administration routes - over 22 writes (13 POST, 4 DELETE, 3 PATCH, 2 PUT, two of them the boot pair), one
+claimed 409 (`ADMIN_DICTIONARY_REVISION_CONFLICT`, scenario 08), 0 native dialogs, 0 unclaimed noise,
+`createdDuringRun` empty, 11 screenshots. The wire-plus-handler pair answers 26 passed in 323.13 s there,
+the selector guards 50 / 50 / 0, the witness boot 12 / 12 / 0, and the census plus boot-contract pair 35
+passed, the figure the sixth merged tree also gave. The rollup was read from the pinned head rather than
+from a watch exit: the nine Actions legs (`repro`, `test (3.11)`, `test (3.12)`, `test (3.13)`, four
+`typecheck (apps/?)`, `web`) and both Vercel rows this PR carried (`Vercel – cubi-web-preview` and
+`Vercel Preview Comments`) read SUCCESS, and the census names eleven rows in all, so the
+`Vercel – consttruction-pm-platform-*` contexts that read deployment-failed at row 94's landing are not
+present on this head at all. The witness branch was deleted from the remote once these proofs were in
+hand, which closes the line's namespace: the 2026-12-23 audit counted 33 `line4/*` refs, deleted 32 of
+them on per-branch landing proofs and kept this row's own while #2773 was open, and
+`git ls-remote --heads origin line4/sc41-admin-categories-2026-12-23` now answers nothing while
+`git ls-remote --heads origin 'line4/*' | wc -l` answers 0. This booking rides its own follow-up PR, as
+rows 89-94 booked theirs.
