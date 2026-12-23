@@ -10954,3 +10954,231 @@ exactly the seven gating legs plus `web`, all `success`, which is why the standi
 `git ls-remote --heads origin line4/sc41*` answered nothing after `git push origin --delete
 line4/sc41-profile-write-witness-2026-12-23`, and `git branch -D` left this booking branch as the only
 `line4/sc41*` ref. No force-push, no push to `main`, no secret, and no other line's instrument rewritten.
+
+## 2026-12-23 — the Users tab's own profile assignment is walked in Chromium and witnessed one layer lower
+
+**What this row witnesses.** Row 92 ended on an asymmetry it could only name from below: "a preview persona
+has no directory row to assign a profile to, while an account minted through the Add dialog's own route does".
+This row takes the assignment surface itself. `apps/web/e2e/users-profile-assign-v26.mjs` (845 LF lines,
+contract `cubi-users-profile-assign-v26.v1`) opens Admin > Users in Chromium and writes through it — Add, the
+two password fields, the Global Access half, the Project Access half's Assign panel, its element buttons, its
+per-row Remove, the resource-node half, and the panel's own Delete — reading the served directory and the
+served tab back after every step. `tests/test_users_profile_assign_v26.py` (769 lines, 14 legs) drives the
+same seven routes one layer lower, on an account that *can* be shown to hold what was written. No product code
+moves in either instrument.
+
+**Help authority, and where Help is silent.** G57530-01 Chapter 8 owns the whole path. p. 58, "Rules for
+Usernames and Passwords": "Login names for users must be between 1 and 255 characters long." and the
+Admin-Preferences password paragraph. p. 59's numbered procedure — step 3's login and personal name, step 4's
+"select up to five resource nodes", and step 5's "On the Project Access tab, click Assign to assign the user
+to an OBS element (responsible manager), then select an existing project security profile." p. 60's two note
+sentences — "Only an Admin Superuser can add, edit, or delete Admin Superusers or change an Admin Superuser's
+password." and "Only an Admin Superuser can apply the Admin Superuser profile to a user. Any user with the
+Add/Edit/Delete Users privilege can apply the Project Superuser profile to a user." p. 61, "P6 Professional
+requires that all users have a global profile." p. 68's two project-profile paragraphs, p. 73's "You must have
+the Add/Edit/Delete Users privilege and the Provision Users …", p. 75 step 4's "select the manager, then click
+Remove", p. 78's note "A user is not required to have a profile for every OBS element." and its Tip, and p.
+79's resource-security modes. Each number above is the reference set's own and was read with `py -3
+tools/help_pdf_lookup.py page <N> --doc administration-v26` — the supported reader named by
+`docs/reference/help/README.md`, whose page 1 is the PDF's title page — on pp. 58, 59, 60, 61, 68, 73, 75, 77,
+78 and 79; two of them were found with `search` rather than guessed, because the served sentence did not name
+its page: "255 characters" returns only p. 58, and "resource nodes" returns pp. 59, 79, 82 and 83 with the
+five-node rule on 59 and 82. The same material is mirrored inside P6 Professional Help G57535-02, where the
+maintenance sentence above is printed at PDF p. 480 (`search "can add, edit, or delete Admin Superusers"`
+returns that page alone), and the footers restart with each sub-manual exactly as row 92 booked, so this row's
+numbers are corpus numbers and not printed page numbers.
+
+Three citation divergences are booked rather than smoothed. First, D-48, the contradiction the assignment path
+sits on: p. 60 and p. 68's P6-Professional-connected paragraph let any Add/Edit/Delete Users holder apply the
+*Project* Superuser profile ("You can apply the Project Superuser profile to as many users and for as many
+projects as you like"), while p. 68's EPPM-connected paragraph — "Only an Admin Superuser can apply the Admin
+Superuser or Project Superuser profile to a user." — and p. 78's Tip forbid it. The code follows the stricter
+pair, so `test_the_project_superuser_row_meets_the_stricter_sentence_of_the_guide` witnesses the choice rather
+than arguing with it. Second, the served tab points at the wrong page twice for one rule and at a defensible
+page once: the login-name refusal prints "(p. 59)" and the password-rule refusal prints "(p. 59, p. 75)"
+although the 1-255 rule and the Admin Preferences rule are both printed on p. 58 (p. 59 step 3 only forwards
+the reader to the Change Password dialog box), and the Add route's superuser guard cites p. 60 where row 93
+read the same sentence in p. 60's note and the global-profile requirement in p. 61. Third, Help is silent on
+the two behaviours this row had to record as product facts rather than conformance results: no page says what
+becomes of a directory row when the Add that was going to fill it is refused, and no page says the Assign
+panel may choose a project profile before the operator does. Both are measured below, and both are the reason
+the row's *Limits* section is longer than the leg list.
+
+**What lands.** Four instruments and this register row, on one branch. The new harness (845 lines); the new
+Python witness (769 lines, 14 tests); a row-93 guard section of four tests in
+`apps/web/e2e/harness-selectors.test.mjs` (1,252 → 1,443 lines as authored, 1,549 once main's 106-line CB-62b
+page-script-leak block is merged ahead of it); and one appended row in
+`docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`. The harness reuses rows 89-92's boot and noise attribution
+(`e2e/witness-boot.mjs`, `e2e/preview-e2e.mjs`) and writes its report to
+`artifacts/users-profile-assign-v26/`, the directory name the shared CI verdict step looks for. The guard
+section also carries the one instrument row 93 needed and rows 89-92 did not: the 24 OBS element ids live
+inside `src/construction_pm/importing/data/cubi_reference_projects.v1.json.gz` rather than in any plain-text
+source, so the guard gunzips that bundle (130,322 → 2,432,762 bytes) and pins the count, because an id the
+seed does not have turns the browser's whole Project Access half into a 404 leg.
+
+**What the served dialog read.** Locally 9/9 in Chromium against a preview booted on a free port, captured
+2026-12-23T00:18:28.245Z and finished 2026-12-23T00:19:14.303Z, with `gitHead` and `testedCodeSha` both
+`51e316c5f`. 01: the shipped directory is empty, Add is enabled, and the Project Access half reads "Reading
+project access…" — p. 78's sentence appears only once there is an account whose rows can be spoken of. 02:
+four refusals the client can see are answered *without a request leaving the page* — "A login name is 1-255
+characters and cannot contain spaces (p. 59).", "Enter the personal name shown in lookups (p. 73).", "The
+password does not match the rule set in Admin Preferences (p. 59, p. 75).", "The two passwords do not match
+(p. 73)." — and the directory is still 0 rows. 03: a completed draft is created by the panel and lands on the
+tenant default `sp-global-read-only` at Revision 1, login field read-only, without the operator naming a
+profile (p. 61's requirement satisfied by the server). 04: the Project Access half opens on p. 78's no-row
+state, its profile select holds 5 project profiles, its element list holds 24 buttons — and the panel has
+already armed one of them: `sp-project-read-only` ("Read Only") is pre-selected and all 24 buttons are
+clickable and titled with p. 59 step 5 before any choice is made. That is booked as a finding, and it rewrote
+this scenario's first draft, which asserted the opposite. 05: naming the profile in the select and clicking
+one element writes exactly one row — notice "Project profile assigned to the OBS element (p. 77).", row
+painted "Engineering Manager 2 | Read Only | p. 75 | Remove", summary moved to "Project access follows the
+profiles listed below (0 projects). (p. 60)", free elements 23. 06: a second element is its own row, and the
+two rows come back ordered by `obs_id` — CONST before ENG, the browser agreeing with the store's `ORDER BY
+obs_id` — so the row's Remove takes only the one selected and answers "Project access for that OBS element was
+removed (p. 75).". 07: the panel's own Remove takes the last row and the half returns to p. 78; the read model
+answers `mode: no-project-profile`, `reason: no-assigned-row`, `help_page: 78`. 08: an Add that asks for the
+built-in Admin Superuser profile is refused — "Only an Admin Superuser can apply the Admin Superuser profile
+(p. 60)." — and still leaves its directory row behind, `usr-7063b4692f76f025`, listed only after the panel's
+Refresh is pressed. 09: the resource half counts "0 / 5 nodes (p. 59: select up to five resource nodes).", a
+sixth node is refused with that same citation, All Resource Access hides the counter without a write, and the
+panel's own Delete leaves the directory empty again. Nine scenarios, nine screenshots, thirteen notices, one
+attributed 4xx, zero unexplained noise, and no `preview-admin` row anywhere in the list the persona is served.
+
+**What the composition read.** All fourteen legs run over WSGI against `open_preview_runtime`, the account
+minted through `POST …/administration/users` and every write through the same routes the panel calls. 1. An
+element-keyed assign — empty `project_id`, real `obs_id` — writes the row the tab then lists, with the profile
+id and the element name read back verbatim. 2. That row's reach in this composition is *empty*:
+`governs_projects` is built from `project_records`, whose third column is each project's own OBS element, and
+all five seeded projects carry an empty string there, as all 24 `p6_obs_node` rows carry an empty
+`manager_user_id` — which is why the painted row's manager cell is blank and the summary says "(0 projects)".
+The row is booked as a limit, not a pass: the shape of the grant is witnessed, an EPS subtree reached through
+an element is not. 3. Two elements are two rows and the first Remove leaves the second row and its grant
+standing (p. 78 read the constructive way). 4. Both keys, or neither: the route refuses with
+`PROFILE_SCOPE_MISMATCH` and names the two keys, reusing a *scope* code for a *cardinality* rule — a
+code-shape divergence, because a client that wanted to say which rule broke must read `details` keys to learn
+it. 5. An invented element is answered 404 `OBS_ELEMENT_NOT_FOUND`, `details` exactly `["obs_id",
+"tenant_id"]`, `retryable: false`, and no row is written. 6. A global profile offered on the project scope is
+refused by name of the scope it wanted. 7. Remove on an element that never held a row answers 200 `unassigned`
+— idempotent, which matters because a second click on a stale list is a real shape. 8. Remove on the Global
+Access half does not clear the field: `user_directory.unassign_profile` re-reads the tenant default and
+assigns *that*, so the response says `unassigned: true` while the directory now reads `sp-global-read-only` —
+the sentence describes the requested profile, not the resulting state. 9. The headline: the Add guard fires
+*after* the account exists, so a 403 `SUPERUSER_PROFILE_REQUIRES_OWNER` leaves an active row with
+`global_profile_id: null` — an account with no global profile at all, which p. 61 says P6 requires not to
+exist — and the served tab and the served list disagree about it, the form's field reading the tenant default
+where the `users` list reads `null`. 10. Every maintenance verb on an account that holds the Admin Superuser
+profile answers the same refusal behind the same three-key payload — rename, status, module access, password,
+resource nodes, both profile directions and delete — so a page that hides only some of those controls still
+cannot produce the write. 11. D-48: a `project_admin` cannot apply `sp-project-superuser` by either key shape,
+with the same code the Admin Superuser grant draws. 12. Six resource nodes are refused 400
+`USER_RESOURCE_NODES_LIMIT` naming both the limit and the selection, and five are accepted, which is what
+stops the cap being an off-by-one reading of the field (`RESOURCE_NODE_MAX = 5`, `user_directory.py:93`). 13.
+A `viewer` is answered 403 `ADMIN_PERMISSION_DENIED` with `details: null` and `message_key:
+error.authorization.denied`, so unlike row 92's project-privilege refusals this one names no box and no page —
+booked as a divergence beside *Limits*. 14. `GLOBAL_ADMIN_PROTECTED` is unreachable from the served directory:
+the route answers 404 `USER_NOT_FOUND` for the owner's login name, because the identity store's persona-shaped
+and owner-shaped accounts have no directory rows at all — rows 90-92's asymmetry measured from the fourth
+side, and the reason leg 10 had to be written with an owner-minted target.
+
+**Static instruments.** `py -3 -m pytest tests/test_users_profile_assign_v26.py -q` → **14 passed** on every
+tree this row was measured on: 120.52 s as authored on `51e316c5f`, then 165.56 s, 139.90 s, 156.12 s and
+186.65 s on the four merged trees before main's #2742, and 154.49 s on the tree this row lands at. `node
+--test e2e/harness-selectors.test.mjs` → **40 tests, 40 pass, 0 fail** as authored and **42 tests, 42 pass, 0
+fail** on every merged tree including this one, the two extra being main's CB-62b leak guard; `node --test
+e2e/witness-boot.test.mjs` → **12/12** throughout, re-read on the landing tree. The census gate fired once
+while this row was being written, and correctly: `test_harness_register_census_matches_its_pinned_baseline`
+answered 1 failed, 19 passed with `newly added without a register row: ['users-profile-assign-v26']`, which is
+the register-then-harness order the gate exists to enforce. With the row appended the gate passes on every
+tree this row was measured on — 20 cases on the head the instruments were authored against, 23 from main's
+#2740 onward, and 23 again on the tree this row lands at (21.72 s at the merge, 2.40 s re-read once this row's
+booking commit was in): #2737 rewrites two harnesses line 5 had registered already, in place, editing their
+own two TSV rows rather than appending any, #2746 adds no harness at all, and #2742 rewrites the census file's
+own comments and two of its baselines without adding or dropping a case, so none of them moves this row's
+reading. Three of the four pinned numbers moved under this row, and none of the moves names this harness:
+unregistered 16 → 14 with #2740 and 14 → 12 with #2742, which appended the two TSV rows
+`admin-time-abbreviations-v26` and `help-online-preference-v26` were missing; unwitnessable 5 → 3 by that same
+commit, because both harnesses now write where the shared CI verdict step looks; unbootable 12 → 11 with
+#2740; phantom 2 throughout. This harness is registered from the day it lands and imports
+`./witness-boot.mjs`, so it never needed an unbootable entry at all. Main moved eight times while this row
+waited — #2743, #2739 and #2735 first, then #2740, #2745, #2737, #2746 and #2742 last — and each merge keeps
+both sides whole rather than re-cutting either: `harness-selectors.test.mjs` is the base plus main's 106
+CB-62b lines plus this row's 191, 1,549 LF lines on that blob unchanged on every head from the first merge to
+this one, and the TSV is main's file with `users-profile-assign-v26` appended after its own, 11 columns on all
+125 rows. #2742's own delta is eight paths — line 3's two harnesses, the census and boot-contract tests, this
+TSV's two rows, and two documents — with nothing under `src/` or `apps/web/src`, so no product byte moved for
+this row's legs to chase; both witnesses were re-walked on the tree anyway. Three merges were read before
+being taken rather than after: #2745's delta is three files, none of them this row's and none under `apps/` or
+`src/`; #2746 adds `build_decision_dependencies` inside `open_preview_runtime` in
+`src/construction_pm/preview/runtime.py` and the same in `deployment/production_runtime.py`, which is the
+composition every leg of this row's Python witness boots; and #2742 edits two harnesses' artifact directories,
+which is the thing the boot contract test ratchets. The merges that came clean reproduced their own `git
+merge-tree --write-tree` prediction byte for byte — tree `25f82ff96` for #2745, tree `d7952a0df` for #2737
+plus #2746 — and this last one is booked as resolved rather than predicted, because it was the only merge that
+did not come clean: `git merge-tree --write-tree ba079dd26 f16a71264` printed tree `84acc679e` with `CONFLICT
+(content): Merge conflict in docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`, one conflicted path and no
+other, and `git diff --name-only 84acc679e HEAD^{tree}` returns that TSV alone, so every other byte of the
+merge is what git had predicted. The resolution was mechanical, not editorial: both sides were asserted pure
+appends over the merge base `e024a7a22` before anything was written, so the union is main's own file — which
+already carries line 3's two rows — with this row appended after them, which leaves main's TSV blob a strict
+prefix of the result and this spec last, and leaves main's register blob `56e47db86` — which #2742 did not
+touch at all — a strict prefix too, 10,956 → 11,163 LF lines at that merge, the figure the register's own
+length then moves by this row's booking alone. One repair is this row's own: the correction commit that
+restated the stale census figures dropped the register's closing newline, which would have glued the next
+line's `## ` heading onto this row's last sentence; it is restored, with main's register blob asserted a
+strict prefix of the result — every row above this one byte for byte.
+
+**CI witness.** Seven `line5-browser-witness` dispatches score this row, all with
+`harness=users-profile-assign-v26.mjs` and all running the workflow from `main` against a `sha` input, so no
+CI file rides on this branch. Run `51207828672` (plan job `158166697390`, witness job `158166981910`) went
+against `3a2d22ff27b93f8ee4847ef6c4005fb626681c65`, the branch's tested commit, and its gate step printed
+`FILE users-profile-assign-v26/witness.json verdict=GREEN status=passed scenarios=9 pass=9 fail=0
+gitHead=3a2d22ff2 testedCodeSha=3a2d22ff2 capturedAt=2026-12-23T00:26:07.796Z`, nine `PASS` lines above it
+naming the same scenario titles this row read locally, then `VERDICT ok artifacts=1 red=0 fixtures_skipped=0
+expect=3a2d22ff2`. Main then moved, and the leg was re-walked on each merged head rather than quoted: run
+`51208991600` (plan `158170585737`, witness `158170880061`) on `729f8d504` at capturedAt=00:33:36.262Z and run
+`51210988872` (plan `158177308158`, witness `158177570079`) on `1569016ae` at capturedAt=00:46:21.050Z, each
+printing the same nine-green shape with `gitHead` equal to `testedCodeSha` and then `VERDICT ok artifacts=1
+red=0 fixtures_skipped=0` against its own `expect`. Three heads came after those: this row's correction commit
+`6615428d8` (run `51212406900`, plan `158182083200`, witness `158182450504`, capturedAt=00:53:07.036Z), the
+tree carrying #2745 `d6a131571` (run `51213563121`, plan `158185941939`, witness `158186177437`,
+capturedAt=01:00:04.310Z), and the tree carrying #2737 and #2746 `4e5abefa9` (run `51215718000`, plan
+`158193116539`, witness `158193730101`, capturedAt=01:12:40.462Z). The seventh run, and the one the TSV cites,
+is the tree that also carries #2742: run `51224030822` (plan `158220782053`, witness `158221067351`) printing
+`FILE users-profile-assign-v26/witness.json verdict=GREEN status=passed scenarios=9 pass=9 fail=0
+gitHead=389be61df testedCodeSha=389be61df capturedAt=2026-12-23T02:03:26.165Z`, the same nine `PASS` lines
+above it, then `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=389be61df`. The last three runs also
+postdate #2745's rewrite of the witness workflow, so this row's verdict lines were produced by the
+plan-refusal logic as it now stands rather than inherited across it, and the seventh is the one whose tree
+carries line 3's rewritten census baselines. So the assignment path is a CI result pinned to a head that
+carries every byte this row ships. What sits above the cited head is measured rather than assumed: `git diff
+--name-only 389be61df HEAD` returns this register and this TSV and nothing else, because every commit between
+them is this row's booking prose and no byte of instrument, and the gap below the cited head is #2742's own
+eight paths with nothing under `src/` or `apps/web/src`. All four of this row's instrument blobs are unchanged
+across both gaps: `489f2962b` on the harness, `dfbf5dd84` on the Python witness, `9a7ae04a6` on the selector
+guards and `005101241` on `witness-boot.test.mjs`, which line 3 left alone while it edited the boot contract
+test beside it. The certificate travels with the bytes rather than with the commit, which is the same reason
+it crossed five merges intact while the Python witness's blob moved `bc9370b62` → `dfbf5dd84` by nothing but
+the two Help attributions this row corrects in its *Help authority* section, and had to be re-read after each
+of them. One detail row 92 left holds again: the `harness` input must carry the `.mjs` extension, because the
+plan step tests the file through `git cat-file -e "${TARGET}:apps/web/e2e/${n}"`.
+
+**Limits.** Test-only: anonymous reads and preview sessions only, no production writes, no platform-owner
+session, no secrets, and no product behaviour changed to make a leg pass. The browser leg writes only inside
+the sealed preview project `preview-rps-01` and deletes both accounts it mints; the Python legs mint their own
+accounts in a throwaway file under pytest's `tmp_path`. Five readings stay open, and each is booked rather
+than argued: the seeded composition cannot reach an EPS subtree through an element, because `governs_projects`
+and `responsible_manager` are structurally empty in the preview seed (leg 2); the owner case of the
+Admin-Superuser maintenance guard is unreachable from the served directory at all (leg 14), so
+`GLOBAL_ADMIN_PROTECTED` remains a code path with no served witness; a preview persona has no directory row,
+which is why legs 9 and 10 need an owner-minted target and why the served tab's own field and the served list
+disagree about a refused account; the Assign panel arms a project profile without being asked, so this row
+cannot say what the panel would paint had the operator been forced to choose; and the leftover row of the
+refused Add appears in the list only after Refresh, so the panel's own refresh discipline — not Help — decides
+whether an operator ever sees the account the refusal created. The register's divergences (the p. 58 rules
+cited as p. 59, the scope code carrying a cardinality rule, the owner-only box named by p. 60 and printed by
+p. 61, D-48's two-sided sentence, the viewer refusal that names no box) are recorded rather than fixed,
+because the routes and the panel belong to the administration line. Still open after this row: Cut and Paste
+from the same Chapter 12 box (row 90 measured why), whether a refusal *should* be journalled, the
+platform-owner audit surface, and `docs/qa/v26-help-parity-audit/`, which gains no row here for the reason
+rows 86-92 gave. The TSV is scored by append-only edit of this line's own row (`users-profile-assign-v26`),
+never by touching another harness's row.
