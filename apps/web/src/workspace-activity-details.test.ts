@@ -19,6 +19,10 @@ import {
   writeDetailColumnVisibility,
 } from "./workspace-activity-details.js";
 import type { ActivityDetailsTabId } from "./workspace-activity-details.js";
+import type { ActivityDetailsData, ActivityDetailsLoadState } from "./workspace-activity-details.js";
+import type { ApiTransport } from "./client.js";
+import type { DictionaryEntry } from "./workspace-administration.js";
+import type { NotebookNoteRecord } from "./workspace-notebook.js";
 import type { DocumentRecord } from "./workspace-documents.js";
 import type { ExpenseRecord } from "./workspace-expenses.js";
 import { DEFAULT_FORMATS, normalizeFormats, type DisplayFormats } from "./workspace-presentation.js";
@@ -903,4 +907,184 @@ test("Help's at-completion cost, vendor and auto-compute flag reach the Activity
   })));
   assert.deepEqual(blank.slice(7), [DASH, DASH, DASH]);
   assert.match(expensesPanel(record({}), "fa"), /<th>فروشنده<\/th>/);
+});
+
+/**
+ * ADM-005b: the Notebook tab is a stored register, so these legs measure that the tab reads and
+ * writes project rows (ch. 14 printed p. 67) and that the topic list stays the administrator's
+ * marking (ch. 12 printed p. 50) rather than anything the client invents.
+ */
+const NOTEBOOK_TRANSPORT = { get: async () => ({ ok: true as const, data: null }) } as unknown as ApiTransport;
+
+function notebookRecord(overrides: Partial<NotebookNoteRecord> = {}): NotebookNoteRecord {
+  return {
+    noteId: "note-1",
+    entityKind: "activity",
+    entityId: "act-1",
+    topicCode: "SAFETY",
+    body: "Crane inspection: http://intranet/inspection/2026",
+    author: "preview-admin",
+    createdAt: "2026-10-05T09:12:00Z",
+    revision: 2,
+    updatedAt: "2026-10-06T14:03:00Z",
+    updatedBy: "preview-planner",
+    ...overrides,
+  };
+}
+
+function notebookTopic(entryId: string, attributes: Record<string, boolean>): DictionaryEntry {
+  return {
+    dictionaryCode: "notebook_topic",
+    entryId,
+    label: entryId.charAt(0) + entryId.slice(1).toLowerCase(),
+    sequence: 0,
+    isActive: true,
+    parentEntryId: null,
+    attributes,
+    revision: 1,
+    updatedAt: null,
+    updatedBy: null,
+  };
+}
+
+function notebookPanel(data: ActivityDetailsData, canWrite: boolean): string {
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      localStorage: {
+        getItem: (key: string) => (key === ACTIVITY_DETAILS_STORAGE_KEY ? "notebook" : null),
+      },
+    },
+  });
+  try {
+    return renderActivityDetailsPanel({
+      locale: "en",
+      activities: [{ id: "act-1", wbsId: "wbs-1", code: "A120", name: "Excavate foundation", cells: {} }],
+      selectedActivityId: "act-1",
+      relationships: [],
+      projectName: "Shared Core",
+      dataDate: "2026-10-07",
+      calendarMode: "gregorian",
+      canWrite,
+      transport: NOTEBOOK_TRANSPORT,
+      state: createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }),
+      data,
+    });
+  } finally {
+    Reflect.deleteProperty(globalThis, "window");
+  }
+}
+
+const NOTEBOOK_ROWS: NotebookNoteRecord[] = [
+  notebookRecord(),
+  notebookRecord({
+    noteId: "note-2", topicCode: "FIELD", body: "Formwork sign-off pending.",
+    author: "preview-planner", revision: 1, updatedAt: null, updatedBy: null,
+  }),
+];
+
+/** What the tab is handed: `readDetailsData` stores the dictionary already cut to this view. */
+const NOTEBOOK_TOPICS: DictionaryEntry[] = [notebookTopic("SAFETY", { activity: true, wbs: true })];
+
+test("the notebook tab renders the stored rows in the two columns Help prints", () => {
+  const html = notebookPanel(
+    {
+      notes: { status: "loaded", errorCode: null, records: NOTEBOOK_ROWS },
+      notebookTopics: { status: "loaded", errorCode: null, records: NOTEBOOK_TOPICS },
+    },
+    false,
+  );
+  assert.match(html, /<th>Notebook Topic<\/th>/);
+  assert.match(html, /<th>Description<\/th>/);
+  assert.match(html, /data-notebook-row="note-1"/);
+  assert.match(html, /Crane inspection: http:\/\/intranet\/inspection\/2026/);
+  // The double-click gesture of printed p. 4 reaches a URL in a colleague's note.
+  assert.match(html, /<span data-website-text>/);
+  // The storage stamps the row carries, not a browser's memory of who typed it.
+  assert.match(html, /preview-admin · 2026-10-05T09:12:00Z · r2 · edited/);
+  assert.match(html, /preview-planner · 2026-10-05T09:12:00Z · r1/);
+  assert.match(html, /Safety/);
+  assert.doesNotMatch(html, /data-details-form="notebook/);
+  assert.doesNotMatch(html, /data-notebook-delete/);
+  // The tab no longer claims the entries are one browser's.
+  assert.match(html, /The rows above are project records/);
+  assert.doesNotMatch(html, /These notes are stored in this browser only/);
+});
+
+test("a writer gets the printed Add, Modify and Delete gestures on the stored row", () => {
+  const html = notebookPanel(
+    {
+      notes: { status: "loaded", errorCode: null, records: NOTEBOOK_ROWS },
+      notebookTopics: { status: "loaded", errorCode: null, records: NOTEBOOK_TOPICS },
+    },
+    true,
+  );
+  assert.match(html, /data-details-form="notebook-modify"/);
+  assert.match(html, /<select name="topic:note-1"/);
+  assert.match(html, /<input name="body:note-1" type="text" value="Crane inspection/);
+  assert.match(html, /data-notebook-delete="note-1" data-notebook-revision="2"/);
+  assert.match(html, /data-details-form="notebook"/);
+  assert.match(html, /<select[^>]*name="topicCode"/);
+  assert.match(html, /<option value="SAFETY"/);
+  assert.match(html, /data-details-refresh="notebook"/);
+  // A topic whose row was never marked for this view is not offered by the Add list either:
+  // "FIELD" is stored on note-2 but absent from the dictionary read, so only the row's own
+  // select keeps it (below), and Add still offers what an administrator ticked.
+  assert.match(html, /<option value="FIELD" selected>FIELD<\/option>/);
+});
+
+test("a row keeps its own topic when the dictionary no longer offers it", () => {
+  const html = notebookPanel(
+    {
+      notes: { status: "loaded", errorCode: null, records: [notebookRecord({ topicCode: "RETIRED" })] },
+      notebookTopics: { status: "loaded", errorCode: null, records: NOTEBOOK_TOPICS },
+    },
+    true,
+  );
+  assert.match(html, /<select name="topic:note-1"[\s\S]*?<option value="RETIRED" selected>RETIRED<\/option>/);
+  // Add is still the marked list, so a new entry cannot be filed under a retired topic from here.
+  const addSelect = /<select[^>]*name="topicCode"[^>]*>([\s\S]*?)<\/select>/.exec(html);
+  assert.ok(addSelect, "the Add form still renders its topic select");
+  assert.doesNotMatch(addSelect[1], /RETIRED/);
+  assert.match(addSelect[1], /<option value="SAFETY">SAFETY<\/option>/);
+});
+
+test("with no topic ticked for activities Add has nothing to offer and names printed p. 50", () => {
+  const html = notebookPanel(
+    {
+      notes: { status: "loaded", errorCode: null, records: NOTEBOOK_ROWS },
+      // The dictionary has topics; none of them is marked for this view, which is what the
+      // filter in readDetailsData (and filterNotebookTopics, tested beside it) turns into.
+      notebookTopics: { status: "loaded", errorCode: null, records: [] },
+    },
+    true,
+  );
+  assert.doesNotMatch(html, /data-details-form="notebook" novalidate/);
+  assert.match(html, /Admin &gt; Categories &gt; Notebook has no topic marked for the Activity view/);
+  assert.match(html, /Printed p\. 50/);
+  // Existing rows stay editable: the printed tab edits a stored entry, and the service re-asks the
+  // matrix on every write.
+  assert.match(html, /data-details-form="notebook-modify"/);
+});
+
+test("an unread or refused notebook never reads as an empty one", () => {
+  const topics = { status: "idle", errorCode: null, records: [] } as ActivityDetailsLoadState<DictionaryEntry>;
+  const loading = notebookPanel(
+    { notes: { status: "loading", errorCode: null, records: [] }, notebookTopics: topics },
+    true,
+  );
+  assert.match(loading, /data-details-loading/);
+  assert.match(loading, /No entry is listed before the register answers\./);
+  assert.doesNotMatch(loading, /No notebook entries are stored for this activity\./);
+  const denied = notebookPanel(
+    { notes: { status: "unauthorized", errorCode: "ADMIN_PERMISSION_DENIED", records: [] }, notebookTopics: topics },
+    false,
+  );
+  assert.match(denied, /data-details-unauthorized/);
+  assert.doesNotMatch(denied, /No notebook entries are stored for this activity\./);
+  const empty = notebookPanel(
+    { notes: { status: "loaded", errorCode: null, records: [] }, notebookTopics: topics },
+    false,
+  );
+  assert.match(empty, /No notebook entries are stored for this activity\./);
 });

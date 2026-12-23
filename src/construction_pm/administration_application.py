@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
+from uuid import uuid4
 
 from .administration_persistence import (
     ADMIN_CATEGORY_TABS,
@@ -15,6 +16,7 @@ from .administration_persistence import (
     CONSENT_TYPE_LABELS,
     DETACHABLE_SOURCES,
     MAX_CATEGORY_DEPTH,
+    NOTEBOOK_ENTITY_KINDS,
     REFERENCE_SOURCES,
     AdminCurrency,
     AdministrationAuditEvent,
@@ -24,6 +26,7 @@ from .administration_persistence import (
     ConsentAcceptance,
     ConsentNotice,
     DictionaryEntry,
+    NotebookNote,
     base_currency_projection,
     consent_notice_projection,
 )
@@ -473,6 +476,188 @@ class AdministrationApplicationService:
             tenant_id=tenant_id, project_id=project_id, context=context
         )
         return tuple(site_decision(stored, url) for url in urls)
+
+    # ------------------------------------------------ the Notebook
+    #
+    # ch. 12 printed p. 17 of 49 sets the categories up, p. 50 marks each topic
+    # for the views it belongs to, and ch. 14 printed p. 67 of 68 opens the note
+    # on the record itself. The dictionary half has been served here for a long
+    # time; the note is served here for the first time, which is what lets the
+    # Activity Details notebook tab show a colleague's entry and lets the
+    # double-click gesture of printed p. 4 reach a website written on a notebook
+    # row instead of only on a UDF or a project website.
+
+    def notebook_notes(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        entity_kind: str,
+        entity_id: str,
+        context: AuthorizationContext,
+    ) -> tuple[NotebookNote, ...]:
+        """One subject's notebook, read like every other administration surface.
+
+        Viewing costs the same privilege ch. 14 printed p. 3 keeps for the rest of
+        the read models - ``project.read`` - so a visitor can read a colleague's
+        notebook without being able to add to it.
+        """
+
+        self._check(context, tenant_id, project_id, Permission.PROJECT_READ)
+        self._require_notebook_subject(entity_kind)
+        return self.store.list_notebook_notes(
+            tenant_id, project_id, entity_kind, entity_id
+        )
+
+    def add_notebook_note(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        entity_kind: str,
+        entity_id: str,
+        topic_code: str,
+        body: str,
+        note_id: str | None = None,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> NotebookNote:
+        """Write the note the tab's Add command asks for (p. 67: "Click Add").
+
+        The id is the server's unless the caller names one: a note is quoted back
+        by Modify and Delete, and an id minted here cannot collide with another
+        user's click the way a client-side timestamp can.
+        """
+
+        self._require_notebook_writer(context, tenant_id, project_id, actor_id)
+        self._require_notebook_subject(entity_kind)
+        with self.transaction_manager.transaction():
+            self._require_notebook_topic(
+                tenant_id, project_id, topic_code, entity_kind, context
+            )
+            return self.store.create_notebook_note(
+                NotebookNote(
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    note_id=note_id or "note-%s" % uuid4().hex[:20],
+                    entity_kind=entity_kind,
+                    entity_id=entity_id,
+                    topic_code=topic_code,
+                    body=body,
+                    author=actor_id,
+                ),
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+            )
+
+    def modify_notebook_note(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        note_id: str,
+        topic_code: str,
+        body: str,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> NotebookNote:
+        """Modify one stored entry, re-asking the topic question it changes.
+
+        The subject is not an argument: the note belongs to the record it was
+        written on, and the row read back from the store supplies the kind and id
+        the topic checkbox is judged against.
+        """
+
+        self._require_notebook_writer(context, tenant_id, project_id, actor_id)
+        with self.transaction_manager.transaction():
+            current = self.store.read_notebook_note(tenant_id, project_id, note_id)
+            if current is None:
+                raise AdministrationPersistenceError("NOTEBOOK_NOTE_NOT_FOUND")
+            self._require_notebook_topic(
+                tenant_id, project_id, topic_code, current.entity_kind, context
+            )
+            return self.store.update_notebook_note(
+                replace(current, topic_code=topic_code, body=body),
+                expected_revision=expected_revision,
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+            )
+
+    def remove_notebook_note(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        note_id: str,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> None:
+        self._require_notebook_writer(context, tenant_id, project_id, actor_id)
+        with self.transaction_manager.transaction():
+            self.store.delete_notebook_note(
+                tenant_id,
+                project_id,
+                note_id,
+                expected_revision=expected_revision,
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+            )
+
+    def _require_notebook_writer(
+        self,
+        context: AuthorizationContext,
+        tenant_id: str,
+        project_id: str,
+        actor_id: str,
+    ) -> None:
+        """Notebook writes cost the record privilege, never the administrator's.
+
+        ch. 14 printed pp. 165-166 files notebook entries with the WBS and EPS
+        update privileges rather than with Admin Preferences, so a planner edits
+        a notebook without owning the dialog that defines its topics.
+        """
+
+        self._check(context, tenant_id, project_id, Permission.PROJECT_WRITE)
+        if actor_id != context.user_id:
+            raise AdministrationAuthorizationError("ADMIN_ACTOR_MISMATCH")
+
+    def _require_notebook_subject(self, entity_kind: str) -> None:
+        if entity_kind not in NOTEBOOK_ENTITY_KINDS:
+            raise AdministrationPersistenceError("INVALID_NOTEBOOK_ENTITY_KIND")
+
+    def _require_notebook_topic(
+        self,
+        tenant_id: str,
+        project_id: str,
+        topic_code: str,
+        entity_kind: str,
+        context: AuthorizationContext,
+    ) -> DictionaryEntry:
+        """The printed p. 50 checkbox, read from the dictionary that stores it.
+
+        Three separate refusals rather than one, because the tab has to say what
+        to fix: a topic nobody defined, a topic switched off, and a topic that
+        exists but was never marked for this view are three different answers an
+        administrator gives in Admin Categories.
+        """
+
+        entries = self.store.list_dictionary(
+            tenant_id, project_id, dictionary_code="notebook_topic"
+        )
+        for entry in entries:
+            if entry.entry_id != topic_code:
+                continue
+            if not entry.is_active:
+                raise AdministrationPersistenceError("NOTEBOOK_TOPIC_NOT_ACTIVE")
+            if not entry.attributes.get(entity_kind):
+                raise AdministrationPersistenceError("NOTEBOOK_TOPIC_NOT_IN_VIEW")
+            return entry
+        raise AdministrationPersistenceError("NOTEBOOK_TOPIC_NOT_FOUND")
 
     def dictionary(
         self,

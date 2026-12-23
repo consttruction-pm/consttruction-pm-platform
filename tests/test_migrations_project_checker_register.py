@@ -190,8 +190,8 @@ def test_the_step_holds_its_slot_behind_the_drift_settlement_register() -> None:
     assert step.revision == 1
     # Step 64 (the drift-settlement register) was appended behind this one under rule 2, so the tail
     # claim moves to that step while this one keeps its own slot.
-    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 6
-    assert PRODUCTION_STEPS[-1].name == "admin-earned-value-defaults"
+    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 7
+    assert PRODUCTION_STEPS[-1].name == "notebook-note-store"
     assert PRODUCTION_STEPS[_STEP_VERSION - 1].name == _STEP_NAME
     # The registers it follows, each appended under rule 2 rather than as a revision bump on a recorded
     # step: procurement owns 62, change-claim 61, the field register 60.
@@ -210,8 +210,9 @@ def test_a_database_recorded_through_step_62_applies_the_register_once() -> None
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    # The drift-settlement register arrives on the same boot, so the ledger records both; the claim
-    # this test carries is that the checker register appears once, ahead of it.
+    # The registers behind this step (64 through 70, down to the stored notebook-note register) arrive on the
+    # same boot, so the ledger records all eight; the claim this test carries is that the checker register
+    # appears once, ahead of them.
     assert [step["version"] for step in report.applied] == [
         _STEP_VERSION,
         _STEP_VERSION + 1,
@@ -220,6 +221,7 @@ def test_a_database_recorded_through_step_62_applies_the_register_once() -> None
         _STEP_VERSION + 4,
         _STEP_VERSION + 5,
         _STEP_VERSION + 6,
+        _STEP_VERSION + 7,
     ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
@@ -229,6 +231,7 @@ def test_a_database_recorded_through_step_62_applies_the_register_once() -> None
         "job-service-register",
         "project-website-publisher",
         "admin-earned-value-defaults",
+        "notebook-note-store",
     ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift

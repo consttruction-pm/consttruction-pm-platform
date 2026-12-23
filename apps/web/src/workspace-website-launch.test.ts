@@ -623,8 +623,10 @@ test("every record surface Help names carries a marker, and the shell binds the 
   // A text UDF in edit mode, and the same value read-only, both reach the binder (24735-24737).
   assert.match(details, /const website = type === "text" \? " data-website-field" : "";/);
   assert.match(details, /<span data-website-text>\$\{esc\(udfDisplayValue\(valueOf\(udf\)\)\)/);
-  // Notebook topics, which this deployment holds as browser-local notes.
-  assert.match(details, /<p data-website-text>\$\{esc\(note\.body\)\}<\/p>/);
+  // Notebook entries: ADM-005b stores them, so the read-only row carries the marker, and the
+  // browser-local rail notes listed underneath it keep theirs.
+  assert.match(details, /<span data-website-text>\$\{esc\(note\.body\)\}<\/span>/);
+  assert.match(details, /<p data-website-text>\$\{esc\(entry\.body\)\}<\/p>/);
   assert.match(comments, /<p data-website-text>\$\{esc\(entry\.body\)\}<\/p>/);
   assert.match(comments, /<textarea name="body"[^>]*data-website-field/);
 });
