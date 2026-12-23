@@ -61,20 +61,38 @@ Measured on the tip as of 770849663 and re-measurable on any later docs commit w
 above. Neither certificate is carried on a reading of the changelog: the tree the two green runs
 executed is the tree this PR lands, path for path.
 
-== main moved after this pull request opened; measured against the landing tree ==
+== main moved while this pull request was open; measured against the landing tree ==
 
-  origin/main is 32d57dcb7 (PRs #2768 and #2770), not fc2b69f64, when 177bcc6e9 is pushed.
-  git diff --name-only fc2b69f64..32d57dcb7 -> 37 files, 0 of them under apps/web/ or tests/:
-  the register's toolbar-rails-v26 row moved 46+0-46 -> 48+0-48 on artifact 51287311747, plus docs.
+  Two rounds. First origin/main went 32d57dcb7 (#2768, #2770), then c6f1509c4 (#2772, #2771, #2774).
+  The branch was rebased onto c6f1509c4, so what lands is this tip's tree exactly, not a merge of two
+  diverged trees.
 
-  Measured on the prospective merge tree of origin/main x HEAD (git merge-tree --write-tree,
-  a7d6004f2ac49b5cb22be5f9d73ede743a79467d, clean, no conflicted path):
+  main's delta since the branch's original base fc2b69f64 is 60 files. Exactly one of them sits under
+  apps/web/ or tests/: tests/test_key_matrix_check.py (a gate file #2771 extended; it is not booted or
+  imported by either harness). Everything else is docs and evidence.
 
-    overlays read set: 12 of 12 paths byte-identical between 5e52a627f and the landing tree
-    baseline read set: 11 of 11 paths byte-identical between 38d3f4400 and the landing tree
-    register data rows 133 | *-v26.mjs harnesses 137 | CI_CERTIFIABLE entries 29 | section 2.1 rows 264
-    (this unit's row is topmost) - identical to the census booked in measured-facts.txt
+  Measured at 825ec9e03, the branch tip when the comparison ran, against the two witnessed heads,
+  path by path with `git rev-parse --short=8 <rev>:<path>`:
 
-So the two green runs executed the exact bytes the merged tree will carry for every path either
-harness reads, and no re-dispatch is owed to #2768 or #2770. If main moves again before the squash,
-the same five comparisons are the check.
+    overlays read set: 12 of 12 byte-identical between 5e52a627f and this tip
+    baseline read set: 11 of 11 byte-identical between 38d3f4400 and this tip
+    git diff --name-only origin/main..HEAD -- apps/web/src apps/web/styles.css apps/web/public -> empty
+
+  Before the rebase the same comparison was run on the prospective merge tree of 32d57dcb7 x 177bcc6e9
+  (a7d6004f2ac49b5cb22be5f9d73ede743a79467d): 12 of 12, 11 of 11, no conflicted path, census
+  133/137/29/264. After it the census is 133/137/29/265, the extra section 2.1 row being #2774's.
+
+  825ec9e03 is where this measurement ran, not a claim that the tip stops there. The only commits this
+  pull request can add above it touch this evidence directory and section 2.1 of
+  v26-window-traceability-and-acceptance-matrix.md - no path either harness boots or imports - so the
+  two comparisons return the same 12/12 and 11/11 at the landing tip. That is the check to re-run, and
+  the twelve paths are this file's own, so it needs no transcription:
+
+    for p in $(grep -oE '^apps/web/[A-Za-z0-9._/-]+[.](mjs|ts|css)' blob-carry.txt); do
+      a=$(git rev-parse --short=8 5e52a627f:$p); b=$(git rev-parse --short=8 HEAD:$p)
+      if [ "$a" = "$b" ]; then echo "same  $p"; else echo "DIFF  $p  $a  $b"; fi
+    done
+
+  Neither certificate was carried on a reading of a changelog: at every step the tree the two green
+  runs executed was compared to the tree that lands, path for path.
+

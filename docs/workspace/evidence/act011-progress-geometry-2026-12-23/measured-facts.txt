@@ -62,5 +62,17 @@ apps/web/src/workspace-view.ts:7482  ganttRound keeps two decimals of the 0..100
     register data rows: 133
     *-v26.mjs harnesses under `git ls-files apps/web/e2e`: 137
     CI_CERTIFIABLE entries: 29
-    section 2.1 date-led rows: 264 (this row topmost)
+    section 2.1 date-led rows: 264 (this row topmost), measured on fc2b69f64 + this unit's row
     booked heads: overlays 5e52a627f / baseline 38d3f4400 / base fc2b69f64
+
+== re-measured after the branch was rebased onto c6f1509c4 (#2772, #2771, #2774 landed in between) ==
+    register data rows: 133  |  *-v26.mjs harnesses: 137  |  CI_CERTIFIABLE entries: 29   (unchanged)
+    section 2.1 date-led rows: 265 - #2774 added the ACT-009 landing read-back row above this unit's.
+    node --test e2e/harness-selectors.test.mjs        -> 46 tests, 46 pass, 0 fail
+    py -3 -m pytest <the same five files>             -> 65 passed (was 48 on fc2b69f64)
+        cause: main's 60-file delta since fc2b69f64 contains exactly one path under apps/web/ or tests/,
+        tests/test_key_matrix_check.py, and #2771 grew 17 legs inside it. It is a gate file, not a read-set
+        path: neither activity-gantt-overlays-v26.mjs nor activity-baseline-v26.mjs boots or imports it.
+    overlays read set: 12 of 12 byte-identical between 5e52a627f and 825ec9e03, the tip when measured; 825ec9e03
+    baseline read set: 11 of 11 byte-identical between 38d3f4400 and 825ec9e03, the tip when measured; 825ec9e03
+    git diff --name-only origin/main..HEAD -- apps/web/src apps/web/styles.css apps/web/public -> empty
