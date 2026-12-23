@@ -221,14 +221,25 @@ def test_an_untracked_tab_leaves_its_references_unknown(tmp_path: Path) -> None:
         admin = _admin(runtime)
         assert _add(runtime.app, admin.session_id, "cost_category", "CC-WIRE", "Wire cost")[0] == 200
         assert _add(runtime.app, admin.session_id, "unit_of_measure", "WKG", "Wire kilogram")[0] == 200
-        untracked = _rows(runtime.app, admin.session_id, "cost_category")[0]
-        tracked = _rows(runtime.app, admin.session_id, "unit_of_measure")[0]
+        untracked_grid = _ok(*_request(runtime.app, "GET", f"{GRID}/cost_category", cookie=admin.session_id))
+        tracked_grid = _ok(*_request(runtime.app, "GET", f"{GRID}/unit_of_measure", cookie=admin.session_id))
+        untracked = untracked_grid["rows"][0]
+        tracked = tracked_grid["rows"][0]
         # The dialog prints an em dash for the first and a count for the second, and
         # the difference is these two answers rather than a client-side rule.
         assert untracked["references_known"] is False, untracked
         assert untracked["reference_count"] is None, untracked
         assert tracked["references_known"] is True, tracked
         assert tracked["reference_count"] == 0, tracked
+        # And the column is switched on the tab, not on the row: the panel reads the tab off
+        # this reply in preference to the strip's entry (workspace-administration.ts:6252) and
+        # paints the header and the cell only when tab.has_references is true (:6261, :6289).
+        # category_tabs (administration_application.py:945) has always published the flag and
+        # dictionary_grid (:1616) answered the static catalogue without it, so a tracked tab
+        # counted its assignments into a column that was not on the page - row 95 measured
+        # headers ["Unit Abbreviation", "Unit Name", "Revision", ""] on the served Units tab.
+        assert untracked_grid["tab"]["has_references"] is False, untracked_grid["tab"]
+        assert tracked_grid["tab"]["has_references"] is True, tracked_grid["tab"]
         assert "references_known" not in _ok(
             *_request(runtime.app, "GET", f"{DICT}/cost_category/CC-WIRE", cookie=admin.session_id)
         ), "the single-entry read invents a reference flag the grid owns"
@@ -552,7 +563,13 @@ def test_the_search_answer_narrows_the_rows_and_keeps_the_tab(tmp_path: Path) ->
 
 
 def test_the_write_answer_names_the_actor_the_route_used(tmp_path: Path) -> None:
-    """§8 p.61 gates the write on the signed-in account, so the row must record it."""
+    """§8 p.61 gates the write on the signed-in account, so the row must record it.
+
+    The same route answers are the only place the reorder's own cost is visible:
+    what a Shift Up spends a revision on is decided by the numbers, not by which
+    row the operator selected, so both shapes are measured here rather than
+    assumed by the browser walk.
+    """
     runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
     try:
         admin = _admin(runtime)
@@ -582,13 +599,33 @@ def test_the_write_answer_names_the_actor_the_route_used(tmp_path: Path) -> None
         ]
         assert events, history["events"][:2]
         assert {event["actor_id"] for event in events} == {admin.user_id}, events[:3]
-        # What the reorder was audited against: the row the operator moved keeps its
-        # revision, so the trail records the sibling whose sequence absorbed it.
+        # What the reorder was audited against. The row the operator moved keeps its
+        # revision here for one reason and one reason only: _add numbered IT-B the same 1
+        # the create had left on IT-A, so the resequence had nothing to change on the moved
+        # row and spent the sibling whose sequence absorbed it. The general rule is the
+        # number, not the row - the leg below shows the shape the served panel actually
+        # produces, where two distinct numbers swap and both rows are spent.
         assert [(event["entity_id"], event["action"]) for event in events] == [
             ("issue_type/IT-A", "updated"),
             ("issue_type/IT-B", "created"),
             ("issue_type/IT-A", "created"),
         ], events
         assert grid["IT-B"]["revision"] == 1 and grid["IT-A"]["revision"] == 2, grid
+        # §5 pp.44-51 promise a Shift Up and stay silent on its cost, so the cost is stated
+        # here: renumbering both values writes both, and each write spends one revision.
+        assert _add(runtime.app, admin.session_id, "issue_type", "IT-C", "Third issue",
+                    sequence=3)[0] == 200
+        assert _request(
+            runtime.app, "POST", f"{DICT}/issue_type/IT-C/move",
+            body={"direction": "up"}, cookie=admin.session_id,
+        )[0] == 200
+        moved = {row["entry_id"]: row for row in _rows(runtime.app, admin.session_id, "issue_type")}
+        assert [row["entry_id"] for row in _rows(runtime.app, admin.session_id, "issue_type")] == [
+            "IT-B", "IT-C", "IT-A",
+        ], [row["entry_id"] for row in _rows(runtime.app, admin.session_id, "issue_type")]
+        assert [(row["entry_id"], row["sequence"], row["revision"]) for row in
+                sorted(moved.values(), key=lambda r: r["sequence"])] == [
+            ("IT-B", 1, 1), ("IT-C", 2, 2), ("IT-A", 3, 3),
+        ], moved
     finally:
         runtime.close()
