@@ -900,6 +900,39 @@ const ADMIN_TAB_KEYS = new Set<string>([
  * Save). Typed as the dialog's own tab union so a new tab cannot be silently dropped.
  */
 let pendingAdminTab: AdminTab | null = null;
+/** The tab the open Administration window last painted, or null once it is closed. */
+let rememberedAdminTab: AdminTab | null = null;
+/**
+ * The administration tab a mounted window is standing on, or null.
+ *
+ * Two paths lose the window to a re-render: the preferences write, which invalidates the cached default-duration
+ * read, and any background read whose answer changes what the shell paints. Both have to answer the same question,
+ * so it is asked here once - read the painted body's own `adminActiveTab`, and refuse a key the dialog does not
+ * know, so a stale node cannot invent a tab.
+ */
+function openAdminTabOf(container: HTMLElement): AdminTab | null {
+  const tab = container.querySelector<HTMLElement>("[data-administration-page] [data-admin-body]")
+    ?.dataset?.adminActiveTab;
+  return tab && ADMIN_TAB_KEYS.has(tab) ? (tab as AdminTab) : null;
+}
+
+/**
+ * Carry the open Administration window's tab across a re-render.
+ *
+ * Asked at the one place every re-render passes through, next to the draft capture that exists for the same
+ * reason. Two shapes have to be survived: the body is painted, so it answers for itself, and the window was just
+ * remounted and is still reading, so nothing is painted and the remembered tab stands in. Closing the window ends
+ * the claim - ch. 12 printed p. 9 opens the dialog on its own terms, not on wherever the last session left it.
+ */
+function preserveAdminTabAcrossRender(container: HTMLElement): void {
+  if (!getOpenWindows().includes("administration")) {
+    rememberedAdminTab = null;
+    return;
+  }
+  const painted = openAdminTabOf(container);
+  if (painted) rememberedAdminTab = painted;
+  if (pendingAdminTab === null) pendingAdminTab = rememberedAdminTab;
+}
 /**
  * Activity clipboard. It holds ids only, never project rows: Paste re-reads and
  * copies the authoritative records on the server under PROJECT_WRITE. It lives
@@ -2499,6 +2532,10 @@ function renderAppPreservingDrafts(
   preserveLayoutNotice = false,
 ): void {
   const drafts = captureWorkspaceDrafts(container);
+  // HS-009: the drafts below survive this render because they are read out of the DOM before it is
+  // rebuilt. The open Administration tab is the same kind of state and was only preserved for the write
+  // path, so a background read that repaints the shell landed the dialog back on Preferences.
+  preserveAdminTabAcrossRender(container);
   renderApp(container, state, persistence, preserveLayoutNotice);
   restoreWorkspaceDrafts(container, drafts);
 }
@@ -8159,11 +8196,18 @@ function renderApp(
         // the administrator is on is captured first and handed back as initialTab. Without
         // it a save on the Industry tab (ch. 12 printed p. 9) or the Exception Site List
         // lands the dialog on General and its confirmation line with it.
-        const openedTab = workspace
-          .querySelector<HTMLElement>("[data-administration-page] [data-admin-body]")
-          ?.dataset?.adminActiveTab;
-        if (openedTab && ADMIN_TAB_KEYS.has(openedTab)) {
-          pendingAdminTab = openedTab as AdminTab;
+        //
+        // What the handover does not buy, measured by ADM-006's own walk on this path (HS-009): the
+        // remount carries the tab and starts a fresh module state, so the notice is empty again before a
+        // 100 ms DOM sample can see it - the client's "Preferences saved." was recorded by a
+        // MutationObserver installed before the submit, across 200 live samples that all read empty. No
+        // printed page asks for that line, and ADM-006's clause is the stored choice and the defaults
+        // tied to it, so the carry is booked in the matrix row and in
+        // docs/workspace/evidence/line3-hs009-adm006-witness-2026-12-23/witness.md rather than widened
+        // into the mount signature here.
+        const openedTab = openAdminTabOf(workspace);
+        if (openedTab) {
+          pendingAdminTab = openedTab;
         }
         activeActivityDurationDefaultProjectId = null;
         void loadActiveActivityDurationDefault(container, state.context);
@@ -8183,6 +8227,9 @@ function renderApp(
         void loadActiveOnlineHelpPreference(container, state.context);
       },
     });
+    // Seed the memory from the handover so a repaint that arrives before this window's own reads land -
+    // when no body is painted and nothing can be read back - still knows the tab it is remounting.
+    if (pendingAdminTab) rememberedAdminTab = pendingAdminTab;
     pendingAdminTab = null;
   }
 
