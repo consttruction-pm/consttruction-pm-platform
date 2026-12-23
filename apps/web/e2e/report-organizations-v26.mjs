@@ -719,11 +719,13 @@ async function main() {
       );
       const state = await page.evaluate(batchesState);
       assert(state.results, "results table missing");
-      assert.equal(state.results.rows.length, 2, `result rows ${state.results.rows.length}`);
+      // Third instance of the same dead helper (run 51260843594: `assert.equal is not a function`), one leg
+      // after the `deepEqual` pair. Two-argument form, same claim.
+      assert(state.results.rows.length === 2, `result rows ${state.results.rows.length}`);
       const firstRun = parseRunNote(state.results.rows[0]?.[1] ?? "");
       const secondRun = parseRunNote(state.results.rows[1]?.[1] ?? "");
       assert(firstRun && secondRun, `run ids missing: ${JSON.stringify(state.results.rows)}`);
-      assert.notEqual(firstRun, secondRun, "the two members shared one run id");
+      assert(firstRun !== secondRun, "the two members shared one run id");
       const firstRows = Number(state.results.rows[0][2]);
       const secondRows = Number(state.results.rows[1][2]);
       assert(firstRows > 0 && secondRows > 0, `row counts ${firstRows}/${secondRows}`);
