@@ -933,6 +933,13 @@ register row, `line5-closure-census.mjs`'s pin and the "records 38 observations"
 to 46 only from the downloaded artifact, by `scenario-register-row-sync.mjs`, in the same PR's second commit. Nothing
 here scores a row on prose.
 
+The artifact for Actions run 51232977686 on 4a65a5138 measured 46 scenarios, 46 pass and 0 fail, with no exceptions, console
+errors or API failures, and the eight CB-64 records quoted above are in its scenario JSON as `rail-38` to `rail-45`.
+`scenario-register-row-sync.mjs` rewrote the register row from that JSON to `VERIFIED 46 0 46+0-46` on run 51232977686,
+`line5-closure-census.mjs`'s pin moved from 38 to 46, and the "records 38 observations" sentence in the thirty ledger rows
+that carry it reads "records 46 observations", each with the run and head appended. The historical clauses in those rows name
+the heads and runs they were written for and were left alone.
+
 Run 51225408765 was the first dispatch on this head and it came back RED on the harness, not the product: the gate
 line read `verdict=RED status=failed scenarios=38 pass=37 fail=1 gitHead=fc35e4a8b testedCodeSha=fc35e4a8b`, and the
 run said `ASSERTION_FAILED: the rail document cannot be read`. Two defects in my own new block caused it. The reader
