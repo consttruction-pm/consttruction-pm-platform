@@ -76,8 +76,27 @@ const memberReportA = `E2E-ORG-A-${stamp}`;
 const memberReportB = `E2E-ORG-B-${stamp}`;
 const GROUPS = 'dialog[data-desktop-dialog="report-groups"]';
 const BATCHES = 'dialog[data-desktop-dialog="report-batches"]';
+// Three different windows, not one announcement: `tools.publish.site` mounts the Project Web Site Publisher over
+// p6-project-website.v1 since `769a45aca` (PR #2606) - see `main.ts:4697` - and the two layout rows each open their
+// own stored-register dialog (`workspace-dialogs.ts:3369` and `:3408`, routed at `main.ts:5169-5170`). The
+// announcement stub below is what all three rows opened when this scenario was written in `c499e8708` (#2297), and
+// the markup is still in the product behind the `dialog.publish-announcement` command, so this file keeps a handle
+// on it to assert the rows are no longer routed there.
 const PUBLISH = 'dialog[data-desktop-dialog="publish-announcement"]';
-
+const PUBLISHER = "[data-project-website-dialog]";
+const PUBLISH_TARGETS = {
+  "tools.publish.site": { name: "Project Web Site", key: "publisher", selector: PUBLISHER },
+  "tools.publish.activity-layouts": {
+    name: "Activity Layouts",
+    key: "activity",
+    selector: 'dialog[data-desktop-dialog="publish-activity-layouts"]',
+  },
+  "tools.publish.tracking-layouts": {
+    name: "Tracking Layouts",
+    key: "tracking",
+    selector: 'dialog[data-desktop-dialog="publish-tracking-layouts"]',
+  },
+};
 const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
@@ -174,14 +193,27 @@ const batchesState = `(() => {
 
 /** The Publish announcement dialog: what it names as missing. */
 const publishState = `(() => {
-  const dialog = document.querySelector(${JSON.stringify(PUBLISH)});
   const text = (node) => (node?.textContent ?? "").trim();
-  return {
-    open: Boolean(dialog?.open),
-    heading: text(dialog?.querySelector("h2")),
-    announcement: text(dialog?.querySelector("[data-publish-announcement]")) || null,
-    missing: text(dialog?.querySelector("[data-publish-missing]")) || null,
+  const win = (selector) => {
+    const dialog = document.querySelector(selector);
+    return { present: Boolean(dialog), open: Boolean(dialog?.open), heading: text(dialog?.querySelector("h2")) };
   };
+  const state = {
+    announcement: win(${JSON.stringify(PUBLISH)}),
+    publisher: win(${JSON.stringify(PUBLISHER)}),
+    rows: [...document.querySelectorAll("[data-desktop-item]")]
+      .filter((row) => (row.dataset.desktopItem ?? "").startsWith("tools.publish."))
+      .map((row) => ({
+        id: row.dataset.desktopItem,
+        disabled: row.hasAttribute("disabled"),
+        visible: row.getClientRects().length > 0,
+      })),
+  };
+  for (const [itemId, target] of Object.entries(${JSON.stringify(PUBLISH_TARGETS)})) {
+    state[target.key] = win(target.selector);
+  }
+  state.publisher.root = Boolean(document.querySelector(${JSON.stringify(PUBLISHER)} [data-pw-root]));
+  return state;
 })()`;
 
 async function capture(page, name) {
@@ -288,15 +320,21 @@ async function openBatchesDialog(page) {
   await sleep(600);
 }
 
-async function openPublishDialog(page, itemId) {
+async function openPublishSubmenu(page) {
   await openToolsPopup(page);
   await page.click('[data-desktop-submenu-trigger="tools.publish"]');
-  await sleep(200);
-  await page.click(`[data-desktop-item="${itemId}"]`);
-  await page.waitForSelector(`${PUBLISH}[open]`, "publish announcement dialog", 25000);
-  await sleep(300);
+  await sleep(250);
 }
 
+async function openPublishRow(page, itemId, selector) {
+  await page.click(`[data-desktop-item="${itemId}"]`);
+  await page.waitFor(
+    `Boolean(document.querySelector(${JSON.stringify(selector)})?.open)`,
+    `publish window for ${itemId}`,
+    25000,
+  );
+  await sleep(300);
+}
 async function closeDialog(page, dialog) {
   await page.evaluate(`(() => {
     const element = document.querySelector(${JSON.stringify(dialog)});
@@ -787,24 +825,27 @@ async function main() {
       return { error: state.error };
     });
 
-    await scenario("12", "هر سه ردیف Publish گفت‌وگوی اعلام را باز می‌کنند و پیاده‌سازی را نام می‌برند", async () => {
+    await scenario("12", "هر سه ردیف Publish پنجرهٔ زندهٔ خودشان را باز می‌کنند", async () => {
       await loginAs(page, "Planner");
-      for (const [itemId, name] of [
-        ["tools.publish.site", "Project Web Site"],
-        ["tools.publish.activity-layouts", "Activity Layouts"],
-        ["tools.publish.tracking-layouts", "Tracking Layouts"],
-      ]) {
-        await openPublishDialog(page, itemId);
+      const opened = {};
+      for (const [itemId, target] of Object.entries(PUBLISH_TARGETS)) {
+        await openPublishSubmenu(page);
+        const flyout = await page.evaluate(publishState);
+        const row = flyout.rows.find((entry) => entry.id === itemId);
+        assert(row && !row.disabled && row.visible, `${target.name} row in the Publish flyout: ${JSON.stringify(row)}`);
+        await openPublishRow(page, itemId, target.selector);
         const state = await page.evaluate(publishState);
-        assert(state.open, `publish dialog did not open from ${name}`);
-        assert(state.heading === "Publish", `publish heading ${state.heading}`);
-        assert(/snapshot/i.test(state.announcement ?? ""), "announcement does not state Help's snapshot behaviour");
-        assert(/no publishing endpoint|EPPM web tier/i.test(state.missing ?? ""), `announcement missing statement: ${state.missing}`);
+        assert(state[target.key].present && state[target.key].open, `${target.name}: no window opened from the row`);
+        assert(state[target.key].heading, `${target.name}: the window it opened has no heading`);
+        assert(!state.announcement.open, `${target.name}: the row still routes to the announcement stub`);
+        if (target.key === "publisher") {
+          assert(state.publisher.root, "the Project Web Site row opened a publisher with no listing root");
+        }
+        opened[target.name] = { heading: state[target.key].heading };
         await capture(page, `12-publish-${itemId.split(".").pop()}`);
-        await closeDialog(page, PUBLISH);
+        await closeDialog(page, target.selector);
       }
-      const announcement = await page.evaluate(publishState);
-      return { announcement: announcement.announcement, missing: announcement.missing };
+      return opened;
     });
 
     await scenario("13", "دیالوگ گروه‌ها در 1280×720 فارسی راست‌به‌چپ و بدون سرریز باز می‌شود", async () => {
