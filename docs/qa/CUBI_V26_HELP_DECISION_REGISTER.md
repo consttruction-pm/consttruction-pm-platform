@@ -1938,21 +1938,25 @@ dialog and two tiers: "Your organization can define a series of application-wide
 values that apply to all projects", "While all users can view these settings, a user must have
 special security privileges to edit them", and "Application administrators use the Admin
 Preferences dialog box to establish default settings. You can use this dialog box to check the
-defaults that have been defined." Printed p. 5 of 49 lists the eight General controls the tab
-carries. Neither guide describes a second dialog, so the client's task was to reach the second
+defaults that have been defined." Printed p. 5 of 49 carries three of the tab's settings by name — the
+code separator, the starting day of week, and the default activity duration with its note that a change
+reaches only activities added afterwards — and the organization's tab reaches the row with eight settings
+painted as nine inputs, the duration painting a number and its unit. Neither guide describes a second dialog, so the client's task was to reach the second
 row from inside the first window without ever letting the two rows be mistaken for one form.
 
 The decision is one renderer wearing two identities.
-`generalFieldsHtml(draft, disabled, prefix)` paints the eight controls for both tabs — `""` on
+`generalFieldsHtml(draft, disabled, prefix)` paints the eight settings — nine inputs — for both tabs, `""` on
 the project's, `"app-"` on the organization's — and the organization's form carries
 `data-admin-application-preferences-form`. The submit dispatch runs on `form.matches`, so a
 shared marker would route the organization's Save through `savePreferences` and write the
 project's row from the organization's tab, silently and with a 200.
 `test_the_dialog_dispatches_its_two_preferences_forms_by_two_distinct_markers` pins that
 dispatch in source rather than in painted HTML, because the fake host answers `matches` from the
-selector the leg hands it instead of from the markup. Two plants measure the claim: the
-application form borrowing the project marker reddens five legs, and dropping the `app-` prefix
-reddens the three that compare the two paints and the two drafts.
+selector the leg hands it instead of from the markup. Two plants measure the claim on the tree this row
+is booked, once at the walked head (`plants_run26.log`) and once at the head this booking lands on
+(`plants_run30.log`, both in the evidence bundle): the application form borrowing the project marker reddens two of the
+five legs that compare the two forms — the paint leg and the viewer leg — and dropping the `app-` prefix
+reddens the one of two that drafts by name.
 
 The row is drafted separately (`applicationDraft`), read separately
 (`loadApplicationPreferences`), written separately (`saveApplicationPreferences`,
@@ -1987,25 +1991,37 @@ is the part worth keeping.
    `REFUSED_APPLICATION_FIELDS` (src/construction_pm/administration_api.py:167, applied at :190)
    refuses by name: the currency dictionary is keyed on (tenant, project), so an application-wide
    row has no list a selection could belong to. The stub transport echoes whatever body it is
-   handed, so every payload leg passed. Measured with
-   `D:/Temp/adm004n/view_currency_probe.py`: 400
-   `ADMIN_APPLICATION_VIEW_CURRENCY_UNSUPPORTED` with the key, 200 without it, and the project
-   route accepting the identical body. `saveApplicationPreferences` now deletes the key (:1418)
+   handed, so every payload leg passed. Measured with `view_currency_probe.py`, kept in the evidence
+   bundle this row names: 400 `ADMIN_APPLICATION_VIEW_CURRENCY_UNSUPPORTED` with the key, 200 without it, and the
+   project route accepting the identical body. `saveApplicationPreferences` now deletes the key (:1418)
    and `the organization's Save drops the one key its row cannot carry` reads the payload instead
    of the reply; P7 removes the delete and reddens exactly that leg.
 2. *A rebuild that spends the tab twice.* A preferences write queues two independent background
-   reads — `loadActiveActivityDurationDefault` (apps/web/src/main.ts:8521) and
-   `loadActiveOnlineHelpPreference` (:8646) — because `onPreferencesSaved` nulls the caches they
+   reads — `loadActiveActivityDurationDefault` (apps/web/src/main.ts:8604) and
+   `loadActiveOnlineHelpPreference` (:8678) — because `onPreferencesSaved` nulls the caches they
    would otherwise answer from, and each repaints the workspace through
-   `renderAppPreservingDrafts` (:2494), which rebuilds the window node (`workspace-view.ts:5654`)
-   and consumes `pendingAdminTab` (:8147). The hand-off happened once, so the first repaint
+   `renderAppPreservingDrafts` (:2533), which rebuilds the window node (`workspace-view.ts:5654`)
+   and consumes `pendingAdminTab` (:8251). The hand-off happened once, so the first repaint
    reopened the dialog on the administrator's tab and the second dropped them to Preferences with
    their own confirmation line gone with it. Run 18 recorded the bodies painted after one Save as
    `["application-preferences", "preferences"]`. No fake-host leg renders the dialog twice, so no
-   leg could see it: the pinning is now a source census (`the repaint that rebuilds the window
-   recaptures the tab it is about to lose`) plus a harness that asserts the whole observed
-   sequence rather than its end state. P8 and P9 remove the recapture and the mirror it reads,
-   each reddening that census.
+   leg could see it. The answer this branch carries is main's rather than a second one of this
+   unit's own: HS-009 found the same shape on the Industry tab and landed a carrier in #2748 while
+   this unit was in review, and because `preserveAdminTabAcrossRender` (:2556) re-answers the
+   question on every repaint instead of spending a one-shot hand-off, this unit's duplicate read
+   was deleted in favour of it (`4c7481937`). What is still ADM-004n's at that seam is what makes
+   the carrier able to answer for this tab at all — `ADMIN_TAB_KEYS` (:873) learning
+   `application-preferences`, without which the carrier refuses it — and the window node's mirror
+   (`workspace-administration.ts:7465`), which stays because a served sampler can read a DOM fact
+   and cannot read a module's memory. The census leg (`the repaint that rebuilds the window
+   recaptures the tab it is about to lose`) therefore pins the seam instead of an implementation:
+   every repaint must ask the carrier before it renders, the carrier must stay gated on the key
+   set, and the mirror must stay ahead of the loading branch. `plants_run26.log` measures that on
+   the rebased tree: P1 deletes the key and reddens the tab census
+   (`every tab the dialog paints is one the shell can carry across a rebuild`), P8 deletes the ask
+   and P9 the mirror, and each of the two on its own reddens the seam census — and P8's reddening is
+   the check that the seam is measured rather than assumed, because deleting the ask leaves this
+   unit's own code untouched.
 3. *A banner speaking as the wrong party.* The organization's tab reused `scopeNotice`, which
    answers the question a project asks — is this mine or the organization's — so the tab that had
    just been written introduced itself as "This project has no Admin Preferences row of its own".
@@ -2016,11 +2032,23 @@ is the part worth keeping.
    names the tier its own row answered` pins those three plus the Persian mirror; P4 points the
    call site back at `scopeNotice` and reddens it.
 
-The instrument lesson is booked with the defects. A sampler that polls the painted tab cannot see a
-mount that begins and ends between two samples, which is how run 17 read a carried tab that run 18
-proved was dropped; the harness now observes added nodes with a MutationObserver and marks `host:`
-and `body:` paints separately, which is also what showed the tab is only knowable on the window
-node during the loading gap. Ordering is a measurement too: arriving on the organization's tab
+The instrument lesson is booked with the defects, and it has three parts. A sampler that polls the
+painted tab cannot see a mount that begins and ends between two samples, which is how run 17 read a
+carried tab that run 18 proved was dropped; the harness now observes added nodes with a
+MutationObserver and marks `host:` and `body:` paints separately, which is also what showed the tab
+is only knowable on the window node during the loading gap. That observer then lied by omission: its
+mark list collapses consecutive identical values, so run 26 recorded one body mark where run 28
+recorded three, and a save that remounted the window twice was indistinguishable from one that never
+remounted it. The tally `paintedPaints` is what separates them — run 28 saw six tab-carrying nodes
+and recorded three marks — and the leg asserts the tally against the length of the sequence it
+collapses. The third lesson is the sampler's own timing: run 25 reddened scenario 02 at the read
+taken straight after a save (`app=false project=false`, five samples after the settle loop had
+confirmed the form), because the second of the two background reads above can resolve after that
+quiet, when the window is in its loading branch (`workspace-administration.ts:7466`) and no
+`[data-admin-body]` exists. Post-interaction reads now wait for *either* form before taking the same
+`paintedState`, and a read that had to wait is counted in the report as `paintGapReads` rather than
+slept over: runs 26 and 27 each needed it once, the booked run 28 not at all. Ordering is a
+measurement too: arriving on the organization's tab
 reads its row (workspace-administration.ts:7548, :5246), so a conflict scenario that writes out of
 band *before* opening the tab produces a clean save instead of a 409 — run 20 found that by
 asserting the wrong thing and passing for the wrong reason. Scenario 05 opens the tab, asserts the
