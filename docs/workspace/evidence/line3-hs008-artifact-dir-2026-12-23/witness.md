@@ -57,6 +57,11 @@ ROW help-online-preference-v26  line=122 status=VERIFIED scenarios=6+0-6 evidenc
 ```
 
 * register: 119 -> 121 data rows on this branch, CRLF preserved, 0 bare LF.
+* Corrected after the rebase on `e91a22e3d`: HS-007's two rows landed first, so the block above was printed on
+  `548a2cd99` and the same two rows are now data rows 122 and 123 of 123. The tool output is kept as printed. Its
+  two removals also stack on HS-007's removal of `auto-reorg-v26` and `tools005b-baseline-source-v26`, so on the
+  merged tree `UNREGISTERED_BASELINE` runs 16 -> 12 rather than 16 -> 14; `UNWITNESSABLE_BASELINE` is 5 -> 3 as
+  written, because HS-007 did not touch that set.
 * `UNREGISTERED_BASELINE`: 16 -> 14 names.
 * `UNWITNESSABLE_BASELINE`: 5 -> 3 names, with the comment rewritten to keep the measurement (run 51046911795's
   fields, the `:57` line of the pre-unit blob that produced them, and the fact that both harnesses came from
