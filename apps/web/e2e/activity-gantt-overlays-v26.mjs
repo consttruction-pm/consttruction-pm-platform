@@ -620,7 +620,7 @@ async function main() {
         overflow: state.overflow,
       };
     });
-    await scenario("08", "each drawn point sits on the side of the line its own class claims", async () => {
+    await scenario("08", "the drawn path's own coordinates reproduce the layer's behind/on/ahead counts", async () => {
       scheduleWrites.length = 0;
       await setViewport(page, 1366, 768);
       await setLanguage(page, "en");
