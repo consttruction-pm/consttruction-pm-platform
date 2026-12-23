@@ -17,8 +17,17 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4193";
+// HS-014: no default address. `ensurePreview` either attaches to a preview the caller exported or boots a managed
+// one on a free port with its own temp database, and `baseUrl` is what it resolved to. The old literal pointed at a
+// localhost port that a CI runner has nothing listening on, so the health poll below failed before scenario one.
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
+// `evidenceDir` is dated by `CUBI_EVIDENCE_DATE`, whose default is a directory committed to this repository. A
+// witness job runs inside that checkout, so without this gate the run overwrites the evidence its own register row
+// cites - the leak HS-013 closed for `remote-exchange-v26` and found in the frames as well as the JSON.
+const writesCommittedEvidence = process.env.CI !== "true" && process.env.CI !== "1";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-12";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
@@ -27,7 +36,7 @@ const registry = "p6-field-registry.v1";
 const outDir = join(artifactsDir, "activity-udf-values-v26");
 const evidenceDir = join(artifactsDir, "..", "..", "..", "..", "docs", "workspace", "evidence", `activity-udf-values-v26-${evidenceDate}`);
 mkdirSync(outDir, { recursive: true });
-mkdirSync(evidenceDir, { recursive: true });
+if (writesCommittedEvidence) mkdirSync(evidenceDir, { recursive: true });
 
 const exceptions = [];
 const consoleErrors = [];
@@ -67,7 +76,9 @@ async function scenario(id, name, body) {
 async function capture(page, name) {
   const file = `activity-udf-values-v26/${name}.png`;
   await page.screenshot(file);
-  copyFileSync(join(artifactsDir, file), join(evidenceDir, `${name}.png`));
+  if (writesCommittedEvidence) {
+    copyFileSync(join(artifactsDir, file), join(evidenceDir, `${name}.png`));
+  }
   screenshots.push(`${name}.png`);
   return file;
 }
@@ -200,7 +211,21 @@ const udfState = `(() => {
   };
 })()`;
 
+let report = null;
+
+// Every exit path serialises through here, once, after the stamp: the artifact directory always, the committed
+// dated evidence directory only outside CI.
+function writeArtifacts() {
+  writeFileSync(join(outDir, "activity-udf-values-v26.json"), JSON.stringify(report, null, 2));
+  if (writesCommittedEvidence) {
+    writeFileSync(join(evidenceDir, "activity-udf-values-v26.json"), JSON.stringify(report, null, 2));
+  }
+}
+
 async function main() {
+  // Booted before the first request that needs the runtime, so the health poll below asks a preview that exists.
+  witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
 
@@ -221,7 +246,7 @@ async function main() {
     }
   });
 
-  const report = {
+  report = {
     contract: "cubi-activity-udf-values-v26.v1",
     baseUrl,
     gitHead: gitHead(),
@@ -492,9 +517,6 @@ async function main() {
     assert(consoleErrors.length === 0, `console errors: ${JSON.stringify(consoleErrors.slice(0, 3))}`);
     assert(apiFailures.length === 0, `API 5xx responses: ${JSON.stringify(apiFailures.slice(0, 3))}`);
   } finally {
-    report.finishedAt = new Date().toISOString();
-    writeFileSync(join(outDir, "activity-udf-values-v26.json"), JSON.stringify(report, null, 2));
-    writeFileSync(join(evidenceDir, "activity-udf-values-v26.json"), JSON.stringify(report, null, 2));
     page.cdp.close();
     chrome.cdp.close();
     await chrome.stop();
@@ -505,7 +527,53 @@ async function main() {
   if (failed.length) process.exitCode = 1;
 }
 
-main().catch((error) => {
+function crashRecord(error) {
+  // A throw before main's report literal still has to serialise a verdict-readable artifact, so the contract-bearing
+  // fields are rebuilt here rather than skipped.
+  report = report ?? {
+    contract: "cubi-activity-udf-values-v26.v1",
+    baseUrl,
+    gitHead: gitHead(),
+    testedCodeSha,
+    evidenceCommitSha,
+    capturedAt: new Date().toISOString(),
+    scenarios,
+    screenshots,
+    exceptions,
+    consoleErrors,
+    apiFailures,
+  };
+  report.fatal = String(error && error.stack ? error.stack : error);
+  report.abortedAt = new Date().toISOString();
+  // HS-007's rule: the crash joins the scenario list, because the stamp computes the verdict from that list alone.
+  if (!scenarios.some((entry) => entry.status !== "pass")) {
+    record("fatal", "the walk threw outside its recorded legs", "fail", { error: report.fatal });
+  }
+}
+
+async function witnessRun() {
+  try {
+    await main();
+  } catch (error) {
+    crashRecord(error);
+    process.stderr.write(`${error && error.stack ? error.stack : error}\n`);
+    process.exitCode = 1;
+  } finally {
+    // Released before anything is serialised; line 5's guard refuses a harness that writes its verdict first.
+    if (witness?.stop) await witness.stop();
+    if (report) {
+      report.finishedAt = new Date().toISOString();
+      stampWitnessReport(report, scenarios);
+      try {
+        writeArtifacts();
+      } catch (error) {
+        process.stderr.write(`report write failed: ${error}\n`);
+      }
+    }
+  }
+}
+
+witnessRun().catch((error) => {
   process.stderr.write(`${error && error.stack ? error.stack : error}\n`);
-  process.exit(1);
+  process.exitCode = 1;
 });
