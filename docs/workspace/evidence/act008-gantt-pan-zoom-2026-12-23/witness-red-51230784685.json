@@ -1,0 +1,291 @@
+{
+  "contract": "cubi-gantt-pan-zoom-v26.v1",
+  "baseUrl": "http://127.0.0.1:36109",
+  "gitHead": "44741e68e68d79e18211a05832c865a83c743eef",
+  "testCodeSha": "44741e68e68d79e18211a05832c865a83c743eef",
+  "testedCodeSha": "44741e68e68d79e18211a05832c865a83c743eef",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-23T02:45:08.594Z",
+  "scenarios": [
+    {
+      "id": "00",
+      "name": "the seeded planner session reaches a day-scale Gantt whose axis carries both gestures",
+      "status": "pass",
+      "at": "2026-12-23T02:45:25.076Z",
+      "scaleMode": "day",
+      "panDays": 0,
+      "zoom": 1,
+      "windowDays": 73,
+      "ticks": 38,
+      "bars": 24
+    },
+    {
+      "id": "01",
+      "name": "the board states its own window, and the two gestures sit on two different timescale rows",
+      "status": "pass",
+      "at": "2026-12-23T02:45:25.078Z",
+      "panUnit": "quarter",
+      "window": "2026-09-21..2026-12-03",
+      "firstTick": "2026-09-21",
+      "lastTick": "2026-12-03",
+      "ticks": 38,
+      "contentWidthPx": 1600,
+      "gestureRows": {
+        "groups": 1,
+        "groupsPan": 1,
+        "groupsStretch": 0,
+        "ticksStretch": true,
+        "ticksPan": false
+      }
+    },
+    {
+      "id": "02",
+      "name": "the pointer turns into a hand over the major unit and into a width cursor over the minor one",
+      "status": "pass",
+      "at": "2026-12-23T02:45:25.129Z",
+      "majors": [
+        "quarter:grab"
+      ],
+      "minors": [
+        "cp-gantt-timescale-ticks:ew-resize"
+      ]
+    },
+    {
+      "id": "03",
+      "name": "holding the major unit and dragging right moves backward in time by the dragged days",
+      "status": "pass",
+      "at": "2026-12-23T02:45:26.745Z",
+      "draggedPx": 200,
+      "rowWidthPx": 1600,
+      "panDays": -9,
+      "window": "2026-09-21..2026-12-03 -> 2026-09-12..2026-11-24",
+      "shiftedTicks": 38,
+      "scaleMode": "day"
+    },
+    {
+      "id": "04",
+      "name": "the bars slide with the dates instead of being re-derived, and clip at the new edge",
+      "status": "pass",
+      "at": "2026-12-23T02:45:28.295Z",
+      "activity": "A110",
+      "expectedShiftPercent": 12.33,
+      "movedPercent": 12.33,
+      "before": {
+        "left": "13.7%",
+        "width": "2.74%",
+        "leftPx": 910.2,
+        "widthPx": 43.8,
+        "visible": true
+      },
+      "after": {
+        "left": "26.03%",
+        "width": "2.74%",
+        "leftPx": 1107.5,
+        "widthPx": 43.8,
+        "visible": true
+      },
+      "unclippedBarsHoldingTheirSpan": 5,
+      "panDays": -18
+    },
+    {
+      "id": "05",
+      "name": "holding the major unit and dragging left moves forward in time",
+      "status": "pass",
+      "at": "2026-12-23T02:45:32.394Z",
+      "draggedPx": -260,
+      "rowWidthPx": 1600,
+      "panDays": 12,
+      "window": "2026-09-21..2026-12-03 -> 2026-10-03..2026-12-15"
+    },
+    {
+      "id": "06",
+      "name": "a plain click holds the major unit and pans nothing",
+      "status": "pass",
+      "at": "2026-12-23T02:45:35.684Z",
+      "clickedAt": {
+        "x": 751,
+        "y": 237
+      },
+      "panDays": 0,
+      "zoom": 1,
+      "draggingWhilePressed": "pan"
+    },
+    {
+      "id": "07",
+      "name": "holding the minor unit and dragging right expands the area without moving a single printed date",
+      "status": "pass",
+      "at": "2026-12-23T02:45:39.598Z",
+      "draggedPx": 240,
+      "zoom": "1 -> 1.15",
+      "contentWidthPx": "1600 -> 1840",
+      "axisWidthPx": "1600 -> 1840",
+      "ticksUnchanged": 38
+    },
+    {
+      "id": "08",
+      "name": "the minor-unit drag is continuous pixel fit, not a sixth zoom level",
+      "status": "pass",
+      "at": "2026-12-23T02:46:03.611Z",
+      "documentedWidths": {
+        "day": 1600,
+        "week": 1100,
+        "month": 800,
+        "quarter": 640,
+        "year": 520
+      },
+      "steps": [
+        {
+          "step": "expand-240",
+          "zoom": 1.15,
+          "contentWidthPx": 1840
+        },
+        {
+          "scale": "day",
+          "restWidthPx": 1600,
+          "stretchWidthPx": 1760,
+          "zoom": 1.1
+        },
+        {
+          "scale": "week",
+          "restWidthPx": 1100,
+          "stretchWidthPx": 1210,
+          "zoom": 1.1
+        },
+        {
+          "scale": "month",
+          "restWidthPx": 800,
+          "stretchWidthPx": 920,
+          "zoom": 1.15
+        },
+        {
+          "scale": "quarter",
+          "restWidthPx": 640,
+          "stretchWidthPx": 768,
+          "zoom": 1.2
+        },
+        {
+          "scale": "year",
+          "restWidthPx": 520,
+          "stretchWidthPx": 624,
+          "zoom": 1.2
+        }
+      ],
+      "offLadder": [
+        1760,
+        1210,
+        920,
+        768,
+        624
+      ]
+    },
+    {
+      "id": "09",
+      "name": "dragging the minor unit left contracts the area and a wild drag stops at the bound",
+      "status": "pass",
+      "at": "2026-12-23T02:46:09.763Z",
+      "zoom": "1 -> 0.8 -> 0.5 -> 0.5",
+      "contentWidthPx": "1600 -> 1280 -> 800",
+      "pageOverflow": 0
+    },
+    {
+      "id": "10",
+      "name": "a wild drag of the major unit keeps following the pointer and leaves a valid window",
+      "status": "fail",
+      "at": "2026-12-23T02:46:19.111Z",
+      "error": "Error: WAIT_TIMEOUT: the wild gesture finished\n    at Page.waitFor (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/preview-e2e.mjs:2160:11)\n    at async wildDragAxis (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/gantt-pan-zoom-v26.mjs:290:3)\n    at async file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/gantt-pan-zoom-v26.mjs:700:7\n    at async scenario (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/gantt-pan-zoom-v26.mjs:87:23)\n    at async main (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/gantt-pan-zoom-v26.mjs:695:5)"
+    },
+    {
+      "id": "11",
+      "name": "the gesture windows wrote nothing and changed no stored schedule cell",
+      "status": "pass",
+      "at": "2026-12-23T02:46:19.124Z",
+      "writesRecorded": 11,
+      "writesInGestureWindows": 10,
+      "layoutWrites": 0,
+      "openHandshakes": [
+        "POST http://127.0.0.1:36109/api/projects/preview-rps-01/open",
+        "POST http://127.0.0.1:36109/api/projects/preview-rps-01/open",
+        "POST http://127.0.0.1:36109/api/projects/preview-rps-01/open",
+        "POST http://127.0.0.1:36109/api/projects/preview-rps-01/open",
+        "POST http://127.0.0.1:36109/api/projects/preview-rps-01/open",
+        "POST http://127.0.0.1:36109/api/projects/preview-rps-01/open",
+        "POST http://127.0.0.1:36109/api/projects/preview-rps-01/open",
+        "POST http://127.0.0.1:36109/api/projects/preview-rps-01/open",
+        "POST http://127.0.0.1:36109/api/projects/preview-rps-01/open",
+        "POST http://127.0.0.1:36109/api/projects/preview-rps-01/open"
+      ],
+      "otherWrites": [],
+      "revision": 7,
+      "activities": 14
+    },
+    {
+      "id": "12",
+      "name": "a reload returns the window Help's data implies, and the gestures carry no layout write",
+      "status": "pass",
+      "at": "2026-12-23T02:46:21.943Z",
+      "beforeReload": "2026-09-17..2026-11-29 at pan -4",
+      "afterReload": "2026-09-21..2026-12-03 at pan 0",
+      "zoom": 1,
+      "writesAfterReload": [],
+      "openHandshakeAfterReload": 1
+    },
+    {
+      "id": "13",
+      "name": "in the Persian RTL cell the hand still means the same gesture",
+      "status": "fail",
+      "at": "2026-12-23T02:46:25.689Z",
+      "error": "Error: ASSERTION_FAILED: in RTL the window moved -9 days, the drag measures 9\n    at assert (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/gantt-pan-zoom-v26.mjs:76:25)\n    at file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/gantt-pan-zoom-v26.mjs:814:7\n    at async scenario (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/gantt-pan-zoom-v26.mjs:87:23)\n    at async main (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/gantt-pan-zoom-v26.mjs:801:5)"
+    },
+    {
+      "id": "14",
+      "name": "the whole gesture walk raised no exception, console error or HTTP 5xx",
+      "status": "pass",
+      "at": "2026-12-23T02:46:25.689Z",
+      "exceptions": 0,
+      "consoleErrors": 0,
+      "apiFailures": 0,
+      "gestures": 21
+    }
+  ],
+  "screenshots": [
+    "00-day-scale-rest-en-1366.png",
+    "01-cursor-hooks-en-1366.png",
+    "02-drag-right-backward-en-1366.png",
+    "03-bars-slide-with-window-en-1366.png",
+    "04-drag-left-forward-en-1366.png",
+    "05-drag-right-expand-en-1366.png",
+    "06-drag-left-contract-en-1366.png",
+    "06-drag-left-contract-en-1366.png",
+    "08-reload-anchored-window-en-1366.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "gestureLog": [
+    "right drag: row 1600px, travelled 200px over 73 days, expected -9 days",
+    "bar A110: 13.7% + 12.33 -> 26.03% (12.33%)",
+    "reset: pan 0, zoom 1, window 2026-09-21..2026-12-03",
+    "reset: pan 0, zoom 1, window 2026-09-21..2026-12-03",
+    "reset: pan 0, zoom 1, window 2026-09-21..2026-12-03",
+    "stretch: row 1600px, zoom 1 -> 1.15 (pointer model 0.2), width 1600 -> 1840",
+    "reset: pan 0, zoom 1, window 2026-09-21..2026-12-03",
+    "day: 1600px -> 1760px at zoom 1.1",
+    "reset: pan 0, zoom 1, window 2026-09-21..2026-12-03",
+    "week: 1100px -> 1210px at zoom 1.1",
+    "reset: pan 0, zoom 1, window 2026-09-21..2026-12-03",
+    "month: 800px -> 920px at zoom 1.15",
+    "reset: pan 0, zoom 1, window 2026-09-21..2026-12-03",
+    "quarter: 640px -> 768px at zoom 1.2",
+    "reset: pan 0, zoom 1, window 2026-09-21..2026-12-03",
+    "year: 520px -> 624px at zoom 1.2",
+    "reset: pan 0, zoom 1, window 2026-09-21..2026-12-03",
+    "contract: width 1600 -> 1280px at zoom 0.8 (row 1600px)",
+    "wild contract: zoom 0.8 -> 0.5, width 1280px -> 800px",
+    "second wild contract: zoom stays 0.5, width stays 800px",
+    "reset: pan 0, zoom 1, window 2026-09-21..2026-12-03"
+  ],
+  "status": "failed",
+  "passed": 13,
+  "failed": 2,
+  "finishedAt": "2026-12-23T02:46:25.689Z"
+}

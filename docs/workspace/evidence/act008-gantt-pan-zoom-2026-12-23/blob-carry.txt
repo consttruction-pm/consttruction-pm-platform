@@ -1,0 +1,12 @@
+apps/web/e2e/gantt-pan-zoom-v26.mjs        5adc38b2  == same at 973897bdd
+apps/web/src/workspace-view.ts             e3926ecf  == same at 973897bdd
+apps/web/src/workspace-gantt.ts            49632086  == same at 973897bdd
+apps/web/src/workspace-model.ts            99f18a62  == same at 973897bdd
+apps/web/src/main.ts                       bad4706d  == same at 973897bdd
+apps/web/styles.css                        fa668aa6  == same at 973897bdd
+apps/web/public/styles.css                 fa668aa6  == same at 973897bdd
+apps/web/src/workspace-gantt.test.ts       494e9c39  == same at 973897bdd
+apps/web/src/workspace-model.test.ts       6cca2216  == same at 973897bdd
+apps/web/src/workspace-view.test.ts        dde9518c  == same at 973897bdd
+apps/web/e2e/witness-boot.mjs              5de3d3f5  == same at 973897bdd
+apps/web/e2e/preview-e2e.mjs               ee8aa220  == same at 973897bdd
