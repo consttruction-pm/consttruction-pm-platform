@@ -122,16 +122,18 @@ HARNESS_SUFFIX = "-v26.mjs"
 #   * `publish-layouts-v26`, `remote-exchange-v26`, `report-organizations-v26`, `report-wizard-v26`
 #     - dispatched, but no artifact was retained yet when this comment was written; the pin keeps them so
 #     the register cannot claim a run it has not read.
-#   * adm006-industry-tab-v26, admin-time-abbreviations-v26, comparisons-window-v26,
+#   * admin-time-abbreviations-v26, comparisons-window-v26,
 #     schedule-population-v26 - not dispatched, because they are already booked below as writing their
 #     evidence outside the directory the verdict step reads; a dispatch would spend CI minutes to learn
 #     what that booking already says.
+#   * adm006-industry-tab-v26 - left this pin in HS-009: the harness writes under its own stem now, so the CI
+#     witness can see it, and its row is authored with the same commit and scored from the Actions artifact
+#     rather than typed - the route `localization-rtl-v26` took above.
 # The two refusals whose scenario lists are all-pass are harness reporting defects (the shared verdict step
 # needs a `status` field and, for auto-reorg, a non-empty `testedCodeSha`), booked against their owning
 # matrix rows and not laundered into VERIFIED by editing this file or theirs.
 UNREGISTERED_BASELINE = [
     "account-password-v26",
-    "adm006-industry-tab-v26",
     "comparisons-window-v26",
     "edit-replace-v26",
     "page-setup-v26",
@@ -158,7 +160,7 @@ HEADER = [
 
 # Harnesses whose own source writes its witness report into a directory that is not its file name. The
 # witness workflow judges `apps/web/e2e/artifacts/<harness>` (`.github/workflows/line5-browser-witness.yml:305`
-# passes exactly that path with `base="${{ matrix.harness }}%.mjs"`), so for a name here the browser may run
+# passes exactly that path with `base="${{ matrix.harness }}%.mjs"`), so for either name here the browser may run
 # perfectly and the run still ends `VERDICT refused reason=no_evidence_json`: measured on run 51046911795 for
 # help-online-preference-v26, whose gate step printed `no_evidence_json path=apps/web/e2e/artifacts/help-online-preference-v26`
 # on top of an artifact holding 6 scenarios, 6 pass, `status=passed` and no noise, because the file wrote to
@@ -172,18 +174,20 @@ HEADER = [
 # screenshots into a directory nothing creates. No document cited the old paths, so the rename moved the evidence
 # rather than breaking a pointer to it.
 #
+# HS-009 took the third name, and it was more than a rename: `adm006-industry-tab-v26` wrote
+# `artifactsDir/adm-006-industry-tab` and stamped nothing, booting through its own `startManagedRuntime` and
+# publishing its own `status`, so it needed the conversion `localization-rtl-v26` went through in #2726 - the
+# shared boot, `stampWitnessReport`, the harness's own stem - before a CI dispatch could score it at all.
+#
 # What stays here is not a path problem alone, and the fix belongs to the unit that authored each harness:
-# `adm006-industry-tab-v26` writes `artifactsDir/adm-006-industry-tab` (`:41`) and stamps nothing at all - it boots
-# through `startManagedRuntime` and publishes its own `status`, so ADM-006's own follow-up owes it the same
-# conversion HS-007 gave `auto-reorg-v26`; `comparisons-window-v26` writes `artifactsDir/cubi-003-comparisons`
-# (`:42`) and came from CUBI-003 (`8e070fb38`); `schedule-population-v26` came from SCH-006 (`14f229382`), a row
-# family line 2 holds. For those three the directory rename is the smaller half of the work.
+# `comparisons-window-v26` writes `artifactsDir/cubi-003-comparisons` (`:42`) and came from CUBI-003
+# (`8e070fb38`); `schedule-population-v26` came from SCH-006 (`14f229382`), a row family line 2 holds. For those
+# two the directory rename is the smaller half of the work.
 #
 # This is a ratchet in the same direction as the row baseline, and for the same reason: a future unit that renames
 # an output directory is caught here rather than discovered by a red CI run. It is not a claim that the names left
 # here are untested - only that they are un-witnessable through the shared CI leg as written.
 UNWITNESSABLE_BASELINE = [
-    "adm006-industry-tab-v26",
     "comparisons-window-v26",
     "schedule-population-v26",
 ]
@@ -438,7 +442,7 @@ def test_a_citation_in_another_cells_clause_is_not_mistaken_for_this_one() -> No
 
 
 def test_the_unwitnessable_set_matches_what_was_measured() -> None:
-    """Five harnesses write their report where the CI verdict step cannot look, so they can never be scored there."""
+    """Four harnesses write their report where the CI verdict step cannot look, so they can never be scored there."""
     pairs = []
     for name in read_files():
         path = E2E_DIR / (name + ".mjs")
