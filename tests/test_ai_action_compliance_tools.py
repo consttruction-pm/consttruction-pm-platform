@@ -274,9 +274,12 @@ def test_the_connector_qoder_launches_discovers_both(tmp_path, monkeypatch) -> N
 
     captured: dict[str, object] = {}
 
-    def _capture(gateway, config, **kwargs) -> None:
-        captured["gateway"] = gateway
-        captured["config"] = config
+    def _capture(connector, config=None, **kwargs) -> None:
+        # ``main`` hands the loop a factory now, so the bundle is resolved here the way
+        # ``MCPServer._resolve_connector`` resolves it: no registry exists until it is called.
+        bundle = connector() if callable(connector) else {"gateway": connector}
+        captured["gateway"] = bundle["gateway"]
+        captured["config"] = bundle["config"]
 
     monkeypatch.setenv("CUBI_MCP_DB", str(tmp_path / "cubi-mcp.db"))
     monkeypatch.delenv("CUBI_PUBLIC_ORIGIN", raising=False)

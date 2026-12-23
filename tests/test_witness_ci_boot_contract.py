@@ -79,6 +79,18 @@ CI_CERTIFIABLE = [
     # ACT-008's two timescale drags: the harness drives real pointer events over the axis rows, so it has
     # to reach a preview it owns and stamp the field the verdict step reads, like every other CI witness.
     "gantt-pan-zoom-v26",
+    # HS-011: the CB-15 pair is this file's own defect twice over - a `|| "http://127.0.0.1:4198"` fallback that
+    # made a CI dispatch poll a port nobody had opened, and no stamp at all, so even a green local walk serialised
+    # an artifact the verdict step refused with `[status_absent]`. Both now go through `witness-boot.mjs`, so
+    # `violations()` measures empty for them and the four rules above guard them too.
+    "report-wizard-v26",
+    "report-organizations-v26",
+    # HS-012: three more pinned-on-both-sides harnesses, converted with the same five lines. Their walks now
+    # produce what the verdict step reads; whether each walk is *green* is a separate question, and print-letters
+    # is not green - see the note above `UNBOOTABLE_BASELINE` for the four absences its S3 still asserts.
+    "portfolio-v26",
+    "print-letters-v26",
+    "publish-layouts-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")

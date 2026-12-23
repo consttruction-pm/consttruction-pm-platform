@@ -30,10 +30,11 @@
 //
 // Self-test (never let this instrument be always-green):
 //   CB53_SYNC_CONTROL=1 node scenario-register-row-sync.mjs --artifacts=<dir> --register=<tsv> --head=<sha> --run=<id>
-//     # plants seven falsifications in a scratch copy of the inputs (foreign gitHead, a hidden failed scenario, a
+//     # plants eight falsifications in a scratch copy of the inputs (foreign gitHead, a hidden failed scenario, a
 //     # truncated row, a zero-scenario artifact, runtime noise in a clean-looking report, a note column that would
-//     # stack a third "Previously:" level, and a re-score that would echo its own sentence over the older claim) and
-//     # requires each to be refused. With --only the control
+//     # stack a third "Previously:" level, a re-score that would echo its own sentence over the older claim, and a
+//     # red scenario whose stack trace would spill its row onto a second physical line) and requires each to be
+//     # refused. With --only the control
 //     # falsifies a named harness's artifact, so the flag cannot be used to dodge it.
 //
 // Exit: 0 = rows written (or proposed, without --apply) and consistent; 1 = a refusal; 2 = unusable input.
@@ -218,6 +219,19 @@ const HARNESS = [
   // `stampWitnessReport`, and replaced the leg that reported itself a skip with three legs that measure the
   // stored industry's consumption. Listed here so its register row is written from the downloaded artifact.
   "adm006-industry-tab-v26",
+  // HS-011 (line 3, witness governance): the CB-15 pair. Both were in the boot pin and the unregistered pin at the
+  // same time - `|| "http://127.0.0.1:4198"` meant a dispatch polled a port nothing had opened, and no stamp meant a
+  // green local walk still serialised an artifact the verdict step refused with `[status_absent]`. This unit moved
+  // both onto `witness-boot.mjs`, and the first judged runs then read three latent harness defects (a stale
+  // disabled-row expectation and four dead `assert` helper calls) that no local run had ever been able to report.
+  // Listed so their rows are written from the downloaded artifacts, not typed.
+  "report-wizard-v26",
+  "report-organizations-v26",
+  // HS-012: three harnesses that could not be scored because they could not boot. Listed so their rows come from
+  // the downloaded artifacts; print-letters arrives red on a stale S3 assertion and is scored with --allow-red.
+  "portfolio-v26",
+  "print-letters-v26",
+  "publish-layouts-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 
@@ -229,6 +243,13 @@ if (ONLY.length) {
   if (unknown.length) die(2, "--only names harnesses this sync does not know: " + unknown.join(", ") + " - known: " + HARNESS.join(", "));
 }
 const TARGETS = ONLY.length ? ONLY : HARNESS;
+
+// A TSV row is one physical line. A report error is a stack trace, so the cell that quotes it has to be
+// flattened before it reaches the register - measured on HS-012, where print-letters-v26's red `first_failure`
+// spilled `    at assert (file:///home/runner/...` onto its own line and the census read it as a phantom harness.
+function singleLine(value) {
+  return String(value).replace(/\s*\r?\n\s*/g, " | ").replace(/\s+/g, " ").trim();
+}
 
 function die(code, ...lines) {
   for (const l of lines) console.log(code === 2 ? "ABORT " + l : "REFUSE " + l);
@@ -287,7 +308,10 @@ function verdictOf(name, report, head) {
   const clean = fail === 0 && !problems.length;
   if (fail > 0) problems.push(`${fail} scenario(s) recorded as failed`);
   const firstFailed = report.scenarios.find((s) => s.status !== "pass");
-  const firstFailure = firstFailed ? firstFailed.id + ": " + String(firstFailed.error ?? "recorded as failed without an error message").slice(0, 140) : "";
+  // Truncate, then flatten: slicing first would keep a newline that falls inside the 140 characters.
+  const firstFailure = firstFailed
+    ? singleLine(firstFailed.id + ": " + String(firstFailed.error ?? "recorded as failed without an error message").slice(0, 140))
+    : "";
   return { pass, fail, total: report.scenarios.length, ids, problems, clean, firstFailure, finishedAt: report.finishedAt ?? report.capturedAt ?? "" };
 }
 
@@ -331,8 +355,12 @@ function buildRow(existing, name, v, head, run) {
   const verb = carried.some((p) => p !== claim("Scenario conversion") && p !== claim("New harness"))
     ? "Scenario conversion" : "New harness";
   const witnessed = claim(verb);
-  const previous = chainHistory(note, witnessed);
-  const redNote = v.clean ? "" : " Red because " + v.problems.join("; ") + (ALLOW_RED ? `; owner-accepted reason: ${ALLOW_RED}` : "");
+  // The history slot has to be compared against the whole sentence this row writes, redNote included. Compared
+  // against the bare claim, a re-scored red row pushed its own `claim + Red because...` into the history slot and
+  // displaced the sentence it superseded - measured by HS-012's own control run over print-letters-v26's artifact,
+  // where `CONTROL rescoring_echo` reported caught=false while it reported caught=true over the two green ones.
+  const redNote = v.clean ? "" : " Red because " + v.problems.join("; ") + (ALLOW_RED ? `; acceptance stated by the scoring unit: ${ALLOW_RED}` : "");
+  const previous = chainHistory(note, witnessed + redNote);
   return [
     name,
     status,
@@ -343,7 +371,7 @@ function buildRow(existing, name, v, head, run) {
     `${v.total}/${v.total}`,
     `${v.total}/${v.total}`,
     existing[8] || "verified-ci-witness",
-    (witnessed + redNote + previous).trim(),
+    singleLine(witnessed + redNote + previous),
     v.firstFailure,
   ];
 }
@@ -431,7 +459,23 @@ if (CONTROL) {
   console.log("CONTROL rescoring_echo caught=" + noEcho + " (a re-score that echoes itself and drops the older claim escapes)");
   if (noEcho) caught++;
   rmSync(scratch, { recursive: true, force: true });
-  console.log(caught === mutants.length + 3 ? "CONTROL PASS: all " + (mutants.length + 3) + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (mutants.length + 3 - caught));
+  // The eighth falsification is aimed at the row, not the report: a red scenario whose error is a stack trace has
+  // to come out as ONE physical line. HS-012 learned this by breaking the register, and the census guard that
+  // caught it only counts columns - a sync that writes two lines for one row is wrong before that guard runs.
+  const stacky = {
+    scenarios: [{ id: "S1", status: "fail", error: "boom\n    at assert (file:///x)\n    at main (file:///y)" }],
+    status: "failed",
+    passed: 0,
+    failed: 1,
+    gitHead: HEAD,
+    testedCodeSha: HEAD,
+  };
+  const stackRow = buildRow([SYNC_TARGET, "PARTIAL", "0", "1", "0+1-1", "old", "1/1", "1/1", "old-root", "", ""], SYNC_TARGET, verdictOf(SYNC_TARGET, stacky, HEAD), HEAD, RUN);
+  const stackCells = stackRow.join("\t");
+  const oneLineRow = stackCells.split("\n").length === 1 && stackRow[10].includes(" | at assert");
+  console.log("CONTROL multiline_cell caught=" + oneLineRow + " lines=" + stackCells.split("\n").length);
+  if (oneLineRow) caught++;
+  console.log(caught === mutants.length + 4 ? "CONTROL PASS: all " + (mutants.length + 4) + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (mutants.length + 4 - caught));
   process.exit(caught === mutants.length + 3 ? 0 : 1);
 }
 
