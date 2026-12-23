@@ -1034,7 +1034,18 @@ function beginGanttAxisDrag(container: HTMLElement, event: PointerEvent, kind: "
   let lastPan = startPan;
   let lastZoom = startZoom;
   let moved = false;
-  board.dataset.ganttAxisDrag = kind;
+  // Each accepted step rerenders the section, so the board element that carried the
+  // marker at pointerdown is gone by the second one. The cursor has to say "still
+  // holding the timescale" for the whole gesture, and the text under the pointer must
+  // not start selecting, so the marker is re-applied to the live board after each send.
+  const liveBoard = (): HTMLElement => container.querySelector<HTMLElement>("#cp-gantt .cp-gantt-board") ?? board;
+  const setMarker = (value: "pan" | "stretch" | null): void => {
+    const current = liveBoard();
+    if (value) current.dataset.ganttAxisDrag = value;
+    else delete current.dataset.ganttAxisDrag;
+    if (current !== board) delete board.dataset.ganttAxisDrag;
+  };
+  setMarker(kind);
   // Direct manipulation: the content follows the pointer, so a rightward drag
   // reveals the earlier end of the timeline. The chart's own geometry is
   // left-to-right in both locales, so the sign never flips with `dir`.
@@ -1060,13 +1071,14 @@ function beginGanttAxisDrag(container: HTMLElement, event: PointerEvent, kind: "
       lastZoom = next;
     }
     send();
+    setMarker(kind);
   };
   const stop = (stopEvent: PointerEvent): void => {
     if (stopEvent.pointerId !== pointerId) return;
     container.removeEventListener("pointermove", move);
     container.removeEventListener("pointerup", stop);
     container.removeEventListener("pointercancel", stop);
-    delete board.dataset.ganttAxisDrag;
+    setMarker(null);
     // A click without a drag is Help's other affordance for the same area: it
     // must not leave the view shifted, so an unmoved gesture writes nothing.
     if (!moved) return;
