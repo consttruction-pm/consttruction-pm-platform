@@ -138,11 +138,24 @@ def _captured(monkeypatch):
 
     captured: dict[str, object] = {}
 
-    def _capture(gateway, config, *, authenticator, project_access, **kwargs):
-        captured["gateway"] = gateway
-        captured["config"] = config
-        captured["authenticator"] = authenticator
-        captured["project_access"] = project_access
+    def _capture(connector, config=None, *, authenticator=None, project_access=None, **kwargs):
+        # The stdio entry point hands the loop a factory; a caller that already composed a
+        # gateway still passes it positionally, so the fixture covers both shapes the way
+        # ``run_mcp_server`` does.
+        bundle = (
+            connector()
+            if callable(connector)
+            else {
+                "gateway": connector,
+                "config": config,
+                "authenticator": authenticator,
+                "project_access": project_access,
+            }
+        )
+        captured["gateway"] = bundle["gateway"]
+        captured["config"] = bundle["config"]
+        captured["authenticator"] = bundle["authenticator"]
+        captured["project_access"] = bundle["project_access"]
 
     monkeypatch.setattr(mcp_server_cli, "run_mcp_server", _capture)
     return captured

@@ -25,7 +25,7 @@ import json
 import sys
 import uuid
 from dataclasses import dataclass, field
-from typing import IO, Any, Mapping
+from typing import IO, Any, Callable, Mapping
 
 from .ai_gateway import CapabilityRegistry, GatewayPrincipal, UniversalCapabilityGateway
 from .application.authorization import (
@@ -73,6 +73,27 @@ METHOD_NOT_FOUND = -32601
 INVALID_PARAMS = -32602
 INTERNAL_ERROR = -32603
 
+# Every method below reaches the composed surface: an identity, a grant store, a
+# project pin, or the registry the adapter discovers against. ``initialize``,
+# ``initialized``, ``shutdown``, ``exit`` and ``ping`` need none of them, and that is
+# the whole reason the connector's composition can wait: the host's MCP client will not
+# hold a server it has not finished shaking hands with, and Qoder gives the handshake
+# 30 seconds. Measured on the launch the plugin declares (``py -3 -m
+# construction_pm.mcp_server_cli``, cwd the plugin root), importing that module at all is
+# 21.6 s warm and 28.5 s cold, while importing this module alone is 1.4-2.0 s — so the
+# handshake used to pay for the entire platform graph before it answered a single request,
+# and a cold start missed the budget by about two seconds.
+PROTECTED_METHODS = frozenset(
+    {
+        "auth/login",
+        "auth/logout",
+        "auth/status",
+        "cubi/project_select",
+        "tools/list",
+        "tools/call",
+    }
+)
+
 
 @dataclass
 class MCPServerConfig:
@@ -111,16 +132,57 @@ class MCPServer:
     real identity store on each request: a session token from ``auth/login``, or
     the OAuth bearer the deployment provisioned in ``MCPServerConfig.credential``.
     Without an authenticator the server refuses every protected operation.
+
+    ``connector`` is how the stdio entry point hands over its composition lazily: a
+    zero-argument callable returning the ``gateway``/``config``/``authenticator``/
+    ``project_access`` bundle, resolved once on the first request in
+    ``PROTECTED_METHODS`` rather than before the handshake. A server built with an
+    explicit ``gateway`` — every test and every in-process deployment — never looks at it.
     """
 
-    gateway: UniversalCapabilityGateway
+    gateway: UniversalCapabilityGateway | None = None
     config: MCPServerConfig = field(default_factory=MCPServerConfig)
     authenticator: MCPAuthenticator | None = None
     project_access: object | None = None
+    connector: Callable[[], Mapping[str, Any]] | None = None
     _initialized: bool = field(default=False, init=False, repr=False)
+    _resolved: bool = field(default=False, init=False, repr=False)
     _project_scope: dict[str, tuple[str | None, str | None]] = field(
         default_factory=dict, init=False, repr=False
     )
+
+    def _resolve_connector(self) -> None:
+        """Build the composed surface, once, on the first request that needs it.
+
+        The handshake deliberately gets here without composing: ``initialize`` answers
+        from the constants above, and the platform graph behind a real gateway costs more
+        than the host's 30-second connect budget on a cold cache. A bundle that fails to
+        compose is not memoised — the next request tries again rather than serving a
+        half-built surface for the life of the process — and the failure surfaces as the
+        JSON-RPC error ``handle_request`` already produces, with the composing exception's
+        own message.
+        """
+
+        if self.connector is None or self._resolved:
+            return
+        bundle = self.connector()
+        self.gateway = bundle["gateway"]
+        self.config = bundle["config"]
+        self.authenticator = bundle["authenticator"]
+        self.project_access = bundle["project_access"]
+        self._resolved = True
+
+    def _require_gateway(self) -> UniversalCapabilityGateway:
+        """The composed surface, or an error that names what is missing.
+
+        A server built with neither a gateway nor a connector is a deployment mistake,
+        so it fails here with a name rather than as an ``AttributeError`` from inside
+        the adapter.
+        """
+
+        if self.gateway is None:
+            raise MCPError(INTERNAL_ERROR, "MCP_SERVER_HAS_NO_COMPOSED_SURFACE")
+        return self.gateway
 
     def _get_session(self, identity: MCPAuthenticatedIdentity) -> QoderSession:
         project_id, revision_id = self._project_scope.get(
@@ -218,6 +280,11 @@ class MCPServer:
             return self._handle_shutdown()
         if method == "exit":
             sys.exit(0)
+        if method in PROTECTED_METHODS:
+            # Everything below reads an identity, a grant store, a pin or the registry,
+            # so this is the one place the lazy bundle is built. ``ping`` and the
+            # handshake stay free of it on purpose.
+            self._resolve_connector()
         if method == "auth/login":
             return self._handle_auth_login(params)
         if method == "auth/logout":
@@ -356,7 +423,7 @@ class MCPServer:
 
         identity = self._require_identity(params, SCOPE_TOOLS_DISCOVER)
 
-        adapter = QoderHostAdapter(self.gateway)
+        adapter = QoderHostAdapter(self._require_gateway())
         session = self._get_session(identity)
         contracts = adapter.discover(session, include_schemas=True)
 
@@ -391,7 +458,7 @@ class MCPServer:
         if not isinstance(arguments, Mapping):
             raise MCPError(INVALID_PARAMS, "Arguments must be an object")
 
-        adapter = QoderHostAdapter(self.gateway)
+        adapter = QoderHostAdapter(self._require_gateway())
         session = self._get_session(identity)
 
         idempotency_key = f"mcp-{uuid.uuid4().hex}"
@@ -490,7 +557,7 @@ def _write_message(stream: IO[bytes], message: dict[str, Any]) -> None:
 
 
 def run_mcp_server(
-    gateway: UniversalCapabilityGateway,
+    connector_or_gateway: UniversalCapabilityGateway | Callable[[], Mapping[str, Any]],
     config: MCPServerConfig | None = None,
     *,
     authenticator: MCPAuthenticator | None = None,
@@ -498,15 +565,30 @@ def run_mcp_server(
     stdin: IO[bytes] | None = None,
     stdout: IO[bytes] | None = None,
 ) -> None:
-    """Run the MCP server loop reading from stdin and writing to stdout."""
+    """Run the MCP server loop reading from stdin and writing to stdout.
+
+    The stdio entry point passes a zero-argument ``connector`` so the handshake answers
+    before the platform is imported and composed; an in-process caller passes the built
+    ``UniversalCapabilityGateway`` it already holds and nothing about its behaviour moves.
+    """
+
     in_stream = stdin or sys.stdin.buffer
     out_stream = stdout or sys.stdout.buffer
-    server = MCPServer(
-        gateway=gateway,
-        config=config or MCPServerConfig(),
-        authenticator=authenticator,
-        project_access=project_access,
-    )
+    if isinstance(connector_or_gateway, UniversalCapabilityGateway):
+        server = MCPServer(
+            gateway=connector_or_gateway,
+            config=config or MCPServerConfig(),
+            authenticator=authenticator,
+            project_access=project_access,
+        )
+    else:
+        # A connector owns the whole bundle, so nothing passed alongside it is honoured:
+        # the identity store and the grant service it composes are the ones the connector
+        # returns, and a caller that wanted to override them passes a gateway instead.
+        server = MCPServer(
+            connector=connector_or_gateway,
+            config=config or MCPServerConfig(),
+        )
 
     while True:
         request = _read_message(in_stream)
