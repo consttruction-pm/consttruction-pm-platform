@@ -50,6 +50,8 @@ export type ToolbarRailSession = {
 
 const sessions = new WeakMap<HTMLElement, ToolbarRailSession>();
 const boundContainers = new WeakSet<HTMLElement>();
+// CB-64: the container the rails were last rendered into, used only by openToolbarCustomizeFromMenu below.
+let lastRailContainer: HTMLElement | null = null;
 
 function escapeHtml(value: string): string {
   return value
@@ -175,6 +177,9 @@ export type ToolbarRailMarkup = {
 /** Render the inner markup of both rails and the docked horizontal toolbars. */
 export function renderToolbarRails(container: HTMLElement, session: ToolbarRailSession): ToolbarRailMarkup {
   sessions.set(container, session);
+  // CB-64: remembered so the desktop shell's View > Toolbars > Customize row can reach the dialog the rail menu
+  // owns. `sessions` is a WeakMap, so the mounted container is the only handle the module has to hand out.
+  lastRailContainer = container;
   bindToolbarEvents(container);
   const left = railHtml("left", session);
   const right = railHtml("right", session);
@@ -1287,6 +1292,22 @@ export function bindToolbarEvents(container: HTMLElement): void {
       moveButtonByKeyboard(container, familyId, commandId, event.key === "ArrowLeft" ? -1 : 1, true);
     }
   });
+}
+
+/**
+ * CB-64: open the Customize dialog from the desktop shell's View > Toolbars fly-out.
+ *
+ * Help's multi-toolbar procedure is "Choose View, Toolbars, Customize" (engineering pages.txt:2347-2348), and the
+ * dialog behind that sentence is the one the rail menu already owns - same checkboxes, same Close, same document.
+ * The rail module holds the only handle to it (a session is keyed to the mounted container in a WeakMap), so the
+ * shell asks rather than rebuilding the dialog. False means no rails are mounted, and the caller says so instead of
+ * opening an empty window.
+ */
+export function openToolbarCustomizeFromMenu(): boolean {
+  const container = lastRailContainer;
+  if (!container || !container.isConnected || !currentSession(container)) return false;
+  openCustomizeDialog(container);
+  return true;
 }
 
 /** Close any open toolbar menu or dialog. Exposed for the shell's Escape path. */

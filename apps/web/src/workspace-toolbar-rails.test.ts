@@ -40,7 +40,7 @@ import {
   toolbarWorkspaceKey,
   writeToolbarConfig,
 } from "./workspace-toolbar-config.js";
-import { renderToolbarRails } from "./workspace-toolbar-view.js";
+import { openToolbarCustomizeFromMenu, renderToolbarRails } from "./workspace-toolbar-view.js";
 import { WORKSPACE_NAVIGATION } from "./workspace-navigation.js";
 
 const RIGHT_FAMILIES = [
@@ -1112,4 +1112,92 @@ test("an untouched toolbar preference does not force a workspace rebuild on a se
   const painted = host.innerHTML;
   renderMainWorkspace(host as unknown as HTMLElement, { ...state, selectedActivityId: "A-1" }, { toolbarConfig: JSON.parse(JSON.stringify(config)), onToolbarConfigChange: () => {} });
   assert.equal(host.innerHTML, painted, "an unchanged toolbar preference in a different object forced a full rebuild");
+});
+
+/**
+ * CB-64: the desktop shell's View > Toolbars > Customize row reaches the dialog this module owns instead of
+ * rebuilding one, and it must say so honestly when there is no mounted rail to ask. The positive path — the dialog
+ * that actually opens — needs a document, so it is witnessed in the browser (apps/web/e2e/toolbar-rails-v26.mjs),
+ * not asserted here.
+ */
+test("CB-64: the menu's Customize entrance refuses to invent a dialog over an unmounted rail", () => {
+  // No rails yet: the module has never been handed a container.
+  assert.equal(openToolbarCustomizeFromMenu(), false, "before any workspace paints, the row must report that it opened nothing");
+  // Rails painted into a detached container (the shape every markup leg in this file uses): the handle exists and
+  // the session is bound to it, yet nothing is on screen, so opening a body-level dialog would be a lie.
+  const detached = { innerHTML: "" } as unknown as HTMLElement;
+  renderToolbarRails(detached, {
+    config: defaultToolbarConfig(),
+    context: context(),
+    translate: (english: string) => english,
+    onChange: () => {},
+    direction: "ltr" as const,
+  });
+  assert.equal(openToolbarCustomizeFromMenu(), false, "a container that is not connected cannot host the dialog");
+  // The positive path, with the smallest document that lets the module ask: a connected container whose session is
+  // bound must reach openCustomizeDialog itself - the dialog element, its marker attribute and the modal call are
+  // what the shell's row is buying. The browser witness re-measures the dialog's contents for real.
+  const created: Record<string, unknown>[] = [];
+  const element = (tag: string): Record<string, unknown> => ({
+    tag,
+    className: "",
+    innerHTML: "",
+    attributes: {} as Record<string, string>,
+    setAttribute(this: Record<string, unknown> & { attributes: Record<string, string> }, name: string, value: string) {
+      this.attributes[name] = value;
+    },
+    removeAttribute(this: Record<string, unknown> & { attributes: Record<string, string> }, name: string) {
+      delete this.attributes[name];
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    appendChild: (child: unknown) => child,
+    remove: () => {},
+    focus: () => {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    closest: () => null,
+    classList: { add: () => {}, remove: () => {} },
+    getBoundingClientRect: () => ({ top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }),
+  });
+  const body = element("body");
+  const mounted = { innerHTML: "", isConnected: true } as unknown as HTMLElement;
+  renderToolbarRails(mounted, {
+    config: defaultToolbarConfig(),
+    context: context(),
+    translate: (english: string) => english,
+    onChange: () => {},
+    direction: "ltr" as const,
+  });
+  const hadDocument = "document" in globalThis;
+  const previousDocument = (globalThis as Record<string, unknown>).document;
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    writable: true,
+    value: {
+      body,
+      createElement: (tag: string) => {
+        const node = element(tag) as Record<string, unknown> & { attributes: Record<string, string> };
+        if (tag === "dialog") node.showModal = () => { node.attributes.modal = "true"; };
+        created.push(node);
+        return node;
+      },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      activeElement: null,
+    },
+  });
+  try {
+    assert.equal(openToolbarCustomizeFromMenu(), true, "a mounted rail must answer the menu's Customize row");
+    const dialog = created.find((node) => node.tag === "dialog");
+    assert.ok(dialog, "the entrance builds the dialog element the rail menu builds");
+    const attributes = (dialog as { attributes: Record<string, string> }).attributes;
+    assert.equal(attributes["data-tool-customize-dialog"], "true", "the same marker the rail menu's dialog carries");
+    assert.equal(attributes.modal, "true", "and it is shown modally, not left in the document closed");
+  } finally {
+    if (hadDocument) Object.defineProperty(globalThis, "document", { configurable: true, writable: true, value: previousDocument });
+    else delete (globalThis as Record<string, unknown>).document;
+  }
 });

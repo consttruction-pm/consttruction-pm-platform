@@ -21,6 +21,7 @@ import {
   shortcutUnavailableReason,
   type DesktopShellCapabilities,
   type DesktopMenuItem,
+  type DesktopRailToolbarRow,
   type DesktopShortcut,
   type DesktopShellState,
 } from "./workspace-desktop-shell.js";
@@ -36,6 +37,10 @@ import {
 import { WORKSPACE_THEME_IDS, type WorkspaceTheme } from "./workspace-theme.js";
 import { workspaceIcon } from "./workspace-icons.js";
 import { WORKSPACE_TOOLBAR_GROUPS, type WorkspaceToolbarGroup } from "./workspace-toolbars.js";
+// CB-64: View > Toolbars renders the rail document, so the test feeds the rows the product feeds it, mapped by the
+// same function main.ts calls, instead of hand-keeping a second list of families.
+import { defaultToolbarConfig, familyDefinitionLabel, toolbarFamilyRows } from "./workspace-toolbar-config.js";
+import { TOOLBAR_FAMILIES } from "./workspace-toolbar-registry.js";
 // TOOLS-003: the Tools rows come from the dictionary read, so the shell test feeds served rows.
 import {
   NO_OPEN_PROJECT_REASON,
@@ -60,11 +65,16 @@ const capable: DesktopShellCapabilities = {
   canAdminister: true,
 };
 
+// CB-64: the rows the shipped workspace paints on first run, i.e. the registry's families with the CB-62b
+// default visibility. The shell is storage-free, so this is exactly what main.ts hands it.
+const RAIL_ROWS: readonly DesktopRailToolbarRow[] = toolbarFamilyRows(defaultToolbarConfig());
+
 function shellState(
   patch: Partial<DesktopShellCapabilities> = {},
   locale = "en",
   presentation?: WorkspacePresentation,
   hiddenToolbarGroups: readonly WorkspaceToolbarGroup[] = [],
+  railToolbars: readonly DesktopRailToolbarRow[] = RAIL_ROWS,
 ): DesktopShellState {
   return {
     locale,
@@ -73,6 +83,7 @@ function shellState(
     capabilities: { ...capable, ...patch },
     presentation,
     hiddenToolbarGroups,
+    railToolbars,
   };
 }
 
@@ -579,6 +590,173 @@ test("the View menu lists the toolbar families as real toggles and exposes a Win
     ["Alt+2", "Alt+1"],
   );
   assert.match(view.items.map((item) => `${item.label.en} ${item.label.fa}`).join(" "), /CUBI قطبی/);
+});
+
+/**
+ * CB-64. Help's "Show or hide toolbars" is a flyout whose rows are the toolbars themselves, with a checkmark for
+ * the ones on screen ("choose View, then point to Toolbars… Select the toolbar you want to show or hide. A
+ * checkmark next to the toolbar name indicates that it is currently displayed… the menu closes", pages.txt:2341-2345),
+ * and its multi-toolbar procedure ends in the Customize dialog (pages.txt:2347-2348). In CUBI the toolbars an
+ * operator shows or hides are the rail families of `cubi:workspace-toolbars:v2`, so the flyout has to read that
+ * document. These legs pin the flyout to the rows it is handed and to nothing else.
+ */
+function railFlyout(state: DesktopShellState): readonly DesktopMenuItem[] {
+  const view = getDesktopMenus(state).find((menu) => menu.id === "view");
+  const flyout = view?.items.find((item) => item.id === "view.toolbars");
+  assert.ok(flyout?.submenu, 'Help\'s procedure is "choose View, then point to Toolbars", so the row must be a flyout');
+  return flyout.submenu;
+}
+
+test("CB-64: View > Toolbars lists exactly the rail families, in rail order, one command each", () => {
+  const rows = railFlyout(shellState()).filter((item) => item.id.startsWith("view.rail-toolbar-"));
+  assert.deepEqual(
+    rows.map((item) => item.id),
+    TOOLBAR_FAMILIES.map((family) => `view.rail-toolbar-${family.id}`),
+    "the flyout must offer every toolbar the workspace can paint, in the registry's order, no more and no fewer",
+  );
+  for (const row of rows) {
+    assert.equal(row.command, row.id, `${row.id} must toggle its own family, not another toolbar's`);
+    assert.equal(row.window, undefined, "a visibility row cannot also be a window link");
+    assert.equal(row.disabledReason, undefined, "every family can be shown or hidden, including one that is hidden now");
+    assert.equal(row.shortcut, undefined, "Help prints no chord for a toolbar row");
+  }
+});
+
+test("CB-64: each flyout checkmark is the document's own visible flag, including CB-62b's hidden five", () => {
+  const rows = railFlyout(shellState()).filter((item) => item.id.startsWith("view.rail-toolbar-"));
+  assert.deepEqual(
+    rows.map((item) => item.checked),
+    RAIL_ROWS.map((family) => family.visible),
+    "the tick must come from the same flag the rails paint, so the menu cannot report a state the toolbars lack",
+  );
+  assert.deepEqual(
+    rows.filter((item) => !item.checked).map((item) => item.id),
+    [
+      "view.rail-toolbar-administrator",
+      "view.rail-toolbar-find",
+      "view.rail-toolbar-dictionaries",
+      "view.rail-toolbar-publish",
+      "view.rail-toolbar-standard-reports",
+    ],
+    "the toolbars Help says are not displayed by default are the only unticked rows, and they stay listed so they can be shown",
+  );
+  // A row for a toolbar the operator hid must read unchecked rather than vanish: Help restores it by the same click.
+  const hidden = railFlyout({
+    ...shellState(),
+    railToolbars: RAIL_ROWS.map((family) => ({ ...family, visible: false })),
+  }).filter((item) => item.id.startsWith("view.rail-toolbar-"));
+  assert.equal(hidden.length, RAIL_ROWS.length, "hiding every toolbar cannot empty the flyout");
+  assert.ok(hidden.every((item) => item.checked === false), "with nothing on screen nothing may read as displayed");
+});
+
+test("CB-64: the flyout names each row after the toolbar itself, in both interface languages", () => {
+  for (const locale of ["en", "fa"] as const) {
+    const rows = railFlyout(shellState({}, locale)).filter((item) => item.id.startsWith("view.rail-toolbar-"));
+    assert.deepEqual(
+      rows.map((item) => item.label[locale]),
+      TOOLBAR_FAMILIES.map((family) => familyDefinitionLabel(family.id)[locale]),
+      `${locale}: a row must read as the toolbar it toggles, not as a translated guess`,
+    );
+    assert.ok(rows.every((item) => item.label[locale].trim().length > 0), `${locale}: every toolbar row needs a printed name`);
+  }
+  // A custom toolbar carries the operator's own name in both slots (the rail module's rule, not a translation).
+  const named = railFlyout({
+    ...shellState(),
+    railToolbars: [{ id: "custom:mine", en: "My Checks", fa: "My Checks", visible: true, rail: "floating", custom: true }],
+  }).filter((item) => item.id.startsWith("view.rail-toolbar-"));
+  assert.deepEqual(
+    named.map((item) => [item.label.en, item.label.fa]),
+    [["My Checks", "My Checks"]],
+    "a renamed custom toolbar must appear under the name its owner gave it",
+  );
+});
+
+test("CB-64: Help's Customize entrance sits after the families, and Reset All Toolbars is its own row", () => {
+  const view = getDesktopMenus(shellState()).find((menu) => menu.id === "view");
+  assert.ok(view);
+  const flyout = railFlyout(shellState());
+  const tail = flyout.filter((item) => !item.id.startsWith("view.rail-toolbar-"));
+  assert.deepEqual(
+    tail.map((item) => item.id),
+    ["view.sep-toolbar-customize", "view.toolbars-customize"],
+    'Help lists Customize after the toolbar names ("Choose View, Toolbars, Customize", pages.txt:2347-2348)',
+  );
+  assert.equal(tail[0].separator, true, "the entrance is set apart from the toggles");
+  assert.equal(tail[1].command, "view.toolbars-customize", "the row runs the dialog the rail menu also opens");
+  assert.equal(tail[1].checked, undefined, "Customize is an action, so it never carries a checkmark");
+  assert.equal(tail[1].label.en, "Customize…");
+  assert.equal(tail[1].label.fa, "سفارشی‌سازی…");
+  const reset = view.items.find((item) => item.id === "view.reset-all-toolbars");
+  assert.ok(reset, 'Help p.47\'s "choose View, Reset All Toolbars" (pages.txt:2296) belongs on the View menu itself');
+  assert.equal(reset.command, "view.reset-all-toolbars");
+  assert.equal(reset.checked, undefined, "a command row cannot report a state");
+  assert.equal(reset.label.en, "Reset All Toolbars");
+  assert.equal(reset.label.fa, "بازنشانی همهٔ نوارهای ابزار");
+  // The order Help's procedures imply: families + Customize flyout, then the whole-area reset, then the lock.
+  const order = view.items.map((item) => item.id);
+  assert.ok(
+    order.indexOf("view.toolbars") < order.indexOf("view.reset-all-toolbars")
+      && order.indexOf("view.reset-all-toolbars") < order.indexOf("view.lock-all-toolbars"),
+    "the toolbar rows must stay together in the order the procedures read",
+  );
+});
+
+test("CB-64: CUBI's own command-strip rows keep their commands and say which surface they govern", () => {
+  const view = getDesktopMenus(shellState({}, "en", undefined, ["edit"])).find((menu) => menu.id === "view");
+  assert.ok(view);
+  const legacy = view.items.filter((item) => item.command?.startsWith("view.toolbar-"));
+  assert.deepEqual(
+    legacy.map((item) => item.command),
+    WORKSPACE_TOOLBAR_GROUPS.map((group) => `view.toolbar-${group}`),
+    "the strip rows are an existing capability; CB-64 adds the rail flyout beside them instead of replacing it",
+  );
+  for (const item of legacy) {
+    assert.match(item.label.en, /^Main Toolbar: /, `${item.id} must name the band it hides`);
+    assert.match(item.label.fa, /^نوار ابزار اصلی: /);
+  }
+  assert.equal(legacy.find((item) => item.command === "view.toolbar-edit")?.checked, false);
+  assert.equal(legacy.find((item) => item.command === "view.toolbar-wbs")?.checked, true);
+  const railRows = railFlyout(shellState()).filter((item) => item.id.startsWith("view.rail-toolbar-"));
+  assert.ok(!railRows.some((item) => legacy.some((strip) => strip.command === item.command)),
+    "one surface's rows cannot govern the other: the two lists must stay disjoint");
+});
+
+test("CB-64: the flyout rows carry no View letter and still resolve one icon each", async () => {
+  const { desktopMenuIcon } = await import("./workspace-command-icons.js");
+  const flyout = railFlyout(shellState());
+  for (const item of flyout) {
+    if (item.separator) continue;
+    assert.equal(item.accessKey, undefined,
+      `${item.id} would take a letter Help never assigns; the View alphabet belongs to the documented rows`);
+    assert.ok(desktopMenuIcon(item.id), `${item.id} must carry an icon, like every other menu row`);
+  }
+  assert.equal(desktopMenuIcon("view.rail-toolbar-edit"), "workspace", "a family row is a surface toggle");
+  assert.equal(desktopMenuIcon("view.toolbars-customize"), "settings", "Customize is the dialog the rail button opens");
+  assert.equal(desktopMenuIcon("view.reset-all-toolbars"), "undo", "the row restores the factory toolbars");
+});
+
+test("CB-64: the rendered View popup carries the rail rows and ticks only the displayed families", () => {
+  const recorded = recordHost();
+  renderDesktopShell(recorded.host, shellState(), {
+    onWindowOpen: () => {},
+    onWindowClose: () => {},
+    onCommand: () => {},
+  });
+  const html = recorded.html();
+  assert.match(html, /data-desktop-submenu-popup="view\.toolbars"/, "the flyout must be in the DOM for a hover to open it");
+  const tags = [...html.matchAll(/<button[^>]*data-desktop-item="view\.rail-toolbar-[a-z-]+"[^>]*>/g)].map((match) => match[0]);
+  assert.equal(tags.length, RAIL_ROWS.length, "all 24 toolbars must be clickable, not just the visible ones");
+  const marked = tags.filter((tag) => tag.includes('aria-checked="true"'));
+  assert.equal(marked.length, RAIL_ROWS.filter((family) => family.visible).length,
+    "exactly the displayed families may read as ticked in the markup");
+  for (const family of RAIL_ROWS) {
+    const tag = tags.find((candidate) => candidate.includes(`data-desktop-item="view.rail-toolbar-${family.id}"`));
+    assert.ok(tag, `${family.id} must be rendered`);
+    assert.equal(tag.includes('aria-checked="true"'), family.visible, `${family.id}: the tick must match the document`);
+    assert.ok(tag.includes(`data-desktop-command="view.rail-toolbar-${family.id}"`), `${family.id}: a click must run its own command`);
+  }
+  assert.match(html, /data-desktop-command="view\.toolbars-customize"/);
+  assert.match(html, /data-desktop-command="view\.reset-all-toolbars"/);
 });
 
 test("the Project menu opens the Activities window before any other project command", () => {

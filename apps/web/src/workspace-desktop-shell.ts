@@ -422,6 +422,16 @@ export type DesktopCommand =
   | "help.documentation"
   | `view.toolbar-${WorkspaceToolbarGroup}`
   /**
+   * CB-64. Help's toolbar toggles live in a flyout ("choose View, then point to Toolbars", engineering
+   * pages.txt:2342) and the toolbars it means are the ones the operator sees and the Customize dialog governs, i.e.
+   * the rail families of `cubi:workspace-toolbars:v2` - not CUBI's own command-strip sections, which the row above
+   * still drives. Family ids are open-ended (a custom toolbar is named by the user), so the command carries the id
+   * behind its own prefix rather than a closed union.
+   */
+  | `view.rail-toolbar-${string}`
+  | "view.toolbars-customize"
+  | "view.reset-all-toolbars"
+  /**
    * CB-61. Help v26 p.49 names the lock on the View menu: "To lock all toolbars in their current
    * positions, choose View, Lock All Toolbars. A checkmark next to Lock All Toolbars indicates that
    * all toolbars are currently locked" (pages.txt:2436-2437), and "To unlock toolbars, choose the
@@ -528,6 +538,22 @@ export type DesktopProjectTab = {
   active: boolean;
 };
 
+/**
+ * CB-64: one rail toolbar as the View ▸ Toolbars flyout has to show it.
+ *
+ * `en`/`fa` are the registry's own pair (or the user's custom name in both slots), so the shell can localize the row
+ * the same way it localizes every other caption; `visible` is the rail document's flag, which is what Help's
+ * checkmark reports.
+ */
+export type DesktopRailToolbarRow = {
+  id: string;
+  en: string;
+  fa: string;
+  visible: boolean;
+  rail: "left" | "right" | "floating";
+  custom?: boolean;
+};
+
 export type OnlineHelpPreference = {
   /** The Admin Preferences Options-tab Online Help URL, trimmed; blank disables Online Help. */
   url: string;
@@ -582,6 +608,14 @@ export type DesktopShellState = {
   dataDate?: string | null;
   /** Toolbar families the user hid; the commands stay in the menus. */
   hiddenToolbarGroups?: readonly WorkspaceToolbarGroup[];
+  /**
+   * CB-64: the rail toolbars, in the order the rails paint them, read from `cubi:workspace-toolbars:v2`.
+   *
+   * Help's "Show or hide toolbars" procedure is answered by the rail document: the same `visible` flag drives the
+   * rail markup, the Customize dialog's checkbox and the View-menu checkmark, so the menu cannot report a state the
+   * toolbars do not have. The shell stays storage-free and receives the rows, exactly as it receives the lock.
+   */
+  railToolbars?: readonly DesktopRailToolbarRow[];
   /** CB-61: the checkmark state of Help p.49's View > Lock All Toolbars row. */
   toolbarsLocked?: boolean;
   /** Gantt pane visibility, used for the toolbar's pressed state. */
@@ -1146,7 +1180,15 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
 function letterlessRow(id: string): boolean {
   // CB-61: Help prints no chord for the lock row either, so it stays unlettered like the rows
   // above and keeps the View alphabet for the commands the Hot Keys table does claim.
-  return id.startsWith("view.toolbar-") || id.startsWith("view.theme-") || id === "view.lock-all-toolbars";
+  // CB-64: the same reasoning covers the flyout's family toggles and its two neighbours. Help writes the
+  // procedures as "choose View, Toolbars, Customize" and "choose View, Reset All Toolbars" (pages.txt:2296, :2348)
+  // with no key sequence, and the family rows are exactly the bulk rows this function exists to exempt.
+  return id.startsWith("view.toolbar-")
+    || id.startsWith("view.rail-toolbar-")
+    || id.startsWith("view.theme-")
+    || id === "view.toolbars-customize"
+    || id === "view.reset-all-toolbars"
+    || id === "view.lock-all-toolbars";
 }
 
 /**
@@ -1670,9 +1712,49 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // presentation snapshot in the layout document.
         { id: "view.tracking-layouts", label: { en: "Tracking Layouts…", fa: "چیدمان‌های رهگیری…" }, command: "view.tracking-layouts" },
         { id: "view.calendar", label: { en: "Switch calendar display", fa: "تغییر تقویم نمایش" }, command: "admin.calendar" },
+        // CB-64: Help's shape for this procedure is a flyout whose rows are the toolbars themselves - "choose View,
+        // then point to Toolbars", then "Select the toolbar you want to show or hide. A checkmark next to the toolbar
+        // name indicates that it is currently displayed. After selecting the toolbar you want to show or hide, the
+        // menu closes" (pages.txt:2341-2345). In CUBI the toolbars a user shows or hides are the rail families of the
+        // v2 document, the same `visible` flag the rails paint and the Customize dialog ticks
+        // (`workspace-toolbar-config.ts:247`, `:314`), so the flyout reads `railToolbars` rather than a second list.
+        {
+          id: "view.toolbars",
+          label: { en: "Toolbars", fa: "نوارهای ابزار" },
+          submenu: [
+            ...(state.railToolbars ?? []).map((family) => {
+              const name = translateWorkspaceUiText(locale, family.en, family.fa);
+              return {
+                id: `view.rail-toolbar-${family.id}`,
+                label: { en: name, fa: name },
+                command: `view.rail-toolbar-${family.id}` as DesktopCommand,
+                checked: family.visible,
+              };
+            }),
+            // "To show or hide multiple toolbars: 1. Choose View, Toolbars, Customize" (pages.txt:2347-2348). The
+            // dialog behind this row is the one the rail menu opens, so the flyout adds an entrance, not a copy.
+            separator("view.sep-toolbar-customize"),
+            {
+              id: "view.toolbars-customize",
+              label: { en: "Customize…", fa: "سفارشی‌سازی…" },
+              command: "view.toolbars-customize" as DesktopCommand,
+            },
+          ],
+        },
+        {
+          // "To reset all toolbars and menus, choose View, Reset All Toolbars" (pages.txt:2296). Help prints no
+          // checkmark for it and no chord, so it is a plain action row: what it may and may not touch is CB-62a's
+          // contract, and the rail menu keeps its own entry beside the lock.
+          id: "view.reset-all-toolbars",
+          label: { en: "Reset All Toolbars", fa: "بازنشانی همهٔ نوارهای ابزار" },
+          command: "view.reset-all-toolbars" as DesktopCommand,
+        },
+        // The rows below are CUBI's own command strip, not Help's toolbar list: hiding one takes that section out of
+        // the desktop band that `renderToolbar` paints, a different surface from the rails the flyout governs. CB-64
+        // says so in the label, because "Edit" appeared in both lists and meant one of them at random.
         ...WORKSPACE_TOOLBAR_GROUPS.map((group) => ({
           id: `view.toolbar-${group}`,
-          label: { en: `Toolbar: ${toolbarLabel(group)}`, fa: `نوار ابزار: ${toolbarLabel(group)}` },
+          label: { en: `Main Toolbar: ${toolbarLabel(group)}`, fa: `نوار ابزار اصلی: ${toolbarLabel(group)}` },
           command: `view.toolbar-${group}` as DesktopCommand,
           checked: !hidden.has(group),
         })),

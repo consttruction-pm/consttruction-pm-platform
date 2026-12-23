@@ -559,6 +559,32 @@ export function familyDefinitionLabel(familyId: string): { en: string; fa: strin
 }
 
 /**
+ * The row list CB-64's View > Toolbars flyout renders, in rail order.
+ *
+ * One mapping, shared by the app feed and the shell tests: the flyout's rows, the rails' markup and the
+ * Customize dialog's checkboxes all read the same `visible` flag of the same document, so the menu cannot
+ * state a visibility the toolbars do not have. `en`/`fa` stay untranslated here because the shell localizes
+ * with its own locale, exactly as it does for every other menu label.
+ */
+export function toolbarFamilyRows(
+  config: ToolbarWorkspaceConfig,
+): { id: string; en: string; fa: string; visible: boolean; rail: ToolbarRail; custom?: boolean }[] {
+  return config.families.map((family) => {
+    const label = family.custom
+      ? { en: family.name?.trim() || "Custom Toolbar", fa: family.name?.trim() || "نوار ابزار سفارشی" }
+      : familyDefinitionLabel(family.id);
+    return {
+      id: family.id,
+      en: label.en,
+      fa: label.fa,
+      visible: family.visible,
+      rail: family.rail,
+      ...(family.custom ? { custom: true } : {}),
+    };
+  });
+}
+
+/**
  * A content signature of everything the rails are built from (CB-61).
  *
  * The workspace renderer reuses its mounted windows when a render only moves the selection, and that
