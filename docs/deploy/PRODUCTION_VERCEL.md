@@ -11151,16 +11151,16 @@ postdate #2745's rewrite of the witness workflow, so this row's verdict lines we
 plan-refusal logic as it now stands rather than inherited across it, and the seventh is the one whose tree
 carries line 3's rewritten census baselines. So the assignment path is a CI result pinned to a head that
 carries every byte this row ships. What sits above the cited head is measured rather than assumed: `git diff
---name-only 389be61df HEAD` returns this register and this TSV and nothing else, since the witness run and the
-booking commit are the two steps between them, and the gap below the cited head is #2742's own eight paths
-with nothing under `src/` or `apps/web/src`. All four of this row's instrument blobs are unchanged across both
-gaps: `489f2962b` on the harness, `dfbf5dd84` on the Python witness, `9a7ae04a6` on the selector guards and
-`005101241` on `witness-boot.test.mjs`, which line 3 left alone while it edited the boot contract test beside
-it. The certificate travels with the bytes rather than with the commit, which is the same reason it crossed
-five merges intact while the Python witness's blob moved `bc9370b62` → `dfbf5dd84` by nothing but the two Help
-attributions this row corrects in its *Help authority* section, and had to be re-read after each of them. One
-detail row 92 left holds again: the `harness` input must carry the `.mjs` extension, because the plan step
-tests the file through `git cat-file -e "${TARGET}:apps/web/e2e/${n}"`.
+--name-only 389be61df HEAD` returns this register and this TSV and nothing else, because every commit between
+them is this row's booking prose and no byte of instrument, and the gap below the cited head is #2742's own
+eight paths with nothing under `src/` or `apps/web/src`. All four of this row's instrument blobs are unchanged
+across both gaps: `489f2962b` on the harness, `dfbf5dd84` on the Python witness, `9a7ae04a6` on the selector
+guards and `005101241` on `witness-boot.test.mjs`, which line 3 left alone while it edited the boot contract
+test beside it. The certificate travels with the bytes rather than with the commit, which is the same reason
+it crossed five merges intact while the Python witness's blob moved `bc9370b62` → `dfbf5dd84` by nothing but
+the two Help attributions this row corrects in its *Help authority* section, and had to be re-read after each
+of them. One detail row 92 left holds again: the `harness` input must carry the `.mjs` extension, because the
+plan step tests the file through `git cat-file -e "${TARGET}:apps/web/e2e/${n}"`.
 
 **Limits.** Test-only: anonymous reads and preview sessions only, no production writes, no platform-owner
 session, no secrets, and no product behaviour changed to make a leg pass. The browser leg writes only inside
