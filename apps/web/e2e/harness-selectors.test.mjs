@@ -1670,7 +1670,7 @@ test("the sentences and fields row 94's driver depends on are still the Users ta
 // CB-66: a navigation to the guarded route is only a wait if something can satisfy it.
 test("no witness harness waits on the guarded /app route before it authenticates", () => {
   // `Page.navigate` resolves by waiting for `location.href` to start with the URL it was handed, defaulting
-  // that expectation to its own first argument (apps/web/e2e/preview-e2e.mjs:2173-2180). The preview guards
+  // that expectation to its own first argument (apps/web/e2e/preview-e2e.mjs:2229-2232 on this head). The preview guards
   // `/app` with a redirect to the sign-in page, so a navigation there before a session exists waits for a
   // route the browser was bounced off. `edit-replace-v26.mjs` did exactly that and witnessed nothing:
   // Actions run 51301455792 on 4ad3dc99a answered `/preview/health`, logged "GET /app?view=live 302" then
