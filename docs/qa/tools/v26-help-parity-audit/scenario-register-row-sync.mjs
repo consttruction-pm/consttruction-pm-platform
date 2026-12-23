@@ -52,6 +52,11 @@ const ALLOW_RED = (argv.find((a) => a.startsWith("--allow-red=")) || "").slice("
 const CONTROL = process.env.CB53_SYNC_CONTROL === "1";
 
 const HARNESS = [
+  // HS-007: the walk became a witness when the harness took `ensurePreview` +
+  // `stampWitnessReport`; CI run identity, not a local walk, scores the row.
+  "auto-reorg-v26",
+  // HS-007: same conversion, same reason - `status_absent` was the refusal.
+  "tools005b-baseline-source-v26",
   // PRO-003c: the Cost window's earned-value measurement is witnessed here, so its scenario
   // count is scored from the artifact rather than by hand.
   "cost-capture-v26",

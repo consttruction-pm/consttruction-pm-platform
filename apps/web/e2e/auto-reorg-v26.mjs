@@ -18,11 +18,17 @@
  * that an activity created through the real POST joins the order the window shows instead of the order
  * the criteria would give it.
  *
- * Nothing is mocked. The runtime is `startManagedRuntime()` (the same temporary SQLite preview
+ * Nothing is mocked. The runtime comes from `witness-boot.mjs` - `ensurePreview` attaches to `CUBI_PREVIEW_URL`
+ * when one is exported and otherwise boots the same temporary SQLite preview
  * `python -m construction_pm.preview` builds, on a random port, `--reset`), the session is the product's
  * own persona login, and every value asserted here is painted in the DOM or written through the page's
  * own fetch calls. The run writes nothing into the repository: the report lands in the OS temp dir and
  * the gitignored `e2e/artifacts/` tree, per the owner's 2026-12-18 directive.
+ *
+ * HS-007 added the two fields the CI verdict step needs and were the reason this harness could not be witnessed:
+ * `stampWitnessReport` writes `status` from the scenario list, and `testedCodeSha` binds the artifact to the code
+ * state under test. Before it, a walk of all seven scenarios and a run that never reached its report step produced
+ * artifacts the gate read identically, as `problems=[status_absent; testedCodeSha_absent]` (HS-003's booking).
  *
  * Usage:
  *   CUBI_PYTHON="<abs interpreter>" node apps/web/e2e/auto-reorg-v26.mjs
@@ -38,12 +44,16 @@ import {
   artifactsDir,
   gitHead,
   launchChrome,
-  startManagedRuntime,
   waitForHttp,
 } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || null;
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
 const PROJECT = "preview-rps-01";
+// Clause 4 of the witness rule: an artifact has to name the code state it proves. The CI leg exports the
+// sha it checked out; a local run binds whatever HEAD the worktree is on.
+const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const FIRST = { id: "E2E-AR-01", name: "AAA E2E auto-reorg first" };
 const SECOND = { id: "E2E-AR-02", name: "AAA E2E auto-reorg second" };
 const outDir = join(artifactsDir, "auto-reorg-v26");
@@ -340,20 +350,16 @@ function isAscending(rows) {
 }
 
 async function main() {
-  let managed = null;
   let chrome = null;
-  let url = baseUrl?.replace(/\/$/, "") ?? null;
+  let url = baseUrl;
   let threw = null;
   let report = null;
 
   try {
-    if (url) {
-      await waitForHttp(`${url}/preview/health`, 30000);
-    } else {
-      log("Starting an isolated preview runtime (temporary SQLite, random port, --reset)");
-      managed = await startManagedRuntime();
-      url = managed.baseUrl;
-    }
+    // The boot comes before the first request that needs a runtime: the witness workflow starts no preview, so an
+    // attach-only harness resolved a port nobody was listening on.
+    witness = await ensurePreview(baseUrl, log);
+    url = witness.baseUrl;
     log(`Preview runtime: ${url}`);
     const health = await waitForHttp(`${url}/preview/health`, 15000);
     assert(health.status === "ok", "preview health status");
@@ -383,6 +389,7 @@ async function main() {
       contract: "cubi-tools002-auto-reorg.v1",
       baseUrl: url,
       gitHead: gitHead(),
+      testedCodeSha,
       capturedAt: new Date().toISOString(),
       row: "matrix line 112 — TOOLS-002 Tools > Disable Auto-Reorganization",
       clauses: [
@@ -635,17 +642,25 @@ async function main() {
     threw = error;
     report = report ?? {};
     report.fatal = String(error && error.stack ? error.stack : error);
+    // HS-007: the crash joins the scenario list. The stamp computes the verdict from that list alone, so a run
+    // that threw after every leg passed would otherwise serialise status=passed over a dead process.
+    record("FATAL", "the run reaches its report step without throwing", "fail", { stack: report.fatal });
   } finally {
+    // Released first, before anything is serialised: `witness-boot.mjs` asks for the stop to be the first line
+    // of the teardown so a hung page cannot keep the preview alive, and line 5's guard pins the six harnesses that
+    // serialise before they release and refuses a seventh. The comment avoids naming the write call: the guard scans
+    // this window on raw source and its own words read as a write site.
+    if (witness?.stop) await witness.stop();
     if (report) {
       report.finishedAt = new Date().toISOString();
       report.exitStatus = threw ? 1 : 0;
+      stampWitnessReport(report, scenarios);
       const name = `${gitHead().slice(0, 9)}-auto-reorg.json`;
       writeFileSync(join(reportDir, name), `${JSON.stringify(report, null, 2)}\n`);
       writeFileSync(join(outDir, `${gitHead().slice(0, 9)}-auto-reorg.json`), `${JSON.stringify(report, null, 2)}\n`);
       log(`report: ${join(reportDir, name)}`);
     }
     if (chrome?.stop) await chrome.stop();
-    if (managed?.stop) managed.stop();
   }
   if (threw) {
     log(`FAILED: ${threw}`);

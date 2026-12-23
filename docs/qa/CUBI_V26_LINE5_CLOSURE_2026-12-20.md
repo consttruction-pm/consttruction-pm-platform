@@ -782,6 +782,40 @@ icon-level "Displays by default?" column across the toolbar tables is CB-62c; th
 and group is CB-63; the View-menu toolbar rows that still do not read or write the rail document are CB-64; and the
 Action-toolbar divergence above is recorded, not closed, pending the audit line re-grading that row.
 
+## WB-03 (2026-12-23): a dispatch that queues no harness can no longer finish green
+
+CB-62b's own witness trail is what made this unit unavoidable. Run 51184240741 was dispatched with a `sha` that a
+force-push had orphaned: the workflow's `--depth=1` fetch resolved it to a parentless graft, so neither
+`git merge-base` nor `TARGET^` could name a base, `BASE_SHA` came out equal to `HEAD_SHA`, the changed-harness diff
+was empty, `detected=[]` made the witness job's `if` false, and the run finished SUCCESS having started no browser
+and uploaded nothing to score. Note 2b of `.github/workflows/line5-browser-witness.yml` had already closed the case
+where an operator *names* a harness that is absent from the target, and the plan step printed `NO_HARNESS_REQUESTED`
+in a step that returned 0 — an honest log line attached to a dishonest verdict. The same empty diff also arrives
+without any force-push, from any dispatch whose pin equals the tip its base was measured against, which is the
+ordinary way to re-dispatch a witness that has already landed.
+
+Three guards went into the detect step, and they are stated as refusals rather than messages: an unresolved target is
+`TARGET_UNRESOLVED` (a failed `git rev-parse` leaves the literal argument in the variable, and every tree test below
+it then fails quietly into zero), a parentless target is split by whether the clone is actually shallow, so the
+repository's root commit is not misreported as a force-push, and any dispatch that ends with an empty harness list
+prints `WITNESS_PLAN_EMPTY` with the cause that applies and exits 1. A pull-request-shaped plan with nothing changed
+still skips legitimately — this workflow declares no `pull_request` trigger today, and the distinction is what keeps
+the guard from becoming the note 1 warning about widening it.
+
+`tests/test_witness_plan_refusal_contract.py` runs the snippet rather than reading it: it extracts the detect step's
+`run:` block from the YAML, executes it under bash in a throwaway repository (two commits, a complete clone and a
+`--depth=1` clone, a bash `jq` shim because the plan step's only jq use is assembling the array) and asserts nine
+things — that a changed harness is queued in both shapes, that an explicit harness input on a merge head still
+queues, that a requested harness absent from the target still refuses, that the three empty-plan dispatches exit 1
+and each names its own cause, and that removing the guard's `exit 1` puts the green back. That last leg is the point:
+without it the file proves only that the workflow prints a sentence. Locally: 9 passed, and the three witness-adjacent
+contracts (`test_witness_ci_boot_contract.py`, `test_e2e_harness_register_census.py`,
+`test_witness_report_gate_contract.py`) stay green with it at 37 passed total.
+
+What WB-03 owes and does not claim here: the file only judges what runs once it is on main (note 1), so the runner-side
+proof is a post-merge dispatch of an empty-diff pin, expected to end RED naming `WITNESS_PLAN_EMPTY`, recorded in the
+unit after this one alongside the Actions legs that ran the contract.
+
 ## How the line landed
 
 The closure is only as good as the commits it landed in, and each of those proofs was written before the next merge
@@ -805,6 +839,7 @@ moved main under it, so they are collected here against the tree they were last 
 | #2710 | CB-61 | `6b0a898e4` | `3567f156d` (squash) | `945c9f15a` | `8c4d31673db7` = `3567f156d^{tree}` = `merge-tree 945c9f15a 6b0a898e4` | 15/16 |
 | #2717 | CB-62a | `24ed318d7` | `f6a66983e` (squash) | `5302fffe8` | `2912fc6c0` = `f6a66983e^{tree}` = `merge-tree 5302fffe8 24ed318d7` | 7/8 |
 | #2727 | WB-02 | `ea6e3d852` | `014988bcd` (squash) | `0c5991f4b` | `87177a7a0a6f` = `014988bcd^{tree}` = `merge-tree 0c5991f4b ea6e3d852` | 2/2 |
+| #2735 | CB-62b | `b4e765273` | `ae76024cd` (squash) | `51e316c5f` | `10a2c115b20d` = `ae76024cd^{tree}` = `merge-tree 51e316c5f b4e765273` | 13/14 |
 
 CB-61's and WB-02's rows were measured on the landed history after their merges, the way WS-009's was. CB-61: squash
 `3567f156d` has the single parent `945c9f15a`, `git merge-tree --write-tree 945c9f15a 6b0a898e4` returns
@@ -815,6 +850,21 @@ merge (`eee2568e0` against landed `4aa8a91a6`); every row this unit owns is pres
 its landing proof asserted path by path rather than by line count. WB-02 is the clean shape: two paths
 (`apps/web/e2e/preview-e2e.mjs`, `apps/web/e2e/witness-boot.test.mjs`), both blob-identical, tree equality to the
 oid, and the remote branch deleted.
+
+CB-62b (#2735) landed on a main that had moved by fifty paths since the branch was rebased onto `4834cae0a`, so its
+proof is the same three measurements rather than one. Squash `ae76024cd` has the single parent `51e316c5f`;
+`git merge-tree --write-tree 51e316c5f b4e765273` returns `10a2c115b20dc485d17bad868bfa7638f49297e1`, which is that
+commit's tree; and `git diff --name-only 51e316c5f ae76024cd` is exactly the fourteen paths the branch carried, so
+nothing of another line's rode in and none of this line's dropped. Thirteen land blob-identical to head `b4e765273`;
+the fourteenth is `help-topic-verdicts.tsv`, where main had re-graded its own row 12 between the branch and the merge,
+leaving the landed file as the union - one line differs from the branch copy, the sweep's own invariants hold on the
+landed blob (no `records 35 observations`, no `VERIFIED 35/35`, thirty rows naming run 51187371611), and the census
+re-run against the landed inputs prints `register=119 rows, line-5 verified=25` with GREEN. Because the witness
+executed `8f6209617` and the branch tip carried three docs commits since, the attestation is closed the other way
+too: all eight cited product and spec files (`workspace-toolbar-config.ts`, `workspace-toolbar-registry.ts`,
+`workspace-toolbar-rails.test.ts`, `workspace-desktop-shell.ts`, `toolbar-rails-v26.mjs`, `dictionary-codes-v26.mjs`,
+`admin-currencies-rail-v26.mjs`, `harness-selectors.test.mjs`) are blob-identical between the certified head and the
+landed tree, so the register rows cite a tree main still contains.
 
 CB-58's row was written when its own proof ran and is re-derived here rather than quoted: `git merge-tree --write-tree
 11c283e80 05e2ac3a5` returns `ad5b31f4bd26`, which is the tree `3ea8a896d` landed with, and the squash touches exactly
