@@ -132,10 +132,8 @@ HARNESS_SUFFIX = "-v26.mjs"
 UNREGISTERED_BASELINE = [
     "account-password-v26",
     "adm006-industry-tab-v26",
-    "admin-time-abbreviations-v26",
     "comparisons-window-v26",
     "edit-replace-v26",
-    "help-online-preference-v26",
     "page-setup-v26",
     "portfolio-v26",
     "print-letters-v26",
@@ -160,19 +158,33 @@ HEADER = [
 
 # Harnesses whose own source writes its witness report into a directory that is not its file name. The
 # witness workflow judges `apps/web/e2e/artifacts/<harness>` (`.github/workflows/line5-browser-witness.yml:305`
-# passes exactly that path with `base="${{ matrix.harness }}%.mjs"`), so for these five the browser may run
+# passes exactly that path with `base="${{ matrix.harness }}%.mjs"`), so for a name here the browser may run
 # perfectly and the run still ends `VERDICT refused reason=no_evidence_json`: measured on run 51046911795 for
-# help-online-preference-v26, which writes to `artifactsDir/help-online-preference` (`:57`).
+# help-online-preference-v26, whose gate step printed `no_evidence_json path=apps/web/e2e/artifacts/help-online-preference-v26`
+# on top of an artifact holding 6 scenarios, 6 pass, `status=passed` and no noise, because the file wrote to
+# `artifactsDir/help-online-preference` (`:57` of that harness's blob before this unit).
 #
-# This is a ratchet in the same direction as the row baseline, and for the same reason: the fix belongs to the
-# line that authored each harness, so a future unit that renames an output directory is caught here rather than
-# discovered by a red CI run. It is not a claim that these five are untested - only that they are un-witnessable
-# through the shared CI leg as written.
+# HS-008 fixed the two names whose only defect was that path - `admin-time-abbreviations-v26` and
+# `help-online-preference-v26`, both authored by ADM-004b/ADM-004c (`f2064a310`), both already importing
+# `witness-boot.mjs` and stamping their report, so `violations()` in `tests/test_witness_ci_boot_contract.py`
+# measured empty for them before and after. Each now builds its directory from its own file stem, and its
+# `capture()` prefix moved with it because line 5's guard (`witness-boot.test.mjs:780`) refuses a harness that
+# screenshots into a directory nothing creates. No document cited the old paths, so the rename moved the evidence
+# rather than breaking a pointer to it.
+#
+# What stays here is not a path problem alone, and the fix belongs to the unit that authored each harness:
+# `adm006-industry-tab-v26` writes `artifactsDir/adm-006-industry-tab` (`:41`) and stamps nothing at all - it boots
+# through `startManagedRuntime` and publishes its own `status`, so ADM-006's own follow-up owes it the same
+# conversion HS-007 gave `auto-reorg-v26`; `comparisons-window-v26` writes `artifactsDir/cubi-003-comparisons`
+# (`:42`) and came from CUBI-003 (`8e070fb38`); `schedule-population-v26` came from SCH-006 (`14f229382`), a row
+# family line 2 holds. For those three the directory rename is the smaller half of the work.
+#
+# This is a ratchet in the same direction as the row baseline, and for the same reason: a future unit that renames
+# an output directory is caught here rather than discovered by a red CI run. It is not a claim that the names left
+# here are untested - only that they are un-witnessable through the shared CI leg as written.
 UNWITNESSABLE_BASELINE = [
     "adm006-industry-tab-v26",
-    "admin-time-abbreviations-v26",
     "comparisons-window-v26",
-    "help-online-preference-v26",
     "schedule-population-v26",
 ]
 
