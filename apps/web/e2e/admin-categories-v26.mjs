@@ -862,12 +862,10 @@ async function main() {
       exceptions,
       consoleErrors,
       nativeDialogs: dialogs,
-      // The panel's own traffic, without the whole-body copies the walk parses internally.
-      wireWrites: netWrites.map((entry) => ({
-        scenario: entry.scenario, method: entry.method, path: entry.path, status: entry.status,
-        seq: entry.seq, idempotencyKey: entry.idempotencyKey, body: entry.body,
-      })),
-      wireReads: netReads.length,
+      // The panel's own traffic is published in the `finally`, not here. The capture lists are live
+      // arrays, so a bare reference stays honest, but a `.map()` inside this literal would snapshot
+      // them while only the preview-open POST existed and the artifact would claim the walk wrote
+      // twice.
     };
 
     await scenario("01", "the strip paints the ten categories Help names, one click past the menu's own tab", async () => {
@@ -1429,6 +1427,18 @@ async function main() {
   } finally {
     if (witness) await witness.stop();
     if (report) {
+      // Published where the capture is actually finished. Every verb, idempotency-key and ordering
+      // claim this row makes is read off these rows, so a reviewer has to be able to put a claim
+      // against the request that earned it; whole bodies stay internal and the artifact carries only
+      // their length, and reads are kept to the two routes the walk reasons about plus a total.
+      report.wireWrites = netWrites.map((entry) => ({
+        scenario: entry.scenario, method: entry.method, path: entry.path, status: entry.status,
+        seq: entry.seq, idempotencyKey: entry.idempotencyKey, bodyBytes: (entry.bodyFull ?? "").length,
+      }));
+      report.wireReads = netReads
+        .filter((entry) => entry.path.startsWith(GRID_API) || entry.path.startsWith(DICT_API))
+        .map((entry) => ({ scenario: entry.scenario, path: entry.path, status: entry.status, seq: entry.seq }));
+      report.wireReadsTotal = netReads.length;
       stampWitnessReport(report, scenarios);
       report.finishedAt = new Date().toISOString();
       writeFileSync(join(outDir, "witness.json"), JSON.stringify(report, null, 2));
