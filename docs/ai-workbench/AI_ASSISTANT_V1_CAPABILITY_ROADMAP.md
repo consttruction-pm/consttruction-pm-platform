@@ -2671,3 +2671,57 @@ the docs: the code commit `171e5445b` (**6** paths,
 - Remaining for this line after this unit: **≈0.25** working days for the live session, plus the install
   repoint, which is packaging rather than code and is the owner's to cost.
 
+## Delivery record — the served connector build was repointed at landed main (2026-12-23)
+
+Same day, same line, and the half (2) the previous record left parked. The owner asked for the blocker in
+numbers before deciding; the numbers were **34** served ids against the **63** this line publishes, and one
+machine file carrying them.
+
+- The decision, executed as given: a detached worktree of landed main (`cubi-served-main`) and *only* the
+  reference changed. The file is
+  `site-packages\__editable__.construction_pm_platform-0.1.0.pth` — one line, from
+  `D:\CUBI\Documents\GitHub\consttruction-pm-platform\src` to `D:\CUBI\Documents\GitHub\cubi-served-main\src`.
+  A byte-identical backup sits beside it as `.orig-2026-12-23.bak` (and in the probe scratch dir), so the
+  revert is one file copy and the unit is reversible without touching git. The sparse set is `src apps
+  shared scripts tools tests evidence skills` — **2 864 files, 50.1 MB** — chosen because `docs/` alone is
+  575.8 of the tree's 637.9 compressed MB and D was already under the 15 GB floor at 14.2; the census
+  composing **63** on that lean tree is what proved the exclusion safe. `HEAD` and the branch of the old
+  clone are unchanged (`3d9bf29c7` on `feat/qoder-oauth-pkce-identity`), and its 63 dirty entries are all
+  `apps/web/e2e/*.mjs` with zero under `src/construction_pm`, so no server-side work of the owner's moved
+  out of the served path.
+- Measured with `served_probe.py` (probe scratch), which launches the connector the way
+  [.mcp.json:4-7](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/.mcp.json#L4)
+  declares it — `py -3 -m construction_pm.mcp_server_cli`, cwd the installed plugin directory, no
+  `PYTHONPATH`, so only the `.pth` resolves anything:
+  served main **before** #2766 (`71021ac1c`): `initialize` **t+44.91 s**, banner at the same instant, census
+  **63**, id list byte-identical to the branch's (`sha256` prefix `55f67dcf4b3d`) — the repoint buys the id
+  set immediately and the boot not at all.
+  served main **after** it (`a91c5c0e1`), first launch with no bytecode cache: `initialize` **t+3.83 s** and
+  `ping` in the same instant with no banner, banner and anonymous `tools/list` refusal together at
+  **t+30.89 s**; warm repeat **t+1.39 s** / **t+18.55 s**. Census **63**, `side_effect`
+  `{'none': 49, 'write': 12, 'destructive': 2}`.
+- The honest remainder, which is not the clone and not the connector's boot any more: two `retry` calls on
+  the managed entry after the repoint still read `status: failed` / `failureCategory: connectivity` /
+  "did not finish connecting within 30000ms" word-for-word at the same configuration revision
+  (`30196347428521`), `list_tools` returns the bare `MCP_RUNTIME_NOT_READY` with zero tools, and a separate
+  fresh conversation — created to see what a live session actually gets — reads `cubi-gateway` as
+  `status: disconnected` with `toolCount: 0`, no tool whose name contains `cubi` in its own surface, and a
+  56-second process watch in which `python.exe` **never appeared** while the same conversation confirmed the
+  `.pth` on disk resolves into `cubi-served-main`. An accepted `retry` on this host does not seem to re-spawn
+  a stdio connector the running sessions have not demanded, which is a host-lifecycle question rather than
+  anything in `src/`.
+- One connector-side number belongs with it, because it will be the first thing a real spawn hits: the
+  request a client waits for after `initialize` is `tools/list`, and that method is protected, so the
+  anonymous refusal builds the whole surface at
+  [mcp_server.py:283](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server.py#L283)
+  before answering at `:424` — **0.89 s** past the budget cold, 18.55 s warm. It cannot be fixed by reordering
+  `_dispatch`, because `mcp_server.py:169-172` assigns the authenticator out of the same bundle; the shape is
+  a second, smaller factory that composes the identity surface alone.
+- Nothing moved in `CAPABILITY-STATUS.md` on the strength of this: `risk.*` and the expense trio stay
+  `WIRED_WRITE`, because a live session has still not listed or called them through the connector — and the
+  number a live Qoder session sees through it right now is **0**, not 63 and not 34.
+- Remaining for this line after this unit: **≈0.35** working days — a host-lifecycle step nobody in `src/` can
+  close (a session that demands the connector, or the app's own support path: ≈0.1 of owner-side decision and
+  waiting), the identity-surface unit above once a spawn exists (≈0.15), and the live-session witness itself
+  afterwards (≈0.1). The install repoint is no longer in that figure; it is done.
+
