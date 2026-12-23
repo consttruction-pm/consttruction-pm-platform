@@ -1,0 +1,31 @@
+witness_ci51310474236.json  head 116c56c39  rebuilt-at-head True  passed 6+0  paints 6  marks 3  gap 0
+                        bodies ["body:application-preferences", "host:application-preferences", "body:application-preferences"]
+                        source blobs 9acea11ee 09190149c 1b41f884b  harness 6cf5bd14c
+witness_ci51320608687.json  head 268094f02  rebuilt-at-head True  passed 6+0  paints 6  marks 3  gap 0
+                        bodies ["body:application-preferences", "host:application-preferences", "body:application-preferences"]
+                        source blobs 9acea11ee 09190149c 1b41f884b  harness 96aeca8a9
+witness_ci51328166350.json  head d2f45807c  rebuilt-at-head True  passed 6+0  paints 6  marks 3  gap 0
+                        bodies ["body:application-preferences", "host:application-preferences", "body:application-preferences"]
+                        source blobs 9acea11ee 09190149c 1b41f884b  harness b0d0fdc40
+    witness_final.json  head ae7d81b07  rebuilt-at-head True  passed 6+0  paints 2  marks 1  gap 1
+                        bodies ["body:application-preferences"]
+                        source blobs 9acea11ee 09190149c 1b41f884b  harness 2b4ea4948
+    witness_run31.json  head ae7d81b07  rebuilt-at-head True  passed 6+0  paints 2  marks 1  gap 1
+                        bodies ["body:application-preferences"]
+                        source blobs 9acea11ee 09190149c 1b41f884b  harness 2b4ea4948
+witness_ci51310474236.json  harness 6cf5bd14c  executed bytes identical to HEAD's: True
+witness_ci51320608687.json  harness 96aeca8a9  executed bytes identical to HEAD's: True
+witness_ci51328166350.json  harness b0d0fdc40  executed bytes identical to HEAD's: True
+        witness_final.json  harness 2b4ea4948  executed bytes identical to HEAD's: True
+        witness_run31.json  harness 2b4ea4948  executed bytes identical to HEAD's: True
+blobs 9acea11ee 09190149c 1b41f884b: 5 artifact(s) (witness_ci51310474236.json, witness_ci51320608687.json, witness_ci51328166350.json, witness_final.json, witness_run31.json) over 2 distinct paint/mark/gap triple(s)
+  witness_ci51310474236.json head 116c56c39  triple 6/3/0  harness bytes as HEAD's True
+  witness_ci51320608687.json head 268094f02  triple 6/3/0  harness bytes as HEAD's True
+  witness_ci51328166350.json head d2f45807c  triple 6/3/0  harness bytes as HEAD's True
+          witness_final.json head ae7d81b07  triple 2/1/1  harness bytes as HEAD's True
+          witness_run31.json head ae7d81b07  triple 2/1/1  harness bytes as HEAD's True
+verdict: the artifacts above carry identical source blobs, identical executed harness bytes and different tallies, so a tracked comment naming any of them would be false on one of these trees
+transcript census of the repaint-gap line: run 26 read 1, run 27 read 1, run 28 read 0, run 29 read 1, run 30 read 0, run 31 read 1, ci run 51310474236 read 0, ci run 51320608687 read 0, ci run 51328166350 read 0
+  2 distinct value(s) [0, 1] over 9 transcripts of one harness
+  the figure moves between passes, so no tracked comment may name it; its values live here
+MARKS-CENSUS ok

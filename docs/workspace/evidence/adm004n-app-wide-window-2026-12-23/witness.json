@@ -1,0 +1,751 @@
+{
+  "contract": "cubi-adm004n-application-wide-prefs-v26.v1",
+  "baseUrl": "http://127.0.0.1:34947",
+  "gitHead": "d2f45807c3d409d8dd626a9c5733bce3f9c81e04",
+  "testedCodeSha": "d2f45807c3d409d8dd626a9c5733bce3f9c81e04",
+  "capturedAt": "2026-12-23T12:09:32.826Z",
+  "row": "parity ledger 4/8/28 family - ADM-004m's residual: the organization's row had a served route and no window control, and no browser had shown a project inheriting it",
+  "clauses": [
+    "the organization's row is its own tab of the same dialog, it paints the eight printed General controls with the values the reserved route answered, and reading it writes nothing",
+    "a privilege holder changes one control and saves: the write travels the reserved path, the reply names the tier, the row's own guard moves, the project's row does not, and the tab survives the rebuild the save causes",
+    "a project with no row of its own then reads the organization's numbers on its own tab, with a banner naming where they came from and its own guard unchanged",
+    "a project that saves its own tab wins over the organization's row - own row, else application row, else defaults, by presence - and the organization's row is untouched by that write",
+    "a second administrator's write to the organization's row conflicts the dialog's stale guard, the tab reloads the row and shows the values that landed, and its next save succeeds on the guard it re-read",
+    "the printed page's two halves on one served session: a viewer reads the organization's row and cannot edit it, the shell gives that user no Administration menu at all, and the walk wrote nothing outside the two rows it names"
+  ],
+  "project": "preview-rps-01",
+  "applicationPath": "/api/projects/preview-rps-01/administration/application-preferences",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "the organization's row is its own tab, and reading it writes nothing",
+      "at": "2026-12-23T12:09:38.596Z",
+      "readTier": "defaults",
+      "readRevision": 0,
+      "readKeys": 32,
+      "tabCaption": "Application-Wide Defaults",
+      "tabCount": 19,
+      "paintedControls": [
+        "admin-app-currency=USD",
+        "admin-app-unit=day",
+        "admin-app-date-display=gregorian",
+        "admin-app-decimals=2",
+        "admin-app-fiscal-month=1",
+        "admin-app-code-separator=",
+        "admin-app-week-start=",
+        "admin-app-activity-duration=",
+        "admin-app-activity-duration-unit=d"
+      ],
+      "decimalsOffered": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "meta": "Revision 0",
+      "banner": "The organization has no application-wide row yet, so these are the defaults CUBI ships; saving this tab creates the orga",
+      "save": "Save application-wide defaults",
+      "preferencesPuts": 0,
+      "applicationPuts": 0,
+      "status": "pass"
+    },
+    {
+      "id": "02",
+      "name": "saving the organization's tab writes that row only, and the tab survives the rebuild it causes",
+      "at": "2026-12-23T12:09:43.677Z",
+      "typed": "decimals 2 -> 0",
+      "notices": [
+        "Application-wide defaults saved."
+      ],
+      "bodiesAfterSave": [
+        "body:application-preferences",
+        "host:application-preferences",
+        "body:application-preferences"
+      ],
+      "paintsAfterSave": 6,
+      "tierAfterWrite": "application",
+      "revisionAfterWrite": 1,
+      "carriedTabAfterRebuild": "application-preferences",
+      "projectRevisionHeld": 0,
+      "applicationPuts": 1,
+      "projectPuts": 0,
+      "repaintedAfterReload": [
+        "admin-app-currency=USD",
+        "admin-app-unit=day",
+        "admin-app-date-display=gregorian",
+        "admin-app-decimals=0",
+        "admin-app-fiscal-month=1",
+        "admin-app-code-separator=",
+        "admin-app-week-start=",
+        "admin-app-activity-duration=",
+        "admin-app-activity-duration-unit=d"
+      ],
+      "metaAfterReload": "Revision 1 · preview-admin",
+      "updatedBy": "preview-admin",
+      "status": "pass"
+    },
+    {
+      "id": "03",
+      "name": "a project with no row of its own reads the organization's numbers, and says so",
+      "at": "2026-12-23T12:09:45.245Z",
+      "tier": "application",
+      "valuesFrom": "the organization's row at revision 1",
+      "ownGuard": 0,
+      "paintedMeta": "Revision 0 · preview-admin",
+      "banner": "This project has no Admin Preferences row of its own, so the values shown come from the organization's application-wide row - ch. 12 printed",
+      "painted": [
+        "admin-currency=USD",
+        "admin-unit=day",
+        "admin-date-display=gregorian",
+        "admin-decimals=0",
+        "admin-fiscal-month=1",
+        "admin-code-separator=",
+        "admin-week-start=",
+        "admin-activity-duration=",
+        "admin-activity-duration-unit=d",
+        "admin-password-policy=on"
+      ],
+      "applicationPuts": 1,
+      "projectPuts": 0,
+      "status": "pass"
+    },
+    {
+      "id": "04",
+      "name": "a project that saves its own tab keeps it: own row beats the organization's",
+      "at": "2026-12-23T12:09:47.645Z",
+      "typed": "project decimals 0 -> 1",
+      "notices": [
+        "Preferences saved."
+      ],
+      "projectTier": "project",
+      "projectRevision": 1,
+      "applicationTier": "application",
+      "applicationRevision": 1,
+      "sideBySide": {
+        "projectPaint": "admin-decimals=1",
+        "applicationPaint": "admin-app-decimals=0"
+      },
+      "projectBanner": "These values come from this project's own Admin Preferences row.",
+      "applicationPutsTotal": 1,
+      "status": "pass"
+    },
+    {
+      "id": "05",
+      "name": "a second administrator moves the row: the dialog conflicts, reloads, and saves on the guard it re-read",
+      "at": "2026-12-23T12:09:50.793Z",
+      "outOfBand": "200 revision 2",
+      "refusal": "Application-wide defaults were not saved (ADMIN_PREFERENCES_REVISION_CONFLICT)",
+      "conflictsOnTheWire": 1,
+      "afterConflict": {
+        "meta": "Revision 2 · preview-admin",
+        "fiscal": "admin-app-fiscal-month=2",
+        "decimals": "admin-app-decimals=0"
+      },
+      "retry": "Application-wide defaults saved.",
+      "finalRevision": 3,
+      "finalValues": "decimals=1 fiscal=2",
+      "projectRowHeld": "project at revision 1",
+      "applicationPutsTotal": 4,
+      "status": "pass"
+    },
+    {
+      "id": "06",
+      "name": "one row, two printed halves: a viewer reads what the editor wrote and is refused on the write",
+      "at": "2026-12-23T12:09:52.494Z",
+      "menuForViewer": {
+        "trigger": false,
+        "command": false
+      },
+      "viewerRead": "200 application at revision 3",
+      "viewerValues": "decimals=1 fiscal=2",
+      "viewerWrite": "403 ADMIN_PERMISSION_DENIED",
+      "rowAfterRefusal": "application at revision 3",
+      "applicationPuts": 5,
+      "projectPuts": 1,
+      "applicationReads": 16,
+      "otherWrites": 0,
+      "sessionWrites": [
+        "POST api/projects/preview-rps-01/open",
+        "POST api/projects/preview-rps-01/open",
+        "POST api/projects/preview-rps-01/open"
+      ],
+      "exceptions": 0,
+      "consoleErrors": 0,
+      "status": "pass"
+    }
+  ],
+  "screenshots": [
+    "adm004n-application-wide-prefs-v26/01-application-wide-tab-fresh.png",
+    "adm004n-application-wide-prefs-v26/02-application-row-after-reload.png",
+    "adm004n-application-wide-prefs-v26/03-project-tab-inherits.png",
+    "adm004n-application-wide-prefs-v26/04-two-rows-two-numbers.png",
+    "adm004n-application-wide-prefs-v26/05-conflict-reloaded-row.png",
+    "adm004n-application-wide-prefs-v26/05-application-row-after-retry.png",
+    "adm004n-application-wide-prefs-v26/06-viewer-reads-and-is-refused.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "appWrites": [
+    {
+      "method": "PUT",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "PUT",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "05"
+    },
+    {
+      "method": "PUT",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "05"
+    },
+    {
+      "method": "PUT",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "05"
+    },
+    {
+      "method": "PUT",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "06"
+    }
+  ],
+  "appReads": [
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": null
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "01"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "04"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "04"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "05"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "05"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "05"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "05"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "05"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "05"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "scenario": "06"
+    }
+  ],
+  "projectWrites": [
+    {
+      "method": "PUT",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "04"
+    }
+  ],
+  "projectReads": [
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": null
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": null
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": null
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "01"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "01"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "02"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "03"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "03"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "03"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "04"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "04"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "04"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "04"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "04"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "04"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "04"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "05"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "05"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "05"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "05"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "05"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "05"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "05"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "05"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences",
+      "scenario": "06"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/preferences/exception-sites",
+      "scenario": "06"
+    }
+  ],
+  "sessionWrites": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/open"
+    }
+  ],
+  "otherWrites": [],
+  "rawApiFailures": [
+    {
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "status": 409,
+      "scenario": "05"
+    },
+    {
+      "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+      "status": 403,
+      "scenario": "06"
+    }
+  ],
+  "claimedApiFailures": [
+    {
+      "entry": {
+        "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+        "status": 409,
+        "scenario": "05"
+      },
+      "scenario": "05",
+      "claimedBy": "the stale-guard Save scenario 05 asserts the conflict on, then recovers from"
+    },
+    {
+      "entry": {
+        "url": "http://127.0.0.1:34947/api/projects/preview-rps-01/administration/application-preferences",
+        "status": 403,
+        "scenario": "06"
+      },
+      "scenario": "06",
+      "claimedBy": "the viewer write scenario 06 asserts is refused by the named privilege"
+    }
+  ],
+  "unclaimedApiFailures": [],
+  "noiseAttribution": {
+    "claimed": 2,
+    "unclaimed": 0,
+    "unusedClaims": 0
+  },
+  "paintGapReads": 0,
+  "status": "passed",
+  "passed": 6,
+  "failed": 0,
+  "finishedAt": "2026-12-23T12:09:55.707Z"
+}
