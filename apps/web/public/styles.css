@@ -11611,20 +11611,28 @@ dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
      box between the sheet and the table's rows is a screen scroller, `overflow: hidden` with a
      viewport-sized height (`.cp-p6 .cp-p6-split`, `.cp-p6-primary`, `.cp-p6-body`, `.cp-p6-shell`,
      `.cp-p6-workspace`, `.cp-main`, `#cp-activity-grid`, `.cp-table-wrap`). Chrome's print pass
-     painted all seven groups on one sheet while those boxes held, whatever the row said. Released
-     for print only, and only while the mark is on - measured on the served build: the same marked
-     print goes from 2 sheets to 7, one per group, and a print without the stamp keeps the geometry
-     the CB-29/30 bands were witnessed on. `display` is untouched on purpose: `.cp-p6-split` is
-     `display: grid !important` for the schedule view, and a release that had to out-shout it
-     stacked the panes and moved the board onto the table's first sheet. */
-  #workspace[data-cubi-print-break-groups] .cp-p6-workspace,
-  #workspace[data-cubi-print-break-groups] .cp-p6-shell,
-  #workspace[data-cubi-print-break-groups] .cp-p6-body,
-  #workspace[data-cubi-print-break-groups] .cp-main,
-  #workspace[data-cubi-print-break-groups] .cp-p6-primary,
-  #workspace[data-cubi-print-break-groups] .cp-p6-split,
-  #workspace[data-cubi-print-break-groups] #cp-activity-grid,
-  #workspace[data-cubi-print-break-groups] .cp-table-wrap {
+     painted all seven groups on one sheet while those boxes held, whatever the row said.
+     CB-67 releases the chain for every print instead of only while the mark is on, because the clip
+     was never the mark's business. Help's Header and Footer each carry "Include on: Select which
+     pages to apply the header." (`pages.txt:32471`) and its footer twin (`:31597`) - a claim about
+     pages - and with the boxes held there was only ever one page to apply it to: an unmarked print
+     of a board taller than the window lost the rows below the fold on paper, and CI's 1440x757
+     runner printed the witnessed demo board on exactly one sheet where a taller local window fits
+     two, so the shipped sheet count measured the runner rather than the paper. The mark keeps the
+     rule that is actually about marking (`break-before: page` above) and the release keeps its
+     geometry - measured on the served build, the marked print still goes from 2 sheets to 7, one per
+     group, and a band still sits outside the released chain, so a `position: fixed` band repeats per
+     sheet on its own and a first-page band stays a single flow box. `display` is untouched on
+     purpose: `.cp-p6-split` is `display: grid !important` for the schedule view, and a release that
+     had to out-shout it stacked the panes and moved the board onto the table's first sheet. */
+  #workspace .cp-p6-workspace,
+  #workspace .cp-p6-shell,
+  #workspace .cp-p6-body,
+  #workspace .cp-main,
+  #workspace .cp-p6-primary,
+  #workspace .cp-p6-split,
+  #workspace #cp-activity-grid,
+  #workspace .cp-table-wrap {
     overflow: visible;
     height: auto;
     max-height: none;
