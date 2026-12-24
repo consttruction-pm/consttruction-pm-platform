@@ -1,13 +1,17 @@
 from __future__ import annotations
 from io import BytesIO
 from decimal import Decimal
-from openpyxl import Workbook, load_workbook
 from .models import Resource, ResourceAssignment
 from .excel_schema import RESOURCE_COLUMNS, ASSIGNMENT_COLUMNS
 
 SCHEMA_VERSION = "1.0"
 
 def export_resources_xlsx(resources: list[Resource], assignments: list[ResourceAssignment]) -> bytes:
+    # Imported here rather than at module scope: ``resources/__init__.py`` reaches this module on the path
+    # the stdio connector walks to build the capability catalog, and openpyxl measured 3.01 s of the
+    # 12.3-17.0 s that composition costs on this host -- for a library a listing never opens.
+    from openpyxl import Workbook
+
     wb = Workbook()
     ws = wb.active
     ws.title = "Resources"
@@ -28,6 +32,8 @@ def export_resources_xlsx(resources: list[Resource], assignments: list[ResourceA
     return output.getvalue()
 
 def import_assignment_rows_xlsx(data: bytes) -> list[dict]:
+    from openpyxl import load_workbook  # local, for the same reason as the export above
+
     wb = load_workbook(BytesIO(data), data_only=False)
     if "Assignments" not in wb.sheetnames:
         raise ValueError("Assignments sheet is required")
