@@ -152,10 +152,11 @@ const HARNESS = [
   // typed and no dispatch is spent. The harvest table under
   // docs/workspace/evidence/line3-hs002-artifact-harvest-2026-12-22/ names, per harness, the run id, the
   // tested sha, the PR that landed that sha, and whether the harness file on main is still the byte the
-  // witness ran. Two pinned harnesses are deliberately absent - edit-replace-v26 and page-setup-v26 -
-  // because their newest retained artifact is a RED witness (a scenario that fails, and for edit-replace an
-  // uncaught exception); harvesting an older green artifact for either would bury a live failure, so they
-  // stay in the baseline and are booked in that document instead.
+  // witness ran. One pinned harness is deliberately absent - page-setup-v26 - because its newest retained artifact
+  // is a RED witness (a scenario that fails); harvesting an older green artifact for it would bury a live failure,
+  // so it stays in the baseline and is booked in that document instead. edit-replace-v26 was absent for the same
+  // reason until CB-66: its newest artifact was a RED witness with an uncaught exception, and the unit answered
+  // that with a harness repair rather than with an entry here. See the foot of the array.
   "activity-suspend-resume-v26",
   "activity-usage-spreadsheet-top-v26",
   "apply-actuals-v26",
@@ -249,10 +250,23 @@ const HARNESS = [
   "activity-udf-values-v26",
   "external-applications-v26",
   "formula-columns-v26",
+
   // ADM-004n (line 1): the organization's row of the same dialog. It boots through `witness-boot.mjs`, writes
   // its report to the harness's own stem, and stamps the verdict, so the CI row is scoreable; it is listed
   // here so the register line is written from the downloaded artifact rather than typed from the transcript.
   "adm004n-application-wide-prefs-v26",
+
+  // CB-66 (line 5, ENG-KEY-K037): the Replace witness CB-65b left out of the array above. Five dispatched runs died
+  // before one lived - `WAIT_TIMEOUT: first load document` twice, then a row searched for inside a closed Edit
+  // popup, then a fixed 900 ms sleep the runner lost - and the served runs behind them found the product defect:
+  // the shipped dialog posted the find/replace pair in a sibling key where the engine validates it as `value`
+  // (src/construction_pm/global_change_api.py:532-534 into _validate_replacement :352-363), so every Replace
+  // preview answered 400. The unit repaired the boot order, the popup, the unpinned locale, the invented needle and
+  // the sleep, put the pair on `value` in 4a37680e4, and run 51322411837 on e6338947e came back 8 scenarios / 8
+  // pass / 0 fail with 5 frames, 0 apiFailures and 0 unclaimed noise. Listed so this row is written from that
+  // downloaded artifact: the local served runs were rehearsals, and a row scored from one would be the typed
+  // VERIFIED CB-65b refused to leave in the register.
+  "edit-replace-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 
