@@ -1374,6 +1374,7 @@ moved main under it, so they are collected here against the tree they were last 
 | #2770 | CB-63c | `44c15bd2b` | `f2e15cac3` (squash) | `fc2b69f64` | `6792344669` = `f2e15cac3^{tree}` = `merge-tree fc2b69f64 44c15bd2b` | 7/7 |
 | #2771 | CB-65b | `903ce644a` | `9d3ae3c4d` (squash) | `0aa8d2feb` | `d75bdf4cd674` = `9d3ae3c4d^{tree}` = `merge-tree 0aa8d2feb 903ce644a` | 8/8 |
 | #2775 | CB-66 / CB-66b | `0e595faf9` | `155118944` (squash) | `b4561c103` | `9d50a62402a9` = `155118944^{tree}` = `merge-tree b4561c103 0e595faf9` | 32/32 |
+| #2800 | CB-66d | `cbf5c03f2` | `fc2f40780` (squash) | `c4fc0ce3b` | `d0ff740e5155` = `fc2f40780^{tree}` = `merge-tree c4fc0ce3b cbf5c03f2` | 1/1 |
 
 CB-61's and WB-02's rows were measured on the landed history after their merges, the way WS-009's was. CB-61: squash
 `3567f156d` has the single parent `945c9f15a`, `git merge-tree --write-tree 945c9f15a 6b0a898e4` returns
@@ -1786,6 +1787,30 @@ read of the same "Displays by default?" column that CB-62b left at PARTIAL is me
 disagrees - each one named, hidden by derivation rather than by a typed list - 17 agree, 23 name no
 command the parity table proposes so they cannot be joined at all, and the Move Toolbar section prints no such column,
 which is booked as a named gap rather than guessed around.
+
+### CB-66d landed as `fc2f40780` at 04:59:23Z: what #2775's squash left stale, and the rule that comes out of it
+
+`155118944` is the commit that last wrote the five `ENG-KEY-K037` cells on main, but the carry file
+`key-matrix-overrides.tsv` still named `1d7691132` - the branch commit #2775 was squashed from - in those rows' own
+provenance columns. `key-matrix-drift-provenance.mjs --verify` derives the file from history rather than from notes, so
+on a full-history checkout it refused (measured live at `4b93a2ef0`, whose carry file is the blob #2775 left): `PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 21 is not what the history implies (tracked 84 lines vs derived 84): "ENG-KEY-K037\tcubi_impl\tmenu \"edit\" (17 rows) opens on Alt+E via apps/w"`. CB-66d re-emitted the file with that same tool instead of
+editing five lines by hand: 1 file changed, 5 insertions(+), 5 deletions(-), all five of them `ENG-KEY-K037` (`cubi_impl`, `method`, `precondition`, `actual`,
+`evidence`), and in each line only the provenance pair moved - `1d7691132` to `155118944` and that commit's
+date-and-subject. Nothing else is claimed to be unchanged, it is shown: the tool writes a content hash beside every
+carried cell and all 82 of them are byte-identical before and after (`sha1:c720b9c65`, `sha1:b8f11002f`,
+`sha1:e2add7207`, `sha1:6fbaf1f45`, `sha1:5db818f83` for the five rows that moved), the line count, the column layout
+and the LF blob shape are unchanged, and the landed blob `02bf5dc74` is the gated one. After: `PROVENANCE VERIFIED docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv - 82 carried cells across 11 commits, each named to a commit that touched the register on`.
+
+Two things are booked here rather than acted on unilaterally. **The rule:** an artefact derived from git history has to
+be re-derived *on main after a squash lands*, not only on the branch, because the squash is precisely the operation
+that changes the history the artefact was derived from - #2775's landing record does not say this, this one does.
+**The blind spot:** `ci.yml:36` checks out with `actions/checkout@v7` at its default depth of 1, and
+`test_the_provenance_tool_verifies_the_committed_carry_file` skips on a shallow repository by design because the
+provenance question needs the register's whole history. So #2797's three `test (3.11/3.12/3.13)` legs were green on the
+same tree this unit calls red: a squash-only drift of a history-derived artefact cannot be seen from Actions at all,
+only from a full-history local battery. Raising `ci.yml` to `fetch-depth: 0` would make the class of bug visible in CI,
+but it also un-skips `tests/test_register_run_claim_gate.py`, which is line 3's gate - a shared-CI behaviour change
+that belongs to a decision with the other lines, not to a docs fix, so it is recorded as an open question here.
 
 ## What reopens the line
 
