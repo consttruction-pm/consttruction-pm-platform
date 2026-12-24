@@ -575,3 +575,59 @@ def test_the_cli_hands_the_environment_framing_to_the_config():
     assert result.returncode == 0, result.stderr[-800:]
 
     assert json.loads(result.stdout.strip()) == {"switched": "content-length", "defaulted": "ndjson"}
+
+
+def test_main_hands_the_framing_to_the_loop_before_anything_is_composed(monkeypatch):
+    """The framing is a property of the first byte, so ``main`` cannot wait for the bundle for it.
+
+    ``_compose_identity`` is what builds a config from the environment, and it is deliberately lazy. That
+    meant the handshake was answered from ``MCPServer.run_mcp_server``'s default config, so a deployment
+    that asked for ``content-length`` got one message in each shape: ``initialize`` newline-delimited and
+    everything after it framed. Measured on the wire, that is what the loop did -- ``{"jsonrpc"...}\n``
+    followed by ``Content-Length: 96\r\n\r\n{...}``. A legacy reader skips the stray line, so nothing
+    broke, but the switch did not mean what it said.
+    """
+
+    seen: dict[str, object] = {}
+
+    def loop(connector_or_gateway, config=None, **kwargs):
+        seen["config"] = config
+        seen["kwargs"] = kwargs
+
+    monkeypatch.setattr(mcp_server_cli, "run_mcp_server", loop)
+    monkeypatch.setenv("CUBI_MCP_STDIO_FRAMING", "CONTENT-LENGTH")
+
+    mcp_server_cli.main()
+
+    handed = seen.get("config")
+    assert handed is not None, "main() still lets the loop default the framing"
+    assert handed.stdio_framing == "content-length"
+    assert set(seen["kwargs"]) == {"identity_connector"}, seen["kwargs"]
+    assert handed.project_id is None and handed.credential is None, "no scope rides along with framing"
+
+
+def test_the_handshake_framing_defaults_to_newline_delimited(monkeypatch):
+    seen: dict[str, object] = {}
+
+    monkeypatch.setattr(
+        mcp_server_cli, "run_mcp_server", lambda g, config=None, **kw: seen.__setitem__("config", config)
+    )
+    monkeypatch.delenv("CUBI_MCP_STDIO_FRAMING", raising=False)
+
+    mcp_server_cli.main()
+
+    assert seen["config"].stdio_framing == "ndjson"
+
+
+def test_an_unknown_framing_refuses_the_spawn_before_the_handshake(monkeypatch):
+    """Fail at spawn, not behind a 30-second wall: a typo is now loud rather than silent and slow."""
+
+    calls: list[object] = []
+
+    monkeypatch.setattr(mcp_server_cli, "run_mcp_server", lambda *a, **k: calls.append(a))
+    monkeypatch.setenv("CUBI_MCP_STDIO_FRAMING", "lsp")
+
+    with pytest.raises(ValueError, match="MCP_STDIO_FRAMING_UNSUPPORTED"):
+        mcp_server_cli.main()
+
+    assert calls == [], "the loop was entered despite an unusable framing"
