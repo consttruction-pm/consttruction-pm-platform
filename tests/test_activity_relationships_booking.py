@@ -52,6 +52,16 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+def raw(path):
+    """The register's bytes with its own line endings preserved, then normalised to LF.
+
+    `Path.read_text(newline=…)` only exists on 3.13+, and this suite runs on 3.11 and 3.12 too, so the
+    newline-off read goes through the handle rather than the convenience method.
+    """
+    with path.open(encoding="utf-8", newline="") as handle:
+        return handle.read().replace("\r\n", "\n")
+
+
 def rows(path=REGISTER):
     with path.open(encoding="utf-8", newline="") as handle:
         return {r["spec"]: r for r in csv.DictReader(handle, delimiter="\t") if r.get("spec")}
@@ -142,7 +152,7 @@ def test_the_booked_row_reproduces_from_the_tracked_artifact(tmp_path):
     assert tracked == artifact.relative_to(REPO).as_posix(), "the witness is not tracked, so a reader cannot open it"
 
     copy = tmp_path / "register.tsv"
-    copy.write_text(REGISTER.read_text(encoding="utf-8", newline="").replace("\r\n", "\n"), encoding="utf-8", newline="")
+    copy.write_text(raw(REGISTER), encoding="utf-8", newline="")
     proc = run_sync(
         f"--artifacts={artifact.parent.as_posix()}", f"--register={copy.as_posix()}",
         f"--head={head}", f"--run={run}", f"--only={SPEC}", "--apply",
@@ -201,7 +211,7 @@ def test_a_clean_re_score_closes_a_stale_root_cause_and_leaves_a_closed_one(tmp_
 
     def rescore(cause):
         copy = tmp_path / f"register-{cause[:12]}.tsv"
-        lines = REGISTER.read_text(encoding="utf-8", newline="").replace("\r\n", "\n").split("\n")
+        lines = raw(REGISTER).split("\n")
         cols = lines[0].split("\t")
         idx = next(i for i, l in enumerate(lines) if l.startswith(SPEC + "\t"))
         cells = lines[idx].split("\t")

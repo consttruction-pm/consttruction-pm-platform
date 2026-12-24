@@ -134,6 +134,17 @@ that commit is not an ancestor of `main` after a squash merge, which HS-019 stat
 that reads the artifact can only run where the artifact is committed, and only **2 of the 89** CI rows have one.
 Closing that properly means staging witnesses for the other 87, which is a unit of its own.
 
+## CI note — the instrument's head was red on 3.11 and 3.12, green on 3.13
+
+The first head (`b3804698a`) failed `test (3.11)` and `test (3.12)` on two tests of the new file with
+`TypeError: Path.read_text() got an unexpected keyword argument 'newline'` and passed `test (3.13)`; the register
+census, gate and control tests were green on every version. The cause was in the test, not the instrument:
+`Path.read_text(newline=…)` is 3.13+ and the workspace interpreter is 3.13, so the LF-preserving read of the register
+looked portable until CI said otherwise. Both new test files now read through `path.open(..., newline="")`, which is
+what the pre-existing `rows()` helper already did. Re-run on the lowest version CI uses before pushing:
+`CI=true py -3.11 -X utf8 -m pytest tests/test_activity_relationships_booking.py -q` → `7 passed in 30.77s`, and the
+same file on 3.13 → `7 passed in 74.43s`. (3.12 has no pytest in this workspace, so that leg is CI's own.)
+
 ## Verification
 
 ```
