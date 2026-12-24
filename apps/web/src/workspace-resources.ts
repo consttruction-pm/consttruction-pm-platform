@@ -7,6 +7,7 @@ import {
 } from "./workspace-assignments.js";
 import { loadCalendarCatalogue, resolveWeekStartDay, weekStartOffset } from "./workspace-calendars.js";
 import {
+  CREATE_WIZARD_CONTRACT,
   createWizardFieldNames,
   createWizardFooterMarkup,
   createWizardIncomplete,
@@ -993,7 +994,7 @@ export function mountWorkspaceResourcesPage(host: HTMLElement, options: Resource
         ${entry.fields.map((name) => controls[name]).join("\n        ")}
       </div>`;
     }).join("\n      ");
-    return `<form ${formAttr} class="cp-calendar-fields" data-resource-wizard="cubi-create-wizard.v1">
+    return `<form ${formAttr} class="cp-calendar-fields" data-resource-wizard="${CREATE_WIZARD_CONTRACT}">
       ${createWizardProgressMarkup("resource", step, titleFor(current), { step: say("Step", "گام"), of: say("of", "از") })}
       ${panels}
       ${createWizardFooterMarkup("resource", {
