@@ -122,6 +122,14 @@ for anything else, which is the rule HS-015 pinned in `tests/test_qa_tools_host_
   is called `VERIFIED`. That ratchet carries its own map on purpose: re-witnessing the row removes `50447520244` from
   the ids the landed register cites, and `--fetch` builds the map from exactly those ids.
 
+The census as it lands, in `census-after-rebooking.txt` (`.json` beside it): **136 rows, 119 citations, 113 distinct
+runs, 47 rows cite no run, 0 cited runs absent from the map, 9 claims, 0 rows refusing.** The map carries those 113 runs
+plus `captured_at`; it was re-fetched after this branch rebased onto `376c31abf`, because #2790's leg
+[51476436092](https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51476436092) is now a citation
+the register makes and the old map did not know - which is `primary-run-missing` refusing a row that was booked honestly,
+and the one case this unit's own ratchet caught on itself. Two rows stay in the disclosed class the census prints without
+refusing: `tools005-summary-periods-v26` and `print-letters-v26`, both `PARTIAL` on a red run they name.
+
 ## 5. What stays open, by name
 
 - **F-TOOLS005-SAVE-SILENT-BAIL** - the re-witness found a red the register could not see while it rested on a

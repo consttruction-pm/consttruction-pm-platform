@@ -1,0 +1,3 @@
+register 136 rows, 119 citations, 113 distinct runs, 47 rows cite no run, 0 cited runs absent from the map
+booked PARTIAL on a red run: tools005-summary-periods-v26, print-letters-v26
+9 claims, 0 rows refusing

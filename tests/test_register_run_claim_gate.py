@@ -169,7 +169,9 @@ def test_a_note_that_stops_naming_its_red_run_refuses(tmp_path):
     proc = run_gate("--check", "--register", str(fixture))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     # PARTIAL is the booked state, so the census still passes; what must be visible is that the row was read at all.
-    assert "booked PARTIAL on a red run: print-letters-v26" in proc.stdout, proc.stdout
+    # The line names every row in that class, so the assertion reads the line rather than an exact substring.
+    booked = [line for line in proc.stdout.splitlines() if line.startswith("booked PARTIAL on a red run:")]
+    assert booked and "print-letters-v26" in booked[0], proc.stdout
     # The same note, on a VERIFIED row, is the falsification --control covers; the census refuses the pair together.
     target["status"] = "VERIFIED"
     write_rows(fixture, rows)
