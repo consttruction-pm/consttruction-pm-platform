@@ -1,6 +1,10 @@
 /* ==========================================================================
    CUBI prototype — application controller
-   Hash router, state, interactions, overlays. No network, no writes.
+   Hash router, state, interactions, overlays.
+   Reads go to the CUBI API only through ./source.js, and only for the bound
+   environments (Enterprise today); the rest still render the labelled sample.
+   Nothing in this document writes to the platform: every control that would
+   mutate a project is either absent or states that it is a design sample.
    ========================================================================== */
 
 import { t, tr, fmtDate, fmtNum, money } from "./i18n.js";
@@ -13,6 +17,10 @@ import { validateLink, LAG_LIMIT } from "./cpm.js";
 import { calendarBook, CAL_SCOPES, EX_TYPES, exceptionIdOf } from "./calendars.js";
 import { RES_TYPE_LABEL, RATE_TYPES, RATE_SOURCES } from "./resources.js";
 import { renderEnterprise, renderScenario, renderReports, renderAssistantDrawer, renderAssistantPage, renderSettings, renderSystem } from "./screens-other.js";
+import {
+  MODE_LIVE, environmentDataMode, enterpriseState, loadEnterprise, onModelChange,
+  scenarioState, loadScenario, createReflection, previewMerge,
+} from "./source.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -85,7 +93,11 @@ const state = {
     /* Which calendar list and month the Calendars page is showing (view state, Help p.161). */
     cal: { scope: "project", sel: null, month: DEMO_CAL_MONTH },
   },
-  scenario: { assumptions: { crew2: true, overtime: true, resequence: true, buffer: false } },
+  /* Which portfolio group the Enterprise screen is scoped to. The group list itself
+     comes from the platform (/api/session/portfolio), never from the sample. */
+  enterprise: { group: "" },
+  /* Scenario Studio keeps no local view state: the reflection list, the menu gate and the
+     merge readiness are the scenario service's answers, held in source.js. */
   assistant: { compact: false, asked: null },
   columnsOpen: false,
 };
@@ -258,14 +270,23 @@ function applyShell() {
   }
   $$("[data-device-btn]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.deviceBtn === state.device)));
 
+  /* The status line must describe the environment the visitor is actually in. A
+     bound screen reads the platform, so it is not labelled synthetic; the carried
+     project id comes from the real workspace key rather than the sample module. */
+  const liveEnvironment = environmentDataMode(state.route.name) === MODE_LIVE;
+  const bridgeCtx = typeof window !== "undefined" ? window.__CUBI_IDENTITY__ : null;
   const meta = $("#statusbar-meta");
   if (meta) {
     const themeName = state.theme === "light" ? `Titanium Light · ${t(state.lang, "common.light")}` : `Deep Navy · ${t(state.lang, "common.dark")}`;
     const dir = state.lang === "fa" ? "FA-RTL" : "EN-LTR";
-    meta.textContent = `${project.id} · ${themeName} · ${t(state.lang, `common.${state.density}`)} · ${dir} · ${t(state.lang, `common.${state.device}`)} · build proto-1.0`;
+    const subject = liveEnvironment && bridgeCtx && bridgeCtx.projectId ? bridgeCtx.projectId : project.id;
+    meta.textContent = `${subject} · ${themeName} · ${t(state.lang, `common.${state.density}`)} · ${dir} · ${t(state.lang, `common.${state.device}`)} · build proto-1.0`;
   }
   const demo = $(".statusbar__demo");
-  if (demo) demo.innerHTML = `<span class="statusbar__dot" aria-hidden="true"></span> ${esc(t(state.lang, "status.demo"))}`;
+  if (demo) {
+    demo.innerHTML = `<span class="statusbar__dot" aria-hidden="true"></span> ${esc(t(state.lang, liveEnvironment ? "status.live" : "status.demo"))}`;
+    demo.title = t(state.lang, liveEnvironment ? "status.liveHint" : "status.demoHint");
+  }
 }
 
 function screenHtml() {
@@ -2761,29 +2782,39 @@ document.addEventListener("click", (e) => {
       toast(t(state.lang, "ai.dismiss"), t(state.lang, "common.demoOnly"), "info");
       break;
     }
-    case "apply-scenario": {
+    case "scenario-refresh":
+      /* A re-read, not a recalculation: the screen repaints from whatever the
+         scenario service answers now. */
+      loadScenario({ force: true });
+      break;
+    case "scenario-create": {
       const L = state.lang;
-      openDialog({
-        title: t(L, "scn.applyTitle"),
-        subtitle: `${t(L, "scn.scenario")} · ${t(L, "scn.simulation")}`,
-        iconName: "alert",
-        tone: "dialog__icon--warning",
-        body: `<p>${esc(t(L, "scn.applyBody"))}</p>
-          <ul class="consequence-list">
-            <li>${icon("flag")}<span>${esc(t(L, "scn.applyConsequences"))}</span></li>
-            <li>${icon("history")}<span>${esc(t(L, "scn.applyConsequences2"))}</span></li>
-            <li>${icon("lock")}<span>${esc(t(L, "scn.applyDemo"))}</span></li>
-          </ul>
-          <div class="permission-line">${icon("lock", "icon-xs")}${esc(t(L, "scn.permission"))}</div>`,
-        confirmLabel: t(L, "common.confirm"),
-        onConfirm: () => toast(t(L, "scn.simulation"), t(L, "scn.applied"), "warning"),
+      const field = $("#scn-reflection-name");
+      const name = field ? String(field.value || "").trim() : "";
+      if (!name) {
+        /* Nothing is posted and no name is invented: the field carries the error. */
+        if (field) {
+          field.classList.add("input--error");
+          field.focus();
+        }
+        break;
+      }
+      field.classList.remove("input--error");
+      createReflection(name).then((result) => {
+        /* A created reflection changes the list, the link state and the merge gate, so
+           the whole environment is read again instead of being patched locally. A
+           refusal keeps the answered code on screen and re-reads nothing. */
+        if (result.ok) loadScenario({ force: true });
+        else toast(t(L, "scn.createCard"), t(L, "scn.actionRefused", { code: result.error.code }), "warning");
       });
       break;
     }
-    case "reset-scenario":
-      state.scenario.assumptions = { crew2: true, overtime: true, resequence: true, buffer: false };
-      render();
-      toast(t(state.lang, "common.reset"), t(state.lang, "common.demoOnly"), "info");
+    case "scenario-preview":
+      previewMerge().then((result) => {
+        if (!result.ok) {
+          toast(t(state.lang, "scn.mergeCard"), t(state.lang, "scn.actionRefused", { code: result.error.code }), "warning");
+        }
+      });
       break;
     case "columns": columnDialog(); break;
     case "add-activity": addActivityDialog(); break;
@@ -2875,6 +2906,25 @@ document.addEventListener("click", (e) => {
       else toast(t(state.lang, "common.project"), t(state.lang, "ent.onlyDemo"), "info");
       break;
     }
+    /* A real register row opens that project in the live workspace. The identity
+       document writes no product preference: the project travels in the address,
+       which is the form the workspace reads at bootstrap, and the bridge owns the
+       only copy of that address shape. */
+    case "open-live-project": {
+      const code = el.dataset.code;
+      const ctx = typeof window !== "undefined" ? window.__CUBI_IDENTITY__ : null;
+      const href = ctx && typeof ctx.projectHref === "function"
+        ? ctx.projectHref(code)
+        : `/app?view=live&project=${encodeURIComponent(code)}`;
+      window.location.assign(href);
+      break;
+    }
+    case "source-retry":
+      /* The frame that refused belongs to the environment on screen, so the retry
+         re-reads that environment and nothing else. */
+      if (state.route.name === "scenario") loadScenario({ force: true });
+      else loadEnterprise({ force: true });
+      break;
     case "open-reports": navigateTo("#/reports"); break;
     case "open-resources": navigateTo("#/engineering/resources"); break;
     case "ai-prompt": {
@@ -2993,8 +3043,10 @@ document.addEventListener("change", (e) => {
     pushUndo();
     state.eng.meta[el.dataset.id] = { ...(state.eng.meta[el.dataset.id] || {}), [el.dataset.field]: el.value.trim() };
     render();
-  } else if (el.matches('[data-action="assumption"]')) {
-    state.scenario.assumptions[el.dataset.id] = el.checked;
+  } else if (el.matches('[data-action="ent-group"]')) {
+    /* Pure re-scope: the group and its rows are what the platform already answered,
+       so switching it issues no new read and no write. */
+    state.enterprise.group = el.value;
     render();
   } else if (el.matches('[data-action="bar-text"]') || el.matches('[data-action="bar-lock"]')) {
     /* The customiser applies every choice as it is made, so these two ticks are not batched until
@@ -3168,6 +3220,16 @@ function copyText(text, silent = false) {
 
 /* ============================== Boot ============================== */
 
+/* Every bound environment reads the platform with the visitor's own session, so a load
+   starts when its screen is entered rather than at document boot: opening the workbench
+   must not spend a portfolio read or a scenario read. One load per environment per
+   document; the retry and re-read buttons force a fresh one. */
+function ensureEnvironmentData() {
+  const name = state.route.name;
+  if (name === "enterprise" && enterpriseState().status === "idle") loadEnterprise();
+  if (name === "scenario" && scenarioState().status === "idle") loadScenario();
+}
+
 state.route = routeFromHash();
 syncViewForRoute();
 
@@ -3177,12 +3239,17 @@ if (params.get("drawer")) {
   overlay.activity = id;
 }
 
+/* Every dataset change repaints: a skeleton becomes the answered table, and a
+   refusal becomes the server's own code. No timer or polling is involved. */
+onModelChange(() => render());
+
 window.addEventListener("hashchange", () => {
   screenOverride = false;
   state.route = routeFromHash();
   syncViewForRoute();
   closeDialog();
   closeMenu();
+  ensureEnvironmentData();
   render();
 });
 
@@ -3190,4 +3257,5 @@ if (!location.hash && !params.get("screen")) {
   history.replaceState(null, "", "#/workbench");
 }
 
+ensureEnvironmentData();
 render();

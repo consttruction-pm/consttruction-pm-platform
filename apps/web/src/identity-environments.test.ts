@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   IDENTITY_BASE_PATH,
   IDENTITY_ENVIRONMENTS,
+  IDENTITY_LIVE_ENVIRONMENTS,
   identityCopy,
   identityEnvironmentCards,
   identityEnvironmentHref,
@@ -127,14 +128,41 @@ test("every workbench locale can present the identity section", () => {
   // Persian and English are real translations, not a fallback.
   assert.notEqual(identityCopy("fa").heading, identityCopy("en").heading);
   assert.notEqual(identityCopy("fa").names.enterprise, identityCopy("en").names.enterprise);
+  assert.notEqual(identityCopy("fa").liveNote, identityCopy("en").liveNote);
+  assert.notEqual(identityCopy("fa").dataNote, identityCopy("en").dataNote);
+  assert.notEqual(identityCopy("fa").note, identityCopy("en").note);
 });
 
-test("every card states that the environment shows the identity sample set", () => {
+test("each card states the dataset its own environment reads", () => {
   const cards = identityEnvironmentCards("en", OPEN);
+  const copy = identityCopy("en");
   assert.ok(cards.length > 0);
-  for (const card of cards.filter((entry) => entry.available)) {
-    assert.match(card.note, /sample/i, card.id);
+  /* Stage 2 binds one environment at a time, and the badge may only sit on an
+     environment whose screen really reads the platform. */
+  assert.deepEqual([...IDENTITY_LIVE_ENVIRONMENTS], ["enterprise", "scenario"]);
+  assert.match(copy.dataNote, /sample/i);
+  assert.doesNotMatch(copy.liveNote, /sample/i);
+  for (const card of cards) {
+    if (!card.available) {
+      assert.equal(card.note, "", `${card.id} is not open, so it claims no dataset`);
+      continue;
+    }
+    const bound = IDENTITY_LIVE_ENVIRONMENTS.includes(card.id);
+    assert.equal(
+      card.note,
+      bound ? copy.liveNote : copy.dataNote,
+      `${card.id} states ${bound ? "live CUBI reads" : "the identity sample set"}`,
+    );
   }
+  const enterprise = cards.find((card) => card.id === "enterprise");
+  assert.ok(enterprise && enterprise.available, "the grant probe still decides availability");
+  assert.equal(enterprise.note, copy.liveNote);
+  const scenario = cards.find((card) => card.id === "scenario");
+  assert.ok(scenario, "the scenario card is part of the family");
+  assert.equal(scenario.note, copy.liveNote, "the bound scenario screen reads the service");
+  const reports = cards.find((card) => card.id === "reports");
+  assert.ok(reports, "the reports card is part of the family");
+  assert.equal(reports.note, copy.dataNote, "an unbound environment never claims live data");
 });
 
 // -- the painted section ---------------------------------------------------
