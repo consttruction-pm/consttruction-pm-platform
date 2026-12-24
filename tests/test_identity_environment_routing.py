@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import sqlite3
 from pathlib import Path
 from urllib.parse import unquote
@@ -86,6 +87,10 @@ def site_root(tmp_path: Path) -> Path:
     (assets / "fonts").mkdir(parents=True)
     (assets / "css" / "app.css").write_text(".cubi-app{display:grid}", encoding="utf-8")
     (assets / "js" / "app.js").write_text("export const routes = 1", encoding="utf-8")
+    # Stage 2's second seam: the resolver that decides which dataset a screen reads.
+    (assets / "js" / "source.js").write_text(
+        'export const MODE_LIVE = "live-cubi"', encoding="utf-8"
+    )
     (tmp_path / "identity" / "bridge.js").write_text("export {}", encoding="utf-8")
     (assets / "fonts" / "inter-latin.woff2").write_bytes(b"fontbytes")
     return tmp_path
@@ -292,6 +297,13 @@ def test_identity_assets_are_static_files(app) -> None:
     status, headers, body = call(app, "GET", "/identity/bridge.js")
     assert status == 200
     assert headers["content-type"][0].startswith("text/javascript")
+    # Stage 2 added one module to the family: the data-source resolver. It is an
+    # ordinary static asset, served exactly like the bridge, with no route table of
+    # its own — its reads go to the /api addresses the platform already serves.
+    status, headers, body = call(app, "GET", "/identity/assets/js/source.js")
+    assert status == 200
+    assert headers["content-type"][0].startswith("text/javascript")
+    assert b"CUBI Workspace" not in body
     status, headers, _ = call(app, "GET", "/identity/assets/fonts/inter-latin.woff2")
     assert status == 200
     assert headers["content-type"] == ["font/woff2"]
@@ -362,17 +374,19 @@ def test_build_scripts_stage_the_identity_document_and_assets() -> None:
 
 
 def test_mounted_identity_files_match_the_reviewed_design_deliverable() -> None:
-    """The mount is the reviewed document and its design files, unmodified.
+    """The mount is the reviewed document, its design files and its two seams.
 
     Only the two deployment-level edits are allowed in the document: absolute
     asset addresses and the connection bridge tag. No environment file,
-    stylesheet, module or font was rewritten.
+    stylesheet or font was rewritten. Stage 2 added two modules of its own —
+    ``bridge.js`` for the carried context and ``assets/js/source.js`` for the
+    dataset a screen reads — and neither one is a copy of a design file.
     """
     mounted = ROOT / "apps" / "web" / "identity.html"
     document = mounted.read_text(encoding="utf-8")
     assert IDENTITY_PATH + "/assets/css/app.css" in document
     assert IDENTITY_PATH + "/bridge.js" in document
-    # The identity environments never load the Engineering sheet or bundle.
+    # The environments never load the Engineering sheet or bundle.
     assert "/styles.css" not in document
     assert "main.bundle.js" not in document
     for asset in (
@@ -381,12 +395,105 @@ def test_mounted_identity_files_match_the_reviewed_design_deliverable() -> None:
         "identity/assets/css/engineering.css",
         "identity/assets/js/app.js",
         "identity/assets/js/data.js",
+        "identity/assets/js/source.js",
         "identity/assets/fonts/inter-latin.woff2",
         "identity/assets/fonts/vazirmatn-arabic.woff2",
         "identity/tokens/cubi.design-tokens.json",
         "identity/assets/brand/cubi-platform-logo-primary.svg",
     ):
         assert (ROOT / "apps" / "web" / asset).is_file(), asset
+
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(
+        encoding="utf-8"
+    )
+    # The resolver is a seam rather than a renamed copy of the sample module: it names
+    # both datasets it chooses between, and its reads address the endpoint family the
+    # measured contract documents. It loads nothing of the Engineering sheet or bundle.
+    assert '"identity-sample-set"' in resolver
+    assert '"live-cubi"' in resolver
+    for address in ("/api/session", "/api/projects", "p6/earned-value", "/api/enterprise/"):
+        assert address in resolver, address
+    assert 'BOUND_ENVIRONMENTS = ["enterprise", "scenario"]' in " ".join(resolver.split())
+    assert "/styles.css" not in resolver
+    assert "main.bundle.js" not in resolver
+
+
+def test_scenario_screen_reads_the_scenario_service_and_no_invented_arithmetic() -> None:
+    """The bound Scenario screen is limited to what the scenario routes answer.
+
+    Measured on ``src/construction_pm/http/scenario_routes.py``: the reads are
+    ``menu-state``, the detail reflection, ``reflections``, ``copy-baselines``,
+    ``source-links`` and ``merge/history``; the only writes offered are the platform's
+    own reflection create and its dry-run merge preview. A real merge is deliberately
+    not wired, because it writes to the source project.
+    """
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(
+        encoding="utf-8"
+    )
+    whole_screen = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-other.js").read_text(
+        encoding="utf-8"
+    )
+    # Only the Scenario block is under test; the Enterprise heatmap has a server risk
+    # level of its own, which is a different read and a different claim.
+    screen = whole_screen.split("============================== Scenario", 1)[1].split(
+        "============================== Reports", 1
+    )[0]
+    app = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "app.js").read_text(
+        encoding="utf-8"
+    )
+    for address in (
+        "scenario/menu-state",
+        "scenario/reflections",
+        "scenario/copy-baselines",
+        "scenario/source-links",
+        "scenario/merge/history",
+        "scenario/merge/preview",
+    ):
+        assert address in resolver, address
+    # The dry-run is the only merge call the resolver makes, and it is a POST.
+    merge_paths = re.findall(r"scenario/merge[a-z/]*", resolver)
+    assert sorted(set(merge_paths)) == ["scenario/merge/history", "scenario/merge/preview"], merge_paths
+    # The prototype's invented assumption arithmetic is gone from both halves.
+    for invented in ("riskScore", "peakCrew", "assumptionDays", "scenarioMetrics"):
+        assert invented not in screen, invented
+    # Every control the screen offers is routed to a platform call.
+    for action in ("scenario-refresh", "scenario-create", "scenario-preview"):
+        assert f'data-action="{action}"' in screen, action
+        assert f'case "{action}"' in app, action
+    assert 'data-action="assumption"' not in screen
+    assert 'case "apply-scenario"' not in app
+
+
+def test_served_witness_reads_the_scenario_sections_it_claims() -> None:
+    """The browser acceptance leg is pinned to the same section keys the resolver builds.
+
+    The witness may only assert on a section it can address, and it must compare the
+    painted screen with a direct read of the same routes rather than with a fixture of
+    its own — otherwise a green witness would prove nothing about the service.
+    """
+    screen = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-other.js").read_text(
+        encoding="utf-8"
+    )
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(
+        encoding="utf-8"
+    )
+    witness = (ROOT / "apps" / "web" / "e2e" / "preview-e2e.mjs").read_text(encoding="utf-8")
+    keys = re.findall(r'SCENARIO_SECTION_KEYS = \[([^\]]*)\]', " ".join(resolver.split()))[0]
+    sections = [key.strip().strip('"') for key in keys.split(",") if key.strip()]
+    assert len(sections) == 7 and "merge" in sections and "link" in sections, sections
+    for section in sections:
+        assert f'data-scn-section="{section}"' in screen, section
+    assert screen.count("data-scn-section=") == len(sections), screen.count("data-scn-section=")
+    journey = witness.split("async function runIdentityScenarioJourney", 1)[1].split(
+        "async function waitForHttp", 1
+    )[0]
+    # The journey exists, runs on the served runtime, and re-reads the gating route.
+    assert "await runIdentityScenarioJourney(identityPage, baseUrl);" in witness
+    for address in ("/api/projects/", "scenario/menu-state", "scenario/copy-baselines", "scenario/reflections"):
+        assert address in journey, address
+    # A closed control is proven closed by the absence of a request, not by its styling.
+    assert "window.fetch = function" in journey
+    assert 'method !== "GET"' in journey
 
 
 def test_no_existing_document_references_the_identity_family() -> None:
