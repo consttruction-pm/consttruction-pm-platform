@@ -85,16 +85,21 @@ const EXPECT = {
       // CB-64 adds the eight View > Toolbars rows (the flyout, its ticks, the hide, the reload, the restore,
       // View > Toolbars > Customize, View > Reset All Toolbars and the command-strip boundary), and CB-63 adds the
       // two per-icon rows - one icon styled across a reload, and the icon menu's Reset taking name, style and group
-      // back. Re-scored from artifact 51287311747 on 2df0f7181 (PR #2765's squash, the main tip) by
-      // scenario-register-row-sync, which is also what re-pins this number: 46 observations on 714a139ea became 48
-      // when the CB-63 scenarios joined the suite, and the two earlier CB-63 witness attempts (51266875169,
-      // 51272163320) scored nothing here because each died at 32 of 33.
-      "toolbar-rails-v26": "48", "context-menus-v26": "95",
+      // back. CB-62c adds three more, all of them about the first-run icon set that now comes out of Help's own
+      // "Displays by default?" column rather than a typed list: every painted toolbar's checklist agrees with the
+      // derived set, the checklist reveals a Help-hidden icon and Reset Toolbar returns it to Help's No, and an icon
+      // Help hides per button returns through its toolbar's Add or Remove checklist. Re-scored from artifact
+      // 51523460080 on 6b7371918 (#2801's squash, the main tip at 06:02:15Z) by scenario-register-row-sync, which is
+      // also what re-pins this number: 46 observations on 714a139ea became 48 when the CB-63 scenarios joined the
+      // suite (the two earlier CB-63 witness attempts, 51266875169 and 51272163320, scored nothing here because each
+      // died at 32 of 33) and 51 on the landed CB-62c head - the three ids above are read out of that artifact.
+      "toolbar-rails-v26": "51", "context-menus-v26": "95",
       // CB-62b had to change these two rails harnesses to show their toolbar before acting on it (a family that
       // Help hides by default is absent on first run), which made their 2026-12-15 local evidence directories
-      // describe code that no longer exists. The same scoring run that certified toolbar-rails-v26 produced their
-      // artifacts, so they move onto the CI-judged path with the register's own counts as pins: a re-run that loses
-      // a scenario is this file going red, not a directory nobody can re-open.
+      // describe code that no longer exists. The CB-62c witness batch that re-scored toolbar-rails-v26 certified
+      // them too (dictionary-codes-v26 still rests on run 51187371611, admin-currencies-rail-v26 moved to run
+      // 51523467795 on 6b7371918), so they sit on the CI-judged path with the register's own counts as pins: a
+      // re-run that loses a scenario is this file going red, not a directory nobody can re-open.
       "dictionary-codes-v26": "11", "admin-currencies-rail-v26": "6",
       // CB-58: the two rows the owner transferred from line 3 were the last line-5 rows still cited from a local
       // log — tabs from a 2026-12-02 "4/5 needs-review" re-run and multi-select from an isolated --reset log.
