@@ -413,11 +413,24 @@ class OAuthAuthorizationService:
 
         return self._issuer
 
-    def metadata(self) -> dict[str, Any]:
+    def metadata(self, *, allow_dynamic_registration: bool = False) -> dict[str, Any]:
         """Authorization server metadata, per RFC 8414.
 
         Discovery is what lets an MCP client in Qoder start the flow with no
         manually typed endpoints; it advertises only what this server accepts.
+
+        That second sentence used to be a promise the code did not keep. The document
+        named ``registration_endpoint`` unconditionally while the mounted surface
+        refused every ``POST`` to it with 403, so a connector that believed the
+        discovery answer spent a registration round trip that was always going to
+        fail, and the failure looked like a policy of the authorization server rather
+        than like a deployment that never intended to operate RFC 7591. The object
+        that knows the deployment's policy is ``OAuthHttpRoutes`` - it is the surface
+        the ``CUBI_OAUTH_DYNAMIC_REGISTRATION`` switch is read for - so it passes the
+        answer down and the member appears only while registration is genuinely open.
+        Nothing else about the document changes with the switch: an operator-registered
+        connector (``register_client`` with a fixed ``client_id``) authorizes against
+        the same endpoints either way.
         """
 
         return {
@@ -426,7 +439,8 @@ class OAuthAuthorizationService:
             "token_endpoint": f"{self._issuer}{TOKEN_ENDPOINT}",
             "introspection_endpoint": f"{self._issuer}{INTROSPECTION_ENDPOINT}",
             "revocation_endpoint": f"{self._issuer}{REVOCATION_ENDPOINT}",
-            "registration_endpoint": f"{self._issuer}{REGISTRATION_ENDPOINT}",
+            **({"registration_endpoint": f"{self._issuer}{REGISTRATION_ENDPOINT}"}
+               if allow_dynamic_registration else {}),
             "response_types_supported": list(SUPPORTED_RESPONSE_TYPES),
             "grant_types_supported": list(SUPPORTED_GRANT_TYPES),
             "code_challenge_methods_supported": list(SUPPORTED_CHALLENGE_METHODS),

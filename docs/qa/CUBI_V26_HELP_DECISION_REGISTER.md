@@ -1918,10 +1918,145 @@ so a first save on an inherited tab creates the project's row instead of meeting
 409; the leg that pins that is
 `test_a_project_without_a_row_follows_the_application_row_then_its_own`, and P5 (send
 the inherited revision as the lock) reddens it. The dialog's own application-wide
-control, its use of `scope`, and the browser witness of both stay with ADM-004n; the
-register create, which is the half D-711 left open, is closed here. Topic row 8 moves
+control, its use of `scope`, and the browser witness of both stay with ADM-004n, which has
+since landed them - D-721 for the window half, D-722 for the three shapes the served walk
+found behind a green fake-host suite; the register create, which is the half D-711 left open,
+is closed here. Topic row 8 moves
 PARTIAL -> MATCH on that closure, and the ledger census against this head reads
 PARTIAL 91, MATCH 56, GAP 44, DOCUMENTED_DIVERGENCE 1, of 192 scored rows.
+
+
+---
+
+### D-721 — ADM-004n: the organization's row is a second row of one dialog, so the window gives it a
+second marker and a second field prefix rather than a second form
+
+G57535-02 ch. 12 printed p. 3 of 49 (chunk 457 of
+`docs/reference/help/engineering-v26/pages.txt`, the same sentences reprinted as G57530-01 §4
+printed p. 1 of 7, chunk 36 of `docs/reference/help/administration-v26/pages.txt`) names one
+dialog and two tiers: "Your organization can define a series of application-wide parameters and
+values that apply to all projects", "While all users can view these settings, a user must have
+special security privileges to edit them", and "Application administrators use the Admin
+Preferences dialog box to establish default settings. You can use this dialog box to check the
+defaults that have been defined." Printed p. 5 of 49 carries three of the tab's settings by name — the
+code separator, the starting day of week, and the default activity duration with its note that a change
+reaches only activities added afterwards — and the organization's tab reaches the row with eight settings
+painted as nine inputs, the duration painting a number and its unit. Neither guide describes a second dialog, so the client's task was to reach the second
+row from inside the first window without ever letting the two rows be mistaken for one form.
+
+The decision is one renderer wearing two identities.
+`generalFieldsHtml(draft, disabled, prefix)` paints the eight settings — nine inputs — for both tabs, `""` on
+the project's, `"app-"` on the organization's — and the organization's form carries
+`data-admin-application-preferences-form`. The submit dispatch runs on `form.matches`, so a
+shared marker would route the organization's Save through `savePreferences` and write the
+project's row from the organization's tab, silently and with a 200.
+`test_the_dialog_dispatches_its_two_preferences_forms_by_two_distinct_markers` pins that
+dispatch in source rather than in painted HTML, because the fake host answers `matches` from the
+selector the leg hands it instead of from the markup. Two plants measure the claim on the tree this row
+is booked, once at the head the first walk served (`plants_run26.log`) and once at the head this
+booking books (`plants_final.log`, both in the evidence bundle): the application form borrowing the project marker reddens two of the
+five legs that compare the two forms — the paint leg and the viewer leg — and dropping the `app-` prefix
+reddens the one of two that drafts by name.
+
+The row is drafted separately (`applicationDraft`), read separately
+(`loadApplicationPreferences`), written separately (`saveApplicationPreferences`,
+apps/web/src/workspace-administration.ts:1399) and guarded separately: the organization's Save
+sends the application row's own `expected_revision`, and after it re-reads the project row so
+the resolver's answer — own row, else application row, else shipped defaults — stays the truth
+on screen instead of the number the write just made stale. `each form drafts its own row, so a
+keystroke cannot cross between them` and `saving the organization tab writes that row and never
+the project row` are the legs that sentence rests on, and P3 and P6 redden them.
+
+Which tier answered stays the server's statement, never the client's guess. `parsePreferences`
+accepts `project`, `application` and `defaults`, reads an absent key as `project` so a runtime
+predating the tier still opens the dialog, and throws on a fourth value; the painted banner
+repeats the tier the route named. The served walk reads the same field off the screen: an
+unwritten organization answers `defaults` at revision 0, the row after one dialog Save answers
+`application` at revision 1 authored by `preview-admin`, and a project that never saved shows
+`Revision 0` beside numbers that came from the organization.
+
+---
+
+### D-722 — ADM-004n: 207 fake-host legs certified three shapes the served browser refused, so the
+walk is part of the unit rather than its afterword
+
+The client contract was green before a browser opened, and the first served walk was red in six
+places. Three of them were product defects no leg in
+`apps/web/src/workspace-administration.test.ts` could express, and the reason each was invisible
+is the part worth keeping.
+
+1. *A payload a fake transport cannot reject.* `preferencesBody` is shared by both rows, and a
+   parsed record always holds a string in `viewCurrency` — an absent §6 column reads as `""` —
+   so the builder named `view_currency` on the organization's write, which
+   `REFUSED_APPLICATION_FIELDS` (src/construction_pm/administration_api.py:168, applied at :191)
+   refuses by name: the currency dictionary is keyed on (tenant, project), so an application-wide
+   row has no list a selection could belong to. The stub transport echoes whatever body it is
+   handed, so every payload leg passed. Measured with `view_currency_probe.py`, kept in the evidence
+   bundle this row names: 400 `ADMIN_APPLICATION_VIEW_CURRENCY_UNSUPPORTED` with the key, 200 without it, and the
+   project route accepting the identical body. `saveApplicationPreferences` now deletes the key (:1418)
+   and `the organization's Save drops the one key its row cannot carry` reads the payload instead
+   of the reply; P7 removes the delete and reddens exactly that leg.
+2. *A rebuild that spends the tab twice.* A preferences write queues two independent background
+   reads — `loadActiveActivityDurationDefault` (apps/web/src/main.ts:8621) and
+   `loadActiveOnlineHelpPreference` (:8695) — because `onPreferencesSaved` nulls the caches they
+   would otherwise answer from, and each repaints the workspace through
+   `renderAppPreservingDrafts` (:2535), which rebuilds the window node (`workspace-view.ts:5763`)
+   and main.ts consumes `pendingAdminTab` (:8268). The hand-off happened once, so the first repaint
+   reopened the dialog on the administrator's tab and the second dropped them to Preferences with
+   their own confirmation line gone with it. `0cfa6696b` records the bodies painted after one Save as
+   `["application-preferences", "preferences"]`, which is the walk transcript behind that commit rather than a
+   transcript this bundle carries. No fake-host leg renders the dialog twice, so no
+   leg could see it. The answer this branch carries is main's rather than a second one of this
+   unit's own: HS-009 found the same shape on the Industry tab and landed a carrier in #2748 while
+   this unit was in review, and because `preserveAdminTabAcrossRender` (:2558) re-answers the
+   question on every repaint instead of spending a one-shot hand-off, this unit's duplicate read
+   was deleted in favour of it (`96241255d`). What is still ADM-004n's at that seam is what makes
+   the carrier able to answer for this tab at all — `ADMIN_TAB_KEYS` (:875) learning
+   `application-preferences`, without which the carrier refuses it — and the window node's mirror
+   (`workspace-administration.ts:7471`), which stays because a served sampler can read a DOM fact
+   and cannot read a module's memory. The census leg (`the repaint that rebuilds the window
+   recaptures the tab it is about to lose`) therefore pins the seam instead of an implementation:
+   every repaint must ask the carrier before it renders, the carrier must stay gated on the key
+   set, and the mirror must stay ahead of the loading branch. `plants_final.log` measures that on
+   the head this booking books: P1 deletes the key and reddens the tab census
+   (`every tab the dialog paints is one the shell can carry across a rebuild`), P8 deletes the ask
+   and P9 the mirror, and each of the two on its own reddens the seam census — and P8's reddening is
+   the check that the seam is measured rather than assumed, because deleting the ask leaves this
+   unit's own code untouched.
+3. *A banner speaking as the wrong party.* The organization's tab reused `scopeNotice`, which
+   answers the question a project asks — is this mine or the organization's — so the tab that had
+   just been written introduced itself as "This project has no Admin Preferences row of its own".
+   `applicationScopeNotice` (apps/web/src/workspace-administration.ts:6448) speaks as the
+   organization instead: the `application` tier claims its own row, the `defaults` tier says saving
+   the tab creates it, and a read from a runtime that names no tier is reported as untyped rather
+   than unwritten, because an absent tier proves nothing about the row. `the organization's banner
+   names the tier its own row answered` pins those three plus the Persian mirror; P4 points the
+   call site back at `scopeNotice` and reddens it.
+
+The instrument lesson is booked with the defects, and it has three parts. A sampler that polls the
+painted tab cannot see a mount that begins and ends between two samples, which is what `witness_run17.log` —
+kept in this bundle — recorded as `the save remounted the window without the observer seeing a single mount`;
+the harness now observes added nodes with a
+MutationObserver and marks `host:` and `body:` paints separately, which is also what showed the tab
+is only knowable on the window node during the loading gap. That observer then lied by omission: its
+mark list collapses consecutive identical values, so a save that remounted the window twice was
+indistinguishable from one that never remounted it. The tally `paintedPaints` is what separates them
+— this walk tallied 6 tab-carrying paints and collapsed them into 3 marks — and the leg asserts the tally against the length of the sequence it collapses. The
+third lesson is the sampler's own timing: run 25 reddened scenario 02 at the read taken straight after
+a save (`app=false project=false`, five samples after the settle loop had confirmed the form), because
+the second of the two background reads above can resolve after that quiet, when the window is in its
+loading branch (`workspace-administration.ts:7472`) and no `[data-admin-body]` exists.
+Post-interaction reads now wait for *either* form before taking the same `paintedState`, and a read
+that had to wait is counted in the report as `paintGapReads` rather than slept over: the transcripts
+say which runs needed it — `run 26`, `run 27`, `run 29`, `run 31` each printed a gap read, the booked walk printed 0 — so
+the tolerance is measured rather than assumed. Ordering is a
+measurement too: arriving on the organization's tab
+reads its row (workspace-administration.ts:7548, :5246), so a conflict scenario that writes out of
+band *before* opening the tab produces a clean save instead of a 409 — run 20 found that by
+asserting the wrong thing and passing for the wrong reason (`witness_run20.log`, kept in this unit's evidence bundle). Scenario 05 opens the tab, asserts the
+painted guard equals the revision the out-of-band write is about to spend, and only then moves the
+row under it.
+
 
 ---
 

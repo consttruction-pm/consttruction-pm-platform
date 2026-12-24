@@ -1,0 +1,16 @@
+lines: 975 committed, 975 generated: header + 974 topic rows of 10 columns
+rows that differ: 0
+columns that differ: [] [] - the generated file is byte-identical to the committed one
+rows differing in the evidence column: 0 of 0
+rows also moving row_status or next_action: 0
+differing rows belong to: 0 chapter/section groups
+largest group label: no group / no group (0 of 0)
+merge requests the changed spans quote: 0 (none)
+changed spans quoting nothing by name: 0 of 0
+changed spans citing apps/web/e2e/toolbar-rails-v26.mjs: 0 of 0
+changed rows naming ADM-004n: 0; rows whose new span mentions adm004n: 0
+differing rows mentioning adm004n in any column: 0 of 0
+buckets on this tree: AREA_REVIEWED 655, AUDITED_ROW 255, OUT_OF_SCOPE 64
+verdict: no drift to census on this tree: the generator prints the committed matrix byte for byte over 974 topic rows, so whatever main's bookings owed the matrix was settled by the rebase that put this branch on 659b5c0a0; this unit's row and topics are untouched by it
+--check after the regeneration: exit 0
+coverage ledger matches its inputs: 974 Help topics.

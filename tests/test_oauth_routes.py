@@ -303,6 +303,40 @@ class TestDiscoveryDocument:
         assert headers["Allow"] == "GET"
         assert body["error_description"] == "Use GET"
 
+    def test_a_closed_registration_endpoint_is_absent_from_the_document(self, world):
+        """The document must not name a route this deployment refuses.
+
+        Before this, discovery advertised ``/api/oauth/register`` while the same family
+        answered every POST to it with 403, so a connector that trusted RFC 8414 paid a
+        registration round trip that was always going to fail — which is exactly the
+        dead end Qoder hit on the hosted preview.
+        """
+
+        status, _, body = _request(world["app"], "GET", ISSUER_PATH)
+        assert status == 200, body
+        assert "registration_endpoint" not in body, body
+        # The refusal is still there for anyone who ignores discovery and POSTs anyway.
+        refused, _, _ = _request(
+            world["app"],
+            "POST",
+            REGISTRATION_ENDPOINT,
+            form={"client_name": "Anyone", "redirect_uris": "http://127.0.0.1:1/cb"},
+        )
+        assert refused == 403, refused
+
+    def test_an_open_registration_endpoint_is_advertised_by_the_document(self, open_world):
+        status, _, body = _request(open_world["app"], "GET", ISSUER_PATH)
+        assert status == 200, body
+        assert body["registration_endpoint"] == ORIGIN + REGISTRATION_ENDPOINT
+        # One field answers both questions, so the advertised route really does work.
+        issued, _, client = _request(
+            open_world["app"],
+            "POST",
+            REGISTRATION_ENDPOINT,
+            form={"client_name": "Qoder CLI", "redirect_uris": "http://127.0.0.1:41000/cb"},
+        )
+        assert issued == 201, client
+
 
 class TestConsentScreen:
     def test_an_unsigned_authorize_request_lands_on_the_cubi_login_page(self, world):

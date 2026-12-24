@@ -14,20 +14,30 @@
  * own render of the served `/menu` read, and the window is the module the served bundle loads. No
  * fixture is injected and no response is mocked.
  *
- * The entitlement box cannot be clicked open from this page (Admin > Users addresses directory
- * accounts, not the demo persona), so the driver assigns the profile through the product's own
- * SecurityProfileStore.assign_profile — the same call PATCH /administration/users/<id>/profiles
- * makes — and this witness proves the consequence in the browser.
+ * HS-014b: the entitlement box cannot be opened for the persona this walk signs in as, measured on
+ * 2026-12-24 against this repository's own managed preview at 8f4cd94db. POST /administration/users
+ * answers 200 but mints its own id ("usr-88487e883055eb77" for login_name "hs014b7.dir"); the session the
+ * preview's role picker signs in as is the literal "preview-admin"; PATCH of that id answers
+ * 404 USER_NOT_FOUND; and the one project row shape the write path consults — a project profile whose
+ * project_id is empty — the served route refuses with 409 PROFILE_SCOPE_MISMATCH. So this file writes the
+ * two boxes through the product's own SecurityProfileStore.assign_profile, the same store call that PATCH
+ * makes, and proves the served PATCH for a directory account it can address (report.entitlement.servedRoute).
+ * Every consequence of those rows is read over HTTP by the walk: the Ch.14 refusal before them (scenario
+ * 01), the writes after them (02, 05, 07, 09), and a role without them (10).
  *
  * Usage:
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4203 CUBI_TESTED_CODE_SHA=<sha> node e2e/external-applications-v26.mjs
  *
- * The paired driver that boots that server and opens the box is
+ * CUBI_PREVIEW_URL is for a repeat against a server someone else booted; without it the witness boots its
+ * own, which is also the only shape the entitlement precondition can run against (HS014B_ENTITLEMENT_UNAVAILABLE).
+ * The archived driver this unit replaces is
  * docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-browser-witness.sh.
  */
 
+import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
 import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
@@ -285,6 +295,53 @@ async function openToolsMenu(page) {
   return page.evaluate(toolsMenuState);
 }
 
+/**
+ * The Tools popup with the row count the scenario is about to compare, or a failure that says what it saw.
+ *
+ * The shell refills the menu from an async `/menu` read after a document load, and nothing in the page says when
+ * that read has landed: `main.ts:8553` writes the rows into a module variable that the popup builder reads at click
+ * time, so a popup opened shortly after `reloadWorkspace` can legitimately be empty. Measured on 2026-12-24: four
+ * boots of this file, two painting both surviving rows at scenario 09 and two painting none, on the same code. A walk
+ * that ends `menu rows after delete []` says nothing about the delete. So this reads the served menu before it clicks
+ * - the same order scenario 03 uses and the reason that scenario never flaked - then re-opens the popup in the same
+ * document, and reloads once, before the row set is declared wrong. The strict comparison stays where it was, in the
+ * scenario that owns it.
+ */
+async function openToolsMenuWithRows(page, expected, label) {
+  const attempts = [];
+  for (let round = 0; round < 5; round += 1) {
+    if (round === 3) {
+      await reloadWorkspace(page);
+    } else if (round > 0) {
+      await sleep(1200);
+      await closeToolsMenu(page);
+    }
+    // Both halves travel with the failure: a popup that paints nothing while /menu answers two rows is a shell
+    // problem, and a popup that matches an empty /menu is a served one. Guessing which, from a log that says
+    // only "[]", is what made the archived 09 failures unreadable.
+    const served = await readMenu(page);
+    const state = await openToolsMenu(page);
+    attempts.push({
+      popup: state.applicationItems.map((item) => item.application),
+      everyPopupRow: state.items.map((item) => item.label),
+      served: served.map((row) => row.entry_name),
+    });
+    if (state.applicationItems.length === expected) return state;
+  }
+  throw new Error(`${label}: five attempts never painted ${expected} rows - ${JSON.stringify(attempts)}`);
+}
+
+/** Dismisses an open Tools popup so the next trigger click opens it instead of closing it. */
+async function closeToolsMenu(page) {
+  await page.evaluate(`(() => {
+    const trigger = document.querySelector('[data-desktop-host] [data-desktop-menu="tools"]');
+    const open = [...document.querySelectorAll('[data-desktop-host] [data-desktop-popup="tools"]')]
+      .some((popup) => popup.hidden === false);
+    if (open && trigger) trigger.click();
+    return open;
+  })()`);
+}
+
 async function readRegister(page, scope = "") {
   const result = await api(page, "GET", root(scope));
   assert(result.status === 200, `register${scope} read status ${result.status}`);
@@ -308,6 +365,163 @@ async function readMenu(page, query = "") {
 async function reloadWorkspace(page) {
   await page.navigate(`${baseUrl}/app?project=${PROJECT}&view=live`, "#cp-activity-grid tbody tr[data-activity-id]", "workspace reload");
   await sleep(1500);
+}
+
+// ── HS-014b: the entitlement precondition, measured rather than assumed ──────────────────────────
+const DENIED = "EXTERNAL_APPLICATION_PRIVILEGE_DENIED";
+const GLOBAL_BOX = "global.administer_global_external_applications";
+const PROJECT_BOX = "project.administer_project_external_applications";
+const ADMIN = `/api/projects/${encodeURIComponent(PROJECT)}/administration`;
+// This walk sits at <checkout>/apps/web/e2e, so three levels up is the tree whose src/ the store import needs.
+const checkoutRoot = resolve(fileURLToPath(new URL(".", import.meta.url)), "..", "..", "..");
+
+/** The repository's own python rule (apps/web/e2e/preview-e2e.mjs:1877), restated because it is not exported. */
+function pythonCommand() {
+  const configured = process.env.CUBI_PYTHON?.trim();
+  if (configured) return { executable: configured, prefix: [] };
+  if (process.platform === "win32") return { executable: "py", prefix: ["-3"] };
+  return { executable: "python3", prefix: [] };
+}
+
+/**
+ * One `user_security_profiles` row per entry of `rows`, written by the product's own store.
+ *
+ * Not a hand-written INSERT: SecurityProfileStore owns the statement and the dialect, so a schema change
+ * moves this precondition with the product instead of leaving the witness granted on stale SQL. The
+ * database path travels as argv so a Windows path never has to survive two layers of quoting.
+ */
+function assignmentScript() {
+  return [
+    "import json, sqlite3, sys, datetime",
+    "from construction_pm.preview.storage import PREVIEW_TENANT_ID",
+    "from construction_pm.security_profiles import SecurityProfileStore",
+    "rows = json.loads(sys.argv[2])",
+    "when = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')",
+    "connection = sqlite3.connect(sys.argv[1], timeout=20, isolation_level=None)",
+    "try:",
+    "    store = SecurityProfileStore(connection, dialect='sqlite')",
+    "    for row in rows:",
+    "        store.assign_profile(",
+    "            tenant_id=PREVIEW_TENANT_ID, user_id=row['user_id'], scope=row['scope'],",
+    "            project_id=row['project_id'], profile_id=row['profile_id'],",
+    "            actor_id='tools003-witness', when=when, obs_id='',",
+    "        )",
+    "        print('assigned', row['scope'], repr(row['project_id']), row['profile_id'], row['user_id'])",
+    "finally:",
+    "    connection.close()",
+  ].join("\n");
+}
+
+function writeAssignmentRows(database, rows) {
+  const command = pythonCommand();
+  const done = spawnSync(
+    command.executable,
+    [...command.prefix, "-c", assignmentScript(), database, JSON.stringify(rows)],
+    {
+      cwd: checkoutRoot,
+      encoding: "utf8",
+      env: { ...process.env, PYTHONPATH: join(checkoutRoot, "src"), PYTHONIOENCODING: "utf-8" },
+    },
+  );
+  assert(done.status === 0, `store assignment exited ${done.status}: ${(done.stderr ?? "").slice(0, 400)}`);
+  return (done.stdout ?? "").trim().split("\n").filter(Boolean);
+}
+
+/**
+ * Open the two Ch.14 boxes for the persona, and record what the served surface can and cannot do.
+ *
+ * The write path consults two gates that disagree about the project id. privilege_gates.py:626 with :789
+ * asks for the box against the request's own project, so it wants a project profile keyed to
+ * "preview-rps-01". ExternalApplicationAPI._authorize_write (external_application_api.py:415) reaches
+ * security_write_allowed through preview/runtime.py:3337, which builds a TargetUser from the actor alone
+ * (administration_api.py:1439) and calls can() without a project id (security_profiles.py:1717) — so it
+ * wants the same profile with an empty project_id. Measured 2026-12-24: only the named row answers
+ * 403 EXTERNAL_APPLICATION_PRIVILEGE_DENIED, only the empty row answers 403 PRIVILEGE_DENIED, both rows
+ * answer 200. The served route writes the named row and refuses the empty one with PROFILE_SCOPE_MISMATCH,
+ * so the empty row is a precondition this harness has to place and a named product finding on the follow-up
+ * list — not something this walk claims the Admin > Users window can do.
+ */
+async function grantChapter14(page) {
+  const database = witness?.runtime?.database ?? "";
+  if (!database) {
+    throw new Error(
+      "HS014B_ENTITLEMENT_UNAVAILABLE: the Ch.14 precondition writes the persona's assignment rows into the " +
+      "managed preview's own SQLite file, and CUBI_PREVIEW_URL attaches a server this harness has no path to.",
+    );
+  }
+
+  const before = await api(page, "GET", `${ADMIN}/security/effective`);
+  assert(before.status === 200, `effective read before the grant: ${before.status}`);
+  const persona = before.body?.user_id ?? "";
+  assert(typeof persona === "string" && persona.length > 0, `persona id from the effective read: ${JSON.stringify(persona)}`);
+  const beforeGrants = before.body?.effective_privileges ?? {};
+  assert(!(beforeGrants.global ?? []).includes(GLOBAL_BOX),
+    `the persona already holds ${GLOBAL_BOX}; scenario 01's 403 cannot be the box deciding`);
+
+  // Help's own procedure first: Admin > Security Profiles, one Ch.14 box per profile, both scopes served.
+  const profiles = {};
+  for (const [scope, box, label] of [
+    ["global", GLOBAL_BOX, "TOOLS003 CH14 GLOBAL"],
+    ["project", PROJECT_BOX, "TOOLS003 CH14 PROJECT"],
+  ]) {
+    const made = await api(page, "POST", `${ADMIN}/security-profiles`, { body: { scope, name: label, privileges: [box] } });
+    assert(made.status === 200, `create ${scope} profile: ${made.status} ${JSON.stringify(made.body?.code ?? "")}`);
+    assert((made.body?.profile?.privileges ?? []).join(",") === box,
+      `${scope} profile privileges ${JSON.stringify(made.body?.profile?.privileges)}`);
+    assert(made.body?.profile?.is_builtin === false, `${scope} profile came back built-in`);
+    profiles[scope] = made.body.profile.profile_id;
+  }
+
+  // Prove the served assignment route on an account it can address, while the persona still holds the coarse
+  // administrator bridge. Assigning any profile to the persona takes that bridge away, measured 403 on
+  // POST /administration/users afterwards, which is why this proof runs before the grant and not after it.
+  const directory = await api(page, "POST", `${ADMIN}/users`, {
+    body: {
+      login_name: "tools003.e2e.dir", personal_name: "TOOLS003 directory account",
+      password: "Tools003!e2e!witness", password_confirm: "Tools003!e2e!witness", modules: ["engineering"],
+    },
+  });
+  const directoryId = directory.body?.user?.user_id ?? "";
+  assert([200, 201].includes(directory.status) && directoryId.startsWith("usr-"),
+    `directory account: ${directory.status} ${JSON.stringify(directory.body?.code ?? directory.body).slice(0, 180)}`);
+  const servedRoute = {};
+  for (const [name, request] of [
+    ["global", { scope: "global", profile_id: profiles.global, project_id: "" }],
+    ["projectNamed", { scope: "project", profile_id: profiles.project, project_id: PROJECT }],
+    ["projectEps", { scope: "project", profile_id: profiles.project, project_id: "" }],
+  ]) {
+    const answer = await api(page, "PATCH", `${ADMIN}/users/${directoryId}/profiles`, { body: request });
+    servedRoute[name] = { status: answer.status, code: answer.body?.code ?? null };
+  }
+  assert(servedRoute.global.status === 200, `served global assignment ${JSON.stringify(servedRoute.global)}`);
+  assert(servedRoute.projectNamed.status === 200, `served project assignment ${JSON.stringify(servedRoute.projectNamed)}`);
+  assert(servedRoute.projectEps.status === 409 && servedRoute.projectEps.code === "PROFILE_SCOPE_MISMATCH",
+    `served EPS project assignment ${JSON.stringify(servedRoute.projectEps)} — the reading this precondition rests on changed`);
+
+  const assignmentRows = writeAssignmentRows(database, [
+    { user_id: persona, scope: "global", project_id: "", profile_id: profiles.global },
+    { user_id: persona, scope: "project", project_id: PROJECT, profile_id: profiles.project },
+    { user_id: persona, scope: "project", project_id: "", profile_id: profiles.project },
+  ]);
+
+  const after = await api(page, "GET", `${ADMIN}/security/effective`);
+  assert(after.status === 200, `effective read after the grant: ${after.status}`);
+  assert(after.body?.user_id === persona, `the effective read speaks for ${after.body?.user_id}, not ${persona}`);
+  assert(after.body?.global_profile_id === profiles.global, `global profile after the grant: ${after.body?.global_profile_id}`);
+  const grants = after.body?.effective_privileges ?? {};
+  assert((grants.global ?? []).includes(GLOBAL_BOX), `global privileges after the grant ${JSON.stringify(grants.global)}`);
+  assert((grants.project ?? []).includes(PROJECT_BOX), `project privileges after the grant ${JSON.stringify(grants.project)}`);
+
+  return {
+    persona,
+    database,
+    profiles,
+    directoryAccount: directoryId,
+    servedRoute,
+    assignmentRows,
+    effectiveBefore: { global: (beforeGrants.global ?? []).length, project: (beforeGrants.project ?? []).length },
+    effectiveAfter: { global: (grants.global ?? []).length, project: (grants.project ?? []).length },
+  };
 }
 
 let report = null;
@@ -375,9 +589,28 @@ async function main() {
       assert(state.popupOpen, "the Tools popup never opened");
       assert(state.applicationItems.length === 0, `dictionary rows on an empty register: ${JSON.stringify(state.applicationItems)}`);
       assert(global.length === 0 && project.length === 0 && menu.length === 0, `seeded rows ${JSON.stringify({ global, project, menu })}`);
+      // HS-014b: the red the grant below removes. Nothing has been assigned to this persona yet, so Ch.14
+      // says no in both scopes — and, per the same chapter, a refusal stores nothing.
+      const preGrant = [];
+      for (const [suffix, scope] of [["G", ""], ["P", "/project"]]) {
+        const attempt = await api(page, "POST", root(scope), {
+          body: entryBody({ entry_name: `TOOLS003-E2E-PREGRANT-${suffix}-${stamp}`, menu_name: "TOOLS003 pre-grant" }),
+          headers: { "Idempotency-Key": `tools003-e2e-pregrant-${suffix}-${stamp}` },
+        });
+        preGrant.push({ scope: scope ? "project" : "global", status: attempt.status, code: attempt.body?.code ?? null });
+      }
+      assert(preGrant.every((row) => row.status === 403 && row.code === DENIED), `pre-grant writes ${JSON.stringify(preGrant)}`);
+      const leftBehind = await readRegister(page);
+      const leftBehindProject = await readRegister(page, "/project");
+      assert(leftBehind.length === 0 && leftBehindProject.length === 0,
+        `refused writes stored rows ${JSON.stringify({ leftBehind, leftBehindProject })}`);
       await capture(page, "01-empty-tools-menu");
-      return { global: global.length, project: project.length, menu: menu.length, triggerLabel: state.triggerLabel };
+      return { global: global.length, project: project.length, menu: menu.length, triggerLabel: state.triggerLabel, preGrant };
     });
+
+    // The entitlement precondition runs between the refusal it measures and the writes that need it. Its own
+    // numbers go to report.entitlement so the artifact shows how the box was opened, not only that it was.
+    report.entitlement = await grantChapter14(page);
 
     await scenario("02", "چهار ورای فرهنگ با هفت تگ Help و کلید Idempotency ساخته می‌شود (سه سراسری، یک پروژه‌ای)", async () => {
       const creates = [
@@ -526,7 +759,7 @@ async function main() {
       const read = await api(page, "GET", `${root()}/${encodeURIComponent(nameNoDefault)}`);
       assert(read.status === 404, `deleted read status ${read.status}`);
       await reloadWorkspace(page);
-      const state = await openToolsMenu(page);
+      const state = await openToolsMenuWithRows(page, 2, "menu after the guarded delete");
       const listed = state.applicationItems.map((item) => item.application);
       assert(!listed.includes(nameNoDefault), `deleted row still on the menu: ${JSON.stringify(listed)}`);
       assert(listed.join(",") === `${nameMain},${nameProject}`, `menu rows after delete ${JSON.stringify(listed)}`);
