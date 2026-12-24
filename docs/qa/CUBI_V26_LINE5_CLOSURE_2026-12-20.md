@@ -1267,6 +1267,34 @@ of a toolbar family this unit's walk does not read, and no path outside the thir
 branch. The battery re-ran on it with `19` gates as wanted, the three ledger files at `63 passed`, the gate
 contracts at `21 passed`, and HS-015's host-path gate at `6 passed`.
 
+Main moved a ninth time, and this move is the one that made CI red rather than merely inconvenient: line 3's
+HS-016 (`#2791`, inside `eb8dd1f70`, with the oauth route `2ac7c2a08` behind it) adds
+`tests/test_register_run_claim_gate.py`, a gate that reads every `run <id>` citation in the register back from
+the Actions API against the committed map `docs/qa/tools/v26-help-parity-audit/register-run-claims.json`. On
+`04bae3f50` it refused three tests on `test (3.11)` and `test (3.12)` because `edit-replace-v26` cites run
+`51322411837` - this unit's witness run, made after line 3 captured their map, so no map of theirs could have
+named it. The branch took main as `d72ce214a` (parents `04bae3f50` and `2ac7c2a08`). The union is the
+byte-for-byte kind again: `chart-box-v26`, `reports-cascade-v26`, `resource-explorer-v26`, `summarize-v26`, `tools005-summary-periods-v26` came in exactly as main rewrote them, this unit's `edit-replace-v26` row
+is byte-equal to the pre-merge branch's, my patch on that file is `patch-id --stable`
+`60c962714c6ee838698c9e0fc106758a4cd4544c` - unchanged from the eighth merge, which is what it should be, since nothing here
+re-touched the register - and no path outside the thirty-one moved (`31` mine,
+`15` incoming, the register the only shared one, zero of my blobs altered by the
+merge). The register holds `137` rows against main's `136`
+because the extra row is the one this unit witnesses; the blob stays CRLF-clean at
+`crlf=139, bare_lf=0`.
+
+The gate was satisfied the way the instrument intends, not by editing it: `register-run-claims.mjs --fetch`
+re-captured the map from the API, and the re-capture is a pure superset - `114` runs
+against main's `113`, with `51322411837` the only addition, no run removed, and no run whose status, conclusion
+or head line 3 had measured changed; only `captured_at` moved, from `2026-12-24T01:59:17.789Z` to `2026-12-24T02:58:10.848Z`. The new entry reads `completed|success` on head
+`e6338947e`, which is the head the row books. `--check` now prints
+`register 137 rows, 120 citations, 114 distinct runs, 47 rows cite no run, 0 cited runs absent from the map` and `9 claims, 0 rows refusing`.
+
+The battery grew to fit the gate that can now fail this unit: 23 legs as wanted on `d72ce214a`
+(the four HS-016 legs added to the nineteen), the three ledger files at `63 passed`, the gate contracts at
+`21 passed`, and `tests/test_register_run_claim_gate.py` itself at `5 passed`. The census line is
+re-quoted from a fresh run on this tree rather than carried: `toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=137 rows, line-5 verified=26 partial=1 zero-scenario=2`.
+
 Three documents that asserted the old state were recounted from the ledger, not edited by hand.
 `CUBI_V26_BLOCKED_AND_DIVERGENCE_INVENTORY_2026-12-09.md` carried CB-65b's recount of 96/11/29, which was right on
 the tree it was written on and stale on this one: its header now states the measured 97/10/29 and keeps 96/11 as the
@@ -1294,7 +1322,7 @@ the row records as a field-scope divergence rather than parity. The walk pins En
 for 08, so the other six locales stay on WS-009's row. And the local served runs that found defects 3, 4 and 5 are
 rehearsals: their artifacts are not committed and none of them scores a row.
 
-Measured on this head (`f3c83f823`), after all eight merges and re-run rather than carried: `node --check` clean on the five
+Measured on this head (`d72ce214a`), after all nine merges and re-run rather than carried: `node --check` clean on the five
 tools and the three harness files; `line5-closure-census.mjs` GREEN with `LINE5_CENSUS_CONTROL=1` refusing all 6
 planted falsifications; `build-key-matrix.mjs --check` GREEN at `written=0 compared=3 eol_only=1`;
 `key-matrix-drift-provenance.mjs --verify` GREEN on 82 carried cells across 11 commits;
@@ -1302,7 +1330,7 @@ planted falsifications; `build-key-matrix.mjs --check` GREEN at `written=0 compa
 planted falsifications; `node harness-selectors.test.mjs`, `node witness-boot.test.mjs` and
 `node witness-control.test.mjs` all exit 0; `py -3 -m pytest -q tests/test_e2e_harness_register_census.py
 tests/test_witness_ci_boot_contract.py tests/test_key_matrix_check.py` = 63 passed and
-`tests/test_witness_report_gate_contract.py tests/test_witness_plan_refusal_contract.py` = 21 passed. File hygiene
+`tests/test_witness_report_gate_contract.py tests/test_witness_plan_refusal_contract.py` = 21 passed; `register-run-claims.mjs --check` is GREEN on the re-captured map and its `--control` refuses all 9 planted falsifications, with `tests/test_register_run_claim_gate.py` at `5 passed`. File hygiene
 was re-measured after the writes and it is not uniform, so it is recorded rather than smoothed: the register TSV is
 CRLF with zero bare LF, `key-matrix-overrides.tsv` is LF, the generated keyboard `.tsv` and `.md` are LF-only because
 that is what `build-key-matrix.mjs` emits, and the tools, the tests and this journal are CRLF with zero bare LF.
