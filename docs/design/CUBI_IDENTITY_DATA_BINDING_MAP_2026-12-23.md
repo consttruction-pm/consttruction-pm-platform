@@ -1,9 +1,9 @@
 # CUBI Identity — stage-2 API map and data contract
 
 **Document ID:** CUBI-IDENTITY-DATABIND-001
-**Status:** Enterprise and Scenario bound and under review (#2786); Reports bound on the stage-3 branch
-(`feat/identity-data-binding-stage3-2026-12-24`); the CUBI AI Assistant is the one environment still reading the
-labelled sample set
+**Status:** Enterprise and Scenario bound and landed (`#2786` → `9d8aef89d`, 2026-12-24); Reports bound on the
+stage-3 branch (`feat/identity-data-binding-stage3-2026-12-24`, carried onto the landed `main`); the CUBI AI
+Assistant is the one environment still reading the labelled sample set
 **Date:** 2026-12-23
 **Basis:** main at `0aa8d2feb0456b326cc70d23668dde0b5cfeb299` (the tree #2772 landed)
 **Scope:** Enterprise Portfolio, Scenario Studio, Reports, CUBI AI Assistant. Workbench keeps its connection. Engineering Workspace is out of scope.
@@ -315,15 +315,20 @@ two `data-rep-figure` charts (`curve`, `cost`) and four toolbar controls (`rep-p
 Only identity-owned files are edited (`apps/web/identity/**`, `apps/web/src/identity-*.ts`,
 `apps/web/identity-bridge.test.mjs`, `apps/web/identity-source.test.mjs`) plus the existing served witness
 `apps/web/e2e/preview-e2e.mjs`, this map, and the one identity tests module
-`tests/test_identity_environment_routing.py`. No file owned by the four open line PRs (#2776, #2775, #2773,
-#2769) is touched:
+`tests/test_identity_environment_routing.py`. No file owned by the four line PRs that were open alongside this
+one (#2776, #2775, #2773, #2769) is touched:
 notably `src/construction_pm/administration_api.py`, `administration_application.py`,
 `tests/test_e2e_harness_register_census.py`, `tests/test_witness_ci_boot_contract.py`,
-`apps/web/e2e/harness-selectors.test.mjs`, `docs/qa/tools/v26-help-parity-audit/*`. No new harness file is
+`apps/web/e2e/harness-selectors.test.mjs`, `docs/qa/tools/v26-help-parity-audit/*`. All four of those PRs have
+since landed, so those paths moved on `main` while this stage's diff stayed out of them; the Reports head was
+carried onto the landed `main` so its diff against `main` is the Reports work and nothing else. No new harness file is
 added under `apps/web/e2e/` because the register census belongs to another line; the Reports leg is a function
 appended to the harness that already exists (`runIdentityReportsJourney`, called from the same identity Chrome
-profile as the Enterprise and Scenario legs and exported beside them). `apps/web/app.html`,
-`apps/web/styles.css`, `apps/web/public/styles.css`, `apps/web/src/main.ts` stay byte-identical, and the
+profile as the Enterprise and Scenario legs and exported beside them). `apps/web/app.html` (`50c59fa8b`),
+`apps/web/styles.css` and `apps/web/public/styles.css` (`3aadb4850`) are still blob-identical to the `0aa8d2feb`
+basis of this map; `apps/web/src/main.ts` is blob-identical to `main` (`9acea11ee`), which moved that file after
+`0aa8d2feb` on its own line — no identity commit ever wrote it. All four were checked by `git rev-parse`, not by
+eye, and the
 identity family keeps loading no bundle: `type="module"` plain JS only, which
 `tests/test_identity_environment_routing.py::test_mounted_identity_files_match_the_reviewed_design_deliverable`
 enforces.
