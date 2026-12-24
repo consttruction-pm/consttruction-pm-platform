@@ -1,0 +1,25 @@
+witness: no CUBI_PREVIEW_URL, booting a managed preview on a free port with its own temp database
+witness: preview ready at http://127.0.0.1:49493 (log D:\CUBI\Documents\GitHub\cubi-line1-pub001\apps\web\e2e\artifacts\preview-server.log)
+
+[01] the organization's row is its own tab, and reading it writes nothing
+  captured adm004n-application-wide-prefs-v26\01-application-wide-tab-fresh.png
+  PASS 01. the organization's row is its own tab, and reading it writes nothing
+
+[02] saving the organization's tab writes that row only, and the tab survives the rebuild it causes
+first failure: Error: ASSERTION_FAILED: the save remounted the window without the observer seeing a single mount
+    at assert (file:///D:/CUBI/Documents/GitHub/cubi-line1-pub001/apps/web/e2e/adm004n-application-wide-prefs-v26.mjs:135:25)
+    at file:///D:/CUBI/Documents/GitHub/cubi-line1-pub001/apps/web/e2e/adm004n-application-wide-prefs-v26.mjs:666:7
+    at async scenario (file:///D:/CUBI/Documents/GitHub/cubi-line1-pub001/apps/web/e2e/adm004n-application-wide-prefs-v26.mjs:146:20)
+    at async main (file:///D:/CUBI/Documents/GitHub/cubi-line1-pub001/apps/web/e2e/adm004n-application-wide-prefs-v26.mjs:647:5)
+    at async file:///D:/CUBI/Documents/GitHub/cubi-line1-pub001/apps/web/e2e/adm004n-application-wide-prefs-v26.mjs:1037:1
+file:///D:/CUBI/Documents/GitHub/cubi-line1-pub001/apps/web/e2e/adm004n-application-wide-prefs-v26.mjs:135
+  if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
+                        ^
+
+Error: ASSERTION_FAILED: noise the walk cannot account for: {"claimed":0,"unclaimed":0,"unusedClaims":2}
+    at assert (file:///D:/CUBI/Documents/GitHub/cubi-line1-pub001/apps/web/e2e/adm004n-application-wide-prefs-v26.mjs:135:25)
+    at main (file:///D:/CUBI/Documents/GitHub/cubi-line1-pub001/apps/web/e2e/adm004n-application-wide-prefs-v26.mjs:1007:7)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///D:/CUBI/Documents/GitHub/cubi-line1-pub001/apps/web/e2e/adm004n-application-wide-prefs-v26.mjs:1037:1
+
+Node.js v26.10.0

@@ -249,6 +249,10 @@ const HARNESS = [
   "activity-udf-values-v26",
   "external-applications-v26",
   "formula-columns-v26",
+  // ADM-004n (line 1): the organization's row of the same dialog. It boots through `witness-boot.mjs`, writes
+  // its report to the harness's own stem, and stamps the verdict, so the CI row is scoreable; it is listed
+  // here so the register line is written from the downloaded artifact rather than typed from the transcript.
+  "adm004n-application-wide-prefs-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 

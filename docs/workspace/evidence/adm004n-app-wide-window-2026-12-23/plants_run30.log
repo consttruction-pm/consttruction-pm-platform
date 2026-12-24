@@ -1,0 +1,70 @@
+RED: main.ts drops the tab-carry key
+    \u2716 every tab the dialog paints is one the shell can carry across a rebuild (80.6154ms)
+    \u2139 tests 1
+    \u2139 pass 0
+    \u2139 fail 1
+    \u2716 failing tests:
+    \u2716 every tab the dialog paints is one the shell can carry across a rebuild (80.6154ms)
+RED: the application form borrows the project marker
+    \u2716 the Application-Wide Defaults tab paints the organization's row, not the project's (116.0353ms)
+    \u2716 a viewer reads the organization row with no control that could change it (35.4031ms)
+    \u2139 tests 5
+    \u2139 pass 3
+    \u2139 fail 2
+    \u2716 failing tests:
+    \u2716 the Application-Wide Defaults tab paints the organization's row, not the project's (116.0353ms)
+    \u2716 a viewer reads the organization row with no control that could change it (35.4031ms)
+RED: the application fields lose their name prefix
+    \u2716 each form drafts its own row, so a keystroke cannot cross between them (44.2203ms)
+    \u2139 tests 2
+    \u2139 pass 1
+    \u2139 fail 1
+    \u2716 failing tests:
+    \u2716 each form drafts its own row, so a keystroke cannot cross between them (44.2203ms)
+RED: the organization's tab borrows the project's banner
+    \u2716 the organization's banner names the tier its own row answered (224.3756ms)
+    \u2139 tests 1
+    \u2139 pass 0
+    \u2139 fail 1
+    \u2716 failing tests:
+    \u2716 the organization's banner names the tier its own row answered (224.3756ms)
+RED: the project tab stops naming the tier that answered
+    \u2716 the Preferences tab says when its numbers come from the organization (99.3539ms)
+    \u2139 tests 1
+    \u2139 pass 0
+    \u2139 fail 1
+    \u2716 failing tests:
+    \u2716 the Preferences tab says when its numbers come from the organization (99.3539ms)
+RED: the organization Save stops re-reading the project row
+    \u2716 saving the organization tab writes that row and never the project row (120.8589ms)
+    \u2139 tests 1
+    \u2139 pass 0
+    \u2139 fail 1
+    \u2716 failing tests:
+    \u2716 saving the organization tab writes that row and never the project row (120.8589ms)
+RED: the organization Save sends the key its row refuses
+    \u2716 the organization's Save drops the one key its row cannot carry (191.6361ms)
+    \u2139 tests 1
+    \u2139 pass 0
+    \u2139 fail 1
+    \u2716 failing tests:
+    \u2716 the organization's Save drops the one key its row cannot carry (191.6361ms)
+RED: the repaint stops asking which administration tab is open
+    \u2716 the repaint that rebuilds the window recaptures the tab it is about to lose (82.5554ms)
+    \u2139 tests 1
+    \u2139 pass 0
+    \u2139 fail 1
+    \u2716 failing tests:
+    \u2716 the repaint that rebuilds the window recaptures the tab it is about to lose (82.5554ms)
+RED: the window stops carrying its tab outside the loaded body
+    \u2716 the repaint that rebuilds the window recaptures the tab it is about to lose (41.7117ms)
+    \u2139 tests 1
+    \u2139 pass 0
+    \u2139 fail 1
+    \u2716 failing tests:
+    \u2716 the repaint that rebuilds the window recaptures the tab it is about to lose (41.7117ms)
+restored byte-identically: main.ts, workspace-administration.ts
+   main.ts sha 16b460bc3
+   workspace-administration.ts sha b49153598
+   workspace-administration.test.ts sha cef06f207
+PLANTS-EXIT=0
