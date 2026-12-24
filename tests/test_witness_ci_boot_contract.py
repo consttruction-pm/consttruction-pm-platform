@@ -107,6 +107,17 @@ CI_CERTIFIABLE = [
     "activity-udf-values-v26",
     "external-applications-v26",
     "formula-columns-v26",
+
+    # CB-66: `edit-replace-v26` is here because it is the harness these four rules could not save. It imported the
+    # shared boot, stamped its report and copied it to the judged directory, so `violations()` measured empty - and
+    # it still witnessed nothing, because its first act was a navigation to the guarded `/app` route, which the
+    # preview answers with a redirect to `/login` and `Page.navigate` then waits on forever. Two dispatches died
+    # that way on main - run 51286857201 (tested `d85a360f6`) and run 51301455792 (tested `4ad3dc99a`, report
+    # `WAIT_TIMEOUT: first load document`, 0 screenshots, 1 recorded leg of the 8 the file declares) - and the
+    # third, 51307016330 on `7ddd9d43b`, got past the boot and failed inside the walk. Pinned so the boot contract
+    # keeps covering it, and paired with the order rule this unit added to apps/web/e2e/harness-selectors.test.mjs:
+    # a harness may not wait on a guarded route before it authenticates.
+    "edit-replace-v26",
     # ACT-015: register row `activity-usage-spreadsheet-top-v26` was VERIFIED from a local artifact (run
     # 50937579468 on `2b0be91fb`), and nothing in this file held that harness to the boot path, so an edit
     # that dropped `ensurePreview` could have left the row standing on a witness the runner could no longer

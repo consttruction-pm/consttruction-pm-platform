@@ -112,10 +112,13 @@ export function replacePreviewBody(
       assignments: draft.fields.map((field) => ({
         field,
         operator: "replace_text" as const,
-        // The pair rides in `replacement` so every other statement keeps the scalar `value` the
-        // register's rows are built around; the document builder puts it on the wire.
-        value: null,
-        replacement: { find, replace: draft.replace },
+        // CB-66: the pair goes on `value`, which is where `assignmentDocument` (global-change-contract.ts:300-311)
+        // has always put it and where the engine reads it. The previous shape carried `value: null`
+        // with the pair in a sibling `replacement`, so the engine's `_validate_replacement` saw a
+        // non-mapping and answered 400 GLOBAL_CHANGE_VALUE_INVALID for every Replace preview the
+        // dialog sent - measured in the served preview on 2026-12-23, where the local run's
+        // preview-server.log records "POST /api/projects/preview-rps-01/p6/global-changes/preview 400".
+        value: { find, replace: draft.replace },
       })),
     },
     expected_revision: projectRevision,

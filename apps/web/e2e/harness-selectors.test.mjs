@@ -1667,6 +1667,101 @@ test("the sentences and fields row 94's driver depends on are still the Users ta
   }
 });
 
+// CB-66: a navigation to the guarded route is only a wait if something can satisfy it.
+test("no witness harness waits on the guarded /app route before it authenticates", () => {
+  // `Page.navigate` resolves by waiting for `location.href` to start with the URL it was handed, defaulting
+  // that expectation to its own first argument (apps/web/e2e/preview-e2e.mjs:2229-2232 on this head). The preview guards
+  // `/app` with a redirect to the sign-in page, so a navigation there before a session exists waits for a
+  // route the browser was bounced off. `edit-replace-v26.mjs` did exactly that and witnessed nothing:
+  // Actions run 51301455792 on 4ad3dc99a answered `/preview/health`, logged "GET /app?view=live 302" then
+  // "GET /login?next=%2Fapp%3Fview%3Dlive 200", and its artifact carried one scenario,
+  // `edit-replace-aborted / WAIT_TIMEOUT: first load document`, with zero screenshots.
+  //
+  // Three shapes are legitimate and the scan allows all three, because the repository already ships them.
+  // A pre-login load can be opportunistic - `edit-find-v26.mjs:515` takes `.catch(() => {})` because the
+  // redirect is expected and the login on the next line establishes the session. It can state the bounce as
+  // its own expectation - `workspace-shell-v26.mjs:149` passes `${baseUrl}/login` as the expectedUrl to prove
+  // an unauthenticated deep link is refused. Or authentication can come from a helper - `main()` in
+  // `launcher-open-recovery-v26.mjs` calls `enterLauncher(page)`, which signs in at :139, before it reloads
+  // `/app` at :312; the scan therefore resolves the helpers called ahead of each navigation and accepts a
+  // boot whose session is established one function away. What no harness may do is wait on `/app` with no
+  // session in reach and no escape on the call.
+  const NAV = /page\.navigate\(\s*[^;]*?\)\s*;/g;
+  const CALL = /await\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\(/g;
+  // Scan code, not prose. The CB-66 comment in the repaired harness quotes the very navigation this guard
+  // refuses, and a scan that reads commentary would take the quotation for the boot. Whole-line comments are
+  // what these files use for narration, and dropping them by line - rather than by `//` - leaves a URL that
+  // sits inside a string literal alone.
+  const code = (source) => source.split("\n").filter((line) => !line.trim().startsWith("//")).join("\n");
+  const signsIn = (source, name) => {
+    const stripped = code(source);
+    const at = stripped.search(new RegExp("function\\s+" + name + "\\s*\\("));
+    if (at < 0) return false;
+    return /\/preview\/login|\/login\?/.test(stripped.slice(at, at + 2000));
+  };
+
+  const offenders = [];
+  for (const full of walk(join(webRoot, "e2e"))) {
+    if (!full.endsWith("-v26.mjs")) continue;
+    const source = readFileSync(full, "utf8");
+    const at = code(source).indexOf("async function main(");
+    if (at < 0) continue;
+    const boot = code(source).slice(at);
+    for (const match of boot.matchAll(NAV)) {
+      const call = match[0];
+      if (!call.includes("${baseUrl}/app")) continue;
+      if (call.includes("/login") || call.includes(".catch(")) continue;
+      const before = boot.slice(0, match.index);
+      const authenticated = /\blogin[A-Za-z]*\s*\(|\/preview\/login/.test(before)
+        || [...before.matchAll(CALL)].some((entry) => signsIn(source, entry[1]));
+      if (authenticated) continue;
+      offenders.push(relative(webRoot, full).replace(/\\/g, "/") + " -> " + call.replace(/\s+/g, " ").slice(0, 72));
+    }
+  }
+  if (offenders.length) {
+    throw new Error("these harnesses wait on /app with no session and no escape: " + offenders.join("; "));
+  }
+
+  // Negative control, the shape this suite refuses to be without. Two of them: the broken boot must be
+  // caught, and the opportunistic escape must be what saves a harness that keeps the navigation - if the
+  // scan passed both mutations, the empty offender list above would be vacuous.
+  const repaired = readFileSync(join(webRoot, "e2e", "edit-replace-v26.mjs"), "utf8");
+  // Anchored on the statement, not on a line ending: this checkout stores the harness with CRLF, and a
+  // control that silently matches nothing is a control that passes.
+  const ANCHOR = "await loginAsPlanner(page);";
+  if (repaired.split(ANCHOR).length !== 2) {
+    throw new Error("the boot no longer calls loginAsPlanner from exactly one place in main, so the "
+      + "mutation target moved");
+  }
+  const reintroduced = repaired.replace(
+    ANCHOR,
+    'await page.navigate(`${baseUrl}/app?view=live`, null, "first load");\n    ' + ANCHOR,
+  );
+  if (reintroduced === repaired) {
+    throw new Error("the CB-66 boot fix no longer has the shape the control mutates");
+  }
+
+  const runs = (source) => {
+    const stripped = code(source);
+    const boot = stripped.slice(stripped.indexOf("async function main("));
+    for (const match of boot.matchAll(NAV)) {
+      const call = match[0];
+      if (!call.includes("${baseUrl}/app")) continue;
+      if (call.includes("/login") || call.includes(".catch(")) continue;
+      const before = boot.slice(0, match.index);
+      if (/\blogin[A-Za-z]*\s*\(|\/preview\/login/.test(before)) continue;
+      return true;
+    }
+    return false;
+  };
+  if (!runs(reintroduced)) {
+    throw new Error("the pre-login /app wait slips past the scan, so the guard is decorative");
+  }
+  if (runs(reintroduced.replace('`, null, "first load");', '`, null, "first load").catch(() => {});'))) {
+    throw new Error("the scan ignores the opportunistic escape, so it cannot tell a boot from a probe");
+  }
+});
+
 test("row 94's four measured findings still belong to the sources that decide them", () => {
   const panel = adminPanelSource.replace(/\r\n/g, "\n");
   const directory = userDirectorySource.replace(/\r\n/g, "\n");
