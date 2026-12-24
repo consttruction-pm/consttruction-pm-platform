@@ -10,9 +10,10 @@ the service's (:mod:`construction_pm.oauth_authorization`), not the transport's.
 Like the other families mounted through ``extra_routes``, it answers only its own
 paths and returns ``None`` for anything else, so mounting it cannot shadow an
 existing lifecycle route. Two rules are enforced here because they belong to the
-transport: state-changing browser calls (the consent decision and disconnecting a
-connector) carry the same ``X-CSRF-Token`` double-submit the rest of the product
-verifies, and an error page never reflects a value back unescaped.
+transport: state-changing browser calls (the consent decision, disconnecting a
+connector, registering one as an administrator) carry the same ``X-CSRF-Token``
+double-submit the rest of the product verifies, and an error page never reflects a
+value back unescaped.
 
 An error at the authorization endpoint is answered on the CUBI page rather than
 redirected to the connector: a redirect target is produced only by a successful
@@ -30,6 +31,7 @@ from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from ..identity_session import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from ..oauth_authorization import (
     ACCESS_TOKEN_PREFIX,
+    ADMIN_REGISTRATION_ENDPOINT,
     AUTHORIZATION_ENDPOINT,
     CONNECTIONS_ENDPOINT,
     GRANTS_ENDPOINT,
@@ -53,6 +55,7 @@ _OWNED_PATHS = frozenset(
         INTROSPECTION_ENDPOINT,
         REVOCATION_ENDPOINT,
         REGISTRATION_ENDPOINT,
+        ADMIN_REGISTRATION_ENDPOINT,
         CONNECTIONS_ENDPOINT,
         GRANTS_ENDPOINT,
     }
@@ -140,6 +143,10 @@ class OAuthHttpRoutes:
                 return self._introspect(method, params, request_headers)
             if route == REGISTRATION_ENDPOINT:
                 return self._register(method, params, request_headers)
+            if route == ADMIN_REGISTRATION_ENDPOINT:
+                return self._admin_register(
+                    method, session_token, params, request_headers, body
+                )
             if route == CONNECTIONS_ENDPOINT:
                 return self._connections(method, session_token)
             return self._grants(method, session_token, params, request_headers)
@@ -381,6 +388,68 @@ class OAuthHttpRoutes:
             body["client_secret"] = secret
         return _json(201, body)
 
+    def _admin_register(
+        self,
+        method: str,
+        session_token: str,
+        params: dict[str, str],
+        headers: Mapping[str, str],
+        raw_body: bytes,
+    ) -> tuple[int, dict[str, str], bytes]:
+        """Register a fixed connector client as the platform owner (§12, path "ج").
+
+        The policy - which roles, which redirect URIs, public or confidential - is the
+        service's, in ``register_operator_client``. What lives here is only what the
+        transport has to add: this route answers to a browser session rather than to a
+        connector, and the ``/api/oauth/`` namespace skips the edge browser-Origin gate
+        (``deployment/production_web.py``) because a native connector posts a code
+        exchange with no Origin at all. With that gate skipped, the double-submit CSRF
+        token is the only thing standing between a logged-in owner and another site's
+        form, so it is required before anything is written.
+
+        The 401 is answered here rather than left to the service's session check so that
+        an operator whose tab has expired sees "sign in" instead of a refusal that reads
+        like a permissions problem; the service still checks the session and the role.
+        """
+
+        if method != "POST":
+            return _method_not_allowed("POST")
+        if not session_token:
+            return _json(
+                401,
+                {
+                    "error": "login_required",
+                    "error_description": "A signed-in CUBI session is required",
+                },
+            )
+        if not self._csrf_ok(session_token, params, headers):
+            return _json(
+                403,
+                {
+                    "error": "invalid_request",
+                    "error_description": "A valid CUBI CSRF token is required",
+                },
+            )
+        client = self._service.register_operator_client(
+            session_token=session_token,
+            client_name=params.get("client_name", ""),
+            redirect_uris=_redirect_uri_list(raw_body, headers, params),
+            client_id=params.get("client_id") or None,
+            scopes=params.get("scope") or None,
+        )
+        # The field set is the dynamic registration's, minus the secret and never with
+        # one: the service refuses to mint a secret here, and the response is shaped so
+        # that a future change to ``register_client`` cannot leak one through this route
+        # by accident.
+        return _json(201, {
+            "client_id": client.client_id,
+            "client_name": client.client_name,
+            "redirect_uris": list(client.redirect_uris),
+            "grant_types": list(client.grant_types),
+            "scope": " ".join(client.scopes),
+            "token_endpoint_auth_method": client.token_endpoint_auth_method,
+        })
+
     # -- the account owner's own surface ----------------------------------
     def _connections(
         self, method: str, session_token: str
@@ -446,6 +515,41 @@ def _request_params(
     for name, values in pairs.items():
         merged.setdefault(name, _clean(values))
     return merged, None
+
+
+def _redirect_uri_list(
+    raw_body: bytes, headers: Mapping[str, str], params: Mapping[str, str]
+) -> tuple[str, ...]:
+    """Every ``redirect_uris`` entry the caller actually sent, in order, deduplicated.
+
+    ``_request_params`` flattens a JSON array to its first element because no other
+    endpoint in this family reads a list. The operator registration is the exception:
+    an allowlist is only a guarantee if the second URI in the array is looked at before
+    a client is minted, so the body is read once more here instead of trusting the
+    flattened map. A malformed body cannot reach this helper - ``_request_params``
+    already answered it with ``invalid_request``.
+    """
+
+    content_type = headers.get("content-type", "")
+    if raw_body and "application/json" in content_type.lower():
+        try:
+            payload = json.loads(raw_body.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            # Unreachable in practice: ``_request_params`` answered the same bad body
+            # with ``invalid_request`` before this handler ran.
+            return _split_uris(params.get("redirect_uris") or "")
+        if isinstance(payload, dict) and isinstance(
+            payload.get("redirect_uris"), (list, tuple)
+        ):
+            sent = [str(value).strip() for value in payload["redirect_uris"]]
+            return tuple(dict.fromkeys(value for value in sent if value))
+    return _split_uris(params.get("redirect_uris") or "")
+
+
+def _split_uris(raw: str) -> tuple[str, ...]:
+    """The comma/space-delimited reading of the field, as ``_register`` also accepts."""
+
+    return tuple(dict.fromkeys(part for part in raw.replace(",", " ").split() if part))
 
 
 def _json(
