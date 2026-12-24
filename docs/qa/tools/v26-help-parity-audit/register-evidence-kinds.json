@@ -1,11 +1,11 @@
 {
-  "captured_at": "2026-12-24T08:56:08.768Z",
-  "register": "D:\\Temp\\line3-hs020-wt\\docs\\qa\\CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
-  "rows": 138,
+  "captured_at": "2026-12-24T23:42:04.892Z",
+  "register": "D:\\CUBI\\AppData\\Local\\cubi-l5-cb67b-reg\\docs\\qa\\CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
+  "rows": 139,
   "kinds": {
     "resolvable": 25,
     "phrase-only": 23,
-    "ci": 89,
+    "ci": 90,
     "dir-only": 1
   },
   "phrase_only_specs": [
