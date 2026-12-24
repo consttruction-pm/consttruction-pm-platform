@@ -1365,6 +1365,11 @@ async function main() {
       assert(painted.previewRows.length >= 1, `the preview painted ${painted.previewRows.length} rows: caption ${JSON.stringify(painted.previewCaption)}, placeholder ${JSON.stringify(painted.previewEmpty)}, steps ${JSON.stringify(painted.planSteps.map((step) => [step.position, step.state]))}`);
       assert(painted.previewRows.includes(report.fixtureTarget), `the preview does not name the filtered activity: ${JSON.stringify(painted.previewRows)}`);
       assert(/matched/.test(painted.previewCaption ?? ""), `the preview caption is ${JSON.stringify(painted.previewCaption)}`);
+      // The readings the asserts above ran against. `painted` is reassigned below by the accept's settle, and
+      // doApplyStep clears state.preview once the token is spent (workspace-global-changes.ts:1747-1748), so
+      // reading previewRows off that later probe records 0 / null on a passing run - which is what run 3's
+      // artifact did. Keep both answers, and name them apart.
+      const previewSeen = { rows: painted.previewRows.length, caption: painted.previewCaption };
       assert(painted.driveWarning !== null, "the drive tab stopped stating that apply is all-or-nothing");
       assert(painted.planSteps.every((step) => step.state !== "applied"), "a step is marked applied after Apply Change alone");
       const after = await api(page, "GET", `${P6}/activities/${encodeURIComponent(report.fixtureTarget)}`);
@@ -1417,9 +1422,16 @@ async function main() {
       assert(JSON.stringify(committedFields) !== JSON.stringify(beforeFields),
         `Apply posted a run but the stored row did not move: ${JSON.stringify({ beforeFields, committedFields })}`);
       assert(applied[0].cells.join(" ").includes("applied"), `the applied row does not paint its state: ${JSON.stringify(applied[0].cells)}`);
+      // The preview is one-shot: the same page that painted the table paints the drive tab's own sentence in
+      // its place once the token is spent (workspace-global-changes.ts:1267 is that sentence, :1747-1748 drops
+      // the state). Presence is asserted, the text is recorded rather than matched, because this walk runs in
+      // the browser's default locale and scenario 13 is the one that pins Persian.
+      assert(painted.previewRows.length === 0, `the preview table survived the accept: ${JSON.stringify(painted.previewRows)}`);
+      assert(painted.previewEmpty !== null, "the drive tab painted neither a preview table nor the one-shot notice");
       await capture(page, "10b-accept-commits-the-previewed-statement");
       return {
-        calls, steps: painted.planSteps.length, previewRows: painted.previewRows.length, caption: painted.previewCaption,
+        calls, steps: painted.planSteps.length, previewRows: previewSeen.rows, caption: previewSeen.caption,
+        previewAfterApply: { rows: painted.previewRows.length, caption: painted.previewCaption, placeholder: painted.previewEmpty },
         fields: beforeFields, applyCalls, committed: committedFields, accept: acceptProof,
       };
     });
