@@ -55,7 +55,22 @@ function assert(condition, message) {
   if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
 }
 
+// A scenario's id is the register's address for it: `scenario-register-row-sync.mjs` writes the list into the row's
+// note (`ids 01,02,…`) and refuses an artifact whose ids are not unique, because a row whose ids move between runs
+// cannot be re-scored against anything. Spreading a body's details *after* these four fields broke both halves of
+// that contract silently: 8 of this harness's 11 bodies returned the relationship they had just drawn, so scenario
+// `02` was published as `REL-MY1AZOA8-W5B2OT`, and scenario `07` - which edits that same relationship - published
+// the identical id a second time. Measured on github-actions run 51546048968 (11 scenarios, 11 pass, 0 fail), where
+// the sync answered `duplicate scenario ids in the artifact` and would not book the row at all. The keys are now
+// `relationshipId`, and a shadowing key fails loudly at the point it is written: a red leg that names the scenario
+// is worth more than a green leg whose ids are different on every run.
+const RESERVED_SCENARIO_KEYS = ["id", "name", "status", "at"];
+
 function record(id, name, status, details = {}) {
+  const shadow = RESERVED_SCENARIO_KEYS.filter((key) => key in details);
+  if (shadow.length) {
+    throw new Error(`REPORT_SHAPE: scenario ${id} returns reserved key(s) ${shadow.join(", ")} - name the detail (e.g. relationshipId) so the register's ids stay the scenarios' own`);
+  }
   scenarios.push({ id, name, status, at: new Date().toISOString(), ...details });
   log(`  ${status.toUpperCase()} ${id}. ${name}`);
 }
@@ -438,7 +453,7 @@ async function main() {
       assert(payload.relationship_type === "FS" && payload.lag_value === "0" && payload.lag_unit === "working-day", `POST payload ${post.postData}`);
       assertNoScheduleWrites("drawing FS");
       await capture(page, "02-drag-hint-fs-en-1366");
-      return { during: drawn.during, id: created.id, post: payload };
+      return { during: drawn.during, relationshipId: created.id, post: payload };
     });
 
     await scenario("03", "drawing finish→finish creates an FF relationship", async () => {
@@ -448,7 +463,7 @@ async function main() {
       const created = after.links.find((link) => link.from === "A110" && link.to === "A140");
       assert(created && created.type === "FF", `created link is ${JSON.stringify(created)}`);
       assertNoScheduleWrites("drawing FF");
-      return { id: created.id, during: { hint: drawn.during.hintText, target: drawn.during.targetRow } };
+      return { relationshipId: created.id, during: { hint: drawn.during.hintText, target: drawn.during.targetRow } };
     });
 
     await scenario("04", "drawing start→start creates an SS relationship", async () => {
@@ -458,7 +473,7 @@ async function main() {
       const created = after.links.find((link) => link.from === "A120" && link.to === "A145");
       assert(created && created.type === "SS", `created link is ${JSON.stringify(created)}`);
       assertNoScheduleWrites("drawing SS");
-      return { id: created.id, during: { hint: drawn.during.hintText, target: drawn.during.targetRow } };
+      return { relationshipId: created.id, during: { hint: drawn.during.hintText, target: drawn.during.targetRow } };
     });
 
     await scenario("05", "drawing start→finish creates an SF relationship", async () => {
@@ -469,7 +484,7 @@ async function main() {
       assert(created && created.type === "SF", `created link is ${JSON.stringify(created)}`);
       assertNoScheduleWrites("drawing SF");
       await capture(page, "03-drawn-four-types-en-1366");
-      return { id: created.id, during: { hint: drawn.during.hintText, target: drawn.during.targetRow } };
+      return { relationshipId: created.id, during: { hint: drawn.during.hintText, target: drawn.during.targetRow } };
     });
 
     await scenario("06", "every drawn relationship survives a full reload with its type and endpoint", async () => {
@@ -544,7 +559,7 @@ async function main() {
       const persistedBadge = reloaded.lagBadges.find((entry) => entry.relationshipId === created.id);
       assert(persisted?.type === "SS" && persistedBadge?.text === "+2d", `reloaded relationship is ${JSON.stringify(persisted)} / ${JSON.stringify(persistedBadge)}`);
       await capture(page, "05-edited-type-and-lag-en-1366");
-      return { id: created.id, expectedRevision: saved, patch: payload, type: persisted.type, lag: persistedBadge.text };
+      return { relationshipId: created.id, expectedRevision: saved, patch: payload, type: persisted.type, lag: persistedBadge.text };
     });
 
     await scenario("08", "the arrow context menu deletes only after confirmation and the removal persists", async () => {
@@ -572,7 +587,7 @@ async function main() {
       const reloaded = await waitForLinks(page, 18, "deleted relationship after reload");
       assert(!reloaded.links.some((entry) => entry.id === doomed.id), "the deleted relationship returned after reload");
       await capture(page, "06-deleted-arrow-en-1366");
-      return { id: doomed.id, remaining: reloaded.count };
+      return { relationshipId: doomed.id, remaining: reloaded.count };
     });
 
     await scenario("09", "relationship lines hidden also disable drawing and the gestures persist nothing", async () => {
@@ -629,7 +644,7 @@ async function main() {
       assertNoScheduleWrites("drawing in RTL");
       await capture(page, "07-drag-fa-rtl-1280");
       assert(relationshipWrites.filter((write) => write.method === "POST").length === rtlPostsBefore + 1, "RTL creation did not send exactly one POST");
-      return { id: created.id, hint: drawn.during.hintText, dir: after.dir, overflow: after.overflow };
+      return { relationshipId: created.id, hint: drawn.during.hintText, dir: after.dir, overflow: after.overflow };
     });
 
     await scenario("11", "en at 1920 keeps the same edge semantics and layout", async () => {
@@ -645,7 +660,7 @@ async function main() {
       assert(after.overflow <= 1, `wide layout overflows by ${after.overflow}px`);
       assertNoScheduleWrites("drawing at 1920");
       await capture(page, "08-drawn-en-1920");
-      return { id: created.id, links: after.count, overflow: after.overflow };
+      return { relationshipId: created.id, links: after.count, overflow: after.overflow };
     });
 
     assert(exceptions.length === 0, `runtime exceptions: ${exceptions.join(" | ")}`);

@@ -28,12 +28,20 @@
 // the register's honest-vocabulary options are VERIFIED / PARTIAL / BLOCKED, and a red witness never becomes
 // VERIFIED by editing this file.
 //
+// HS-020 changes two things about what this file may write, and neither is a verdict:
+//   * the set of harnesses it will accept through --only is derived from apps/web/e2e/*-v26.mjs as well as the
+//     annotated list below, so a witness that lands on main is bookable the day it lands (56 register rows named an
+//     unlisted harness and could not be re-scored at all - see the block above `const HARNESS`);
+//   * a re-score that comes out clean closes a stale `root_cause` with the register's own "(fixed)" suffix instead of
+//     copying an unfixed defect claim into a VERIFIED row.
+//
 // Self-test (never let this instrument be always-green):
 //   CB53_SYNC_CONTROL=1 node scenario-register-row-sync.mjs --artifacts=<dir> --register=<tsv> --head=<sha> --run=<id>
-//     # plants eight falsifications in a scratch copy of the inputs (foreign gitHead, a hidden failed scenario, a
+//     # plants nine falsifications in a scratch copy of the inputs (foreign gitHead, a hidden failed scenario, a
 //     # truncated row, a zero-scenario artifact, runtime noise in a clean-looking report, a note column that would
-//     # stack a third "Previously:" level, a re-score that would echo its own sentence over the older claim, and a
-//     # red scenario whose stack trace would spill its row onto a second physical line) and requires each to be
+//     # stack a third "Previously:" level, a re-score that would echo its own sentence over the older claim, a red
+//     # scenario whose stack trace would spill its row onto a second physical line, and a scenario id shadowed by
+//     # the runtime object its body returned - HS-020) and requires each to be
 //     # refused. With --only the control
 //     # falsifies a named harness's artifact, so the flag cannot be used to dodge it.
 //
@@ -41,6 +49,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const argv = process.argv.slice(2);
 const flag = (name) => (argv.find((a) => a.startsWith("--" + name + "=")) || "").slice(name.length + 3);
@@ -52,7 +61,7 @@ const APPLY = argv.includes("--apply");
 const ALLOW_RED = (argv.find((a) => a.startsWith("--allow-red=")) || "").slice("--allow-red=".length) || null;
 const CONTROL = process.env.CB53_SYNC_CONTROL === "1";
 
-const HARNESS = [
+const HARNESS_NAMED = [
   // HS-008: same cause, same fix - run 51046911795 was 6/6 green and still
   // refused as `no_evidence_json` before the directory moved.
   "help-online-preference-v26",
@@ -268,6 +277,43 @@ const HARNESS = [
   // VERIFIED CB-65b refused to leave in the register.
   "edit-replace-v26",
 ];
+
+// HS-020 - the list above is an annotation log, not the universe of harnesses this register can be scored from.
+//
+// `activity-relationships-v26` arrived as a green CI witness (run 51546048968, 11 scenarios / 11 pass on main
+// `58b0d9ce2`) and this sync refused it: `--only names harnesses this sync does not know`. Reading the list against
+// the tree, it knew 81 of the 140 harnesses in `apps/web/e2e`, and 56 of the register's 138 rows named a harness
+// file that exists and is not listed. The consequence of that gap is the register's own drift: a row whose witness
+// moved cannot be re-scored by the instrument that scores rows, so the next honest move is to hand-type the numbers
+// - which is precisely the CB-65b shape this tool was written to refuse, and the same shape HS-019 found in the
+// keyboard register's carry file. A list maintained by hand is a list that quietly stops matching the tree it is
+// supposed to cover; the witness workflow says the same thing about its own matrix (`.github/workflows/line5-browser-witness.yml`)
+// and derives it from `git` instead.
+//
+// So the universe is derived from the tree and the hand list is kept for what only it can carry: why each entry was
+// added. A name that is listed but has no harness file (`launcher-reference-project`, whose harness is not a `-v26`
+// witness) survives; a harness file that is not listed becomes bookable. Nothing here relaxes a verdict: a row still
+// needs a scenario-bearing artifact whose `gitHead` and `testedCodeSha` are the witnessed head, and a spec the
+// register does not carry is still refused.
+//
+// The derived half is deliberately NOT folded into the default batch (`--only` absent), which stays exactly the
+// historical list: an unfiltered run over 140 names would print 139 refusals and read as a broken tool. Naming a
+// harness with `--only` is an instruction, and an instruction now has to be checked against the tree rather than
+// against somebody's memory of it.
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const E2E_DIR = path.resolve(HERE, "..", "..", "..", "..", "apps", "web", "e2e");
+let treeHarnesses = [];
+let treeHarnessError = "";
+try {
+  treeHarnesses = readdirSync(E2E_DIR).filter((f) => f.endsWith("-v26.mjs")).map((f) => f.slice(0, -".mjs".length)).sort();
+} catch (e) {
+  // An unreadable harness directory must not quietly degrade the universe back to the hand list: that is the failure
+  // this block exists to close, arriving as a silence.
+  treeHarnessError = e && e.code ? String(e.code) : String(e);
+}
+const HARNESS = [...HARNESS_NAMED, ...treeHarnesses.filter((h) => !HARNESS_NAMED.includes(h))];
+console.log(`UNIVERSE named=${HARNESS_NAMED.length} tree=${treeHarnesses.length} union=${HARNESS.length} dir=${path.relative(path.resolve(HERE, "..", "..", "..", ".."), E2E_DIR).replace(/\\/g, "/")}${treeHarnessError ? " TREE_UNREADABLE=" + treeHarnessError : ""}`);
+
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 
 // --only is a narrowing, never a relaxation: an unknown name aborts (a typo would silently write nothing and
@@ -275,9 +321,16 @@ const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_so
 const ONLY = (argv.find((a) => a.startsWith("--only=")) || "").slice("--only=".length).split(",").map((s) => s.trim()).filter(Boolean);
 if (ONLY.length) {
   const unknown = ONLY.filter((n) => !HARNESS.includes(n));
-  if (unknown.length) die(2, "--only names harnesses this sync does not know: " + unknown.join(", ") + " - known: " + HARNESS.join(", "));
+  // The message names both halves of the universe it checked, so an unknown name says what was searched rather than
+  // dumping 140 words: a harness that exists under apps/web/e2e with any other suffix is exactly the typo to show.
+  if (unknown.length) {
+    die(2, "--only names harnesses this sync cannot book: " + unknown.join(", ")
+      + ` - universe is ${HARNESS_NAMED.length} listed witnesses + ${treeHarnesses.length} files matching apps/web/e2e/*-v26.mjs`
+      + (treeHarnessError ? ` (the tree half failed to read: ${treeHarnessError})` : ""));
+  }
 }
-const TARGETS = ONLY.length ? ONLY : HARNESS;
+// The default batch stays the historical list; the derived half is reachable through --only, see HS-020 above.
+const TARGETS = ONLY.length ? ONLY : HARNESS_NAMED;
 
 // A TSV row is one physical line. A report error is a stack trace, so the cell that quotes it has to be
 // flattened before it reaches the register - measured on HS-012, where print-letters-v26's red `first_failure`
@@ -375,6 +428,25 @@ function chainHistory(note, current) {
   return " Previously: " + older[0] + dropped;
 }
 
+// A row that comes out clean from a CI leg cannot keep a `root_cause` that names why it was red. Until HS-020 this
+// sync copied the column through untouched, so re-scoring `activity-relationships-v26` - PARTIAL on
+// `test-side:runtime-start`, green 11/11 on run 51546048968 - would have published a VERIFIED row whose stated cause
+// is still an unfixed defect. Measured on the landed register, 31 rows carry a `test-side:`/`PRODUCT:` cause and 30
+// of them already wear the register's own `(fixed)` suffix; that lone exception is the row this unit books, which is
+// how the rule was found rather than invented.
+//
+// `(fixed)` is the register's existing vocabulary and it means "this cause does not reproduce on the witnessed leg",
+// not "someone patched code", so it is the true word for a cause that turns out to have been the local preview
+// failing to boot. A cause that already says so is left alone - and an already-green vocabulary
+// (`verified-ci-witness`, `verified-isolated`) is never rewritten, because those rows are the sync's own output and
+// re-scoring them has to stay a no-op.
+function rootCauseFor(existing, v) {
+  const had = String(existing[8] ?? "").trim();
+  if (!v.clean || !had) return had || "unknown";
+  if (/^(verified-ci-witness|verified-isolated)$/.test(had) || /\(fixed[^)]*\)$/.test(had)) return had;
+  return `${had} (fixed)`;
+}
+
 function buildRow(existing, name, v, head, run) {
   const status = v.clean ? "VERIFIED" : "PARTIAL";
   const evidence = `github-actions run ${run} (line5-browser-witness)`;
@@ -405,7 +477,7 @@ function buildRow(existing, name, v, head, run) {
     evidence,
     `${v.total}/${v.total}`,
     `${v.total}/${v.total}`,
-    existing[8] || "verified-ci-witness",
+    rootCauseFor(existing, v),
     singleLine(witnessed + redNote + previous),
     v.firstFailure,
   ];
@@ -435,7 +507,7 @@ for (const name of TARGETS) {
 }
 
 if (CONTROL) {
-  // Eight planted falsifications, each aimed at one claim above. A sync that accepts any of them would happily
+  // Nine planted falsifications, each aimed at one claim above. A sync that accepts any of them would happily
   // publish a VERIFIED row for a run that never happened on this head.
   const scratch = path.join(tmpdir(), "cubi-sync-control-" + process.pid);
   rmSync(scratch, { recursive: true, force: true });
@@ -454,6 +526,12 @@ if (CONTROL) {
     ["hidden_failed_scenario", (r) => { r.scenarios = r.scenarios.map((s, i) => (i === 0 ? { ...s, status: "fail", error: "planted" } : s)); r.status = "passed"; }],
     ["zero_scenarios", (r) => { r.scenarios = []; r.passed = 0; r.failed = 0; }],
     ["clean_runtime_broken", (r) => { r.exceptions = ["planted exception"]; }],
+    // HS-020: the defect this unit found in `activity-relationships-v26`'s own artifact. A scenario body that
+    // returns the relationship it just drew spreads that runtime key over the scenario's own id, so scenario `02`
+    // published `REL-MY1AZOA8-W5B2OT` and scenario `07` - which edits the same relationship - published it again.
+    // The sync refused that run (`duplicate scenario ids in the artifact`), which is the right answer; until now no
+    // falsification proved it still was, and the row stayed PARTIAL on a cause that no longer reproduces.
+    ["shadowed_scenario_id", (r) => { if (r.scenarios.length > 1) r.scenarios[1] = { ...r.scenarios[1], id: r.scenarios[0].id }; }],
   ];
   for (const [tag, mutate] of mutants) {
     // Mutate whichever targeted artifact is actually present: the control asks "would this sync accept a
@@ -478,7 +556,7 @@ if (CONTROL) {
   // of printing the seven verdicts - measured on 2026-12-22 while scoring code-separator-ceilings-v26.
   const SYNC_TARGET = TARGETS.find((h) => picked.has(h));
   if (!SYNC_TARGET) die(2, "control mode needs an artifact for one of the selected harnesses: pass --only=<harness> that is present in --artifacts");
-  // The sixth falsification is aimed at this file's own note column rather than at a report: feed buildRow a note
+  // The next falsification is aimed at this file's own note column rather than at a report: feed buildRow a note
   // that already stacks two superseded claims and require the row it writes to carry exactly one, with the older
   // ones named as history. A sync that quietly appends a level per unit turns the register into a paragraph no
   // reviewer reads, which is the drift the column exists to prevent.
@@ -487,7 +565,7 @@ if (CONTROL) {
   const levels = (chainRow[9].match(/ Previously: /g) || []).length;
   const chained = levels === 1 && /history of this file/.test(chainRow[9]) && chainRow[9].includes("oldest claim.");
   control("nested_history", chained, " levels=" + levels);
-  // The seventh falsification asks the note column the question a live lane actually poses: score a row, then score
+  // The following falsification asks the note column the question a live lane actually poses: score a row, then score
   // it again from the same artifact, and require the second write to be byte-identical. A pass that pushes its own
   // sentence into the history slot erases the superseded claim - which for this unit was the whole finding, the
   // unreachable head the row existed to correct.
@@ -497,7 +575,7 @@ if (CONTROL) {
   const noEcho = once.join("\t") === twice.join("\t") && twice[9].includes("earlier claim on a head nobody can reach");
   control("rescoring_echo", noEcho, " (a re-score that echoes itself and drops the older claim escapes)");
   rmSync(scratch, { recursive: true, force: true });
-  // The eighth falsification is aimed at the row, not the report: a red scenario whose error is a stack trace has
+  // The last falsification is aimed at the row, not the report: a red scenario whose error is a stack trace has
   // to come out as ONE physical line. HS-012 learned this by breaking the register, and the census guard that
   // caught it only counts columns - a sync that writes two lines for one row is wrong before that guard runs.
   const stacky = {
@@ -512,10 +590,12 @@ if (CONTROL) {
   const stackCells = stackRow.join("\t");
   const oneLineRow = stackCells.split("\n").length === 1 && stackRow[10].includes(" | at assert");
   control("multiline_cell", oneLineRow, " lines=" + stackCells.split("\n").length);
-  // The sentence and the exit now read the same variable, and `planted >= 8` is the floor HS-012's drift needed:
-  // a control that lost a falsification fails with its real tally instead of passing on seven of seven.
-  const complete = planted >= 8 && caught === planted;
-  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 8 planted)");
+  // The sentence and the exit now read the same variable, and `planted >= 9` is the floor HS-012's drift needed:
+  // a control that lost a falsification fails with its real tally instead of passing on seven of seven. The floor
+  // tracks the shipped count, so HS-020's ninth falsification raised it - a floor left at eight would wave through a
+  // control that quietly lost one.
+  const complete = planted >= 9 && caught === planted;
+  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 9 planted)");
   process.exit(complete ? 0 : 1);
 }
 
