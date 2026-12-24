@@ -3107,8 +3107,19 @@ machine file carrying them.
   (`+120` in `oauth_authorization.py`, `+110` in `oauth_routes.py`), so the records that cite them — including
   item 14 in `docs/integrations/qoder-plugin/QODER-CONNECTION.md:726` and the record above — were re-pinned by
   reading content off this branch rather than by arithmetic. Sweep numbers are in the commit note.
-- What the route does not yet have is a *deployment to call it on*: the witness needs a platform-owner session on
-  the served origin, which is an account question rather than a code one. The loopback proof of the whole chain
-  with a static client is authorized with a throwaway local account; the hosted 63-id witness follows as soon as
-  an owner can sign in there. Spent on this record: **≈ 0.35 working days**. **Line total after this record:
-  ≈ 0.6 working days.**
+- The loopback proof of the whole chain ran the same day, over real HTTP against the real `ProductionWebApp` on
+  `127.0.0.1` with a throwaway SQLite store and two throwaway accounts: owner signs in at `POST /api/session` →
+  administrator route returns **201** with no `client_secret` member → consent page → approval → the code is
+  received on a loopback callback → exchange with **no secret** → refresh rotates → the bearer opens an MCP
+  session whose `tools/list` answers **63 tools**, matching the 63 capabilities that process registered. The
+  cookie-only request stays **401**, `introspect` stays a confidential-client power
+  (`oauth_authorization.py:1017`), and revocation goes through the API (`{"revoked": true}`, then **401** on a
+  fresh handshake). Port 52425 was already held by the running host, so the flow completed through RFC 8252
+  port matching rather than by moving the allowlist; and with no project in scope the same bearer sees **0**
+  tools (`mcp_server.py:251`), which is the visibility rule, not the static-client path failing.
+- What remains for the witness is a *deployment to call it on*: a platform-owner session on the served origin,
+  which is an account question rather than a code one. The repository seeds no owner and self-registration
+  yields a non-owner, and because the CSRF cookie is readable by design an owner already signed in on that
+  origin can register the connector with one same-origin call from their own tab — no credential passing
+  through this machine. Spent on this record: **≈ 0.55 working days** (≈ 0.35 for the route, ≈ 0.2 for the
+  loopback witness). **Line total after this record: ≈ 0.8 working days.**
