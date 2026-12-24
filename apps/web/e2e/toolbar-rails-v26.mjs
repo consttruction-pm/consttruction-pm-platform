@@ -18,7 +18,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
@@ -64,6 +64,26 @@ const LEFT_FAMILIES = ["navigation", "project", "planning", "resources-cost", "i
 // list as defaultVisible: false and workspace-toolbar-rails.test.ts re-measures it from the corpus, so this
 // witness cannot drift from the product it drives.
 const FIRST_RUN_HIDDEN = ["administrator", "dictionaries", "find", "publish", "standard-reports"];
+
+/**
+ * CB-62c: Ch.2's "Displays by default?" column is printed per button as well as per toolbar, and the registry derives
+ * those readings from docs/qa/tools/v26-help-parity-audit/help-icon-first-run.mjs into
+ * apps/web/src/toolbar-icon-first-run.generated.ts, which cmd() consults. This witness parses that same generated
+ * table rather than copying eleven ids into itself, so the harness cannot stay green while it and the product disagree
+ * about which icons a first run owes the reader. The table is the derivation's output, not its input: the sweep below
+ * compares what the rail paints and what each toolbar's checklist lists against it, and a row the generator drops
+ * shows up here as a button that appeared on a first run.
+ */
+function derivedFirstRunIcons() {
+  const body = readFileSync(join(repoRoot, "apps/web/src/toolbar-icon-first-run.generated.ts"), "utf8").replace(/\r\n/g, "\n");
+  const cites = [...body.matchAll(/\{ command: "([^"]+)", toolbar: "([^"]+)", menuPath: "([^"]+)", page: (\d+), line: (\d+) \}/g)]
+    .map((m) => ({ command: m[1], toolbar: m[2], menuPath: m[3], page: Number(m[4]), line: Number(m[5]) }));
+  assert(cites.length >= 11, `the generated first-run table names ${cites.length} icons, expected at least eleven`);
+  assert(cites.length === new Set(cites.map((cite) => cite.command)).size, "the generated table names a command twice");
+  return cites;
+}
+
+const ICON_FIRST_RUN = derivedFirstRunIcons();
 
 function log(message) {
   process.stdout.write(`${message}\n`);
@@ -328,6 +348,26 @@ async function buttonVisible(page, familyId, commandId) {
   return page.evaluate(`Boolean(document.querySelector('[data-tool-family="${familyId}"] [data-tool-command-id="${commandId}"]'))`);
 }
 
+/**
+ * CB-62c: Help v26 Ch.2 prints a "Displays by default?" column per button, and the registry now reads that column
+ * inside cmd() (apps/web/src/toolbar-icon-first-run.generated.ts), so eleven icons stay off the rail even after their
+ * toolbar has been shown back. A witness that needs one of them takes the route the chapter gives a user - the
+ * toolbar's own Add or Remove Buttons checklist - instead of seeding `cubi:workspace-toolbars:v2:<user>` with a
+ * preference it does not own. The row's aria-checked is read first so an already-shown icon is not toggled off.
+ */
+async function revealRailIcon(page, familyId, commandId) {
+  if (await buttonVisible(page, familyId, commandId)) return "already-shown";
+  const state = await checklistChecked(page, familyId, commandId);
+  assert(state.found, `${commandId} is listed in neither state in the ${familyId} Add or Remove checklist`);
+  if (state.checked === "true") return "checklist-said-shown";
+  await openFamilyMenu(page, familyId);
+  await clickMenuItem(page, "toggle-button", { toolCommand: commandId, toolFamily: familyId });
+  await closeMenus(page);
+  const shown = await buttonVisible(page, familyId, commandId);
+  assert(shown, `${commandId} did not reach the ${familyId} rail from its own Add or Remove checklist`);
+  return "revealed-through-the-checklist";
+}
+
 async function railsMeasure(page) {
   return page.evaluate(`(() => {
     const rect = (element) => {
@@ -448,6 +488,74 @@ async function main() {
       painted: measure.right.families.length,
       absent: FIRST_RUN_HIDDEN,
       left: measure.left.families.length,
+    });
+
+    // CB-62c: the same chapter's column is per button, so a toolbar that Ch.2 shows can still owe the reader an empty
+    // slot. Both directions are measured - the rail against the generated table, and each painted toolbar's own
+    // checklist against the rail - because a default that only exists in the DOM, or only in the checklist, is the
+    // defect this unit would rather meet here than in a reader's workspace.
+    const absentAtFirstRun = await page.evaluate(`(() => {
+      const wanted = ${JSON.stringify(ICON_FIRST_RUN.map((icon) => icon.command))};
+      return Object.fromEntries(wanted.map((command) => [command,
+        document.querySelectorAll('[data-tool-rail-button][data-tool-command-id="' + command + '"]').length]));
+    })()`);
+    assert(Object.values(absentAtFirstRun).every((count) => count === 0),
+      `icons Help hides per button are on the first-run rail: ${JSON.stringify(absentAtFirstRun)}`);
+    const paintedFamilies = await page.evaluate(`[...document.querySelectorAll("[data-tool-rail] [data-tool-family]")]
+      .map((family) => family.dataset.toolFamily)`);
+    const checklists = {};
+    for (const familyId of paintedFamilies) {
+      await openFamilyMenu(page, familyId);
+      checklists[familyId] = await page.evaluate(`(() => {
+        const rows = [...document.querySelectorAll('.cp-tool-menu[data-tool-menu="add-remove"] [data-tool-menu-action="toggle-button"]')]
+          .filter((row) => row.dataset.toolFamily === ${JSON.stringify(familyId)});
+        return {
+          listed: rows.map((row) => row.dataset.toolCommand),
+          unchecked: rows.filter((row) => row.getAttribute("aria-checked") === "false").map((row) => row.dataset.toolCommand),
+        };
+      })()`);
+      await closeMenus(page);
+    }
+    const derivedIds = new Set(ICON_FIRST_RUN.map((icon) => icon.command));
+    // One button's default is typed, not derived: top.usage-spreadsheet is off because the registry says so, and the
+    // derivation has nothing to say about it (apps/web/src/workspace-toolbar-registry.ts).
+    const typedDefaults = new Set(["top.usage-spreadsheet"]);
+    const allListed = new Set(Object.values(checklists).flatMap((entry) => entry.listed));
+    const allUnchecked = new Set(Object.values(checklists).flatMap((entry) => entry.unchecked));
+    const unexpected = [...allUnchecked].filter((id) => !derivedIds.has(id) && !typedDefaults.has(id));
+    const notHidden = [...derivedIds].filter((id) => allListed.has(id) && !allUnchecked.has(id));
+    assert(unexpected.length === 0, `a checklist hides an icon Help does not: ${JSON.stringify(unexpected)}`);
+    assert(notHidden.length === 0, `Help's No never reached the checklist: ${JSON.stringify(notHidden)}`);
+    record("every painted toolbar's checklist agrees with the derived first-run icon set", {
+      families: paintedFamilies.length,
+      derived: derivedIds.size,
+      onTheRail: Object.keys(absentAtFirstRun).length,
+      unchecked: [...allUnchecked].sort(),
+      typedDefaults: [...typedDefaults],
+      inPaintedFamilies: [...derivedIds].filter((id) => allListed.has(id)),
+      behindHiddenToolbars: [...derivedIds].filter((id) => !allListed.has(id)),
+    });
+
+    // And the way back the chapter gives a reader: the toolbar's own checklist puts the icon on the rail, and the
+    // Reset Toolbar row at the foot of that same menu takes it off again, because the default it returns to is No.
+    const hiddenTarget = [...derivedIds].filter((id) => allUnchecked.has(id))
+      .flatMap((command) => Object.entries(checklists).filter(([, entry]) => entry.unchecked.includes(command))
+        .map(([familyId]) => ({ command, familyId })))[0];
+    assert(hiddenTarget, "no derived first-run icon belongs to a toolbar this rail paints");
+    await openFamilyMenu(page, hiddenTarget.familyId);
+    await clickMenuItem(page, "toggle-button", { toolCommand: hiddenTarget.command, toolFamily: hiddenTarget.familyId });
+    const revealed = await buttonVisible(page, hiddenTarget.familyId, hiddenTarget.command);
+    assert(revealed, `${hiddenTarget.command} did not reach the rail from its own checklist row`);
+    await clickMenuItem(page, "reset-family", { toolFamily: hiddenTarget.familyId });
+    const railAfterReset = await buttonVisible(page, hiddenTarget.familyId, hiddenTarget.command);
+    const resetChecklist = await checklistChecked(page, hiddenTarget.familyId, hiddenTarget.command);
+    await closeMenus(page);
+    assert(!railAfterReset, `Reset Toolbar left ${hiddenTarget.command} painted on the rail`);
+    assert(resetChecklist.checked === "false", `Reset Toolbar left the checklist reading ${resetChecklist.checked}`);
+    record("the checklist reveals a Help-hidden icon and Reset Toolbar returns it to Help's No", {
+      command: hiddenTarget.command, family: hiddenTarget.familyId, revealed, railAfterReset,
+      checklistAfterReset: resetChecklist.checked,
+      help: ICON_FIRST_RUN.find((icon) => icon.command === hiddenTarget.command),
     });
 
     // The rest of the walk covers every family, so the five have to come back the way a user brings them back.
@@ -977,6 +1085,13 @@ async function main() {
     // CB-62b: this writer also starts at Ch.2's first run. All five toolbars are shown here because the RTL and
     // viewport walks below count eighteen right families, the shape the ledger and matrix cite.
     await showHiddenFamilies(page, FIRST_RUN_HIDDEN);
+    // CB-62c: showing the toolbar is only half of Ch.2's first run. Help's per-button column says the Security
+    // Profiles icon is not displayed by default either (pages.txt:4116, Action Toolbar section), so it has to come
+    // back through that toolbar's own checklist before this walk may click it - and the route it took is recorded.
+    const securityRoute = await revealRailIcon(page, "administrator", "enterprise.security");
+    record("an icon Help hides per button returns through its toolbar's Add or Remove checklist", {
+      command: "enterprise.security", toolbar: "administrator", route: securityRoute, help: { page: 46, line: 4116 },
+    });
     await scrollToElement(page, '[data-tool-family="administrator"] [data-tool-command-id="enterprise.security"]');
     await page.realClick('[data-tool-family="administrator"] [data-tool-command-id="enterprise.security"]');
     await page.waitFor(`document.querySelector(".cp-p6-workspace")?.dataset.activeMenu === "administration"`, "Security Profiles opens Administration", 12000);
