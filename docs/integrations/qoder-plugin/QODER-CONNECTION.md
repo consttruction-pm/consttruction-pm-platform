@@ -571,7 +571,7 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     to survive a cross-origin fetch, so it carries `Access-Control-Allow-Origin: *` and nothing secret
     (`:227`). The 401 points at it through `resource_metadata` (`_challenge_for`, `:66`), and the origin comes
     from the authorization server the composition already built - `OAuthAuthorizationService.issuer`
-    ([oauth_authorization.py:406](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/oauth_authorization.py#L406))
+    ([oauth_authorization.py:424](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/oauth_authorization.py#L424))
     threaded at [production_composition.py:2284](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/http/production_composition.py#L2284)
     - so no second deployment knob appears and a deployment without a published origin says
     `MCP_RESOURCE_ORIGIN_UNSET` instead of inventing one. A leg in
@@ -630,13 +630,14 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     deployment's own answer to `POST /api/oauth/register` is
     `403 {"error":"invalid_client","error_description":"Dynamic registration is disabled; register the
     connector as an administrator"}` with and without an `Origin` header - so it is §12's deliberate switch
-    (`oauth_routes.py:352`, fed by `CUBI_OAUTH_DYNAMIC_REGISTRATION` at `production_composition.py:2290`) and
+    (`oauth_routes.py:359`, fed by `CUBI_OAUTH_DYNAMIC_REGISTRATION` at `production_composition.py:2290`) and
     not the browser gate. The decision on 2026-12-24 is to keep registration closed on a public host.
 
     Still unclaimed: the 63 ids listed through a hosted row, and therefore every `WIRED_*` row in the registry.
     What stands between the two is an operator-registered client that the host can carry. The metadata honesty
     unit that used to be on that list - the one that stops advertising `registration_endpoint` while the switch
-    is off - landed on 2026-12-24 and is item 14; the operator-registered client is the remaining half.
+    is off - landed on 2026-12-24 and is item 14, and the client it asked for is item 15: the route exists, so
+    what is left is an owner session on the hosted origin to call it with.
 
 13. **The 30-second wall was the wire, not the clock.** The connector has been answering fast for two
     days; what it answered with was the problem. `MCPServer._write_message` emitted
@@ -664,16 +665,16 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     `OAuthHttpRoutes._register` answered every `POST` to that endpoint with **403** unless the deployment opened
     it. So the hosted preview sent connectors on the exact round trip item 12 recorded: discovery says register,
     registration says no. The document is now built from the same field that answers the `POST` -
-    `oauth_authorization.py:416` takes `allow_dynamic_registration` and adds the member only when it is on
-    (`:442`), and `oauth_routes.py:162` passes `self._allow_dynamic_registration`, the value the composition fed
+    `oauth_authorization.py:434` takes `allow_dynamic_registration` and adds the member only when it is on
+    (`:442`), and `oauth_routes.py:169` passes `self._allow_dynamic_registration`, the value the composition fed
     from `CUBI_OAUTH_DYNAMIC_REGISTRATION` (`production_composition.py:2290`) that also gates the refusal
-    (`oauth_routes.py:352`). One owner, so the two answers cannot drift: when the member is missing the route is
+    (`oauth_routes.py:359`). One owner, so the two answers cannot drift: when the member is missing the route is
     still mounted and still says *register the connector as an administrator*, rather than 404-ing like a
     missing feature.
 
-    Legs, both states: `tests/test_oauth_routes.py:306` (closed document names no registration endpoint, and the
-    blind `POST` is still refused) and `:327` (open document advertises it and the advertised call returns
-    **201**), `tests/test_oauth_authorization.py:886` (the switch moves that one member and nothing else in the
+    Legs, both states: `tests/test_oauth_routes.py:328` (closed document names no registration endpoint, and the
+    blind `POST` is still refused) and `:349` (open document advertises it and the advertised call returns
+    **201**), `tests/test_oauth_authorization.py:903` (the switch moves that one member and nothing else in the
     document), `tests/test_oauth_production_composition.py:218` (the environment variable alone decides both the
     document and the transport), and the two hosted chains that used to pin the old promise -
     `tests/test_oauth_production_web.py:320`, `tests/test_mcp_http_production_composition.py:677` - now pin its
@@ -721,3 +722,42 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     having stopped at a sign-in redirect - the temporary row was deleted, and the loopback server process was
     stopped. The capture harness lives outside the repository, so no probe code is shipped and the plugin still
     carries no credential of any kind.
+
+15. **The sentence "register the connector as an administrator" now names a route.** Item 14 left the honest
+    refusal in place and proved what an administrator would have to register; this is the registering half.
+    `POST /api/oauth/admin/register` (`oauth_authorization.py:55`) is not RFC 7591 and is deliberately absent
+    from the discovery document (`tests/test_oauth_routes.py:1098`): the document describes what an anonymous
+    connector may call, and this answers only to a signed-in platform owner, so advertising it would show a
+    scanner where to aim while telling a connector nothing it is allowed to use.
+
+    The policy lives on the service (`oauth_authorization.py:517`), not in the transport, so a future CLI or
+    operator page inherits the same three guarantees instead of re-deciding them: a live CUBI session read from
+    the user row, the repository's own ownership test (`:554`, which calls
+    `application/authorization.py:359` - no new role was invented), and a client that stays public. Grants are
+    pinned to `authorization_code` + `refresh_token`, the two this server implements, and a caller cannot widen
+    them, widen scope (`:586` is the shape check on a pinned id) or obtain a secret: `register_client` is called
+    with `public=True` and the method answers 500 rather than return if that ever stops being true (`:608`),
+    checked instead of asserted so an `-O` run cannot turn a public registration into a credential-bearing one.
+
+    *The redirect set is closed, which is the whole point of an administrator route.* The only permitted value
+    is the callback this host was measured using (`oauth_authorization.py:63`,
+    `http://127.0.0.1:52425/oauth/callback`), and an array that contains one value off that list fails the
+    request outright rather than registering the half it liked (`:565`, with the rejected values named back
+    beside the permitted ones so an operator can act on the answer). The port is free to move - §9's RFC 8252
+    matching already forgives it - so the allowlist constrains the *target*, not the connector's bookkeeping.
+    The transport adds two things a service cannot: this namespace skips the edge browser-Origin gate (a native
+    connector posts a code exchange with no Origin at all), so the double-submit CSRF token is required before
+    anything is written (`oauth_routes.py:430`), and an anonymous caller is answered **401** rather than a
+    refusal that reads like a permissions problem (`:422`). It also re-reads the request body for this one
+    route (`:520`): every other endpoint in the family flattens a JSON array to its first element, which for a
+    redirect list would mean minting a client from a request the allowlist never evaluated.
+
+    *Nothing about the closed switch changed.* Dynamic registration stays closed on a public host; the static
+    path does not open the anonymous one, and a leg pins exactly that pairing on one deployment
+    (`tests/test_oauth_routes.py:1067` - operator call **201**, blind call **403**). **29 legs** cover the new
+    surface: ten at the service (`tests/test_oauth_authorization.py:912`), including a pinned id that already
+    exists being refused rather than quietly updated, and twelve at the boundary
+    (`tests/test_oauth_routes.py:852`) plus the existing namespace and secret-leak classes extended to the new
+    path. **150 tests collected** across the two OAuth modules, all passing, and **337 passed** across the
+    thirteen OAuth and connector modules that mount them.
+
