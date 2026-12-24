@@ -807,8 +807,39 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     in **0.91–1.18 s**, and `cubi-gateway` and `cubi-gateway-live` report **`ready`** after a retry. On the same
     launch path, with a bearer registered through the route above, the pipe carries **63 tools**, the same name
     set the loopback HTTP witness recorded. Two numbers belong to that sentence and not to the framing: the
-    first `tools/list` pays the entire platform composition cold (**57–85 s** measured), which is the next
-    thing this connector has to stop doing; and a row launched with the manifest's empty environment still
+    first `tools/list` pays the entire platform composition cold (**57–85 s** measured), which the unit below
+    took apart; and a row launched with the manifest's empty environment still
     lists **0** tools, because it is pointed at no database, no project and no bearer — the deployment's three
     `CUBI_MCP_*` values, not a missing capability.
+
+    *The composition cost was four imports, and a listing needs none of them.* The first `tools/list` was
+    measured at **57–85 s** cold on this machine because composing the catalog also imported two libraries a
+    listing never opens: `openpyxl`, reached twice — through `src/construction_pm/resources/__init__.py:22`
+    into `src/construction_pm/resources/xlsx_io.py`, and through the coaching tool's `importing/__init__.py:9`
+    into `src/construction_pm/importing/excel_fidelity.py` — and `psycopg`, reached twice more, through
+    `form_builder_api.py:68` into `src/construction_pm/form_builder_repository.py` and through
+    `http/production_composition.py:186` into `src/construction_pm/summarize_postgres.py`. Each of the four
+    now imports where the work happens instead: a function-local `Workbook` at
+    `src/construction_pm/resources/xlsx_io.py:13`, `_load_workbook()` at
+    `src/construction_pm/importing/excel_fidelity.py:20` which re-raises the same
+    "openpyxl is required for Excel import" hint a host saw before, a cached `_dict_row()` at
+    `src/construction_pm/form_builder_repository.py:22`, and a `find_spec("psycopg")` guard at
+    `src/construction_pm/summarize_postgres.py:47` so the summary store can be named without the driver being
+    loaded. Cold, on two fresh copies per state with the bytecode cache excluded from both: **34.99 s and
+    31.14 s → 16.23 s and 16.35 s**, **63** capabilities registered either way, and the heavy families present
+    in `sys.modules` before and absent after. On the pipe the host actually uses: `initialize` at **t+1.33 s**
+    and the first authenticated `tools/list` at **t+8.20 s** with **63 tools**, the second listing **0.05 s**
+    later. `tests/test_mcp_server_lazy_composition.py:652` is what keeps that honest — it composes in a fresh
+    process and fails the moment `openpyxl`, `et_xmlfile`, `psycopg` or `psycopg2` reappears.
+
+    *No warm-up thread, deliberately.* The host gives a connector **30 000 ms** to answer, and the worst
+    measured cold composition now costs **16.4 s** with the wire at **8.2 s**, so a background thread would
+    buy margin by composing a platform the session may never call, plus a second lifecycle to test. What
+    remains unproven is the served host's own cold start: this machine cannot reproduce it honestly, because
+    copying a tree has already read its files once. So the number to watch after the served checkout carries
+    this change is the first `tools/list` on that origin; if it ever crosses the window, the next lever is a
+    persisted catalog snapshot so a listing answers without importing the handlers. One caution travels with
+    those figures: an earlier probe of this same pipe reported ~52 s for a 6 s composition because it waited
+    for a reply to `notifications/initialized`, which is a notification and never answers. A host-side
+    measurement that never separates "no reply" from "slow reply" will lie the same way.
 

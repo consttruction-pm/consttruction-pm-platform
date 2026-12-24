@@ -16,10 +16,28 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Mapping, Sequence
 
-try:  # pragma: no cover - exercised only when the driver is absent
-    from psycopg.rows import dict_row
-except ModuleNotFoundError:  # pragma: no cover
-    dict_row = None  # type: ignore[assignment]
+_DICT_ROW: Any = "unset"
+
+
+def _dict_row() -> Any:
+    """``psycopg.rows.dict_row`` read once on first use, or ``None`` when the driver is absent.
+
+    The driver sat at module scope behind a ``try``, so merely *naming* this module paid for ``psycopg``:
+    2.13 s standalone, 2.99 s with ``psycopg.rows``, on the path the stdio connector walks to build the
+    capability catalog its first ``tools/list`` answers -- a catalog that never opens a Postgres
+    connection, because the deployment it describes is a row store on SQLite. The shape is unchanged:
+    without the driver this is ``None``, exactly what the module-scope import used to leave behind.
+    """
+
+    global _DICT_ROW
+    if _DICT_ROW == "unset":
+        try:  # pragma: no cover - exercised only when the driver is absent
+            from psycopg.rows import dict_row as _driver_dict_row
+        except ModuleNotFoundError:  # pragma: no cover
+            _DICT_ROW = None
+        else:
+            _DICT_ROW = _driver_dict_row
+    return _DICT_ROW
 
 from .backend_p0.models import BackendScope
 
@@ -989,7 +1007,7 @@ class PostgresFormBuilderRepository(FormBuilderRepository):
         return sql.replace("?", "%s")
 
     def _execute(self, sql: str, parameters: Sequence[Any] = ()) -> Any:
-        cursor = self.connection.cursor(row_factory=dict_row)
+        cursor = self.connection.cursor(row_factory=_dict_row())
         cursor.execute(self._sql(sql), tuple(parameters))
         return cursor
 

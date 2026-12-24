@@ -631,3 +631,119 @@ def test_an_unknown_framing_refuses_the_spawn_before_the_handshake(monkeypatch):
         mcp_server_cli.main()
 
     assert calls == [], "the loop was entered despite an unusable framing"
+
+
+# ---------------------------------------------------------------------------
+# The catalog describes capabilities; it does not open a workbook or a database.
+#
+# The entry-point leg above proves the handshake imports nothing heavy. It said nothing about the first
+# request that *needs* a surface, and that request was still walking the whole platform: measured in fresh
+# processes against a throwaway SQLite file, ``_compose_identity()`` plus ``_compose()`` cost **12.3-17.0 s
+# warm** for 63 capabilities. Two libraries were most of it, and neither is a catalog concern -- ``openpyxl``
+# (3.01 s standalone) arrived through ``resources/__init__.py:22`` -> ``resources/xlsx_io.py`` and through
+# ``importing/__init__.py:9`` -> ``importing/excel_fidelity.py``, and ``psycopg`` (2.13 s) arrived through
+# ``http/production_composition.py:186`` -> ``summarize_postgres.py`` on a deployment whose store is SQLite.
+# All four module-scope imports are local now, taken by the functions that actually open a workbook or ask
+# whether a driver exists. Same legs, same tree, after: **4.61-5.14 s total**, ``compose`` 3.98-4.61 s, and
+# the heaviest remaining family is ``construction_pm.preview`` at 1.35 s.
+# ---------------------------------------------------------------------------
+
+
+def test_the_composed_catalog_leaves_the_spreadsheet_and_the_driver_unimported():
+    """The durable form of the boot cost: which libraries the listing needed, not how long it took."""
+
+    code = (
+        "import json, os, sys, tempfile, pathlib\n"
+        "os.environ['CUBI_MCP_DB'] = str(pathlib.Path(tempfile.mkdtemp()) / 'catalog-graph.db')\n"
+        "for gone in ('CUBI_MCP_PROJECT', 'CUBI_MCP_REVISION', 'CUBI_MCP_CREDENTIAL',\n"
+        "             'CUBI_MCP_STDIO_FRAMING', 'CUBI_PUBLIC_ORIGIN'):\n"
+        "    os.environ.pop(gone, None)\n"
+        "import construction_pm.mcp_server_cli as cli\n"
+        "bundle = cli._compose(cli._compose_identity())\n"
+        "print(json.dumps({\n"
+        "    'caps': len(bundle['gateway'].registry.snapshot()),\n"
+        "    'heavy': sorted(m.split('.')[0] for m in sys.modules\n"
+        "                    if m.split('.')[0] in {'openpyxl', 'et_xmlfile', 'psycopg', 'psycopg2'}),\n"
+        "    'helpers': (hasattr(cli, '_compose'), hasattr(cli, '_compose_identity'))}))\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-X", "utf8", "-c", code],
+        cwd=str(REPO_SRC.parent),
+        env=dict(os.environ, PYTHONPATH=str(REPO_SRC)),
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    assert result.returncode == 0, result.stderr[-800:]
+    facts = json.loads(result.stdout.strip())
+
+    assert facts["helpers"] == [True, True]
+    assert facts["caps"] == 63, "the catalog lost a capability on the way to being cheap"
+    assert facts["heavy"] == [], f"composition imported {facts['heavy']} to describe a listing"
+
+
+def test_naming_the_summary_store_does_not_import_the_driver():
+    """A fresh ``import construction_pm.summarize_postgres`` binds no driver, and the check still answers.
+
+    The module used to import psycopg at module scope for one question, asked only in its constructor. The
+    question is now answered by ``_driver_available()``, which imports inside the function, so the refusal
+    test reads the driver from a live import instead of from a name the module no longer binds -- and the
+    2.13 s stays off the path the connector walks.
+    """
+
+    code = (
+        "import json, sys\n"
+        "import construction_pm.summarize_postgres as m\n"
+        "print(json.dumps({'loaded': 'psycopg' in sys.modules, 'resolves': m._driver_available()}))\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-X", "utf8", "-c", code],
+        cwd=str(REPO_SRC.parent),
+        env=dict(os.environ, PYTHONPATH=str(REPO_SRC)),
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert result.returncode == 0, result.stderr[-600:]
+    facts = json.loads(result.stdout.strip())
+
+    assert facts["loaded"] is False, "psycopg is back at module scope in summarize_postgres"
+    assert facts["resolves"] is True, "the driver is installed, so the lazy check must find it"
+
+
+def test_the_excel_import_still_names_the_library_when_it_is_absent(monkeypatch):
+    """The lazy import moved, the refusal did not: a missing openpyxl is still an install hint.
+
+    The module used to raise at import with that message. Callers now get it when a workbook is opened,
+    which is the moment the hint is actionable -- and it is still an ``ImportError`` carrying the same words.
+    """
+
+    from construction_pm.importing import excel_fidelity
+
+    monkeypatch.setitem(sys.modules, "openpyxl", None)
+
+    with pytest.raises(ImportError, match="openpyxl is required for Excel import") as raised:
+        excel_fidelity._load_workbook("whatever.xlsx")
+
+    assert raised.value.__cause__ is not None, "the original import error was swallowed"
+
+
+def test_the_form_builder_helper_reads_the_driver_row_factory(monkeypatch):
+    """``_dict_row`` replaces the module-scope import, with the same two answers.
+
+    With the driver present it is the factory the cursor needs; with it absent the helper is ``None``,
+    exactly what the old ``except ModuleNotFoundError`` left behind, so the SQLite path is unchanged.
+    """
+
+    from construction_pm import form_builder_repository as repo
+
+    real = repo._dict_row()
+    assert callable(real), "a deployment with psycopg must still get its row factory"
+
+    cache = repo._DICT_ROW
+    monkeypatch.setitem(sys.modules, "psycopg.rows", None)
+    monkeypatch.setattr(repo, "_DICT_ROW", "unset")
+    try:
+        assert repo._dict_row() is None
+    finally:
+        repo._DICT_ROW = cache

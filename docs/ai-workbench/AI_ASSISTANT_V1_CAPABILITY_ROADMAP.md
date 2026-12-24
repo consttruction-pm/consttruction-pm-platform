@@ -3162,3 +3162,66 @@ machine file carrying them.
   declares still lists **0** tools, because it has no `CUBI_MCP_DB`, no `CUBI_MCP_PROJECT` and no bearer.
   Spent on this record: **≈ 0.15 working days** (≈ 0.1 for the unit, ≈ 0.05 for the host re-measurement).
   **Line total after this record: ≈ 0.95 working days.**
+- **2026-12-24, the catalog stopped importing what a listing never opens.** The framing unit moved the
+  handshake off the cost path, but the first request that needs a capability still paid for the whole platform
+  in one go while the host waited — **57–85 s** recorded cold on the served host against a **30 000 ms**
+  connect window. Before choosing between a warm thread and a persisted catalog the cost got a shape, and the
+  shape was not what the prose assumed: the child's whole `-X importtime` census is **7.9 s**, so the wall
+  lives in composition executing, and an `__import__` spy named four module-scope library pulls inside it.
+  `openpyxl` arrives through `src/construction_pm/resources/__init__.py:22` → `xlsx_io.py` (**3.01 s**
+  standalone); `openpyxl` a second time through `ai_action_coaching_tools.py:80` → `importing/__init__.py:9`
+  → `excel_fidelity.py`; `psycopg` twice more, through `form_builder_api.py:68` → `form_builder_repository.py`
+  (**2.13 s** alone, **2.99 s** with `psycopg.rows`) and through `http/production_composition.py:186` →
+  `summarize_postgres.py`. None of the four is needed to *describe* a capability: a `tools/list` reply is
+  names and schemas, and a spreadsheet library and a database driver only matter once a tool actually runs.
+- Fix — the import moved to where the work is, not the other way round. `export_resources_xlsx` imports
+  `Workbook` inside the function (`resources/xlsx_io.py:13`) and `import_assignment_rows_xlsx` imports
+  `load_workbook` (`resources/xlsx_io.py:35`), each with the measurement that justifies it next to it.
+  `importing/excel_fidelity.py` keeps the annotations readable through `if TYPE_CHECKING:`
+  (`importing/excel_fidelity.py:16`) and reaches the library through `_load_workbook()`
+  (`importing/excel_fidelity.py:20`, first call `importing/excel_fidelity.py:187`), re-raising the original
+  "openpyxl is required for Excel import" hint so the absence message a user sees did not change.
+  `form_builder_repository.py` replaced its module-scope `dict_row` with a cached accessor
+  (`form_builder_repository.py:22`, sole call site `form_builder_repository.py:1010`). `summarize_postgres.py`
+  asks `importlib.util.find_spec("psycopg")` through `_driver_available()` (`summarize_postgres.py:47`,
+  guard `summarize_postgres.py:150`) instead of importing the driver, so the store can be *named* at import
+  time by `http/production_composition.py:186` without the driver being loaded; that file was kept exactly
+  600 lines and its cited anchors were re-read off the tree, so no document citation moved.
+- Measured with the same mechanism on both sides: two fresh copies per state (one exported from `HEAD`, one
+  from the working tree), `__pycache__` excluded from both so neither starts with bytecode, one process per
+  pass against a throwaway SQLite file. Cold first process **34.99 s and 31.14 s → 16.23 s and 16.35 s**,
+  **63** capabilities registered in every run, and the heavy families reported as
+  `['et_xmlfile', 'openpyxl', 'psycopg']` before against `none` after. Warm repeats **9.47 s and 13.09 s →
+  8.17 s and 8.79 s** — which says the saving is mostly *reading and compiling* two large libraries the first
+  time, and that the floor under the catalog is the platform's own composition. On the wire, same seed flow
+  as the operator-route proof: `initialize` at **t+1.33 s**, the first authenticated `tools/list` at
+  **t+8.20 s** with **63 tools**, the second listing **0.05 s** later, exit **0**, **12/12 GREEN**.
+- One instrument correction is part of this record because it changed a number the line had been carrying.
+  The first wire reading of the session said ~52 s for work the same child did in ~6 s: the witness sent
+  `notifications/initialized` through the same helper that waits for a reply line, and a notification never
+  draws one, so the figure was a client-side timeout rather than a pipe latency. The helper now separates
+  fire-and-forget from a request that expects an answer, and every wire number above came from that version.
+- Tests: `tests/test_mcp_server_lazy_composition.py` **22 → 26** legs — `:652` composes in a fresh process
+  and asserts `openpyxl`, `et_xmlfile`, `psycopg` and `psycopg2` are absent from `sys.modules` with **63**
+  capabilities registered, `:685` that naming the summary store does not import the driver, `:714` that the
+  Excel hint still fires with its `__cause__` when the library is missing, `:731` that the row-factory helper
+  resolves and that its `ModuleNotFoundError` path returns the sentinel. `tests/test_summarize_postgres.py`
+  gained `:724` — the store refuses with `POSTGRES_DRIVER_UNAVAILABLE` before it is half-wired — and its skip
+  condition now reads the helper at `:226`. Verification on this tree: **26 passed** in the composition
+  module, **16 passed / 3 skipped** in the Postgres summary module, **145 passed** across the batch that
+  exercises the four touched modules (resources, Excel fidelity, form-builder operational, xlsx codec and
+  export), **40 passed / 5 skipped** across the migration-parity and architecture-guard batch, and **344
+  passed** across the thirteen OAuth and connector modules — the same count the framing record landed with.
+  Citation hygiene: 515 doc citations checked, the five known misses all of them historical coordinates that
+  an earlier record names as *moved from* rather than as a live line; the 194 anchor expectations of this
+  slice, including its own 21 new ones, resolved with **0** mismatches.
+- What this unit deliberately did *not* build is the warm thread, and the numbers are the reason: the worst
+  cold process composes in **16.4 s** and the wire answers the first listing in **8.2 s**, both inside the
+  host's **30 000 ms** window, while a background thread would compose a platform the host may never call and
+  would need a second lifecycle to test. The lever that stays on the shelf is a persisted catalog snapshot —
+  `tools/list` answering from a stored manifest without importing the handlers — for the day a served-host
+  cold start exceeds the window anyway. That re-measurement is the served checkout's to make, and this
+  machine cannot reproduce its cold end honestly: extracting a copy has already read its files once.
+  Spent on this record: **≈ 0.35 working days** (≈ 0.15 attribution and instruments, ≈ 0.2 the unit and its
+  legs). **Line total after this record: ≈ 1.30 working days.** No engineering item is left on the line; the
+  hosted owner-session witness (**≈ 0.15 working days**) waits on an account, not on code.
