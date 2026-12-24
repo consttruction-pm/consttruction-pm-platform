@@ -3805,6 +3805,27 @@ function bindShellKeydown(host: HTMLElement, listener: (event: KeyboardEvent) =>
   });
 }
 
+/**
+ * The control names whose change repaints the User Preferences dialog's live displays.
+ *
+ * `formats.*` was the only name here when the repaint existed for the Time Units, Dates and Currency
+ * tabs alone. ADM-004o added a second live region to the same dialog - the E-mail panel disables and
+ * clears the server fields under a protocol that names none, moves the port's placeholder with
+ * Security, and prints what OK would store - and `syncUserPreferencePanels` says so in its own words:
+ * those are rules the reference states, not a courtesy. A rule that only holds until the first keystroke
+ * is a stale claim about what the dialog will accept, so the mail and application controls belong on the
+ * same list; the repaint reads the form as it stands and writes nothing, so widening it cannot store a
+ * half-typed profile.
+ *
+ * Exported so `workspace-preference-live-wiring.test.ts` can ask it about the names the dialog really
+ * renders, instead of restating them here.
+ */
+const PREFERENCE_LIVE_PREFIXES = ["formats.", "userPrefs."] as const;
+
+export function repaintsPreferenceDisplays(name: string): boolean {
+  return PREFERENCE_LIVE_PREFIXES.some((prefix) => name.startsWith(prefix));
+}
+
 function bindHost(host: HTMLElement): void {
   if (boundHosts.has(host)) return;
   boundHosts.add(host);
@@ -4332,8 +4353,9 @@ function bindHost(host: HTMLElement): void {
       return;
     }
     // Time Units / Dates / Currency: the Example and Sample lines follow the
-    // control that changed, the same way the reference dialog's do.
-    if (target.name.startsWith("formats.")) {
+    // control that changed, the same way the reference dialog's do. ADM-004o's E-mail and Application
+    // panels are displays over that same form, so a mail control moves them too.
+    if (repaintsPreferenceDisplays(target.name)) {
       const preferenceDialog = target.closest<HTMLElement>("dialog[data-desktop-dialog]");
       if (preferenceDialog) syncPreferenceSamples(preferenceDialog);
       return;
@@ -4425,8 +4447,9 @@ function bindHost(host: HTMLElement): void {
       return;
     }
     // Typing an Example on the Time Units tab reformats the preview immediately;
-    // a "change" event would only arrive when the field loses focus.
-    if ((target instanceof HTMLInputElement || target instanceof HTMLSelectElement) && target.name.startsWith("formats.")) {
+    // a "change" event would only arrive when the field loses focus. The mail fields are typed the same
+    // way, and their panel says what OK would store, so it moves while the field still has focus.
+    if ((target instanceof HTMLInputElement || target instanceof HTMLSelectElement) && repaintsPreferenceDisplays(target.name)) {
       const preferenceDialog = target.closest<HTMLElement>("dialog[data-desktop-dialog]");
       if (preferenceDialog) syncPreferenceSamples(preferenceDialog);
       return;
