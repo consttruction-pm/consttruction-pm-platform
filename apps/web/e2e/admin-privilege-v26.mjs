@@ -463,7 +463,9 @@ function windowState(page) {
  * host node appeared while the page still read "Reading project administration…", and a
  * single read taken there sees an empty strip. So the walk waits on the strip itself, and
  * both identities wait on the same expression, which is what makes scenario 02's reading
- * the reference for scenario 07's.
+ * (the administrator, opened through the role-gated door) the reference for scenario 08's
+ * (the Viewer, inside the window it inherited and had to activate). Row 97 moved the second
+ * half here out of scenario 07, where the door used to open this window for the Viewer.
  */
 const STRIP_EXPR = `(() => {
   const body = document.querySelector("[data-administration-page] [data-admin-body]");
