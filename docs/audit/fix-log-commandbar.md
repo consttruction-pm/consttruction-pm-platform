@@ -3629,3 +3629,41 @@ after CB-59. These are unit tests over the model, storage and render strings - t
 browser. The three product files are blob-identical between `1c7a36f13` and the pushed head (`5bb161a28`,
 `9c34620d2`, `3f709f2b5`), and the mutation runs above were made in this tree after the rebase, so the falsification
 belongs to the shipped bytes rather than a fork of them.
+
+## CB-66 / CB-66b — a witness that had never scored a row, and the 400 it was hiding (2026-12-23)
+
+**Scope.** Line 5's own `ENG-KEY-K037` row and the `edit-replace-v26` harness. The narrative this line has kept since
+CB-61 lives in `docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md`, which is where the dispatch chain, the six-layer defect
+list and the registration arithmetic are written up in full; this entry is the audit record of the ledger moves and it
+also states, rather than hides, that this file has no CB-61 to CB-65b entries of its own.
+
+**What changed.** `7ddd9d43b` boots the harness through `loginAsPlanner` instead of waiting on the guarded `/app`
+route, and raises the Edit popup before it looks for a row; `4a37680e4` moves the find/replace pair onto `value` in
+`replacePreviewBody` so the dialog's preview reaches `src/construction_pm/global_change_api.py:532-534` instead of
+being refused by `_validate_replacement`, and pins both halves in `apps/web/src/workspace-replace.test.ts`;
+`e6338947e` replaces the fixed 900 ms sleep with waits on the regions the preview and apply responses render
+(`[data-replace-matched]`, `[data-replace-applied]`), so a missing answer is a red with a cause. CI run 51322411837 on
+that head is the witness: 8 scenarios / 8 pass / 0 fail, 5 frames, `apiFailures`, `consoleErrors` and `exceptions` all
+empty and all three noise arrays unclaimed, graded by `ci-witness-verdict.mjs` rather than the harness's self-report.
+
+**Ledger moves, written from the downloaded artifact.** The register gains an `edit-replace-v26` row: VERIFIED 8+0-8 (placeholder
+first, then `scenario-register-row-sync.mjs` dry, control, `--apply`); `HARNESS` allow list and its exclusion sentence;
+`UNREGISTERED_BASELINE` loses the name; keyboard `K037` BLOCKED to VERIFIED as `RESOLVED_BY_CB66` through
+`build-key-matrix.mjs`'s published disposition, with the five cells only this unit measured carried by
+`key-matrix-drift-provenance.mjs --emit` from the commit that wrote them (`1d7691132`) and `--verify` re-deriving
+them, and the `.md` mirror regenerated from the same rule;
+`line5-closure-census.mjs` re-pinned to 97/10/29 and 26 CI-attested register rows; the blocked inventory recounted to
+the same numbers with `K037` and the stale `K134` heading turned into closure notes; `workspace-dialog-inventory.md`
+row 34 Missing to Partial.
+
+**What stays open.** CB-66c, which an earlier draft of this entry stated too strongly: it claimed the
+definitions window posts the refused sibling-key shape. `assignmentDocument` at
+`apps/web/src/global-change-contract.ts:307-318` puts the pair on `value`, where
+`src/construction_pm/global_change_api.py:254-257` reads it, so the honest booking is the round trip -
+`parsePlannedStep` at `apps/web/src/global-change-api.ts:598` hands `driveStepBody`
+(`apps/web/src/workspace-global-changes.ts:335-336`) the server's own preview body, and `assignmentFromDocument` at
+`:546-559` reads a stored document back as `{value: "", replacement: pair}`, and no witness has driven a
+`replace_text` statement through that window to say which of the two the wire carries. Then the chord the Edit row
+prints, "Ctrl+R" (`workspace-desktop-shell.ts:1514`) against the catalogue's browser-reserved refresh substitute
+(`:2487`), which belongs to `ENG-KEY-K129`. No row here is VERIFIED to make a matrix green: the keyboard tally moves because a served
+browser wrote through the engine and painted the result, and the run id beside it can be re-opened.

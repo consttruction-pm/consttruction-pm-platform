@@ -1,13 +1,14 @@
 # P6 v26 keyboard parity: the open rows, with cause and what closes each
 
 Recounted straight from `docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv` at this commit rather than
-from the cut: **136 rows** - **96 VERIFIED**, **11 BLOCKED**, **29 DOCUMENTED DIVERGENCE**. The register was cut on `e79f1f220`; rows have left BLOCKED on functional
-witnesses since, most recently `K051` on the 2026-12-12 Chart Box Template cascade recorded under
+from the cut: **136 rows** - **97 VERIFIED**, **10 BLOCKED**, **29 DOCUMENTED DIVERGENCE**. The register was cut on `e79f1f220`; rows have left BLOCKED on functional
+witnesses since, most recently `K037` on the CB-66 Replace witness (CI run 51322411837 on `e6338947e`) recorded under
 `## The BLOCKED rows` below. CB-65b recounted the two figures above by tool, from the committed TSV's own `status`
-column: the tally is `VERIFIED 96, BLOCKED 11, DOCUMENTED DIVERGENCE 29`, and the `BLOCKED` rows' cause prefixes give the
-table below. What the recount moved is the cause of one row, not the tally: `K037` is re-classified under a new
-`BLOCKED_MISSING_WITNESS` code, so `BLOCKED_MISSING_SURFACE` drops to the two rows that still have no surface behind the
-key. The one row between the cut's 12 and the 11 here is `K134`, closed by TOOLS-002 and recorded in its own section
+column, and the tally on the tree it recounted was `VERIFIED 96, BLOCKED 11, DOCUMENTED DIVERGENCE 29`; CB-66's served
+witness then moved `K037` out of the 11, which is the 97/10 in the first line above. What that recount changed was the
+cause of one row, not the tally: `K037` was re-classified under a new `BLOCKED_MISSING_WITNESS` code, so
+`BLOCKED_MISSING_SURFACE` dropped to the two rows that still have no surface behind the key - and the witness has now
+cleared the code it was moved into. The one row between the cut's 12 and the 11 here is `K134`, closed by TOOLS-002 and recorded in its own section
 below, not by this re-read.
 
 The mission rule behind this file is that a row may stay BLOCKED only when the Help reference
@@ -28,7 +29,7 @@ the labels actually mean, counted from the cause strings:
 | `BLOCKED_SURFACE_PARTIAL` | 2 | A surface answers the key but does not carry the control or the result Help describes. |
 | `BLOCKED_MISSING_DEPENDENCY` | 1 | The command exists and reaches a real path, but the surface Help scores it against (a printer and its properties behind Print Setup) is not in the product, and no browser API enumerates printers. |
 | `BLOCKED_ENVIRONMENT_SPLIT` | 1 | The command is served by a different surface than the preview the matrix probes, so the chord cannot be observed end to end. |
-| `BLOCKED_MISSING_WITNESS` | 1 | New with CB-65b, for K037: the surface exists and is tested, and the only thing absent is the operational witness this register's own queue rule requires. The cut called this row `MISSING_SURFACE`, which PR #2351 falsified. |
+| `BLOCKED_MISSING_WITNESS` | 0 | New with CB-65b, for K037: the surface exists and is tested, and the only thing absent is the operational witness this register's own queue rule requires. The cut called this row `MISSING_SURFACE`, which PR #2351 falsified. |
 
 ## The BLOCKED rows
 
@@ -105,54 +106,40 @@ control level (S3, counted over 18 control nodes), and no printer is chosen anyw
 - Cite: docs/governance/PROJECT_STATE_LEDGER.md > 'ACT-021 merge and WS-003 re-audit — 2026-11-13' - "Fill Down/Dissolve disabled without a bulk-write/dissolve contract" + apps/web/src/workspace-desktop-shell.ts (REASONS table, shipped as the menu row's disabledReason) entry fillDown
 - Disposition: build queue - implementation + test + operational witness
 
-### ENG-KEY-K037 - Edit: Replace (Alt-E, R)
+Closed by witness since this register was cut (third row): `K037` is now VERIFIED on
+`docs/workspace/evidence/edit-replace-v26-ci-51322411837/summary.md` - the CB-66 harness `edit-replace-v26.mjs`,
+scenarios 01-08, CI run 51322411837 on `e6338947e`, 8 scenarios / 8 pass / 0 fail, 5 frames, with apiFailures,
+consoleErrors and exceptions all empty and all three noise arrays unclaimed, graded by
+`docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs` rather than the harness's self-report. The chord opens the
+surface Help names and the dialog reaches the engine: real Alt+E then R key events mount `dialog[data-replace-dialog]`
+over name, short_name and wbs_id; Preview posts one contains condition plus one replace_text assignment and paints the
+engine's own matched 2 / changed 2; Replace All answers affected 2 with one recorded global-change run, and the grid
+cell repaints and reverts through the reload the window's close triggers.
 
-- Help reference: Using Hot Keys, PDF p.43 / printed p.14
-- Expected: Alt+E then R executes "Replace"
-- Cause: `BLOCKED_MISSING_WITNESS` (re-read by CB-65b; the register was cut with `BLOCKED_MISSING_SURFACE`, and PR #2351 falsified that premise)
-- Measured: menu opened by Alt+E: yes | row on R: edit.redo (disabled) | "Replace" is modelled as edit.undo on U | reason shown: No layout change to reapply | selection precondition: 1 row(s) - all of it read on stage41, `gitHead 203ea5cfa`, 2026-12-02, seven days before #2351 merged, so it describes the pre-feature build rather than the shipped one
-- CUBI side today: Edit > Replace is shipped - `apps/web/src/workspace-replace.ts` with `apps/web/src/global-change-api.ts` in front of `src/construction_pm/global_change_api.py`, preview then apply over `POST /p6/global-changes/preview` and the same endpoint with `apply=true`, on the writable text set (name, short_name, wbs_id), reached by Alt+E,R. Ctrl+R stays Refresh, which is its own DOCUMENTED DIVERGENCE row (K129).
-- Needed to close: nothing from the owner - no approval is outstanding. One operational witness: `apps/web/e2e/edit-replace-v26.mjs` booted on the served preview, probing Alt+E,R on a head that contains #2351. Booked as CB-66.
-- Cite: PR #2351 (merge `18f32bd14`, 2026-12-09) with 8/8 in `apps/web/src/workspace-replace.test.ts` and 42 passed in `tests/test_global_change_api.py`; the disposition was recorded by PR #2372 (`3cbc94f79`); the witness attempt that does not attest it is line5-browser-witness run 51286857201 on `d85a360f6`, `WAIT_TIMEOUT: first load document`, scenarios=1 pass=0 fail=1.
-- Disposition: build queue - implementation and test are delivered, the witness is not, and the row leaves BLOCKED on CB-66's green artifact rather than on the merge that shipped the feature.
+CB-65b's re-read, which filled this section until now, is what the run above discharges - and it is
+honoured rather than quietly dropped. The row was held at `BLOCKED_MISSING_WITNESS` with the ask that CB-66 make the
+harness boot on the served preview and that it
+"moves to VERIFIED on that run's artifact, not before it". This is that artifact. Its retired premise, quoted verbatim
+from the divergence cell the flip carries:
 
-Re-read, not closed: CB-65b made the keyboard register reproducible from tracked inputs, and the regeneration turned this
-row VERIFIED - `3cbc94f79` had re-statused it in the generator's `ROW_DISPOSITIONS` on merged code and tests without
-rewriting the artefact, so the tool's edit outranked the file it should describe. The flip is held. Its retired premise,
-quoted verbatim from the divergence cell this re-read replaces:
-
-> BLOCKED_MISSING_SURFACE — Replace has no surface: the inventory records the dialog as Missing and the shipped row states 'Replace is not available in this workspace yet'.
+> BLOCKED_MISSING_SURFACE - Replace has no surface: the inventory records the dialog as Missing and the shipped row states 'Replace is not available in this workspace yet'.
 
 and its retired ask, also verbatim: "Approve the find/replace slice with a scoped, preview-then-confirm write." Both are
-falsified by `18f32bd14`: there is a surface, it is tested on both sides of the wire, and no owner approval is needed for
-it. What the row still does not claim is that the shipped build answers Alt+E,R. Under the rule this file states for the
-queue - a row may leave BLOCKED only with implementation, test and operational witness - two of three is a BLOCKED row,
-so the register keeps it there and CB-66 owns the third.
+answered above: there is a surface, it is tested on both sides of the wire, the write is preview-then-confirm through
+`/p6/global-changes/preview` into `/p6/global-changes`, and no owner approval was outstanding.
 
-Closed by witness since this register was cut: `K051` is now VERIFIED on `docs/workspace/evidence/line5-chart-box-v26-2026-12-12/summary.md` - the
-`chart-box-v26.mjs` cascade on `5c9439c76`, 9 scenarios / 0 failures, apiFailures 0, consoleErrors 0, exceptions 0, confirmPrompts 0, framesMissing 0,
-bundle fingerprint `4ad2ba5d8ee55c6f`, and a repeat run (`chart-box-v26-repeat.json`) at 9 / 0 over layout
-revisions 303-315. Its retired premise, quoted verbatim from the row this flip replaced:
-
-> A chart-box template needs the bar-style model the inventory still lists as partial; there is nothing for the key to open honestly today.
-
-and its retired ask ("Schedule the bar-options slice, then bind the key.") are both falsified by that run:
-Alt-V,X raises "Chart Box Template" over the stored WBS chart box, the grid, the sample box and the painted
-chart agree on order and on five distinct sizes with Help's Total Width as their sum (532 = 104+92+184+80+72),
-and every edit publishes through the layout route - 13 writes from revision 290 to 302, each answered 200,
-none repeated. What the row does not claim: Help also opens this dialog from the Activity Network window
-(pages.txt:29784-29785), which the cascade does not drive, and "Bar Chart Options" stays Partial at
-workspace-dialog-inventory.md row 29 - the closure never depended on it, because the chart box renders stored
-WBS fields rather than bar styles.
-
-Closed by witness since this register was cut: `K098`-`K101` (the Tools > Reports flyout and the Report
-Wizard) are now VERIFIED on `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md` - the 2026-12-11 cascade on `6d7f1d91a`,
-7 scenarios / 0 failures, apiFailures 0, consoleErrors 0, exceptions 0, confirmPrompts 0. Their `BLOCKED_MISSING_SURFACE` premise ("No report-runner surface exists in CUBI, so the shortcut would open nothing.") is
-falsified by that run: the flyout exists with Help's own letters, every row opens the surface Help names, and
-the writes persist. The runner itself is still absent, so line 64 of
-`docs/workspace/architecture/workspace-dialog-inventory.md` stays Missing, and no row here claims a previewed or
-exported report. The five rows whose MD cells had drifted from the TSV (K089, K090, K091, K130, K133) were
-regenerated from the TSV in the same pass, and the matrix's own `Divergence classes` line was rebuilt from it.
+What the row does not claim stays named. The definitions window's own `replace_text` round trip is CB-66c, and
+it is open as a question rather than as a defect: `assignmentDocument` (`apps/web/src/global-change-contract.ts:307-318`)
+puts the pair on `value`, where `src/construction_pm/global_change_api.py:254-257` reads it, while `driveStepBody`
+(`apps/web/src/workspace-global-changes.ts:335-336`) forwards the server's own `step.preview.body` unchanged and
+`assignmentFromDocument` at `:546-559` reads a stored document back as `{value: "", replacement: pair}`. Which of the
+two the wire really carries is the measurement CB-66c owes; this unit first read it as the refused shape and that
+reading was wrong. The printed chord
+on the Edit row is "Ctrl+R" (`apps/web/src/workspace-desktop-shell.ts:1514`) against the shortcut catalogue's
+browser-reserved refresh substitute (`:2487`) - the label-versus-decision conflict this walk surfaced for the first
+time, booked against the `ENG-KEY-K129` DOCUMENTED DIVERGENCE row below rather than resolved here. Help keeps Replace
+with Find over the search results (pages.txt:3030-3032, 5074-5076) while CUBI's scope is those three writable text
+fields, and the walk pins English for scenarios 01-07 and Persian for 08, so the other six locales stay on WS-009's row.
 
 ### ENG-KEY-K104 - Tools: Activity Layouts (Alt-T, P, A)
 
@@ -220,16 +207,18 @@ regenerated from the TSV in the same pass, and the matrix's own `Divergence clas
 - Cite: docs/workspace/architecture/workspace-dialog-inventory.md + commit 0186e7a25
 - Disposition: build queue - implementation + test + operational witness
 
-### ENG-KEY-K134 - Tools: Disable Auto-Reorganization (Shift+<F12>)
+Closed by witness since this register was cut (fourth row): `K134` is VERIFIED on the TOOLS-002 auto-reorg cascade -
+`apps/web/e2e/auto-reorg-v26.mjs` run 9 on the merged head `06a059e97`, 7 scenarios / 7 pass with 0 console errors, 0
+exceptions and 0 API failures, two activity POSTs, and the created row read back at painted 15 of 16 where the Activity
+Name criteria put it at 1, then reorganized by a filter - plus `apps/web/src/workspace-auto-reorg-shell.test.ts` and
+`apps/web/src/workspace-auto-reorg.test.ts`. Its retired premise, quoted verbatim from the row that closure replaced:
 
-- Help reference: Using Shortcut Keys, PDF p.46 / printed p.17
-- Expected: pressing Shift+<F12> performs "Disable Auto-Reorganization" (Help Tools menu)
-- Cause: `BLOCKED_MISSING_SURFACE`
-- Measured: page saw keydown=true, shell preventDefault=true, DIALOG_OPENED | with precondition "activity cell focused": prevented=true, dialogs: about
-- CUBI side today: apps/web/src/workspace-desktop-shell.ts:1291-1324 has no entry for this chord or command
-- Needed to close: Either build auto-reorganization or accept the row as not applicable.
-- Cite: apps/web/src/workspace-desktop-shell.ts (REASONS table, shipped as the menu row's disabledReason) entry autoReorg + the Shift+F12 reservation asserted in apps/web/src/workspace-desktop-shell.test.ts
-- Disposition: build queue - implementation + test + operational witness
+> Either build auto-reorganization or accept the row as not applicable.
+
+is answered by the first half of that sentence: `applyAutoReorg` now runs at the three organize sites,
+`tools.auto-reorg` flips the active window only, Help's always-reorganize actions release the held order, and the chord
+is bound to that command rather than reserved empty. The row's ask keeps one owner-side item - the same probe against
+the deployed app needs the test account - and this file records the matrix verdict, not a deployed-app measurement.
 
 ## The DOCUMENTED DIVERGENCE rows
 

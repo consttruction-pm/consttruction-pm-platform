@@ -40,7 +40,14 @@ export type GlobalChangeScalar = string | number | boolean;
 export type GlobalChangeReplacement = Readonly<{ find: string; replace: string }>;
 /** `in` / `not_in` carry a list; `is_true` / `is_false` carry nothing. */
 export type GlobalChangeConditionValue = GlobalChangeScalar | readonly GlobalChangeScalar[] | null;
-export type GlobalChangeAssignmentValue = GlobalChangeScalar | null;
+/**
+ * `replace_text` is the one assignment whose operand is not a value in the field's own domain. The
+ * engine reads the `{find, replace}` pair as that operand (src/construction_pm/global_change_api.py:352-363,
+ * reached from :532-534), so the pair belongs on `value` in anything that is posted. `replacement`
+ * is only how the client models a statement it read back (apps/web/src/workspace-global-changes.ts:538-548);
+ * it is not a wire field, and the served preview refuses a body that sends it as one.
+ */
+export type GlobalChangeAssignmentValue = GlobalChangeScalar | GlobalChangeReplacement | null;
 
 export type GlobalChangeCondition = Readonly<{
   field: string;

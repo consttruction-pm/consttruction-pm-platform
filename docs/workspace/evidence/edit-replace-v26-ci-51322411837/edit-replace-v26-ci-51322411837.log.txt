@@ -1,0 +1,35 @@
+witness: no CUBI_PREVIEW_URL, booting a managed preview on a free port with its own temp database
+witness: preview ready at http://127.0.0.1:43959 (log /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/preview-server.log)
+
+[01] Edit > Replace reaches the menu and the Find toolbar
+  captured edit-replace-v26/01-edit-replace-reach.png
+  PASS 01. Edit > Replace reaches the menu and the Find toolbar
+
+[02] Alt+E then R opens the dialog
+  PASS 02. Alt+E then R opens the dialog
+
+[03] the dialog starts from the text the Find box holds
+  captured edit-replace-v26/03-edit-replace-dialog.png
+  PASS 03. the dialog starts from the text the Find box holds
+
+[04] Preview is the engine's preview, not a client-side guess
+  captured edit-replace-v26/04-edit-replace-preview.png
+  PASS 04. Preview is the engine's preview, not a client-side guess
+
+[05] editing the draft invalidates the preview token
+  PASS 05. editing the draft invalidates the preview token
+
+[06] Replace All writes through the engine and repaints the grid
+  captured edit-replace-v26/06-edit-replace-applied.png
+  PASS 06. Replace All writes through the engine and repaints the grid
+
+[07] an empty search never reaches the engine
+  PASS 07. an empty search never reaches the engine
+
+[08] the Persian dialog reads right-to-left without overflow
+  captured edit-replace-v26/08-edit-replace-fa-rtl.png
+  PASS 08. the Persian dialog reads right-to-left without overflow
+
+All 8 edit-replace scenarios passed
+
+report: 8/8 scenarios passed -> /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/edit-replace-v26/report.json
