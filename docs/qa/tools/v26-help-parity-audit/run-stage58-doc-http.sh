@@ -3,8 +3,10 @@
 # The in-process preview application already answers with the header; this rules out the
 # wsgiref transport as the reason the browser reports DOCUMENT_CONTENT_HASH_MISSING.
 set -u
-REPO="C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo"
-HERE="$REPO/docs/qa/tools/v26-help-parity-audit"
+# Was a hardcoded repo path under one Windows user's session-scratch directory, with HERE rebuilt from it. The
+# tool directory is this file's own directory, so the pair is resolved from it and CUBI_REPO still wins.
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="${CUBI_REPO:-$(cd "$HERE/../../../.." && pwd)}"
 PORT="${PORT:-4771}"
 LOG="$HERE/logs/stage58-doc-http.log"
 DB="$HERE/stage58-doc-http.sqlite3"

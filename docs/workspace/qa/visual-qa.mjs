@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { tmpdir } from "node:os";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -59,7 +60,7 @@ async function endpointUp() {
 }
 
 const reuse = await endpointUp();
-const profile = `C:/Users/SAAMFF~1/AppData/Local/Temp/qa-chrome-${Date.now()}`;
+const profile = `${tmpdir()}/qa-chrome-${Date.now()}`;
 const chrome = reuse ? null : spawn(CHROME, [
   "--headless=new",
   `--remote-debugging-port=${PORT}`,

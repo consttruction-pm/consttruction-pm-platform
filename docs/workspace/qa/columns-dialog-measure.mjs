@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { tmpdir } from "node:os";
 import fs from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -17,7 +18,7 @@ async function endpointUp() {
 }
 
 const reuse = await endpointUp();
-const profile = `C:/Users/SAAMFF~1/AppData/Local/Temp/cubi-columns-measure-${Date.now()}`;
+const profile = `${tmpdir()}/cubi-columns-measure-${Date.now()}`;
 const chrome = reuse
   ? null
   : spawn(

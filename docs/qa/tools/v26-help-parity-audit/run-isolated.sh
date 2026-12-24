@@ -8,8 +8,12 @@
 # own startManagedRuntime(). No product or test file is modified.
 set -u
 
-REPO="C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo"
-WORK="C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44"
+# Was: REPO and WORK named one Windows host's session-scratch checkout and its parent. REPO is four levels up
+# from this file; WORK only ever held the run's own outputs, so it lands in the host temp unless CUBI_WORK says
+# otherwise.
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="${CUBI_REPO:-$(cd "$HERE/../../../.." && pwd)}"
+WORK="${CUBI_WORK:-/tmp/line3-parity-audit}"
 RUNDIR="$WORK/e2e-isolated"
 SUMMARY="$RUNDIR/summary-isolated.tsv"
 mkdir -p "$RUNDIR/logs" "$RUNDIR/db"
