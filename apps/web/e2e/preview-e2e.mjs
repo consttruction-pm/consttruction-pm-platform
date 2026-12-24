@@ -2140,37 +2140,43 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
   await page.screenshot("identity-enterprise-live-mobile.png");
   await page.cdp.send("Emulation.clearDeviceMetricsOverride");
 
-  // The per-environment rule: an environment stage 2 has not bound keeps stating the
-  // labelled sample set in the same build and the same session.
+  // The per-environment rule: an environment the binding has not reached yet keeps
+  // stating the labelled sample set in the same build and the same session. Reports is
+  // bound now, so this claim moves to the one environment still unbound — the assistant.
   await page.navigate(
-    `${baseUrl}/identity/reports?project=${encodeURIComponent(register[0])}`,
+    `${baseUrl}/identity/ai?project=${encodeURIComponent(register[0])}`,
     "[data-cubi-context]",
-    "identity Reports document",
+    "identity assistant document",
   );
   await page.waitFor(
-    `(() => { const c = window.__CUBI_IDENTITY__; return Boolean(c) && c.environment === "reports"; })()`,
-    "identity Reports environment resolves",
+    `(() => { const c = window.__CUBI_IDENTITY__; return Boolean(c) && c.environment === "assistant"; })()`,
+    "identity assistant environment resolves",
     30000,
   );
-  const reports = await page.evaluate(`(() => {
+  const unbound = await page.evaluate(`(() => {
     const ctx = window.__CUBI_IDENTITY__;
+    const line = document.querySelector("[data-cubi-context]");
     return {
       environment: ctx.environment,
       environmentDataMode: ctx.environmentDataMode,
-      line: document.querySelector("[data-cubi-context]").textContent,
-      mode: document.querySelector("[data-cubi-context]").getAttribute("data-cubi-data-mode"),
+      line: line.textContent,
+      mode: line.getAttribute("data-cubi-data-mode"),
     };
   })()`);
   assert(
-    reports.environmentDataMode === "identity-sample-set" && /sample/i.test(reports.line),
-    "an unbound environment must never claim live data: " + JSON.stringify(reports),
+    unbound.environmentDataMode === "identity-sample-set" && /sample/i.test(unbound.line),
+    "an unbound environment must never claim live data: " + JSON.stringify(unbound),
   );
-  assert(reports.mode === "identity-sample-set", "the printed mode must match the resolver: " + reports.mode);
+  assert(unbound.mode === "identity-sample-set", "the printed mode must match the resolver: " + unbound.mode);
   record("unbound identity environments keep the labelled sample set in the same build", {
-    environment: reports.environment,
-    mode: reports.environmentDataMode,
-    line: reports.line,
+    environment: unbound.environment,
+    mode: unbound.environmentDataMode,
+    line: unbound.line,
   });
+
+  // The bound environments each state their live read in their own leg below; this leg
+  // carries the unbound half of the rule, and identity-source.test.mjs pins that the
+  // browser's BOUND_ENVIRONMENTS list is the same set the workbench cards mark live.
 
   const newExceptions = EXCEPTIONS.slice(exceptionMark);
   const newConsoleErrors = CONSOLE_ERRORS.slice(consoleMark);
@@ -2699,6 +2705,833 @@ async function runIdentityScenarioJourney(page, baseUrl) {
   assert(
     newConsoleErrors.length === 0,
     "the scenario document must log no console error: " +
+      JSON.stringify(newConsoleErrors.map((entry) => entry.text.slice(0, 160))),
+  );
+}
+
+/* Stage 3 binds the identity Reports environment to the earned-value read model, its period
+ * series and the report register. The rule is the one the two legs above carry, with the
+ * addition a printed report needs: every figure must be the string the read model answered.
+ * The cells and the KPI tiles therefore carry the served value, and this leg compares strings
+ * instead of rounding its own way into a number that happens to agree. Nothing here computes
+ * earned value: the leg re-issues the document's own requests and compares what it prints.
+ */
+async function runIdentityReportsJourney(page, baseUrl) {
+  const exceptionMark = EXCEPTIONS.length;
+  const consoleMark = CONSOLE_ERRORS.length;
+
+  // Same session as the Enterprise and Scenario legs: the identity document is one product,
+  // and a bound environment must not need its own sign-in to read the platform.
+  const signedIn = await page.evaluate(
+    `fetch("/api/session", { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then((response) => response.ok)
+      .catch(() => false)`,
+    { awaitPromise: true },
+  );
+  if (!signedIn) {
+    await page.navigate(`${baseUrl}/login`, 'form[action="/preview/login"]', "identity reports sign-in");
+    await page.click('button[name="role"][value="planner"]');
+    await page.waitFor(`location.pathname === "/workbench/"`, "planner lands on the Personal Workbench", 30000);
+    record("identity reports leg signs its own planner session", {});
+  } else {
+    record("identity reports leg reuses the planner session the identity legs opened", {});
+  }
+
+  const register = await page.evaluate(`(async () => {
+    const response = await fetch("/api/projects", { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" });
+    const body = await response.json().catch(() => null);
+    return ((body && body.projects) || []).map((row) => String(row.project_id)).sort();
+  })()`, { awaitPromise: true });
+  assert(register.length > 0, "the planner session must hold a project register for the reports leg: " + JSON.stringify(register));
+  const projectId = register[0];
+
+  /* The language arrives as a query parameter rather than being trusted from the profile: the
+     Scenario leg above ends in its own Persian half, and the shared identity profile keeps that
+     choice in its preference storage. `params.get("lang")` outranks the stored value in
+     `app.js`, so this leg states which locale it is witnessing instead of inheriting one. */
+  await page.navigate(
+    `${baseUrl}/identity/reports?project=${encodeURIComponent(projectId)}&lang=en`,
+    "[data-cubi-context]",
+    "identity Reports document",
+  );
+  /* Count every request from here on, with its body: the leg re-issues the document's own POST
+     bodies below, so the figures it compares are answers to the request the screen actually made. */
+  await page.evaluate(`(() => {
+    if (window.__repCalls) return;
+    window.__repCalls = [];
+    const original = window.fetch;
+    window.fetch = function (input, init) {
+      const url = String(typeof input === "string" ? input : (input && input.url) || "");
+      const method = String((init && init.method) || (typeof input === "object" && input && input.method) || "GET").toUpperCase();
+      const body = init && typeof init.body === "string" ? init.body : null;
+      if (url.indexOf("/api/") !== -1) window.__repCalls.push({ method, url, body });
+      return original.apply(this, arguments);
+    };
+  })()`);
+  // A bound screen is witnessed only once it has answered: the meta block is the section that
+  // prints the resolved project, so it decides when the load is over.
+  const answered = `(() => { const c = window.__CUBI_IDENTITY__;
+    const meta = document.querySelector('#view [data-rep-section="meta"]');
+    return Boolean(c) && c.environment === "reports" && c.projectState === "verified"
+      && c.dataMode === "live-cubi" && meta && !meta.querySelector(".skeleton")
+      && meta.textContent.indexOf(c.projectId) !== -1; })()`;
+  await page.waitFor(answered, "the bound Reports environment answers from the earned-value read model", 90000);
+
+  await page.click('[data-action="rep-refresh"]');
+  await page.waitFor(
+    `window.__repCalls.filter((call) => call.method === "POST").length >= 2`,
+    "the reports screen asks the two earned-value measures",
+    30000,
+  );
+  await page.waitFor(answered, "the refreshed reports document answers again", 90000);
+
+  const calls = await page.evaluate(`window.__repCalls.slice()`);
+  const measures = calls
+    .filter((call) => call.method === "POST")
+    .map((call) => {
+      let request = null;
+      try {
+        request = JSON.parse(call.body || "null");
+      } catch {
+        request = null;
+      }
+      return { url: call.url, request };
+    })
+    .filter((entry) => entry.request && entry.url.indexOf("/p6/earned-value") !== -1);
+  const snapshotCall = measures.find((entry) => /\/p6\/earned-value$/.test(entry.url));
+  const seriesCall = measures.find((entry) => /\/p6\/earned-value\/periods$/.test(entry.url));
+  assert(
+    snapshotCall && seriesCall,
+    "the document must measure through the snapshot read and its period series: " +
+      JSON.stringify(calls.map((call) => [call.method, call.url])),
+  );
+
+  // The platform answers the witness with the document's own request bodies.
+  const direct = await page.evaluate(`(async () => {
+    const get = (path) => fetch(path, { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" })
+      .then(async (response) => ({ status: response.status, body: await response.json().catch(() => null) }));
+    const csrf = () => {
+      for (const part of (document.cookie || "").split(";")) {
+        const pair = part.trim().split("=");
+        if (pair[0] === "cubi_csrf") return pair.slice(1).join("=");
+      }
+      return "";
+    };
+    const post = (path, payload) => fetch(path, {
+      method: "POST", credentials: "same-origin", cache: "no-store",
+      headers: { Accept: "application/json", "Content-Type": "application/json", "X-CSRF-Token": csrf() },
+      body: JSON.stringify(payload),
+    }).then(async (response) => ({ status: response.status, body: await response.json().catch(() => null) }));
+    const base = "/api/projects/" + encodeURIComponent(${JSON.stringify(projectId)});
+    const [session, context, periods, baselines, wbs, catalogue, definitions, expenses, actuals] = await Promise.all([
+      get("/api/session"), get(base + "/workbench/context"), get(base + "/p6/financial-periods"),
+      get(base + "/p6/baselines"), get(base + "/p6/wbs"), get(base + "/reports/catalogue"),
+      get(base + "/reports"), get(base + "/p6/expenses"), get(base + "/p6/activity-period-actuals"),
+    ]);
+    const snapshot = await post(${JSON.stringify(snapshotCall.url)}, ${JSON.stringify(snapshotCall.request)});
+    const series = await post(${JSON.stringify(seriesCall.url)}, ${JSON.stringify(seriesCall.request)});
+    const str = (value) => (value == null ? "" : String(value));
+    const currencies = new Set();
+    for (const row of (expenses.body && expenses.body.expenses) || []) {
+      const code = row && row.expense && row.expense.currency;
+      if (code) currencies.add(String(code).toUpperCase());
+    }
+    for (const row of (actuals.body && actuals.body.activity_period_actuals) || []) {
+      const code = row && row.activity_period_actual && row.activity_period_actual.currency;
+      if (code) currencies.add(String(code).toUpperCase());
+    }
+    const parameters = (catalogue.body && catalogue.body.parameters) || [];
+    const wbsNames = {};
+    let milestoneCount = 0;
+    for (const entry of (wbs.body && wbs.body.wbs_nodes) || []) {
+      const node = entry && entry.wbs;
+      if (node && node.wbs_id) wbsNames[node.wbs_id] = node.name || null;
+      milestoneCount += ((entry && entry.milestones) || []).length;
+    }
+    const project = (context.body && context.body.project) || {};
+    const baselineRow = ((baselines.body && baselines.body.baselines) || [])[0];
+    const earned = (snapshot.body && snapshot.body.earned_value) || null;
+    const totals = (series.body && series.body.totals) || null;
+    return {
+      session_user: (session.body && (session.body.user_id || (session.body.session || {}).user_id)) || null,
+      context_status: context.status,
+      context_error: context.status < 400 ? null : (context.body && context.body.code) || ("HTTP_" + context.status),
+      context_project_id: project.project_id || (context.body && context.body.project_id) || null,
+      platform_data_date: (context.body && context.body.data_date) || null,
+      project_name: project.name || null,
+      project_revision: project.revision == null ? null : String(project.revision),
+      project_status: project.status || null,
+      date_system: project.date_system || null,
+      baseline_id: baselineRow ? (((baselineRow.baseline || {}).baseline_id) || baselineRow.baseline_id || null) : null,
+      periods: ((periods.body && periods.body.financial_periods) || []).map((entry) => {
+        const row = (entry && entry.financial_period) || entry || {};
+        return {
+          period_id: row.period_id || null, name: row.name || row.period_id || null,
+          start_date: row.start_date || null, end_date: row.end_date || null, status: row.status || null,
+        };
+      }),
+      currencies: [...currencies].sort(),
+      wbs_milestones: milestoneCount,
+      wbs_names: wbsNames,
+      catalogue_status: catalogue.status,
+      catalogue_contract: (catalogue.body && catalogue.body.contract_version) || null,
+      formats: (catalogue.body && catalogue.body.export_formats) || [],
+      locales: (catalogue.body && catalogue.body.export_locales) || [],
+      cadences: (catalogue.body && catalogue.body.schedule_cadences) || [],
+      subjects: ((catalogue.body && catalogue.body.subjects) || []).map((subject) => ({
+        subject: subject.subject || null,
+        label: subject.label || subject.subject || null,
+        fields: (subject.fields || []).length,
+        parameters: (((parameters.find((entry) => entry && entry.subject === subject.subject) || {}).parameters) || []).length,
+      })),
+      definitions_status: definitions.status,
+      definitions: ((definitions.body && definitions.body.reports) || []).length,
+      snapshot_status: snapshot.status,
+      snapshot_error: snapshot.status < 400 ? null : (snapshot.body && snapshot.body.code) || ("HTTP_" + snapshot.status),
+      earned: earned ? {
+        earned_value: str(earned.earned_value), actual_cost: str(earned.actual_cost),
+        cost_performance_index: str(earned.cost_performance_index),
+        schedule_performance_index: str(earned.schedule_performance_index),
+        budget_at_completion: str(earned.budget_at_completion),
+      } : null,
+      ev_currency: (snapshot.body && snapshot.body.currency) || null,
+      ev_contract: (snapshot.body && snapshot.body.contract_version) || null,
+      rollups: ((snapshot.body && snapshot.body.wbs_rollups) || []).map((row) => ({
+        wbs_id: row.wbs_id || null,
+        activity_count: row.activity_count == null ? null : Number(row.activity_count),
+        planned_value: str(row.planned_value), earned_value: str(row.earned_value),
+        actual_cost: str(row.actual_cost), budget_at_completion: str(row.budget_at_completion),
+      })),
+      series_status: series.status,
+      series_error: series.status < 400 ? null : (series.body && series.body.code) || ("HTTP_" + series.status),
+      series_contract: (series.body && series.body.contract_version) || null,
+      series_rows: ((series.body && series.body.periods) || []).map((row) => ({
+        period_id: row.period_id || null, name: row.name || null,
+        start_date: row.start_date || null, end_date: row.end_date || null, status: row.status || null,
+        planned_value: str(row.planned_value), period_planned_value: str(row.period_planned_value),
+        period_actual_cost: str(row.period_actual_cost), cumulative_actual_cost: str(row.cumulative_actual_cost),
+      })),
+      series_totals: totals ? {
+        planned_value: str(totals.planned_value), earned_value: str(totals.earned_value),
+        actual_cost: str(totals.actual_cost), budget_at_completion: str(totals.budget_at_completion),
+      } : null,
+      limitations: (series.body && series.body.limitations) || [],
+      period_earned_available: series.body ? Boolean(series.body.period_earned_value_available) : null,
+    };
+  })()`, { awaitPromise: true });
+  assert(
+    direct.context_status >= 200 && direct.context_status < 300,
+    "the workbench context must answer the witness for the reports leg: " + JSON.stringify(direct.context_error),
+  );
+  assert(direct.context_project_id === projectId, "the context must be the carried project: " + direct.context_project_id);
+
+  const painted = await page.evaluate(`(() => {
+    const view = document.querySelector("#view");
+    const all = (selector) => Array.from(view.querySelectorAll(selector));
+    const text = (node) => (node ? node.textContent.replace(/\\s+/g, " ").trim() : null);
+    const cells = (row) => Array.from(row.querySelectorAll("td")).map((td) => ({
+      text: text(td) || "", title: td.getAttribute("title") || "",
+    }));
+    const iso = (value) => (value
+      ? new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" })
+        .format(new Date(value + "T00:00:00Z"))
+      : null);
+    const c = window.__CUBI_IDENTITY__;
+    const line = document.querySelector("[data-cubi-context]");
+    const select = view.querySelector("#rep-period");
+    const exportButton = view.querySelector('[data-action="rep-export"]');
+    return {
+      environment: c.environment,
+      dataMode: c.dataMode,
+      environmentDataMode: c.environmentDataMode,
+      dataCode: c.dataCode,
+      projectState: c.projectState,
+      projectId: c.projectId,
+      line_text: text(line),
+      line_mode: line.getAttribute("data-cubi-data-mode"),
+      heading: text(view.querySelector("h1")),
+      banner: text(view.querySelector(".scn-banner")),
+      meta: all('[data-rep-section="meta"] dl > div').map((pair) => [text(pair.querySelector("dt")), text(pair.querySelector("dd"))]),
+      meta_frame: text(view.querySelector('[data-rep-section="meta"] .state-box')),
+      kpis: all(".report-kpi").map((kpi) => ({
+        label: text(kpi.querySelector(".l")), value: text(kpi.querySelector(".v")), served: kpi.getAttribute("data-served") || "",
+      })),
+      evm_frame: text(view.querySelector('[data-rep-section="evm"] .state-box')),
+      rollups: all('[data-rep-section="rollups"] tbody tr').map(cells),
+      rollups_frame: text(view.querySelector('[data-rep-section="rollups"] .state-box')),
+      series_rows: all('[data-rep-section="series"] tbody tr').map(cells),
+      series_frame: text(view.querySelector('[data-rep-section="series"] .state-box')),
+      milestone_rows: all('[data-rep-section="milestones"] tbody tr').map(cells),
+      milestone_frame: text(view.querySelector('[data-rep-section="milestones"] .state-box')),
+      catalogue_rows: all('[data-rep-section="catalogue"] tbody tr').length,
+      catalogue_text: text(view.querySelector('[data-rep-section="catalogue"]')),
+      definitions_rows: all('[data-rep-section="definitions"] tbody tr').length,
+      definitions_text: text(view.querySelector('[data-rep-section="definitions"]')),
+      definitions_frame: text(view.querySelector('[data-rep-section="definitions"] .state-box')),
+      footnotes: all(".footnotes p").map(text),
+      signoff: text(view.querySelector(".report-signoff")),
+      figures: all(".report-figure").map((figure) => ({
+        kind: figure.getAttribute("data-rep-figure"),
+        legend: figure.querySelectorAll(".legend-item").length,
+        caption: text(figure.querySelector("figcaption")),
+        text: text(figure),
+      })),
+      select_disabled: select ? select.disabled : null,
+      select_value: select ? select.value : null,
+      select_options: select ? Array.from(select.options).map((option) => ({
+        value: option.value, text: (option.textContent || "").replace(/\\s+/g, " ").trim(),
+      })) : [],
+      export_disabled: exportButton ? exportButton.disabled : null,
+      euro_signs: (view.textContent.match(/€/g) || []).length,
+      body_text: view.textContent.replace(/\\s+/g, " "),
+      expected_dates: {
+        platform: iso(${JSON.stringify(direct.platform_data_date || "")}),
+        measure: iso(${JSON.stringify(seriesCall.request.data_date || "")}),
+      },
+      engineering_bundle: performance.getEntriesByType("resource")
+        .map((entry) => entry.name)
+        .filter((name) => /main\\.bundle\\.js|\\/styles\\.css|\\/dist\\//.test(name)),
+      api_reads: performance.getEntriesByType("resource")
+        .map((entry) => entry.name.replace(/^https?:\\/\\/[^/]+/, ""))
+        .filter((name) => name.includes("/api/"))
+        .sort(),
+    };
+  })()`);
+
+  const snapshotRequest = snapshotCall.request;
+  const seriesRequest = seriesCall.request;
+
+  assert(
+    painted.environment === "reports" && painted.projectId === projectId && painted.projectState === "verified",
+    "the deep link must resolve the carried project on the reports environment: " + JSON.stringify(painted),
+  );
+  assert(
+    painted.dataMode === "live-cubi" && painted.environmentDataMode === "live-cubi" && painted.line_mode === "live-cubi",
+    "the bound reports environment must state a live read: " + JSON.stringify(painted),
+  );
+  assert(
+    /live CUBI data/i.test(painted.line_text) && !/sample/i.test(painted.line_text),
+    "a live read is never labelled sample: " + painted.line_text,
+  );
+  assert(painted.dataCode === null, "an answered reports load publishes no block code: " + painted.dataCode);
+  assert(painted.meta_frame === null, "the answered meta block must not be a state frame: " + painted.meta_frame);
+
+  // Reads stay inside the reports family plus the bridge's own session and register reads. The
+  // timeline above carries only `/api/` entries; the document's own stylesheets, fonts and modules
+  // are the subject of the Engineering-bundle assertion below, not of an API allowlist.
+  const readAllowed = [
+    /^\/api\/session$/,
+    /^\/api\/projects$/,
+    /^\/api\/projects\/[^/]+\/workbench\/context$/,
+    /^\/api\/projects\/[^/]+\/p6\/(baselines|financial-periods|wbs|expenses|activity-period-actuals|earned-value|earned-value\/periods)$/,
+    /^\/api\/projects\/[^/]+\/reports(\/catalogue)?$/,
+  ];
+  const outside = painted.api_reads.filter((path) => {
+    const clean = path.split("?")[0];
+    return !readAllowed.some((pattern) => pattern.test(clean));
+  });
+  assert(outside.length === 0, "the bound reports screen may read nothing outside the reports family: " + JSON.stringify(outside));
+  assert(
+    painted.api_reads.length >= 8,
+    "the reports document must have read the platform it prints: " + JSON.stringify(painted.api_reads),
+  );
+  assert(
+    painted.engineering_bundle.length === 0,
+    "the identity document must load no Engineering bundle or stylesheet: " + JSON.stringify(painted.engineering_bundle),
+  );
+  record("identity Reports renders from the earned-value read model", {
+    project: projectId,
+    contract: direct.ev_contract,
+    context_line: painted.line_text,
+    api_reads: painted.api_reads.length,
+  });
+
+  // One request shape for both measures, at a stored period end, in the currency the platform
+  // states — or with no currency at all when the cost records disagree.
+  const shape = (payload) => Object.keys(payload).filter((key) => key !== "contract_version").sort();
+  assert(
+    JSON.stringify(shape(snapshotRequest)) === JSON.stringify(shape(seriesRequest)),
+    "the period series must be measured with the snapshot's own request shape: " +
+      JSON.stringify([snapshotRequest, seriesRequest]),
+  );
+  assert(
+    snapshotRequest.contract_version === "p6-earned-value-read-model.v1"
+      && seriesRequest.contract_version === "p6-earned-value-period-series.v1",
+    "the two measures must name their own read contracts: " +
+      JSON.stringify([snapshotRequest.contract_version, seriesRequest.contract_version]),
+  );
+  assert(snapshotRequest.etc_method === "PF_CPI", "the ETC method must be one the read model accepts: " + snapshotRequest.etc_method);
+  /* The document measures at a stored period end, and falls back to the platform's own data
+     date only when the register stores none. Both answers are witnessed, never assumed. */
+  const measuredPeriod = direct.periods.find((row) => row.end_date === seriesRequest.data_date) || null;
+  if (measuredPeriod) {
+    assert(
+      String(measuredPeriod.status).toUpperCase() === "CLOSED" || !direct.periods.some((row) => String(row.status).toUpperCase() === "CLOSED"),
+      "the default reporting period must be a closed one: " + JSON.stringify(measuredPeriod),
+    );
+    assert(
+      snapshotRequest.data_date === measuredPeriod.end_date && seriesRequest.data_date === measuredPeriod.end_date,
+      "both measures run at the same stored period end: " + JSON.stringify([snapshotRequest.data_date, seriesRequest.data_date]),
+    );
+  } else {
+    assert(
+      seriesRequest.data_date === direct.platform_data_date,
+      "with no stored period the document measures at the platform's own data date: " +
+        JSON.stringify({ data_date: seriesRequest.data_date, stored: direct.periods.map((row) => row.end_date), platform: direct.platform_data_date }),
+    );
+  }
+  if (direct.currencies.length === 1) {
+    assert(
+      snapshotRequest.currency === direct.currencies[0],
+      "a single stored currency must be the one requested: " + JSON.stringify([snapshotRequest.currency, direct.currencies]),
+    );
+  } else {
+    assert(
+      snapshotRequest.currency === undefined,
+      "a disputed currency is never resolved by the screen: " + JSON.stringify([snapshotRequest.currency, direct.currencies]),
+    );
+  }
+  assert(
+    seriesRequest.currency === snapshotRequest.currency,
+    "the series must be measured in the snapshot's currency decision: " + JSON.stringify([seriesRequest.currency, snapshotRequest.currency]),
+  );
+
+  // The metadata block: the project's own identity, the two dates kept apart, the actor named
+  // by the session, and an approval the reads do not state.
+  assert(
+    painted.meta.length === 11,
+    "the bound report states eleven metadata rows: " + JSON.stringify(painted.meta),
+  );
+  const [projectRow, periodRow, dataDateRow, platformDateRow, baselineRow, revisionRow, statusRow, currencyRow, preparedRow, approvedRow, calendarRow] = painted.meta;
+  assert(projectRow[1] === projectId, "the report must name the project it reads: " + JSON.stringify(projectRow));
+  if (measuredPeriod) {
+    assert(
+      periodRow[1].includes(String(measuredPeriod.name || measuredPeriod.period_id)),
+      "the printed period must be the stored row it was measured at: " + JSON.stringify([periodRow, measuredPeriod]),
+    );
+  }
+  assert(
+    painted.expected_dates.measure && dataDateRow[1].includes(painted.expected_dates.measure),
+    "the printed data date must be the date the measure ran at: " +
+      JSON.stringify({ painted: dataDateRow, expected: painted.expected_dates, data_date: seriesRequest.data_date }),
+  );
+  assert(
+    platformDateRow[1] === painted.expected_dates.platform,
+    "the workbench data date must be the platform's own: " +
+      JSON.stringify({ painted: platformDateRow, expected: painted.expected_dates.platform, served: direct.platform_data_date }),
+  );
+  if (measuredPeriod && direct.platform_data_date !== measuredPeriod.end_date) {
+    assert(
+      dataDateRow[1] !== platformDateRow[1],
+      "the two real dates must not collapse into one: " + JSON.stringify([dataDateRow, platformDateRow]),
+    );
+  }
+  if (direct.baseline_id) assert(baselineRow[1] === direct.baseline_id, "the baseline row must be the stored baseline: " + JSON.stringify(baselineRow));
+  if (direct.project_revision) assert(revisionRow[1] === direct.project_revision, "the revision must be the project's own: " + JSON.stringify(revisionRow));
+  if (direct.project_status) assert(statusRow[1] === direct.project_status, "the status must be the platform's: " + JSON.stringify(statusRow));
+  if (direct.ev_currency) assert(currencyRow[1] === direct.ev_currency, "the currency must be the read model's: " + JSON.stringify(currencyRow));
+  if (direct.session_user) assert(preparedRow[1].includes(direct.session_user), "prepared by must be the session actor: " + JSON.stringify(preparedRow));
+  assert(approvedRow[1] && !/Sara|Whitfield/i.test(approvedRow[1]), "an unstated approval is stated as unstated: " + JSON.stringify(approvedRow));
+  if (direct.date_system) assert(calendarRow[1] === direct.date_system, "the calendar must be the project's own: " + JSON.stringify(calendarRow));
+  if (direct.project_name) {
+    assert(painted.body_text.includes(direct.project_name), "the screen must print the project name the platform gave: " + direct.project_name);
+  }
+  if (direct.ev_contract) {
+    assert(painted.body_text.includes(direct.ev_contract), "the contract version shown must be the served one: " + direct.ev_contract);
+  }
+
+  if (!direct.earned) {
+    // A refused measure is a refusal, not a zero: no KPI tile is painted and the code is printed.
+    assert(
+      painted.kpis.length === 0 && painted.evm_frame && painted.evm_frame.includes(String(direct.snapshot_error)),
+      "a refused earned value must show the server's code instead of figures: " +
+        JSON.stringify({ kpis: painted.kpis, frame: painted.evm_frame, code: direct.snapshot_error }),
+    );
+    record("identity Reports states a refused measure with the server's own code", {
+      code: direct.snapshot_error,
+    });
+  } else {
+    const served = [
+      direct.earned.earned_value,
+      direct.earned.actual_cost,
+      direct.earned.cost_performance_index,
+      direct.earned.schedule_performance_index,
+    ];
+    assert(
+      painted.kpis.length === served.length,
+      "the four tiles must be the four members the read model states: " + JSON.stringify(painted.kpis),
+    );
+    painted.kpis.forEach((kpi, index) => {
+      assert(
+        kpi.served === served[index],
+        `the ${kpi.label} tile must carry the served string: ` +
+          JSON.stringify({ painted: kpi, served: served[index] }),
+      );
+    });
+
+    // Rollups: the read model's rows, in its order, named only where the WBS master names them.
+    assert(
+      painted.rollups_frame === null && painted.rollups.length > 0,
+      "an answered rollup table must not be a state frame: " + JSON.stringify(painted.rollups_frame),
+    );
+    const rollupRows = painted.rollups.filter((row) => row.length === 7 && direct.rollups.some((entry) => entry.wbs_id === row[0].text));
+    assert(
+      rollupRows.length === direct.rollups.length,
+      "the rollup table must carry exactly the rollups the read model returned: " +
+        JSON.stringify({ painted: rollupRows.length, served: direct.rollups.length }),
+    );
+    const masterNames = new Set(Object.values(direct.wbs_names).filter(Boolean));
+    let named = 0;
+    for (const servedRow of direct.rollups) {
+      const row = rollupRows.find((candidate) => candidate[0].text === servedRow.wbs_id);
+      assert(row, `the served rollup ${servedRow.wbs_id} must be painted`);
+      assert(
+        JSON.stringify(row.slice(3).map((cell) => cell.title))
+          === JSON.stringify([servedRow.planned_value, servedRow.earned_value, servedRow.actual_cost, servedRow.budget_at_completion]),
+        `the ${servedRow.wbs_id} cells must be the served decimal strings: ` + JSON.stringify({ painted: row.slice(3), served: servedRow }),
+      );
+      const masterName = direct.wbs_names[servedRow.wbs_id] || null;
+      if (masterName) {
+        named += 1;
+        assert(row[1].text === masterName, `the rollup name must come from the WBS master: ${servedRow.wbs_id}`);
+      } else {
+        assert(
+          !masterNames.has(row[1].text),
+          `an unnamed rollup may not borrow another node's name: ${JSON.stringify({ id: servedRow.wbs_id, painted: row[1].text })}`,
+        );
+      }
+      if (servedRow.activity_count != null && servedRow.activity_count < 1000) {
+        assert(
+          row[2].text === String(servedRow.activity_count),
+          `the activity count must be the read model's own: ${JSON.stringify({ painted: row[2].text, served: servedRow.activity_count })}`,
+        );
+      }
+    }
+    if (direct.series_totals) {
+      const totalsRow = painted.rollups.find((row) => row.length === 6);
+      assert(
+        totalsRow && JSON.stringify(totalsRow.slice(2).map((cell) => cell.title))
+          === JSON.stringify([direct.series_totals.planned_value, direct.series_totals.earned_value, direct.series_totals.actual_cost, direct.series_totals.budget_at_completion]),
+        "the read-model totals row must be the series' own totals: " + JSON.stringify({ painted: totalsRow, served: direct.series_totals }),
+      );
+    }
+    record("identity Reports prints the served rollup strings", {
+      rollups: direct.rollups.length,
+      named_by_wbs_master: named,
+      totals_row: Boolean(direct.series_totals),
+    });
+  }
+
+  // The period series: one row per stored period the series read answers, dates as served.
+  if (direct.series_rows.length) {
+    assert(
+      painted.series_frame === null,
+      "an answered period table must not be a state frame: " + JSON.stringify(painted.series_frame),
+    );
+    assert(
+      painted.series_rows.length === direct.series_rows.length,
+      "the period table must carry exactly the served periods: " +
+        JSON.stringify({ painted: painted.series_rows.length, served: direct.series_rows.length }),
+    );
+    for (const servedRow of direct.series_rows) {
+      const label = String(servedRow.name || servedRow.period_id || "");
+      const row = painted.series_rows.find((candidate) => candidate[0].text === label);
+      assert(row, `the served period ${label || "(blank)"} must be painted`);
+      assert(row[1].text === String(servedRow.start_date || "—"), `the ${label} start must be the served date`);
+      assert(row[2].text === String(servedRow.end_date || "—"), `the ${label} finish must be the served date`);
+      assert(row[3].text === String(servedRow.status || "—"), `the ${label} status must be the served status`);
+      assert(
+        JSON.stringify(row.slice(4).map((cell) => cell.title))
+          === JSON.stringify([servedRow.planned_value, servedRow.period_planned_value, servedRow.period_actual_cost, servedRow.cumulative_actual_cost]),
+        `the ${label} columns must be the served decimal strings: ` + JSON.stringify({ painted: row.slice(4), served: servedRow }),
+      );
+    }
+    record("identity Reports prints the served period series", { periods: direct.series_rows.length });
+  } else {
+    assert(
+      painted.series_rows.length === 0 && Boolean(painted.series_frame),
+      "an empty period series must be stated empty, never filled: " + JSON.stringify(painted.series_frame),
+    );
+  }
+
+  // The two figures are drawn from the same served columns, on a declared basis, with no
+  // forecast line while the series states no earned value per period.
+  const curve = painted.figures.find((figure) => figure.kind === "curve");
+  const cost = painted.figures.find((figure) => figure.kind === "cost");
+  assert(curve && cost, "the document keeps its two labelled figures: " + JSON.stringify(painted.figures));
+  assert(curve.legend === 2, "the S-curve draws the two cumulative columns and nothing else: " + JSON.stringify(curve.legend));
+  if (direct.period_earned_available === false) {
+    assert(
+      !/forecast/i.test(curve.text || "") && painted.footnotes.length >= 3,
+      "with no period earned value the figure draws no forecast line and the document states why: " +
+        JSON.stringify({ figure: curve.text, footnotes: painted.footnotes.length }),
+    );
+  }
+  assert(
+    curve.caption.length > 20 && cost.caption.length > 20,
+    "each figure must declare the basis it is drawn on: " + JSON.stringify([curve.caption, cost.caption]),
+  );
+
+  // Milestones and definitions are stated as the reads answered them, empty included.
+  if (direct.wbs_milestones === 0) {
+    assert(
+      painted.milestone_rows.length === 0 && Boolean(painted.milestone_frame),
+      "a register with no milestone entries must show an empty milestone table: " +
+        JSON.stringify({ rows: painted.milestone_rows.length, frame: painted.milestone_frame }),
+    );
+  } else {
+    assert(
+      painted.milestone_rows.length === direct.wbs_milestones,
+      "the milestone table must carry the WBS read's own entries: " +
+        JSON.stringify({ painted: painted.milestone_rows.length, served: direct.wbs_milestones }),
+    );
+  }
+  if (direct.catalogue_contract) {
+    assert(painted.catalogue_text.includes(direct.catalogue_contract), "the catalogue card must state its contract: " + direct.catalogue_contract);
+  }
+  for (const format of direct.formats) {
+    assert(painted.catalogue_text.includes(format), `the served export format ${format} must be painted`);
+  }
+  assert(
+    painted.catalogue_rows === direct.subjects.length,
+    "the catalogue must list exactly the served subjects: " + JSON.stringify({ painted: painted.catalogue_rows, served: direct.subjects.length }),
+  );
+  if (direct.definitions === 0) {
+    assert(
+      painted.definitions_rows === 0 && Boolean(painted.definitions_frame),
+      "a register with no definitions must be stated empty: " + JSON.stringify(painted.definitions_frame),
+    );
+    assert(
+      painted.export_disabled === true,
+      "with no report definition the export control must be closed",
+    );
+  } else {
+    assert(painted.export_disabled === false, "a definition the register states must open the export control");
+  }
+
+  // No prototype copy survives: the deleted document's figures, names and currency are absent.
+  assert(painted.euro_signs === 0, "the bound report may print no currency the reads do not state: € x" + painted.euro_signs);
+  for (const invented of [
+    "Sara Ahmadi", "D. Whitfield", "R03", "PM-100", "ME-500", "October 2026",
+    "Guideway foundations complete", "SC-03", "7.58", "7.72", "+5 wd",
+    "PRJ-2401", "PRJ-2388", "PRJ-2412", "PRJ-2395",
+  ]) {
+    assert(
+      !painted.body_text.includes(invented),
+      `no prototype report literal may survive the binding (${invented}): ${painted.body_text.slice(0, 200)}`,
+    );
+  }
+  assert(!/synthetic|demo data/i.test(painted.body_text), "a bound document never describes itself as demo data: " + painted.body_text.slice(0, 200));
+
+  // Limitations are the read model's own clauses, printed as it served them.
+  const footnoteText = painted.footnotes.join(" ");
+  for (const code of direct.limitations) {
+    assert(footnoteText.includes(String(code)), `the served limitation ${code} must be printed: ${footnoteText.slice(0, 240)}`);
+  }
+  for (const code of [direct.snapshot_error, direct.series_error, direct.context_error].filter(Boolean)) {
+    assert(painted.body_text.includes(String(code)), `a refusal must print the server's code (${code})`);
+  }
+
+  // A closed control stays closed: a disabled button dispatches no click, so the counter proves
+  // the absence of a request rather than the absence of styling.
+  const exportClick = await page.evaluate(`(() => {
+    const mark = window.__repCalls.length;
+    const button = document.querySelector('[data-action="rep-export"]');
+    if (!button) return { present: false };
+    button.click();
+    return { present: true, disabled: button.disabled, calls: window.__repCalls.slice(mark) };
+  })()`);
+  assert(exportClick.present, "the export control must exist on the report toolbar: " + JSON.stringify(exportClick));
+  assert(
+    exportClick.disabled === (direct.definitions === 0),
+    "the export control must follow the register's own definitions: " +
+      JSON.stringify({ disabled: exportClick.disabled, definitions: direct.definitions }),
+  );
+  assert(
+    exportClick.calls.length === 0,
+    "an export the register cannot serve may not reach the server: " + JSON.stringify(exportClick.calls),
+  );
+  record("identity Reports keeps a closed export from issuing any request", {
+    disabled: exportClick.disabled,
+    definitions: direct.definitions,
+  });
+
+  // Choosing another stored period is a new measurement, not a filter of the old one.
+  const optionsForStored = direct.periods.filter((row) => row.period_id);
+  if (direct.periods.length) {
+    assert(
+      painted.select_options.length === direct.periods.length && painted.select_disabled === false,
+      "the period control may offer only the periods the platform stores: " +
+        JSON.stringify({ painted: painted.select_options.map((option) => option.value), served: direct.periods.map((row) => row.period_id), disabled: painted.select_disabled }),
+    );
+    for (const row of optionsForStored) {
+      const option = painted.select_options.find((candidate) => candidate.value === row.period_id);
+      assert(
+        option && option.text.includes(String(row.end_date || "")) && option.text.includes(String(row.status || "")),
+        `the ${row.period_id} option must state the stored dates and status: ` + JSON.stringify(option),
+      );
+    }
+  } else {
+    assert(
+      painted.select_disabled === true,
+      "with no stored period the control must be closed rather than guess: " + JSON.stringify(painted.select_options),
+    );
+  }
+  if (measuredPeriod && optionsForStored.length) {
+    assert(
+      painted.select_value === measuredPeriod.period_id,
+      "the selected option must be the period that was measured: " +
+        JSON.stringify({ painted: painted.select_value, measured: measuredPeriod.period_id }),
+    );
+  }
+  const other = measuredPeriod
+    ? optionsForStored.find((row) => row.period_id !== measuredPeriod.period_id && row.end_date !== measuredPeriod.end_date)
+    : null;
+  if (other) {
+    const reMark = await page.evaluate(`window.__repCalls.length`);
+    await page.setSelect("#rep-period", other.period_id);
+    await page.waitFor(
+      `window.__repCalls.slice(${reMark}).filter((call) => call.method === "POST").length >= 2`,
+      "choosing another period re-measures both earned-value reads",
+      30000,
+    );
+    await page.waitFor(answered, "the re-measured reports document answers", 90000);
+    const reMeasured = await page.evaluate(`window.__repCalls.slice(${reMark})`);
+    const bodies = reMeasured
+      .filter((call) => call.method === "POST")
+      .map((call) => {
+        try {
+          return JSON.parse(call.body || "null");
+        } catch {
+          return null;
+        }
+      })
+      .filter(Boolean);
+    assert(
+      bodies.length >= 2 && bodies.every((body) => body.data_date === other.end_date),
+      "the re-measure must run at the period that was chosen: " + JSON.stringify(bodies.map((body) => body.data_date)),
+    );
+    const afterSelect = await page.evaluate(`(() => {
+      const view = document.querySelector("#view");
+      const pair = Array.from(view.querySelectorAll('[data-rep-section="meta"] dl > div')).map((node) => [
+        node.querySelector("dt").textContent.replace(/\\s+/g, " ").trim(),
+        node.querySelector("dd").textContent.replace(/\\s+/g, " ").trim(),
+      ]);
+      return {
+        period: pair[1] ? pair[1][1] : null,
+        writes: window.__repCalls.filter((call) => ["PUT", "PATCH", "DELETE"].includes(call.method)).length,
+      };
+    })()`);
+    assert(
+      afterSelect.period && afterSelect.period.includes(String(other.name || other.period_id)),
+      "the document must restate the period it now reports: " + JSON.stringify(afterSelect),
+    );
+    assert(afterSelect.writes === 0, "reading another period must write nothing: " + JSON.stringify(afterSelect));
+    record("identity Reports re-measures at a stored period", {
+      period: other.period_id,
+      data_date: other.end_date,
+      posts: bodies.length,
+    });
+  } else {
+    record("identity Reports measures one stored period on this register", {
+      periods: direct.periods.length,
+      stored_period: measuredPeriod ? measuredPeriod.period_id : null,
+      data_date: seriesRequest.data_date || null,
+    });
+  }
+
+  // The document writes nothing at all, whatever the visitor did to reach this point.
+  const writes = calls.filter((call) => ["PUT", "PATCH", "DELETE"].includes(call.method));
+  assert(writes.length === 0, "the bound reports screen is read-only: " + JSON.stringify(writes));
+  const strayPosts = calls.filter((call) => call.method === "POST" && !/\/p6\/earned-value(\/periods)?$/.test(call.url));
+  assert(strayPosts.length === 0, "only the two measures may be POSTed: " + JSON.stringify(strayPosts));
+
+  const allCalls = await page.evaluate(`window.__repCalls.slice()`);
+  const nonReads = allCalls.filter((call) => call.method !== "GET" && !/\/p6\/earned-value(\/periods)?$/.test(call.url));
+  assert(nonReads.length === 0, "every request outside the two measures must be a read: " + JSON.stringify(nonReads));
+  record("identity Reports reads only and re-measures on request", {
+    reads: allCalls.filter((call) => call.method === "GET").length,
+    measures: allCalls.filter((call) => call.method === "POST").length,
+  });
+
+  await page.screenshot("identity-reports-live-en.png");
+
+  // Persian: the UI copy translates, the platform's own strings do not.
+  await page.navigate(
+    `${baseUrl}/identity/reports?project=${encodeURIComponent(projectId)}&lang=fa`,
+    "[data-cubi-context]",
+    "identity Reports in Persian",
+  );
+  await page.waitFor(
+    `document.documentElement.dir === "rtl" && (${answered})`,
+    "Persian RTL identity Reports renders its bound sections",
+    90000,
+  );
+  const persian = await page.evaluate(`(() => {
+    const view = document.querySelector("#view");
+    return {
+      dir: document.documentElement.dir,
+      lang: document.documentElement.lang,
+      heading: (view.querySelector("h1") || {}).textContent ? view.querySelector("h1").textContent.replace(/\\s+/g, " ").trim() : "",
+      text: view.textContent.replace(/\\s+/g, " "),
+      mode: window.__CUBI_IDENTITY__.environmentDataMode,
+      project: window.__CUBI_IDENTITY__.projectId,
+    };
+  })()`);
+  assert(persian.dir === "rtl" && persian.lang === "fa", "the identity document must honour the locale: " + JSON.stringify(persian));
+  assert(
+    persian.mode === "live-cubi" && persian.project === projectId,
+    "the Persian leg must read the same live project: " + JSON.stringify(persian),
+  );
+  assert(
+    persian.heading && persian.heading !== painted.heading,
+    "Persian must translate the UI copy, not mirror English: " +
+      JSON.stringify({ persian: persian.heading, english: painted.heading }),
+  );
+  for (const served of [direct.ev_contract, ...direct.limitations].filter(Boolean)) {
+    assert(persian.text.includes(String(served)), `a server string must survive untranslated in Persian: ${served}`);
+  }
+  if (direct.ev_currency) assert(persian.text.includes(direct.ev_currency), "the served currency code is not translated: " + direct.ev_currency);
+  if (direct.project_name) assert(persian.text.includes(direct.project_name), "the Persian view keeps the platform's own project name");
+  record("identity Reports is real RTL Persian over the same served strings", {
+    heading: persian.heading,
+    kept: [direct.ev_contract, ...direct.limitations].filter(Boolean).length,
+  });
+
+  // Responsive: the printed document must fit a phone viewport without sideways overflow.
+  await page.cdp.send("Emulation.setDeviceMetricsOverride", {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+  await page.waitFor(
+    `document.documentElement.scrollWidth <= window.innerWidth + 1`,
+    "identity Reports fits a 390px viewport",
+    20000,
+  );
+  const phone = await page.evaluate(
+    `({ scroll_width: document.documentElement.scrollWidth, inner_width: window.innerWidth,
+       sections: document.querySelectorAll("#view [data-rep-section]").length })`,
+  );
+  assert(
+    phone.sections === 7,
+    "all seven report sections must exist on a phone viewport: " + JSON.stringify(phone),
+  );
+  record("identity Reports is responsive at 390px", phone);
+  await page.screenshot("identity-reports-live-mobile.png");
+  await page.cdp.send("Emulation.clearDeviceMetricsOverride");
+
+  const newExceptions = EXCEPTIONS.slice(exceptionMark);
+  const newConsoleErrors = CONSOLE_ERRORS.slice(consoleMark);
+  assert(
+    newExceptions.length === 0,
+    "the reports document must throw no page exception: " +
+      JSON.stringify(newExceptions.map((entry) => entry.text.slice(0, 160))),
+  );
+  assert(
+    newConsoleErrors.length === 0,
+    "the reports document must log no console error: " +
       JSON.stringify(newConsoleErrors.map((entry) => entry.text.slice(0, 160))),
   );
 }
@@ -4388,6 +5221,9 @@ async function main() {
       // The scenario leg runs in the same profile on purpose: it must not need a fresh
       // session, and the project register it compares against is the one this session holds.
       await runIdentityScenarioJourney(identityPage, baseUrl);
+      // Stage 3 adds Reports to the same profile for the same reason: the bound document is
+      // witnessed against the register and session this profile already has.
+      await runIdentityReportsJourney(identityPage, baseUrl);
     } finally {
       if (identityPage) identityPage.cdp.close();
       await identityChrome.stop();
@@ -10192,6 +11028,7 @@ export {
   runAiWorkbenchJourney,
   runIdentityEnterpriseJourney,
   runIdentityScenarioJourney,
+  runIdentityReportsJourney,
   waitForHttp,
   startManagedRuntime,
   gitHead,

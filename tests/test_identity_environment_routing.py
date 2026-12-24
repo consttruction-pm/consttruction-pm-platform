@@ -413,7 +413,9 @@ def test_mounted_identity_files_match_the_reviewed_design_deliverable() -> None:
     assert '"live-cubi"' in resolver
     for address in ("/api/session", "/api/projects", "p6/earned-value", "/api/enterprise/"):
         assert address in resolver, address
-    assert 'BOUND_ENVIRONMENTS = ["enterprise", "scenario"]' in " ".join(resolver.split())
+    # Stage 3 lands the third environment, so the pin carries the whole bound list rather
+    # than a count: an environment leaves the sample set only when its own leg is written.
+    assert 'BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports"]' in " ".join(resolver.split())
     assert "/styles.css" not in resolver
     assert "main.bundle.js" not in resolver
 
@@ -485,7 +487,7 @@ def test_served_witness_reads_the_scenario_sections_it_claims() -> None:
         assert f'data-scn-section="{section}"' in screen, section
     assert screen.count("data-scn-section=") == len(sections), screen.count("data-scn-section=")
     journey = witness.split("async function runIdentityScenarioJourney", 1)[1].split(
-        "async function waitForHttp", 1
+        "async function runIdentityReportsJourney", 1
     )[0]
     # The journey exists, runs on the served runtime, and re-reads the gating route.
     assert "await runIdentityScenarioJourney(identityPage, baseUrl);" in witness
@@ -494,6 +496,115 @@ def test_served_witness_reads_the_scenario_sections_it_claims() -> None:
     # A closed control is proven closed by the absence of a request, not by its styling.
     assert "window.fetch = function" in journey
     assert 'method !== "GET"' in journey
+
+
+def test_reports_screen_reads_the_earned_value_model_and_prints_only_served_values() -> None:
+    """The bound Reports document is limited to the reads the platform answers, and every
+    printed figure is the string a read sent rather than a number the browser arrived at.
+
+    Measured on the composed runtime: the project's own ``p6/baselines`` and
+    ``p6/financial-periods`` rows state what a measure is taken against, the two earned-value
+    routes take one request shape each, ``p6/wbs`` is the only thing that names a rollup, and
+    ``GET …/reports`` answers ``reports: []``, so an export has nothing to run.
+    """
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(
+        encoding="utf-8"
+    )
+    whole_screen = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-other.js").read_text(
+        encoding="utf-8"
+    )
+    # Only the Reports block is under test; the sample copy the comment above it names is the
+    # history of what was deleted, and the AI block is still an unbound environment.
+    screen = whole_screen.split("============================== Reports", 1)[1].split(
+        "============================== AI Assistant", 1
+    )[0]
+    printed = re.sub(r"/\*.*?\*/", "", screen, flags=re.S)
+    app = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "app.js").read_text(
+        encoding="utf-8"
+    )
+    for address in (
+        "p6/financial-periods",
+        "p6/earned-value",
+        "p6/earned-value/periods",
+        "p6/activity-period-actuals",
+        "p6/expenses",
+        "reports/catalogue",
+        "workbench/context",
+    ):
+        assert address in resolver, address
+    flat = " ".join(resolver.split())
+    # One request shape serves both measures, so the series cannot drift from the snapshot.
+    assert "{ ...request, contract_version: EVM_PERIOD_CONTRACT }" in flat
+    # A currency is sent only where the project's own cost records agree on one.
+    assert "currencies.length === 1" in flat
+    # The export is a definition run, and with no definition the resolver refuses before it asks.
+    assert "NO_REPORT_DEFINITION" in flat
+    assert "period_earned_value_available" in resolver
+    # The exact server answer stays addressable on the painted document: the KPI tile carries it.
+    assert 'data-served="${esc(value)}"' in screen
+    # The prototype's authored report is gone, not re-labelled. Its currency sign and its
+    # headline figures are the ones the witness also refuses to see painted.
+    for invented in (
+        "Sara Ahmadi",
+        "D. Whitfield",
+        "PM-100",
+        "ME-500",
+        "October 2026",
+        "Guideway",
+        "PRJ-2401",
+        "SC-03",
+        "7.58",
+        "€",
+    ):
+        assert invented not in printed, invented
+    assert "renderCharts" not in printed
+    assert ".slice(0, 1)" not in printed
+    # Every control the document offers is routed to a platform call.
+    for action in ("rep-refresh", "rep-export", "rep-print", "rep-period"):
+        assert f'data-action="{action}"' in screen, action
+    for case in ("rep-refresh", "rep-export", "rep-print"):
+        assert f'case "{case}"' in app, case
+    assert 'el.matches(\'[data-action="rep-period"]\')' in app
+
+
+def test_served_witness_reads_the_reports_sections_it_claims() -> None:
+    """The Reports browser leg is pinned to the section keys the resolver builds, and to the
+    string comparison that keeps it from rounding its own way into a passing figure.
+    """
+    screen = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "screens-other.js").read_text(
+        encoding="utf-8"
+    )
+    resolver = (ROOT / "apps" / "web" / "identity" / "assets" / "js" / "source.js").read_text(
+        encoding="utf-8"
+    )
+    witness = (ROOT / "apps" / "web" / "e2e" / "preview-e2e.mjs").read_text(encoding="utf-8")
+    keys = re.findall(r'REPORT_SECTION_KEYS = \[([^\]]*)\]', " ".join(resolver.split()))[0]
+    sections = [key.strip().strip('"') for key in keys.split(",") if key.strip()]
+    assert len(sections) == 7 and "meta" in sections and "definitions" in sections, sections
+    for section in sections:
+        assert f'data-rep-section="{section}"' in screen, section
+    assert screen.count("data-rep-section=") == len(sections), screen.count("data-rep-section=")
+    journey = witness.split("async function runIdentityReportsJourney", 1)[1].split(
+        "async function startManagedRuntime", 1
+    )[0]
+    assert "await runIdentityReportsJourney(identityPage, baseUrl);" in witness
+    for address in (
+        "/p6/financial-periods",
+        "/p6/earned-value",
+        "/reports/catalogue",
+        "/workbench/context",
+        "/p6/activity-period-actuals",
+    ):
+        assert address in journey, address
+    # The leg asks the same routes the document asked, and it asks them with the document's
+    # own bodies: nothing here is answered by a fixture.
+    assert "window.__repCalls" in journey
+    assert 'call.method === "POST"' in journey
+    # Comparison is on served strings, so a rounded figure cannot pass as the read's answer.
+    assert "data-served" in journey
+    assert ".title" in journey
+    # A written request would change the project the register is read from.
+    assert 'method === "PUT"' in journey or '"PUT"' in journey
 
 
 def test_no_existing_document_references_the_identity_family() -> None:
