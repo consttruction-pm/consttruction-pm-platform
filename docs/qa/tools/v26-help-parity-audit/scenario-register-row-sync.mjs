@@ -276,6 +276,12 @@ const HARNESS_NAMED = [
   // downloaded artifact: the local served runs were rehearsals, and a row scored from one would be the typed
   // VERIFIED CB-65b refused to leave in the register.
   "edit-replace-v26",
+  // ADM-004o (line 1): the same dialog's user tier - the E-mail, Assistance and Application Startup tabs -
+  // plus the two create wizards and the Welcome dialog this unit put on them. It boots through
+  // `witness-boot.mjs`, writes its report to the harness's own stem, and stamps the verdict, so the row below
+  // is scoreable; under the WS-009/WS-010 rule the row was created empty in this same unit, and this sync is
+  // the only thing that may write a status into it.
+  "adm004o-user-prefs-email-wizard-startup-v26",
 ];
 
 // HS-020 - the list above is an annotation log, not the universe of harnesses this register can be scored from.
