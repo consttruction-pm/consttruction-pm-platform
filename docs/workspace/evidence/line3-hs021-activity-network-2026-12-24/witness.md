@@ -122,9 +122,16 @@ node docs/qa/tools/v26-help-parity-audit/register-run-claims.mjs --check
 CI=true py -3.11 -X utf8 -m pytest tests/test_activity_network_booking.py \
     tests/test_register_evidence_citations.py tests/test_register_run_claim_gate.py -q
   18 passed in 230.36s
-CI=true py -3 -X utf8 -m pytest <the six register suites> -q
-  SEE BELOW
+CI=true py -3 -X utf8 -m pytest tests/test_activity_network_booking.py tests/test_activity_relationships_booking.py \
+    tests/test_register_evidence_citations.py tests/test_register_run_claim_gate.py \
+    tests/test_e2e_harness_register_census.py tests/test_matrix_row_shape.py -q
+  67 passed in 544.07s
 ```
+
+That last line is the merged tree (`origin/main` = HS-020's landing, HS-019's matrix derivation and #2811 folded in).
+On the un-merged base the same six suites read `7 failed, 60 passed`, all seven in `test_e2e_harness_register_census.py`
+and `test_matrix_row_shape.py`, because this park was cut from `58b0d9ce2` — HS-019's pre-merge main — and those two
+files judge the register and matrix as HS-019 landed them. The merge, not an edit, is what cleared them.
 
 `APPLIED 1 rows … (no byte change)` is the sentence that matters here: the instrument re-scored the row from the
 committed artifact and produced exactly what the tree carries, so the numbers in this witness are the artifact's, not
