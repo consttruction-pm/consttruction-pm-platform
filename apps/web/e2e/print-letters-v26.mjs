@@ -566,14 +566,28 @@ async function clickDialogButton(page, attribute) {
   assert(clicked === "clicked", `${attribute}: ${clicked}`);
 }
 
-/** After OK the app re-renders and reopens the freshly built dialog, so wait for the reopened one. */
+/**
+ * After Default the app re-renders and reopens the freshly built dialog - the shell's reset passes
+ * `keepOpen: true` for page-setup (workspace-desktop-shell.ts:3954) - so wait for that reopened dialog.
+ * OK is not this path: `keepOpen` is false for OK (workspace-desktop-shell.ts:4428), and Help p.111 names
+ * Apply as the button that "see[s] your selections without closing this dialog box".
+ */
 async function waitReopened(page, timeoutMs = 12000) {
   for (let waited = 0; waited < timeoutMs; waited += 250) {
     const state = await dialogState(page);
     if (state.open) return state;
     await sleep(250);
   }
-  assert(false, `the Page Setup dialog did not reopen ${Math.round(timeoutMs / 1000)}s after OK`);
+  assert(false, `the Page Setup dialog did not reopen ${Math.round(timeoutMs / 1000)}s after the button`);
+}
+
+/** The other half of the same contract: OK closes. Spinning here instead of assuming it proves the close. */
+async function waitClosed(page, timeoutMs = 12000) {
+  for (let waited = 0; waited < timeoutMs; waited += 250) {
+    if (!(await dialogState(page)).open) return true;
+    await sleep(250);
+  }
+  return !(await dialogState(page)).open;
 }
 
 /** The project register as the product renders it, or the launcher cards it falls back to. */
@@ -898,7 +912,7 @@ async function main() {
       };
     });
 
-    await scenario("S4", "OK stores the paper and rewrites the @page rule the print pass reads", async () => {
+    await scenario("S4", "OK stores the paper and rewrites the @page rule, closes the dialog, and the chord reads the same paper back", async () => {
       await setPaperField(page, "pageSetupSize", "Legal");
       await setPaperField(page, "pageSetupOrientation", "portrait");
       await setPaperField(page, "pageSetupMarginTop", "20");
@@ -908,11 +922,13 @@ async function main() {
       const paperBefore = await paperState(page);
       const writesBefore = countWrites();
       await clickDialogButton(page, "data-dialog-ok");
-      const state = await waitReopened(page);
+      // The other stale reading this row was hiding behind S3. OK is apply-and-close here: Help p.111 reserves the
+      // keep-open behaviour for Apply ("Apply: Click to see your selections without closing this dialog box"), the
+      // shell sets keepOpen from the submitter (workspace-desktop-shell.ts:4428), and the host reopens the dialog
+      // only on that path (main.ts:6367 - "reopening here undid OK ... which is why OK looked ineffective"). This
+      // scenario waited for a reopened dialog because it was written against the product before that fix landed.
+      assert(await waitClosed(page), "OK left the Page Setup dialog open; Apply is the button that keeps it open");
       const paperAfter = await paperState(page);
-      assert(state.size === "Legal", `the reopened dialog shows size ${JSON.stringify(state.size)}`);
-      assert(state.orientation === "portrait", `the reopened dialog shows orientation ${JSON.stringify(state.orientation)}`);
-      assert(state.margins.map((margin) => margin.value).join("/") === "20/15/20/15", `the reopened margins are ${JSON.stringify(state.margins)}`);
       assert(paperAfter.keys.length >= 1, "OK wrote no page-setup record to storage");
       const stored = JSON.parse(paperAfter.keys[0].raw);
       assert(stored.size === "Legal" && stored.orientation === "portrait", `stored paper is ${paperAfter.keys[0].raw}`);
@@ -924,12 +940,20 @@ async function main() {
       const writesAfter = countWrites();
       assert(writesAfter === writesBefore, `OK issued ${writesAfter - writesBefore} API write(s); page setup is browser-local`);
       storedKeyAtOk = paperAfter.keys[0].key;
+      // The stored paper is read back the way Help returns to it - through the menu row - rather than through a
+      // dialog the product has already closed.
+      await openByChord(page, "u");
+      const state = await waitDialogOpen(page, "Page Setup dialog raised by Alt-F, U after OK");
+      assert(state.size === "Legal", `the reopened dialog shows size ${JSON.stringify(state.size)}`);
+      assert(state.orientation === "portrait", `the reopened dialog shows orientation ${JSON.stringify(state.orientation)}`);
+      assert(state.margins.map((margin) => margin.value).join("/") === "20/15/20/15", `the reopened margins are ${JSON.stringify(state.margins)}`);
       await capture(page, "s4-ok-writes-page-rule");
       return {
         key: paperAfter.keys[0].key,
         stored: paperAfter.keys[0].raw,
         cssBefore: paperBefore.css,
         cssAfter: paperAfter.css,
+        closedAfterOk: true,
         reopened: { size: state.size, orientation: state.orientation, margins: state.margins.map((m) => m.value).join("/") },
         apiWrites: [writesBefore, writesAfter],
         note: state.note,

@@ -94,6 +94,26 @@ def test_the_literals_s3_quotes_are_the_ones_the_product_ships() -> None:
     assert f'{"|".join(scaling)}' in body, f"S3 does not demand the shipped scaling modes {scaling}"
 
 
+def test_s4_reads_ok_as_apply_and_close() -> None:
+    """The second stale reading, which S3's refusal had hidden for thirteen days.
+
+    `waitReopened` after OK was written against the product before main.ts:6367 stopped reopening the dialog on a
+    non-keepOpen submit ("reopening here undid OK ... which is why OK looked ineffective"). Help p.111 gives the
+    keep-open behaviour to Apply - "Click to see your selections without closing this dialog box" - so OK closing is
+    the shipped, Help-shaped contract, and the read-back belongs behind the menu row that raises the dialog again.
+    Default is the exception the shell still reopens (workspace-desktop-shell.ts:3954 passes keepOpen), so S7's
+    `waitReopened` stays and this test refuses only the OK path.
+    """
+    source = HARNESS.read_text(encoding="utf-8")
+    s4 = source[source.index('await scenario("S4"') : source.index('await scenario("S5"')]
+    assert "waitClosed(page)" in s4, "S4 must prove OK closes the dialog rather than assume it stays open"
+    assert "waitReopened" not in s4, "S4 waits for a dialog the product has already closed"
+    assert 'await openByChord(page, "u")' in s4, "S4 must read the stored paper back through Help's own path"
+    assert "closedAfterOk" in s4, "the artifact has to carry the close, not only the comment"
+    s7 = source[source.index('await scenario("S7"') : source.index('await scenario("S8"')]
+    assert "waitReopened(page)" in s7, "Default keeps its reopen (workspace-desktop-shell.ts:3954); S7 must not lose it"
+
+
 def test_every_tab_is_pressed_not_only_present() -> None:
     """A tab row that switches nothing is the CB-37 class of defect, so S3 clicks each tab and reads the panel back."""
     body = s3_body()
