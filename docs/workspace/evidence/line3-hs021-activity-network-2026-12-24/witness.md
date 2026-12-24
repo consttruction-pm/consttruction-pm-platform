@@ -60,8 +60,9 @@ The tally columns are a separate, wider problem. The convention the booking inst
 | …of which the cell contradicts the row's own `passed`/`failed` columns | **20** |
 | rows carrying prose in that cell instead of a tally | 3 (`activity-shortcuts-v26`, `dialog-open-state-v26`, `monitor-thresholds-v26`) |
 
-All 20 contradictions are VERIFIED rows whose cell claims a failed scenario while `failed` says 0 — the same
-`4+1-5` shape this row had. They are not all wrong: most are legacy batch/isolated readings typed before the
+19 of the 20 contradictions are VERIFIED rows whose cell claims a failed scenario while `failed` says 0 — the same
+`4+1-5` shape this row had; the twentieth is PARTIAL (`workspace-responsive-v26`, `0+1-1` against columns `1 / 0`),
+which HS-022 books in the unit after this one. They are not all wrong: most are legacy batch/isolated readings typed before the
 instrument wrote the cell. They are unresolvable in the same way this row was, and any row re-scored by the sync gets
 the artifact's numbers instead, which is what happened here and to HS-020's row. This unit fixes one of the 20 by
 witnessing it, and does not rewrite the other 19 from prose.
@@ -153,3 +154,18 @@ The 19 remaining tally contradictions, the 3 prose-shaped cells, and the fact th
 carry a committed artifact are recorded here as measurements. The gate still returns as soon as a run is green
 (`judgeRow` → `harvest: "not-applicable"`), so no drift check runs for any of those 90 rows; extending it means
 staging witnesses first, which is its own unit.
+
+## The carry that was not a merge
+
+This branch first brought `origin/main` in with a commit that had **one** parent: the conflicted files were resolved to
+main's content and committed, so the tree was right and the ancestry was not. `git merge-base --is-ancestor
+64e010d9e HEAD` answered NO and GitHub reported the pull request `CONFLICTING`, because git had no common history to
+diff the other side against. Caught by reading `mergeable` rather than by re-running a suite, and fixed with a real
+`git merge origin/main` (`a3b25caa0`, CB-67b's #2813 on top of HS-020's landing): the register conflict was resolved by
+taking main's file and letting `--apply` re-book this row onto it, and both pins were regenerated from the merged tree
+rather than hand-merged. The booked row came out byte-identical, which is the point of booking from an instrument.
+
+The merge is `cabdf5897`, and `git rev-list --parents -n1 HEAD` names both parents (`b4977131f`, `a3b25caa0`).
+`git merge-base --is-ancestor origin/main HEAD` now answers YES. On the merged tree the booking replays as
+`APPLIED 1 rows … (no byte change)` and `register-run-claims.mjs --check` exits 0 with `14 claims, 0 rows refusing`,
+`24 resolve as written, 1 cite a directory, 23 phrase-only against a baseline of 23`.
