@@ -395,6 +395,7 @@ async function helpFieldAudit(page) {
     const noteText = [...dialog.querySelectorAll(".cp-dialog-note")].map(flat).filter(Boolean).join(" || ");
     const words = (re) => (haystack.match(re) || []).length;
     const noteWords = (re) => (noteText.toLowerCase().match(re) || []).length;
+    const attrs = (selector, name) => [...dialog.querySelectorAll(selector)].map((el) => el.getAttribute(name)).filter(Boolean);
     return {
       controlNames: named,
       controlCount: controls.length,
@@ -407,6 +408,16 @@ async function helpFieldAudit(page) {
       optionsControls: words(/options/),
       printerControls: words(/printer|paper source|propert/),
       tabs: controls.filter((el) => el.matches("[data-desktop-tab], [role=tab]")).map(flat).filter(Boolean),
+      // The structural reading, for the assertions CB-42's harness-side half replaces the word counts with: the tab
+      // buttons and the panels they switch between, the three scaling modes with their number fields, the header and
+      // footer band fields, and the Options tab's own controls. Names, not mentions.
+      tabButtons: attrs("[data-page-setup-tab]", "data-page-setup-tab"),
+      panels: attrs("[data-page-setup-panel]", "data-page-setup-panel"),
+      scalingModes: [...dialog.querySelectorAll('input[name="pageSetupScalingMode"]')].map((el) => el.value),
+      scalingFields: named.filter((n) => /^pageSetup(Scaling|Fit)/.test(n)),
+      headerFields: named.filter((n) => /^pageSetupHeader/.test(n)),
+      footerFields: named.filter((n) => /^pageSetupFooter/.test(n)),
+      optionFields: named.filter((n) => /^pageSetup(Print|Timescale|Break)/.test(n)),
       legends: controls.filter((el) => el.tagName === "LEGEND").map(flat).filter(Boolean),
       noteText,
       noteMentions: {
@@ -417,6 +428,27 @@ async function helpFieldAudit(page) {
         printer: noteWords(/printer/),
       },
     };
+  })()`);
+}
+
+/**
+ * Press one Page Setup tab and read what the dialog shows afterwards. The switch is display only
+ * (workspace-desktop-shell.ts:3986 -> syncPageSetupTab), and the handler is a delegated click listener, so the
+ * attributes are already moved when `button.click()` returns. What is measured is the promise the tabs make: the
+ * clicked tab's panel becomes the visible one and it alone carries aria-selected.
+ */
+async function openPageSetupTab(page, tab) {
+  return page.evaluate(`(() => {
+    const dialog = document.querySelector(${JSON.stringify(dialogSelector)});
+    if (!dialog || !dialog.open) return { clicked: "dialog not open", visiblePanel: null, selected: null, controls: 0 };
+    const button = dialog.querySelector('[data-page-setup-tab="' + ${JSON.stringify(tab)} + '"]');
+    if (!button) return { clicked: "missing", visiblePanel: null, selected: null, controls: 0 };
+    if (button.disabled) return { clicked: "disabled", visiblePanel: null, selected: null, controls: 0 };
+    button.click();
+    const visible = [...dialog.querySelectorAll("[data-page-setup-panel]")].filter((panel) => !panel.hasAttribute("hidden")).map((panel) => panel.getAttribute("data-page-setup-panel"));
+    const selected = [...dialog.querySelectorAll("[data-page-setup-tab]")].filter((el) => el.getAttribute("aria-selected") === "true").map((el) => el.getAttribute("data-page-setup-tab"));
+    const measurable = [...dialog.querySelectorAll("input, select, button")].filter((el) => !el.closest(".cp-dialog-note") && el.getClientRects().length > 0);
+    return { clicked: "clicked", visiblePanel: visible.join("|") || "none", selected: selected.join("|") || "none", controls: measurable.length };
   })()`);
 }
 
@@ -806,29 +838,60 @@ async function main() {
       assert(audit.paperSize, "no page-size control although S2 read one");
       assert(audit.orientation, "no orientation control although S2 read one");
       assert(audit.margins, "not all four margin controls are present");
-      // Recorded, not asserted away: Help p.55 also promises scaling, a header and a footer, and the
-      // Page Setup dialog box page (pages.txt:33748-33753) lists a Header, Footer and Options tab.
-      // Whatever the surface lacks is written into the artifact so the register cell can quote it. The
-      // counts are control-level; the note sentence that names those same tabs is reported apart.
-      assert(audit.scalingControls === 0, `a scaling control exists: ${audit.scalingControls} hit(s)`);
-      assert(audit.headerControls === 0, `a header control exists: ${audit.headerControls} hit(s)`);
-      assert(audit.footerControls === 0, `a footer control exists: ${audit.footerControls} hit(s)`);
-      assert(audit.optionsControls === 0, `an options control exists: ${audit.optionsControls} hit(s)`);
-      assert(audit.tabs.length === 0, `the dialog renders tabs: ${JSON.stringify(audit.tabs)}`);
-      assert(audit.printerControls === 0, `a printer control exists inside Page Setup: ${audit.printerControls} hit(s)`);
+      // CB-42's harness-side half. The reading booked on 2026-12-11 (`edcd33637`, head of the artifact
+      // docs/workspace/evidence/line5-print-letters-v26-2026-12-11/print-letters-v26.json: scaling 0, header 0,
+      // footer 0, options 0, tabs []) asserted four absences that CB-29 (scaling), CB-30 (header/footer bands) and
+      // CB-31 (Options tab) have since filled; CI proved it by failing here on "a scaling control exists: 1 hit(s)"
+      // (run 51281458996). CB-42 corrected the register row for that drift on 2026-12-17 and left this scenario
+      // asserting the old reading. The assertions now take Help's own shape - a named control per promised field,
+      // read off the live dialog - so the row claims what the surface carries and refuses the day it stops.
+      assert(audit.scalingControls >= 1, `no scaling control although Help's File-menu paragraph promises scaling: ${audit.scalingControls} hit(s)`);
+      assert(audit.scalingModes.join("|") === "percent|fit-pages|fit-timescale", `scaling modes offered: ${JSON.stringify(audit.scalingModes)}`);
+      assert(["pageSetupScalingPercent", "pageSetupFitWide", "pageSetupFitTall", "pageSetupFitTimescaleWide"].every((n) => audit.scalingFields.includes(n)), `scaling fields: ${JSON.stringify(audit.scalingFields)}`);
+      assert(audit.headerFields.length >= 3, `header band fields: ${JSON.stringify(audit.headerFields)}`);
+      assert(audit.footerFields.length >= 3, `footer band fields: ${JSON.stringify(audit.footerFields)}`);
+      assert(audit.optionFields.length >= 1, `Options tab fields: ${JSON.stringify(audit.optionFields)}`);
+      // The Page Setup dialog box page (pages.txt:33748-33753) names the tabs, and PAGE_SETUP_TABS is the shipped
+      // set, so the tab row and the panel set are both read by name rather than counted by word.
+      assert(audit.tabButtons.join("|") === "page|margins|header|footer|options", `tab buttons rendered: ${JSON.stringify(audit.tabButtons)}`);
+      assert(audit.panels.join("|") === "page|margins|header|footer|options", `panels rendered: ${JSON.stringify(audit.panels)}`);
+      // The one promised control the product still does not have. Kept as an assertion, not dropped: the day a
+      // printer chooser ships, this scenario refuses and ENG-KEY-K005's row moves with it, instead of the gap
+      // ageing quietly the way the four absences above did.
+      assert(audit.printerControls === 0, `a printer control exists inside Page Setup: ${audit.printerControls} hit(s) - ENG-KEY-K005's open call needs its row re-booked`);
+      // Tabs that exist but switch nothing are the CB-37 class of defect, so each tab is pressed and its panel has
+      // to become the visible one. The switch is display only, so the dialog is back on the Page tab by the end.
+      const switching = [];
+      for (const tab of audit.tabButtons) {
+        const state = await openPageSetupTab(page, tab);
+        assert(state.clicked === "clicked", `${tab}: the tab button is not pressable (${state.clicked})`);
+        assert(state.visiblePanel === tab, `clicking ${tab} left the visible panel ${JSON.stringify(state.visiblePanel)}`);
+        assert(state.selected === tab, `clicking ${tab} left aria-selected on ${JSON.stringify(state.selected)}`);
+        assert(state.controls >= 3, `the ${tab} panel shows ${state.controls} measurable control(s)`);
+        switching.push(`${tab}=${state.controls}`);
+      }
+      const back = await openPageSetupTab(page, "page");
+      assert(back.visiblePanel === "page" && back.selected === "page", `S3 ended off the Page tab: ${JSON.stringify(back)}`);
       await capture(page, "s3-field-audit");
       return {
         controlNames: audit.controlNames,
         controlCount: audit.controlCount,
-        offered: { paperSize: audit.paperSize, orientation: audit.orientation, margins: audit.margins },
-        notOffered: {
-          scaling: audit.scalingControls,
-          header: audit.headerControls,
-          footer: audit.footerControls,
-          options: audit.optionsControls,
-          printer: audit.printerControls,
+        offered: {
+          paperSize: audit.paperSize,
+          orientation: audit.orientation,
+          margins: audit.margins,
+          scalingModes: audit.scalingModes,
+          scalingFields: audit.scalingFields,
+          headerFields: audit.headerFields,
+          footerFields: audit.footerFields,
+          optionsFields: audit.optionFields,
+          tabs: audit.tabButtons,
         },
-        tabs: audit.tabs,
+        // Named apart, because it is the one Help promise this surface does not carry, and it is a product call
+        // (ENG-KEY-K005) rather than a witness gap.
+        openGap: { printer: audit.printerControls, noteMentionsPrinter: audit.noteMentions.printer },
+        tabSwitching: switching,
+        tabLabels: audit.tabs,
         legends: audit.legends,
         noteMentions: audit.noteMentions,
         noteText: audit.noteText,
