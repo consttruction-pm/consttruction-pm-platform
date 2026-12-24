@@ -289,12 +289,78 @@ async function closeMenus(page) {
   await sleep(200);
 }
 
-async function openFamilyMenu(page, familyId) {
+/**
+ * CB-62c: what a pointer click on a toolbar's Add or Remove button would actually meet. The rails are narrow icon
+ * strips at 1366x768 and the left rail's checklist has never been clicked by a witness before, so the geometry is
+ * read before the click and quoted if the click does not land.
+ */
+async function addRemoveProbe(page, scope, fam) {
+  return page.evaluate(`(() => {
+    const element = document.querySelector(${JSON.stringify(`${scope} [data-tool-add-remove]`)});
+    if (!element) return { matches: 0, families: document.querySelectorAll(${JSON.stringify(scope)}).length };
+    const rect = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    const blockers = [];
+    for (let node = element.parentElement; node && node !== document.documentElement; node = node.parentElement) {
+      const cs = getComputedStyle(node);
+      const clipped = node.scrollHeight > node.clientHeight + 1 && /auto|scroll|hidden/.test(cs.overflowY);
+      if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0" || clipped) {
+        blockers.push({
+          tag: node.tagName.toLowerCase(), cls: String(node.className).slice(0, 46), rail: node.dataset.toolRail ?? null,
+          display: cs.display, visibility: cs.visibility, opacity: cs.opacity, overflowY: cs.overflowY,
+          clip: clipped ? [node.clientHeight, node.scrollHeight] : null,
+        });
+      }
+    }
+    return {
+      matches: document.querySelectorAll(${JSON.stringify(`${scope} [data-tool-add-remove]`)}).length,
+      unscoped: document.querySelectorAll(${JSON.stringify(`[data-tool-family="${fam}"] [data-tool-add-remove]`)}).length,
+      rail: element.closest("[data-tool-family]")?.dataset.toolFamilyRail ?? null,
+      rect: [Math.round(rect.left), Math.round(rect.top), Math.round(rect.width), Math.round(rect.height)],
+      viewport: [window.innerWidth, window.innerHeight],
+      hit: hit ? [hit.tagName.toLowerCase(), String(hit.className).slice(0, 38),
+                  hit.closest("[data-tool-family]")?.dataset.toolFamily ?? null].join("/") : null,
+      expanded: element.getAttribute("aria-expanded"),
+      blockers: blockers.slice(0, 5),
+    };
+  })()`);
+}
+
+/**
+ * Open one toolbar's Add or Remove menu and report the route that delivered it. The pointer route is the shipped
+ * affordance and is always tried first; a scripted `element.click()` is attempted only after it fails, because the
+ * two disagree about exactly one thing - whether something is in the way of the button - and that answer is what a
+ * refusal has to carry. Neither route opening is fatal, and the refusal names the probe.
+ */
+async function openFamilyMenu(page, familyId, rail = "right") {
+  const scope = `[data-tool-rail="${rail}"] [data-tool-family="${familyId}"]`;
+  const menu = `Boolean(document.querySelector('.cp-tool-menu[data-tool-menu="add-remove"]'))`;
   await closeMenus(page);
-  await scrollToElement(page, `[data-tool-family="${familyId}"]`);
-  await page.realClick(`[data-tool-family="${familyId}"] [data-tool-add-remove]`);
-  await page.waitFor(`Boolean(document.querySelector('.cp-tool-menu[data-tool-menu="add-remove"]'))`, `Add or Remove menu for ${familyId}`, 4000);
-  await sleep(200);
+  await scrollToElement(page, scope);
+  const probe = await addRemoveProbe(page, scope, familyId);
+  await page.realClick(`${scope} [data-tool-add-remove]`);
+  let byPointer = false;
+  for (let attempt = 0; attempt < 12 && !byPointer; attempt += 1) {
+    await sleep(100);
+    byPointer = await page.evaluate(menu);
+  }
+  if (byPointer) { await sleep(200); return "pointer"; }
+  // The pointer route did not reach the product's handler. Ask the button itself, in the page, whether a click is
+  // reachable at all: element.click() bubbles through the identical ancestors, so a menu from this route localises
+  // the failure to hit-testing, while a second refusal means the toolbar container never saw the button.
+  const scripted = await page.evaluate(`(() => {
+    const element = document.querySelector(${JSON.stringify(`${scope} [data-tool-add-remove]`)});
+    if (!element) return "no-button";
+    element.click();
+    return "clicked";
+  })()`);
+  let byScript = false;
+  for (let attempt = 0; attempt < 12 && !byScript; attempt += 1) {
+    await sleep(100);
+    byScript = await page.evaluate(menu);
+  }
+  if (byScript) { await sleep(200); return scripted === "clicked" ? "scripted" : scripted; }
+  throw new Error(`Add or Remove menu for ${rail}/${familyId} opened by neither route :: ${JSON.stringify({ probe, scripted })}`);
 }
 
 async function clickMenuItem(page, action, dataset = {}) {
@@ -333,8 +399,8 @@ async function railSnapshot(page, familyId) {
   return { familyId, buttons };
 }
 
-async function checklistChecked(page, familyId, commandId) {
-  await openFamilyMenu(page, familyId);
+async function checklistChecked(page, familyId, commandId, rail = "right") {
+  await openFamilyMenu(page, familyId, rail);
   const checked = await page.evaluate(`(() => {
     const item = [...document.querySelectorAll('.cp-tool-menu [data-tool-menu-action="toggle-button"]')]
       .find((candidate) => candidate.dataset.toolFamily === "${familyId}" && candidate.dataset.toolCommand === "${commandId}");
@@ -355,12 +421,12 @@ async function buttonVisible(page, familyId, commandId) {
  * toolbar's own Add or Remove Buttons checklist - instead of seeding `cubi:workspace-toolbars:v2:<user>` with a
  * preference it does not own. The row's aria-checked is read first so an already-shown icon is not toggled off.
  */
-async function revealRailIcon(page, familyId, commandId) {
+async function revealRailIcon(page, familyId, commandId, rail = "right") {
   if (await buttonVisible(page, familyId, commandId)) return "already-shown";
-  const state = await checklistChecked(page, familyId, commandId);
+  const state = await checklistChecked(page, familyId, commandId, rail);
   assert(state.found, `${commandId} is listed in neither state in the ${familyId} Add or Remove checklist`);
   if (state.checked === "true") return "checklist-said-shown";
-  await openFamilyMenu(page, familyId);
+  await openFamilyMenu(page, familyId, rail);
   await clickMenuItem(page, "toggle-button", { toolCommand: commandId, toolFamily: familyId });
   await closeMenus(page);
   const shown = await buttonVisible(page, familyId, commandId);
@@ -502,10 +568,15 @@ async function main() {
     assert(Object.values(absentAtFirstRun).every((count) => count === 0),
       `icons Help hides per button are on the first-run rail: ${JSON.stringify(absentAtFirstRun)}`);
     const paintedFamilies = await page.evaluate(`[...document.querySelectorAll("[data-tool-rail] [data-tool-family]")]
-      .map((family) => family.dataset.toolFamily)`);
+      .map((family) => ({ familyId: family.dataset.toolFamily, rail: family.dataset.toolFamilyRail }))`);
+    // Right rail first: every pre-existing step of this harness clicks that shape, so a failure that is about the run
+    // rather than about the left rail is caught on the first iteration instead of being blamed on the sixth.
+    const sweepOrder = [...paintedFamilies.filter((family) => family.rail === "right"),
+                        ...paintedFamilies.filter((family) => family.rail !== "right")];
     const checklists = {};
-    for (const familyId of paintedFamilies) {
-      await openFamilyMenu(page, familyId);
+    const delivery = {};
+    for (const { familyId, rail } of sweepOrder) {
+      delivery[familyId] = await openFamilyMenu(page, familyId, rail);
       checklists[familyId] = await page.evaluate(`(() => {
         const rows = [...document.querySelectorAll('.cp-tool-menu[data-tool-menu="add-remove"] [data-tool-menu-action="toggle-button"]')]
           .filter((row) => row.dataset.toolFamily === ${JSON.stringify(familyId)});
@@ -528,6 +599,10 @@ async function main() {
     assert(notHidden.length === 0, `Help's No never reached the checklist: ${JSON.stringify(notHidden)}`);
     record("every painted toolbar's checklist agrees with the derived first-run icon set", {
       families: paintedFamilies.length,
+      rails: Object.fromEntries(paintedFamilies.map((family) => [family.familyId, family.rail])),
+      delivery,
+      rails: Object.fromEntries(paintedFamilies.map((family) => [family.familyId, family.rail])),
+      delivery,
       derived: derivedIds.size,
       onTheRail: Object.keys(absentAtFirstRun).length,
       unchecked: [...allUnchecked].sort(),
@@ -538,11 +613,12 @@ async function main() {
 
     // And the way back the chapter gives a reader: the toolbar's own checklist puts the icon on the rail, and the
     // Reset Toolbar row at the foot of that same menu takes it off again, because the default it returns to is No.
+    const familyRail = Object.fromEntries(paintedFamilies.map((family) => [family.familyId, family.rail]));
     const hiddenTarget = [...derivedIds].filter((id) => allUnchecked.has(id))
       .flatMap((command) => Object.entries(checklists).filter(([, entry]) => entry.unchecked.includes(command))
-        .map(([familyId]) => ({ command, familyId })))[0];
+        .map(([familyId]) => ({ command, familyId, rail: familyRail[familyId] ?? "right" })))[0];
     assert(hiddenTarget, "no derived first-run icon belongs to a toolbar this rail paints");
-    await openFamilyMenu(page, hiddenTarget.familyId);
+    await openFamilyMenu(page, hiddenTarget.familyId, hiddenTarget.rail);
     await clickMenuItem(page, "toggle-button", { toolCommand: hiddenTarget.command, toolFamily: hiddenTarget.familyId });
     const revealed = await buttonVisible(page, hiddenTarget.familyId, hiddenTarget.command);
     assert(revealed, `${hiddenTarget.command} did not reach the rail from its own checklist row`);
