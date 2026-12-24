@@ -27,7 +27,9 @@ from construction_pm.oauth_authorization import (
     ACCESS_TOKEN_PREFIX,
     CODE_PREFIX,
     OAUTH_SCOPES,
+    OPERATOR_REDIRECT_ALLOWLIST,
     REFRESH_TOKEN_PREFIX,
+    SCOPE_IDENTITY,
     OAuthAuthorizationService,
     OAuthError,
     hash_credential,
@@ -87,6 +89,21 @@ def _world():
             password_hash=hash_password(PASSWORD),
             username="hasan",
             account_type="pro_user",
+        )
+    )
+    # The operator registration path is gated on platform ownership, so the world has
+    # both a plain account owner and an owner of the deployment. The roles are the real
+    # vocabulary from ``application.authorization``, not a stand-in name.
+    identity_store.upsert_user(
+        IdentityUser(
+            user_id="u-owner",
+            tenant_id="t-1",
+            email="owner@cubi.test",
+            display_name="Owner",
+            roles=frozenset({"global_admin"}),
+            password_hash=hash_password(PASSWORD),
+            username="owner",
+            account_type="global_admin",
         )
     )
     clock = _Clock()
@@ -890,6 +907,201 @@ class TestClientRegistrationAndMetadata:
         # operator-registered client authorizes against the same endpoints either way.
         closed = world["oauth"].metadata()
         assert {k: v for k, v in open_doc.items() if k != "registration_endpoint"} == closed
+
+
+class TestOperatorRegistration:
+    """``register_operator_client`` - the route that makes §12's refusal true.
+
+    The three guarantees the docstring promises are each pinned here on the service,
+    before any HTTP layer can weaken them: a live owner session, a closed redirect
+    set, and a client that carries no secret. The last leg then walks the whole flow
+    with the registered client, because a connector identity that cannot redeem a code
+    would pass every check above and still be useless.
+    """
+
+    def test_the_operator_registers_a_public_client_with_both_grants(self, world):
+        client = world["oauth"].register_operator_client(
+            session_token=_login(world, "owner"),
+            client_name="Qoder Desktop",
+            redirect_uris=list(OPERATOR_REDIRECT_ALLOWLIST),
+            client_id="cubi-qoder-desktop",
+        )
+        assert client.client_id == "cubi-qoder-desktop"
+        assert list(client.redirect_uris) == sorted(OPERATOR_REDIRECT_ALLOWLIST)
+        assert list(client.grant_types) == ["authorization_code", "refresh_token"]
+        assert client.token_endpoint_auth_method == "none"
+        assert client.confidential is False
+        assert set(client.scopes) == set(OAUTH_SCOPES)
+        row = world["conn"].execute(
+            "SELECT secret_hash FROM oauth_clients WHERE client_id=?",
+            ("cubi-qoder-desktop",),
+        ).fetchone()
+        assert row[0] is None
+
+    def test_an_anonymous_caller_is_asked_to_sign_in(self, world):
+        with pytest.raises(OAuthError) as raised:
+            world["oauth"].register_operator_client(
+                session_token=None,
+                client_name="Nobody",
+                redirect_uris=list(OPERATOR_REDIRECT_ALLOWLIST),
+            )
+        assert raised.value.status == 401
+        assert raised.value.code == "login_required"
+
+    def test_a_signed_in_non_owner_is_refused(self, world):
+        before = world["conn"].execute("SELECT count(*) FROM oauth_clients").fetchone()[0]
+        with pytest.raises(OAuthError) as raised:
+            world["oauth"].register_operator_client(
+                session_token=_login(world),
+                client_name="Planner tries",
+                redirect_uris=list(OPERATOR_REDIRECT_ALLOWLIST),
+            )
+        assert raised.value.status == 403
+        assert raised.value.code == "access_denied"
+        # The refusal happens before the store is touched, so a rejected caller cannot
+        # fill the client table with rows nobody authorized.
+        assert world["conn"].execute(
+            "SELECT count(*) FROM oauth_clients"
+        ).fetchone()[0] == before
+
+    @pytest.mark.parametrize(
+        "uri",
+        [
+            "https://attacker.example/oauth/callback",
+            "http://localhost:52425/oauth/callback",
+            "http://127.0.0.1:52425/login",
+            "http://127.0.0.1.evil.example:52425/oauth/callback",
+        ],
+    )
+    def test_a_redirect_uri_outside_the_allowlist_is_refused(self, world, uri):
+        with pytest.raises(OAuthError) as raised:
+            world["oauth"].register_operator_client(
+                session_token=_login(world, "owner"),
+                client_name="Off allowlist",
+                redirect_uris=[uri],
+            )
+        assert raised.value.status == 400
+        assert "allowlist" in raised.value.description
+        assert not world["conn"].execute(
+            "SELECT 1 FROM oauth_clients WHERE client_name=?", ("Off allowlist",)
+        ).fetchone()
+
+    def test_one_off_allowlist_uri_spoils_the_whole_array(self, world):
+        """A permitted URI does not carry a rejected one past the gate.
+
+        The alternative - register the allowed half and drop the rest - is what a
+        per-entry filter would do, and it would leave the caller holding a client that
+        is not the one it described.
+        """
+        allowed = sorted(OPERATOR_REDIRECT_ALLOWLIST)[0]
+        with pytest.raises(OAuthError) as raised:
+            world["oauth"].register_operator_client(
+                session_token=_login(world, "owner"),
+                client_name="Two URIs",
+                redirect_uris=[allowed, "https://attacker.example/cb"],
+            )
+        assert raised.value.status == 400
+        assert "attacker.example" in raised.value.description
+
+    def test_no_redirect_uri_at_all_is_refused(self, world):
+        for uris in ([], ["", "  "]):
+            with pytest.raises(OAuthError) as raised:
+                world["oauth"].register_operator_client(
+                    session_token=_login(world, "owner"),
+                    client_name="Empty",
+                    redirect_uris=uris,
+                )
+            assert raised.value.code == "invalid_request"
+
+    @pytest.mark.parametrize("pinned", ["QODER", "ab", "with space", "q" * 129, "-lead"])
+    def test_a_client_id_outside_the_operator_shape_is_refused(self, world, pinned):
+        with pytest.raises(OAuthError) as raised:
+            world["oauth"].register_operator_client(
+                session_token=_login(world, "owner"),
+                client_name="Bad id",
+                redirect_uris=list(OPERATOR_REDIRECT_ALLOWLIST),
+                client_id=pinned,
+            )
+        assert raised.value.code == "invalid_request"
+        assert "client_id" in raised.value.description
+
+    def test_an_unknown_scope_is_refused_and_a_known_one_is_kept(self, world):
+        with pytest.raises(OAuthError) as raised:
+            world["oauth"].register_operator_client(
+                session_token=_login(world, "owner"),
+                client_name="Greedy",
+                redirect_uris=list(OPERATOR_REDIRECT_ALLOWLIST),
+                scopes="cubi.identity cubi.superuser",
+            )
+        assert raised.value.code == "invalid_scope"
+        assert "cubi.superuser" in raised.value.description
+        narrow = world["oauth"].register_operator_client(
+            session_token=_login(world, "owner"),
+            client_name="Narrow",
+            redirect_uris=list(OPERATOR_REDIRECT_ALLOWLIST),
+            scopes="cubi.identity",
+        )
+        assert list(narrow.scopes) == [SCOPE_IDENTITY]
+
+    def test_a_pinned_id_already_taken_is_refused_rather_than_updated(self, world):
+        session = _login(world, "owner")
+        first = world["oauth"].register_operator_client(
+            session_token=session,
+            client_name="Qoder Desktop",
+            redirect_uris=list(OPERATOR_REDIRECT_ALLOWLIST),
+            client_id="cubi-stable",
+        )
+        with pytest.raises(OAuthError) as raised:
+            world["oauth"].register_operator_client(
+                session_token=session,
+                client_name="Impostor",
+                redirect_uris=list(OPERATOR_REDIRECT_ALLOWLIST),
+                client_id="cubi-stable",
+            )
+        assert raised.value.code == "invalid_client"
+        stored, secret_hash = world["store"].find_client("cubi-stable")
+        assert stored.client_name == first.client_name
+        assert stored.redirect_uris == first.redirect_uris
+        assert secret_hash is None
+
+    def test_the_registered_client_walks_the_whole_loopback_flow(self, world):
+        """A pinned operator client is usable, including from a port that moved.
+
+        RFC 8252 lets an installed app listen on any loopback port, and the connector
+        does: the registered URI is ``:52425`` while this run redeems from ``:52999``.
+        ``OAuthClient.allows_dynamic_port`` is what forgives it, and nothing else about
+        the flow differs from a dynamically registered client - which is the property
+        that makes a static client worth operating at all.
+        """
+
+        client = world["oauth"].register_operator_client(
+            session_token=_login(world, "owner"),
+            client_name="Qoder Desktop",
+            redirect_uris=list(OPERATOR_REDIRECT_ALLOWLIST),
+            client_id="cubi-flow-client",
+        )
+        assert client.allows_dynamic_port is True
+        moved = "http://127.0.0.1:52999/oauth/callback"
+        outcome, verifier = _authorize(
+            world,
+            token=_login(world),
+            client=client,
+            redirect_uri=moved,
+            consent="allow",
+        )
+        tokens = world["oauth"].exchange_code(
+            client_id=client.client_id,
+            code=_code_from(outcome.redirect_url),
+            redirect_uri=moved,
+            code_verifier=verifier,
+        )
+        assert tokens.access_token.startswith(ACCESS_TOKEN_PREFIX)
+        identity = world["oauth"].resolve_access_token(tokens.access_token)
+        assert identity.user_id == "u-1"
+        refreshed = world["oauth"].refresh(
+            client_id=client.client_id, refresh_token=tokens.refresh_token
+        )
+        assert refreshed.access_token != tokens.access_token
 
 
 class TestNoPlaintextCredential:
