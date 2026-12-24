@@ -40,7 +40,11 @@ import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 import { pdfSheetTexts, tokenSheetCounts } from "./pdf-text.mjs";
 
 let baseUrl = process.env.CUBI_PREVIEW_URL || "";
-const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-13";
+// CB-67: the default moved to this unit's own date. The harness wrote its artifact and PDFs into
+// `page-setup-v26-2026-12-13`, which is the folder CB-29's v1 witness is committed in - so any run of the current
+// contract silently overwrote another unit's evidence with a document of a different shape. `CUBI_EVIDENCE_DATE`
+// still overrides it; the default no longer has to be set for a run to be safe.
+const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-24";
 // An abbreviated code commit cannot be compared with the 40-character head the report carries, and a
 // witness whose provenance cannot be checked is not evidence. The id is resolved here, in this
 // checkout, or the run refuses to start.
@@ -908,6 +912,57 @@ function onPaper(text, token) {
   return re !== null && re.test(text);
 }
 
+/**
+ * CB-67's two probes. `setWindowHeight` re-emulates the viewport the preview laid out in, which is the only
+ * way to ask a print pass whether it is reading the paper or the window; `reClipPrintChain` puts the shipped
+ * screen geometry back over the eight boxes the print pass now releases, so the same document can be printed
+ * with the release and against it. Both are torn down inside the scenario that uses them, because a stale
+ * override or a stale `<style>` would silently rewrite every later scenario's geometry.
+ */
+const CB67_CLIP_CHAIN = ["#workspace .cp-p6-workspace", "#workspace .cp-p6-shell", "#workspace .cp-p6-body",
+  "#workspace .cp-main", "#workspace .cp-p6-primary", "#workspace .cp-p6-split", "#workspace #cp-activity-grid",
+  "#workspace .cp-table-wrap"];
+
+async function setWindowHeight(page, height) {
+  await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height, deviceScaleFactor: 1, mobile: false });
+  await sleep(400);
+  const px = Number(await pageEval(page, `(() => window.innerHeight)()`));
+  assert(px === height, `the leg asked for a ${height}px window and the page laid out at ${px}px, so the window is not the variable under witness`);
+  return px;
+}
+
+async function clearWindowOverride(page) {
+  await page.cdp.send("Emulation.clearDeviceMetricsOverride");
+  await sleep(400);
+}
+
+async function reClipPrintChain(page, height) {
+  // Pixels, not `vh`, and not scoped to `@media print`: inside the print pass a viewport unit resolves against the
+  // paper, so a stamp measured at 100vh clipped both windows to one page height and the two clipped prints agreed at
+  // 2 sheets - the plant refusing rather than lying. The geometry CB-67 removed was a window-sized pixel height, so
+  // that is what goes back, and the window it is read from is verified rather than assumed.
+  const script = height === null
+    ? `(() => { document.querySelectorAll("[data-cb67-reclip]").forEach((n) => n.remove());
+        return [document.querySelectorAll("[data-cb67-reclip]").length, window.innerHeight, 0].join(" "); })()`
+    : `(() => {
+        document.querySelectorAll("[data-cb67-reclip]").forEach((n) => n.remove());
+        const style = document.createElement("style");
+        style.setAttribute("data-cb67-reclip", "");
+        style.textContent = "${CB67_CLIP_CHAIN.join(", ")} { overflow: hidden !important; max-height: " + window.innerHeight + "px !important; height: " + window.innerHeight + "px !important; }";
+        document.head.appendChild(style);
+        const box = document.querySelector("#workspace .cp-table-wrap");
+        return [document.querySelectorAll("[data-cb67-reclip]").length, window.innerHeight,
+          box && getComputedStyle(box).maxHeight === window.innerHeight + "px" ? 1 : 0].join(" ");
+      })()`;
+  const [nodes, px, applied] = String(await pageEval(page, script)).split(" ").map(Number);
+  assert(nodes === (height === null ? 0 : 1), `the re-clip stamp reads ${nodes} nodes, so the control print does not measure what the leg says it does`);
+  assert(px > 0, `the page reports a ${px}px window, so there is no viewport height to state the clip in`);
+  if (height !== null) {
+    assert(px === height, `the leg asked for a ${height}px window and the page laid out at ${px}px, so the two-window comparison compares nothing`);
+    assert(applied === 1, `the stamp is in the document but .cp-table-wrap does not report a ${px}px max-height, so the clip is not being witnessed`);
+  }
+  return px;
+}
 async function printSheets(page, name, tokens, minSheets = 2) {
   const pdf = await page.cdp.send("Page.printToPDF", { printBackground: true, preferCSSPageSize: true });
   const bytes = Buffer.from(pdf.data, "base64");
@@ -1053,7 +1108,7 @@ async function main() {
 
   const report = {
     // v3 = v2's S1-S14 (CB-29/30 paper, margins and bands) plus CB-31's Options tab (S15-S19).
-    contract: "cubi-page-setup-v26.v3",
+    contract: "cubi-page-setup-v26.v4",
     baseUrl,
     gitHead: gitHead(),
     testedCodeSha,
@@ -1708,14 +1763,11 @@ async function main() {
       const clearedNodes = await bandNodes(page);
       assert(clearedNodes.bands.length === 0, `clearing every section left ${JSON.stringify(clearedNodes.bodyChildren)}`);
       //
-      // The control is measured on whatever sheets the cleared document makes, one included. Absence is
-      // absence on one sheet or on ten, so a sheet minimum here tests nothing about the band; what it
-      // tested was that the board alone overflows the paper, which is a property of the runner's viewport
-      // rather than of the rule under witness: CI's 1440x757 printed this demo board one row short of a
-      // second sheet, where a local window fits that row, so the control reported red with the shipped
-      // behaviour intact. The ≥2 requirement - the one that gives this scenario its power - sits on the
-      // repeated print below, which is the same split S17 makes between cb31-break-clear (1 sheet allowed)
-      // and cb31-break-groups (2 required).
+      // The control print may be one sheet: absence is absence on one sheet or on ten, and a minimum here
+      // would only measure the paper again. The ≥2 requirement that gives this scenario its power sits on
+      // the repeated print, and CB-67 is what makes that requirement mean anything - see the two-window
+      // measurement below, which is the difference between a sheet count the paper produced and one the
+      // runner's 1440x757 window happened to allow.
       const control = await printSheets(page, "cb30-bands-cleared", [bandDateToken], 1);
       note("control print", { sheets: control.sheetCount, holding: control.counts, strict: control.strictCounts, matcher: control.paperMatchers[bandDateToken] });
       assert(control.counts[bandDateToken] === 0, `the band text is on ${control.counts[bandDateToken]} sheet(s) with no band at all, so the token is not band-borne`);
@@ -1724,10 +1776,49 @@ async function main() {
       await press(page, "[data-page-setup-apply]");
       const repeated = await printSheets(page, "cb30-header-all-pages", [bandDateToken]);
       note("all-pages print", { sheets: repeated.sheetCount, holding: repeated.sheetsHolding[bandDateToken], sha: repeated.sha256.slice(0, 12) });
+
+      // CB-67: the count above has to come from the paper. Until the print pass released the scroller chain
+      // for an unmarked print, every box between the sheet and the table's rows held a viewport-sized,
+      // `overflow: hidden` height, so the document was as long as the runner's window and CI's 1440x757
+      // answered one sheet where a taller local window answered two. Printing the same applied state at two
+      // window heights is what tells the two apart: a released layout reports the same sheet count at both,
+      // and the band is on every sheet of each.
+      await setWindowHeight(page, 1400);
+      const tall = await printSheets(page, "cb30-header-all-pages-tall-window", [bandDateToken]);
+      await setWindowHeight(page, 600);
+      const short = await printSheets(page, "cb30-header-all-pages-short-window", [bandDateToken]);
+      await clearWindowOverride(page);
+      note("window-independence", { tall: tall.sheetCount, short: short.sheetCount, released: repeated.sheetCount });
+      assert(tall.sheetCount === short.sheetCount, `the printed document is ${tall.sheetCount} sheets at a 1400px window and ${short.sheetCount} at 600px, so the sheet count still measures the viewport`);
+      assert(tall.sheetCount === repeated.sheetCount, `the sheet count moved from ${repeated.sheetCount} to ${tall.sheetCount} when only the window moved`);
+      for (const [label, print] of [["tall", tall], ["short", short]]) {
+        assert(print.counts[bandDateToken] === print.sheetCount, `${label} window: the band is on ${print.counts[bandDateToken]} of ${print.sheetCount} sheets`);
+        assert(JSON.stringify(print.sheetsHolding[bandDateToken]) === JSON.stringify(print.sheetsHolding[bandDateToken].map((_, index) => index)), `${label} window: the band skipped a sheet: ${JSON.stringify(print.sheetsHolding)}`);
+      }
+
+      // The plant, and the reason this leg is not a number that happens to agree: put the clip back the way
+      // the screen keeps it and the same document must stop paginating on the paper and start paginating on
+      // the window again. If the two clipped prints agree with each other, nothing in the stylesheet was
+      // under witness and the leg says so instead of passing.
+      const clipTallPx = await setWindowHeight(page, 1400);
+      await reClipPrintChain(page, clipTallPx);
+      const clippedTall = await printSheets(page, "cb30-reclipped-tall-window", [bandDateToken], 1);
+      const clipShortPx = await setWindowHeight(page, 600);
+      await reClipPrintChain(page, clipShortPx);
+      const clippedShort = await printSheets(page, "cb30-reclipped-short-window", [bandDateToken], 1);
+      await reClipPrintChain(page, null);
+      await clearWindowOverride(page);
+      note("re-clipped control", { tall: clippedTall.sheetCount, short: clippedShort.sheetCount, windows: [clipTallPx, clipShortPx] });
+      assert(clippedTall.sheetCount !== clippedShort.sheetCount, `the re-clip left the sheet count at ${clippedTall.sheetCount} for a ${clipTallPx}px and a ${clipShortPx}px window, so this leg proved nothing about the release`);
+      assert(clippedShort.sheetCount < tall.sheetCount, `the re-clipped print at ${clipShortPx}px made ${clippedShort.sheetCount} sheets against the released ${tall.sheetCount}, so the clip is not what was holding the sheet`);
       assert(repeated.counts[bandDateToken] === repeated.sheetCount, `the band is on ${repeated.counts[bandDateToken]} of ${repeated.sheetCount} sheets`);
       assert(JSON.stringify(repeated.sheetsHolding[bandDateToken]) === JSON.stringify(repeated.sheetsHolding[bandDateToken].map((_, index) => index)), `the band skipped a sheet: ${JSON.stringify(repeated.sheetsHolding)}`);
       await capture(page, "s13-repeat-every-sheet");
-      return { token: bandDateToken, control, repeated };
+      // v4's addition to the record: the two-window measurement, the two re-clipped prints, and the window
+      // heights the page actually laid out at. The summary instrument reads these off the artifact and off the
+      // committed PDFs, so a run cannot publish the old claim without the measurement that now backs it.
+      return { token: bandDateToken, control, repeated, tall, short, clippedTall, clippedShort,
+        windowPx: [clipTallPx, clipShortPx] };
     });
 
     await scenario("S14", "a single-page band prints on exactly one sheet, the Header on the first and the Footer on the last", async () => {

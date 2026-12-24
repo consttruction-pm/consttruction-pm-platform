@@ -49,6 +49,13 @@ CLAIMS = (
     "harvest-claim-unreadable",
     "partial-reason-missing",
     "verified-with-failures",
+    # HS-018: the non-CI half of the register. A row that names an artifact must name one a reader can open, and the
+    # rows that name nothing are pinned as a set, not waved through as prose.
+    "evidence-citation-unresolvable",
+    "evidence-citation-ambiguous",
+    "evidence-phrase-only-grew",
+    "evidence-baseline-stale",
+    "evidence-baseline-missing",
 )
 
 
@@ -203,3 +210,21 @@ def test_a_note_that_stops_naming_its_red_run_refuses(tmp_path):
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert "red-run-undisclosed" in proc.stdout and spec in proc.stdout, proc.stdout
     assert "primary-run-not-green" in proc.stdout, proc.stdout
+
+
+def test_both_flag_spellings_run_the_mode_they_name(tmp_path):
+    """`--fetch=path` used to read as "flag absent" and fall through to --check, printing a census like a verdict.
+
+    Measured on 2026-12-24 in the HS-017 park: the intended map rebuild exited 1 with `primary-run-missing`, which
+    looked like the register refusing and was in fact the tool ignoring its own argument. Two spellings, one mode.
+    """
+    eq = tmp_path / "eq.json"
+    sp = tmp_path / "sp.json"
+    first = run_gate("--check", f"--json={eq}")
+    assert first.returncode == 0, first.stdout + first.stderr
+    assert eq.exists(), "--json=<path> wrote nothing; the flag was parsed as a bare switch"
+    second = run_gate("--check", "--json", str(sp))
+    assert second.returncode == 0, second.stdout + second.stderr
+    a, b = json.loads(eq.read_text(encoding="utf-8")), json.loads(sp.read_text(encoding="utf-8"))
+    assert a["counts"] == b["counts"], (a["counts"], b["counts"])
+    assert a["rows"] == b["rows"]

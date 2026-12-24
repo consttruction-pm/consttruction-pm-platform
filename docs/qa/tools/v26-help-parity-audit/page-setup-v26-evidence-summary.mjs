@@ -31,11 +31,16 @@ if (!artifactPath || !framesDir || !outPath) {
   process.exit(2);
 }
 const art = JSON.parse(fs.readFileSync(artifactPath, "utf8"));
-const isOptionsContract = art.contract === "cubi-page-setup-v26.v3";
+// CB-67 is contract v4: the same nineteen scenarios, with S13 printing the applied state at two window heights and
+// then with the shipped clip stamped back over the eight boxes. v4 carries every v3 requirement; what it adds is the
+// proof that the sheet count came from the paper. Without that proof "2 sheets" was a measurement of the runner's
+// 1440x757 viewport, which is how CI reported one sheet for a board a taller window prints on two.
+const isCB67Contract = art.contract === "cubi-page-setup-v26.v4";
+const isOptionsContract = art.contract === "cubi-page-setup-v26.v3" || isCB67Contract;
 // CB-31 runs on top of CB-30's tab and sheet work, so everything this file requires for the band
 // contract is also required here; only the section set and the unit label change.
 const isBandContract = art.contract === "cubi-page-setup-v26.v2" || isOptionsContract;
-const unit = isOptionsContract ? "CB-31" : isBandContract ? "CB-30" : "CB-29";
+const unit = isCB67Contract ? "CB-67" : isOptionsContract ? "CB-31" : isBandContract ? "CB-30" : "CB-29";
 const one = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 const len = (list) => (Array.isArray(list) ? list.length : 0);
 const code = (value) => (value === undefined || value === null ? "not recorded" : `\`${JSON.stringify(value)}\``);
@@ -44,7 +49,7 @@ const code = (value) => (value === undefined || value === null ? "not recorded" 
 const cell = (value) => String(value ?? "").replace(/\|/g, "\\|");
 
 const blows = [];
-if (!["cubi-page-setup-v26.v1", "cubi-page-setup-v26.v2", "cubi-page-setup-v26.v3"].includes(art.contract)) blows.push(`contract is "${art.contract}"`);
+if (!["cubi-page-setup-v26.v1", "cubi-page-setup-v26.v2", "cubi-page-setup-v26.v3", "cubi-page-setup-v26.v4"].includes(art.contract)) blows.push(`contract is "${art.contract}"`);
 if (art.failed) blows.push(`${art.failed} failed scenario(s)`);
 if (art.passed !== len(art.scenarios)) blows.push(`passed ${art.passed} but ${len(art.scenarios)} scenario records`);
 for (const key of ["exceptions", "consoleErrors", "apiFailures"]) {
@@ -102,6 +107,53 @@ if (isBandContract) {
   if (s13 && !(Number(s13.repeated?.counts?.[token]) >= 2 && Number(s13.repeated?.counts?.[token]) === Number(s13.repeated?.sheetCount))) blows.push("S13's all-pages print does not repeat the band on every sheet");
   if (s14 && !(Number(s14.first?.counts?.[token]) === 1)) blows.push("S14's first-page band is not on exactly one sheet");
   if (s14 && !(Number(s14.last?.counts?.[token]) === 1)) blows.push("S14's last-page footer is not on exactly one sheet");
+}
+// CB-67's own requirements, and they are refusals rather than notes: a v4 run that did not measure the window, or
+// measured it without putting the clip back, has not witnessed the thing this contract is for.
+if (isCB67Contract) {
+  const s13 = byId.S13;
+  const token = s13?.token ?? "";
+  if (!token) blows.push("CB-67: S13 carries no band token, so the sheet readings cannot be joined");
+  for (const name of ["cb30-header-all-pages-tall-window", "cb30-header-all-pages-short-window",
+    "cb30-reclipped-tall-window", "cb30-reclipped-short-window"]) {
+    if (!printed.some((candidate) => candidate.name === name)) blows.push(`CB-67: no printed PDF recorded for ${name}`);
+    else if (!fs.existsSync(path.join(framesDir, `${name}.pdf`))) blows.push(`CB-67: ${name}.pdf is not in the evidence directory`);
+  }
+  const windows = (s13?.windowPx || []).map(Number);
+  if (!(windows.length === 2 && windows[0] > windows[1] && windows[1] > 0)) {
+    blows.push(`CB-67: windowPx ${JSON.stringify(s13?.windowPx ?? null)} is not a tall window and a short one`);
+  }
+  const released = [["all-pages", s13?.repeated], ["tall", s13?.tall], ["short", s13?.short]];
+  if (released.some(([, entry]) => !entry)) blows.push("CB-67: S13 recorded no released two-window print pair");
+  else {
+    const counts = released.map(([, entry]) => Number(entry.sheetCount));
+    if (!(counts[0] >= 2 && counts.every((count) => count === counts[0]))) {
+      blows.push(`CB-67: the released document printed ${JSON.stringify(counts)} sheets (all-pages, tall window, short window), so the sheet count still measures the viewport`);
+    }
+    for (const [label, entry] of [["tall", s13.tall], ["short", s13.short]]) {
+      if (!(Number(entry.counts?.[token]) === Number(entry.sheetCount))) {
+        blows.push(`CB-67: on the ${label}-window released print the band is on ${entry.counts?.[token]} of ${entry.sheetCount} sheets`);
+      }
+      const holding = entry.sheetsHolding?.[token] ?? [];
+      if (JSON.stringify(holding) !== JSON.stringify(holding.map((_, index) => index))) {
+        blows.push(`CB-67: the ${label}-window released print skipped a sheet: ${JSON.stringify(holding)}`);
+      }
+    }
+  }
+  const clipped = [["tall", s13?.clippedTall, "cb30-reclipped-tall-window"], ["short", s13?.clippedShort, "cb30-reclipped-short-window"]];
+  if (clipped.some(([, entry]) => !entry)) blows.push("CB-67: S13 recorded no re-clipped control prints, so the release was never falsified");
+  else {
+    const [tallClip, shortClip] = clipped.map(([, entry]) => Number(entry.sheetCount));
+    if (tallClip === shortClip) blows.push(`CB-67: with the clip stamped back the print stayed at ${tallClip} sheets for both windows, so nothing in the stylesheet was under witness`);
+    if (!(shortClip < Number(s13?.tall?.sheetCount))) blows.push(`CB-67: the re-clipped short-window print made ${shortClip} sheets against the released ${s13?.tall?.sheetCount}, so the clip is not what was holding the sheet`);
+    for (const [label, entry, name] of clipped) {
+      const file = path.join(framesDir, `${name}.pdf`);
+      let again = null;
+      try { again = pdfSheetTexts(fs.readFileSync(file)).sheets.length; } catch { again = null; }
+      if (again === null) blows.push(`CB-67: ${name}.pdf could not be re-read for its sheet count`);
+      else if (again !== Number(entry.sheetCount)) blows.push(`CB-67: the ${label} re-clipped print records ${entry.sheetCount} sheets and the committed PDF has ${again}`);
+    }
+  }
 }
 if (blows.length) {
   console.error(`ABORT: the artifact is incomplete: ${blows.join("; ")}`);
@@ -457,6 +509,46 @@ if (isBandContract) {
   p(`(${code(s13?.repeated?.counts?.[token])} of ${code(s13?.repeated?.sheetCount)}), in order and with none skipped`);
   p(`(${code(s13?.repeated?.sheetsHolding?.[token] ?? [])}).`);
   p();
+  if (isCB67Contract) {
+    p("## CB-67: the sheet count is the paper's, not the window's (S13)");
+    p();
+    p("CB-67 is what lets the repetition above be read as a property of the document. The shipped print pass");
+    p("released the scroller chain only while `Break Page Every Group` was stamped, so an unmarked print could");
+    p("never be longer than the window it was printed from: CI's 1440x757 runner put the witnessed demo board");
+    p("on exactly one sheet where a taller local window fits two, and Help's Header/Footer");
+    p("`Include on: Select which pages to apply the header.` (`pages.txt:32471`, footer twin `:31597`) had one");
+    p("page on paper to apply to. The applied state is therefore printed three more times - at a tall window,");
+    p("at a short one, and at both again with the shipped clip stamped back over the eight boxes:");
+    p();
+    const [clipTallPx, clipShortPx] = (s13?.windowPx || []).map(Number);
+    p(`| print | window | sheets | sheets carrying ${code(token)} | PDF |`);
+    p(`| --- | --- | --- | --- | --- |`);
+    const rows = [
+      ["Include on: All Pages (released)", "the run's own", s13?.repeated],
+      ["released at a tall window", `${clipTallPx}px`, s13?.tall],
+      ["released at a short window", `${clipShortPx}px`, s13?.short],
+      ["clip stamped back, tall window", `${clipTallPx}px`, s13?.clippedTall],
+      ["clip stamped back, short window", `${clipShortPx}px`, s13?.clippedShort],
+    ];
+    for (const [label, window, entry] of rows) {
+      if (!entry) continue;
+      p(`| ${label} | ${window} | ${entry.sheetCount} | ${entry.counts?.[token] ?? "n/a"} (${cell(JSON.stringify(entry.sheetsHolding?.[token] ?? []))}) | \`${entry.pdf}\` ${String(entry.sha256 || "").slice(0, 12)} |`);
+    }
+    p();
+    p(`The three released rows are the same document at three windows, and they read ${code([
+      s13?.repeated?.sheetCount, s13?.tall?.sheetCount, s13?.short?.sheetCount])}: the paper decides`);
+    p("how many sheets a band belongs on, not the viewport. The two clipped rows are the same document with the");
+    p("release put back, and they are what says the release was doing the work - a clip returns the count to the");
+    p(`window: ${s13?.clippedTall?.sheetCount} sheets at ${(s13?.windowPx || [])[0]}px against ${
+      s13?.clippedShort?.sheetCount} at ${(s13?.windowPx || [])[1]}px, the short one below the released ${
+      s13?.tall?.sheetCount}. Those two counts were then re-derived from the committed PDFs with`);
+    p("`apps/web/e2e/pdf-text.mjs`, and this file refuses the run if either disagrees with the record above.");
+    p();
+    p("The rule CB-67 ships is `#workspace .cp-p6-workspace, ...` releasing `overflow`/`height`/`max-height` for");
+    p("every print instead of only the marked one, pinned name by name in `apps/web/src/ui-layout.test.ts` - which");
+    p("now also refuses the release going back under the mark, so the shape that failed cannot silently return.");
+    p();
+  }
   p("## The printed sheets: one page only (S14)");
   p();
   p(`Switching the Header to "first page" takes the band out of the fixed layer and into the flow,`)

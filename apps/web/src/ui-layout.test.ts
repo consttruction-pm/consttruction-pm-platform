@@ -142,21 +142,30 @@ test("the Options tab's print choices ride on DOM stamps and styles.css is the w
     /@media print \{[^]*?\[data-cubi-print-break-groups\] \[data-print-group-break="first"\] \{[^}]*?break-before: page;/,
   );
   // The break above only lands if the sheet can fragment at all, and a clipped box cannot. Every box
-  // between the sheet and the table's rows is a screen scroller, so the mark has to release the whole
-  // chain - measured on the served build, the marked print is 2 sheets without the release and 7 with
-  // it, one per group. The list is pinned box by box because dropping any one of them is exactly the
-  // shape that failed: the row still reports `break-before: page` and the sheet still refuses to end.
-  const release = block.match(/#workspace\[data-cubi-print-break-groups\] \.cp-p6-workspace,([^]*?)\{([^}]*?)\}/);
-  assert.ok(release, "the group-break print releases no scroller chain, so the break cannot land");
+  // between the sheet and the table's rows is a screen scroller, so the print pass has to release the
+  // whole chain - measured on the served build, the marked print is 2 sheets without the release and 7
+  // with it, one per group. CB-67 moves that release off the mark, because the identical clip stood
+  // between an unmarked print and a second sheet: CI's 1440x757 runner printed the witnessed demo
+  // board on exactly one sheet, so Help's "Include on: Select which pages to apply the header."
+  // (`pages.txt:32471`) had nothing on paper to apply to. The list is pinned box by box because
+  // dropping any one of them is exactly the shape that failed: the row still reports
+  // `break-before: page` and the sheet still refuses to end.
+  const release = block.match(/#workspace \.cp-p6-workspace,([^]*?)\{([^}]*?)\}/);
+  assert.ok(release, "the print pass releases no scroller chain, so no sheet can end");
   for (const box of [".cp-p6-shell", ".cp-p6-body", ".cp-main", ".cp-p6-primary", ".cp-p6-split", "#cp-activity-grid", ".cp-table-wrap"]) {
-    assert.ok(release[1].includes(`] ${box}`), `the print release drops ${box}, which clips the printed flow`);
+    assert.ok(release[1].includes(`#workspace ${box}`), `the print release drops ${box}, which clips the printed flow`);
   }
   for (const declaration of ["overflow: visible;", "height: auto;", "max-height: none;"]) {
     assert.ok(release[2].includes(declaration), `the print release is missing ${declaration.trim()}`);
   }
   assert.ok(!release[1].includes("display:"), "the print release must not restack the panes; the board moves onto the table's sheet when it does");
+  // CB-67's own half of the contract, and the reason the block above is not enough: a release that
+  // fires only while "Break Page Every Group" is stamped is the shape that shipped, and it left every
+  // unmarked print exactly one viewport long. Re-keying it is a refusal here, not a silent pass.
+  assert.ok(!/#workspace\[data-cubi-print-break-groups\][^{]*\{[^}]*overflow:\s*visible/.test(block), "the scroller release went back under the group-break mark");
   // And it must stay in print: releasing these boxes on screen is the scroller the workspace needs.
-  assert.ok(!/@media screen \{[^}]*data-cubi-print-break-groups/.test(block), "the scroller release leaked into the screen media");
+  assert.ok(!/@media screen \{[^}]*#workspace \.cp-p6-workspace/.test(block), "the scroller release leaked into the screen media");
+  assert.ok(!/@media screen \{[^}]*data-cubi-print-break-groups/.test(block), "a group-break rule leaked into the screen media");
   // "Trace logic will print on the following page" (`:33676-33677`).
   assert.match(
     block,
