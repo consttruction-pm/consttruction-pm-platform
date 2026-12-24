@@ -334,7 +334,16 @@ async function addRemoveProbe(page, scope, fam) {
  * two disagree about exactly one thing - whether something is in the way of the button - and that answer is what a
  * refusal has to carry. Neither route opening is fatal, and the refusal names the probe.
  */
-async function openFamilyMenu(page, familyId, rail = "right") {
+async function railOfFamily(page, familyId) {
+  return page.evaluate(`document.querySelector(${JSON.stringify(`[data-tool-rail] [data-tool-family="${familyId}"]`)})
+    ?.dataset.toolFamilyRail ?? null`);
+}
+
+async function openFamilyMenu(page, familyId, rail = null) {
+  if (!rail) {
+    rail = await railOfFamily(page, familyId);
+    if (!rail) throw new Error(`no painted toolbar family "${familyId}" on either rail to open`);
+  }
   const scope = `[data-tool-rail="${rail}"] [data-tool-family="${familyId}"]`;
   const menu = `Boolean(document.querySelector('.cp-tool-menu[data-tool-menu="add-remove"]'))`;
   const button = `${scope} [data-tool-add-remove]`;
@@ -407,7 +416,7 @@ async function railSnapshot(page, familyId) {
   return { familyId, buttons };
 }
 
-async function checklistChecked(page, familyId, commandId, rail = "right") {
+async function checklistChecked(page, familyId, commandId, rail = null) {
   await openFamilyMenu(page, familyId, rail);
   const checked = await page.evaluate(`(() => {
     const item = [...document.querySelectorAll('.cp-tool-menu [data-tool-menu-action="toggle-button"]')]
@@ -429,7 +438,7 @@ async function buttonVisible(page, familyId, commandId) {
  * toolbar's own Add or Remove Buttons checklist - instead of seeding `cubi:workspace-toolbars:v2:<user>` with a
  * preference it does not own. The row's aria-checked is read first so an already-shown icon is not toggled off.
  */
-async function revealRailIcon(page, familyId, commandId, rail = "right") {
+async function revealRailIcon(page, familyId, commandId, rail = null) {
   if (await buttonVisible(page, familyId, commandId)) return "already-shown";
   const state = await checklistChecked(page, familyId, commandId, rail);
   assert(state.found, `${commandId} is listed in neither state in the ${familyId} Add or Remove checklist`);
@@ -632,7 +641,7 @@ async function main() {
     assert(revealed, `${hiddenTarget.command} did not reach the rail from its own checklist row`);
     await clickMenuItem(page, "reset-family", { toolFamily: hiddenTarget.familyId });
     const railAfterReset = await buttonVisible(page, hiddenTarget.familyId, hiddenTarget.command);
-    const resetChecklist = await checklistChecked(page, hiddenTarget.familyId, hiddenTarget.command);
+    const resetChecklist = await checklistChecked(page, hiddenTarget.familyId, hiddenTarget.command, hiddenTarget.rail);
     await closeMenus(page);
     assert(!railAfterReset, `Reset Toolbar left ${hiddenTarget.command} painted on the rail`);
     assert(resetChecklist.checked === "false", `Reset Toolbar left the checklist reading ${resetChecklist.checked}`);
