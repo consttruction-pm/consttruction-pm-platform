@@ -2,12 +2,12 @@
  * Witness for the launcher defect found while building the CB-20 portfolio witness (2026-12-10).
  *
  * The launcher the shell falls back to (apps/web/src/main.ts renderBootstrapState, cards built at
- * main.ts:8489-8523 on the merged head) offers every project the session can read. The 2026-12-10 claim
+ * main.ts:9369-9403 on the merged head) offers every project the session can read. The 2026-12-10 claim
  * above this line used to say that clicking a CUBI-REF-* card gets a 200 from POST /api/projects/<id>/open
  * and then renders nothing, leaving every card disabled. That measurement is superseded, in the code and in
  * the artifacts:
  *
- *   - main.ts:8515-8521 now re-enables every card in a finally, with the comment "An open that is refused,
+ *   - main.ts:9395-9399 now re-enables every card in a finally, with the comment "An open that is refused,
  *     times out, or is superseded must leave the register clickable ... which is how one unreadable project
  *     became a dead end". The card cannot be left disabled by this path.
  *   - round 50468476314 mounted CUBI-REF-001 in 1000ms and round 50470201704 in 1500ms, both with
@@ -19,8 +19,8 @@
  * What that round did show is a different thing, and it is the one this file still witnesses: a sign-out
  * returns to the remembered project rather than to the register, because the choice is browser-local per
  * user (apps/web/src/workspace-preferences.ts:150-163) and the logout revokes only the session
- * (src/construction_pm/preview/server.py:613-630). Help's way back is File > Close All
- * (apps/web/src/workspace-command-help.ts:225), so the register scenario clicks that shipped control and
+ * (src/construction_pm/preview/server.py:678-693). Help's way back is File > Close All
+ * (apps/web/src/workspace-command-help.ts:239), so the register scenario clicks that shipped control and
  * judges the register on the screen where the register lives.
  *
  * Round 50476568398 (head dc50a9139) is the first round to judge that screen, and it answers 9 of 10: the one
@@ -32,12 +32,22 @@
  * over the register the handler had just painted. Two things follow. `closeAllProjects` below now names the
  * screen it is looking at and judges the frame that survives a settle window instead of the first frame with a
  * card in it, because a register that appears for one frame and is then replaced is exactly the failure this
- * file exists to catch. And apps/web/src/main.ts gains the guarded repaint (apps/web/src/main.ts:2339-2368),
+ * file exists to catch. And apps/web/src/main.ts gains the guarded repaint (apps/web/src/main.ts:2584-2592),
  * which lets a background read repaint only while a workspace is mounted - renderApp builds its shell under
- * `.cp-app-shell` (:2462) and renderBootstrapState empties the container before any bootstrap screen (:8184),
+ * `.cp-app-shell` (:2686) and renderBootstrapState empties the container before any bootstrap screen (:9064),
  * so the absence of that root is the test for "the user is not looking at the workspace". The fifteen
- * guarded sites are the loaders' (:7727 is the first); the eighteen renders a user gesture asked for are not
- * touched.
+ * guarded sites are background reads answering: :7988 is the first (a P6 layout-revision refetch), :8972 the last,
+ * and :8481 is the one this unit's table certifies. The twenty-four renders a user gesture asked for are not
+ * touched; the twenty-fifth is the guard's own call (:2591), which is how those fifteen reach the painter.
+ *
+ * These addresses are re-measured, not inherited, and so is the difference. Read off main's tip 3000ff958 on
+ * 2026-12-24: 26 commits have moved apps/web/src/main.ts by +912/-30 lines since CB-51 landed as a4c6138fe, and the
+ * census itself was counted commit by commit - four of them added the six new direct sites, #2583 (+2 tab-group
+ * tilers), #2708 (+1 register Delete), #2710 (+1 Lock All Toolbars) and #2747 (+2 View > Toolbars flyout), which is
+ * the whole distance between nineteen direct sites certified then and twenty-five now. The guarded half held at
+ * fifteen only because #2613's Help-menu read added one and #2660's caption rewrite took one back.
+ * `launcher-reference-project-row-cites.mjs` refuses a row whose window no longer holds its claim, so the next move
+ * shows up as a red gate rather than prose that reads well and points somewhere else.
  *
  * This script is evidence, not a gate: it records what each card does and never asserts that the
  * product is wrong, because the fix belongs to its own unit. It exists so the claim can be re-read
@@ -93,7 +103,7 @@ mkdirSync(outDir, { recursive: true });
 // CDP rejections that mean the document is moving rather than that CUBI failed. Same set as
 // launcher-open-recovery-v26.mjs:43, which is the harness that proved this shape in CI.
 // A CDP round trip the page never answers is the same shape seen from the other side:
-// preview-e2e.mjs:2050 rejects `${method}: timeout after ${timeoutMs}ms` while a navigation, or a
+// preview-e2e.mjs:2106 rejects `${method}: timeout after ${timeoutMs}ms` while a navigation, or a
 // 30-second startup call, holds the document. Round 50456301902 died on exactly that message.
 const TRANSIENT = /navigated or closed|Cannot find context|not attached|target closed|Execution context was destroyed|timeout after \d+ms/i;
 const transport = { retries: 0, last: null };
@@ -142,7 +152,7 @@ async function clickLive(page, selector, budgetMs = 90000) {
 }
 
 /**
- * Sign out and wait for the answer. src/construction_pm/preview/server.py:613-630 revokes the session and
+ * Sign out and wait for the answer. src/construction_pm/preview/server.py:678-693 revokes the session and
  * clears the cookie on POST /preview/logout, so the request has to have finished before anything reads the
  * next page - round 50468476314 and round 50470201704 both show what the fire-and-forget form costs: the
  * POST is still in flight when the navigation starts, the session survives, and /preview/login answers with
@@ -157,7 +167,7 @@ async function signOut(page) {
     { awaitPromise: true },
     45000,
   ).catch(() => "unreadable");
-  // src/construction_pm/preview/server.py:613-630 answers a logout that worked with 303, and redirect:"manual"
+  // src/construction_pm/preview/server.py:678-693 answers a logout that worked with 303, and redirect:"manual"
   // surfaces that as an opaque-redirect filtered response whose status reads 0. Name it, or the next reader
   // mistakes the server's correct answer for a failed request: round 50472234996's auth.lastLogout is 0
   // because the logout was revoked, which is the fact the reopen scenario below depends on.
@@ -167,7 +177,7 @@ async function signOut(page) {
 }
 
 /**
- * Navigate, but never let one wedged document end the pass. preview-e2e.mjs:2173-2180 waits for
+ * Navigate, but never let one wedged document end the pass. preview-e2e.mjs:2232 waits for
  * `document.readyState === "complete" && location.href.startsWith(<expected>)`, and a login page that
  * answers a live session by redirecting into the app can never satisfy that predicate: round 50470201704
  * died inside navigate at 30000ms, before the code that records where it landed was reached. The redirect is
@@ -267,9 +277,9 @@ async function chooseAdministrator(page) {
  *
  * This is an observation, not a return to the register. The app remembers the last project it opened per user
  * in the browser (apps/web/src/workspace-preferences.ts:150-163, key at :12), writes that on a confirmed open
- * (apps/web/src/main.ts:1125-1135, which also rewrites the url) and hands it to the next boot
- * (apps/web/src/main.ts:8753 `preferredProjectIdForUser`). A logout revokes the server session and none of that
- * (src/construction_pm/preview/server.py:613-630), so the boot that follows comes back to the project, not to
+ * (apps/web/src/main.ts:1310-1320, which also rewrites the url) and hands it to the next boot
+ * (apps/web/src/main.ts:9635 `preferredProjectIdForUser`). A logout revokes the server session and none of that
+ * (src/construction_pm/preview/server.py:678-693), so the boot that follows comes back to the project, not to
  * the launcher - the shape rounds 50468476314 and 50470201704 read as a poisoned boot.
  */
 async function reopenAfterSignOut(page, budgetMs = 90000) {
@@ -305,21 +315,22 @@ async function reopenAfterSignOut(page, budgetMs = 90000) {
 /**
  * Return to the project register the way the product says to: Help v26 File > Close All.
  *
- * One command, "project.close-all", is rendered three times - File menu (apps/web/src/workspace-desktop-shell.ts:1276),
- * Standard toolbar (:1919) and the Ctrl+W chord (:2208) - and every rendering carries
- * data-desktop-command="project.close-all" (:2061/:2082/:2118), which the shell dispatches at :3228. Its handler
- * (apps/web/src/main.ts:3363) is the only path that clears the remembered project (:3380) and drops the project
- * from the url (:3383), and the product's own help text states the promise being measured:
+ * One command, "project.close-all", is rendered three times - File menu (apps/web/src/workspace-desktop-shell.ts:1414),
+ * Standard toolbar (:2177) and the Ctrl+W chord (:2470) - and every rendering carries
+ * data-desktop-command="project.close-all" from the menu row (:2319), the fly-out row the chord runs (:2340) and the
+ * toolbar button (:2376), which the shell dispatches at :3544. Its handler
+ * (apps/web/src/main.ts:3748) is the only path that clears the remembered project (:3765) and drops the project
+ * from the url (:3768), and the product's own help text states the promise being measured:
  * "Close All clears the browser-local project tabs and returns to the project register"
- * (apps/web/src/workspace-command-help.ts:225).
+ * (apps/web/src/workspace-command-help.ts:239).
  */
 /**
  * What the page shows, named. `surface` counts cards, and "no cards" cannot tell a register that lists nothing
  * apart from a workspace painted back over it - the distinction round 50476568398 turned on. The tags are the
- * product's: renderApp mounts the workspace under `.cp-app-shell` (apps/web/src/main.ts:2462), and
- * renderBootstrapState clears the container (apps/web/src/main.ts:8184) before appending a `main` for each of
+ * product's: renderApp mounts the workspace under `.cp-app-shell` (apps/web/src/main.ts:2686), and
+ * renderBootstrapState clears the container (apps/web/src/main.ts:9064) before appending a `main` for each of
  * its own screens - cp-shell-loading while busy, cp-project-selection for the register, cp-shell-error for a
- * refusal. workspace-view.ts:4133 renders a `section.cp-project-selection` inside a mounted project, which is
+ * refusal. workspace-view.ts:5385 renders a `section.cp-project-selection` inside a mounted project, which is
  * why every selector here is tag-qualified.
  */
 async function registerFrame(page) {
@@ -439,7 +450,7 @@ await page.initialize();
 // route that really responded instead of asserting the one this file expected.
 const openCalls = [];
 const apiCalls = [];
-// Close All confirms when a project still holds unsaved edits (apps/web/src/main.ts:3368-3374). Nothing here
+// Close All confirms when a project still holds unsaved edits (apps/web/src/main.ts:3753-3759). Nothing here
 // edits a project, so an entry in report.confirmPrompts means that assumption went wrong - and an unhandled
 // modal would otherwise hang the reads that follow it, which is how round 50456301902 lost its tail.
 const confirmPrompts = [];
