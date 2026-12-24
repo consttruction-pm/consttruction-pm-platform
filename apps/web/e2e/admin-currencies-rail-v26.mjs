@@ -373,6 +373,43 @@ async function showFamilyOnRail(page, familyId) {
   await sleep(400);
 }
 
+/**
+ * CB-62c: Ch.2's "Displays by default?" column is printed per button as well as per toolbar, and the Action Toolbar
+ * table reads "No" for Currencies (pages.txt:4148), so showing the Administrator family is only half of what a
+ * first-run workspace withholds. This walks the other half the way the chapter does - the toolbar's own Add or Remove
+ * Buttons checklist, whose rows are `toggle-button` menuitems carrying `aria-checked`
+ * (apps/web/src/workspace-toolbar-view.ts:339-353) - instead of writing a `cubi:workspace-toolbars:v2:<user>` key
+ * this witness does not own. The row's state is read before it is pressed so a button the product already shows is
+ * never toggled off, and the return value says which of the two happened.
+ */
+async function showButtonOnRail(page, familyId, commandId) {
+  const clearMenus = `(() => { document.querySelectorAll(".cp-tool-menu").forEach((menu) => menu.remove()); return true; })()`;
+  await page.evaluate(clearMenus);
+  const trigger = await page.evaluate(`(() => {
+    const button = document.querySelector('[data-tool-family="${familyId}"] [data-tool-add-remove]');
+    button?.scrollIntoView({ block: "center", inline: "nearest" });
+    return Boolean(button);
+  })()`);
+  assert(trigger, `the ${familyId} toolbar exposes no Add or Remove Buttons control`);
+  await page.realClick(`[data-tool-family="${familyId}"] [data-tool-add-remove]`);
+  await page.waitFor(`Boolean(document.querySelector('.cp-tool-menu[data-tool-menu="add-remove"]'))`,
+    `${familyId} Add or Remove Buttons menu`, 5000);
+  const row = `[data-tool-menu-action="toggle-button"][data-tool-family="${familyId}"][data-tool-command="${commandId}"]`;
+  const listed = await page.evaluate(`document.querySelector(${JSON.stringify(row)})?.getAttribute("aria-checked") ?? null`);
+  assert(listed !== null, `${commandId} is listed in neither state in the ${familyId} Add or Remove checklist`);
+  if (listed === "true") {
+    await page.evaluate(clearMenus);
+    return { listed: "shown", pressed: false };
+  }
+  // Pressing the row re-renders the menu open (workspace-toolbar-view.ts:656-664), so the dismissal is deliberate.
+  await clickRailRow(page, row);
+  await page.waitFor(`Boolean(document.querySelector('[data-tool-family="${familyId}"] [data-tool-command-id="${commandId}"]'))`,
+    `${commandId} back on the ${familyId} rail`, 6000);
+  await page.evaluate(clearMenus);
+  await sleep(300);
+  return { listed: "hidden", pressed: true };
+}
+
 async function main() {
   let runtime = null;
   if (!baseUrl) {
@@ -459,6 +496,9 @@ async function main() {
     await pinWorkspaceLanguage(page, "en");
     // CB-62b: Chapter 2 keeps the Administrator toolbar off a first-run rail, so show it before the rail census.
     await showFamilyOnRail(page, FAMILY);
+    // CB-62c: the same chapter hides this one icon per button (pages.txt:4148), so the census below runs against the
+    // rail a reader of Ch.2 would actually have built - toolbar shown, then the icon added back through its checklist.
+    const railReveal = await showButtonOnRail(page, FAMILY, KEEP_ID);
 
     let census = null;
 
@@ -477,6 +517,10 @@ async function main() {
       assert(census.retired.length === 0, `the retired id renders in ${census.retired.length} nodes: ${JSON.stringify(census.retired)}`);
       assert(census.denialNodes.length === 0, `a currency denial survives: ${JSON.stringify(census.denialNodes)}`);
       assert(census.overflow <= 0, `the rail overflows the viewport by ${census.overflow}px`);
+      // CB-62c: the checklist row had to read "not displayed" for this reveal to be worth witnessing. A default that
+      // came back shown would mean Help's per-button column never reached cmd(), and the rail would be lying about
+      // the first run this file now claims to walk.
+      assert(railReveal.listed === "hidden", `${KEEP_ID} was listed "${railReveal.listed}" in the ${FAMILY} checklist, not hidden`);
       await capture(page, "01-administrator-rail-en");
       return {
         buttonCount: census.buttons.length,
@@ -484,6 +528,9 @@ async function main() {
         currenciesRow: row,
         retiredNodes: census.retired.length,
         denialNodes: census.denialNodes.length,
+        firstRunChecklist: railReveal.listed,
+        revealedThroughChecklist: railReveal.pressed,
+        helpCite: { page: 46, line: 4148 },
       };
     });
 

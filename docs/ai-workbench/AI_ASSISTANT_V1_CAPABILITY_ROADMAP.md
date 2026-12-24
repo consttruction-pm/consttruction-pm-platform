@@ -2841,7 +2841,7 @@ machine file carrying them.
   (`_resource_metadata`, `:227`), and named from the refusal by `_challenge_for` (`:66`) so a client follows
   `401 → document → authorization server` without a typed endpoint. `mcp_http_routes.py` 333 → 424 lines.
 - No new deployment knob: the origin is read off the authorization server the composition already built
-  (`OAuthAuthorizationService.issuer`, [oauth_authorization.py:406](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/oauth_authorization.py#L406),
+  (`OAuthAuthorizationService.issuer`, [oauth_authorization.py:424](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/oauth_authorization.py#L424),
   passed at [production_composition.py:2284](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/http/production_composition.py#L2284)).
   A deployment that publishes no origin answers `MCP_RESOURCE_ORIGIN_UNSET` and its 401 stays a plain bearer
   error, which is the RFC's own fallback: the client derives the well-known path from the resource URL.
@@ -2953,7 +2953,7 @@ machine file carrying them.
   loop call site `:684`); `content-length` (`:68`) stays available for a caller written against the old form. An
   unknown value raises `MCP_STDIO_FRAMING_UNSUPPORTED` in `__post_init__` (`:144`) instead of defaulting quietly,
   because the quiet default is precisely what produced the wall. The stdio entry point reads
-  `CUBI_MCP_STDIO_FRAMING` (`mcp_server_cli.py:87`, name at `mcp_server.py:71`) and input stays lenient in both
+  `CUBI_MCP_STDIO_FRAMING` (`mcp_server_cli.py:524`, name at `mcp_server.py:71` — the read moved into `_stdio_framing_from_env` in the record below, which re-pinned this one) and input stays lenient in both
   directions. Files moved: `mcp_server.py` **655 → 692**, `mcp_server_cli.py` **496 → 502**.
 - Tests: `tests/test_mcp_server_lazy_composition.py` **14 → 19** legs. The five new ones pin the mechanism, not
   the clock - no `Content-Length` byte appears on stdout by default (`:502`), the switch still frames (`:519`), a
@@ -3002,19 +3002,19 @@ machine file carrying them.
   route** until the redirect path and the static-client behaviour were known. Both halves are now known, so the
   route is still unbuilt and the decision about it is reported below rather than taken here.
 - Root cause of the advertised lie: `OAuthAuthorizationService.metadata()` documented that it "advertises only
-  what this server accepts" and named `registration_endpoint` unconditionally (`oauth_authorization.py:416`
+  what this server accepts" and named `registration_endpoint` unconditionally (`oauth_authorization.py:434`
   before this unit; the member was a plain key in the dict). The surface that serves the document is the same
-  object that refuses the `POST` it points at (`oauth_routes.py:352`, driven by `CUBI_OAUTH_DYNAMIC_REGISTRATION`
+  object that refuses the `POST` it points at (`oauth_routes.py:359`, driven by `CUBI_OAUTH_DYNAMIC_REGISTRATION`
   at `production_composition.py:2290`), so a connector that trusted RFC 8414 spent a registration round trip that
   was always going to end in 403 - which is exactly how the hosted attempt in the record above died.
-- The fix keeps one owner: `metadata()` now takes `allow_dynamic_registration` (`oauth_authorization.py:416`) and
+- The fix keeps one owner: `metadata()` now takes `allow_dynamic_registration` (`oauth_authorization.py:434`) and
   adds the member only while it is on (`:442`), and `_metadata` passes the field the composition already fed the
-  refusal (`oauth_routes.py:162`). The environment read did not move, `register_client` did not change, and an
+  refusal (`oauth_routes.py:169`). The environment read did not move, `register_client` did not change, and an
   operator-registered connector still authorizes against the same endpoints either way - the switch decides what
   is *promised*, not what is *possible*.
-- Legs, both states: `tests/test_oauth_routes.py:306` (closed document names no registration endpoint while the
-  blind `POST` is still refused) and `:327` (open document advertises it and the advertised call returns 201),
-  `tests/test_oauth_authorization.py:886` (the switch moves that one member and no other),
+- Legs, both states: `tests/test_oauth_routes.py:328` (closed document names no registration endpoint while the
+  blind `POST` is still refused) and `:349` (open document advertises it and the advertised call returns 201),
+  `tests/test_oauth_authorization.py:903` (the switch moves that one member and no other),
   `tests/test_oauth_production_composition.py:218` (the environment variable alone decides document and
   transport), plus the two hosted chains that had pinned the old promise rewritten to pin its absence -
   `tests/test_oauth_production_web.py:320` and `tests/test_mcp_http_production_composition.py:677`. **151 passed**
@@ -3027,10 +3027,11 @@ machine file carrying them.
   row's earlier attempt that stopped at `client_registration` / `MCP_OAUTH_CLIENT_REGISTRATION_REJECTED` 403.
 - The backend half, read off the tree rather than assumed: there is **no first-party operator registration path**
   on the served host today. `POST /api/oauth/register` is the only caller that creates a client over HTTP and it
-  is switched off; the service primitive accepts a fixed id (`oauth_authorization.py:467`, defaulting only when
-  none is passed at `:482`) but no shipped route or admin surface hands it one. Persistence is the
+  is switched off; the service primitive accepts a fixed id (`oauth_authorization.py:485`, defaulting only when
+  none is passed at `:500`) but no shipped route or admin surface hands it one. Persistence is the
   `oauth_clients` table behind `PostgresOAuthStore`, so a hand-registered client survives instance churn, and the
-  redirect matcher already forgives a changing loopback port (`:240`, `:630`).
+  redirect matcher already forgives a changing loopback port (`:258`, `:747`).
+  *(Superseded the same day by the record below: the route exists; the "hand-" part is still not how it works.)*
 - What the loopback capture added, because a closed switch hides all of it: the real families served on
   `127.0.0.1` with registration open showed Qoder registering a **public** client (`token_endpoint_auth_method:
   none`, so no secret to store) whose redirect URI is **`http://127.0.0.1:52425/oauth/callback`** - the path an
@@ -3056,3 +3057,171 @@ machine file carrying them.
   packaging witness (the 63 ids listed through a hosted row), which the static client unblocks. Unit 2 and unit 3
   together spent **≈ 0.3 working days**. **Line total after this record: ≈ 0.25 working days.**
 
+
+
+## Delivery record — §12's refusal gets a way through it: an owner-gated connector registration (2026-12-24)
+
+- The owner decision on 2026-12-24 was option (ج): build the administrator-gated route rather than insert a row
+  into `oauth_clients`. The second was not merely inconvenient — the safety rules in this repository forbid
+  reaching the data behind the API layer, so a hand-inserted client would have been an untraceable row with no
+  proposal, no audit entry and no read-back. Everything below goes through the same service the HTTP transport
+  already uses.
+- The route: `POST /api/oauth/admin/register` (`oauth_authorization.py:55`), dispatched at
+  `oauth_routes.py:147` and answered by `_admin_register` (`:391`). It is deliberately **not** RFC 7591 and
+  deliberately **absent from the discovery document** (`tests/test_oauth_routes.py:1098`): that document tells an
+  anonymous connector what it may call, and this route answers only to a signed-in platform owner, so naming it
+  there would buy nothing and advertise something.
+- Policy on the service (`oauth_authorization.py:517`) so any future surface inherits it rather than re-deciding
+  it: a live CUBI session (`_require_live_session`), the repository's own ownership test
+  (`:554` → `application/authorization.py:359`, no new role invented), a closed redirect set whose only permitted
+  value is the callback measured off the wire in the previous record (`:63`), grants pinned to
+  `authorization_code` + `refresh_token`, unknown scope refused (`:586` bounds a pinned id to a shape rather than
+  a length), and a client that stays public — `register_client` is called with `public=True` and the method raises
+  **500** if a secret ever comes back (`:608`), checked rather than asserted so an `-O` run cannot silently turn a
+  public connector into a credential-bearing one. A rejected caller writes nothing: the refusal happens before the
+  store is touched, pinned by a leg that counts rows.
+- Two rules belong to the transport and exist for hosted-connector reasons. The `/api/oauth/` namespace skips the
+  edge browser-Origin gate (`deployment/production_web.py`) because a native connector posts a code exchange with
+  no Origin at all, so the double-submit CSRF token is required here before anything is written
+  (`oauth_routes.py:430`); and an anonymous caller is answered **401** (`:422`) rather than a 403 that reads like
+  a permissions problem, because the difference matters to a human whose tab expired.
+- One quiet trap, found by reading the transport rather than by guessing: every other endpoint in this family
+  flattens a JSON array to its first element, so a `redirect_uris` array reaching the allowlist check would have
+  been checked on one entry and registered from one entry, silently. This route re-reads its body
+  (`oauth_routes.py:520`, with the delimited form-field reading in `:549`) so an array that contains one
+  off-allowlist target fails outright and names the offender (`oauth_authorization.py:565`) —
+  `tests/test_oauth_routes.py:964` is the leg that would pass a narrower client than the caller described.
+- The closed switch stays closed and is not quietly reopened by the new path: `tests/test_oauth_routes.py:1067`
+  runs the operator call (**201**) and the blind dynamic call (**403**) against the *same* deployment, and
+  `oauth_routes.py:359` remains the only thing that governs the anonymous one. `CUBI_OAUTH_DYNAMIC_REGISTRATION`
+  was not set anywhere, and the public host keeps registration off.
+- **29 legs** for the new surface: ten at the service (`tests/test_oauth_authorization.py:912`) — including a
+  pinned id that already exists being refused rather than updated, and one that walks the whole flow with a
+  registered client redeeming a code from a *different* loopback port, which is the property that makes a static
+  client usable — and twelve at the boundary (`tests/test_oauth_routes.py:852`), plus the namespace and
+  secret-leak classes extended to the new path. **150 collected / passed** across the two OAuth modules and
+  **337 passed** across the thirteen OAuth and connector modules. Four unrelated collection errors in
+  `tests/integration/*` (missing `shared` module, missing `tools/index_v26_references.py`) predate this branch and
+  are not in the tracked CI legs.
+- Citation hygiene: the two source edits shift every later line in their files
+  (`+120` in `oauth_authorization.py`, `+110` in `oauth_routes.py`), so the records that cite them — including
+  item 14 in `docs/integrations/qoder-plugin/QODER-CONNECTION.md:726` and the record above — were re-pinned by
+  reading content off this branch rather than by arithmetic. Sweep numbers are in the commit note.
+- The loopback proof of the whole chain ran the same day, over real HTTP against the real `ProductionWebApp` on
+  `127.0.0.1` with a throwaway SQLite store and two throwaway accounts: owner signs in at `POST /api/session` →
+  administrator route returns **201** with no `client_secret` member → consent page → approval → the code is
+  received on a loopback callback → exchange with **no secret** → refresh rotates → the bearer opens an MCP
+  session whose `tools/list` answers **63 tools**, matching the 63 capabilities that process registered. The
+  cookie-only request stays **401**, `introspect` stays a confidential-client power
+  (`oauth_authorization.py:1017`), and revocation goes through the API (`{"revoked": true}`, then **401** on a
+  fresh handshake). Port 52425 was already held by the running host, so the flow completed through RFC 8252
+  port matching rather than by moving the allowlist; and with no project in scope the same bearer sees **0**
+  tools (`mcp_server.py:251`), which is the visibility rule, not the static-client path failing.
+- What remains for the witness is a *deployment to call it on*: a platform-owner session on the served origin,
+  which is an account question rather than a code one. The repository seeds no owner and self-registration
+  yields a non-owner, and because the CSRF cookie is readable by design an owner already signed in on that
+  origin can register the connector with one same-origin call from their own tab — no credential passing
+  through this machine. Spent on this record: **≈ 0.55 working days** (≈ 0.35 for the route, ≈ 0.2 for the
+  loopback witness). **Line total after this record: ≈ 0.8 working days.**
+- **2026-12-24, the framing switch governs its first byte.** The stdio rows were re-measured after the
+  connector documents landed, and the switch had a gap that only the wire could show: with
+  `CUBI_MCP_STDIO_FRAMING=content-length` the loop answered `initialize` as `{"jsonrpc"…}
+` and only the
+  *next* message as `Content-Length: 96
+
+{…}` — one deployment, two framings on one pipe. The cause is
+  lazy composition rather than the writer: `main` handed the loop two factories and no config
+  (`mcp_server_cli.py:503`), so the handshake was answered from `MCPServer.run_mcp_server`'s default
+  `MCPServerConfig()`, and the environment-built config only replaced it once a request resolved a caller
+  (`mcp_server.py:232`). Nothing was broken by it — a `Content-Length` reader skips a stray line, which is how
+  every local probe stayed green — but the switch did not mean what it said. Fix: `main` now reads the
+  environment through `_stdio_framing_from_env` (`mcp_server_cli.py:524`) and hands a framing-only config to
+  the loop, while `_compose_identity` reads it through the same function so the two cannot diverge. Two
+  consequences are pinned rather than assumed: the config carries framing only (`project_id`/`credential`
+  stay `None` until the bundle answers, so no scope rides in on a formatting decision), and an unknown value
+  now refuses the **spawn** instead of the first request — a loud process exit is diagnosable where a
+  handshake that never finishes is just a wall.
+- Tests: `tests/test_mcp_server_lazy_composition.py` **19 → 22** legs — `:580` that `main` hands the framing to
+  the loop before anything composes (and hands nothing else), `:609` that the default stays newline-delimited,
+  `:622` that a typo refuses the spawn without entering the loop. The thirteen OAuth and connector modules:
+  **340 passed** (337 before this branch), and on the wire the first reply is now `Content-Length: 183
+
+{…}`
+  when the switch is on. Citation hygiene: `mcp_server_cli.py` grew 25 lines **below** its cited anchors, so only
+  the citations inside `main` moved — `:490/:495/:498` re-pinned to `:495/:500/:503` by reading the file, and
+  `QODER-CONNECTION.md` carries the two re-pinned `:503` links.
+- Same day, on the host rather than in the repository: the served checkout the plugin resolves
+  (`D:/CUBI/Documents/GitHub/cubi-served-main`) was eleven commits behind main and predated this framing
+  entirely, which is why both stdio rows sat at `did not finish connecting within 30000ms`. After the
+  owner-authorized `git merge --ff-only origin/main` (clean tree, detached head, no other worktree touched),
+  the launch `.mcp.json` declares answers `initialize` on one line at **t+0.91–1.18 s**, `cubi-gateway` and
+  `cubi-gateway-live` both report **`ready`** on retry, and a bearer minted through the operator route drives
+  the same pipe to **63 tools** — the identical name set the loopback HTTP witness recorded. Two honest numbers
+  came out of the same runs: the first `tools/list` pays the whole platform composition
+  (**57 s, 63 s, 85 s** cold on this machine), and a plugin row launched with the empty env the manifest
+  declares still lists **0** tools, because it has no `CUBI_MCP_DB`, no `CUBI_MCP_PROJECT` and no bearer.
+  Spent on this record: **≈ 0.15 working days** (≈ 0.1 for the unit, ≈ 0.05 for the host re-measurement).
+  **Line total after this record: ≈ 0.95 working days.**
+- **2026-12-24, the catalog stopped importing what a listing never opens.** The framing unit moved the
+  handshake off the cost path, but the first request that needs a capability still paid for the whole platform
+  in one go while the host waited — **57–85 s** recorded cold on the served host against a **30 000 ms**
+  connect window. Before choosing between a warm thread and a persisted catalog the cost got a shape, and the
+  shape was not what the prose assumed: the child's whole `-X importtime` census is **7.9 s**, so the wall
+  lives in composition executing, and an `__import__` spy named four module-scope library pulls inside it.
+  `openpyxl` arrives through `src/construction_pm/resources/__init__.py:22` → `xlsx_io.py` (**3.01 s**
+  standalone); `openpyxl` a second time through `ai_action_coaching_tools.py:80` → `importing/__init__.py:9`
+  → `excel_fidelity.py`; `psycopg` twice more, through `form_builder_api.py:68` → `form_builder_repository.py`
+  (**2.13 s** alone, **2.99 s** with `psycopg.rows`) and through `http/production_composition.py:186` →
+  `summarize_postgres.py`. None of the four is needed to *describe* a capability: a `tools/list` reply is
+  names and schemas, and a spreadsheet library and a database driver only matter once a tool actually runs.
+- Fix — the import moved to where the work is, not the other way round. `export_resources_xlsx` imports
+  `Workbook` inside the function (`resources/xlsx_io.py:13`) and `import_assignment_rows_xlsx` imports
+  `load_workbook` (`resources/xlsx_io.py:35`), each with the measurement that justifies it next to it.
+  `importing/excel_fidelity.py` keeps the annotations readable through `if TYPE_CHECKING:`
+  (`importing/excel_fidelity.py:16`) and reaches the library through `_load_workbook()`
+  (`importing/excel_fidelity.py:20`, first call `importing/excel_fidelity.py:187`), re-raising the original
+  "openpyxl is required for Excel import" hint so the absence message a user sees did not change.
+  `form_builder_repository.py` replaced its module-scope `dict_row` with a cached accessor
+  (`form_builder_repository.py:22`, sole call site `form_builder_repository.py:1010`). `summarize_postgres.py`
+  asks `importlib.util.find_spec("psycopg")` through `_driver_available()` (`summarize_postgres.py:47`,
+  guard `summarize_postgres.py:150`) instead of importing the driver, so the store can be *named* at import
+  time by `http/production_composition.py:186` without the driver being loaded; that file was kept exactly
+  600 lines and its cited anchors were re-read off the tree, so no document citation moved.
+- Measured with the same mechanism on both sides: two fresh copies per state (one exported from `HEAD`, one
+  from the working tree), `__pycache__` excluded from both so neither starts with bytecode, one process per
+  pass against a throwaway SQLite file. Cold first process **34.99 s and 31.14 s → 16.23 s and 16.35 s**,
+  **63** capabilities registered in every run, and the heavy families reported as
+  `['et_xmlfile', 'openpyxl', 'psycopg']` before against `none` after. Warm repeats **9.47 s and 13.09 s →
+  8.17 s and 8.79 s** — which says the saving is mostly *reading and compiling* two large libraries the first
+  time, and that the floor under the catalog is the platform's own composition. On the wire, same seed flow
+  as the operator-route proof: `initialize` at **t+1.33 s**, the first authenticated `tools/list` at
+  **t+8.20 s** with **63 tools**, the second listing **0.05 s** later, exit **0**, **12/12 GREEN**.
+- One instrument correction is part of this record because it changed a number the line had been carrying.
+  The first wire reading of the session said ~52 s for work the same child did in ~6 s: the witness sent
+  `notifications/initialized` through the same helper that waits for a reply line, and a notification never
+  draws one, so the figure was a client-side timeout rather than a pipe latency. The helper now separates
+  fire-and-forget from a request that expects an answer, and every wire number above came from that version.
+- Tests: `tests/test_mcp_server_lazy_composition.py` **22 → 26** legs — `:652` composes in a fresh process
+  and asserts `openpyxl`, `et_xmlfile`, `psycopg` and `psycopg2` are absent from `sys.modules` with **63**
+  capabilities registered, `:685` that naming the summary store does not import the driver, `:714` that the
+  Excel hint still fires with its `__cause__` when the library is missing, `:731` that the row-factory helper
+  resolves and that its `ModuleNotFoundError` path returns the sentinel. `tests/test_summarize_postgres.py`
+  gained `:724` — the store refuses with `POSTGRES_DRIVER_UNAVAILABLE` before it is half-wired — and its skip
+  condition now reads the helper at `:226`. Verification on this tree: **26 passed** in the composition
+  module, **16 passed / 3 skipped** in the Postgres summary module, **145 passed** across the batch that
+  exercises the four touched modules (resources, Excel fidelity, form-builder operational, xlsx codec and
+  export), **40 passed / 5 skipped** across the migration-parity and architecture-guard batch, and **344
+  passed** across the thirteen OAuth and connector modules — the same count the framing record landed with.
+  Citation hygiene: 515 doc citations checked, the five known misses all of them historical coordinates that
+  an earlier record names as *moved from* rather than as a live line; the 194 anchor expectations of this
+  slice, including its own 21 new ones, resolved with **0** mismatches.
+- What this unit deliberately did *not* build is the warm thread, and the numbers are the reason: the worst
+  cold process composes in **16.4 s** and the wire answers the first listing in **8.2 s**, both inside the
+  host's **30 000 ms** window, while a background thread would compose a platform the host may never call and
+  would need a second lifecycle to test. The lever that stays on the shelf is a persisted catalog snapshot —
+  `tools/list` answering from a stored manifest without importing the handlers — for the day a served-host
+  cold start exceeds the window anyway. That re-measurement is the served checkout's to make, and this
+  machine cannot reproduce its cold end honestly: extracting a copy has already read its files once.
+  Spent on this record: **≈ 0.35 working days** (≈ 0.15 attribution and instruments, ≈ 0.2 the unit and its
+  legs). **Line total after this record: ≈ 1.30 working days.** No engineering item is left on the line; the
+  hosted owner-session witness (**≈ 0.15 working days**) waits on an account, not on code.

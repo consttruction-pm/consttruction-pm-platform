@@ -1,6 +1,8 @@
 import type { DesktopCommand, LocalizedLabel } from "./workspace-desktop-shell.js";
 import type { WorkspaceMenuKey } from "./workspace-model.js";
 import type { WorkspaceIconName } from "./workspace-icons.js";
+// Value import on purpose: the ids are read while the registry is built, not merely typed.
+import { ICON_FIRST_RUN_HIDDEN_IDS } from "./toolbar-icon-first-run.generated.js";
 // Type-only: the rails are rendered by workspace-view.ts, so a value import here would be a cycle.
 import type { WorkspaceTopLayout } from "./workspace-view.js";
 
@@ -232,7 +234,12 @@ const cmd = (
   icon,
   families,
   target,
-  defaultVisible: true,
+  // CB-62c: Help v26 Ch.2 prints a "Displays by default?" cell per button, and eleven of those cells read "No"
+  // against a command this registry carries. The list is generated from the Help text layer by
+  // docs/qa/tools/v26-help-parity-audit/help-icon-first-run.mjs --emit, so the first-run default is derived rather
+  // than typed here; `extra` below still wins, which is how the Top Layout row that Help describes in prose
+  // (see top.usage-spreadsheet) keeps its own value.
+  defaultVisible: !ICON_FIRST_RUN_HIDDEN_IDS.includes(id),
   actions: ALL_ACTIONS,
   ...extra,
 });

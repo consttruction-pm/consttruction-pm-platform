@@ -84,7 +84,7 @@ def _compose_identity() -> dict[str, Any]:
         project_id=(os.environ.get("CUBI_MCP_PROJECT") or "").strip() or None,
         revision_id=(os.environ.get("CUBI_MCP_REVISION") or "").strip() or None,
         credential=(os.environ.get("CUBI_MCP_CREDENTIAL") or "").strip() or None,
-        stdio_framing=(os.environ.get("CUBI_MCP_STDIO_FRAMING") or "ndjson").strip().lower(),
+        stdio_framing=_stdio_framing_from_env(),
     )
 
     return {
@@ -484,6 +484,11 @@ def main() -> None:
     identity bundle is held here, in the process that owns it, so the gateway composes over
     the connection that was already opened instead of a second one. See
     ``mcp_server.PROTECTED_METHODS``.
+
+    The only thing handed over eagerly is the framing, and only because it is a property of the first
+    byte rather than of the caller: a deployment that asked for ``content-length`` must get the handshake
+    in that shape too, otherwise the switch changes the wire only after the platform is already composed.
+    Nothing else about the laziness moves, and no connection is opened here.
     """
     held: dict[str, Mapping[str, Any]] = {}
 
@@ -495,8 +500,28 @@ def main() -> None:
     def connector() -> Mapping[str, Any]:
         return _compose(identity_surface())
 
-    run_mcp_server(connector, identity_connector=identity_surface)
+    run_mcp_server(
+        connector,
+        MCPServerConfig(stdio_framing=_stdio_framing_from_env()),
+        identity_connector=identity_surface,
+    )
 
+
+
+def _stdio_framing_from_env() -> str:
+    """The reply framing, read from the environment without composing anything.
+
+    ``main`` hands this to :func:`run_mcp_server` so the *first* reply is already written the way the
+    host reads it. The bundle built later carries the same value, but it does not exist until the first
+    request that resolves a caller, and ``initialize`` is deliberately answered before that. An unknown
+    value is refused by ``MCPServerConfig`` at spawn rather than defaulted: a typo would put the
+    connector back behind a 30-second wall, and a spawn that dies loudly is diagnosable in a way a
+    handshake that never finishes is not.
+    """
+
+    import os  # local by the same rule as the platform imports: this module is the spawned process
+
+    return (os.environ.get("CUBI_MCP_STDIO_FRAMING") or "ndjson").strip().lower()
 
 if __name__ == "__main__":
     main()

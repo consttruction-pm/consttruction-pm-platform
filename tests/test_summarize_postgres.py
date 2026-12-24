@@ -223,7 +223,7 @@ def test_initialize_is_idempotent_portable_and_leaves_the_transaction_to_the_ste
 def test_the_store_is_refused_without_the_driver_rather_than_half_wired() -> None:
     import construction_pm.summarize_postgres as module
 
-    if module.psycopg is None:  # pragma: no cover - the driver is installed on this host
+    if not module._driver_available():  # pragma: no cover - the driver is installed on this host
         with pytest.raises(ProjectSummaryError) as raised:
             PostgresProjectSummaryStore(object())  # type: ignore[arg-type]
         assert raised.value.code == "POSTGRES_DRIVER_UNAVAILABLE"
@@ -720,3 +720,21 @@ def test_the_two_engines_answer_the_same_rows_for_the_same_run() -> None:
     assert [tuple(sorted(row.items())) for row in pg_periods] == [
         tuple(sorted(row.items())) for row in sq_periods
     ]
+
+def test_a_missing_driver_refuses_the_store_before_it_is_half_wired(monkeypatch) -> None:
+    """The refusal the module-scope import used to make possible, now pinned on a host that has the driver.
+
+    ``_driver_available`` replaced ``import psycopg`` at module scope, so the ``POSTGRES_DRIVER_UNAVAILABLE``
+    branch below it was only reachable on a machine without the library -- and every leg in this file runs on
+    one that has it. Forcing the answer is what makes the branch a test rather than a comment: the store
+    refuses the connection it would have held, so no caller can be left holding a half-wired register.
+    """
+
+    import construction_pm.summarize_postgres as module
+
+    monkeypatch.setattr(module, "_driver_available", lambda: False)
+
+    with pytest.raises(ProjectSummaryError) as raised:
+        PostgresProjectSummaryStore(_Connection())  # type: ignore[arg-type]
+
+    assert raised.value.code == "POSTGRES_DRIVER_UNAVAILABLE"

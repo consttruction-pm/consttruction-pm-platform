@@ -27,8 +27,9 @@ scored from it on their own tested head, so the row is the witness's own numbers
 The landed state after that harvest is 130 harness files, 112 register rows, 20 unregistered, 2 phantom - 129 and
 111 on the commit this unit was cut from, plus line 5's project-delete-refusal-v26 (#2715), which landed on main
 with its own register row while this unit was open and so never entered the pin. Of the
-twenty that stay pinned, two have a red newest witness - `edit-replace-v26`, `page-setup-v26` - and harvesting
-an older green run for either would have hidden a live failure in the register; one (`help-online-preference-
+twenty that stay pinned, one has a red newest witness that still stands - `page-setup-v26` - and harvesting an
+older green run for it would have hidden a live failure in the register; `edit-replace-v26` was the second until
+CB-66 repaired that harness and it left this pin with its CI row; one (`help-online-preference-
 v26`) keeps its artifact under a name the witness job cannot find and is pinned as unwitnessable below; the
 remaining seventeen have no retained artifact at all and need a dispatch, which is what this pin now means.
 
@@ -86,10 +87,11 @@ HARNESS_SUFFIX = "-v26.mjs"
 # green CI witness already existed and only needed a row: each is listed with its run id and tested head under
 # docs/workspace/evidence/line3-hs002-artifact-harvest-2026-12-22/. Twenty-six of the forty-three names had a
 # retained witness artifact at all. Three of those twenty-six stayed in this pin: `edit-replace-v26` and
-# `page-setup-v26` because their newest retained witness is RED, and an older green run would have buried that
+# `page-setup-v26` because their newest retained witness was then RED, and an older green run would have buried that
 # failure in the register; `help-online-preference-v26` because it writes its evidence under another name and
 # is pinned in UNWITNESSABLE_BASELINE below. Those seventeen names, plus the three just described, were the
-# honest residue at HS-002: they needed a dispatch or a harness fix, not a row.
+# honest residue at HS-002: they needed a dispatch or a harness fix, not a row. CB-66 is the dispatch that spent
+# the harness fix on `edit-replace-v26`, so that name no longer sits in this pin; `page-setup-v26` still does.
 # HS-006 spent the two dispatches that inference was asking for: `workflow_dispatch` on `line5-browser-witness`,
 # `--ref main`, sha `6d67e483a`, runs 51170493961 and 51171149475. Both came back RED, so neither name gained a row
 # and the pin keeps sixteen entries; what the unit bought is the cause, which no longer reads as an inference.
@@ -101,15 +103,25 @@ HARNESS_SUFFIX = "-v26.mjs"
 # `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs` rather than a rule written inside this script.
 # Three came back GREEN and left the pin with their rows (runs 51086174054, 51086922477, 51087613295), leaving
 # Measured on `5302fffe8` this pin held seventeen names, none of which stayed for the reason "untested". HS-005b,
-# HS-007, HS-008, HS-009, HS-011, HS-012, HS-013 and HS-014 have spent fifteen of them between them, and the two
-# below remain.
+# HS-007, HS-008, HS-009, HS-011, HS-012, HS-013 and HS-014 have spent fifteen of them between them; CB-66 spent
+# the sixteenth on `edit-replace-v26`, which leaves the one below.
 #   * `edit-replace-v26` - HS-006 re-ran it on `6d67e483a` (run 51170493961, job `witness (edit-replace-v26.mjs)`).
 #     WB-02 (#2727) is an ancestor of that head and it did retire the flake: the retained artifact went from 978 B
 #     of logs to 2312 B carrying `apps/web/e2e/artifacts/edit-replace-v26/report.json`, where the older run could
 #     only print `VERDICT refused reason=no_evidence_json`. What the report says is that Chrome came up and the
 #     document never did: `WAIT_TIMEOUT: first load document` at `preview-e2e.mjs:2160` through `Page.navigate`
 #     from `edit-replace-v26.mjs:348` - 1 recorded leg (the teardown), 0 pass, 1 exception, out of the 8 the file
-#     declares. That is a load or fixture question for the harness's author, not a launch flake, and not a row;
+#     declares. The cause was this harness's own boot order rather than a fixture question, and CB-66 is the unit
+#     that spent it: two further dispatches failed under the same reading (run 51301455792 at
+#     `WAIT_TIMEOUT: first load document`, run 51307016330 at `ASSERTION_FAILED: the Edit > Replace menu row is
+#     missing or disabled`), and the served run behind them found the product defect - the shipped dialog posted the
+#     find/replace pair in a sibling key where `src/construction_pm/global_change_api.py:532-534` validates it as
+#     `value`, so every Replace preview answered 400. CB-66 repaired the boot order, the popup, the unpinned boot
+#     locale, the invented needle and a fixed-sleep race, put the pair on `value` (`4a37680e4`), and was witnessed
+#     in CI on the head it carried - run 51322411837 on `e6338947e`, 8 scenarios / 8 pass / 0 fail, 0 apiFailures,
+#     0 unclaimed noise - with that artifact committed at
+#     `docs/workspace/evidence/edit-replace-v26-ci-51322411837/` and the register row scored from it by
+#     `scenario-register-row-sync.mjs`;
 #   * `page-setup-v26` - same head, run 51171149475: 13 legs, 12 pass, 1 fail, and the failure is
 #     `ASSERTION_FAILED: cb30-header-all-pages: the printed document has 1 sheet(s); fewer than 2 cannot
 #     distinguish a repeated band from a single one`, raised in `printSheets` at `page-setup-v26.mjs:880` from the
@@ -191,7 +203,6 @@ HARNESS_SUFFIX = "-v26.mjs"
 UNREGISTERED_BASELINE = [
     "account-password-v26",
     "comparisons-window-v26",
-    "edit-replace-v26",
     "page-setup-v26",
     "schedule-population-v26",
 ]

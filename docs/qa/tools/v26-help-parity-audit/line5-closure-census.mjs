@@ -49,8 +49,12 @@ const EXPECT = {
     // ENG-KEY-K037 from BLOCKED into VERIFIED - `3cbc94f79` re-statused it in `ROW_DISPOSITIONS` on merged code
     // and tests without ever rewriting the artefact - and the row is held at BLOCKED instead, because the
     // inventory requires an operational witness and the cited stage41 probe predates PR #2351 by a week.
-    statuses: { VERIFIED: 96, BLOCKED: 11, "DOCUMENTED DIVERGENCE": 29 },
-    blocked: ["ENG-KEY-K005", "ENG-KEY-K014", "ENG-KEY-K023", "ENG-KEY-K033", "ENG-KEY-K037", "ENG-KEY-K104",
+    // CB-66 is the witness the sentence above waits for: CI run 51322411837 on e6338947e, 8 scenarios / 8 pass /
+    // 0 fail, committed under docs/workspace/evidence/edit-replace-v26-ci-51322411837/, re-graded by
+    // ci-witness-verdict.mjs. The hold discharges and K037 leaves the blocked set; the recount below is what the
+    // tool measures, so this line moves only with a witnessed row.
+    statuses: { VERIFIED: 97, BLOCKED: 10, "DOCUMENTED DIVERGENCE": 29 },
+    blocked: ["ENG-KEY-K005", "ENG-KEY-K014", "ENG-KEY-K023", "ENG-KEY-K033", "ENG-KEY-K104",
       "ENG-KEY-K105", "ENG-KEY-K106", "ENG-KEY-K107", "ENG-KEY-K119", "ENG-KEY-K130"],
   },
   context: {
@@ -66,7 +70,8 @@ const EXPECT = {
   },
   // The harness rows line 5 made CI-attestable (the six CB-53 conversions, the three CB-52 re-scores, the two
   // CB-55 conversions, the two CB-58 conversions, the WS-009/WS-010 new harnesses, the six ACT-group rows and the
-  // two rails harnesses CB-62b moved off their 2026-12-15 local directories)
+  // two rails harnesses CB-62b moved off their 2026-12-15 local directories, and the CB-66 Replace harness that
+  // its own unit had to repair before any artifact could score it)
   // plus the one line-5 product row that is PARTIAL by design rather than by a red witness.
   register: {
     verified: {
@@ -80,16 +85,21 @@ const EXPECT = {
       // CB-64 adds the eight View > Toolbars rows (the flyout, its ticks, the hide, the reload, the restore,
       // View > Toolbars > Customize, View > Reset All Toolbars and the command-strip boundary), and CB-63 adds the
       // two per-icon rows - one icon styled across a reload, and the icon menu's Reset taking name, style and group
-      // back. Re-scored from artifact 51287311747 on 2df0f7181 (PR #2765's squash, the main tip) by
-      // scenario-register-row-sync, which is also what re-pins this number: 46 observations on 714a139ea became 48
-      // when the CB-63 scenarios joined the suite, and the two earlier CB-63 witness attempts (51266875169,
-      // 51272163320) scored nothing here because each died at 32 of 33.
-      "toolbar-rails-v26": "48", "context-menus-v26": "95",
+      // back. CB-62c adds three more, all of them about the first-run icon set that now comes out of Help's own
+      // "Displays by default?" column rather than a typed list: every painted toolbar's checklist agrees with the
+      // derived set, the checklist reveals a Help-hidden icon and Reset Toolbar returns it to Help's No, and an icon
+      // Help hides per button returns through its toolbar's Add or Remove checklist. Re-scored from artifact
+      // 51523460080 on 6b7371918 (#2801's squash, the main tip at 06:02:15Z) by scenario-register-row-sync, which is
+      // also what re-pins this number: 46 observations on 714a139ea became 48 when the CB-63 scenarios joined the
+      // suite (the two earlier CB-63 witness attempts, 51266875169 and 51272163320, scored nothing here because each
+      // died at 32 of 33) and 51 on the landed CB-62c head - the three ids above are read out of that artifact.
+      "toolbar-rails-v26": "51", "context-menus-v26": "95",
       // CB-62b had to change these two rails harnesses to show their toolbar before acting on it (a family that
       // Help hides by default is absent on first run), which made their 2026-12-15 local evidence directories
-      // describe code that no longer exists. The same scoring run that certified toolbar-rails-v26 produced their
-      // artifacts, so they move onto the CI-judged path with the register's own counts as pins: a re-run that loses
-      // a scenario is this file going red, not a directory nobody can re-open.
+      // describe code that no longer exists. The CB-62c witness batch that re-scored toolbar-rails-v26 certified
+      // them too (dictionary-codes-v26 still rests on run 51187371611, admin-currencies-rail-v26 moved to run
+      // 51523467795 on 6b7371918), so they sit on the CI-judged path with the register's own counts as pins: a
+      // re-run that loses a scenario is this file going red, not a directory nobody can re-open.
       "dictionary-codes-v26": "11", "admin-currencies-rail-v26": "6",
       // CB-58: the two rows the owner transferred from line 3 were the last line-5 rows still cited from a local
       // log — tabs from a 2026-12-02 "4/5 needs-review" re-run and multi-select from an isolated --reset log.
@@ -119,6 +129,13 @@ const EXPECT = {
       // `ws011-tab-groups-v26` is the harness the acceptance matrix cites for WS-011 - it had no register row until
       // this unit created an empty one and let the artifact fill it.
       "launcher-reference-project": "10", "ws011-tab-groups-v26": "15",
+      // CB-66 (ENG-KEY-K037): a new harness row, not a re-score. CB-65b left the name in the unregistered pin
+      // because its newest artifact was a RED witness, and four more dispatches died before one lived. This pin is
+      // the scenario count that green artifact stamped: run 51322411837 on e6338947e, 8 pass / 0 fail, 0
+      // apiFailures, committed under docs/workspace/evidence/edit-replace-v26-ci-51322411837/. The row was written
+      // by scenario-register-row-sync.mjs --apply from that downloaded artifact, so a re-run that loses a scenario
+      // turns this file red instead of leaving a claim nobody can re-open.
+      "edit-replace-v26": "8",
     },
     partial: { "monitor-thresholds-v26": "docs/workspace/evidence/monitor-thresholds-v26-2026-12-16" },
     zeroScenario: ["activity-details-behavior-v26", "workspace-visual-acceptance-v26"],

@@ -153,7 +153,16 @@ function conditionToDraft(condition: GlobalChangeCondition): ConditionDraft {
 }
 
 function assignmentToDraft(assignment: GlobalChangeAssignment): AssignmentDraft {
-  return { field: assignment.field, operator: assignment.operator, value: scalarToText(assignment.value) };
+  // CB-66b: widening `GlobalChangeAssignmentValue` to name the engine's real domain means the compiler
+  // now asks this line what it does with a pair, and the honest answer is that this editor has no cell
+  // for one. `AssignmentDraft.value` is a single scalar string and `assignmentFromDraft` (:210) hands
+  // that string straight back as the operand, so rendering half of a `{find, replace}` pair there would
+  // turn a stored replace_text statement into a scalar on the next save. The row keeps its field and
+  // operator and contributes no scalar, which is exactly what this line did before; the round trip
+  // itself is booked as its own unit (CB-66c) instead of being half-repaired here.
+  const carried = assignment.value;
+  const scalar = typeof carried === "object" && carried !== null ? null : carried;
+  return { field: assignment.field, operator: assignment.operator, value: scalarToText(scalar as GlobalChangeScalar | null) };
 }
 
 /** A stored specification becomes editable rows in run order, the way chunk 442 reads them. */
