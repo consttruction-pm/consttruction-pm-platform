@@ -90,29 +90,52 @@ for anything else, which is the rule HS-015 pinned in `tests/test_qa_tools_host_
 
 ## 4. What the census changed, and the re-witness
 
-- The five stale rows are re-booked off the re-witness dispatched for `main` at `78de3204c1dd6ee749e9811f065a89dd4aea2b9d`:
-  runs [51478936808](https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51478936808)
-  (`chart-box-v26`), [51478952403](https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51478952403)
-  (`reports-cascade-v26`), [51478961278](https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51478961278)
-  (`resource-explorer-v26`), [51478978016](https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51478978016)
-  (`summarize-v26`), [51478989663](https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51478989663)
-  (`tools005-summary-periods-v26`). Each row is rewritten by `scenario-register-row-sync.mjs --only=<spec>` from its own
-  artifact, never by hand, so the numbers, the head pin and the run id travel together. A leg that comes back red is
-  booked `PARTIAL` with the reason, through `--allow-red`, not `VERIFIED`.
-- `external-applications-v26` is not touched here: #2788 re-books that row from its own line-5 leg. This branch is
-  rebased onto whatever main holds before its census test is expected to pass, and the two units never edit the same
-  row in parallel.
+- Four of the five stale rows are re-booked off fresh line-5 legs dispatched on `main` for the tested head
+  `78de3204c1dd6ee749e9811f065a89dd4aea2b9d`: runs
+  [51478936808](https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51478936808)
+  (`chart-box-v26`, 9/9), [51482337019](https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51482337019)
+  (`reports-cascade-v26`, 7/7), [51482753058](https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51482753058)
+  (`resource-explorer-v26`, 9/9) and [51483382536](https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51483382536)
+  (`summarize-v26`, 8/8). Each row is rewritten by `scenario-register-row-sync.mjs --only=<spec>` from its own artifact,
+  never by hand, so the numbers, the head pin and the run id travel together. The re-dispatch cost two lessons worth
+  recording: the `harness` input is interpolated verbatim as `apps/web/e2e/${harness}`, so it must carry the `.mjs`
+  suffix - runs 51481273055, 51481486213, 51481639879 and 51481749305 all died at the plan step with
+  `HARNESS_NOT_ON_TARGET` for exactly that reason - and dispatching five legs together leaves three `cancelled`,
+  because GitHub keeps only the newest queued run in a concurrency group even with `cancel-in-progress: false`
+  (51478952403, 51478961278, 51478978016). One leg at a time is the only way this lane serialises.
+- `tools005-summary-periods-v26` does not come back green, and it is not a flake: runs
+  [51478989663](https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51478989663) and
+  [51484082146](https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/51484082146) fail the same
+  way at S2, so the row is booked `PARTIAL` through `--allow-red` rather than `VERIFIED`. Its scenario cell moves from
+  `8+0-8` to `1+2-3` because the abort truncates the run at S2 plus the teardown entry: the leg attests three records,
+  and a register that kept eight would be attesting a witness nobody has. F-TOOLS005-SAVE-SILENT-BAIL in §5 says what
+  the red is; the row's `root_cause` is labelled `needs-review:options-save-click-sends-no-request` because the tool
+  preserves that column and the old value (`verified-ci-witness`) would have contradicted the new status.
+- `external-applications-v26` is not touched here. #2788 landed as `a42cf01de` and its follow-up PR books row 42 from
+  line-5 run 51476436092 (`d49f7179f`, 11/11); this branch is rebased onto whatever main holds before its census test
+  is expected to pass, and the two units never edit the same row in parallel.
 - `tests/test_register_run_claim_gate.py` carries five tests: the control mode must flip all nine claims; the captured
-  map must cover every id the register cites; the register as landed must pass `--check`; flipping `chart-box-v26` back
-  to `VERIFIED` must make the census refuse it again (the drift claim, or the unreadable claim on a shallow clone -
-  the test reads which one the environment earns); and stripping the run id from a booked `PARTIAL` row's note must not
-  matter while it stays `PARTIAL` and must refuse the moment it is called `VERIFIED`.
+  map must cover every id the register cites; the register as landed must pass `--check`; HS-002's original
+  `chart-box-v26` booking, replayed as a fixture row against its own stale one-run map, must refuse again (the drift
+  claim, or the unreadable claim on a shallow clone - the test reads which one the environment earns); and stripping
+  the run id from a booked `PARTIAL` row's note must not matter while it stays `PARTIAL` and must refuse the moment it
+  is called `VERIFIED`. That ratchet carries its own map on purpose: re-witnessing the row removes `50447520244` from
+  the ids the landed register cites, and `--fetch` builds the map from exactly those ids.
 
 ## 5. What stays open, by name
 
+- **F-TOOLS005-SAVE-SILENT-BAIL** - the re-witness found a red the register could not see while it rested on a
+  harvested artifact. `tools005-summary-periods-v26` S2 clicks the Options tab's Save and the browser never issues a
+  write: `preview-server.log` on both red legs carries only `GET /api/projects/preview-rps-01/administration/preferences`
+  lines around the click, the tab's own `Revision` stays 0, and no `[data-admin-notice]` appears, so the harness times
+  out in `waitFor` instead of reporting a refused save. `apps/web/src/workspace-administration.ts:9217`
+  (`if (state.busy) return;`) and `:9389` (`if (!state.preferences) return;`, inside the submit branch) are the two
+  silent returns that fit the evidence; which one fires is a unit of its own, so the row is booked `PARTIAL` naming both
+  run ids rather than guessed at here.
 - **F-REGISTER-SNAPSHOT-AGE** - `--check` judges the register against a captured map, and a map is only as current as
-  the last `--fetch`. Nothing refuses a month-old map today: GitHub can delete a run, or a green leg can be re-run red,
-  and the offline census would not notice. Closes by re-running `--fetch` in a scheduled leg and refusing on a map whose
+  the last `--fetch`. Nothing refuses a month-old map today: GitHub can delete a run, or a green leg can be re-run red -
+  tools005 is that case, measured twice on 2026-12-24 - and the offline census would not notice. Closes by re-running
+  `--fetch` in a scheduled leg and refusing on a map whose
   `captured_at` is older than that leg's own interval - which needs a schedule nobody has booked for line 3 yet, so the
   field is recorded in the file and no age gate pretends to exist before it does.
 - **F-CITATION-COVERAGE** - 47 rows attest themselves with a local log or an evidence directory and cite no Actions
