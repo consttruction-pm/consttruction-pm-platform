@@ -18,7 +18,10 @@ Nine things are pinned:
   register row past the end of the corpus, a parity row that invents a command, and a registry rename must each
   change the output instead of being swallowed into the shipped default;
 - one planted character in the derived TSV reddens ``--check``, so a green gate means agreement rather than "the tool
-  ran";
+  ran" - and the plant has to find its row whatever the checkout's line endings are. The first version searched for
+  ``hide\\r\\n``, which exists only in a Windows worktree: on an LF checkout the replace was a no-op, so the test that
+  is supposed to prove the gate bites was instead reporting that the fixture had no row to falsify, and CI - not this
+  machine - is where that showed;
 - the committed generated list and the committed derived table name the same commands, so the file the product reads
   is the file the audit produced;
 - every hidden id occurs exactly once in the registry, which is what makes the derivation appliable at all;
@@ -92,7 +95,10 @@ def test_controls_refuse_every_planted_falsification():
 
 def test_a_planted_character_in_the_derived_table_reddens_the_gate():
     original = read(DERIVED)
-    planted = original.replace("hide\r\n", "keep\r\n", 1)
+    # Actions checks the tree out with LF and a Windows worktree has CRLF, so the plant matches the newline instead
+    # of assuming which one the file was born with. The falsification is unchanged: a derived row that claims a button
+    # is kept where the text layer says it is hidden has to redden --check, on either checkout.
+    planted = re.sub(r"hide(\r?\n)", r"keep\1", original, count=1)
     assert planted != original, "the plant found no derived row to falsify"
     try:
         io.open(str(DERIVED), "w", encoding="utf-8", newline="").write(planted)
