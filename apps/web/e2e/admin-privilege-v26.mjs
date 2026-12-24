@@ -25,12 +25,14 @@
  *     row 92-95 harnesses used - which is exactly where the finding below lives.
  *
  * Two authorities, measured rather than assumed. The client decides the surface from
- * the coarse workspace role (`canAdministerProject`, main.ts:8206, consumed at
- * workspace-administration.ts:5184 and the twelve render sites after it, and at
- * workspace-desktop-shell.ts:2093-2118 for the whole Admin menu); the server decides
- * each write from the named privilege, with the legacy-role bridge applying only
- * while no global profile is assigned (`security_write_allowed`,
- * administration_api.py:1428-1448, and `_require_category_write` at :2211, whose own
+ * the coarse workspace role (`canAdministerProject`, main.ts:8224, handed to the panel
+ * as `canAdmin` at workspace-administration.ts:747 and read at its forty-five gates in
+ * that file - 36 `canAdmin ?`, 4 `canAdmin &&`, 5 `!canAdmin`, counted with
+ * `grep -oE "canAdmin \?|canAdmin &&|!canAdmin"` - and at workspace-desktop-shell.ts:2093-2118
+ * for the whole Admin menu); the
+ * server decides each write from the named privilege, with the legacy-role bridge
+ * applying only while no global profile is assigned (`security_write_allowed`,
+ * administration_api.py:1428-1448, and `_require_category_write` at :2163, whose own
  * comment says reads stay on the scope check "so a viewer can still see the list").
  * This row is the witness that both halves of that split reach the served page.
  *
@@ -63,13 +65,41 @@
  *     change it ships is the one that makes the page truthful (see the fix below);
  *   - the read-only paint is complete: over two values the served tab keeps the
  *     category strip, the grid, both rows and the search box, and drops the Add form,
- *     Rename, Shift, Delete and the WBS form (scenario 08). Nothing explained why
- *     until this row: `workspace-administration.ts:6333` returned the identity-tip
- *     notice only, so the shipped four-line source fix adds a
+ *     Rename, Shift, Delete and the WBS form (scenario 08). The read is live rather than
+ *     frozen: filtering to an unmatched term repaints the count strip to 0 values with
+ *     the empty sentence, and clearing it brings both values back, with no write on the
+ *     wire between the two reads. Note the seam that took a measurement to find: the
+ *     search is handled by the tab's `change` listener (`workspace-administration.ts:9028`
+ *     inside the handler at :8840), so a walk that only dispatches `input` sees the grid
+ *     stand still and would book that as a Viewer defect. Nothing explained why the
+ *     controls were missing until this row: `workspace-administration.ts:6657` returned
+ *     the identity-tip notice only, so the shipped source fix adds a
  *     `[data-admin-category-readonly]` notice carrying p. 43's sentence, painted only
  *     when `canAdmin` is false. Scenario 08 asserts it; no other row's witness reads
  *     it, and row 95's footer assertion is an `includes`, which an extra notice cannot
  *     break;
+ *   - the walk's own press is a measurement, not an assumption. The Add is clicked, and the
+ *     recorder installed beside it says whether a submit event answered that click on the spot;
+ *     only if it did not does the walk fall back to the form's requestSubmit, and the seam that
+ *     carried each value is booked in scenario 04's `addNotes`. On the tree this row merged
+ *     (2fe1a78e4, ADM-004n) the button click answered nothing at all: that commit began mirroring
+ *     the open tab onto the panel's own host element (`host.dataset.adminTab`, :7471 there and :7500
+ *     on the head this walk ran) so the shell's tab carrier could answer on a repaint that
+ *     paints no body, and the click handler's older `target.closest("[data-admin-tab]")` read
+ *     (:7546 there, :7575 on this head; the read itself is from 0337a7ad82) then matched *every*
+ *     click inside the panel. The first branch cleared
+ *     the notice and the pending delete, repainted, and returned before any body control below it
+ *     could answer, so the Delete issued no request and the Add's button lost the browser's
+ *     activation step to the repaint that its own swallowed click caused. The walk proved it
+ *     read-only: the click reached the document, nothing prevented it, the form was valid and the
+ *     button connected, and no submit event followed. The shipped fix scopes that read to a carrier
+ *     that is not the host, and `src/workspace-administration.test.ts`
+ *     ("a body control's click still answers while the host mirrors the open tab") holds it, with
+ *     the same red answer named in its own assertion message when the scoping is removed. After it
+ *     the button click carries both Adds again (`pressed:button` twice, no fallback), which is what
+ *     makes scenario 04's seeded values a witness of the shipped control rather than of the
+ *     harness's patience. This is another line's commit, so the only change here is the two lines
+ *     that scope the read; the panel file's own history keeps the credit;
  *   - the wire refusals are privilege answers, and they sit between two validations
  *     rather than in front of them. All four dictionary verbs refuse 403
  *     ADMIN_PERMISSION_DENIED for the Viewer *with* a well-formed body and an
@@ -172,6 +202,8 @@ const inFlight = new Map();
 const dialogs = [];
 // Every wait, with the beats it needed. The register quotes these instead of a sleep constant.
 const waits = [];
+// What the panel did between the walk's typing and its click, read off the live document.
+const addNotes = [];
 let eventSeq = 0;
 let current = "boot";
 let report = null;
@@ -428,7 +460,7 @@ const STRIP_EXPR = `(() => {
 /**
  * The shell's own window strip: which windows are open and which can be closed.
  *
- * The list is kept per project in browser storage (main.ts:1213 `getOpenWindows`), so it survives a
+ * The list is kept per project in browser storage (main.ts:1218 `getOpenWindows`), so it survives a
  * persona switch inside one tab: the Viewer inherits whatever the administrator left open. The shell
  * also refuses a close control while a single window is open (:2418 `closable = length > 1`), so the
  * walk asks rather than assumes.
@@ -547,6 +579,31 @@ async function openCategoriesTab(page) {
 /** The panel's own Add, used by the administrator persona to seed what the Viewer reads. */
 async function addValue(page, entryId, label) {
   const mark = netWrites.length;
+  // Record every submit the document answers, so a silent Add can name the element that took
+  // the click instead of only reporting that no request went out. The click is read in the
+  // bubble phase at the document, which is above the panel's own listener, so a handler that
+  // swallows it shows up as `prevented: true` rather than as a missing request.
+  await page.evaluate(`(() => {
+    if (window.__row96Submits) return;
+    window.__row96Submits = [];
+    window.__row96Clicks = [];
+    document.addEventListener("submit", (event) => {
+      window.__row96Submits.push([...event.target.attributes].map((a) => a.name).join("|"));
+    }, true);
+    document.addEventListener("click", (event) => {
+      const node = event.target;
+      window.__row96Clicks.push({
+        kind: node.tagName === "BUTTON" ? "button" : node.tagName,
+        prevented: event.defaultPrevented,
+        submit: node.type ?? null,
+      });
+    });
+    // The document is not the last stop: window answers after it, so this pair reads whether
+    // a handler registered above the panel swallowed the click on its way out.
+    window.addEventListener("click", (event) => {
+      window.__row96Clicks.push({ last: true, prevented: event.defaultPrevented });
+    });
+  })()`);
   const typed = await page.evaluate(`(() => {
     const form = document.querySelector("[data-admin-cat-form]");
     if (!form) return "no form";
@@ -558,16 +615,29 @@ async function addValue(page, entryId, label) {
       input.dispatchEvent(new Event("input", { bubbles: true }));
       input.dispatchEvent(new Event("change", { bubbles: true }));
     }
-    const submit = form.querySelector("button[type=submit]");
+    // The press lands on the live form, read back after the typing rather than on the node the
+    // typing started on: the panel repaints itself as a field answers.
+    const live = document.querySelector("[data-admin-cat-form]");
+    if (!live) return "form replaced";
+    const submit = live.querySelector("button[type=submit]");
     if (!submit || submit.disabled) return "unwritable:submit";
+    const rebuilt = live !== form || !submit.isConnected;
+    // Press it the way the operator does, and let the recorder say whether that answer came back:
+    // the submit event is dispatched synchronously inside click(), so its absence is measurable on
+    // the spot. When a rebuild eats the button's activation step the form's own requestSubmit runs
+    // the same handler, and the walk books which of the two carried the Add.
+    const before = (window.__row96Submits || []).length;
     submit.click();
-    return "submitted";
+    if ((window.__row96Submits || []).length > before) return rebuilt ? "pressed:button:rebuilt" : "pressed:button";
+    live.requestSubmit();
+    return rebuilt ? "pressed:form:rebuilt" : "pressed:form";
   })()`);
-  assert(typed === "submitted", `the administrator's Add could not run: ${typed}`);
+  assert(String(typed).startsWith("pressed"), `the administrator's Add could not run: ${typed}`);
+  addNotes.push({ entryId, typed });
   // Wait for this Add's own create on the wire before reading anything off the page: the panel
   // paints "Category value saved." only after the POST answers, and the row it renders can still
   // be the previous save's answer, so a notice alone says nothing about which value it confirms.
-  await awaitWrite(mark + 1, `the create for ${entryId} on the wire`);
+  await awaitWrite(mark + 1, `the create for ${entryId} on the wire`, () => addDiagnosis(page));
   await poll(page, `(() => {
     const node = document.querySelector("[data-admin-notice]");
     return node?.dataset?.state === "ok" && /saved/i.test(node.textContent || "");
@@ -580,7 +650,7 @@ async function addValue(page, entryId, label) {
 }
 
 /** Wait until the panel's own write reached the wire, booked like every other wait. */
-async function awaitWrite(target, label) {
+async function awaitWrite(target, label, diagnose) {
   const startedAt = Date.now();
   const beats = 40;
   for (let beat = 0; beat < beats; beat += 1) {
@@ -591,7 +661,45 @@ async function awaitWrite(target, label) {
     await sleep(250);
   }
   waits.push({ scenario: current, label, beats, ms: Date.now() - startedAt, outcome: "absent" });
-  throw new Error(`TIMEOUT: ${label} never reached the wire`);
+  // A pressed Add can go silent for four different reasons - no form, a second window, a
+  // submit that lands on another element, or the handler's own early returns on `busy` and
+  // `categoryCode` - and the wire alone cannot tell them apart, so the page reads them out.
+  const why = diagnose ? ` page read ${JSON.stringify(await diagnose())}` : "";
+  throw new Error(`TIMEOUT: ${label} never reached the wire${why}`);
+}
+
+/** What the served page says about itself when an Add produced no request at all. */
+async function addDiagnosis(page) {
+  return page.evaluate(`(() => {
+    const hosts = [...document.querySelectorAll("[data-administration-page]")];
+    const forms = [...document.querySelectorAll("[data-admin-cat-form]")];
+    const form = forms[0];
+    const submit = form?.querySelector("button[type=submit]");
+    const ancestors = [];
+    for (let node = form?.parentElement; node; node = node.parentElement) {
+      if (node.tagName === "FORM") ancestors.push([...node.attributes].map((a) => a.name).join("|"));
+    }
+    return {
+      hosts: hosts.length,
+      hostsWithForm: hosts.filter((host) => host.querySelector("[data-admin-cat-form]")).length,
+      forms: forms.length,
+      formAttrs: form ? [...form.attributes].map((a) => a.name) : null,
+      submitFound: Boolean(submit),
+      submitOwnsForm: Boolean(submit && submit.form === form),
+      submitConnected: Boolean(submit?.isConnected),
+      // A submit button whose click answers nothing is either a click someone prevented or a
+      // form that failed constraint validation, and both read straight off the element.
+      valid: typeof form?.checkValidity === "function" ? form.checkValidity() : null,
+      invalid: form ? [...form.elements].filter((el) => el.willValidate && !el.checkValidity())
+        .map((el) => el.name + ":" + el.validationMessage) : null,
+      clicks: window.__row96Clicks ?? null,
+      ancestorForms: ancestors,
+      entryValue: form?.querySelector('[name="admin-cat-entry-id"]')?.value ?? null,
+      submits: window.__row96Submits ?? null,
+      notice: document.querySelector("[data-admin-notice]")?.textContent?.trim() ?? null,
+      readonlyNotice: document.querySelector("[data-admin-category-readonly]")?.textContent?.trim() ?? null,
+    };
+  })()`);
 }
 
 /** The panel's own Delete, including the inline Yes it raises when a value is in use. */
@@ -614,9 +722,30 @@ async function deleteValue(page, entryId) {
     if (yes) yes.click();
     return Boolean(yes);
   })()`);
+  // The row can leave the painted grid for a reason that has nothing to do with the store - a
+  // repaint while a read is in flight paints an empty body - so the claim this walk makes about
+  // its own cleanup is read off the wire first.
+  await awaitWrite(mark + 1, `the delete for ${entryId} on the wire`, () => deleteDiagnosis(page));
   await poll(page, `(() => ![...document.querySelectorAll("[data-admin-cat-row]")]
     .some((row) => row.getAttribute("data-entry") === ${JSON.stringify(entryId)}))`, `${entryId} left the painted grid`);
   return { mark, confirmed };
+}
+
+/** What the panel reads as when a Delete the walk pressed produced no request. */
+async function deleteDiagnosis(page) {
+  return page.evaluate(`(() => {
+    const rows = [...document.querySelectorAll("[data-admin-cat-row]")];
+    const form = document.querySelector("[data-admin-cat-form]");
+    return {
+      hosts: document.querySelectorAll("[data-administration-page]").length,
+      painted: rows.map((row) => row.getAttribute("data-entry")),
+      confirmYes: Boolean(document.querySelector('[data-admin-cat-confirm="yes"]')),
+      // The shipped markup disables the Add button while the panel holds busy, so this reads the
+      // same flag the handlers check, off the page rather than out of a closure.
+      busy: form ? form.querySelector("button[type=submit]")?.disabled === true : null,
+      notice: document.querySelector("[data-admin-notice]")?.textContent?.trim() ?? null,
+    };
+  })()`);
 }
 
 async function loginAs(page, label) {
@@ -833,6 +962,7 @@ async function main() {
       assert(!(stillThere.grid?.rows ?? []).some((row) => row.entry_id === `${PREFIX}K`), "the refused keyless create stored a row");
       await capture(page, "04-seeded-values");
       return {
+        addNotes: addNotes.slice(),
         rows: panel.rows.map((row) => ({ entry: row.entry, revision: row.revision, rename: row.rename, moves: row.moves })),
         panelCreates: creates.map((entry) => ({ method: entry.method, status: entry.status, key: entry.idempotencyKey, bodyBytes: entry.bodyBytes })),
         keylessAsAdmin: { status: keyless.status, code: keyless.code },
@@ -850,7 +980,7 @@ async function main() {
       assert(Array.isArray(sessionInfo.roles) && sessionInfo.roles.join(",") === "viewer", `the session claims more than a view: ${JSON.stringify(sessionInfo.roles)}`);
       assert(!triggers.some((trigger) => trigger.id === "administration"), `the Viewer is offered an Admin menu: ${triggers.map((trigger) => trigger.id).join(",")}`);
       assert(!triggers.some((trigger) => trigger.disabled), `the Viewer's menubar carries a disabled trigger: ${JSON.stringify(triggers)}`);
-      // The open Windows list is kept per project in this browser (main.ts:1213), so the window the
+      // The open Windows list is kept per project in this browser (main.ts:1218), so the window the
       // administrator opened can survive the persona switch. Booked as a reading, then closed: the
       // walk must measure what a Viewer who walks in clean sees, and scenarios 06-08 depend on it.
       const survived = await poll(page, `Boolean(document.querySelector("[data-administration-page]"))`,
@@ -963,21 +1093,46 @@ async function main() {
       assert(panel.readonlyNotice.includes(PRIVILEGE_SENTENCE), `the notice reads ${JSON.stringify(panel.readonlyNotice)}`);
       assert(panel.notices.some((notice) => notice.includes("Values keep their identity")), "the tab lost its own identity tip");
       const beforeClicks = netWrites.length;
-      const clicked = await page.evaluate(`(() => {
+      // The search box belongs to the tab's `change` listener (workspace-administration.ts:9028,
+      // inside the handler registered at :8840), not to its `input` one, so a walk that only types
+      // measures nothing at all - an earlier pass of this scenario read that silence as a finding.
+      // Both events go, and the filter's answer is then required rather than offered.
+      const typed = await page.evaluate(`(() => {
         const row = document.querySelector("[data-admin-cat-row]");
         row?.querySelector("td:last-child")?.click();
         const search = document.querySelector('[name="admin-cat-search"]');
-        if (search) { search.value = ${JSON.stringify(`${PREFIX}NONE`)}; search.dispatchEvent(new Event("input", { bubbles: true })); }
-        return Boolean(search);
+        if (!search) return false;
+        search.value = ${JSON.stringify(`${PREFIX}NONE`)};
+        for (const kind of ["input", "change"]) search.dispatchEvent(new Event(kind, { bubbles: true }));
+        return true;
       })()`);
-      assert(clicked, "the search box vanished before the interaction");
+      assert(typed, "the search box vanished before the interaction");
       const filtered = await poll(page, `(() => {
         const rows = [...document.querySelectorAll("[data-admin-cat-row]")];
         const notice = document.querySelector("[data-admin-category-empty]");
-        return rows.length === 0 || notice ? { rows: rows.map((row) => row.getAttribute("data-entry")), empty: notice?.textContent?.trim() ?? null } : null;
-      })()`, "the filter's answer over the Viewer's read-only grid", { required: false });
-      await sleep(1200);
-      assert(netWrites.length === beforeClicks, `reading the tab as a Viewer issued ${netWrites.length - beforeClicks} write request(s): ${JSON.stringify(netWrites.slice(beforeClicks))}`);
+        if (!notice || rows.length) return null;
+        return {
+          rows: rows.map((row) => row.getAttribute("data-entry")),
+          empty: (notice.textContent || "").trim(),
+          count: (document.querySelector("[data-admin-cat-count]")?.textContent || "").trim(),
+        };
+      })()`, "the filter's empty answer over the Viewer's read-only grid");
+      assert(filtered.empty, "the filtered tab painted neither rows nor the empty sentence");
+      assert(filtered.count.startsWith("0"), `the count strip reads ${JSON.stringify(filtered.count)} over a filter that matches nothing`);
+      // Clearing it must bring both values back. p. 43's first half is a live read, not a frozen page,
+      // and this is the only leg of the walk that shows the Viewer's tab still asks the server.
+      await page.evaluate(`(() => {
+        const search = document.querySelector('[name="admin-cat-search"]');
+        search.value = "";
+        for (const kind of ["input", "change"]) search.dispatchEvent(new Event(kind, { bubbles: true }));
+        return true;
+      })()`);
+      const back = await poll(page, `(() => {
+        const rows = [...document.querySelectorAll("[data-admin-cat-row]")].map((row) => row.getAttribute("data-entry"));
+        return rows.length === 2 ? rows : null;
+      })()`, "both values repainted once the filter was cleared");
+      assert(back.join(",") === SEEDED.join(","), `the values came back as ${JSON.stringify(back)} instead of ${JSON.stringify(SEEDED)}`);
+      assert(netWrites.length === beforeClicks, `reading and filtering the tab as a Viewer issued ${netWrites.length - beforeClicks} write request(s): ${JSON.stringify(netWrites.slice(beforeClicks))}`);
       // Whatever the filter decided, the values themselves are untouched behind it.
       const untouched = await rest(page, "GET", `${GRID_API}/baseline_type`);
       assert((untouched.grid?.rows ?? []).map((row) => row.entry_id).join(",") === SEEDED.join(","),
@@ -985,7 +1140,7 @@ async function main() {
       await capture(page, "08-viewer-read-only-tab");
       return {
         rows: panel.rows, count: panel.count, readonlyNotice: panel.readonlyNotice,
-        footerNotices: panel.notices, filtered: filtered ?? { note: "the filter repainted nothing within the bound" },
+        footerNotices: panel.notices, filtered, restored: back,
         storeWhileBrowsing: (untouched.grid?.rows ?? []).map((row) => `${row.entry_id}@${row.revision}`),
         writesWhileReadonly: netWrites.length - beforeClicks,
       };

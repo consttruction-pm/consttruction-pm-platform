@@ -7572,7 +7572,18 @@ export function mountWorkspaceAdministrationPage(
 
   host.addEventListener("click", async (event) => {
     const target = event.target as HTMLElement;
-    const tab = target.closest<HTMLElement>("[data-admin-tab]")?.dataset.adminTab as AdminTab | undefined;
+    // The tab strip answers with its own buttons (:5870, `role="tab" data-admin-tab="…"`).
+    // A bare `[data-admin-tab]` read used to mean exactly those buttons, until the host began
+    // mirroring the open tab for the shell's carrier (host.dataset.adminTab, :7500 - ADM-004n).
+    // From that moment every click inside the panel resolved `closest("[data-admin-tab]")` to the
+    // host, so this branch swallowed it: it cleared the notice and the pending delete, repainted,
+    // and returned before any body control below could answer. Row 96's Chromium walk measured
+    // that on the served page - an Add whose create never reached the wire, a Delete that issued
+    // no request - and the unit harness could not see it because its fake host carries no mirror.
+    // The strip is still the only click this branch answers: the mirror is the host itself.
+    const carrier = target.closest<HTMLElement>("[data-admin-tab]");
+    const tab = (carrier && carrier !== host ? carrier : undefined)?.dataset
+      .adminTab as AdminTab | undefined;
     if (tab) {
       state.tab = tab;
       state.notice = null;

@@ -2668,6 +2668,68 @@ test("an in-use unit of measure asks, then reports the detached resources", asyn
   assert.match(host.innerHTML, /3 resources detached/);
 });
 
+/**
+ * ADM-004n gave the panel's own host element a `data-admin-tab` mirror (workspace-administration.ts:7500)
+ * so the shell's tab carrier can answer on a repaint that paints no body at all. That mirror is an
+ * ancestor of every control in the panel, and the click handler resolved `closest("[data-admin-tab]")`
+ * before anything else - so from that commit every click inside the panel was read as a request to
+ * open the tab it was already on: the branch cleared the notice and the pending delete, repainted, and
+ * returned. Row 96's Chromium walk measured the two victims on the served page - the Categories Add
+ * issued no POST and its Delete issued no DELETE - and this file could not see it because its fake host
+ * carries no mirror, which is exactly what the node below supplies.
+ */
+test("a body control's click still answers while the host mirrors the open tab", async () => {
+  const stub = categoryStub();
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await settled();
+  click("categories");
+  await settled();
+
+  // The served host answers the mirror itself (the shipped render writes host.dataset.adminTab at
+  // :7500), so the delete button walks up to `host`; a fake whose closest only ever returns itself
+  // cannot reproduce the swallow.
+  assert.equal(host.dataset.adminTab, "categories", "the shipped render no longer mirrors the tab on the host");
+  const deleteButton = {
+    dataset: { adminCatDelete: "KG" },
+    closest: (selector: string) =>
+      selector === "[data-admin-cat-delete]" ? deleteButton : selector === "[data-admin-tab]" ? host : null,
+  };
+  fire("click", deleteButton);
+  await settled();
+  assert.match(
+    host.innerHTML,
+    /Kilogram is still in use/,
+    "the host's own tab mirror swallowed a click on a body control",
+  );
+  // The inline Yes is a second body control, and it is the one that actually writes. If the
+  // mirror still owns the click, no DELETE ever leaves this panel.
+  const confirmYes = {
+    dataset: { adminCatConfirm: "yes" },
+    closest: (selector: string) =>
+      selector === "[data-admin-cat-confirm]" ? confirmYes : selector === "[data-admin-tab]" ? host : null,
+  };
+  fire("click", confirmYes);
+  await settled();
+  const deleted = stub.calls.find((call) => call.method === "DELETE");
+  assert.ok(deleted, "the Yes under a mirroring host issued no delete at all");
+  assert.deepEqual(deleted?.body, {
+    expected_revision: 2,
+    cascade_children: false,
+    confirm_in_use: true,
+  });
+  // And the strip keeps its own meaning: a click on a tab button is still a tab request, which is
+  // what stops this fix from being a blanket "ignore data-admin-tab" instead of a scoping.
+  fire("click", element(["[data-admin-tab]"], { dataset: { adminTab: "users" } }));
+  await settled();
+  assert.match(host.innerHTML, /data-admin-tab="users" aria-selected="true"/);
+});
+
 test("notebook view columns and the WBS category name write through the grid", async () => {
   const stub = categoryStub();
   const { host, click, clickAttr, change } = mountHost();

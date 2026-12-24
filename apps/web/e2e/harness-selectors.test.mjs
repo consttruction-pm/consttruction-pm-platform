@@ -2146,6 +2146,15 @@ test("the sentences, fields and two authorities row 96 depends on are still the 
       throw new Error(`the privilege witness stopped driving ${field}, which the pin above cannot see for it`);
     }
   }
+  // The filter's own seam, measured the hard way: the search is answered by the tab's `change`
+  // listener, so a driver that only dispatches `input` watches a grid that never moves and books a
+  // Viewer defect that does not exist. Both events go in the walk; this pin says why.
+  if (!/host\.addEventListener\("change"[\s\S]*?case "admin-cat-search":\s*state\.categorySearch = target\.value\.trim\(\);\s*void loadCategoryGrid\(\);/.test(panel)) {
+    throw new Error("admin-cat-search is no longer answered by the change listener, so scenario 08's dispatch shape is stale");
+  }
+  if ((privilegeWitness.match(/for \(const kind of \["input", "change"\]\)/g) || []).length < 2) {
+    throw new Error("scenario 08 no longer dispatches both events twice, so its filter claim is unmeasured");
+  }
   /* Two authorities, both halves. The client gates the surface on the coarse role, the server gates
    * each write on the named privilege; the row certifies that both reach the served page, so each
    * seam is pinned at its own definition rather than at the driver's reading of it. */
@@ -2261,5 +2270,50 @@ test("row 96's measured findings still belong to the sources that decide them", 
   const driftedNamed = drifted.includes('"org.dictionaryPanel"');
   if (!driftedNamed || driftedDead) {
     throw new Error("the scan cannot tell a renamed menu key from a selector, so this control proves nothing");
+  }
+});
+
+test("row 96's press seam and the tab-mirror scoping are still the shipped ones", () => {
+  const panel = adminPanelSource.replace(/\r\n/g, "\n");
+  // The mirror this row's finding is about has to still exist: without it there is nothing to
+  // scope, and the walk's claim that the click used to be swallowed would be a story.
+  if (!/host\.dataset\.adminTab = state\.tab;/.test(panel)) {
+    throw new Error("the panel no longer mirrors the open tab on its host, so the scoping below needs restating");
+  }
+  const carrierReads = (panel.match(/const carrier = target\.closest<HTMLElement>\("\[data-admin-tab\]"\);/g) || []).length;
+  if (carrierReads !== 1) throw new Error(`the host-scoped tab read appears ${carrierReads} times, expected exactly one`);
+  const scoped = (panel.match(/carrier && carrier !== host \? carrier : undefined/g) || []).length;
+  if (scoped !== 1) throw new Error(`the host exclusion is written ${scoped} times, expected exactly one`);
+  // Scoping only means something while the strip itself still answers the same selector.
+  if (!/role="tab" data-admin-tab="\$\{key\}"/.test(panel)) {
+    throw new Error("the tab strip no longer carries data-admin-tab, so the click handler reads a selector nothing paints");
+  }
+  // Negative control: an unscoped read is the regression, and this must be able to see it.
+  const unscoped = panel.replace("carrier && carrier !== host ? carrier : undefined", "carrier");
+  if (unscoped === panel) throw new Error("the scoping mutation control no longer matches the panel");
+  if (/carrier && carrier !== host/.test(unscoped)) throw new Error("the mutation control does not remove the scoping");
+  // The unit leg that holds the same contract without a browser, named the way it fails.
+  const unitSource = readFileSync(join(webRoot, "src", "workspace-administration.test.ts"), "utf8");
+  if (!unitSource.includes("a body control's click still answers while the host mirrors the open tab")) {
+    throw new Error("the mirror swallow lost the unit test that pins it without a browser");
+  }
+  if (!unitSource.includes('selector === "[data-admin-tab]" ? host : null')) {
+    throw new Error("the unit harness no longer models the served host as the carrier the walk measured");
+  }
+  // The press: a real click first, the recorder's answer as the referee, and the fallback booked.
+  for (const seam of ['return rebuilt ? "pressed:button:rebuilt" : "pressed:button"', 'return rebuilt ? "pressed:form:rebuilt" : "pressed:form"', "addNotes.push({ entryId, typed })"]) {
+    if (!privilegeWitness.includes(seam)) {
+      throw new Error(`the privilege witness no longer books the press seam ${seam}, so a silent Add reads as a product answer`);
+    }
+  }
+  if (!privilegeWitness.includes("if ((window.__row96Submits || []).length > before)")) {
+    throw new Error("the walk no longer asks the recorder whether the click answered, so the fallback would be silent");
+  }
+  // The cleanup is a wire claim, not a paint claim: a repaint can empty a grid the store never lost.
+  if (!privilegeWitness.includes('the delete for ${entryId} on the wire')) {
+    throw new Error("the walk's Delete no longer waits for its own request, which is how the swallow passed unseen once");
+  }
+  if (!privilegeWitness.includes("busy: form ? form.querySelector(\"button[type=submit]\")?.disabled === true : null")) {
+    throw new Error("the delete diagnosis no longer reads the panel's busy flag off the painted Add button");
   }
 });
