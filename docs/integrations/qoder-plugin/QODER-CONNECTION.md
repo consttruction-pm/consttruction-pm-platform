@@ -392,7 +392,7 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    time over 924 modules — nor `backend_p0.models` is reachable from it.
    The mechanism is one factory handed over as a callable: `main()` shrank to a single
    `run_mcp_server(connector, identity_connector=identity_surface)`
-   ([mcp_server_cli.py:498](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L498))
+   ([mcp_server_cli.py:503](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L503))
    — item 11 records the second argument, which did not exist here — and the imports the composition needs
    sit inside the factories rather than above them: **67** statements, **65** of them relative, from `:42` to
    `:176`, plus the composition body unchanged, returning the four objects the loop used to be handed
@@ -493,7 +493,7 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     measured the same day.
 
     *Connector side — the identity-only surface.* `main()` now hands the loop a second, smaller factory
-    ([mcp_server_cli.py:498](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L498)):
+    ([mcp_server_cli.py:503](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L503)):
     `identity_surface` (`:484`) memoises `_compose_identity` (`:22`) in the process that owns it, and
     `connector` (`:489`) composes the gateway *over that same bundle* — `_compose` takes it as an argument now
     (`:92`) and reuses the authenticator, the config and the already-open connection instead of building a
@@ -652,7 +652,10 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     behind `MCPServerConfig.stdio_framing` (`CUBI_MCP_STDIO_FRAMING` for the stdio entry point) so a caller
     written against the old shape keeps working; an unknown value raises
     `MCP_STDIO_FRAMING_UNSUPPORTED` at construction instead of quietly defaulting, because the quiet default
-    is the wall. Input stays lenient in both directions. `tests/test_mcp_server_lazy_composition.py` grew five
+    is the wall. Since the entry below, that switch governs the
+    handshake too: `main` hands the loop a framing-only config (`mcp_server_cli.py:503`, env read at
+    `mcp_server_cli.py:524`) rather than letting `initialize` answer from the loop's default and only then
+    adopting the deployment's shape. Input stays lenient in both directions. `tests/test_mcp_server_lazy_composition.py` grew five
     legs over the wire - no `Content-Length` byte on stdout, the switch still frames, a framed request is
     still understood, an unknown value is refused, and the CLI honours the environment - and the suite that
     drives the connector as a child process was already framing-agnostic, so it went on answering without a
@@ -794,4 +797,18 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     from their own browser tab in one same-origin call and read back a `client_id`. No password, token or secret
     passes through Qoder, this plugin, or any log on this machine. That is the remaining step, and it is an
     operator decision about who signs in, not an engineering one.
+
+    *What the stdio rows needed was the landed code under them, and they have it now.* Both rows were failing
+    `did not finish connecting within 30000ms` for a reason no local probe could see: the checkout this
+    install resolves (`D:/CUBI/Documents/GitHub/cubi-served-main`) was eleven commits behind main and wrote
+    `Content-Length` frames with no terminating newline, so a host that reads one line per message waited for a
+    line that never ends. Brought up to date with a single `git merge --ff-only origin/main` — clean tree,
+    detached head, no other worktree touched — the launch `.mcp.json` declares answers `initialize` on one line
+    in **0.91–1.18 s**, and `cubi-gateway` and `cubi-gateway-live` report **`ready`** after a retry. On the same
+    launch path, with a bearer registered through the route above, the pipe carries **63 tools**, the same name
+    set the loopback HTTP witness recorded. Two numbers belong to that sentence and not to the framing: the
+    first `tools/list` pays the entire platform composition cold (**57–85 s** measured), which is the next
+    thing this connector has to stop doing; and a row launched with the manifest's empty environment still
+    lists **0** tools, because it is pointed at no database, no project and no bearer — the deployment's three
+    `CUBI_MCP_*` values, not a missing capability.
 

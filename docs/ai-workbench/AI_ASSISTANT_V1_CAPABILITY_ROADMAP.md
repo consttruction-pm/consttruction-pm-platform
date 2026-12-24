@@ -2953,7 +2953,7 @@ machine file carrying them.
   loop call site `:684`); `content-length` (`:68`) stays available for a caller written against the old form. An
   unknown value raises `MCP_STDIO_FRAMING_UNSUPPORTED` in `__post_init__` (`:144`) instead of defaulting quietly,
   because the quiet default is precisely what produced the wall. The stdio entry point reads
-  `CUBI_MCP_STDIO_FRAMING` (`mcp_server_cli.py:87`, name at `mcp_server.py:71`) and input stays lenient in both
+  `CUBI_MCP_STDIO_FRAMING` (`mcp_server_cli.py:524`, name at `mcp_server.py:71` — the read moved into `_stdio_framing_from_env` in the record below, which re-pinned this one) and input stays lenient in both
   directions. Files moved: `mcp_server.py` **655 → 692**, `mcp_server_cli.py` **496 → 502**.
 - Tests: `tests/test_mcp_server_lazy_composition.py` **14 → 19** legs. The five new ones pin the mechanism, not
   the clock - no `Content-Length` byte appears on stdout by default (`:502`), the switch still frames (`:519`), a
@@ -3123,3 +3123,42 @@ machine file carrying them.
   origin can register the connector with one same-origin call from their own tab — no credential passing
   through this machine. Spent on this record: **≈ 0.55 working days** (≈ 0.35 for the route, ≈ 0.2 for the
   loopback witness). **Line total after this record: ≈ 0.8 working days.**
+- **2026-12-24, the framing switch governs its first byte.** The stdio rows were re-measured after the
+  connector documents landed, and the switch had a gap that only the wire could show: with
+  `CUBI_MCP_STDIO_FRAMING=content-length` the loop answered `initialize` as `{"jsonrpc"…}
+` and only the
+  *next* message as `Content-Length: 96
+
+{…}` — one deployment, two framings on one pipe. The cause is
+  lazy composition rather than the writer: `main` handed the loop two factories and no config
+  (`mcp_server_cli.py:503`), so the handshake was answered from `MCPServer.run_mcp_server`'s default
+  `MCPServerConfig()`, and the environment-built config only replaced it once a request resolved a caller
+  (`mcp_server.py:232`). Nothing was broken by it — a `Content-Length` reader skips a stray line, which is how
+  every local probe stayed green — but the switch did not mean what it said. Fix: `main` now reads the
+  environment through `_stdio_framing_from_env` (`mcp_server_cli.py:524`) and hands a framing-only config to
+  the loop, while `_compose_identity` reads it through the same function so the two cannot diverge. Two
+  consequences are pinned rather than assumed: the config carries framing only (`project_id`/`credential`
+  stay `None` until the bundle answers, so no scope rides in on a formatting decision), and an unknown value
+  now refuses the **spawn** instead of the first request — a loud process exit is diagnosable where a
+  handshake that never finishes is just a wall.
+- Tests: `tests/test_mcp_server_lazy_composition.py` **19 → 22** legs — `:580` that `main` hands the framing to
+  the loop before anything composes (and hands nothing else), `:609` that the default stays newline-delimited,
+  `:622` that a typo refuses the spawn without entering the loop. The thirteen OAuth and connector modules:
+  **340 passed** (337 before this branch), and on the wire the first reply is now `Content-Length: 183
+
+{…}`
+  when the switch is on. Citation hygiene: `mcp_server_cli.py` grew 25 lines **below** its cited anchors, so only
+  the citations inside `main` moved — `:490/:495/:498` re-pinned to `:495/:500/:503` by reading the file, and
+  `QODER-CONNECTION.md` carries the two re-pinned `:503` links.
+- Same day, on the host rather than in the repository: the served checkout the plugin resolves
+  (`D:/CUBI/Documents/GitHub/cubi-served-main`) was eleven commits behind main and predated this framing
+  entirely, which is why both stdio rows sat at `did not finish connecting within 30000ms`. After the
+  owner-authorized `git merge --ff-only origin/main` (clean tree, detached head, no other worktree touched),
+  the launch `.mcp.json` declares answers `initialize` on one line at **t+0.91–1.18 s**, `cubi-gateway` and
+  `cubi-gateway-live` both report **`ready`** on retry, and a bearer minted through the operator route drives
+  the same pipe to **63 tools** — the identical name set the loopback HTTP witness recorded. Two honest numbers
+  came out of the same runs: the first `tools/list` pays the whole platform composition
+  (**57 s, 63 s, 85 s** cold on this machine), and a plugin row launched with the empty env the manifest
+  declares still lists **0** tools, because it has no `CUBI_MCP_DB`, no `CUBI_MCP_PROJECT` and no bearer.
+  Spent on this record: **≈ 0.15 working days** (≈ 0.1 for the unit, ≈ 0.05 for the host re-measurement).
+  **Line total after this record: ≈ 0.95 working days.**
