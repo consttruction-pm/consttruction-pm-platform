@@ -761,3 +761,37 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     path. **150 tests collected** across the two OAuth modules, all passing, and **337 passed** across the
     thirteen OAuth and connector modules that mount them.
 
+    *The route was then walked end to end over real HTTP on loopback.* The harness (`oploop_dec.py`, kept with
+    the other probes outside the repository) serves the real `ProductionWebApp` - real login route, real consent
+    page, real grant store and the real capability gateway - on `http://127.0.0.1:<port>` with a throwaway SQLite
+    database and two throwaway accounts, and drives thirty-one steps: an owner signs in through
+    `POST /api/session`, registers `cubi-loopback-proof` through the administrator route, and the answer carries
+    **no `client_secret` member** (`token_endpoint_auth_method=none`, both grants, the allowlisted URI only). The
+    same signed-in browser then completes §9 for real: consent page **200**, approval **302**, the code received
+    by a loopback listener whose `state` matched, exchange **200** with no secret, refresh **200** with a rotated
+    bearer, and that bearer opening an MCP session (`serverInfo.name=cubi-gateway`) whose `tools/list` answered
+    **63 tools** - the same 63 the gateway registered in that process, so the count is the catalog rather than a
+    fixture. Two refusals came out of the same run: the browser cookie alone is still **401** at the MCP
+    endpoint, and `introspect` answers `unauthorized_client` because that power stays with confidential clients
+    (`oauth_authorization.py:1017`). Revocation was done through the API too - `{"revoked": true}`, then **401** on
+    a fresh handshake; a session opened before the revocation keeps its principal, which is how the transport
+    caches one, not a grant that outlived its token. The temporary database was deleted on the way out, the
+    password existed only inside the login body, and no token, code or cookie was written to any log.
+
+    *Two measurements that answer questions the hosted witness will ask.* Port **52425 was already bound by the
+    running host** on this machine, so the listener took an ephemeral port and the flow still completed - the
+    allowlist constrains the target and RFC 8252 port matching does the rest, exactly as item 14 predicted. And
+    `tools/list` returns **0** for a bearer whose session has no project in scope: the principal falls back to the
+    deployment's pinned project (`mcp_server.py:251`), and with nothing pinned and no membership row the gateway
+    hides everything. That is the visibility rule working, and it is the same rule §12's empty-registry note
+    describes - not a defect in the static-client path.
+
+    *What the hosted witness still needs is one owner session, not one more piece of code.* The route is served,
+    tested and documented; what it lacks is a signed-in platform owner on the hosted origin, and this repository
+    seeds no owner and self-registration yields a non-owner, so the first owner has to come from the deployment
+    itself. Because the CSRF cookie is deliberately readable - double-submit is what compensates for this
+    namespace skipping the edge Origin gate - an owner who is signed in on that origin can register the connector
+    from their own browser tab in one same-origin call and read back a `client_id`. No password, token or secret
+    passes through Qoder, this plugin, or any log on this machine. That is the remaining step, and it is an
+    operator decision about who signs in, not an engineering one.
+
