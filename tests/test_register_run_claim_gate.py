@@ -10,9 +10,10 @@ cited, and six rows resting on a run that did not conclude success - five of the
 harnesses, and one (`external-applications-v26`) on CI's own red leg 51328485595. `docs/workspace/evidence/
 line3-hs016-run-claim-gate-2026-12-24/witness.md` carries the drift numbers per file.
 
-The tool refuses on nine claims. Four tests below: the tool must fail every planted falsification (`--control`); the
-register as landed must pass the census (`--check`, offline, against the captured map); flipping one booked row back
-to VERIFIED must make it refuse again; and the parser must not be quietly reading nothing.
+The tool refuses on nine claims. Five tests below: the tool must fail every planted falsification (`--control`); the
+captured map must name every run the landed register cites; the register as landed must pass the census (`--check`,
+offline, against that map); HS-002's booking, replayed as a fixture row against its own stale map, must refuse again;
+and a booked PARTIAL row that stops naming its red run must refuse the moment it is called VERIFIED.
 """
 
 import csv
@@ -33,6 +34,10 @@ pytestmark = pytest.mark.skipif(
     shutil.which("node") is None or shutil.which("git") is None,
     reason="node and git are needed to run the register gate",
 )
+
+# The commit run 50447520244 tested. CB-50's 1a18a26e1 edited every harness HS-002 harvested from that run after this
+# head, which is the drift the census reads with `git diff 0051a8f64 -- apps/web/e2e/<spec>.mjs`.
+DRIFTED_CITED_HEAD = "0051a8f6437b278cad066a7ed515dacfbecc0688"
 
 CLAIMS = (
     "ci-claim-unrunned",
@@ -106,15 +111,40 @@ def test_register_as_landed_passes_the_gate():
     assert "rows refusing" in proc.stdout and "0 rows refusing" in proc.stdout, proc.stdout
 
 
-def test_a_row_flipped_back_to_verified_on_a_drifted_harness_refuses_again(tmp_path):
-    """The ratchet, on real rows: book one harvested row VERIFIED again and the census must refuse it."""
+def test_a_verified_row_on_a_drifted_harness_refuses(tmp_path):
+    """The ratchet, on the row this unit re-witnessed: put HS-002's booking back and the census refuses it again.
+
+    `chart-box-v26` is re-booked off run 51478936808, so by the time this test runs the landed register no longer
+    cites the run whose harness CB-50 edited. The fixture therefore carries its own one-row map: the run, its red
+    conclusion, and the head it tested (`0051a8f64`, which predates `1a18a26e1` adding 25/7 lines to that harness).
+    """
     rows = read_rows(REGISTER)
     target = next(row for row in rows if row["spec"] == "chart-box-v26")
-    assert target["status"] == "PARTIAL", "this test only means something while the drift is booked as unattested"
     target["status"] = "VERIFIED"
+    target["evidence_source"] = "github-actions run 50447520244 (line5-browser-witness)"
+    target["note"] = (
+        "Harvested by HS-002 from the artifact GitHub still retains for run 50447520244 rather than from a dispatch "
+        "this unit made: main's apps/web/e2e/chart-box-v26.mjs is byte-identical to the file that was witnessed."
+    )
     fixture = tmp_path / "register.tsv"
-    write_rows(fixture, rows)
-    proc = run_gate("--check", "--register", str(fixture))
+    write_rows(fixture, [target])
+    stale_map = tmp_path / "stale-map.json"
+    stale_map.write_text(
+        json.dumps(
+            {
+                "captured_at": "2026-12-24T00:00:00Z",
+                "runs": {
+                    "50447520244": {
+                        "status": "completed",
+                        "conclusion": "failure",
+                        "head_sha": DRIFTED_CITED_HEAD,
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    proc = run_gate("--check", "--register", str(fixture), "--runs", str(stale_map))
     assert proc.returncode == 1, proc.stdout + proc.stderr
     refused = [line for line in proc.stdout.splitlines() if line.startswith("  chart-box-v26 ")]
     assert refused, proc.stdout
