@@ -253,6 +253,14 @@ const HARNESS = [
   // its report to the harness's own stem, and stamps the verdict, so the CI row is scoreable; it is listed
   // here so the register line is written from the downloaded artifact rather than typed from the transcript.
   "adm004n-application-wide-prefs-v26",
+  // ACT-015 (line 2): `activity-usage-v26` is the row this unit re-sources, and the only one of the two usage
+  // rows that was never on the CI path: its VERIFIED rested on `artifact-json` from an isolated --reset run, a
+  // directory no reader can re-open or re-judge. Its sibling above, `activity-usage-spreadsheet-top-v26`, was
+  // already listed by HS-002's harvest, so the instrument could score it and had simply never been pointed at a
+  // witness taken after the boot pin existed. Run 51321917928 on 4501dae61 writes this row from its artifact;
+  // the count stays 11 because this unit adds no scenario body, only the CI_CERTIFIABLE listing that holds both
+  // harnesses to `ensurePreview`, so a future edit that drops the boot turns the row red instead of stale.
+  "activity-usage-v26",
 ];
 const COLUMNS = ["spec", "status", "passed", "failed", "scenarios", "evidence_source", "batch", "isolated", "root_cause", "note", "first_failure"];
 

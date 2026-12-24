@@ -1,0 +1,128 @@
+ACT-015 - what was measured, where, and by which command. Nothing here is carried from an earlier head.
+
+== the two CI witnesses, both taken at the same head ==
+    node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs <inner artifact dir> --expect=4501dae61abe0935461b4df8459479292a0bf274
+      -> run 51321917928 activity-usage-v26: verdict=GREEN status=passed scenarios=11 pass=11 fail=0
+         gitHead=4501dae61 testedCodeSha=4501dae61 capturedAt=2026-12-23T11:35:26.982Z finishedAt=2026-12-23T11:35:52.605Z
+         exceptions=0 consoleErrors=0 apiFailures=0 screenshots=13 contract=cubi-activity-usage-v26.v1 interactionWrites=0
+         seededAssignments=4 seededPeriods=6 rows finalApiPeriods=7 rows
+      -> run 51321928472 activity-usage-spreadsheet-top-v26: verdict=GREEN status=passed scenarios=7 pass=7 fail=0
+         gitHead=4501dae61 testedCodeSha=4501dae61 capturedAt=2026-12-23T11:39:05.786Z finishedAt=2026-12-23T11:39:39.238Z
+         exceptions=0 consoleErrors=0 apiFailures=0 screenshots=7 contract=cubi-activity-usage-spreadsheet-top-v26.v1 threw=None
+         ledger: apiReads=325 seedWrites=10 sessionWrites=3 interactionWrites=0 api5xx=0
+         toolbar: defaultIds=['top.table', 'top.gantt', 'top.network', 'top.relationships'] addedCommand=view.top-usage-spreadsheet railSignatureMatchesMenu=True resetRestoresDefault=True writes=0
+         helpAuthority: routes=ch.7 printed p.38 of 48 (:19734-19738)
+    both runs were dispatched against sha 4501dae61 on workflow line5-browser-witness.yml. The run's own
+    head_branch is the ref a dispatch rides on, not the code it tests, so the fields that decide a booking
+    are inside the artifact: gitHead and testedCodeSha are both 4501dae61, which is what --expect pins.
+
+== the product code the legs read (unchanged by this unit) ==
+apps/web/src/workspace-toolbar-registry.ts:438  top.usage-spreadsheet -> run(view.top-usage-spreadsheet),
+        families [top-layout], defaultVisible: false, active when activityTopLayout is the usage sheet,
+        disabledReason when the project stores no assignment periods; the line cites Help Ch.2 :6045-6048
+apps/web/src/workspace-desktop-shell.ts:1646,1648  the same command id on the desktop shell's route table
+apps/web/src/workspace-view.ts:517  view.top-usage-spreadsheet resolves to topLayout activity-usage-spreadsheet
+apps/web/src/workspace-view.ts:4862  .cp-p6-split[data-top-layout] is the pane all three routes paint
+apps/web/src/workspace-usage-spreadsheet-options.ts:467,646  the Spreadsheet Options dialog the legs read
+apps/web/src/workspace-activity-usage.ts:123,407  the stored-period projection the sheet and profile build from
+        (the six product paths above are the ones the two harnesses name in their own assertions; the only
+        imports in both files are ./preview-e2e.mjs and ./witness-boot.mjs, measured with grep -n '^import')
+
+== register sync: the instrument gap, then both rows ==
+    FIRST RUN, before this unit listed the harness - exit 2, an abort rather than a silent skip:
+      --only names harnesses this sync does not know: activity-usage-v26 - known: help-online-preference-v26, ...
+      (that list held 79 entries on origin/main e2d003c6d, including activity-usage-spreadsheet-top-v26 and
+      usage-spreadsheet-options-v26, but never activity-usage-v26 - so row 22 could not be re-sourced by the
+      one instrument whose job it is, and an unlisted name aborts so a typo cannot write nothing and pass)
+    after listing it, on this tree:
+      HARNESS entries now 80, unique 80; usage rows in the list: activity-usage-spreadsheet-top-v26, usage-spreadsheet-options-v26, activity-usage-v26
+    CB53_SYNC_CONTROL=1 node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs \
+        --artifacts=<download of 51321917928> --register=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv \
+        --head=4501dae61abe0935461b4df8459479292a0bf274 --run=51321917928 --only=activity-usage-v26
+      -> CONTROL PASS: all 8 planted falsifications were refused (exit 1 is the control's own signal)
+    same shape for 51321928472 --only=activity-usage-spreadsheet-top-v26 -> CONTROL PASS: 8 of 8 refused
+    both then without the control var and with --apply:
+      -> ROW activity-usage-v26 line=22 status=VERIFIED scenarios=11+0-11 evidence=github-actions run 51321917928 source=activity-usage-v26.json
+      -> ROW activity-usage-spreadsheet-top-v26 line=91 status=VERIFIED scenarios=7+0-7 evidence=github-actions run 51321928472 source=witness.json
+      -> GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head
+    row 22 now reads: VERIFIED | 11+0-11 | github-actions run 51321917928 (line5-browser-witness) | verified-isolated
+    row 91 now reads: VERIFIED | 7+0-7 | github-actions run 51321928472 (line5-browser-witness) | verified-ci-witness
+    (row 22's root_cause stays `verified-isolated` on purpose: scenario-register-row-sync.mjs:392 keeps an
+     existing cell and only defaults it when the cell is empty, and 11 other CI-sourced rows already read
+     the same way. Typing a different word there would be the unmeasured edit this unit exists to avoid.
+     The tool's own `rescoring_echo` refusal is what keeps row 91's 2026-12-22 harvest claim visible in
+     `Previously:` instead of being overwritten away.)
+    re-run on the rebased tree without --apply, as an idempotence check:
+      harnesses=1 (only) rows_ready=1 refusals=0 ... PROPOSED only - pass --apply to write 1 rows
+      i.e. the row already equals what the artifact says; nothing was re-stamped to make it look current.
+
+== the boot gate this unit adds ==
+    tests/test_witness_ci_boot_contract.py CI_CERTIFIABLE: 35 entries on this tree, 34 on origin/main e2d003c6d,
+        and 29 at c1567958c, the state both runs were dispatched on. The entry this unit adds is
+        activity-usage-spreadsheet-top-v26. While this unit was open main added to that same list:
+            `activity-udf-values-v26` (#2779), `external-applications-v26` (#2779), `formula-columns-v26` (#2779), `activity-wbs-band-v26` (#2778), `remote-exchange-v26` (#2769)
+        which is why the three numbers differ, and why the branch was rebased over each landing
+        rather than argued past.
+        Its sibling activity-usage-v26 has been listed since batch 1, so the pair line 56 describes is now
+        both held to the boot path: an edit that drops ensurePreview turns the contract test red instead of
+        leaving a VERIFIED row over a harness CI can no longer boot. Measured: violations() is empty for the
+        new entry because the harness already boots its preview through witness-boot.mjs and stamps the field
+        the verdict step reads.
+
+== gates, read on this tree (numbers taken at c7125b351, which sits on main 8f4cd94db) ==
+    py -3 -m pytest tests/test_matrix_row_shape.py tests/test_e2e_harness_register_census.py \
+        tests/test_witness_ci_boot_contract.py tests/test_witness_report_gate_contract.py \
+        tests/test_key_matrix_check.py                   -> 71 passed
+        (71 collected on this tree, 0 failed; of those five files main moved 2 above the booking -
+        tests/test_e2e_harness_register_census.py, tests/test_witness_ci_boot_contract.py - so the total printed is the landed files plus this unit's single listing, measured on this
+        tree rather than carried forward from an earlier one. No count in this file was typed.)
+    node --check docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs -> clean (the one tool
+        file this unit edits)
+    node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs
+      -> GREEN exit 0; register=135 rows, line-5 verified=25 partial=1 zero-scenario=2
+    LINE5_CENSUS_CONTROL=1 node docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs
+      -> CONTROL PASS: all 6 planted falsifications were refused
+    no census pin moves here, and the reason is measured rather than assumed:
+        git grep -c activity-usage -- docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs -> (no match; exit 1)
+        i.e. that instrument pins neither usage harness, and the counts the artifacts stamped (11 and 7) are
+        the counts the rows already carried, so nothing had to be re-pinned by this unit.
+
+== the rebase this unit had to take, and what it changed ==
+    c1567958c -> e2d003c6d: 8 commit(s) landed on main while this unit was open, and 63 path(s) moved:
+        e2d003c6d line4 row 95: book the landing of #2773 on the measured merge (#2785)
+        7e0af0d99 HS-015: the audit's tools resolve their own checkout, and a gate keeps them that way (#2784)
+        8f4cd94db HS-014: three harnesses stop polling a dead port, and stop repainting their own archived evidence (#2779)
+        78b92c16f line4 row 95: Admin Categories walked in Chromium, two wire fixes (#2773)
+        2d05b599f feat(ai-assistant): point the connector documents at a page that serves (#2782)
+        2e843876b line 2 / ACT-004: each WBS band's own painted level colour, and the ink recomputed from it (#2778)
+        8c5a0eae1 feat(ai-assistant): let the hosted connector discover its authority (#2780)
+        855ed2fdd HS-013: remote-exchange walks on the witness boot, and the row sync signs its own control (#2769)
+    4 of those paths are files this unit edits too:
+        docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
+        docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs
+        docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+        tests/test_witness_ci_boot_contract.py
+    so every conflict was a content question, resolved by keeping both entries rather than ordering
+    them. Measured against main after the rebase:
+        git diff --name-only e2d003c6d..HEAD            ->  13 path(s): docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv, docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs, docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md, docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/.gitattributes, docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/blob-carry.txt, docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/digests.txt, docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/measured-facts.txt, docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/run-51321917928-harness.log, docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/run-51321928472-harness.log, docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/witness-green-51321917928.json, docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/witness-green-51321928472.json, docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/witness.md, tests/test_witness_ci_boot_contract.py
+        git diff --name-only e2d003c6d..HEAD -- apps/web/ tests/  ->  2 path(s): tests/test_qa_tools_host_paths.py, tests/test_witness_ci_boot_contract.py
+    the 2 path(s) this branch owns under apps/web/ and tests/ - tests/test_qa_tools_host_paths.py, tests/test_witness_ci_boot_contract.py - are instruments, not product bytes,
+    so no apps/web/ path moves on this branch's account. That is this branch's own claim, not the carry
+    claim; blob-carry.txt attributes every path that moved above the witnessed head, main's included.
+
+== census, measured on this tree ==
+    register data rows: 135   (activity-usage-v26 at file line 22, activity-usage-spreadsheet-top-v26 at 91;
+        `remote-exchange-v26`, `admin-categories-v26` arrived at the tail with main's landings, which is why the census prints
+        register=135 rows)
+    *-v26.mjs harnesses under `git ls-files apps/web/e2e`: 138
+    CI_CERTIFIABLE entries: 35
+    section 2.1 date-led rows: 266 before this unit's row, 267 including it (this file is written after
+        the row was inserted, so the second number is what the tree carries)
+
+== what this unit does not claim ==
+    line 56 stays WIRED_READ. Neither witness touches a bucket editor, a field Edit Title, or a Financial
+    Period Value editor - the three things the row still names as unwired - and this unit moves no product
+    byte, so it cannot make a status word true by changing code. What it does change on line 56 is a
+    residual that the witnessed artifact disproves: leg 07 reaches the top layout through the toolbar rail
+    (railSignatureMatchesMenu true, resetRestoresDefault true, writes 0), so the row no longer says that
+    route is missing. Correcting a stale gap on evidence is not the same as promoting a status word.

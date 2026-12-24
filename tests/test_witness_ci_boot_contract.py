@@ -107,6 +107,12 @@ CI_CERTIFIABLE = [
     "activity-udf-values-v26",
     "external-applications-v26",
     "formula-columns-v26",
+    # ACT-015: register row `activity-usage-spreadsheet-top-v26` is VERIFIED from CI run 50937579468 on
+    # `2b0be91fb`, but nothing in this file held that harness to the boot path, so an edit that dropped
+    # `ensurePreview` would have left the row standing on a witness the runner could no longer reproduce.
+    # Its sibling `activity-usage-v26` has been listed since batch 1 and its own row (line 22) still names a
+    # local artifact rather than a run, which is the gap this unit closes in CI.
+    "activity-usage-spreadsheet-top-v26",
 ]
 
 OWN_PREVIEW = re.compile(r"ensurePreview\(|startManagedRuntime")
