@@ -183,7 +183,12 @@ class _SqlOAuthStore:
                 _dump(client.response_types),
                 _dump(client.scopes),
                 client.token_endpoint_auth_method,
-                1 if client.confidential else 0,
+                # Bound as a real bool, not ``1 if ... else 0``: the SQLite column is INTEGER and
+                # swallows an integer, but PostgreSQL declares ``confidential BOOLEAN`` below and has no
+                # assignment cast from the ``int2`` psycopg 3 gives a Python int, so an integer bind
+                # makes the operator registration fail with 42804 -> a 500 on the auth surface. SQLite
+                # binds a bool as 1/0, so one value serves both dialects.
+                bool(client.confidential),
                 secret_hash,
                 client.created_at or _iso(datetime.now(timezone.utc)),
                 client.revoked_at,
