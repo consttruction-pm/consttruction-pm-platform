@@ -301,6 +301,9 @@ UNWITNESSABLE_BASELINE = [
 # drift and left the harness asserting the old reading, and the reason nobody noticed is this pin: the harness could
 # not run in CI because it booted nothing. The assertion refresh is booked as CB-42's harness-side half, so this
 # unit ships the trio booted and scores print-letters red rather than quietly rewriting what its row will claim.
+# HS-017 later did that refresh: S3 asserts the shipped control set and S4 the shipped apply-and-close, the leg is
+# run 51490654980 on 089a315d3 (8 pass / 0 fail), and the row reads VERIFIED 8+0-8. Everything above is how the row
+# got there, not what it now says - see docs/workspace/evidence/line3-hs017-print-letters-s3-2026-12-24/witness.md.
 UNBOOTABLE_BASELINE = [
     "account-password-v26",
     "schedule-population-v26",
