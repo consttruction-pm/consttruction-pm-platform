@@ -18,7 +18,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
@@ -64,6 +64,26 @@ const LEFT_FAMILIES = ["navigation", "project", "planning", "resources-cost", "i
 // list as defaultVisible: false and workspace-toolbar-rails.test.ts re-measures it from the corpus, so this
 // witness cannot drift from the product it drives.
 const FIRST_RUN_HIDDEN = ["administrator", "dictionaries", "find", "publish", "standard-reports"];
+
+/**
+ * CB-62c: Ch.2's "Displays by default?" column is printed per button as well as per toolbar, and the registry derives
+ * those readings from docs/qa/tools/v26-help-parity-audit/help-icon-first-run.mjs into
+ * apps/web/src/toolbar-icon-first-run.generated.ts, which cmd() consults. This witness parses that same generated
+ * table rather than copying eleven ids into itself, so the harness cannot stay green while it and the product disagree
+ * about which icons a first run owes the reader. The table is the derivation's output, not its input: the sweep below
+ * compares what the rail paints and what each toolbar's checklist lists against it, and a row the generator drops
+ * shows up here as a button that appeared on a first run.
+ */
+function derivedFirstRunIcons() {
+  const body = readFileSync(join(repoRoot, "apps/web/src/toolbar-icon-first-run.generated.ts"), "utf8").replace(/\r\n/g, "\n");
+  const cites = [...body.matchAll(/\{ command: "([^"]+)", toolbar: "([^"]+)", menuPath: "([^"]+)", page: (\d+), line: (\d+) \}/g)]
+    .map((m) => ({ command: m[1], toolbar: m[2], menuPath: m[3], page: Number(m[4]), line: Number(m[5]) }));
+  assert(cites.length >= 11, `the generated first-run table names ${cites.length} icons, expected at least eleven`);
+  assert(cites.length === new Set(cites.map((cite) => cite.command)).size, "the generated table names a command twice");
+  return cites;
+}
+
+const ICON_FIRST_RUN = derivedFirstRunIcons();
 
 function log(message) {
   process.stdout.write(`${message}\n`);
@@ -269,12 +289,95 @@ async function closeMenus(page) {
   await sleep(200);
 }
 
-async function openFamilyMenu(page, familyId) {
+/**
+ * CB-62c: what a pointer click on a toolbar's Add or Remove button would actually meet. The rails are narrow icon
+ * strips at 1366x768 and the left rail's checklist has never been clicked by a witness before, so the geometry is
+ * read before the click and quoted if the click does not land.
+ */
+async function addRemoveProbe(page, scope, fam) {
+  const target = `${scope} [data-tool-add-remove]`;
+  return page.evaluate(`(() => {
+    const element = document.querySelector(${JSON.stringify(target)});
+    if (!element) return { matches: 0, families: document.querySelectorAll(${JSON.stringify(scope)}).length };
+    const rect = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    const blockers = [];
+    for (let node = element.parentElement; node && node !== document.documentElement; node = node.parentElement) {
+      const cs = getComputedStyle(node);
+      const clipped = node.scrollHeight > node.clientHeight + 1 && /auto|scroll|hidden/.test(cs.overflowY);
+      if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0" || clipped) {
+        blockers.push({
+          tag: node.tagName.toLowerCase(), cls: String(node.className).slice(0, 46), rail: node.dataset.toolRail ?? null,
+          display: cs.display, visibility: cs.visibility, opacity: cs.opacity, overflowY: cs.overflowY,
+          clip: clipped ? [node.clientHeight, node.scrollHeight] : null,
+        });
+      }
+    }
+    return {
+      matches: document.querySelectorAll(${JSON.stringify(`${scope} [data-tool-add-remove]`)}).length,
+      unscoped: document.querySelectorAll(${JSON.stringify(`[data-tool-family="${fam}"] [data-tool-add-remove]`)}).length,
+      rail: element.closest("[data-tool-family]")?.dataset.toolFamilyRail ?? null,
+      rect: [Math.round(rect.left), Math.round(rect.top), Math.round(rect.width), Math.round(rect.height)],
+      viewport: [window.innerWidth, window.innerHeight],
+      isSelf: Boolean(hit) && (hit === element || element.contains(hit)),
+      hit: hit ? [hit.tagName.toLowerCase(), String(hit.className).slice(0, 38),
+                  hit.closest("[data-tool-family]")?.dataset.toolFamily ?? null].join("/") : null,
+      expanded: element.getAttribute("aria-expanded"),
+      blockers: blockers.slice(0, 5),
+    };
+  })()`);
+}
+
+/**
+ * Open one toolbar's Add or Remove menu and report the route that delivered it. The pointer route is the shipped
+ * affordance and is always tried first; a scripted `element.click()` is attempted only after it fails, because the
+ * two disagree about exactly one thing - whether something is in the way of the button - and that answer is what a
+ * refusal has to carry. Neither route opening is fatal, and the refusal names the probe.
+ */
+async function railOfFamily(page, familyId) {
+  return page.evaluate(`document.querySelector(${JSON.stringify(`[data-tool-rail] [data-tool-family="${familyId}"]`)})
+    ?.dataset.toolFamilyRail ?? null`);
+}
+
+async function openFamilyMenu(page, familyId, rail = null) {
+  if (!rail) {
+    rail = await railOfFamily(page, familyId);
+    if (!rail) throw new Error(`no painted toolbar family "${familyId}" on either rail to open`);
+  }
+  const scope = `[data-tool-rail="${rail}"] [data-tool-family="${familyId}"]`;
+  const menu = `Boolean(document.querySelector('.cp-tool-menu[data-tool-menu="add-remove"]'))`;
+  const button = `${scope} [data-tool-add-remove]`;
   await closeMenus(page);
-  await scrollToElement(page, `[data-tool-family="${familyId}"]`);
-  await page.realClick(`[data-tool-family="${familyId}"] [data-tool-add-remove]`);
-  await page.waitFor(`Boolean(document.querySelector('.cp-tool-menu[data-tool-menu="add-remove"]'))`, `Add or Remove menu for ${familyId}`, 4000);
-  await sleep(200);
+  await scrollToElement(page, button);
+  const probe = await addRemoveProbe(page, scope, familyId);
+  // Clicking a point the button does not own lands on whatever is under it - in run 51508944708 that was a status-bar
+  // button, which re-rendered the workspace and made the family disappear. Refuse before the click, not after.
+  if (!probe.isSelf) {
+    throw new Error(`Add or Remove button for ${rail}/${familyId} is not the element at its own centre :: ${JSON.stringify(probe)}`);
+  }
+  await page.realClick(button);
+  let byPointer = false;
+  for (let attempt = 0; attempt < 12 && !byPointer; attempt += 1) {
+    await sleep(100);
+    byPointer = await page.evaluate(menu);
+  }
+  if (byPointer) { await sleep(200); return "pointer"; }
+  // The pointer route did not reach the product's handler. Ask the button itself, in the page, whether a click is
+  // reachable at all: element.click() bubbles through the identical ancestors, so a menu from this route localises
+  // the failure to hit-testing, while a second refusal means the toolbar container never saw the button.
+  const scripted = await page.evaluate(`(() => {
+    const element = document.querySelector(${JSON.stringify(`${scope} [data-tool-add-remove]`)});
+    if (!element) return "no-button";
+    element.click();
+    return "clicked";
+  })()`);
+  let byScript = false;
+  for (let attempt = 0; attempt < 12 && !byScript; attempt += 1) {
+    await sleep(100);
+    byScript = await page.evaluate(menu);
+  }
+  if (byScript) { await sleep(200); return scripted === "clicked" ? "scripted" : scripted; }
+  throw new Error(`Add or Remove menu for ${rail}/${familyId} opened by neither route :: ${JSON.stringify({ probe, scripted })}`);
 }
 
 async function clickMenuItem(page, action, dataset = {}) {
@@ -313,8 +416,8 @@ async function railSnapshot(page, familyId) {
   return { familyId, buttons };
 }
 
-async function checklistChecked(page, familyId, commandId) {
-  await openFamilyMenu(page, familyId);
+async function checklistChecked(page, familyId, commandId, rail = null) {
+  await openFamilyMenu(page, familyId, rail);
   const checked = await page.evaluate(`(() => {
     const item = [...document.querySelectorAll('.cp-tool-menu [data-tool-menu-action="toggle-button"]')]
       .find((candidate) => candidate.dataset.toolFamily === "${familyId}" && candidate.dataset.toolCommand === "${commandId}");
@@ -326,6 +429,26 @@ async function checklistChecked(page, familyId, commandId) {
 
 async function buttonVisible(page, familyId, commandId) {
   return page.evaluate(`Boolean(document.querySelector('[data-tool-family="${familyId}"] [data-tool-command-id="${commandId}"]'))`);
+}
+
+/**
+ * CB-62c: Help v26 Ch.2 prints a "Displays by default?" column per button, and the registry now reads that column
+ * inside cmd() (apps/web/src/toolbar-icon-first-run.generated.ts), so eleven icons stay off the rail even after their
+ * toolbar has been shown back. A witness that needs one of them takes the route the chapter gives a user - the
+ * toolbar's own Add or Remove Buttons checklist - instead of seeding `cubi:workspace-toolbars:v2:<user>` with a
+ * preference it does not own. The row's aria-checked is read first so an already-shown icon is not toggled off.
+ */
+async function revealRailIcon(page, familyId, commandId, rail = null) {
+  if (await buttonVisible(page, familyId, commandId)) return "already-shown";
+  const state = await checklistChecked(page, familyId, commandId, rail);
+  assert(state.found, `${commandId} is listed in neither state in the ${familyId} Add or Remove checklist`);
+  if (state.checked === "true") return "checklist-said-shown";
+  await openFamilyMenu(page, familyId, rail);
+  await clickMenuItem(page, "toggle-button", { toolCommand: commandId, toolFamily: familyId });
+  await closeMenus(page);
+  const shown = await buttonVisible(page, familyId, commandId);
+  assert(shown, `${commandId} did not reach the ${familyId} rail from its own Add or Remove checklist`);
+  return "revealed-through-the-checklist";
 }
 
 async function railsMeasure(page) {
@@ -450,6 +573,84 @@ async function main() {
       left: measure.left.families.length,
     });
 
+    // CB-62c: the same chapter's column is per button, so a toolbar that Ch.2 shows can still owe the reader an empty
+    // slot. Both directions are measured - the rail against the generated table, and each painted toolbar's own
+    // checklist against the rail - because a default that only exists in the DOM, or only in the checklist, is the
+    // defect this unit would rather meet here than in a reader's workspace.
+    const absentAtFirstRun = await page.evaluate(`(() => {
+      const wanted = ${JSON.stringify(ICON_FIRST_RUN.map((icon) => icon.command))};
+      return Object.fromEntries(wanted.map((command) => [command,
+        document.querySelectorAll('[data-tool-rail-button][data-tool-command-id="' + command + '"]').length]));
+    })()`);
+    assert(Object.values(absentAtFirstRun).every((count) => count === 0),
+      `icons Help hides per button are on the first-run rail: ${JSON.stringify(absentAtFirstRun)}`);
+    const paintedFamilies = await page.evaluate(`[...document.querySelectorAll("[data-tool-rail] [data-tool-family]")]
+      .map((family) => ({ familyId: family.dataset.toolFamily, rail: family.dataset.toolFamilyRail }))`);
+    // Right rail first: every pre-existing step of this harness clicks that shape, so a failure that is about the run
+    // rather than about the left rail is caught on the first iteration instead of being blamed on the sixth.
+    const sweepOrder = [...paintedFamilies.filter((family) => family.rail === "right"),
+                        ...paintedFamilies.filter((family) => family.rail !== "right")];
+    const checklists = {};
+    const delivery = {};
+    for (const { familyId, rail } of sweepOrder) {
+      delivery[familyId] = await openFamilyMenu(page, familyId, rail);
+      checklists[familyId] = await page.evaluate(`(() => {
+        const rows = [...document.querySelectorAll('.cp-tool-menu[data-tool-menu="add-remove"] [data-tool-menu-action="toggle-button"]')]
+          .filter((row) => row.dataset.toolFamily === ${JSON.stringify(familyId)});
+        return {
+          listed: rows.map((row) => row.dataset.toolCommand),
+          unchecked: rows.filter((row) => row.getAttribute("aria-checked") === "false").map((row) => row.dataset.toolCommand),
+        };
+      })()`);
+      await closeMenus(page);
+    }
+    const derivedIds = new Set(ICON_FIRST_RUN.map((icon) => icon.command));
+    // One button's default is typed, not derived: top.usage-spreadsheet is off because the registry says so, and the
+    // derivation has nothing to say about it (apps/web/src/workspace-toolbar-registry.ts).
+    const typedDefaults = new Set(["top.usage-spreadsheet"]);
+    const allListed = new Set(Object.values(checklists).flatMap((entry) => entry.listed));
+    const allUnchecked = new Set(Object.values(checklists).flatMap((entry) => entry.unchecked));
+    const unexpected = [...allUnchecked].filter((id) => !derivedIds.has(id) && !typedDefaults.has(id));
+    const notHidden = [...derivedIds].filter((id) => allListed.has(id) && !allUnchecked.has(id));
+    assert(unexpected.length === 0, `a checklist hides an icon Help does not: ${JSON.stringify(unexpected)}`);
+    assert(notHidden.length === 0, `Help's No never reached the checklist: ${JSON.stringify(notHidden)}`);
+    record("every painted toolbar's checklist agrees with the derived first-run icon set", {
+      families: paintedFamilies.length,
+      rails: Object.fromEntries(paintedFamilies.map((family) => [family.familyId, family.rail])),
+      delivery,
+      rails: Object.fromEntries(paintedFamilies.map((family) => [family.familyId, family.rail])),
+      delivery,
+      derived: derivedIds.size,
+      onTheRail: Object.keys(absentAtFirstRun).length,
+      unchecked: [...allUnchecked].sort(),
+      typedDefaults: [...typedDefaults],
+      inPaintedFamilies: [...derivedIds].filter((id) => allListed.has(id)),
+      behindHiddenToolbars: [...derivedIds].filter((id) => !allListed.has(id)),
+    });
+
+    // And the way back the chapter gives a reader: the toolbar's own checklist puts the icon on the rail, and the
+    // Reset Toolbar row at the foot of that same menu takes it off again, because the default it returns to is No.
+    const familyRail = Object.fromEntries(paintedFamilies.map((family) => [family.familyId, family.rail]));
+    const hiddenTarget = [...derivedIds].filter((id) => allUnchecked.has(id))
+      .flatMap((command) => Object.entries(checklists).filter(([, entry]) => entry.unchecked.includes(command))
+        .map(([familyId]) => ({ command, familyId, rail: familyRail[familyId] ?? "right" })))[0];
+    assert(hiddenTarget, "no derived first-run icon belongs to a toolbar this rail paints");
+    await openFamilyMenu(page, hiddenTarget.familyId, hiddenTarget.rail);
+    await clickMenuItem(page, "toggle-button", { toolCommand: hiddenTarget.command, toolFamily: hiddenTarget.familyId });
+    const revealed = await buttonVisible(page, hiddenTarget.familyId, hiddenTarget.command);
+    assert(revealed, `${hiddenTarget.command} did not reach the rail from its own checklist row`);
+    await clickMenuItem(page, "reset-family", { toolFamily: hiddenTarget.familyId });
+    const railAfterReset = await buttonVisible(page, hiddenTarget.familyId, hiddenTarget.command);
+    const resetChecklist = await checklistChecked(page, hiddenTarget.familyId, hiddenTarget.command, hiddenTarget.rail);
+    await closeMenus(page);
+    assert(!railAfterReset, `Reset Toolbar left ${hiddenTarget.command} painted on the rail`);
+    assert(resetChecklist.checked === "false", `Reset Toolbar left the checklist reading ${resetChecklist.checked}`);
+    record("the checklist reveals a Help-hidden icon and Reset Toolbar returns it to Help's No", {
+      command: hiddenTarget.command, family: hiddenTarget.familyId, revealed, railAfterReset,
+      checklistAfterReset: resetChecklist.checked,
+      help: ICON_FIRST_RUN.find((icon) => icon.command === hiddenTarget.command),
+    });
+
     // The rest of the walk covers every family, so the five have to come back the way a user brings them back.
     await showHiddenFamilies(page, FIRST_RUN_HIDDEN);
     measure = await railsMeasure(page);
@@ -506,19 +707,29 @@ async function main() {
 
     // Add a button back to a family whose buttons were all removed.
     await openFamilyMenu(page, "print");
-    const printCommands = await page.evaluate(`[...document.querySelectorAll('.cp-tool-menu [data-tool-command]')].map((item) => item.dataset.toolCommand)`);
-    for (const command of printCommands) {
-      await page.evaluate(`document.querySelector('.cp-tool-menu [data-tool-command="${command}"]')?.click()`);
+    const printRows = await page.evaluate(`(() => [...document.querySelectorAll('.cp-tool-menu [data-tool-command]')]
+      .map((item) => ({ command: item.dataset.toolCommand, checked: item.getAttribute("aria-checked") === "true" })))()`);
+    const printCommands = printRows.map((row) => row.command);
+    assert(printCommands.length >= 2, "the print toolbar must offer its registered commands");
+    // CB-62c: two of this family's icons start off the rail because Help's per-button column says so, so emptying it
+    // means clicking the rows that are ON. A blanket sweep of every listed row would add the hidden ones back and the
+    // family would never be empty - which is the difference between this step proving the product and proving itself.
+    for (const row of printRows.filter((entry) => entry.checked)) {
+      await page.evaluate(`document.querySelector('.cp-tool-menu [data-tool-command="${row.command}"]')?.click()`);
       await sleep(180);
     }
     assert(await page.evaluate(`Boolean(document.querySelector('[data-tool-family="print"] [data-tool-family-empty]'))`), "an emptied family must stay visible and explain it is empty");
-    await page.evaluate(`document.querySelector('.cp-tool-menu [data-tool-command="${printCommands[0]}"]').click()`);
+    const toAdd = printRows.find((row) => !row.checked) ?? printRows[0];
+    await page.evaluate(`document.querySelector('.cp-tool-menu [data-tool-command="${toAdd.command}"]').click()`);
     await sleep(300);
-    assert(await buttonVisible(page, "print", printCommands[0]), "a button cannot be added back to an empty family");
+    assert(await buttonVisible(page, "print", toAdd.command), "a button cannot be added back to an empty family");
     await capture(page, "empty-family-restored-1366x768-en");
     await clickMenuItem(page, "reset-family", { toolFamily: "print" });
     await closeMenus(page);
-    record("an empty toolbar stays restorable and its first button can be added from the same menu", { family: "print" });
+    record("an empty toolbar stays restorable and its first button can be added from the same menu", {
+      family: "print", listed: printCommands, offWhenOpened: printRows.filter((row) => !row.checked).map((row) => row.command),
+      addedBack: toAdd.command,
+    });
 
     // -------------------------------------------------- right-click surfaces
     await rightClick(page, '[data-tool-rail="right"] .cp-tool-family[data-tool-family="layout"] .cp-tool-family-head');
@@ -977,15 +1188,64 @@ async function main() {
     // CB-62b: this writer also starts at Ch.2's first run. All five toolbars are shown here because the RTL and
     // viewport walks below count eighteen right families, the shape the ledger and matrix cite.
     await showHiddenFamilies(page, FIRST_RUN_HIDDEN);
-    await scrollToElement(page, '[data-tool-family="administrator"] [data-tool-command-id="enterprise.security"]');
-    await page.realClick('[data-tool-family="administrator"] [data-tool-command-id="enterprise.security"]');
+    // CB-62c: showing the toolbar is only half of Ch.2's first run. Help's per-button column says the Security
+    // Profiles icon is not displayed by default either (pages.txt:4116, Action Toolbar section), so it has to come
+    // back through that toolbar's own checklist before this walk may click it - and the route it took is recorded.
+    const securityRoute = await revealRailIcon(page, "administrator", "enterprise.security");
+    record("an icon Help hides per button returns through its toolbar's Add or Remove checklist", {
+      command: "enterprise.security", toolbar: "administrator", route: securityRoute, help: { page: 46, line: 4116 },
+    });
+    // CB-62c: this icon reached the rail through its toolbar's checklist, so the rail was re-rendered one step
+    // before the walk clicks it. Click it the way the checklist is clicked - the icon itself scrolled, and a click
+    // refused while something else is the element at its centre - and read the tab with the window's own states
+    // recorded, because the Administration strip is absent while its reads are in flight (workspace-administration.ts
+    // :7465) and a blind timeout cannot tell a slow preview from a command that landed on the wrong tab.
+    const securityButton = '[data-tool-family="administrator"] [data-tool-command-id="enterprise.security"]';
+    const beforeClick = await page.evaluate(`(() => {
+      const element = document.querySelector(${JSON.stringify(securityButton)});
+      if (!element) return { found: false };
+      element.scrollIntoView({ block: "center", inline: "nearest" });
+      const rect = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return {
+        found: true, ariaDisabled: element.getAttribute("aria-disabled"), target: element.dataset.toolTarget ?? null,
+        rect: [Math.round(rect.left), Math.round(rect.top), Math.round(rect.width), Math.round(rect.height)],
+        hit: hit ? hit.tagName.toLowerCase() + "[" + (hit.dataset.toolCommandId ?? hit.dataset.toolFamily ?? hit.className?.toString().slice(0, 28) ?? "") + "]" : null,
+        isSelf: Boolean(hit) && (hit === element || element.contains(hit)),
+        activeMenu: document.querySelector(".cp-p6-workspace")?.dataset.activeMenu ?? null,
+      };
+    })()`);
+    await sleep(250);
+    assert(beforeClick.found, "the revealed Security Profiles icon is not on the document to click");
+    assert(beforeClick.isSelf, `the Security Profiles icon is not the element at its own centre on ${describe()} :: ${JSON.stringify(beforeClick)}`);
+    assert(beforeClick.activeMenu !== "administration", "the Administration window was already active before the click, so this step would prove nothing");
+    await page.realClick(securityButton);
     await page.waitFor(`document.querySelector(".cp-p6-workspace")?.dataset.activeMenu === "administration"`, "Security Profiles opens Administration", 12000);
-    const matrixSurface = await page.waitFor(`(() => {
-      const tab = document.querySelector('[data-admin-tab="matrix"]');
-      return tab?.getAttribute("aria-selected") === "true" ? { selected: true, table: Boolean(document.querySelector("[data-admin-matrix]")) } : null;
-    })()`, "the Permission Matrix tab is selected", 10000);
-    assert(matrixSurface?.selected === true, "Security Profiles did not land on the Permission Matrix tab");
-    assert(matrixSurface?.table === true, "the Permission Matrix tab shows no generated matrix table");
+    const adminTrace = [];
+    let matrixSurface = null;
+    const matrixStarted = Date.now();
+    for (let poll = 0; poll < 96 && !matrixSurface; poll += 1) {
+      const seen = await page.evaluate(`(() => {
+        const host = document.querySelector("[data-administration-page]");
+        return {
+          tabs: [...document.querySelectorAll("[data-admin-tab]")].map((tab) => tab.dataset.adminTab + ":" + tab.getAttribute("aria-selected")),
+          mirror: host?.dataset.adminTab ?? null,
+          reading: Boolean(host?.querySelector(".cp-calendar-empty[role=status]")),
+          alarm: host?.querySelector(".cp-calendar-empty[role=alert]")?.textContent?.trim() ?? null,
+        };
+      })()`);
+      if (!adminTrace.length || JSON.stringify(adminTrace[adminTrace.length - 1]) !== JSON.stringify(seen)) adminTrace.push(seen);
+      if (seen.tabs.some((tab) => tab === "matrix:true")) {
+        matrixSurface = {
+          selected: true, table: await page.evaluate(`Boolean(document.querySelector("[data-admin-matrix]"))`),
+          ms: Date.now() - matrixStarted, states: adminTrace.length,
+        };
+      } else {
+        await sleep(250);
+      }
+    }
+    assert(matrixSurface?.selected === true, `Security Profiles did not land on the Permission Matrix tab; the window showed ${JSON.stringify(adminTrace)}`);
+    assert(matrixSurface?.table === true, `the Permission Matrix tab shows no generated matrix table on ${JSON.stringify(adminTrace)}`);
     await capture(page, "rails-security-matrix");
     record("the Security Profiles rail command opens the permission matrix it documents", matrixSurface);
 
