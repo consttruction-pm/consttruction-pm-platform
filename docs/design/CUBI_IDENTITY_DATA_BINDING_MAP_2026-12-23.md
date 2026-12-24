@@ -5,7 +5,7 @@
 landed (`#2807` → `b052ea5de`, 2026-12-24); the CUBI AI Assistant is bound on the stage-4 branch
 (`feat/identity-data-binding-stage4-2026-12-24`, carried onto `a3b25caa0`). Four of the five environments
 now read the platform; the Workbench document is the one that still reads the labelled sample set.
-**Date:** 2026-12-23, restamped 2026-12-24 for the stage-4 binding
+**Date:** 2026-12-23, restamped 2026-12-24 for the stage-4 binding and 2026-12-25 for its carried-head gates
 **Basis:** measured on main at `0aa8d2feb0456b326cc70d23668dde0b5cfeb299` (the tree #2772 landed); the stage-4
 head is carried onto `a3b25caa0` (main after #2809–#2813), and §6 re-checks the protected blobs against both.
 **Scope:** Enterprise Portfolio, Scenario Studio, Reports, CUBI AI Assistant. Workbench keeps its connection. Engineering Workspace is out of scope.
@@ -188,7 +188,10 @@ deployable contract whose *last* mile is a flag and a provider, not a missing HT
   product order, and each later leg reuses the planner session the Enterprise leg opened instead of signing in
   again — a bound environment that needed its own sign-in would not be the same product. On the stage-4 pass they
   took 91 s, 47 s, 55 s and 8 s and all four recorded their checks green, which is also the run that proves the
-  unbound Workbench document still states the sample set in that same build.
+  unbound Workbench document still states the sample set in that same build. The same four legs were re-run after
+  this head was carried onto `a3b25caa0`, with the app rebuilt from the carried tree and the same single profile and
+  runtime: **104 s, 27 s, 41 s and 7 s**, all four green again, and the assistant leg's six checks still include
+  the recorded preview `CUBI_AI_ENABLED` state beside the painted turn refusal.
 * That pass is also where one pre-existing wait was re-measured rather than re-asserted. The bound Enterprise
   document issues **30 API reads** before its register paints, and three consecutive navigations on this host's
   served runtime took **46.4 s, 53.2 s and 59.0 s** to reach the painted state, against a 40 s budget an earlier,
@@ -475,8 +478,9 @@ one (#2776, #2775, #2773, #2769) is touched:
 notably `src/construction_pm/administration_api.py`, `administration_application.py`,
 `tests/test_e2e_harness_register_census.py`, `tests/test_witness_ci_boot_contract.py`,
 `apps/web/e2e/harness-selectors.test.mjs`, `docs/qa/tools/v26-help-parity-audit/*`. All four of those PRs have
-since landed, so those paths moved on `main` while this stage's diff stayed out of them; the Reports head was
-carried onto the landed `main` so its diff against `main` is the Reports work and nothing else. No new harness file is
+since landed, so those paths moved on `main` while this stage's diff stayed out of them; the Reports and Assistant
+heads were each carried onto the landed `main` — stage 4 onto `a3b25caa0`, whose 28-file delta shares no path with
+this diff — so each stage's diff against `main` is that stage's work and nothing else. No new harness file is
 added under `apps/web/e2e/` because the register census belongs to another line; the Reports and Assistant legs are
 functions appended to the harness that already exists (`runIdentityReportsJourney`,
 `runIdentityAssistantJourney`), each called from the same identity Chrome profile as the Enterprise and Scenario legs
