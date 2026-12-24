@@ -379,6 +379,15 @@ function verdictOf(name, report, head) {
   const problems = [];
   const ids = report.scenarios.map((s) => s.id);
   if (new Set(ids).size !== ids.length) problems.push("duplicate scenario ids in the artifact");
+  // HS-022: the sibling of the shadowed id. A body that returns `{ status: response.status, … }` spreads an HTTP
+  // code over the record's own pass/fail, and the tally below silently scores that scenario as a failure - a row
+  // neither green nor honestly red. Census on 2026-12-24: 22 harnesses return a reserved key at scenario-body top
+  // level, 4 of them through a details-last recorder where the spread wins.
+  const odd = report.scenarios.filter((s) => s.status !== "pass" && s.status !== "fail");
+  if (odd.length) {
+    problems.push("scenario " + odd.slice(0, 3).map((s) => `${s.id} publishes status ${JSON.stringify(s.status)}`).join(", ")
+      + (odd.length > 3 ? ` (+${odd.length - 3} more)` : "") + " - a scenario body returned the recorder's own `status` key");
+  }
   const pass = report.scenarios.filter((s) => s.status === "pass").length;
   const fail = report.scenarios.length - pass;
   if (!report.scenarios.length) problems.push("the artifact records zero scenarios, which is the shape this unit closes");
@@ -532,6 +541,10 @@ if (CONTROL) {
     // The sync refused that run (`duplicate scenario ids in the artifact`), which is the right answer; until now no
     // falsification proved it still was, and the row stayed PARTIAL on a cause that no longer reproduces.
     ["shadowed_scenario_id", (r) => { if (r.scenarios.length > 1) r.scenarios[1] = { ...r.scenarios[1], id: r.scenarios[0].id }; }],
+    // HS-022: the same spread one key over. `comparisons-window-v26`'s S2 body returns the response status it read,
+    // and under a details-last recorder that number becomes the scenario's status; the sync used to score it as a
+    // failure and book a red row off a green leg.
+    ["shadowed_scenario_status", (r) => { if (r.scenarios.length) r.scenarios[0] = { ...r.scenarios[0], status: 200 }; }],
   ];
   for (const [tag, mutate] of mutants) {
     // Mutate whichever targeted artifact is actually present: the control asks "would this sync accept a
@@ -590,12 +603,12 @@ if (CONTROL) {
   const stackCells = stackRow.join("\t");
   const oneLineRow = stackCells.split("\n").length === 1 && stackRow[10].includes(" | at assert");
   control("multiline_cell", oneLineRow, " lines=" + stackCells.split("\n").length);
-  // The sentence and the exit now read the same variable, and `planted >= 9` is the floor HS-012's drift needed:
+  // The sentence and the exit now read the same variable, and `planted >= 10` is the floor HS-012's drift needed:
   // a control that lost a falsification fails with its real tally instead of passing on seven of seven. The floor
-  // tracks the shipped count, so HS-020's ninth falsification raised it - a floor left at eight would wave through a
-  // control that quietly lost one.
-  const complete = planted >= 9 && caught === planted;
-  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 9 planted)");
+  // tracks the shipped count, so HS-020's ninth and HS-022's tenth falsification each raised it - a floor left at
+  // nine would wave through a control that quietly lost HS-020's shadowed id.
+  const complete = planted >= 10 && caught === planted;
+  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 10 planted)");
   process.exit(complete ? 0 : 1);
 }
 

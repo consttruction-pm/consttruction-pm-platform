@@ -1138,7 +1138,7 @@ def test_hs013_teardown_order_breaks_on_the_mutations_it_describes() -> None:
 #
 # A witness unit is only as trustworthy as the tool that turns its artifact into a register row, and that tool has
 # a control mode (CB53_SYNC_CONTROL=1) whose whole job is to refuse every falsification it ships - eight since
-# HS-012, nine since HS-020 added the shadowed scenario id.
+# HS-012, nine since HS-020 added the shadowed scenario id, ten since HS-022 added the shadowed scenario status.
 # HS-013 ran it over the CI artifact of `remote-exchange-v26` and got two different answers at once: stdout said
 # `CONTROL PASS: all 8 planted falsifications were refused` and the process exited 1, because HS-012 raised the
 # sentence from seven falsifications to eight and left the exit comparing to seven. Scoring the row then meant
@@ -1190,8 +1190,8 @@ def test_hs013_sync_control_exit_agrees_with_its_control_pass_line() -> None:
     lines = [l for l in done.stdout.splitlines() if l.startswith("CONTROL ")]
     verdicts = [l for l in lines if not l.startswith(("CONTROL PASS", "CONTROL FAIL"))]
     assert done.returncode == 0, "control mode exited %d on a clean fixture:\n%s" % (done.returncode, done.stdout[-700:])
-    assert len(verdicts) >= 9, (
-        "the control printed only %d falsification verdicts, so a passing run would not have measured the nine"
+    assert len(verdicts) >= 10, (
+        "the control printed only %d falsification verdicts, so a passing run would not have measured the ten"
         " this instrument ships: %s" % (len(verdicts), " | ".join(verdicts))
     )
     closing = [l for l in lines if l.startswith(("CONTROL PASS", "CONTROL FAIL"))]
@@ -1210,18 +1210,18 @@ def test_hs013_sync_control_guard_breaks_on_the_drift_it_describes() -> None:
     """Both ways the totals can separate have to end non-zero, or the pin above certifies nothing.
 
     The first mutant is the shipped defect itself: an exit comparing to one less than the sentence printed. The
-    second removes a falsification, which leaves the message and the exit agreeing on eight of eight - the case a
-    count-only guard would wave through, and the reason the helper also keeps a floor.
+    second removes a falsification, which leaves the message and the exit agreeing on nine of nine - above the
+    count-only guard, below the floor, and the reason the helper keeps both.
     """
     if shutil.which("node") is None:
         pytest.skip("the register sync is a node instrument")
     source = SYNC_TOOL.read_text(encoding="utf-8")
-    assert "const complete = planted >= 9 && caught === planted;" in source, (
+    assert "const complete = planted >= 10 && caught === planted;" in source, (
         "the control no longer closes on the one comparison this unit shipped, so the mutants below edit nothing"
     )
     mutants = [
-        ("exit below the sentence", "const complete = planted >= 9 && caught === planted;",
-         "const complete = planted >= 9 && caught === planted - 1;"),
+        ("exit below the sentence", "const complete = planted >= 10 && caught === planted;",
+         "const complete = planted >= 10 && caught === planted - 1;"),
         ("a lost falsification", '  control("truncated_row", short);', ""),
     ]
     for label, old, new in mutants:
@@ -1243,7 +1243,7 @@ def test_hs013_sync_control_guard_breaks_on_the_drift_it_describes() -> None:
         )
         verdicts = [l for l in done.stdout.splitlines() if l.startswith("CONTROL ")
                     and not l.startswith(("CONTROL PASS", "CONTROL FAIL"))]
-        expected = 9 if label == "exit below the sentence" else 8
+        expected = 10 if label == "exit below the sentence" else 9
         assert len(verdicts) == expected, (
             "%s was meant to leave %d falsification verdicts on stdout and printed %d, so it no longer isolates the"
             " claim it makes: %s" % (label, expected, len(verdicts), " | ".join(verdicts))
