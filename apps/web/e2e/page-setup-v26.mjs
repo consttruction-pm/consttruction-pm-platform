@@ -795,14 +795,23 @@ async function groupPrintTokens(page) {
  * all, while the paper carried their clipped forms ("−1side Pump Station Upgrade…",
  * "−6mmissioning and handover…"). So a token is only a token if the paper says so, and "exactly one
  * sheet" is the test: a string on every sheet is page furniture, a string on none is clipped away.
+ *
+ * Run 7 found the other half of that sentence. One sheet is not one drawing: on a control whose whole board
+ * collapses onto a single sheet, every token that appears at all appears on exactly one sheet, including a
+ * token that the sheet draws twice. "Commissioning" was credited to "MEP works" on such a control, and on the
+ * marked print it was found on the next group's sheet too, inside the clipped band "−6Commissioning and hando…".
+ * The sheet map then reported a page break that was never missing. So a candidate has to be drawn once in the
+ * document as well, which is what `tokenHits` measures and `countOnPaper` counts.
  */
-function paperTokens(candidatesByGroup, sheetsHolding) {
+function paperTokens(candidatesByGroup, sheetsHolding, tokenHits = {}) {
   const picked = [];
   const dropped = [];
   for (const entry of candidatesByGroup) {
-    const hit = (entry.candidates ?? []).find((token) => (sheetsHolding[token] ?? []).length === 1);
-    if (hit) picked.push({ label: entry.label, token: hit });
-    else dropped.push({ label: entry.label, candidates: entry.candidates ?? [], onPaper: (entry.candidates ?? []).map((token) => (sheetsHolding[token] ?? []).length) });
+    const once = (token) => (sheetsHolding[token] ?? []).length === 1 && Number(tokenHits[token] ?? 0) === 1;
+    const hit = (entry.candidates ?? []).find(once);
+    if (hit) picked.push({ label: entry.label, token: hit, sheets: (sheetsHolding[hit] ?? []).length, hits: Number(tokenHits[hit] ?? 0) });
+    else dropped.push({ label: entry.label, candidates: entry.candidates ?? [], onPaper: (entry.candidates ?? []).map((token) => (sheetsHolding[token] ?? []).length),
+      onPaperHits: (entry.candidates ?? []).map((token) => Number(tokenHits[token] ?? 0)) });
   }
   return { picked, dropped };
 }
@@ -910,6 +919,20 @@ function onPaper(text, token) {
   if (text.includes(token)) return true;
   const re = paperTokenRegExp(token);
   return re !== null && re.test(text);
+}
+
+/**
+ * How many times one sheet's extracted text *draws* the token, on the same two matchers `onPaper` allows.
+ * "Is it on this sheet" is the question a band's placement is judged on; "is it drawn once in this document"
+ * is the question a group's token has to answer before its sheet can stand for the group, because a clipped
+ * band can carry another group's name as a substring and read as that group's own row.
+ */
+function countOnPaper(text, token) {
+  const literal = token.length ? text.split(token).length - 1 : 0;
+  if (literal > 0) return literal;
+  const re = paperTokenRegExp(token);
+  if (!re) return 0;
+  return (text.match(new RegExp(re.source, "g")) ?? []).length;
 }
 
 /**
@@ -1029,6 +1052,120 @@ async function lastRowToken(page) {
   return out;
 }
 
+/**
+ * CB-67b: how many sheets the print pass would cut, without keeping the document. S13 is a repetition claim,
+ * so it needs a document longer than one sheet - and the shipped page is not one. The leg therefore borrows the
+ * dialog's own Margins control to shorten the sheet until the paper has to paginate, and this probe is how it
+ * knows when it got there. The PDFs the run commits still come from printSheets, which is where the band counts
+ * and the row completeness are measured.
+ */
+async function probeSheetCount(page) {
+  const pdf = await page.cdp.send("Page.printToPDF", { printBackground: true, preferCSSPageSize: true });
+  const { sheets, unreadableStreams } = pdfSheetTexts(Buffer.from(pdf.data, "base64"));
+  assert(unreadableStreams === 0, `the probe left ${unreadableStreams} content stream(s) unreadable, so a sheet count cannot be taken from it`);
+  return sheets.length;
+}
+
+/**
+ * The height the print pass has to fit, measured at the width the sheet gives it rather than the width the
+ * screen happens to have. The dialog names its own paper and margins, so the leg narrows its window to the
+ * printed content box and reads the flow under `@media print`. This is not a number this file picked out of
+ * the air and it is not the claim either: it only says where to start shortening the sheet, and
+ * probeSheetCount is what decides whether the paper really paginates.
+ */
+async function printFlowMm(page) {
+  const state = await dialogState(page);
+  const paper = [state.paperWidth, state.paperHeight].map((label) => Number(String(label).match(/[\d.]+/)?.[0] ?? NaN));
+  assert(paper.every((mm) => mm > 0), `the dialog names the page ${JSON.stringify([state.paperWidth, state.paperHeight])}, so the sheet has no measurable height`);
+  const insets = ["top", "right", "bottom", "left"].map((edge) => Number(state.margins?.[edge]));
+  assert(insets.every((mm) => Number.isFinite(mm)), `the margin fields read ${JSON.stringify(state.margins)}`);
+  const contentPx = Math.round((paper[0] - insets[1] - insets[3]) * MM_TO_PX);
+  assert(contentPx > 200, `the printed content box is ${contentPx}px wide, so a flow read at that width measures nothing`);
+  await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: contentPx, height: 600, deviceScaleFactor: 1, mobile: false });
+  await sleep(400);
+  await emulatePrintMedia(page, true);
+  const raw = String(await pageEval(page, `(() => {
+    const box = document.querySelector("#workspace .cp-table-wrap") || document.querySelector("#cp-activity-grid");
+    const bottom = box ? Math.round(box.getBoundingClientRect().bottom + (document.documentElement.scrollTop || window.scrollY || 0)) : 0;
+    return [document.documentElement.scrollHeight, bottom, window.innerWidth, matchMedia("print").matches ? 1 : 0].join(" ");
+  })()`));
+  await emulatePrintMedia(page, false);
+  await clearWindowOverride(page);
+  const [docScroll, boxBottom, wide, printing] = raw.split(" ").map(Number);
+  assert(printing === 1, "the flow was read without @media print, so it is the screen's height and not the sheet's");
+  assert(Math.abs(wide - contentPx) <= 24, `the leg asked for a ${contentPx}px window to measure the printed width and the page laid out at ${wide}px`);
+  const px = Math.max(docScroll, boxBottom);
+  assert(px > 100, `the printed flow measures ${px}px (document ${docScroll}, table bottom ${boxBottom}), so there is nothing here to paginate`);
+  return { px, docScroll, boxBottom, mm: Math.round((px / MM_TO_PX) * 10) / 10, contentPx, paperMm: paper, insetsMm: insets };
+}
+
+/**
+ * CB-67b: a band counted across sheets has to be counted on a sheet the leg made. Both band scenarios need a
+ * printed document of at least two sheets - "repeats on every sheet" and "exactly one sheet, the first" are
+ * only claims against a document that paginates - and the pinned-English board prints one sheet, which is what
+ * made CB-67's >= 2 read the browser language instead of the stylesheet (run 51545018759). Help's Margins tab
+ * owns Top/Bottom (`pages.txt:33101-33109`) and S7 proved those numbers are the page the print pass gets, so
+ * the leg shortens the sheet through that control, derives the first ask from the measured flow rather than
+ * from a number this file picked, and confirms with probeSheetCount that the paper really paginates. The pair
+ * is returned by handBackSheet, which asserts the rule comes back byte for byte.
+ */
+async function lengthenSheet(page, { label = "CB-67b sheet-lengthening leg", minSheets = 2, maxSteps = 4, keep = null } = {}) {
+  assert(keep === null || keep === "top" || keep === "bottom", `CB-67b: asked to keep the ${JSON.stringify(keep)} edge, which is not an edge the Margins tab has`);
+  const ruleBefore = await printRule(page);
+  const marginsBefore = (await dialogState(page)).margins;
+  await press(page, '[data-page-setup-tab="margins"]');
+  const flow = await printFlowMm(page);
+  const paperMm = flow.paperMm[1];
+  // Ask for a sheet that holds little more than half the board, so the pagination is not a rounding
+  // accident at the boundary between one sheet and two. The fields are bounded (`max="60"`), hence the clamp.
+  // `keep` is the edge the band being counted lives in: a flow band pulled up into its own margin box does not
+  // print at all once that margin is pushed to 37 mm, so the sheet is shortened from the opposite edge and the
+  // band keeps the geometry the earlier scenarios proved.
+  const fixed = keep === "top" ? Number(marginsBefore.top) : keep === "bottom" ? Number(marginsBefore.bottom) : null;
+  let inset = Number.isFinite(fixed)
+    ? Math.max(25, Math.min(60, Math.ceil(paperMm - fixed - 0.6 * flow.mm)))
+    : Math.max(25, Math.min(60, Math.ceil((paperMm - 0.6 * flow.mm) / 2)));
+  const steps = [];
+  for (let attempt = 0; attempt < maxSteps; attempt += 1) {
+    await typeNumber(page, "pageSetupMarginTop", keep === "top" ? Number(marginsBefore.top) : inset);
+    await typeNumber(page, "pageSetupMarginBottom", keep === "bottom" ? Number(marginsBefore.bottom) : inset);
+    await press(page, "[data-page-setup-apply]");
+    // The rule is what the print pass reads, so the pair that landed is read off it rather than trusted
+    // from the field: a clamp in the dialog would otherwise move the geometry the probe then answers for.
+    const appliedText = (await printRule(page)).css;
+    const applied = (appliedText.match(/margin:\s*([\d.]+)mm\s+([\d.]+)mm\s+([\d.]+)mm\s+([\d.]+)mm/) || []).slice(1).map(Number);
+    assert(applied.length === 4, `CB-67b: the page rule carries no four-value margin box to read the borrowed sheet off: ${appliedText}`);
+    const contentMm = Math.round((paperMm - applied[0] - applied[2]) * 10) / 10;
+    const sheets = await probeSheetCount(page);
+    steps.push({ askedMm: inset, appliedMm: applied, contentMm, flowMm: flow.mm, sheets, kept: keep });
+    if (sheets >= minSheets) break;
+    inset = Math.min(60, inset + 10);
+  }
+  note(label, { flowPx: flow.px, docScrollPx: flow.docScroll, tableBottomPx: flow.boxBottom,
+    measureWidthPx: flow.contentPx, paperMm: flow.paperMm, shippedMarginsMm: flow.insetsMm, kept: keep, steps });
+  const deepest = steps[steps.length - 1];
+  assert(deepest.sheets >= minSheets, `CB-67b: shortening the sheet to ${JSON.stringify(deepest.appliedMm)}mm still printed ${deepest.sheets} sheet(s) of a ${flow.mm}mm flow on a ${paperMm}mm page (${JSON.stringify(steps.map((step) => [step.askedMm, step.sheets]))}), so a band cannot be counted across sheets on this document and the leg says so instead of accepting the count`);
+  assert(deepest.contentMm > 0 && deepest.contentMm < flow.mm, `CB-67b: the page applied ${JSON.stringify(deepest.appliedMm)}mm, which leaves ${deepest.contentMm}mm of sheet against a ${flow.mm}mm flow - the pagination the probe reported does not follow from the geometry it was given`);
+  return { ruleBefore, marginsBefore, flow, steps, deepest, appliedMm: deepest.appliedMm };
+}
+
+/**
+ * The borrow goes back. Every scenario after a lengthened print states its geometry against the page it found
+ * - S14 asserts a band pulled up "through the 12 mm top margin by 12 - 6 = 6 mm", which is only true of the
+ * margins S10 applied - so the rule has to come back byte for byte, and the sheet count the shipped page gives
+ * is recorded rather than asserted: a fixture tall enough to paginate on its own would not make this leg wrong.
+ */
+async function handBackSheet(page, borrow) {
+  await press(page, '[data-page-setup-tab="margins"]');
+  await typeNumber(page, "pageSetupMarginTop", Number(borrow.marginsBefore.top));
+  await typeNumber(page, "pageSetupMarginBottom", Number(borrow.marginsBefore.bottom));
+  await press(page, "[data-page-setup-apply]");
+  const handedBack = await printRule(page);
+  assert(handedBack.css === borrow.ruleBefore.css, `CB-67b: putting the ${borrow.marginsBefore.top}/${borrow.marginsBefore.bottom}mm margins back left the page rule ${handedBack.css} instead of ${borrow.ruleBefore.css}, so this scenario handed the next ones a different document than it took`);
+  return { css: handedBack.css, marginsMm: [borrow.marginsBefore.top, borrow.marginsBefore.bottom],
+    sheetsOnShippedPage: await probeSheetCount(page) };
+}
+
 async function printSheets(page, name, tokens, minSheets = 2) {
   const pdf = await page.cdp.send("Page.printToPDF", { printBackground: true, preferCSSPageSize: true });
   const bytes = Buffer.from(pdf.data, "base64");
@@ -1041,6 +1178,7 @@ async function printSheets(page, name, tokens, minSheets = 2) {
   const counts = {};
   const paperMatchers = {};
   const sheetsHolding = {};
+  const tokenHits = {};
   // The index must be the sheet's own: map first, filter after. Taking it after filter() reports the
   // post-filter index, which is 0 for any single match - run 8's Footer print read "sheet 0" for a band
   // the raw PDF put on the last sheet, and the same shape in the band-placement probe misread its fix.
@@ -1051,6 +1189,7 @@ async function printSheets(page, name, tokens, minSheets = 2) {
       .filter((index) => index >= 0);
     counts[token] = sheetsHolding[token].length;
     paperMatchers[token] = paperTokenRegExp(token)?.source ?? token;
+    tokenHits[token] = sheets.reduce((total, sheet) => total + countOnPaper(sheet.text, token), 0);
   }
   printedDocs.push({ name, file, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length, sheetCount: sheets.length });
   return {
@@ -1063,6 +1202,7 @@ async function printSheets(page, name, tokens, minSheets = 2) {
     strictCounts,
     sheetTexts: sheets.map((sheet) => sheet.text),
     sheetsHolding,
+    tokenHits,
     paperMatchers,
   };
 }
@@ -1174,7 +1314,7 @@ async function main() {
 
   const report = {
     // v3 = v2's S1-S14 (CB-29/30 paper, margins and bands) plus CB-31's Options tab (S15-S19).
-    contract: "cubi-page-setup-v26.v4",
+    contract: "cubi-page-setup-v26.v5",
     baseUrl,
     gitHead: gitHead(),
     testedCodeSha,
@@ -1831,6 +1971,18 @@ async function main() {
       assert(/^\d{4}-\d{2}-\d{2}$/.test(bandDateToken), `the printed-date section reads "${bandDateToken}"`);
       note("token the printed sheets are searched for", bandDateToken);
 
+      // CB-67b: the document has to be longer than one sheet, and this leg has to make it so rather than hope
+      // the fixture is tall enough. On the page the earlier scenarios left (12/14/16/9 mm margins, so a 189 mm
+      // content box) the pinned-English board printed one sheet on the runner (run 51545018759) and one in the
+      // local witness, and two only when the browser spoke Persian - so the >= 2 below was measuring the
+      // language, which is how this leg came to pass locally and fail on CI for the same stylesheet. Help's
+      // Margins tab owns Top/Bottom (`pages.txt:33101-33109`) and S7 already proved "the Margins numbers are
+      // the page the print pass gets", so the leg shortens the sheet through that control, derived from the
+      // measured flow and verified against the paper, and hands the page back before it returns.
+      const borrow = await lengthenSheet(page);
+      const { ruleBefore, marginsBefore, flow, steps, deepest } = borrow;
+      const borrowed = borrow.appliedMm;
+
       // Control: the same document with the band cleared. If the token appeared here it would belong to
       // the layout rather than to the header, and the count below would prove nothing.
       await chooseSelect(page, "pageSetupHeaderSubject1", "none");
@@ -1843,8 +1995,11 @@ async function main() {
       // the repeated print, and CB-67 is what makes that requirement mean anything - see the two-window
       // measurement below, which is the difference between a sheet count the paper produced and one the
       // runner's 1440x757 window happened to allow.
-      const control = await printSheets(page, "cb30-bands-cleared", [bandDateToken], 1);
-      note("control print", { sheets: control.sheetCount, holding: control.counts, strict: control.strictCounts, matcher: control.paperMatchers[bandDateToken] });
+      // CB-67b: the control is printed on the shortened page too, so "absent" is measured across more than one
+      // sheet - an absence on a single sheet would be true of a band the paper never reached.
+      const control = await printSheets(page, "cb30-bands-cleared", [bandDateToken], 2);
+      note("control print", { sheets: control.sheetCount, holding: control.counts, strict: control.strictCounts,
+        matcher: control.paperMatchers[bandDateToken], marginsMm: borrowed });
       assert(control.counts[bandDateToken] === 0, `the band text is on ${control.counts[bandDateToken]} sheet(s) with no band at all, so the token is not band-borne`);
 
       await chooseSelect(page, "pageSetupHeaderSubject1", "printed-date");
@@ -1862,8 +2017,8 @@ async function main() {
       note("activity rows the board holds", rows);
       const repeated = await printSheets(page, "cb30-header-all-pages", [bandDateToken], 1);
       note("all-pages print", { sheets: repeated.sheetCount, holding: repeated.sheetsHolding[bandDateToken],
-        sha: repeated.sha256.slice(0, 12), rows: rows.length, lastToken,
-        lastRowOnPaper: repeated.sheetTexts.join("\n").includes(lastToken) });
+        sha: repeated.sha256.slice(0, 12), rows: rows.length, lastToken, marginsMm: borrowed,
+        contentMm: deepest.contentMm, lastRowOnPaper: repeated.sheetTexts.join("\n").includes(lastToken) });
 
       // CB-67: the count above has to come from the paper. Until the print pass released the scroller chain
       // for an unmarked print, every box between the sheet and the table's rows held a viewport-sized,
@@ -1888,7 +2043,10 @@ async function main() {
       // CB-67b: what the failing run could not say. A release that leaves a box holding the page shows here
       // as a box, and as the rows it never let onto paper, rather than as a number that is merely too small.
       assert(audit.holds.length === 0, `CB-67b: under @media print ${audit.holds.map((n) => `${n.box} is ${n.overflowY} at ${n.client}/${n.scroll}px`).join("; ")}, so a box between the sheet and the rows still holds the printed page`);
-      assert(repeated.sheetCount >= 2, `cb30-header-all-pages: the printed document has ${repeated.sheetCount} sheet(s); fewer than 2 cannot distinguish a repeated band from a single one`);
+      // CB-67b: the requirement stays, and it is now something the leg produced. The page was shortened through
+      // the dialog's own Margins tab and the probe confirmed the paper paginates, so one sheet here means the
+      // release regressed or the fixture shrank, not that the browser happened to be reading English.
+      assert(repeated.sheetCount >= 2, `cb30-header-all-pages: on the borrowed ${JSON.stringify(borrowed)}mm page (${deepest.contentMm}mm of sheet against a ${flow.mm}mm flow the probe printed as ${deepest.sheets} sheet(s)) the band document still came back as ${repeated.sheetCount} sheet(s), so fewer than 2 cannot distinguish a repeated band from a single one`);
       for (const [label, print] of [["boot", repeated], ["ci", ciWindow], ["tall", tall], ["short", short]]) {
         assert(print.sheetTexts.join("\n").includes(lastToken), `CB-67b: the ${label}-window print carries ${print.sheetCount} sheet(s) and none of them holds the board's last row (${JSON.stringify(lastToken)}), so the document stops short of the rows it was given`);
       }
@@ -1912,17 +2070,39 @@ async function main() {
       const clippedShort = await printSheets(page, "cb30-reclipped-short-window", [bandDateToken], 1);
       await reClipPrintChain(page, null);
       await clearWindowOverride(page);
-      note("re-clipped control", { tall: clippedTall.sheetCount, short: clippedShort.sheetCount, windows: [clipTallPx, clipShortPx] });
+      note("re-clipped control", { tall: clippedTall.sheetCount, short: clippedShort.sheetCount,
+        windows: [clipTallPx, clipShortPx], released: [repeated.sheetCount, tall.sheetCount, short.sheetCount],
+        marginsMm: borrowed, lastRowOnPaper: { tall: clippedTall.sheetTexts.join("\n").includes(lastToken),
+          short: clippedShort.sheetTexts.join("\n").includes(lastToken) } });
       assert(clippedTall.sheetCount !== clippedShort.sheetCount, `the re-clip left the sheet count at ${clippedTall.sheetCount} for a ${clipTallPx}px and a ${clipShortPx}px window, so this leg proved nothing about the release`);
-      assert(clippedShort.sheetCount < tall.sheetCount, `the re-clipped print at ${clipShortPx}px made ${clippedShort.sheetCount} sheets against the released ${tall.sheetCount}, so the clip is not what was holding the sheet`);
+      // CB-67b: the shape of this falsification moved with the page. On the shipped geometry the clip could only
+      // shorten the document, because the released print ran past the window; on a deliberately shortened sheet
+      // a 1400px clip lengthens it (the forced box heights are taller than the board) and a 600px clip holds it
+      // to two. What neither can do is agree: put the release back and the paper stops deciding, so the plant is
+      // read as the count returning to the window - here, one of the two clipped prints leaving the released
+      // number behind, and the two clipped prints disagreeing with each other. Which rows the clip lost is
+      // recorded above rather than demanded, because the leg shortens the sheet, not the board.
+      assert(clippedShort.sheetCount < clippedTall.sheetCount, `CB-67b: with the clip stamped back the ${clipShortPx}px window printed ${clippedShort.sheetCount} sheet(s) and the ${clipTallPx}px window ${clippedTall.sheetCount}, so the clip does not put the viewport back in charge and CB-67's release was never what the released count came from`);
+      assert(clippedShort.sheetCount !== short.sheetCount || clippedTall.sheetCount !== tall.sheetCount, `CB-67b: stamping the clip back left the same counts the released page gave (${clippedShort.sheetCount}/${clippedTall.sheetCount} sheets against the released ${short.sheetCount}/${tall.sheetCount}), so nothing in the stylesheet was under witness and the repetition above measures the margin instead of the release`);
       assert(repeated.counts[bandDateToken] === repeated.sheetCount, `the band is on ${repeated.counts[bandDateToken]} of ${repeated.sheetCount} sheets`);
       assert(JSON.stringify(repeated.sheetsHolding[bandDateToken]) === JSON.stringify(repeated.sheetsHolding[bandDateToken].map((_, index) => index)), `the band skipped a sheet: ${JSON.stringify(repeated.sheetsHolding)}`);
+      // The borrow is returned. Every scenario after this one states its geometry against the page S10 applied
+      // - S14 asserts a band pulled up "through the 12 mm top margin by 12 - 6 = 6 mm" - so the rule has to come
+      // back byte for byte, and the sheet count the shipped page gives is recorded rather than asserted: a
+      // fixture tall enough to paginate on its own would not make this leg wrong.
+      const back = await handBackSheet(page, borrow);
+      note("page handed back", { marginsMm: back.marginsMm, sheetsOnShippedPage: back.sheetsOnShippedPage,
+        rule: back.css.slice(0, 96) });
       await capture(page, "s13-repeat-every-sheet");
       // v4's addition to the record: the two-window measurement, the two re-clipped prints, and the window
       // heights the page actually laid out at. The summary instrument reads these off the artifact and off the
       // committed PDFs, so a run cannot publish the old claim without the measurement that now backs it.
+      // v5's additions to the record: the language the sheets were measured in, the released chain itself, the
+      // borrowed page that makes >= 2 a produced condition, and the row whose presence says the paper is whole.
       return { token: bandDateToken, control, repeated, tall, short, ciWindow, clippedTall, clippedShort,
-        rows: rows.length, lastToken, windowPx: [clipTallPx, clipShortPx] };
+        rows: rows.length, lastToken, windowPx: [clipTallPx, clipShortPx], locale: report.locale?.lang ?? null,
+        holds: audit.holds.map((node) => node.box), flowMm: flow.mm, borrowedMm: borrowed, steps,
+        handedBackMm: [Number(marginsBefore.top), Number(marginsBefore.bottom)] };
     });
 
     await scenario("S14", "a single-page band prints on exactly one sheet, the Header on the first and the Footer on the last", async () => {
@@ -1941,10 +2121,25 @@ async function main() {
       const flowNode = (await bandNodes(page)).bands.find((band) => band.kind === "header");
       await emulatePrintMedia(page, false);
       assert(flowNode.flow === "flow" && flowNode.position === "static" && flowNode.marginTopMm === -6, `the flow band is ${JSON.stringify([flowNode.flow, flowNode.position, flowNode.marginTopMm])}`);
-      const first = await printSheets(page, "cb30-header-first-page", [bandDateToken]);
-      note("first-page print", { sheets: first.sheetCount, holding: first.sheetsHolding[bandDateToken] });
+      // CB-67b: run 5 died here. The rule and the node geometry above are stated against the shipped page, and
+      // the shipped page - English pinned, 12/16/9/14 mm, the whole 14-row board - prints one sheet, so this
+      // print was asking a one-sheet document which of its sheets carried the band. The same borrow S13 uses is
+      // taken here, and returned before the Footer rule is written, because that rule reads "-5 mm" off the
+      // shipped 9 mm bottom margin. The print asks for one sheet and the assert names the page it was taken on,
+      // so a red leg still reports which geometry it measured instead of stopping inside printSheets.
+      // The Header band lives at the top of the sheet, so the top margin stays where S10 left it and the whole
+      // reduction goes to the bottom edge: shortening the sheet from the band's own edge puts the flow variant
+      // above the content box and off the paper entirely, which run 6 measured as a count of zero sheets.
+      const headBorrow = await lengthenSheet(page, { label: "CB-67b sheet-lengthening leg (S14 Header)", keep: "top" });
+      const first = await printSheets(page, "cb30-header-first-page", [bandDateToken], 1);
+      note("first-page print", { sheets: first.sheetCount, holding: first.sheetsHolding[bandDateToken],
+        marginsMm: headBorrow.appliedMm, contentMm: headBorrow.deepest.contentMm, flowMm: headBorrow.flow.mm });
+      assert(first.sheetCount >= 2, `CB-67b: on the borrowed ${JSON.stringify(headBorrow.appliedMm)}mm page (${headBorrow.deepest.contentMm}mm of sheet under a ${headBorrow.flow.mm}mm flow the probe printed as ${headBorrow.deepest.sheets} sheet(s)) the header document came back as ${first.sheetCount} sheet(s), so "exactly one sheet" has nothing to be one of`);
       assert(first.counts[bandDateToken] === 1, `a first-page band printed on ${first.counts[bandDateToken]} sheets`);
       assert(first.sheetsHolding[bandDateToken][0] === 0, `the first-page band landed on sheet ${JSON.stringify(first.sheetsHolding)}`);
+      const headBack = await handBackSheet(page, headBorrow);
+      note("page handed back (S14 Header)", { marginsMm: headBack.marginsMm,
+        sheetsOnShippedPage: headBack.sheetsOnShippedPage, rule: headBack.css.slice(0, 96) });
 
       // The Footer tab hangs from the other edge and names the other single page (Help's own Footer
       // entry, :31594-31600, keeps the same five controls). The header is cleared first: with both
@@ -1983,10 +2178,19 @@ async function main() {
       const footer = nodes.bands.find((band) => band.kind === "footer");
       assert(footer.isLastBodyChild === true, `a footer that is not the last body child cannot land on the last sheet: ${JSON.stringify(nodes.bodyChildren)}`);
       assert(footer.offsetMm === "4" && footer.dividers === "on" && footer.heightIn === "0.5", `footer attributes are ${JSON.stringify([footer.offsetMm, footer.dividers, footer.heightIn])}`);
-      const last = await printSheets(page, "cb30-footer-last-page", [bandDateToken]);
-      note("last-page print", { sheets: last.sheetCount, holding: last.sheetsHolding[bandDateToken] });
+      // CB-67b: the footer half is measured on a borrowed page for the same reason, and the page goes back
+      // before the tabs are cleared so S15 onward read the document S10 left them.
+      // The Footer band hangs from the bottom edge, so this half is shortened from the top instead.
+      const footBorrow = await lengthenSheet(page, { label: "CB-67b sheet-lengthening leg (S14 Footer)", keep: "bottom" });
+      const last = await printSheets(page, "cb30-footer-last-page", [bandDateToken], 1);
+      note("last-page print", { sheets: last.sheetCount, holding: last.sheetsHolding[bandDateToken],
+        marginsMm: footBorrow.appliedMm, contentMm: footBorrow.deepest.contentMm, flowMm: footBorrow.flow.mm });
+      assert(last.sheetCount >= 2, `CB-67b: on the borrowed ${JSON.stringify(footBorrow.appliedMm)}mm page (${footBorrow.deepest.contentMm}mm of sheet under a ${footBorrow.flow.mm}mm flow the probe printed as ${footBorrow.deepest.sheets} sheet(s)) the footer document came back as ${last.sheetCount} sheet(s), so a band on its only sheet cannot be called the last one`);
       assert(last.counts[bandDateToken] === 1, `a last-page footer printed on ${last.counts[bandDateToken]} sheets`);
       assert(last.sheetsHolding[bandDateToken][0] === last.sheetCount - 1, `the footer band landed on sheet ${JSON.stringify(last.sheetsHolding)} of ${last.sheetCount}`);
+      const footBack = await handBackSheet(page, footBorrow);
+      note("page handed back (S14 Footer)", { marginsMm: footBack.marginsMm,
+        sheetsOnShippedPage: footBack.sheetsOnShippedPage, rule: footBack.css.slice(0, 96) });
 
       // Clearing the tabs takes the bands off the paper as well, which is the other half of "a control
       // with a print effect": nothing may stay printed.
@@ -2002,7 +2206,14 @@ async function main() {
       const empty = (band) => !band || (band.subjects ?? []).every((subject) => subject === "none");
       assert(empty(record?.header) && empty(record?.footer), `the stored bands are ${JSON.stringify([record?.header, record?.footer])}`);
       await capture(page, "s14-single-sheet-bands");
-      return { first, last, clearedCss: cleared.css, storedRecord: record };
+      // v5's additions to the record: each half states the page its sheets were counted on, so the summary can
+      // refuse a run where "one sheet of one" was published as "the first sheet" and "the last".
+      return { first, last, clearedCss: cleared.css, storedRecord: record,
+        borrowedMm: [headBorrow.appliedMm, footBorrow.appliedMm],
+        flowMm: [headBorrow.flow.mm, footBorrow.flow.mm],
+        steps: [headBorrow.steps, footBorrow.steps],
+        handedBackMm: [headBack.marginsMm, footBack.marginsMm],
+        sheetsOnShippedPage: [headBack.sheetsOnShippedPage, footBack.sheetsOnShippedPage] };
     });
 
     await scenario("S15", "the Options tab carries Help's controls and the availability map follows the current view", async () => {
@@ -2175,7 +2386,7 @@ async function main() {
       const candidateTokens = [...new Set((tokens.groups ?? []).flatMap((entry) => entry.candidates ?? []))];
       assert(candidateTokens.length > 0, `no group cell offered a printable candidate: ${JSON.stringify(tokens.groups)}`);
       const flowed = await printSheets(page, "cb31-break-clear", candidateTokens, 1);
-      const { picked, dropped } = paperTokens(tokens.groups ?? [], flowed.sheetsHolding);
+      const { picked, dropped } = paperTokens(tokens.groups ?? [], flowed.sheetsHolding, flowed.tokenHits);
       note("group-break candidates as the control paper takes them", {
         considered: candidateTokens.length,
         picked: picked.map((entry) => `${entry.label}=${entry.token}`),
@@ -2229,9 +2440,18 @@ async function main() {
       const broken = await printSheets(page, "cb31-break-groups", candidateTokens);
       const held = picked.map((entry) => broken.sheetsHolding[entry.token] ?? []);
       const flowHeld = picked.map((entry) => flowed.sheetsHolding[entry.token] ?? []);
+      // The sheet map only names a group if the token is drawn once, on the control and on the marked print
+      // alike. `paperTokens` already demanded it of the control; demanding it of the marked print here is
+      // what stops a token that a page break happens to have duplicated from reading as a kept-together group.
+      const controlHits = picked.map((entry) => Number(flowed.tokenHits?.[entry.token] ?? 0));
+      const markedHits = picked.map((entry) => Number(broken.tokenHits?.[entry.token] ?? 0));
+      for (let i = 0; i < picked.length; i += 1) {
+        assert(controlHits[i] === 1 && markedHits[i] === 1, `group "${picked[i].label}" is credited with the token ${JSON.stringify(picked[i].token)}, which the control paper draws ${controlHits[i]} time(s) and the marked paper ${markedHits[i]} - a token drawn more than once cannot say which row its sheet holds`);
+      }
       note("group-break print", {
         sheets: broken.sheetCount,
         holding: Object.fromEntries(picked.map((entry, index) => [entry.label, { token: entry.token, sheets: held[index] }])),
+        draws: Object.fromEntries(picked.map((entry, index) => [entry.token, [controlHits[index], markedHits[index]]])),
         untokened: dropped.map((entry) => entry.label),
       });
       note("group-break print with the mark cleared", {
@@ -2268,7 +2488,8 @@ async function main() {
       await closeDialog(page);
       assert((await pageEval(page, `document.querySelector("#cp-gantt")?.getAttribute("data-print-include")`)) === null, "the Gantt pane stayed out of the print after the mark returned");
       await capture(page, "s17-break-groups");
-      return { labels, sheets: broken.sheetCount, controlSheets: flowed.sheetCount, tokens: picked.map((entry) => entry.token), held: held.map((entry) => entry[0]), dropped: dropped.map((entry) => entry.label) };
+      return { labels, sheets: broken.sheetCount, controlSheets: flowed.sheetCount, tokens: picked.map((entry) => entry.token), held: held.map((entry) => entry[0]),
+        draws: picked.map((entry, index) => [entry.token, controlHits[index], markedHits[index]]), dropped: dropped.map((entry) => entry.label) };
     });
 
     await scenario("S18", "All Columns prints the registry columns the layout does not carry", async () => {
