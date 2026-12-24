@@ -2986,3 +2986,40 @@ test("the View menu carries Help's checkmarked Lock All Toolbars row", () => {
     "and precedes the theme block",
   );
 });
+
+test("the shell registers the Welcome dialog over the lists the host read", () => {
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    contains: () => true,
+  };
+  const state: DesktopShellState = {
+    ...shellState(),
+    welcomeProjects: [{ id: "p-9", name: "Metro Depot" }],
+    recentProjects: [{ id: "p-8", name: "Airport Line" }],
+  };
+  renderDesktopShell(host as unknown as HTMLElement, state, {
+    onWindowOpen: () => {},
+    onWindowClose: () => {},
+    onCommand: () => {},
+    onWelcome: () => {},
+  });
+  assert.match(host.innerHTML, /data-desktop-dialog="welcome"/);
+  // Both lists reach the dialog through the state the host owns; the shell renders them and the
+  // host's handler is what acts, so neither a portfolio write nor a project switch is faked here.
+  assert.match(host.innerHTML, /<option value="p-9">Metro Depot<\/option>/);
+  assert.match(host.innerHTML, /Open Last opens Airport Line/);
+  assert.match(host.innerHTML, /data-welcome-portfolio>The session&#39;s portfolio has not been read yet/);
+
+  const bare = { ...host, innerHTML: "" };
+  renderDesktopShell(bare as unknown as HTMLElement, shellState(), {
+    onWindowOpen: () => {},
+    onWindowClose: () => {},
+    onCommand: () => {},
+  });
+  assert.match(bare.innerHTML, /data-desktop-dialog="welcome"/);
+  assert.match(bare.innerHTML, /data-welcome-no-projects/, "an unread register lists nothing rather than guessing");
+  assert.match(bare.innerHTML, /data-welcome-last[^>]*disabled/);
+});

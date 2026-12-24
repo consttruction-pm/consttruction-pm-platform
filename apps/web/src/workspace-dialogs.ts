@@ -313,6 +313,14 @@ export type DialogOptions = {
    */
   userPreferences?: UserPreferences;
   /**
+   * ADM-004o Stage C — the two lists the Welcome dialog acts on, both read by the host: the projects
+   * the current portfolio holds for this account, and the browser's recent register re-checked
+   * against the projects it can still open. Absent means unread, which renders "nothing to list"
+   * rather than a row the user cannot open.
+   */
+  welcomeProjects?: readonly { id: string; name: string }[];
+  recentProjects?: readonly { id: string; name: string }[];
+  /**
    * Which Page Setup tab the dialog is showing (Help p.111 gives the dialog a tab strip). This is
    * a dialog concern, not a print contract, so it is held by the host for the session and never
    * stored with the paper.
@@ -4042,6 +4050,131 @@ export function selectPortfolioDialogMarkup(optionsInput: DialogOptions): string
   );
 }
 
+/**
+ * The Welcome dialog Help describes at engineering:37562-37578, drawn with CUBI's own surfaces.
+ *
+ * Help's four controls each have exactly one real equivalent in this module, and the dialog says so
+ * rather than dressing a no-op in Help's labels:
+ * - "Select Project Portfolio … Click Select" (:37564-37566) is File > Select Project Portfolio, so
+ *   the row shows the session's stored choice and Select opens that dialog - the same read, the same
+ *   write, no second portfolio list typed here.
+ * - "Create New: Starts the Create a New Project wizard" (:37567-37570). CUBI has one project
+ *   creation form and it is the one the projects page renders (main.ts appendCreateProjectForm,
+ *   shown for the selecting and empty bootstrap states). There is no second creation form inside a
+ *   workspace dialog, so this button hands the user to the page that has it instead of claiming a
+ *   wizard this build does not own.
+ * - "Open Existing: Displays the Open Project dialog box … only projects that are included in the
+ *   currently selected portfolio" (:37571-37573). The host passes the portfolio-narrowed register,
+ *   so the list is the server's projects rather than a typed array, and picking a row runs the same
+ *   canonical open the project tab strip and File > Recent Projects run.
+ * - "Open Last … disabled if the current portfolio does not contain any projects that you opened
+ *   last" (:37574). The recent register is browser-local and already re-checked against the
+ *   projects this account can open, so an empty list really does disable the button.
+ * - "Do not show this window again" (:37575-37578) writes one field of the account's own User
+ *   Preferences record, and the note repeats Help's own way back.
+ */
+export function welcomeDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const selection = optionsInput.portfolio?.selection ?? null;
+  const projects = optionsInput.welcomeProjects ?? [];
+  const recent = optionsInput.recentProjects ?? [];
+  const portfolioLine = selection
+    ? t(
+        locale,
+        `${portfolioLabel(selection, selection.current)} (${selection.currentProjectCount} of ${selection.totalProjectCount} project(s) readable)`,
+        `${portfolioLabel(selection, selection.current)} (${selection.currentProjectCount} از ${selection.totalProjectCount} پروژهٔ قابل‌خواندن)`,
+      )
+    : t(locale, "The session's portfolio has not been read yet.", "پورتفوی نشست هنوز خوانده نشده است.");
+  const projectRows = projects
+    .map((project) => `<option value="${esc(project.id)}">${esc(project.name)}</option>`)
+    .join("");
+  const body = `<fieldset class="cp-dialog-group" data-welcome-group="portfolio">
+      <legend>${esc(t(locale, "Select Project Portfolio", "انتخاب پورتفوی پروژه"))}</legend>
+      <p class="cp-dialog-row" data-welcome-portfolio>${esc(portfolioLine)}</p>
+      <button type="submit" name="welcomeAction" value="portfolio" data-welcome-portfolio-button${
+        selection ? "" : ' disabled aria-disabled="true"'
+      }>${esc(t(locale, "Select…", "انتخاب…"))}</button>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "Selecting a portfolio closes the projects this browser has open and narrows the list below to that portfolio (Help pages.txt:2853-2862).",
+        "انتخاب یک پورتفوی، پروژه‌های باز این مرورگر را می‌بندد و فهرست زیر را به همان پورتفوی محدود می‌کند (Help pages.txt:2853-2862).",
+      ))}</p>
+    </fieldset>
+    <fieldset class="cp-dialog-group" data-welcome-group="open">
+      <legend>${esc(t(locale, "Open Existing", "باز کردن موجود"))}</legend>
+      ${projects.length
+        ? `<label class="cp-dialog-row"><span>${esc(t(locale, "Project", "پروژه"))}</span>
+            <select name="welcomeProject" data-welcome-project-select>${projectRows}</select>
+          </label>
+          <button type="submit" class="cp-dialog-primary" name="welcomeAction" value="open" data-welcome-open>${
+            esc(t(locale, "Open Project", "باز کردن پروژه"))}</button>`
+        : `<p class="cp-dialog-note" data-welcome-no-projects>${esc(t(
+            locale,
+            "The portfolio this account can read holds no project besides the one that is open, so there is nothing to list here.",
+            "پورتفوی قابل‌خواندن این حساب جز پروژهٔ باز، پروژهٔ دیگری ندارد؛ بنابراین فهرستی اینجا نیست.",
+          ))}</p>`}
+      <button type="submit" name="welcomeAction" value="last" data-welcome-last${
+        recent.length ? "" : ' disabled aria-disabled="true"'
+      }>${esc(t(locale, "Open Last", "باز کردن آخرین"))}</button>
+      <button type="submit" name="welcomeAction" value="create" data-welcome-create>${esc(
+        t(locale, "Create New", "ایجاد جدید"),
+      )}</button>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        recent.length
+          ? `Open Last opens ${recent[0].name}, the project this browser opened most recently.`
+          : "Open Last is disabled: no project this account can open has been used in this browser yet.",
+        recent.length
+          ? `«باز کردن آخرین» ${recent[0].name} را باز می‌کند؛ آخرین پروژه‌ای که این مرورگر استفاده کرده است.`
+          : "«باز کردن آخرین» غیرفعال است: هنوز هیچ پروژهٔ قابل‌دسترس این حساب در این مرورگر باز نشده است.",
+      ))}</p>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "Create New goes to the projects page, which holds CUBI's one project creation form; the workspace never grows a second form for it.",
+        "«ایجاد جدید» به صفحهٔ پروژه‌ها می‌رود؛ فرم ساخت پروژهٔ CUBI همان‌جاست و محیط کار هرگز فرم دومی برایش نمی‌سازد.",
+      ))}</p>
+    </fieldset>
+    <fieldset class="cp-dialog-group" data-welcome-group="startup">
+      <legend>${esc(t(locale, "At Startup", "در شروع"))}</legend>
+      <label class="cp-dialog-check"><input type="checkbox" name="welcomeDontShow" value="on" data-welcome-dont-show> ${
+        esc(t(locale, "Do not show this window again", "این پنجره را دیگر نشان نده"))}</label>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "Marking it stores one field of Edit > User Preferences > Application, which is also where the box is marked again.",
+        "علامت‌زدن آن فقط یک فیلد در Edit > User Preferences > Application ذخیره می‌کند و همان‌جا دوباره علامت زده می‌شود.",
+      ))}</p>
+    </fieldset>`;
+  const footer = `<div class="cp-dialog-buttons">
+      <button type="submit" name="welcomeAction" value="close" data-welcome-close>${
+        esc(t(locale, "Close", "بستن"))}</button>
+      <button type="button" data-dialog-help title="${esc(t(locale, "Keyboard help", "راهنمای کلیدها"))}">${esc(
+        t(locale, "Help", "راهنما"),
+      )}</button>
+    </div>`;
+  return shell(locale, "welcome", t(locale, "Welcome", "خوشآمد"), body, false, footer);
+}
+
+/**
+ * What the Welcome dialog's pressed button asked for. The action comes from the submitter, not from
+ * a tab or a radio, because Help's dialog has no OK: each of its four buttons does its own thing.
+ * A project id is only returned when the form actually names one of the rows the dialog was given,
+ * which the host checks against the same list it rendered.
+ */
+export function readWelcomeDialog(data: FormData): {
+  action: "portfolio" | "open" | "last" | "create" | "close";
+  projectId: string;
+  dontShow: boolean;
+} {
+  const pressed = String(data.get("welcomeAction") ?? "close");
+  const action: "portfolio" | "open" | "last" | "create" | "close" =
+    pressed === "portfolio" || pressed === "open" || pressed === "last" || pressed === "create" ? pressed : "close";
+  return {
+    action,
+    projectId: String(data.get("welcomeProject") ?? "").trim(),
+    dontShow: data.get("welcomeDontShow") === "on",
+  };
+}
+
 export function renderLayoutDialogs(optionsInput: DialogOptions): string {
   const { locale, layout } = optionsInput;
   const sortColumns = optionsInput.sortColumns.some((column) => column.id === "wbs")
@@ -4403,6 +4536,7 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     publishActivityLayoutsDialogMarkup(optionsInput),
     publishTrackingLayoutsDialogMarkup(optionsInput),
     selectPortfolioDialogMarkup(optionsInput),
+    welcomeDialogMarkup(optionsInput),
     chartBoxTemplateDialogMarkup(optionsInput),
   ].join("");
 }

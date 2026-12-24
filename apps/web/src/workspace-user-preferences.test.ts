@@ -15,8 +15,10 @@ import {
   resolveStartupMenu,
   secretShapedName,
   serialiseUserPreferences,
+  startupDialogsFor,
   startupWindowOptions,
   wizardEnabledFor,
+  withWelcomeSuppressed,
   writeUserPreferences,
   type UserPreferences,
 } from "./workspace-user-preferences.js";
@@ -234,6 +236,27 @@ test("the fields this module owns are never themselves secret-shaped", () => {
   assert.deepEqual(findSecretShapedKeys(SMTP), []);
   assert.match(serialiseUserPreferences(SMTP), /"profileName"/);
   assert.equal(/pass/i.test(serialiseUserPreferences(SMTP)), false, "the payload carries no password-shaped text at all");
+});
+
+test("the Welcome box 'Do not show this window again' rewrites one field and no more", () => {
+  const suppressed = withWelcomeSuppressed(SMTP);
+  assert.equal(suppressed.application.showWelcomeAtStartup, false);
+  assert.deepEqual(suppressed.mail, SMTP.mail, "a dialog that never asked about mail cannot clear the mail profile");
+  assert.deepEqual(suppressed.assistance, SMTP.assistance);
+  assert.equal(suppressed.application.showIssueNavigatorAtStartup, true);
+  assert.equal(suppressed.application.startupWindow, "wbs");
+  const storage = memoryStorage();
+  assert.equal(writeUserPreferences("u", suppressed, storage).ok, true);
+  assert.deepEqual(readUserPreferences("u", storage), suppressed);
+});
+
+test("the two at-startup dialogs are the record's own two boxes", () => {
+  assert.deepEqual(startupDialogsFor(SMTP), { welcome: false, issueNavigator: true });
+  assert.deepEqual(startupDialogsFor(defaultUserPreferences()), { welcome: false, issueNavigator: false });
+  assert.deepEqual(
+    startupDialogsFor({ ...SMTP, application: { ...SMTP.application, showWelcomeAtStartup: true } }),
+    { welcome: true, issueNavigator: true },
+  );
 });
 
 test("corrupted storage reads as the shipped defaults, never as a crash", () => {

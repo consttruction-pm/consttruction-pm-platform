@@ -21,7 +21,7 @@ import {
   type PageSetupTopLayout,
 } from "./workspace-page-setup.js";
 import { DEFAULT_USER_PREFERENCES, parseUserPreferencesForm, type UserPreferences } from "./workspace-user-preferences.js";
-import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, userPreferenceNoticeText, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncChartBoxInputs, syncFilterField, syncFilterOperator, syncPageSetupReadouts, syncPageSetupTab, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncMonitorThresholdsWindow, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, readWelcomeDialog, removeFilterCriterion, renderLayoutDialogs, userPreferenceNoticeText, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncChartBoxInputs, syncFilterField, syncFilterOperator, syncPageSetupReadouts, syncPageSetupTab, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncMonitorThresholdsWindow, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
 import {
   defaultScheduleCheckSettings,
   isScheduleCheckTab,
@@ -642,6 +642,13 @@ export type DesktopShellState = {
    */
   recentProjects?: readonly { id: string; name: string }[];
   /**
+   * ADM-004o: the projects the current portfolio holds for this account, which is what the Welcome
+   * dialog lists under Help's "Open Existing … only projects that are included in the currently
+   * selected portfolio" (engineering:37571-37573). The host narrows the session's own register; the
+   * shell never invents a row.
+   */
+  welcomeProjects?: readonly { id: string; name: string }[];
+  /**
    * Tools rows the administrator defined in the external-application dictionary (Help v26
    * Ch.11: "You can add menu items for other applications to the Tools menu"). Read from the
    * served `/menu` endpoint, which already applies Help's visibility and disabling rules;
@@ -760,6 +767,17 @@ export type DesktopShellHandlers = {
    * clean parse, since Help gives the whole dialog one OK.
    */
   onUserPreferences?: (preferences: UserPreferences) => void;
+  /**
+   * ADM-004o — the Welcome dialog's pressed button (engineering:37562-37578). Each of Help's four
+   * actions is handed over as it is, with the project row the form named and whether "Do not show
+   * this window again" was marked; the shell decides nothing about portfolios, projects or routes,
+   * and this record is deliberately not read through the User Preferences parser, because the dialog
+   * carries none of those fields and a partial parse would clear the account's stored profile.
+   */
+  onWelcome?: (
+    action: "portfolio" | "open" | "last" | "create" | "close",
+    payload: { projectId: string; dontShow: boolean },
+  ) => void;
   /**
    * Check Schedule submit. `action` is the pressed button's value: "run" runs
    * the analysis, "save" stores the sheet, "default" resets it, "copy" loads
@@ -2931,6 +2949,10 @@ export function renderDesktopShell(
     reportBatches: state.reportBatches ?? null,
     levelResources: state.levelResources ?? null,
     portfolio: state.portfolio ?? null,
+    // ADM-004o: the Welcome dialog opens both lists the host already reads for File — the projects of
+    // the current portfolio and the browser's own recent register. Absent renders "nothing to list".
+    welcomeProjects: state.welcomeProjects ?? [],
+    recentProjects: state.recentProjects ?? [],
     summarize: state.summarize ?? null,
     publishActivityLayouts: state.publishActivityLayouts ?? null,
     publishTrackingLayouts: state.publishTrackingLayouts ?? null,
@@ -3178,6 +3200,11 @@ export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort"
   // dialog over the open project's thresholds, not the Thresholds register window (K103's rail row),
   // so it has its own name instead of reusing that window target.
   | "monitor-thresholds"
+  // ADM-004o row 116: Help's Welcome dialog box (engineering:37562-37578), which Application >
+  // "Show the Welcome Dialog at Startup" (pages.txt:2341-2343) opens on boot. CUBI gives it no menu
+  // row because P6 opens it from the login, not from a command — which is also why the proof that it
+  // is a real startup effect has to be a boot, not a click.
+  | "welcome"
   | "publish-announcement";
 
 type FilterDialogSnapshot = {
@@ -4588,6 +4615,16 @@ function bindHost(host: HTMLElement): void {
         ?? "all";
       const read = readPortfolioForm(data, fallback);
       runtime?.handlers.onPortfolio?.(read.action, { portfolioKey: read.portfolioKey });
+      return;
+    }
+    // The Welcome dialog is startup's own surface, and its buttons are actions rather than a form to
+    // accept: Help gives it no OK (engineering:37562-37578). The dialog closes first — the host opens
+    // whatever it asked for next — but the "Do not show this window again" box travels with whichever
+    // button was pressed, including a plain Close, which is how a marked box and an unmarked one read
+    // back the same on the next boot.
+    if (dialogName === "welcome") {
+      const read = readWelcomeDialog(data);
+      runtime?.handlers.onWelcome?.(read.action, { projectId: read.projectId, dontShow: read.dontShow });
       return;
     }
     // Tools > Summarize owns the summarize contract, not the layout patch: Run

@@ -502,6 +502,33 @@ export function wizardEnabledFor(preferences: UserPreferences, kind: "activity" 
 }
 
 /**
+ * Help's Welcome dialog carries "Do not show this window again" (engineering:37575-37578), and that
+ * one box decides one field. The record is rewritten from itself rather than from a form parse
+ * because the Welcome dialog submits none of the E-mail, Assistance or Startup Window fields: a
+ * parse of its partial form would read those absent groups as the shipped defaults and silently
+ * clear the account's mail profile.
+ */
+export function withWelcomeSuppressed(preferences: UserPreferences): UserPreferences {
+  return {
+    mail: { ...preferences.mail },
+    assistance: { ...preferences.assistance },
+    application: { ...preferences.application, showWelcomeAtStartup: false },
+  };
+}
+
+/**
+ * The two dialogs `Set startup options` offers at startup (pages.txt:2336-2343). The order is the
+ * order Help's own module starts them in: the Welcome dialog chooses which project the session is
+ * about to work in, and the Issue Navigator then reports on what is open.
+ */
+export function startupDialogsFor(preferences: UserPreferences): { welcome: boolean; issueNavigator: boolean } {
+  return {
+    welcome: preferences.application.showWelcomeAtStartup,
+    issueNavigator: preferences.application.showIssueNavigatorAtStartup,
+  };
+}
+
+/**
  * The lines the E-mail tab shows back. A browser cannot reach an SMTP server, so what the stored
  * profile can legitimately do is state, in the user's own words, what mail this account is
  * addressed to and where replies return - and say plainly when nothing is addressed at all.
