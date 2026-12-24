@@ -25,6 +25,7 @@ import pytest
 from construction_pm.http.oauth_routes import OAuthHttpRoutes, build_oauth_routes
 from construction_pm.http.wsgi import ProjectLifecycleWsgiApp
 from construction_pm.identity_session import (
+    CSRF_HEADER_NAME,
     SESSION_COOKIE_NAME,
     IdentityService,
     IdentityUser,
@@ -33,12 +34,14 @@ from construction_pm.identity_session import (
 )
 from construction_pm.oauth_authorization import (
     ACCESS_TOKEN_PREFIX,
+    ADMIN_REGISTRATION_ENDPOINT,
     AUTHORIZATION_ENDPOINT,
     CONNECTIONS_ENDPOINT,
     GRANTS_ENDPOINT,
     INTROSPECTION_ENDPOINT,
     ISSUER_PATH,
     OAUTH_SCOPES,
+    OPERATOR_REDIRECT_ALLOWLIST,
     REGISTRATION_ENDPOINT,
     REVOCATION_ENDPOINT,
     TOKEN_ENDPOINT,
@@ -52,6 +55,10 @@ PASSWORD = "correct-horse-battery"
 REDIRECT_URI = "http://127.0.0.1:53124/callback"
 CLIENT_ID = "qoder-desktop-client"
 ORIGIN = "https://cubi.test"
+# The id an operator would pin on the deployment's connector row. It is deliberately not
+# the shape the server mints (``cubi-client-<hex>``), so a test that confuses the two
+# cannot pass by accident.
+PINNED_ID = "cubi-qoder-desktop"
 
 # RFC 7636 appendix B: the canonical verifier/challenge pair, so a passing exchange
 # proves the transport forwards PKCE rather than the service accepting anything.
@@ -84,6 +91,21 @@ def _build_world(*, allow_dynamic_registration: bool = False):
             password_hash=hash_password(PASSWORD),
             username="hasan",
             account_type="pro_user",
+        )
+    )
+    # The operator registration route is gated on platform ownership, so the world
+    # carries an owner as well as an ordinary account owner. The role token is the real
+    # one from ``application.authorization``, not a stand-in.
+    identity_store.upsert_user(
+        IdentityUser(
+            user_id="u-owner",
+            tenant_id="t-1",
+            email="owner@cubi.test",
+            display_name="Owner",
+            roles=frozenset({"global_admin"}),
+            password_hash=hash_password(PASSWORD),
+            username="owner",
+            account_type="global_admin",
         )
     )
     clock = {"now": datetime(2026, 12, 10, 12, 0, 0, tzinfo=timezone.utc)}
@@ -187,10 +209,10 @@ def _request(
     return status, response_headers, parsed
 
 
-def _session(world) -> tuple[str, str]:
+def _session(world, username: str = "hasan") -> tuple[str, str]:
     """Sign in for real and return the session token with its CSRF token."""
 
-    issued = world["identity"].login("hasan", PASSWORD)
+    issued = world["identity"].login(username, PASSWORD)
     return issued.token, world["identity"].csrf_for(issued.token)
 
 
@@ -827,6 +849,267 @@ class TestRegistrationStaysClosed:
         assert status == 200, page
 
 
+class TestOperatorRegistrationAtTheBoundary:
+    """``POST /api/oauth/admin/register`` - §12's refusal with a way through it.
+
+    The service owns the policy (see ``tests/test_oauth_authorization.py``); what this
+    class pins is that the transport cannot be walked around: no session is a 401 rather
+    than a silent 403, a session without the double-submit token cannot write, a
+    signed-in non-owner is refused, the answer never carries a secret, and the route
+    stays out of the discovery document even on a deployment that opened dynamic
+    registration.
+    """
+
+    def test_the_route_needs_a_signed_in_session(self, world):
+        status, _, body = _request(
+            world["app"],
+            "POST",
+            ADMIN_REGISTRATION_ENDPOINT,
+            payload={
+                "client_name": "Qoder Desktop",
+                "redirect_uris": sorted(OPERATOR_REDIRECT_ALLOWLIST),
+            },
+        )
+        assert status == 401, body
+        assert body["error"] == "login_required"
+
+    def test_the_route_needs_the_csrf_token(self, world):
+        session, _csrf = _session(world, "owner")
+        status, _, body = _request(
+            world["app"],
+            "POST",
+            ADMIN_REGISTRATION_ENDPOINT,
+            cookies=_cookie(SESSION_COOKIE_NAME, session),
+            payload={
+                "client_name": "Qoder Desktop",
+                "redirect_uris": sorted(OPERATOR_REDIRECT_ALLOWLIST),
+            },
+        )
+        assert status == 403, body
+        assert body["error_description"] == "A valid CUBI CSRF token is required"
+
+    def test_a_signed_in_non_owner_is_refused(self, world):
+        session, csrf = _session(world)
+        status, _, body = _request(
+            world["app"],
+            "POST",
+            ADMIN_REGISTRATION_ENDPOINT,
+            cookies=_cookie(SESSION_COOKIE_NAME, session),
+            headers={CSRF_HEADER_NAME: csrf},
+            payload={
+                "client_name": "Planner tries",
+                "redirect_uris": sorted(OPERATOR_REDIRECT_ALLOWLIST),
+            },
+        )
+        assert status == 403, body
+        assert body["error"] == "access_denied"
+        assert world["conn"].execute(
+            "SELECT count(*) FROM oauth_clients WHERE client_name=?", ("Planner tries",)
+        ).fetchone()[0] == 0
+
+    def test_the_operator_registers_a_public_client_and_nothing_else(self, world):
+        session, csrf = _session(world, "owner")
+        status, headers, body = _request(
+            world["app"],
+            "POST",
+            ADMIN_REGISTRATION_ENDPOINT,
+            cookies=_cookie(SESSION_COOKIE_NAME, session),
+            headers={CSRF_HEADER_NAME: csrf},
+            payload={
+                "client_name": "Qoder Desktop",
+                "client_id": PINNED_ID,
+                "redirect_uris": sorted(OPERATOR_REDIRECT_ALLOWLIST),
+            },
+        )
+        assert status == 201, body
+        assert body["client_id"] == PINNED_ID
+        assert body["redirect_uris"] == sorted(OPERATOR_REDIRECT_ALLOWLIST)
+        assert body["grant_types"] == ["authorization_code", "refresh_token"]
+        assert body["token_endpoint_auth_method"] == "none"
+        assert "client_secret" not in body
+        assert headers["Cache-Control"] == "no-store"
+        # The registration is real, not just a 201: the same client then reaches the
+        # consent page over HTTP with the loopback redirect it was given.
+        owner_session, _ = _session(world)
+        status, _, page = _request(
+            world["app"],
+            "GET",
+            AUTHORIZATION_ENDPOINT,
+            cookies=_cookie(SESSION_COOKIE_NAME, owner_session),
+            query=_authorize_query(
+                client_id=PINNED_ID,
+                redirect_uri=sorted(OPERATOR_REDIRECT_ALLOWLIST)[0],
+                scope="cubi.identity",
+            ),
+        )
+        assert status == 200, page
+        assert "Qoder Desktop" in page
+
+    def test_a_redirect_uri_outside_the_allowlist_is_refused(self, world):
+        session, csrf = _session(world, "owner")
+        status, _, body = _request(
+            world["app"],
+            "POST",
+            ADMIN_REGISTRATION_ENDPOINT,
+            cookies=_cookie(SESSION_COOKIE_NAME, session),
+            headers={CSRF_HEADER_NAME: csrf},
+            payload={
+                "client_name": "Elsewhere",
+                "redirect_uris": ["https://attacker.example/oauth/callback"],
+            },
+        )
+        assert status == 400, body
+        assert "attacker.example" in body["error_description"]
+
+    def test_a_json_array_is_read_in_full(self, world):
+        """The second element of the array reaches the allowlist check.
+
+        Every other endpoint in this family flattens a JSON array to its first value,
+        which would make ``[allowed, evil]`` read as ``[allowed]`` and mint a client on
+        a request the transport never evaluated. This leg is the difference.
+        """
+
+        session, csrf = _session(world, "owner")
+        status, _, body = _request(
+            world["app"],
+            "POST",
+            ADMIN_REGISTRATION_ENDPOINT,
+            cookies=_cookie(SESSION_COOKIE_NAME, session),
+            headers={CSRF_HEADER_NAME: csrf},
+            payload={
+                "client_name": "Two targets",
+                "redirect_uris": [*sorted(OPERATOR_REDIRECT_ALLOWLIST), "https://evil.test/cb"],
+            },
+        )
+        assert status == 400, body
+        assert "evil.test" in body["error_description"]
+
+    def test_a_delimited_form_field_is_split(self, world):
+        session, csrf = _session(world, "owner")
+        status, _, body = _request(
+            world["app"],
+            "POST",
+            ADMIN_REGISTRATION_ENDPOINT,
+            cookies=_cookie(SESSION_COOKIE_NAME, session),
+            headers={CSRF_HEADER_NAME: csrf},
+            form={
+                "client_name": "Form caller",
+                "redirect_uris": ",".join(sorted(OPERATOR_REDIRECT_ALLOWLIST)),
+                "client_id": PINNED_ID,
+            },
+        )
+        assert status == 201, body
+        assert body["client_id"] == PINNED_ID
+
+    def test_a_pinned_id_that_exists_is_refused_not_updated(self, world):
+        session, csrf = _session(world, "owner")
+        first, _, _ = _request(
+            world["app"],
+            "POST",
+            ADMIN_REGISTRATION_ENDPOINT,
+            cookies=_cookie(SESSION_COOKIE_NAME, session),
+            headers={CSRF_HEADER_NAME: csrf},
+            payload={
+                "client_name": "Qoder Desktop",
+                "client_id": PINNED_ID,
+                "redirect_uris": sorted(OPERATOR_REDIRECT_ALLOWLIST),
+            },
+        )
+        assert first == 201
+        status, _, body = _request(
+            world["app"],
+            "POST",
+            ADMIN_REGISTRATION_ENDPOINT,
+            cookies=_cookie(SESSION_COOKIE_NAME, session),
+            headers={CSRF_HEADER_NAME: csrf},
+            payload={
+                "client_name": "Replaced",
+                "client_id": PINNED_ID,
+                "redirect_uris": sorted(OPERATOR_REDIRECT_ALLOWLIST),
+            },
+        )
+        assert status == 400, body
+        assert body["error"] == "invalid_client"
+        row = world["conn"].execute(
+            "SELECT client_name FROM oauth_clients WHERE client_id=?", (PINNED_ID,)
+        ).fetchone()
+        assert row[0] == "Qoder Desktop"
+
+    def test_a_client_id_outside_the_operator_shape_is_refused(self, world):
+        session, csrf = _session(world, "owner")
+        status, _, body = _request(
+            world["app"],
+            "POST",
+            ADMIN_REGISTRATION_ENDPOINT,
+            cookies=_cookie(SESSION_COOKIE_NAME, session),
+            headers={CSRF_HEADER_NAME: csrf},
+            payload={
+                "client_name": "Wrong shape",
+                "client_id": "QODER Desktop",
+                "redirect_uris": sorted(OPERATOR_REDIRECT_ALLOWLIST),
+            },
+        )
+        assert status == 400, body
+        assert "client_id" in body["error_description"]
+
+    def test_the_route_answers_only_post(self, world):
+        session, csrf = _session(world, "owner")
+        status, headers, _body = _request(
+            world["app"],
+            "GET",
+            ADMIN_REGISTRATION_ENDPOINT,
+            cookies=_cookie(SESSION_COOKIE_NAME, session),
+            headers={CSRF_HEADER_NAME: csrf},
+        )
+        assert status == 405
+        assert headers["Allow"] == "POST"
+
+    def test_the_static_path_does_not_open_the_dynamic_one(self, world):
+        """Both halves of the owner decision, on one deployment.
+
+        Registering as an administrator must not be the crack that reopens §12: on a
+        world built with ``allow_dynamic_registration=False`` the operator call succeeds
+        and the anonymous call still refuses.
+        """
+
+        session, csrf = _session(world, "owner")
+        status, _, body = _request(
+            world["app"],
+            "POST",
+            ADMIN_REGISTRATION_ENDPOINT,
+            cookies=_cookie(SESSION_COOKIE_NAME, session),
+            headers={CSRF_HEADER_NAME: csrf},
+            payload={
+                "client_name": "Qoder Desktop",
+                "client_id": PINNED_ID,
+                "redirect_uris": sorted(OPERATOR_REDIRECT_ALLOWLIST),
+            },
+        )
+        assert status == 201, body
+        refused, _, why = _request(
+            world["app"],
+            "POST",
+            REGISTRATION_ENDPOINT,
+            payload={"client_name": "Anyone", "redirect_uris": ["http://127.0.0.1:9/cb"]},
+        )
+        assert refused == 403, why
+        assert "disabled" in why["error_description"]
+
+    def test_the_route_is_not_advertised(self, world, open_world):
+        """Discovery stays silent about it, with the dynamic switch in either state.
+
+        The document describes what an anonymous connector may call. This route answers
+        to a platform owner's browser session, so naming it there only shows a scanner
+        where to aim.
+        """
+
+        for fixture in (world, open_world):
+            status, _, body = _request(fixture["app"], "GET", ISSUER_PATH)
+            assert status == 200
+            assert ADMIN_REGISTRATION_ENDPOINT not in json.dumps(body)
+            assert "admin/register" not in json.dumps(body)
+
+
 class TestNamespaceExclusivity:
     def test_every_other_path_still_reaches_the_lifecycle_router(self, world):
         for target in (
@@ -859,6 +1142,7 @@ class TestNamespaceExclusivity:
             REVOCATION_ENDPOINT,
             INTROSPECTION_ENDPOINT,
             REGISTRATION_ENDPOINT,
+            ADMIN_REGISTRATION_ENDPOINT,
             CONNECTIONS_ENDPOINT,
             GRANTS_ENDPOINT,
             ISSUER_PATH,
