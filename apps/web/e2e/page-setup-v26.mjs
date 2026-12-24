@@ -35,7 +35,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { execFileSync } from "node:child_process";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage } from "./preview-e2e.mjs";
 import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 import { pdfSheetTexts, tokenSheetCounts } from "./pdf-text.mjs";
 
@@ -1010,12 +1010,23 @@ async function gridActivityIds(page) {
 }
 
 /**
- * A sheet count can be agreed by two different truncations, so the leg compares rows as well: an id the DOM
- * holds and no sheet carries never reached paper, whatever the pagination said.
+ * The token that is on paper only if the board's last row got there: that row's own finish date, which the
+ * print pass paints as digits in a column the names get truncated in. A sheet count can be agreed by two
+ * different truncations, and the cells print WBS codes rather than the rows' `data-activity-id` values, so
+ * the completeness probe has to be something the layout cannot cut and the extractor cannot scramble.
  */
-function missingFromPaper(ids, print) {
-  const text = print.sheetTexts.join("\n");
-  return ids.filter((id) => !text.includes(id));
+async function lastRowToken(page) {
+  const out = String(await pageEval(page, `(() => {
+    const rows = [...document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]")];
+    const last = rows[rows.length - 1];
+    if (!last) return "";
+    const dates = (last.textContent || "").match(/[0-9]{4}-[0-9]{2}-[0-9]{2}/g) || [];
+    if (dates.length) return dates[dates.length - 1];
+    const wide = [...last.querySelectorAll("td")].map((cell) => (cell.textContent || "").trim()).find((text) => text.length > 6);
+    return wide ? wide.slice(0, 4) : "";
+  })()`));
+  assert(out.length >= 4, `the board's last row yields no printable token, so completeness cannot be read off the sheets: ${JSON.stringify(out)}`);
+  return out;
 }
 
 async function printSheets(page, name, tokens, minSheets = 2) {
@@ -1218,10 +1229,19 @@ async function main() {
     await page.click('[data-project-id="preview-rps-01"]');
     await page.waitForSelector(".cp-p6 #workspace", "workspace surface");
     await sleep(900);
+    // CB-67b: every scenario below reads captions, and S13 reads a printed sheet. The preview takes its
+    // language from the browser, so this harness reached the workspace in Persian on a fa-locale machine
+    // (`... ﺖﯿﻟﺎﻌﻓ لوﺪﺟ ...` on the sheet) and in English on the runner (run 51545018759), and the two do not
+    // paginate alike - that is how CB-67's release answered 2 sheets at every window locally and 1 sheet on
+    // CI. `pinWorkspaceLanguage` drives the control and waits for the document's own lang attribute, so the
+    // sheet geometry this unit witnesses is the geometry of one named locale on any machine.
+    report.locale = await pinWorkspaceLanguage(page, "en");
 
     await scenario("S1", "File > Page Setup opens the tabbed dialog with the page it will print", async () => {
       const before = await printRule(page);
       note("style elements before opening", before.count);
+      // CB-67b: the locale every sheet below is measured in, in the scenario that opens the dialog.
+      note("locale the print legs measure", report.locale);
       await openPageSetup(page, "menu");
       const state = await dialogState(page);
       assert(state.exists && state.open, "the dialog did not open from the File menu row");
@@ -1835,13 +1855,15 @@ async function main() {
       await emulatePrintMedia(page, true);
       const audit = await printChainAudit(page);
       const rows = await gridActivityIds(page);
+      const lastToken = await lastRowToken(page);
       await emulatePrintMedia(page, false);
       note("print chain under @media print", { window: audit.window, holds: audit.holds,
         viewportPinned: audit.viewportPinned, boxes: audit.chain.length });
       note("activity rows the board holds", rows);
       const repeated = await printSheets(page, "cb30-header-all-pages", [bandDateToken], 1);
       note("all-pages print", { sheets: repeated.sheetCount, holding: repeated.sheetsHolding[bandDateToken],
-        sha: repeated.sha256.slice(0, 12), rowsMissing: missingFromPaper(rows, repeated) });
+        sha: repeated.sha256.slice(0, 12), rows: rows.length, lastToken,
+        lastRowOnPaper: repeated.sheetTexts.join("\n").includes(lastToken) });
 
       // CB-67: the count above has to come from the paper. Until the print pass released the scroller chain
       // for an unmarked print, every box between the sheet and the table's rows held a viewport-sized,
@@ -1860,15 +1882,15 @@ async function main() {
       const short = await printSheets(page, "cb30-header-all-pages-short-window", [bandDateToken], 1);
       await clearWindowOverride(page);
       note("window-independence", { ci: ciWindow.sheetCount, tall: tall.sheetCount, short: short.sheetCount,
-        released: repeated.sheetCount, ciPx, rowsMissing: { ci: missingFromPaper(rows, ciWindow),
-          tall: missingFromPaper(rows, tall), short: missingFromPaper(rows, short) } });
+        released: repeated.sheetCount, ciPx, rows: rows.length, lastToken,
+        lastRowOnPaper: Object.fromEntries([["boot", repeated], ["ci", ciWindow], ["tall", tall], ["short", short]]
+          .map(([label, print]) => [label, print.sheetTexts.join("\n").includes(lastToken)])) });
       // CB-67b: what the failing run could not say. A release that leaves a box holding the page shows here
       // as a box, and as the rows it never let onto paper, rather than as a number that is merely too small.
       assert(audit.holds.length === 0, `CB-67b: under @media print ${audit.holds.map((n) => `${n.box} is ${n.overflowY} at ${n.client}/${n.scroll}px`).join("; ")}, so a box between the sheet and the rows still holds the printed page`);
       assert(repeated.sheetCount >= 2, `cb30-header-all-pages: the printed document has ${repeated.sheetCount} sheet(s); fewer than 2 cannot distinguish a repeated band from a single one`);
       for (const [label, print] of [["boot", repeated], ["ci", ciWindow], ["tall", tall], ["short", short]]) {
-        const gone = missingFromPaper(rows, print);
-        assert(gone.length === 0, `CB-67b: the ${label}-window print carries ${rows.length - gone.length} of ${rows.length} activity rows; ${gone.join(", ")} never reached paper on ${print.sheetCount} sheet(s)`);
+        assert(print.sheetTexts.join("\n").includes(lastToken), `CB-67b: the ${label}-window print carries ${print.sheetCount} sheet(s) and none of them holds the board's last row (${JSON.stringify(lastToken)}), so the document stops short of the rows it was given`);
       }
       assert(tall.sheetCount === short.sheetCount, `the printed document is ${tall.sheetCount} sheets at a 1400px window and ${short.sheetCount} at 600px, so the sheet count still measures the viewport`);
       assert(tall.sheetCount === repeated.sheetCount, `the sheet count moved from ${repeated.sheetCount} to ${tall.sheetCount} when only the window moved`);
@@ -1899,8 +1921,8 @@ async function main() {
       // v4's addition to the record: the two-window measurement, the two re-clipped prints, and the window
       // heights the page actually laid out at. The summary instrument reads these off the artifact and off the
       // committed PDFs, so a run cannot publish the old claim without the measurement that now backs it.
-      return { token: bandDateToken, control, repeated, tall, short, clippedTall, clippedShort,
-        windowPx: [clipTallPx, clipShortPx] };
+      return { token: bandDateToken, control, repeated, tall, short, ciWindow, clippedTall, clippedShort,
+        rows: rows.length, lastToken, windowPx: [clipTallPx, clipShortPx] };
     });
 
     await scenario("S14", "a single-page band prints on exactly one sheet, the Header on the first and the Footer on the last", async () => {
