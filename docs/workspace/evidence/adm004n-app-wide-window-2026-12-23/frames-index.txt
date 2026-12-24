@@ -1,0 +1,8 @@
+frame	bytes	sha256	filed-by-scenario	in-artifact-screenshots
+01-application-wide-tab-fresh.png	126080	ab7a6d5f80e9154e70b00c5e8bfac17b102f5869e3a5324cb0c5d66fe6fe989f	-	yes
+02-application-row-after-reload.png	129682	910d03264223ea49ef8eee74ed7a664d9f28fa12bfb9c82689141409a43756b7	-	yes
+03-project-tab-inherits.png	135093	803639f1da06761d9a21e5e049b6035e40d1a0506808021c9d5a4f0af881fe0c	-	yes
+04-two-rows-two-numbers.png	135009	6314eb5689104e0627d2f410e4f19f7e1ee9de810ee2c57aeea1655cccc66fda	-	yes
+05-application-row-after-retry.png	129714	e27598cae8491476f4e9b917f96f3f5d31b15b31495e853a2e1ba6274485caf1	-	yes
+05-conflict-reloaded-row.png	129675	b1749d864d18dae9c218264bdae47f1fbfec46c0a996f4e94aedfd89958fce53	-	yes
+06-viewer-reads-and-is-refused.png	89437	0e63b78de135044cde74e3d0acefc9a9774716259eab7e6d355828bb5159f31f	-	yes

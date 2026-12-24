@@ -37,6 +37,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable, Protocol, Sequence
 from urllib.parse import urlencode, urlsplit
 
+from .application.authorization import is_platform_owner
 from .identity_session import IdentityError, IdentityService, token_hash
 
 
@@ -46,6 +47,23 @@ TOKEN_ENDPOINT = "/api/oauth/token"
 INTROSPECTION_ENDPOINT = "/api/oauth/introspect"
 REVOCATION_ENDPOINT = "/api/oauth/revoke"
 REGISTRATION_ENDPOINT = "/api/oauth/register"
+# The administrator's half of §12. The refusal body on ``REGISTRATION_ENDPOINT`` has
+# always said "register the connector as an administrator"; this is the route that
+# makes that sentence true. It is not RFC 7591 - it answers to a live CUBI session held
+# by the platform owner, it is deliberately absent from the discovery document, and it
+# can only mint a client whose redirect URI is already on the allowlist below.
+ADMIN_REGISTRATION_ENDPOINT = "/api/oauth/admin/register"
+# Qoder's own loopback callback, read off the wire rather than guessed (see
+# ``docs/integrations/qoder-plugin/QODER-CONNECTION.md`` item 14): path
+# ``/oauth/callback`` on ``http://127.0.0.1``, and the port was the same - 52425 - in
+# every sample taken across two connector rows and three attempts. An allowlist is the
+# point: an administrator may name a connector, never redirect CUBI's login and consent
+# pages to somebody else's host. ``OAuthClient.allows_dynamic_port`` already forgives a
+# loopback port that moves, so a deployment that has to widen this changes one line.
+OPERATOR_REDIRECT_ALLOWLIST = frozenset({"http://127.0.0.1:52425/oauth/callback"})
+# An operator-chosen id has to survive the column, the audit trail and a URL, so it is
+# pinned to a shape rather than to a length.
+OPERATOR_CLIENT_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]{2,127}$")
 # The account owner's own surface: which connectors stand connected, and the one
 # button that ends a connection. These answer to a CUBI session, never to a
 # client credential, because disconnecting must not require the connector's
@@ -413,11 +431,24 @@ class OAuthAuthorizationService:
 
         return self._issuer
 
-    def metadata(self) -> dict[str, Any]:
+    def metadata(self, *, allow_dynamic_registration: bool = False) -> dict[str, Any]:
         """Authorization server metadata, per RFC 8414.
 
         Discovery is what lets an MCP client in Qoder start the flow with no
         manually typed endpoints; it advertises only what this server accepts.
+
+        That second sentence used to be a promise the code did not keep. The document
+        named ``registration_endpoint`` unconditionally while the mounted surface
+        refused every ``POST`` to it with 403, so a connector that believed the
+        discovery answer spent a registration round trip that was always going to
+        fail, and the failure looked like a policy of the authorization server rather
+        than like a deployment that never intended to operate RFC 7591. The object
+        that knows the deployment's policy is ``OAuthHttpRoutes`` - it is the surface
+        the ``CUBI_OAUTH_DYNAMIC_REGISTRATION`` switch is read for - so it passes the
+        answer down and the member appears only while registration is genuinely open.
+        Nothing else about the document changes with the switch: an operator-registered
+        connector (``register_client`` with a fixed ``client_id``) authorizes against
+        the same endpoints either way.
         """
 
         return {
@@ -426,7 +457,8 @@ class OAuthAuthorizationService:
             "token_endpoint": f"{self._issuer}{TOKEN_ENDPOINT}",
             "introspection_endpoint": f"{self._issuer}{INTROSPECTION_ENDPOINT}",
             "revocation_endpoint": f"{self._issuer}{REVOCATION_ENDPOINT}",
-            "registration_endpoint": f"{self._issuer}{REGISTRATION_ENDPOINT}",
+            **({"registration_endpoint": f"{self._issuer}{REGISTRATION_ENDPOINT}"}
+               if allow_dynamic_registration else {}),
             "response_types_supported": list(SUPPORTED_RESPONSE_TYPES),
             "grant_types_supported": list(SUPPORTED_GRANT_TYPES),
             "code_challenge_methods_supported": list(SUPPORTED_CHALLENGE_METHODS),
@@ -481,6 +513,105 @@ class OAuthAuthorizationService:
             secret_hash = hash_credential(secret)
         self._store.save_client(client, secret_hash=secret_hash)
         return client, secret
+
+    def register_operator_client(
+        self,
+        *,
+        session_token: str | None,
+        client_name: str,
+        redirect_uris: Sequence[str],
+        client_id: str | None = None,
+        scopes: object = None,
+    ) -> OAuthClient:
+        """Register one connector as the platform owner, under a fixed public identity.
+
+        This is the path §12's refusal points at, and the invariant lives here rather
+        than in the HTTP layer so that any future surface - a CLI, an operator page -
+        inherits the same three guarantees instead of re-deciding them:
+
+        * authority comes from a *live CUBI session* held by the platform owner, read
+          from the user row, never from a claim or a token an operator pasted;
+        * the redirect set is closed: every URI must already be on
+          :data:`OPERATOR_REDIRECT_ALLOWLIST`, so registering a connector cannot turn
+          CUBI's own login and consent pages into an open redirect;
+        * the client is public, so no secret is minted, returned, hashed or stored. The
+          PKCE pair is the whole authentication, which is what RFC 8252 asks of a
+          native application on the same machine as the browser.
+
+        Grants stay ``authorization_code`` + ``refresh_token`` because those are the two
+        this server implements (:data:`SUPPORTED_GRANT_TYPES`); a caller cannot widen
+        them here.
+
+        A caller may pin ``client_id``, and that is the point of the route: Qoder mints a
+        different registered client on every authorization attempt (item 14), so an operator
+        who wants one stable connector identity has to name it once and reuse it. A pinned id
+        that already exists is refused by the store's own ``invalid_client`` rather than
+        quietly updated, because widening a live client's redirect set is a different decision
+        from creating one.
+        """
+
+        user = self._require_live_session(session_token)
+        if not is_platform_owner(frozenset(user.roles)):
+            raise OAuthError(
+                "access_denied",
+                description="A CUBI platform owner session is required",
+                status=403,
+            )
+        wanted = tuple(dict.fromkeys(str(uri).strip() for uri in redirect_uris if str(uri).strip()))
+        if not wanted:
+            raise OAuthError(
+                "invalid_request", description="redirect_uris is required"
+            )
+        outside = [uri for uri in wanted if uri not in OPERATOR_REDIRECT_ALLOWLIST]
+        if outside:
+            # Both halves are named, the way ``Unknown scope:`` names its offenders: an
+            # operator who sent four URIs needs to know which one was rejected, and the
+            # permitted list is what they have to change it to. The values are the
+            # caller's own, bounded by the transport, and the answer is a refusal body.
+            raise OAuthError(
+                "invalid_request",
+                description=(
+                    "redirect_uri is not on the operator allowlist: "
+                    + ", ".join(outside)
+                    + "; permitted values are "
+                    + ", ".join(sorted(OPERATOR_REDIRECT_ALLOWLIST))
+                ),
+                status=400,
+            )
+        if client_id is not None and str(client_id).strip():
+            pinned = str(client_id).strip()
+            if not OPERATOR_CLIENT_ID_PATTERN.match(pinned):
+                raise OAuthError(
+                    "invalid_request",
+                    description="client_id must be lower-case and match [a-z0-9][a-z0-9._-]{2,127}",
+                )
+        else:
+            pinned = None
+        granted = _normalize_scope(scopes) or OAUTH_SCOPES
+        unknown = [scope for scope in granted if scope not in OAUTH_SCOPES]
+        if unknown:
+            raise OAuthError(
+                "invalid_scope",
+                description="Unknown scope: " + ", ".join(unknown),
+            )
+        client, secret = self.register_client(
+            client_name=str(client_name).strip()[:120] or "CUBI connector",
+            redirect_uris=wanted,
+            scopes=granted,
+            grant_types=SUPPORTED_GRANT_TYPES,
+            public=True,
+            client_id=pinned,
+        )
+        # ``register_client`` mints a secret only for a confidential client. Checked
+        # rather than asserted, because an ``-O`` run must not be able to turn a public
+        # connector registration into a credential-bearing one.
+        if secret is not None:  # pragma: no cover - public=True cannot mint one
+            raise OAuthError(
+                "server_error",
+                description="Operator registration refused to stay public",
+                status=500,
+            )
+        return client
 
     def _load_client(self, client_id: object) -> OAuthClient:
         if not isinstance(client_id, str) or not client_id.strip():
@@ -997,6 +1128,7 @@ class OAuthAuthorizationService:
 
 __all__ = [
     "ACCESS_TOKEN_PREFIX",
+    "ADMIN_REGISTRATION_ENDPOINT",
     "AUTHORIZATION_ENDPOINT",
     "AuthorizationRequest",
     "AuthorizeOutcome",
@@ -1011,6 +1143,8 @@ __all__ = [
     "OAuthError",
     "OAuthGrantStore",
     "OAuthIdentity",
+    "OPERATOR_CLIENT_ID_PATTERN",
+    "OPERATOR_REDIRECT_ALLOWLIST",
     "REFRESH_TOKEN_PREFIX",
     "REGISTRATION_ENDPOINT",
     "REVOCATION_ENDPOINT",

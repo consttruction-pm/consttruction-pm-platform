@@ -4,7 +4,10 @@ Implements the Model Context Protocol (MCP) over STDIO, bridging Qoder
 to the CUBI Gateway through the QoderHostAdapter. All discovery and
 invocation goes through the Gateway — no parallel access paths.
 
-Protocol: JSON-RPC 2.0 with Content-Length headers (same as LSP).
+Protocol: JSON-RPC 2.0. On stdio the transport is newline-delimited JSON, which is what the MCP
+stdio transport specifies and what Qoder reads; ``Content-Length`` framing is available behind
+``MCPServerConfig.stdio_framing`` for a caller that needs the older form. On HTTP the framing is
+the deployment's, not this module's.
 
 Supported methods:
 - initialize: handshake and capability announcement
@@ -49,6 +52,23 @@ from .qoder_host_adapter import QODER_HOST_ID, QoderHostAdapter, QoderSession
 MCP_PROTOCOL_VERSION = "2024-11-05"
 SERVER_NAME = "cubi-gateway"
 SERVER_VERSION = "0.1.0"
+
+# The two shapes the stdio loop can write, and only one of them is the default.
+#
+# Qoder gives a connector 30 s to finish handshaking and then drops it with "did not finish
+# connecting within 30000ms", which is what every CUBI stdio row on this host reported while the
+# same process answered ``initialize`` in 0.43 s when probed directly. The child was never slow: it
+# answered with ``Content-Length`` headers, and the MCP stdio transport is newline-delimited JSON,
+# so the host read a header line where a message was due and waited out its budget. Measured as an
+# A/B on one host in one minute: a zero-work stdio server that answers on ``Content-Length`` frames
+# goes ``failed`` at 30000ms, and the same file with the same paths answering newline-delimited
+# goes ``ready`` with its tools listed. Input stays lenient (``_read_message`` takes either),
+# because a client that sends headers is harmless; output is what the host has to be able to parse.
+STDIO_FRAMING_NDJSON = "ndjson"
+STDIO_FRAMING_CONTENT_LENGTH = "content-length"
+STDIO_FRAMINGS = frozenset({STDIO_FRAMING_NDJSON, STDIO_FRAMING_CONTENT_LENGTH})
+# Read by the stdio entry point so a deployment can restore the old wire without a code change.
+STDIO_FRAMING_ENV = "CUBI_MCP_STDIO_FRAMING"
 
 
 class MCPError(Exception):
@@ -114,10 +134,19 @@ class MCPServerConfig:
     project_id: str | None = None
     revision_id: str | None = None
     credential: str | None = None
+    stdio_framing: str = STDIO_FRAMING_NDJSON
 
     def __post_init__(self) -> None:
         if self.credential and not self.credential.startswith(ACCESS_TOKEN_PREFIX):
             raise ValueError("MCP_CREDENTIAL_MUST_BE_A_BEARER_TOKEN")
+        # A typo here would silently put the connector back behind the wall this field exists to
+        # clear, so an unknown framing is a construction failure rather than a quiet default.
+        if self.stdio_framing not in STDIO_FRAMINGS:
+            raise ValueError(
+                "MCP_STDIO_FRAMING_UNSUPPORTED: {!r} (expected one of {})".format(
+                    self.stdio_framing, ", ".join(sorted(STDIO_FRAMINGS))
+                )
+            )
 
 
 @dataclass
@@ -584,15 +613,23 @@ def _read_message(stream: IO[bytes]) -> dict[str, Any] | None:
         return None
 
 
-def _write_message(stream: IO[bytes], message: dict[str, Any]) -> None:
-    """Write a single MCP message to a binary stream.
+def _write_message(
+    stream: IO[bytes], message: dict[str, Any], framing: str = STDIO_FRAMING_NDJSON
+) -> None:
+    """Write a single MCP message to a binary stream in the negotiated framing.
 
-    Uses Content-Length headers (MCP/LSP standard).
+    ``ndjson`` (the default) writes one JSON object per line, which is the framing the MCP stdio
+    transport specifies and the framing Qoder parses. ``content-length`` keeps the older
+    LSP-style shape for a caller that was written against it; nothing about a request's handling
+    changes between the two, only how the reply is delimited.
     """
+
     body = json.dumps(message, ensure_ascii=False, default=str).encode("utf-8")
-    header = f"Content-Length: {len(body)}\r\n\r\n".encode("ascii")
-    stream.write(header)
-    stream.write(body)
+    if framing == STDIO_FRAMING_CONTENT_LENGTH:
+        stream.write(f"Content-Length: {len(body)}\r\n\r\n".encode("ascii"))
+        stream.write(body)
+    else:
+        stream.write(body + b"\n")
     stream.flush()
 
 
@@ -644,7 +681,7 @@ def run_mcp_server(
 
         response = server.handle_request(request)
         if response is not None:
-            _write_message(out_stream, response)
+            _write_message(out_stream, response, server.config.stdio_framing)
 
 
 __all__ = [

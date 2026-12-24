@@ -1,0 +1,8 @@
+stop 1 docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md: union, both rows kept, ADM-004n above line 2 - ACT-004 (#2778), rows 4953 and 5936 chars, markers none
+stop 2: v26-window-traceability-and-acceptance-matrix.md: 1 hunk(s), incoming row kept, 1 foreign line(s) retained
+stop 3: v26-window-traceability-and-acceptance-matrix.md: 1 hunk(s), incoming row kept, 1 foreign line(s) retained
+stop 4: v26-window-traceability-and-acceptance-matrix.md: 1 hunk(s), incoming row kept, 1 foreign line(s) retained
+stop 5: v26-window-traceability-and-acceptance-matrix.md: 1 hunk(s), incoming row kept, 1 foreign line(s) retained
+outcome: 26 commits replayed onto origin/main 2e843876b (#2778 line 2 ACT-004, #2780 ai-assistant); new tip 3b5596bc7c65a0b7c4250b18a53fc1ca4fad8b1a
+carried: tree delta a55bbcd88..3b5596bc7 = 25 files, all of them main's two PRs; product diff origin/main...HEAD = 4 files, this unit's own
+consequence: the booked head d2f45807c is no longer an ancestor, so witness run 51328166350 is superseded by dispatch 51456460075 at 3b5596bc7 (main also moved apps/web/vercel.json and a sibling harness, which the pass-stability rule does not let a booking ride on)

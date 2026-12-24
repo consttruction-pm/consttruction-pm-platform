@@ -263,7 +263,7 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    plus `risk.create` and `risk.update`, mounted the same day, which take that family's share from 13 to
    15, and `risk.delete` mounted 2026-12-23, which take it to 16; the approval-decision pair and the three
    expense writes, both mounted the same day, are five further ids here, and they arrive differently — the
-   pair needed the connector's own `EnterpriseWorkbenchStore` bag (`mcp_server_cli.py:313-317`) while the
+   pair needed the connector's own `EnterpriseWorkbenchStore` bag (`mcp_server_cli.py:319-323`) while the
    trio mounts over the `CostAPI` that bag's neighbour already builds (`:364`). Those five, the risk trio,
    `report.run` and the six `form_*` writes are the 14 ids this surface registers as anything but a read,
    and the deletes among them — `risk.delete` and `expense.delete` — are the only two the map classes
@@ -281,18 +281,18 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    carries the three-surface arithmetic this produced (connector 54, preview 58 on the pair's own tree
    and 59 counting SC-43's `scenario.read_reflection`, production 81). The Activity Table read
    (`activity.read`, added 2026-12-21) is absent from the connector for the same reason and for the same
-   price: `mcp_server_cli.py:405` passes no `activity_api` keyword, so the whole activity family —
+   price: `mcp_server_cli.py:411` passes no `activity_api` keyword, so the whole activity family —
    including the mutations the connector has never carried — is composed on preview and production only.
    That slice moved the other two figures to **60** and **82** while leaving this one at **54**, which is
    what the registry's gap 6 re-measurement records. The Workspace control room read (`workspace.read`,
    also 2026-12-21) is absent for the same kind of reason and moves the other two to **61** and **83**:
-   `mcp_server_cli.py:334` hands `build_ai_action_tools` no `workspace_read_service`, because the connector
+   `mcp_server_cli.py:340` hands `build_ai_action_tools` no `workspace_read_service`, because the connector
    composes no published snapshot register, so the early and late dates, float and criticality this read
    exists to answer would come back unavailable on every row. The new architecture wiring test
    (`tests/architecture/test_production_runtime_workspace_wiring.py`) pins that absence by reading the
    call site's keywords rather than letting this sentence stand alone. The Comparisons window read
    (`schedule.compare`, also 2026-12-21) is absent from the connector for the identical reason and moves the
-   preview alone to **62**, leaving this figure at **54** and production at **83**: `mcp_server_cli.py:334`
+   preview alone to **62**, leaving this figure at **54** and production at **83**: `mcp_server_cli.py:340`
    hands `build_ai_action_tools` no `schedule_compare`, because the connector composes no scenario-lifecycle
    app, and that app is what resolves the reflection side of a comparison
    (`test_the_connector_composes_no_comparison_read_and_says_nothing_about_it` reads the keywords instead of
@@ -302,7 +302,7 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    neither the `/p6/comparisons` routes nor the assistant id mounts there — `schedule.compare` splits by
    store like `progress.read`, not by surface like `tracking.read`. The two comparison reads are mirror
    images on top of that: `project.comparison` is composed by the connector alone
-   (`mcp_server_cli.py:337`, the one place `ProjectComparisonService(` appears in a composition), and
+   (`mcp_server_cli.py:343`, the one place `ProjectComparisonService(` appears in a composition), and
    `schedule.compare` by preview alone, so no surface today offers both and a Qoder prompt still cannot ask
    for the window's grid. The write half of that pair, `schedule.calculate` (2026-12-22), splits by surface the
    other way and is the first Table E id the deployed runtime composes alone: production moves to **84** while
@@ -318,7 +318,7 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    `clarification`/`AMBIGUOUS` with no command, measured on 2026-12-22 over the same fixture the routing tests
    use.
    `cost.read` (2026-12-22) moves all three of those figures by one, and is the reason this section can no
-   longer say that a Qoder session reaches none of the schedule or progress reads: `mcp_server_cli.py:356`
+   longer say that a Qoder session reaches none of the schedule or progress reads: `mcp_server_cli.py:362`
    hands the builder `cost=CostReadDependencies(cost_api=connector_cost_api, ...)`, the very `CostAPI` this
    connector had already composed for the risk tools' overrun figures — one object behind both doors, which
    `test_the_connector_shares_its_risk_cost_api_with_the_assistant` reads out of the built registry. So the
@@ -374,7 +374,8 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    whole platform before it could answer `initialize`, because every module the composition needs was
    imported at the top of `mcp_server_cli.py`. Measured with one stdin probe on one host, twice each side
    of the change — spawn `py -3 -m construction_pm.mcp_server_cli` with `CUBI_MCP_DB=:memory:` and no
-   other CUBI variable, write newline-delimited JSON-RPC, read the Content-Length-framed replies, and
+   other CUBI variable, write newline-delimited JSON-RPC, read the replies as the loop framed
+   them then (`Content-Length` headers - item 13 moves the wire to newline-delimited JSON), and
    timestamp from the moment the process is spawned — where the connector's own
    `cubi-mcp: 63 capabilities registered over an ephemeral in-memory store` banner is the observable proof
    of *when* it composed:
@@ -391,12 +392,12 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    time over 924 modules — nor `backend_p0.models` is reachable from it.
    The mechanism is one factory handed over as a callable: `main()` shrank to a single
    `run_mcp_server(connector, identity_connector=identity_surface)`
-   ([mcp_server_cli.py:492](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L492))
+   ([mcp_server_cli.py:498](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L498))
    — item 11 records the second argument, which did not exist here — and the imports the composition needs
    sit inside the factories rather than above them: **67** statements, **65** of them relative, from `:42` to
    `:176`, plus the composition body unchanged, returning the four objects the loop used to be handed
    (`:464`). `MCPServer` gained a
-   `connector` field ([mcp_server.py:153](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server.py#L153))
+   `connector` field ([mcp_server.py:182](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server.py#L182))
    that `_resolve_connector` (`:162`) memoises, called from `_dispatch` only for
    `PROTECTED_METHODS` (`:86`, hooked at `:318`) — the six methods that read an identity, a grant store, a
    project pin or the registry. `initialize`, `initialized`, `ping`, `shutdown` and `exit` stay outside
@@ -468,27 +469,37 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     not special.
     One connector-side fact belongs next to that, because it will matter the moment a spawn does happen. The
     request an MCP client waits for after `initialize` is `tools/list`, and `tools/list` is inside
-    `PROTECTED_METHODS` ([mcp_server.py:86](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server.py#L86)),
+    `PROTECTED_METHODS` ([mcp_server.py:106](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server.py#L106)),
     so an anonymous caller built the entire surface at `:283` before being refused at `:424` — **t+30.89 s**
     cold, nine hundred milliseconds past the host's budget, **t+18.55 s** warm. Those were the coordinates on
     the tree before item 11: closing that gap is *not* a reorder inside `_dispatch`, because
     `_resolve_connector` assigns the authenticator itself out of the bundle
-    (`mcp_server.py:176-179`), so an honest cheap anonymous refusal needs a second, smaller factory that
+    (`mcp_server.py:205-208`), so an honest cheap anonymous refusal needs a second, smaller factory that
     composes the identity surface alone and leaves the registry for the first authenticated request. That
     factory is what item 11 records.
     Nothing in this document moves a capability row on the strength of a probe: `risk.*` and the expense trio
     stay `WIRED_WRITE` until a live Qoder session lists and calls them through the connector.
+
+    *Superseded on 2026-12-24, and the record says so because the hypothesis was wrong twice.* The host does
+    spawn these processes. Two causes, both on the connector side of the line, were read off this host in one
+    window (item 13): the managed entry's `args`/`cwd` carried a literal `~`, which Windows does not expand,
+    so the child died on [can't open file 'D:\CUBI\~\AppData\...'] with `rc=2` in **0.15 s** - a process that
+    lives 150 ms is invisible to a 30-sample poll, which is exactly what the watch above reported as "no spawn
+    at all"; and once the paths were absolute the same child answered in **0.43 s** and still timed out,
+    because it wrote `Content-Length` frames into a host that reads newline-delimited JSON. The zero-spawn
+    observation was real and its interpretation was not. `plugin:office-docx:office-docx` sits in the same
+    reported state for reasons this line has not measured and does not claim.
 11. **The anonymous refusal is cheap now; the witness that is missing belongs to the host.** Two halves,
     measured the same day.
 
     *Connector side — the identity-only surface.* `main()` now hands the loop a second, smaller factory
-    ([mcp_server_cli.py:492](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L492)):
+    ([mcp_server_cli.py:498](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L498)):
     `identity_surface` (`:484`) memoises `_compose_identity` (`:22`) in the process that owns it, and
     `connector` (`:489`) composes the gateway *over that same bundle* — `_compose` takes it as an argument now
     (`:92`) and reuses the authenticator, the config and the already-open connection instead of building a
     second one. The identity bundle carries four keys and no gateway: `connection`, `database_path`,
     `authenticator`, `config`, the store being whatever `CUBI_MCP_DB` names (`:50`) else `:memory:`. On the
-    loop side `MCPServer.identity_connector` ([mcp_server.py:162](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server.py#L162))
+    loop side `MCPServer.identity_connector` ([mcp_server.py:191](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server.py#L191))
     is resolved by `_resolve_identity` (`:183`), which `_require_identity` calls before it resolves a token
     (`:251`) and `_dispatch` calls for every `PROTECTED_METHODS` method (`:324`); `_require_gateway` (`:216`)
     is what composes the platform, so only a caller that passed its identity check reaches it, and
@@ -560,7 +571,7 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     to survive a cross-origin fetch, so it carries `Access-Control-Allow-Origin: *` and nothing secret
     (`:227`). The 401 points at it through `resource_metadata` (`_challenge_for`, `:66`), and the origin comes
     from the authorization server the composition already built - `OAuthAuthorizationService.issuer`
-    ([oauth_authorization.py:406](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/oauth_authorization.py#L406))
+    ([oauth_authorization.py:424](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/oauth_authorization.py#L424))
     threaded at [production_composition.py:2284](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/http/production_composition.py#L2284)
     - so no second deployment knob appears and a deployment without a published origin says
     `MCP_RESOURCE_ORIGIN_UNSET` instead of inventing one. A leg in
@@ -607,6 +618,146 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     unserved path fails there instead of in production. No test had pinned the old value, which is how it
     survived a green suite.
 
-    Still unclaimed after all of this: a hosted row *inside Qoder* that lists the 63 ids with the token kept in
-    the host's own store, and therefore every `WIRED_*` row in the registry. The server half is now proved live;
-    what is open is one idle window on the host, which item 11's host-side half owns.
+    *The row exists now, and it stops one hop short.* On 2026-12-24, with every line parked, a
+    `{"type":"http","url":"https://…vercel.app/api/mcp"}` entry was added to this host's own registry and
+    the host walked the chain without being told to: `transportKind: streamableHttp`,
+    `authentication: auto`, `authorizationKind: hosted-oauth`, `status: needs-auth`,
+    `failureCategory: reauth_required`, `endpointOrigin` parsed to the deployment, and `authorize` offered in
+    `supportedActions`. No restart was needed and none was performed, which retires item 11's host-side half.
+
+    `authorize` then failed before a login page could open, and the host named the hop:
+    `stage: client_registration`, `MCP_OAUTH_CLIENT_REGISTRATION_REJECTED`, `httpStatus: 403`. Read live, the
+    deployment's own answer to `POST /api/oauth/register` is
+    `403 {"error":"invalid_client","error_description":"Dynamic registration is disabled; register the
+    connector as an administrator"}` with and without an `Origin` header - so it is §12's deliberate switch
+    (`oauth_routes.py:359`, fed by `CUBI_OAUTH_DYNAMIC_REGISTRATION` at `production_composition.py:2290`) and
+    not the browser gate. The decision on 2026-12-24 is to keep registration closed on a public host.
+
+    Still unclaimed: the 63 ids listed through a hosted row, and therefore every `WIRED_*` row in the registry.
+    What stands between the two is an operator-registered client that the host can carry. The metadata honesty
+    unit that used to be on that list - the one that stops advertising `registration_endpoint` while the switch
+    is off - landed on 2026-12-24 and is item 14, and the client it asked for is item 15: the route exists, so
+    what is left is an owner session on the hosted origin to call it with.
+
+13. **The 30-second wall was the wire, not the clock.** The connector has been answering fast for two
+    days; what it answered with was the problem. `MCPServer._write_message` emitted
+    `Content-Length: N\r\n\r\n{JSON}`, which is the LSP shape, while the MCP stdio transport is
+    newline-delimited JSON - so a host that parses the spec's framing sees a header line where a message was
+    due and waits out its connect budget. `_read_message` already accepted both shapes, and that asymmetry is
+    why every local probe passed: a probe written to read the connector's own framing is self-consistent and
+    blind. The A/B that proves it ran on one host inside one minute against one file with one set of paths:
+    a zero-work stdio server answering in `Content-Length` frames goes `failed` at **30000 ms**; the same
+    server answering one message per line goes **`ready`**, and its tools come back from `list_tools`
+    (**2 tools**). The loop now writes newline-delimited JSON by default, with `content-length` available
+    behind `MCPServerConfig.stdio_framing` (`CUBI_MCP_STDIO_FRAMING` for the stdio entry point) so a caller
+    written against the old shape keeps working; an unknown value raises
+    `MCP_STDIO_FRAMING_UNSUPPORTED` at construction instead of quietly defaulting, because the quiet default
+    is the wall. Input stays lenient in both directions. `tests/test_mcp_server_lazy_composition.py` grew five
+    legs over the wire - no `Content-Length` byte on stdout, the switch still frames, a framed request is
+    still understood, an unknown value is refused, and the CLI honours the environment - and the suite that
+    drives the connector as a child process was already framing-agnostic, so it went on answering without a
+    change. What this repairs on the host: `cubi-gateway-live` and the plugin's `cubi-gateway` row, both of
+    which were measured answering `initialize` in **0.43-0.59 s** in the same window they were reported dead.
+
+14. **The discovery document stopped promising a route it refuses, and a loopback authorization server read
+    Qoder's own registration body.** `OAuthAuthorizationService.metadata()` carried the sentence "advertises only
+    what this server accepts" while naming `registration_endpoint` unconditionally, and
+    `OAuthHttpRoutes._register` answered every `POST` to that endpoint with **403** unless the deployment opened
+    it. So the hosted preview sent connectors on the exact round trip item 12 recorded: discovery says register,
+    registration says no. The document is now built from the same field that answers the `POST` -
+    `oauth_authorization.py:434` takes `allow_dynamic_registration` and adds the member only when it is on
+    (`:442`), and `oauth_routes.py:169` passes `self._allow_dynamic_registration`, the value the composition fed
+    from `CUBI_OAUTH_DYNAMIC_REGISTRATION` (`production_composition.py:2290`) that also gates the refusal
+    (`oauth_routes.py:359`). One owner, so the two answers cannot drift: when the member is missing the route is
+    still mounted and still says *register the connector as an administrator*, rather than 404-ing like a
+    missing feature.
+
+    Legs, both states: `tests/test_oauth_routes.py:328` (closed document names no registration endpoint, and the
+    blind `POST` is still refused) and `:349` (open document advertises it and the advertised call returns
+    **201**), `tests/test_oauth_authorization.py:903` (the switch moves that one member and nothing else in the
+    document), `tests/test_oauth_production_composition.py:218` (the environment variable alone decides both the
+    document and the transport), and the two hosted chains that used to pin the old promise -
+    `tests/test_oauth_production_web.py:320`, `tests/test_mcp_http_production_composition.py:677` - now pin its
+    absence. **151 passed** across the five OAuth suites and **80 passed** across the four adjacent connector
+    suites.
+
+    *The loopback half is what made the static-client path legible.* With registration closed on a public host the
+    403 body proves only the switch, and it hides the one datum an operator-registered client needs: the redirect
+    URI Qoder would have registered. So the same first-party families were served on `http://127.0.0.1` with
+    `allow_dynamic_registration=True` over a throwaway SQLite identity store holding no accounts, behind a stub
+    gateway the transport never reaches (an unauthenticated `POST /api/mcp` is refused before the gateway is
+    consulted), and a temporary row pointed at it. Qoder then walked the whole chain on its own -
+    `POST /api/mcp` → **401** with the `resource_metadata` pointer → `GET /.well-known/oauth-protected-resource/api/mcp`
+    (the per-endpoint name, not just the bare one) → `GET /.well-known/oauth-authorization-server` →
+    `POST /api/oauth/register` → **201** → `GET /api/oauth/authorize` - and the registration body read:
+
+    ```json
+    {"client_name": "Qoder CLI (cubi-loopback-as-capture)",
+     "redirect_uris": ["http://127.0.0.1:52425/oauth/callback"],
+     "grant_types": ["authorization_code", "refresh_token"],
+     "response_types": ["code"],
+     "token_endpoint_auth_method": "none",
+     "scope": "cubi.identity cubi.tools.discover cubi.tools.invoke cubi.project.select"}
+    ```
+
+    Four things follow from those six members. The callback **path is `/oauth/callback`** and the client is
+    public, so an operator-registered connector needs no secret - only that one URI, and §9's RFC 8252 matching
+    (`allows_dynamic_port`) already forgives the port. The **port was 52425 in all three samples** taken across
+    two rows and two attempts, so it is a stable host choice rather than a per-attempt random one. The `scope`
+    line is our own `scopes_supported` echoed back, which means what CUBI advertises is what CUBI will be asked
+    to grant. And the `authorize` request carries `resource=http://127.0.0.1:…/api/mcp` (RFC 8707) beside PKCE
+    `S256` and `state`, so the audience the transport expects is already on the wire.
+
+    *Two host behaviours this pinned down.* A second `authorize` on the same row registered again under a
+    **different** `client_id` (`cubi-client-4ce8c625…` then `cubi-client-28f5c023…`): the host does not cache a
+    dynamically registered client across attempts, which is precisely why a closed switch has to be answered by
+    a client id the row carries rather than by one the host obtained once. And carrying it works - the same
+    attempt on the hosted row with `oauth.clientId` in its configuration logged
+    `authorization_requested` → `sdk_authorization_response` → `browser_open_requested`
+    (`callbackPort: 52425`) → `browser_open_accepted` with **no `client_registration` stage at all**, where the
+    identical attempt an hour earlier had died at `client_registration` / 403.
+
+    *Nothing was left behind.* Both attempts were cancelled, `clear_authorization` returned `cleared: false` -
+    no token, no client secret and no stored credential ever existed for either row, which matches the flow
+    having stopped at a sign-in redirect - the temporary row was deleted, and the loopback server process was
+    stopped. The capture harness lives outside the repository, so no probe code is shipped and the plugin still
+    carries no credential of any kind.
+
+15. **The sentence "register the connector as an administrator" now names a route.** Item 14 left the honest
+    refusal in place and proved what an administrator would have to register; this is the registering half.
+    `POST /api/oauth/admin/register` (`oauth_authorization.py:55`) is not RFC 7591 and is deliberately absent
+    from the discovery document (`tests/test_oauth_routes.py:1098`): the document describes what an anonymous
+    connector may call, and this answers only to a signed-in platform owner, so advertising it would show a
+    scanner where to aim while telling a connector nothing it is allowed to use.
+
+    The policy lives on the service (`oauth_authorization.py:517`), not in the transport, so a future CLI or
+    operator page inherits the same three guarantees instead of re-deciding them: a live CUBI session read from
+    the user row, the repository's own ownership test (`:554`, which calls
+    `application/authorization.py:359` - no new role was invented), and a client that stays public. Grants are
+    pinned to `authorization_code` + `refresh_token`, the two this server implements, and a caller cannot widen
+    them, widen scope (`:586` is the shape check on a pinned id) or obtain a secret: `register_client` is called
+    with `public=True` and the method answers 500 rather than return if that ever stops being true (`:608`),
+    checked instead of asserted so an `-O` run cannot turn a public registration into a credential-bearing one.
+
+    *The redirect set is closed, which is the whole point of an administrator route.* The only permitted value
+    is the callback this host was measured using (`oauth_authorization.py:63`,
+    `http://127.0.0.1:52425/oauth/callback`), and an array that contains one value off that list fails the
+    request outright rather than registering the half it liked (`:565`, with the rejected values named back
+    beside the permitted ones so an operator can act on the answer). The port is free to move - §9's RFC 8252
+    matching already forgives it - so the allowlist constrains the *target*, not the connector's bookkeeping.
+    The transport adds two things a service cannot: this namespace skips the edge browser-Origin gate (a native
+    connector posts a code exchange with no Origin at all), so the double-submit CSRF token is required before
+    anything is written (`oauth_routes.py:430`), and an anonymous caller is answered **401** rather than a
+    refusal that reads like a permissions problem (`:422`). It also re-reads the request body for this one
+    route (`:520`): every other endpoint in the family flattens a JSON array to its first element, which for a
+    redirect list would mean minting a client from a request the allowlist never evaluated.
+
+    *Nothing about the closed switch changed.* Dynamic registration stays closed on a public host; the static
+    path does not open the anonymous one, and a leg pins exactly that pairing on one deployment
+    (`tests/test_oauth_routes.py:1067` - operator call **201**, blind call **403**). **29 legs** cover the new
+    surface: ten at the service (`tests/test_oauth_authorization.py:912`), including a pinned id that already
+    exists being refused rather than quietly updated, and twelve at the boundary
+    (`tests/test_oauth_routes.py:852`) plus the existing namespace and secret-leak classes extended to the new
+    path. **150 tests collected** across the two OAuth modules, all passing, and **337 passed** across the
+    thirteen OAuth and connector modules that mount them.
+

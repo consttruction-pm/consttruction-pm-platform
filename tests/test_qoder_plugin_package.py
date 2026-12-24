@@ -70,8 +70,9 @@ _REQUEST_IDS = itertools.count(1)
 def _exchange(child, method: str, params: dict) -> dict:
     """One JSON-RPC round trip over the child's pipes, in either MCP framing.
 
-    The connector answers with ``Content-Length`` frames and the client may send either
-    framing, so a test that assumes newline-delimited JSON would hang on the reply.
+    The connector answers newline-delimited now (item 13 of ``QODER-CONNECTION.md``), but
+    it accepts either framing on input and can be switched back to ``Content-Length``
+    output, so this helper stays framing-agnostic instead of pinning one shape.
     """
 
     child.stdin.write(

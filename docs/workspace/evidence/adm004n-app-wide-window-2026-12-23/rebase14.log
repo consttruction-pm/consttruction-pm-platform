@@ -1,0 +1,48 @@
+Rebasing (1/22)Rebasing (2/22)Rebasing (3/22)Rebasing (4/22)Rebasing (5/22)Auto-merging docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
+CONFLICT (content): Merge conflict in docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
+error: could not apply b079c8edd... docs(qa): book ADM-004n's window row, D-721/D-722, and the served witness line
+hint: Resolve all conflicts manually, mark them as resolved with
+hint: "git add/rm <conflicted_files>", then run "git rebase --continue".
+hint: You can instead skip this commit: run "git rebase --skip".
+hint: To abort and get back to the state before "git rebase", run "git rebase --abort".
+hint: Disable this message with "git config set advice.mergeConflict false"
+Could not apply b079c8edd... # docs(qa): book ADM-004n's window row, D-721/D-722, and the served witness line
+[detached HEAD 988a99cce] docs(qa): book ADM-004n's window row, D-721/D-722, and the served witness line
+ 4 files changed, 141 insertions(+), 34 deletions(-)
+Rebasing (6/22)Rebasing (7/22)Auto-merging docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs
+CONFLICT (content): Merge conflict in docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs
+error: could not apply 1bcf37982... test(e2e): name the carrier ADM-004n's walk actually measured, and list the harness for row sync
+hint: Resolve all conflicts manually, mark them as resolved with
+hint: "git add/rm <conflicted_files>", then run "git rebase --continue".
+hint: You can instead skip this commit: run "git rebase --skip".
+hint: To abort and get back to the state before "git rebase", run "git rebase --abort".
+hint: Disable this message with "git config set advice.mergeConflict false"
+Could not apply 1bcf37982... # test(e2e): name the carrier ADM-004n's walk actually measured, and list the harness for row sync
+[detached HEAD 1c19c2df4] test(e2e): name the carrier ADM-004n's walk actually measured, and list the harness for row sync
+ 2 files changed, 37 insertions(+), 22 deletions(-)
+Rebasing (8/22)Rebasing (9/22)Rebasing (10/22)Rebasing (11/22)Rebasing (12/22)Auto-merging docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
+CONFLICT (content): Merge conflict in docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
+error: could not apply 922a19bc3... docs(qa): re-stamp ADM-004n's booking onto the tree it landed on
+hint: Resolve all conflicts manually, mark them as resolved with
+hint: "git add/rm <conflicted_files>", then run "git rebase --continue".
+hint: You can instead skip this commit: run "git rebase --skip".
+hint: To abort and get back to the state before "git rebase", run "git rebase --abort".
+hint: Disable this message with "git config set advice.mergeConflict false"
+Could not apply 922a19bc3... # docs(qa): re-stamp ADM-004n's booking onto the tree it landed on
+docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv: needs merge
+You must edit all merge conflicts and then
+mark them as resolved using git add
+[detached HEAD 2ebe6b256] docs(qa): re-stamp ADM-004n's booking onto the tree it landed on
+ 4 files changed, 89 insertions(+), 61 deletions(-)
+Rebasing (13/22)Rebasing (14/22)Auto-merging docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+CONFLICT (content): Merge conflict in docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+error: could not apply 25f589061... docs(web): re-point the render() anchors the prose repairs moved (ADM-004n)
+hint: Resolve all conflicts manually, mark them as resolved with
+hint: "git add/rm <conflicted_files>", then run "git rebase --continue".
+hint: You can instead skip this commit: run "git rebase --skip".
+hint: To abort and get back to the state before "git rebase", run "git rebase --abort".
+hint: Disable this message with "git config set advice.mergeConflict false"
+Could not apply 25f589061... # docs(web): re-point the render() anchors the prose repairs moved (ADM-004n)
+[detached HEAD 31374bd83] docs(web): re-point the render() anchors the prose repairs moved (ADM-004n)
+ 4 files changed, 13 insertions(+), 12 deletions(-)
+Rebasing (15/22)Rebasing (16/22)Rebasing (17/22)Rebasing (18/22)Rebasing (19/22)Rebasing (20/22)Rebasing (21/22)Rebasing (22/22)Successfully rebased and updated refs/heads/enterprise/adm-004n-app-wide-prefs-ui.

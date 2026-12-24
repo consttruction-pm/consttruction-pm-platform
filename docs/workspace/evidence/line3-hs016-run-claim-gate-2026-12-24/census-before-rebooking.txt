@@ -1,0 +1,9 @@
+register 136 rows, 112 citations, 106 distinct runs, 47 rows cite no run, 0 cited runs absent from the map
+booked PARTIAL on a red run: print-letters-v26
+  external-applications-v26 [VERIFIED] run 51328485595: primary-run-not-green, red-run-undisclosed
+  chart-box-v26 [VERIFIED] run 50447520244: harness-drifted-from-cited-head, primary-run-not-green
+  reports-cascade-v26 [VERIFIED] run 50447520244: harness-drifted-from-cited-head, primary-run-not-green
+  resource-explorer-v26 [VERIFIED] run 50447520244: harness-drifted-from-cited-head, primary-run-not-green
+  summarize-v26 [VERIFIED] run 50447520244: harness-drifted-from-cited-head, primary-run-not-green
+  tools005-summary-periods-v26 [VERIFIED] run 50447520244: harness-drifted-from-cited-head, primary-run-not-green
+9 claims, 6 rows refusing

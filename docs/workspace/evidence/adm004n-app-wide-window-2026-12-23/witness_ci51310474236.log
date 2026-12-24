@@ -1,0 +1,32 @@
+witness: no CUBI_PREVIEW_URL, booting a managed preview on a free port with its own temp database
+witness: preview ready at http://127.0.0.1:35855 (log /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/preview-server.log)
+
+[01] the organization's row is its own tab, and reading it writes nothing
+  captured adm004n-application-wide-prefs-v26/01-application-wide-tab-fresh.png
+  PASS 01. the organization's row is its own tab, and reading it writes nothing
+
+[02] saving the organization's tab writes that row only, and the tab survives the rebuild it causes
+  captured adm004n-application-wide-prefs-v26/02-application-row-after-reload.png
+  PASS 02. saving the organization's tab writes that row only, and the tab survives the rebuild it causes
+
+[03] a project with no row of its own reads the organization's numbers, and says so
+  captured adm004n-application-wide-prefs-v26/03-project-tab-inherits.png
+  PASS 03. a project with no row of its own reads the organization's numbers, and says so
+
+[04] a project that saves its own tab keeps it: own row beats the organization's
+  captured adm004n-application-wide-prefs-v26/04-two-rows-two-numbers.png
+  PASS 04. a project that saves its own tab keeps it: own row beats the organization's
+
+[05] a second administrator moves the row: the dialog conflicts, reloads, and saves on the guard it re-read
+  captured adm004n-application-wide-prefs-v26/05-conflict-reloaded-row.png
+  captured adm004n-application-wide-prefs-v26/05-application-row-after-retry.png
+  PASS 05. a second administrator moves the row: the dialog conflicts, reloads, and saves on the guard it re-read
+
+[06] one row, two printed halves: a viewer reads what the editor wrote and is refused on the write
+  captured adm004n-application-wide-prefs-v26/06-viewer-reads-and-is-refused.png
+  PASS 06. one row, two printed halves: a viewer reads what the editor wrote and is refused on the write
+
+report: /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/adm004n-application-wide-prefs-v26/witness.json
+noise: {"claimed":2,"unclaimed":0,"unusedClaims":0}
+post-write reads that landed in a repaint gap: 0
+6/6 scenarios passed

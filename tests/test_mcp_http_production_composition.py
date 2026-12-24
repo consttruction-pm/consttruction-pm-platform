@@ -670,7 +670,11 @@ class TestTheHostedDiscoveryChainCloses:
         assert as_status == 200
         # One authority: the origin the resource names is the origin that issues tokens.
         assert metadata["issuer"] == document["authorization_servers"][0]
-        assert metadata["registration_endpoint"].startswith(ORIGIN)
+        # And the chain stops being a promise the deployment does not keep: a hosted
+        # composition that refuses dynamic registration leaves the member out, so an
+        # MCP client goes straight to an operator-registered client instead of
+        # discovering the endpoint and then being refused by it.
+        assert "registration_endpoint" not in metadata, metadata
 
     def test_a_bearer_only_read_of_the_document_needs_no_credential(
         self, world_fixture

@@ -1340,3 +1340,160 @@ def test_hs014_trio_teardown_order_breaks_on_the_mutation_it_describes() -> None
             name + ": dropping the committed-copy gate also made the harness unbootable, so the count above is"
             " entangled with the boot claim instead of standing on its own"
         )
+
+
+# HS-014b put the Ch.14 entitlement precondition of the Tools dictionary walk inside the walk. What came before
+# it granted the persona from an archived python driver outside apps/web/e2e (evidence dir
+# line3-tools003-external-applications-2026-12-15/tools003-served-witness.py) while the .mjs header claimed the
+# harness itself made the store call, and CI's line-5 leg spent matrix row 113 on that gap: run 51328485595,
+# scenario 02 -> 403 EXTERNAL_APPLICATION_PRIVILEGE_DENIED. A green leg only proves the box was open, so the six
+# claims below are the shape that keeps it open for the right reason.
+HS014B_HARNESS = "external-applications-v26"
+
+
+def _hs014b_problems(source: str) -> list[str]:
+    """HS-014b's six shape claims, returned as the list of things that are wrong.
+
+    A list rather than a run of asserts so the mutation test can break one claim, show that exactly its own
+    entries flip, and leave the rest holding - the argument HS-014 made about teardown order.
+    """
+    problems: list[str] = []
+
+    # 1. the grant goes through the product's store, and never through SQL this file wrote itself.
+    if "from construction_pm.security_profiles import SecurityProfileStore" not in source:
+        problems.append("store-import")
+    if source.count("store.assign_profile(") != 1:
+        problems.append("store-call")
+    if "INSERT INTO user_security_profiles" in source:
+        problems.append("raw-sql")
+    if "from construction_pm.preview.storage import PREVIEW_TENANT_ID" not in source:
+        problems.append("tenant-import")
+
+    # 2. the persona is the id the served surface speaks for, read back rather than spelled out.
+    if 'const persona = before.body?.user_id ?? "";' not in source:
+        problems.append("persona-from-service")
+    if 'user_id: "preview-admin"' in source or "users/preview-admin" in source:
+        problems.append("persona-hardcoded")
+
+    # 3. three rows, in the two project_id shapes the two gates each demand.
+    if source.count('{ user_id: persona, scope: "') != 3:
+        problems.append("row-count")
+    if source.count('{ user_id: persona, scope: "global", project_id: ""') != 1:
+        problems.append("global-row")
+    if source.count('{ user_id: persona, scope: "project", project_id: PROJECT') != 1:
+        problems.append("project-named-row")
+    if source.count('{ user_id: persona, scope: "project", project_id: ""') != 1:
+        problems.append("project-eps-row")
+
+    # 4. the served route it stands in for is proved in the same run, including the shape it refuses.
+    if "servedRoute.projectEps.status === 409" not in source or '"PROFILE_SCOPE_MISMATCH"' not in source:
+        problems.append("served-route-eps")
+    if 'servedRoute.global.status === 200' not in source or 'servedRoute.projectNamed.status === 200' not in source:
+        problems.append("served-route-proof")
+    if "login_name: \"tools003.e2e.dir\"" not in source:
+        problems.append("directory-account")
+
+    # 5. an attached preview is a refusal, not a silently skipped grant.
+    window = source[source.index("async function grantChapter14(") : source.index("let report = null;")]
+    if window.count("HS014B_ENTITLEMENT_UNAVAILABLE") != 1:
+        problems.append("attached-preview")
+    if "witness?.runtime?.database" not in window:
+        problems.append("database-handle")
+
+    # 6. the walk keeps its own order: empty register and refusal, then the grant, then the writes.
+    #    Written as counts and an elif chain rather than three .index() calls, because a mutant below removes the
+    #    grant line outright, and a guard that raises ValueError on its own mutation reports nothing at all.
+    grant_call = "report.entitlement = await grantChapter14(page);"
+    if source.count(grant_call) != 1:
+        problems.append("grant-called-once")
+    elif source.count('await scenario("01"') != 1 or source.count('await scenario("02"') != 1:
+        problems.append("order")
+    elif not source.index('await scenario("01"') < source.index(grant_call) < source.index('await scenario("02"'):
+        problems.append("order")
+    if source.count('await scenario("') != 11:
+        problems.append("scenario-count")
+    if "assert(preGrant.every((row) => row.status === 403 && row.code === DENIED)" not in source:
+        problems.append("pre-grant-refusal")
+    if "leftBehind.length === 0 && leftBehindProject.length === 0" not in source:
+        problems.append("refusal-stores-nothing")
+
+    # 7. the row-set comparison that a re-render can lose is read from an awaited popup. Two boots of this file on
+    #      2026-12-24 differed only here: one painted both surviving rows at scenario 09, one painted none.
+    if 'openToolsMenuWithRows(page, 2, "menu after the guarded delete")' not in source:
+        problems.append("menu-row-read-awaited")
+    if source.count("async function openToolsMenuWithRows(") != 1:
+        problems.append("menu-row-helper")
+
+    return problems
+
+
+def test_hs014b_entitlement_precondition_runs_inside_the_walk_through_the_product_store() -> None:
+    problems = _hs014b_problems(_hs011_source(HS014B_HARNESS))
+    assert not problems, (
+        "the Tools walk's Ch.14 precondition left the shape HS-014b shipped (%s). Each name is a claim in"
+        " _hs014b_problems: the store route rather than hand-written SQL, the persona read back from the served"
+        " effective read, the three assignment rows whose two project_id shapes the two gates each insist on,"
+        " the served PATCH proved on a directory account, the refusal to grant against an attached preview, and"
+        " the order refusal-grant-writes that makes the artifact mean something." % ", ".join(problems)
+    )
+
+
+def test_hs014b_entitlement_precondition_breaks_on_the_mutation_it_describes() -> None:
+    """Every claim above has to be able to fail, on its own, for the reason it names.
+
+    The fourth mutant is the one that matters most: the archived driver wrote one assignment row per project shape
+    by accident of what the built-in superuser profile made unnecessary. A walk that drops either row still boots,
+    still signs in, and dies inside scenario 02 on a 403 whose code names the other gate - which is precisely how
+    the CI leg lost row 113 the first time.
+    """
+    source = _hs011_source(HS014B_HARNESS)
+    assert _hs014b_problems(source) == [], "the unmutated harness already fails HS-014b's own claims"
+
+    eps_row = '    { user_id: persona, scope: "project", project_id: "", profile_id: profiles.project },\n'
+    assert eps_row in source, "the EPS-level project row moved, so the mutation below proves nothing"
+    named_row = '    { user_id: persona, scope: "project", project_id: PROJECT, profile_id: profiles.project },\n'
+    assert named_row in source, "the named project row moved, so the mutation below proves nothing"
+
+    store_line = '"        store.assign_profile(",\n'
+    assert store_line in source, "the store call moved out of the assignment script"
+
+    for label, mutated, expected in (
+        ("dropped the EPS project row", source.replace(eps_row, "", 1), {"row-count", "project-eps-row"}),
+        ("dropped the named project row", source.replace(named_row, "", 1), {"row-count", "project-named-row"}),
+        (
+            "wrote the row as SQL instead of through the store",
+            source.replace(store_line, '"        c.execute(\'INSERT INTO user_security_profiles\')",\n', 1),
+            {"store-call", "raw-sql"},
+        ),
+        (
+            "lost the grant call that sits between the refusal and the writes",
+            source.replace(
+                '    report.entitlement = await grantChapter14(page);',
+                '    const deferredGrant = grantChapter14;',
+                1,
+            ),
+            {"grant-called-once"},
+        ),
+        (
+            "read the deleted-row menu straight off one click",
+            source.replace(
+                'const state = await openToolsMenuWithRows(page, 2, "menu after the guarded delete");',
+                "const state = await openToolsMenu(page);",
+                1,
+            ),
+            {"menu-row-read-awaited"},
+        ),
+        (
+            "stopped proving the served route refuses the EPS shape",
+            source.replace("servedRoute.projectEps.status === 409", "servedRoute.projectEps.status === 200", 1),
+            {"served-route-eps"},
+        ),
+        (
+            "granted against an attached preview too",
+            # The header names the code as prose, so the mutant has to hit the throw inside the function window.
+            source.replace('"HS014B_ENTITLEMENT_UNAVAILABLE: the Ch.14 precondition', '"GRANTED_ANYWAY: the Ch.14 precondition', 1),
+            {"attached-preview"},
+        ),
+    ):
+        found = set(_hs014b_problems(mutated))
+        assert found == expected, "%s: expected %s, the gate said %s" % (label, sorted(expected), sorted(found))
