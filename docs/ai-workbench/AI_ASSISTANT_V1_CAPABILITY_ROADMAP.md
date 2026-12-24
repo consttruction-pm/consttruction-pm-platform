@@ -2841,7 +2841,7 @@ machine file carrying them.
   (`_resource_metadata`, `:227`), and named from the refusal by `_challenge_for` (`:66`) so a client follows
   `401 → document → authorization server` without a typed endpoint. `mcp_http_routes.py` 333 → 424 lines.
 - No new deployment knob: the origin is read off the authorization server the composition already built
-  (`OAuthAuthorizationService.issuer`, [oauth_authorization.py:406](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/oauth_authorization.py#L406),
+  (`OAuthAuthorizationService.issuer`, [oauth_authorization.py:424](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/oauth_authorization.py#L424),
   passed at [production_composition.py:2284](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/http/production_composition.py#L2284)).
   A deployment that publishes no origin answers `MCP_RESOURCE_ORIGIN_UNSET` and its 401 stays a plain bearer
   error, which is the RFC's own fallback: the client derives the well-known path from the resource URL.
@@ -2993,3 +2993,122 @@ machine file carrying them.
   `registration_endpoint` only while dynamic registration is actually on - is **≈ 0.1 d**, and the packaging
   witness (the 63 ids through the hosted row) is **≈ 0.1 d**. The restart window from the record above is now
   **0 d**: measured away rather than spent. **Line total: ≈ 0.35 working days.**
+
+## Delivery record — the authorization server stops advertising a route it refuses, and the host's registration body is read on loopback (2026-12-24)
+
+- Owner authority, stated the same day: run the metadata honesty unit and the loopback capture together, keep
+  dynamic registration **off** on the public host (no environment change there), spend exactly one `authorize`
+  click on the existing hosted row and read only its failure stage, and **do not build the admin registration
+  route** until the redirect path and the static-client behaviour were known. Both halves are now known, so the
+  route is still unbuilt and the decision about it is reported below rather than taken here.
+- Root cause of the advertised lie: `OAuthAuthorizationService.metadata()` documented that it "advertises only
+  what this server accepts" and named `registration_endpoint` unconditionally (`oauth_authorization.py:434`
+  before this unit; the member was a plain key in the dict). The surface that serves the document is the same
+  object that refuses the `POST` it points at (`oauth_routes.py:359`, driven by `CUBI_OAUTH_DYNAMIC_REGISTRATION`
+  at `production_composition.py:2290`), so a connector that trusted RFC 8414 spent a registration round trip that
+  was always going to end in 403 - which is exactly how the hosted attempt in the record above died.
+- The fix keeps one owner: `metadata()` now takes `allow_dynamic_registration` (`oauth_authorization.py:434`) and
+  adds the member only while it is on (`:442`), and `_metadata` passes the field the composition already fed the
+  refusal (`oauth_routes.py:169`). The environment read did not move, `register_client` did not change, and an
+  operator-registered connector still authorizes against the same endpoints either way - the switch decides what
+  is *promised*, not what is *possible*.
+- Legs, both states: `tests/test_oauth_routes.py:328` (closed document names no registration endpoint while the
+  blind `POST` is still refused) and `:349` (open document advertises it and the advertised call returns 201),
+  `tests/test_oauth_authorization.py:903` (the switch moves that one member and no other),
+  `tests/test_oauth_production_composition.py:218` (the environment variable alone decides document and
+  transport), plus the two hosted chains that had pinned the old promise rewritten to pin its absence -
+  `tests/test_oauth_production_web.py:320` and `tests/test_mcp_http_production_composition.py:677`. **151 passed**
+  across the five OAuth suites, **80 passed** across the four adjacent connector suites.
+- The host half of unit 2, settled by the one authorized click: a Qoder row *can* carry an operator-registered
+  client. The hosted row's configuration was updated with an `oauth: {clientId: …}` member, the host persisted
+  that unknown key verbatim (`MCP config reconciled` in its own log names it), and the attempt that followed
+  logged `authorization_requested` → `sdk_authorization_response` → `browser_open_requested`
+  (`callbackPort: 52425`) → `browser_open_accepted` with **no `client_registration` stage**, against the same
+  row's earlier attempt that stopped at `client_registration` / `MCP_OAUTH_CLIENT_REGISTRATION_REJECTED` 403.
+- The backend half, read off the tree rather than assumed: there is **no first-party operator registration path**
+  on the served host today. `POST /api/oauth/register` is the only caller that creates a client over HTTP and it
+  is switched off; the service primitive accepts a fixed id (`oauth_authorization.py:485`, defaulting only when
+  none is passed at `:500`) but no shipped route or admin surface hands it one. Persistence is the
+  `oauth_clients` table behind `PostgresOAuthStore`, so a hand-registered client survives instance churn, and the
+  redirect matcher already forgives a changing loopback port (`:258`, `:747`).
+  *(Superseded the same day by the record below: the route exists; the "hand-" part is still not how it works.)*
+- What the loopback capture added, because a closed switch hides all of it: the real families served on
+  `127.0.0.1` with registration open showed Qoder registering a **public** client (`token_endpoint_auth_method:
+  none`, so no secret to store) whose redirect URI is **`http://127.0.0.1:52425/oauth/callback`** - the path an
+  operator cannot guess from a 403 - with `grant_types` code+refresh, `response_types` `["code"]`, and a `scope`
+  line that is our own `scopes_supported` echoed back. Three samples across two rows and two attempts all landed
+  on port **52425**, and a second attempt on the same row registered under a *different* client id, so the host
+  does not cache a dynamically registered client: with the switch off, the only way in is a client id the row
+  carries. The `authorize` request also carries `resource=<the mcp endpoint>` beside PKCE `S256`, which is the
+  audience the transport validates.
+- Cleanup measured, not assumed: both attempts cancelled, `clear_authorization` answered `cleared: false` (no
+  token, no client secret, no stored credential ever existed - the flow stopped at a sign-in redirect), the
+  temporary row was deleted, and the capture process was stopped. The harness lives outside the repository, so
+  the plugin still ships no credential and no probe code.
+- Citation hygiene for this branch: the two source edits shift every later line in their files (+13 in
+  `oauth_authorization.py`, +9 in `oauth_routes.py`), so the older documents that cite them were re-pinned by
+  reading the branch tree, not by arithmetic, and this record's own coordinates were read off it after the
+  change. See the sweep numbers in the commit note.
+- What remains as a *decision*, not as research: the static client is now fully specified (public, one redirect
+  URI, fixed-port-stable path, four scopes, no secret), so the only open question is who creates its row. Option
+  (ج) - an admin-gated registration route - is the shape that keeps the CUBI API layer in the path; the
+  alternative is an operator insert into `oauth_clients`, which the safety rules in this repository forbid
+  bypassing the API for. Estimated **≈ 0.15 d** for whichever route the owner picks, plus **≈ 0.1 d** for the
+  packaging witness (the 63 ids listed through a hosted row), which the static client unblocks. Unit 2 and unit 3
+  together spent **≈ 0.3 working days**. **Line total after this record: ≈ 0.25 working days.**
+
+
+
+## Delivery record — §12's refusal gets a way through it: an owner-gated connector registration (2026-12-24)
+
+- The owner decision on 2026-12-24 was option (ج): build the administrator-gated route rather than insert a row
+  into `oauth_clients`. The second was not merely inconvenient — the safety rules in this repository forbid
+  reaching the data behind the API layer, so a hand-inserted client would have been an untraceable row with no
+  proposal, no audit entry and no read-back. Everything below goes through the same service the HTTP transport
+  already uses.
+- The route: `POST /api/oauth/admin/register` (`oauth_authorization.py:55`), dispatched at
+  `oauth_routes.py:147` and answered by `_admin_register` (`:391`). It is deliberately **not** RFC 7591 and
+  deliberately **absent from the discovery document** (`tests/test_oauth_routes.py:1098`): that document tells an
+  anonymous connector what it may call, and this route answers only to a signed-in platform owner, so naming it
+  there would buy nothing and advertise something.
+- Policy on the service (`oauth_authorization.py:517`) so any future surface inherits it rather than re-deciding
+  it: a live CUBI session (`_require_live_session`), the repository's own ownership test
+  (`:554` → `application/authorization.py:359`, no new role invented), a closed redirect set whose only permitted
+  value is the callback measured off the wire in the previous record (`:63`), grants pinned to
+  `authorization_code` + `refresh_token`, unknown scope refused (`:586` bounds a pinned id to a shape rather than
+  a length), and a client that stays public — `register_client` is called with `public=True` and the method raises
+  **500** if a secret ever comes back (`:608`), checked rather than asserted so an `-O` run cannot silently turn a
+  public connector into a credential-bearing one. A rejected caller writes nothing: the refusal happens before the
+  store is touched, pinned by a leg that counts rows.
+- Two rules belong to the transport and exist for hosted-connector reasons. The `/api/oauth/` namespace skips the
+  edge browser-Origin gate (`deployment/production_web.py`) because a native connector posts a code exchange with
+  no Origin at all, so the double-submit CSRF token is required here before anything is written
+  (`oauth_routes.py:430`); and an anonymous caller is answered **401** (`:422`) rather than a 403 that reads like
+  a permissions problem, because the difference matters to a human whose tab expired.
+- One quiet trap, found by reading the transport rather than by guessing: every other endpoint in this family
+  flattens a JSON array to its first element, so a `redirect_uris` array reaching the allowlist check would have
+  been checked on one entry and registered from one entry, silently. This route re-reads its body
+  (`oauth_routes.py:520`, with the delimited form-field reading in `:549`) so an array that contains one
+  off-allowlist target fails outright and names the offender (`oauth_authorization.py:565`) —
+  `tests/test_oauth_routes.py:964` is the leg that would pass a narrower client than the caller described.
+- The closed switch stays closed and is not quietly reopened by the new path: `tests/test_oauth_routes.py:1067`
+  runs the operator call (**201**) and the blind dynamic call (**403**) against the *same* deployment, and
+  `oauth_routes.py:359` remains the only thing that governs the anonymous one. `CUBI_OAUTH_DYNAMIC_REGISTRATION`
+  was not set anywhere, and the public host keeps registration off.
+- **29 legs** for the new surface: ten at the service (`tests/test_oauth_authorization.py:912`) — including a
+  pinned id that already exists being refused rather than updated, and one that walks the whole flow with a
+  registered client redeeming a code from a *different* loopback port, which is the property that makes a static
+  client usable — and twelve at the boundary (`tests/test_oauth_routes.py:852`), plus the namespace and
+  secret-leak classes extended to the new path. **150 collected / passed** across the two OAuth modules and
+  **337 passed** across the thirteen OAuth and connector modules. Four unrelated collection errors in
+  `tests/integration/*` (missing `shared` module, missing `tools/index_v26_references.py`) predate this branch and
+  are not in the tracked CI legs.
+- Citation hygiene: the two source edits shift every later line in their files
+  (`+120` in `oauth_authorization.py`, `+110` in `oauth_routes.py`), so the records that cite them — including
+  item 14 in `docs/integrations/qoder-plugin/QODER-CONNECTION.md:726` and the record above — were re-pinned by
+  reading content off this branch rather than by arithmetic. Sweep numbers are in the commit note.
+- What the route does not yet have is a *deployment to call it on*: the witness needs a platform-owner session on
+  the served origin, which is an account question rather than a code one. The loopback proof of the whole chain
+  with a static client is authorized with a throwaway local account; the hosted 63-id witness follows as soon as
+  an owner can sign in there. Spent on this record: **≈ 0.35 working days**. **Line total after this record:
+  ≈ 0.6 working days.**
