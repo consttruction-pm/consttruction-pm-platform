@@ -1188,7 +1188,7 @@ why the register total reads 136 where this section said 135: line 4's row moved
 did - `line-5 verified=26`, `partial=1`, `zero-scenario=2`, keyboard 136 = 97 VERIFIED / 10 BLOCKED / 29 DOCUMENTED
 DIVERGENCE, context 193, search 52, toolbar 139 all identical before and after the merge.
 
-Main moved once more before the squash: line 3's HS-014 (`#2779`, landed as `8f4cd94db`) converted
+A fourth move followed while the legs ran: line 3's HS-014 (`#2779`, landed as `8f4cd94db`) converted
 `activity-udf-values-v26`, `external-applications-v26` and `formula-columns-v26` onto the shared boot and rewrote two of
 the instruments this branch edits, so the branch merged `8f4cd94db` as `71aa2bc9b`. Three paths conflicted, all the same
 shape - both lines appending at one place - and all three resolved by union: the row-sync allow list and the boot
@@ -1373,6 +1373,8 @@ moved main under it, so they are collected here against the tree they were last 
 | #2765 | CB-63b | `5c6cca329` | `2df0f7181` (squash) | `71021ac1c` | `3be48c4af0d3` = `2df0f7181^{tree}` = `merge-tree 71021ac1c 5c6cca329` | 8/8 |
 | #2770 | CB-63c | `44c15bd2b` | `f2e15cac3` (squash) | `fc2b69f64` | `6792344669` = `f2e15cac3^{tree}` = `merge-tree fc2b69f64 44c15bd2b` | 7/7 |
 | #2771 | CB-65b | `903ce644a` | `9d3ae3c4d` (squash) | `0aa8d2feb` | `d75bdf4cd674` = `9d3ae3c4d^{tree}` = `merge-tree 0aa8d2feb 903ce644a` | 8/8 |
+| #2775 | CB-66 / CB-66b | `0e595faf9` | `155118944` (squash) | `b4561c103` | `9d50a62402a9` = `155118944^{tree}` = `merge-tree b4561c103 0e595faf9` | 32/32 |
+| #2800 | CB-66d | `cbf5c03f2` | `fc2f40780` (squash) | `c4fc0ce3b` | `d0ff740e5155` = `fc2f40780^{tree}` = `merge-tree c4fc0ce3b cbf5c03f2` | 1/1 |
 
 CB-61's and WB-02's rows were measured on the landed history after their merges, the way WS-009's was. CB-61: squash
 `3567f156d` has the single parent `945c9f15a`, `git merge-tree --write-tree 945c9f15a 6b0a898e4` returns
@@ -1712,6 +1714,103 @@ ledgers, so no ledger could contradict another line's landed text. Checks on the
 (run 51304669680), `test (3.11)`, `(3.12)`, `(3.13)` (51304670163) and the four typechecks (51304670455). The only red
 mark on the PR remained the external `Vercel - cubi-web-preview` status context, which is line 5's standing debt and not
 a check this repository runs.
+
+### CB-66 / CB-66b landed as `155118944` at 03:29:11Z: the Replace row is on main, after nine merges and one declined move
+
+This unit's arithmetic, measured off the landed tree rather than carried from the branch: `155118944` has the single
+parent `b4561c103`, which is `origin/main` at the moment of the squash; `9d50a62402a9` is simultaneously `155118944^{tree}`, the
+`merge-tree b4561c103 0e595faf9` prediction recorded before the merge, and `0e595faf9^{tree}` - because the eighth merge put
+`merge-base(origin/main, 0e595faf9)` back at main's own tip and the ninth kept it there, the squash tree is the head tree
+rather than a reconstruction of it. All 32 paths this unit contributes are blob-identical to the gated head
+(32/32, nothing differing), and restricted to those 32 paths the two sides carry the same patch,
+`patch-id --stable` `2851b6ec4b20` on `git diff 2ac7c2a08 0e595faf9` and on `git diff b4561c103 155118944` - kept as redundancy, since a
+tree equality already implies it. 32 files changed, 1152 insertions(+), 160 deletions(-), and no landed path falls outside line 5's own roots.
+
+Main moved ten times while this unit's legs ran. Nine of them were taken as merges rather than skipped: line 3's
+HS-013 (`855ed2fdd`), line 2's ACT-004 (`2e843876b`), line 4's admin-categories witness (`78b92c16f`), line 3's
+HS-014 (`8f4cd94db`), line 3's HS-015 (`7e0af0d99`), line 1's ADM-004n with the ai-assistant stdio fix
+(`78de3204c`), line 3's HS-014b (`a42cf01de`), line 3's HS-014c (`376c31abf`) and line 3's HS-016 with the oauth route
+(`2ac7c2a08`) - merged as `7a933bcb6` for `855ed2fdd`, `c1d65e03c` for `2e843876b`, `701f6329f` for `78b92c16f`, `71aa2bc9b` for `8f4cd94db`, `be4405c5f` for `7e0af0d99`, `98e1aea9d` for `78de3204c`, `2ba29f381` for `a42cf01de`, `f3c83f823` for `376c31abf`, `d72ce214a` for `2ac7c2a08`. The tenth (`b4561c103`, #2794's operator-route witness docs) is the only move
+this unit declined to merge, and it declined it by rule rather than by preference: 2 incoming paths, none of
+them one of this unit's 32 and none of them an input to a line-5 gate, so the squash took it as its parent and
+both blobs are carried through byte-identical (`main_added_intact`). The shared register TSV is where lines 1, 3, 4 and
+this unit all append, the row-sync allow list is where lines 1 and 3 append beside this unit's harness, and line 3's
+HS-016 `register-run-claims.json` is now a third such place; each conflict went by byte-for-byte union with main's
+entry first, this unit's last, every byte identical to the side it came from. Two line-5 figures moved across the ten,
+both of them named rather than absorbed: the shared register total `136` to `137` when line 1's
+`adm004n-application-wide-prefs-v26` row joined the ledger, and the ledger leg `61 passed` to `63 passed` when line 3's
+two HS-014b tests joined `tests/test_e2e_harness_register_census.py` at the seventh merge. `line-5 verified=26`,
+`partial=1`, `zero-scenario=2`, keyboard 136 = 97 VERIFIED / 10 BLOCKED / 29 DOCUMENTED DIVERGENCE,
+context 193, search 52 and toolbar 139 are the same on the landed tree as they were before the first merge.
+
+The battery on `0e595faf9` - re-run per leg on that tree, not carried: **23 legs as wanted**, the three ledger tests
+`63 passed`, the witness gate contracts `21 passed`, line 3's HS-016 run-claim gate `5 passed`, HS-015's host-path gate
+`6 passed`, `register-run-claims.mjs --check` green on the re-captured map with its `--control` refusing all 9 planted
+falsifications. The census re-run on `155118944` itself reads `register=137 rows, line-5 verified=26 partial=1
+zero-scenario=2` and `keyboard=136 (VERIFIED 97, BLOCKED 10, DOCUMENTED DIVERGENCE 29)`, so the numbers the row
+and the register carry describe the tree they landed in. Those are the census figures on purpose: counting the words in
+the same TSV reads 97 VERIFIED / 22 BLOCKED / 30 DIVERGENCE, because `BLOCKED` and `DOCUMENTED DIVERGENCE` also
+occur inside evidence cells - which is exactly why the gate, not a grep, is what this journal books from.
+
+What landed for `ENG-KEY-K037`, read back from `155118944` rather than asserted:
+
+```
+keyboard K037   : ENG-KEY-K037 | Edit: Replace | Using Hot Keys, PDF p.43 / printed p.14 | Alt-E, R | hot key | menu "edit" (17 rows) opens on Alt+E via apps/web/src/wo
+register row    : edit-replace-v26 | VERIFIED | 8 | 0 | 8+0-8 | github-actions run 51322411837 (line5-browser-witness) | 8/8 | 8/8 | verified-ci-witness | New harness w
+census keyboard : 136 rows = 97 VERIFIED / 10 BLOCKED / 29 DOCUMENTED DIVERGENCE
+```
+
+The register row's scoring source is run `51322411837` on `e6338947e` - 8 scenarios, 8 pass, 0 fail - and the artifact it
+was rewritten from is committed beside it (`docs/workspace/evidence/edit-replace-v26-ci-51322411837/`), so the row can
+be re-derived by `scenario-register-row-sync.mjs` on any later checkout. The product half is
+`apps/web/src/workspace-replace.ts` and `global-change-contract.ts`: the find/replace pair now travels on `value`,
+where `src/construction_pm/global_change_api.py:532-534` reads it, which is the reason every Replace preview the
+shipped dialog sent used to answer 400. Of the paths that witness executed, `main.ts` is the one the merges moved -
+only as main moved it, blob-identical to main's own copy - and the harness differs from the witnessed head by one
+comment line where `2728edc21` re-pinned a `preview-e2e.mjs` cite. Line 3's HS-016 gate now resolves that run id from
+the map this unit re-captured with `register-run-claims.mjs --fetch` - a pure superset of theirs, `113` runs
+to `114` with `51322411837` the only addition, nothing removed and nothing they had measured rewritten.
+
+Checks that gated the merge, on `0e595faf9`: `repro`, `test (3.11)`, `test (3.12)`, `test (3.13)`, `typecheck (apps/client-sync)`, `typecheck (apps/desktop)`, `typecheck (apps/mobile)`, `typecheck (apps/web)`, `web` - Actions run ids `51497524217`, `51497524220`, `51497524231`, `51497524242`. The only non-Actions entries on the PR were
+the external `Vercel` contexts, reported apart and never used as a gate; this round the failing one said
+`Deployment rate limited - retry in 24 hours` on the linked Vercel account, which is line 5's standing debt and not a
+check this repository runs.
+
+What the landing does not close, stated on the landed tree: CB-51's
+`docs/qa/tools/v26-help-parity-audit/launcher-reference-project-row-cites.mjs` stays red with `red=35`, booked as its
+own re-derivation unit rather than patched piecemeal inside a witness PR. `CB-66c` (which shape the `replace_text`
+round trip carries through the definitions window) also stays open as an unmeasured round trip -
+`assignmentFromDocument` reads a stored document back as `{value: "", replacement: pair}` while
+`assignmentDocument` writes `{value: pair}`, and nothing has walked that path in a browser yet. And the icon-level
+read of the same "Displays by default?" column that CB-62b left at PARTIAL is measured, derived and waiting as
+`CB-62c`: `51` Help rows carry the column, 11 of them name a CUBI rail command whose shipped default
+disagrees - each one named, hidden by derivation rather than by a typed list - 17 agree, 23 name no
+command the parity table proposes so they cannot be joined at all, and the Move Toolbar section prints no such column,
+which is booked as a named gap rather than guessed around.
+
+### CB-66d landed as `fc2f40780` at 04:59:23Z: what #2775's squash left stale, and the rule that comes out of it
+
+`155118944` is the commit that last wrote the five `ENG-KEY-K037` cells on main, but the carry file
+`key-matrix-overrides.tsv` still named `1d7691132` - the branch commit #2775 was squashed from - in those rows' own
+provenance columns. `key-matrix-drift-provenance.mjs --verify` derives the file from history rather than from notes, so
+on a full-history checkout it refused (measured live at `4b93a2ef0`, whose carry file is the blob #2775 left): `PROVENANCE_DRIFT docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv line 21 is not what the history implies (tracked 84 lines vs derived 84): "ENG-KEY-K037\tcubi_impl\tmenu \"edit\" (17 rows) opens on Alt+E via apps/w"`. CB-66d re-emitted the file with that same tool instead of
+editing five lines by hand: 1 file changed, 5 insertions(+), 5 deletions(-), all five of them `ENG-KEY-K037` (`cubi_impl`, `method`, `precondition`, `actual`,
+`evidence`), and in each line only the provenance pair moved - `1d7691132` to `155118944` and that commit's
+date-and-subject. Nothing else is claimed to be unchanged, it is shown: the tool writes a content hash beside every
+carried cell and all 82 of them are byte-identical before and after (`sha1:c720b9c65`, `sha1:b8f11002f`,
+`sha1:e2add7207`, `sha1:6fbaf1f45`, `sha1:5db818f83` for the five rows that moved), the line count, the column layout
+and the LF blob shape are unchanged, and the landed blob `02bf5dc74` is the gated one. After: `PROVENANCE VERIFIED docs/qa/tools/v26-help-parity-audit/key-matrix-overrides.tsv - 82 carried cells across 11 commits, each named to a commit that touched the register on`.
+
+Two things are booked here rather than acted on unilaterally. **The rule:** an artefact derived from git history has to
+be re-derived *on main after a squash lands*, not only on the branch, because the squash is precisely the operation
+that changes the history the artefact was derived from - #2775's landing record does not say this, this one does.
+**The blind spot:** `ci.yml:36` checks out with `actions/checkout@v7` at its default depth of 1, and
+`test_the_provenance_tool_verifies_the_committed_carry_file` skips on a shallow repository by design because the
+provenance question needs the register's whole history. So #2797's three `test (3.11/3.12/3.13)` legs were green on the
+same tree this unit calls red: a squash-only drift of a history-derived artefact cannot be seen from Actions at all,
+only from a full-history local battery. Raising `ci.yml` to `fetch-depth: 0` would make the class of bug visible in CI,
+but it also un-skips `tests/test_register_run_claim_gate.py`, which is line 3's gate - a shared-CI behaviour change
+that belongs to a decision with the other lines, not to a docs fix, so it is recorded as an open question here.
 
 ## What reopens the line
 
