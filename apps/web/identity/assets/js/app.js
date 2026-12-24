@@ -20,6 +20,7 @@ import { renderEnterprise, renderScenario, renderReports, renderAssistantDrawer,
 import {
   MODE_LIVE, environmentDataMode, enterpriseState, loadEnterprise, onModelChange,
   scenarioState, loadScenario, createReflection, previewMerge,
+  reportsState, reportsView, loadReports, selectReportsPeriod, exportReport,
 } from "./source.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -595,8 +596,6 @@ function toastFor(code) {
     layout: [t(L, "eng.layout"), t(L, "common.demoOnly")],
     share: [t(L, "eng.share"), L === "fa" ? "در محصول واقعی پیوند اشتراک ساخته می‌شود؛ اینجا چیزی ارسال نشد." : "A share link would be created in the product; nothing was sent here."],
     export: [t(L, "common.export"), t(L, "rep.exportNote")],
-    period: [t(L, "common.period"), L === "fa" ? "دورهٔ نمایشی اکتبر ۲۰۲۶ ثابت است." : "The demo keeps the October 2026 period."],
-    template: [t(L, "rep.template"), t(L, "common.demoOnly")],
     filter: [t(L, "common.filter"), L === "fa" ? "فیلترهای پیشرفته در این نمونه خلاصه شده‌اند." : "Advanced filters are simplified in this demo."],
     attach: [t(L, "ai.attach"), L === "fa" ? "پیوست فایل متصل نیست." : "File attachments are not connected."],
     thread: [t(L, "ai.newThread"), L === "fa" ? "مدیریت گفت‌وگو نمایشی است." : "Thread management is illustrative."],
@@ -2816,6 +2815,30 @@ document.addEventListener("click", (e) => {
         }
       });
       break;
+    case "rep-refresh":
+      /* A report is re-measured, never recomputed: the read model is asked again for the
+         period that is selected, and the document repaints from whatever it answers. */
+      loadReports({ force: true });
+      break;
+    case "rep-export": {
+      /* The control is only reachable when the register states a definition, so what runs is
+         the platform's own report run and what shows is its answer, refusal included. */
+      const L = state.lang;
+      const definition = reportsView().definitions[0];
+      const catalogue = reportsView().catalogue;
+      const format = catalogue && catalogue.formats.length ? catalogue.formats[0] : null;
+      exportReport(definition ? definition.report_id || definition.id || null : null, format).then((result) => {
+        if (!result.ok) {
+          toast(t(L, "rep.definitionCard"), t(L, "rep.actionRefused", { code: result.error.code }), "warning");
+        }
+      });
+      break;
+    }
+    case "rep-print":
+      /* The browser's own sheet is the only output this screen claims: no report definition
+         answers on this register, so nothing is generated in the page. */
+      window.print();
+      break;
     case "columns": columnDialog(); break;
     case "add-activity": addActivityDialog(); break;
     case "add-wbs": wbsDialog(null, null); break;
@@ -2923,6 +2946,7 @@ document.addEventListener("click", (e) => {
       /* The frame that refused belongs to the environment on screen, so the retry
          re-reads that environment and nothing else. */
       if (state.route.name === "scenario") loadScenario({ force: true });
+      else if (state.route.name === "reports") loadReports({ force: true });
       else loadEnterprise({ force: true });
       break;
     case "open-reports": navigateTo("#/reports"); break;
@@ -2933,7 +2957,6 @@ document.addEventListener("click", (e) => {
       setTimeout(() => { const th = $("#ai-thread"); if (th) th.scrollTop = 0; }, 30);
       break;
     }
-    case "print": window.print(); break;
     case "export": toastFor("export"); break;
     case "demo-toast": toastFor(el.dataset.msg || "preference"); break;
     case "demo-dialog": {
@@ -3043,6 +3066,10 @@ document.addEventListener("change", (e) => {
     pushUndo();
     state.eng.meta[el.dataset.id] = { ...(state.eng.meta[el.dataset.id] || {}), [el.dataset.field]: el.value.trim() };
     render();
+  } else if (el.matches('[data-action="rep-period"]')) {
+    /* Choosing a period is a new measurement, not a filter: the read model states earned
+       value only at the date it is given, so the screen asks it again. */
+    selectReportsPeriod(el.value || null);
   } else if (el.matches('[data-action="ent-group"]')) {
     /* Pure re-scope: the group and its rows are what the platform already answered,
        so switching it issues no new read and no write. */
@@ -3228,6 +3255,7 @@ function ensureEnvironmentData() {
   const name = state.route.name;
   if (name === "enterprise" && enterpriseState().status === "idle") loadEnterprise();
   if (name === "scenario" && scenarioState().status === "idle") loadScenario();
+  if (name === "reports" && reportsState().status === "idle") loadReports();
 }
 
 state.route = routeFromHash();

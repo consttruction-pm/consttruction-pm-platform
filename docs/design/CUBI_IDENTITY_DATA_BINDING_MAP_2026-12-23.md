@@ -1,7 +1,9 @@
 # CUBI Identity — stage-2 API map and data contract
 
 **Document ID:** CUBI-IDENTITY-DATABIND-001
-**Status:** Measurement complete, implementation in progress (stage 2 of the visual-identity line)
+**Status:** Enterprise and Scenario bound and under review (#2786); Reports bound on the stage-3 branch
+(`feat/identity-data-binding-stage3-2026-12-24`); the CUBI AI Assistant is the one environment still reading the
+labelled sample set
 **Date:** 2026-12-23
 **Basis:** main at `0aa8d2feb0456b326cc70d23668dde0b5cfeb299` (the tree #2772 landed)
 **Scope:** Enterprise Portfolio, Scenario Studio, Reports, CUBI AI Assistant. Workbench keeps its connection. Engineering Workspace is out of scope.
@@ -36,6 +38,40 @@ is an empty object while `scenario/reflections` and `scenario/copy-baselines` ea
 writes behave very differently — the dry-run merge `POST` is a pure refusal that changes nothing, while the
 reflection `POST` really adds a project to the register. §4 items 9 and 10 carry the consequences.
 
+The Reports binding was measured the same way (`D:/Temp/s2_reports_probe{,2,3,4,5}.py` plus
+`s2_evm_probe.py`, `s2_datadate_probe.py`, `s2_currency_probe{,2,3}.py`, `s2_wbs_probe.py`,
+`s2_rollup_probe.py`, `s2_series_probe.py`, `s2_series_keys.py`, `s2_keys_probe.py`, `s2_shape_probe{,2}.py`;
+scratch, not committed). Four things came out of it that a route table cannot tell a screen:
+`workbench/context` carries no top-level `project_id` — the identity sits on the nested `project` object
+(`ai_workbench/http.py:208-224`), so a reader of `body.project_id` gets `null` and is left believing the URL;
+a project's currency has to be collected from **both** families that state one, because cost records live in
+`p6/expenses` and period actuals live in `p6/activity-period-actuals` and neither is guaranteed to be the
+populated one; the earned-value read names a rollup only by `wbs_id`, so `p6/wbs` is the sole read allowed to
+say what a rollup row is called; and the two measures take the *same* request object, because the series route
+refuses any field the snapshot does not carry. The last point is why `runReports()` builds one `request` and
+spreads it into both POSTs with only `contract_version` swapped: two literals written by hand are two ways for
+the printed table and the printed curve to disagree about the date they were measured at.
+
+The bound Reports document was then re-read the way the Enterprise one was (`D:/Temp/identity-stage3-docnums.mjs`,
+scratch): the script opens `/identity/reports?project=<row>&lang=en` for **every** register row and prints the
+painted `data-served` strings, not the resolver's internals. It shows what items 12 and 13 mean in numbers.
+`CUBI-REF-001` — the row `register[0]` hands the witness — paints four tiles served as `185839305.40385`,
+`190671249.93`, `0.9746582427716610500744935249` and `1.029966996699669966996699670`, a **49-row** rollup table
+whose first row is named `Process Units - Commissioning - Package 02` by the WBS master, a **23-row** period
+series, eleven meta rows, and two stated absences. `CUBI-REF-002` and `CUBI-REF-003` answer the same structure at
+their own values (49 / 55 rollups, 21 / 22 periods, CPI `0.9756864002225899917023162289` /
+`0.9752152639584407139915188924` — the second being the string §2 quotes, now read off the printed page). The two
+preview rows paint **no tile at all** and print the read model's own `EVM_BASELINE_ID_REQUIRED` where the figures
+would sit; `preview-nse-02` additionally answers no `data_date` on its workbench context, so its Data Date row is
+an em-dash, while `preview-rps-01` measures at the context's own `12 Oct 2026`. Both halves of item 13 therefore
+appear on one register, and the three reference rows print a stored-period date (`31 Oct 2026`) that is not the
+platform date (`22 Nov 2026`) — the two rows the witness asserts separately.
+
+Unlike the Scenario binding, nothing in the Reports read family needed a new mount: `report_api`, the
+earned-value read and period APIs, the period-actuals API and the financial-period register are all passed to
+the router in `production_runtime.py` (lines 2535-2558) as well as in the preview composition, so what this
+document prints is a deployable contract and not a preview-only one.
+
 ## 2. Real reads, measured
 
 | area | endpoint | contract_version | measured answer |
@@ -47,13 +83,14 @@ reflection `POST` really adds a project to the register. §4 items 9 and 10 carr
 | enterprise tasks | `GET /api/enterprise/tasks` | `cubi-enterprise-task-list.v1` | 200, `tasks[]` empty |
 | WBS + milestones | `GET /api/projects/{p}/p6/wbs` | `p6-wbs-master-api.v1` | 200 `wbs_nodes[]`; node = `{contract_version,kind,scope,wbs{wbs_id,parent_kind,parent_wbs_id,code,name,sequence_number,record_revision,status,percent_complete_technique,percent_complete},milestones[]}`; 145 nodes on CUBI-REF-003, **0 milestones anywhere**; the root node (`parent_kind: "project"`) exists on all five projects and answers **`percent_complete: null`, `percent_complete_technique: "activities"`** — no seeded project answers a root completion percent |
 | activities | `GET /api/projects/{p}/p6/activities` | `p6-activity-master-api.v1` | 200 `activities[]`; each row is an **envelope** `{activity,contract_version,kind,scope}` and the fields sit on `activity{activity_id,name,activity_type,status,status_code,duration_value,duration_unit,duration_type,percent_complete,percent_complete_type,wbs_id,cost_account_id,primary_resource_id,actual_start,actual_finish,expected_finish,planned_finish,remaining_duration,remaining_start,resume_date,suspend_date,original_duration,leveling_priority,short_name,record_revision}`; 180 on the reference projects, 14 / 6 on the two preview projects; **`?limit=` is ignored** (3 still returns 180) |
-| expenses | `GET /api/projects/{p}/p6/expenses` | `p6-expense-api.v1` | 200 `{contract_version,expenses[]}`; rows are envelopes `{expense,contract_version,kind,scope}` with `expense{expense_id,name,category,vendor,expense_date,currency,planned_cost,actual_cost,remaining_cost,at_completion_cost,auto_compute_actuals,activity_id,wbs_id,note,record_revision}`; served **unfiltered** (233 rows on CUBI-REF-003, **0 rows** on both preview projects) and every seeded currency is **USD** — this is the read the identity register uses for the project's currency, because guessing an activity id first returns nothing and the earned-value read then refuses |
+| expenses | `GET /api/projects/{p}/p6/expenses` | `p6-expense-api.v1` | 200 `{contract_version,expenses[]}`; rows are envelopes `{expense,contract_version,kind,scope}` with `expense{expense_id,name,category,vendor,expense_date,currency,planned_cost,actual_cost,remaining_cost,at_completion_cost,auto_compute_actuals,activity_id,wbs_id,note,record_revision}`; served **unfiltered** (233 rows on CUBI-REF-003, **0 rows** on both preview projects) and every seeded currency is **USD** — one of the two reads the identity document collects the project's currency from (the other is the period-actuals row below), because guessing an activity id first returns nothing and the earned-value read then refuses |
 | relationships | `GET /api/projects/{p}/p6/relationships` | `p6-relationship-api.v1` | 200 `relationships[]{relationship{predecessor_id,successor_id,relationship_type,lag_value,lag_unit,record_revision}}` |
+| period actuals | `GET /api/projects/{p}/p6/activity-period-actuals` | `p6-activity-period-actual-api.v1` | 200 `{contract_version, activity_period_actuals[]}`; rows are envelopes `{kind: "p6_activity_period_actual", scope, activity_period_actual{…currency…}}` (`p6_activity_period_actual_api.py:48-50`, `project_lifecycle_routes.py:9570`) — the **second** cost family, read together with `p6/expenses` so the screen learns a currency from every record that states one instead of guessing |
 | baselines | `GET /api/projects/{p}/p6/baselines` | `p6-baseline-api.v1` | 200 `baselines[]{baseline{baseline_id,name,baseline_type,source_revision,created_at,notes}}` — 1 PRIMARY on CUBI-REF-001/002/003, **none** on preview-rps-01 / preview-nse-02 |
 | EVM snapshot | `POST /api/projects/{p}/p6/earned-value` | `p6-earned-value-read-model.v1` | request `{contract_version,baseline_id,etc_method,data_date,currency}` → 200 envelope `{scope,baseline_id,data_date,currency,kind,contract_version,calculation_mode,pv_method,activities[],cost_adjustments[],wbs_rollups[],earned_value{}}`. **The canonical snapshot is served under `earned_value`, not at the top level and not under `canonical_snapshot`**: `planned_value, earned_value, actual_cost, cost_variance, schedule_variance, cost_performance_index, schedule_performance_index, etc_method, budget_at_completion, estimate_to_complete, estimate_at_completion, variance_at_completion, performance_factor` — every value a decimal string or null (`0.9752152639584407139915188924` on CUBI-REF-003). `wbs_rollups[]` = `{wbs_id,activity_count,planned_value,earned_value,actual_cost,budget_at_completion,currency}` with no parent link and no percent |
-| EVM series | `POST /api/projects/{p}/p6/earned-value/periods` | `p6-earned-value-period-series.v1` | request = the snapshot request's own fields with `contract_version` swapped, **and nothing else**: an extra key is `400 EVM_REQUEST_UNKNOWN_FIELD` (`retryable: false`). 200 `{scope,baseline_id,data_date,currency,kind,contract_version,periods[22],totals,limitations[],period_earned_value_available,unassigned_period_actuals[]}`; period row = `{period_id,name,start_date,end_date,status,planned_value,period_planned_value,period_actual_cost,cumulative_actual_cost,actual_activity_count,pv_method}` where `planned_value` and `cumulative_actual_cost` are the cumulative series the S-curve plots; `limitations` = `EARNED_VALUE_IS_CURRENT_PROGRESS_SNAPSHOT`, `PERIOD_ACTUAL_COST_EXCLUDES_EXPENSES`, `PLANNED_VALUE_IS_TIME_PHASED_AT_PERIOD_END`; `period_earned_value_available: false` |
+| EVM series | `POST /api/projects/{p}/p6/earned-value/periods` | `p6-earned-value-period-series.v1` | request = the snapshot request's own fields with `contract_version` swapped, **and nothing else**: an extra key is `400 EVM_REQUEST_UNKNOWN_FIELD` (`retryable: false`). 200 `{scope,baseline_id,data_date,currency,kind,contract_version,periods[22 on CUBI-REF-003 — one row per stored period, so 23 on CUBI-REF-001 and 21 on CUBI-REF-002],totals,limitations[],period_earned_value_available,unassigned_period_actuals[]}`; period row = `{period_id,name,start_date,end_date,status,planned_value,period_planned_value,period_actual_cost,cumulative_actual_cost,actual_activity_count,pv_method}` where `planned_value` and `cumulative_actual_cost` are the cumulative series the S-curve plots; `limitations` = `EARNED_VALUE_IS_CURRENT_PROGRESS_SNAPSHOT`, `PERIOD_ACTUAL_COST_EXCLUDES_EXPENSES`, `PLANNED_VALUE_IS_TIME_PHASED_AT_PERIOD_END`; `period_earned_value_available: false` |
 | cash flow | `GET /api/projects/{p}/cost/cash-flow?from_date&to_date&currency` | `p6-cash-flow-read-model.v1` | 200 `{query, periods[], rows[], planned_total, actual_total, expense_count, unattributed_planned, …}` — real zeros/empties on the seed window |
-| financial periods | `GET /api/projects/{p}/p6/financial-periods` | `p6-financial-period-api.v1` | 200 `financial_periods[22]` |
+| financial periods | `GET /api/projects/{p}/p6/financial-periods` | `p6-financial-period-api.v1` | 200 `financial_periods[]`; the register answers **23 rows on CUBI-REF-001, 21 on CUBI-REF-002, 22 on CUBI-REF-003 and 0 on both preview projects**, of which 22 / 20 / 21 are `status: "CLOSED"` — and on all three reference rows the newest CLOSED `end_date` is **`2026-10-31`** while `workbench/context` states **`data_date: 2026-11-22`**. The two dates differ on every seeded reference project, which is why the document prints them as two labelled rows rather than one |
 | reports | `GET /api/projects/{p}/reports/catalogue`, `GET …/reports`, `…/reports/groups` | `p6-report-api.v1` | 200; `catalogue` = 3 subjects with typed `fields[{key,label,data_type}]`, `export_formats[3]`, `export_locales[2]`, `schedule_cadences[3]`; **`reports[]` and `groups[]` are empty** |
 | scenario | `GET /api/scenario/source-links?projects=` | `cubi-scenario-source-links.v1` | 200 `{requested, unlinked[], orphaned[], links{}}` |
 | scenario | `GET /api/projects/{p}/scenario/reflections` | `scenario-service.v1` | 200 `{source{tenant_id,project_id,name,revision,settings_revision,status}, reflections[]}` — list empty |
@@ -95,7 +132,23 @@ reflection `POST` really adds a project to the register. §4 items 9 and 10 carr
   for it.
 * Writes carry a real CSRF contract: `identity_session.py:50-51` defines cookie `cubi_csrf` plus header
   `X-CSRF-Token`, and `csrf_cookie_header()` deliberately omits `HttpOnly` so the browser resolver can read
-  the cookie and echo it. `source.js` sends that header on both scenario POSTs.
+  the cookie and echo it. `source.js` sends that header on every non-GET it makes — both scenario writes and
+  both earned-value measures — because `send()` adds it by method rather than by caller.
+* The Reports environment is the only bound screen that *measures* rather than lists, and its two measures are
+  the platform's own POSTs: `/p6/earned-value` and `/p6/earned-value/periods`. Everything else the printed
+  document shows is a GET. The witness therefore fails the leg on any PUT, PATCH or DELETE it counts, and on a
+  POST body that carries a field the snapshot contract does not take.
+* The three bound legs are witnessed together in **one** Chrome profile against **one** served runtime, in
+  product order, and the Reports leg reuses the planner session the Enterprise leg opened instead of signing in
+  again — a bound environment that needed its own sign-in would not be the same product. On the stage-3 pass the
+  legs took 76 s, 29 s and 59 s and all three recorded their checks green, which is also the run that proves the
+  unbound assistant still states the sample set in that same build.
+* `GET …/reports` answers `reports: []`, so an export has no definition to run. `exportReport()` refuses with
+  its own `NO_REPORT_DEFINITION` before it touches the network, and the witness proves that by clicking the
+  closed control and counting zero calls — not by reading the `disabled` attribute.
+* `workbench/context` answers the project identity inside a nested `project` object (`ai_workbench/http.py:208-224`);
+  it has no top-level `project_id`. Both the resolver and the witness read the nested shape, because a reader
+  of `body.project_id` gets `null` and would then believe whatever the URL claimed instead of the server.
 
 ## 4. Gaps registered instead of faked
 
@@ -135,6 +188,24 @@ reflection `POST` really adds a project to the register. §4 items 9 and 10 carr
     register project. The stage-2 browser leg clicks only the non-mutating dry-run refusal; a create leg needs
     its own disposable database, which is a decision about witness infrastructure rather than about this
     screen.
+11. **The export half of Reports cannot be witnessed on this register, and closing it is not the same claim as
+    running it.** `GET …/reports` answers `reports: []`, so there is no definition to run and the screen prints
+    the definitions read's own refusal (`NO_REPORT_DEFINITION`, or that read's server code if the read itself
+    was blocked) without touching the network. The run path the resolver implements —
+    `POST …/reports/{id}/run` with `{format}` — therefore stays unwitnessed end to end: witnessing it needs a
+    definition, which is a write carrying `expected_revision` and an `Idempotency-Key` (§3), i.e. the same
+    disposable-database decision as item 10. What *is* witnessed is the closed state, proven by counting zero
+    requests after a click rather than by reading the `disabled` attribute.
+12. **What the Reports document can print depends on the register row it was opened with.** The two preview
+    projects answer no `p6/baselines` row and no cost record, so both measures are refused for want of inputs
+    and every figure is a stated absence; the reference projects answer both. The leg therefore takes
+    `register[0]` — the row the same session's register lists — and compares the painted document to that row's
+    own answers, instead of assuming a project it already knows measures.
+13. **The period control is only witnessable where periods are stored.** `p6/financial-periods` answers 23 / 21 /
+    22 rows on the three reference projects and **none** on the two preview rows (§2); on a register row with no
+    stored periods the select is disabled and the document measures at the platform's own `data_date` instead.
+    The leg asserts whichever of the two the register actually gives, so a green run never depends on a period the
+    server did not answer.
 
 ## 5. The data contract the screens bind to
 
@@ -146,13 +217,14 @@ labelled sample set, and `identity/assets/js/source.js` owns the choice for a lo
 * `portfolioView()` returns **one** source for the whole load — either the sample module or a live model —
   never a merge of the two. A bound environment that has not answered yet returns a *pending* shape with no
   rows, no KPIs and no series, so an in-flight or refused read cannot show authored demo rows for a moment.
-* The mode is stated **per environment**, not per document, because stage 2 lands one environment at a time:
+* The mode is stated **per environment**, not per document, because the stage binds one environment at a time:
   `BOUND_ENVIRONMENTS` in `source.js` and `IDENTITY_LIVE_ENVIRONMENTS` in
   `apps/web/src/identity-environments.ts` are the same list, and `environmentDataMode(env)` answers from it.
-  Scenario, Reports and the assistant therefore keep `identity-sample-set` while Enterprise answers
-  `live-cubi`; the Workbench card badge follows the same list. As of the Scenario leg the list is
-  `["enterprise", "scenario"]`, and the served witness asserts that an *unbound* environment (Reports) still
-  states the sample set in the same build and session.
+  The list grew `["enterprise"]` → `["enterprise", "scenario"]` → `["enterprise", "scenario", "reports"]`, and
+  the Workbench card badge follows it, so the only environment still answering `identity-sample-set` in this
+  build is the CUBI AI Assistant. The served witness carries both halves of that rule: the Reports leg must
+  state a live read, and the Enterprise leg fails if the unbound assistant stops naming the sample set in the
+  same build and the same session.
 * Each bound screen gets four real states per section from that model — `groups`, `kpi`, `table`, `curve`,
   `heatmap`, `risks`, `attention` — as `loading`, `ready`, `empty`, or `blocked` with the
   literal server `code` (`EVM_CURRENCY_REQUIRED`, `EVM_ACTUAL_CURRENCY_MISMATCH:*`,
@@ -169,7 +241,9 @@ labelled sample set, and `identity/assets/js/source.js` owns the choice for a lo
   workspace reads at bootstrap — and never writes a product storage key.
 * Field mapping is explicit in the module (`mapRegisterRow`, `snapshotNumbers`, `periodPoint`), so a UI change
   cannot silently read a field the server never sent. Both required earned-value inputs are read, not assumed:
-  the Data Date from `workbench/context`, the currency from the project's own `p6/expenses` rows.
+  the measure date comes from the project's own stored periods, falling back to `workbench/context`'s
+  `data_date` when a row stores none (§4 item 13), and the currency is collected from every cost record that
+  states one — `p6/expenses` together with `p6/activity-period-actuals`, not the expenses read alone.
 * The S-curve plots only the two cumulative fields the series answers — `planned_value` and
   `cumulative_actual_cost` — normalised by the combined `budget_at_completion`, which keeps it inside the
   server's own stated limitations (`PERIOD_ACTUAL_COST_EXCLUDES_EXPENSES` in particular). It never draws a
@@ -199,15 +273,56 @@ instead of matching on translated headings:
   the screen renders the refusal with the server's code. A real merge is deliberately not wired — it changes
   the source project, which is the owner's decision.
 
+The reports screen binds to `REPORT_SECTION_KEYS = [meta, evm, series, rollups, milestones, catalogue,
+definitions]` — one `data-rep-section` block per key, which is also what the phone-width leg counts — plus
+two `data-rep-figure` charts (`curve`, `cost`) and four toolbar controls (`rep-period`, `rep-refresh`,
+`rep-export`, `rep-print`):
+
+* `loadReports()` reads the session, the workbench context, `p6/baselines`, `p6/financial-periods`, `p6/wbs`,
+  `reports/catalogue`, `reports` and both cost families in parallel. A refused `workbench/context` blocks the
+  whole environment rather than degrading the header, because that read is the only thing that names the
+  project, its revision and the platform's own reporting date.
+* One request shape — `contract_version`, `baseline_id`, `etc_method: "PF_CPI"`, `data_date`, `currency` — is
+  sent to `/p6/earned-value` and, with only the contract swapped, to `/p6/earned-value/periods`. The series
+  route answers `EVM_REQUEST_UNKNOWN_FIELD` for any extra key, so sharing one object is also the only way the
+  two halves of the document are guaranteed to be measured at the same date and baseline.
+* The two real dates are kept apart and labelled. The document's Data Date is the stored period it measures
+  at, or the platform's `data_date` where the register holds no stored period (§4 item 13); a separate
+  `rep.platformDataDate` row prints what `workbench/context` stated. They are equal only when the newest
+  CLOSED period happens to end on it, and the witness asserts the two rows independently.
+* The currency is read, not assumed: `readCostCurrencies()` collects the distinct codes from `p6/expenses` and
+  `p6/activity-period-actuals` together. One value is sent; several are a real conflict, in which case the
+  screen sends none and prints the read model's own refusal instead of choosing a currency in the browser.
+* Nothing formatted is a claim. Each KPI tile carries the served string in `data-served` and each table cell
+  carries it in its `title`, so the witness compares the server's exact decimal text — `0.9752152639584407139915188924`
+  — while the visible cell keeps the rounded display. A leg cannot round its way to a number that merely
+  agrees.
+* A rollup is named only where `p6/wbs` names it: `wbs_rollups[]` answers `wbs_id` and money with no label and
+  no parent link, so the table prints the WBS master's `name` for ids the master states and nothing else. The
+  root completion percent stays blank for the reason item 8 gives.
+* The curve plots the series' own cumulative columns on the read model's `budget_at_completion` axis and draws
+  no earned-value line, because the series answers `period_earned_value_available: false`; the cost figure
+  plots the rollups the master names. Both carry the series' `limitations[]` in the footnotes verbatim.
+* The milestone table and the definition list are stated empty from the reads that answered them, and the
+  export control is closed: `GET …/reports` answers `reports: []`, so `exportReport()` refuses with
+  `NO_REPORT_DEFINITION` and issues no request. The witness proves the closed state by counting calls, not by
+  reading styling.
+* Choosing a period re-measures (`selectReportsPeriod`) rather than interpolating a period out of the figures
+  already held, and the document is read-only throughout: the leg fails if any PUT, PATCH or DELETE is seen.
+
 ## 6. Isolation guardrails held by this stage
 
 Only identity-owned files are edited (`apps/web/identity/**`, `apps/web/src/identity-*.ts`,
-`apps/web/identity-bridge.test.mjs`) plus the existing served witness `apps/web/e2e/preview-e2e.mjs` and
-identity-owned tests. No file owned by the four open line PRs (#2776, #2775, #2773, #2769) is touched:
+`apps/web/identity-bridge.test.mjs`, `apps/web/identity-source.test.mjs`) plus the existing served witness
+`apps/web/e2e/preview-e2e.mjs`, this map, and the one identity tests module
+`tests/test_identity_environment_routing.py`. No file owned by the four open line PRs (#2776, #2775, #2773,
+#2769) is touched:
 notably `src/construction_pm/administration_api.py`, `administration_application.py`,
 `tests/test_e2e_harness_register_census.py`, `tests/test_witness_ci_boot_contract.py`,
 `apps/web/e2e/harness-selectors.test.mjs`, `docs/qa/tools/v26-help-parity-audit/*`. No new harness file is
-added under `apps/web/e2e/` because the register census belongs to another line. `apps/web/app.html`,
+added under `apps/web/e2e/` because the register census belongs to another line; the Reports leg is a function
+appended to the harness that already exists (`runIdentityReportsJourney`, called from the same identity Chrome
+profile as the Enterprise and Scenario legs and exported beside them). `apps/web/app.html`,
 `apps/web/styles.css`, `apps/web/public/styles.css`, `apps/web/src/main.ts` stay byte-identical, and the
 identity family keeps loading no bundle: `type="module"` plain JS only, which
 `tests/test_identity_environment_routing.py::test_mounted_identity_files_match_the_reviewed_design_deliverable`

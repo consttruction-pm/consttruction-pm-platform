@@ -30,7 +30,12 @@ function answer(status, payload) {
  * earned-value read is refused — the three cases a real register contains. */
 function scriptedRoutes({ evmStatus = 200, registerStatus = 200, selectionStatus = 200 } = {}) {
   return {
-    "/api/session": () => answer(200, { session: { user_id: "preview-planner", roles: ["planner"] } }),
+    /* Measured: `GET /api/session` answers the session flat, not wrapped —
+       construction_pm/http/project_lifecycle_routes.py:1988. A wrapped fixture here once
+       let the resolver read an actor that the platform never named in that shape. */
+    "/api/session": () => answer(200, {
+      user_id: "preview-planner", tenant_id: "preview", roles: ["planner"], expires_at: "2026-12-24T09:00:00Z",
+    }),
     "/api/projects": () => answer(registerStatus, registerStatus === 200
       ? { projects: [
         { project_id: "CUBI-REF-003", name: "Advanced Materials Manufacturing Facility", status: "active", business_domain: "Industrial" },
@@ -197,9 +202,147 @@ function scenarioRoutes(projectId, { side = "source", menuStatus = 200 } = {}) {
   };
 }
 
-let routes = {};
+/* Measured Reports surface (docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md
+ * section 2, stage 2). Every shape below is what the served preview answered for
+ * CUBI-REF-001: decimal strings in the read model, wrapped period and expense records, a
+ * catalogue that states formats and subjects, and a report register that answers no
+ * definitions. The two earned-value routes branch on the request body the way the platform
+ * does, so a request that omits a required member is refused here as it is there. */
+function reportsRoutes(projectId, {
+  contextStatus = 200,
+  periodCount = 3,
+  rollupCount = 2,
+  milestoneEntries = false,
+  secondCurrency = null,
+} = {}) {
+  const base = `/api/projects/${projectId}`;
+  const storedPeriods = [
+    { period_id: "P-2026-10", name: "October 2026", start_date: "2026-10-01", end_date: "2026-10-31", status: "CLOSED" },
+    { period_id: "P-2026-09", name: "September 2026", start_date: "2026-09-01", end_date: "2026-09-30", status: "CLOSED" },
+    { period_id: "P-2026-11", name: "November 2026", start_date: "2026-11-01", end_date: "2026-11-30", status: "OPEN" },
+  ];
+  const periods = storedPeriods.slice(0, periodCount);
+  const rollups = [
+    { wbs_id: "WBS-ROOT", activity_count: 14, planned_value: "1000000.00", earned_value: "620000.00", actual_cost: "650000.00", budget_at_completion: "1200000.00", currency: "USD" },
+    { wbs_id: "WBS-UNLISTED", activity_count: 3, planned_value: "40000.00", earned_value: "0.00", actual_cost: "1500.00", budget_at_completion: "80000.00", currency: "USD" },
+  ].slice(0, rollupCount);
+  const wbsNodes = [
+    { kind: "p6_wbs_master", wbs: { wbs_id: "WBS-ROOT", code: "0", name: "Northwind Rail", status: "notstarted", percent_complete: "62.5", percent_complete_technique: "Physical", parent_kind: "project" }, ...(milestoneEntries ? { milestones: [{ milestone: { milestone_id: "MS-1", name: "Substantial completion", wbs_id: "WBS-ROOT", status: "predicted", forecast_end_date: "2027-06-30", baseline_end_date: "2027-06-25" } }] } : {}) },
+    { kind: "p6_wbs_master", wbs: { wbs_id: "WBS-01", code: "1", name: "Civil works", status: "inprogress", parent_wbs_id: "WBS-ROOT" } },
+  ];
+  const snapshot = {
+    planned_value: "146568981.36",
+    earned_value: "620000.00",
+    actual_cost: "650000.00",
+    cost_variance: "-30000.00",
+    schedule_variance: "-380000.00",
+    cost_performance_index: "0.9538",
+    schedule_performance_index: "0.62",
+    etc_method: "PF_CPI",
+    budget_at_completion: "1200000.00",
+    estimate_to_complete: "638145.00",
+    estimate_at_completion: "1258145.00",
+    variance_at_completion: "-58145.00",
+    performance_factor: "1.0307",
+  };
+  const readModel = (body) => {
+    if (body.unknown_field !== undefined) return answer(400, { code: "EVM_REQUEST_UNKNOWN_FIELD", retryable: false });
+    if (!body.currency) return answer(400, { code: "EVM_CURRENCY_REQUIRED", retryable: false });
+    if (!body.data_date) return answer(400, { code: "EVM_DATA_DATE_INVALID", retryable: false });
+    if (body.currency !== "USD") return answer(400, { code: "EVM_ACTUAL_CURRENCY_MISMATCH:ACT-220", retryable: false });
+    return answer(200, {
+      contract_version: "p6-earned-value-read-model.v1",
+      kind: "p6_earned_value_read_model",
+      currency: "USD",
+      data_date: body.data_date,
+      baseline_id: body.baseline_id || null,
+      pv_method: "BLOCKED",
+      calculation_mode: "STANDARD",
+      scope: { tenant_id: "preview", project_id: projectId, project_revision: 7 },
+      earned_value: snapshot,
+      activities: [],
+      wbs_rollups: rollups,
+      cost_adjustments: [],
+    });
+  };
+  const periodSeries = (body) => {
+    if (!body.currency) return answer(400, { code: "EVM_CURRENCY_REQUIRED", retryable: false });
+    return answer(200, {
+      contract_version: "p6-earned-value-period-series.v1",
+      kind: "p6_earned_value_period_series",
+      currency: "USD",
+      data_date: body.data_date,
+      baseline_id: body.baseline_id || null,
+      period_earned_value_available: false,
+      periods: periods.filter((p) => p.status === "CLOSED").map((p, i) => ({
+        period_id: p.period_id, name: p.name, start_date: p.start_date, end_date: p.end_date, status: p.status,
+        planned_value: String(200000 * (i + 1)) + ".00",
+        period_planned_value: "200000.00",
+        period_actual_cost: String(180000 + 40000 * i) + ".00",
+        cumulative_actual_cost: String(180000 + (40000 + 1000) * i) + ".00",
+        actual_activity_count: 6 + i,
+        pv_method: "BLOCKED",
+      })),
+      unassigned_period_actuals: [{ period_id: "P-BEFORE", period_actual_cost: "900.00", activity_count: 2 }],
+      current_earned_value: snapshot,
+      totals: {
+        stored_period_actual_cost: "361000.00",
+        unassigned_period_actual_cost: "900.00",
+        planned_value: "146568981.36",
+        earned_value: "620000.00",
+        actual_cost: "650000.00",
+        budget_at_completion: "1200000.00",
+      },
+      limitations: [
+        "EARNED_VALUE_IS_CURRENT_SNAPSHOT",
+        "PERIOD_ACTUALS_EXCLUDE_EXPENSES",
+        "PLANNED_VALUE_IS_PERIOD_END",
+        "PERIOD_ACTUALS_EXCLUDE_UNASSIGNED",
+      ],
+    });
+  };
+  return {
+    [`${base}/workbench/context`]: () => answer(contextStatus, contextStatus === 200
+      ? { contract_version: "workbench-context.v1", data_date: "2026-11-22", project: { project_id: projectId, name: "Advanced Materials Manufacturing Facility", status: "active", revision: 7, date_system: "gregorian" } }
+      : { code: "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED" }),
+    [`${base}/p6/wbs`]: () => answer(200, { contract_version: "p6-wbs-master-api.v1", wbs_nodes: wbsNodes }),
+    [`${base}/p6/financial-periods`]: () => answer(200, {
+      contract_version: "p6-financial-period-api.v1",
+      financial_periods: periods.map((period) => ({ kind: "p6_financial_period", financial_period: period })),
+    }),
+    [`${base}/p6/expenses`]: () => answer(200, {
+      kind: "p6_expense",
+      expenses: [{ expense: { expense_id: "E1", currency: "USD", remaining_cost: "0.00" } }],
+    }),
+    [`${base}/p6/activity-period-actuals`]: () => answer(200, {
+      kind: "p6_activity_period_actual",
+      activity_period_actuals: [
+        { activity_period_actual: { activity_id: "ACT-220", period_id: "P-2026-10", currency: "USD", actual_cost: "180000.00" } },
+        ...(secondCurrency ? [{ activity_period_actual: { activity_id: "ACT-230", period_id: "P-2026-10", currency: secondCurrency, actual_cost: "4000.00" } }] : []),
+      ],
+    }),
+    [`${base}/p6/earned-value:POST`]: (init) => readModel(JSON.parse(init.body || "{}")),
+    [`${base}/p6/earned-value/periods:POST`]: (init) => periodSeries(JSON.parse(init.body || "{}")),
+    [`${base}/reports/catalogue`]: () => answer(200, {
+      contract_version: "p6-report-api.v1",
+      kind: "p6_report_catalogue",
+      export_formats: ["csv", "xlsx", "pdf"],
+      export_locales: ["en", "fa"],
+      schedule_cadences: ["daily", "weekly", "monthly"],
+      parameters: [{ subject: "activities", parameters: [{ key: "data_date", required: true }] }],
+      subjects: [
+        { subject: "activities", label: "Activities", fields: [{ key: "activity_id", label: "Activity ID", data_type: "string" }, { key: "baseline_finish_date", label: "Baseline Finish", data_type: "date" }] },
+        { subject: "resources", label: "Resources", fields: [{ key: "resource_name", label: "Resource Name", data_type: "string" }] },
+        { subject: "risks", label: "Risks", fields: [] },
+      ],
+    }),
+    // Measured: the register answers the catalogue and no definitions at all.
+    [`${base}/reports`]: () => answer(200, { contract_version: "p6-report-api.v1", kind: "p6_report_list", reports: [] }),
+    [`${base}/reports/RPT-1/run:POST`]: () => answer(409, { code: "REPORT_DEFINITION_NOT_FOUND", retryable: false }),
+  };
+}
 
-globalThis.window = {
+let routes = {};globalThis.window = {
   __CUBI_IDENTITY__: CONTEXT,
   dispatchEvent() { return true; },
   addEventListener() {},
@@ -222,15 +365,20 @@ globalThis.fetch = async (url, init = {}) => {
 
 async function loadResolver(name, options = {}) {
   CALLS.length = 0;
-  routes = { ...scriptedRoutes(options), ...(options.scenario ? scenarioRoutes(options.projectId || "CUBI-REF-003", options.scenario) : {}) };
+  const projectId = options.projectId || "CUBI-REF-003";
+  routes = {
+    ...scriptedRoutes(options),
+    ...(options.scenario ? scenarioRoutes(projectId, options.scenario) : {}),
+    ...(options.reports ? reportsRoutes(projectId, options.reports) : {}),
+  };
   const mod = await import(`${SOURCE}?case=${name}`);
   return mod;
 }
 
 test("unbound environments stay on the labelled sample mode", async () => {
   const mod = await loadResolver("sample", {});
-  assert.deepEqual(mod.BOUND_ENVIRONMENTS, ["enterprise", "scenario"], "stage 2 binds one environment at a time");
-  for (const id of ["workbench", "reports", "assistant"]) {
+  assert.deepEqual(mod.BOUND_ENVIRONMENTS, ["enterprise", "scenario", "reports"], "stage 2 binds one environment at a time");
+  for (const id of ["workbench", "assistant"]) {
     assert.equal(mod.isEnvironmentBound(id), false, `${id} is not bound yet`);
     assert.equal(mod.environmentDataMode(id), mod.MODE_SAMPLE, `${id} still shows the sample set`);
   }
@@ -471,6 +619,9 @@ test("a reflection carries the server's link, merge gate and identity on both si
   assert.equal(view.merge.source.checkoutState, "in");
   assert.equal(view.merge.source.checkedOutBy, "preview-planner");
   assert.equal(view.scenario.createdBy, "preview-admin");
+  /* Measured: /api/session answers the session flat, so the actor the screen signs the
+     page with is read from that body rather than from a nested shape that never occurs. */
+  assert.deepEqual(view.actor, { userId: "preview-planner", roles: ["planner"], tenantId: "preview" });
   assert.equal(view.scenario.mergedAt, null);
   assert.equal(view.reflection.status, "what_if");
   assert.equal(view.reflection.revision, 0);
@@ -536,4 +687,196 @@ test("writes report the platform's answer instead of a simulated success", async
     false,
     "a real merge is never attempted from this screen",
   );
+});
+
+/* ============================== reports binding ============================== */
+
+const REPORT_READS = [
+  "/api/session",
+  "/api/projects/CUBI-REF-003/workbench/context",
+  "/api/projects/CUBI-REF-003/p6/baselines",
+  "/api/projects/CUBI-REF-003/p6/financial-periods",
+  "/api/projects/CUBI-REF-003/p6/wbs",
+  "/api/projects/CUBI-REF-003/reports/catalogue",
+  "/api/projects/CUBI-REF-003/reports",
+  "/api/projects/CUBI-REF-003/p6/expenses",
+  "/api/projects/CUBI-REF-003/p6/activity-period-actuals",
+  "/api/projects/CUBI-REF-003/p6/earned-value",
+  "/api/projects/CUBI-REF-003/p6/earned-value/periods",
+];
+
+let reportCase = 0;
+async function loadReportView(options = {}) {
+  /* One module instance per scenario: the resolver keeps a single load per document, and a
+     Reports case must not inherit the load another case already made. */
+  const mod = await loadResolver(`reports-${(reportCase += 1)}`, { reports: options.reports || {} });
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const state = await mod.loadReports();
+  return { mod, state, view: state.view };
+}
+
+test("the reports document reads only the register and the two measures", async () => {
+  const { mod, state, view } = await loadReportView();
+  assert.equal(state.status, "ready");
+  assert.equal(view.synthetic, false, "a bound reports view is never the sample set");
+
+  /* The allowlist is exact: a bound screen may not spend a read the document does not print,
+     and the only two measurements are the snapshot and its period series. */
+  assert.deepEqual([...new Set(CALLS.map((c) => c.path))].sort(), [...REPORT_READS].sort());
+  assert.deepEqual(
+    CALLS.filter((c) => c.method === "POST").map((c) => c.path),
+    [
+      "/api/projects/CUBI-REF-003/p6/earned-value",
+      "/api/projects/CUBI-REF-003/p6/earned-value/periods",
+    ],
+    "both measures are read-model posts, never a write",
+  );
+
+  /* Two dates that really differ on this register are kept apart rather than merged. */
+  assert.equal(view.platformDataDate, "2026-11-22", "the workbench states its own reporting date");
+  assert.equal(view.dataDate, "2026-10-31", "the document is stated for the latest CLOSED period");
+  assert.equal(view.dataDateSource, "financial-period");
+  assert.equal(view.selectedPeriodId, "P-2026-10");
+  assert.equal(view.currency, "USD", "the currency is the one the cost rows state");
+
+  const [snapshotPost, seriesPost] = CALLS.filter((c) => c.method === "POST");
+  assert.deepEqual(snapshotPost.body, {
+    contract_version: "p6-earned-value-read-model.v1",
+    baseline_id: "CUBI-REF-003-BL-001",
+    etc_method: "PF_CPI",
+    data_date: "2026-10-31",
+    currency: "USD",
+  }, "one request shape is sent to both measurements");
+  assert.deepEqual(seriesPost.body, {
+    ...snapshotPost.body,
+    contract_version: "p6-earned-value-period-series.v1",
+  }, "the period series is measured at the same date, baseline and currency");
+
+  /* The identity the document signs with is the session's own answer. */
+  assert.deepEqual(view.actor, { userId: "preview-planner", roles: ["planner"], tenantId: "preview" });
+  assert.equal(view.projectRevision, 7);
+  assert.equal(view.scopeRevision, 7);
+  assert.equal(view.periodEarnedAvailable, false);
+  assert.deepEqual(view.limitationCodes, [
+    "EARNED_VALUE_IS_CURRENT_SNAPSHOT",
+    "PERIOD_ACTUALS_EXCLUDE_EXPENSES",
+    "PLANNED_VALUE_IS_PERIOD_END",
+    "PERIOD_ACTUALS_EXCLUDE_UNASSIGNED",
+  ]);
+  assert.deepEqual(view.definitions, [], "the register answers no definitions, so none are shown");
+  assert.equal(state.sections.definitions.state, "empty");
+  assert.equal(state.sections.milestones.state, "empty", "the WBS master states no milestone entries");
+  assert.equal(view.snapshot.budgetAtCompletion, "1200000.00");
+  assert.equal(CONTEXT.environmentDataMode, mod.MODE_LIVE);
+  assert.equal(CONTEXT.dataDate, "2026-10-31", "the printed line carries the date the document is stated for");
+});
+
+test("server decimals reach the document as the strings that were served", async () => {
+  const { view } = await loadReportView();
+  /* Rounding is a display concern; the view keeps the served text so the screen cannot
+     repaint a different answer than the platform gave. */
+  assert.equal(view.snapshot.earnedValue, "620000.00");
+  assert.equal(view.snapshot.costVariance, "-30000.00");
+  assert.equal(view.snapshot.cpi, "0.9538");
+  assert.equal(view.snapshot.etcMethod, "PF_CPI");
+  assert.equal(view.series[0].cumulativePlanned, "200000.00");
+  assert.equal(view.seriesTotals.storedPeriodActual, "361000.00");
+  assert.equal(typeof view.series[0].activityCount, "number", "a count is a count, not a decimal string");
+  assert.equal(view.rollups[0].actualCost, "650000.00");
+});
+
+test("rollup rows are named by the WBS master, and unnamed ones stay identifiers", async () => {
+  const { mod, view } = await loadReportView();
+  await mod.loadReports();
+  assert.equal(view.rollups[0].wbsId, "WBS-ROOT");
+  assert.equal(view.rollups[0].code, "0", "the code comes from the master read, not from the rollup");
+  assert.equal(view.rollups[0].name, "Northwind Rail");
+  assert.equal(view.rollups[1].code, null, "a rollup the master does not state is not given a label");
+  assert.equal(view.rollupNames, 1);
+  assert.equal(view.milestoneCount, 0);
+});
+
+test("a register that states two currencies sends neither and keeps the refusal", async () => {
+  const { state, view } = await loadReportView({ reports: { secondCurrency: "EUR" } });
+  assert.deepEqual(view.currencies, ["EUR", "USD"]);
+  const post = CALLS.find((c) => c.path.endsWith("/p6/earned-value"));
+  assert.equal(post.body.currency, undefined, "no currency is chosen in the browser");
+  assert.equal(state.sections.evm.state, "blocked");
+  assert.equal(state.sections.evm.code, "EVM_CURRENCY_REQUIRED");
+  assert.equal(state.sections.evm.retryable, false);
+  assert.equal(view.currency, null, "a refused read leaves the currency unstated");
+  assert.equal(view.snapshot, null, "the refusal is not painted over with a zero");
+});
+
+test("choosing a reporting period re-measures the document", async () => {
+  const { mod } = await loadReportView();
+  CALLS.length = 0;
+  const state = await mod.selectReportsPeriod("P-2026-11");
+  const view = state.view;
+  assert.equal(view.selectedPeriodId, "P-2026-11", "an OPEN period is still a stored row the platform named");
+  assert.equal(view.dataDate, "2026-11-30");
+  const posts = CALLS.filter((c) => c.method === "POST");
+  assert.equal(posts.length, 2, "both measures are taken again at the chosen date");
+  assert.deepEqual([...new Set(posts.map((c) => c.body.data_date))], ["2026-11-30"]);
+});
+
+test("with no stored period the platform's own date is used, never an invented one", async () => {
+  const { state, view } = await loadReportView({ reports: { periodCount: 0 } });
+  assert.equal(view.dataDate, "2026-11-22");
+  assert.equal(view.dataDateSource, "workbench-context");
+  assert.equal(view.selectedPeriod, null);
+  assert.equal(state.sections.series.state, "empty");
+  assert.equal(state.sections.series.code, null);
+});
+
+test("an empty definition register closes the export without a request", async () => {
+  const { mod, state } = await loadReportView();
+  assert.equal(state.sections.definitions.state, "empty");
+  CALLS.length = 0;
+  const result = await mod.exportReport(null, null);
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "NO_REPORT_DEFINITION");
+  assert.equal(mod.reportsAction().code, "NO_REPORT_DEFINITION");
+  assert.deepEqual(CALLS, [], "a closed control issues no read");
+});
+
+test("a refused workbench context blocks the document with the server's code", async () => {
+  const mod = await loadResolver("reports-blocked", { reports: { contextStatus: 403 } });
+  CONTEXT.projectState = "verified";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const state = await mod.loadReports();
+  assert.equal(state.status, "blocked");
+  assert.equal(state.view, null);
+  const view = mod.reportsView();
+  assert.equal(view.synthetic, false, "a refusal never renders the sample report");
+  assert.equal(view.pending, true);
+  for (const key of Object.keys(state.sections)) {
+    assert.equal(state.sections[key].state, "blocked", `${key} is blocked too`);
+    assert.equal(state.sections[key].code, "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED");
+    assert.equal(state.sections[key].retryable, false, `${key} may not offer retry on a denial`);
+  }
+  assert.equal(CONTEXT.dataCode, "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED");
+  assert.equal(CONTEXT.dataRetryable, false);
+});
+
+test("a project outside the register is gated before the document reads anything", async () => {
+  const mod = await loadResolver("reports-gated", { reports: {} });
+  CONTEXT.projectState = "absent";
+  CONTEXT.projectId = "CUBI-REF-003";
+  const state = await mod.loadReports();
+  assert.equal(state.status, "blocked");
+  assert.equal(state.sections.meta.code, "PROJECT_NOT_IN_REGISTER");
+  assert.deepEqual(CALLS, [], "no read is spent on a project the register does not list");
+  CONTEXT.projectState = "verified";
+});
+
+test("milestone rows appear only when the WBS master states them", async () => {
+  const { view, state } = await loadReportView({ reports: { milestoneEntries: true } });
+  assert.equal(view.milestoneCount, 1);
+  assert.equal(view.milestones[0].milestoneId, "MS-1");
+  assert.equal(view.milestones[0].forecastDate, "2027-06-30");
+  assert.equal(view.milestones[0].baselineDate, "2027-06-25");
+  assert.equal(state.sections.milestones.state, "ready");
+  assert.equal(state.sections.milestones.code, null);
 });
