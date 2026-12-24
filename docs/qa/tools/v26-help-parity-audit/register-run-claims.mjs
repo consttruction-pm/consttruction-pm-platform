@@ -412,6 +412,10 @@ function control(gitDir) {
 
 // ── main ─────────────────────────────────────────────────────────────────────────────────────────
 function arg(name, fallback = null) {
+  // Both spellings, because `--fetch=path` used to read as "flag absent" and fall through to --check silently: the
+  // operator asked for one mode and got another, with a census line that looked like a verdict. Measured 2026-12-24.
+  const eq = process.argv.find((a) => a.startsWith(`--${name}=`));
+  if (eq !== undefined) return eq.slice(name.length + 3);
   const i = process.argv.indexOf(`--${name}`);
   if (i < 0) return fallback;
   const next = process.argv[i + 1];

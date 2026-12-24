@@ -78,6 +78,12 @@ evidence 50 non-CI rows, 0 relocate, 25 resolve as written, 1 cite a directory, 
 The baseline file is read through the index (`git ls-files`), so an untracked baseline reports
 `evidence-baseline-missing` and the gate fails closed rather than judging against nothing.
 
+One flag-parsing defect surfaced while HS-017 was landing: `arg()` matched only the space form, so
+`register-run-claims.mjs --fetch=<path>` read as "no mode given" and silently ran `--check` — exit 1 with a
+`primary-run-missing` census that looked like the register refusing when the tool had simply ignored its own argument.
+`arg` now accepts `--name=<value>` as well, and `test_both_flag_spellings_run_the_mode_they_name` pins that both
+spellings produce the same verdict.
+
 ## 5b. The ratchet refused its own pass
 
 The first run of `tests/test_register_evidence_citations.py` failed two tests, and both failures were the instrument
