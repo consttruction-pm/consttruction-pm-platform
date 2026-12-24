@@ -2760,6 +2760,120 @@ test("viewers read the categories grid without a single write control", async ()
   assert.doesNotMatch(host.innerHTML, /data-admin-cat-delete/);
   assert.doesNotMatch(host.innerHTML, /Add value/);
   assert.doesNotMatch(host.innerHTML, /data-admin-wbs-form/);
+  // Help v26 p. 43 spends one sentence on both halves of this tab, and the page used to
+  // paint only the first: the grid arrived and every write control quietly did not. Row 96's
+  // witness (e2e/admin-privilege-v26.mjs, scenario 08) reads the served DOM; this pins the
+  // same sentence where a missing notice is cheap to catch.
+  assert.match(
+    host.innerHTML,
+    /data-admin-category-readonly[^>]*>[^<]*سطح‌اختیار سراسری Add\/Edit\/Delete Categories/,
+  );
+  assert.match(host.innerHTML, /همهٔ کاربران می‌توانند این تنظیم‌ها را ببینند/);
+});
+
+test("the writer's Categories tab states no privilege, because it has one", async () => {
+  const stub = categoryStub();
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await settled();
+  click("categories");
+  await settled();
+  assert.match(host.innerHTML, /data-admin-cat-form/);
+  // The notice belongs to the identity that lost the controls; painting it for a writer would
+  // tell the operator their own box is empty when the payload says it is full.
+  assert.doesNotMatch(host.innerHTML, /data-admin-category-readonly/);
+});
+
+test("a second Add survives the first Add's reload answering last", async () => {
+  // Row 96's witness met this on the served page (e2e/admin-privilege-v26.mjs, scenario 04).
+  // The save handler paints "Category value saved." and releases `busy` *before* it reloads the
+  // grid, so an Add typed immediately after paints its value, and the earlier read then answers
+  // last with the grid as it stood before that value existed - and repaints the tab without it.
+  // A value the operator stored and saw is gone from the page with a successful save behind it.
+  const oneRow = {
+    ...unitGridFixture,
+    rows: [categoryRow({ entry_id: "KG", label: "Kilogram", revision: 1 })],
+  };
+  const threeRows = {
+    ...unitGridFixture,
+    rows: [
+      categoryRow({ entry_id: "KG", label: "Kilogram", revision: 1 }),
+      categoryRow({ entry_id: "TON", label: "Tonne", revision: 1, sequence: 2 }),
+      categoryRow({ entry_id: "LTR", label: "Litre", revision: 1, sequence: 3 }),
+    ],
+  };
+  let saves = 0;
+  // A property rather than a bare variable: the resolver is assigned inside a Promise executor,
+  // and `let` narrows that to `never` by the time the test wants to call it.
+  const stale = { answer: null as ((answer: ApiResult<unknown>) => void) | null };
+  const api = {
+    get: async (path: string): Promise<ApiResult<unknown>> => {
+      if (path.endsWith("/categories")) return { ok: true, data: categoryTabsFixture };
+      if (path.includes("/categories/")) {
+        if (saves === 1 && !stale.answer) {
+          // The reload the FIRST save starts is held open across the second save,
+          // which is the arrival order the walk measured.
+          return new Promise<ApiResult<unknown>>((resolve) => {
+            stale.answer = resolve;
+          });
+        }
+        return { ok: true, data: saves >= 2 ? threeRows : oneRow };
+      }
+      if (path.endsWith("/preferences")) return { ok: true, data: preferences() };
+      if (path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
+      if (path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
+      if (path.includes("/audit")) return { ok: true, data: auditList };
+      if (path.includes("/p6/udfs/")) return { ok: true, data: udfList };
+      return { ok: true, data: periodList };
+    },
+    post: async (): Promise<ApiResult<unknown>> => {
+      saves += 1;
+      return {
+        ok: true,
+        data:
+          saves === 1
+            ? categoryRow({ entry_id: "TON", label: "Tonne", revision: 1, sequence: 2 })
+            : categoryRow({ entry_id: "LTR", label: "Litre", revision: 1, sequence: 3 }),
+      };
+    },
+    patch: async (): Promise<ApiResult<unknown>> => ({ ok: true, data: {} }),
+    put: async (): Promise<ApiResult<unknown>> => ({ ok: true, data: {} }),
+    delete: async (): Promise<ApiResult<unknown>> => ({ ok: true, data: {} }),
+  } as unknown as ApiTransport;
+  const { host, click, fire, element, submit } = mountHost();
+  const type = (name: string, value: string): void => {
+    fire("input", element([`[name="${name}"]`], { name, value }));
+  };
+  mountWorkspaceAdministrationPage(host, { transport: api, context, locale: "en", canAdmin: true });
+  await settled();
+  click("categories");
+  await settled();
+  assert.match(host.innerHTML, /data-entry="KG"/);
+  assert.doesNotMatch(host.innerHTML, /data-entry="TON"/);
+  type("admin-cat-entry-id", "TON");
+  type("admin-cat-label", "Tonne");
+  submit("[data-admin-cat-form]");
+  await settled();
+  type("admin-cat-entry-id", "LTR");
+  type("admin-cat-label", "Litre");
+  submit("[data-admin-cat-form]");
+  await settled();
+  assert.match(host.innerHTML, /data-entry="TON"/);
+  assert.match(host.innerHTML, /data-entry="LTR"/);
+  assert.match(host.innerHTML, /data-admin-cat-count[^>]*>3 values/);
+  // Now the older read lands, carrying the grid as it stood before the second create was stored.
+  const held = stale.answer;
+  assert.ok(held, "the first Add never issued its own reload, so no arrival order is being tested");
+  held?.({ ok: true, data: oneRow });
+  await settled();
+  assert.match(host.innerHTML, /data-entry="TON"/);
+  assert.match(host.innerHTML, /data-entry="LTR"/);
+  assert.match(host.innerHTML, /data-admin-cat-count[^>]*>3 values/);
 });
 
 test("an older runtime without the category routes still renders Administration", async () => {
