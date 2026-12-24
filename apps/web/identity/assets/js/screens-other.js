@@ -1,16 +1,17 @@
 /* ==========================================================================
    CUBI identity — environment screens
-   Enterprise Portfolio and Scenario Studio are bound to the CUBI reads collected in
-   docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md and take their model from
-   ./source.js. Reports and the assistant still read the labelled design sample until
-   their own binding lands; Settings and the design-system gallery are authored pages
-   and stay on the sample module.
+   Enterprise Portfolio, Scenario Studio and Reports are bound to the CUBI reads collected
+   in docs/design/CUBI_IDENTITY_DATA_BINDING_MAP_2026-12-23.md and take their model from
+   ./source.js. The assistant still reads the labelled design sample until its own binding
+   lands; Settings and the design-system gallery are authored pages and stay on the sample
+   module.
    ========================================================================== */
 
-import { t, tr, fmtNum, fmtDate, fmtDateShort, money, pct } from "./i18n.js";
-import { project, reports, wbs, activities } from "./data.js";
+import { t, tr, fmtNum, fmtDate, fmtDateShort, pct } from "./i18n.js";
+import { activities } from "./data.js";
 import {
   portfolioView, portfolioSectionsFor, scenarioView, scenarioSections, scenarioAction,
+  reportsView, reportsSections, reportsAction,
 } from "./source.js";
 import { lineChart, groupedBar, sparkline, stackedStatusBar } from "./charts.js";
 import { esc, icon, statusBadge, healthBadge } from "./screens-core.js";
@@ -397,127 +398,269 @@ export function renderScenario(state) {
 
 /* ============================== Reports ============================== */
 
+/* Bound to the earned-value read model and the report register in stage 2.
+
+   The prototype document carried numbers no read in the platform states: a €7.58M earned
+   value, CPI 0.98, SPI 0.96, an "October 2026" period, a named approver, a four-row WBS
+   variance table and a milestone list. All of it is gone. Every value below is either a
+   server decimal string printed as served, or a stated absence — and the sections that come
+   back empty (no milestone rows, no report definitions) say so with what the read answered
+   instead of being filled in. Nothing on this screen is computed in the browser: the only
+   arithmetic left is the percentage axis of the S-curve, which is labelled as such. */
+
+function snapshotCell(L, text, currency, { decimals = 2 } = {}) {
+  if (text == null || text === "") return "—";
+  const value = Number(text);
+  if (!Number.isFinite(value)) return esc(text);
+  /* The server's string stays reachable: the exact answer is the cell's title, so rounding
+     for display never becomes the document's claim about the figure. */
+  return `${fmtNum(L, value, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${currency ? ` ${currency}` : ""}`;
+}
+
 export function renderReports(state) {
   const L = state.lang;
-  const r = reports;
-  const ev = r.rows.reduce((s, x) => s + x.ev, 0);
-  const ac = r.rows.reduce((s, x) => s + x.ac, 0);
-  const variance = ev - ac;
+  const view = reportsView();
+  const sections = reportsSections();
+  const action = reportsAction();
+  const currency = view.currency;
+  const snapshot = view.snapshot;
+  const period = view.selectedPeriod;
 
-  const forecastSeries = r.sCurve.forecast.map((v, i) => (i < 2 ? null : v));
+  const metaFrame = dataState(L, sections.meta, { emptyKey: "rep.metaEmpty", skeleton: 4 });
+  const evmFrame = dataState(L, sections.evm, { emptyKey: "rep.evmEmpty", skeleton: 3 });
+  const seriesFrame = dataState(L, sections.series, { emptyKey: "rep.seriesEmpty", skeleton: 5 });
+  const rollupFrame = dataState(L, sections.rollups, { emptyKey: "rep.rollupEmpty", skeleton: 4 });
+  const milestoneFrame = dataState(L, sections.milestones, { emptyKey: "rep.milestoneEmpty", skeleton: 2 });
+  const catalogueFrame = dataState(L, sections.catalogue, { emptyKey: "rep.catalogueEmpty", skeleton: 3 });
+  const definitionFrame = dataState(L, sections.definitions, { emptyKey: "rep.definitionEmpty", skeleton: 2 });
+
+  const metaRows = [
+    [t(L, "common.project"), view.projectId || "—"],
+    [t(L, "rep.period"), period ? `${period.name || period.periodId} · ${fmtDate(L, period.startDate)} – ${fmtDate(L, period.endDate)}` : "—"],
+    [t(L, "rep.dataDate"), view.dataDate ? `${fmtDate(L, view.dataDate)} · ${t(L, view.dataDateSource === "financial-period" ? "rep.fromPeriod" : "rep.fromWorkbench")}` : "—"],
+    [t(L, "rep.platformDataDate"), view.platformDataDate ? fmtDate(L, view.platformDataDate) : "—"],
+    [t(L, "common.baseline"), view.baselineId || "—"],
+    [t(L, "rep.revision"), view.projectRevision == null ? "—" : String(view.projectRevision)],
+    [t(L, "common.status"), view.projectStatus || "—"],
+    [t(L, "eng.currency"), currency || "—"],
+    [t(L, "rep.preparedBy"), view.actor ? `${view.actor.userId}${(view.actor.roles || []).length ? ` · ${(view.actor.roles || []).join(", ")}` : ""}` : "—"],
+    [t(L, "rep.approvedBy"), t(L, "rep.approvedNone")],
+    [t(L, "rep.calendar"), view.dateSystem || "—"],
+  ];
+
+  const kpis = snapshot ? [
+    ["rep.kpiEv", snapshot.earnedValue, "rep.kpiEvNote"],
+    ["rep.kpiAc", snapshot.actualCost, "rep.kpiAcNote"],
+    ["rep.kpiCpi", snapshot.cpi, "rep.kpiIndexNote"],
+    ["rep.kpiSpi", snapshot.spi, "rep.kpiIndexNote"],
+  ] : [];
+
+  /* The two charted lines are the read model's own cumulative period columns, put on the
+     baseline-budget axis the Enterprise curve already uses so a 245-million project reads. */
+  const bac = snapshot ? Number(snapshot.budgetAtCompletion) : 0;
+  const rows = view.series || [];
+  const curve = rows.length && Number.isFinite(bac) && bac > 0
+    ? {
+      labels: rows.map((r) => String(r.endDate || r.startDate || r.periodId || "").slice(0, 7)),
+      planned: rows.map((r) => (Number(r.cumulativePlanned) / bac) * 100),
+      actual: rows.map((r) => (Number(r.cumulativeActual) / bac) * 100),
+      period: rows.map((r) => r.periodId),
+    }
+    : null;
+  const curveMax = curve ? Math.max(...curve.planned, ...curve.actual) : 100;
+  const yMax = Math.min(250, Math.ceil(curveMax / 25) * 25);
+
+  /* The cost figure is the rollup table drawn small: eight WBS nodes, in the order the read
+     model returned them, each with the earned and actual cost it stated. */
+  const bars = (view.rollups || []).slice(0, 8);
+  const barMax = bars.length
+    ? Math.max(...bars.flatMap((r) => [Number(r.earnedValue) || 0, Number(r.actualCost) || 0])) / 1e6
+    : 1;
+
+  const actionLine = action
+    ? `<div class="context-note" style="margin-top:10px">${icon(action.ok ? "check" : "alert", "icon-sm")}<span>${esc(
+      action.ok ? t(L, "rep.actionOk") : t(L, "rep.actionRefused", { code: action.code || "REFUSED" }),
+    )}</span></div>`
+    : "";
+
+  const exportReady = view.definitions.length > 0;
+  const periodOptions = view.periods.length
+    ? view.periods.map((p) => `<option value="${esc(p.periodId || "")}" ${p.periodId === view.selectedPeriodId ? "selected" : ""}>${esc(p.name || p.periodId || "")} · ${esc(String(p.endDate || ""))} · ${esc(p.status || "")}</option>`).join("")
+    : `<option value="" selected>${esc(sections.meta.state === "blocked" ? (sections.meta.code || t(L, "state.blocked")) : t(L, "state.loading"))}</option>`;
 
   return `<div class="report-shell">
     <div class="report-toolbar row row--wrap" style="margin-bottom:12px;gap:8px">
       <div>
         <div class="caps-label page-head__eyebrow">${esc(t(L, "rep.title"))}</div>
-        <h1 style="font-size:18px">${esc(t(L, "rep.reportTitle"))}</h1>
+        <h1 style="font-size:18px">${esc(t(L, "rep.reportTitle"))} <span class="badge badge--copper">${esc(t(L, "rep.liveBadge"))}</span></h1>
       </div>
       <div class="spacer"></div>
       <label class="sr-only" for="rep-period">${esc(t(L, "rep.period"))}</label>
-      <select class="select" id="rep-period" style="width:auto" data-action="demo-toast" data-msg="period" aria-label="${esc(t(L, "rep.period"))}"><option>${esc(t(L, "rep.periodOpt"))}</option></select>
-      <label class="sr-only" for="rep-template">${esc(t(L, "rep.template"))}</label>
-      <select class="select" id="rep-template" style="width:auto" data-action="demo-toast" data-msg="template" aria-label="${esc(t(L, "rep.template"))}"><option>${esc(t(L, "rep.templateExec"))}</option><option>${esc(t(L, "rep.templateDetail"))}</option></select>
-      <button class="btn btn--sm" type="button" data-action="export">${icon("download", "icon-xs")}${esc(t(L, "common.export"))}</button>
-      <button class="btn btn--sm btn--primary" type="button" data-action="print">${icon("print", "icon-xs")}${esc(t(L, "common.print"))}</button>
+      <select class="select" id="rep-period" style="width:auto" data-action="rep-period" aria-label="${esc(t(L, "rep.period"))}" ${view.periods.length && sections.meta.state === "ready" ? "" : "disabled"} title="${esc(sections.meta.state === "blocked" ? sections.meta.code || "" : t(L, "rep.periodHint"))}">
+        ${periodOptions}
+      </select>
+      <button class="btn btn--sm" type="button" data-action="rep-refresh">${icon("redo", "icon-xs")}${esc(t(L, "rep.refresh"))}</button>
+      <button class="btn btn--sm" type="button" data-action="rep-export" ${exportReady ? "" : "disabled"} title="${esc(exportReady ? t(L, "common.export") : t(L, "rep.exportBlocked"))}">${icon("download", "icon-xs")}${esc(t(L, "common.export"))}</button>
+      <button class="btn btn--sm btn--primary" type="button" data-action="rep-print">${icon("print", "icon-xs")}${esc(t(L, "common.print"))}</button>
     </div>
+
+    <div class="scn-banner">${icon("info", "icon-sm")}<span><strong>${esc(t(L, "rep.liveBadge"))}:</strong> ${esc(t(L, "rep.liveNote"))}</span></div>
 
     <article class="report-paper" id="report-paper">
       <header class="report-head">
         <div class="report-head__top">
           <div>
-            <span class="caps-label">CUBI Platform · ${esc(t(L, "common.project"))} ${project.id}</span>
+            <span class="caps-label">CUBI Platform · ${esc(t(L, "common.project"))} ${esc(view.projectId || "—")}</span>
             <h1>${esc(t(L, "rep.reportTitle"))}</h1>
-            <div class="muted" style="font-size:12px;margin-top:2px">${esc(tr(L, project.name))}</div>
+            <div class="muted" style="font-size:12px;margin-top:2px">${esc(view.projectName || t(L, "state.loading"))}</div>
           </div>
-          <span class="badge badge--warning">${esc(t(L, "rep.draft"))}</span>
+          <span class="badge badge--outline">${esc(t(L, "rep.readonlyBadge"))}</span>
         </div>
-        <dl class="report-meta">
-          <div><dt>${esc(t(L, "rep.period"))}</dt><dd>${esc(t(L, "rep.periodOpt"))}</dd></div>
-          <div><dt>${esc(t(L, "rep.revision"))}</dt><dd>${r.revision}</dd></div>
-          <div><dt>${esc(t(L, "rep.dataDate"))}</dt><dd>${esc(fmtDate(L, project.dataDate))}</dd></div>
-          <div><dt>${esc(t(L, "rep.status"))}</dt><dd>${esc(t(L, "rep.draft"))}</dd></div>
-          <div><dt>${esc(t(L, "rep.preparedBy"))}</dt><dd>${esc(r.preparedBy)}</dd></div>
-          <div><dt>${esc(t(L, "rep.approvedBy"))}</dt><dd>${esc(r.approvedBy)}</dd></div>
-          <div><dt>${esc(t(L, "eng.baseline"))}</dt><dd>${esc(tr(L, project.baseline))}</dd></div>
-          <div><dt>${esc(t(L, "eng.currency"))}</dt><dd>EUR</dd></div>
-        </dl>
+        <div data-rep-section="meta">
+          ${metaFrame || `<dl class="report-meta">${metaRows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`}
+        </div>
       </header>
 
       <div class="report-body">
         <h2>${esc(t(L, "rep.exec"))}</h2>
-        <p>${esc(t(L, "rep.execText"))}</p>
-        <p style="margin-top:6px">${esc(t(L, "rep.execText2"))}</p>
+        ${metaFrame || evmFrame || `<p>${esc(t(L, "rep.execText", {
+          period: period ? period.name || period.periodId || "—" : "—",
+          date: view.dataDate || "—",
+          ev: snapshotCell(L, snapshot.earnedValue, null),
+          ac: snapshotCell(L, snapshot.actualCost, null),
+          cv: snapshotCell(L, snapshot.costVariance, null),
+          cpi: snapshotCell(L, snapshot.cpi, null, { decimals: 4 }),
+          spi: snapshotCell(L, snapshot.spi, null, { decimals: 4 }),
+          currency: currency || "—",
+        }))}</p>
+        <p style="margin-top:6px">${esc(t(L, "rep.execText2", {
+          method: snapshot.etcMethod || "—",
+          mode: view.calculationMode || "—",
+          periods: fmtNum(L, rows.length),
+          available: view.periodEarnedAvailable === false ? t(L, "common.no") : view.periodEarnedAvailable === true ? t(L, "common.yes") : "—",
+        }))}</p>`}
 
-        <div class="report-kpis">
-          <div class="report-kpi"><div class="v">${esc(money(L, ev * 1000, { compact: true }))}</div><div class="l">${esc(t(L, "rep.kpiEv"))}</div></div>
-          <div class="report-kpi"><div class="v">${esc(money(L, ac * 1000, { compact: true }))}</div><div class="l">${esc(t(L, "rep.kpiAc"))}</div></div>
-          <div class="report-kpi"><div class="v">0.98</div><div class="l">${esc(t(L, "rep.kpiCpi"))}</div></div>
-          <div class="report-kpi"><div class="v">0.96</div><div class="l">${esc(t(L, "rep.kpiSpi"))}</div></div>
+        <div data-rep-section="evm">
+          ${evmFrame || `<div class="report-kpis">
+            ${kpis.map(([key, value, noteKey]) => `<div class="report-kpi" data-served="${esc(value)}" title="${esc(t(L, noteKey))}"><div class="v">${esc(key === "rep.kpiCpi" || key === "rep.kpiSpi" ? snapshotCell(L, value, null, { decimals: 4 }) : snapshotCell(L, value, currency))}</div><div class="l">${esc(t(L, key))}</div></div>`).join("")}
+          </div>`}
         </div>
 
         <div class="report-charts">
-          <figure class="report-figure">
+          <figure class="report-figure" data-rep-figure="curve">
             <div class="row" style="gap:12px;font-size:9.5px;color:var(--cubi-text-tertiary);margin-bottom:4px">
               <span class="legend-item"><span class="legend-swatch" style="background:var(--cubi-chart-planned)"></span>${esc(t(L, "common.planned"))}</span>
               <span class="legend-item"><span class="legend-swatch" style="background:var(--cubi-chart-actual)"></span>${esc(t(L, "common.actual"))}</span>
-              <span class="legend-item"><span class="legend-swatch" style="background:var(--cubi-chart-forecast)"></span>${esc(t(L, "common.forecast"))}</span>
             </div>
-            ${lineChart({
-              labels: r.sCurve.labels,
+            ${seriesFrame || (curve ? lineChart({
+              labels: curve.labels,
               series: [
-                { name: "Planned", data: r.sCurve.planned, color: "var(--cubi-chart-planned)", dashed: true, dots: false },
-                { name: "Actual", data: r.sCurve.actual, color: "var(--cubi-chart-actual)" },
-                { name: "Forecast", data: forecastSeries, color: "var(--cubi-chart-forecast)", dashed: true, dots: false },
+                { name: "planned", data: curve.planned, color: "var(--cubi-chart-planned)", dashed: true, dots: false },
+                { name: "actual", data: curve.actual, color: "var(--cubi-chart-actual)" },
               ],
-              yMax: 100, unit: "%", width: 600, height: 220, padLeft: 30, title: t(L, "rep.curve"),
-            })}
-            <figcaption>${esc(t(L, "rep.curve"))}</figcaption>
+              yMax, unit: "%", width: 600, height: 220, padLeft: 34, title: t(L, "rep.curve"),
+            }) : `<div class="state-box"><p>${esc(t(L, "rep.seriesEmpty"))}</p></div>`)}
+            <figcaption>${esc(t(L, "rep.curve"))} · ${esc(t(L, "rep.curveBasis", { currency: currency || "—", bac: snapshotCell(L, snapshot ? snapshot.budgetAtCompletion : "", null) }))}</figcaption>
           </figure>
-          <figure class="report-figure">
+          <figure class="report-figure" data-rep-figure="cost">
             <div class="row" style="gap:12px;font-size:9.5px;color:var(--cubi-text-tertiary);margin-bottom:4px">
-              <span class="legend-item"><span class="legend-swatch" style="background:var(--cubi-chart-planned)"></span>${esc(t(L, "common.budget"))}</span>
               <span class="legend-item"><span class="legend-swatch" style="background:var(--cubi-chart-actual)"></span>EV</span>
               <span class="legend-item"><span class="legend-swatch" style="background:var(--cubi-chart-3)"></span>${esc(t(L, "common.actual"))}</span>
             </div>
-            ${groupedBar({
-              labels: r.cost.labels,
+            ${rollupFrame || (bars.length ? groupedBar({
+              labels: bars.map((r) => r.code || r.wbsId || ""),
               series: [
-                { name: "Budget", data: r.cost.budget, color: "var(--cubi-chart-planned)" },
-                { name: "Earned", data: r.cost.earned, color: "var(--cubi-chart-actual)" },
-                { name: "Actual", data: r.cost.actual, color: "var(--cubi-chart-3)" },
+                { name: "earned", data: bars.map((r) => (Number(r.earnedValue) || 0) / 1e6), color: "var(--cubi-chart-actual)" },
+                { name: "actual", data: bars.map((r) => (Number(r.actualCost) || 0) / 1e6), color: "var(--cubi-chart-3)" },
               ],
-              yMax: 3, unit: "", width: 380, height: 220, title: t(L, "rep.costFig"),
-            })}
-            <figcaption>${esc(t(L, "rep.costFig"))}</figcaption>
+              yMax: Math.max(1, Math.ceil(barMax)), unit: "", width: 380, height: 220, title: t(L, "rep.costFig"),
+            }) : `<div class="state-box"><p>${esc(t(L, "rep.rollupEmpty"))}</p></div>`)}
+            <figcaption>${esc(t(L, "rep.costFig"))} · ${esc(t(L, "rep.costBasis", { n: fmtNum(L, bars.length), total: fmtNum(L, (view.rollups || []).length) }))}</figcaption>
           </figure>
         </div>
 
         <h2>${esc(t(L, "rep.wbsTable"))}</h2>
-        <table class="report-table">
-          <thead><tr><th>WBS</th><th>${esc(t(L, "common.name"))}</th><th class="num">${esc(t(L, "common.budget"))}</th><th class="num">${esc(t(L, "common.pctComplete"))}</th><th class="num">EV</th><th class="num">AC</th><th class="num">${esc(t(L, "common.variance"))}</th></tr></thead>
-          <tbody>
-            ${r.rows.map((row) => `<tr><td class="mono">${row.code}</td><td>${esc(tr(L, row.name))}</td><td class="num">${esc(money(L, wbs.find((w) => w.code === row.code)?.cost || 0, { compact: true }))}</td><td class="num">${pct(L, row.actual)}</td><td class="num">${fmtNum(L, row.ev)}k</td><td class="num">${fmtNum(L, row.ac)}k</td><td class="num" style="color:${row.var < 0 ? "var(--cubi-danger)" : "inherit"}">${row.var > 0 ? "+" : ""}${fmtNum(L, row.var)}k</td></tr>`).join("")}
-            <tr class="total"><td colspan="2">${esc(t(L, "common.total"))}</td><td class="num">${esc(money(L, project.budget, { compact: true }))}</td><td class="num">${pct(L, 34)}</td><td class="num">${fmtNum(L, ev)}k</td><td class="num">${fmtNum(L, ac)}k</td><td class="num">${variance > 0 ? "+" : ""}${fmtNum(L, variance)}k</td></tr>
-          </tbody>
-        </table>
+        <div data-rep-section="rollups">
+          ${rollupFrame || `<div class="dt-wrap" style="max-height:320px">
+          <table class="report-table">
+            <thead><tr><th>WBS</th><th>${esc(t(L, "common.name"))}</th><th class="num">${esc(t(L, "rep.activityCount"))}</th><th class="num">${esc(t(L, "common.planned"))}</th><th class="num">EV</th><th class="num">${esc(t(L, "common.actual"))}</th><th class="num">${esc(t(L, "common.budget"))}</th></tr></thead>
+            <tbody>
+              ${view.rollups.map((row) => `<tr><td class="mono">${esc(row.wbsId || "")}</td><td>${esc(row.name || t(L, "rep.unnamed"))}</td><td class="num">${row.activityCount == null ? "—" : fmtNum(L, row.activityCount)}</td><td class="num" title="${esc(row.plannedValue)}">${esc(snapshotCell(L, row.plannedValue, null))}</td><td class="num" title="${esc(row.earnedValue)}">${esc(snapshotCell(L, row.earnedValue, null))}</td><td class="num" title="${esc(row.actualCost)}">${esc(snapshotCell(L, row.actualCost, null))}</td><td class="num" title="${esc(row.budgetAtCompletion)}">${esc(snapshotCell(L, row.budgetAtCompletion, null))}</td></tr>`).join("")}
+              ${view.seriesTotals ? `<tr class="total"><td colspan="2">${esc(t(L, "rep.readModelTotals"))}</td><td></td><td class="num" title="${esc(view.seriesTotals.plannedValue)}">${esc(snapshotCell(L, view.seriesTotals.plannedValue, null))}</td><td class="num" title="${esc(view.seriesTotals.earnedValue)}">${esc(snapshotCell(L, view.seriesTotals.earnedValue, null))}</td><td class="num" title="${esc(view.seriesTotals.actualCost)}">${esc(snapshotCell(L, view.seriesTotals.actualCost, null))}</td><td class="num" title="${esc(view.seriesTotals.budgetAtCompletion)}">${esc(snapshotCell(L, view.seriesTotals.budgetAtCompletion, null))}</td></tr>` : ""}
+            </tbody>
+          </table>
+        </div>`}
+        </div>
+        ${!rollupFrame && view.rollups.length ? `<p class="tertiary" style="font-size:11px;margin-top:6px">${esc(t(L, "rep.rollupNames", { named: fmtNum(L, view.rollupNames), total: fmtNum(L, view.rollups.length) }))}</p>` : ""}
+
+        <h2>${esc(t(L, "rep.seriesTable"))}</h2>
+        <div data-rep-section="series">
+          ${seriesFrame || `<div class="dt-wrap" style="max-height:320px">
+          <table class="report-table">
+            <thead><tr><th>${esc(t(L, "common.period"))}</th><th>${esc(t(L, "common.start"))}</th><th>${esc(t(L, "common.finish"))}</th><th>${esc(t(L, "common.status"))}</th><th class="num">${esc(t(L, "rep.cumPlanned"))}</th><th class="num">${esc(t(L, "rep.periodPlanned"))}</th><th class="num">${esc(t(L, "rep.periodActual"))}</th><th class="num">${esc(t(L, "rep.cumActual"))}</th></tr></thead>
+            <tbody>
+              ${rows.map((row) => `<tr><td class="mono">${esc(row.name || row.periodId || "")}</td><td>${esc(row.startDate || "—")}</td><td>${esc(row.endDate || "—")}</td><td><span class="badge badge--${String(row.status).toUpperCase() === "CLOSED" ? "outline" : "neutral"}">${esc(row.status || "—")}</span></td><td class="num" title="${esc(row.cumulativePlanned)}">${esc(snapshotCell(L, row.cumulativePlanned, null))}</td><td class="num" title="${esc(row.periodPlanned)}">${esc(snapshotCell(L, row.periodPlanned, null))}</td><td class="num" title="${esc(row.periodActual)}">${esc(snapshotCell(L, row.periodActual, null))}</td><td class="num" title="${esc(row.cumulativeActual)}">${esc(snapshotCell(L, row.cumulativeActual, null))}</td></tr>`).join("")}
+            </tbody>
+          </table>
+          </div>`}
+        </div>
 
         <h2>${esc(t(L, "rep.milestoneTable"))}</h2>
-        <table class="report-table">
-          <thead><tr><th>${esc(t(L, "rep.milestone"))}</th><th class="num">${esc(t(L, "rep.forecastDate"))}</th><th class="num">${esc(t(L, "rep.baselineDate"))}</th><th>${esc(t(L, "rep.statusCol"))}</th><th class="num">${esc(t(L, "rep.varianceCol"))}</th></tr></thead>
-          <tbody>
-            ${r.milestones.map((ms) => `<tr><td>${esc(tr(L, ms.name))}</td><td class="num">${esc(fmtDate(L, ms.date))}</td><td class="num">${esc(fmtDate(L, ms.baseline))}</td><td>${statusBadge(L, ms.status === "onplan" ? "active" : "watch")}</td><td class="num">${esc(ms.variance)}</td></tr>`).join("")}
-          </tbody>
-        </table>
+        <div data-rep-section="milestones">
+          ${milestoneFrame || `<table class="report-table">
+            <thead><tr><th>${esc(t(L, "rep.milestone"))}</th><th>${esc(t(L, "common.name"))}</th><th class="num">${esc(t(L, "rep.forecastDate"))}</th><th class="num">${esc(t(L, "rep.baselineDate"))}</th><th>${esc(t(L, "rep.statusCol"))}</th></tr></thead>
+            <tbody>${view.milestones.map((ms) => `<tr><td class="mono">${esc(ms.milestoneId || ms.code || "—")}</td><td>${esc(ms.name || "—")}</td><td class="num">${esc(ms.forecastDate || "—")}</td><td class="num">${esc(ms.baselineDate || "—")}</td><td>${esc(ms.status || "—")}</td></tr>`).join("")}</tbody>
+          </table>`}
+        </div>
+
+        <section class="card" data-rep-section="catalogue" style="margin-top:14px">
+          <div class="card__head"><h2 class="card__title">${icon("table", "icon-sm")}${esc(t(L, "rep.catalogueCard"))}</h2><span class="caps-label">${esc(view.catalogue ? view.catalogue.contract || "" : "")}</span></div>
+          ${catalogueFrame || `<div class="card__body">
+            <div class="row row--wrap" style="gap:8px;margin-bottom:10px">
+              ${(view.catalogue.formats || []).map((f) => `<span class="badge badge--outline mono">${esc(f)}</span>`).join("")}
+              ${(view.catalogue.locales || []).map((l) => `<span class="badge badge--neutral mono">${esc(l)}</span>`).join("")}
+              ${(view.catalogue.cadences || []).map((c) => `<span class="badge badge--neutral">${esc(c)}</span>`).join("")}
+            </div>
+            <div class="dt-wrap" style="max-height:none">
+              <table class="dt">
+                <thead><tr><th>${esc(t(L, "rep.subjectCol"))}</th><th class="num">${esc(t(L, "rep.fieldCountCol"))}</th><th class="num">${esc(t(L, "rep.parameterCountCol"))}</th><th class="mono">ID</th></tr></thead>
+                <tbody>
+                  ${view.catalogue.subjects.map((s) => `<tr><td>${esc(s.label || "")}</td><td class="num">${fmtNum(L, (s.fields || []).length)}</td><td class="num">${fmtNum(L, (s.parameters || []).length)}</td><td class="mono tertiary">${esc(s.subject || "")}</td></tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>`}
+        </section>
+
+        <section class="card" data-rep-section="definitions" style="margin-top:14px">
+          <div class="card__head"><h2 class="card__title">${icon("doc", "icon-sm")}${esc(t(L, "rep.definitionCard"))}</h2><span class="caps-label">${esc(t(L, "rep.definitionSub"))}</span></div>
+          <div class="card__body">
+            ${definitionFrame || `<div class="dt-wrap" style="max-height:none">
+              <table class="dt">
+                <thead><tr><th>ID</th><th>${esc(t(L, "common.name"))}</th><th>${esc(t(L, "rep.subjectCol"))}</th><th>${esc(t(L, "common.status"))}</th></tr></thead>
+                <tbody>${view.definitions.map((d) => `<tr><td class="mono">${esc(d.report_id || d.id || "")}</td><td>${esc(d.name || "")}</td><td>${esc(d.subject || "")}</td><td>${esc(d.status || "")}</td></tr>`).join("")}</tbody>
+              </table>
+            </div>`}
+            <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, exportReady ? "rep.definitionReady" : "rep.definitionBlocked", { codes: (view.catalogue ? view.catalogue.formats : []).join(", ") || "—" }))}</span></div>
+            ${actionLine}
+          </div>
+        </section>
 
         <div class="footnotes">
           <p>${esc(t(L, "rep.footnote1"))}</p>
-          <p>${esc(t(L, "rep.footnote2"))}</p>
-          <p>${esc(t(L, "rep.footnotes"))}</p>
+          <p>${esc(t(L, "rep.footnoteScope"))}</p>
+          ${view.limitationCodes.length ? `<p class="mono">${esc(t(L, "rep.limitations"))}: ${esc(view.limitationCodes.join(" · "))}</p>` : ""}
+          ${view.periodEarnedAvailable === false ? `<p>${esc(t(L, "rep.noPeriodEarned"))}</p>` : ""}
+          ${view.currencyError ? `<p class="mono">${esc(view.currencyError)}</p>` : ""}
+          ${view.currencies.length > 1 ? `<p>${esc(t(L, "rep.currencyConflict", { list: view.currencies.join(", ") }))}</p>` : ""}
+          ${view.baselineError ? `<p class="mono">${esc(view.baselineError)}</p>` : ""}
+          ${view.periodsError ? `<p class="mono">${esc(view.periodsError)}</p>` : ""}
+          ${(view.series || []).length && view.unassignedPeriodActuals != null ? `<p>${esc(t(L, "rep.unassignedPeriodActuals", { n: fmtNum(L, view.unassignedPeriodActuals) }))}</p>` : ""}
         </div>
 
         <div class="report-signoff">
-          <span>${esc(t(L, "rep.generated"))}</span>
-          <span>CUBI · ${project.id} · ${r.revision}</span>
+          <span>${esc(t(L, "rep.signoff", { contract: view.contract || "—", periodCount: fmtNum(L, rows.length), rollupCount: fmtNum(L, view.rollups.length) }))}</span>
+          <span>CUBI · ${esc(view.projectId || "—")}${view.scopeRevision == null ? "" : ` · rev ${esc(String(view.scopeRevision))}`}</span>
         </div>
       </div>
     </article>
