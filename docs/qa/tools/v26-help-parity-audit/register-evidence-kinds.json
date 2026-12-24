@@ -1,11 +1,11 @@
 {
-  "captured_at": "2026-12-24T07:26:49.318Z",
+  "captured_at": "2026-12-24T09:00:54.080Z",
   "register": "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
   "rows": 138,
   "kinds": {
     "resolvable": 25,
-    "phrase-only": 24,
-    "ci": 88,
+    "phrase-only": 23,
+    "ci": 89,
     "dir-only": 1
   },
   "phrase_only_specs": [
@@ -13,7 +13,6 @@
     "activity-grid-keyboard-v26",
     "activity-relationships-v26",
     "activity-scale-v26",
-    "activity-usage-v26",
     "backup-v26",
     "budget-v26",
     "calendars-jalali-v26",
