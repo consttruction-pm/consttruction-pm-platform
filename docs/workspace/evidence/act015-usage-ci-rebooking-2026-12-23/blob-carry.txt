@@ -1,154 +1,234 @@
 ACT-015 - the read set both booked witnesses stand on, taken with `git rev-parse --short=8 <rev>:<path>`.
+A line longer than 118 columns is re-wrapped at its next space under a hanging indent, and that is the only
+layout this file does: no command output was cut, edited, or reordered, and no figure in it was typed.
 
-  witnessed head  = 4501dae61   runs 51321917928 (11/11) and 51321928472 (7/7), gitHead == testedCodeSha
-  that head's role = the commit adding activity-usage-spreadsheet-top-v26 to CI_CERTIFIABLE. The rebases
-                 rewrote it, so it is no longer an ancestor of this tip: reach is carried by the blob
-                 identity measured path by path below, not by `git merge-base --is-ancestor`.
-  where to get it = the object is still addressable on origin by full sha, so the loop at
-                 the foot of this file can be re-run against it as is - `gh api
-                 repos/<owner>/<repo>/git/commits/4501dae61` answers, and this machine's
-                 reflog keeps it too
-  main (booked)   = c1567958c   #2777; both runs were dispatched on this state of main
-  main (read)     = e2d003c6d   the state the gates and counts in these files were read
-                 against; 8 landings sit above the booked state up to it:
-                 #2785, #2784, #2779, #2773, #2782, #2778, #2780, #2769.
-                 Main is at 78de3204c as this file was written, and 4 of the 63 paths that
-                 movement touched are files this unit edits too, which is why the branch was
-                 rebased onto main rather than merged into it.
-  branch base     = 8f4cd94db   the state of main this branch actually sits on, which is what every
-                 count in the matrix row and the pull-request body is pinned to - anything above it is
-                 disclosed here and re-measured by the landing proof instead of chased with a rebase.
-  numbers read at = c7125b351   the commit this evidence sits on top of. The commit carrying these
-                 files rewrites the evidence and the matrix row and nothing else, so
-                 `git diff --name-only c7125b351..HEAD` touches no path in the 13-path read
-                 set above, which is what keeps each figure true at the published tip and not only at
-                 the commit named here.
+  witnessed head  = cdb53c0c9   runs 51479835911 (11/11) and 51479857234 (7/7), gitHead == testedCodeSha == that head
+  that head's role = this branch's own commit: the rebase over 78de3204c is where both CI
+                 witnesses were then taken, so the two certificates stand on the branch's history
+                 rather than on an orphaned head. Both forms of the check hold:
+                     git merge-base --is-ancestor cdb53c0c9 HEAD                       -> true
+                     git diff --name-only cdb53c0c9..HEAD -- <these 13 paths>  -> empty
+                 and no path this branch owns is one of them: 18 paths over the branch base, none of
+                 them in this read set.
+  the replaced pair = runs 51321917928 and 51321928472 sit on `4501dae61`, which
+  this branch's rebase took off every ref - but the object is still addressable on origin
+  by full sha (`gh api .../git/commits/4501dae61abe0935461b4df8459479292a0bf274` answers 4501dae61), both
+  artifacts are in this folder, and both rows' `Previously:` cell names them.
+  main (booked)   = 78de3204c   #2787 - the booked head's own parent, i.e. the state of
+                 main the rebase landed the branch on, which is where both runs found the tree.
+  main (read)     = fc2f40780   the state the gates and counts in these files were read against, and origin/main as
+                 this line printed (fc2f40780). 9 landings sit above the booked state, namely #2800, #2798, #2775,
+                 #2794, #2792, #2791, #2790, #2789, #2788:
+        fc2f40780
+            docs(qa): CB-66d re-derives the carry file's provenance from the landed history (#2800)
+        c4fc0ce3b
+            fix(ai-assistant): the stdio framing switch governs its first byte (#2798)
+        155118944
+            CB-66: edit-replace-v26 reaches the preview it boots, and the boot order is guarded (#2775)
+        b4561c103
+            docs(qoder): the operator route gets a loopback witness, 63 tools on the wire (#2794)
+        2ac7c2a08
+            feat(oauth): an owner-gated route registers the connector's static client (#2792)
+        eb8dd1f70
+            HS-016: the witness register's run citations get read back by a gate that can fail (#2791)
+        376c31abf
+            HS-014c: external-applications-v26 booked on the CI leg that actually witnessed its 11
+            scenarios (#2790)
+        35838bc6c
+            fix(oauth): advertise registration_endpoint only while registration is open (#2789)
+        a42cf01de
+            HS-014b: the Tools walk opens its own Chapter-14 box, through the product's store (#2788)
+                 4 of those 52 paths are files this unit edits too
+                 (`docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`, `docs/qa/tools/v26-help-parity-
+                 audit/register-run-claims.json`, `docs/qa/tools/v26-help-parity-audit/scenario-
+                 register-row-sync.mjs` and `tests/test_witness_ci_boot_contract.py`), and none of
+                 them is a read-set path. All 13 of the read-set paths hash the same at fc2f40780 as
+                 at the booked head. The landing proof re-measures that loop against whatever main
+                 this merges into, so this line does not have to stay current.
+  branch base     = fc2f40780   the state of main this branch sits on now, which is current main itself: the branch
+                 took a merge from it above the booked head, and it is what every count in the matrix row and the
+                 pull-request body is pinned to. 78de3204c is the main the two runs were dispatched against, named
+                 above as main (booked); anything between the two is disclosed here and re-measured by the landing
+                 proof, not chased.
+  numbers read at = ed73ed97d   the tip these files were written against. Any commit this unit adds
+                 after that point rewrites paths this branch already owns - evidence, the two register
+                 rows, the matrix row - which is what keeps each figure true at the published tip and not
+                 only at the commit named here.
 
-Thirteen paths: the two harnesses, the two shared helpers line 5 owns, the bundle entry, the six product
-modules the legs cite or the routes resolve through, and both stylesheet copies. `wit` is the head CI
-tested, `tip` is the landing tree the two certificates have to reach.
+Thirteen paths: two harnesses, two shared line-5 helpers, the bundle entry, six product modules the legs cite or the
+routes resolve through, and two stylesheet copies. `wit` is the head CI tested, `tip` is the landing tree
+the two certificates have to reach.
 
-apps/web/e2e/activity-usage-v26.mjs                  wit=246ada0a tip=246ada0a  same
-apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs  wit=ede98653 tip=ede98653  same
-apps/web/e2e/preview-e2e.mjs                         wit=75c5eee7 tip=75c5eee7  same
-apps/web/e2e/witness-boot.mjs                        wit=5de3d3f5 tip=5de3d3f5  same
-apps/web/src/main.ts                                 wit=ccb76fa0 tip=ccb76fa0  same
-apps/web/src/workspace-view.ts                       wit=013356ec tip=013356ec  same
-apps/web/src/workspace-activity-usage.ts             wit=dba40c06 tip=dba40c06  same
-apps/web/src/workspace-usage-spreadsheet-options.ts  wit=37848330 tip=37848330  same
-apps/web/src/workspace-desktop-shell.ts              wit=715a0eac tip=715a0eac  same
-apps/web/src/workspace-dialogs.ts                    wit=ee6eb15b tip=ee6eb15b  same
-apps/web/src/workspace-toolbar-registry.ts           wit=882a711b tip=882a711b  same
-apps/web/styles.css                                  wit=3aadb485 tip=3aadb485  same
-apps/web/public/styles.css                           wit=3aadb485 tip=3aadb485  same
+apps/web/e2e/activity-usage-v26.mjs                  wit=246ada0a tip=246ada0a main=246ada0a  same
+apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs  wit=ede98653 tip=ede98653 main=ede98653  same
+apps/web/e2e/preview-e2e.mjs                         wit=75c5eee7 tip=75c5eee7 main=75c5eee7  same
+apps/web/e2e/witness-boot.mjs                        wit=5de3d3f5 tip=5de3d3f5 main=5de3d3f5  same
+apps/web/src/main.ts                                 wit=9acea11e tip=9acea11e main=9acea11e  same
+apps/web/src/workspace-view.ts                       wit=013356ec tip=013356ec main=013356ec  same
+apps/web/src/workspace-activity-usage.ts             wit=dba40c06 tip=dba40c06 main=dba40c06  same
+apps/web/src/workspace-usage-spreadsheet-options.ts  wit=37848330 tip=37848330 main=37848330  same
+apps/web/src/workspace-desktop-shell.ts              wit=715a0eac tip=715a0eac main=715a0eac  same
+apps/web/src/workspace-dialogs.ts                    wit=ee6eb15b tip=ee6eb15b main=ee6eb15b  same
+apps/web/src/workspace-toolbar-registry.ts           wit=882a711b tip=882a711b main=882a711b  same
+apps/web/styles.css                                  wit=3aadb485 tip=3aadb485 main=3aadb485  same
+apps/web/public/styles.css                           wit=3aadb485 tip=3aadb485 main=3aadb485  same
 
-== witnessed head -> landing tip: 13 of 13 identical, so both runs reach the tree this merges ==
+== witnessed head -> landing tip -> current main: 13 of 13 identical all three ways ==
 
-Nothing moved under `apps/web/` on this branch's account, but main moved under the booked runs and the
-branch was rebased over each landing - 8 commit(s):
+== the path counts this file prints, and which set each one is ==
 
-        e2d003c6d line4 row 95: book the landing of #2773 on the measured merge (#2785)
-        7e0af0d99 HS-015: the audit's tools resolve their own checkout, and a gate keeps them that way (#2784)
-        8f4cd94db HS-014: three harnesses stop polling a dead port, and stop repainting their own archived evidence (#2779)
-        78b92c16f line4 row 95: Admin Categories walked in Chromium, two wire fixes (#2773)
-        2d05b599f feat(ai-assistant): point the connector documents at a page that serves (#2782)
-        2e843876b line 2 / ACT-004: each WBS band's own painted level colour, and the ink recomputed from it (#2778)
-        8c5a0eae1 feat(ai-assistant): let the hosted connector discover its authority (#2780)
-        855ed2fdd HS-013: remote-exchange walks on the witness boot, and the row sync signs its own control (#2769)
+    read set              13 paths  paths both harnesses boot, import or read through the served bundle
+    this unit's delta     18 paths  from fc2f40780 to the tree this lands on, none of them in the read set
+    main's own movement   52 paths  from 78de3204c to fc2f40780, none of them in the read set
+    under the first pair  199 paths  from 4501dae61 to cdb53c0c9, 1 of them in the read set (`apps/web/src/main.ts`) -
+                                     why that pair was re-taken
+    above the head        61 paths  from cdb53c0c9 to the landing tree: 12 paths this unit's own, 49 paths carried in
+                                    by 4 merges above the booking
+                        the read set overlaps main's half by nothing and this unit's half by nothing.
 
-Each rebase rewrote the sha of the witnessed commit itself, so
+Nothing moved under `apps/web/` on this branch's account: main moved under the first pair of runs, the
+branch was rebased over that, and 9 landings have landed above the booked head since:
+
+        fc2f40780
+            docs(qa): CB-66d re-derives the carry file's provenance from the landed history (#2800)
+        c4fc0ce3b
+            fix(ai-assistant): the stdio framing switch governs its first byte (#2798)
+        155118944
+            CB-66: edit-replace-v26 reaches the preview it boots, and the boot order is guarded (#2775)
+        b4561c103
+            docs(qoder): the operator route gets a loopback witness, 63 tools on the wire (#2794)
+        2ac7c2a08
+            feat(oauth): an owner-gated route registers the connector's static client (#2792)
+        eb8dd1f70
+            HS-016: the witness register's run citations get read back by a gate that can fail (#2791)
+        376c31abf
+            HS-014c: external-applications-v26 booked on the CI leg that actually witnessed its 11
+            scenarios (#2790)
+        35838bc6c
+            fix(oauth): advertise registration_endpoint only while registration is open (#2789)
+        a42cf01de
+            HS-014b: the Tools walk opens its own Chapter-14 box, through the product's store (#2788)
+
+== the two forms of the carry check, and which one each pair of runs can satisfy ==
+
+The replaced head is the one a rebase moved:
 
     git merge-base --is-ancestor 4501dae61 HEAD -> false
 
-and ancestry is exactly the thing a rebase does not preserve. Byte identity is, and that is what the
-table above measures: all 13 paths the two harnesses boot, import or read through the served bundle hash
-the same at 4501dae61 as at the tip. The honest form of the check is therefore not an empty diff under
-`apps/web/` and `tests/` - 16 paths there did move above the witnessed head - it is that none of them is
-in the read set, measured as 0 of the 16 being in it:
+and ancestry is exactly what a rebase does not preserve; byte identity is, and that is what the table
+above measures - which is why the first pair was re-dispatched rather than argued forward. For this
+booking both forms hold at once: all 13 paths the two harnesses boot, import or read through the served bundle hash
+the same at cdb53c0c9 as at the tip, and all 13 of them hash the same on main fc2f40780 too, which is what carries the
+certificates onto the tree this merges.
 
-        apps/web/e2e/activity-udf-values-v26.mjs                 <- 8f4cd94db HS-014: three harnesses stop polling a dead port, and stop repainting their own archived evidence (#2779)
-        apps/web/e2e/activity-wbs-band-v26.mjs                   <- 2e843876b line 2 / ACT-004: each WBS band's own painted level colour, and the ink recomputed from it (#2778)
-        apps/web/e2e/admin-categories-v26.mjs                    <- 78b92c16f line4 row 95: Admin Categories walked in Chromium, two wire fixes (#2773)
-        apps/web/e2e/external-applications-v26.mjs               <- 8f4cd94db HS-014: three harnesses stop polling a dead port, and stop repainting their own archived evidence (#2779)
-        apps/web/e2e/formula-columns-v26.mjs                     <- 8f4cd94db HS-014: three harnesses stop polling a dead port, and stop repainting their own archived evidence (#2779)
-        apps/web/e2e/harness-selectors.test.mjs                  <- 78b92c16f line4 row 95: Admin Categories walked in Chromium, two wire fixes (#2773)
-        apps/web/e2e/remote-exchange-v26.mjs                     <- 855ed2fdd HS-013: remote-exchange walks on the witness boot, and the row sync signs its own control (#2769)
-        apps/web/vercel.json                                     <- 8c5a0eae1 feat(ai-assistant): let the hosted connector discover its authority (#2780)
-        tests/test_admin_categories_v26_wire.py                  <- 78b92c16f line4 row 95: Admin Categories walked in Chromium, two wire fixes (#2773)
-        tests/test_e2e_harness_register_census.py                <- 8f4cd94db HS-014: three harnesses stop polling a dead port, and stop repainting their own archived evidence (#2779)
-        tests/test_mcp_http_production_composition.py            <- 8c5a0eae1 feat(ai-assistant): let the hosted connector discover its authority (#2780)
-        tests/test_mcp_http_production_web.py                    <- 2d05b599f feat(ai-assistant): point the connector documents at a page that serves (#2782)
-        tests/test_mcp_http_routes.py                            <- 8c5a0eae1 feat(ai-assistant): let the hosted connector discover its authority (#2780)
-        tests/test_qoder_plugin_package.py                       <- 8c5a0eae1 feat(ai-assistant): let the hosted connector discover its authority (#2780)
-        tests/test_vercel_entrypoints.py                         <- 8c5a0eae1 feat(ai-assistant): let the hosted connector discover its authority (#2780)
-        tests/test_witness_ci_boot_contract.py                   <- a3dd115e8 test(usage): hold the top-layout usage harness to the boot path
+== what this unit commits above the witnessed head ==
 
-Everything that sits above the witnessed head, in full:
+The honest form of the check is never an empty diff under `apps/web/` and `tests/`. 17 paths moved there above the
+witnessed head: 1 of them this unit's own, 16 of them main's, carried in by 4 merges. The branch merged main above the
+booked head, so that diff holds two kinds of path and they are listed apart. What this unit's own commits put above
+cdb53c0c9:
 
-    git diff --name-only 4501dae61..HEAD  ->  49 path(s):
-        apps/web/e2e/activity-udf-values-v26.mjs
-        apps/web/e2e/activity-wbs-band-v26.mjs
-        apps/web/e2e/admin-categories-v26.mjs
-        apps/web/e2e/external-applications-v26.mjs
-        apps/web/e2e/formula-columns-v26.mjs
-        apps/web/e2e/harness-selectors.test.mjs
-        apps/web/e2e/remote-exchange-v26.mjs
-        apps/web/vercel.json
-        docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md
-        docs/deploy/PRODUCTION_VERCEL.md
-        docs/integrations/qoder-plugin/QODER-CONNECTION.md
-        docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
-        docs/qa/tools/v26-help-parity-audit/ci-gate-reading.mjs
-        docs/qa/tools/v26-help-parity-audit/line5-closure-census.mjs
-        docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs
-        docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
-        docs/workspace/evidence/act004-wbs-band-levels-2026-12-23/.gitattributes
-        docs/workspace/evidence/act004-wbs-band-levels-2026-12-23/blob-carry.txt
-        docs/workspace/evidence/act004-wbs-band-levels-2026-12-23/digests.txt
-        docs/workspace/evidence/act004-wbs-band-levels-2026-12-23/measured-facts.txt
-        docs/workspace/evidence/act004-wbs-band-levels-2026-12-23/superseded-before-booking-51310272911.json
-        docs/workspace/evidence/act004-wbs-band-levels-2026-12-23/witness-green-51316398717.json
-        docs/workspace/evidence/act004-wbs-band-levels-2026-12-23/witness.md
-        docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/.gitattributes
-        docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/blob-carry.txt
-        docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/digests.txt
-        docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/measured-facts.txt
-        docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/run-51321917928-harness.log
-        docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/run-51321928472-harness.log
-        docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/witness-green-51321917928.json
-        docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/witness-green-51321928472.json
-        docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/witness.md
-        docs/workspace/evidence/line3-hs013-remote-exchange-boot-2026-12-23/witness.md
-        docs/workspace/evidence/line3-hs014-trio-boot-2026-12-23/witness.md
-        src/construction_pm/administration_api.py
-        src/construction_pm/administration_application.py
-        src/construction_pm/deployment/production_web.py
-        src/construction_pm/http/mcp_http_routes.py
-        src/construction_pm/http/production_composition.py
-        src/construction_pm/oauth_authorization.py
-        tests/test_admin_categories_v26_wire.py
-        tests/test_e2e_harness_register_census.py
-        tests/test_mcp_http_production_composition.py
-        tests/test_mcp_http_production_web.py
-        tests/test_mcp_http_routes.py
-        tests/test_qoder_plugin_package.py
-        tests/test_vercel_entrypoints.py
-        tests/test_witness_ci_boot_contract.py
-        vercel.json
+        docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv         <- eb763b954
+                ACT-015: both Activity Usage rows booked on the CI witnesses at their boot gate
+        docs/qa/tools/v26-help-parity-audit/register-run-claims.json <- 026b36ea9
+                ACT-015: HS-016's run-claim snapshot re-captured so the citation gate covers both
+                booked runs
+        docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md <-
+                uncommitted at this printing, on a file main already carries
+        docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/blob-carry.txt <-
+                this folder's own commit, the one above this printing
+        docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/digests.txt <-
+                this folder's own commit, the one above this printing
+        docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/measured-facts.txt <-
+                this folder's own commit, the one above this printing
+        docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/run-51479835911-harness.log <-
+                this folder's own commit, the one above this printing
+        docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/run-51479857234-harness.log <-
+                this folder's own commit, the one above this printing
+        docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/witness-green-51479835911.json <-
+                this folder's own commit, the one above this printing
+        docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/witness-green-51479857234.json <-
+                this folder's own commit, the one above this printing
+        docs/workspace/evidence/act015-usage-ci-rebooking-2026-12-23/witness.md <-
+                this folder's own commit, the one above this printing
+        tests/test_witness_ci_boot_contract.py                   <- eb763b954
+                ACT-015: both Activity Usage rows booked on the CI witnesses at their boot gate
 
-== what this pull request changes against current main ==
+and what main put there, carried in by 4 merges:
 
-    git diff --name-only e2d003c6d..HEAD            ->  13 path(s)
-    git diff --name-only e2d003c6d..HEAD -- apps/web/ tests/  ->  2 path(s): tests/test_qa_tools_host_paths.py, tests/test_witness_ci_boot_contract.py
+        apps/web/e2e/edit-replace-v26.mjs                        <- 155118944
+                CB-66: edit-replace-v26 reaches the preview it boots, and the boot order is guarded
+                (#2775)
+        apps/web/e2e/external-applications-v26.mjs               <- a42cf01de
+                HS-014b: the Tools walk opens its own Chapter-14 box, through the product's store
+                (#2788)
+        apps/web/e2e/harness-selectors.test.mjs                  <- 155118944
+                CB-66: edit-replace-v26 reaches the preview it boots, and the boot order is guarded
+                (#2775)
+        apps/web/src/global-change-contract.ts                   <- 155118944
+                CB-66: edit-replace-v26 reaches the preview it boots, and the boot order is guarded
+                (#2775)
+        apps/web/src/workspace-global-changes.ts                 <- 155118944
+                CB-66: edit-replace-v26 reaches the preview it boots, and the boot order is guarded
+                (#2775)
+        apps/web/src/workspace-replace.test.ts                   <- 155118944
+                CB-66: edit-replace-v26 reaches the preview it boots, and the boot order is guarded
+                (#2775)
+        apps/web/src/workspace-replace.ts                        <- 155118944
+                CB-66: edit-replace-v26 reaches the preview it boots, and the boot order is guarded
+                (#2775)
+        tests/test_e2e_harness_register_census.py                <- 155118944
+                CB-66: edit-replace-v26 reaches the preview it boots, and the boot order is guarded
+                (#2775)
+        tests/test_key_matrix_check.py                           <- 155118944
+                CB-66: edit-replace-v26 reaches the preview it boots, and the boot order is guarded
+                (#2775)
+        tests/test_mcp_http_production_composition.py            <- 35838bc6c
+                fix(oauth): advertise registration_endpoint only while registration is open (#2789)
+        tests/test_mcp_server_lazy_composition.py                <- c4fc0ce3b
+                fix(ai-assistant): the stdio framing switch governs its first byte (#2798)
+        tests/test_oauth_authorization.py                        <- 2ac7c2a08
+                feat(oauth): an owner-gated route registers the connector's static client (#2792)
+        tests/test_oauth_production_composition.py               <- 35838bc6c
+                fix(oauth): advertise registration_endpoint only while registration is open (#2789)
+        tests/test_oauth_production_web.py                       <- 35838bc6c
+                fix(oauth): advertise registration_endpoint only while registration is open (#2789)
+        tests/test_oauth_routes.py                               <- 2ac7c2a08
+                feat(oauth): an owner-gated route registers the connector's static client (#2792)
+        tests/test_register_run_claim_gate.py                    <- eb8dd1f70
+                HS-016: the witness register's run citations get read back by a gate that can fail
+                (#2791)
+        plus 33 paths under docs/, none of them a read-set path either.
 
-The 2 non-docs path(s) and the two instrument files are ones main also edited while this unit was
-open: CI_CERTIFIABLE gained
-    `activity-udf-values-v26` (#2779), `external-applications-v26` (#2779), `formula-columns-v26` (#2779), `activity-wbs-band-v26` (#2778), `remote-exchange-v26` (#2769), and main edited the register and this matrix in the same commits.
-No conflict was resolved by choosing a side - both entries were kept and this unit's
-appended last, which is why the tree reads 35 entries (34 on main) in the contract list and 80 entries
-(79 on main) in the sync list, with no duplicate in either. Neither file is in the browser's read set -
-a pytest and a register instrument are not loaded by the served bundle - so the certificates booked at
-4501dae61 describe exactly the tree this merges.
+So of the 61 paths above the witnessed head, 17 paths are under `apps/web/` or `tests/` - this unit's one being
+`tests/test_witness_ci_boot_contract.py` - and none of them is a path the two harnesses read. The per-path table, and
+the column that compares it against current main, are what carry the certificates, not an empty diff. To re-measure at
+whatever tip this merges into:
+
+    git diff --name-only cdb53c0c9  ->  61 paths, 17 of them under apps/web/ or tests/
+
+== what this pull request changes, and against what ==
+
+    git diff --name-only fc2f40780..HEAD            ->  18 paths: the unit
+    git diff --name-only fc2f40780..HEAD -- apps/web/ tests/  ->  1 path: `tests/test_witness_ci_boot_contract.py`
+    git merge-base --is-ancestor fc2f40780 HEAD      ->  true
+    git diff --name-only fc2f40780            ->  18 paths
+                 every one of them this unit's, because main is inside this branch now and the diff
+                 is exactly what the branch carries over it
+                 1 of them is under apps/web/ or tests/: `tests/test_witness_ci_boot_contract.py`.
+                 The rest are docs, where main and this branch both appended while the unit was open.
+
+Every non-docs path here is instrument, not product: `tests/test_witness_ci_boot_contract.py`. That is the file whose
+listing this unit books. The paths main moved above the booked head that this unit edits too are
+`docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`, `docs/qa/tools/v26-help-parity-audit/register-run-claims.json`,
+`docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs` and `tests/test_witness_ci_boot_contract.py`, so
+no conflict was resolved by choosing a side: both entries were kept and this unit's appended last, which is why the
+tree reads 36 entries (36 unique, 35 on main) in the contract list and 82 (82 unique, 81 on main) in the sync list,
+with no duplicate in either. What main's landings above the booked head did to the contract list: `edit-replace-v26`
+(#2775). The boot contract moved above the witnessed head by 24 lines, 23 of them comments, and there the listing
+gained 1 entry - `edit-replace-v26` (#2775) - a landing of main's rather than this unit's, lost none, and kept the
+order the witnessed head had. Neither file is in the browser's read set: a pytest and a register instrument are not
+loaded by the served bundle, so the certificates booked at cdb53c0c9 describe exactly the tree this merges.
 
 Re-run at whatever tip this lands on:
 
@@ -166,12 +246,12 @@ Re-run at whatever tip this lands on:
         apps/web/src/workspace-toolbar-registry.ts \
         apps/web/styles.css \
         apps/web/public/styles.css; do
-      x=$(git rev-parse --short=8 4501dae61:$p); y=$(git rev-parse --short=8 HEAD:$p)
+      x=$(git rev-parse --short=8 cdb53c0c9:$p); y=$(git rev-parse --short=8 HEAD:$p)
       [ "$x" = "$y" ] && echo "same  $p" || echo "DIFF  $p  $x  $y"; done
 
 or as one command over the read set itself, which must print nothing:
 
-    git diff --name-only 4501dae61..HEAD -- \
+    git diff --name-only cdb53c0c9..HEAD -- \
         apps/web/e2e/activity-usage-v26.mjs \
         apps/web/e2e/activity-usage-spreadsheet-top-v26.mjs \
         apps/web/e2e/preview-e2e.mjs \
@@ -185,3 +265,6 @@ or as one command over the read set itself, which must print nothing:
         apps/web/src/workspace-toolbar-registry.ts \
         apps/web/styles.css \
         apps/web/public/styles.css
+
+    Layout this file applied to itself: no line exceeded the 118-column rule above, so nothing was re-wrapped and
+    nothing was cut.
