@@ -44,10 +44,10 @@ from .summarize_persistence import (
     write_period_rows,
 )
 
-try:  # pragma: no cover - exercised only when the driver is absent
-    import psycopg
-except ModuleNotFoundError:  # pragma: no cover
-    psycopg = None  # type: ignore[assignment]
+def _driver_available() -> bool:  # the driver is looked up here, not imported at module scope
+    import importlib.util  # psycopg measured 2.13 s; the record carries the chain and the numbers
+
+    return importlib.util.find_spec("psycopg") is not None
 
 
 # ``schema_version`` stays text and the money stays text: P6 stores an assignment's cost as a
@@ -147,7 +147,7 @@ class PostgresProjectSummaryStore(ProjectSummaryStore):
     """The summary rollup, the project's settings, and the stored spreads on PostgreSQL."""
 
     def __init__(self, connection: Any) -> None:
-        if psycopg is None:
+        if not _driver_available():
             raise ProjectSummaryError("POSTGRES_DRIVER_UNAVAILABLE")
         self.connection = connection
 

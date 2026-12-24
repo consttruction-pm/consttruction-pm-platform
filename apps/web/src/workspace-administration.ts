@@ -5479,6 +5479,17 @@ export function mountWorkspaceAdministrationPage(
   }
 
   /**
+   * Which grid read is still the newest one issued.
+   *
+   * Measured by row 96's witness: two Adds in a row painted the second value and then
+   * lost it, because the first Add's reload answered after the second Add's, and the
+   * older answer carried only the first value. The tab code cannot catch that - both
+   * reads are for the same tab - so every read takes a number and an answer that a
+   * newer read has superseded is dropped.
+   */
+  let categoryRead = 0;
+
+  /**
    * Read the Admin Categories tabs and the selected grid.
    *
    * Like the audit trail this is an optional read: a runtime without the
@@ -5504,6 +5515,7 @@ export function mountWorkspaceAdministrationPage(
 
   async function loadCategoryGrid(): Promise<void> {
     const code = state.categoryCode;
+    const token = (categoryRead += 1);
     if (!code) {
       state.categoryGrid = null;
       render();
@@ -5515,10 +5527,13 @@ export function mountWorkspaceAdministrationPage(
       code,
       state.categorySearch,
     );
-    if (state.categoryCode !== code) {
-      // The operator switched tabs while this read was in flight. The newer
-      // request renders its own grid, so painting this one would show another
-      // category's columns and values under the selected tab (§5 p.43).
+    if (state.categoryCode !== code || token !== categoryRead) {
+      // Two things can make this answer stale, and the tab code alone cannot see the
+      // second: the operator switched tabs while the read was in flight, or a newer read
+      // of this very tab was already issued - which is what a second Add does, because the
+      // save handler releases `busy` and paints its notice before it reloads. Painting
+      // either answer would show another category's values, or an earlier moment's, under
+      // the selected tab (§5 p.43).
       return;
     }
     if (grid.ok && grid.data.tab.code !== code) {
@@ -6624,8 +6639,22 @@ export function mountWorkspaceAdministrationPage(
         )}<button type="button" data-admin-cat-confirm="yes">${escapeHtml(say("Yes", "بله"))}</button><button type="button" data-admin-cat-confirm="no">${escapeHtml(say("No", "خیر"))}</button></p>`
       : "";
     const filters = `<div class="cp-register-filters"><label>${escapeHtml(say("Search", "جستجو"))}<input type="search" name="admin-cat-search" value="${escapeHtml(state.categorySearch)}" placeholder="${escapeHtml(say("ID or label", "شناسه یا برچسب"))}"></label><span data-admin-cat-count>${rows.length} ${escapeHtml(say("values", "مقادیر"))}</span></div>`;
+    // Help v26 p. 43 states both halves of this tab in one sentence, and the page only
+    // painted one of them: an operator who reached the tab through a menu row that was not
+    // gated (§5 opens from Edit > Assign too, workspace-desktop-shell.ts:1478-1482) found the
+    // values, no Add form, no Rename, no Shift and no Delete, and nothing that said why. The
+    // write controls above are already decided by `canAdmin`; this is the same decision
+    // spoken out loud, in the guide's own words, and only for the identity that lost them.
+    const privilegeNotice = canAdmin
+      ? ""
+      : `<p class="cp-register-notice" data-admin-category-readonly role="note">${escapeHtml(
+          say(
+            "While all users can view these settings, a user must have the Add/Edit/Delete Categories global privilege to edit them.",
+            "همهٔ کاربران می‌توانند این تنظیم‌ها را ببینند، اما ویرایششان به سطح‌اختیار سراسری Add/Edit/Delete Categories نیاز دارد.",
+          ),
+        )}</p>`;
     return `${strip}${filters}${wbsForm}${confirm}${valueForm}${table}
-      <p class="cp-register-notice">${escapeHtml(say("Values keep their identity when they are renamed: assignments follow the value, so a rename here reaches every section that uses it.", "مقدارها هویت خود را در تغییر نام نگه می‌دارند: انتساب‌ها با مقدار می‌مانند، پس تغییر نام اینجا به همهٔ بخش‌های استفاده‌کننده می‌رسد."))}</p>`;
+      <p class="cp-register-notice">${escapeHtml(say("Values keep their identity when they are renamed: assignments follow the value, so a rename here reaches every section that uses it.", "مقدارها هویت خود را در تغییر نام نگه می‌دارند: انتساب‌ها با مقدار می‌مانند، پس تغییر نام اینجا به همهٔ بخش‌های استفاده‌کننده می‌رسد."))}</p>${privilegeNotice}`;
   }
 
   function renderDictionaries(): string {
@@ -7543,7 +7572,18 @@ export function mountWorkspaceAdministrationPage(
 
   host.addEventListener("click", async (event) => {
     const target = event.target as HTMLElement;
-    const tab = target.closest<HTMLElement>("[data-admin-tab]")?.dataset.adminTab as AdminTab | undefined;
+    // The tab strip answers with its own buttons (:5870, `role="tab" data-admin-tab="…"`).
+    // A bare `[data-admin-tab]` read used to mean exactly those buttons, until the host began
+    // mirroring the open tab for the shell's carrier (host.dataset.adminTab, :7500 - ADM-004n).
+    // From that moment every click inside the panel resolved `closest("[data-admin-tab]")` to the
+    // host, so this branch swallowed it: it cleared the notice and the pending delete, repainted,
+    // and returned before any body control below could answer. Row 96's Chromium walk measured
+    // that on the served page - an Add whose create never reached the wire, a Delete that issued
+    // no request - and the unit harness could not see it because its fake host carries no mirror.
+    // The strip is still the only click this branch answers: the mirror is the host itself.
+    const carrier = target.closest<HTMLElement>("[data-admin-tab]");
+    const tab = (carrier && carrier !== host ? carrier : undefined)?.dataset
+      .adminTab as AdminTab | undefined;
     if (tab) {
       state.tab = tab;
       state.notice = null;
