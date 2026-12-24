@@ -137,9 +137,13 @@ test("each card states the dataset its own environment reads", () => {
   const cards = identityEnvironmentCards("en", OPEN);
   const copy = identityCopy("en");
   assert.ok(cards.length > 0);
-  /* Stage 2 binds one environment at a time, and the badge may only sit on an
-     environment whose screen really reads the platform. */
-  assert.deepEqual([...IDENTITY_LIVE_ENVIRONMENTS], ["enterprise", "scenario", "reports"]);
+  /* The binding work reached one environment at a time, and the badge may only sit on an
+     environment whose screen really reads the platform. Stage 4 completes the four; the
+     Workbench card is the one document still on the labelled sample set. */
+  assert.deepEqual(
+    [...IDENTITY_LIVE_ENVIRONMENTS],
+    ["enterprise", "scenario", "reports", "assistant"],
+  );
   assert.match(copy.dataNote, /sample/i);
   assert.doesNotMatch(copy.liveNote, /sample/i);
   for (const card of cards) {
@@ -165,7 +169,10 @@ test("each card states the dataset its own environment reads", () => {
   assert.equal(reports.note, copy.liveNote, "the bound reports screen reads the earned-value register");
   const assistant = cards.find((card) => card.id === "assistant");
   assert.ok(assistant, "the assistant card is part of the family");
-  assert.equal(assistant.note, copy.dataNote, "the last unbound environment still states the sample set");
+  assert.equal(assistant.note, copy.liveNote, "the bound assistant reads the workbench and action routes");
+  const workbench = cards.find((card) => card.id === "workbench");
+  assert.ok(workbench, "the workbench card is part of the family");
+  assert.equal(workbench.note, copy.dataNote, "the one unbound document still states the sample set");
 });
 
 // -- the painted section ---------------------------------------------------

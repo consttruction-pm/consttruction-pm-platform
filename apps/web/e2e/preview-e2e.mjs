@@ -1901,7 +1901,11 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
     `(() => { const c = window.__CUBI_IDENTITY__; return Boolean(c) && c.environmentDataMode === "live-cubi"
       && (document.querySelector('#view tr[data-action="open-live-project"]') || document.querySelector('#view .state-box')); })()`,
     "the bound Enterprise environment answers from the live model",
-    40000,
+    /* Measured on this host's served runtime: the bound document issues 30 API reads before its register paints,
+       and three consecutive navigations took 46.4 s, 53.2 s and 59.0 s to reach the painted state. The wait carries
+       that span with margin instead of the budget an earlier, faster pass happened to fit; nothing below it is
+       relaxed — the assertion is still "the live model answered", and a build that never answers still fails. */
+    90000,
   );
 
   const observed = await page.evaluate(`(() => {
@@ -2095,7 +2099,10 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
   await page.waitFor(
     `document.documentElement.dir === "rtl" && Boolean(document.querySelector('#view tr[data-action="open-live-project"]'))`,
     "Persian RTL identity Enterprise keeps its live rows",
-    40000,
+    /* The locale switch re-reads the same 30 routes, so it pays the same measured span as the English paint
+       above (46.4 s, 53.2 s, 59.0 s on this host's served runtime). The assertion is unchanged: the Persian
+       document has to show the live rows, and a document that shows nothing still fails this leg. */
+    90000,
   );
   const persian = await page.evaluate(`(() => ({
     dir: document.documentElement.dir,
@@ -2141,16 +2148,17 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
   await page.cdp.send("Emulation.clearDeviceMetricsOverride");
 
   // The per-environment rule: an environment the binding has not reached yet keeps
-  // stating the labelled sample set in the same build and the same session. Reports is
-  // bound now, so this claim moves to the one environment still unbound — the assistant.
+  // stating the labelled sample set in the same build and the same session. Stage 4 bound
+  // the assistant, so this claim now rests on the one identity document still unread by the
+  // platform — the Workbench — while the assistant's live half is witnessed in its own leg.
   await page.navigate(
-    `${baseUrl}/identity/ai?project=${encodeURIComponent(register[0])}`,
+    `${baseUrl}/identity/workbench?project=${encodeURIComponent(register[0])}`,
     "[data-cubi-context]",
-    "identity assistant document",
+    "identity workbench document",
   );
   await page.waitFor(
-    `(() => { const c = window.__CUBI_IDENTITY__; return Boolean(c) && c.environment === "assistant"; })()`,
-    "identity assistant environment resolves",
+    `(() => { const c = window.__CUBI_IDENTITY__; return Boolean(c) && c.environment === "workbench"; })()`,
+    "identity workbench environment resolves",
     30000,
   );
   const unbound = await page.evaluate(`(() => {
@@ -3536,6 +3544,670 @@ async function runIdentityReportsJourney(page, baseUrl) {
   );
 }
 
+/**
+ * Identity AI Assistant journey (stage 4 — the workbench-route binding).
+ *
+ * Same rule as the three legs above: the witness asks the routes the document asks and
+ * compares every painted value with the platform's answer, so it asserts no fixture of its
+ * own. Six things must hold on a served runtime. The environment states a live read and
+ * resolves the carried project. The surface block prints the context route's own members —
+ * the actor, the two permissions, the three contract versions, the studio count — and no row
+ * is a screen-side derivation. The studio table is the route's list, in its order, with the
+ * blocked_reason the platform wrote for the studios that cannot execute. A sentence typed
+ * into the composer is sent by the document to the two routes that answer sentences, and the
+ * plan card prints the answer the screen received, including the correlation id the route
+ * echoed rather than the token the page generated. The turn frame prints the refusal the
+ * turn route gave, which is what the preview's own CUBI_AI_ENABLED state means for this
+ * environment: the leg reads that state and records it instead of setting it. And the ledger
+ * column states the runtime's answer, refusal included, with no approval control and no
+ * proposal row that was never made.
+ */
+async function runIdentityAssistantJourney(page, baseUrl) {
+  const exceptionMark = EXCEPTIONS.length;
+  const consoleMark = CONSOLE_ERRORS.length;
+
+  // One profile and one session for the whole identity family, as in the legs above.
+  const signedIn = await page.evaluate(
+    `fetch("/api/session", { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then((response) => response.ok)
+      .catch(() => false)`,
+    { awaitPromise: true },
+  );
+  if (!signedIn) {
+    await page.navigate(`${baseUrl}/login`, 'form[action="/preview/login"]', "identity assistant sign-in");
+    await page.click('button[name="role"][value="planner"]');
+    await page.waitFor(`location.pathname === "/workbench/"`, "planner lands on the Personal Workbench", 30000);
+    record("identity assistant leg signs its own planner session", {});
+  } else {
+    record("identity assistant leg reuses the planner session the identity legs opened", {});
+  }
+
+  const register = await page.evaluate(`(async () => {
+    const response = await fetch("/api/projects", { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" });
+    const body = await response.json().catch(() => null);
+    return ((body && body.projects) || []).map((row) => String(row.project_id)).sort();
+  })()`, { awaitPromise: true });
+  assert(register.length > 0, "the planner session must hold a project register for the assistant leg: " + JSON.stringify(register));
+  const projectId = register[0];
+
+  /* CUBI_AI_ENABLED is a deployment fact this leg may read and record but never set: flipping it
+     would change the Engineering assistant other journeys depend on. The preview's own health
+     answer states whether a turn surface is composed, and the turn route's answer is what the
+     screen has to print — so the leg compares the painted frame with the route, not with a wish. */
+  const health = await page.evaluate(`(async () => {
+    const response = await fetch("/preview/health", { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" });
+    const body = await response.json().catch(() => null);
+    const assistant = (body && body.assistant) || {};
+    return {
+      status: response.status,
+      enabled: typeof assistant.enabled === "boolean" ? assistant.enabled : null,
+      actions_enabled: typeof assistant.actions_enabled === "boolean" ? assistant.actions_enabled : null,
+      turn_surface_composed: typeof assistant.turn_surface_composed === "boolean" ? assistant.turn_surface_composed : null,
+      provider_environment_complete: typeof assistant.provider_environment_complete === "boolean"
+        ? assistant.provider_environment_complete : null,
+    };
+  })()`, { awaitPromise: true });
+  assert(
+    health.status >= 200 && health.status < 300 && health.enabled !== null,
+    "the preview must state its own AI configuration to the assistant leg: " + JSON.stringify(health),
+  );
+  record("identity assistant leg witnesses the preview's own CUBI_AI_ENABLED state", health);
+
+  /* The language is a query parameter rather than an inherited preference, exactly as the
+     reports leg states it: this profile ends its scenario half in Persian. */
+  await page.navigate(
+    `${baseUrl}/identity/ai?project=${encodeURIComponent(projectId)}&lang=en`,
+    "[data-cubi-context]",
+    "identity assistant document",
+  );
+  /* Every /api/ call from here on is recorded with its body and its answer, so the figures the
+     leg compares are the ones the document itself received, not a re-ask of a different request. */
+  await page.evaluate(`(() => {
+    if (window.__aiCalls) return;
+    window.__aiCalls = [];
+    const original = window.fetch;
+    window.fetch = function (input, init) {
+      const url = String(typeof input === "string" ? input : (input && input.url) || "");
+      const method = String((init && init.method) || (typeof input === "object" && input && input.method) || "GET").toUpperCase();
+      const body = init && typeof init.body === "string" ? init.body : null;
+      if (url.indexOf("/api/") === -1) return original.apply(this, arguments);
+      const entry = { method, url, body, status: null, answer: null };
+      window.__aiCalls.push(entry);
+      return original.apply(this, arguments).then((response) => {
+        entry.status = response.status;
+        response.clone().json().then((json) => { entry.answer = json; }, () => {});
+        return response;
+      });
+    };
+  })()`);
+  // A bound screen is witnessed once it has answered: the surface block names the resolved
+  // project, so it decides when the load is over.
+  const answered = `(() => { const c = window.__CUBI_IDENTITY__;
+    const head = document.querySelector('#view [data-ai-section="head"]');
+    return Boolean(c) && c.environment === "assistant" && c.projectState === "verified"
+      && c.dataMode === "live-cubi" && head && !head.querySelector(".skeleton")
+      && head.textContent.indexOf(c.projectId) !== -1; })()`;
+  await page.waitFor(answered, "the bound assistant environment answers from the workbench context", 90000);
+
+  /* The spy went up after the document had already read the screen's data, so what this wait
+     proves is the reload half: the control re-asks the route whose rows are painted. The load-time
+     read is witnessed separately, from the resource entries the document itself produced. */
+  await page.click('[data-action="source-retry"]');
+  await page.waitFor(
+    `window.__aiCalls.filter((call) => call.url.indexOf("/workbench/context") !== -1).length >= 1`,
+    "the assistant screen re-asks the workbench context when its reload control is clicked",
+    30000,
+  );
+
+  /* The same three routes, asked outside the document, so a painted value has to survive being
+     read twice: once by the screen and once by the witness. */
+  const direct = await page.evaluate(`(async () => {
+    const get = (path) => fetch(path, { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" })
+      .then(async (response) => ({ status: response.status, body: await response.json().catch(() => null) }));
+    const [session, context, ledger] = await Promise.all([
+      get("/api/session"),
+      get("/api/projects/" + encodeURIComponent(${JSON.stringify(projectId)}) + "/workbench/context"),
+      get("/api/projects/" + encodeURIComponent(${JSON.stringify(projectId)}) + "/ai/actions/proposals"),
+    ]);
+    const str = (value) => (value == null ? "" : String(value));
+    const project = (context.body && context.body.project) || {};
+    const actor = (context.body && context.body.actor) || {};
+    const permissions = (context.body && context.body.permissions) || {};
+    return {
+      session_user: (session.body && (session.body.user_id || (session.body.session || {}).user_id)) || null,
+      context_status: context.status,
+      context_error: context.status < 400 ? null : (context.body && context.body.code) || ("HTTP_" + context.status),
+      contract: (context.body && context.body.contract_version) || null,
+      environment_name: (context.body && context.body.environment) || null,
+      data_date: (context.body && context.body.data_date) || null,
+      project_id: project.project_id || null,
+      project_name: project.name || null,
+      project_status: project.status || null,
+      date_system: project.date_system || null,
+      revision: project.revision == null ? null : String(project.revision),
+      actor_user_id: actor.user_id || null,
+      actor_roles: ((actor.roles) || []).map(String),
+      can_read: permissions.can_read == null ? null : Boolean(permissions.can_read),
+      can_propose: permissions.can_propose == null ? null : Boolean(permissions.can_propose),
+      studios: ((context.body && context.body.studios) || []).map((studio) => ({
+        id: studio.id || null, intent: studio.intent || null, status: studio.status || null,
+        service: studio.service || null, can_open: Boolean(studio.can_open),
+        can_execute: Boolean(studio.can_execute), blocked_reason: studio.blocked_reason || null,
+        help_topic: studio.help_topic || null,
+      })),
+      ledger_status: ledger.status,
+      ledger_error: ledger.status < 400 ? null : (ledger.body && ledger.body.code) || ("HTTP_" + ledger.status),
+      ledger_contract: (ledger.body && ledger.body.contract_version) || null,
+      ledger_rows: ((ledger.body && ledger.body.proposals) || []).map((record) => ({
+        proposal_id: str(record.proposal_id), tool_name: str(record.tool_name), action: str(record.action),
+        status: str(record.status), requested_by: str(record.requested_by),
+        decided_by: str(record.decided_by == null ? "" : record.decided_by),
+        requires_human_approval: record.requires_human_approval == null ? null : Boolean(record.requires_human_approval),
+      })),
+    };
+  })()`, { awaitPromise: true });
+  assert(
+    direct.context_status >= 200 && direct.context_status < 300,
+    "the workbench context must answer the witness for the assistant leg: " + JSON.stringify(direct.context_error),
+  );
+  assert(direct.project_id === projectId, "the context must be the carried project: " + direct.project_id);
+  assert(direct.studios.length > 0, "the workbench must mount at least one studio the screen can list");
+
+  const painted = await page.evaluate(`(() => {
+    const view = document.querySelector("#view");
+    const all = (selector) => Array.from(view.querySelectorAll(selector));
+    const text = (node) => (node ? node.textContent.replace(/\\s+/g, " ").trim() : null);
+    const attr = (node, name) => (node ? node.getAttribute(name) || "" : "");
+    const cells = (row) => Array.from(row.querySelectorAll("td")).map((td) => ({
+      text: text(td) || "", title: td.getAttribute("title") || "",
+    }));
+    const c = window.__CUBI_IDENTITY__;
+    const line = document.querySelector("[data-cubi-context]");
+    const headRow = (pair) => [
+      text(pair.querySelector("dt")), text(pair.querySelector("dd")),
+      attr(pair.querySelector("dd"), "data-served"),
+    ];
+    return {
+      environment: c.environment,
+      dataMode: c.dataMode,
+      environmentDataMode: c.environmentDataMode,
+      dataCode: c.dataCode,
+      projectState: c.projectState,
+      projectId: c.projectId,
+      line_text: text(line),
+      line_mode: line.getAttribute("data-cubi-data-mode"),
+      heading: text(view.querySelector("h1")),
+      head_rows: all('[data-ai-section="head"] dl > div').map(headRow),
+      head_frame: text(view.querySelector('[data-ai-section="head"] .state-box')),
+      surface_code: text(view.querySelector('[data-ai-section="head"] .card__body p.mono')),
+      studios_rows: all('[data-ai-section="studios"] tbody tr')
+        .filter((row) => row.querySelectorAll("td").length === 7).map(cells),
+      studios_notes: all('[data-ai-section="studios"] tbody tr')
+        .filter((row) => row.querySelectorAll("td[colspan]").length).map(text),
+      studios_frame: text(view.querySelector('[data-ai-section="studios"] .state-box')),
+      studios_contract: text(view.querySelector('[data-ai-section="studios"] .caps-label')),
+      ledger_rows: all('[data-ai-section="proposals"] tbody tr').map(cells),
+      ledger_frame: text(view.querySelector('[data-ai-section="proposals"] .state-box')),
+      /* A refusal frame and an emptiness frame are different shapes of the same box: the blocked one
+         carries a title and the server's code line, the empty one carries neither. Reading the shape
+         rather than the words lets this leg prove which of the two the route earned. */
+      ledger_frame_title: text(view.querySelector('[data-ai-section="proposals"] .state-box h3')),
+      ledger_frame_code: text(view.querySelector('[data-ai-section="proposals"] .state-box p.mono')),
+      ledger_contract: text(view.querySelector('[data-ai-section="proposals"] .caps-label')),
+      exchanges: all("#view .msg--user").length,
+      plan_sections: all('#view [data-ai-section="plan"]').length,
+      turn_sections: all('#view [data-ai-section="turn"]').length,
+      sections: all("#view [data-ai-section]").length,
+      approval_controls: all('#view [data-action*="approve"], #view [data-action*="reject"], #view button[name="decision"]').length,
+      composer_input: Boolean(view.querySelector('[data-role="ai-input"]')),
+      scope_line: text(view.querySelector(".composer .context-note")),
+      body_text: view.textContent.replace(/\\s+/g, " "),
+      engineering_bundle: performance.getEntriesByType("resource")
+        .map((entry) => entry.name)
+        .filter((name) => /main\\.bundle\\.js|\\/styles\\.css|\\/dist\\//.test(name)),
+      api_reads: performance.getEntriesByType("resource")
+        .map((entry) => entry.name.replace(/^https?:\\/\\/[^/]+/, ""))
+        .filter((name) => name.includes("/api/"))
+        .sort(),
+    };
+  })()`);
+
+  assert(
+    painted.environment === "assistant" && painted.projectId === projectId && painted.projectState === "verified",
+    "the deep link must resolve the carried project on the assistant environment: " + JSON.stringify(painted),
+  );
+  assert(
+    painted.dataMode === "live-cubi" && painted.environmentDataMode === "live-cubi" && painted.line_mode === "live-cubi",
+    "the bound assistant environment must state a live read: " + JSON.stringify(painted),
+  );
+  assert(
+    /live CUBI data/i.test(painted.line_text) && !/sample/i.test(painted.line_text),
+    "a live read is never labelled sample: " + painted.line_text,
+  );
+  assert(painted.dataCode === null, "an answered assistant load publishes no block code: " + painted.dataCode);
+  assert(painted.head_frame === null, "the answered surface block must not be a state frame: " + painted.head_frame);
+  assert(painted.composer_input, "the bound assistant must still offer the composer the routes answer");
+
+  /* Reads stay inside the workbench family plus the bridge's own session and register reads. */
+  const readAllowed = [
+    /^\/api\/session$/,
+    /^\/api\/projects$/,
+    /^\/api\/projects\/[^/]+\/workbench\/(context|command)$/,
+    /^\/api\/projects\/[^/]+\/ai\/assistant\/turn$/,
+    /^\/api\/projects\/[^/]+\/ai\/actions\/proposals$/,
+  ];
+  const outside = painted.api_reads.filter((path) => {
+    const clean = path.split("?")[0];
+    return !readAllowed.some((pattern) => pattern.test(clean));
+  });
+  assert(outside.length === 0, "the bound assistant screen may read nothing outside the workbench family: " + JSON.stringify(outside));
+  assert(
+    painted.api_reads.length >= 3,
+    "the assistant document must have read the platform it prints: " + JSON.stringify(painted.api_reads),
+  );
+  /* The load-time read is witnessed by what it made the screen say, not by counting entries: every
+     row below — the served contract, the studio count, the two permissions, the actor's roles — is
+     a member of the workbench context answer, and each is compared with the same route re-read by
+     the leg. A screen painting from an authored cache could not match all of them at once. */
+  assert(
+    painted.api_reads.some((name) => /\/workbench\/context$/.test(name.split("?")[0])),
+    "the context route must be among the reads the document made: " + JSON.stringify(painted.api_reads),
+  );
+  assert(
+    painted.engineering_bundle.length === 0,
+    "the identity document must load no Engineering bundle or stylesheet: " + JSON.stringify(painted.engineering_bundle),
+  );
+
+  /* The surface rows, against the context route the witness asked a second time. A row whose value
+     the platform did not state prints as an em dash, so an empty cell is a claim of its own. */
+  assert(painted.head_rows.length === 15, "the bound surface states fifteen served rows: " + JSON.stringify(painted.head_rows));
+  const [
+    projectIdRow, projectNameRow, projectStatusRow, calendarRow, revisionRow, dataDateRow,
+    environmentRow, contractRow, turnContractRow, runtimeContractRow, rolesRow, readRow,
+    proposeRow, studioCountRow, correlationRow,
+  ] = painted.head_rows;
+  assert(projectIdRow[2] === projectId, "the surface must name the carried project: " + JSON.stringify(projectIdRow));
+  if (direct.project_name) assert(projectNameRow[2] === direct.project_name, "the project name must be the platform's: " + JSON.stringify(projectNameRow));
+  if (direct.project_status) assert(projectStatusRow[2] === direct.project_status, "the status must be the platform's: " + JSON.stringify(projectStatusRow));
+  if (direct.date_system) assert(calendarRow[2] === direct.date_system, "the calendar must be the project's own: " + JSON.stringify(calendarRow));
+  if (direct.revision !== null) assert(revisionRow[2] === direct.revision, "the revision must be the project's own: " + JSON.stringify(revisionRow));
+  if (direct.data_date) assert(dataDateRow[2] === direct.data_date, "the data date must be the platform's: " + JSON.stringify(dataDateRow));
+  if (direct.environment_name) assert(environmentRow[2] === direct.environment_name, "the environment must be the served name: " + JSON.stringify(environmentRow));
+  assert(contractRow[2] === direct.contract, "the workbench contract shown must be the served one: " + JSON.stringify(contractRow));
+  assert(turnContractRow[2] === "", "no turn contract exists before a sentence is answered: " + JSON.stringify(turnContractRow));
+  assert(
+    runtimeContractRow[2] === (direct.ledger_status < 400 ? direct.ledger_contract : ""),
+    "the runtime contract prints only when the ledger answered: " + JSON.stringify(runtimeContractRow),
+  );
+  if (direct.actor_roles.length) {
+    assert(rolesRow[2] === direct.actor_roles.join(", "), "the roles must be the session's own: " + JSON.stringify(rolesRow));
+  }
+  const flag = (value) => (value === true ? "Yes" : value === false ? "No" : "—");
+  assert(readRow[2] === flag(direct.can_read), "the read permission must be the platform's: " + JSON.stringify(readRow));
+  assert(proposeRow[2] === flag(direct.can_propose), "the propose permission must be the platform's: " + JSON.stringify(proposeRow));
+  assert(studioCountRow[2] === String(direct.studios.length), "the studio count must be the list the route sent: " + JSON.stringify(studioCountRow));
+  assert(correlationRow[2] === "", "no correlation id exists before a sentence is sent: " + JSON.stringify(correlationRow));
+  if (direct.session_user) {
+    assert(painted.body_text.includes(direct.session_user), "the actor the session names must be printed: " + direct.session_user);
+  }
+  assert(painted.body_text.includes(direct.contract), "the served contract version must be printed verbatim: " + direct.contract);
+
+  // The studio table: the route's rows, in its order, with the platform's own blocked reasons.
+  assert(
+    painted.studios_frame === null && painted.studios_rows.length === direct.studios.length,
+    "the studio table must be the list the context route sent: " +
+      JSON.stringify({ painted: painted.studios_rows.length, served: direct.studios.length }),
+  );
+  assert(painted.studios_contract.includes(direct.contract), "the table must name the contract that listed it: " + painted.studios_contract);
+  direct.studios.forEach((studio, index) => {
+    const row = painted.studios_rows[index];
+    assert(
+      JSON.stringify([row[0].text, row[1].text, row[2].text, row[3].text])
+        === JSON.stringify([studio.id, studio.intent, studio.status, studio.service]),
+      `the ${studio.id} row must be the served strings: ` + JSON.stringify({ painted: row, served: studio }),
+    );
+    assert(
+      row[4].text === flag(studio.can_open) && row[5].text === flag(studio.can_execute),
+      `the ${studio.id} capabilities must be the served booleans: ` + JSON.stringify({ painted: row.slice(4, 6), served: studio }),
+    );
+    assert(
+      row[6].title.startsWith(String(studio.help_topic || "")),
+      `the ${studio.id} help column must be the served topic: ` + JSON.stringify({ painted: row[6], served: studio }),
+    );
+    if (studio.blocked_reason) {
+      assert(
+        painted.studios_notes.some((note) => note.includes(studio.blocked_reason)),
+        `the ${studio.id} blocked reason must be the platform's own words: ` + studio.blocked_reason.slice(0, 60),
+      );
+    }
+  });
+  const blockedServed = direct.studios.filter((studio) => studio.blocked_reason).length;
+  assert(
+    painted.studios_notes.length === blockedServed,
+    "a blocked reason is printed once per studio the platform blocked: " +
+      JSON.stringify({ painted: painted.studios_notes.length, served: blockedServed }),
+  );
+
+  // The ledger: the runtime's rows, or the runtime's refusal, never an authored proposal.
+  if (direct.ledger_status < 400) {
+    /* The platform answered with an empty list, which this screen renders as its own emptiness frame —
+       no title, no code line, no row. A frame carrying a code here would be a refusal the route never
+       issued; a row would be a proposal the runtime never made. */
+    assert(
+      direct.ledger_rows.length === 0
+        ? (painted.ledger_rows.length === 0 && painted.ledger_frame !== null
+            && painted.ledger_frame_title === null && painted.ledger_frame_code === null)
+        : (painted.ledger_frame === null && painted.ledger_rows.length === direct.ledger_rows.length),
+      "an answered ledger must print the served rows or the served emptiness: " +
+        JSON.stringify({
+          painted: painted.ledger_rows.length, served: direct.ledger_rows.length,
+          frame: painted.ledger_frame, title: painted.ledger_frame_title, code: painted.ledger_frame_code,
+        }),
+    );
+    assert(painted.ledger_contract === direct.ledger_contract, "the ledger must name its own contract: " + painted.ledger_contract);
+  } else {
+    assert(
+      painted.ledger_rows.length === 0 && painted.ledger_frame_title
+        && String(painted.ledger_frame || "").includes(String(direct.ledger_error)),
+      "a refused ledger must show the server's code instead of rows: " +
+        JSON.stringify({ frame: painted.ledger_frame, title: painted.ledger_frame_title, code: direct.ledger_error }),
+    );
+    assert(
+      painted.surface_code === direct.ledger_error,
+      "the surface block states the ledger's own error code: " + JSON.stringify([painted.surface_code, direct.ledger_error]),
+    );
+    record("identity assistant states the refused action ledger with the server's own code", {
+      code: direct.ledger_error,
+    });
+  }
+  assert(painted.approval_controls === 0, "this page must offer no approval control: " + painted.approval_controls);
+  /* Before a sentence, the thread is honestly empty: an exchange painted without a request would
+     be the authored transcript the prototype shipped. */
+  assert(
+    painted.exchanges === 0 && painted.plan_sections === 1 && painted.turn_sections === 1 && painted.sections === 5,
+    "an unasked assistant offers two empty frames and no transcript: " + JSON.stringify(painted),
+  );
+  assert(
+    painted.scope_line && painted.scope_line.includes(projectId),
+    "the composer states which project its sentence reaches: " + painted.scope_line,
+  );
+
+  /* One sentence, asked through the composer the document renders. The leg never posts the
+     routes itself: the two requests below are the screen's, with the screen's own body. */
+  const commandRoute = "/workbench/command";
+  const turnRoute = "/ai/assistant/turn";
+  const sentence = "compare the scenarios";
+  await page.evaluate(
+    `(() => { const input = document.querySelector('[data-role="ai-input"]'); input.value = ${JSON.stringify(sentence)}; })()`,
+  );
+  await page.click('[data-action="ai-submit"] button[type="submit"]');
+  await page.waitFor(
+    `window.__aiCalls.filter((call) => call.method === "POST").length >= 2`,
+    "a typed sentence reaches the two routes that answer sentences",
+    60000,
+  );
+  await page.waitFor(
+    `(() => { const plan = document.querySelector('#view [data-ai-section="plan"]');
+      return Boolean(plan) && !plan.querySelector(".skeleton") && plan.textContent.indexOf(${JSON.stringify(sentence)}) === -1
+        || Boolean(document.querySelector('#view [data-ai-section="plan"] .state-box')); })()`,
+    "the plan frame answers or refuses",
+    60000,
+  );
+  /* The recorded answers settle a microtask after the repaint. A value the leg cannot read is a
+     reason to stop, not a reason to assume one. */
+  await page.waitFor(
+    `window.__aiCalls.every((call) => call.answer !== null)`,
+    "every call the document made must have an answer the leg can read",
+    30000,
+  );
+
+  const asked = await page.evaluate(`(() => {
+    const view = document.querySelector("#view");
+    const all = (selector) => Array.from(view.querySelectorAll(selector));
+    const text = (node) => (node ? node.textContent.replace(/\\s+/g, " ").trim() : null);
+    const planSection = all('[data-ai-section="plan"]').pop();
+    const turnSection = all('[data-ai-section="turn"]').pop();
+    const badges = Array.from((planSection || view).querySelectorAll(".badge[data-served]")).map((badge) =>
+      badge.getAttribute("data-served"));
+    const rows = all('[data-ai-section="head"] dl > div');
+    return {
+      exchanges: all("#view .msg--user").length,
+      asked_text: text(all("#view .msg--user .msg__bubble").pop()),
+      correlation_line: text(rows[rows.length - 1]),
+      plan_badges: badges,
+      plan_text: text(planSection),
+      plan_frame: text(planSection ? planSection.querySelector(".state-box") : null),
+      plan_question_buttons: all('[data-action="ai-question"]').map((button) => button.getAttribute("data-text") || ""),
+      turn_text: text(turnSection),
+      turn_frame: text(turnSection ? turnSection.querySelector(".state-box") : null),
+      turn_bubble: text(turnSection ? turnSection.querySelector(".msg--ai") : null),
+      calls: window.__aiCalls.filter((call) => call.method === "POST").map((call) => ({
+        url: call.url, body: call.body, status: call.status, answer: call.answer,
+      })),
+    };
+  })()`);
+
+  const commandCall = asked.calls.find((call) => call.url.endsWith(commandRoute));
+  const turnCall = asked.calls.find((call) => call.url.endsWith(turnRoute));
+  assert(
+    commandCall && turnCall,
+    "one sentence must be answered by exactly the two routes that take sentences: " +
+      JSON.stringify(asked.calls.map((call) => call.url)),
+  );
+  const commandBody = JSON.parse(commandCall.body || "null");
+  const turnBody = JSON.parse(turnCall.body || "null");
+  /* The request shapes the server validates, witnessed as the document's own rather than as the
+     leg's: three keys for a plan, four for a turn, and an id the route's regex accepts. */
+  assert(
+    JSON.stringify(Object.keys(commandBody).sort()) === JSON.stringify(["command", "correlation_id", "locale"]),
+    "the command request must carry only the members the route parses: " + JSON.stringify(commandBody),
+  );
+  assert(
+    JSON.stringify(Object.keys(turnBody).sort()) === JSON.stringify(["expected_revision", "history", "language", "message"]),
+    "the turn request must carry only the members the route parses: " + JSON.stringify(turnBody),
+  );
+  assert(commandBody.command === sentence, "the command route must be asked the sentence typed: " + commandBody.command);
+  assert(turnBody.message === sentence, "the turn route must be asked the same sentence: " + turnBody.message);
+  assert(
+    /^[A-Za-z0-9][A-Za-z0-9._:-]{7,63}$/.test(String(commandBody.correlation_id || "")),
+    "the sent correlation id must match the pattern the route validates: " + commandBody.correlation_id,
+  );
+  assert(commandBody.locale === "en" && turnBody.language === "en", "the locale must be a tag the route accepts: " + JSON.stringify([commandBody.locale, turnBody.language]));
+  assert(
+    Number.isInteger(turnBody.expected_revision) && turnBody.expected_revision === Number(direct.revision),
+    "the turn must carry the project's own revision as an integer: " +
+      JSON.stringify({ sent: turnBody.expected_revision, served: direct.revision }),
+  );
+  assert(
+    Array.isArray(turnBody.history) && turnBody.history.length <= 12,
+    "the history must stay inside the route's own cap: " + JSON.stringify(turnBody.history),
+  );
+
+  // The plan card is the command route's answer, printed as it answered.
+  const planAnswer = commandCall.answer || {};
+  assert(
+    commandCall.status >= 200 && commandCall.status < 300,
+    "the command route must answer the sentence the document sent: " + JSON.stringify(commandCall.status),
+  );
+  assert(
+    String(planAnswer.correlation_id || "") === String(commandBody.correlation_id),
+    "the route echoes the request token, and the card prints that echo: " + JSON.stringify([planAnswer.correlation_id, commandBody.correlation_id]),
+  );
+  assert(
+    asked.plan_frame === null && Boolean(asked.plan_text),
+    "an answered plan must paint a card, not a state frame: " + JSON.stringify(asked.plan_frame),
+  );
+  const planFields = [
+    planAnswer.intent || "",
+    planAnswer.studio || "",
+    planAnswer.status || "",
+    planAnswer.refusal || "",
+  ];
+  assert(
+    JSON.stringify(asked.plan_badges) === JSON.stringify(planFields),
+    "the four plan badges must be the command route's own four strings, in order: " +
+      JSON.stringify({ painted: asked.plan_badges, served: planFields }),
+  );
+  if (planAnswer.reason) {
+    assert(asked.plan_text.includes(planAnswer.reason), "the plan's own reason sentence must be printed: " + planAnswer.reason.slice(0, 70));
+  }
+  const servedOptions = (planAnswer.questions || []).flatMap((question) => (question.options || []).map((option) => String(option.label || "")));
+  for (const question of planAnswer.questions || []) {
+    if (question.prompt) assert(asked.plan_text.includes(question.prompt), "the route's question must be printed: " + String(question.prompt).slice(0, 60));
+  }
+  assert(
+    JSON.stringify([...servedOptions].sort()) === JSON.stringify([...asked.plan_question_buttons].sort()),
+    "the offered options must be exactly the ones the route sent: " +
+      JSON.stringify({ painted: asked.plan_question_buttons, served: servedOptions }),
+  );
+  assert(
+    asked.correlation_line && asked.correlation_line.includes(String(planAnswer.correlation_id)),
+    "the surface must print the correlation id the route echoed: " + JSON.stringify(asked.correlation_line),
+  );
+  assert(asked.asked_text === sentence, "the thread must keep the sentence the visitor typed: " + asked.asked_text);
+  assert(asked.exchanges === 1, "one sentence is one exchange: " + asked.exchanges);
+
+  // The turn: whatever the route answered is what the frame states, refusal included.
+  const turnAnswer = turnCall.answer || {};
+  /* A refusal is a status the route answered with a code, not a status the leg guessed: the frame must
+     carry the literal, because that is the only assistant answer this preview can give. */
+  const turnCode =
+    turnCall.status >= 400 || turnAnswer.code
+      ? String(turnAnswer.code || "HTTP_" + turnCall.status)
+      : null;
+  if (turnCode) {
+    assert(
+      asked.turn_frame && asked.turn_frame.includes(turnCode),
+      "a refused turn must show the route's own code rather than an answer: " +
+        JSON.stringify({ frame: asked.turn_frame, code: turnCode, status: turnCall.status }),
+    );
+    assert(asked.turn_bubble === null, "a refused turn paints no assistant answer: " + asked.turn_bubble);
+    assert(
+      health.enabled === false || health.turn_surface_composed === false,
+      "a refused turn on a live environment means the preview never composed the surface: " + JSON.stringify(health),
+    );
+    record("identity assistant prints the turn refusal instead of an invented answer", {
+      code: turnCode,
+      status: turnCall.status,
+      ai_enabled: health.enabled,
+      turn_surface_composed: health.turn_surface_composed,
+      actions_enabled: health.actions_enabled,
+      provider_environment_complete: health.provider_environment_complete,
+    });
+  } else {
+    assert(
+      asked.turn_bubble && asked.turn_text.includes(String(turnAnswer.message || "")),
+      "an answered turn must print the route's own message: " +
+        JSON.stringify({ painted: asked.turn_text, served: turnAnswer }),
+    );
+  }
+  /* The command answer carries a refusal code of its own when no studio owns the intent; either
+     way the screen states the platform's word rather than a fallback. */
+  if (planAnswer.refusal) {
+    assert(asked.plan_text.includes(String(planAnswer.refusal)), "a plan refusal is printed verbatim: " + planAnswer.refusal);
+  }
+  record("identity assistant prints the command route's own plan", {
+    correlation_id: planAnswer.correlation_id,
+    intent: planAnswer.intent || null,
+    studio: planAnswer.studio || null,
+    status: planAnswer.status || null,
+    refusal: planAnswer.refusal || null,
+    questions: (planAnswer.questions || []).length,
+    turn_code: turnCode,
+  });
+
+  // Nothing the prototype authored survives on the bound document.
+  for (const invented of (
+    ["A240", "SC-03", "Guardrail", "Evidence for", "Verified against", "D. Whitfield", "Sara Ahmadi",
+      "PM-100", "ME-500", "PRJ-2401", "Guideway", "October 2026", "\u20ac", "7.58"]
+  )) {
+    assert(!asked.turn_text.includes(invented) && !asked.plan_text.includes(invented), `the ${invented} prototype string must not be painted: ` + JSON.stringify([asked.plan_text, asked.turn_text]).slice(0, 200));
+  }
+
+  // Responsive: five sections must exist on a phone viewport without sideways overflow.
+  await page.cdp.send("Emulation.setDeviceMetricsOverride", {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+  await page.waitFor(
+    `document.documentElement.scrollWidth <= window.innerWidth + 1`,
+    "identity Assistant fits a 390px viewport",
+    20000,
+  );
+  const phone = await page.evaluate(
+    `({ scroll_width: document.documentElement.scrollWidth, inner_width: window.innerWidth,
+       sections: document.querySelectorAll("#view [data-ai-section]").length,
+       exchanges: document.querySelectorAll("#view .msg--user").length })`,
+  );
+  assert(
+    phone.sections === 5 && phone.exchanges === 1,
+    "the head, the studio table, the ledger and one exchange must exist on a phone viewport: " + JSON.stringify(phone),
+  );
+  record("identity Assistant is responsive at 390px", phone);
+  await page.screenshot("identity-assistant-live-mobile.png");
+  await page.cdp.send("Emulation.clearDeviceMetricsOverride");
+
+  // Persian keeps the served strings verbatim and translates only the UI copy.
+  await page.navigate(
+    `${baseUrl}/identity/ai?project=${encodeURIComponent(projectId)}&lang=fa`,
+    "[data-cubi-context]",
+    "identity Assistant in Persian",
+  );
+  await page.waitFor(
+    `(() => { const c = window.__CUBI_IDENTITY__;
+      const head = document.querySelector('#view [data-ai-section="head"]');
+      return document.documentElement.dir === "rtl" && Boolean(c) && c.dataMode === "live-cubi"
+        && head && !head.querySelector(".skeleton") && head.textContent.indexOf(c.projectId) !== -1; })()`,
+    "the Persian assistant view answers over the same live read",
+    90000,
+  );
+  const persian = await page.evaluate(`(() => {
+    const c = window.__CUBI_IDENTITY__;
+    const view = document.querySelector("#view");
+    return {
+      dir: document.documentElement.dir,
+      lang: document.documentElement.lang,
+      mode: c.dataMode,
+      project: c.projectId,
+      heading: view.querySelector("h1")?.textContent?.replace(/\\s+/g, " ").trim() ?? "",
+      text: view.textContent.replace(/\\s+/g, " "),
+      studios: view.querySelectorAll('[data-ai-section="studios"] tbody tr td:first-child').length,
+    };
+  })()`);
+  assert(persian.dir === "rtl" && persian.lang === "fa", "the identity document must honour the locale: " + JSON.stringify(persian));
+  assert(
+    persian.mode === "live-cubi" && persian.project === projectId,
+    "the Persian leg must read the same live project: " + JSON.stringify(persian),
+  );
+  assert(
+    persian.heading && !persian.heading.includes("What the workbench itself answers"),
+    "Persian must translate the UI copy, not mirror English: " + JSON.stringify(persian.heading),
+  );
+  for (const served of [direct.contract, ...direct.studios.map((studio) => studio.id)].filter(Boolean)) {
+    assert(persian.text.includes(String(served)), `a server string must survive untranslated in Persian: ${served}`);
+  }
+  if (direct.project_name) assert(persian.text.includes(direct.project_name), "the Persian view keeps the platform's own project name");
+  record("identity Assistant is real RTL Persian over the same served strings", {
+    heading: persian.heading,
+    studios: persian.studios,
+  });
+
+  const newExceptions = EXCEPTIONS.slice(exceptionMark);
+  const newConsoleErrors = CONSOLE_ERRORS.slice(consoleMark);
+  assert(
+    newExceptions.length === 0,
+    "the assistant document must throw no page exception: " +
+      JSON.stringify(newExceptions.map((entry) => entry.text.slice(0, 160))),
+  );
+  assert(
+    newConsoleErrors.length === 0,
+    "the assistant document must log no console error: " +
+      JSON.stringify(newConsoleErrors.map((entry) => entry.text.slice(0, 160))),
+  );
+}
+
 async function waitForHttp(url, timeoutMs = 60000) {  const deadline = Date.now() + timeoutMs;
   let lastError;
   while (Date.now() < deadline) {
@@ -3594,7 +4266,10 @@ async function startManagedRuntime({ database: existingDatabase = null, reset = 
         PYTHONIOENCODING: "utf-8",
         // The proposal/approve/execute surface is deterministic and needs no chat
         // provider. Enabling it here keeps the browser journey on the real HTTP
-        // routes while the conversational assistant still fails closed.
+        // routes while the conversational assistant still fails closed. The identity
+        // assistant leg witnesses that refusal as the platform states it: setting
+        // CUBI_AI_ENABLED for a screenshot would change the Engineering journeys
+        // other legs depend on, so the witness reads the flag instead of writing it.
         CUBI_AI_ACTIONS_ENABLED: "true",
       },
       stdio: ["ignore", "pipe", "pipe"],
@@ -5224,6 +5899,9 @@ async function main() {
       // Stage 3 adds Reports to the same profile for the same reason: the bound document is
       // witnessed against the register and session this profile already has.
       await runIdentityReportsJourney(identityPage, baseUrl);
+      // Stage 4 closes the family in that same profile: the assistant is witnessed against the
+      // session, the register and the AI configuration this build already states.
+      await runIdentityAssistantJourney(identityPage, baseUrl);
     } finally {
       if (identityPage) identityPage.cdp.close();
       await identityChrome.stop();
@@ -11029,6 +11707,7 @@ export {
   runIdentityEnterpriseJourney,
   runIdentityScenarioJourney,
   runIdentityReportsJourney,
+  runIdentityAssistantJourney,
   waitForHttp,
   startManagedRuntime,
   gitHead,
