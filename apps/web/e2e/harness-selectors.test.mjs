@@ -2275,11 +2275,19 @@ test("the sentences, fields and two authorities row 96 depends on are still the 
   if (!privilegeWire.includes("global.add_edit_delete_categories") || !privilegeWire.includes("global.edit_admin_preferences")) {
     throw new Error("the wire leg no longer grants the two boxes by catalogue key, so it witnesses a different rule");
   }
-  // Both identities wait on one expression, which is what makes scenario 02's paint the reference
-  // for scenario 07's. A third copy, or a drift back to a bare presence poll, reopens the race the
-  // probes measured (the host paints while the page still reads "Reading project administration").
-  if ((privilegeWitness.match(/poll\(page, STRIP_EXPR/g) || []).length !== 2) {
-    throw new Error("the two identities no longer wait on the same strip expression, so their reading is not comparable");
+  // Row 97 moved the Viewer's window reading out of the door scenario and onto the inherited holding
+  // at the head of scenario 08, so the two identities are comparable through the one helper both
+  // wait on, not through a strip poll in the door. A drift back to a bare presence poll reopens the
+  // race the probes measured (the host paints while the page still reads "Reading project
+  // administration"), which is why the shared helper is the thing pinned here.
+  if ((privilegeWitness.match(/poll\(page, STRIP_EXPR/g) || []).length !== 1) {
+    throw new Error("the administrator's strip reading is no longer the single STRIP_EXPR poll this row pins");
+  }
+  if ((privilegeWitness.match(/await openCategoriesTab\(page\)/g) || []).length !== 3) {
+    throw new Error("the identities no longer reach the categories tab through the same helper, so the reference paint and the Viewer paint are not comparable");
+  }
+  if (!privilegeWitness.includes("the administration window carried across the persona switch")) {
+    throw new Error("scenario 08 no longer rebuilds the inherited holding it reads, so the Viewer's paint has no witness seam left");
   }
 });
 
@@ -2321,20 +2329,35 @@ test("row 96's measured findings still belong to the sources that decide them", 
       throw new Error(`the privilege witness stopped recording ${claim}, which scenarios 05 and 06 assert`);
     }
   }
-  // Finding three: a fourth door to the same window is ungated. It is reachable by the Viewer, and
-  // the row books it as behaviour rather than quietly relying on it.
-  const door = /id: "edit\.assign\.activity-codes",[\s\S]*?command: "admin\.dictionaries",\s*\}/.exec(menuSource);
+  // Finding three, closed by row 97. The fourth door to the administration window was a mis-binding:
+  // Edit > Assign > Activity Codes ran `admin.dictionaries`, which is Help's Enterprise ▸ Activity
+  // Codes surface (printed p. 50) that the Organization menu gates on the role, while the guide's row
+  // for this door is the Activities-window assign command (printed p. 48). The guard now certifies
+  // the repaired shape, and refuses the old one, so a later edit cannot reopen the leak quietly.
+  const door = /id: "edit\.assign\.activity-codes",([\s\S]*?)\n {12}\}/.exec(menuSource);
   if (!door) {
-    throw new Error("Edit > Assign > Activity Codes no longer opens admin.dictionaries with no reason of its own, which scenario 07 certifies");
+    throw new Error("Edit > Assign > Activity Codes is no longer a single-row object, so this guard reads nothing");
   }
-  if (door[0].includes("disabledReason")) {
-    throw new Error("the fourth door is gated now, so the asymmetry scenario 07 books is fixed and the walk should say so");
+  if (!/command: "tools\.activity-codes"/.test(door[1])) {
+    throw new Error(`the Assign door no longer runs Help p.48's twin: ${door[1].trim().slice(0, 160)}`);
   }
-  if ((door[0].match(/id: "/g) || []).length !== 1) {
-    throw new Error("the fourth-door scan ran past the Activity Codes row into another command, so it proves nothing");
+  if (door[1].includes("admin.dictionaries")) {
+    throw new Error("the Assign door runs admin.dictionaries again, which reopens the administration window to any identity");
   }
-  if (!privilegeWitness.includes("`the row is disabled after all")) {
-    throw new Error("the privilege witness no longer reads the ungated door's own disabled state");
+  if (!/disabledReason: caps\.hasSelectedActivity \? undefined : unavailable\(REASONS\.noSelection, locale\)/.test(door[1])) {
+    throw new Error("the Assign door lost the selection reason its siblings carry, so it is an unexplained live row again");
+  }
+  if (!/id: "org\.dictionaries",[^\n]*command: "admin\.dictionaries",[^\n]*disabledReason: caps\.canAdminister/.test(menuSource)) {
+    throw new Error("the Organization door no longer carries the role gate on its own line, so the asymmetry's shape changed");
+  }
+  if (!privilegeWitness.includes("the door is live with no row addressed")) {
+    throw new Error("the privilege witness no longer reads the repaired door's own disabled state");
+  }
+  if (!privilegeWitness.includes('data-detail-tab="codes"')) {
+    throw new Error("the privilege witness no longer asserts the repaired door lands on the Codes tab");
+  }
+  if (!privilegeWitness.includes("the administrator's window did not survive the switch")) {
+    throw new Error("the privilege witness no longer rebuilds the Viewer's paint through the inherited holding, which is the only path row 97 leaves it");
   }
   // Finding four: no persona on /preview/login holds the role-plus-privilege combination that the
   // scope check refuses, which is why that half lives in the wire leg. The login page is still a

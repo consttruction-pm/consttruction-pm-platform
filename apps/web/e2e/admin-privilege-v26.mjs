@@ -28,7 +28,7 @@
  * the coarse workspace role (`canAdministerProject`, main.ts:8224, handed to the panel
  * as `canAdmin` at workspace-administration.ts:747 and read at its forty-five gates in
  * that file - 36 `canAdmin ?`, 4 `canAdmin &&`, 5 `!canAdmin`, counted with
- * `grep -oE "canAdmin \?|canAdmin &&|!canAdmin"` - and at workspace-desktop-shell.ts:2093-2118
+ * `grep -oE "canAdmin \?|canAdmin &&|!canAdmin"` - and at workspace-desktop-shell.ts:2130-2156
  * for the whole Admin menu); the
  * server decides each write from the named privilege, with the legacy-role bridge
  * applying only while no global profile is assigned (`security_write_allowed`,
@@ -52,18 +52,28 @@
  *   - the Viewer has no Admin menu at all (scenario 05), and its
  *     Organization > Dictionaries… row is disabled with the shell's stated reason
  *     "Requires the project administrator role" (workspace-desktop-shell.ts:919,
- *     :1912) - and clicking that disabled row opens nothing (scenario 06);
- *   - yet a *fourth* door to the same window is ungated: Edit > Assign > "Activity
- *     Codes (Dictionaries)…" carries the identical command `admin.dictionaries` with
- *     no `disabledReason` (:1478-1482), so the Viewer's own pointer reaches
- *     [data-administration-page] and the Categories tab (scenario 07). The row is
- *     reachable with a real click, not a dispatched one: this walk expands the
- *     Assign fly-out and asserts the row has client rects before it presses it. That
- *     asymmetry is a contradiction of the disabled row's own sentence, not of Help:
- *     from the window the Viewer can read everything and write nothing, which is
- *     precisely p. 43's first half. So the row records it as behaviour and the only
- *     change it ships is the one that makes the page truthful (see the fix below);
- *   - the read-only paint is complete: over two values the served tab keeps the
+ *     :1949) - and clicking that disabled row opens nothing (scenario 06);
+ *   - as of row 97 that row is the *only* door to the window, and scenario 07 certifies it:
+ *     Edit > Assign > "Activity Codes (Dictionaries)…" used to carry the identical command
+ *     `admin.dictionaries` with no `disabledReason` (:1478-1482 on `220a012fe`, the head
+ *     row 96 landed), which let the
+ *     Viewer's own pointer paint [data-administration-page] and read nineteen tabs back -
+ *     `categories`, `dictionaries`, `users`, `security`, `matrix`, `audit` among them, in the
+ *     witness this file shipped at scenario 07 on that head. Row 97 measured that leak as a
+ *     mis-binding rather than as a policy: Help's Assign Toolbar row for this door (printed p. 48,
+ *     pages.txt:2948-2952) is the *assign* command, enabled "when the Activities window is active"
+ *     (:4180-4182), whose CUBI twin is `tools.activity-codes` (help-toolbar-parity.tsv:18), while
+ *     `admin.dictionaries` is Help's Enterprise ▸ Activity Codes (printed p. 50, :4333-4341) - the
+ *     Dictionaries Toolbar surface the Organization menu gates on the role. So the door now runs
+ *     its own twin, carries the same selection reason as its siblings, and scenario 07 asserts that
+ *     pressing it selects the Activity Details Codes tab while the administration page count stands
+ *     still and no write goes out. p. 43's view half does not lose a path: the Codes tab is the
+ *     dictionary read for the activity, and every §5 route still answers the Viewer's GET with 200
+ *     (scenario 06);
+ *   - the read-only paint is complete, and after row 97 it is reached the way a Viewer still can:
+ *     the administrator leaves the window open and the per-project holding carries it across the
+ *     persona switch (scenario 05's finding, rebuilt on purpose at the head of scenario 08). Over
+ *     two values the served tab keeps the
  *     category strip, the grid, both rows and the search box, and drops the Add form,
  *     Rename, Shift, Delete and the WBS form (scenario 08). The read is live rather than
  *     frozen: filtering to an unmatched term repaints the count strip to 0 values with
@@ -866,7 +876,8 @@ async function main() {
         sentence: 'p. 43, verbatim: "While all users can view these settings, a user must have the have Add/Edit/Delete Categories global privilege to edit them." (the doubled words are the guide\'s)',
         shippedSentence: "the served notice this row adds, identical but for the guide's stutter",
         boxes: "p. 61 global.add_edit_delete_categories (administration_api.py:96) and p. 66 global.edit_admin_preferences",
-        doors: 'p. 43 "Choose Admin, Admin Categories"; the shell also routes org.dictionaries (:1912, gated) and edit.assign.activity-codes (:1478-1482, ungated) to the same command',
+        doors: 'p. 43 "Choose Admin, Admin Categories"; the shell routed org.dictionaries (:1949, gated) and edit.assign.activity-codes (:1515, ungated) to one command until row 97 moved the second to its own twin tools.activity-codes (engineering p. 48 assign row, pages.txt:2948-2952 and :4180-4182)',
+        enforcement: "the window's own writes are route-checked (403 ADMIN_PERMISSION_DENIED in tests/test_admin_privilege_v26_wire.py) and the panel withholds every edit control from a session the role does not admit (workspace-administration.ts canAdmin); the menu reason is navigation, not the boundary",
         silentOn: "no statement that the Viewer may open the window at all, no read-only banner in the shipped page before this row, no privilege flag in any administration read",
       },
       apiFailures,
@@ -982,7 +993,9 @@ async function main() {
       assert(!triggers.some((trigger) => trigger.disabled), `the Viewer's menubar carries a disabled trigger: ${JSON.stringify(triggers)}`);
       // The open Windows list is kept per project in this browser (main.ts:1218), so the window the
       // administrator opened can survive the persona switch. Booked as a reading, then closed: the
-      // walk must measure what a Viewer who walks in clean sees, and scenarios 06-08 depend on it.
+      // walk must measure what a Viewer who walks in clean sees, and scenarios 06-07 depend on it -
+      // 07 asserts the repaired door paints nothing at all. Scenario 08 rebuilds the holding on
+      // purpose, because after row 97 the inheritance is the Viewer's only path into the window.
       const survived = await poll(page, `Boolean(document.querySelector("[data-administration-page]"))`,
         "an inherited administration window", { beats: 6, required: false });
       const close = survived ? await closeAdministrationWindow(page) : { result: "nothing inherited" };
@@ -1042,34 +1055,111 @@ async function main() {
       };
     });
 
-    await scenario("07", "Edit > Assign > Activity Codes (Dictionaries)… opens the same window for that Viewer", async () => {
+    await scenario("07", "Edit > Assign > Activity Codes runs its own twin, and the window stays shut", async () => {
+      /* Row 97's repair, read from the Viewer's side of the same fly-out row 96 booked as the
+         fourth door. Help's Assign Toolbar row (printed p. 48) is the *assign* command with the
+         window column `Activities` - "all of the icons on this toolbar are enabled when the
+         Activities window is active" (pages.txt:4180-4182) - and CUBI's twin is
+         tools.activity-codes, the Activity Details Codes tab (help-toolbar-parity.tsv:18). The
+         administration window is Help's Enterprise ▸ Activity Codes (printed p. 50), which the
+         Organization menu gates on the role. So this scenario measures three things: the row runs
+         its own command, it addresses a row the way its siblings do, and no press of it paints
+         [data-administration-page] for the Viewer any more. */
+      const hostsBefore = await hostCount(page);
+      const writesBefore = netWrites.length;
       await openMenu(page, "edit");
       await expandSubmenu(page, "edit.assign");
-      const row = await menuRow(page, "edit.assign.activity-codes");
-      assert(row, "the Assign fly-out has no Activity Codes row for the Viewer");
-      assert(row.disabled === false, `the row is disabled after all: ${JSON.stringify(row)}`);
-      assert(row.visible, "the row is inside a popup no pointer could reach");
-      assert(row.command === "admin.dictionaries", `the row carries command ${JSON.stringify(row.command)}`);
-      assert(row.title === null && row.reasonText === null, `the row states a reason: ${JSON.stringify([row.title, row.reasonText])}`);
+      const bare = await menuRow(page, "edit.assign.activity-codes");
+      assert(bare, "the Assign fly-out has no Activity Codes row for the Viewer");
+      assert(bare.command === "tools.activity-codes", `the row carries command ${JSON.stringify(bare.command)}`);
+      assert(bare.disabled === true, `the door is live with no row addressed: ${JSON.stringify(bare)}`);
+      assert(/Select an activity/.test(bare.reasonText ?? ""), `the gated door states ${JSON.stringify(bare.reasonText)}`);
       await clickMenuRow(page, "edit.assign.activity-codes");
-      const startedAt = Date.now();
-      const window = await poll(page, STRIP_EXPR, "the window's painted tab strip as the Viewer");
-      const paintedMs = Date.now() - startedAt;
-      assert(window.offered.includes("categories"), `the Viewer's window offers no categories tab: ${window.offered.join(",")}`);
-      assert(window.offered.includes("dictionaries"), `the Viewer's window lost the tab the command names: ${window.offered.join(",")}`);
-      assert(window.selected.length === 1, `the strip marks ${window.selected.length} tabs selected`);
-      assert(window.offered.includes(window.bodyTab), `the body reads ${window.bodyTab}, which its strip does not offer`);
-      await capture(page, "07-viewer-window-open");
+      const stirred = await poll(page, `Boolean(document.querySelector("[data-administration-page]"))`,
+        "an administration page from the gated door", { beats: 6, required: false });
+      assert(stirred === null, "pressing the gated door painted the administration window after all");
+      const bareTabs = await windowTabs(page);
+      assert(!bareTabs.keys.includes("administration"), `the door opened a window anyway: ${JSON.stringify(bareTabs.keys)}`);
+      assert(await hostCount(page) === hostsBefore, `the press changed the painted pages from ${hostsBefore}`);
+      assert(netWrites.length === writesBefore, `the door issued ${netWrites.length - writesBefore} write request(s): ${JSON.stringify(netWrites.slice(writesBefore))}`);
+      // Address a row, which is the condition the guide itself names, and press the same row again.
+      const picked = await page.evaluate(`(() => {
+        const row = document.querySelector("#cp-activity-grid tbody tr[data-activity-id]");
+        return row ? row.getAttribute("data-activity-id") : null;
+      })()`);
+      assert(picked, "the Viewer's grid painted no activity row to address");
+      await page.click(`#cp-activity-grid tbody tr[data-activity-id="${picked}"]`);
+      await poll(page, `(() => {
+        const row = document.querySelector('#cp-activity-grid tbody tr[data-activity-id="${picked}"]');
+        return row ? (row.getAttribute("data-selected") || row.className.includes("is-selected") || row.getAttribute("aria-selected")) : null;
+      })()`, "the grid marking the row addressed", { beats: 10, required: false });
+      await openMenu(page, "edit");
+      await expandSubmenu(page, "edit.assign");
+      const armed = await menuRow(page, "edit.assign.activity-codes");
+      assert(armed, "the fly-out lost its Activity Codes row once a row was addressed");
+      assert(armed.disabled === false, `a addressed row still gates the door: ${JSON.stringify(armed)}`);
+      assert(armed.reasonText === null && armed.title === null, `the live row states a reason: ${JSON.stringify([armed.reasonText, armed.title])}`);
+      await clickMenuRow(page, "edit.assign.activity-codes");
+      const tab = await poll(page, `(() => {
+        const node = document.querySelector('[data-detail-tab="codes"]');
+        return node && node.getAttribute("aria-selected") === "true" ? (node.textContent || "").trim() : null;
+      })()`, "the Codes tab becoming the selected Activity Details tab");
+      assert(tab, "the door never ran its own twin: the Codes tab is not selected");
+      const codesPanel = await poll(page, `(() => {
+        const panel = document.querySelector('[data-detail-panel="codes"]');
+        if (!panel || panel.hidden) return null;
+        const grid = panel.querySelector(".cp-detail-table");
+        const bar = panel.querySelector(".cp-detail-actions");
+        const assign = bar ? [...bar.querySelectorAll("button")].find((b) => /^Assign/.test((b.textContent || "").trim())) : null;
+        return {
+          table: Boolean(grid),
+          rows: grid ? grid.querySelectorAll("tbody tr").length : 0,
+          assignFound: Boolean(assign),
+          assignDisabled: assign ? assign.disabled === true : null,
+          assignTitle: assign ? assign.getAttribute("title") : null,
+          form: Boolean(panel.querySelector('[data-details-form="codes"], [data-details-form="code-definition"]')),
+        };
+      })()`, "the Codes tab's own panel");
+      assert(await hostCount(page) === hostsBefore, `the repaired door painted ${await hostCount(page)} administration pages, expected ${hostsBefore}`);
+      assert(!(await windowTabs(page)).keys.includes("administration"), "the repaired door opened the administration window");
+      assert(netWrites.length === writesBefore, `the door issued ${netWrites.length - writesBefore} write request(s) on its way to the tab: ${JSON.stringify(netWrites.slice(writesBefore))}`);
+      // The write half stays refused where it was refused before: the tab offers the Viewer a
+      // disabled Assign with its own sentence, and no form.
+      assert(codesPanel.assignFound, "the Codes tab lost the control that names its own limit");
+      assert(codesPanel.assignDisabled === true, `the Viewer is offered a live Assign: ${JSON.stringify(codesPanel)}`);
+      assert(!codesPanel.form, `the Viewer is offered a code form: ${JSON.stringify(codesPanel)}`);
+      await capture(page, "07-viewer-assign-door-repaired");
       return {
-        row: { label: row.label, command: row.command, visible: row.visible, disabled: row.disabled },
-        paintedMs, bodyTab: window.bodyTab, offeredCount: window.offered.length, offered: window.offered, selected: window.selected,
-        states: await commandCarriers(page, "admin.dictionaries"),
+        bare: { command: bare.command, disabled: bare.disabled, reason: bare.reasonText, label: bare.label },
+        armed: { command: armed.command, disabled: armed.disabled, label: armed.label },
+        activity: picked, tabText: tab, codesPanel,
+        hostsBefore, hostsAfter: await hostCount(page), writes: netWrites.length - writesBefore,
+        dictionariesCarriers: await commandCarriers(page, "admin.dictionaries"),
       };
     });
 
     /* ---------------- the shipped fix, asserted on the page it changes ---------------- */
 
     await scenario("08", "the Categories tab is read-only over values the Viewer can see, and now says why", async () => {
+      /* Row 97's rebind took the Viewer's last click path into this window, which was the point of
+         that repair. The paint below is still a live surface - the open-window list is kept per
+         project in browser storage, so a window the administrator leaves open is inherited across a
+         persona switch, which is scenario 05's booked finding and the only way a served Viewer
+         stands inside the window now - so the walk re-creates that holding with the same real
+         actions a person has: sign in as the administrator, walk the door, sign back in as the
+         Viewer. Nothing here dispatches a command the product does not run for itself. p. 43's view
+         half does not depend on this seam: every §5 read answered 200 for the Viewer in scenario 06,
+         and the code dictionary is the Codes tab scenario 07 presses. */
+      await loginAs(page, ADMIN);
+      await openMenu(page, "organization");
+      await clickMenuRow(page, "org.dictionaries");
+      await poll(page, `Boolean(document.querySelector("[data-administration-page]"))`, "the administrator's window for the inheritance seam");
+      await loginAs(page, VIEWER);
+      const backToViewer = await session(page);
+      assert(backToViewer.user_id === "preview-viewer", `the seam ended on ${JSON.stringify(backToViewer)}`);
+      const inherited = await poll(page, `Boolean(document.querySelector("[data-administration-page]"))`,
+        "the administration window carried across the persona switch", { beats: 12, required: false });
+      assert(inherited, "the administrator's window did not survive the switch, so the read-only paint has no Viewer path left and this scenario would have to be booked as retired with the door");
       const opened = await openCategoriesTab(page);
       assert(opened.strip.join(",") === TAB_CODES.join(","), `the Viewer's strip reads ${opened.strip.join(",")}`);
       await pickCategoryTab(page, "baseline_type");
@@ -1248,9 +1338,10 @@ async function main() {
       assert(written.every((event) => event.actor_id === "preview-admin"), `someone else is in the trail: ${JSON.stringify(written.slice(0, 2))}`);
       created.length = 0;
       // The row's headline claim, stated on the seam that can carry it. Every write this walk put on
-      // the wire belongs to the administrator persona; the Viewer's own traffic is the three project
-      // opens the shell makes on a sign in (scenarios 01, 05 and 11), which are not administration
-      // writes and are counted separately here so a reviewer is not told the Viewer sent nothing.
+      // the wire belongs to the administrator persona; the Viewer's own traffic is the project opens
+      // the shell makes on a sign in (scenarios 01, 05, 08 twice, and 11), which are not
+      // administration writes and are counted separately here so a reviewer is not told the Viewer
+      // sent nothing.
       const asAdmin = netWrites.filter((entry) => entry.scenario === "04" || entry.scenario === "11");
       const administrationWrites = netWrites.filter((entry) => entry.path.startsWith(ADMIN_API));
       const viewerAdministrationWrites = administrationWrites.filter((entry) => ["05", "06", "07", "08", "09", "10"].includes(entry.scenario));
