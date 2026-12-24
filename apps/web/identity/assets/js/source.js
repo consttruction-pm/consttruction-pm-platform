@@ -24,7 +24,7 @@ export const MODE_LIVE = "live-cubi";
 /* Environments whose screens are bound to server reads. The connection lands one
    environment at a time in the owner's order (Enterprise, Scenario, Reports,
    Assistant); an unbound environment keeps the sample model and says so. */
-export const BOUND_ENVIRONMENTS = ["enterprise", "scenario"];
+export const BOUND_ENVIRONMENTS = ["enterprise", "scenario", "reports"];
 
 const EVM_READ_CONTRACT = "p6-earned-value-read-model.v1";
 const EVM_PERIOD_CONTRACT = "p6-earned-value-period-series.v1";
@@ -125,6 +125,12 @@ const SECTION_KEYS = ["groups", "kpi", "table", "curve", "heatmap", "risks", "at
    state, the two controls the platform really offers, and the three lists it
    answers. */
 const SCENARIO_SECTION_KEYS = ["link", "create", "reflections", "baselines", "divergences", "compare", "merge"];
+
+/* Reports is a document, so its surfaces are the parts of one: the header the platform
+   names, the earned-value snapshot, the period series, the WBS rollups, the milestones,
+   the export catalogue and the report definitions the register actually holds. The order is
+   the product contract, mirroring SCENARIO_SECTION_KEYS. */
+const REPORT_SECTION_KEYS = ["meta", "evm", "series", "rollups", "milestones", "catalogue", "definitions"];
 
 function pendingSections(keys = SECTION_KEYS) {
   const sections = {};
@@ -438,7 +444,16 @@ function enterpriseItem(item) {
 const listeners = new Set();
 
 let enterprise = { status: "idle", view: null, sections: pendingSections(), error: null, promise: null };
-let scenario = { status: "idle", view: null, sections: pendingSections(SCENARIO_SECTION_KEYS), error: null, promise: null, action: null };
+let scenario = { status: "idle", view: null, sections: pendingSections(SCENARIO_SECTION_KEYS), error: null, promise: null, action: null, periodId: null };
+let reports = { status: "idle", view: null, sections: pendingSections(REPORT_SECTION_KEYS), error: null, promise: null, action: null, periodId: null, request: null };
+
+/* Each bound environment owns one load state, and the printed status line describes the
+   screen the visitor is on, so the resolver reads the live binding rather than a copy. */
+function stateFor(environment) {
+  if (environment === "scenario") return scenario;
+  if (environment === "reports") return reports;
+  return enterprise;
+}
 
 /* Whichever environment last answered owns the printed status line, because the line
    describes the screen the visitor is looking at. */
@@ -450,7 +465,7 @@ function publish(reason, environment = publishedEnvironment) {
   const ctx = bridgeContext();
   publishedEnvironment = environment;
   if (ctx) {
-    const state = environment === "scenario" ? scenario : enterprise;
+    const state = stateFor(environment);
     const mode = environmentDataMode(environment);
     const blocked = state.status === "blocked";
     ctx.dataMode = mode;
@@ -834,7 +849,7 @@ function buildScenarioView({ projectId, menu, detailRead, reflectionsRead, basel
     baselinesRead.ok && baselinesRead.payload.source,
     reflectionsRead.ok && reflectionsRead.payload.source,
   ].find(answers) || {};
-  const actor = session.ok && session.payload.session ? session.payload.session : null;
+  const actor = session && session.ok ? sessionActor(session.payload) : null;
   return {
     synthetic: false,
     projectId: menu.project_id || projectId,
@@ -850,7 +865,7 @@ function buildScenarioView({ projectId, menu, detailRead, reflectionsRead, basel
       sourceProjectId: menu.source_project_id || null,
       status: menu.link_status || null,
     },
-    actor: actor ? { userId: actor.user_id || null, roles: actor.roles || [] } : null,
+    actor,
     create: {
       visible: create.visible !== false,
       enabled: Boolean(create.enabled),
@@ -1007,4 +1022,478 @@ export async function previewMerge() {
 export function scenarioAction() {
   return scenario.action;
 }
+
+/* ============================== reports binding ============================== */
+
+/* The Reports environment is the same read model the Enterprise screen already uses, laid
+   out as a document: the platform's earned-value snapshot, its period series, its WBS
+   rollups, and its report catalogue. Three measured facts decide what the screen may say.
+
+   * Every figure is a server decimal string that is *formatted*, never recomputed. The
+     prototype's "EV − AC" variance column and its 0.98 / 0.96 / €7.58M literals are gone,
+     because the read model itself answers cost_variance, schedule_variance and
+     variance_at_completion, and nothing may be derived beside them.
+   * The read model refuses a missing input instead of guessing it (measured: 400
+     EVM_CURRENCY_REQUIRED, 400 EVM_DATA_DATE_INVALID), so the currency comes from the
+     project's own cost rows and the Data Date comes from a stored financial period. When
+     neither exists the section keeps the refusal, not a default.
+   * An export is a report-definition run, and this register answers `reports: []`, so the
+     export control stays closed and states the read that made it so. */
+
+export function reportsState() {
+  return reports;
+}
+
+export function reportsView() {
+  if (reports.view) return reports.view;
+  if (isEnvironmentBound("reports")) return pendingReportsView();
+  return null;
+}
+
+export function reportsSections() {
+  return reports.sections;
+}
+
+export function reportsAction() {
+  return reports.action;
+}
+
+function pendingReportsView() {
+  return {
+    synthetic: false,
+    pending: true,
+    projectId: null,
+    projectName: null,
+    projectRevision: null,
+    projectStatus: null,
+    dateSystem: null,
+    actor: null,
+    platformDataDate: null,
+    dataDate: null,
+    dataDateSource: null,
+    contract: null,
+    currency: null,
+    currencies: [],
+    currencyError: null,
+    baselineId: null,
+    baselineType: null,
+    baselines: [],
+    baselineError: null,
+    periods: [],
+    selectedPeriod: null,
+    selectedPeriodId: null,
+    snapshot: null,
+    snapshotError: null,
+    snapshotRetryable: false,
+    activityCount: null,
+    adjustmentCount: null,
+    calculationMode: null,
+    pvMethod: null,
+    scopeRevision: null,
+    series: null,
+    seriesTotals: null,
+    seriesError: null,
+    seriesRetryable: false,
+    rollups: [],
+    rollupNames: 0,
+    milestones: [],
+    milestoneCount: 0,
+    milestoneError: null,
+    catalogue: null,
+    catalogueError: null,
+    definitions: [],
+    definitionsError: null,
+    limitationCodes: [],
+    periodEarnedAvailable: null,
+    unassignedPeriodActuals: null,
+  };
+}
+
+function failReports(error) {
+  reports = {
+    ...reports,
+    status: "blocked",
+    view: null,
+    sections: blockedSections(error, REPORT_SECTION_KEYS),
+    error,
+  };
+  publish("blocked", "reports");
+  return reports;
+}
+
+/* Measured: `GET /api/session` answers the session flat — user_id, tenant_id, roles,
+   expires_at (construction_pm/http/project_lifecycle_routes.py:1988). A wrapped form is
+   accepted too, so a proxy that nests it cannot erase the actor the platform named. */
+function sessionActor(payload) {
+  const record = payload && payload.session ? payload.session : payload;
+  if (!record || !record.user_id) return null;
+  return { userId: record.user_id, roles: record.roles || [], tenantId: record.tenant_id || null };
+}
+
+/* The distinct currencies this project's own cost records state, across both families that
+   carry them. One value is the project's currency; several are a real conflict, and the
+   honest answer to a conflict is to send none and let the read model refuse in its own
+   words rather than choose a currency in the browser. */
+async function readCostCurrencies(base) {
+  const [expenses, actuals] = await Promise.all([
+    readJson(`${base}/p6/expenses`),
+    readJson(`${base}/p6/activity-period-actuals`),
+  ]);
+  const found = new Set();
+  for (const row of (expenses.ok && expenses.payload.expenses) || []) {
+    const currency = row && row.expense && row.expense.currency;
+    if (typeof currency === "string" && currency.trim()) found.add(currency.trim().toUpperCase());
+  }
+  for (const row of (actuals.ok && actuals.payload.activity_period_actuals) || []) {
+    const currency = row && row.activity_period_actual && row.activity_period_actual.currency;
+    if (typeof currency === "string" && currency.trim()) found.add(currency.trim().toUpperCase());
+  }
+  const error = !expenses.ok && !actuals.ok ? expenses.error || actuals.error : null;
+  return { currencies: [...found].sort(), error };
+}
+
+/* Rollup and milestone identity: the earned-value read names each rollup only by wbs_id,
+   and the WBS master read is the only thing that says what that id is called. Measured on
+   this register: 129 nodes, 48 rollups, every rollup id matched a node, and zero milestone
+   entries — which is why the milestone table is stated empty rather than filled. */
+function wbsModel(payload) {
+  const byId = new Map();
+  const milestones = [];
+  for (const entry of (payload && payload.wbs_nodes) || []) {
+    const node = entry && entry.wbs;
+    if (node && node.wbs_id) {
+      byId.set(node.wbs_id, {
+        code: node.code || null,
+        name: node.name || null,
+        status: node.status || null,
+        percent: numberOr(node.percent_complete),
+        technique: node.percent_complete_technique || null,
+      });
+    }
+    for (const record of (entry && entry.milestones) || []) {
+      const ms = record && record.milestone ? record.milestone : record;
+      if (!ms) continue;
+      milestones.push({
+        milestoneId: ms.milestone_id || ms.activity_id || null,
+        name: ms.name || ms.title || null,
+        code: ms.code || null,
+        wbsId: ms.wbs_id || null,
+        status: ms.status || null,
+        plannedDate: ms.planned_end_date || ms.planned_date || null,
+        forecastDate: ms.forecast_end_date || ms.data_date || null,
+        baselineDate: ms.baseline_end_date || ms.target_end_date || null,
+      });
+    }
+  }
+  return { byId, milestones };
+}
+
+/* Server strings in server order. No variance is computed here: the read model states
+   variance once, at the snapshot, and a per-WBS variance is not its answer to give. */
+function rollupRows(payload, index) {
+  return ((payload && payload.wbs_rollups) || []).map((row) => ({
+    wbsId: row.wbs_id || null,
+    code: (index.get(row.wbs_id) || {}).code || null,
+    name: (index.get(row.wbs_id) || {}).name || null,
+    activityCount: row.activity_count ?? null,
+    plannedValue: String(row.planned_value ?? ""),
+    earnedValue: String(row.earned_value ?? ""),
+    actualCost: String(row.actual_cost ?? ""),
+    budgetAtCompletion: String(row.budget_at_completion ?? ""),
+    currency: row.currency || null,
+  }));
+}
+
+function periodRows(payload) {
+  return ((payload && payload.financial_periods) || []).map((entry) => {
+    const period = entry && entry.financial_period ? entry.financial_period : entry;
+    return {
+      periodId: period.period_id || null,
+      name: period.name || period.period_id || null,
+      startDate: period.start_date || null,
+      endDate: period.end_date || null,
+      status: period.status || null,
+    };
+  });
+}
+
+function seriesRows(payload) {
+  return ((payload && payload.periods) || []).map((row) => ({
+    periodId: row.period_id || null,
+    name: row.name || null,
+    startDate: row.start_date || null,
+    endDate: row.end_date || null,
+    status: row.status || null,
+    cumulativePlanned: String(row.planned_value ?? ""),
+    periodPlanned: String(row.period_planned_value ?? ""),
+    periodActual: String(row.period_actual_cost ?? ""),
+    cumulativeActual: String(row.cumulative_actual_cost ?? ""),
+    activityCount: row.actual_activity_count ?? null,
+    method: row.pv_method || null,
+  }));
+}
+
+/* The snapshot is printed exactly as served: each member is the server's decimal string, so
+   the document cannot round its way into a different answer than the platform gave. */
+function snapshotStrings(payload) {
+  const snapshot = (payload && payload.earned_value) || {};
+  const text = (value) => (value == null ? "" : String(value));
+  return {
+    plannedValue: text(snapshot.planned_value),
+    earnedValue: text(snapshot.earned_value),
+    actualCost: text(snapshot.actual_cost),
+    costVariance: text(snapshot.cost_variance),
+    scheduleVariance: text(snapshot.schedule_variance),
+    cpi: text(snapshot.cost_performance_index),
+    spi: text(snapshot.schedule_performance_index),
+    budgetAtCompletion: text(snapshot.budget_at_completion),
+    estimateToComplete: text(snapshot.estimate_to_complete),
+    estimateAtCompletion: text(snapshot.estimate_at_completion),
+    varianceAtCompletion: text(snapshot.variance_at_completion),
+    performanceFactor: snapshot.performance_factor == null ? null : text(snapshot.performance_factor),
+    etcMethod: snapshot.etc_method || null,
+  };
+}
+
+function catalogueModel(payload) {
+  if (!payload) return null;
+  const parameters = payload.parameters || [];
+  return {
+    contract: payload.contract_version || null,
+    formats: payload.export_formats || [],
+    locales: payload.export_locales || [],
+    cadences: payload.schedule_cadences || [],
+    subjects: (payload.subjects || []).map((subject) => ({
+      subject: subject.subject || null,
+      label: subject.label || subject.subject || null,
+      fields: (subject.fields || []).map((field) => ({
+        key: field.key || null,
+        label: field.label || field.key || null,
+        dataType: field.data_type || null,
+      })),
+      parameters: (parameters.find((entry) => entry && entry.subject === subject.subject) || {}).parameters || [],
+    })),
+  };
+}
+
+function buildReportsView({ projectId, sessionRead, contextRead, baselinesRead, periodsRead, wbsRead, currencyRead, evmRead, seriesRead, catalogueRead, definitionsRead, selectedPeriod }) {
+  const context = contextRead.ok ? contextRead.payload : null;
+  const project = (context && context.project) || {};
+  const baselines = baselinesRead.ok
+    ? (baselinesRead.payload.baselines || []).map((entry) => (entry && entry.baseline ? entry.baseline : entry))
+    : [];
+  const primary = baselines[0] || null;
+  const periods = periodRows(periodsRead.ok ? periodsRead.payload : null);
+  const wbs = wbsRead.ok ? wbsModel(wbsRead.payload) : { byId: new Map(), milestones: [] };
+  const evmPayload = evmRead.ok ? evmRead.payload : null;
+  const seriesPayload = seriesRead.ok ? seriesRead.payload : null;
+  const rollups = evmPayload ? rollupRows(evmPayload, wbs.byId) : [];
+  return {
+    synthetic: false,
+    projectId: (context && context.project_id) || projectId,
+    projectName: project.name || null,
+    projectRevision: project.revision ?? null,
+    projectStatus: project.status || null,
+    dateSystem: project.date_system || null,
+    actor: sessionRead.ok ? sessionActor(sessionRead.payload) : null,
+    /* Two real dates, kept apart. The workbench states the platform's reporting Data Date;
+       a controls report is stated for a period, so the document prints the stored period's
+       own end date and names where it came from. On this register they differ. */
+    platformDataDate: (context && context.data_date) || null,
+    dataDate: selectedPeriod ? selectedPeriod.endDate : (context && context.data_date) || null,
+    dataDateSource: selectedPeriod ? "financial-period" : (context && context.data_date ? "workbench-context" : null),
+    contract: (evmPayload && evmPayload.contract_version) || null,
+    currency: (evmPayload && evmPayload.currency) || null,
+    currencies: currencyRead.currencies,
+    currencyError: currencyRead.error ? currencyRead.error.code : null,
+    baselineId: primary ? primary.baseline_id || null : null,
+    baselineType: primary ? primary.baseline_type || null : null,
+    baselines,
+    baselineError: baselinesRead.ok ? null : baselinesRead.error.code,
+    periods,
+    periodsError: periodsRead.ok ? null : periodsRead.error.code,
+    selectedPeriod,
+    selectedPeriodId: selectedPeriod ? selectedPeriod.periodId : null,
+    snapshot: evmPayload ? snapshotStrings(evmPayload) : null,
+    activityCount: evmPayload ? (evmPayload.activities || []).length : null,
+    adjustmentCount: evmPayload ? (evmPayload.cost_adjustments || []).length : null,
+    calculationMode: (evmPayload && evmPayload.calculation_mode) || null,
+    pvMethod: (evmPayload && evmPayload.pv_method) || null,
+    scopeRevision: evmPayload && evmPayload.scope ? evmPayload.scope.project_revision ?? null : null,
+    snapshotError: evmRead.ok ? null : evmRead.error.code,
+    snapshotRetryable: Boolean(evmRead.error && evmRead.error.retryable),
+    series: seriesPayload ? seriesRows(seriesPayload) : null,
+    seriesTotals: seriesPayload && seriesPayload.totals
+      ? {
+        storedPeriodActual: String(seriesPayload.totals.stored_period_actual_cost ?? ""),
+        unassignedPeriodActual: String(seriesPayload.totals.unassigned_period_actual_cost ?? ""),
+        plannedValue: String(seriesPayload.totals.planned_value ?? ""),
+        earnedValue: String(seriesPayload.totals.earned_value ?? ""),
+        actualCost: String(seriesPayload.totals.actual_cost ?? ""),
+        budgetAtCompletion: String(seriesPayload.totals.budget_at_completion ?? ""),
+      }
+      : null,
+    seriesError: seriesRead.ok ? null : seriesRead.error ? seriesRead.error.code : null,
+    seriesRetryable: Boolean(seriesRead.error && seriesRead.error.retryable),
+    rollups,
+    rollupNames: rollups.filter((row) => row.code || row.name).length,
+    milestones: wbs.milestones,
+    milestoneCount: wbs.milestones.length,
+    milestoneError: wbsRead.ok ? null : wbsRead.error.code,
+    catalogue: catalogueRead.ok ? catalogueModel(catalogueRead.payload) : null,
+    catalogueError: catalogueRead.ok ? null : catalogueRead.error.code,
+    definitions: definitionsRead.ok ? definitionsRead.payload.reports || [] : [],
+    definitionsError: definitionsRead.ok ? null : definitionsRead.error.code,
+    limitationCodes: (seriesPayload && seriesPayload.limitations) || [],
+    periodEarnedAvailable: seriesPayload ? Boolean(seriesPayload.period_earned_value_available) : null,
+    unassignedPeriodActuals: seriesPayload ? (seriesPayload.unassigned_period_actuals || []).length : null,
+  };
+}
+
+function buildReportsSections({ contextRead, evmRead, seriesRead, wbsRead, catalogueRead, definitionsRead, view }) {
+  const blocked = (error) => ({
+    state: "blocked",
+    code: (error && error.code) || "SOURCE_UNREACHABLE",
+    retryable: Boolean(error && error.retryable),
+  });
+  const list = (read, n) => (read.ok ? { state: n ? "ready" : "empty", code: null, retryable: false } : blocked(read.error));
+  return {
+    meta: contextRead.ok ? { state: "ready", code: null, retryable: false } : blocked(contextRead.error),
+    /* A snapshot that answered is ready even when the register has no rollups beside it,
+       and a refusal keeps the read model's own code instead of becoming a zero. */
+    evm: evmRead.ok
+      ? { state: view.snapshot ? "ready" : "empty", code: null, retryable: false }
+      : blocked(evmRead.error),
+    series: seriesRead.ok
+      ? { state: view.series && view.series.length ? "ready" : "empty", code: null, retryable: false }
+      : blocked(seriesRead.error),
+    rollups: evmRead.ok
+      ? { state: view.rollups.length ? "ready" : "empty", code: null, retryable: false }
+      : blocked(evmRead.error),
+    milestones: wbsRead.ok
+      ? { state: view.milestoneCount ? "ready" : "empty", code: null, retryable: false }
+      : blocked(wbsRead.error),
+    catalogue: list(catalogueRead, view.catalogue ? view.catalogue.subjects.length : 0),
+    definitions: list(definitionsRead, view.definitions.length),
+  };
+}
+
+/* The latest CLOSED period the platform stores. A report opened on an OPEN period would
+   state a figure for time the platform has not closed, so the default is the real one and
+   every other choice still comes from a stored row. */
+function defaultPeriod(rows) {
+  const closed = rows.filter((row) => String(row.status).toUpperCase() === "CLOSED");
+  if (closed.length) return closed.reduce((a, b) => (String(a.endDate) >= String(b.endDate) ? a : b));
+  return rows.length ? rows[rows.length - 1] : null;
+}
+
+async function runReports({ periodId = null } = {}) {
+  reports = { ...reports, status: "loading", sections: pendingSections(REPORT_SECTION_KEYS), error: null };
+  publish("loading", "reports");
+  const gate = projectReadGate();
+  if (!gate.allowed) return failReports({ code: gate.reason, retryable: false });
+  const ctx = bridgeContext() || {};
+  const projectId = ctx.projectId || "CUBI-REF-001";
+  const base = `/api/projects/${encoded(projectId)}`;
+  const [sessionRead, contextRead, baselinesRead, periodsRead, wbsRead, catalogueRead, definitionsRead, currencyRead] = await Promise.all([
+    readJson("/api/session"),
+    readJson(`${base}/workbench/context`),
+    readJson(`${base}/p6/baselines`),
+    readJson(`${base}/p6/financial-periods`),
+    readJson(`${base}/p6/wbs`),
+    readJson(`${base}/reports/catalogue`),
+    readJson(`${base}/reports`),
+    readCostCurrencies(base),
+  ]);
+  /* The workbench context is the spine of the document: it is what names the project, its
+     revision and the platform's own reporting date. Without it there is nothing honest to
+     print in the header, so the environment blocks with the server's code. */
+  if (!contextRead.ok) return failReports(contextRead.error);
+  const rows = periodRows(periodsRead.ok ? periodsRead.payload : null);
+  const selectedPeriod = rows.find((row) => row.periodId === periodId) || defaultPeriod(rows);
+  const baselines = baselinesRead.ok
+    ? (baselinesRead.payload.baselines || []).map((entry) => (entry && entry.baseline ? entry.baseline : entry))
+    : [];
+  const baselineId = baselines.length ? baselines[0].baseline_id || null : null;
+  const dataDate = selectedPeriod ? selectedPeriod.endDate : contextRead.payload.data_date || null;
+  /* Both measurements carry one request shape, so the period series is stated at the same
+     Data Date, baseline and currency as the snapshot above it. */
+  const request = {
+    contract_version: EVM_READ_CONTRACT,
+    ...(baselineId ? { baseline_id: baselineId } : {}),
+    etc_method: EVM_METHOD,
+    ...(dataDate ? { data_date: dataDate } : {}),
+    ...(currencyRead.currencies.length === 1 ? { currency: currencyRead.currencies[0] } : {}),
+  };
+  const [evmRead, seriesRead] = await Promise.all([
+    postJson(`${base}/p6/earned-value`, request),
+    postJson(`${base}/p6/earned-value/periods`, { ...request, contract_version: EVM_PERIOD_CONTRACT }),
+  ]);
+  const view = buildReportsView({
+    projectId, sessionRead, contextRead, baselinesRead, periodsRead, wbsRead, currencyRead,
+    evmRead, seriesRead, catalogueRead, definitionsRead, selectedPeriod,
+  });
+  reports = {
+    ...reports,
+    status: "ready",
+    view,
+    periodId: view.selectedPeriodId,
+    request,
+    sections: buildReportsSections({
+      contextRead, evmRead, seriesRead, wbsRead, catalogueRead, definitionsRead, view,
+    }),
+    error: null,
+  };
+  publish("ready", "reports");
+  return reports;
+}
+
+export function loadReports({ force = false } = {}) {
+  if (reports.promise && !force) return reports.promise;
+  const run = runReports({ periodId: reports.periodId });
+  reports = { ...reports, promise: run };
+  return run;
+}
+
+/* Choosing a reporting period re-measures the document. The read model answers earned value
+   only at the date it is given, so the screen asks again rather than interpolating a period
+   out of the figures it already has. */
+export function selectReportsPeriod(periodId) {
+  reports = { ...reports, periodId, promise: null };
+  const run = runReports({ periodId });
+  reports = { ...reports, promise: run };
+  return run;
+}
+
+/* An export is a report-definition run, and this register answers no definitions, which is
+   why the control is closed in the screen. Given a definition the screen really has, the run
+   is the platform's own operation, and its answer — including a refusal — is what is shown. */
+export async function exportReport(definitionId, format) {
+  const ctx = bridgeContext() || {};
+  const projectId = ctx.projectId || "CUBI-REF-001";
+  if (!definitionId) {
+    reports = {
+      ...reports,
+      action: { kind: "export", ok: false, code: reports.sections.definitions.state === "blocked" ? reports.sections.definitions.code : "NO_REPORT_DEFINITION", retryable: false },
+    };
+    publish("action", "reports");
+    return { ok: false, error: reports.action.code };
+  }
+  const result = await postJson(
+    `/api/projects/${encoded(projectId)}/reports/${encoded(definitionId)}/run`,
+    { format },
+  );
+  reports = {
+    ...reports,
+    action: {
+      kind: "export",
+      ok: result.ok,
+      code: result.ok ? null : result.error.code,
+      retryable: result.ok ? false : Boolean(result.error.retryable),
+    },
+  };
+  publish("action", "reports");
+  return result;
+}
+
 

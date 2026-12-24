@@ -29,6 +29,10 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+
+// The non-CI citation classifier lives in the tool that rewrites it, so the census and the resolver cannot drift into
+// two different meanings of "this row names a file". Importing it costs nothing at runtime for a CI-citing row.
+import { judge as judgeCitation, trackedByName } from "./register-evidence-resolve.mjs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,6 +44,7 @@ const repo = resolve(HERE, "..", "..", "..", "..");
 
 const REGISTER = process.env.CUBI_REGISTER_TSV || join(repo, "docs", "qa", "CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv");
 const RUN_MAP = join(HERE, "register-run-claims.json");
+const EVIDENCE_BASELINE_PATH = join(HERE, "register-evidence-kinds.json");
 const HARNESS_DIR = "apps/web/e2e";
 
 // The census rule, kept identical so the counts compare: a citation is the word `run` followed by digits.
@@ -62,6 +67,11 @@ const PROBLEMS = {
   "harvest-claim-unreadable": "the byte-identity claim must be checkable here, or the exception saves nothing",
   "partial-reason-missing": "a PARTIAL row must say why in its note - the red is the finding, not an accident",
   "verified-with-failures": "a VERIFIED row must carry failed=0",
+  "evidence-citation-unresolvable": "a non-CI row that names an artifact must name one the index can still find",
+  "evidence-citation-ambiguous": "a named basename must resolve to one tracked file, not to a guess",
+  "evidence-phrase-only-grew": "a row booked without any named artifact may not join the 24 already in that class",
+  "evidence-baseline-stale": "the phrase-only set must be the pinned one; a swap hides a regression behind a count, and a shrink is honest but has to be re-pinned so the floor cannot silently refill",
+  "evidence-baseline-missing": "the evidence census needs its baseline file, or it is judging nothing",
 };
 
 function readTsv(path) {
@@ -173,15 +183,61 @@ export function judgeRow(claim, runs, gitDir = repo) {
   return { problems, notes, harvest };
 }
 
-export function judgeRegister(rows, runs, gitDir = repo) {
+/**
+ * One non-CI row's evidence claim, judged against the tracked index.
+ * `evidence` is { index, baseline }: the index comes from `git ls-files`, the baseline from
+ * `register-evidence-kinds.json`. Rows that cite an Actions run belong to `judgeRow` and are skipped here, so the two
+ * instruments never book the same claim twice.
+ */
+export function judgeEvidence(row, evidence) {
+  if (!evidence) return { kind: "unchecked", problems: [] };
+  if (CI_SOURCE.test(row.evidence_source || "")) return { kind: "ci", problems: [] };
+  const verdict = judgeCitation(row, evidence.index, evidence.root);
+  const problems = [];
+  if (verdict.kind === "unresolvable" || verdict.kind === "unresolvable-dir") problems.push("evidence-citation-unresolvable");
+  if (verdict.kind === "ambiguous") problems.push("evidence-citation-ambiguous");
+  return { kind: verdict.kind, problems, mentions: verdict.mentions || [], dirs: verdict.dirs || [] };
+}
+
+export function evidenceCensus(rows, evidence) {
+  const judged = rows.map((row) => ({ spec: row.spec, ...judgeEvidence(row, evidence) }));
+  const nonCi = judged.filter((r) => r.kind !== "ci" && r.kind !== "unchecked");
+  const kinds = {};
+  for (const r of nonCi) kinds[r.kind] = (kinds[r.kind] ?? 0) + 1;
+  const phraseOnly = nonCi.filter((r) => r.kind === "phrase-only").map((r) => r.spec);
+  const problems = [];
+  const baseline = evidence?.baseline ?? null;
+  if (!baseline && evidence) problems.push("evidence-baseline-missing");
+  if (baseline) {
+    const pinned = baseline.phrase_only_specs ?? [];
+    if (phraseOnly.length > pinned.length) problems.push("evidence-phrase-only-grew");
+    // Both directions of mismatch refuse. Growing is the regression; swapping hides one behind a constant count; and a
+    // shrink, though it is the honest way down, leaves a committed baseline that no longer describes the register - and
+    // a stale-high floor lets the class refill to the old number without anyone re-reading it. Re-pinning a smaller set
+    // is a two-line edit justified by the register itself, so the friction is deliberate and cheap.
+    else if (phraseOnly.some((spec) => !pinned.includes(spec)) || pinned.some((spec) => !phraseOnly.includes(spec))) {
+      problems.push("evidence-baseline-stale");
+    }
+  }
+  return {
+    kinds, phrase_only: phraseOnly, problems,
+    unresolvable: nonCi.filter((r) => r.problems.includes("evidence-citation-unresolvable")).map((r) => r.spec),
+    ambiguous: nonCi.filter((r) => r.problems.includes("evidence-citation-ambiguous")).map((r) => r.spec),
+  };
+}
+
+export function judgeRegister(rows, runs, gitDir = repo, evidence = null) {
   const perRow = rows.map((row) => {
     const claim = rowClaims(row);
     const { problems, notes, harvest } = judgeRow(claim, runs, gitDir);
-    return { ...claim, problems, notes, harvest };
+    const citation = judgeEvidence(row, evidence);
+    return { ...claim, problems: [...problems, ...citation.problems], notes, harvest, evidenceKind: citation.kind };
   });
   const flagged = perRow.filter((r) => r.problems.length);
+  const evidenceBlock = evidence ? evidenceCensus(rows, evidence) : null;
   return {
     rows: perRow.length,
+    evidence: evidenceBlock,
     citations: perRow.reduce((n, r) => n + r.cited.length, 0),
     cited_runs: [...new Set(perRow.flatMap((r) => r.cited))].sort(),
     rows_without_citation: perRow.filter((r) => !r.cited.length).map((r) => r.spec),
@@ -268,6 +324,18 @@ const RED_RUN = (head) => ({ "50000000001": { status: "completed", conclusion: "
 const HARVEST_NOTE = "Harvested from the artifact GitHub still retains for run 50000000001: 4 scenarios, "
   + "4 pass / 0 fail; the harness on main is byte-identical to the witnessed file.";
 
+// A booked non-CI row: no run id anywhere, so `judgeRow` has nothing to say about it and the evidence family owns it.
+const EVIDENCE_ROW = {
+  spec: "widget-v26",
+  status: "VERIFIED",
+  failed: "0",
+  evidence_source: "isolated-log",
+  root_cause: "verified-local",
+  note: "9 scenarios passed; the log is at logs/gone-v26.log.",
+  first_failure: "",
+};
+const EVIDENCE_BASELINE = (specs) => ({ phrase_only_specs: specs, kinds: { "phrase-only": specs.length } });
+
 function controlCases() {
   const honest = plantRepo(HARNESS_BODY);
   const moved = plantRepo(HARNESS_BODY);
@@ -284,7 +352,32 @@ function controlCases() {
     { claim: "harvest-exception-holds", row: { ...CLEAN_ROW, note: HARVEST_NOTE }, runs: RED_RUN(honest.head), gitDir: honest.dir, want: [] },
     { claim: "partial-reason-missing", row: { ...CLEAN_ROW, status: "PARTIAL", note: "" }, runs: GREEN_RUNS, gitDir: honest.dir, want: ["partial-reason-missing"] },
     { claim: "verified-with-failures", row: { ...CLEAN_ROW, failed: "2" }, runs: GREEN_RUNS, gitDir: honest.dir, want: ["verified-with-failures"] },
+    // The evidence family: same shape, but a non-CI row and a planted index instead of a planted run map.
+    { claim: "evidence-citation-unresolvable", row: EVIDENCE_ROW, runs: GREEN_RUNS, gitDir: honest.dir, want: ["evidence-citation-unresolvable"],
+      evidence: { root: honest.dir, index: new Map([["other.log", ["docs/qa/tools/v26-help-parity-audit/logs/other.log"]]]), baseline: EVIDENCE_BASELINE([]) } },
+    { claim: "evidence-citation-ambiguous", row: { ...EVIDENCE_ROW, note: "The walk is in summary.md, which every evidence directory has." }, runs: GREEN_RUNS, gitDir: honest.dir, want: ["evidence-citation-ambiguous"],
+      evidence: { root: honest.dir, index: new Map([["summary.md", ["docs/workspace/evidence/a/summary.md", "docs/workspace/evidence/b/summary.md"]]]), baseline: EVIDENCE_BASELINE([]) } },
+    { claim: "evidence-phrase-only-grew", row: { ...EVIDENCE_ROW, note: "9 scenarios passed on a fresh --reset database." }, runs: GREEN_RUNS, gitDir: honest.dir, want: ["evidence-phrase-only-grew"],
+      evidence: { root: honest.dir, index: new Map(), baseline: EVIDENCE_BASELINE([]) } },
+    { claim: "evidence-baseline-stale", row: { ...EVIDENCE_ROW, note: "9 scenarios passed on a fresh --reset database." }, runs: GREEN_RUNS, gitDir: honest.dir, want: ["evidence-baseline-stale"],
+      evidence: { root: honest.dir, index: new Map(), baseline: EVIDENCE_BASELINE(["other-v26"]) } },
+    { claim: "evidence-baseline-missing", row: { ...EVIDENCE_ROW, note: "9 scenarios passed on a fresh --reset database." }, runs: GREEN_RUNS, gitDir: honest.dir, want: ["evidence-baseline-missing"],
+      evidence: { root: honest.dir, index: new Map(), baseline: null } },
+    { claim: "evidence-exception-holds", row: { ...EVIDENCE_ROW, note: "See docs/qa/tools/v26-help-parity-audit/logs/widget-v26.log for the isolated walk." }, runs: GREEN_RUNS, gitDir: honest.dir, want: [],
+      evidence: { root: honest.dir, index: new Map([["widget-v26.log", ["docs/qa/tools/v26-help-parity-audit/logs/widget-v26.log"]]]), baseline: EVIDENCE_BASELINE([]) } },
   ];
+}
+
+/** The evidence input for a census run: the tracked index, and the pinned phrase-only baseline if it is there. */
+function evidenceFrom(gitDir, baselinePath) {
+  let index;
+  try {
+    index = trackedByName(gitDir);
+  } catch {
+    return null; // not a git checkout (a packaged docs tree): the run census still applies.
+  }
+  const baseline = existsSync(baselinePath) ? JSON.parse(readFileSync(baselinePath, "utf8")) : null;
+  return { root: gitDir, index, baseline, baselinePath };
 }
 
 function control(gitDir) {
@@ -294,8 +387,10 @@ function control(gitDir) {
   let ok = true;
   for (const testCase of cases) {
     const dir = existsSync(testCase.gitDir) ? testCase.gitDir : gitDir;
-    const verdict = judgeRegister([testCase.row], testCase.runs, dir);
-    const seen = verdict.problems[0]?.problems ?? [];
+    const verdict = judgeRegister([testCase.row], testCase.runs, dir, testCase.evidence ?? null);
+    // Census-level claims (`evidence-phrase-only-grew` and friends) belong to the register, not to a row, so the
+    // control reads both lists: a plant that only the census can see still has to refuse.
+    const seen = [...(verdict.problems[0]?.problems ?? []), ...(verdict.evidence?.problems ?? [])];
     const flipped = testCase.want.every((p) => seen.includes(p))
       && (testCase.want.length > 0 || seen.length === 0);
     testCase.want.forEach((p) => covered.add(p));
@@ -317,6 +412,10 @@ function control(gitDir) {
 
 // ── main ─────────────────────────────────────────────────────────────────────────────────────────
 function arg(name, fallback = null) {
+  // Both spellings, because `--fetch=path` used to read as "flag absent" and fall through to --check silently: the
+  // operator asked for one mode and got another, with a census line that looked like a verdict. Measured 2026-12-24.
+  const eq = process.argv.find((a) => a.startsWith(`--${name}=`));
+  if (eq !== undefined) return eq.slice(name.length + 3);
   const i = process.argv.indexOf(`--${name}`);
   if (i < 0) return fallback;
   const next = process.argv[i + 1];
@@ -354,7 +453,8 @@ async function main() {
   }
   const payload = JSON.parse(readFileSync(runFile, "utf8"));
   const runs = payload.runs ?? payload;
-  const verdict = judgeRegister(rows, runs, gitDir);
+  const evidence = evidenceFrom(gitDir, String(arg("evidence-baseline", EVIDENCE_BASELINE_PATH)));
+  const verdict = judgeRegister(rows, runs, gitDir, evidence);
   verdict.captured_at = payload.captured_at ?? null;
   if (arg("json")) writeFileSync(String(arg("json")), JSON.stringify(verdict, null, 2));
   const uncovered = verdict.cited_runs.filter((id) => !runs[id]);
@@ -366,7 +466,21 @@ async function main() {
   if (verdict.booked_partial_on_red.length) process.stdout.write(`booked PARTIAL on a red run: ${verdict.booked_partial_on_red.join(", ")}\n`);
   for (const row of verdict.problems) process.stdout.write(`  ${row.spec} [${row.status}] run ${row.primary}: ${row.problems.join(", ")}\n`);
   process.stdout.write(`${Object.keys(PROBLEMS).length} claims, ${verdict.refusing} rows refusing\n`);
-  if (verdict.problems.length) process.exit(1);
+  if (verdict.evidence) {
+    const ev = verdict.evidence;
+    process.stdout.write(
+      `evidence ${Object.values(ev.kinds).reduce((n, k) => n + k, 0)} non-CI rows, `
+      + `${ev.kinds["relocatable"] ?? 0} relocate, ${ev.kinds["resolvable"] ?? 0} resolve as written, `
+      + `${ev.kinds["dir-only"] ?? 0} cite a directory, ${ev.phrase_only.length} phrase-only against a baseline of `
+      + `${evidence.baseline?.phrase_only_specs?.length ?? "none"}, ${ev.unresolvable.length} unresolvable, ${ev.ambiguous.length} ambiguous
+`,
+    );
+    for (const spec of [...ev.unresolvable, ...ev.ambiguous]) process.stdout.write(`  EVIDENCE ${spec}: does not resolve to one tracked file
+`);
+    for (const problem of ev.problems) process.stdout.write(`  EVIDENCE-CENSUS ${problem}
+`);
+  }
+  if (verdict.problems.length || verdict.evidence?.problems?.length) process.exit(1);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {

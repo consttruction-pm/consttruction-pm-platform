@@ -139,7 +139,7 @@ test("each card states the dataset its own environment reads", () => {
   assert.ok(cards.length > 0);
   /* Stage 2 binds one environment at a time, and the badge may only sit on an
      environment whose screen really reads the platform. */
-  assert.deepEqual([...IDENTITY_LIVE_ENVIRONMENTS], ["enterprise", "scenario"]);
+  assert.deepEqual([...IDENTITY_LIVE_ENVIRONMENTS], ["enterprise", "scenario", "reports"]);
   assert.match(copy.dataNote, /sample/i);
   assert.doesNotMatch(copy.liveNote, /sample/i);
   for (const card of cards) {
@@ -162,7 +162,10 @@ test("each card states the dataset its own environment reads", () => {
   assert.equal(scenario.note, copy.liveNote, "the bound scenario screen reads the service");
   const reports = cards.find((card) => card.id === "reports");
   assert.ok(reports, "the reports card is part of the family");
-  assert.equal(reports.note, copy.dataNote, "an unbound environment never claims live data");
+  assert.equal(reports.note, copy.liveNote, "the bound reports screen reads the earned-value register");
+  const assistant = cards.find((card) => card.id === "assistant");
+  assert.ok(assistant, "the assistant card is part of the family");
+  assert.equal(assistant.note, copy.dataNote, "the last unbound environment still states the sample set");
 });
 
 // -- the painted section ---------------------------------------------------
