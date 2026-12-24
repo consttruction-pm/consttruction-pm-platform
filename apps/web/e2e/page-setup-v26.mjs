@@ -963,6 +963,61 @@ async function reClipPrintChain(page, height) {
   }
   return px;
 }
+/**
+ * CB-67b: CB-67's release named eight boxes, and the run it landed on still printed one sheet - the served
+ * stylesheet carried the rule (styles.css blob 1b4f9d56c9, sha256 875e113729cdac05..., byte-identical to
+ * main) and the printed text stopped mid-token with 7 of the fixture's 10 activity ids on paper. A printed
+ * document is as long as the longest thing the render puts between the sheet and the rows, so a list of
+ * names is only ever as good as the list. Under `@media print` this walks from the table's own box to the
+ * root and reports every ancestor: the artifact then names the box that holds the page instead of leaving
+ * the next run to infer a clip from a sheet count.
+ */
+async function printChainAudit(page) {
+  const script = `(() => {
+    const table = document.querySelector("#workspace .cp-table-wrap") || document.querySelector("#cp-activity-grid");
+    if (!table) return JSON.stringify({ error: "the printed board has no #workspace .cp-table-wrap" });
+    const chain = [];
+    for (let node = table; node; node = node.parentElement) {
+      const cs = getComputedStyle(node);
+      chain.push({
+        box: (node.tagName.toLowerCase() + (node.id ? "#" + node.id : "") +
+          (typeof node.className === "string" && node.className.trim()
+            ? "." + node.className.trim().split(/\\s+/).join(".") : "")).slice(0, 96),
+        overflowY: cs.overflowY, height: cs.height, maxHeight: cs.maxHeight, minHeight: cs.minHeight,
+        client: node.clientHeight, scroll: node.scrollHeight, held: node.scrollHeight - node.clientHeight,
+        stamp: (node.getAttribute("style") || "").slice(0, 48) || null,
+      });
+      if (node === document.documentElement) break;
+    }
+    return JSON.stringify({
+      window: [window.innerWidth, window.innerHeight], media: matchMedia("print").matches, chain,
+      holds: chain.filter((n) => n.held > 2 && ["hidden", "scroll", "auto", "clip"].includes(n.overflowY)),
+      viewportPinned: chain.filter((n) => /vh$/.test(n.height) || /vh$/.test(n.maxHeight)),
+    });
+  })()`;
+  const audit = JSON.parse(String(await pageEval(page, script)));
+  assert(!audit.error, audit.error || "the audit reported neither an error nor a chain");
+  assert(audit.chain.length > 2, `the walk reached ${audit.chain.length} box(es), so it is not the chain the sheet paginates`);
+  assert(audit.media === true, "the audit ran without @media print, so it measures the screen geometry CB-67 released");
+  return audit;
+}
+
+/** The rows the board holds, read from the grid the print pass paginates. */
+async function gridActivityIds(page) {
+  const out = String(await pageEval(page, `(() => [...document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]")]
+    .map((row) => row.getAttribute("data-activity-id")).join(","))()`));
+  return out ? out.split(",") : [];
+}
+
+/**
+ * A sheet count can be agreed by two different truncations, so the leg compares rows as well: an id the DOM
+ * holds and no sheet carries never reached paper, whatever the pagination said.
+ */
+function missingFromPaper(ids, print) {
+  const text = print.sheetTexts.join("\n");
+  return ids.filter((id) => !text.includes(id));
+}
+
 async function printSheets(page, name, tokens, minSheets = 2) {
   const pdf = await page.cdp.send("Page.printToPDF", { printBackground: true, preferCSSPageSize: true });
   const bytes = Buffer.from(pdf.data, "base64");
@@ -1774,8 +1829,19 @@ async function main() {
 
       await chooseSelect(page, "pageSetupHeaderSubject1", "printed-date");
       await press(page, "[data-page-setup-apply]");
-      const repeated = await printSheets(page, "cb30-header-all-pages", [bandDateToken]);
-      note("all-pages print", { sheets: repeated.sheetCount, holding: repeated.sheetsHolding[bandDateToken], sha: repeated.sha256.slice(0, 12) });
+      // CB-67b: the chain is read before anything is asserted, and every print below is taken with a minimum
+      // of one sheet, because the run that failed stopped inside printSheets and recorded nothing but the
+      // sheet count. Measuring first means an artifact from a red leg still names the box and the rows.
+      await emulatePrintMedia(page, true);
+      const audit = await printChainAudit(page);
+      const rows = await gridActivityIds(page);
+      await emulatePrintMedia(page, false);
+      note("print chain under @media print", { window: audit.window, holds: audit.holds,
+        viewportPinned: audit.viewportPinned, boxes: audit.chain.length });
+      note("activity rows the board holds", rows);
+      const repeated = await printSheets(page, "cb30-header-all-pages", [bandDateToken], 1);
+      note("all-pages print", { sheets: repeated.sheetCount, holding: repeated.sheetsHolding[bandDateToken],
+        sha: repeated.sha256.slice(0, 12), rowsMissing: missingFromPaper(rows, repeated) });
 
       // CB-67: the count above has to come from the paper. Until the print pass released the scroller chain
       // for an unmarked print, every box between the sheet and the table's rows held a viewport-sized,
@@ -1783,15 +1849,31 @@ async function main() {
       // answered one sheet where a taller local window answered two. Printing the same applied state at two
       // window heights is what tells the two apart: a released layout reports the same sheet count at both,
       // and the band is on every sheet of each.
+      // The window this harness's CI runner boots at is 1440x757 (run 51545018759), and the window it was
+      // witnessed at locally is 1424x805 - the two disagreed, so the runner's own height is now one of the
+      // heights printed at rather than a fact only the failure knows.
+      const ciPx = await setWindowHeight(page, 757);
+      const ciWindow = await printSheets(page, "cb30-header-all-pages-ci-window", [bandDateToken], 1);
       await setWindowHeight(page, 1400);
-      const tall = await printSheets(page, "cb30-header-all-pages-tall-window", [bandDateToken]);
+      const tall = await printSheets(page, "cb30-header-all-pages-tall-window", [bandDateToken], 1);
       await setWindowHeight(page, 600);
-      const short = await printSheets(page, "cb30-header-all-pages-short-window", [bandDateToken]);
+      const short = await printSheets(page, "cb30-header-all-pages-short-window", [bandDateToken], 1);
       await clearWindowOverride(page);
-      note("window-independence", { tall: tall.sheetCount, short: short.sheetCount, released: repeated.sheetCount });
+      note("window-independence", { ci: ciWindow.sheetCount, tall: tall.sheetCount, short: short.sheetCount,
+        released: repeated.sheetCount, ciPx, rowsMissing: { ci: missingFromPaper(rows, ciWindow),
+          tall: missingFromPaper(rows, tall), short: missingFromPaper(rows, short) } });
+      // CB-67b: what the failing run could not say. A release that leaves a box holding the page shows here
+      // as a box, and as the rows it never let onto paper, rather than as a number that is merely too small.
+      assert(audit.holds.length === 0, `CB-67b: under @media print ${audit.holds.map((n) => `${n.box} is ${n.overflowY} at ${n.client}/${n.scroll}px`).join("; ")}, so a box between the sheet and the rows still holds the printed page`);
+      assert(repeated.sheetCount >= 2, `cb30-header-all-pages: the printed document has ${repeated.sheetCount} sheet(s); fewer than 2 cannot distinguish a repeated band from a single one`);
+      for (const [label, print] of [["boot", repeated], ["ci", ciWindow], ["tall", tall], ["short", short]]) {
+        const gone = missingFromPaper(rows, print);
+        assert(gone.length === 0, `CB-67b: the ${label}-window print carries ${rows.length - gone.length} of ${rows.length} activity rows; ${gone.join(", ")} never reached paper on ${print.sheetCount} sheet(s)`);
+      }
       assert(tall.sheetCount === short.sheetCount, `the printed document is ${tall.sheetCount} sheets at a 1400px window and ${short.sheetCount} at 600px, so the sheet count still measures the viewport`);
       assert(tall.sheetCount === repeated.sheetCount, `the sheet count moved from ${repeated.sheetCount} to ${tall.sheetCount} when only the window moved`);
-      for (const [label, print] of [["tall", tall], ["short", short]]) {
+      assert(ciWindow.sheetCount === tall.sheetCount, `the sheet count is ${ciWindow.sheetCount} at the ${ciPx}px window the CI runner boots at and ${tall.sheetCount} at 1400px, so the paper is not what decides it`);
+      for (const [label, print] of [["ci", ciWindow], ["tall", tall], ["short", short]]) {
         assert(print.counts[bandDateToken] === print.sheetCount, `${label} window: the band is on ${print.counts[bandDateToken]} of ${print.sheetCount} sheets`);
         assert(JSON.stringify(print.sheetsHolding[bandDateToken]) === JSON.stringify(print.sheetsHolding[bandDateToken].map((_, index) => index)), `${label} window: the band skipped a sheet: ${JSON.stringify(print.sheetsHolding)}`);
       }
