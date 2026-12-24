@@ -88,6 +88,15 @@
  *     when `canAdmin` is false. Scenario 08 asserts it; no other row's witness reads
  *     it, and row 95's footer assertion is an `includes`, which an extra notice cannot
  *     break;
+ *   - inheriting the window is not the same as seeing it, and the walk records the difference. On
+ *     the head row 97 landed, the persona switch leaves `[data-administration-page]` standing with
+ *     ADM-004n's `host.dataset.adminTab` mirror on it and no `[data-admin-body]` at all: the panel
+ *     mounts its tabs when the window is *activated*, so the inherited window's strip is empty until
+ *     the shell's own `[data-window-tab="administration"]` is pressed. The first pass of scenario 08
+ *     read that as a timeout on the categories tab. This is the product being lazy, not a privilege
+ *     leak and not a race - a bare presence poll is what lied - so scenario 08 now activates the
+ *     window through the shell strip and books what that hands the Viewer in
+ *     `inheritedActivation`, on the same STRIP_EXPR poll the administrator waits on in scenario 05;
  *   - the walk's own press is a measurement, not an assumption. The Add is clicked, and the
  *     recorder installed beside it says whether a submit event answered that click on the spot;
  *     only if it did not does the walk fall back to the form's requestSubmit, and the seam that
@@ -1160,6 +1169,21 @@ async function main() {
       const inherited = await poll(page, `Boolean(document.querySelector("[data-administration-page]"))`,
         "the administration window carried across the persona switch", { beats: 12, required: false });
       assert(inherited, "the administrator's window did not survive the switch, so the read-only paint has no Viewer path left and this scenario would have to be booked as retired with the door");
+      /* Surviving is not the same as painting, and the difference is the product rather than the
+         clock. Measured on this head: after the switch the host is there with ADM-004n's `adminTab`
+         mirror on it and no `[data-admin-body]` at all, and the panel mounts its tabs only once the
+         window is activated - the first pass of this scenario timed out on exactly that. So the walk
+         activates the inherited window the way a person does, and books the tabs that hands the
+         Viewer, because that list is the price of the per-project holding row 96 booked. */
+      const activated = await page.evaluate(`(() => {
+        const tab = document.querySelector('[data-window-tab="administration"]');
+        if (!tab) return "absent";
+        tab.click();
+        return "clicked";
+      })()`);
+      assert(activated === "clicked", `the shell's own strip never offered the inherited administration window to activate: ${JSON.stringify(activated)}`);
+      const offered = await poll(page, STRIP_EXPR, "the tab strip of the window the Viewer activated");
+      assert((offered.offered ?? []).length >= 1, `activating the inherited window painted no tabs at all: ${JSON.stringify(offered)}`);
       const opened = await openCategoriesTab(page);
       assert(opened.strip.join(",") === TAB_CODES.join(","), `the Viewer's strip reads ${opened.strip.join(",")}`);
       await pickCategoryTab(page, "baseline_type");
@@ -1231,6 +1255,7 @@ async function main() {
       return {
         rows: panel.rows, count: panel.count, readonlyNotice: panel.readonlyNotice,
         footerNotices: panel.notices, filtered, restored: back,
+        inheritedActivation: { activated, offeredTabs: offered.offered, landingTab: offered.bodyTab },
         storeWhileBrowsing: (untouched.grid?.rows ?? []).map((row) => `${row.entry_id}@${row.revision}`),
         writesWhileReadonly: netWrites.length - beforeClicks,
       };

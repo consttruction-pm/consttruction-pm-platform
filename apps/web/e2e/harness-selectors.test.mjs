@@ -2279,15 +2279,25 @@ test("the sentences, fields and two authorities row 96 depends on are still the 
   // at the head of scenario 08, so the two identities are comparable through the one helper both
   // wait on, not through a strip poll in the door. A drift back to a bare presence poll reopens the
   // race the probes measured (the host paints while the page still reads "Reading project
-  // administration"), which is why the shared helper is the thing pinned here.
-  if ((privilegeWitness.match(/poll\(page, STRIP_EXPR/g) || []).length !== 1) {
-    throw new Error("the administrator's strip reading is no longer the single STRIP_EXPR poll this row pins");
+  // administration"), which is why the shared helper is the thing pinned here. Row 97 pins the poll
+  // count at two: the administrator's reference paint, and the Viewer's read of the window it
+  // inherited and had to activate - the second leg is the one that makes scenario 08's paint
+  // comparable to scenario 05's rather than merely present.
+  if ((privilegeWitness.match(/poll\(page, STRIP_EXPR/g) || []).length !== 2) {
+    throw new Error("the two strip readings are no longer both STRIP_EXPR polls, so the Viewer's inherited paint is not comparable to the administrator's reference paint");
   }
   if ((privilegeWitness.match(/await openCategoriesTab\(page\)/g) || []).length !== 3) {
     throw new Error("the identities no longer reach the categories tab through the same helper, so the reference paint and the Viewer paint are not comparable");
   }
   if (!privilegeWitness.includes("the administration window carried across the persona switch")) {
     throw new Error("scenario 08 no longer rebuilds the inherited holding it reads, so the Viewer's paint has no witness seam left");
+  }
+  // The lazy mount is product behaviour, not a flake, and the repair depends on it: with the door
+  // rebound, activating the inherited window is the served Viewer's only way back into the tab. A
+  // main that made the open-window list persona-local would strand this scenario, so the leg that
+  // walks it is pinned rather than trusted.
+  if (!privilegeWitness.includes("the shell's own strip never offered the inherited administration window to activate")) {
+    throw new Error("scenario 08 no longer activates the window it inherits, so it reads a tab strip that never painted");
   }
 });
 
