@@ -590,10 +590,12 @@ if (CONTROL) {
   const stackCells = stackRow.join("\t");
   const oneLineRow = stackCells.split("\n").length === 1 && stackRow[10].includes(" | at assert");
   control("multiline_cell", oneLineRow, " lines=" + stackCells.split("\n").length);
-  // The sentence and the exit now read the same variable, and `planted >= 8` is the floor HS-012's drift needed:
-  // a control that lost a falsification fails with its real tally instead of passing on seven of seven.
-  const complete = planted >= 8 && caught === planted;
-  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 8 planted)");
+  // The sentence and the exit now read the same variable, and `planted >= 9` is the floor HS-012's drift needed:
+  // a control that lost a falsification fails with its real tally instead of passing on seven of seven. The floor
+  // tracks the shipped count, so HS-020's ninth falsification raised it - a floor left at eight would wave through a
+  // control that quietly lost one.
+  const complete = planted >= 9 && caught === planted;
+  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 9 planted)");
   process.exit(complete ? 0 : 1);
 }
 
