@@ -3667,3 +3667,56 @@ definitions window posts the refused sibling-key shape. `assignmentDocument` at
 prints, "Ctrl+R" (`workspace-desktop-shell.ts:1514`) against the catalogue's browser-reserved refresh substitute
 (`:2487`), which belongs to `ENG-KEY-K129`. No row here is VERIFIED to make a matrix green: the keyboard tally moves because a served
 browser wrote through the engine and painted the result, and the run id beside it can be re-opened.
+## CB-51 re-pin — the row gate caught its own staleness, and the table moved to what the tree says
+
+**Unit**: line 5. No product line changed, and no ledger row moved. This entry exists because the instrument CB-51
+committed to keep its harness honest went **red=36** on main's tip: 24 of its 28 certified windows no longer held the
+text their row claims, and two census notes stopped matching the tree. A gate that reads nothing is indistinguishable
+from a gate that agrees, so the table was re-measured rather than relaxed.
+
+**What the drift was.** CB-51 certified against `apps/web/src/main.ts` blob `46b615b31` (8798 lines). The tree this
+PR lands on carries blob `9acea11ee` (9680 lines), and 26 commits on first-parent history touched that file between
+`a4c6138fe` (CB-51's landing) and `3000ff958`, moving it +912/-30. The harness's other citations moved too:
+`workspace-view.ts:4133` is now `:5385`, `workspace-desktop-shell.ts`'s five rows sit at `1414 / 2177 / 2470 / 2319 /
+2340 / 2376 / 3544`, `workspace-command-help.ts:225` is `:239`, `server.py:613-630` is `:678-693`, and
+`preview-e2e.mjs:2050 / 2173-2180` are `:2106 / :2232`. Every one of those was taken from a blob read, with the
+anchor token located in the old window and the new one and the occurrence counts required to agree, and each row's
+full pattern set had to hold in its new window and stop holding in its old one - the nearest line with the token is
+not the coordinate.
+
+**Two rows were named wrongly, not just stale.** `workspace-desktop-shell.ts` renders the dispatch attribute from
+three helpers, and the certified table pointed at the right addresses under swapped names: the row called "the toolbar
+row carries the dispatch attribute" sat in `renderSubmenuItem` (the fly-out the Ctrl+W path actually runs) while "the
+chord row" sat in `renderToolbarButton`. The addresses were reachable, so no window check could have caught it; the
+names now say which helper paints which row (`:2319` menu, `:2340` fly-out, `:2376` toolbar button).
+
+**The census, counted commit by commit.** CB-51 booked 15 guarded and 19 direct `renderAppPreservingDrafts(container,`
+sites. On this tree it is 15 and 25, and the difference is attributable rather than ambient: walking the 26 commits
+and counting sites in each blob against its first parent, `e3266ec13` (#2583, WS-011's two tab-group tilers) added
+two, `001d260ac` (#2708, the register's Delete) one, `3567f156d` (#2710, Lock All Toolbars) one, and `714a139ea`
+(#2747, the View > Toolbars flyout) two - six, which is the whole delta. The guarded half held at fifteen only by
+cancellation: `30085b96f` (#2613) added a repaint and `16857ea68` (#2660) removed one. The harness's own prose said
+":8481 is the first" guarded site; the fifteen now run `7988 → 8972`, and `:8481` is the one the table certifies. The
+twenty-fifth direct site is the guard's own call (`:2591`), which is how the fifteen reach the painter.
+
+**What this PR changes and what it proves.** `apps/web/e2e/launcher-reference-project.mjs` is comment-only: 359 code
+lines, byte-identical before and after (`cb51-s9-verify.py` compares the code after stripping comments and blanks, so
+a prose edit cannot hide a change behind a matching line count). The instrument's table, its six PROVE replants, and
+the two census regexes that read the harness sentence all move together, which is the point - prose and instrument
+cannot part company again.
+
+**Gates run on the merged tree.** `node --check` 0 on both files. `launcher-reference-project-row-cites.mjs`:
+`rows certified: 28, citations seen in the harness: 23, files read: 9`, `GREEN: every coordinate the harness cites
+holds on this tree`, exit 0. `CB51_ROW_PROVE=1`: the six coordinates repointed onto real lines that do not hold their
+claims are caught (6 reds, `PROVE ok`), so the green above is the tree agreeing rather than the tool reading nothing.
+`line5-closure-census.mjs`: unchanged and green - keyboard 97/10/29, toolbar 139 rows, register 137 rows with 26
+line-5 verified and 2 partial, so no disposition moved here. `apps/web/src/main.ts` is the same blob on both sides of
+the merge, so no served-preview behaviour changed and no browser session was paid for; the launcher witness row keeps
+its existing attestation (run 50511131123 on `4b9181e1c`, 10 pass / 0 fail) and a fresh leg of
+`launcher-reference-project.mjs` is dispatched against this head so the re-pinned addresses are read by a browser on
+the tree they describe.
+
+**Superseded, not rewritten.** CB-51's entry above recites `main.ts:3363-3383`, `main.ts:2339-2368`,
+`main.ts:8515-8521`, `workspace-view.ts:4133` and the 15/19 census. Those were true of the tree it certified and are
+the record of that landing, so they stay; on today's tip the same claims live at `main.ts:3748/3753-3759/3765/3768`,
+`main.ts:2584-2592`, `main.ts:9395-9399`, `workspace-view.ts:5385` and 15/25, and this is the entry that says so.
