@@ -1812,6 +1812,93 @@ only from a full-history local battery. Raising `ci.yml` to `fetch-depth: 0` wou
 but it also un-skips `tests/test_register_run_claim_gate.py`, which is line 3's gate - a shared-CI behaviour change
 that belongs to a decision with the other lines, not to a docs fix, so it is recorded as an open question here.
 
+### CB-62c landed as `6b7371918` at 06:02:15Z: the hidden-icon defaults came out of the text layer, and the plant had to learn that CI reads LF
+
+Nine paths, +1066/-26, no product line beyond one registry import: `help-icon-first-run.mjs` reads the "Displays by
+default?" column out of the Help text layer and emits `toolbar-icon-first-run.generated.ts`, and
+`workspace-toolbar-registry.ts` takes its first-run set from that table instead of from a typed list. Measured live at
+the gated head, the column carries `51` register rows, `11` of them name a CUBI rail command whose shipped default
+disagrees, `17` agree, `23` name no command the parity table proposes and are reported as unjoinable rather than joined
+by invention; the instrument's four planted falsifications (`icon_cell_blanked`, `first_line_past_end_of_pages`,
+`parity_proposes_a_made_up_command`, `registry_lost_the_command`) were all refused, and `node --check` plus the 17-leg
+local battery (`D:/Temp/cb62c-gates-lf.txt`, exit 0) ran on the head, not on an earlier draft of it.
+
+**The landing shape was measured, not assumed.** `6b7371918` has one parent, `88cd78c84`, and its tree `43ea63dfe`
+equals `git merge-tree --write-tree 88cd78c84 7ec0a2b02`; all nine paths carry the blob the legs were run on, compared
+path by path. Main had moved `fc2f40780 -> 88cd78c84` over 17 paths while the legs ran, none of them one of this PR's
+nine, so the kit's whole-tree equality to the head was arithmetically unavailable and the landing kit was changed to
+prove the substitute instead of relaxing: path set equal to the PR's path set, per-path blob identity, and a required
+disjointness between main's advance and the PR - a squash that quietly merged a reviewer's file with someone else's
+would now be a refusal rather than a green summary.
+
+**A plant that only bit on Windows is a plant that does not bite.** At `a47470695` CI's `test (3.11)`, `test (3.12)`
+and `test (3.13)` legs all ended `failure` on *the plant found no derived row to falsify* - the fixture complaining
+about itself, not the gate disagreeing with Help. The falsification searched the literal bytes `hide` + CRLF; that
+shape exists only in a Windows worktree, because this repository runs `core.autocrlf=true` with no `.gitattributes`
+while Actions checks the same blob out with LF, so on the runner the replacement was a no-op and `planted == original`.
+`7ec0a2b02` matches the newline instead of assuming it (`hide(\r?\n)`), all three legs pass at that head, and the LF
+shape was verified separately in a full-history worktree checked out with `autocrlf=false`. The rule this line takes
+from it: a falsification that depends on a working-tree byte shape is a falsification that runs on one machine, and the
+battery's `crlf=/bare_lf=` column is what makes that visible before CI has to.
+
+**The two rows moved because an artifact said so.** Post-merge witnesses on the landed commit - run **51523460080**
+(`toolbar-rails-v26.mjs`) and **51523467795** (`admin-currencies-rail-v26.mjs`), both `plan=success witness=success`
+with `sha=6b7371918` - were downloaded and fed to `scenario-register-row-sync.mjs`, dry first, then with
+`CB53_SYNC_CONTROL=1` (all 8 planted falsifications refused for each spec), then `--apply`. Row 72 became
+`toolbar-rails-v26 VERIFIED 51+0-51` (it had been `48+0-48` on run 51287311747) and row 25 became
+`admin-currencies-rail-v26 VERIFIED 6+0-6` (run 51187371611 before); `git diff` is 2 lines of
+`docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`, `crlf=140 bare_lf=0`, and each note keeps its `Previously:` chain
+rather than echoing itself. HS-016 then refused the register it had just been handed - `9 claims, 2 rows refusing`,
+`primary-run-missing` for both new runs, exit 1 - which is the gate doing its job on a row whose witness the captured
+map did not hold yet; `register-run-claims.mjs --fetch` re-read the cited runs from Actions and: the same gate, re-run, reads `9 claims, 0 rows refusing` with exit 0 and `--control` still returns `ok: true` with `unguarded: []` and `unfixed: []`; the captured map holds 117 runs, the two new witnesses plus every run the register cited before, minus `51287311747`, which no row cites any more. The census then went red on its
+own coordinate - `register toolbar-rails-v26: counters 51/0 disagree with the pinned 48/0`, the same for its scenario
+triple, exit 1 - which is what a pin is for: the row moved because an artifact said so, so the pin moves to the
+artifact and not the row back to the pin. `line5-closure-census.mjs` is re-pointed in this same commit to `"51"` with
+run 51523460080 named where `51287311747` stood, and the three ids the artifact added are quoted out of that
+`evidence.json` rather than described: `every painted toolbar's checklist agrees with the derived first-run icon set`,
+`the checklist reveals a Help-hidden icon and Reset Toolbar returns it to Help's No`, `an icon Help hides per button
+returns through its toolbar's Add or Remove checklist`. Re-measured
+on main after the two landings, `line5-closure-census.mjs` exits 0 on `GREEN: line 5's four ledgers and its witness
+rows are in the closed dispositions this census pins` and reads `register=138 rows, line-5 verified=26 partial=1
+zero-scenario=2` and `keyboard=136 (97/10/29)`, `toolbar=139 (MATCH 84)`: 138 where the branch measured 137, the extra
+row being line 4's `admin-privilege-v26` from `220a012fe` (#2799), so no disposition in this record is quoted from a
+tree that no longer exists.
+
+**What stayed red, and whose it is.** `witness (page-setup-v26.mjs)` fails at `7ec0a2b02` and fails on main: the control
+dispatch **51520278614** on `3000ff958` answers 12 pass / 1 fail with `cb30-header-all-pages: the printed document has
+1 sheet(s); fewer than 2 cannot distinguish a repeated band from a single one` - the same red line 3 already books in
+`line3-hs002-artifact-harvest-2026-12-22/register.md` and `line3-hs006-red-refusals-rewitness-2026-12-23/witness.md`.
+Line 5 does not fold that fix into a first-run-icons PR and does not lower `printSheets`' `minSheets = 2` to make a
+matrix green; it reopens as **CB-67** - paginate the Administration band on paper (`@page` plus released
+viewport-derived heights in `workspace-page-setup.ts`), not by the accident of a 1440x757 viewport.
+
+### CB-51 landed as `c3b46fed9` at 06:12:43Z: the row gate was run by the tree it landed in, and a stale copy reads red=63
+
+Three paths - the launcher harness's header, the fix-log entry, and the instrument - +131/-60, no product line. The
+landing kit proves `c3b46fed9` has one parent (`6b7371918`), that its tree `a96cafba7` equals
+`git merge-tree --write-tree 6b7371918 68f173437`, that all three landed blobs equal the gated ones, and that main's
+advance `3000ff958 -> 6b7371918` over 25 paths touches none of them. `apps/web/src/main.ts` is the same blob (`9acea11ee`)
+on both sides of that advance, which is why 28 re-pinned coordinates can still be true of a tree three PRs newer than
+the one they were read off.
+
+**A re-pin is only proven once the tree that carries it exists.** The instrument was extracted from the landed commit
+(`git show c3b46fed9:docs/qa/tools/.../launcher-reference-project-row-cites.mjs`, blob-verified before running) and run
+against that commit: `rows certified: 28, citations seen in the harness: 23, files read: 9` -> `GREEN: every coordinate
+the harness cites holds on this tree`, exit 0; with `CB51_ROW_PROVE=1` the same tree produces 6 reds and
+`PROVE ok: the repointed coordinates are caught`, so the green is the tree agreeing rather than the tool reading
+nothing. Accidentally running the *other* copy first is the finding worth keeping: the `launcher-reference-project-row-cites.mjs`
+that sits in a worktree checked out before this PR - the pre-re-pin table - gates the same tree at **red=63**. Two files
+with the same name, one checkout apart, disagree loudly about main. The unit's own lesson generalises: gate a tree with
+the instrument that commit carries, which is why `CUBI_REPO`/`<ref>` and the blob comparison exist in this tool rather
+than a path handed to it.
+
+**The three red contexts are the account, not the tree.** `Vercel - consttruction-pm-platform-public` and
+`Vercel - consttruction-pm-platform-web` answer *Deployment failed*, and `Vercel - cubi-web-preview`
+*Deployment rate limited - retry in 24 hours*; no repository leg is red at `68f173437` - `test (3.11/3.12/3.13)`,
+the four `typecheck` legs and `web` all pass, and the browser leg for this unit (run **51521521448**, 10 pass / 0 fail,
+`gitHead == testedCodeSha == 68f173437`, `confirmPrompts = []`, Close All answering `screen=register` with
+`readsAfterClose = 25 / 52`) was paid for before the merge so the row it certifies is a witnessed row.
+
 ## What reopens the line
 
 Only the ledgers' own owners can move a row, and any move makes `line5-closure-census.mjs` red: the totals, the
