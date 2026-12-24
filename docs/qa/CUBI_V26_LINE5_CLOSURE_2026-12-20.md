@@ -1202,6 +1202,20 @@ number: the census on `71aa2bc9b` still prints `register=136 rows, line-5 verifi
 keyboard matrix TSV is blob-identical to the one on the head the witness ran against, and the three ledger tests are
 61 passed where they were 59 before line 3's two HS-014 tests arrived.
 
+Main moved a fifth time, and this one arrived clean: line 3's HS-015 (`#2784`, landed as `7e0af0d99`)
+converted the audit's serial drivers and the visual-QA tools to resolve their own checkout, and added
+`tests/test_qa_tools_host_paths.py` - a gate that walks `docs/qa/tools`, `docs/workspace/qa`, `apps/web/e2e` and
+`scripts` for machine-specific paths and parses every live tool it finds. This branch took it as `be4405c5f` with no
+conflict at all, the first of the five moves that needed no union, but it is not inert for line 5: five of this
+unit's 31 paths sit inside the roots that new gate scans (`apps/web/e2e/edit-replace-v26.mjs`,
+`apps/web/e2e/harness-selectors.test.mjs`, `build-key-matrix.mjs`, `line5-closure-census.mjs`,
+`scenario-register-row-sync.mjs`), so the merged tree was measured against it instead of assumed - none of the
+five names a user-profile path, all five pass `node --check`, and the gate itself prints `6 passed` on the merged
+tree. The whole battery re-ran on that same tree: 19 gates as wanted, the three ledger tests still `61 passed`,
+the gate contracts `21 passed`, and the census still reads `register=136 rows, line-5 verified=26 partial=1
+zero-scenario=2`. The merge moved no line-5 number; it only added a neighbour that now watches this unit's own
+files.
+
 Three documents that asserted the old state were recounted from the ledger, not edited by hand.
 `CUBI_V26_BLOCKED_AND_DIVERGENCE_INVENTORY_2026-12-09.md` carried CB-65b's recount of 96/11/29, which was right on
 the tree it was written on and stale on this one: its header now states the measured 97/10/29 and keeps 96/11 as the
@@ -1229,7 +1243,7 @@ the row records as a field-scope divergence rather than parity. The walk pins En
 for 08, so the other six locales stay on WS-009's row. And the local served runs that found defects 3, 4 and 5 are
 rehearsals: their artifacts are not committed and none of them scores a row.
 
-Measured on this head (`71aa2bc9b`), after all four merges and re-run rather than carried: `node --check` clean on the five
+Measured on this head (`be4405c5f`), after all five merges and re-run rather than carried: `node --check` clean on the five
 tools and the three harness files; `line5-closure-census.mjs` GREEN with `LINE5_CENSUS_CONTROL=1` refusing all 6
 planted falsifications; `build-key-matrix.mjs --check` GREEN at `written=0 compared=3 eol_only=1`;
 `key-matrix-drift-provenance.mjs --verify` GREEN on 82 carried cells across 11 commits;
