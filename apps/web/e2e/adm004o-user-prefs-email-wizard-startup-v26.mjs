@@ -894,10 +894,10 @@ async function main() {
       // Identified by the name that was typed rather than by the id, because the id a create lands under is
       // the product's answer, not the walk's assumption; the artifact records both and the leg below says
       // whether they agree.
+      // One literal, not a concatenation: e2e/harness-selectors.test.mjs reads the script text handed to
+      // page.waitFor, and a piecewise expression reads back as an IIFE that is never called.
       await page.waitFor(
-        `(() => { const seen = new Set(${JSON.stringify(rowsBefore)});`
-        + ` return [...document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]")].some(`
-        + `(row) => !seen.has(row.dataset.activityId) && /Guided start/.test(row.textContent)); })()`,
+        `(() => { const seen = new Set(${JSON.stringify(rowsBefore)}); return [...document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]")].some((row) => !seen.has(row.dataset.activityId) && /Guided start/.test(row.textContent)); })()`,
         "the guided create landing in the register", 90000,
       );
       const landed = await page.evaluate(`(() => {
