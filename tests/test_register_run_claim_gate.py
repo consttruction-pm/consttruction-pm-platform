@@ -49,6 +49,13 @@ CLAIMS = (
     "harvest-claim-unreadable",
     "partial-reason-missing",
     "verified-with-failures",
+    # HS-018: the non-CI half of the register. A row that names an artifact must name one a reader can open, and the
+    # rows that name nothing are pinned as a set, not waved through as prose.
+    "evidence-citation-unresolvable",
+    "evidence-citation-ambiguous",
+    "evidence-phrase-only-grew",
+    "evidence-baseline-stale",
+    "evidence-baseline-missing",
 )
 
 
