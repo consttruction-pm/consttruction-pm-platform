@@ -1,0 +1,197 @@
+# HS-022 — witness: a cause closed mid-sentence stops gaining a second "(fixed)", and `workspace-responsive-v26` is booked from a CI leg
+
+Line 3 / Help-and-coverage audit. Date 2026-12-24. Branch `feat/line3-hs022-workspace-responsive` (based on
+`origin/main` = HS-020's landing `64e010d9e`), witnessed head `98d5b61488858eb65fcf70232bf07c4e76445d2f`, Actions run
+**51566995802** (`line5-browser-witness`, dispatched, never modified).
+
+## What the row said before
+
+```
+workspace-responsive-v26  PARTIAL  1  0  0+1-1  spec re-run (isolated runtime)  11/11  11/11  needs-review (fixed) — env-blocked: headless Chrome refuses the full-screen transition: …
+    Harness fix re-run headcheck on 2026-12-02T14:10:53+03:30 at head 1cc7b4d (169 files dirty in the worktree):
+    exit 0, "Scenarios: 11 passed, 0 failed" from docs/qa/tools/v26-help-parity-audit/logs/headcheck-workspace-responsive-v26.log. Previous status FAILED
+```
+
+## Finding A — no leg this harness ever committed produced those cells
+
+Six artifacts for this spec are tracked under `docs/workspace/evidence`:
+
+| leg | head | passed / failed | scenarios | Full Screen (07) |
+| --- | --- | --- | --- | --- |
+| `workspace-responsive-v26-2026-11-13` | `cb9e931f6` | 11 / 0 | 11 | pass |
+| `…-audit-2026-12-01-qoder` | `e7840f424` | 0 / 1 | 1 | not reached |
+| `…-audit-2026-12-01-qoder-iso` | `535a915ab` | 0 / 1 | 1 | not reached |
+| `…-audit-2026-12-02-qoder-headcheck` | `1cc7b4d72` | 11 / 0 | 11 | pass |
+| `…-audit-2026-12-02-qoder-stage70` | `d7103703d` | 11 / 0 | 11 | pass |
+| `…-ci-51566995802` (this unit) | `98d5b6148` | 11 / 0 | 11 | pass |
+
+The `0+1-1` cell is a real reading of one of the two December-1 legs — both stopped after scenario 01 with
+`ASSERTION_FAILED: 1280x720 should not need a workspace scroller`. The note's *"11 passed, 0 failed"* is a real
+reading of the other four. The `passed 1 / failed 0` columns are a reading of none: no tracked leg records one
+scenario that passed. So the row carried a tally from a red leg, a count from a green one, and a column pair that
+nothing says — HS-021's shape, one class worse, because that row at least matched an artifact on two of three cells.
+
+The cause is the same story in prose. It states the Full Screen transition is *BLOCKED in this environment*
+(`requestFullscreen … rejects with TypeError: not granted`), and every leg that ran scenario 07 recorded it passing:
+the November walk, both December-2 walks, and this CI leg, where the artifact records
+`capability {enabled:true, api:"function"}`, `probe {called:1, resolved:true, error:null}` and
+`entered:"Return to Main View"`. The environment that typed the cause was the local preview, not the product, so the
+`(fixed)` in that cell was honest and this witness changes nothing about it.
+
+## Finding B — the booking instrument stacked a second "(fixed)" onto this row
+
+Running the booking for real was what found it. `rootCauseFor` decided a cause was already closed with
+`/\(fixed[^)]*\)$/` — a **suffix** test — so a cause that closes its clause mid-sentence and then keeps explaining
+read as open, and the clean re-score appended a dangling ` (fixed)`:
+
+```
+needs-review (fixed) — env-blocked: … scenarios pass. (fixed)
+```
+
+One closed cause, published as two claims. Measured on the landed register (138 rows, 40 causes mentioning
+`(fixed`, 36 ending in it exactly), exactly **two** rows have a non-suffix `(fixed)`: `dialog-open-state-v26`
+(`PRODUCT: … (fixed by the per-family *ReadResult rules, CB-37); the green witness was re-run …`) and this one. In
+both, the tail after the marker is explanation rather than a second unfixed cause — `;`-splitting the causes finds
+the same two rows with some parts marked and some not.
+
+The conservative reading, documented rather than asked: a cause that says `(fixed` anywhere has already stated that
+the defect does not reproduce on the witnessed leg, so the sync leaves the cell byte-identical. `rootCauseFor` now
+tests `had.includes("(fixed")`. The alternative — keep the suffix test and rewrite those two cells first — would have
+this unit editing a `PRODUCT:` cause it has no witness for, which is the thing HS-018's census exists to avoid.
+
+## Finding C — how wide the recorder's spread actually is
+
+HS-020 and HS-021 both came from `scenarios.push({ id, name, status, at, ...details })` letting a scenario body
+overwrite the register's own fields. `id` collided twice; the same spread over `status` turns a leg's HTTP code into a
+scenario verdict. Measured on this head across `apps/web/e2e/*-v26.mjs` (140 harnesses, 137 with a scenario recorder,
+1203 `await scenario(...)` bodies parsed):
+
+| recorder shape | harnesses | what a body's reserved key does |
+| --- | --- | --- |
+| `…details` spread last | 72 | the body wins — this is the exposure |
+| `…details` spread first | 52 | the recorder wins |
+| no `…details` spread at all | 13 | the detail never lands |
+| no recorder | 3 | — |
+
+23 harnesses return a reserved key at the top level of a scenario body (13 details-first, 5 details-last, 5 with no
+spread). 15 of them shadow `status` across 31 bodies, and only **one** — `comparisons-window-v26` (S2) — is in the
+exploitable details-last shape. On the artifact side, re-measured recursively over every tracked file under
+`docs/workspace/evidence` on this tree — 449 reports with a non-empty scenario list, 3,970 scenarios: **one**
+directory publishes a scenario status that is neither `pass` nor `fail`
+(`assistant-native-browser-witness-2026-12-17`, 5 instances — a different recorder, not one of these harnesses) and
+none is missing a name. Wide exposure, no realised hit yet; this unit closes the class in the instrument instead of
+waiting for a row to be scored off it.
+
+So the sync now refuses `scenario 01 publishes status 200 - a scenario body returned the recorder's own status key`
+before it scores anything, `workspace-responsive-v26.mjs` gained the same `REPORT_SHAPE` guard its two siblings got,
+and the control mode planted two new falsifications — the shadowed status and the stacked cause — taking it from nine
+to eleven, floor raised with it.
+
+## Finding D — a refetch during a network blip repinned the whole map as errors
+
+Measured while pinning this unit's leg: `register-run-claims.mjs --fetch` ran while the API was unreachable, wrote
+115 of 119 entries as `status: "error"`, and left the previous map gone. `--check` against it reported
+`14 claims, 89 rows refusing` — 89 rows of "register defect" that lived in TLS. The map was reverted; the tool now
+exits 2 and leaves the tracked file byte-identical when any run comes back unreadable
+(`CUBI_GATE_FETCH_ALLOW_ERRORS=1` writes it anyway), and a bare `--fetch` refreshes the map `--check` reads instead of
+writing a file named `true` — the parser's boolean was being used as a path.
+
+## The booked row
+
+```
+workspace-responsive-v26  VERIFIED  11  0  11+0-11
+  github-actions run 51566995802 (line5-browser-witness)  11/11  11/11  needs-review (fixed) — env-blocked: …
+  Scenario conversion witnessed in CI on 98d5b6148: 11 scenarios, 11 pass / 0 fail (2026-12-24T10:39:14.171Z);
+  ids 01,02,03,04,05,06,07,08,+3. Previously: Harness fix re-run headcheck on 2026-12-02T14:10:53+03:30 … Previous status FAILED
+```
+
+`root_cause` is byte-identical to the pre-booking cell — the fix demonstrated on the row that needed it. The witness
+is committed as JSON only (`docs/workspace/evidence/workspace-responsive-v26-ci-51566995802/`), byte-identical to the
+bundle's own staged copy; no screenshots.
+
+## Evidence census after the booking
+
+| kind | before (main) | after |
+| --- | --- | --- |
+| resolvable | 25 | 24 |
+| phrase-only | 23 | 23 |
+| ci | 89 | **90** |
+| dir-only | 1 | 1 |
+| rows | 138 | 138 |
+
+Re-measured with the tally script on the booked tree: 135 rows carry an `A+B-C` scenarios cell, **19** contradict
+their own `passed`/`failed` columns (20 before this row was re-scored), and 3 carry prose
+(`activity-shortcuts-v26`, `dialog-open-state-v26`, `monitor-thresholds-v26`). Of the 90 CI rows, 3 now have a tracked
+witness artifact (`activity-relationships-v26`, `workspace-responsive-v26`, `edit-replace-v26`); `activity-network-v26`
+joins them when #2814 lands.
+
+One correction to HS-021's witness, found here: it says *"All 20 were VERIFIED rows whose cell claims a failed
+scenario while `failed` says 0"*. Measured on the shared base, 19 of the 20 are VERIFIED and one is PARTIAL —
+`workspace-responsive-v26`, which is the row this unit books.
+
+## Verification
+
+```
+node --check apps/web/e2e/workspace-responsive-v26.mjs                                          OK
+node --check docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs                 OK
+node --check docs/qa/tools/v26-help-parity-audit/register-run-claims.mjs                        OK
+node docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs \
+    --artifacts=docs/workspace/evidence/workspace-responsive-v26-ci-51566995802 \
+    --register=docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv \
+    --head=98d5b61488858eb65fcf70232bf07c4e76445d2f --run=51566995802 --only=workspace-responsive-v26 --apply
+  UNIVERSE named=81 tree=140 union=141 dir=apps/web/e2e
+  ROW workspace-responsive-v26 line=79 status=VERIFIED scenarios=11+0-11 evidence=github-actions run 51566995802 …
+  harnesses=1 (only) rows_ready=1 refusals=0
+  APPLIED 1 rows to docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv (written)
+  GREEN: every rewritten row traces to an artifact whose gitHead equals the witnessed head
+  (replayed against a temp copy afterwards: `APPLIED 1 rows … (no byte change)`)
+CB53_SYNC_CONTROL=1 … --only=workspace-responsive-v26
+  CONTROL shadowed_scenario_status caught=true problems=4 first=scenario 01 publishes status 200 - a scenario body returned the record
+  CONTROL dangling_fixed_suffix caught=true tail="stale bundle"
+  CONTROL PASS: all 11 planted falsifications were refused
+node docs/qa/tools/v26-help-parity-audit/register-evidence-resolve.mjs --json=…/register-evidence-kinds.json
+  PROPOSED only - 0 rows would change citation columns
+  GREEN: every named citation resolves to exactly one tracked file
+CI=true py -3.11 -X utf8 -m pytest tests/test_workspace_responsive_booking.py -q
+  6 passed in 34.07s
+CI=true py -3.13 -X utf8 -m pytest tests/test_workspace_responsive_booking.py tests/test_activity_relationships_booking.py \
+    tests/test_register_evidence_citations.py tests/test_register_run_claim_gate.py \
+    tests/test_e2e_harness_register_census.py tests/test_matrix_row_shape.py -q
+  68 passed in 308.63s (0:05:08)
+```
+
+`tests/test_activity_network_booking.py` is absent from that list because it lives on HS-021's branch, which had not
+landed when this unit was witnessed; the seven-suite set runs again on the merged tree after `#2814` lands, and the
+count is recorded in the merge note below.
+
+## What this branch carries of main
+
+This branch is cut from `64e010d9e` (HS-020's landing), so it does not yet hold `#2814`. #2814 lands first and this
+branch then takes a real `git merge origin/main` — the lesson HS-021 recorded the hard way, where a resolved conflict
+committed with one parent made the tree right and the ancestry wrong, and GitHub answered `CONFLICTING` to a pull
+request with every leg green. The register conflict will be settled by taking main's file and letting `--apply`
+re-book row 79 onto it, and both pins regenerated from the merged tree; the merge commit, the seven-suite line and the
+re-measured census are appended here once that exists, so the numbers above stay attributable to the tree they were
+taken on.
+
+The staged artifact is byte-identical to the bundle's own copies: `md5sum` gives
+`a53443550ce40da19b0b92f45b8a7267` for `docs/workspace/evidence/workspace-responsive-v26-ci-51566995802/…json` on this
+branch, for the bundle's staged `docs/workspace/evidence/…` copy, and for its `apps/web/e2e/artifacts/…` copy
+(bundle `workspace-responsive-v26.mjs-witness-ci-51566995802`, 24 files, downloaded with
+`gh run download 51566995802`).
+
+## What this does not claim
+
+It re-runs nothing itself: the leg is line 5's workflow, dispatched with the fixed harness and never modified. The run
+map records `head_sha 64e010d9e` for 51566995802 — the ref the workflow lives on — while the artifact records
+`gitHead == testedCodeSha == 98d5b6148`, which is what was tested. After a squash merge `98d5b6148` is not an ancestor
+of `main`, so the row cites the run plus the committed artifact rather than implying a reader can `git show` it.
+
+The status refusal is proved with a planted falsification, not a committed artifact, because no tracked leg of this
+harness ever published a shadowed status — that is the difference between this unit and HS-021's, and the reason the
+class is closed in the instrument rather than in a row.
+
+The 19 remaining tally contradictions, the 3 prose cells, the 23 harnesses that still return a reserved key from a
+scenario body (5 of them into a `…details`-last recorder), and the fact that only 3 of the 90 CI rows carry a
+committed artifact stay as measurements. The gate still returns as soon as a run is green
+(`judgeRow` → `harvest: "not-applicable"`), so no drift check runs for any of those 90 rows.
