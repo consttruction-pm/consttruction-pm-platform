@@ -16,11 +16,11 @@ measurement rather than a narrative of it:
   written at, and main landed under this branch repeatedly while the row was being booked.
   The register's evidence cell is the one booked place this unit does not own: once the witness run existed,
   `scenario-register-row-sync.mjs --apply` re-scored the row from `witness_ci51328166350.json` and rewrote that cell
-  to `github-actions run 51456460075 (line5-browser-witness)` with root_cause `verified-ci-witness`, which is
+  to `github-actions run 51466758584 (line5-browser-witness)` with root_cause `verified-ci-witness`, which is
   what every other CI-stamped row in the file reads. `verify_head_claims.py` was asking the cell for a transcript
   filename, so `patch_booked_cell.py` re-points that one question at the stamp the tool writes - a stronger claim
-  than a filename - while the matrix row and the harness header keep naming `witness_ci51456460075.log` and
-  `witness_ci51456460075.json` where prose is hand-written.
+  than a filename - while the matrix row and the harness header keep naming `witness_ci51466758584.log` and
+  `witness_ci51466758584.json` where prose is hand-written.
 - `fix_cites.py`, `header_final.py`, `header_walk.py` and `fix_harness_cites.py` are four prose repairs the rebases
   and a citation census forced. The first re-attributes the Help
   claim this unit's own booking had overstated: printed p. 5 of 49 names three of the dialog's eight General
@@ -28,7 +28,7 @@ measurement rather than a narrative of it:
   change reaches only later activities — not all eight, and the eight paint as 9 inputs because the
   duration takes a number and a unit. The second stamped the harness header with the walk that was then booked, and
   was itself superseded twice, which is what the third exists to stop: `header_walk.py` re-points the header at
-  at the booked transcript and artifact in this directory (`witness_ci51456460075.log` beside `witness_ci51456460075.json`) and
+  at the booked transcript and artifact in this directory (`witness_ci51466758584.log` beside `witness_ci51466758584.json`) and
   takes the head sha out of it altogether,
   because a sha written into a tracked file under `apps/web/` invalidates the pass that measures the head it names.
   The same script drops two claims this bundle cannot evidence — a run 26 against run 28 marks comparison and a run
@@ -39,7 +39,7 @@ measurement rather than a narrative of it:
   that made those sentences false on a tree whose product did not change — 2 paints, 1 mark and 1 gap read for the pass it replaced
   against 6 paints, 3 marks and 0 gap reads for the booked one. The witness for that pair is the commit message, not a second artifact:
   nothing of the earlier pass survives, so the booking says so and points at the six transcripts that do, which read
-  run 26 read 1, run 27 read 1, run 28 read 0, run 29 read 1, run 30 read 0, run 31 read 1, ci run 51310474236 read 0, ci run 51320608687 read 0, ci run 51328166350 read 0, ci run 51456460075 read 0 for the same line of harness output. So the header now quotes only figures the
+  run 26 read 1, run 27 read 1, run 28 read 0, run 29 read 1, run 30 read 0, run 31 read 1, ci run 51310474236 read 0, ci run 51320608687 read 0, ci run 51328166350 read 0, ci run 51456460075 read 0, ci run 51466758584 read 0 for the same line of harness output. So the header now quotes only figures the
   scenarios assert to a constant, each cited by the harness line that asserts it — every `:NNNN` anchor derived from
   the file rather than typed, corrected by the rewrite's own line delta and iterated to a fixed point — and names the
   sampled fields while leaving their values to `witness.json`; 4 of the kept runs logged a post-write read landing in a gap,
@@ -54,6 +54,11 @@ measurement rather than a narrative of it:
   points at, which is the only check that catches a citation whose file moved underneath it. `sync_anchors3.py` additionally reads each
   old number at the old head before it replaces it, because the instrument that only proves a line exists let a
   `workspace-view.ts` anchor stand for a `main.ts` fact.
+- `rebase16.log` is the record of the rebase that moved it a third time, in two legs: main took #2773 and #2782
+  first, then #2779 while the first leg replayed, so the branch was rebased twice before it was whole. Five stops
+  collided in the e2e register and one in `scenario-register-row-sync.mjs`, where main's HS-014 harness list and this
+  unit's entry met in one hunk; `resolve16.py` kept both, and `node --check` reads the result. This is the rebase
+  that put `src/construction_pm` under the walk, which is why the booking sits on a fifth witness run.
 - `rebase15.log` is the same record for the rebase that moved the booking again: main took #2778 and #2780 while
   the PR sat open, the same matrix row collided at five stops, and `resolve15.py` took each one by union so neither
   this unit's restamp nor line 2's row was deleted by a paste. It is also why the fourth witness run exists.
@@ -69,7 +74,7 @@ measurement rather than a narrative of it:
   and then runs `node --check` on the result, because deleting three marker lines is only a proof if the file still
   parses.
 - `mutate_dialog.py` with `plants_run26.log` and `plants_final.log` are the nine mutation plants, on the head the
-  first walk served and again on 3b5596bc7, each naming the legs it reddens and stamping the sha of the files it
+  first walk served and again on dbb098758, each naming the legs it reddens and stamping the sha of the files it
   restores; `gap_read.py`, `count_marks.py` and `view_currency_probe.py` measure what the served browser showed and
   the 207 fake-host legs could not. `count_marks.py` is the instrument that *made* the harness report
   a tally, by patching the observer; `read_marks.py` is the one that reads a tally back out of a shipped artifact, and
@@ -89,10 +94,10 @@ measurement rather than a narrative of it:
   with the dialog answering that the defaults saved — is what forced the scenario to open the tab before moving the
   row under it. `witness_run24.log` through `witness_run31.log` are every served walk after it, including run 25,
   which reddened scenario 02 on the instrument's own loading-gap read; 4 of them logged a
-  post-write read landing in a repaint gap: `run 26`, `run 27`, `run 29`, `run 31`. The booking is no local walk at all: `witness_ci51456460075.json` is the artifact Actions run 51456460075 served at `3b5596bc7`, fetched by `fetch_ci.py`, and no `witness_run*.json` in this directory is its bytes, because every local pass predates the head the lane rebuilt. `witness_final.json` is therefore the disagreement rather than the booking: `read_marks.py` prints the pair the header used to quote straight out of the artifacts that hold it: the booked witness `witness_ci51456460075.json` (head 3b5596bc7) recorded 6 paints, 3 marks and 0 gap reads where `witness_final.json` (head ae7d81b07) recorded 2 paints, 1 mark and 1 gap read, on identical source blobs and on harness bytes that are equal once their comments are stripped - so one instrument on one product gave two answers, which is the shape of the sentence `test(e2e): keep ADM-004n's harness header on figures a rerun cannot move` had to take out of the file The CI transcripts read run 26 read 1, run 27 read 1, run 28 read 0, run 29 read 1, run 30 read 0, run 31 read 1, ci run 51310474236 read 0, ci run 51320608687 read 0, ci run 51328166350 read 0 and ci run 51456460075 read 0 for the gap line, and `preview_ci51456460075.log` is the request log of the preview that served the booked walk, so the lane's own traffic is checkable apart from this prose too: 2 values across 10 transcripts, all of it printed by `read_marks.py` into `marks-census.log`.
+  post-write read landing in a repaint gap: `run 26`, `run 27`, `run 29`, `run 31`. The booking is no local walk at all: `witness_ci51466758584.json` is the artifact Actions run 51466758584 served at `dbb098758`, fetched by `fetch_ci.py`, and no `witness_run*.json` in this directory is its bytes, because every local pass predates the head the lane rebuilt. `witness_final.json` is therefore the disagreement rather than the booking: `read_marks.py` prints the pair the header used to quote straight out of the artifacts that hold it: the booked witness `witness_ci51466758584.json` (head dbb098758) recorded 6 paints, 3 marks and 0 gap reads where `witness_final.json` (head ae7d81b07) recorded 2 paints, 1 mark and 1 gap read, on identical source blobs and on harness bytes that are equal once their comments are stripped - so one instrument on one product gave two answers, which is the shape of the sentence `test(e2e): keep ADM-004n's harness header on figures a rerun cannot move` had to take out of the file The CI transcripts read run 26 read 1, run 27 read 1, run 28 read 0, run 29 read 1, run 30 read 0, run 31 read 1, ci run 51310474236 read 0, ci run 51320608687 read 0, ci run 51328166350 read 0, ci run 51456460075 read 0 and ci run 51466758584 read 0 for the gap line, and `preview_ci51466758584.log` is the request log of the preview that served the booked walk, so the lane's own traffic is checkable apart from this prose too: 2 values across 11 transcripts, all of it printed by `read_marks.py` into `marks-census.log`.
   The booked walk is
-  `witness_ci51456460075.log` at `3b5596bc7` (the Actions witness of run 51456460075), whose artifact is kept here both as
-  `witness_ci51456460075.json` and, under the name the row cites, as `witness.json`; the local walk that found this
+  `witness_ci51466758584.log` at `dbb098758` (the Actions witness of run 51466758584), whose artifact is kept here both as
+  `witness_ci51466758584.json` and, under the name the row cites, as `witness.json`; the local walk that found this
   unit's three product defects ships beside it as `witness_final.log` with `witness_final.json`, booked as the earlier
   pass it is. `frames-index.txt` lists the screenshots the booked run filed by name, size and sha256 without shipping
   the pixels.
@@ -106,7 +111,7 @@ measurement rather than a narrative of it:
   flattens it depending on how the run packed the archive, the transcript lands beside the harness
   directory rather than inside it, and the script copies the pair into the scratch directory under the names
   `rebook_facts.py` looks for, prints what each one claims, and refuses a run whose `gitHead` is not the commit it
-  says it served. Four such witnesses ship here, one per head this unit's booking moved across, with the preview
+  says it served. Five such witnesses ship here, one per head this unit's booking moved across, with the preview
   request log of the booked one.
 - `docs_final.py` with `docs-final.log` runs the documentary gates in order — builder `--check`, the four pytest
   legs, the SC-30 citation census taken twice on this tree, the ledger census read out of both heads — and

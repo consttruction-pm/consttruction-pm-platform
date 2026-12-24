@@ -64,14 +64,18 @@ KEEP = [
     # the witness rebase #15 forced: the head run 51328166350 served had been rewritten out of the branch, and main
     # had moved apps/web/vercel.json and a sibling harness above it, neither of which a booking may ride on
     "witness_ci51456460075.json", "witness_ci51456460075.log", "preview_ci51456460075.log", "rebase15.log",
-    "legs_head.log", "fetch_ci.py", "rebook_facts.log",
+    # the witness rebase #16 forced: main took #2773, whose four files under src/construction_pm are code this walk
+    # boots, and the rebase rewrote 3b5596bc7 - the head run 51456460075 served - out of the branch
+    "witness_ci51466758584.json", "witness_ci51466758584.log", "preview_ci51466758584.log", "rebase16.log",
+    # the selector audit re-taken on this tip, because the booked row now names the head each transcript measured
+    "legs_head.log", "selectors_head16.log", "fetch_ci.py", "rebook_facts.log",
     # instruments that each edited one this bundle already ships, so the restamp chain is re-runnable rather than
     # remembered: the booking move, the provenance rule, the drift columns, the PR text, the two verifiers
     "patch_booking.py", "patch_provenance.py", "fix_patch_provenance.py", "fix2_provenance.py",
     "patch_prbody.py", "patch_prbody2.py", "patch_drift.py", "patch_drift_docs.py", "patch_header_walk.py",
     "patch_stdout.py", "patch_legs_provenance.py", "patch_verify_claims.py", "patch_booked_cell.py",
     "patch_bundle_extras.py", "patch_bundle_stamp.py", "patch_bundle_r15.py", "patch_drift_closed.py",
-    "stamp_row.py", "resolve15.py", "resolve15_1.py",
+    "stamp_row.py", "resolve15.py", "resolve15_1.py", "resolve16.py", "patch_bundle_r16.py", "patch_r16_facts.py",
     # the anchor audit's own print, and the rebase that moved every number the row had to re-measure
     "audit_anchors.log", "rebase14.log",
     "docs-final.log", "ledgercensus.log", "census-before-booking.txt", "census-after-booking.txt",
@@ -106,11 +110,18 @@ NOT_KEPT = [
     (r"ram_watch\.py", "the host-memory guard that decided when to start the pass, which measures the machine "
      "rather than the unit"),
     (r"plan\.md", "the unit plan, which the row does not cite"),
+    (r"selectors_final_3cab9f6da\.log",
+     "the selector audit as it stood on the checkout `legs_head.log` measured, which rebase #16 rewrote out of the "
+     "branch: the row books `selectors_head16.log` instead, and `rebook_facts.py` reads both copies rather than "
+     "trusting the filenames"),
     (r"(legs|plants|selectors|typecheck|witness)_final_ae7d81b07\.log",
      "archives of the pass taken at the head rebase #14 rewrote out of the branch: the `*_final.log` files the row "
      "cites are those same bytes under their working name, an identity `rebook_facts.py` reads rather than remembers, "
      "which is why the row names the transcript and not the sha"),
-    (r"(builder_final|header_walk|rebook_docs|verify_head_claims|verify_bundle)\.log",
+    (r"drift_control-r1[45]\.log",
+     "the drift census taken mid-booking, before the restamp it exists to check: `drift_control.log` is the "
+     "measurement the row books, and it is the copy re-run against the committed tree"),
+    (r"(builder_final|header_walk|rebook_docs|verify_head_claims|verify_bundle|stamp_row)\.log",
      "stdout of an instrument this bundle ships: the file each one wrote is the measurement, and this is a copy of "
      "its print"),
     (r"(matrix|coverage_md)_head_\w+\.(tsv|md)",
@@ -123,7 +134,7 @@ NOT_KEPT = [
     (r"(bundle|pr_body_check|docs-final-stdout)\.log",
      "stdout of an instrument this bundle ships: the file each one wrote is the record (`bundle.py` writes the "
      "README and `digests.txt`, `pr_body.py` writes the PR text, `docs_final.py` writes `docs-final.log`)"),
-    (r"(register_before_stamp|census_before_run15)\.tsv",
+    (r"(register_before_stamp\d*|census_before_run15)\.tsv",
      "the snapshot the stamped row was diffed against, kept so the three cells row-sync moved can be read back; the "
      "stamped row itself is tracked and digested"),
     (r"PARK\.md",
@@ -275,6 +286,11 @@ measurement rather than a narrative of it:
   points at, which is the only check that catches a citation whose file moved underneath it. `sync_anchors3.py` additionally reads each
   old number at the old head before it replaces it, because the instrument that only proves a line exists let a
   `workspace-view.ts` anchor stand for a `main.ts` fact.
+- `rebase16.log` is the record of the rebase that moved it a third time, in two legs: main took #2773 and #2782
+  first, then #2779 while the first leg replayed, so the branch was rebased twice before it was whole. Five stops
+  collided in the e2e register and one in `scenario-register-row-sync.mjs`, where main's HS-014 harness list and this
+  unit's entry met in one hunk; `resolve16.py` kept both, and `node --check` reads the result. This is the rebase
+  that put `src/construction_pm` under the walk, which is why the booking sits on a fifth witness run.
 - `rebase15.log` is the same record for the rebase that moved the booking again: main took #2778 and #2780 while
   the PR sat open, the same matrix row collided at five stops, and `resolve15.py` took each one by union so neither
   this unit's restamp nor line 2's row was deleted by a paste. It is also why the fourth witness run exists.
@@ -327,7 +343,7 @@ measurement rather than a narrative of it:
   flattens it depending on how the run packed the archive, the transcript lands beside the harness
   directory rather than inside it, and the script copies the pair into the scratch directory under the names
   `rebook_facts.py` looks for, prints what each one claims, and refuses a run whose `gitHead` is not the commit it
-  says it served. Four such witnesses ship here, one per head this unit's booking moved across, with the preview
+  says it served. Five such witnesses ship here, one per head this unit's booking moved across, with the preview
   request log of the booked one.
 - `docs_final.py` with `docs-final.log` runs the documentary gates in order — builder `--check`, the four pytest
   legs, the SC-30 citation census taken twice on this tree, the ledger census read out of both heads — and

@@ -1,0 +1,8 @@
+[unknown @ 0f087767d] docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv: 1 hunk(s) taken by union
+[unknown @ 9f68b413c] docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv: 1 hunk(s) taken by union
+[unknown @ 8401e9736] docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv: 1 hunk(s) taken by union
+[unknown @ 5f01b89d9] docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv: 1 hunk(s) taken by union
+[unknown @ e3eb2032d] docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv: 1 hunk(s) taken by union
+[unknown @ 96241255d] docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs: 1 hunk(s) taken by union
+[note] rebase #16 ran in two legs: 78b92c16f (main took #2773 line4 row95 + #2782 docs) then 8f4cd94db (main took #2779 HS-014) while the first leg replayed. Five stops collided in the e2e register and one in scenario-register-row-sync.mjs, where the union kept main's HS-014 harness list and this unit's adm004n entry (node --check passes). The stop label printed 'unknown' because this checkout is a worktree and the rebase state lives under the real gitdir; the resolve16.py helper was corrected for the remaining stops. Tip after the rebase: dbb098758, and origin/main is its ancestor.
+[correction] book_header16.py was written and deleted in the same pass: header_walk.py is the instrument that books the header (it rewrites the comment block from rebook_facts.json), so a second writer of those two lines is a duplicate implementation of an owned step. The booking move is made by rebook_facts.py scoring run 51466758584 and header_walk.py writing the header.

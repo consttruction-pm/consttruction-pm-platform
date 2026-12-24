@@ -64,14 +64,17 @@ matrix_pre_rebase10.tsv	working notes and diffs, not measurements
 unit_files.txt	working notes and diffs, not measurements
 ram_watch.py	the host-memory guard that decided when to start the pass, which measures the machine rather than the unit
 plan.md	the unit plan, which the row does not cite
+selectors_final_3cab9f6da.log	the selector audit as it stood on the checkout `legs_head.log` measured, which rebase #16 rewrote out of the branch: the row books `selectors_head16.log` instead, and `rebook_facts.py` reads both copies rather than trusting the filenames
 legs_final_ae7d81b07.log	archives of the pass taken at the head rebase #14 rewrote out of the branch: the `*_final.log` files the row cites are those same bytes under their working name, an identity `rebook_facts.py` reads rather than remembers, which is why the row names the transcript and not the sha
 plants_final_ae7d81b07.log	archives of the pass taken at the head rebase #14 rewrote out of the branch: the `*_final.log` files the row cites are those same bytes under their working name, an identity `rebook_facts.py` reads rather than remembers, which is why the row names the transcript and not the sha
 selectors_final_ae7d81b07.log	archives of the pass taken at the head rebase #14 rewrote out of the branch: the `*_final.log` files the row cites are those same bytes under their working name, an identity `rebook_facts.py` reads rather than remembers, which is why the row names the transcript and not the sha
 typecheck_final_ae7d81b07.log	archives of the pass taken at the head rebase #14 rewrote out of the branch: the `*_final.log` files the row cites are those same bytes under their working name, an identity `rebook_facts.py` reads rather than remembers, which is why the row names the transcript and not the sha
 witness_final_ae7d81b07.log	archives of the pass taken at the head rebase #14 rewrote out of the branch: the `*_final.log` files the row cites are those same bytes under their working name, an identity `rebook_facts.py` reads rather than remembers, which is why the row names the transcript and not the sha
+drift_control-r15.log	the drift census taken mid-booking, before the restamp it exists to check: `drift_control.log` is the measurement the row books, and it is the copy re-run against the committed tree
 builder_final.log	stdout of an instrument this bundle ships: the file each one wrote is the measurement, and this is a copy of its print
 header_walk.log	stdout of an instrument this bundle ships: the file each one wrote is the measurement, and this is a copy of its print
 rebook_docs.log	stdout of an instrument this bundle ships: the file each one wrote is the measurement, and this is a copy of its print
+stamp_row.log	stdout of an instrument this bundle ships: the file each one wrote is the measurement, and this is a copy of its print
 verify_bundle.log	stdout of an instrument this bundle ships: the file each one wrote is the measurement, and this is a copy of its print
 verify_head_claims.log	stdout of an instrument this bundle ships: the file each one wrote is the measurement, and this is a copy of its print
 coverage_md_head_3cab9f6da.md	HEAD-side snapshots the drift control read before the working copy was regenerated; `drift_control.log` is the census taken over them
@@ -82,5 +85,6 @@ bundle.log	stdout of an instrument this bundle ships: the file each one wrote is
 docs-final-stdout.log	stdout of an instrument this bundle ships: the file each one wrote is the record (`bundle.py` writes the README and `digests.txt`, `pr_body.py` writes the PR text, `docs_final.py` writes `docs-final.log`)
 pr_body_check.log	stdout of an instrument this bundle ships: the file each one wrote is the record (`bundle.py` writes the README and `digests.txt`, `pr_body.py` writes the PR text, `docs_final.py` writes `docs-final.log`)
 register_before_stamp.tsv	the snapshot the stamped row was diffed against, kept so the three cells row-sync moved can be read back; the stamped row itself is tracked and digested
+register_before_stamp16.tsv	the snapshot the stamped row was diffed against, kept so the three cells row-sync moved can be read back; the stamped row itself is tracked and digested
 PARK.md	the park note the session left when the owner paused the line; it records where work stopped, not what the unit measured
 rollup_sample.log	the raw runner log of the suite rollup pass, kept in the scratch directory for the run: its counts are booked in the register row and the per-suite prints, and a megabyte and a half of runner chatter is not evidence

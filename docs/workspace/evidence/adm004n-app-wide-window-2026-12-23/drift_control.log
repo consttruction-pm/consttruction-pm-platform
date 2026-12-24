@@ -11,6 +11,6 @@ changed spans citing apps/web/e2e/toolbar-rails-v26.mjs: 0 of 0
 changed rows naming ADM-004n: 0; rows whose new span mentions adm004n: 0
 differing rows mentioning adm004n in any column: 0 of 0
 buckets on this tree: AREA_REVIEWED 655, AUDITED_ROW 255, OUT_OF_SCOPE 64
-verdict: no drift to census on this tree: the generator prints the committed matrix byte for byte over 974 topic rows, so whatever main's bookings owed the matrix was settled by the rebase that put this branch on 072c13c81; this unit's row and topics are untouched by it
+verdict: no drift to census on this tree: the generator prints the committed matrix byte for byte over 974 topic rows, so whatever main's bookings owed the matrix was settled by the rebase that put this branch on 659b5c0a0; this unit's row and topics are untouched by it
 --check after the regeneration: exit 0
 coverage ledger matches its inputs: 974 Help topics.

@@ -71,6 +71,21 @@ f["selector_legs"] = f["selector_legs"][0]
 f["dialog_legs_first"] = f["dialog_legs"]
 f["selector_legs_first"] = f["selector_legs"]
 f["rev"] = f["rev_after"]
+# which head each of the two local transcripts measured is a fact the rebase moved, so the row says it twice rather
+# than once: the audit was re-taken here, the contract legs are still cited by the transcript they were taken on.
+f["selector_provenance"] = (
+    # neither head is printed here: `3cab9f6da` is the head rebase #14 rewrote out of the branch and the tip this row
+    # rides moves again if main is taken once more, so both transcripts are cited by their filenames, which is what
+    # survives a push. The stale census at the bottom of this file is the rule this clause had to respect.
+    f"re-taken on the tip this booking rides, after rebase #16 landed line 3's #2779 and took four audit legs with it "
+    f"- `selectors_head16.log` prints that head beside the exit code, and `rebook_facts.py` proves the audit file is "
+    f"unchanged between it and the head being merged. The contract legs stay measured on a checkout the earlier rebase "
+    f"rewrote out of the branch, so the row cites `legs_head.log` for them rather than a sha this branch no longer "
+    f"carries"
+    if f.get("selectors_run_head") else
+    "both measured on a checkout the last rebase rewrote: `legs_head.log` prints that head beside the two exit "
+    "codes, so the row cites the transcript rather than a sha this branch no longer carries"
+)
 WORDS = {0: "no", 1: "one", 2: "two", 3: "three", 4: "four"}
 f["conflicts_word"] = WORDS.get(f["conflicts"], str(f["conflicts"]))
 f["project_writes_word"] = WORDS.get(f["project_writes"], str(f["project_writes"]))
@@ -231,9 +246,7 @@ EVIDENCE_CELL = Template(
     "$legs_before at the base this unit started from, so the unit's own commit added $legs_added, the same count "
     "on the earlier heads this booking was restamped through (`legs_run28.log`, "
     "`legs_run30.log`; both in $BUNDLE_REF) - and $selector_legs_first selector audits in "
-    "apps/web/e2e/harness-selectors.test.mjs (`selectors_final.log`), both measured on a checkout the last "
-    "rebase rewrote: `legs_head.log` prints that head beside the two exit codes, so the row cites the "
-    "transcript rather than a sha this branch no longer carries. $selector_legs_base selector audits at the "
+    "apps/web/e2e/harness-selectors.test.mjs (`selectors_final.log`), $selector_provenance. $selector_legs_base selector audits at the "
     "base too because this unit adds no audit of its own, and the typecheck and the nine mutation plants ran "
     "the same way before that rebase, cited by transcript too: `typecheck_final.log` is `tsc --noEmit` printing no diagnostics, byte-identical "
     "to the $typecheck_twins earlier typecheck transcripts in $BUNDLE_REF, and `plants_final.log` prints the three "

@@ -221,6 +221,22 @@ def main() -> int:
     m_legs = re.search(r"^head=(\w{9})", (OUT / "legs_head.log").read_text(encoding="utf-8", errors="replace"), re.M)
     assert m_legs, "legs_head.log prints no head"
     legs_run_head = m_legs.group(1)
+    # The selector audit is static, so rebase #16 re-took it on the tip this row rides instead of citing the copy
+    # measured at `3cab9f6da`, which line 3's #2779 had already overtaken by four audit legs. Two heads therefore
+    # belong to two transcripts, and the booked sentence has to say so: `selectors_head16.log` carries the audit's
+    # own head, and the claim is only honest while the audit file itself is unchanged between that head and HEAD.
+    selectors_run_head = ""
+    sel_rec = OUT / "selectors_head16.log"
+    if sel_rec.is_file():
+        m_sel = re.search(r"^head=(\w{9})", sel_rec.read_text(encoding="utf-8", errors="replace"), re.M)
+        assert m_sel, "selectors_head16.log prints no head"
+        selectors_run_head = m_sel.group(1)
+        assert git("merge-base", "--is-ancestor", selectors_run_head, "HEAD").returncode == 0, selectors_run_head
+        assert not git("diff", "--name-only", selectors_run_head, "HEAD",
+                       "--", "apps/web/e2e/harness-selectors.test.mjs").stdout.strip(), \
+            "the booked selector transcript was taken on a tree whose audit file HEAD no longer carries"
+        assert re.search(r"^selectors exit=0 pass \d+ fail 0$",
+                         sel_rec.read_text(encoding="utf-8", errors="replace"), re.M), "the selector re-run is not green"
     plant_blobs = dict(re.findall(r"(main\.ts|workspace-administration(?:\.test)?\.ts) sha (\w{9})", plants))
     assert len(plant_blobs) == 3, plant_blobs
     for rel, sha in sorted(plant_blobs.items()):
@@ -232,7 +248,8 @@ def main() -> int:
     assert plants_prior and plants_prior not in commits, ("the plant archive names no lost head", plants_prior)
     tc = (OUT / "typecheck_final.log").read_bytes()
     typecheck_twins = sum(1 for p in OUT.glob("typecheck_run*.log") if p.read_bytes() == tc)
-    print(f"legs/selectors measured at {legs_run_head}; plants/typecheck byte-identical to the copies taken at "
+    print(f"legs measured at {legs_run_head}; selector audit measured at "
+          f"{selectors_run_head or legs_run_head}; plants/typecheck byte-identical to the copies taken at "
           f"{plants_prior}, a head this branch no longer carries, on three product blobs HEAD still carries; "
           f"typecheck clean with {typecheck_twins} identical earlier transcripts")
     dialog_legs = counts(OUT / "legs_final.log")
@@ -446,7 +463,7 @@ def main() -> int:
         "legs_before": legs_before, "legs_here": legs_here, "legs_added": legs_here - legs_before,
         "selector_legs_base": sel_before, "selector_legs_here": sel_here,
         "plants": {"red": plants.count("RED: "), "still_green": plants.count("STILL GREEN"), "skip": plants.count("SKIP ")},
-        "legs_run_head": legs_run_head, "plants_prior_head": plants_prior, "typecheck_twins": typecheck_twins,
+        "legs_run_head": legs_run_head, "selectors_run_head": selectors_run_head, "plants_prior_head": plants_prior, "typecheck_twins": typecheck_twins,
         "plant_blob_line": " ".join(plant_blobs[k] for k in sorted(plant_blobs)),
         "tabs": scen["01"]["tabCount"], "read_keys": scen["01"]["readKeys"],
         "controls": len(scen["01"]["paintedControls"]), "tier01": scen["01"]["readTier"],
