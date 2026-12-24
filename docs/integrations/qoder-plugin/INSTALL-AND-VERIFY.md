@@ -90,7 +90,7 @@ by its own family suite. The three-surface arithmetic is gap 6 of
 A cost question is the exception, and the reason this page moved from 54 to 57 on 2026-12-22 and to
 **63** on 2026-12-23:
 `cost.read` mounts over the `CostAPI` this connector already composes for the risk tools' overrun
-figures (`mcp_server_cli.py:356`), so it needs nothing the transport lacks, and the first Table E id
+figures (`mcp_server_cli.py:362`), so it needs nothing the transport lacks, and the first Table E id
 since the knowledge family to change the number an install sees, and the risk register's two writes take
 it two further steps: `cost.read` moved 54 → 55, `risk.create` with `risk.update` moved 55 → 57, and
 `risk.delete` 57 → 58; the approval-decision pair needed its own dependency bag and took 58 → 60, and

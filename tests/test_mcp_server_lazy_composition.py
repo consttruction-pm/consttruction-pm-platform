@@ -11,6 +11,12 @@ composed surface. The same probe after the change: ``initialize`` answers at **t
 
 These legs pin the mechanism rather than the clock, because the clock is what CI cannot promise: the module
 graph is asserted in a subprocess, and the deferral and memoisation are asserted by counting factory calls.
+
+A second half arrived on 2026-12-24, and it is the half the clock story was missing: what the loop *writes*.
+It framed its replies with ``Content-Length`` headers while Qoder reads newline-delimited JSON, so a connector
+answering ``initialize`` in 0.43 s was still dropped at 30000 ms -- and every local probe passed because it was
+written to read that same framing. The wire legs at the end of this module assert the default shape, the switch,
+the lenient input, and the refusal of an unknown value.
 """
 from __future__ import annotations
 
@@ -43,8 +49,20 @@ def _request(**fields) -> bytes:
     return (json.dumps({"jsonrpc": "2.0", **fields}) + "\n").encode("utf-8")
 
 
-def _frames(blob: bytes) -> list[dict]:
-    """Decode the Content-Length-framed replies the loop wrote."""
+def _messages(blob: bytes) -> list[dict]:
+    """Decode the newline-delimited replies the stdio loop writes by default.
+
+    This is the framing the MCP stdio transport specifies, and the only one Qoder parses: a
+    connector whose reply begins with a header line is dropped at "did not finish connecting
+    within 30000ms" no matter how fast its process is. See
+    ``test_the_stdio_loop_answers_one_message_per_line``.
+    """
+
+    return [json.loads(line) for line in blob.decode("utf-8").splitlines() if line.strip()]
+
+
+def _header_frames(blob: bytes) -> list[dict]:
+    """Decode ``Content-Length`` frames, which only the opt-in switch may produce."""
 
     out = []
     stream = io.BytesIO(blob)
@@ -162,10 +180,10 @@ def test_the_stdio_loop_takes_a_connector_and_answers_both_requests():
 
     run_mcp_server(connector, stdin=stdin, stdout=stdout)
 
-    frames = _frames(stdout.getvalue())
-    assert [frame["id"] for frame in frames] == [1, 2], frames
-    assert "protocolVersion" in frames[0]["result"]
-    assert frames[1]["error"]["message"] == "MCP_AUTHENTICATION_NOT_CONFIGURED"
+    replies = _messages(stdout.getvalue())
+    assert [reply["id"] for reply in replies] == [1, 2], replies
+    assert "protocolVersion" in replies[0]["result"]
+    assert replies[1]["error"]["message"] == "MCP_AUTHENTICATION_NOT_CONFIGURED"
     assert connector.calls == 1
     assert connector.bundle["gateway"] is not None
 
@@ -181,9 +199,9 @@ def test_an_in_process_gateway_is_still_honoured_positionally():
 
     run_mcp_server(gateway, MCPServerConfig(), authenticator=None, stdin=stdin, stdout=stdout)
 
-    frames = _frames(stdout.getvalue())
-    assert ["result" in f for f in frames] == [True, False], frames
-    assert frames[1]["error"]["message"] == "MCP_AUTHENTICATION_NOT_CONFIGURED"
+    replies = _messages(stdout.getvalue())
+    assert ["result" in r for r in replies] == [True, False], replies
+    assert replies[1]["error"]["message"] == "MCP_AUTHENTICATION_NOT_CONFIGURED"
 
 
 def test_a_composition_that_fails_is_retried_rather_than_memoised():
@@ -354,9 +372,9 @@ def test_the_stdio_loop_takes_both_factories_and_refuses_without_the_gateway():
 
     run_mcp_server(connector, identity_connector=identity, stdin=stdin, stdout=stdout)
 
-    frames = _frames(stdout.getvalue())
-    assert [frame["id"] for frame in frames] == [1, 2], frames
-    assert frames[1]["error"]["message"] == "MCP_AUTHENTICATION_REQUIRED"
+    replies = _messages(stdout.getvalue())
+    assert [reply["id"] for reply in replies] == [1, 2], replies
+    assert replies[1]["error"]["message"] == "MCP_AUTHENTICATION_REQUIRED"
     assert connector.calls == 0, "the loop composed the platform to answer a refusal"
     assert identity.calls == 1
 
@@ -468,3 +486,92 @@ def test_the_main_wiring_passes_both_factories_to_the_loop():
     assert seen["identity"].__name__ == "identity_surface", seen["identity"].__name__
     assert set(seen["identity"]()) == {"connection", "database_path", "authenticator", "config"}
     assert seen["identity"]() is seen["identity"](), "the held bundle is rebuilt per request"
+
+
+# -- the wire the host can actually parse ---------------------------------
+#
+# Every leg above is about *when* the platform is composed. These are about what the loop puts on
+# stdout, and they exist because the answer used to be wrong in a way no leg measured: the loop
+# framed its replies with ``Content-Length`` headers, Qoder's stdio client reads newline-delimited
+# JSON, and so a connector that answered ``initialize`` in 0.43 s was still dropped at
+# "did not finish connecting within 30000ms". A/B on one host in one minute, same paths: a
+# zero-work server that answers in headers goes ``failed``, the same file answering line-delimited
+# goes ``ready`` with its tools listed. The clock was never the problem, so CI needed a wire test.
+
+
+def test_the_stdio_loop_answers_one_message_per_line():
+    connector = _CountingConnector()
+    stdin = io.BytesIO(
+        _request(id=1, method="initialize", params={}) + _request(id=2, method="ping")
+    )
+    stdout = io.BytesIO()
+
+    run_mcp_server(connector, stdin=stdin, stdout=stdout)
+
+    blob = stdout.getvalue()
+    assert b"Content-Length" not in blob, blob[:160]
+    lines = blob.decode("utf-8").splitlines()
+    assert len(lines) == 2, blob[:160]
+    assert all(line.startswith("{") for line in lines), lines
+    assert [json.loads(line)["id"] for line in lines] == [1, 2], lines
+
+
+def test_the_header_framing_is_still_available_behind_its_switch():
+    """A caller written against the old shape opts back in; nothing else about the loop changes."""
+
+    stdin = io.BytesIO(_request(id=7, method="initialize", params={}))
+    stdout = io.BytesIO()
+
+    run_mcp_server(
+        _CountingConnector(),
+        MCPServerConfig(stdio_framing="content-length"),
+        stdin=stdin,
+        stdout=stdout,
+    )
+
+    blob = stdout.getvalue()
+    assert blob.startswith(b"Content-Length: "), blob[:80]
+    assert _header_frames(blob)[0]["result"]["serverInfo"]["name"] == "cubi-gateway"
+
+
+def test_a_client_that_frames_its_requests_is_still_understood():
+    """Input stays lenient in both directions, so only the reply shape is a deployment choice."""
+
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}).encode()
+    stdin = io.BytesIO(b"Content-Length: %d\r\n\r\n%s" % (len(body), body))
+    stdout = io.BytesIO()
+
+    run_mcp_server(_CountingConnector(), stdin=stdin, stdout=stdout)
+
+    assert _messages(stdout.getvalue())[0]["id"] == 1
+
+
+def test_an_unknown_stdio_framing_is_refused_at_construction():
+    """A typo would put the connector back behind a 30-second wall, so it is not defaulted away."""
+
+    with pytest.raises(ValueError, match="MCP_STDIO_FRAMING_UNSUPPORTED"):
+        MCPServerConfig(stdio_framing="lsp")
+
+
+def test_the_cli_hands_the_environment_framing_to_the_config():
+    code = (
+        "import json, os, pathlib, tempfile\n"
+        "os.environ['CUBI_MCP_DB'] = str(pathlib.Path(tempfile.mkdtemp()) / 'framing.db')\n"
+        "os.environ['CUBI_MCP_STDIO_FRAMING'] = 'CONTENT-LENGTH'\n"
+        "import construction_pm.mcp_server_cli as cli\n"
+        "switched = cli._compose_identity()['config'].stdio_framing\n"
+        "del os.environ['CUBI_MCP_STDIO_FRAMING']\n"
+        "defaulted = cli._compose_identity()['config'].stdio_framing\n"
+        "print(json.dumps({'switched': switched, 'defaulted': defaulted}))\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-X", "utf8", "-c", code],
+        cwd=str(REPO_SRC.parent),
+        env=dict(os.environ, PYTHONPATH=str(REPO_SRC)),
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    assert result.returncode == 0, result.stderr[-800:]
+
+    assert json.loads(result.stdout.strip()) == {"switched": "content-length", "defaulted": "ndjson"}
