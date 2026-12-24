@@ -447,6 +447,16 @@ async function main() {
     const ownerRepo = String(arg("repo", "consttruction-pm/consttruction-pm-platform"));
     process.stderr.write(`fetching ${ids.length} distinct runs from ${ownerRepo}\n`);
     const map = await fetchRuns(ids, ownerRepo);
+    // Every run the API could not be read for comes back as `status: "error"`, and `--check` judges a row against
+    // whatever the file says. Measured 2026-12-24 while HS-022 pinned its leg: the fetch ran through a TLS outage,
+    // 115 of 119 entries were written as transport errors, and the gate then refused 89 rows for a register defect
+    // that lived in the network. A pin is a claim, so a fetch that could not read the API is refused here rather than
+    // committed as fact; `CUBI_GATE_FETCH_ALLOW_ERRORS=1` writes the map anyway for a reader who wants the census.
+    const errored = Object.values(map).filter((r) => r.status === "error").length;
+    if (errored && !process.env.CUBI_GATE_FETCH_ALLOW_ERRORS) {
+      process.stderr.write(`FETCH ABORTED: ${errored} of ${ids.length} runs unreadable - ${String(target)} left as it was; retry when the API is reachable (or CUBI_GATE_FETCH_ALLOW_ERRORS=1)\n`);
+      process.exit(2);
+    }
     writeFileSync(String(target), JSON.stringify({ captured_at: new Date().toISOString(), owner_repo: ownerRepo, runs: map }, null, 2));
     process.stderr.write(`wrote ${String(target)}\n`);
     return;

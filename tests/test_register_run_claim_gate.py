@@ -18,6 +18,7 @@ and a booked PARTIAL row that stops naming its red run must refuse the moment it
 
 import csv
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -228,3 +229,44 @@ def test_both_flag_spellings_run_the_mode_they_name(tmp_path):
     a, b = json.loads(eq.read_text(encoding="utf-8")), json.loads(sp.read_text(encoding="utf-8"))
     assert a["counts"] == b["counts"], (a["counts"], b["counts"])
     assert a["rows"] == b["rows"]
+
+def _no_api_env(tmp_path):
+    """An environment where the gate has neither a token to fetch with nor a `gh` binary to fall back on."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_TOKEN", "GH_TOKEN")}
+    env["PATH"] = str(bin_dir)
+    return env
+
+
+def test_a_fetch_that_cannot_read_the_api_leaves_the_pin_alone(tmp_path):
+    """A transport failure is not a register fact, and `--fetch` refreshes the tracked map rather than a stray file.
+
+    Measured 2026-12-24 in this park: the refetch ran through a TLS outage, wrote 115 of 119 entries as
+    `status: "error"`, and the gate then refused 89 rows for something the network did. Two shapes of that are
+    refused here - a bare `--fetch`, which used to write a file literally named `true` next to a pin it never
+    refreshed, and any fetch whose runs came back unreadable, which now exits 2 and leaves the map byte-identical.
+    `CUBI_GATE_FETCH_ALLOW_ERRORS=1` still writes, so the census stays reachable when a reader wants it.
+    """
+    before = RUN_MAP.read_bytes()
+    proc = subprocess.run(
+        ["node", str(TOOL), "--fetch", "--register", str(REGISTER)], cwd=str(tmp_path), env=_no_api_env(tmp_path),
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900,
+    )
+    assert proc.returncode == 2, (proc.returncode, proc.stderr[-400:])
+    assert "FETCH ABORTED" in proc.stderr, proc.stderr[-400:]
+    assert "register-run-claims.json" in proc.stderr, proc.stderr[-400:]
+    assert not (tmp_path / "true").exists(), "bare --fetch still writes its own boolean as a filename"
+    assert RUN_MAP.read_bytes() == before, "the tracked map changed while its fetch was being refused"
+
+    forced = tmp_path / "raw.json"
+    done = subprocess.run(
+        ["node", str(TOOL), "--fetch=%s" % forced, "--register", str(REGISTER)], cwd=str(tmp_path),
+        env={**_no_api_env(tmp_path), "CUBI_GATE_FETCH_ALLOW_ERRORS": "1"},
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900,
+    )
+    assert done.returncode == 0, done.stderr[-400:]
+    written = json.loads(forced.read_text(encoding="utf-8"))["runs"]
+    assert written and all(r["status"] == "error" for r in written.values()), sorted(
+        {r["status"] for r in written.values()}
+    )
