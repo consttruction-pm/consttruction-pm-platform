@@ -7227,6 +7227,8 @@ function renderApp(
     // CB-31: the Options tab's print stamps come from the stored Page Setup.
     pageSetup: currentPageSetup(state.context.project_id),
     activityDurationDefault: activeActivityDurationDefaultFor(state.context.project_id),
+    // Row 114: the Assistance box decides whether adding an activity is guided (engineering:10940).
+    useNewActivityWizard: wizardEnabledFor(currentUserPreferences(), "activity"),
     toolbarConfig: toolbarWorkspace,
     onToolbarConfigChange: saveToolbarConfig,
     canAdminister: canAdministerProject(activeWorkspaceRoles),
@@ -8281,6 +8283,8 @@ function renderApp(
       // The usage profile prints the stored rate in the preferred form.
       presentation: visualPreferences.presentation,
       calendarMode: state.calendarMode,
+      // Row 114: the Assistance box decides whether New Resource is guided (user-guide:2961).
+      useNewResourceWizard: wizardEnabledFor(currentUserPreferences(), "resource"),
     });
   }
 
