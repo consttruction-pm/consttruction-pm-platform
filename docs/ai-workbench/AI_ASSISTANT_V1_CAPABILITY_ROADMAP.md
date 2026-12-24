@@ -3127,8 +3127,8 @@ machine file carrying them.
   connector documents landed, and the switch had a gap that only the wire could show: with
   `CUBI_MCP_STDIO_FRAMING=content-length` the loop answered `initialize` as `{"jsonrpc"…}
 ` and only the
-  *next* message as `Content-Length: 96
-
+  *next* message as `Content-Length: 96
+
 {…}` — one deployment, two framings on one pipe. The cause is
   lazy composition rather than the writer: `main` handed the loop two factories and no config
   (`mcp_server_cli.py:503`), so the handshake was answered from `MCPServer.run_mcp_server`'s default
@@ -3144,8 +3144,8 @@ machine file carrying them.
 - Tests: `tests/test_mcp_server_lazy_composition.py` **19 → 22** legs — `:580` that `main` hands the framing to
   the loop before anything composes (and hands nothing else), `:609` that the default stays newline-delimited,
   `:622` that a typo refuses the spawn without entering the loop. The thirteen OAuth and connector modules:
-  **340 passed** (337 before this branch), and on the wire the first reply is now `Content-Length: 183
-
+  **340 passed** (337 before this branch), and on the wire the first reply is now `Content-Length: 183
+
 {…}`
   when the switch is on. Citation hygiene: `mcp_server_cli.py` grew 25 lines **below** its cited anchors, so only
   the citations inside `main` moved — `:490/:495/:498` re-pinned to `:495/:500/:503` by reading the file, and
