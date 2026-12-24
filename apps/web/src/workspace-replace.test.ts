@@ -70,7 +70,15 @@ test("one Replace request is one scoped preview body over the searched fields", 
   ]);
   assert.equal(body.action.kind, "assign");
   assert.deepEqual(body.action.assignments.map((assignment) => assignment.operator), ["replace_text", "replace_text"]);
-  assert.deepEqual(body.action.assignments[0]?.replacement, { find: "pipe 3", replace: "conduit" });
+  assert.deepEqual(body.action.assignments[0], {
+    field: "name", operator: "replace_text", value: { find: "pipe 3", replace: "conduit" },
+  });
+  // Both halves matter: the pair has to be on `value`, because that is the key the engine validates,
+  // and it must not also ride in `replacement`, because the shape that did is the one the served
+  // preview refused with GLOBAL_CHANGE_VALUE_INVALID (CB-66, Actions run 51307016330's diagnosis).
+  assert.equal(Object.prototype.hasOwnProperty.call(body.action.assignments[0] ?? {}, "replacement"), false);
+  assert.deepEqual(replacePreviewBody({ find: "pipe 3", replace: "conduit", fields: ["name"] }, 41)
+    .action.assignments.map((assignment) => assignment.value), [{ find: "pipe 3", replace: "conduit" }]);
 });
 
 test("the apply half carries only the token its own preview returned", () => {

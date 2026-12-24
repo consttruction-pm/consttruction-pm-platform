@@ -20,9 +20,10 @@
       register. Availability of an entitlement is only ever what the server
       answered; nothing here infers a role from a name.
 
-   The environments still render their synthetic design dataset. That is stated
-   in the document's own status bar and repeated on the injected context line,
-   so no screen can be mistaken for production data.
+   Which dataset a screen shows is stated per environment, not per document. The
+   resolver in assets/js/source.js owns that answer and writes it onto the context
+   object below; this file only prints it, in the status bar and on the injected
+   context line, so no screen can be mistaken for production data.
    ========================================================================== */
 
 const IDENTITY_BASE = "/identity";
@@ -36,6 +37,12 @@ const PROJECTS_ENDPOINT = "/api/projects";
 const PROJECT_STORAGE_KEY = "cubi:workspace-project";
 const LOCALE_STORAGE_KEY = "cubi:workspace-locale";
 const THEME_STORAGE_KEY = "cubi:workspace-theme";
+
+/* The two dataset names, kept identical to the resolver's MODE_SAMPLE / MODE_LIVE
+   in assets/js/source.js. The resolver writes the current answer onto the context;
+   this file only ever reads it. */
+const DATA_MODE_SAMPLE = "identity-sample-set";
+const DATA_MODE_LIVE = "live-cubi";
 
 /* The prototype's own preference namespace. Seeded once, and only for the
    fields the visitor has never chosen inside this document. */
@@ -103,9 +110,12 @@ function productLocale() {
 }
 
 /* The workspace link keeps the project the user is reading, so leaving the
-   identity document and coming back does not drop them on an empty register. */
-function liveEngineeringHref() {
-  const projectId = selectedProjectId();
+   identity document and coming back does not drop them on an empty register. A
+   bound screen that opened a *different* project passes it explicitly: the exit
+   carries the project in the address, which is the form the workspace reads at
+   bootstrap, and it never writes a product preference on the visitor's behalf. */
+function liveEngineeringHref(projectIdOverride) {
+  const projectId = (projectIdOverride || "").trim() || selectedProjectId();
   const query = new URLSearchParams({ view: "live" });
   if (projectId) query.set("project", projectId);
   return `${LIVE_ENGINEERING_PATH}?${query.toString()}`;
@@ -227,10 +237,12 @@ function addReturnEntry() {
   else rail.append(entry);
 }
 
-/* The carried-over context is printed where the document already shows status,
-   and it states plainly that the visible rows are design data. ``projectState``
-   is what the real project register answered, never an inference: an unreadable
-   register leaves the project stated without a claim about it. */
+/* The carried-over context is printed where the document already shows status, and
+   it states which dataset the visitor is looking at. ``projectState`` is what the
+   real project register answered, never an inference: an unreadable register leaves
+   the project stated without a claim about it. The data statement comes from
+   ``context.environmentDataMode``, which assets/js/source.js owns; a blocked read
+   prints the server's own code instead of quietly falling back to the sample. */
 function addContextLine(session, projectState = "unknown") {
   const footer = document.querySelector(".statusbar");
   if (!footer) return;
@@ -251,11 +263,29 @@ function addContextLine(session, projectState = "unknown") {
   } else {
     parts.push(`Project ${projectId}`);
   }
-  parts.push("Environment data is the identity sample set");
-  line.textContent = parts.join(" · ");
-  line.title =
+  const mode = context.environmentDataMode || DATA_MODE_SAMPLE;
+  let dataPart = "Environment data is the identity sample set";
+  let dataTitle =
     "Selected project and appearance come from your workspace; the rows in " +
     "these environments are the identity line's synthetic sample set.";
+  if (context.dataCode) {
+    /* A bound environment never falls back to sample rows, so a refusal is stated
+       as the server's own code rather than as a dataset claim. */
+    dataPart = `Live read blocked: ${context.dataCode}`;
+    dataTitle =
+      "The live read for this environment was refused by the server, so the " +
+      "screen shows that code instead of rows or numbers.";
+  } else if (mode === DATA_MODE_LIVE) {
+    dataPart = "Environment reads live CUBI data";
+    dataTitle =
+      "Selected project and appearance come from your workspace; the rows here " +
+      "come from CUBI reads made with your own session and permissions.";
+    if (context.dataDate) dataPart += ` · Data date ${context.dataDate}`;
+  }
+  parts.push(dataPart);
+  line.textContent = parts.join(" · ");
+  line.title = dataTitle;
+  line.setAttribute("data-cubi-data-mode", mode);
 }
 
 async function readSession() {
@@ -318,8 +348,15 @@ const context = {
   projectId: selectedProjectId(),
   projectState: "unknown",
   engineeringHref: liveEngineeringHref(),
+  /** Real Engineering exit for one specific register row. */
+  projectHref: (projectId) => liveEngineeringHref(projectId),
   workbenchHref: LIVE_WORKBENCH_PATH,
-  dataMode: "identity-sample-set",
+  dataMode: DATA_MODE_SAMPLE,
+  /** What the environment on screen is reading; the resolver overwrites this. */
+  environmentDataMode: DATA_MODE_SAMPLE,
+  dataDate: null,
+  dataCode: null,
+  dataRetryable: false,
   session: null,
 };
 
@@ -335,6 +372,12 @@ function install() {
   window.addEventListener("hashchange", () => {
     markEngineeringEntry();
     context.projectId = selectedProjectId();
+    context.engineeringHref = liveEngineeringHref();
+    addContextLine(context.session, context.projectState);
+  });
+  /* The resolver announces every dataset change, so the printed statement can
+     never lag behind what the screen started showing. */
+  window.addEventListener("cubi-identity:data", () => {
     addContextLine(context.session, context.projectState);
   });
 }

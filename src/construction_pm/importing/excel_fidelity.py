@@ -11,16 +11,29 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-try:
-    from openpyxl import load_workbook
+if TYPE_CHECKING:  # pragma: no cover - the annotations are strings under ``from __future__``
     from openpyxl.cell.cell import Cell
-    from openpyxl.worksheet.worksheet import Worksheet
-except ImportError as exc:
-    raise ImportError(
-        "openpyxl is required for Excel import. Install with: pip install openpyxl"
-    ) from exc
+
+
+def _load_workbook(*args: Any, **kwargs: Any) -> Any:
+    """``openpyxl.load_workbook`` reached on first use instead of at import.
+
+    The package root re-exports this module (``importing/__init__.py:9``), and the connector catalog walks
+    that package, so an import-time openpyxl put the library's 3.01 s onto every first ``tools/list`` -- a
+    listing that reads no workbook. Same contract as the block it replaces, just asked when a workbook is
+    actually opened: without the library the caller still gets the install hint. ``Cell`` above stays
+    readable in the annotations below; ``Worksheet`` was never used at all.
+    """
+
+    try:
+        from openpyxl import load_workbook
+    except ImportError as exc:
+        raise ImportError(
+            "openpyxl is required for Excel import. Install with: pip install openpyxl"
+        ) from exc
+    return load_workbook(*args, **kwargs)
 
 from .fidelity import (
     CellCoordinate,
@@ -171,7 +184,7 @@ def read_workbook_with_fidelity(
     errors: list[str] = []
 
     try:
-        wb = load_workbook(file_path, data_only=False)
+        wb = _load_workbook(file_path, data_only=False)
     except Exception as exc:
         errors.append(f"Failed to open workbook: {exc}")
         report.import_completed_at = datetime.now()
@@ -296,7 +309,7 @@ def detect_sheet_headers(
         List of SheetHeader objects
     """
     file_path = Path(file_path)
-    wb = load_workbook(file_path, read_only=True, data_only=True)
+    wb = _load_workbook(file_path, read_only=True, data_only=True)
 
     results: list[SheetHeader] = []
 
@@ -349,7 +362,7 @@ def extract_sheet_data(
         List of dictionaries, one per row
     """
     file_path = Path(file_path)
-    wb = load_workbook(file_path, data_only=True)
+    wb = _load_workbook(file_path, data_only=True)
 
     if sheet_name not in wb.sheetnames:
         wb.close()

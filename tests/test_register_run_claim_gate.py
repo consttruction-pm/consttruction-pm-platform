@@ -165,26 +165,51 @@ def test_a_verified_row_on_a_drifted_harness_refuses(tmp_path):
     assert "primary-run-not-green" in refused[0]
 
 
+def _partial_row_on_a_red_run():
+    """Find the live row this falsification needs by property, not by name: PARTIAL, primary run not green.
+
+    HS-017 moved `print-letters-v26` out of this class when S3's stale absences were rewritten and the row was
+    re-booked `VERIFIED 8+0-8` on run 51490654980, so the target is read from the register and the map instead of
+    hard-coded. The disclosure the test falsifies is a property of a booking, not one spec's history, and this is what
+    keeps it testable while any row is still booked PARTIAL on a leg that went red.
+    """
+    runs = json.loads(RUN_MAP.read_text(encoding="utf-8"))["runs"]
+    for row in read_rows(REGISTER):
+        match = re.search(r"\bruns?\s+(\d{6,})", row.get("evidence_source") or "")
+        if not match or row["status"] != "PARTIAL":
+            continue
+        info = runs.get(match.group(1)) or {}
+        if info.get("conclusion") and info["conclusion"] != "success":
+            return row, match.group(1)
+    return None, None
+
+
 def test_a_note_that_stops_naming_its_red_run_refuses(tmp_path):
-    """The disclosure is the exception; remove the run id from a booked row's note and the claim has to bite."""
+    """The disclosure is the exception; remove the red run id from a row and VERIFIED has to be refused."""
+    target, primary = _partial_row_on_a_red_run()
+    assert target, (
+        "no PARTIAL row rests on a red run any more - every such leg has been re-witnessed green, so this "
+        "falsification needs a planted row; the claim lives in judgeRow's VERIFIED branch"
+    )
+    spec = target["spec"]
+    proc = run_gate("--check", "--register", str(REGISTER))
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    # As booked, PARTIAL is honest: the census passes and the row is listed in the disclosed-red class. The line names
+    # every row in that class, so the assertion reads the line rather than an exact substring.
+    booked = [line for line in proc.stdout.splitlines() if line.startswith("booked PARTIAL on a red run:")]
+    assert booked and spec in booked[0], proc.stdout
     rows = read_rows(REGISTER)
-    target = next(row for row in rows if row["spec"] == "print-letters-v26")
-    assert target["status"] == "PARTIAL"
-    target["note"] = "Browser witness recorded the leg; the red reason here was written down elsewhere."
+    row = next(r for r in rows if r["spec"] == spec)
+    row["status"] = "VERIFIED"
+    row["failed"] = "0"
+    row["note"] = "Browser witness recorded the leg; the red reason here was written down elsewhere."
+    assert primary not in row["note"], "the falsification has to remove the leg the row actually rests on"
     fixture = tmp_path / "register.tsv"
     write_rows(fixture, rows)
     proc = run_gate("--check", "--register", str(fixture))
-    assert proc.returncode == 0, proc.stdout + proc.stderr
-    # PARTIAL is the booked state, so the census still passes; what must be visible is that the row was read at all.
-    # The line names every row in that class, so the assertion reads the line rather than an exact substring.
-    booked = [line for line in proc.stdout.splitlines() if line.startswith("booked PARTIAL on a red run:")]
-    assert booked and "print-letters-v26" in booked[0], proc.stdout
-    # The same note, on a VERIFIED row, is the falsification --control covers; the census refuses the pair together.
-    target["status"] = "VERIFIED"
-    write_rows(fixture, rows)
-    proc = run_gate("--check", "--register", str(fixture))
     assert proc.returncode == 1, proc.stdout + proc.stderr
-    assert "red-run-undisclosed" in proc.stdout and "print-letters-v26" in proc.stdout, proc.stdout
+    assert "red-run-undisclosed" in proc.stdout and spec in proc.stdout, proc.stdout
+    assert "primary-run-not-green" in proc.stdout, proc.stdout
 
 
 def test_both_flag_spellings_run_the_mode_they_name(tmp_path):

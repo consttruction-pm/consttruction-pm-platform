@@ -5,7 +5,8 @@
 - Job `witness (toolbar-rails-v26.mjs)`: every step success, including "Pin the tested commit",
   "Gate the artifact on the tested commit" and "Upload witness evidence". 2026-12-23T08:31:17Z to 08:35:41Z (4m24s).
 - Artifact (`toolbar-rails-v26.mjs-witness-ci-51287311747`, 10,759,710 bytes) committed here: `evidence.json`,
-  28 screenshots and `toolbar-rails-v26-ci-51287311747.log.txt` (the harness's own stdout, renamed to the
+  27 screenshots and `toolbar-rails-v26-ci-51287311747.log.txt` (30 files in all, counted with
+  `git ls-tree -r --name-only` on the tree that carries them) (the harness's own stdout, renamed to the
   `logs`-style suffix this repository's witness directories use).
 - Report: `status=passed`, `scenarios=48`, `passed=48`, `failed=0`, `exceptions=[]`, `consoleErrors=[]`,
   `apiFailures=[]`, `gitHead=testedCodeSha=2df0f7181...` - the head equals the commit the register row claims,

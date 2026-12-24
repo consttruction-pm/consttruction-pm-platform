@@ -370,6 +370,73 @@ test("the carried project is read from the real register, and a missing one is s
   );
 });
 
+test("the context line follows the resolver's dataset statement", async () => {
+  const nodes = identityTree().root;
+  const { document } = await loadBridge({
+    pathname: "/identity/enterprise",
+    search: "?project=CUBI-REF-003",
+    documentNodes: nodes,
+    sessionResponse: { session_id: "s1", user_id: "u1", tenant_id: "tenant-a", roles: ["planner"] },
+    projectsResponse: { projects: [{ project_id: "CUBI-REF-003" }] },
+  });
+  await settle();
+  const ctx = globalThis.window.__CUBI_IDENTITY__;
+  const line = document.querySelector("[data-cubi-context]");
+  /* The publisher is the resolver's only route to the printed line, so the line can
+     never lag behind what the screen started showing. */
+  const publish = () => {
+    for (const listener of document.listeners.filter((l) => l.type === "cubi-identity:data")) {
+      listener.handler({});
+    }
+  };
+  assert.equal(ctx.dataMode, "identity-sample-set", "published before any read");
+  assert.match(line.textContent, /identity sample set/);
+
+  ctx.dataMode = "live-cubi";
+  ctx.environmentDataMode = "live-cubi";
+  ctx.dataDate = "2026-11-22";
+  publish();
+  assert.match(line.textContent, /Environment reads live CUBI data/);
+  assert.match(line.textContent, /Data date 2026-11-22/);
+  assert.equal(line.getAttribute("data-cubi-data-mode"), "live-cubi");
+  assert.doesNotMatch(line.textContent, /sample set/, "a live read is never labelled sample");
+
+  ctx.dataDate = null;
+  ctx.dataCode = "EVM_CURRENCY_REQUIRED";
+  publish();
+  assert.match(line.textContent, /Live read blocked: EVM_CURRENCY_REQUIRED/);
+  assert.doesNotMatch(line.textContent, /Data date/);
+});
+
+test("the workspace exit carries a chosen register row without writing a preference", async () => {
+  const harness = await loadBridge({
+    pathname: "/identity/enterprise",
+    search: "?project=CUBI-REF-003",
+    documentNodes: identityTree().root,
+    sessionResponse: { session_id: "s1", user_id: "u1", tenant_id: "tenant-a", roles: ["planner"] },
+    projectsResponse: { projects: [{ project_id: "CUBI-REF-003" }] },
+  });
+  await settle();
+  const ctx = globalThis.window.__CUBI_IDENTITY__;
+  assert.equal(
+    ctx.projectHref("preview-rps-01"),
+    "/app?view=live&project=preview-rps-01",
+    "the project travels in the address the workspace reads at bootstrap",
+  );
+  assert.equal(
+    ctx.projectHref(""),
+    "/app?view=live&project=CUBI-REF-003",
+    "with no row given, the carried project is kept",
+  );
+  assert.equal(ctx.engineeringHref, "/app?view=live&project=CUBI-REF-003");
+  assert.equal(
+    harness.store.get("cubi:workspace-project"),
+    undefined,
+    "opening another project never writes the product's own selection",
+  );
+  assert.deepEqual(harness.assigned, [], "the exit is offered, not taken");
+});
+
 test("an unreadable project register is unknown, never a denial", async () => {
   const { document } = await loadBridge({
     pathname: "/identity/reports",

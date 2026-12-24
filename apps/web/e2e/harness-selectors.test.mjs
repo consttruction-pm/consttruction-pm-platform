@@ -1667,6 +1667,101 @@ test("the sentences and fields row 94's driver depends on are still the Users ta
   }
 });
 
+// CB-66: a navigation to the guarded route is only a wait if something can satisfy it.
+test("no witness harness waits on the guarded /app route before it authenticates", () => {
+  // `Page.navigate` resolves by waiting for `location.href` to start with the URL it was handed, defaulting
+  // that expectation to its own first argument (apps/web/e2e/preview-e2e.mjs:2229-2232 on this head). The preview guards
+  // `/app` with a redirect to the sign-in page, so a navigation there before a session exists waits for a
+  // route the browser was bounced off. `edit-replace-v26.mjs` did exactly that and witnessed nothing:
+  // Actions run 51301455792 on 4ad3dc99a answered `/preview/health`, logged "GET /app?view=live 302" then
+  // "GET /login?next=%2Fapp%3Fview%3Dlive 200", and its artifact carried one scenario,
+  // `edit-replace-aborted / WAIT_TIMEOUT: first load document`, with zero screenshots.
+  //
+  // Three shapes are legitimate and the scan allows all three, because the repository already ships them.
+  // A pre-login load can be opportunistic - `edit-find-v26.mjs:515` takes `.catch(() => {})` because the
+  // redirect is expected and the login on the next line establishes the session. It can state the bounce as
+  // its own expectation - `workspace-shell-v26.mjs:149` passes `${baseUrl}/login` as the expectedUrl to prove
+  // an unauthenticated deep link is refused. Or authentication can come from a helper - `main()` in
+  // `launcher-open-recovery-v26.mjs` calls `enterLauncher(page)`, which signs in at :139, before it reloads
+  // `/app` at :312; the scan therefore resolves the helpers called ahead of each navigation and accepts a
+  // boot whose session is established one function away. What no harness may do is wait on `/app` with no
+  // session in reach and no escape on the call.
+  const NAV = /page\.navigate\(\s*[^;]*?\)\s*;/g;
+  const CALL = /await\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\(/g;
+  // Scan code, not prose. The CB-66 comment in the repaired harness quotes the very navigation this guard
+  // refuses, and a scan that reads commentary would take the quotation for the boot. Whole-line comments are
+  // what these files use for narration, and dropping them by line - rather than by `//` - leaves a URL that
+  // sits inside a string literal alone.
+  const code = (source) => source.split("\n").filter((line) => !line.trim().startsWith("//")).join("\n");
+  const signsIn = (source, name) => {
+    const stripped = code(source);
+    const at = stripped.search(new RegExp("function\\s+" + name + "\\s*\\("));
+    if (at < 0) return false;
+    return /\/preview\/login|\/login\?/.test(stripped.slice(at, at + 2000));
+  };
+
+  const offenders = [];
+  for (const full of walk(join(webRoot, "e2e"))) {
+    if (!full.endsWith("-v26.mjs")) continue;
+    const source = readFileSync(full, "utf8");
+    const at = code(source).indexOf("async function main(");
+    if (at < 0) continue;
+    const boot = code(source).slice(at);
+    for (const match of boot.matchAll(NAV)) {
+      const call = match[0];
+      if (!call.includes("${baseUrl}/app")) continue;
+      if (call.includes("/login") || call.includes(".catch(")) continue;
+      const before = boot.slice(0, match.index);
+      const authenticated = /\blogin[A-Za-z]*\s*\(|\/preview\/login/.test(before)
+        || [...before.matchAll(CALL)].some((entry) => signsIn(source, entry[1]));
+      if (authenticated) continue;
+      offenders.push(relative(webRoot, full).replace(/\\/g, "/") + " -> " + call.replace(/\s+/g, " ").slice(0, 72));
+    }
+  }
+  if (offenders.length) {
+    throw new Error("these harnesses wait on /app with no session and no escape: " + offenders.join("; "));
+  }
+
+  // Negative control, the shape this suite refuses to be without. Two of them: the broken boot must be
+  // caught, and the opportunistic escape must be what saves a harness that keeps the navigation - if the
+  // scan passed both mutations, the empty offender list above would be vacuous.
+  const repaired = readFileSync(join(webRoot, "e2e", "edit-replace-v26.mjs"), "utf8");
+  // Anchored on the statement, not on a line ending: this checkout stores the harness with CRLF, and a
+  // control that silently matches nothing is a control that passes.
+  const ANCHOR = "await loginAsPlanner(page);";
+  if (repaired.split(ANCHOR).length !== 2) {
+    throw new Error("the boot no longer calls loginAsPlanner from exactly one place in main, so the "
+      + "mutation target moved");
+  }
+  const reintroduced = repaired.replace(
+    ANCHOR,
+    'await page.navigate(`${baseUrl}/app?view=live`, null, "first load");\n    ' + ANCHOR,
+  );
+  if (reintroduced === repaired) {
+    throw new Error("the CB-66 boot fix no longer has the shape the control mutates");
+  }
+
+  const runs = (source) => {
+    const stripped = code(source);
+    const boot = stripped.slice(stripped.indexOf("async function main("));
+    for (const match of boot.matchAll(NAV)) {
+      const call = match[0];
+      if (!call.includes("${baseUrl}/app")) continue;
+      if (call.includes("/login") || call.includes(".catch(")) continue;
+      const before = boot.slice(0, match.index);
+      if (/\blogin[A-Za-z]*\s*\(|\/preview\/login/.test(before)) continue;
+      return true;
+    }
+    return false;
+  };
+  if (!runs(reintroduced)) {
+    throw new Error("the pre-login /app wait slips past the scan, so the guard is decorative");
+  }
+  if (runs(reintroduced.replace('`, null, "first load");', '`, null, "first load").catch(() => {});'))) {
+    throw new Error("the scan ignores the opportunistic escape, so it cannot tell a boot from a probe");
+  }
+});
+
 test("row 94's four measured findings still belong to the sources that decide them", () => {
   const panel = adminPanelSource.replace(/\r\n/g, "\n");
   const directory = userDirectorySource.replace(/\r\n/g, "\n");
@@ -1992,5 +2087,328 @@ test("row 95's measured findings still belong to the sources that decide them", 
   const driftedCodes = [.../const TAB_CODES = \[([\s\S]*?)\];/.exec(drifted)[1].matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
   if (driftedCodes.join(",") === published.join(",")) {
     throw new Error("the tab-order scan does not notice a strip the catalogue never publishes");
+  }
+});
+
+/* ------------------------------------------------------------------ *
+ * Row 96 - §5 p. 43's second half, walked as the served Viewer: the identity that
+ * can view the Administration values and may not edit them. Certified in Chromium by
+ * `e2e/admin-privilege-v26.mjs` and one layer lower by
+ * `tests/test_admin_privilege_v26_wire.py`, and it ships two things this file has to
+ * keep honest: a four-line source fix (the read-only tab now states the privilege it
+ * withheld) and a served defect fixed under it (the Categories grid reload was ordered
+ * by arrival rather than by issue). Like row 95, its claims are of three kinds - a
+ * selector the painted page owns, a sentence the walk waits for, and a code the route
+ * answers with - plus four findings this row books rather than smooths over. Any of
+ * them drifting turns the eleven-scenario walk into a test of nothing.
+ * ------------------------------------------------------------------ */
+
+const privilegeWitnessPath = join(webRoot, "e2e", "admin-privilege-v26.mjs");
+const privilegeWitness = readFileSync(privilegeWitnessPath, "utf8");
+const privilegeWirePath = join(repoRoot, "tests", "test_admin_privilege_v26_wire.py");
+const privilegeWire = readFileSync(privilegeWirePath, "utf8");
+const menuSourcePath = join(webRoot, "src", "workspace-desktop-shell.ts");
+const menuSource = readFileSync(menuSourcePath, "utf8").replace(/\r\n/g, "\n");
+const permissionsSource = readFileSync(join(webRoot, "src", "workspace-permissions.ts"), "utf8");
+const apiSourcePath = join(repoRoot, "src", "construction_pm", "administration_api.py");
+const apiSource = readFileSync(apiSourcePath, "utf8").replace(/\r\n/g, "\n");
+const previewServerPath = join(repoRoot, "src", "construction_pm", "preview", "server.py");
+const previewServerSource = readFileSync(previewServerPath, "utf8").replace(/\r\n/g, "\n");
+
+/** Every refusal-shaped code either row-96 instrument compares, by name. */
+function privilegeCodes(...sources) {
+  const found = new Set();
+  for (const source of sources) {
+    for (const match of source.matchAll(/"((?:INVALID_|ADMIN_|SESSION_)[A-Z0-9_]+)"/g)) found.add(match[1]);
+  }
+  return [...found].sort();
+}
+
+test("row 96's privilege witness only selects attributes the served page paints", () => {
+  const used = witnessAttributes(privilegeWitness);
+  if (used.length < 20) throw new Error(`attribute scan looks broken: ${used.length} attributes`);
+  const dead = used.filter((item) => !deleteLiveAttrs.has(item.attr));
+  if (dead.length) {
+    throw new Error(
+      `${dead.length} privilege-witness selector(s) match no data-attribute in the served tree:\n` +
+        dead.map((d) => `  e2e/admin-privilege-v26.mjs:${d.line}  [data-${d.attr}]  ${d.text}`).join("\n"),
+    );
+  }
+  // Menubar, window, tab strip, grid, notice, and the two shell controls the identity switch
+  // turns on. Lose any one and the scenario that reads it asserts against `undefined`.
+  for (const attr of ["desktop-menu", "desktop-item", "desktop-submenu-trigger", "desktop-submenu-popup",
+    "administration-page", "admin-body", "admin-tab", "admin-notice", "admin-cat-tab", "admin-cat-row",
+    "admin-cat-count", "admin-cat-form", "admin-category-grid", "admin-category-empty",
+    "admin-category-error", "admin-category-readonly", "window-tab", "window-close"]) {
+    if (!used.some((item) => item.attr === attr)) {
+      throw new Error(`the privilege witness no longer names [data-${attr}], so this test would pass on nothing`);
+    }
+  }
+  // The two read-only shapes are the row's subject: the notice it ships and the strip it reads
+  // while the write controls are gone. Both must be selected, not merely mentioned in a comment.
+  for (const attr of ["admin-category-readonly", "admin-cat-row"]) {
+    const hits = used.filter((item) => item.attr === attr);
+    if (hits.length === 0) throw new Error(`[data-${attr}] is no longer selected anywhere in the driver`);
+    if (!hits.some((item) => item.text.includes("querySelector"))) {
+      throw new Error(`[data-${attr}] appears only in prose at e2e/admin-privilege-v26.mjs:${hits[0].line}`);
+    }
+  }
+  // Negative control: the scan has to notice a stamp the page never renders.
+  const mutated = privilegeWitness.replace('"[data-admin-category-readonly]"', '"[data-admin-category-locked]"');
+  if (mutated === privilegeWitness) throw new Error("the readonly-notice mutation control no longer matches the driver");
+  const invented = witnessAttributes(mutated)
+    .some((item) => item.attr === "admin-category-locked" && !deleteLiveAttrs.has(item.attr));
+  if (!invented) throw new Error("the attribute scan does not notice a selector the page has never defined");
+});
+
+test("row 96's instruments compare only refusals the shipped services still publish, each at its own layer", () => {
+  const corpus = [
+    apiSource,
+    persistenceSource,
+    readFileSync(join(repoRoot, "src", "construction_pm", "administration_application.py"), "utf8"),
+    routesSource,
+    previewServerSource,
+    adminPanelSource,
+  ].join("\n");
+  const codes = privilegeCodes(privilegeWitness, privilegeWire);
+  if (codes.length < 5) throw new Error(`code scan looks broken: ${JSON.stringify(codes)}`);
+  const absent = codes.filter((code) => !corpus.includes(`"${code}"`));
+  if (absent.length) {
+    throw new Error(
+      `the row-96 instruments compare codes the shipped sources do not publish: ${JSON.stringify(absent)}\n` +
+        "  (checked in administration_api.py, administration_persistence.py, administration_application.py," +
+        " project_lifecycle_routes.py, preview/server.py, workspace-administration.ts)",
+    );
+  }
+  for (const must of ["ADMIN_PERMISSION_DENIED", "ADMIN_IDEMPOTENCY_KEY_REQUIRED",
+    "ADMIN_REQUEST_INVALID", "INVALID_ADMIN_CURRENCY", "SESSION_REQUIRED"]) {
+    if (!codes.includes(must)) {
+      throw new Error(`row 96 stopped asserting ${must}, which its register text and ordering claims depend on`);
+    }
+  }
+  // The ordering this row certifies is a fact about which layer answers, so the layers are pinned
+  // here rather than inferred from a status. The privilege is published by the API layer that owns
+  // the catalogue boxes; the store beneath it knows the key, the revision and the currency, and
+  // answers none of them to an identity the privilege gate has already refused. If the store ever
+  // learns the privilege code, scenario 04's 400-versus-403 contrast stops meaning anything.
+  if (!apiSource.includes('"ADMIN_PERMISSION_DENIED"')) {
+    throw new Error("the privilege layer no longer answers ADMIN_PERMISSION_DENIED itself");
+  }
+  if (persistenceSource.includes('"ADMIN_PERMISSION_DENIED"')) {
+    throw new Error("ADMIN_PERMISSION_DENIED moved into the store, so the row's layer claim is stale");
+  }
+  if (!persistenceSource.includes("ADMIN_IDEMPOTENCY_KEY_REQUIRED")) {
+    throw new Error("the store stopped demanding the idempotency key below the privilege gate");
+  }
+  // 401 is the preview server's own answer, and no persona is required to reach it.
+  if (!previewServerSource.includes('"SESSION_REQUIRED"')) {
+    throw new Error("the preview server no longer publishes SESSION_REQUIRED, which the wire leg's anonymous call asserts");
+  }
+});
+
+test("the sentences, fields and two authorities row 96 depends on are still the shipped ones", () => {
+  const panel = adminPanelSource.replace(/\r\n/g, "\n");
+  // p. 43's sentence is taken from the driver rather than copied here, so the guard compares the
+  // words the walk actually matches against the words the tab actually prints.
+  const declared = /const PRIVILEGE_SENTENCE = "([^"]+)";/.exec(privilegeWitness.replace(/\s+/g, " "));
+  if (!declared) throw new Error("the privilege witness no longer declares the p. 43 sentence it asserts");
+  if (!panel.includes(declared[1])) {
+    throw new Error(`the Categories tab no longer prints the sentence the witness compares: ${JSON.stringify(declared[1])}`);
+  }
+  if (!panel.includes("سطح‌اختیار سراسری Add/Edit/Delete Categories")) {
+    throw new Error("the privilege notice lost its Persian half, so the walk only certifies one locale");
+  }
+  // Painted for the identity that lost the controls, and only for it (scenario 03 and 08).
+  if (!/const privilegeNotice = canAdmin\s*\?\s*""/.test(panel)) {
+    throw new Error("the privilege notice is no longer decided by canAdmin, so it can lie to a writer");
+  }
+  // The shell's own reason, which the disabled row must keep saying.
+  if (!/admin: \{ en: "Requires the project administrator role"/.test(menuSource)) {
+    throw new Error("REASONS.admin no longer reads as the witness expects, so scenario 06's title pin is stale");
+  }
+  if (!menuSource.includes('id: "org.dictionaries"') || !/id: "org\.dictionaries"[^\n]*unavailable\(REASONS\.admin, locale\)/.test(menuSource)) {
+    throw new Error("Organization > Dictionaries… is no longer gated by the coarse role in the menu itself");
+  }
+  if (!privilegeWitness.includes("const ADMIN_REASON = \"Requires the project administrator role\"")) {
+    throw new Error("the privilege witness stopped naming the shell's reason string in full");
+  }
+  // Every control the walk types into or reads back, still rendered by the tab.
+  for (const field of ["admin-cat-entry-id", "admin-cat-label", "admin-cat-search"]) {
+    if (!panel.includes(`name="${field}"`)) {
+      throw new Error(`the Categories tab no longer renders a control named ${field}`);
+    }
+    if (!privilegeWitness.includes(field)) {
+      throw new Error(`the privilege witness stopped driving ${field}, which the pin above cannot see for it`);
+    }
+  }
+  // The filter's own seam, measured the hard way: the search is answered by the tab's `change`
+  // listener, so a driver that only dispatches `input` watches a grid that never moves and books a
+  // Viewer defect that does not exist. Both events go in the walk; this pin says why.
+  if (!/host\.addEventListener\("change"[\s\S]*?case "admin-cat-search":\s*state\.categorySearch = target\.value\.trim\(\);\s*void loadCategoryGrid\(\);/.test(panel)) {
+    throw new Error("admin-cat-search is no longer answered by the change listener, so scenario 08's dispatch shape is stale");
+  }
+  if ((privilegeWitness.match(/for \(const kind of \["input", "change"\]\)/g) || []).length < 2) {
+    throw new Error("scenario 08 no longer dispatches both events twice, so its filter claim is unmeasured");
+  }
+  /* Two authorities, both halves. The client gates the surface on the coarse role, the server gates
+   * each write on the named privilege; the row certifies that both reach the served page, so each
+   * seam is pinned at its own definition rather than at the driver's reading of it. */
+  if (!/export function canAdministerProject\(roles: readonly string\[\]\): boolean/.test(permissionsSource)) {
+    throw new Error("the client's coarse authority is no longer canAdministerProject(roles)");
+  }
+  if (!/canAdmin: canAdministerProject\(activeWorkspaceRoles\)/.test(shellSource)) {
+    throw new Error("main.ts no longer hands the Administration panel the coarse role answer");
+  }
+  if (!/canAdmin: boolean;/.test(panel)) {
+    throw new Error("the panel no longer takes canAdmin as an option, so the client gate has moved somewhere unseen");
+  }
+  for (const seam of [/DICTIONARY_WRITE_PRIVILEGE = "global\.add_edit_delete_categories"/,
+    /PREFERENCE_WRITE_PRIVILEGE = "global\.edit_admin_preferences"/,
+    /LEGACY_ADMIN_ROLE = "project_admin"/,
+    /def security_write_allowed\(self, actor: Actor, privilege_key: str\) -> bool:/,
+    /def _require_category_write\(self, context: AuthorizationContext\) -> None:/,
+    /def _authorize_admin_write\(/]) {
+    if (!seam.test(apiSource)) {
+      throw new Error(`the server's authority seam ${seam} is no longer where row 96 says it is (administration_api.py)`);
+    }
+  }
+  if (!privilegeWire.includes("global.add_edit_delete_categories") || !privilegeWire.includes("global.edit_admin_preferences")) {
+    throw new Error("the wire leg no longer grants the two boxes by catalogue key, so it witnesses a different rule");
+  }
+  // Both identities wait on one expression, which is what makes scenario 02's paint the reference
+  // for scenario 07's. A third copy, or a drift back to a bare presence poll, reopens the race the
+  // probes measured (the host paints while the page still reads "Reading project administration").
+  if ((privilegeWitness.match(/poll\(page, STRIP_EXPR/g) || []).length !== 2) {
+    throw new Error("the two identities no longer wait on the same strip expression, so their reading is not comparable");
+  }
+});
+
+test("row 96's measured findings still belong to the sources that decide them", () => {
+  const panel = adminPanelSource.replace(/\r\n/g, "\n");
+  // Finding one, and the shipped fix under it: the Categories grid reload was ordered by arrival,
+  // not by issue, so two Adds in a row painted the second value and then lost it to the first
+  // Add's late answer. The panel now numbers its reads and drops a superseded answer; the driver
+  // can only claim two painted rows while that holds, and it waits on the wire before the paint.
+  if (!/let categoryRead = 0;/.test(panel)) {
+    throw new Error("the Categories tab no longer numbers its grid reads, which scenario 04's two rows depend on");
+  }
+  const guardCount = (panel.match(/token !== categoryRead/g) || []).length;
+  if (guardCount !== 1) throw new Error(`the stale-answer guard appears ${guardCount} times, expected exactly one`);
+  if (!privilegeWitness.includes("awaitWrite(")) {
+    throw new Error("the privilege witness no longer waits for the create on the wire before it reads the grid");
+  }
+  const unitSource = readFileSync(join(webRoot, "src", "workspace-administration.test.ts"), "utf8");
+  if (!unitSource.includes("a second Add survives the first Add's reload answering last")) {
+    throw new Error("the arrival-order race lost the unit test that pins it without a browser");
+  }
+  // Negative control on the product fix itself: a panel that forgets the token must fail here.
+  const unguarded = panel.replace("token !== categoryRead", "token === categoryRead");
+  if (unguarded === panel) throw new Error("the arrival-order mutation control no longer matches the panel");
+  if ((unguarded.match(/token !== categoryRead/g) || []).length !== 0) {
+    throw new Error("the mutation control does not actually remove the guard");
+  }
+  // Finding two: open Windows is per-project browser storage, so a persona switch inherits the
+  // window the previous identity left, and the shell withholds a close control from a single
+  // window. The walk books the inheritance and closes the window through the shell's own control.
+  if (!/function getOpenWindows\(\)/.test(shellSource) || !shellSource.includes("rememberProjectWorkspaceWindows(activeWorkspaceProjectId, openWindowKeys)")) {
+    throw new Error("the open-window list is no longer stored per project, so the inheritance finding is stale");
+  }
+  if (!/const closable = state\.openWindows\.length > 1;/.test(menuSource)) {
+    throw new Error("the shell no longer withholds the close control from a single window, so the driver's fallback is dead code");
+  }
+  for (const claim of ["closeAdministrationWindow", "inheritedWindow", "no close control"]) {
+    if (!privilegeWitness.includes(claim)) {
+      throw new Error(`the privilege witness stopped recording ${claim}, which scenarios 05 and 06 assert`);
+    }
+  }
+  // Finding three: a fourth door to the same window is ungated. It is reachable by the Viewer, and
+  // the row books it as behaviour rather than quietly relying on it.
+  const door = /id: "edit\.assign\.activity-codes",[\s\S]*?command: "admin\.dictionaries",\s*\}/.exec(menuSource);
+  if (!door) {
+    throw new Error("Edit > Assign > Activity Codes no longer opens admin.dictionaries with no reason of its own, which scenario 07 certifies");
+  }
+  if (door[0].includes("disabledReason")) {
+    throw new Error("the fourth door is gated now, so the asymmetry scenario 07 books is fixed and the walk should say so");
+  }
+  if ((door[0].match(/id: "/g) || []).length !== 1) {
+    throw new Error("the fourth-door scan ran past the Activity Codes row into another command, so it proves nothing");
+  }
+  if (!privilegeWitness.includes("`the row is disabled after all")) {
+    throw new Error("the privilege witness no longer reads the ungated door's own disabled state");
+  }
+  // Finding four: no persona on /preview/login holds the role-plus-privilege combination that the
+  // scope check refuses, which is why that half lives in the wire leg. The login page is still a
+  // closed table of demo roles, so the browser walk cannot be blamed for not reaching it.
+  if (!previewServerSource.includes("DEMO_USERS_BY_ROLE")) {
+    throw new Error("the preview login no longer accepts a closed demo-role table, so the split between the legs needs restating");
+  }
+  // The seam every count in the row is read off: a wire capture whose harness probes are tagged out.
+  if (!privilegeWitness.includes("netWrites.push")) {
+    throw new Error("the privilege witness no longer counts writes off the wire");
+  }
+  if (!privilegeWitness.includes('"X-CUBI-Witness"') || !privilegeWitness.includes("x-cubi-witness")) {
+    throw new Error("the privilege witness no longer tags its own probes, so its write counts include the harness");
+  }
+  // The project both instruments write to, and the identity p. 43 is about.
+  for (const source of [privilegeWitness, privilegeWire]) {
+    if (!source.includes("preview-rps-01")) {
+      throw new Error("a row-96 instrument no longer points at the sealed preview project");
+    }
+  }
+  if (!privilegeWitness.includes('const VIEWER = "Viewer"') || !privilegeWitness.includes("preview-viewer")) {
+    throw new Error("the privilege witness no longer signs in as the served Viewer persona by name and id");
+  }
+  // Negative control: a driver pointed at a menu item the shell never defined must fail here, not in CI.
+  const drifted = privilegeWitness.replace('"org.dictionaries"', '"org.dictionaryPanel"');
+  if (drifted === privilegeWitness) throw new Error("the door mutation control no longer matches the driver");
+  const driftedDead = witnessAttributes(drifted).some((item) => item.attr === "org.dictionarypanel" && !deleteLiveAttrs.has(item.attr));
+  const driftedNamed = drifted.includes('"org.dictionaryPanel"');
+  if (!driftedNamed || driftedDead) {
+    throw new Error("the scan cannot tell a renamed menu key from a selector, so this control proves nothing");
+  }
+});
+
+test("row 96's press seam and the tab-mirror scoping are still the shipped ones", () => {
+  const panel = adminPanelSource.replace(/\r\n/g, "\n");
+  // The mirror this row's finding is about has to still exist: without it there is nothing to
+  // scope, and the walk's claim that the click used to be swallowed would be a story.
+  if (!/host\.dataset\.adminTab = state\.tab;/.test(panel)) {
+    throw new Error("the panel no longer mirrors the open tab on its host, so the scoping below needs restating");
+  }
+  const carrierReads = (panel.match(/const carrier = target\.closest<HTMLElement>\("\[data-admin-tab\]"\);/g) || []).length;
+  if (carrierReads !== 1) throw new Error(`the host-scoped tab read appears ${carrierReads} times, expected exactly one`);
+  const scoped = (panel.match(/carrier && carrier !== host \? carrier : undefined/g) || []).length;
+  if (scoped !== 1) throw new Error(`the host exclusion is written ${scoped} times, expected exactly one`);
+  // Scoping only means something while the strip itself still answers the same selector.
+  if (!/role="tab" data-admin-tab="\$\{key\}"/.test(panel)) {
+    throw new Error("the tab strip no longer carries data-admin-tab, so the click handler reads a selector nothing paints");
+  }
+  // Negative control: an unscoped read is the regression, and this must be able to see it.
+  const unscoped = panel.replace("carrier && carrier !== host ? carrier : undefined", "carrier");
+  if (unscoped === panel) throw new Error("the scoping mutation control no longer matches the panel");
+  if (/carrier && carrier !== host/.test(unscoped)) throw new Error("the mutation control does not remove the scoping");
+  // The unit leg that holds the same contract without a browser, named the way it fails.
+  const unitSource = readFileSync(join(webRoot, "src", "workspace-administration.test.ts"), "utf8");
+  if (!unitSource.includes("a body control's click still answers while the host mirrors the open tab")) {
+    throw new Error("the mirror swallow lost the unit test that pins it without a browser");
+  }
+  if (!unitSource.includes('selector === "[data-admin-tab]" ? host : null')) {
+    throw new Error("the unit harness no longer models the served host as the carrier the walk measured");
+  }
+  // The press: a real click first, the recorder's answer as the referee, and the fallback booked.
+  for (const seam of ['return rebuilt ? "pressed:button:rebuilt" : "pressed:button"', 'return rebuilt ? "pressed:form:rebuilt" : "pressed:form"', "addNotes.push({ entryId, typed })"]) {
+    if (!privilegeWitness.includes(seam)) {
+      throw new Error(`the privilege witness no longer books the press seam ${seam}, so a silent Add reads as a product answer`);
+    }
+  }
+  if (!privilegeWitness.includes("if ((window.__row96Submits || []).length > before)")) {
+    throw new Error("the walk no longer asks the recorder whether the click answered, so the fallback would be silent");
+  }
+  // The cleanup is a wire claim, not a paint claim: a repaint can empty a grid the store never lost.
+  if (!privilegeWitness.includes('the delete for ${entryId} on the wire')) {
+    throw new Error("the walk's Delete no longer waits for its own request, which is how the swallow passed unseen once");
+  }
+  if (!privilegeWitness.includes("busy: form ? form.querySelector(\"button[type=submit]\")?.disabled === true : null")) {
+    throw new Error("the delete diagnosis no longer reads the panel's busy flag off the painted Add button");
   }
 });

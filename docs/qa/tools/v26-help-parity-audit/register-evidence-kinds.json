@@ -1,11 +1,11 @@
 {
-  "captured_at": "2026-12-24T03:00:13.954Z",
+  "captured_at": "2026-12-24T07:26:49.318Z",
   "register": "docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv",
-  "rows": 136,
+  "rows": 138,
   "kinds": {
     "resolvable": 25,
     "phrase-only": 24,
-    "ci": 86,
+    "ci": 88,
     "dir-only": 1
   },
   "phrase_only_specs": [

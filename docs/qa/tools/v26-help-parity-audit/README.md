@@ -129,10 +129,20 @@ CB-65b replaced that procedure with three tracked inputs and one instrument:
   `ROW_DISPOSITIONS` (Replace over the global-change engine, merged as PR #2351) without ever regenerating the artefact.
   K037 is the one refresh CB-65b judged rather than published: the regeneration turned it VERIFIED on merged code and
   tests, while the inventory's queue rule needs implementation + test + operational witness and the stage41 probe the row
-  cites predates #2351 by a week. The disposition now reads `BLOCKED_MISSING_WITNESS`, so the row stays open on CB-66 and
-  the pinned tally (96 VERIFIED, 11 BLOCKED, 29 DOCUMENTED DIVERGENCE) does not move.
-  `tests/test_key_matrix_check.py::test_a_row_held_for_a_witness_is_held_by_the_tool_and_the_artefact` pins that the hold
-  lives in the generator, so re-running it cannot publish an un-witnessed VERIFIED.
+  cites predates #2351 by a week. The disposition read `BLOCKED_MISSING_WITNESS` so the row stayed open on CB-66 and the
+   pinned tally (96 VERIFIED, 11 BLOCKED, 29 DOCUMENTED DIVERGENCE) did not move.
+  **CB-66 (2026-12-23) is the run that hold was waiting for.** github-actions run 51322411837 on `e6338947e` walked
+  `apps/web/e2e/edit-replace-v26.mjs` scenarios 01-08 on the served preview - 8 pass / 0 fail, 0 apiFailures, 0 unclaimed
+  noise - and committed the artifact at `docs/workspace/evidence/edit-replace-v26-ci-51322411837/`. The disposition now
+  reads `RESOLVED_BY_CB66`, so the generator publishes the verdict, the citation and the basis; the five cells the walk
+  measured (`cubi_impl`, `method`, `precondition`, `actual`, `evidence`) are newer than any stage JSON and are therefore
+  carried in the same file, derived by `--emit` from the commit that measured them rather than typed. The tally moved with
+  the witness to **97 VERIFIED, 10 BLOCKED, 29 DOCUMENTED DIVERGENCE**, and the census re-pinned to it.
+  `tests/test_key_matrix_check.py::test_a_row_held_for_a_witness_is_held_by_the_tool_and_the_artefact` keeps both halves
+  of that rule - the discharged row must be reproducible from the tool plus its carry, and a row still held for a surface
+  nobody built (`ENG-KEY-K107`) must not be flippable by re-running the generator - and
+  `::test_a_verified_row_cannot_cite_an_artifact_that_is_not_in_the_tree` refuses any VERIFIED row whose witness artifact
+  is absent from the tree, with a planted missing directory as its negative control.
   `--verify` keeps the carry file honest afterwards: every named commit must exist, must have touched the register, and
   must carry the date its own note states.
 * **The reconciliation is idempotent.** Run the same `--emit` after CB-65b's own commit lands on a tree merged with

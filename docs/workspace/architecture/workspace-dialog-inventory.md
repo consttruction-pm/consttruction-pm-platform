@@ -31,7 +31,7 @@ Rule: a dialog may be built before its backend, but it must state its implementa
 | Bottom Layout Options / Customize Details | Tab list, visible, order | Activity Details tabs | Missing |
 | Layout Manager (New/Open/Save As/Delete/Import/Export) | Name, scope (user/project), default flag, duplicate | Persist through layout API | Partial (API + undo, no manager) |
 | Collapse To | Group band | Collapse table to band | Missing |
-| Find / Replace | Field scope, text, direction, match case | Highlight/next | Missing |
+| Find / Replace | Field scope, text, direction, match case | Highlight/next | Partial (the Find toolbar and the Replace dialog are both witnessed in CI - `edit-replace-v26.mjs` on `e6338947e`, run 51322411837, 8/8 - across name, short_name and wbs_id; direction and match case are still not built, and the definitions window's own replace_text step shape is booked as CB-66c) |
 | Renumber Activity IDs | Prefix, start, increment, scope (selected/all) | Preview + apply; revision guard | Missing |
 
 ## Assignment and activity

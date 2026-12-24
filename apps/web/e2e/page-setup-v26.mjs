@@ -294,7 +294,45 @@ async function measureSurface(page) {
   })()`);
 }
 
+/**
+ * CB-62c: Help v26 Ch.2 prints "No" for the Page Setup row under its own "Displays by default?" column
+ * (pages.txt:5310), and `cmd()` now derives that column (apps/web/src/toolbar-icon-first-run.generated.ts), so the
+ * Print toolbar sits on the rail while this icon does not. The rail scenarios take the route the chapter gives a
+ * user - that toolbar's Add or Remove Buttons checklist, whose rows are `toggle-button` menuitems carrying
+ * `aria-checked` (workspace-toolbar-view.ts:339-353) - and the press goes through the product's own handler, which is
+ * what writes the preference. Nothing here seeds a `cubi:workspace-toolbars:v2:<user>` key by hand.
+ *
+ * Called before every rail entry, so it is idempotent: the first call is the one that measures the default, and it
+ * has to read "false" or the column never reached the registry.
+ */
+let railRevealMeasured = false;
+async function ensureRailButton(page, familyId, commandId) {
+  const state = await pageEval(page, `(() => {
+    const painted = Boolean(document.querySelector('[data-tool-rail-button][data-tool-command-id="${commandId}"]'));
+    if (painted) return { painted: true, listed: null };
+    const trigger = document.querySelector('[data-tool-family="${familyId}"] [data-tool-add-remove]');
+    if (!trigger) return { painted: false, error: "no Add or Remove control for ${familyId}" };
+    trigger.click();
+    const row = [...document.querySelectorAll('.cp-tool-menu [data-tool-menu-action="toggle-button"]')]
+      .find((item) => item.dataset.toolFamily === "${familyId}" && item.dataset.toolCommand === "${commandId}");
+    if (!row) return { painted: false, error: "the ${familyId} checklist lists no ${commandId} row" };
+    const listed = row.getAttribute("aria-checked");
+    if (listed === "false") row.click();
+    document.querySelectorAll(".cp-tool-menu").forEach((menu) => menu.remove());
+    return { painted: Boolean(document.querySelector('[data-tool-rail-button][data-tool-command-id="${commandId}"]')), listed };
+  })()`);
+  if (!railRevealMeasured) {
+    railRevealMeasured = true;
+    assert(state.painted || state.listed === "false", `the ${commandId} rail entry is unmeasurable: ${JSON.stringify(state)}`);
+    assert(state.listed === "false", `${commandId} was listed "${state.listed}" in the ${familyId} checklist, not Help's No`);
+    note("rail icon revealed through its toolbar's checklist (CB-62c, pages.txt:5310)", { command: commandId, toolbar: familyId, ...state });
+  }
+  assert(state.painted, `${commandId} never reached the ${familyId} rail from its own checklist: ${JSON.stringify(state)}`);
+  return state;
+}
+
 async function openPageSetup(page, via = "menu") {
+  if (via === "rail") await ensureRailButton(page, "print", "print.page-setup");
   const result = await pageEval(page, `(() => {
     if (${JSON.stringify(via)} === "menu") {
       const trigger = [...document.querySelectorAll('[data-desktop-menu="workspace"], [data-desktop-menu="file"]')]

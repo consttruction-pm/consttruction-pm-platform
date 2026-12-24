@@ -477,39 +477,99 @@ def test_the_provenance_tool_verifies_the_committed_carry_file() -> None:
     assert "carried cells across" in result.stdout, result.stdout[-700:]
 
 
-def test_a_row_held_for_a_witness_is_held_by_the_tool_and_the_artefact(tmp_path) -> None:
-    """Regeneration must not be able to publish an un-witnessed VERIFIED.
+EVIDENCE_PATH = re.compile(r"docs/workspace/evidence/[A-Za-z0-9._/\-]+")
 
-    ``ENG-KEY-K037`` is the case the drift pass produced: `3cbc94f79` (PR #2372) re-statused the row to VERIFIED
-    inside `ROW_DISPOSITIONS` on merged code and tests, which is what regeneration then carried into the register -
-    while the blocked-and-divergence inventory states that a row leaves BLOCKED only with implementation, test
-    *and* operational witness, and the probe the row cites (stage41 on `203ea5cfa`, 2026-12-02) predates the
-    feature by a week. CB-65b therefore held the row open. Pinning it here is what stops the next unit from
-    "reconciling" it back to VERIFIED by re-running the generator: the hold lives in the tool, so the artefact
-    cannot disagree with it, and the text names the unit that owns the witness.
+
+def _unmet_witness_citations(register: dict[str, dict[str, str]]) -> list[tuple[str, str]]:
+    """Every VERIFIED row that cites a committed witness artifact which is not in the tree.
+
+    This is the shape CB-65b refused to publish on ENG-KEY-K037: code and tests merged, and a `VERIFIED` written
+    against a probe that predates them. A committed artifact directory is what makes that claim re-openable, so the
+    register is checked against the filesystem rather than against anyone's memory of a run.
+    """
+
+    unmet: list[tuple[str, str]] = []
+    for row_id, cells in sorted(register.items()):
+        if cells["status"] != "VERIFIED":
+            continue
+        for cite in EVIDENCE_PATH.findall(cells["evidence"] + " " + cells["divergence"]):
+            if not (REPO / cite.rstrip(".,;)")).exists():
+                unmet.append((row_id, cite))
+    return unmet
+
+
+def test_a_verified_row_cannot_cite_an_artifact_that_is_not_in_the_tree() -> None:
+    """The rule, its non-vacuity, and one live negative control.
+
+    Without the planted row this test would pass on a register that cites nothing at all, which is exactly the
+    failure mode the keyboard pass keeps hitting.
+    """
+
+    register = _read_matrix(REPO / MATRIX_TSV)
+    unmet = _unmet_witness_citations(register)
+    assert not unmet, "VERIFIED rows cite artefacts that are not in the tree: %s" % unmet[:6]
+
+    witnessed = [rid for rid, cells in register.items()
+                 if cells["status"] == "VERIFIED" and EVIDENCE_PATH.search(cells["evidence"])]
+    assert witnessed, "no VERIFIED row cites a committed witness artefact, so the rule above certifies nothing"
+    probed = [rid for rid in witnessed
+              if register[rid]["evidence_basis"].startswith("PROBED")]
+    assert probed, "no PROBED row points at committed evidence: %s" % witnessed[:6]
+
+    victim = "ENG-KEY-K037"
+    assert victim in register and register[victim]["status"] == "VERIFIED", victim
+    planted = {rid: dict(cells) for rid, cells in register.items()}
+    planted[victim]["evidence"] = "docs/workspace/evidence/cb66-plant-has-no-directory/report.json"
+    assert _unmet_witness_citations(planted) == [(victim, "docs/workspace/evidence/cb66-plant-has-no-directory/report.json")], (
+        "the missing-artefact rule did not fire on the planted row, or fired on rows it should have left alone"
+    )
+
+
+def test_a_row_held_for_a_witness_is_held_by_the_tool_and_the_artefact(tmp_path) -> None:
+    """Regeneration must not be able to publish an un-witnessed VERIFIED, and must not lose a witnessed one.
+
+    ``ENG-KEY-K037`` is where that rule was born: `3cbc94f79` (PR #2372) re-statused the row to VERIFIED inside
+    `ROW_DISPOSITIONS` on merged code and tests, while the blocked-and-divergence inventory states that a row leaves
+    BLOCKED only with implementation, test *and* operational witness, and the probe the row cited (stage41 on
+    `203ea5cfa`, 2026-12-02) predated the feature by a week. CB-65b held the row open and named CB-66 as the unit
+    that owns the run. CB-66 delivered it - github-actions run 51322411837 on `e6338947e`, 8 scenarios / 8 pass /
+    0 fail, committed under `docs/workspace/evidence/edit-replace-v26-ci-51322411837/` - so the hold is discharged
+    here rather than in the artefact: the generator publishes the verdict, and `key-matrix-overrides.tsv` carries the
+    five cells this unit measured on the served build, which no stage JSON reproduces.
+
+    ``ENG-KEY-K107`` keeps the other half of the guard. It is a row still held open for a surface nobody has built,
+    so a regeneration that could flip it would show the tool publishing a verdict it cannot evidence.
     """
 
     _require_node()
-    committed = _read_matrix(REPO / MATRIX_TSV)["ENG-KEY-K037"]
-    assert committed["status"] == "BLOCKED", committed["status"]
-    assert committed["divergence"].startswith("BLOCKED_MISSING_WITNESS"), committed["divergence"][:60]
-    assert committed["actual"].count("CB-66") >= 1 or committed["divergence"].count("CB-66") >= 1, (
-        "the held row does not name the unit that owns its witness"
+    committed = _read_matrix(REPO / MATRIX_TSV)
+    k037 = committed["ENG-KEY-K037"]
+    assert k037["status"] == "VERIFIED", k037["status"]
+    assert k037["divergence"].startswith("RESOLVED_BY_CB66"), k037["divergence"][:60]
+    assert "CB-66" in k037["divergence"], "the row does not name the unit that witnessed it"
+    assert "51322411837" in k037["divergence"], "the row does not name the CI run it rests on"
+    assert "18f32bd14" in k037["divergence"], "the row does not credit the merged implementation"
+    assert (REPO / "docs" / "workspace" / "evidence" / "edit-replace-v26-ci-51322411837" / "report.json").is_file(), (
+        "the verdict this row carries has no committed artifact to re-open"
     )
-    assert "18f32bd14" in committed["divergence"], "the row does not credit the merged implementation"
+    k107 = committed["ENG-KEY-K107"]
+    assert k107["status"] == "BLOCKED", k107["status"]
+    assert k107["divergence"].startswith("BLOCKED_MISSING_SURFACE"), k107["divergence"][:60]
 
     stage = _stage_dir(tmp_path / "hold")
     result = _run(out_dir=stage)
     assert result.returncode == 0, (result.stdout + result.stderr)[-700:]
-    regen = _read_matrix(pathlib.Path(stage) / MATRIX_TSV.name)["ENG-KEY-K037"]
-    for field in ("status", "divergence", "actual"):
-        assert regen[field] == committed[field], (
-            "ENG-KEY-K037." + field + " differs between the committed register and a clean regeneration, "
-            "so the hold is written into the artefact rather than derived by the tool"
-        )
+    regen = _read_matrix(pathlib.Path(stage) / MATRIX_TSV.name)
+    for row_id in ("ENG-KEY-K037", "ENG-KEY-K107"):
+        for field in ("status", "divergence", "actual", "evidence"):
+            assert regen[row_id][field] == committed[row_id][field], (
+                "%s.%s differs between the committed register and a clean regeneration, so the verdict or the "
+                "measurement is written into the artefact rather than derived from the tool and its carry file"
+                % (row_id, field)
+            )
 
     # and the tally the census pins is the tally this row is part of
     statuses: dict[str, int] = {}
-    for row in _read_matrix(pathlib.Path(stage) / MATRIX_TSV.name).values():
+    for row in regen.values():
         statuses[row["status"]] = statuses.get(row["status"], 0) + 1
-    assert statuses == {"VERIFIED": 96, "BLOCKED": 11, "DOCUMENTED DIVERGENCE": 29}, statuses
+    assert statuses == {"VERIFIED": 97, "BLOCKED": 10, "DOCUMENTED DIVERGENCE": 29}, statuses

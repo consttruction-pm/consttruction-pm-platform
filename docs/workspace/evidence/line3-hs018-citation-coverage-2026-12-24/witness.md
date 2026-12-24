@@ -63,6 +63,16 @@ is already correct — that is what makes re-running it a no-op instead of a cor
 is index-verified by the tool itself before it writes. 24 rows were deliberately left naming nothing: back-filling them
 with a plausible path would manufacture the evidence HS-018 exists to require.
 
+Re-run on main's tip after HS-017 landed (#2793), where the register is 138 rows:
+
+```
+rows 138 kinds {"resolvable":25,"phrase-only":24,"ci":88,"dir-only":1} relocatable_rows 0 unresolvable 0 ambiguous 0 phrase_only 24
+```
+
+The 25 rows needing relocation are the same 25, and the two rows other lines added are both CI rows — so the pinned
+class did not grow, and the baseline file was regenerated from this state rather than carried over. That is the pass the
+`--check` census above was read from.
+
 ## 5. The gate family
 
 `register-run-claims.mjs` now carries 14 claims; the 5 new ones are `evidence-citation-unresolvable`,

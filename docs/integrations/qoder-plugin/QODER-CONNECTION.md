@@ -392,7 +392,7 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    time over 924 modules — nor `backend_p0.models` is reachable from it.
    The mechanism is one factory handed over as a callable: `main()` shrank to a single
    `run_mcp_server(connector, identity_connector=identity_surface)`
-   ([mcp_server_cli.py:498](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L498))
+   ([mcp_server_cli.py:503](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L503))
    — item 11 records the second argument, which did not exist here — and the imports the composition needs
    sit inside the factories rather than above them: **67** statements, **65** of them relative, from `:42` to
    `:176`, plus the composition body unchanged, returning the four objects the loop used to be handed
@@ -493,7 +493,7 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     measured the same day.
 
     *Connector side — the identity-only surface.* `main()` now hands the loop a second, smaller factory
-    ([mcp_server_cli.py:498](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L498)):
+    ([mcp_server_cli.py:503](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/mcp_server_cli.py#L503)):
     `identity_surface` (`:484`) memoises `_compose_identity` (`:22`) in the process that owns it, and
     `connector` (`:489`) composes the gateway *over that same bundle* — `_compose` takes it as an argument now
     (`:92`) and reuses the authenticator, the config and the already-open connection instead of building a
@@ -652,7 +652,10 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     behind `MCPServerConfig.stdio_framing` (`CUBI_MCP_STDIO_FRAMING` for the stdio entry point) so a caller
     written against the old shape keeps working; an unknown value raises
     `MCP_STDIO_FRAMING_UNSUPPORTED` at construction instead of quietly defaulting, because the quiet default
-    is the wall. Input stays lenient in both directions. `tests/test_mcp_server_lazy_composition.py` grew five
+    is the wall. Since the entry below, that switch governs the
+    handshake too: `main` hands the loop a framing-only config (`mcp_server_cli.py:503`, env read at
+    `mcp_server_cli.py:524`) rather than letting `initialize` answer from the loop's default and only then
+    adopting the deployment's shape. Input stays lenient in both directions. `tests/test_mcp_server_lazy_composition.py` grew five
     legs over the wire - no `Content-Length` byte on stdout, the switch still frames, a framed request is
     still understood, an unknown value is refused, and the CLI honours the environment - and the suite that
     drives the connector as a child process was already framing-agnostic, so it went on answering without a
@@ -760,4 +763,83 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     (`tests/test_oauth_routes.py:852`) plus the existing namespace and secret-leak classes extended to the new
     path. **150 tests collected** across the two OAuth modules, all passing, and **337 passed** across the
     thirteen OAuth and connector modules that mount them.
+
+    *The route was then walked end to end over real HTTP on loopback.* The harness (`oploop_dec.py`, kept with
+    the other probes outside the repository) serves the real `ProductionWebApp` - real login route, real consent
+    page, real grant store and the real capability gateway - on `http://127.0.0.1:<port>` with a throwaway SQLite
+    database and two throwaway accounts, and drives thirty-one steps: an owner signs in through
+    `POST /api/session`, registers `cubi-loopback-proof` through the administrator route, and the answer carries
+    **no `client_secret` member** (`token_endpoint_auth_method=none`, both grants, the allowlisted URI only). The
+    same signed-in browser then completes §9 for real: consent page **200**, approval **302**, the code received
+    by a loopback listener whose `state` matched, exchange **200** with no secret, refresh **200** with a rotated
+    bearer, and that bearer opening an MCP session (`serverInfo.name=cubi-gateway`) whose `tools/list` answered
+    **63 tools** - the same 63 the gateway registered in that process, so the count is the catalog rather than a
+    fixture. Two refusals came out of the same run: the browser cookie alone is still **401** at the MCP
+    endpoint, and `introspect` answers `unauthorized_client` because that power stays with confidential clients
+    (`oauth_authorization.py:1017`). Revocation was done through the API too - `{"revoked": true}`, then **401** on
+    a fresh handshake; a session opened before the revocation keeps its principal, which is how the transport
+    caches one, not a grant that outlived its token. The temporary database was deleted on the way out, the
+    password existed only inside the login body, and no token, code or cookie was written to any log.
+
+    *Two measurements that answer questions the hosted witness will ask.* Port **52425 was already bound by the
+    running host** on this machine, so the listener took an ephemeral port and the flow still completed - the
+    allowlist constrains the target and RFC 8252 port matching does the rest, exactly as item 14 predicted. And
+    `tools/list` returns **0** for a bearer whose session has no project in scope: the principal falls back to the
+    deployment's pinned project (`mcp_server.py:251`), and with nothing pinned and no membership row the gateway
+    hides everything. That is the visibility rule working, and it is the same rule §12's empty-registry note
+    describes - not a defect in the static-client path.
+
+    *What the hosted witness still needs is one owner session, not one more piece of code.* The route is served,
+    tested and documented; what it lacks is a signed-in platform owner on the hosted origin, and this repository
+    seeds no owner and self-registration yields a non-owner, so the first owner has to come from the deployment
+    itself. Because the CSRF cookie is deliberately readable - double-submit is what compensates for this
+    namespace skipping the edge Origin gate - an owner who is signed in on that origin can register the connector
+    from their own browser tab in one same-origin call and read back a `client_id`. No password, token or secret
+    passes through Qoder, this plugin, or any log on this machine. That is the remaining step, and it is an
+    operator decision about who signs in, not an engineering one.
+
+    *What the stdio rows needed was the landed code under them, and they have it now.* Both rows were failing
+    `did not finish connecting within 30000ms` for a reason no local probe could see: the checkout this
+    install resolves (`D:/CUBI/Documents/GitHub/cubi-served-main`) was eleven commits behind main and wrote
+    `Content-Length` frames with no terminating newline, so a host that reads one line per message waited for a
+    line that never ends. Brought up to date with a single `git merge --ff-only origin/main` — clean tree,
+    detached head, no other worktree touched — the launch `.mcp.json` declares answers `initialize` on one line
+    in **0.91–1.18 s**, and `cubi-gateway` and `cubi-gateway-live` report **`ready`** after a retry. On the same
+    launch path, with a bearer registered through the route above, the pipe carries **63 tools**, the same name
+    set the loopback HTTP witness recorded. Two numbers belong to that sentence and not to the framing: the
+    first `tools/list` pays the entire platform composition cold (**57–85 s** measured), which the unit below
+    took apart; and a row launched with the manifest's empty environment still
+    lists **0** tools, because it is pointed at no database, no project and no bearer — the deployment's three
+    `CUBI_MCP_*` values, not a missing capability.
+
+    *The composition cost was four imports, and a listing needs none of them.* The first `tools/list` was
+    measured at **57–85 s** cold on this machine because composing the catalog also imported two libraries a
+    listing never opens: `openpyxl`, reached twice — through `src/construction_pm/resources/__init__.py:22`
+    into `src/construction_pm/resources/xlsx_io.py`, and through the coaching tool's `importing/__init__.py:9`
+    into `src/construction_pm/importing/excel_fidelity.py` — and `psycopg`, reached twice more, through
+    `form_builder_api.py:68` into `src/construction_pm/form_builder_repository.py` and through
+    `http/production_composition.py:186` into `src/construction_pm/summarize_postgres.py`. Each of the four
+    now imports where the work happens instead: a function-local `Workbook` at
+    `src/construction_pm/resources/xlsx_io.py:13`, `_load_workbook()` at
+    `src/construction_pm/importing/excel_fidelity.py:20` which re-raises the same
+    "openpyxl is required for Excel import" hint a host saw before, a cached `_dict_row()` at
+    `src/construction_pm/form_builder_repository.py:22`, and a `find_spec("psycopg")` guard at
+    `src/construction_pm/summarize_postgres.py:47` so the summary store can be named without the driver being
+    loaded. Cold, on two fresh copies per state with the bytecode cache excluded from both: **34.99 s and
+    31.14 s → 16.23 s and 16.35 s**, **63** capabilities registered either way, and the heavy families present
+    in `sys.modules` before and absent after. On the pipe the host actually uses: `initialize` at **t+1.33 s**
+    and the first authenticated `tools/list` at **t+8.20 s** with **63 tools**, the second listing **0.05 s**
+    later. `tests/test_mcp_server_lazy_composition.py:652` is what keeps that honest — it composes in a fresh
+    process and fails the moment `openpyxl`, `et_xmlfile`, `psycopg` or `psycopg2` reappears.
+
+    *No warm-up thread, deliberately.* The host gives a connector **30 000 ms** to answer, and the worst
+    measured cold composition now costs **16.4 s** with the wire at **8.2 s**, so a background thread would
+    buy margin by composing a platform the session may never call, plus a second lifecycle to test. What
+    remains unproven is the served host's own cold start: this machine cannot reproduce it honestly, because
+    copying a tree has already read its files once. So the number to watch after the served checkout carries
+    this change is the first `tools/list` on that origin; if it ever crosses the window, the next lever is a
+    persisted catalog snapshot so a listing answers without importing the handlers. One caution travels with
+    those figures: an earlier probe of this same pipe reported ~52 s for a 6 s composition because it waited
+    for a reply to `notifications/initialized`, which is a notification and never answers. A host-side
+    measurement that never separates "no reply" from "slow reply" will lie the same way.
 
