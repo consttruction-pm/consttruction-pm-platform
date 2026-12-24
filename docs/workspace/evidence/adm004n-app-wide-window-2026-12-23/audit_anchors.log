@@ -1,0 +1,17 @@
+  ok  workspace-administration.ts:1399  export async function saveApplicationPreferences(
+  ok  workspace-administration.test.ts:168  return handler(call);
+  ok  workspace-administration.test.ts:191  revision: 1,
+  ok  workspace-administration.test.ts:1418  const say = (en: string): string => en;
+  ok  main.ts:8621  async function loadActiveActivityDurationDefault(
+  ok  main.ts:8695  async function loadActiveOnlineHelpPreference(
+  ok  main.ts:2535  function renderAppPreservingDrafts(
+  ok  workspace-view.ts:5763  body = `<div class="cp-register-window cp-administration-window" data-administration-page role=
+  ok  main.ts:8268  pendingAdminTab = null;
+  ok  main.ts:2558  preserveAdminTabAcrossRender(container);
+  ok  main.ts:875  const ADMIN_TAB_KEYS = new Set<string>([
+  ok  workspace-administration.ts:7471  host.dataset.adminTab = state.tab;
+  ok  workspace-administration.ts:6448  function applicationScopeNotice(scope: AdminPreferencesScope | undefined): string {
+  ok  workspace-administration.ts:7472  if (state.status === "loading") {
+  ok  workspace-administration.ts:7548  state.tab = tab;
+  ok  workspace-administration.ts:5246  if (state.tab === "application-preferences") await ensureApplicationPreferences();
+anchors: 16 files: ['main.ts', 'workspace-administration.test.ts', 'workspace-administration.ts', 'workspace-view.ts'] missing: 0

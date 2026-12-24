@@ -42,6 +42,7 @@ export type AdminDictionaryCode = (typeof ADMIN_DICTIONARY_CODES)[number];
 
 export type AdminTab =
   | "preferences"
+  | "application-preferences"
   | "industry"
   | "id-lengths"
   | "data-limits"
@@ -459,6 +460,25 @@ export type AdminTimePeriods = {
   abbreviations: Record<string, string>;
 };
 
+/**
+ * The tier of `project_administration_preferences` that answered a read.
+ *
+ * G57530-01 §4 printed p.1 of 7: "Your organization can define a series of application-wide parameters and
+ * values that apply to all projects", and "You can use this dialog box to check the defaults that have been
+ * defined" - the printed dialog distinguishes the organization's row from the project's own, so a client that
+ * cannot say which one answered is showing a third of the page. CUBI's resolver
+ * (`src/construction_pm/administration_scope.py`) picks on presence, not content: own row, else application
+ * row, else the shipped defaults.
+ */
+export type AdminPreferencesScope = "project" | "application" | "defaults";
+
+/**
+ * The reserved key the project routes handler maps to the organization's row
+ * (`src/construction_pm/http/project_lifecycle_routes.py:8302-8311`), exported because the dialog's Save and
+ * the contract test have to name the same path rather than each keep a copy of the string.
+ */
+export const APPLICATION_PREFERENCES_SUFFIX = "/application-preferences";
+
 export type AdminPreferences = {
   currency: string;
   unitOfMeasure: string;
@@ -511,6 +531,12 @@ export type AdminPreferences = {
    * of keeping a second copy of the printed table (D-615).
    */
   industryLabels: Partial<Record<IndustryLabelKey, string>> | null;
+  /**
+   * Which row answered, read from the server's own `scope` key. Optional because a record built by hand, or
+   * served by a runtime that predates ADM-004m's DTO change, carries no tier - and the printed page does not
+   * make the dialog unreadable in that case, it just cannot claim a tier.
+   */
+  scope?: AdminPreferencesScope;
   revision: number;
   updatedAt: string | null;
   updatedBy: string | null;
@@ -956,6 +982,21 @@ export function parsePreferences(value: unknown): AdminPreferences {
   if (viewCurrency && !/^[A-Z]{3}$/.test(viewCurrency)) {
     throw new Error("INVALID_ADMIN_PREFERENCES");
   }
+  // The tier is the server's answer, never a client guess. A record without the key - every response before
+  // ADM-004m, and every hand-built test record - reads as the project row, which is the behaviour the dialog
+  // has always had; a value that is none of the three literals means the DTO and this parser disagree about
+  // the contract, so it is refused rather than displayed as something it is not.
+  if (
+    value.scope !== undefined &&
+    value.scope !== null &&
+    value.scope !== "project" &&
+    value.scope !== "application" &&
+    value.scope !== "defaults"
+  ) {
+    throw new Error("INVALID_ADMIN_PREFERENCES");
+  }
+  const scope: AdminPreferencesScope =
+    value.scope === "application" || value.scope === "defaults" ? value.scope : "project";
   return {
     currency,
     unitOfMeasure: requiredText(value.unit_of_measure, "INVALID_ADMIN_PREFERENCES"),
@@ -1031,6 +1072,7 @@ export function parsePreferences(value: unknown): AdminPreferences {
     // The server spells the printed column; a key it does not send stays absent so the client falls
     // back to its own table rather than printing an empty caption.
     industryLabels: industryServerLabels(value.industry_labels),
+    scope,
     revision: integer(value.revision, "INVALID_ADMIN_PREFERENCES"),
     updatedAt: typeof value.updated_at === "string" ? value.updated_at : null,
     updatedBy: typeof value.updated_by === "string" ? value.updated_by : null,
@@ -1204,6 +1246,106 @@ export async function loadPreferences(
   }
 }
 
+/**
+ * The Admin Preferences write body, built once because the project row and the application-wide row are the
+ * same columns of the same table.
+ *
+ * G57535-02 ch. 12 printed p. 3 of 49: "Your organization can define a series of application-wide parameters
+ * and values that apply to all projects", and "Application administrators use the Admin Preferences dialog box
+ * to establish default settings." The printed dialog reaches both rows; CUBI stores the second as one more row
+ * of `project_administration_preferences` under the reserved `__application__` id
+ * (`src/construction_pm/administration_scope.py`), so the two writes differ only in the path they are sent to.
+ * Keeping one payload builder is what stops the two rows from drifting apart on the thirteen Data Limits
+ * fields, the four Summarize controls and the "send the group whole" rule the tabs depend on.
+ */
+function preferencesBody(
+  input: AdminPreferencesInput,
+  expectedRevision: number,
+): Record<string, unknown> {
+  return {
+    currency: input.currency,
+    unit_of_measure: input.unitOfMeasure,
+    date_display: input.dateDisplay,
+    decimal_places: input.decimalPlaces,
+    fiscal_year_start_month: input.fiscalYearStartMonth,
+    wbs_category_name: input.wbsCategoryName,
+    // Absent and empty both mean "display in the base currency" (§6 p.52),
+    // so a caller that has no view-currency control leaves the key out.
+    ...(input.viewCurrency === undefined
+      ? {}
+      : { view_currency: input.viewCurrency }),
+    password_policy_enabled: input.passwordPolicyEnabled,
+    // ch.12 printed p.5: the General tab is part of the same dialog, so the
+    // preferences body carries it. A caller with no General controls leaves the
+    // keys out, which the route reads as "unchanged".
+    ...(input.codeSeparator === undefined
+      ? {}
+      : { code_separator: input.codeSeparator }),
+    ...(input.weekStartDay === undefined
+      ? {}
+      : { week_start_day: input.weekStartDay }),
+    ...(input.defaultActivityDuration === undefined
+      ? {}
+      : { default_activity_duration: input.defaultActivityDuration }),
+    ...(input.invalidDocumentTypes === undefined
+      ? {}
+      : { invalid_document_types: input.invalidDocumentTypes }),
+    // ch. 11 printed p. 9 makes this the section the next summarize run obeys, so the dialog that
+    // shows it sends all four controls; a caller with no such control leaves the key out, which
+    // the route reads as "unchanged".
+    ...(input.summarizePeriods === undefined
+      ? {}
+      : {
+          summarize_periods: {
+            by_calendar: input.summarizePeriods.byCalendar,
+            by_financial_period: input.summarizePeriods.byFinancialPeriod,
+            wbs_interval: input.summarizePeriods.wbsInterval,
+            resource_interval: input.summarizePeriods.resourceInterval,
+          },
+        }),
+    // ch. 12 printed p. 9 makes the Industry tab a control of this same row, so the dialog that shows
+    // it sends the choice; a caller with no Industry control leaves the key out, which the route reads
+    // as "unchanged" (the preferences route keeps the stored value).
+    // ch. 14 printed p. 57 puts the three sections on this same dialog, so the panel that
+    // shows them sends the group whole; a caller with no such control leaves the key out,
+    // which the route reads as "unchanged". A blank PF is sent as null, the cleared field
+    // p. 57 leaves the other four methods with.
+    ...(input.earnedValue === undefined
+      ? {}
+      : {
+          earned_value: {
+            performance_technique: input.earnedValue.performanceTechnique,
+            etc_technique: input.earnedValue.etcTechnique,
+            performance_factor: input.earnedValue.performanceFactor.trim() || null,
+            calculation_mode: input.earnedValue.calculationMode,
+          },
+        }),
+    ...(input.industryType === undefined
+      ? {}
+      : { industry_type: input.industryType }),
+    // ch. 12 printed pp. 6-7 puts the three tabs on the same dialog as the fields above, so the
+    // body carries each group whole. Whole, not partial: the route merges a group over its module
+    // defaults (IdLengths.merged(IdLengths.defaults(), ...)), so a payload naming one field resets
+    // the other fields of that tab.
+    ...(input.idLengths
+      ? { id_lengths: limitGroupPayload(input.idLengths, ADMIN_ID_LENGTH_FIELDS) }
+      : {}),
+    ...(input.dataLimits
+      ? { data_limits: limitGroupPayload(input.dataLimits, ADMIN_DATA_LIMIT_FIELDS) }
+      : {}),
+    ...(input.timePeriods ? { time_periods: timePeriodsPayload(input.timePeriods) } : {}),
+    // ch. 12 printed p. 8 / ch. 14 printed p. 108: the pair is sent as two keys, and validate()
+    // refuses the one combination the printed dialog cannot show — the F1 mark with a blank URL.
+    ...(input.onlineHelpUrl === undefined || input.onlineHelpUrl === null
+      ? {}
+      : { online_help_url: input.onlineHelpUrl }),
+    ...(input.onlineHelpF1Enabled === undefined || input.onlineHelpF1Enabled === null
+      ? {}
+      : { online_help_f1_enabled: input.onlineHelpF1Enabled }),
+    expected_revision: expectedRevision,
+  };
+}
+
 export async function savePreferences(
   transport: ApiTransport,
   context: ProjectContext,
@@ -1213,88 +1355,70 @@ export async function savePreferences(
   if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
   const result = await transport.put<Record<string, unknown>, unknown>(
     adminPath(context, "/preferences"),
-    {
-      currency: input.currency,
-      unit_of_measure: input.unitOfMeasure,
-      date_display: input.dateDisplay,
-      decimal_places: input.decimalPlaces,
-      fiscal_year_start_month: input.fiscalYearStartMonth,
-      wbs_category_name: input.wbsCategoryName,
-      // Absent and empty both mean "display in the base currency" (§6 p.52),
-      // so a caller that has no view-currency control leaves the key out.
-      ...(input.viewCurrency === undefined
-        ? {}
-        : { view_currency: input.viewCurrency }),
-      password_policy_enabled: input.passwordPolicyEnabled,
-      // ch.12 printed p.5: the General tab is part of the same dialog, so the
-      // preferences body carries it. A caller with no General controls leaves the
-      // keys out, which the route reads as "unchanged".
-      ...(input.codeSeparator === undefined
-        ? {}
-        : { code_separator: input.codeSeparator }),
-      ...(input.weekStartDay === undefined
-        ? {}
-        : { week_start_day: input.weekStartDay }),
-      ...(input.defaultActivityDuration === undefined
-        ? {}
-        : { default_activity_duration: input.defaultActivityDuration }),
-      ...(input.invalidDocumentTypes === undefined
-        ? {}
-        : { invalid_document_types: input.invalidDocumentTypes }),
-      // ch. 11 printed p. 9 makes this the section the next summarize run obeys, so the dialog that
-      // shows it sends all four controls; a caller with no such control leaves the key out, which
-      // the route reads as "unchanged".
-      ...(input.summarizePeriods === undefined
-        ? {}
-        : {
-            summarize_periods: {
-              by_calendar: input.summarizePeriods.byCalendar,
-              by_financial_period: input.summarizePeriods.byFinancialPeriod,
-              wbs_interval: input.summarizePeriods.wbsInterval,
-              resource_interval: input.summarizePeriods.resourceInterval,
-            },
-          }),
-      // ch. 12 printed p. 9 makes the Industry tab a control of this same row, so the dialog that shows
-      // it sends the choice; a caller with no Industry control leaves the key out, which the route reads
-      // as "unchanged" (the preferences route keeps the stored value).
-      // ch. 14 printed p. 57 puts the three sections on this same dialog, so the panel that
-      // shows them sends the group whole; a caller with no such control leaves the key out,
-      // which the route reads as "unchanged". A blank PF is sent as null, the cleared field
-      // p. 57 leaves the other four methods with.
-      ...(input.earnedValue === undefined
-        ? {}
-        : {
-            earned_value: {
-              performance_technique: input.earnedValue.performanceTechnique,
-              etc_technique: input.earnedValue.etcTechnique,
-              performance_factor: input.earnedValue.performanceFactor.trim() || null,
-              calculation_mode: input.earnedValue.calculationMode,
-            },
-          }),
-      ...(input.industryType === undefined
-        ? {}
-        : { industry_type: input.industryType }),
-      // ch. 12 printed pp. 6-7 puts the three tabs on the same dialog as the fields above, so the
-      // body carries each group whole. Whole, not partial: the route merges a group over its module
-      // defaults (IdLengths.merged(IdLengths.defaults(), ...)), so a payload naming one field resets
-      // the other fields of that tab.
-      ...(input.idLengths
-        ? { id_lengths: limitGroupPayload(input.idLengths, ADMIN_ID_LENGTH_FIELDS) }
-        : {}),
-      ...(input.dataLimits
-        ? { data_limits: limitGroupPayload(input.dataLimits, ADMIN_DATA_LIMIT_FIELDS) }
-        : {}),
-      ...(input.timePeriods ? { time_periods: timePeriodsPayload(input.timePeriods) } : {}),
-      // ch. 12 printed p. 8 / ch. 14 printed p. 108: the pair is sent as two keys, and validate()
-      // refuses the one combination the printed dialog cannot show — the F1 mark with a blank URL.
-      ...(input.onlineHelpUrl === undefined || input.onlineHelpUrl === null
-        ? {}
-        : { online_help_url: input.onlineHelpUrl }),
-      ...(input.onlineHelpF1Enabled === undefined || input.onlineHelpF1Enabled === null
-        ? {}
-        : { online_help_f1_enabled: input.onlineHelpF1Enabled }),
-      expected_revision: expectedRevision,
-    },
+    preferencesBody(input, expectedRevision),
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parsePreferences(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_PREFERENCES");
+  }
+}
+
+/**
+ * Read the application-wide row of the same dialog (ADM-004n).
+ *
+ * The reserved key travels in the path because the server's dispatch for it sits inside the project routes
+ * handler and maps `application-preferences` itself
+ * (`src/construction_pm/http/project_lifecycle_routes.py:8302-8311`), so `adminPath` is reused rather than a
+ * second path builder being invented. A read on a fresh installation answers `scope: "defaults"` - no row
+ * exists yet - which is the printed page's "check the defaults that have been defined", not an error.
+ */
+export async function loadApplicationPreferences(
+  transport: ApiTransport,
+  context: ProjectContext,
+): Promise<ApiResult<AdminPreferences>> {
+  const result = await transport.get<unknown>(
+    adminPath(context, APPLICATION_PREFERENCES_SUFFIX),
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parsePreferences(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_PREFERENCES");
+  }
+}
+
+/**
+ * Write the application-wide row, under the same revision lock and the same privilege pair the project row
+ * costs (`_require_preferences_privileges(..., project_id=APPLICATION_SCOPE_PROJECT_ID, ...)`), so an
+ * administrator without the edit privilege is refused by the route rather than by a client-side guess.
+ */
+export async function saveApplicationPreferences(
+  transport: ApiTransport,
+  context: ProjectContext,
+  input: AdminPreferencesInput,
+  expectedRevision: number,
+): Promise<ApiResult<AdminPreferences>> {
+  if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  const body = preferencesBody(input, expectedRevision);
+  // One builder, then this one key removed. The reserved route refuses `view_currency` *by name* rather
+  // than ignoring it (`REFUSED_APPLICATION_FIELDS`, src/construction_pm/administration_api.py:168-170),
+  // because Admin, Currencies is keyed on (tenant, project) and an application-wide row has no currency
+  // list a selection could be a member of. The dialog's draft always carries a string there -
+  // `parsePreferences` reads an absent column as `""` and `inputFrom` passes it on - so sending the
+  // shared shape unchanged makes every served Save of this tab a refusal. Measured on a fresh preview
+  // (D:/Temp/adm004n/view_currency_probe.py): the dialog's body answered 400
+  // ADMIN_APPLICATION_VIEW_CURRENCY_UNSUPPORTED, the same body without that key answered 200 at
+  // revision 1, and the project route took the identical body at 200 - the rule is the reserved row's,
+  // not a validator that rejects an empty string. `savePreferences` keeps naming the key, because
+  // clearing a project's view currency is an edit that route understands.
+  delete body.view_currency;
+  const result = await transport.put<Record<string, unknown>, unknown>(
+    adminPath(context, APPLICATION_PREFERENCES_SUFFIX),
+    body,
     context,
   );
   if (!result.ok) return result;
@@ -4516,6 +4640,12 @@ type PageState = {
   errorCode: string | null;
   preferences: AdminPreferences | null;
   /**
+   * The organization's row of the same dialog (ADM-004n): read on demand, because a runtime that
+   * predates the route must still open Administration on its project tab.
+   */
+  applicationPreferences: AdminPreferences | null;
+  applicationError: string | null;
+  /**
    * ch. 14 printed p. 62: the Exception Site List tab of the same dialog. The rows are
    * edited in a draft and written as one list, because the printed Add, Delete and
    * checkbox act on the list the administrator is looking at, not on the store.
@@ -4872,6 +5002,8 @@ export function mountWorkspaceAdministrationPage(
     status: "loading",
     errorCode: null,
     preferences: null,
+    applicationPreferences: null,
+    applicationError: null,
     exceptionSites: null,
     exceptionSitesError: null,
     exceptionSiteDraft: [],
@@ -4973,6 +5105,15 @@ export function mountWorkspaceAdministrationPage(
     defaultActivityDuration: "",
     invalidDocumentTypes: "",
   };
+
+  /**
+   * The application-wide tab's own draft, built from the row that tab read.
+   *
+   * It is not the project draft with a different save button: `preferencesBody` sends the whole row, so
+   * two rows edited through one draft would carry each other's uncommitted typing into whichever Save
+   * was pressed last. Null until `loadApplicationPreferences` answers, which is also when the form paints.
+   */
+  let applicationDraft: AdminPreferencesInput | null = null;
 
   function notice(kind: "ok" | "error", message: string): void {
     state.notice = { kind, message };
@@ -5100,6 +5241,9 @@ export function mountWorkspaceAdministrationPage(
     }
     // A menu command can open the page straight on Admin Categories, so the
     // tab is read here as well as when it is clicked.
+    // A menu command can open the dialog straight on the organization's row, so its read
+    // happens here as well as on the click - the same rule as Admin Categories above.
+    if (state.tab === "application-preferences") await ensureApplicationPreferences();
     if (state.tab === "categories") await loadCategories();
     if (state.tab === "currencies") await refreshConversion();
     if (state.tab === "consent-status") await showConsentAcceptance(state.consentAcceptanceType);
@@ -5679,6 +5823,12 @@ export function mountWorkspaceAdministrationPage(
   function renderTabs(): string {
     const tabs: Array<[AdminTab, string, string]> = [
       ["preferences", "Preferences", "ترجیحات"],
+      // ch. 12 printed p. 3 of 49 opens the same dialog on the organization's row: "Your organization
+      // can define a series of application-wide parameters and values that apply to all projects", and
+      // "Application administrators use the Admin Preferences dialog box to establish default settings."
+      // CUBI stores that as one more row of `project_administration_preferences` under the reserved id,
+      // so the printed half of the dialog is one more tab here rather than a second window.
+      ["application-preferences", "Application-Wide Defaults", "تنظیمات سراسری سازمان"],
       ["industry", "Industry", "حوزهٔ فعالیت"],
       // ch. 12 printed pp. 6-7 documents these three tabs of the same Admin Preferences dialog, and
       // ch. 14 printed pp. 44-45, 87 and 173 defines their fields; one tab per printed tab.
@@ -6067,20 +6217,50 @@ export function mountWorkspaceAdministrationPage(
     );
   }
 
+  /**
+   * The dialog's eight General settings, painted for whichever row is being edited.
+   *
+   * Both the project tab and the application-wide tab of the same dialog show exactly these fields - nine
+   * inputs, because the default activity duration paints a number and its unit beside each other - and
+   * both rows are the same twenty-four columns of `project_administration_preferences`, so the markup
+   * exists once and takes the draft it edits plus a name prefix. Ch. 12 printed p. 5 of 49 names three of
+   * the eight on this tab: the code separator, the starting day of week, and the default activity duration
+   * with its note that a change reaches only activities added afterwards. The other five are settings the
+   * dialog has carried since before the organization's tab existed, and no page of that chapter is claimed
+   * for them here. The prefix is not decoration: the field
+   * listeners below dispatch on `name`, and the two rows are saved through different routes - one shared
+   * name would type an organization-wide value into the project's draft.
+   */
+  function generalFieldsHtml(
+    draft: AdminPreferencesInput,
+    disabled: string,
+    prefix: string,
+  ): string {
+    const months = Array.from({ length: 12 }, (_, index) => index + 1);
+    // The General tab of ch.12 printed p.5: one separator character, one weekday,
+    // one default duration.
+    const storedWeekDay = draft.weekStartDay ?? "";
+    const weekDays = WEEK_START_DAYS.includes(storedWeekDay as (typeof WEEK_START_DAYS)[number])
+      ? WEEK_START_DAYS
+      : ([...WEEK_START_DAYS, storedWeekDay].filter(Boolean) as string[]);
+    const duration = splitActivityDuration(draft.defaultActivityDuration ?? "");
+    return `      <label>${escapeHtml(say("Currency", "ارز"))}<input name="admin-${prefix}currency" maxlength="3" value="${escapeHtml(draft.currency)}" ${disabled}></label>
+      <label>${escapeHtml(say("Unit of measure", "واحد اندازه‌گیری"))}<input name="admin-${prefix}unit" maxlength="20" value="${escapeHtml(draft.unitOfMeasure)}" ${disabled}></label>
+      <label>${escapeHtml(say("Date display", "نمایش تاریخ"))}<select name="admin-${prefix}date-display" ${disabled}><option value="gregorian" ${draft.dateDisplay === "gregorian" ? "selected" : ""}>${escapeHtml(say("Gregorian", "میلادی"))}</option><option value="jalali" ${draft.dateDisplay === "jalali" ? "selected" : ""}>${escapeHtml(say("Jalali", "شمسی"))}</option></select></label>
+      <label>${escapeHtml(say("Decimal places", "رقم اعشار"))}<select name="admin-${prefix}decimals" ${disabled}>${[0, 1, 2, 3, 4].map((value) => `<option value="${value}" ${draft.decimalPlaces === value ? "selected" : ""}>${value}</option>`).join("")}</select></label>
+      <label>${escapeHtml(say("Fiscal year starts", "آغاز سال مالی"))}<select name="admin-${prefix}fiscal-month" ${disabled}>${months.map((value) => `<option value="${value}" ${draft.fiscalYearStartMonth === value ? "selected" : ""}>${escapeHtml(say(`Month ${value}`, `ماه ${value}`))}</option>`).join("")}</select></label>
+      <label>${escapeHtml(say("Code separator", "جداکنندهٔ کد"))}<input name="admin-${prefix}code-separator" maxlength="1" size="3" value="${escapeHtml(draft.codeSeparator ?? "")}" ${disabled}></label>
+      <label>${escapeHtml(say("Starting day of week", "روز آغاز هفته"))}<select name="admin-${prefix}week-start" ${disabled}><option value="">${escapeHtml(say("Not set", "تنظیم نشده"))}</option>${weekDays.map((day) => `<option value="${escapeHtml(day)}" ${storedWeekDay === day ? "selected" : ""}>${escapeHtml(say(WEEK_DAY_LABELS[day]?.en ?? day, WEEK_DAY_LABELS[day]?.fa ?? day))}</option>`).join("")}</select></label>
+      <label class="cp-report-field"><span>${escapeHtml(say("Activity duration", "مدت پیش‌فرض فعالیت"))}</span><input name="admin-${prefix}activity-duration" type="text" inputmode="numeric" maxlength="5" size="5" value="${escapeHtml(duration.count)}" ${disabled}> <select name="admin-${prefix}activity-duration-unit" ${disabled}>${ACTIVITY_DURATION_UNITS.map((unit) => `<option value="${unit.value}" ${duration.unit === unit.value ? "selected" : ""}>${escapeHtml(say(unit.en, unit.fa))}</option>`).join("")}</select></label>
+    `;
+  }
+
   function renderPreferences(): string {
     const prefs = state.preferences;
     if (!prefs) {
       return `<p class="cp-register-notice" role="alert">${escapeHtml(say("Administration preferences are not available.", "ترجیحات مدیریت در دسترس نیست."))}</p>`;
     }
     const disabled = canAdmin ? "" : "disabled";
-    const months = Array.from({ length: 12 }, (_, index) => index + 1);
-    // The General tab of ch.12 printed p.5: one separator character, one weekday,
-    // one default duration.
-    const storedWeekDay = preferenceDraft.weekStartDay ?? "";
-    const weekDays = WEEK_START_DAYS.includes(storedWeekDay as (typeof WEEK_START_DAYS)[number])
-      ? WEEK_START_DAYS
-      : ([...WEEK_START_DAYS, storedWeekDay].filter(Boolean) as string[]);
-    const duration = splitActivityDuration(preferenceDraft.defaultActivityDuration ?? "");
     // ch. 12 printed p. 3 puts a second field on the same dialog: the Options tab's
     // "Invalid document types", a comma-separated list whose uploads P6 "should not
     // accept". The list is loaded from the server like the General fields.
@@ -6129,14 +6309,7 @@ export function mountWorkspaceAdministrationPage(
         )
         .join("");
     return `<form data-admin-preferences-form class="cp-expense-fields">
-      <label>${escapeHtml(say("Currency", "ارز"))}<input name="admin-currency" maxlength="3" value="${escapeHtml(preferenceDraft.currency)}" ${disabled}></label>
-      <label>${escapeHtml(say("Unit of measure", "واحد اندازه‌گیری"))}<input name="admin-unit" maxlength="20" value="${escapeHtml(preferenceDraft.unitOfMeasure)}" ${disabled}></label>
-      <label>${escapeHtml(say("Date display", "نمایش تاریخ"))}<select name="admin-date-display" ${disabled}><option value="gregorian" ${preferenceDraft.dateDisplay === "gregorian" ? "selected" : ""}>${escapeHtml(say("Gregorian", "میلادی"))}</option><option value="jalali" ${preferenceDraft.dateDisplay === "jalali" ? "selected" : ""}>${escapeHtml(say("Jalali", "شمسی"))}</option></select></label>
-      <label>${escapeHtml(say("Decimal places", "رقم اعشار"))}<select name="admin-decimals" ${disabled}>${[0, 1, 2, 3, 4].map((value) => `<option value="${value}" ${preferenceDraft.decimalPlaces === value ? "selected" : ""}>${value}</option>`).join("")}</select></label>
-      <label>${escapeHtml(say("Fiscal year starts", "آغاز سال مالی"))}<select name="admin-fiscal-month" ${disabled}>${months.map((value) => `<option value="${value}" ${preferenceDraft.fiscalYearStartMonth === value ? "selected" : ""}>${escapeHtml(say(`Month ${value}`, `ماه ${value}`))}</option>`).join("")}</select></label>
-      <label>${escapeHtml(say("Code separator", "جداکنندهٔ کد"))}<input name="admin-code-separator" maxlength="1" size="3" value="${escapeHtml(preferenceDraft.codeSeparator ?? "")}" ${disabled}></label>
-      <label>${escapeHtml(say("Starting day of week", "روز آغاز هفته"))}<select name="admin-week-start" ${disabled}><option value="">${escapeHtml(say("Not set", "تنظیم نشده"))}</option>${weekDays.map((day) => `<option value="${escapeHtml(day)}" ${storedWeekDay === day ? "selected" : ""}>${escapeHtml(say(WEEK_DAY_LABELS[day]?.en ?? day, WEEK_DAY_LABELS[day]?.fa ?? day))}</option>`).join("")}</select></label>
-      <label class="cp-report-field"><span>${escapeHtml(say("Activity duration", "مدت پیش‌فرض فعالیت"))}</span><input name="admin-activity-duration" type="text" inputmode="numeric" maxlength="5" size="5" value="${escapeHtml(duration.count)}" ${disabled}> <select name="admin-activity-duration-unit" ${disabled}>${ACTIVITY_DURATION_UNITS.map((unit) => `<option value="${unit.value}" ${duration.unit === unit.value ? "selected" : ""}>${escapeHtml(say(unit.en, unit.fa))}</option>`).join("")}</select></label>
+      ${generalFieldsHtml(preferenceDraft, disabled, "")}
       <label class="cp-report-field"><input type="checkbox" name="admin-password-policy" data-admin-password-policy ${preferenceDraft.passwordPolicyEnabled ? "checked" : ""} ${disabled}> ${escapeHtml(say("Enable Password Policy", "فعال‌سازی سیاست رمز"))}</label>
       <label class="cp-report-field"><span>${escapeHtml(say("Invalid document types", "انواع فایل نامعتبر"))}</span><input name="admin-invalid-document-types" size="28" placeholder="${escapeHtml(recommendedTypes)}" value="${escapeHtml(preferenceDraft.invalidDocumentTypes ?? "")}" ${disabled}> ${canAdmin ? `<button type="button" data-admin-action="use-recommended-types" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Use recommended list", "فهرست پیشنهادی"))}</button>` : ""}</label>
       <fieldset class="cp-report-field" data-admin-summarize-section>
@@ -6183,6 +6356,7 @@ export function mountWorkspaceAdministrationPage(
       </fieldset>
       <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save preferences", "ذخیره ترجیحات"))}</button>` : ""}<span data-admin-preferences-meta>${escapeHtml(say("Revision", "نسخه"))} ${prefs.revision}${prefs.updatedBy ? ` · ${escapeHtml(prefs.updatedBy)}` : ""}</span></div>
     </form>
+    <p class="cp-register-notice" data-admin-preferences-scope>${escapeHtml(scopeNotice(prefs.scope))}</p>
     <p class="cp-register-notice">${escapeHtml(say("Preferences are project facts used by financial and calendar presentation. Only a project administrator can change them.", "ترجیحات، واقعیت‌های پروژه برای نمایش مالی و تقویمی هستند و فقط مدیر پروژه می‌تواند آن‌ها را تغییر دهد."))}</p>
     <p class="cp-register-notice" data-admin-general-hint>${escapeHtml(
       say(
@@ -6212,6 +6386,126 @@ export function mountWorkspaceAdministrationPage(
     )}</p>
     <p class="cp-register-notice" data-admin-online-help-hint>${escapeHtml(
       onlineHelpNotice(prefs),
+    )}</p>`;
+  }
+
+  /**
+   * Read the organization's row, or record why it could not be read (ADM-004n).
+   *
+   * The read is lazy for the same reason the Admin Categories and currency conversion reads are: the
+   * application-wide route arrived after the tab set, and an older runtime that answers 404 must not
+   * blank the rest of the dialog. `state.applicationError` is what the tab then shows instead of a form.
+   */
+  async function ensureApplicationPreferences(): Promise<void> {
+    const result = await loadApplicationPreferences(transport, context);
+    if (result.ok) {
+      state.applicationPreferences = result.data;
+      applicationDraft = inputFrom(result.data);
+      state.applicationError = null;
+    } else {
+      state.applicationError = result.error.code;
+    }
+    render();
+  }
+
+  /**
+   * Which row the values on the screen came from.
+   *
+   * The tier is the server's answer, not a client guess: `_preferences_dto(..., scope=...)` names the tier
+   * that resolved (`src/construction_pm/administration_api.py`), and `administration_scope.py` decides it
+   * by presence - own row, else the application row, else the shipped defaults. An absent tier (a response
+   * from before ADM-004m) stays the project sentence, which is what the dialog believed until now.
+   */
+  function scopeNotice(scope: AdminPreferencesScope | undefined): string {
+    if (scope === "application") {
+      return say(
+        "This project has no Admin Preferences row of its own, so the values shown come from the organization's application-wide row - ch. 12 printed p. 3: \"a series of application-wide parameters and values that apply to all projects\".",
+        "این پروژه ردیف ترجیحات مدیریتی خودش را ندارد، پس مقدارهای نمایش‌داده‌شده از ردیف سراسری سازمان می‌آیند - ص ۳ فصل ۱۲: «مجموعه‌ای از پارامترها و مقدارهای سراسری که بر همهٔ پروژه‌ها حاکم‌اند».",
+      );
+    }
+    if (scope === "defaults") {
+      return say(
+        "Neither this project nor the organization has a row, so these are the defaults CUBI ships; saving this tab creates the row for whichever one it writes.",
+        "نه این پروژه ردیفی دارد و نه سازمان، پس این‌ها مقدارهای پیش‌فرض کیوبی‌اند؛ ذخیرهٔ این برگه ردیف همان ردیفی را می‌سازد که برایش ذخیره می‌کنید.",
+      );
+    }
+    return say(
+      "These values come from this project's own Admin Preferences row.",
+      "این مقدارها از ردیف خویشِ پروژهٔ ترجیحات مدیریتی می‌آیند.",
+    );
+  }
+
+  /**
+   * Which row the organization's tab is showing.
+   *
+   * Not `scopeNotice`, whose `application` sentence is written *to a project* - "this project has no row of its
+   * own" - and on the organization's own tab it states the wrong thing about the wrong row. Measured in the
+   * served browser, where the tab the administrator had just written answered with that project sentence
+   * (apps/web/e2e/adm004n-application-wide-prefs-v26.mjs scenario 04). The tiers the reserved route can answer
+   * are the two it does (D:/Temp/adm004n/view_currency_probe.py: `defaults` at revision 0, `application` once
+   * written), and an answer that names neither stays named as unnamed rather than borrowed from the project.
+   */
+  function applicationScopeNotice(scope: AdminPreferencesScope | undefined): string {
+    if (scope === "application") {
+      return say(
+        "These are the organization's application-wide row - ch. 12 printed p. 3: \"a series of application-wide parameters and values that apply to all projects\". A project that has saved its own Admin Preferences row keeps its own numbers; one that has not reads these.",
+        "این‌ها ردیف سراسریِ خودِ سازمان‌اند - ص ۳ فصل ۱۲: «مجموعه‌ای از پارامترها و مقدارهای سراسری که بر همهٔ پروژه‌ها حاکم‌اند». پروژه‌ای که ردیف ترجیحات مدیریتی خویش را ذخیره کرده مقدارهای خودش را نگه می‌دارد؛ پروژه‌ای که نکرده همین‌ها را می‌خواند.",
+      );
+    }
+    if (scope === "defaults") {
+      return say(
+        "The organization has no application-wide row yet, so these are the defaults CUBI ships; saving this tab creates the organization's row.",
+        "سازمان هنوز ردیف سراسری ندارد، پس این‌ها مقدارهای پیش‌فرض کیوبی‌اند؛ ذخیرهٔ این برگه ردیف سراسری سازمان را می‌سازد.",
+      );
+    }
+    return say(
+      "The row came back without naming its tier, so these are the application-wide values exactly as this runtime served them.",
+      "ردیف، سطح خویش را نام نگرفته است، پس این‌ها مقدارهای سراسری دقیقاً همان‌گونه‌اند که این اجرا پاسخ داده است.",
+    );
+  }
+
+  /** The form tail of the application-wide tab: its own Save, its own guard, its own revision. */
+  function applicationFormTail(app: AdminPreferences): string {
+    return `<div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save application-wide defaults", "ذخیرهٔ تنظیمات سراسری"))}</button>` : ""}<span data-admin-application-preferences-meta>${escapeHtml(say("Revision", "نسخه"))} ${app.revision}${app.updatedBy ? ` · ${escapeHtml(app.updatedBy)}` : ""}</span></div>`;
+  }
+
+  /**
+   * The Application-Wide Defaults tab (ch. 12 printed p. 3 of 49, G57530-01 §4 printed p. 1 of 7).
+   *
+   * The same eight General settings as the project's tab, without that tab's password-policy input, pointed
+   * at the reserved row, and written
+   * through `saveApplicationPreferences` - so the tab cannot reach the project's row even by accident.
+   * The printed page's two halves both live here: "all users can view these settings" (the section
+   * renders and its fields are readable without the edit privilege, which the route spends on the write)
+   * and "Application administrators use the Admin Preferences dialog box to establish default settings"
+   * (the Save). The banner says which row answered, because after this write a project with no row of its
+   * own starts showing the organization's numbers, and an administrator has to be able to see that.
+   */
+  function renderApplicationPreferences(): string {
+    const app = state.applicationPreferences;
+    if (!app) {
+      if (state.applicationError) {
+        return `<p class="cp-register-notice" role="alert" data-admin-application-error>${escapeHtml(
+          say(
+            `The organization's application-wide row could not be read (${state.applicationError}). An older runtime does not serve it; the project's own tabs are unaffected.`,
+            `ردیف سراسری سازمان خوانده نشد (${state.applicationError}). اجرای قدیمی آن را ارائه نمی‌دهد؛ برگه‌های خویشِ پروژه دست‌نخورده می‌مانند.`,
+          ),
+        )}</p><div class="cp-calendar-panel-actions"><button type="button" data-admin-action="reload-application-preferences" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Read the application-wide row", "خواندن ردیف سراسری"))}</button></div>`;
+      }
+      return `<div class="cp-calendar-empty" role="status">${escapeHtml(say("Reading the organization's application-wide row…", "در حال خواندن ردیف سراسری سازمان…"))}</div>`;
+    }
+    const draft = applicationDraft ?? inputFrom(app);
+    const disabled = canAdmin ? "" : "disabled";
+    return `<form data-admin-application-preferences-form class="cp-expense-fields">
+      ${generalFieldsHtml(draft, disabled, "app-")}
+      ${applicationFormTail(app)}
+    </form>
+    <p class="cp-register-notice" data-admin-application-scope>${escapeHtml(applicationScopeNotice(app.scope))}</p>
+    <p class="cp-register-notice" data-admin-application-hint>${escapeHtml(
+      say(
+        "What is saved here is the row a project with no row of its own reads. A project that has saved its own tab keeps it: `resolve_preferences` answers own row, else application row, else shipped defaults, by presence rather than by content (src/construction_pm/administration_scope.py), and ch. 12 printed p. 3 keeps the edit behind the named security privilege while leaving the view open to all users.",
+        "چیزی که اینجا ذخیره می‌شود همان ردیفی است که پروژه‌ای بدون ردیف خویش آن را می‌خواند. پروژه‌ای که برگهٔ خودش را ذخیره کرده، همان را نگه می‌دارد: `resolve_preferences` با حضور ردیف تصمیم می‌گیرد، نه با محتوا - اول ردیف خویش، سپس ردیف سراسری، آنگاه پیش‌فرض‌های محمول (src/construction_pm/administration_scope.py) - و ص ۳ فصل ۱۲ دیدن را برای همه آزاد می‌گذارد و ویرایش را پشت همان دسترسی امنیتی نام‌برده نگه می‌دارد.",
+      ),
     )}</p>`;
   }
 
@@ -7169,6 +7463,12 @@ export function mountWorkspaceAdministrationPage(
   }
 
   function render(): void {
+    // The tab the window is on, kept on the window node itself and not only on the body the loaded branch
+    // paints below (:7480). The shell rebuilds this host on every workspace render (workspace-view.ts:5763)
+    // and the fresh mount then reads the administration routes, so for the length of that read the document
+    // holds no `[data-admin-body]` at all - and that is the moment main.ts asks which tab to carry
+    // (renderAppPreservingDrafts, ADM-004n). Reading `host` answers it in every state, loading included.
+    host.dataset.adminTab = state.tab;
     if (state.status === "loading") {
       host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(say("Administration", "مدیریت"))}</strong></div><div class="cp-calendar-empty" role="status">${escapeHtml(say("Reading project administration…", "در حال خواندن مدیریت پروژه…"))}</div>`;
       return;
@@ -7180,6 +7480,8 @@ export function mountWorkspaceAdministrationPage(
     const body =
       state.tab === "preferences"
         ? renderPreferences()
+        : state.tab === "application-preferences"
+          ? renderApplicationPreferences()
         : state.tab === "industry"
           ? renderIndustry()
           : state.tab === "data-limits"
@@ -7247,6 +7549,9 @@ export function mountWorkspaceAdministrationPage(
       state.notice = null;
       state.pendingDelete = null;
       if (tab === "categories" && !state.categories.length) void loadCategories();
+      // The row is read when its tab is asked for, the way Admin Categories is: a runtime
+      // without the application-wide route must not cost every other tab a failed read.
+      if (tab === "application-preferences") void ensureApplicationPreferences();
       if (tab === "exception-sites" && !state.exceptionSites) {
         // The page load already reads the list; this covers a first read that failed, so
         // the tab re-asks rather than showing an empty list the store does not hold.
@@ -8059,6 +8364,8 @@ export function mountWorkspaceAdministrationPage(
         state.notice = null;
         render();
       })();
+    } else if (action === "reload-application-preferences") {
+      void ensureApplicationPreferences();
     } else if (action === "new-dict" && canAdmin) {
       state.dictionaryMode = "create";
       state.editingRevision = null;
@@ -8301,6 +8608,17 @@ export function mountWorkspaceAdministrationPage(
 
   host.addEventListener("input", (event) => {
     const target = event.target as HTMLInputElement;
+    // Both preferences forms carry the same eight General settings, so a keystroke says which row drafts
+    // by its name: the `admin-app-` prefix is rendered only inside
+    // `[data-admin-application-preferences-form]` (`generalFieldsHtml(draft, disabled, "app-")`), and the
+    // switch below runs on the prefix stripped back to the shared `admin-` spelling.
+    const fromAppRow = target.name.startsWith("admin-app-");
+    let draft: AdminPreferencesInput = preferenceDraft;
+    if (fromAppRow) {
+      if (!applicationDraft) return;
+      draft = applicationDraft;
+    }
+    const field = fromAppRow ? target.name.replace(/^admin-app-/, "admin-") : target.name;
     // The three tabs ch. 12 printed pp. 6-7 documents are groups of numeric fields, so one
     // data-driven branch covers all twenty-three of them: the markup names its group and its own
     // key, the draft keeps the digits, and the note under the tab is rewritten in place. A full
@@ -8378,20 +8696,20 @@ export function mountWorkspaceAdministrationPage(
       }
       return;
     }
-    switch (target.name) {
-      case "admin-currency": preferenceDraft.currency = target.value.toUpperCase(); break;
-      case "admin-unit": preferenceDraft.unitOfMeasure = target.value; break;
+    switch (field) {
+      case "admin-currency": draft.currency = target.value.toUpperCase(); break;
+      case "admin-unit": draft.unitOfMeasure = target.value; break;
       case "admin-code-separator":
         // p. 71 types "a new character", so the field carries one at most; the
         // server still refuses a blank or unprintable choice.
-        preferenceDraft.codeSeparator = target.value.slice(0, 1);
+        draft.codeSeparator = target.value.slice(0, 1);
         break;
       case "admin-activity-duration": {
         // p. 5 types a count next to the unit the select holds, so the two
         // controls compose the one stored form ("5d").
         const digits = target.value.replace(/\D/g, "").slice(0, 4);
-        preferenceDraft.defaultActivityDuration = digits
-          ? `${digits}${splitActivityDuration(preferenceDraft.defaultActivityDuration ?? "").unit}`
+        draft.defaultActivityDuration = digits
+          ? `${digits}${splitActivityDuration(draft.defaultActivityDuration ?? "").unit}`
           : "";
         break;
       }
@@ -8399,7 +8717,7 @@ export function mountWorkspaceAdministrationPage(
         // p. 3 types "a comma-separated list of file types", so the field is kept
         // verbatim and the note is rewritten in place; a full render would drop the
         // caret out of the list the administrator is still typing.
-        preferenceDraft.invalidDocumentTypes = target.value;
+        draft.invalidDocumentTypes = target.value;
         const hint = host.querySelector<HTMLElement>("[data-admin-document-types-hint]");
         if (hint) {
           hint.textContent = documentTypesNotice(
@@ -8481,26 +8799,37 @@ export function mountWorkspaceAdministrationPage(
 
   host.addEventListener("change", (event) => {
     const target = event.target as HTMLInputElement | HTMLSelectElement;
-    switch (target.name) {
+    // Both preferences forms carry the same eight General settings, so a change says which row drafts by
+    // its name: the `admin-app-` prefix is rendered only inside
+    // `[data-admin-application-preferences-form]` (`generalFieldsHtml(draft, disabled, "app-")`), and the
+    // switch below runs on the prefix stripped back to the shared `admin-` spelling.
+    const fromAppRow = target.name.startsWith("admin-app-");
+    let draft: AdminPreferencesInput = preferenceDraft;
+    if (fromAppRow) {
+      if (!applicationDraft) return;
+      draft = applicationDraft;
+    }
+    const field = fromAppRow ? target.name.replace(/^admin-app-/, "admin-") : target.name;
+    switch (field) {
       case "admin-date-display":
-        preferenceDraft.dateDisplay = target.value;
+        draft.dateDisplay = target.value;
         break;
       case "admin-week-start":
         // p. 5 step 3 selects the day; "Not set" keeps the product's own week.
-        preferenceDraft.weekStartDay = target.value;
+        draft.weekStartDay = target.value;
         break;
       case "admin-activity-duration-unit": {
         const count = splitActivityDuration(
-          preferenceDraft.defaultActivityDuration ?? "",
+          draft.defaultActivityDuration ?? "",
         ).count;
-        preferenceDraft.defaultActivityDuration = count ? `${count}${target.value}` : "";
+        draft.defaultActivityDuration = count ? `${count}${target.value}` : "";
         break;
       }
       case "admin-decimals":
-        preferenceDraft.decimalPlaces = Number(target.value);
+        draft.decimalPlaces = Number(target.value);
         break;
       case "admin-fiscal-month":
-        preferenceDraft.fiscalYearStartMonth = Number(target.value);
+        draft.fiscalYearStartMonth = Number(target.value);
         break;
       case "admin-dict-code":
         state.draft.dictionaryCode = dictionaryCodeOf(target.value);
@@ -9006,6 +9335,54 @@ export function mountWorkspaceAdministrationPage(
       })();
       return;
     }
+    if (form.matches("[data-admin-application-preferences-form]")) {
+      void (async () => {
+        const stored = state.applicationPreferences;
+        if (!stored || !applicationDraft) return;
+        state.busy = true;
+        render();
+        const result = await saveApplicationPreferences(
+          transport,
+          context,
+          applicationDraft,
+          stored.revision,
+        );
+        state.busy = false;
+        if (!result.ok) {
+          if (result.error.code === "ADMIN_PREFERENCES_REVISION_CONFLICT") {
+            const reloaded = await loadApplicationPreferences(transport, context);
+            if (reloaded.ok) {
+              state.applicationPreferences = reloaded.data;
+              applicationDraft = inputFrom(reloaded.data);
+              state.applicationError = null;
+            }
+          }
+          notice("error", `${say("Application-wide defaults were not saved", "تنظیمات سراسری ذخیره نشد")} (${result.error.code}${refusedFieldLabel(result.error.details)})`);
+          render();
+          return;
+        }
+        state.applicationPreferences = result.data;
+        applicationDraft = inputFrom(result.data);
+        // The organization's row is what a project without a row of its own resolves to, so this Save
+        // makes the project tab's numbers stale whether or not the project has a row. Re-reading it is
+        // the resolver's answer after the write, banner included - the half `resolve_preferences` promises
+        // and a dialog that kept its old copy would contradict.
+        const projectRow = await loadPreferences(transport, context);
+        if (projectRow.ok) {
+          state.preferences = projectRow.data;
+          preferenceDraft = inputFrom(projectRow.data);
+        }
+        // No exception-site revision sync here, unlike the project branch below: that one is right
+        // because the Preferences and Exception Site List tabs write the same row, while this row is
+        // a different one with its own counter, and renumbering the project's guard from it would
+        // make the next site-list save conflict on a revision that never existed.
+        onPreferencesSaved?.(projectRow.ok ? projectRow.data : result.data);
+        notice("ok", say("Application-wide defaults saved.", "تنظیمات سراسری ذخیره شد."));
+        render();
+      })();
+      return;
+    }
+
     if (form.matches("[data-admin-preferences-form]")) {
       void (async () => {
         if (!state.preferences) return;

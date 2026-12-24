@@ -251,6 +251,11 @@ const HARNESS = [
   "external-applications-v26",
   "formula-columns-v26",
 
+  // ADM-004n (line 1): the organization's row of the same dialog. It boots through `witness-boot.mjs`, writes
+  // its report to the harness's own stem, and stamps the verdict, so the CI row is scoreable; it is listed
+  // here so the register line is written from the downloaded artifact rather than typed from the transcript.
+  "adm004n-application-wide-prefs-v26",
+
   // CB-66 (line 5, ENG-KEY-K037): the Replace witness CB-65b left out of the array above. Five dispatched runs died
   // before one lived - `WAIT_TIMEOUT: first load document` twice, then a row searched for inside a closed Edit
   // popup, then a fixed 900 ms sleep the runner lost - and the served runs behind them found the product defect:

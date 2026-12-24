@@ -874,6 +874,11 @@ let pendingDesktopAction: (() => void) | null = null;
 /** The tab keys `mountWorkspaceAdministrationPage` paints, used to carry one across a render. */
 const ADMIN_TAB_KEYS = new Set<string>([
   "preferences",
+  // ADM-004n: the organization's row of the same dialog (ch. 12 printed p. 3 of 49). It rides here for the
+  // same reason as the three tabs below - saving that row re-reads the project's, which runs
+  // `onPreferencesSaved` and rebuilds the window - and a key outside this set would land the administrator
+  // back on Preferences with the confirmation line they just read gone.
+  "application-preferences",
   "industry",
   // The three tabs ch. 12 printed pp. 6-7 documents. They ride here because the preferences write
   // invalidates the cached default-duration read, which rebuilds the window: a key outside this set
@@ -2537,6 +2542,19 @@ function renderAppPreservingDrafts(
   // HS-009: the drafts below survive this render because they are read out of the DOM before it is
   // rebuilt. The open Administration tab is the same kind of state and was only preserved for the write
   // path, so a background read that repaints the shell landed the dialog back on Preferences.
+  //
+  // ADM-004n measured that same shape from the other side of it, on the organization's row: saving the
+  // application-wide tab runs `onPreferencesSaved`, which nulls two caches and queues two independent
+  // background reads (:8248, :8262), and each one repaints the workspace through this function - so a carrier
+  // that hands the tab over once still drops the administrator to Preferences on the second repaint with their
+  // own confirmation line gone with it. Run 18 of apps/web/e2e/adm004n-application-wide-prefs-v26.mjs recorded
+  // the bodies after one Save as ["application-preferences", "preferences"]. This unit first repaired it here
+  // with its own read of the window node's `data-admin-tab`; #2748 then landed the carrier below on main, and
+  // because it re-answers the question on every repaint instead of once, the duplicate read was dropped in
+  // favour of it. Two things still belong to ADM-004n: `ADMIN_TAB_KEYS` (:875) learning
+  // `application-preferences` is what lets this carrier answer for the organization's tab at all, and the
+  // window node's mirror (workspace-administration.ts:7471) stays because a served sampler can read a DOM fact
+  // and cannot read this module's memory - which is how the walk knows the tab survived.
   preserveAdminTabAcrossRender(container);
   renderApp(container, state, persistence, preserveLayoutNotice);
   restoreWorkspaceDrafts(container, drafts);
