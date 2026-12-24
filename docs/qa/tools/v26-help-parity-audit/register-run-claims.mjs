@@ -18,7 +18,8 @@
  *
  * Three modes:
  *   --check   judge the register against a captured run map (default, offline, deterministic)
- *   --fetch   write that map from the Actions API (needs GITHUB_TOKEN or `gh`)
+ *   --fetch   write that map from the Actions API (needs GITHUB_TOKEN or `gh`); `--fetch=<path>` overrides the
+ *             tracked map, which is what a bare `--fetch` refreshes since HS-022
  *   --control plant one falsification per claim and refuse if any claim cannot fail
  *
  * The claims are in `PROBLEMS`. A row that cites no run at all is not a problem: 48 rows were booked before the
@@ -438,12 +439,16 @@ async function main() {
   const rows = readTsv(String(arg("register", REGISTER)));
   const ids = [...new Set(rows.map(rowClaims).flatMap((c) => c.cited))].sort();
   const outFile = arg("fetch");
-  if (outFile) {
+  // A bare `--fetch` handed the parser's boolean back, so the tool wrote a file named `true` in the current directory
+  // and left the pinned map untouched - a refetch that looked like it ran. Measured 2026-12-24 while HS-022 pinned
+  // its leg. `--check` already defaults to the tracked map, so `--fetch` now refreshes that same file.
+  const target = outFile === true ? String(RUN_MAP) : outFile;
+  if (target) {
     const ownerRepo = String(arg("repo", "consttruction-pm/consttruction-pm-platform"));
     process.stderr.write(`fetching ${ids.length} distinct runs from ${ownerRepo}\n`);
     const map = await fetchRuns(ids, ownerRepo);
-    writeFileSync(String(outFile), JSON.stringify({ captured_at: new Date().toISOString(), owner_repo: ownerRepo, runs: map }, null, 2));
-    process.stderr.write(`wrote ${String(outFile)}\n`);
+    writeFileSync(String(target), JSON.stringify({ captured_at: new Date().toISOString(), owner_repo: ownerRepo, runs: map }, null, 2));
+    process.stderr.write(`wrote ${String(target)}\n`);
     return;
   }
   const runFile = String(arg("runs", RUN_MAP));

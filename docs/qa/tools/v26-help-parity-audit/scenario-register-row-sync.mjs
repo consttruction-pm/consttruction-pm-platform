@@ -37,12 +37,13 @@
 //
 // Self-test (never let this instrument be always-green):
 //   CB53_SYNC_CONTROL=1 node scenario-register-row-sync.mjs --artifacts=<dir> --register=<tsv> --head=<sha> --run=<id>
-//     # plants nine falsifications in a scratch copy of the inputs (foreign gitHead, a hidden failed scenario, a
+//     # plants eleven falsifications in a scratch copy of the inputs (foreign gitHead, a hidden failed scenario, a
 //     # truncated row, a zero-scenario artifact, runtime noise in a clean-looking report, a note column that would
 //     # stack a third "Previously:" level, a re-score that would echo its own sentence over the older claim, a red
-//     # scenario whose stack trace would spill its row onto a second physical line, and a scenario id shadowed by
-//     # the runtime object its body returned - HS-020) and requires each to be
-//     # refused. With --only the control
+//     # scenario whose stack trace would spill its row onto a second physical line, a scenario id shadowed by
+//     # the runtime object its body returned - HS-020 - a scenario status shadowed the same way, and a cause column
+//     # already closed mid-sentence that a clean re-score would append a second "(fixed)" to - HS-022) and requires
+//     # each to be refused. With --only the control
 //     # falsifies a named harness's artifact, so the flag cannot be used to dodge it.
 //
 // Exit: 0 = rows written (or proposed, without --apply) and consistent; 1 = a refusal; 2 = unusable input.
@@ -449,10 +450,16 @@ function chainHistory(note, current) {
 // failing to boot. A cause that already says so is left alone - and an already-green vocabulary
 // (`verified-ci-witness`, `verified-isolated`) is never rewritten, because those rows are the sync's own output and
 // re-scoring them has to stay a no-op.
+//
+// "already says so" is tested anywhere in the cell, not as a suffix. Causes are prose and some close the clause
+// mid-sentence: `dialog-open-state-v26` and `workspace-responsive-v26` both read `… (fixed) — env-blocked: …`, so a
+// suffix-only test misses them and the sync appends a dangling second ` (fixed)` - one closed cause becoming a row
+// that looks like it still has an open one. Measured on the landed register those two are the only rows whose
+// ` (fixed` is not a suffix, and in both the tail is explanation rather than a second cause.
 function rootCauseFor(existing, v) {
   const had = String(existing[8] ?? "").trim();
   if (!v.clean || !had) return had || "unknown";
-  if (/^(verified-ci-witness|verified-isolated)$/.test(had) || /\(fixed[^)]*\)$/.test(had)) return had;
+  if (/^(verified-ci-witness|verified-isolated)$/.test(had) || had.includes("(fixed")) return had;
   return `${had} (fixed)`;
 }
 
@@ -516,7 +523,7 @@ for (const name of TARGETS) {
 }
 
 if (CONTROL) {
-  // Nine planted falsifications, each aimed at one claim above. A sync that accepts any of them would happily
+  // Eleven planted falsifications, each aimed at one claim above. A sync that accepts any of them would happily
   // publish a VERIFIED row for a run that never happened on this head.
   const scratch = path.join(tmpdir(), "cubi-sync-control-" + process.pid);
   rmSync(scratch, { recursive: true, force: true });
@@ -587,6 +594,14 @@ if (CONTROL) {
   const twice = buildRow(once, SYNC_TARGET, v0, HEAD, RUN);
   const noEcho = once.join("\t") === twice.join("\t") && twice[9].includes("earlier claim on a head nobody can reach");
   control("rescoring_echo", noEcho, " (a re-score that echoes itself and drops the older claim escapes)");
+  // HS-022's falsification is aimed at the cause column. A `root_cause` that closes its clause mid-sentence
+  // (`… (fixed) — env-blocked: …`) already says the defect does not reproduce, but a suffix-only test reads it as an
+  // open cause and appends a second ` (fixed)` - so a clean re-score publishes a row whose stated cause looks like it
+  // still has an unfixed half. Two landed rows carry that shape (`dialog-open-state-v26`, `workspace-responsive-v26`);
+  // a re-score must leave the cell byte-identical.
+  const midFixed = "test-side:runtime-start (fixed) — env-blocked: the preview served a stale bundle";
+  const causeRow = buildRow([SYNC_TARGET, "PARTIAL", "0", "1", "0+1-1", "old", "1/1", "1/1", midFixed, "earlier claim", ""], SYNC_TARGET, v0, HEAD, RUN);
+  control("dangling_fixed_suffix", causeRow[8] === midFixed, " tail=" + JSON.stringify(causeRow[8].slice(-12)));
   rmSync(scratch, { recursive: true, force: true });
   // The last falsification is aimed at the row, not the report: a red scenario whose error is a stack trace has
   // to come out as ONE physical line. HS-012 learned this by breaking the register, and the census guard that
@@ -603,12 +618,12 @@ if (CONTROL) {
   const stackCells = stackRow.join("\t");
   const oneLineRow = stackCells.split("\n").length === 1 && stackRow[10].includes(" | at assert");
   control("multiline_cell", oneLineRow, " lines=" + stackCells.split("\n").length);
-  // The sentence and the exit now read the same variable, and `planted >= 10` is the floor HS-012's drift needed:
+  // The sentence and the exit now read the same variable, and `planted >= 11` is the floor HS-012's drift needed:
   // a control that lost a falsification fails with its real tally instead of passing on seven of seven. The floor
-  // tracks the shipped count, so HS-020's ninth and HS-022's tenth falsification each raised it - a floor left at
+  // tracks the shipped count, so HS-020's ninth, HS-022's tenth and HS-022's eleventh each raised it - a floor left at
   // nine would wave through a control that quietly lost HS-020's shadowed id.
-  const complete = planted >= 10 && caught === planted;
-  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 10 planted)");
+  const complete = planted >= 11 && caught === planted;
+  console.log(complete ? "CONTROL PASS: all " + planted + " planted falsifications were refused" : "CONTROL FAIL escaped=" + (planted - caught) + " of " + planted + " (needs >= 11 planted)");
   process.exit(complete ? 0 : 1);
 }
 
