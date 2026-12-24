@@ -122,11 +122,12 @@ node docs/qa/tools/v26-help-parity-audit/register-run-claims.mjs --check
   23 phrase-only against a baseline of 23, 0 unresolvable, 0 ambiguous
 CI=true py -3.11 -X utf8 -m pytest tests/test_activity_network_booking.py \
     tests/test_register_evidence_citations.py tests/test_register_run_claim_gate.py -q
-  18 passed in 230.36s
-CI=true py -3 -X utf8 -m pytest tests/test_activity_network_booking.py tests/test_activity_relationships_booking.py \
+  18 passed in 230.36s        <- re-taken on 225920d04: 18 passed in 128.69s
+CI=true py -3.13 -X utf8 -m pytest tests/test_activity_network_booking.py tests/test_activity_relationships_booking.py \
     tests/test_register_evidence_citations.py tests/test_register_run_claim_gate.py \
     tests/test_e2e_harness_register_census.py tests/test_matrix_row_shape.py -q
-  67 passed in 544.07s
+  67 passed in 544.07s        <- the content-carry tree, before the ancestry was fixed
+  67 passed in 313.21s        <- re-taken on 225920d04, which is the head this pull request lands
 ```
 
 That last line is the merged tree (`origin/main` = HS-020's landing, HS-019's matrix derivation and #2811 folded in).
