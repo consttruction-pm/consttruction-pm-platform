@@ -1248,6 +1248,25 @@ character-identical to the one booked for the sixth merge: `register=137 rows`, 
 `zero-scenario=2`, keyboard 136, context 193, search 52 and toolbar 139 - line 3's move touched none of them, and no
 path outside this unit's own thirty-one entered or left the branch.
 
+Main moved an eighth time before the squash, and this one could not be measured as inert at all: line 3's HS-014c
+(`#2790`, `376c31abf`) re-sources the `external-applications-v26` row inside
+`docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` - the register itself, which is both a path this branch edits
+and an input three of this unit's gates read. The branch took it as `f3c83f823` (parents `8c48549ff` and
+`376c31abf`). The union is again the byte-for-byte kind: on the merged blob line 3's row equals main's and this
+unit's `edit-replace-v26` row equals the pre-merge branch's, my own patch on that file is `patch-id --stable`
+`60c962714c6ee838698c9e0fc106758a4cd4544c` before and after the merge, no row entered or left it, and the blob stays
+LF-normalised (`bare CR 0`) with the worktree at `crlf=139, bare_lf=0`. Line 3 rewrote line 42 of that file and
+this unit's row is line 139, so the shared instrument is met at opposite ends rather than on the same lines.
+
+Two things come back better than they were. `git merge-base origin/main f3c83f823` is `376c31abf` itself, so main
+is an ancestor once more and `git merge-tree --write-tree 376c31abf f3c83f823` predicts `cbc69dd904c1`, which
+equals the head tree: the landing proof returns to the strong shape (blob identity by construction) instead of
+the per-path fallback the eighth move would have forced. And the census block is re-quoted from a fresh run on
+this tree, character-identical to the seventh merge's: `census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=137 rows, line-5 verified=26 partial=1 zero-scenario=2` - line 3's rewrite is one row
+of a toolbar family this unit's walk does not read, and no path outside the thirty-one entered or left the
+branch. The battery re-ran on it with `19` gates as wanted, the three ledger files at `63 passed`, the gate
+contracts at `21 passed`, and HS-015's host-path gate at `6 passed`.
+
 Three documents that asserted the old state were recounted from the ledger, not edited by hand.
 `CUBI_V26_BLOCKED_AND_DIVERGENCE_INVENTORY_2026-12-09.md` carried CB-65b's recount of 96/11/29, which was right on
 the tree it was written on and stale on this one: its header now states the measured 97/10/29 and keeps 96/11 as the
@@ -1275,14 +1294,14 @@ the row records as a field-scope divergence rather than parity. The walk pins En
 for 08, so the other six locales stay on WS-009's row. And the local served runs that found defects 3, 4 and 5 are
 rehearsals: their artifacts are not committed and none of them scores a row.
 
-Measured on this head (`2ba29f381`), after all seven merges and re-run rather than carried: `node --check` clean on the five
+Measured on this head (`f3c83f823`), after all eight merges and re-run rather than carried: `node --check` clean on the five
 tools and the three harness files; `line5-closure-census.mjs` GREEN with `LINE5_CENSUS_CONTROL=1` refusing all 6
 planted falsifications; `build-key-matrix.mjs --check` GREEN at `written=0 compared=3 eol_only=1`;
 `key-matrix-drift-provenance.mjs --verify` GREEN on 82 carried cells across 11 commits;
 `scenario-register-row-sync.mjs` dry GREEN against the committed row with `CB53_SYNC_CONTROL=1` refusing all 8
 planted falsifications; `node harness-selectors.test.mjs`, `node witness-boot.test.mjs` and
 `node witness-control.test.mjs` all exit 0; `py -3 -m pytest -q tests/test_e2e_harness_register_census.py
-tests/test_witness_ci_boot_contract.py tests/test_key_matrix_check.py` = 59 passed and
+tests/test_witness_ci_boot_contract.py tests/test_key_matrix_check.py` = 63 passed and
 `tests/test_witness_report_gate_contract.py tests/test_witness_plan_refusal_contract.py` = 21 passed. File hygiene
 was re-measured after the writes and it is not uniform, so it is recorded rather than smoothed: the register TSV is
 CRLF with zero bare LF, `key-matrix-overrides.tsv` is LF, the generated keyboard `.tsv` and `.md` are LF-only because
