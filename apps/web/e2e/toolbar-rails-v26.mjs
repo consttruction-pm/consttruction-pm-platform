@@ -707,19 +707,29 @@ async function main() {
 
     // Add a button back to a family whose buttons were all removed.
     await openFamilyMenu(page, "print");
-    const printCommands = await page.evaluate(`[...document.querySelectorAll('.cp-tool-menu [data-tool-command]')].map((item) => item.dataset.toolCommand)`);
-    for (const command of printCommands) {
-      await page.evaluate(`document.querySelector('.cp-tool-menu [data-tool-command="${command}"]')?.click()`);
+    const printRows = await page.evaluate(`(() => [...document.querySelectorAll('.cp-tool-menu [data-tool-command]')]
+      .map((item) => ({ command: item.dataset.toolCommand, checked: item.getAttribute("aria-checked") === "true" })))()`);
+    const printCommands = printRows.map((row) => row.command);
+    assert(printCommands.length >= 2, "the print toolbar must offer its registered commands");
+    // CB-62c: two of this family's icons start off the rail because Help's per-button column says so, so emptying it
+    // means clicking the rows that are ON. A blanket sweep of every listed row would add the hidden ones back and the
+    // family would never be empty - which is the difference between this step proving the product and proving itself.
+    for (const row of printRows.filter((entry) => entry.checked)) {
+      await page.evaluate(`document.querySelector('.cp-tool-menu [data-tool-command="${row.command}"]')?.click()`);
       await sleep(180);
     }
     assert(await page.evaluate(`Boolean(document.querySelector('[data-tool-family="print"] [data-tool-family-empty]'))`), "an emptied family must stay visible and explain it is empty");
-    await page.evaluate(`document.querySelector('.cp-tool-menu [data-tool-command="${printCommands[0]}"]').click()`);
+    const toAdd = printRows.find((row) => !row.checked) ?? printRows[0];
+    await page.evaluate(`document.querySelector('.cp-tool-menu [data-tool-command="${toAdd.command}"]').click()`);
     await sleep(300);
-    assert(await buttonVisible(page, "print", printCommands[0]), "a button cannot be added back to an empty family");
+    assert(await buttonVisible(page, "print", toAdd.command), "a button cannot be added back to an empty family");
     await capture(page, "empty-family-restored-1366x768-en");
     await clickMenuItem(page, "reset-family", { toolFamily: "print" });
     await closeMenus(page);
-    record("an empty toolbar stays restorable and its first button can be added from the same menu", { family: "print" });
+    record("an empty toolbar stays restorable and its first button can be added from the same menu", {
+      family: "print", listed: printCommands, offWhenOpened: printRows.filter((row) => !row.checked).map((row) => row.command),
+      addedBack: toAdd.command,
+    });
 
     // -------------------------------------------------- right-click surfaces
     await rightClick(page, '[data-tool-rail="right"] .cp-tool-family[data-tool-family="layout"] .cp-tool-family-head');
