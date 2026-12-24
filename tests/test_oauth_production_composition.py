@@ -229,6 +229,15 @@ def test_dynamic_registration_stays_closed_unless_the_environment_opens_it(tmp_p
     assert body["error"] == "invalid_client"
     assert "administrator" in body["error_description"]
 
+    # The closed deployment must not advertise the route it refuses. One environment
+    # variable answers both the document and the transport, so a connector cannot be
+    # sent by discovery into a registration call that is guaranteed to fail.
+    closed_status, _, _, closed_meta = _request(
+        app, "GET", "/.well-known/oauth-authorization-server"
+    )
+    assert closed_status == 200, closed_meta
+    assert "registration_endpoint" not in closed_meta, closed_meta
+
     opened, _service2, _grants2 = _app(
         sqlite3.connect(tmp_path / "oauth-reg-open.sqlite3"),
         with_oauth=True,
@@ -242,3 +251,9 @@ def test_dynamic_registration_stays_closed_unless_the_environment_opens_it(tmp_p
     )
     assert status == 201, body
     assert body["token_endpoint_auth_method"] == "none"
+
+    open_status, _, _, open_meta = _request(
+        opened, "GET", "/.well-known/oauth-authorization-server"
+    )
+    assert open_status == 200, open_meta
+    assert open_meta["registration_endpoint"] == ORIGIN + "/api/oauth/register"

@@ -2993,3 +2993,66 @@ machine file carrying them.
   `registration_endpoint` only while dynamic registration is actually on - is **≈ 0.1 d**, and the packaging
   witness (the 63 ids through the hosted row) is **≈ 0.1 d**. The restart window from the record above is now
   **0 d**: measured away rather than spent. **Line total: ≈ 0.35 working days.**
+
+## Delivery record — the authorization server stops advertising a route it refuses, and the host's registration body is read on loopback (2026-12-24)
+
+- Owner authority, stated the same day: run the metadata honesty unit and the loopback capture together, keep
+  dynamic registration **off** on the public host (no environment change there), spend exactly one `authorize`
+  click on the existing hosted row and read only its failure stage, and **do not build the admin registration
+  route** until the redirect path and the static-client behaviour were known. Both halves are now known, so the
+  route is still unbuilt and the decision about it is reported below rather than taken here.
+- Root cause of the advertised lie: `OAuthAuthorizationService.metadata()` documented that it "advertises only
+  what this server accepts" and named `registration_endpoint` unconditionally (`oauth_authorization.py:416`
+  before this unit; the member was a plain key in the dict). The surface that serves the document is the same
+  object that refuses the `POST` it points at (`oauth_routes.py:352`, driven by `CUBI_OAUTH_DYNAMIC_REGISTRATION`
+  at `production_composition.py:2290`), so a connector that trusted RFC 8414 spent a registration round trip that
+  was always going to end in 403 - which is exactly how the hosted attempt in the record above died.
+- The fix keeps one owner: `metadata()` now takes `allow_dynamic_registration` (`oauth_authorization.py:416`) and
+  adds the member only while it is on (`:442`), and `_metadata` passes the field the composition already fed the
+  refusal (`oauth_routes.py:162`). The environment read did not move, `register_client` did not change, and an
+  operator-registered connector still authorizes against the same endpoints either way - the switch decides what
+  is *promised*, not what is *possible*.
+- Legs, both states: `tests/test_oauth_routes.py:306` (closed document names no registration endpoint while the
+  blind `POST` is still refused) and `:327` (open document advertises it and the advertised call returns 201),
+  `tests/test_oauth_authorization.py:886` (the switch moves that one member and no other),
+  `tests/test_oauth_production_composition.py:218` (the environment variable alone decides document and
+  transport), plus the two hosted chains that had pinned the old promise rewritten to pin its absence -
+  `tests/test_oauth_production_web.py:320` and `tests/test_mcp_http_production_composition.py:677`. **151 passed**
+  across the five OAuth suites, **80 passed** across the four adjacent connector suites.
+- The host half of unit 2, settled by the one authorized click: a Qoder row *can* carry an operator-registered
+  client. The hosted row's configuration was updated with an `oauth: {clientId: …}` member, the host persisted
+  that unknown key verbatim (`MCP config reconciled` in its own log names it), and the attempt that followed
+  logged `authorization_requested` → `sdk_authorization_response` → `browser_open_requested`
+  (`callbackPort: 52425`) → `browser_open_accepted` with **no `client_registration` stage**, against the same
+  row's earlier attempt that stopped at `client_registration` / `MCP_OAUTH_CLIENT_REGISTRATION_REJECTED` 403.
+- The backend half, read off the tree rather than assumed: there is **no first-party operator registration path**
+  on the served host today. `POST /api/oauth/register` is the only caller that creates a client over HTTP and it
+  is switched off; the service primitive accepts a fixed id (`oauth_authorization.py:467`, defaulting only when
+  none is passed at `:482`) but no shipped route or admin surface hands it one. Persistence is the
+  `oauth_clients` table behind `PostgresOAuthStore`, so a hand-registered client survives instance churn, and the
+  redirect matcher already forgives a changing loopback port (`:240`, `:630`).
+- What the loopback capture added, because a closed switch hides all of it: the real families served on
+  `127.0.0.1` with registration open showed Qoder registering a **public** client (`token_endpoint_auth_method:
+  none`, so no secret to store) whose redirect URI is **`http://127.0.0.1:52425/oauth/callback`** - the path an
+  operator cannot guess from a 403 - with `grant_types` code+refresh, `response_types` `["code"]`, and a `scope`
+  line that is our own `scopes_supported` echoed back. Three samples across two rows and two attempts all landed
+  on port **52425**, and a second attempt on the same row registered under a *different* client id, so the host
+  does not cache a dynamically registered client: with the switch off, the only way in is a client id the row
+  carries. The `authorize` request also carries `resource=<the mcp endpoint>` beside PKCE `S256`, which is the
+  audience the transport validates.
+- Cleanup measured, not assumed: both attempts cancelled, `clear_authorization` answered `cleared: false` (no
+  token, no client secret, no stored credential ever existed - the flow stopped at a sign-in redirect), the
+  temporary row was deleted, and the capture process was stopped. The harness lives outside the repository, so
+  the plugin still ships no credential and no probe code.
+- Citation hygiene for this branch: the two source edits shift every later line in their files (+13 in
+  `oauth_authorization.py`, +9 in `oauth_routes.py`), so the older documents that cite them were re-pinned by
+  reading the branch tree, not by arithmetic, and this record's own coordinates were read off it after the
+  change. See the sweep numbers in the commit note.
+- What remains as a *decision*, not as research: the static client is now fully specified (public, one redirect
+  URI, fixed-port-stable path, four scopes, no secret), so the only open question is who creates its row. Option
+  (ج) - an admin-gated registration route - is the shape that keeps the CUBI API layer in the path; the
+  alternative is an operator insert into `oauth_clients`, which the safety rules in this repository forbid
+  bypassing the API for. Estimated **≈ 0.15 d** for whichever route the owner picks, plus **≈ 0.1 d** for the
+  packaging witness (the 63 ids listed through a hosted row), which the static client unblocks. Unit 2 and unit 3
+  together spent **≈ 0.3 working days**. **Line total after this record: ≈ 0.25 working days.**
+

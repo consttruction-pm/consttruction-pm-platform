@@ -879,6 +879,17 @@ class TestClientRegistrationAndMetadata:
         assert metadata["grant_types_supported"] == ["authorization_code", "refresh_token"]
         assert metadata["response_types_supported"] == ["code"]
         assert metadata["scopes_supported"] == list(OAUTH_SCOPES)
+        # Fail-closed in both directions of the switch: with no policy passed, the
+        # document may not promise an endpoint the deployment has not opened.
+        assert "registration_endpoint" not in metadata
+
+    def test_the_metadata_names_registration_only_when_the_switch_is_open(self, world):
+        open_doc = world["oauth"].metadata(allow_dynamic_registration=True)
+        assert open_doc["registration_endpoint"] == "https://cubi.test/api/oauth/register"
+        # Everything a static connector needs is unaffected by the switch: an
+        # operator-registered client authorizes against the same endpoints either way.
+        closed = world["oauth"].metadata()
+        assert {k: v for k, v in open_doc.items() if k != "registration_endpoint"} == closed
 
 
 class TestNoPlaintextCredential:
