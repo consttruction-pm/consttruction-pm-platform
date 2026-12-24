@@ -1195,15 +1195,57 @@ async function main() {
     record("an icon Help hides per button returns through its toolbar's Add or Remove checklist", {
       command: "enterprise.security", toolbar: "administrator", route: securityRoute, help: { page: 46, line: 4116 },
     });
-    await scrollToElement(page, '[data-tool-family="administrator"] [data-tool-command-id="enterprise.security"]');
-    await page.realClick('[data-tool-family="administrator"] [data-tool-command-id="enterprise.security"]');
+    // CB-62c: this icon reached the rail through its toolbar's checklist, so the rail was re-rendered one step
+    // before the walk clicks it. Click it the way the checklist is clicked - the icon itself scrolled, and a click
+    // refused while something else is the element at its centre - and read the tab with the window's own states
+    // recorded, because the Administration strip is absent while its reads are in flight (workspace-administration.ts
+    // :7465) and a blind timeout cannot tell a slow preview from a command that landed on the wrong tab.
+    const securityButton = '[data-tool-family="administrator"] [data-tool-command-id="enterprise.security"]';
+    const beforeClick = await page.evaluate(`(() => {
+      const element = document.querySelector(${JSON.stringify(securityButton)});
+      if (!element) return { found: false };
+      element.scrollIntoView({ block: "center", inline: "nearest" });
+      const rect = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return {
+        found: true, ariaDisabled: element.getAttribute("aria-disabled"), target: element.dataset.toolTarget ?? null,
+        rect: [Math.round(rect.left), Math.round(rect.top), Math.round(rect.width), Math.round(rect.height)],
+        hit: hit ? hit.tagName.toLowerCase() + "[" + (hit.dataset.toolCommandId ?? hit.dataset.toolFamily ?? hit.className?.toString().slice(0, 28) ?? "") + "]" : null,
+        isSelf: Boolean(hit) && (hit === element || element.contains(hit)),
+        activeMenu: document.querySelector(".cp-p6-workspace")?.dataset.activeMenu ?? null,
+      };
+    })()`);
+    await sleep(250);
+    assert(beforeClick.found, "the revealed Security Profiles icon is not on the document to click");
+    assert(beforeClick.isSelf, `the Security Profiles icon is not the element at its own centre on ${describe()} :: ${JSON.stringify(beforeClick)}`);
+    assert(beforeClick.activeMenu !== "administration", "the Administration window was already active before the click, so this step would prove nothing");
+    await page.realClick(securityButton);
     await page.waitFor(`document.querySelector(".cp-p6-workspace")?.dataset.activeMenu === "administration"`, "Security Profiles opens Administration", 12000);
-    const matrixSurface = await page.waitFor(`(() => {
-      const tab = document.querySelector('[data-admin-tab="matrix"]');
-      return tab?.getAttribute("aria-selected") === "true" ? { selected: true, table: Boolean(document.querySelector("[data-admin-matrix]")) } : null;
-    })()`, "the Permission Matrix tab is selected", 10000);
-    assert(matrixSurface?.selected === true, "Security Profiles did not land on the Permission Matrix tab");
-    assert(matrixSurface?.table === true, "the Permission Matrix tab shows no generated matrix table");
+    const adminTrace = [];
+    let matrixSurface = null;
+    const matrixStarted = Date.now();
+    for (let poll = 0; poll < 96 && !matrixSurface; poll += 1) {
+      const seen = await page.evaluate(`(() => {
+        const host = document.querySelector("[data-administration-page]");
+        return {
+          tabs: [...document.querySelectorAll("[data-admin-tab]")].map((tab) => tab.dataset.adminTab + ":" + tab.getAttribute("aria-selected")),
+          mirror: host?.dataset.adminTab ?? null,
+          reading: Boolean(host?.querySelector(".cp-calendar-empty[role=status]")),
+          alarm: host?.querySelector(".cp-calendar-empty[role=alert]")?.textContent?.trim() ?? null,
+        };
+      })()`);
+      if (!adminTrace.length || JSON.stringify(adminTrace[adminTrace.length - 1]) !== JSON.stringify(seen)) adminTrace.push(seen);
+      if (seen.tabs.some((tab) => tab === "matrix:true")) {
+        matrixSurface = {
+          selected: true, table: await page.evaluate(`Boolean(document.querySelector("[data-admin-matrix]"))`),
+          ms: Date.now() - matrixStarted, states: adminTrace.length,
+        };
+      } else {
+        await sleep(250);
+      }
+    }
+    assert(matrixSurface?.selected === true, `Security Profiles did not land on the Permission Matrix tab; the window showed ${JSON.stringify(adminTrace)}`);
+    assert(matrixSurface?.table === true, `the Permission Matrix tab shows no generated matrix table on ${JSON.stringify(adminTrace)}`);
     await capture(page, "rails-security-matrix");
     record("the Security Profiles rail command opens the permission matrix it documents", matrixSurface);
 
