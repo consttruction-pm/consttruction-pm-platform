@@ -630,12 +630,13 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     deployment's own answer to `POST /api/oauth/register` is
     `403 {"error":"invalid_client","error_description":"Dynamic registration is disabled; register the
     connector as an administrator"}` with and without an `Origin` header - so it is §12's deliberate switch
-    (`oauth_routes.py:343`, fed by `CUBI_OAUTH_DYNAMIC_REGISTRATION` at `production_composition.py:2290`) and
+    (`oauth_routes.py:352`, fed by `CUBI_OAUTH_DYNAMIC_REGISTRATION` at `production_composition.py:2290`) and
     not the browser gate. The decision on 2026-12-24 is to keep registration closed on a public host.
 
     Still unclaimed: the 63 ids listed through a hosted row, and therefore every `WIRED_*` row in the registry.
-    What stands between the two is an operator-registered client that the host can carry, plus the metadata
-    honesty unit that stops advertising `registration_endpoint` while the switch is off.
+    What stands between the two is an operator-registered client that the host can carry. The metadata honesty
+    unit that used to be on that list - the one that stops advertising `registration_endpoint` while the switch
+    is off - landed on 2026-12-24 and is item 14; the operator-registered client is the remaining half.
 
 13. **The 30-second wall was the wire, not the clock.** The connector has been answering fast for two
     days; what it answered with was the problem. `MCPServer._write_message` emitted
@@ -656,3 +657,67 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
     drives the connector as a child process was already framing-agnostic, so it went on answering without a
     change. What this repairs on the host: `cubi-gateway-live` and the plugin's `cubi-gateway` row, both of
     which were measured answering `initialize` in **0.43-0.59 s** in the same window they were reported dead.
+
+14. **The discovery document stopped promising a route it refuses, and a loopback authorization server read
+    Qoder's own registration body.** `OAuthAuthorizationService.metadata()` carried the sentence "advertises only
+    what this server accepts" while naming `registration_endpoint` unconditionally, and
+    `OAuthHttpRoutes._register` answered every `POST` to that endpoint with **403** unless the deployment opened
+    it. So the hosted preview sent connectors on the exact round trip item 12 recorded: discovery says register,
+    registration says no. The document is now built from the same field that answers the `POST` -
+    `oauth_authorization.py:416` takes `allow_dynamic_registration` and adds the member only when it is on
+    (`:442`), and `oauth_routes.py:162` passes `self._allow_dynamic_registration`, the value the composition fed
+    from `CUBI_OAUTH_DYNAMIC_REGISTRATION` (`production_composition.py:2290`) that also gates the refusal
+    (`oauth_routes.py:352`). One owner, so the two answers cannot drift: when the member is missing the route is
+    still mounted and still says *register the connector as an administrator*, rather than 404-ing like a
+    missing feature.
+
+    Legs, both states: `tests/test_oauth_routes.py:306` (closed document names no registration endpoint, and the
+    blind `POST` is still refused) and `:327` (open document advertises it and the advertised call returns
+    **201**), `tests/test_oauth_authorization.py:886` (the switch moves that one member and nothing else in the
+    document), `tests/test_oauth_production_composition.py:218` (the environment variable alone decides both the
+    document and the transport), and the two hosted chains that used to pin the old promise -
+    `tests/test_oauth_production_web.py:320`, `tests/test_mcp_http_production_composition.py:677` - now pin its
+    absence. **151 passed** across the five OAuth suites and **80 passed** across the four adjacent connector
+    suites.
+
+    *The loopback half is what made the static-client path legible.* With registration closed on a public host the
+    403 body proves only the switch, and it hides the one datum an operator-registered client needs: the redirect
+    URI Qoder would have registered. So the same first-party families were served on `http://127.0.0.1` with
+    `allow_dynamic_registration=True` over a throwaway SQLite identity store holding no accounts, behind a stub
+    gateway the transport never reaches (an unauthenticated `POST /api/mcp` is refused before the gateway is
+    consulted), and a temporary row pointed at it. Qoder then walked the whole chain on its own -
+    `POST /api/mcp` → **401** with the `resource_metadata` pointer → `GET /.well-known/oauth-protected-resource/api/mcp`
+    (the per-endpoint name, not just the bare one) → `GET /.well-known/oauth-authorization-server` →
+    `POST /api/oauth/register` → **201** → `GET /api/oauth/authorize` - and the registration body read:
+
+    ```json
+    {"client_name": "Qoder CLI (cubi-loopback-as-capture)",
+     "redirect_uris": ["http://127.0.0.1:52425/oauth/callback"],
+     "grant_types": ["authorization_code", "refresh_token"],
+     "response_types": ["code"],
+     "token_endpoint_auth_method": "none",
+     "scope": "cubi.identity cubi.tools.discover cubi.tools.invoke cubi.project.select"}
+    ```
+
+    Four things follow from those six members. The callback **path is `/oauth/callback`** and the client is
+    public, so an operator-registered connector needs no secret - only that one URI, and §9's RFC 8252 matching
+    (`allows_dynamic_port`) already forgives the port. The **port was 52425 in all three samples** taken across
+    two rows and two attempts, so it is a stable host choice rather than a per-attempt random one. The `scope`
+    line is our own `scopes_supported` echoed back, which means what CUBI advertises is what CUBI will be asked
+    to grant. And the `authorize` request carries `resource=http://127.0.0.1:…/api/mcp` (RFC 8707) beside PKCE
+    `S256` and `state`, so the audience the transport expects is already on the wire.
+
+    *Two host behaviours this pinned down.* A second `authorize` on the same row registered again under a
+    **different** `client_id` (`cubi-client-4ce8c625…` then `cubi-client-28f5c023…`): the host does not cache a
+    dynamically registered client across attempts, which is precisely why a closed switch has to be answered by
+    a client id the row carries rather than by one the host obtained once. And carrying it works - the same
+    attempt on the hosted row with `oauth.clientId` in its configuration logged
+    `authorization_requested` → `sdk_authorization_response` → `browser_open_requested`
+    (`callbackPort: 52425`) → `browser_open_accepted` with **no `client_registration` stage at all**, where the
+    identical attempt an hour earlier had died at `client_registration` / 403.
+
+    *Nothing was left behind.* Both attempts were cancelled, `clear_authorization` returned `cleared: false` -
+    no token, no client secret and no stored credential ever existed for either row, which matches the flow
+    having stopped at a sign-in redirect - the temporary row was deleted, and the loopback server process was
+    stopped. The capture harness lives outside the repository, so no probe code is shipped and the plugin still
+    carries no credential of any kind.

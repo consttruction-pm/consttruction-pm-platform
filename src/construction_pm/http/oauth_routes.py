@@ -152,7 +152,16 @@ class OAuthHttpRoutes:
     def _metadata(self, method: str) -> tuple[int, dict[str, str], bytes]:
         if method != "GET":
             return _method_not_allowed("GET")
-        return _json(200, self._service.metadata())
+        # One field answers both the document and the POST: the same
+        # ``self._allow_dynamic_registration`` that makes ``_register`` refuse is what
+        # decides whether the document names the endpoint at all. Kept as one owner so
+        # the discovery answer and the transport answer cannot drift apart.
+        return _json(
+            200,
+            self._service.metadata(
+                allow_dynamic_registration=self._allow_dynamic_registration
+            ),
+        )
 
     # -- authorization ------------------------------------------------------
     def _authorization(

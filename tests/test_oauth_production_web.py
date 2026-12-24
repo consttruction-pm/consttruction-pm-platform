@@ -315,7 +315,21 @@ def test_metadata_is_served_at_the_issuer_root(world) -> None:
     assert body["token_endpoint"] == ORIGIN + TOKEN_ENDPOINT
     assert body["revocation_endpoint"] == ORIGIN + REVOCATION_ENDPOINT
     assert body["introspection_endpoint"] == ORIGIN + INTROSPECTION_ENDPOINT
-    assert body["registration_endpoint"] == ORIGIN + REGISTRATION_ENDPOINT
+    # The served document follows the mounted policy. This deployment registers no
+    # connector dynamically, so it must not advertise the route it refuses with 403.
+    assert "registration_endpoint" not in body, body
+    # Omitting the member is not the same as removing the route: a caller that ignores
+    # discovery still reaches a deliberate refusal that says what to do about it, rather
+    # than a 404 that reads as a broken deployment.
+    refused, _, _, refused_body = _call(
+        world["app"],
+        "POST",
+        REGISTRATION_ENDPOINT,
+        form={"client_name": "Anyone", "redirect_uris": "http://127.0.0.1:9/cb"},
+        origin=None,
+    )
+    assert refused == 403, refused_body
+    assert refused_body["error"] == "invalid_client"
     # Only the method PKCE was written with.
     assert body["code_challenge_methods_supported"] == ["S256"]
     # Both the family and the WSGI adapter insist on no-store; the value arriving
