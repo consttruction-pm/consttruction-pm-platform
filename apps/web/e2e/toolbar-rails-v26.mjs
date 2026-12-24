@@ -295,8 +295,9 @@ async function closeMenus(page) {
  * read before the click and quoted if the click does not land.
  */
 async function addRemoveProbe(page, scope, fam) {
+  const target = `${scope} [data-tool-add-remove]`;
   return page.evaluate(`(() => {
-    const element = document.querySelector(${JSON.stringify(`${scope} [data-tool-add-remove]`)});
+    const element = document.querySelector(${JSON.stringify(target)});
     if (!element) return { matches: 0, families: document.querySelectorAll(${JSON.stringify(scope)}).length };
     const rect = element.getBoundingClientRect();
     const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
@@ -318,6 +319,7 @@ async function addRemoveProbe(page, scope, fam) {
       rail: element.closest("[data-tool-family]")?.dataset.toolFamilyRail ?? null,
       rect: [Math.round(rect.left), Math.round(rect.top), Math.round(rect.width), Math.round(rect.height)],
       viewport: [window.innerWidth, window.innerHeight],
+      isSelf: Boolean(hit) && (hit === element || element.contains(hit)),
       hit: hit ? [hit.tagName.toLowerCase(), String(hit.className).slice(0, 38),
                   hit.closest("[data-tool-family]")?.dataset.toolFamily ?? null].join("/") : null,
       expanded: element.getAttribute("aria-expanded"),
@@ -335,10 +337,16 @@ async function addRemoveProbe(page, scope, fam) {
 async function openFamilyMenu(page, familyId, rail = "right") {
   const scope = `[data-tool-rail="${rail}"] [data-tool-family="${familyId}"]`;
   const menu = `Boolean(document.querySelector('.cp-tool-menu[data-tool-menu="add-remove"]'))`;
+  const button = `${scope} [data-tool-add-remove]`;
   await closeMenus(page);
-  await scrollToElement(page, scope);
+  await scrollToElement(page, button);
   const probe = await addRemoveProbe(page, scope, familyId);
-  await page.realClick(`${scope} [data-tool-add-remove]`);
+  // Clicking a point the button does not own lands on whatever is under it - in run 51508944708 that was a status-bar
+  // button, which re-rendered the workspace and made the family disappear. Refuse before the click, not after.
+  if (!probe.isSelf) {
+    throw new Error(`Add or Remove button for ${rail}/${familyId} is not the element at its own centre :: ${JSON.stringify(probe)}`);
+  }
+  await page.realClick(button);
   let byPointer = false;
   for (let attempt = 0; attempt < 12 && !byPointer; attempt += 1) {
     await sleep(100);
