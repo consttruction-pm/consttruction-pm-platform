@@ -1231,6 +1231,23 @@ One cite genuinely moved: line 1's commit pushed `navigator.language` from `apps
 this section's cite was re-pinned to the line the merged tree actually has rather than left quoting a comment
 delimiter.
 
+Main moved a seventh time while the landing kit was being recorded, and the guard called it non-inert even though
+git merged it without a conflict: line 3's HS-014b (`#2788`, `a42cf01de`) appends its own census gate to
+`tests/test_e2e_harness_register_census.py`, a path this branch also edits, and inertness is decided by whether a main
+move touches one of my paths or a gate input, not by whether the hunks collide. The branch took it as `2ba29f381`. The union is
+clean rather than merely committed: this unit's own patch on that file is `patch-id --stable` `4930052edca637cdc3915a88888c675952350f4d` both before and after
+the merge, the merge adds `157` lines to that file and removes none, and main's appended block sits byte-identical at the
+tail (worktree `crlf=1510`, bare LF `0`). Line 3 edits the end of the file and line 5 edits its header prose and
+`UNREGISTERED_BASELINE`, which is the same instrument shared at opposite ends rather than the same lines.
+
+Two counts move across this merge and neither is line 5's. `tests/test_e2e_harness_register_census.py` now carries line
+3's two HS-014b tests, so the ledger run reads `63 passed` where the paragraph above recorded `61 passed`; the gate
+contracts stay `21 passed`, and the battery re-ran green on the merged tree with `19` gates as wanted. HS-015's
+host-path gate re-ran on it too (`6 passed`). The census block above is re-quoted from a fresh run on this tree and is
+character-identical to the one booked for the sixth merge: `register=137 rows`, `line-5 verified=26`, `partial=1`,
+`zero-scenario=2`, keyboard 136, context 193, search 52 and toolbar 139 - line 3's move touched none of them, and no
+path outside this unit's own thirty-one entered or left the branch.
+
 Three documents that asserted the old state were recounted from the ledger, not edited by hand.
 `CUBI_V26_BLOCKED_AND_DIVERGENCE_INVENTORY_2026-12-09.md` carried CB-65b's recount of 96/11/29, which was right on
 the tree it was written on and stale on this one: its header now states the measured 97/10/29 and keeps 96/11 as the
@@ -1258,7 +1275,7 @@ the row records as a field-scope divergence rather than parity. The walk pins En
 for 08, so the other six locales stay on WS-009's row. And the local served runs that found defects 3, 4 and 5 are
 rehearsals: their artifacts are not committed and none of them scores a row.
 
-Measured on this head (`98e1aea9d`), after all six merges and re-run rather than carried: `node --check` clean on the five
+Measured on this head (`2ba29f381`), after all seven merges and re-run rather than carried: `node --check` clean on the five
 tools and the three harness files; `line5-closure-census.mjs` GREEN with `LINE5_CENSUS_CONTROL=1` refusing all 6
 planted falsifications; `build-key-matrix.mjs --check` GREEN at `written=0 compared=3 eol_only=1`;
 `key-matrix-drift-provenance.mjs --verify` GREEN on 82 carried cells across 11 commits;
