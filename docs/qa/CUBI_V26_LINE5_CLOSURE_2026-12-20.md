@@ -1144,7 +1144,7 @@ the shipped dialog sent answered **400**. `4a37680e4` puts the pair on `value`, 
 `GlobalChangeAssignmentValue` to say the pair belongs in that domain, and pins both halves in
 `apps/web/src/workspace-replace.test.ts`, which had previously asserted the deviant shape and so proved nothing about
 the wire. Two more served-run findings were harness bugs with product-shaped causes: the boot took its locale from
-`navigator.language` (`apps/web/src/main.ts:9547`), so the walk witnessed Persian captions on this desktop and English
+`navigator.language` (`apps/web/src/main.ts:9565`), so the walk witnessed Persian captions on this desktop and English
 in CI until it pinned the locale after login; and scenarios 03-05 searched for the literal "activity", which is the
 *field's* name, so the engine's correct **404 `GLOBAL_CHANGE_NO_MATCHES`** was being read as a failure - the needle
 now comes off the first painted row, and scenario 04 additionally asserts a non-zero *changed* count, the half that
@@ -1174,7 +1174,7 @@ falsifications with exit 0):
 
 ```
 census keyboard=136 ({"VERIFIED":97,"BLOCKED":10,"DOCUMENTED DIVERGENCE":29}) context=193 ({"VERIFIED":180,"BLOCKED":9,"DOCUMENTED DIVERGENCE":4}) search=52 ({"VERIFIED":44,"DOCUMENTED DIVERGENCE":8})
-census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=136 rows, line-5 verified=26 partial=1 zero-scenario=2
+census toolbar=139 ({"MATCH":84,"ENTERPRISE_SCOPE":6,"PARTIAL":27,"GAP":16,"DOCUMENTED_DIVERGENCE":5,"P6_DESKTOP_ONLY":1}) register=137 rows, line-5 verified=26 partial=1 zero-scenario=2
 GREEN: line 5's four ledgers and its witness rows are in the closed dispositions this census pins
 ```
 
@@ -1216,6 +1216,21 @@ the gate contracts `21 passed`, and the census still reads `register=136 rows, l
 zero-scenario=2`. The merge moved no line-5 number; it only added a neighbour that now watches this unit's own
 files.
 
+Main moved a sixth time, and this one was not inert: line 1's ADM-004n (`#2781`, landed as `2fe1a78e4`) added a
+witness of its own to the same two instruments this branch edits, and the ai-assistant stdio fix (`#2787`, `78de3204c`)
+arrived with it. The branch took both as `98e1aea9d`. Two paths conflicted, both the append-at-one-place shape, and both
+resolved by byte-for-byte union with main's entry first: the register TSV carries line 1's
+`adm004n-application-wide-prefs-v26` row above this unit's `edit-replace-v26` (`crlf=139, bare_lf=0`, and
+`git diff --check` flags only a trailing space that is already in line 1's own landed row), and the row-sync allow list
+keeps line 1's comment and name before this unit's. That is why the register total reads `137` where this section said
+`136`: line 1's row moved the shared count and no line-5 number did - `line-5 verified=26`, `partial=1`,
+`zero-scenario=2`, keyboard 136 = 97 VERIFIED / 10 BLOCKED / 29 DOCUMENTED DIVERGENCE, context 193, search 52,
+toolbar 139 all identical before and after. HS-015's host-path gate re-ran green on the merged tree (`6 passed`), and
+the battery re-ran with it: 19 gates as wanted, the three ledger tests `61 passed`, the gate contracts `21 passed`.
+One cite genuinely moved: line 1's commit pushed `navigator.language` from `apps/web/src/main.ts:9547` to `:9565`, and
+this section's cite was re-pinned to the line the merged tree actually has rather than left quoting a comment
+delimiter.
+
 Three documents that asserted the old state were recounted from the ledger, not edited by hand.
 `CUBI_V26_BLOCKED_AND_DIVERGENCE_INVENTORY_2026-12-09.md` carried CB-65b's recount of 96/11/29, which was right on
 the tree it was written on and stale on this one: its header now states the measured 97/10/29 and keeps 96/11 as the
@@ -1243,7 +1258,7 @@ the row records as a field-scope divergence rather than parity. The walk pins En
 for 08, so the other six locales stay on WS-009's row. And the local served runs that found defects 3, 4 and 5 are
 rehearsals: their artifacts are not committed and none of them scores a row.
 
-Measured on this head (`be4405c5f`), after all five merges and re-run rather than carried: `node --check` clean on the five
+Measured on this head (`98e1aea9d`), after all six merges and re-run rather than carried: `node --check` clean on the five
 tools and the three harness files; `line5-closure-census.mjs` GREEN with `LINE5_CENSUS_CONTROL=1` refusing all 6
 planted falsifications; `build-key-matrix.mjs --check` GREEN at `written=0 compared=3 eol_only=1`;
 `key-matrix-drift-provenance.mjs --verify` GREEN on 82 carried cells across 11 commits;
